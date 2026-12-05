@@ -34,7 +34,7 @@ jobs:
 
   macos:
     name: macOS arm64 (Goose v2026.5 + webgpu.h Hokka.app + Real V8 V0)
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
