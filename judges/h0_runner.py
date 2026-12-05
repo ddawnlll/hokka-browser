@@ -141,7 +141,7 @@ def run_chrome_oracle(results: list[dict]):
         try:
             dom_out = subprocess.check_output(
                 [chrome, "--headless=new", "--no-sandbox", "--disable-gpu", "--dump-dom", f"file://{probe_path}"],
-                stderr=subprocess.DEVNULL, text=True, timeout=20
+                stderr=subprocess.DEVNULL, text=True, timeout=60
             )
             marker = '<pre id="__hokka_oracle__">'
             s = dom_out.index(marker) + len(marker)
@@ -197,7 +197,7 @@ def run_chrome_oracle(results: list[dict]):
         try:
             dom_out = subprocess.check_output(
                 [chrome, "--headless=new", "--no-sandbox", "--disable-gpu", "--window-size=900,700", "--dump-dom", f"file://{probe_path}"],
-                stderr=subprocess.DEVNULL, text=True, timeout=20
+                stderr=subprocess.DEVNULL, text=True, timeout=60
             )
             marker = '<pre id="__hokka_geom__">'
             s = dom_out.index(marker) + len(marker)
