@@ -39,6 +39,9 @@
 
 #include "hokka_core.h"
 #include "net_broker.h"
+#ifdef HOKKA_WITH_V8
+#include "hokka_v8.h"
+#endif
 
 #define SCENE_RECT 1
 #define SCENE_TEXT 2
@@ -320,6 +323,7 @@ int main(int argc, char **argv) {
     float hit_x = 0.0f, hit_y = 0.0f;
     int width = 900;
     int height = 700;
+    int enable_js = 0;
     HokkaNetPolicy policy = HOKKA_NET_LOCAL_ONLY;
 
     int argi = 3;
@@ -343,6 +347,9 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[argi], "--public-net") == 0) {
             policy = HOKKA_NET_PUBLIC;
             argi += 1;
+        } else if (strcmp(argv[argi], "--js") == 0) {
+            enable_js = 1;
+            argi += 1;
         } else {
             fprintf(stderr, "error: unknown option: %s\n", argv[argi]);
             return 2;
@@ -358,6 +365,23 @@ int main(int argc, char **argv) {
     if (load_target_with_resources(html_path, (float)width, policy, &html_len, &t_load_us, &scene_n) != 0) {
         goose_exit();
         return 1;
+    }
+
+    if (enable_js) {
+#ifdef HOKKA_WITH_V8
+        char js_err[256] = {0};
+        int jrc = hokka_v8_run_document_scripts((float)width, 500, js_err, sizeof(js_err));
+        if (jrc != 0) {
+            fprintf(stderr, "error: V8 script execution failed (code %d): %s\n", jrc, js_err);
+            goose_exit();
+            return 3;
+        }
+        scene_n = hokka_scene_count();
+#else
+        fprintf(stderr, "error: this build was compiled without V8 support\n");
+        goose_exit();
+        return 2;
+#endif
     }
 
     int rc = 0;
@@ -384,6 +408,34 @@ int main(int argc, char **argv) {
             printf("rendered %s (%dx%d, %u scene items, content_h=%.1f)\n",
                    ppm_out, width, height, scene_n, (double)hokka_content_height());
         }
+    } else if (strcmp(mode, "--ledger") == 0) {
+        uint32_t tid = hokka_tab_register(8ULL * 1024ULL * 1024ULL); // 8 MiB simulated GPU surface
+        uint64_t b_active = hokka_ledger_total_bytes();
+        uint64_t rss_active = current_mem_kib();
+        hokka_tab_transition(tid, 2); // TAB_FROZEN: drops GPU surface, preserves Scene IR [M:I9]
+        uint64_t b_frozen = hokka_ledger_total_bytes();
+        uint32_t scene_after_freeze = hokka_scene_count();
+        hokka_tab_transition(tid, 4); // TAB_DISCARDED: clears arenas + trim_memory() [M:I1]
+        uint64_t b_discarded = hokka_ledger_total_bytes();
+        uint64_t rss_discarded = current_mem_kib();
+        int64_t llen = 0;
+        const uint8_t *ljson = hokka_ledger_json(&llen);
+        printf("{\n"
+               "  \"active_accounted_bytes\": %llu,\n"
+               "  \"frozen_accounted_bytes\": %llu,\n"
+               "  \"scene_items_after_freeze\": %u,\n"
+               "  \"discarded_accounted_bytes\": %llu,\n"
+               "  \"rss_active_kib\": %llu,\n"
+               "  \"rss_discarded_kib\": %llu,\n"
+               "  \"ledger\": %.*s\n"
+               "}\n",
+               (unsigned long long)b_active,
+               (unsigned long long)b_frozen,
+               scene_after_freeze,
+               (unsigned long long)b_discarded,
+               (unsigned long long)rss_active,
+               (unsigned long long)rss_discarded,
+               (int)llen, (const char *)ljson);
     } else if (strcmp(mode, "--bench") == 0) {
         double ts0 = now_us();
         uint32_t sem_n = hokka_semantic_count();

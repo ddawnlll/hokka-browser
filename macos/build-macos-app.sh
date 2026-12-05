@@ -47,8 +47,8 @@ if [[ ! -f "$WGPU_DIR/lib/libwgpu_native.a" ]]; then
     rm -f "$WGPU_DIR/wgpu.zip"
 fi
 
-if [[ ! -f "$BUILD_DIR/libhokka_core.a" ]]; then
-    echo "error: build/libhokka_core.a missing; run 'make core' first" >&2
+if [[ ! -f "$BUILD_DIR/libhokka_core.a" || ! -f "$BUILD_DIR/libhokka_v8.a" ]]; then
+    echo "error: build/libhokka_core.a or build/libhokka_v8.a missing; run 'make core v8-lib' first" >&2
     exit 1
 fi
 
@@ -63,6 +63,7 @@ clang -fobjc-arc -O2 -Wall -Wextra \
     "$ROOT_DIR/macos/wgpu_renderer.m" \
     "$ROOT_DIR/macos/main.m" \
     "$ROOT_DIR/host/net_broker.c" \
+    "$BUILD_DIR/libhokka_v8.a" \
     "$BUILD_DIR/libhokka_core.a" \
     "$WGPU_DIR/lib/libwgpu_native.a" \
     -framework Cocoa \
@@ -74,6 +75,7 @@ clang -fobjc-arc -O2 -Wall -Wextra \
     -framework IOKit \
     -framework UniformTypeIdentifiers \
     -lcurl \
+    -lc++ \
     -lm \
     -o "$APP_DIR/Contents/MacOS/Hokka"
 
@@ -89,7 +91,7 @@ file "$APP_DIR/Contents/MacOS/Hokka"
 otool -L "$APP_DIR/Contents/MacOS/Hokka"
 "$APP_DIR/Contents/MacOS/Hokka" --smoke-check "$APP_DIR/Contents/Resources/welcome.html"
 
-ZIP_NAME="Hokka-v0.1.0-macos-${PKG_ARCH}.zip"
+ZIP_NAME="Hokka-v0.2.0-macos-${PKG_ARCH}.zip"
 (cd "$BUILD_DIR" && ditto -c -k --sequesterRsrc --keepParent "Hokka.app" "$ZIP_NAME")
 (cd "$BUILD_DIR" && shasum -a 256 "$ZIP_NAME" > "${ZIP_NAME}.sha256")
 cat "$BUILD_DIR/${ZIP_NAME}.sha256"

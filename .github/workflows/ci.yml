@@ -9,31 +9,31 @@ on:
 
 jobs:
   linux:
-    name: Linux x64 (Goose v2026.5 + Engine Judges + Real V8 V0)
+    name: Linux x64 (Goose v2026.5 + H0/M1c/M2/M3/M4 + Real V8)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Linux shaping & network dev libraries
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libharfbuzz-dev libfreetype-dev libcurl4-openssl-dev
+
       - name: Verify pinned Goose v2026.5
         run: ./scripts/install-goose.sh
 
-      - name: Build Goose core and headless CLI
+      - name: Build Goose core, integrated V8 staticlib, and CLI
         run: make all
 
       - name: Check monograph citations
         run: make citations
 
-      - name: Run engine & headless judges
-        run: python3 judges/run_judges.py
-
-      - name: Run real V8 V0 execution-boundary judge
-        run: make v8-judge
+      - name: Run full judge suite (Engine + H0 + M2 + M3 + M4 + V0)
+        run: make test
 
       - name: Run engine benchmark
         run: make benchmark
 
   macos:
-    name: macOS arm64 (Goose v2026.5 + webgpu.h Hokka.app + Real V8 V0)
+    name: macOS arm64 (Goose v2026.5 + Integrated V8 + webgpu.h Hokka.app)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -41,28 +41,25 @@ jobs:
       - name: Verify pinned Goose v2026.5
         run: ./scripts/install-goose.sh
 
-      - name: Build Goose core and headless CLI
+      - name: Build Goose core, integrated V8 staticlib, and CLI
         run: make all
 
       - name: Check monograph citations
         run: make citations
 
-      - name: Run engine & headless judges
-        run: python3 judges/run_judges.py
+      - name: Run full judge suite (Engine + H0 + M2 + M3 + M4 + V0)
+        run: make test
 
-      - name: Run real V8 V0 execution-boundary judge
-        run: make v8-judge
-
-      - name: Build, sign, validate, and package Hokka.app (webgpu.h / Metal)
+      - name: Build, sign, smoke-test (with V8), and package Hokka.app
         run: make macos-app
 
       - name: Run engine benchmark on Apple Silicon
         run: make benchmark
 
-      - name: Upload Hokka.app ZIP artifact
+      - name: Upload Hokka.app v0.2.0 ZIP artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Hokka-v0.1.0-macos-arm64
+          name: Hokka-v0.2.0-macos-arm64
           path: |
-            build/Hokka-v0.1.0-macos-arm64.zip
-            build/Hokka-v0.1.0-macos-arm64.zip.sha256
+            build/Hokka-v0.2.0-macos-arm64.zip
+            build/Hokka-v0.2.0-macos-arm64.zip.sha256

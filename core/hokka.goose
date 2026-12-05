@@ -34,6 +34,7 @@ import css;
 import layout;
 import semantic;
 import url;
+import lifecycle;
 
 // Initializes default style table on goose_init startup.
 fn main() {
@@ -226,6 +227,85 @@ export fn hokka_dom_is_alive(h: u64) -> u32 {
     if resolve_handle(h) != NONE_U32 { 1 } else { 0 }
 }
 
+// Finds first live element by `id` attribute; returns generational handle or 0 [M:M3].
+export fn hokka_dom_get_by_id(id: const u8[:]) -> u64 {
+    find_element_by_id(id)
+}
+
+// Finds first live element matching CSS selector (`#id`, `.class`, or `tag`); returns handle or 0 [M:M3].
+export fn hokka_dom_query_selector(sel: const u8[:]) -> u64 {
+    for i in eng.nodes.len {
+        if eng.nodes[i].kind != NODE_ELEMENT { continue; }
+        if (eng.nodes[i].flags & (NODE_FLAG_DEAD | NODE_FLAG_DETACHED)) != 0 { continue; }
+        if match_selector(i as u32, sel) {
+            return node_handle(i as u32);
+        }
+    }
+    0
+}
+
+// Creates a new element node by tag name string (e.g. "div", "p") and returns its handle [M:M3].
+export fn hokka_dom_create_by_name(tag_str: const u8[:]) -> u64 {
+    let tag = lookup_tag(tag_str);
+    let dense = alloc_node(NODE_ELEMENT, tag);
+    node_handle(dense)
+}
+
+// Appends `child_h` as the last child of `parent_h` (unlinking from any old parent first) [M:M3].
+export fn hokka_dom_append_child(parent_h: u64, child_h: u64) -> u32 {
+    let p = resolve_handle(parent_h);
+    let c = resolve_handle(child_h);
+    guard p != NONE_U32 && c != NONE_U32 && p != c else { return 0; }
+    if eng.nodes[c].parent != NONE_U32 { let _ = unlink_node(c); }
+    append_child(p, c);
+    1
+}
+
+// Returns the textContent of handle `h` in eng.out_buf [M:M3].
+export fn hokka_dom_get_text(h: u64) -> const u8[:] {
+    eng.out_buf.clear();
+    let d = resolve_handle(h);
+    guard d != NONE_U32 else { return ""; }
+    collect_raw_text(d);
+    eng.out_buf[..]
+}
+
+// Sets the textContent of handle `h`, invalidating layout and Semantic IR [M:M3].
+export fn hokka_dom_set_text(h: u64, txt: const u8[:]) -> u32 {
+    let d = resolve_handle(h);
+    guard d != NONE_U32 else { return 0; }
+    if set_node_text(d, txt) { 1 } else { 0 }
+}
+
+// Gets attribute `name` on handle `h` [M:M3].
+export fn hokka_dom_get_attr(h: u64, name: const u8[:]) -> const u8[:] {
+    let d = resolve_handle(h);
+    guard d != NONE_U32 else { return ""; }
+    let a = find_attr(d, name);
+    if a.val_len == 0 { return ""; }
+    eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)]
+}
+
+// Sets attribute `name` to `val` on handle `h`, invalidating style/layout [M:M3].
+export fn hokka_dom_set_attr(h: u64, name: const u8[:], val: const u8[:]) -> u32 {
+    let d = resolve_handle(h);
+    guard d != NONE_U32 else { return 0; }
+    if set_attr(d, name, val) { 1 } else { 0 }
+}
+
+// Returns the tag name string for handle `h` [M:M3].
+export fn hokka_dom_tag_name(h: u64) -> const u8[:] {
+    let d = resolve_handle(h);
+    guard d != NONE_U32 else { return ""; }
+    tag_name(eng.nodes[d].tag)
+}
+
+// Recomputes CSS styles and re-runs layout for `viewport_w` after JS DOM mutations [M:M3].
+export fn hokka_recompute_and_layout(viewport_w: f32) -> u32 {
+    css_compute_styles();
+    layout_document(viewport_w)
+}
+
 // Compacts dead holes out of eng.nodes and returns the number of removed slots.
 export fn hokka_compact() -> u32 {
     compact_nodes()
@@ -322,4 +402,27 @@ export fn hokka_step() -> u32 {
 // Returns the argument associated with the last queued intent.
 export fn hokka_step_arg() -> u64 {
     eng.pending_arg
+}
+
+// --- M4 Tab Lifecycle & Hokka Resource Ledger ---
+
+// Registers a tab in Active state with its initial GPU surface byte estimate [M:HOKKA_LEDGER].
+export fn hokka_tab_register(gpu_surface_bytes: u64) -> u32 {
+    tab_register(gpu_surface_bytes)
+}
+
+// Transitions `tab_id` to `new_state` (0=Active, 1=KeepAlive, 2=Frozen, 3=OnDisk, 4=Discarded) [M:M4].
+export fn hokka_tab_transition(tab_id: u32, new_state: u8) -> u32 {
+    tab_transition(tab_id, new_state)
+}
+
+// Returns total accounted core + GPU bytes in Hokka's ledger [M:HOKKA_LEDGER].
+export fn hokka_ledger_total_bytes() -> u64 {
+    ledger_total_bytes()
+}
+
+// Returns the live Hokka Resource Ledger serialized as JSON [M:HOKKA_LEDGER].
+export fn hokka_ledger_json() -> const u8[:] {
+    ledger_to_json();
+    eng.out_buf[..]
 }

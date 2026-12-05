@@ -29,6 +29,8 @@
 // MONOGRAPH   [M:Y8] [M:TRAMPOLINE] [M:DISPATCH_SM] [M:V0] [M:V0_EVIDENCE] [M:0.5.2§9.2]
 // ============================================================================
 
+extern crate hokka_v8;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::c_int;

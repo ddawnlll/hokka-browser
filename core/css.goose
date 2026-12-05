@@ -195,6 +195,7 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:]) {
     if ascii_ieq(prop, "display") {
         if ascii_ieq(val, "none") { st.display = DISPLAY_NONE; }
         else if ascii_ieq(val, "inline") || ascii_ieq(val, "inline-block") { st.display = DISPLAY_INLINE; }
+        else if ascii_ieq(val, "flex") { st.display = DISPLAY_FLEX; }
         else { st.display = DISPLAY_BLOCK; }
     } else if ascii_ieq(prop, "color") {
         let c = parse_color(val);
@@ -277,6 +278,15 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:]) {
         st.box_sizing = if ascii_ieq(val, "border-box") { 1 } else { 0 };
     } else if ascii_ieq(prop, "overflow") || ascii_ieq(prop, "overflow-x") || ascii_ieq(prop, "overflow-y") {
         st.overflow_hide = if ascii_ieq(val, "hidden") || ascii_ieq(val, "clip") { 1 } else { 0 };
+    } else if ascii_ieq(prop, "flex-direction") {
+        st.flex_dir = if ascii_ieq(val, "column") { 1 } else { 0 };
+    } else if ascii_ieq(prop, "justify-content") {
+        if ascii_ieq(val, "center") { st.justify = 1; }
+        else if ascii_ieq(val, "space-between") { st.justify = 2; }
+        else if ascii_ieq(val, "flex-end") || ascii_ieq(val, "end") { st.justify = 3; }
+        else { st.justify = 0; }
+    } else if ascii_ieq(prop, "gap") {
+        st.gap = parse_length_px(val, st.font_size);
     }
 }
 
@@ -549,7 +559,8 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.pad_top == b.pad_top && a.pad_right == b.pad_right &&
     a.pad_bottom == b.pad_bottom && a.pad_left == b.pad_left &&
     a.width == b.width && a.max_width == b.max_width &&
-    a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide
+    a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide &&
+    a.flex_dir == b.flex_dir && a.justify == b.justify && a.gap == b.gap
 }
 
 // Interns `st` into eng.styles so elements with identical styles share one record [M:I6].

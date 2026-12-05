@@ -83,6 +83,7 @@ const TAG_TH:         u16 = 41;
 const DISPLAY_BLOCK:  u8 = 0;
 const DISPLAY_INLINE: u8 = 1;
 const DISPLAY_NONE:   u8 = 2;
+const DISPLAY_FLEX:   u8 = 3;
 
 // Scene IR primitive kinds [M:0.5.2§10b].
 const SCENE_RECT:  u8 = 1;
@@ -181,6 +182,9 @@ struct Style {
     max_width:     f32 = -1.0, // < 0 means none
     box_sizing:    u8  = 0,    // 0=content-box (CSS default), 1=border-box
     overflow_hide: u8  = 0,    // 1=overflow:hidden
+    flex_dir:      u8  = 0,    // 0=row, 1=column
+    justify:       u8  = 0,    // 0=flex-start, 1=center, 2=space-between, 3=flex-end
+    gap:           f32 = 0.0,
 }
 
 // Parsed CSS selector + declaration range into eng.css_buf.
@@ -274,6 +278,15 @@ struct DispatchFrame {
     canceled:   bool = false,
 }
 
+// Tab lifecycle record tracked in Hokka's central resource ledger [M:HOKKA_LEDGER].
+struct TabRecord {
+    id:        u32 = 0,
+    state:     u8  = 0,
+    pad0:      u8  = 0,
+    pad1:      u16 = 0,
+    gpu_bytes: u64 = 0,
+}
+
 // Global engine root struct: every dynamic field owns its own Goose data stack [M:EXPORT_CONTRACT].
 root struct Engine {
     nodes:          Node[>..]          = [],
@@ -294,6 +307,8 @@ root struct Engine {
     dispatch_path:  u32[>..]           = [],
     frames:         DispatchFrame[>..] = [],
     stress_buf:     u8[>..]            = [],
+    tabs:           TabRecord[>..]     = [],
+    budget_bytes:   u64                = 1073741824, // 1 GiB Hokka contract [M:0.5.2§6.3]
     doc_meta:       DocMeta            = DocMeta { .. },
     doc_root:       u32                = 4294967295,
     content_height: f32                = 0.0,

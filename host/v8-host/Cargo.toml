@@ -1,8 +1,12 @@
 [package]
 name = "hokka-v8-host"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Hokka V0 execution boundary host and judge: blind Y8 trampoline connecting Goose core to real V8"
+description = "Hokka V0/M3 integrated real V8 document runtime (staticlib) and judge"
+
+[lib]
+name = "hokka_v8"
+crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 v8 = "=136.0.0"

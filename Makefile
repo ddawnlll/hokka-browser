@@ -24,10 +24,17 @@ endif
 
 CFLAGS ?= -O2 -Wall -Wextra -I$(BUILD_DIR) -Ihost
 NET_LIBS := -lcurl
+V8_LIB := $(BUILD_DIR)/libhokka_v8.a
 
-.PHONY: all core cli v8-judge h0 test run benchmark citations clean macos-app
+ifeq ($(UNAME_S),Darwin)
+  V8_SYS_LIBS := -lc++
+else
+  V8_SYS_LIBS := -lstdc++ -lpthread -ldl
+endif
 
-all: core cli
+.PHONY: all core v8-lib cli v8-judge h0 test run benchmark citations clean macos-app
+
+all: core v8-lib cli
 
 core: $(BUILD_DIR)/libhokka_core.a
 
@@ -39,10 +46,17 @@ $(BUILD_DIR)/libhokka_core.a: $(CORE_SRCS) core/shaper.c toolchain/goose-version
 	$(CC) -O2 -Wall -Wextra $(SHAPER_CFLAGS) -c core/shaper.c -o $(BUILD_DIR)/shaper.o
 	ar rcs $(BUILD_DIR)/libhokka_core.a $(BUILD_DIR)/hokka_core.o $(BUILD_DIR)/shaper.o
 
+v8-lib: $(V8_LIB)
+
+$(V8_LIB): $(BUILD_DIR)/libhokka_core.a host/v8-host/src/lib.rs host/v8-host/Cargo.toml
+	cd host/v8-host && cargo build --release --lib
+	@V8_TARGET="$$(cd host/v8-host && cargo metadata --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')" && \
+	 cp "$$V8_TARGET/release/libhokka_v8.a" $(V8_LIB)
+
 cli: $(BUILD_DIR)/hokka
 
-$(BUILD_DIR)/hokka: $(BUILD_DIR)/libhokka_core.a cli/hokka_cli.c host/net_broker.c host/net_broker.h
-	$(CC) $(CFLAGS) cli/hokka_cli.c host/net_broker.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(NET_LIBS) -lm -o $(BUILD_DIR)/hokka
+$(BUILD_DIR)/hokka: $(BUILD_DIR)/libhokka_core.a $(V8_LIB) cli/hokka_cli.c host/net_broker.c host/net_broker.h host/hokka_v8.h
+	$(CC) $(CFLAGS) -DHOKKA_WITH_V8 cli/hokka_cli.c host/net_broker.c $(V8_LIB) $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/hokka
 
 citations:
 	python3 scripts/check-citations.py
@@ -57,6 +71,8 @@ test: all citations
 	python3 judges/run_judges.py
 	python3 judges/h0_runner.py
 	python3 judges/m2_net_judge.py
+	python3 judges/m3_live_dom_judge.py
+	python3 judges/m4_lifecycle_judge.py
 	$(MAKE) v8-judge
 
 run: all
@@ -65,7 +81,7 @@ run: all
 benchmark: all
 	./$(BUILD_DIR)/hokka --bench fixtures/welcome.html
 
-macos-app: core
+macos-app: core v8-lib
 	./macos/build-macos-app.sh
 
 clean:

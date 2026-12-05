@@ -38,6 +38,7 @@
 
 #include "hokka_core.h"
 #include "net_broker.h"
+#include "hokka_v8.h"
 #include "wgpu_renderer.h"
 
 @interface HokkaTab : NSObject
@@ -178,6 +179,7 @@
 @property (nonatomic, strong) NSWindow *window;
 @property (nonatomic, strong) NSTextField *locationField;
 @property (nonatomic, strong) NSTextField *statusLabel;
+@property (nonatomic, strong) NSButton *jsToggle;
 @property (nonatomic, strong) NSSegmentedControl *tabBar;
 @property (nonatomic, strong) HokkaCanvasView *canvasView;
 @property (nonatomic, strong) NSMutableArray<HokkaTab *> *tabs;
@@ -229,13 +231,14 @@
         tab.scrollY = self.canvasView.scrollY;
         [self rebuildTabBar];
     }
+    double ledgerKiB = (double)hokka_ledger_total_bytes() / 1024.0;
     self.window.title = [NSString stringWithFormat:@"%@ — Hokka", title];
     self.statusLabel.stringValue = [NSString stringWithFormat:
-        @"Hokka (Goose v2026.5 + webgpu.h + TLS)  |  Tabs: %lu  |  DOM: %u  |  Styles: %u  |  Scene: %u  |  GPU Frames: %llu",
+        @"Hokka (Goose v2026.5 + V8 + webgpu.h)  |  Tabs: %lu  |  DOM: %u  |  Scene: %u  |  Ledger: %.1f KiB / 1 GiB  |  GPU Frames: %llu",
         (unsigned long)self.tabs.count,
         hokka_dom_node_count(),
-        hokka_style_count(),
         hokka_scene_count(),
+        ledgerKiB,
         (unsigned long long)hokka_renderer_frame_count(self.canvasView.renderer)];
 }
 
@@ -321,6 +324,13 @@
     }
 
     hokka_net_free(&doc);
+
+    // Run document <script> tags in isolated V8 realm when user enables JS toggle [M:M3].
+    if (self.jsToggle && self.jsToggle.state == NSControlStateValueOn && hokka_script_count() > 0) {
+        char jsErr[256] = {0};
+        (void)hokka_v8_run_document_scripts(vw, 500, jsErr, sizeof(jsErr));
+    }
+
     self.canvasView.scrollY = push ? 0.0f : (tab ? tab.scrollY : 0.0f);
     [self.canvasView renderNow];
     [self updateStatusWithMessage:nil];
@@ -491,7 +501,12 @@
     newTabBtn.frame = NSMakeRect(212, 7, 30, 26);
     [bar addSubview:newTabBtn];
 
-    self.locationField = [[NSTextField alloc] initWithFrame:NSMakeRect(248, 8, W - 258, 24)];
+    self.jsToggle = [NSButton checkboxWithTitle:@"JS" target:nil action:nil];
+    self.jsToggle.frame = NSMakeRect(246, 9, 44, 22);
+    self.jsToggle.state = NSControlStateValueOff;
+    [bar addSubview:self.jsToggle];
+
+    self.locationField = [[NSTextField alloc] initWithFrame:NSMakeRect(294, 8, W - 304, 24)];
     self.locationField.autoresizingMask = NSViewWidthSizable;
     self.locationField.placeholderString = @"Enter URL (https://...) or local file path...";
     self.locationField.target = self;
@@ -575,6 +590,25 @@ static int run_smoke_check(const char *html_path) {
     }
     printf("Hokka.app smoke-check PASS: title=\"%.*s\" nodes=%u scene=%u semantic=%u content_h=%.1f\n",
            (int)tlen, (const char *)title, nodes, scene_n, sem_n, (double)hokka_content_height());
+
+    // Also verify integrated real V8 DOM mutation inside the assembled Hokka.app binary [M:M3].
+    const char *jsDoc = "<!doctype html><html><body><p id='t'>Before</p>"
+                        "<script>document.getElementById('t').textContent='V8InHokkaApp';</script></body></html>";
+    sl_u8 jsrc = { (uint8_t *)jsDoc, (int64_t)strlen(jsDoc) };
+    hokka_load_html(jsrc, 800.0f);
+    char jerr[256] = {0};
+    int jrc = hokka_v8_run_document_scripts(800.0f, 500, jerr, sizeof(jerr));
+    if (jrc != 0) {
+        fprintf(stderr, "Hokka.app V8 smoke-check FAILED: %s\n", jerr);
+        return 1;
+    }
+    int64_t slen = 0;
+    const uint8_t *sjson = hokka_semantic_json(&slen);
+    if (!sjson || !strstr((const char *)sjson, "V8InHokkaApp")) {
+        fprintf(stderr, "Hokka.app V8 DOM mutation missing from Semantic IR\n");
+        return 1;
+    }
+    printf("Hokka.app integrated V8 DOM smoke-check PASS\n");
     return 0;
 }
 

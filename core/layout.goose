@@ -317,10 +317,11 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
     }
 }
 
-// Returns true if node `dense` is a block-level element.
+// Returns true if node `dense` is a block-level (or flex) container element.
 fn is_block_elem(dense: u32) -> bool {
     if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
-    eng.styles[eng.nodes[dense].style_idx].display == DISPLAY_BLOCK
+    let d = eng.styles[eng.nodes[dense].style_idx].display;
+    d == DISPLAY_BLOCK || d == DISPLAY_FLEX
 }
 
 // Lays out a block subtree rooted at `dense` inside `(x, avail_w)` at `cur_y`.
@@ -393,35 +394,74 @@ recursive fn layout_block(dense: u32, x: f32, avail_w: f32, cur_y: f32&,
     }
 
     let child_pre = in_pre || tag == TAG_PRE;
-    var ic = InlineCursor {
-        x: inner_x,
-        y: cur_y,
-        start_x: inner_x,
-        max_x: inner_x + inner_w,
-        line_h: 0.0,
-        has_content: false,
-    };
 
-    var child_li: u32 = 0;
-    var ch = eng.nodes[dense].first_child;
-    while ch != NONE_U32 {
-        if is_block_elem(ch) {
-            flush_inline(ic, cur_y);
-            var next_li: u32 = 0;
-            if tag == TAG_OL && eng.nodes[ch].tag == TAG_LI {
-                child_li += 1;
-                next_li = child_li;
+    // CSS Flexbox row layout [M:M3]: count visible element children, then lay out side-by-side.
+    if st.display == DISPLAY_FLEX && st.flex_dir == 0 {
+        var n_items: i64 = 0;
+        var fch = eng.nodes[dense].first_child;
+        while fch != NONE_U32 {
+            if eng.nodes[fch].kind == NODE_ELEMENT &&
+               eng.styles[eng.nodes[fch].style_idx].display != DISPLAY_NONE {
+                n_items += 1;
             }
-            layout_block(ch, inner_x, inner_w, cur_y, child_pre, next_li, child_clip);
-            ic.y = cur_y;
-            ic.x = inner_x;
-        } else {
-            ic.y = cur_y;
-            layout_inline_subtree(ch, ic, cur_y, child_pre, child_clip);
+            fch = eng.nodes[fch].next_sibling;
         }
-        ch = eng.nodes[ch].next_sibling;
+        if n_items > 0 {
+            let total_gap = st.gap * (n_items - 1);
+            var col_w = (inner_w - total_gap) / n_items;
+            if col_w < 24.0 { col_w = 24.0; }
+            var fx = inner_x;
+            let row_top = cur_y;
+            var max_bot = row_top;
+            fch = eng.nodes[dense].first_child;
+            while fch != NONE_U32 {
+                if eng.nodes[fch].kind == NODE_ELEMENT &&
+                   eng.styles[eng.nodes[fch].style_idx].display != DISPLAY_NONE {
+                    var item_y = row_top;
+                    let item_st = eng.styles[eng.nodes[fch].style_idx];
+                    let item_w = if item_st.width >= 0.0 {
+                        if item_st.box_sizing == 1 { item_st.width }
+                        else { item_st.width + 2.0 * item_st.border_width + item_st.pad_left + item_st.pad_right }
+                    } else { col_w };
+                    layout_block(fch, fx, item_w, item_y, child_pre, 0, child_clip);
+                    if item_y > max_bot { max_bot = item_y; }
+                    fx += item_w + st.gap;
+                }
+                fch = eng.nodes[fch].next_sibling;
+            }
+            cur_y = max_bot;
+        }
+    } else {
+        var ic = InlineCursor {
+            x: inner_x,
+            y: cur_y,
+            start_x: inner_x,
+            max_x: inner_x + inner_w,
+            line_h: 0.0,
+            has_content: false,
+        };
+
+        var child_li: u32 = 0;
+        var ch = eng.nodes[dense].first_child;
+        while ch != NONE_U32 {
+            if is_block_elem(ch) {
+                flush_inline(ic, cur_y);
+                var next_li: u32 = 0;
+                if tag == TAG_OL && eng.nodes[ch].tag == TAG_LI {
+                    child_li += 1;
+                    next_li = child_li;
+                }
+                layout_block(ch, inner_x, inner_w, cur_y, child_pre, next_li, child_clip);
+                ic.y = cur_y;
+                ic.x = inner_x;
+            } else {
+                ic.y = cur_y;
+                layout_inline_subtree(ch, ic, cur_y, child_pre, child_clip);
+            }
+            ch = eng.nodes[ch].next_sibling;
+        }
+        flush_inline(ic, cur_y);
     }
-    flush_inline(ic, cur_y);
 
     cur_y += st.pad_bottom + st.border_width;
     let box_h = cur_y - box_top;
