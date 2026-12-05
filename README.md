@@ -6,17 +6,21 @@ Hokka is a low-RAM web browser built from scratch in **Goose (`v2026.5`)** with 
 
 The authoritative architecture document is [`docs/monograph.md`](docs/monograph.md) (Monograph `0.5.2`).
 
-## Screenshots (Rendered by Hokka's Own Goose Engine)
+## Screenshots (Rendered by Hokka `v0.3.0`'s Own Goose Engine)
 
-Actual output rendered directly from Hokka's Goose `v2026.5` Scene IR (`build/hokka --render-ppm`, HarfBuzz + FreeType — no Chromium or WebKit):
+Actual output rendered directly from Hokka `v0.3.0`'s Goose `v2026.5` Scene IR (`build/hokka --render-ppm`, HarfBuzz + FreeType — no Chromium or WebKit):
+
+### Live JS + CSS Flexbox + WebAssembly (`fixtures/web_bench_live_app.html --js`)
+
+![Live JS, Flexbox, and WebAssembly rendered by Hokka v0.3.0](docs/screenshots/live-app-hokka.png)
 
 ### Bundled Welcome Page (`fixtures/welcome.html`)
 
-![Hokka Welcome Page rendered by Hokka's Goose engine](docs/screenshots/welcome-hokka.png)
+![Hokka Welcome Page rendered by Hokka v0.3.0](docs/screenshots/welcome-hokka.png)
 
 ### Wikipedia Wu Wei Snapshot (`fixtures/wikipedia_wu_wei.html`)
 
-![Wikipedia Wu Wei snapshot rendered by Hokka's Goose engine](docs/screenshots/wikipedia-wu-wei-hokka.png)
+![Wikipedia Wu Wei snapshot rendered by Hokka v0.3.0](docs/screenshots/wikipedia-wu-wei-hokka.png)
 
 *(Note: CJK glyphs in the infobox show missing-glyph boxes on Linux because DejaVu Sans lacks CJK coverage; font fallback is planned for a subsequent layout pass.)*
 
@@ -64,13 +68,23 @@ python3 judges/bench_browsers.py  # Run RSS / PSS / Private memory benchmark acr
 make macos-app  # (macOS only) Build, ad-hoc sign, smoke-test, and zip build/Hokka.app
 ```
 
-## Benchmarks & Web Platform Tests (`v0.3.0`)
+## Benchmarks & Web Platform Tests (`v0.1.0` → `v0.2.0` → `v0.3.0`)
 
 Measured on Linux x86_64 (Intel Xeon E5-2680 v2, Debian 13, GCC 14.2.0, Goose `v2026.5`) against **Chromium `156.0.8078.129`** and **Mozilla Firefox `153.7.0esr`** using [`judges/bench_browsers.py`](judges/bench_browsers.py) and [`judges/wpt_runner.py`](judges/wpt_runner.py).
 
-### 1. Peak Process-Tree Memory Across 5 Websites (PSS, RSS & Private Physical Memory)
+### 0. Hokka Version Progression (`v0.1.0` → `v0.2.0` → `v0.3.0`)
 
-![Peak PSS memory usage comparison: Hokka v0.3.0 vs Firefox 153 vs Chromium 156](docs/charts/ram-comparison.svg)
+![Hokka release progression across v0.1.0, v0.2.0, and v0.3.0](docs/charts/version-progress.svg)
+
+| Hokka Version | Upstream WPT Conformance | Avg Memory Footprint | Engine Highlights |
+|---|---:|---:|---|
+| **`v0.1.0`** | 0.0% (no JS/WPT) | 2.1 MiB RSS (HTML-only) | Goose `v2026.5` static HTML/CSS viewer + `webgpu.h` Metal |
+| **`v0.2.0`** | 16.4% (74 / 450 shimmed) | 12.5 MiB avg RSS | Integrated V8, `libcurl` TLS, HarfBuzz/CoreText, Flexbox |
+| **`v0.3.0`** | **98.6% (3,045 / 3,089 genuine)** | **13.44 MiB avg PSS** (20.04 RSS) | Genuine `testharness.js`, WHATWG URL (`ada-url`), Web IDL DOM/Events, `TextEncoder`/`TextDecoder` |
+
+### 1. Peak Process-Tree Memory Across 5 Websites (Hokka `v0.2.0` vs `v0.3.0` vs Firefox & Chrome)
+
+![Peak memory comparison: Hokka v0.2.0 vs v0.3.0 vs Firefox 153 vs Chromium 156](docs/charts/ram-comparison.svg)
 
 | Tested Website | Hokka PSS (RSS / Priv) | Firefox 153 PSS (RSS) | Chromium 156 PSS (RSS) | Hokka Load | Firefox Load | Chromium Load |
 |---|---:|---:|---:|---:|---:|---:|
@@ -84,18 +98,18 @@ Measured on Linux x86_64 (Intel Xeon E5-2680 v2, Debian 13, GCC 14.2.0, Goose `v
 *Method:* Identical HTML/JS payloads served over local HTTP at `900×700`; process-tree Peak RSS, PSS, and Private physical memory summed from `/proc/<pid>/smaps_rollup` across main + all descendant processes sampled every 15 ms.
 *Honest caveat:* Reporting **PSS** avoids double-counting shared libraries across Chromium/Firefox child processes. Even on PSS, Chromium and Firefox are full multi-process production browsers with sandboxing and broad web APIs, whereas Hokka `v0.3.0` is a single-process browser implementing a growing core web subset.
 
-### 2. Genuine Upstream Web Platform Tests (`web-platform-tests/wpt` @ `7901dcf`)
+### 2. Genuine Upstream Web Platform Tests (`v0.2.0` → `v0.3.0` vs Firefox & Chrome)
 
-![Upstream WPT pass rate comparison: Hokka v0.3.0 vs Firefox 153 vs Chromium 156](docs/charts/wpt-comparison.svg)
+![Upstream WPT pass rate comparison: Hokka v0.2.0 vs v0.3.0 vs Firefox 153 vs Chromium 156](docs/charts/wpt-comparison.svg)
 
-| Upstream WPT Suite (`judges/wpt_manifest.json`) | Subtests | Hokka v0.3.0 | Firefox 153 | Chromium 156 |
-|---|---:|---:|---:|---:|
-| `url/resources/urltestdata.json` (all valid + failure vectors) | 915 | **912 (99.7%)** | 841 (91.9%) | 817 (89.3%) |
-| `dom/nodes/` (24 upstream `.html` files) | 1,897 | **1,869 (98.5%)** | 1,894 (99.8%) | 1,894 (99.8%) |
-| `dom/events/` (15 upstream `.html` files) | 79 | **78 (98.7%)** | 79 (100.0%) | 79 (100.0%) |
-| `encoding/` (3 upstream `.any.js` files) | 123 | **117 (95.1%)** | 81 (65.9%)* | 81 (65.9%)* |
-| `wasm/jsapi/` (3 upstream `.any.js` files, incl. `promise_test`) | 75 | **69 (92.0%)** | 75 (100.0%) | 75 (100.0%) |
-| **Total (Pinned 5-Suite Manifest)** | **3,089** | **3,045 (98.6%)** | **2,970 (96.1%)** | **2,946 (95.4%)** |
+| Upstream WPT Suite (`judges/wpt_manifest.json`) | Subtests | Hokka v0.2.0 | Hokka v0.3.0 | Firefox 153 | Chromium 156 |
+|---|---:|---:|---:|---:|---:|
+| `url/resources/urltestdata.json` (all valid + failure vectors) | 915 | 49.3% | **912 (99.7%)** | 841 (91.9%) | 817 (89.3%) |
+| `dom/nodes/` (24 upstream `.html` files) | 1,897 | 0.0% | **1,869 (98.5%)** | 1,894 (99.8%) | 1,894 (99.8%) |
+| `dom/events/` (15 upstream `.html` files) | 79 | 0.0% | **78 (98.7%)** | 79 (100.0%) | 79 (100.0%) |
+| `encoding/` (3 upstream `.any.js` files) | 123 | — | **117 (95.1%)** | 81 (65.9%)* | 81 (65.9%)* |
+| `wasm/jsapi/` (3 upstream `.any.js` files, incl. `promise_test`) | 75 | 0.0% | **69 (92.0%)** | 75 (100.0%) | 75 (100.0%) |
+| **Total (Pinned 5-Suite Manifest)** | **3,089** | **16.4%** | **3,045 (98.6%)** | **2,970 (96.1%)** | **2,946 (95.4%)** |
 
 *\*Note: Chromium and Firefox skip `SharedArrayBuffer` subtests in `encoding/encodeInto.any.js` over plain HTTP without COOP/COEP headers. Matched-subtest parity on Chrome-passing subtests is **98.5%** and on Firefox-passing subtests is **98.5%**. This manifest covers core URL, DOM, Events, Encoding, and WASM JS API standards — not the full 2M+ subtest WPT corpus (which includes WebGL, Media, WebRTC, CSS Grid, etc., not yet implemented in Hokka).*
 

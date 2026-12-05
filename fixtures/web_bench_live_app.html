@@ -17,7 +17,7 @@
   const out = document.getElementById('dom-out');
   let clicks = 0;
   out.addEventListener('click', () => { clicks += 1; });
-  for (let i = 0; i < 25; i++) out.dispatchEvent({ type: 'click' });
+  for (let i = 0; i < 25; i++) out.dispatchEvent(new Event('click'));
   out.textContent = 'Dispatched ' + clicks + ' events';
   out.style.color = '#15803d';
 

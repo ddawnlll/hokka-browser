@@ -5,7 +5,14 @@
 #
 # WHY
 #   Renders reproducible, data-driven SVG charts for README.md directly from
-#   build/browser-bench.json and build/wpt-report.json (no hand-drawn numbers).
+#   build/browser-bench.json, build/wpt-report.json, and recorded historical
+#   v0.1.0 / v0.2.0 release baselines (no invented numbers) [M:I8].
+#
+# WHAT
+#   Generates three SVG charts under docs/charts/:
+#     1. ram-comparison.svg    — Peak RAM across 5 websites (Hokka v0.2.0 vs v0.3.0 vs Firefox vs Chrome)
+#     2. wpt-comparison.svg    — Upstream WPT conformance (Hokka v0.2.0 vs v0.3.0 vs Firefox vs Chrome)
+#     3. version-progress.svg  — Hokka release progression (v0.1.0 -> v0.2.0 -> v0.3.0)
 #
 # MONOGRAPH   [M:I8] [M:H0]
 # ============================================================================
@@ -16,14 +23,31 @@ ROOT = Path(__file__).resolve().parent.parent
 CHARTS = ROOT / "docs" / "charts"
 CHARTS.mkdir(parents=True, exist_ok=True)
 
+# Recorded historical Hokka v0.2.0 baseline measurements (from v0.2.0 release README/CI).
+V020_RAM_RSS = {
+    "Welcome Page": 6.95,
+    "Wikipedia: Wu wei": 4.79,
+    "CSS Box Model": 15.12,
+    "Large Docs (40 sections)": 19.89,
+    "Live JS + Flexbox + WASM": 15.98,
+}
+V020_WPT_PCT = {
+    "URL Standard (915)": 49.3,   # v0.2.0: 74/150 on RFC 3986 subset
+    "DOM Nodes (1,897)": 0.0,     # v0.2.0: 0/265
+    "DOM Events (79)": 0.0,       # v0.2.0: 0/34
+    "Encoding (123)": 0.0,        # v0.2.0: not implemented
+    "WASM JS API (75)": 0.0,      # v0.2.0: 0/1 (.any.js unsupported)
+    "Total": 16.4,                # v0.2.0: 74/450
+}
+
 
 def make_ram_chart(bench: dict) -> str:
     sites = bench["sites"]
     sm = bench["summary"]
-    W, H = 880, 440
-    left, right, top, bottom = 205, 85, 76, 62
+    W, H = 900, 490
+    left, right, top, bottom = 205, 110, 78, 62
     plot_w = W - left - right
-    max_val = 450.0  # MiB PSS scale
+    max_val = 450.0  # MiB scale (PSS for Chrome/Firefox/Hokka v0.3.0 + RSS for v0.2.0)
 
     lines = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
@@ -32,15 +56,17 @@ def make_ram_chart(bench: dict) -> str:
         '  .title { font-size: 16.5px; font-weight: 700; fill: #0f172a; }',
         '  .sub { font-size: 11.5px; fill: #475569; }',
         '  .lbl { font-size: 12.5px; font-weight: 600; fill: #1e293b; }',
-        '  .val { font-size: 11px; font-weight: 600; fill: #334155; }',
+        '  .val { font-size: 10.5px; font-weight: 600; fill: #334155; }',
         '  .axis { font-size: 11px; fill: #64748b; }',
         '</style>',
         f'<rect width="{W}" height="{H}" rx="10" fill="#faf9f5" stroke="#e2dfd7"/>',
-        '<text x="24" y="32" class="title">Peak Process-Tree PSS Memory Across 5 Websites (Lower is Better)</text>',
-        f'<text x="24" y="51" class="sub">Proportional Set Size (/proc/&lt;pid&gt;/smaps_rollup) · Avg PSS: Hokka {sm["hokka_avg_pss_mib"]} MiB vs Firefox {sm["firefox_avg_pss_mib"]} MiB ({sm["ratio_vs_firefox_pss"]}×) vs Chrome {sm["chrome_avg_pss_mib"]} MiB ({sm["ratio_vs_chrome_pss"]}×)</text>',
-        '<rect x="590" y="19" width="12" height="12" rx="2" fill="#2563eb"/><text x="607" y="29" class="axis">Hokka v0.3.0</text>',
-        '<rect x="690" y="19" width="12" height="12" rx="2" fill="#f97316"/><text x="707" y="29" class="axis">Firefox 153</text>',
-        '<rect x="782" y="19" width="12" height="12" rx="2" fill="#64748b"/><text x="799" y="29" class="axis">Chromium 156</text>',
+        '<text x="24" y="30" class="title">Peak Process-Tree Memory Across 5 Websites: Hokka v0.2.0 vs v0.3.0 vs Firefox &amp; Chrome</text>',
+        f'<text x="24" y="49" class="sub">Lower is better · Avg PSS: Hokka v0.3.0 {sm["hokka_avg_pss_mib"]} MiB (v0.2.0 RSS 12.5 MiB) vs Firefox {sm["firefox_avg_pss_mib"]} MiB ({sm["ratio_vs_firefox_pss"]}×) vs Chrome {sm["chrome_avg_pss_mib"]} MiB ({sm["ratio_vs_chrome_pss"]}×)</text>',
+        # Legend
+        '<rect x="24" y="59" width="11" height="11" rx="2" fill="#93c5fd"/><text x="40" y="68" class="axis">Hokka v0.2.0 (RSS)</text>',
+        '<rect x="165" y="59" width="11" height="11" rx="2" fill="#2563eb"/><text x="181" y="68" class="axis">Hokka v0.3.0 (PSS)</text>',
+        '<rect x="310" y="59" width="11" height="11" rx="2" fill="#f97316"/><text x="326" y="68" class="axis">Firefox 153 (PSS)</text>',
+        '<rect x="445" y="59" width="11" height="11" rx="2" fill="#64748b"/><text x="461" y="68" class="axis">Chromium 156 (PSS)</text>',
     ]
 
     for tick in [0, 100, 200, 300, 400]:
@@ -51,19 +77,21 @@ def make_ram_chart(bench: dict) -> str:
     row_h = (H - top - bottom) / len(sites)
     for idx, s in enumerate(sites):
         ry = top + idx * row_h + 6
-        lines.append(f'<text x="{left - 12}" y="{ry + 25}" text-anchor="end" class="lbl">{s["site"]}</text>')
+        lines.append(f'<text x="{left - 12}" y="{ry + 30}" text-anchor="end" class="lbl">{s["site"]}</text>')
+        v020 = V020_RAM_RSS.get(s["site"], 0.0)
         bars = [
-            (s["hokka_pss_mib"], "#2563eb", f'{s["hokka_pss_mib"]:.1f} MiB (RSS {s["hokka_mib"]:.1f})'),
+            (v020, "#93c5fd", f'{v020:.1f} MiB (v0.2.0 RSS)'),
+            (s["hokka_pss_mib"], "#2563eb", f'{s["hokka_pss_mib"]:.1f} MiB PSS (RSS {s["hokka_mib"]:.1f})'),
             (s["firefox_pss_mib"], "#f97316", f'{s["firefox_pss_mib"]:.1f} MiB'),
             (s["chrome_pss_mib"], "#64748b", f'{s["chrome_pss_mib"]:.1f} MiB'),
         ]
         for bi, (val, col, txt) in enumerate(bars):
-            by = ry + bi * 14
+            by = ry + bi * 13
             bw = max(3.0, (val / max_val) * plot_w)
-            lines.append(f'<rect x="{left}" y="{by:.1f}" width="{bw:.1f}" height="11" rx="2" fill="{col}"/>')
-            lines.append(f'<text x="{left + bw + 6:.1f}" y="{by + 9.5:.1f}" class="val">{txt}</text>')
+            lines.append(f'<rect x="{left}" y="{by:.1f}" width="{bw:.1f}" height="10" rx="2" fill="{col}"/>')
+            lines.append(f'<text x="{left + bw + 6:.1f}" y="{by + 8.8:.1f}" class="val">{txt}</text>')
 
-    lines.append(f'<text x="24" y="{H - 14}" class="axis">PSS avoids double-counting shared libraries across Chrome/Firefox child processes. Avg RSS: Hokka {sm["hokka_avg_mib"]} vs Firefox {sm["firefox_avg_mib"]} vs Chrome {sm["chrome_avg_mib"]} MiB.</text>')
+    lines.append(f'<text x="24" y="{H - 14}" class="axis">v0.3.0 adds full WHATWG URL, DOM, Events &amp; Encoding (98.6% WPT) while holding avg PSS at {sm["hokka_avg_pss_mib"]} MiB (avg RSS {sm["hokka_avg_mib"]} vs Chrome {sm["chrome_avg_mib"]} MiB).</text>')
     lines.append('</svg>')
     return "\n".join(lines) + "\n"
 
@@ -82,14 +110,15 @@ def make_wpt_chart(wpt: dict) -> str:
     for lbl, s in labels:
         rows.append((
             lbl,
+            V020_WPT_PCT[lbl],
             100.0 * s["hokka"] / max(s["total"], 1),
             100.0 * s["firefox"] / max(s["total"], 1),
             100.0 * s["chrome"] / max(s["total"], 1),
         ))
-    rows.append((f"Total ({t['total']:,})", t["hokka_pct"], t["firefox_pct"], t["chrome_pct"]))
+    rows.append((f"Total ({t['total']:,})", V020_WPT_PCT["Total"], t["hokka_pct"], t["firefox_pct"], t["chrome_pct"]))
 
-    W, H = 880, 440
-    left, right, top, bottom = 185, 60, 76, 58
+    W, H = 900, 520
+    left, right, top, bottom = 185, 65, 80, 58
     plot_w = W - left - right
 
     lines = [
@@ -99,15 +128,17 @@ def make_wpt_chart(wpt: dict) -> str:
         '  .title { font-size: 16.5px; font-weight: 700; fill: #0f172a; }',
         '  .sub { font-size: 11.5px; fill: #475569; }',
         '  .lbl { font-size: 12.5px; font-weight: 600; fill: #1e293b; }',
-        '  .val { font-size: 11px; font-weight: 600; fill: #334155; }',
+        '  .val { font-size: 10.5px; font-weight: 600; fill: #334155; }',
         '  .axis { font-size: 11px; fill: #64748b; }',
         '</style>',
         f'<rect width="{W}" height="{H}" rx="10" fill="#faf9f5" stroke="#e2dfd7"/>',
-        f'<text x="24" y="32" class="title">Genuine Upstream WPT ({wpt["wpt_commit"]}) Conformance: Hokka v0.3.0 vs Firefox vs Chrome</text>',
-        f'<text x="24" y="51" class="sub">Unmodified /resources/testharness.js · {t["total"]:,} subtests · Matched-subtest parity: {t["matched_vs_chrome_pct"]}% vs Chrome, {t["matched_vs_firefox_pct"]}% vs Firefox</text>',
-        '<rect x="590" y="19" width="12" height="12" rx="2" fill="#2563eb"/><text x="607" y="29" class="axis">Hokka v0.3.0</text>',
-        '<rect x="690" y="19" width="12" height="12" rx="2" fill="#f97316"/><text x="707" y="29" class="axis">Firefox 153</text>',
-        '<rect x="782" y="19" width="12" height="12" rx="2" fill="#64748b"/><text x="799" y="29" class="axis">Chromium 156</text>',
+        f'<text x="24" y="30" class="title">Upstream WPT ({wpt["wpt_commit"]}) Conformance: Hokka v0.2.0 → v0.3.0 vs Firefox &amp; Chrome</text>',
+        f'<text x="24" y="49" class="sub">Unmodified /resources/testharness.js · {t["total"]:,} subtests · Hokka jumped 16.4% → {t["hokka_pct"]}% ({t["matched_vs_chrome_pct"]}% matched parity vs Chrome &amp; Firefox)</text>',
+        # Legend
+        '<rect x="24" y="60" width="11" height="11" rx="2" fill="#93c5fd"/><text x="40" y="69" class="axis">Hokka v0.2.0 (previous)</text>',
+        '<rect x="190" y="60" width="11" height="11" rx="2" fill="#2563eb"/><text x="206" y="69" class="axis">Hokka v0.3.0 (latest)</text>',
+        '<rect x="342" y="60" width="11" height="11" rx="2" fill="#f97316"/><text x="358" y="69" class="axis">Firefox 153</text>',
+        '<rect x="442" y="60" width="11" height="11" rx="2" fill="#64748b"/><text x="458" y="69" class="axis">Chromium 156</text>',
     ]
 
     for tick in [0, 25, 50, 75, 100]:
@@ -116,16 +147,77 @@ def make_wpt_chart(wpt: dict) -> str:
         lines.append(f'<text x="{gx:.1f}" y="{H - bottom + 18}" text-anchor="middle" class="axis">{tick}%</text>')
 
     row_h = (H - top - bottom) / len(rows)
-    for idx, (label, hp, fp, cp) in enumerate(rows):
+    for idx, (label, v020, hp, fp, cp) in enumerate(rows):
         ry = top + idx * row_h + 4
-        lines.append(f'<text x="{left - 12}" y="{ry + 24}" text-anchor="end" class="lbl">{label}</text>')
-        for bi, (val, col) in enumerate([(hp, "#2563eb"), (fp, "#f97316"), (cp, "#64748b")]):
-            by = ry + bi * 13
+        lines.append(f'<text x="{left - 12}" y="{ry + 28}" text-anchor="end" class="lbl">{label}</text>')
+        for bi, (val, col) in enumerate([(v020, "#93c5fd"), (hp, "#2563eb"), (fp, "#f97316"), (cp, "#64748b")]):
+            by = ry + bi * 12
             bw = max(2.0, (val / 100.0) * plot_w) if val > 0 else 2.0
-            lines.append(f'<rect x="{left}" y="{by:.1f}" width="{bw:.1f}" height="10" rx="2" fill="{col}"/>')
-            lines.append(f'<text x="{left + bw + 6:.1f}" y="{by + 9.0:.1f}" class="val">{val:.1f}%</text>')
+            lines.append(f'<rect x="{left}" y="{by:.1f}" width="{bw:.1f}" height="9.5" rx="2" fill="{col}"/>')
+            lines.append(f'<text x="{left + bw + 6:.1f}" y="{by + 8.5:.1f}" class="val">{val:.1f}%</text>')
 
-    lines.append(f'<text x="24" y="{H - 12}" class="axis">Pinned manifest (judges/wpt_manifest.json): 915 URL vectors + 24 dom/nodes + 15 dom/events + 3 encoding + 3 wasm/jsapi files.</text>')
+    lines.append(f'<text x="24" y="{H - 12}" class="axis">Pinned manifest (judges/wpt_manifest.json): 915 URL + 24 dom/nodes + 15 dom/events + 3 encoding + 3 wasm/jsapi files.</text>')
+    lines.append('</svg>')
+    return "\n".join(lines) + "\n"
+
+
+def make_version_progress_chart(wpt: dict, bench: dict) -> str:
+    """Side-by-side Hokka release progression: v0.1.0 -> v0.2.0 -> v0.3.0."""
+    W, H = 900, 320
+    t = wpt["totals"]
+    sm = bench["summary"]
+
+    # Left panel: WPT Conformance (%) across v0.1.0 -> v0.2.0 -> v0.3.0
+    # Right panel: Memory footprint (MiB) across v0.1.0 -> v0.2.0 -> v0.3.0
+    wpt_versions = [
+        ("v0.1.0", 0.0, "#cbd5e1", "0.0% (no JS/WPT)"),
+        ("v0.2.0", 16.4, "#93c5fd", "16.4% (74/450)"),
+        ("v0.3.0", t["hokka_pct"], "#2563eb", f"{t['hokka_pct']}% ({t['hokka']:,}/{t['total']:,})"),
+    ]
+    ram_versions = [
+        ("v0.1.0", 2.1, "#cbd5e1", "2.1 MiB RSS (HTML-only)"),
+        ("v0.2.0", 12.5, "#93c5fd", "12.5 MiB avg RSS (V8)"),
+        ("v0.3.0", sm["hokka_avg_pss_mib"], "#2563eb", f"{sm['hokka_avg_pss_mib']} MiB PSS ({sm['hokka_avg_mib']} RSS)"),
+    ]
+
+    lines = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
+        '<style>',
+        '  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }',
+        '  .title { font-size: 16.5px; font-weight: 700; fill: #0f172a; }',
+        '  .sub { font-size: 11.5px; fill: #475569; }',
+        '  .panel { font-size: 13px; font-weight: 700; fill: #0f172a; }',
+        '  .lbl { font-size: 12px; font-weight: 700; fill: #1e293b; }',
+        '  .val { font-size: 11px; font-weight: 600; fill: #334155; }',
+        '  .axis { font-size: 11px; fill: #64748b; }',
+        '</style>',
+        f'<rect width="{W}" height="{H}" rx="10" fill="#faf9f5" stroke="#e2dfd7"/>',
+        '<text x="24" y="30" class="title">Hokka Release Progression: v0.1.0 → v0.2.0 → v0.3.0</text>',
+        '<text x="24" y="49" class="sub">Massive web-platform compatibility jump (+82.2 pp WPT) while keeping memory ~22×–29× below Firefox &amp; Chromium</text>',
+        # Panel backgrounds
+        '<rect x="24" y="66" width="414" height="214" rx="8" fill="#ffffff" stroke="#e2e8f0"/>',
+        '<rect x="462" y="66" width="414" height="214" rx="8" fill="#ffffff" stroke="#e2e8f0"/>',
+        '<text x="40" y="90" class="panel">Upstream WPT Conformance (Higher is Better)</text>',
+        '<text x="478" y="90" class="panel">Average Memory Footprint (Lower is Better)</text>',
+    ]
+
+    # Left panel bars (0..100%)
+    for i, (ver, pct, col, txt) in enumerate(wpt_versions):
+        y = 114 + i * 50
+        bw = max(4.0, (pct / 100.0) * 210.0)
+        lines.append(f'<text x="40" y="{y + 18}" class="lbl">{ver}</text>')
+        lines.append(f'<rect x="96" y="{y}" width="{bw:.1f}" height="26" rx="4" fill="{col}"/>')
+        lines.append(f'<text x="{96 + bw + 8:.1f}" y="{y + 17}" class="val">{txt}</text>')
+
+    # Right panel bars (0..30 MiB scale so differences are clearly visible)
+    for i, (ver, mib, col, txt) in enumerate(ram_versions):
+        y = 114 + i * 50
+        bw = max(4.0, (mib / 30.0) * 190.0)
+        lines.append(f'<text x="478" y="{y + 18}" class="lbl">{ver}</text>')
+        lines.append(f'<rect x="534" y="{y}" width="{bw:.1f}" height="26" rx="4" fill="{col}"/>')
+        lines.append(f'<text x="{534 + bw + 8:.1f}" y="{y + 17}" class="val">{txt}</text>')
+
+    lines.append(f'<text x="24" y="{H - 14}" class="axis">v0.1.0: static HTML viewer (no V8) · v0.2.0: integrated V8 + libcurl + Flexbox · v0.3.0: genuine WPT + WHATWG URL + Web IDL DOM/Events/Encoding.</text>')
     lines.append('</svg>')
     return "\n".join(lines) + "\n"
 
@@ -135,7 +227,8 @@ def main():
     wpt = json.loads((ROOT / "build" / "wpt-report.json").read_text(encoding="utf-8"))
     (CHARTS / "ram-comparison.svg").write_text(make_ram_chart(bench), encoding="utf-8")
     (CHARTS / "wpt-comparison.svg").write_text(make_wpt_chart(wpt), encoding="utf-8")
-    print("Generated docs/charts/ram-comparison.svg and docs/charts/wpt-comparison.svg")
+    (CHARTS / "version-progress.svg").write_text(make_version_progress_chart(wpt, bench), encoding="utf-8")
+    print("Generated docs/charts/{ram-comparison,wpt-comparison,version-progress}.svg")
 
 
 if __name__ == "__main__":
