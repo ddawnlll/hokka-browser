@@ -5,46 +5,81 @@
 // WHY
 //   Monograph Y5 forbids a duplicate display list: layout computes box and
 //   text geometry and writes records straight into the persistent SoA Scene IR
-//   (eng.scene) [M:Y5] [M:I9].
+//   (eng.scene) using real HarfBuzz/CoreText glyph measurements [M:Y5] [M:I9].
 //
 // WHAT
-//   - Block formatting context with margins, padding, borders, width/max-width
-//   - Inline text layout with word wrapping, line height, <br>, and <pre>
-//   - Direct emission of SCENE_RECT and SCENE_TEXT records with dom_slot/dom_gen
-//   - Computes total document height (eng.content_height) for scrolling
+//   - Leaf `extern fn hokka_measure_text_px` (HarfBuzz+FreeType / CoreText)
+//   - CSS content-box and border-box width calculations
+//   - True inline formatting context: mixed spans/strong/em/a/code flow on
+//     one horizontal line and wrap word-by-word at container bounds
+//   - Overflow clipping propagation into SceneItem clip_x/y/w/h
+//   - Scene IR -> DOM slot link hit-testing (hit_test_href)
 //
 // WHERE
 //   core/hokka.goose ──calls──▶ layout_document(viewport_w) (this file)
-//                                │ reads  eng.nodes, eng.styles, eng.text_buf
-//                                │ writes eng.scene, eng.content_height
+//                                ├──extern fn (leaf)──▶ core/shaper.c
+//                                ├──reads  eng.nodes, eng.styles, eng.text_buf
+//                                └──writes eng.scene, eng.content_height
 //
 // INVARIANTS
 //   - Layout writes directly to eng.scene; no intermediate display list exists.
+//   - `hokka_measure_text_px` is a pure leaf C function and never re-enters Goose [M:Y8].
 //   - display: none subtrees emit zero Scene IR records.
-//   - Every SceneItem carries the source node's (dom_slot, dom_gen).
 //
-// MONOGRAPH   [M:Y5] [M:I9] [M:K2] [M:0.5.2§10b] [M:M1c]
+// MONOGRAPH   [M:Y5] [M:Y8] [M:I9] [M:K2] [M:0.5.2§10b] [M:M1c]
 // ============================================================================
 
 import types;
 import dom;
 import html;
 
-// Estimates horizontal advance width in pixels for `n_bytes` ASCII/UTF-8 glyphs.
-// Uses a deterministic metric so headless Linux and macOS agree on line breaks.
-// shortcut: approximate proportional glyph width instead of HarfBuzz shaping; upgrade in M2.
-fn estimate_text_width(s: const u8[:], font_size: f32, is_mono: u8) -> f32 {
-    let char_w = if is_mono != 0 { font_size * 0.60 } else { font_size * 0.53 };
-    var count: f32 = 0.0;
-    for i in s.len {
-        // Count UTF-8 lead bytes (skip continuation bytes 0x80..0xBF).
-        if (s[i] & 192) != 128 { count += 1.0; }
-    }
-    count * char_w
+// Leaf C text shaper (HarfBuzz+FreeType on Linux, CoreText on macOS).
+// Guaranteed never to call back into Goose [M:Y8].
+extern fn hokka_measure_text_px(first: const u8&, len: i64, font_size: f32,
+                                font_weight: u32, is_mono: u8) -> f32;
+
+// Active clip rectangle inherited from overflow:hidden ancestors (w < 0 = unclipped).
+struct ClipRect {
+    x: f32 = 0.0,
+    y: f32 = 0.0,
+    w: f32 = -1.0,
+    h: f32 = -1.0,
+}
+
+// Horizontal inline cursor shared across sibling inline nodes inside one block.
+struct InlineCursor {
+    x:           f32  = 0.0,
+    y:           f32  = 0.0,
+    start_x:     f32  = 0.0,
+    max_x:       f32  = 0.0,
+    line_h:      f32  = 0.0,
+    has_content: bool = false,
+}
+
+// Measures UTF-8 slice `s` in pixels via the platform HarfBuzz/CoreText shaper [M:0.5.2§10b].
+fn measure_text(s: const u8[:], font_size: f32, font_weight: u16, is_mono: u8) -> f32 {
+    if s.len == 0 { return 0.0; }
+    hokka_measure_text_px(s[0], s.len, font_size, font_weight as u32, is_mono)
+}
+
+// Intersects two ClipRects; returns the tighter clip bounds.
+fn intersect_clip(a: ClipRect, b: ClipRect) -> ClipRect {
+    if a.w < 0.0 { return b; }
+    if b.w < 0.0 { return a; }
+    let x0 = if a.x > b.x { a.x } else { b.x };
+    let y0 = if a.y > b.y { a.y } else { b.y };
+    let ax1 = a.x + a.w; let bx1 = b.x + b.w;
+    let ay1 = a.y + a.h; let by1 = b.y + b.h;
+    let x1 = if ax1 < bx1 { ax1 } else { bx1 };
+    let y1 = if ay1 < by1 { ay1 } else { by1 };
+    let w = if x1 > x0 { x1 - x0 } else { 0.0 };
+    let h = if y1 > y0 { y1 - y0 } else { 0.0 };
+    ClipRect { x: x0, y: y0, w: w, h: h }
 }
 
 // Emits a SCENE_RECT record and returns its index in eng.scene.
-fn emit_rect(x: f32, y: f32, w: f32, h: f32, bg: u32, bcol: u32, bw: f32, rad: f32, dense: u32) -> i64 {
+fn emit_rect(x: f32, y: f32, w: f32, h: f32, bg: u32, bcol: u32, bw: f32, rad: f32,
+             dense: u32, clip: ClipRect) -> i64 {
     let idx = eng.scene.len;
     let sid = eng.nodes[dense].slot_id;
     let gen = if sid < eng.slots.len { eng.slots[sid].gen } else { 1 };
@@ -68,17 +103,23 @@ fn emit_rect(x: f32, y: f32, w: f32, h: f32, bg: u32, bcol: u32, bw: f32, rad: f
         text_len: 0,
         dom_slot: sid,
         dom_gen: gen,
+        clip_x: clip.x,
+        clip_y: clip.y,
+        clip_w: clip.w,
+        clip_h: clip.h,
+        img_id: 0,
     });
     idx
 }
 
 // Emits a SCENE_TEXT record for text slice at (text_off, text_len) in eng.text_buf.
-fn emit_text(x: f32, y: f32, w: f32, h: f32, st: Style, text_off: u32, text_len: u32, dense: u32) {
+fn emit_text(x: f32, y: f32, w: f32, h: f32, st: Style, text_off: u32, text_len: u32,
+             dense: u32, clip: ClipRect) {
     if text_len == 0 { return; }
     let sid = eng.nodes[dense].slot_id;
     let gen = if sid < eng.slots.len { eng.slots[sid].gen } else { 1 };
     if st.display == DISPLAY_INLINE && st.bg_color != 0 {
-        let _ = emit_rect(x - 2.0, y, w + 4.0, h, st.bg_color, 0, 0.0, 3.0, dense);
+        let _ = emit_rect(x - 2.0, y, w + 4.0, h, st.bg_color, 0, 0.0, 3.0, dense, clip);
     }
     eng.scene.push(SceneItem {
         kind: SCENE_TEXT,
@@ -100,37 +141,46 @@ fn emit_text(x: f32, y: f32, w: f32, h: f32, st: Style, text_off: u32, text_len:
         text_len: text_len,
         dom_slot: sid,
         dom_gen: gen,
+        clip_x: clip.x,
+        clip_y: clip.y,
+        clip_w: clip.w,
+        clip_h: clip.h,
+        img_id: 0,
     });
 }
 
-// Normalizes raw text into eng.text_buf (collapsing whitespace unless `preserve_ws`)
-// and returns (off, len).
-fn normalize_text_run(raw_off: u32, raw_len: u32, preserve_ws: bool) -> Attr {
+// Flushes an active inline line, advancing cur_y by the line's height.
+fn flush_inline(ic: InlineCursor&, cur_y: f32&) {
+    if ic.has_content {
+        ic.y += ic.line_h;
+        cur_y = ic.y;
+        ic.x = ic.start_x;
+        ic.line_h = 0.0;
+        ic.has_content = false;
+    }
+}
+
+// Normalizes raw text into eng.text_buf, collapsing whitespace runs to single spaces.
+fn normalize_inline_text(raw_off: u32, raw_len: u32, preserve_ws: bool) -> Attr {
     if raw_len == 0 { return Attr { .. }; }
     if preserve_ws {
         return Attr { name_off: 0, name_len: 0, val_off: raw_off, val_len: raw_len };
     }
     let out_off = eng.text_buf.len as u32;
     var prev_space = false;
-    var wrote_any = false;
     let start = raw_off as i64;
     let end = (raw_off + raw_len) as i64;
     for i in start..end {
         let c = eng.text_buf[i];
         if is_space(c) {
-            if wrote_any && !prev_space {
+            if !prev_space {
                 eng.text_buf.push(32);
                 prev_space = true;
             }
         } else {
             eng.text_buf.push(c);
             prev_space = false;
-            wrote_any = true;
         }
-    }
-    // Trim trailing single space if present.
-    if eng.text_buf.len > (out_off as i64) && eng.text_buf[eng.text_buf.len - 1] == 32 {
-        eng.text_buf.pop();
     }
     Attr {
         name_off: 0,
@@ -140,29 +190,32 @@ fn normalize_text_run(raw_off: u32, raw_len: u32, preserve_ws: bool) -> Attr {
     }
 }
 
-// Wraps and emits a text span starting at `(x, cur_y)` within `max_w`, updating `cur_y`.
-fn layout_text_span(text_off: u32, text_len: u32, st: Style, x: f32, max_w: f32, cur_y: f32&, preserve_ws: bool, dense: u32) {
+// Flows a text node into the active InlineCursor, wrapping word-by-word using real
+// HarfBuzz/CoreText glyph advances [M:0.5.2§10b].
+fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&,
+                      cur_y: f32&, preserve_ws: bool, dense: u32, clip: ClipRect) {
     if text_len == 0 { return; }
     let line_h = st.font_size * st.line_height;
-    let char_w = if st.is_monospace != 0 { st.font_size * 0.60 } else { st.font_size * 0.53 };
-    var max_chars = (max_w / char_w) as i64;
-    if max_chars < 8 { max_chars = 8; }
-
     let start = text_off as i64;
     let end = (text_off + text_len) as i64;
 
     if preserve_ws {
-        // Split on explicit newlines for <pre>.
         var line_s = start;
         var p = start;
         while p <= end {
             if p == end || eng.text_buf[p] == 10 {
                 let llen = (p - line_s) as u32;
                 if llen > 0 {
-                    let lw = estimate_text_width(eng.text_buf[line_s..p], st.font_size, st.is_monospace);
-                    emit_text(x, cur_y, lw, line_h, st, line_s as u32, llen, dense);
+                    let lw = measure_text(eng.text_buf[line_s..p], st.font_size, st.font_weight, st.is_monospace);
+                    emit_text(ic.x, ic.y, lw, line_h, st, line_s as u32, llen, dense, clip);
+                    ic.x += lw;
+                    if line_h > ic.line_h { ic.line_h = line_h; }
+                    ic.has_content = true;
                 }
-                cur_y += line_h;
+                if p < end {
+                    if !ic.has_content { ic.line_h = line_h; ic.has_content = true; }
+                    flush_inline(ic, cur_y);
+                }
                 line_s = p + 1;
             }
             p += 1;
@@ -170,148 +223,224 @@ fn layout_text_span(text_off: u32, text_len: u32, st: Style, x: f32, max_w: f32,
         return;
     }
 
-    // Word-wrap normalized text lines to fit within `max_w`.
+    // Word-by-word horizontal flow with greedy line packing into one SCENE_TEXT per run/line.
     var pos = start;
     while pos < end {
-        while pos < end && eng.text_buf[pos] == 32 { pos += 1; }
-        if pos >= end { break; }
-        var line_end = pos;
-        var last_space: i64 = -1;
-        var chars_on_line: i64 = 0;
+        // Skip leading space at start of an empty line.
+        if !ic.has_content {
+            while pos < end && eng.text_buf[pos] == 32 { pos += 1; }
+            if pos >= end { break; }
+        }
+
+        // Accumulate as many words as fit on the current line.
+        let run_start = pos;
+        var run_end = pos;
+        var run_w: f32 = 0.0;
+        let avail = ic.max_x - ic.x;
+
         var p = pos;
         while p < end {
-            if eng.text_buf[p] == 32 { last_space = p; }
-            if (eng.text_buf[p] & 192) != 128 { chars_on_line += 1; }
-            if chars_on_line > max_chars && last_space > pos {
-                line_end = last_space;
+            // Find end of next word (including any leading space before it).
+            var wend = p;
+            while wend < end && eng.text_buf[wend] == 32 { wend += 1; }
+            while wend < end && eng.text_buf[wend] != 32 { wend += 1; }
+            let cand_w = measure_text(eng.text_buf[run_start..wend], st.font_size, st.font_weight, st.is_monospace);
+            if cand_w <= avail || (!ic.has_content && run_end == run_start) {
+                run_end = wend;
+                run_w = cand_w;
+                p = wend;
+            } else {
                 break;
             }
-            p += 1;
-            line_end = p;
         }
-        if line_end <= pos { line_end = end; }
-        let llen = (line_end - pos) as u32;
-        let lw = estimate_text_width(eng.text_buf[pos..line_end], st.font_size, st.is_monospace);
-        var draw_x = x;
-        if st.text_align == 1 && lw < max_w { draw_x = x + (max_w - lw) * 0.5; }
-        else if st.text_align == 2 && lw < max_w { draw_x = x + (max_w - lw); }
-        emit_text(draw_x, cur_y, lw, line_h, st, pos as u32, llen, dense);
-        cur_y += line_h;
-        pos = line_end;
+
+        if run_end == run_start {
+            // Current word didn't fit on the remaining line: wrap to a new line and retry.
+            flush_inline(ic, cur_y);
+            continue;
+        }
+
+        // Trim trailing space only if we are about to wrap to a new line.
+        var emit_end = run_end;
+        if run_end < end {
+            while emit_end > run_start && eng.text_buf[emit_end - 1] == 32 { emit_end -= 1; }
+        }
+        if emit_end > run_start {
+            let final_w = if emit_end == run_end {
+                run_w
+            } else {
+                measure_text(eng.text_buf[run_start..emit_end], st.font_size, st.font_weight, st.is_monospace)
+            };
+            emit_text(ic.x, ic.y, final_w, line_h, st, run_start as u32, (emit_end - run_start) as u32, dense, clip);
+            ic.x += final_w;
+            if line_h > ic.line_h { ic.line_h = line_h; }
+            ic.has_content = true;
+        }
+
+        pos = run_end;
+        if pos < end {
+            flush_inline(ic, cur_y);
+        }
     }
 }
 
-// Returns true if node `dense` is a block-level element.
-fn is_block_node(dense: u32) -> bool {
-    if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
-    eng.styles[eng.nodes[dense].style_idx].display == DISPLAY_BLOCK
-}
-
-// Lays out a subtree rooted at `dense` inside containing box `(x, avail_w)` at `cur_y`.
-recursive fn layout_node(dense: u32, x: f32, avail_w: f32, cur_y: f32&, in_pre: bool, li_index: u32) {
+// Lays out an inline element subtree into the active InlineCursor.
+recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
+                                   in_pre: bool, clip: ClipRect) {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
-    let kind = eng.nodes[dense].kind;
     if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
-
+    let kind = eng.nodes[dense].kind;
     let st = eng.styles[eng.nodes[dense].style_idx];
     if kind == NODE_ELEMENT && st.display == DISPLAY_NONE { return; }
 
-    // Text leaf node.
     if kind == NODE_TEXT {
-        let norm = normalize_text_run(eng.nodes[dense].text_off, eng.nodes[dense].text_len, in_pre);
+        let norm = normalize_inline_text(eng.nodes[dense].text_off, eng.nodes[dense].text_len, in_pre);
         if norm.val_len > 0 {
-            layout_text_span(norm.val_off, norm.val_len, st, x, avail_w, cur_y, in_pre, dense);
+            layout_inline_text(norm.val_off, norm.val_len, st, ic, cur_y, in_pre, dense, clip);
         }
         return;
     }
 
-    // Document root: lay out all children at full viewport width.
+    if eng.nodes[dense].tag == TAG_BR {
+        if !ic.has_content {
+            ic.line_h = st.font_size * st.line_height;
+            ic.has_content = true;
+        }
+        flush_inline(ic, cur_y);
+        return;
+    }
+
+    var ch = eng.nodes[dense].first_child;
+    while ch != NONE_U32 {
+        layout_inline_subtree(ch, ic, cur_y, in_pre, clip);
+        ch = eng.nodes[ch].next_sibling;
+    }
+}
+
+// Returns true if node `dense` is a block-level element.
+fn is_block_elem(dense: u32) -> bool {
+    if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
+    eng.styles[eng.nodes[dense].style_idx].display == DISPLAY_BLOCK
+}
+
+// Lays out a block subtree rooted at `dense` inside `(x, avail_w)` at `cur_y`.
+recursive fn layout_block(dense: u32, x: f32, avail_w: f32, cur_y: f32&,
+                          in_pre: bool, li_index: u32, clip: ClipRect) {
+    guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
+    if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
+    let kind = eng.nodes[dense].kind;
+    let st = eng.styles[eng.nodes[dense].style_idx];
+    if kind == NODE_ELEMENT && st.display == DISPLAY_NONE { return; }
+
     if kind == NODE_DOCUMENT {
         var ch = eng.nodes[dense].first_child;
         while ch != NONE_U32 {
-            layout_node(ch, x, avail_w, cur_y, false, 0);
+            layout_block(ch, x, avail_w, cur_y, false, 0, clip);
             ch = eng.nodes[ch].next_sibling;
         }
         return;
     }
 
     let tag = eng.nodes[dense].tag;
-    if tag == TAG_BR {
-        cur_y += st.font_size * st.line_height;
-        return;
-    }
-
     if tag == TAG_HR {
         cur_y += st.margin_top;
-        let _ = emit_rect(x, cur_y, avail_w, 1.0, st.bg_color, 0, 0.0, 0.0, dense);
+        let _ = emit_rect(x, cur_y, avail_w, 1.0, st.bg_color, 0, 0.0, 0.0, dense, clip);
         cur_y += 1.0 + st.margin_bottom;
         return;
     }
 
-    // Inline elements flow their children directly into the current line cursor.
-    if st.display == DISPLAY_INLINE {
-        var ch = eng.nodes[dense].first_child;
-        while ch != NONE_U32 {
-            layout_node(ch, x, avail_w, cur_y, in_pre, 0);
-            ch = eng.nodes[ch].next_sibling;
-        }
-        return;
-    }
-
-    // Block element layout.
+    // Block geometry: respect CSS content-box (default) vs border-box [M:H0].
     cur_y += st.margin_top;
     let box_x = x + st.margin_left;
+    let horiz_chrome = 2.0 * st.border_width + st.pad_left + st.pad_right;
     var box_w = avail_w - st.margin_left - st.margin_right;
-    if st.width >= 0.0 && st.width < box_w { box_w = st.width; }
-    if st.max_width >= 0.0 && st.max_width < box_w { box_w = st.max_width; }
+    if st.width >= 0.0 {
+        box_w = if st.box_sizing == 1 { st.width } else { st.width + horiz_chrome };
+    }
+    if st.max_width >= 0.0 {
+        let mw = if st.box_sizing == 1 { st.max_width } else { st.max_width + horiz_chrome };
+        if mw < box_w { box_w = mw; }
+    }
     if box_w < 32.0 { box_w = 32.0; }
 
     let box_top = cur_y;
     var bg_idx: i64 = -1;
     if st.bg_color != 0 || st.border_width > 0.0 {
-        bg_idx = emit_rect(box_x, box_top, box_w, 0.0, st.bg_color, st.border_color, st.border_width, st.border_radius, dense);
+        bg_idx = emit_rect(box_x, box_top, box_w, 0.0, st.bg_color, st.border_color,
+                           st.border_width, st.border_radius, dense, clip);
     }
 
     cur_y += st.border_width + st.pad_top;
     let inner_x = box_x + st.border_width + st.pad_left;
-    var inner_w = box_w - 2.0 * st.border_width - st.pad_left - st.pad_right;
+    var inner_w = box_w - horiz_chrome;
     if inner_w < 16.0 { inner_w = 16.0; }
+
+    // Clip children if overflow: hidden is set on this block.
+    let child_clip = if st.overflow_hide != 0 {
+        intersect_clip(clip, ClipRect { x: box_x, y: box_top, w: box_w, h: 1000000.0 })
+    } else {
+        clip
+    };
 
     // Draw list marker for <li> elements.
     if tag == TAG_LI {
         let marker_off = eng.text_buf.len as u32;
-        if li_index > 0 {
-            format(eng.text_buf, li_index, ".");
-        } else {
-            eng.text_buf.append("•");
-        }
+        if li_index > 0 { format(eng.text_buf, li_index, "."); }
+        else { eng.text_buf.append("•"); }
         let marker_len = (eng.text_buf.len as u32) - marker_off;
-        emit_text(inner_x - 16.0, cur_y, 14.0, st.font_size * st.line_height, st, marker_off, marker_len, dense);
+        emit_text(inner_x - 16.0, cur_y, 14.0, st.font_size * st.line_height, st,
+                  marker_off, marker_len, dense, child_clip);
     }
 
     let child_pre = in_pre || tag == TAG_PRE;
+    var ic = InlineCursor {
+        x: inner_x,
+        y: cur_y,
+        start_x: inner_x,
+        max_x: inner_x + inner_w,
+        line_h: 0.0,
+        has_content: false,
+    };
+
     var child_li: u32 = 0;
     var ch = eng.nodes[dense].first_child;
     while ch != NONE_U32 {
-        var next_li: u32 = 0;
-        if tag == TAG_OL && eng.nodes[ch].tag == TAG_LI {
-            child_li += 1;
-            next_li = child_li;
+        if is_block_elem(ch) {
+            flush_inline(ic, cur_y);
+            var next_li: u32 = 0;
+            if tag == TAG_OL && eng.nodes[ch].tag == TAG_LI {
+                child_li += 1;
+                next_li = child_li;
+            }
+            layout_block(ch, inner_x, inner_w, cur_y, child_pre, next_li, child_clip);
+            ic.y = cur_y;
+            ic.x = inner_x;
+        } else {
+            ic.y = cur_y;
+            layout_inline_subtree(ch, ic, cur_y, child_pre, child_clip);
         }
-        layout_node(ch, inner_x, inner_w, cur_y, child_pre, next_li);
         ch = eng.nodes[ch].next_sibling;
     }
+    flush_inline(ic, cur_y);
 
     cur_y += st.pad_bottom + st.border_width;
     let box_h = cur_y - box_top;
     if bg_idx >= 0 {
         eng.scene[bg_idx].h = box_h;
     }
+    // Patch actual clip height on children emitted inside an overflow:hidden block.
+    if st.overflow_hide != 0 && bg_idx >= 0 {
+        let final_clip = intersect_clip(clip, ClipRect { x: box_x, y: box_top, w: box_w, h: box_h });
+        for k in (bg_idx + 1)..eng.scene.len {
+            if eng.scene[k].clip_w >= 0.0 && eng.scene[k].clip_h > box_h {
+                eng.scene[k].clip_h = final_clip.h;
+            }
+        }
+    }
     cur_y += st.margin_bottom;
 }
 
 // Computes full document layout for `viewport_w` and writes directly into eng.scene [M:Y5].
-// Returns the number of Scene IR items emitted.
 fn layout_document(viewport_w: f32) -> u32 {
     eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 };
     eng.scene.clear();
@@ -321,10 +450,36 @@ fn layout_document(viewport_w: f32) -> u32 {
         return 0;
     }
 
-    // Paint page canvas background first if <body> has a background color.
     var cur_y: f32 = 0.0;
-    layout_node(eng.doc_root, 0.0, eng.viewport_w, cur_y, false, 0);
+    layout_block(eng.doc_root, 0.0, eng.viewport_w, cur_y, false, 0, ClipRect { .. });
     eng.content_height = cur_y;
     eng.scene_dirty = false;
     eng.scene.len as u32
+}
+
+// Hit-tests `(x, y)` against Scene IR in reverse paint order, returning the enclosing
+// `<a href="...">` value slice if the hit node is inside a link [M:0.5.2§10d] [M:M2].
+fn hit_test_href(x: f32, y: f32) -> const u8[:] {
+    var i = eng.scene.len - 1;
+    while i >= 0 {
+        let it .= eng.scene[i];
+        if x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h {
+            if it.dom_slot < eng.slots.len && eng.slots[it.dom_slot].alive {
+                var cur = eng.slots[it.dom_slot].dense;
+                var hops: i32 = 0;
+                while cur != NONE_U32 && cur < eng.nodes.len && hops < 128 {
+                    if eng.nodes[cur].kind == NODE_ELEMENT && eng.nodes[cur].tag == TAG_A {
+                        let ha = find_attr(cur, "href");
+                        if ha.val_len > 0 {
+                            return eng.text_buf[(ha.val_off as i64)..((ha.val_off + ha.val_len) as i64)];
+                        }
+                    }
+                    cur = eng.nodes[cur].parent;
+                    hops += 1;
+                }
+            }
+        }
+        i -= 1;
+    }
+    ""
 }

@@ -1,0 +1,65 @@
+[
+  {
+    "id": "CSS-001",
+    "desc": "ID selector beats class selector beats tag selector",
+    "html": "<html><head><style>p{color:#111111}.c{color:#222222}#i{color:#aa0000}</style></head><body><p id='i' class='c'>Target</p></body></html>",
+    "text": "Target",
+    "expect_color": 4289331200
+  },
+  {
+    "id": "CSS-002",
+    "desc": "Later rule wins on equal specificity",
+    "html": "<html><head><style>.a{color:#110000}.b{color:#00aa00}</style></head><body><p class='a b'>Order</p></body></html>",
+    "text": "Order",
+    "expect_color": 4278233600
+  },
+  {
+    "id": "CSS-003",
+    "desc": "Inline style overrides ID selector",
+    "html": "<html><head><style>#x{color:#aa0000}</style></head><body><p id='x' style='color:#0000ff'>Inline</p></body></html>",
+    "text": "Inline",
+    "expect_color": 4278190335
+  },
+  {
+    "id": "CSS-004",
+    "desc": "Comma-separated selector list",
+    "html": "<html><head><style>h1, .note { color: #008800; }</style></head><body><p class='note'>Comma</p></body></html>",
+    "text": "Comma",
+    "expect_color": 4278224896
+  },
+  {
+    "id": "CSS-005",
+    "desc": "Descendant combinator matching",
+    "html": "<html><head><style>section .inner { color: #5500aa; }</style></head><body><section><div><p class='inner'>Deep</p></div></section></body></html>",
+    "text": "Deep",
+    "expect_color": 4283760810
+  },
+  {
+    "id": "CSS-006",
+    "desc": "Color inheritance from parent to child",
+    "html": "<html><head><style>div { color: #123456; }</style></head><body><div><p>Inherited</p></div></body></html>",
+    "text": "Inherited",
+    "expect_color": 4279383126
+  },
+  {
+    "id": "CSS-007",
+    "desc": "3-digit hex and rgb() color parsing",
+    "html": "<html><head><style>.h{color:#0f0}.r{color:rgb(10,20,30)}</style></head><body><p class='h'>Hex3</p><p class='r'>Rgb</p></body></html>",
+    "text": "Rgb",
+    "expect_color": 4278850590
+  },
+  {
+    "id": "CSS-008",
+    "desc": "display:none removes subtree from Scene IR",
+    "html": "<html><head><style>.off{display:none}</style></head><body><div class='off'><p>Invisible</p></div><p>Shown</p></body></html>",
+    "forbid_text": "Invisible",
+    "text": "Shown"
+  },
+  {
+    "id": "CSS-009",
+    "desc": "Malformed CSS rule recovery does not break subsequent valid rules",
+    "html": "<html><head><style>broken { color: ???; unknown-prop: 123 } p { color: #cc00cc; }</style></head><body><p>Recovered</p></body></html>",
+    "text": "Recovered",
+    "expect_color": 4291559628
+  }
+]

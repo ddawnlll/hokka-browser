@@ -28,5 +28,22 @@ fn main() {
     );
     println!("cargo:rustc-link-search=native={}", build_dir.display());
     println!("cargo:rustc-link-lib=static=hokka_core");
+    #[cfg(target_os = "macos")]
+    {
+        println!("cargo:rustc-link-lib=framework=CoreText");
+        println!("cargo:rustc-link-lib=framework=CoreFoundation");
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if std::process::Command::new("pkg-config")
+            .args(["--exists", "harfbuzz", "freetype2"])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+        {
+            println!("cargo:rustc-link-lib=harfbuzz");
+            println!("cargo:rustc-link-lib=freetype");
+        }
+    }
     println!("cargo:rerun-if-changed={}", build_dir.join("libhokka_core.a").display());
 }

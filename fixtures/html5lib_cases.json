@@ -1,0 +1,78 @@
+[
+  {
+    "id": "HTML5-001",
+    "desc": "Basic document with title and paragraph",
+    "html": "<!doctype html><html lang='en'><head><title>Hello</title></head><body><p>World</p></body></html>",
+    "expect_title": "Hello",
+    "expect_lang": "en",
+    "expect_paras": ["World"]
+  },
+  {
+    "id": "HTML5-002",
+    "desc": "Named and numeric HTML character entities",
+    "html": "<html><head><title>A &amp; B &lt;C&gt;</title></head><body><p>&quot;Hi&quot; &#39;ok&#39; &#65; &#x42; &mdash; end</p></body></html>",
+    "expect_title": "A & B <C>",
+    "expect_paras": ["\"Hi\" 'ok' A B — end"]
+  },
+  {
+    "id": "HTML5-003",
+    "desc": "Void elements never swallow following siblings",
+    "html": "<html><body><p>One<br>Two</p><hr><img src='a.png' alt='x'><p>After void</p></body></html>",
+    "expect_paras": ["OneTwo", "After void"]
+  },
+  {
+    "id": "HTML5-004",
+    "desc": "Implicit closing of <p> before block elements",
+    "html": "<html><body><p>First<p>Second<div><p>Third</div></body></html>",
+    "expect_paras": ["First", "Second", "Third"]
+  },
+  {
+    "id": "HTML5-005",
+    "desc": "Implicit closing of <li> before next <li>",
+    "html": "<html><body><ul><li>Alpha<li>Beta<li>Gamma</ul></body></html>",
+    "expect_listitems": ["Alpha", "Beta", "Gamma"]
+  },
+  {
+    "id": "HTML5-006",
+    "desc": "Comments are ignored and do not emit text",
+    "html": "<html><body><!-- hidden comment --><p>Visible<!-- mid -->Text</p></body></html>",
+    "expect_paras": ["VisibleText"]
+  },
+  {
+    "id": "HTML5-007",
+    "desc": "Rawtext <style> containing fake tags is not parsed as DOM elements",
+    "html": "<html><head><style>/* <p>not a p</p> */ p { color: #112233; }</style></head><body><p>Real</p></body></html>",
+    "expect_paras": ["Real"]
+  },
+  {
+    "id": "HTML5-008",
+    "desc": "Rawtext <script> containing fake tags is not parsed as DOM elements",
+    "html": "<html><body><script>var s = '<p>fake</p>';</script><p>After script</p></body></html>",
+    "expect_paras": ["After script"]
+  },
+  {
+    "id": "HTML5-009",
+    "desc": "Unquoted, single-quoted, double-quoted, and boolean attributes",
+    "html": "<html><body><a href=https://example.org/a>Link1</a><a href='https://example.org/b'>Link2</a><button disabled>Go</button></body></html>",
+    "expect_links": [["Link1", "https://example.org/a"], ["Link2", "https://example.org/b"]]
+  },
+  {
+    "id": "HTML5-010",
+    "desc": "Unicode UTF-8 text (Turkish, German, CJK) preserved intact",
+    "html": "<html><head><title>Hokka · 無為</title></head><body><h1>Çünkü bellek önemli — Größe 無為</h1></body></html>",
+    "expect_title": "Hokka · 無為",
+    "expect_headings": [[1, "Çünkü bellek önemli — Größe 無為"]]
+  },
+  {
+    "id": "HTML5-011",
+    "desc": "Nested headings h1-h6 and landmarks",
+    "html": "<html><body><header><h1>H1</h1></header><main><h2>H2</h2><h3>H3</h3><h4>H4</h4></main></body></html>",
+    "expect_headings": [[1, "H1"], [2, "H2"], [3, "H3"], [4, "H4"]]
+  },
+  {
+    "id": "HTML5-012",
+    "desc": "Hostile malformed / truncated HTML never crashes",
+    "html": "<!doctype><div a='unterminated><p>Safe <<<< <b>text</p><!-- eof",
+    "expect_no_crash": true
+  }
+]

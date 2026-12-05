@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Hokka Box Model &amp; Inline Geometry Fixture</title>
+  <style>
+    body {
+      margin: 20px;
+      padding: 0px;
+      background-color: #ffffff;
+      color: #111111;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    #box-a {
+      width: 400px;
+      padding: 16px;
+      border: 2px solid #2563eb;
+      background-color: #eff6ff;
+      margin-bottom: 16px;
+    }
+    #box-b {
+      width: 300px;
+      padding: 10px 20px;
+      border: 1px solid #16a34a;
+      background-color: #f0fdf4;
+      margin-bottom: 16px;
+    }
+    #clipped {
+      width: 240px;
+      padding: 8px;
+      border: 1px solid #dc2626;
+      background-color: #fef2f2;
+      overflow: hidden;
+    }
+    .accent {
+      color: #1d4ed8;
+      font-weight: 700;
+    }
+    .gone {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="box-a">
+    <p>Box A mixes <strong>bold</strong>, <em>italic</em>, and <span class="accent">accented inline spans</span> on one flowing paragraph line that wraps cleanly at the container edge.</p>
+  </div>
+  <div id="box-b">
+    <p>Box B has explicit 300px width, 10px vertical and 20px horizontal padding.</p>
+  </div>
+  <div id="clipped">
+    <p>Overflow hidden container with a long sentence to verify clipping bounds.</p>
+  </div>
+  <div class="gone"><p>Invisible block</p></div>
+</body>
+</html>

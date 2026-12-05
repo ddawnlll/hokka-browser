@@ -273,6 +273,10 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:]) {
         if !ascii_ieq(val, "auto") { st.width = parse_length_px(val, st.font_size); }
     } else if ascii_ieq(prop, "max-width") {
         if !ascii_ieq(val, "none") { st.max_width = parse_length_px(val, st.font_size); }
+    } else if ascii_ieq(prop, "box-sizing") {
+        st.box_sizing = if ascii_ieq(val, "border-box") { 1 } else { 0 };
+    } else if ascii_ieq(prop, "overflow") || ascii_ieq(prop, "overflow-x") || ascii_ieq(prop, "overflow-y") {
+        st.overflow_hide = if ascii_ieq(val, "hidden") || ascii_ieq(val, "clip") { 1 } else { 0 };
     }
 }
 
@@ -544,7 +548,8 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.margin_bottom == b.margin_bottom && a.margin_left == b.margin_left &&
     a.pad_top == b.pad_top && a.pad_right == b.pad_right &&
     a.pad_bottom == b.pad_bottom && a.pad_left == b.pad_left &&
-    a.width == b.width && a.max_width == b.max_width
+    a.width == b.width && a.max_width == b.max_width &&
+    a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide
 }
 
 // Interns `st` into eng.styles so elements with identical styles share one record [M:I6].

@@ -71,6 +71,11 @@ export fn hokka_content_height() -> f32 {
     eng.content_height
 }
 
+// Hit-tests `(x, y)` against Scene IR and returns the enclosing link href, or empty [M:M2].
+export fn hokka_hit_test_href(x: f32, y: f32) -> const u8[:] {
+    hit_test_href(x, y)
+}
+
 // --- Scene IR read API (consumed by macOS WebGPU renderer and headless CLI) ---
 
 // Returns the number of persistent Scene IR items [M:I9] [M:0.5.2§10b].

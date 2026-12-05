@@ -87,6 +87,7 @@ const DISPLAY_NONE:   u8 = 2;
 // Scene IR primitive kinds [M:0.5.2§10b].
 const SCENE_RECT:  u8 = 1;
 const SCENE_TEXT:  u8 = 2;
+const SCENE_IMAGE: u8 = 3;
 
 // Semantic IR role kinds [M:0.5.2§10d].
 const ROLE_DOCUMENT:   u8 = 0;
@@ -178,6 +179,8 @@ struct Style {
     pad_left:      f32 = 0.0,
     width:         f32 = -1.0, // < 0 means auto
     max_width:     f32 = -1.0, // < 0 means none
+    box_sizing:    u8  = 0,    // 0=content-box (CSS default), 1=border-box
+    overflow_hide: u8  = 0,    // 1=overflow:hidden
 }
 
 // Parsed CSS selector + declaration range into eng.css_buf.
@@ -211,6 +214,11 @@ struct SceneItem {
     text_len:     u32 = 0,
     dom_slot:     u32 = 0,
     dom_gen:      u32 = 0,
+    clip_x:       f32 = 0.0,
+    clip_y:       f32 = 0.0,
+    clip_w:       f32 = -1.0, // < 0 means unclipped
+    clip_h:       f32 = -1.0,
+    img_id:       u32 = 0,
 }
 
 // On-demand Semantic IR record [M:0.5.2§10d].
