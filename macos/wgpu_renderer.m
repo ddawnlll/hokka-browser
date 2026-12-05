@@ -40,6 +40,7 @@
 
 #include "webgpu/webgpu.h"
 #include "hokka_core.h"
+#include "shaper.h"
 #include "wgpu_renderer.h"
 
 #define SCENE_RECT 1
@@ -318,8 +319,15 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
     CGContextTranslateCTM(ctx, 0.0, vh);
     CGContextScaleCTM(ctx, 1.0, -1.0);
 
-    // Clear canvas to warm paper background.
-    CGContextSetRGBFillColor(ctx, 250.0 / 255.0, 249.0 / 255.0, 245.0 / 255.0, 1.0);
+    // Clear canvas to SPEC.md page surface (#F3F4F5 light / #1E2227 dark).
+    NSAppearanceName ap = [NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[
+        NSAppearanceNameAqua, NSAppearanceNameDarkAqua
+    ]];
+    if ([ap isEqualToString:NSAppearanceNameDarkAqua]) {
+        CGContextSetRGBFillColor(ctx, 30.0 / 255.0, 34.0 / 255.0, 39.0 / 255.0, 1.0);
+    } else {
+        CGContextSetRGBFillColor(ctx, 243.0 / 255.0, 244.0 / 255.0, 245.0 / 255.0, 1.0);
+    }
     CGContextFillRect(ctx, CGRectMake(0, 0, vw, vh));
 
     uint32_t count = hokka_scene_count();
@@ -373,18 +381,12 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
             if (!str) continue;
 
             CGFloat fsize = (CGFloat)(it.font_size_g > 4.0f ? it.font_size_g : 16.0f);
-            NSFont *font = nil;
-            if (it.is_monospace_g) {
-                font = [NSFont monospacedSystemFontOfSize:fsize
-                                                   weight:(it.font_weight_g >= 600 ? NSFontWeightBold : NSFontWeightRegular)];
-            } else if (it.font_weight_g >= 600) {
-                font = [NSFont boldSystemFontOfSize:fsize];
-            } else {
-                font = [NSFont systemFontOfSize:fsize];
-            }
-            if (it.is_italic_g && font) {
-                font = [[NSFontManager sharedFontManager] convertFont:font toHaveTrait:NSItalicFontMask];
-            }
+            int64_t fflen = 0;
+            const uint8_t *ff = hokka_scene_font_family(i, &fflen);
+            // Resolve through the same CoreText shaper used during layout so measurement and drawing never drift.
+            CTFontRef ctFont = hokka_resolve_ctfont(ff, fflen, (float)fsize,
+                                                    it.font_weight_g, it.is_italic_g, it.is_monospace_g);
+            if (!ctFont) continue;
 
             CGFloat a = ((it.color_g >> 24) & 0xFF) / 255.0;
             CGFloat red = ((it.color_g >> 16) & 0xFF) / 255.0;
@@ -393,19 +395,20 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
             NSColor *col = [NSColor colorWithSRGBRed:red green:grn blue:blu alpha:a];
 
             NSDictionary *attrs = @{
-                (id)kCTFontAttributeName: font,
+                (id)kCTFontAttributeName: (__bridge id)ctFont,
                 (id)kCTForegroundColorAttributeName: (id)col.CGColor,
             };
             NSAttributedString *astr = [[NSAttributedString alloc] initWithString:str attributes:attrs];
             CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)astr);
 
             CGContextSaveGState(ctx);
-            // CoreText draws upright in non-flipped coordinates.
+            // CoreText draws upright in non-flipped coordinates; CTLineDraw applies per-glyph fallback automatically.
             CGContextSetTextMatrix(ctx, CGAffineTransformMakeScale(1.0, -1.0));
             CGContextSetTextPosition(ctx, it.x_g, y + fsize * 0.92f);
             CTLineDraw(line, ctx);
             CGContextRestoreGState(ctx);
             CFRelease(line);
+            CFRelease(ctFont);
         }
     }
 

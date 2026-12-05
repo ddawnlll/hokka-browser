@@ -59,11 +59,16 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$APP_DIR/Conte
 cp "$WGPU_DIR/lib/libwgpu_native.dylib" "$APP_DIR/Contents/Frameworks/libwgpu_native.dylib"
 install_name_tool -id "@rpath/libwgpu_native.dylib" "$APP_DIR/Contents/Frameworks/libwgpu_native.dylib"
 
-clang -fobjc-arc -O2 -Wall -Wextra \
+SDK_PATH="$(xcrun --show-sdk-path)"
+xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     -I"$BUILD_DIR" \
+    -I"$ROOT_DIR/core" \
     -I"$ROOT_DIR/host" \
     -I"$WGPU_DIR/include" \
     "$ROOT_DIR/macos/wgpu_renderer.m" \
+    "$ROOT_DIR/macos/HokkaSidebar.m" \
+    "$ROOT_DIR/macos/HokkaCommandLine.m" \
+    "$ROOT_DIR/macos/HokkaMemoryPanel.m" \
     "$ROOT_DIR/macos/main.m" \
     "$ROOT_DIR/host/net_broker.c" \
     "$BUILD_DIR/libhokka_v8.a" \
@@ -80,6 +85,7 @@ clang -fobjc-arc -O2 -Wall -Wextra \
     -framework IOKit \
     -framework UniformTypeIdentifiers \
     -lcurl \
+    -lz \
     -lc++ \
     -lm \
     -o "$APP_DIR/Contents/MacOS/Hokka"
@@ -96,7 +102,7 @@ file "$APP_DIR/Contents/MacOS/Hokka"
 otool -L "$APP_DIR/Contents/MacOS/Hokka"
 "$APP_DIR/Contents/MacOS/Hokka" --smoke-check "$APP_DIR/Contents/Resources/welcome.html"
 
-ZIP_NAME="Hokka-v0.3.0-macos-${PKG_ARCH}.zip"
+ZIP_NAME="Hokka-v0.4.0-macos-${PKG_ARCH}.zip"
 (cd "$BUILD_DIR" && ditto -c -k --sequesterRsrc --keepParent "Hokka.app" "$ZIP_NAME")
 (cd "$BUILD_DIR" && shasum -a 256 "$ZIP_NAME" > "${ZIP_NAME}.sha256")
 cat "$BUILD_DIR/${ZIP_NAME}.sha256"

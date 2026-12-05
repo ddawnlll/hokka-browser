@@ -1,37 +1,40 @@
 // ============================================================================
-// macos/main.m — Thin native macOS AppKit shell for Hokka (M1c + M2)
+// macos/main.m — Native macOS AppKit shell for Hokka v0.4.0
 // ============================================================================
 //
 // WHY
-//   Provides a native macOS browser window driving Hokka's Goose core,
-//   host/net_broker.c (libcurl + TLS), and webgpu.h draw-on-demand Metal
-//   renderer — with zero WebKit or Chromium [M:Y1] [M:Y2] [M:M2].
+//   Drives Hokka's Goose core, host/net_broker.c (libcurl + TLS), real V8,
+//   CoreText @font-face shaper, and webgpu.h draw-on-demand Metal renderer
+//   inside a quiet native macOS 26 glass shell — zero WebKit [M:Y1] [M:Y2].
 //
 // WHAT
-//   - Native NSWindow with Back/Forward/Reload/Open/Demo/New-Tab toolbar,
-//     location bar (local paths + http:// + https://), and tab selector
-//   - Clickable links via Scene IR hit-testing (hokka_hit_test_href + hokka_url_resolve)
-//   - External <link rel="stylesheet"> loading through host/net_broker.c
-//   - Per-tab navigation history and scroll position
-//   - Headless `--smoke-check <file.html>` mode for CI bundle validation
+//   - Full-size content window (1280x800), transparent titlebar, hidden title
+//   - Floating inset glass sidebar (HokkaSidebar), ⌘L command line + palette
+//     (HokkaCommandLine), and Memory panel (HokkaMemoryPanel)
+//   - Real core lifecycle states (Active / KeepAlive / Frozen / OnDisk / Discarded)
+//   - Native NSMenu context menus for links & page, NSSharingServicePicker
+//   - NSHapticFeedbackManager at the 4 SPEC.md moments, paired with visual change
+//   - @font-face loader through net_broker.c -> CTFontManagerRegisterGraphicsFont
+//   - Translocation-safe bundled welcome page loading & --smoke-check mode
 //
 // WHERE
 //   AppKit events (this file) ──calls──▶ hokka_* (Goose core)
 //                             ──calls──▶ hokka_net_fetch (host/net_broker.c)
+//                             ──calls──▶ hokka_register_font_data (core/shaper.c)
 //                             ──calls──▶ HokkaRenderer (webgpu.h / Metal)
 //
 // INVARIANTS
-//   - Never silently falls back to WKWebView [M:Y2].
-//   - Draw-on-demand: renders only on load, resize, scroll, or tab switch.
+//   - Never falls back to WKWebView [M:Y2].
+//   - Draw-on-demand: zero GPU frames submitted while idle [M:I9].
 //   - All Goose exports run on the main thread that called goose_init [M:EXPORT_CONTRACT].
 //
-// MONOGRAPH   [M:Y1] [M:Y2] [M:Y8] [M:I9] [M:M1c] [M:M2]
+// MONOGRAPH   [M:Y1] [M:Y2] [M:Y8] [M:I1] [M:I9] [M:M1c] [M:M2] [M:M4] [M:HOKKA_LEDGER]
 // ============================================================================
 
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
-
+#include <mach-o/dyld.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,14 +42,19 @@
 #include "hokka_core.h"
 #include "net_broker.h"
 #include "hokka_v8.h"
+#include "shaper.h"
 #include "wgpu_renderer.h"
 
-@interface HokkaTab : NSObject
-@property (nonatomic, strong) NSMutableArray<NSString *> *history;
-@property (nonatomic, assign) NSInteger historyIndex;
-@property (nonatomic, copy) NSString *title;
-@property (nonatomic, assign) float scrollY;
-@end
+#import "HokkaTheme.h"
+#import "HokkaSidebar.h"
+#import "HokkaCommandLine.h"
+#import "HokkaMemoryPanel.h"
+
+static const uint64_t kHokkaBudgetBytes = 1024ULL * 1024ULL * 1024ULL;
+static const CGFloat  kSidebarWidth     = 244.0;
+static const CGFloat  kSidebarInset     = 8.0;
+
+// ---- HokkaTab implementation (backed by core/lifecycle.goose) ----
 
 @implementation HokkaTab
 - (instancetype)init {
@@ -56,6 +64,7 @@
         _historyIndex = -1;
         _title = @"New Tab";
         _scrollY = 0.0f;
+        _lastViewedAt = CFAbsoluteTimeGetCurrent();
     }
     return self;
 }
@@ -65,15 +74,32 @@
     }
     return @"";
 }
+- (uint8_t)coreState {
+    return self.tabId > 0 ? hokka_tab_state(self.tabId) : HOKKA_TAB_DISCARDED;
+}
+- (NSString *)coreReason {
+    if (self.tabId == 0) return @"";
+    int64_t rlen = 0;
+    const uint8_t *rptr = hokka_tab_reason(self.tabId, &rlen);
+    if (!rptr || rlen <= 0) return @"";
+    return [[NSString alloc] initWithBytes:rptr length:(NSUInteger)rlen encoding:NSUTF8StringEncoding] ?: @"";
+}
 @end
+
+// ---- HokkaCanvasView: webgpu.h Metal surface + hit-testing + context menu + Force Click ----
 
 @interface HokkaCanvasView : NSView
 @property (nonatomic, assign) HokkaRenderer *renderer;
 @property (nonatomic, assign) float scrollY;
+@property (nonatomic, assign) NSInteger lastPressureStage;
 @property (nonatomic, copy) void (^onStatusChange)(void);
-@property (nonatomic, copy) void (^onLinkClick)(NSString *href);
+@property (nonatomic, copy) void (^onLinkClick)(NSString *href, NSEventModifierFlags mods);
+@property (nonatomic, copy) NSMenu *(^onBuildContextMenu)(NSString * _Nullable href, NSPoint viewPoint);
+@property (nonatomic, copy) void (^onForceClickLink)(NSString *href, NSPoint viewPoint);
+@property (nonatomic, copy) void (^onCanvasClick)(void);
 - (void)renderNow;
 - (void)clampScroll;
+- (uint64_t)estimatedSurfaceBytes;
 @end
 
 @implementation HokkaCanvasView
@@ -83,6 +109,10 @@
     if (self) {
         self.wantsLayer = YES;
         self.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
+        self.pressureConfiguration = [[NSPressureConfiguration alloc] initWithPressureBehavior:NSPressureBehaviorPrimaryDeepClick];
+        self.accessibilityElement = YES;
+        self.accessibilityRole = NSAccessibilityGroupRole;
+        self.accessibilityLabel = @"Web page canvas";
     }
     return self;
 }
@@ -96,6 +126,14 @@
 
 - (BOOL)acceptsFirstResponder { return YES; }
 
+- (uint64_t)estimatedSurfaceBytes {
+    CGFloat scale = self.window ? self.window.backingScaleFactor : 2.0;
+    uint64_t wpx = (uint64_t)fmax(1.0, self.bounds.size.width * scale);
+    uint64_t hpx = (uint64_t)fmax(1.0, self.bounds.size.height * scale);
+    // Double-buffered BGRA8 swapchain + CPU staging buffer estimate.
+    return wpx * hpx * 4ULL * 2ULL;
+}
+
 - (void)ensureRenderer {
     if (self.renderer) return;
     CAMetalLayer *ml = (CAMetalLayer *)self.layer;
@@ -108,7 +146,7 @@
 }
 
 - (void)clampScroll {
-    float maxScroll = hokka_content_height() - (float)self.bounds.size.height + 24.0f;
+    float maxScroll = hokka_content_height() - (float)self.bounds.size.height + 88.0f;
     if (maxScroll < 0.0f) maxScroll = 0.0f;
     if (self.scrollY < 0.0f) self.scrollY = 0.0f;
     if (self.scrollY > maxScroll) self.scrollY = maxScroll;
@@ -126,6 +164,11 @@
     if (self.onStatusChange) self.onStatusChange();
 }
 
+- (void)viewDidChangeEffectiveAppearance {
+    [super viewDidChangeEffectiveAppearance];
+    if (hokka_dom_node_count() > 0) [self renderNow];
+}
+
 - (void)setFrameSize:(NSSize)newSize {
     [super setFrameSize:newSize];
     if (newSize.width > 64.0 && hokka_dom_node_count() > 0) {
@@ -134,16 +177,44 @@
     }
 }
 
-- (void)mouseUp:(NSEvent *)event {
-    NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
+- (nullable NSString *)hrefAtViewPoint:(NSPoint)loc {
     float docX = (float)loc.x;
     float docY = (float)(self.bounds.size.height - loc.y) + self.scrollY;
     int64_t hlen = 0;
     const uint8_t *href = hokka_hit_test_href(docX, docY, &hlen);
-    if (href && hlen > 0 && self.onLinkClick) {
-        NSString *s = [[NSString alloc] initWithBytes:href length:(NSUInteger)hlen encoding:NSUTF8StringEncoding];
-        if (s.length > 0) self.onLinkClick(s);
+    if (!href || hlen <= 0) return nil;
+    return [[NSString alloc] initWithBytes:href length:(NSUInteger)hlen encoding:NSUTF8StringEncoding];
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    if (self.onCanvasClick) self.onCanvasClick();
+    NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
+    NSString *href = [self hrefAtViewPoint:loc];
+    if (href.length > 0 && self.onLinkClick) {
+        self.onLinkClick(href, event.modifierFlags);
     }
+}
+
+// Native NSMenu on right-click (macOS 26 renders it with glass automatically).
+- (NSMenu *)menuForEvent:(NSEvent *)event {
+    NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
+    NSString *href = [self hrefAtViewPoint:loc];
+    if (self.onBuildContextMenu) {
+        return self.onBuildContextMenu(href, loc);
+    }
+    return [super menuForEvent:event];
+}
+
+// Force Click on a link -> .generic haptic + native preview popover (SPEC.md haptic #4).
+- (void)pressureChangeWithEvent:(NSEvent *)event {
+    if (event.stage == 2 && self.lastPressureStage < 2) {
+        NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
+        NSString *href = [self hrefAtViewPoint:loc];
+        if (href.length > 0 && self.onForceClickLink) {
+            self.onForceClickLink(href, loc);
+        }
+    }
+    self.lastPressureStage = event.stage;
 }
 
 - (void)scrollWheel:(NSEvent *)event {
@@ -175,15 +246,24 @@
 
 @end
 
-@interface HokkaAppDelegate : NSObject <NSApplicationDelegate, NSTextFieldDelegate, NSWindowDelegate>
+// ---- HokkaAppDelegate ----
+
+@interface HokkaAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
 @property (nonatomic, strong) NSWindow *window;
-@property (nonatomic, strong) NSTextField *locationField;
-@property (nonatomic, strong) NSTextField *statusLabel;
-@property (nonatomic, strong) NSButton *jsToggle;
-@property (nonatomic, strong) NSSegmentedControl *tabBar;
+@property (nonatomic, strong) HokkaSidebarView *sidebar;
 @property (nonatomic, strong) HokkaCanvasView *canvasView;
+@property (nonatomic, strong) HokkaCommandLineController *commandLine;
+@property (nonatomic, strong) HokkaMemoryPanelView *memoryPanel;
+@property (nonatomic, strong) NSPopover *linkPreviewPopover;
 @property (nonatomic, strong) NSMutableArray<HokkaTab *> *tabs;
+@property (nonatomic, strong) NSMutableSet<NSString *> *loadedFontURLs;
 @property (nonatomic, assign) NSInteger activeTabIndex;
+@property (nonatomic, assign) BOOL jsEnabled;
+@property (nonatomic, assign) BOOL memoryPanelOpen;
+@property (nonatomic, assign) BOOL wasOverSeventyPercent;
+@property (nonatomic, copy) NSString *initialURLArg;
+@property (nonatomic, copy) NSString *contextLinkURL;
+@property (nonatomic, assign) NSPoint contextViewPoint;
 @end
 
 @implementation HokkaAppDelegate
@@ -195,58 +275,158 @@
     return nil;
 }
 
+// Resolves bundled welcome.html robustly even under macOS App Translocation.
 - (NSString *)bundledWelcomeURL {
-    NSString *res = [[NSBundle mainBundle] pathForResource:@"welcome" ofType:@"html"];
-    if (res && [[NSFileManager defaultManager] fileExistsAtPath:res]) {
-        return [@"file://" stringByAppendingString:res];
+    NSURL *resURL = [[NSBundle mainBundle] URLForResource:@"welcome" withExtension:@"html"];
+    if (resURL && resURL.isFileURL && [[NSFileManager defaultManager] fileExistsAtPath:resURL.path]) {
+        return [@"file://" stringByAppendingString:resURL.path];
+    }
+    // Fallback: resolve ../Resources/welcome.html directly from the running Mach-O path
+    // so App Translocation mounts always resolve inside the active translocated bundle.
+    char exeBuf[4096];
+    uint32_t exeSz = sizeof(exeBuf);
+    if (_NSGetExecutablePath(exeBuf, &exeSz) == 0) {
+        NSString *exePath = [[NSString stringWithUTF8String:exeBuf] stringByStandardizingPath];
+        NSString *contentsDir = [[exePath stringByDeletingLastPathComponent] stringByDeletingLastPathComponent];
+        NSString *candidate = [[contentsDir stringByAppendingPathComponent:@"Resources"]
+                               stringByAppendingPathComponent:@"welcome.html"];
+        if ([[NSFileManager defaultManager] fileExistsAtPath:candidate]) {
+            return [@"file://" stringByAppendingString:candidate];
+        }
     }
     return @"file://fixtures/welcome.html";
 }
 
-- (void)rebuildTabBar {
-    self.tabBar.segmentCount = (NSInteger)self.tabs.count;
-    for (NSUInteger i = 0; i < self.tabs.count; i++) {
-        NSString *lbl = self.tabs[i].title.length > 0 ? self.tabs[i].title : @"Tab";
-        if (lbl.length > 22) lbl = [[lbl substringToIndex:21] stringByAppendingString:@"..."];
-        [self.tabBar setLabel:lbl forSegment:(NSInteger)i];
+// Resolves `rel` against `base` via Goose core URL resolver.
+- (NSString *)resolveURL:(NSString *)rel againstBase:(NSString *)base {
+    if (rel.length == 0) return @"";
+    if ([rel hasPrefix:@"http://"] || [rel hasPrefix:@"https://"] || [rel hasPrefix:@"file://"]) {
+        return rel;
     }
-    if (self.activeTabIndex >= 0 && (NSUInteger)self.activeTabIndex < self.tabs.count) {
-        self.tabBar.selectedSegment = self.activeTabIndex;
+    const char *bc = (base ?: @"").UTF8String;
+    const char *rc = rel.UTF8String;
+    sl_u8 b_sl = { (uint8_t *)bc, (int64_t)strlen(bc) };
+    sl_u8 r_sl = { (uint8_t *)rc, (int64_t)strlen(rc) };
+    int64_t rlen = 0;
+    const uint8_t *res = hokka_url_resolve(b_sl, r_sl, &rlen);
+    if (res && rlen > 0) {
+        return [[NSString alloc] initWithBytes:res length:(NSUInteger)rlen encoding:NSUTF8StringEncoding] ?: rel;
     }
+    return rel;
 }
 
-- (void)updateStatusWithMessage:(NSString *)msg {
-    if (msg) {
-        self.statusLabel.stringValue = msg;
-        return;
+// Fetches and registers any newly parsed @font-face declarations via net_broker + CoreText.
+- (BOOL)loadParsedFontFacesWithBase:(NSString *)baseURL {
+    uint32_t fcount = hokka_font_face_count();
+    BOOL anyNew = NO;
+    for (uint32_t i = 0; i < fcount; i++) {
+        int64_t flen = 0, slen = 0;
+        const uint8_t *fam = hokka_font_face_family(i, &flen);
+        const uint8_t *src = hokka_font_face_src(i, &slen);
+        if (!fam || flen <= 0 || !src || slen <= 0) continue;
+        NSString *famStr = [[NSString alloc] initWithBytes:fam length:(NSUInteger)flen encoding:NSUTF8StringEncoding];
+        NSString *srcStr = [[NSString alloc] initWithBytes:src length:(NSUInteger)slen encoding:NSUTF8StringEncoding];
+        if (famStr.length == 0 || srcStr.length == 0) continue;
+        NSString *resolved = [self resolveURL:srcStr againstBase:baseURL];
+        NSString *cacheKey = [NSString stringWithFormat:@"%@|%@", famStr.lowercaseString, resolved];
+        if ([self.loadedFontURLs containsObject:cacheKey]) continue;
+
+        HokkaFetchResult fres = hokka_net_fetch(resolved.UTF8String, HOKKA_NET_PUBLIC, NULL);
+        if (fres.ok && fres.len > 0) {
+            if (hokka_register_font_data(fres.data, fres.len, famStr.UTF8String)) {
+                [self.loadedFontURLs addObject:cacheKey];
+                anyNew = YES;
+            }
+        }
+        hokka_net_free(&fres);
     }
+    return anyNew;
+}
+
+// Positions the system traffic lights neatly inside the floating inset sidebar.
+- (void)positionTrafficLights {
+    NSButton *closeBtn = [self.window standardWindowButton:NSWindowCloseButton];
+    NSButton *minBtn   = [self.window standardWindowButton:NSWindowMiniaturizeButton];
+    NSButton *zoomBtn  = [self.window standardWindowButton:NSWindowZoomButton];
+    NSView *tb = closeBtn.superview;
+    if (!tb) return;
+    CGFloat y = tb.bounds.size.height - 26.0;
+    if (closeBtn) closeBtn.frame = NSMakeRect(22.0, y, closeBtn.frame.size.width, closeBtn.frame.size.height);
+    if (minBtn)   minBtn.frame   = NSMakeRect(42.0, y, minBtn.frame.size.width, minBtn.frame.size.height);
+    if (zoomBtn)  zoomBtn.frame  = NSMakeRect(62.0, y, zoomBtn.frame.size.width, zoomBtn.frame.size.height);
+}
+
+// Refreshes sidebar, memory card, tooltip, and memory panel from live Goose core state.
+- (void)refreshChromeUI {
     int64_t tlen = 0;
     const uint8_t *tptr = hokka_doc_title(&tlen);
     NSString *title = (tptr && tlen > 0)
                           ? [[NSString alloc] initWithBytes:tptr length:(NSUInteger)tlen encoding:NSUTF8StringEncoding]
-                          : @"Untitled";
-    HokkaTab *tab = [self activeTab];
-    if (tab) {
-        tab.title = title;
-        tab.scrollY = self.canvasView.scrollY;
-        [self rebuildTabBar];
+                          : @"Hokka";
+    HokkaTab *act = [self activeTab];
+    if (act) {
+        if (title.length > 0 && act.loadedOnce) act.title = title;
+        act.scrollY = self.canvasView.scrollY;
+        uint64_t surf = [self.canvasView estimatedSurfaceBytes];
+        hokka_tab_set_gpu_bytes(act.tabId, surf);
+        act.accountedBytes = hokka_ledger_total_bytes();
     }
-    double ledgerKiB = (double)hokka_ledger_total_bytes() / 1024.0;
-    self.window.title = [NSString stringWithFormat:@"%@ — Hokka", title];
-    self.statusLabel.stringValue = [NSString stringWithFormat:
-        @"Hokka (Goose v2026.5 + V8 + webgpu.h)  |  Tabs: %lu  |  DOM: %u  |  Scene: %u  |  Ledger: %.1f KiB / 1 GiB  |  GPU Frames: %llu",
+
+    // Update sleeping/background tabs' accounted bytes from core ledger state.
+    for (NSUInteger i = 0; i < self.tabs.count; i++) {
+        if ((NSInteger)i == self.activeTabIndex) continue;
+        HokkaTab *t = self.tabs[i];
+        uint8_t st = [t coreState];
+        if (st == HOKKA_TAB_ONDISK || st == HOKKA_TAB_DISCARDED) {
+            t.accountedBytes = 0;
+        } else if (st == HOKKA_TAB_FROZEN) {
+            t.accountedBytes = hokka_tab_gpu_bytes(t.tabId);
+        }
+    }
+
+    uint64_t totalBytes = hokka_ledger_total_bytes();
+    BOOL overSeventy = ((double)totalBytes >= (double)kHokkaBudgetBytes * 0.70);
+    // Haptic #2: crossing 70% of memory budget -> .levelChange paired with bar tint change.
+    if (overSeventy && !self.wasOverSeventyPercent) {
+        [[NSHapticFeedbackManager defaultPerformer]
+            performFeedbackPattern:NSHapticFeedbackPatternLevelChange
+                   performanceTime:NSHapticFeedbackPerformanceTimeNow];
+    }
+    self.wasOverSeventyPercent = overSeventy;
+
+    double ledgerKiB = (double)totalBytes / 1024.0;
+    NSString *tooltip = [NSString stringWithFormat:
+        @"Hokka v0.4.0 (Goose v2026.5 + V8 + webgpu.h)\nTabs: %lu · DOM: %u · Scene: %u\nLedger: %.1f KiB / 1024 MB · GPU frames: %llu",
         (unsigned long)self.tabs.count,
         hokka_dom_node_count(),
         hokka_scene_count(),
         ledgerKiB,
         (unsigned long long)hokka_renderer_frame_count(self.canvasView.renderer)];
+
+    self.window.title = [NSString stringWithFormat:@"%@ — Hokka", act.title ?: title];
+    [self.sidebar reloadTabs:self.tabs
+                 activeIndex:self.activeTabIndex
+                   usedBytes:totalBytes
+                 budgetBytes:kHokkaBudgetBytes
+                 overSeventy:overSeventy
+                     tooltip:tooltip];
+
+    if (self.memoryPanelOpen) {
+        [self.memoryPanel reloadTabs:self.tabs
+                         activeIndex:self.activeTabIndex
+                           usedBytes:totalBytes
+                         budgetBytes:kHokkaBudgetBytes];
+        self.memoryPanel.frame = NSMakeRect(kSidebarInset + kSidebarWidth + 14.0, 14.0,
+                                            self.memoryPanel.frame.size.width,
+                                            self.memoryPanel.frame.size.height);
+    }
 }
 
 - (void)loadErrorPageWithTitle:(NSString *)title message:(NSString *)message {
     NSString *html = [NSString stringWithFormat:
         @"<!doctype html><html lang='en'><head><title>%@</title>"
-         "<style>body{background:#faf9f5;color:#1a1a23;margin:36px;max-width:700px;}"
-         ".err{background:#fff;border:1px solid #dc2626;border-radius:8px;padding:20px;}"
+         "<style>body{background:#f3f4f5;color:#16191d;font-family:-apple-system,sans-serif;margin:56px;max-width:680px;}"
+         ".err{background:#fff;border:1px solid #dc2626;border-radius:10px;padding:24px;}"
          "h1{color:#991b1b;font-size:24px;margin-top:0;}</style></head>"
          "<body><div class='err'><h1>%@</h1><p>%@</p>"
          "<p>Hokka renders directly with its own Goose engine and never falls back to WebKit.</p>"
@@ -256,7 +436,7 @@
     hokka_load_html(src, (float)fmax(320.0, self.canvasView.bounds.size.width));
     self.canvasView.scrollY = 0.0f;
     [self.canvasView renderNow];
-    [self updateStatusWithMessage:[NSString stringWithFormat:@"Error: %@", title]];
+    [self refreshChromeUI];
 }
 
 - (void)navigateTo:(NSString *)rawInput pushHistory:(BOOL)push {
@@ -270,11 +450,11 @@
         } else if ([urlStr containsString:@"."] && ![urlStr containsString:@" "]) {
             urlStr = [@"https://" stringByAppendingString:urlStr];
         } else {
-            urlStr = [@"file://" stringByAppendingString:urlStr];
+            NSString *enc = [urlStr stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]] ?: urlStr;
+            urlStr = [NSString stringWithFormat:@"https://duckduckgo.com/html/?q=%@", enc];
         }
     }
 
-    [self updateStatusWithMessage:[NSString stringWithFormat:@"Loading %@ ...", urlStr]];
     HokkaFetchResult doc = hokka_net_fetch(urlStr.UTF8String, HOKKA_NET_PUBLIC, NULL);
     if (!doc.ok) {
         NSString *errStr = [NSString stringWithUTF8String:(doc.error[0] ? doc.error : "Network error")];
@@ -283,58 +463,123 @@
         return;
     }
 
-    NSString *finalURL = doc.final_url
-                             ? ([NSString stringWithUTF8String:doc.final_url])
-                             : urlStr;
+    NSString *finalURL = doc.final_url ? [NSString stringWithUTF8String:doc.final_url] : urlStr;
     if ([finalURL hasPrefix:@"/"]) finalURL = [@"file://" stringByAppendingString:finalURL];
 
     HokkaTab *tab = [self activeTab];
-    if (tab && push) {
-        while ((NSInteger)tab.history.count > tab.historyIndex + 1) {
-            [tab.history removeLastObject];
+    if (tab) {
+        tab.loadedOnce = YES;
+        tab.lastViewedAt = CFAbsoluteTimeGetCurrent();
+        if (push) {
+            while ((NSInteger)tab.history.count > tab.historyIndex + 1) [tab.history removeLastObject];
+            [tab.history addObject:finalURL];
+            tab.historyIndex = (NSInteger)tab.history.count - 1;
         }
-        [tab.history addObject:finalURL];
-        tab.historyIndex = (NSInteger)tab.history.count - 1;
     }
-    self.locationField.stringValue = finalURL;
+    [self.commandLine setDisplayedURL:finalURL];
 
     float vw = (float)fmax(320.0, self.canvasView.bounds.size.width);
     sl_u8 src = { doc.data, (int64_t)doc.len };
     hokka_load_html(src, vw);
 
-    // Fetch and apply external <link rel="stylesheet"> resources via net_broker [M:M2].
+    // Fetch external <link rel="stylesheet"> resources via net_broker [M:M2].
     uint32_t cssCount = hokka_ext_css_count();
-    const char *baseC = finalURL.UTF8String;
+    BOOL loadedNewFont = [self loadParsedFontFacesWithBase:finalURL];
     for (uint32_t i = 0; i < cssCount; i++) {
         int64_t hlen = 0;
         const uint8_t *href = hokka_ext_css_href(i, &hlen);
         if (!href || hlen <= 0) continue;
-        sl_u8 b_sl = { (uint8_t *)baseC, (int64_t)strlen(baseC) };
-        sl_u8 r_sl = { (uint8_t *)href, hlen };
-        int64_t rlen = 0;
-        const uint8_t *resU = hokka_url_resolve(b_sl, r_sl, &rlen);
-        if (!resU || rlen <= 0) continue;
-        NSString *cssURL = [[NSString alloc] initWithBytes:resU length:(NSUInteger)rlen encoding:NSUTF8StringEncoding];
+        NSString *hrefStr = [[NSString alloc] initWithBytes:href length:(NSUInteger)hlen encoding:NSUTF8StringEncoding];
+        NSString *cssURL = [self resolveURL:hrefStr againstBase:finalURL];
         HokkaFetchResult css = hokka_net_fetch(cssURL.UTF8String, HOKKA_NET_PUBLIC, NULL);
         if (css.ok && css.len > 0) {
             sl_u8 csl = { css.data, (int64_t)css.len };
             hokka_append_css(csl, vw);
+            if ([self loadParsedFontFacesWithBase:cssURL]) loadedNewFont = YES;
         }
         hokka_net_free(&css);
     }
 
+    // Re-layout if any @font-face was newly registered so measurement matches drawing.
+    if (loadedNewFont) hokka_layout(vw);
+
     hokka_net_free(&doc);
 
-    // Run document <script> tags in isolated V8 realm when user enables JS toggle [M:M3].
-    if (self.jsToggle && self.jsToggle.state == NSControlStateValueOn && hokka_script_count() > 0) {
+    BOOL runJS = self.jsEnabled && !(tab && tab.jsDisabled);
+    if (runJS && hokka_script_count() > 0) {
         char jsErr[256] = {0};
         (void)hokka_v8_run_document_scripts(vw, 500, jsErr, sizeof(jsErr));
     }
 
     self.canvasView.scrollY = push ? 0.0f : (tab ? tab.scrollY : 0.0f);
     [self.canvasView renderNow];
-    [self updateStatusWithMessage:nil];
+    [self refreshChromeUI];
 }
+
+// ---- Tab Management (driven by core/lifecycle.goose) ----
+
+- (HokkaTab *)createTabWithURL:(NSString *)urlStr asleep:(BOOL)asleep {
+    HokkaTab *t = [[HokkaTab alloc] init];
+    uint64_t surf = asleep ? 0 : [self.canvasView estimatedSurfaceBytes];
+    t.tabId = hokka_tab_register(surf);
+    if (urlStr.length > 0) {
+        [t.history addObject:urlStr];
+        t.historyIndex = 0;
+        NSURL *u = [NSURL URLWithString:urlStr];
+        t.title = u.host.length > 0 ? u.host : urlStr.lastPathComponent;
+    }
+    if (asleep) {
+        hokka_tab_transition(t.tabId, HOKKA_TAB_FROZEN);
+        hokka_tab_set_reason(t.tabId, HOKKA_REASON_OPENED_ASLEEP);
+        t.loadedOnce = NO;
+        t.accountedBytes = 0;
+    }
+    [self.tabs addObject:t];
+    return t;
+}
+
+- (void)selectTabAtIndex:(NSInteger)idx {
+    if (idx < 0 || (NSUInteger)idx >= self.tabs.count) return;
+    if (idx == self.activeTabIndex) return;
+
+    HokkaTab *prev = [self activeTab];
+    if (prev) {
+        prev.scrollY = self.canvasView.scrollY;
+        if ([prev coreState] == HOKKA_TAB_ACTIVE) {
+            hokka_tab_transition(prev.tabId, HOKKA_TAB_FROZEN);
+            hokka_tab_set_reason(prev.tabId, HOKKA_REASON_SWITCHED);
+        }
+    }
+
+    self.activeTabIndex = idx;
+    HokkaTab *next = [self activeTab];
+    if (next) {
+        hokka_tab_transition(next.tabId, HOKKA_TAB_ACTIVE);
+        hokka_tab_set_gpu_bytes(next.tabId, [self.canvasView estimatedSurfaceBytes]);
+        if ([next currentURL].length > 0) {
+            [self navigateTo:[next currentURL] pushHistory:NO];
+        } else {
+            [self navigateTo:[self bundledWelcomeURL] pushHistory:YES];
+        }
+    }
+}
+
+// Sleep all background Active tabs (leaves active & KeepAlive awake) + .generic haptic (#3).
+- (void)sleepBackgroundTabsAction:(id)sender {
+    (void)sender;
+    HokkaTab *act = [self activeTab];
+    uint32_t activeId = act ? act.tabId : 0;
+    uint32_t slept = hokka_tabs_sleep_background(activeId);
+    // Also mark any non-active Awake tab as Frozen if needed, then update UI visibly.
+    [self refreshChromeUI];
+    if (slept > 0 || self.tabs.count > 1) {
+        [[NSHapticFeedbackManager defaultPerformer]
+            performFeedbackPattern:NSHapticFeedbackPatternGeneric
+                   performanceTime:NSHapticFeedbackPerformanceTimeNow];
+    }
+}
+
+// ---- Actions & Shortcuts (SPEC.md) ----
 
 - (void)backAction:(id)sender {
     (void)sender;
@@ -369,10 +614,14 @@
 
 - (void)newTabAction:(id)sender {
     (void)sender;
-    HokkaTab *t = [[HokkaTab alloc] init];
-    [self.tabs addObject:t];
+    HokkaTab *prev = [self activeTab];
+    if (prev && [prev coreState] == HOKKA_TAB_ACTIVE) {
+        prev.scrollY = self.canvasView.scrollY;
+        hokka_tab_transition(prev.tabId, HOKKA_TAB_FROZEN);
+        hokka_tab_set_reason(prev.tabId, HOKKA_REASON_SWITCHED);
+    }
+    [self createTabWithURL:nil asleep:NO];
     self.activeTabIndex = (NSInteger)self.tabs.count - 1;
-    [self rebuildTabBar];
     [self navigateTo:[self bundledWelcomeURL] pushHistory:YES];
 }
 
@@ -382,27 +631,17 @@
         [self.window performClose:nil];
         return;
     }
+    HokkaTab *closing = [self activeTab];
+    if (closing) hokka_tab_transition(closing.tabId, HOKKA_TAB_ONDISK);
     [self.tabs removeObjectAtIndex:(NSUInteger)self.activeTabIndex];
     if (self.activeTabIndex >= (NSInteger)self.tabs.count) {
         self.activeTabIndex = (NSInteger)self.tabs.count - 1;
     }
-    [self rebuildTabBar];
-    HokkaTab *tab = [self activeTab];
-    if (tab && [tab currentURL].length > 0) {
-        [self navigateTo:[tab currentURL] pushHistory:NO];
-    }
-}
-
-- (void)tabSelected:(id)sender {
-    (void)sender;
-    NSInteger idx = self.tabBar.selectedSegment;
-    if (idx < 0 || (NSUInteger)idx >= self.tabs.count || idx == self.activeTabIndex) return;
-    HokkaTab *cur = [self activeTab];
-    if (cur) cur.scrollY = self.canvasView.scrollY;
-    self.activeTabIndex = idx;
     HokkaTab *next = [self activeTab];
-    if (next && [next currentURL].length > 0) {
-        [self navigateTo:[next currentURL] pushHistory:NO];
+    if (next) {
+        hokka_tab_transition(next.tabId, HOKKA_TAB_ACTIVE);
+        [self navigateTo:([next currentURL].length > 0 ? [next currentURL] : [self bundledWelcomeURL])
+             pushHistory:NO];
     }
 }
 
@@ -420,11 +659,217 @@
     }
 }
 
-- (void)locationSubmitted:(id)sender {
+- (void)focusLocationAction:(id)sender {
     (void)sender;
-    [self navigateTo:self.locationField.stringValue pushHistory:YES];
-    [self.window makeFirstResponder:self.canvasView];
+    [self closeMemoryPanel];
+    [self.commandLine focusAndOpenPalette:YES];
 }
+
+- (void)toggleMemoryPanelAction:(id)sender {
+    (void)sender;
+    self.memoryPanelOpen = !self.memoryPanelOpen;
+    self.memoryPanel.hidden = !self.memoryPanelOpen;
+    if (self.memoryPanelOpen) {
+        [self.commandLine closePalette];
+        [self refreshChromeUI];
+    }
+}
+
+- (void)closeMemoryPanel {
+    if (!self.memoryPanelOpen) return;
+    self.memoryPanelOpen = NO;
+    self.memoryPanel.hidden = YES;
+}
+
+- (void)nextTabAction:(id)sender {
+    (void)sender;
+    if (self.tabs.count > 1) {
+        [self selectTabAtIndex:(self.activeTabIndex + 1) % (NSInteger)self.tabs.count];
+    }
+}
+
+- (void)previousTabAction:(id)sender {
+    (void)sender;
+    if (self.tabs.count > 1) {
+        [self selectTabAtIndex:(self.activeTabIndex + (NSInteger)self.tabs.count - 1) % (NSInteger)self.tabs.count];
+    }
+}
+
+- (void)toggleJSAction:(NSMenuItem *)sender {
+    self.jsEnabled = !self.jsEnabled;
+    if ([sender isKindOfClass:[NSMenuItem class]]) {
+        sender.state = self.jsEnabled ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    [self reloadAction:nil];
+}
+
+// Opens a clean native sheet showing the live Semantic IR JSON [M:0.5.2§10d].
+- (void)showSemanticIRWithFilter:(nullable NSString *)highlight {
+    int64_t slen = 0;
+    const uint8_t *sjson = hokka_semantic_json(&slen);
+    NSString *jsonStr = (sjson && slen > 0)
+        ? [[NSString alloc] initWithBytes:sjson length:(NSUInteger)slen encoding:NSUTF8StringEncoding]
+        : @"{}";
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = highlight ? @"Semantic IR — Link Context" : @"Semantic IR";
+    alert.informativeText = highlight ? [NSString stringWithFormat:@"Focused link: %@", highlight]
+                                      : @"On-demand Semantic IR generated by Hokka's Goose core:";
+    NSScrollView *sv = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 520, 260)];
+    sv.hasVerticalScroller = YES;
+    NSTextView *tv = [[NSTextView alloc] initWithFrame:sv.bounds];
+    tv.editable = NO;
+    tv.font = [NSFont monospacedSystemFontOfSize:11.0 weight:NSFontWeightRegular];
+    tv.string = jsonStr ?: @"{}";
+    sv.documentView = tv;
+    alert.accessoryView = sv;
+    [alert beginSheetModalForWindow:self.window completionHandler:nil];
+}
+
+- (void)showSemanticIRAction:(id)sender {
+    (void)sender;
+    [self showSemanticIRWithFilter:nil];
+}
+
+// ---- Context Menu Actions (Goal 2) ----
+
+- (void)ctxOpenNewTab:(id)sender {
+    (void)sender;
+    if (self.contextLinkURL.length == 0) return;
+    HokkaTab *prev = [self activeTab];
+    if (prev && [prev coreState] == HOKKA_TAB_ACTIVE) {
+        hokka_tab_transition(prev.tabId, HOKKA_TAB_FROZEN);
+        hokka_tab_set_reason(prev.tabId, HOKKA_REASON_SWITCHED);
+    }
+    [self createTabWithURL:self.contextLinkURL asleep:NO];
+    self.activeTabIndex = (NSInteger)self.tabs.count - 1;
+    [self navigateTo:self.contextLinkURL pushHistory:NO];
+}
+
+// "Open in a Sleeping Tab": stays Frozen until selected — zero network/GPU until woken!
+- (void)ctxOpenSleepingTab:(id)sender {
+    (void)sender;
+    if (self.contextLinkURL.length == 0) return;
+    [self createTabWithURL:self.contextLinkURL asleep:YES];
+    [self refreshChromeUI];
+}
+
+- (void)ctxCopyLink:(id)sender {
+    (void)sender;
+    NSString *u = self.contextLinkURL.length > 0 ? self.contextLinkURL : [[self activeTab] currentURL];
+    if (u.length == 0) return;
+    NSPasteboard *pb = [NSPasteboard generalPasteboard];
+    [pb clearContents];
+    [pb setString:u forType:NSPasteboardTypeString];
+}
+
+- (void)ctxAskAgentLink:(id)sender {
+    (void)sender;
+    [self showSemanticIRWithFilter:self.contextLinkURL];
+}
+
+- (void)ctxShowLinkSemantic:(id)sender {
+    (void)sender;
+    [self showSemanticIRWithFilter:self.contextLinkURL];
+}
+
+- (void)ctxShareLink:(id)sender {
+    (void)sender;
+    NSString *uStr = self.contextLinkURL.length > 0 ? self.contextLinkURL : [[self activeTab] currentURL];
+    NSURL *u = [NSURL URLWithString:uStr];
+    NSArray *items = u ? @[u] : (uStr.length > 0 ? @[uStr] : @[]);
+    if (items.count == 0) return;
+    NSSharingServicePicker *picker = [[NSSharingServicePicker alloc] initWithItems:items];
+    NSRect r = NSMakeRect(self.contextViewPoint.x, self.contextViewPoint.y, 2, 2);
+    [picker showRelativeToRect:r ofView:self.canvasView preferredEdge:NSRectEdgeMinY];
+}
+
+- (NSMenu *)buildContextMenuForHref:(nullable NSString *)rawHref atPoint:(NSPoint)pt {
+    self.contextViewPoint = pt;
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Context"];
+
+    if (rawHref.length > 0) {
+        self.contextLinkURL = [self resolveURL:rawHref againstBase:[[self activeTab] currentURL]];
+
+        NSMenuItem *openNew = [menu addItemWithTitle:@"Open Link in New Tab" action:@selector(ctxOpenNewTab:) keyEquivalent:@"\r"];
+        openNew.target = self;
+        openNew.keyEquivalentModifierMask = NSEventModifierFlagCommand;
+        if (@available(macOS 11.0, *)) openNew.image = [NSImage imageWithSystemSymbolName:@"arrow.up.right.square" accessibilityDescription:nil];
+
+        NSMenuItem *openSleep = [menu addItemWithTitle:@"Open in a Sleeping Tab" action:@selector(ctxOpenSleepingTab:) keyEquivalent:@"\r"];
+        openSleep.target = self;
+        openSleep.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+        if (@available(macOS 11.0, *)) openSleep.image = [NSImage imageWithSystemSymbolName:@"moon" accessibilityDescription:nil];
+
+        NSMenuItem *copy = [menu addItemWithTitle:@"Copy Link" action:@selector(ctxCopyLink:) keyEquivalent:@"c"];
+        copy.target = self;
+        copy.keyEquivalentModifierMask = NSEventModifierFlagCommand;
+        if (@available(macOS 11.0, *)) copy.image = [NSImage imageWithSystemSymbolName:@"doc.on.doc" accessibilityDescription:nil];
+
+        [menu addItem:[NSMenuItem separatorItem]];
+
+        NSMenuItem *agent = [menu addItemWithTitle:@"Ask an Agent About This Link" action:@selector(ctxAskAgentLink:) keyEquivalent:@""];
+        agent.target = self;
+        if (@available(macOS 11.0, *)) agent.image = [NSImage imageWithSystemSymbolName:@"person.crop.circle" accessibilityDescription:nil];
+
+        NSMenuItem *sem = [menu addItemWithTitle:@"Show in Semantic IR" action:@selector(ctxShowLinkSemantic:) keyEquivalent:@"i"];
+        sem.target = self;
+        sem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+        if (@available(macOS 11.0, *)) sem.image = [NSImage imageWithSystemSymbolName:@"list.bullet.indent" accessibilityDescription:nil];
+
+        [menu addItem:[NSMenuItem separatorItem]];
+
+        NSMenuItem *share = [menu addItemWithTitle:@"Share…" action:@selector(ctxShareLink:) keyEquivalent:@""];
+        share.target = self;
+        if (@available(macOS 11.0, *)) share.image = [NSImage imageWithSystemSymbolName:@"square.and.arrow.up" accessibilityDescription:nil];
+    } else {
+        self.contextLinkURL = nil;
+        NSMenuItem *back = [menu addItemWithTitle:@"Back" action:@selector(backAction:) keyEquivalent:@"["];
+        back.target = self;
+        NSMenuItem *fwd = [menu addItemWithTitle:@"Forward" action:@selector(forwardAction:) keyEquivalent:@"]"];
+        fwd.target = self;
+        NSMenuItem *rel = [menu addItemWithTitle:@"Reload" action:@selector(reloadAction:) keyEquivalent:@"r"];
+        rel.target = self;
+        [menu addItem:[NSMenuItem separatorItem]];
+        NSMenuItem *sem = [menu addItemWithTitle:@"Show Page in Semantic IR" action:@selector(showSemanticIRAction:) keyEquivalent:@"i"];
+        sem.target = self;
+        sem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+        NSMenuItem *copy = [menu addItemWithTitle:@"Copy Address" action:@selector(ctxCopyLink:) keyEquivalent:@""];
+        copy.target = self;
+    }
+    return menu;
+}
+
+// Shows a lightweight native preview popover on Force Click over a link (paired with .generic haptic).
+- (void)showLinkPreviewForHref:(NSString *)rawHref atPoint:(NSPoint)pt {
+    NSString *resolved = [self resolveURL:rawHref againstBase:[[self activeTab] currentURL]];
+    [[NSHapticFeedbackManager defaultPerformer]
+        performFeedbackPattern:NSHapticFeedbackPatternGeneric
+               performanceTime:NSHapticFeedbackPerformanceTimeNow];
+
+    if (self.linkPreviewPopover.shown) [self.linkPreviewPopover close];
+    NSViewController *vc = [[NSViewController alloc] init];
+    NSView *v = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 320, 74)];
+    NSTextField *hdr = [NSTextField labelWithString:@"Link Preview"];
+    hdr.font = [NSFont systemFontOfSize:12.0 weight:NSFontWeightSemibold];
+    hdr.textColor = HKFreshBlue();
+    hdr.frame = NSMakeRect(14, 46, 292, 16);
+    [v addSubview:hdr];
+
+    NSTextField *urlLbl = [NSTextField wrappingLabelWithString:resolved];
+    urlLbl.font = [NSFont monospacedSystemFontOfSize:11.0 weight:NSFontWeightRegular];
+    urlLbl.textColor = HKSecondary();
+    urlLbl.frame = NSMakeRect(14, 10, 292, 32);
+    [v addSubview:urlLbl];
+    vc.view = v;
+
+    NSPopover *pop = [[NSPopover alloc] init];
+    pop.behavior = NSPopoverBehaviorTransient;
+    pop.contentViewController = vc;
+    self.linkPreviewPopover = pop;
+    [pop showRelativeToRect:NSMakeRect(pt.x, pt.y, 4, 4) ofView:self.canvasView preferredEdge:NSRectEdgeMaxY];
+}
+
+// ---- Menu Bar (all shortcuts per SPEC.md, no toolbar buttons) ----
 
 - (void)buildMenuBar {
     NSMenu *mainMenu = [[NSMenu alloc] init];
@@ -439,125 +884,206 @@
     [mainMenu addItem:fileItem];
     NSMenu *fileMenu = [[NSMenu alloc] initWithTitle:@"File"];
     [fileMenu addItemWithTitle:@"New Tab" action:@selector(newTabAction:) keyEquivalent:@"t"];
-    [fileMenu addItemWithTitle:@"Open Local File..." action:@selector(openDocumentAction:) keyEquivalent:@"o"];
-    [fileMenu addItemWithTitle:@"Reload" action:@selector(reloadAction:) keyEquivalent:@"r"];
+    [fileMenu addItemWithTitle:@"Open Local File…" action:@selector(openDocumentAction:) keyEquivalent:@"o"];
     [fileMenu addItemWithTitle:@"Open Welcome Page" action:@selector(openWelcomeAction:) keyEquivalent:@"0"];
-    [fileMenu addItem:[NSMenuItem separatorItem]];
-    [fileMenu addItemWithTitle:@"Back" action:@selector(backAction:) keyEquivalent:@"["];
-    [fileMenu addItemWithTitle:@"Forward" action:@selector(forwardAction:) keyEquivalent:@"]"];
     [fileMenu addItem:[NSMenuItem separatorItem]];
     [fileMenu addItemWithTitle:@"Close Tab" action:@selector(closeTabAction:) keyEquivalent:@"w"];
     fileItem.submenu = fileMenu;
 
+    NSMenuItem *editItem = [[NSMenuItem alloc] init];
+    [mainMenu addItem:editItem];
+    NSMenu *editMenu = [[NSMenu alloc] initWithTitle:@"Edit"];
+    [editMenu addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
+    [editMenu addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+    [editMenu addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
+    [editMenu addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+    editItem.submenu = editMenu;
+
+    NSMenuItem *viewItem = [[NSMenuItem alloc] init];
+    [mainMenu addItem:viewItem];
+    NSMenu *viewMenu = [[NSMenu alloc] initWithTitle:@"View"];
+    [viewMenu addItemWithTitle:@"Open Location" action:@selector(focusLocationAction:) keyEquivalent:@"l"];
+    [viewMenu addItemWithTitle:@"Reload" action:@selector(reloadAction:) keyEquivalent:@"r"];
+    [viewMenu addItem:[NSMenuItem separatorItem]];
+    [viewMenu addItemWithTitle:@"Back" action:@selector(backAction:) keyEquivalent:@"["];
+    [viewMenu addItemWithTitle:@"Forward" action:@selector(forwardAction:) keyEquivalent:@"]"];
+    [viewMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *next = [viewMenu addItemWithTitle:@"Next Tab" action:@selector(nextTabAction:) keyEquivalent:@"\t"];
+    next.keyEquivalentModifierMask = NSEventModifierFlagControl;
+    NSMenuItem *prev = [viewMenu addItemWithTitle:@"Previous Tab" action:@selector(previousTabAction:) keyEquivalent:@"\t"];
+    prev.keyEquivalentModifierMask = NSEventModifierFlagControl | NSEventModifierFlagShift;
+    [viewMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *sleep = [viewMenu addItemWithTitle:@"Sleep Background Tabs" action:@selector(sleepBackgroundTabsAction:) keyEquivalent:@"s"];
+    sleep.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+    NSMenuItem *mem = [viewMenu addItemWithTitle:@"Memory Panel" action:@selector(toggleMemoryPanelAction:) keyEquivalent:@"m"];
+    mem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+    NSMenuItem *sem = [viewMenu addItemWithTitle:@"Show in Semantic IR" action:@selector(showSemanticIRAction:) keyEquivalent:@"i"];
+    sem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+    [viewMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *js = [viewMenu addItemWithTitle:@"Run JavaScript" action:@selector(toggleJSAction:) keyEquivalent:@"j"];
+    js.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+    js.state = NSControlStateValueOff;
+    viewItem.submenu = viewMenu;
+
     [NSApp setMainMenu:mainMenu];
+}
+
+// ---- Window Layout & Lifecycle ----
+
+- (void)layoutWindowSubviews {
+    NSView *root = self.window.contentView;
+    CGFloat W = root.bounds.size.width;
+    CGFloat H = root.bounds.size.height;
+    CGFloat pageX = kSidebarInset + kSidebarWidth + kSidebarInset;
+    CGFloat pageW = fmax(200.0, W - pageX);
+
+    self.sidebar.frame = NSMakeRect(kSidebarInset, kSidebarInset, kSidebarWidth, fmax(200.0, H - kSidebarInset * 2.0));
+    self.canvasView.frame = NSMakeRect(pageX, 0.0, pageW, H);
+    [self.commandLine layoutInPageRect:NSMakeRect(pageX, 0.0, pageW, H)];
+    [self positionTrafficLights];
+}
+
+- (void)windowDidResize:(NSNotification *)notification {
+    (void)notification;
+    [self layoutWindowSubviews];
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     (void)notification;
     [self buildMenuBar];
 
-    self.tabs = [NSMutableArray arrayWithObject:[[HokkaTab alloc] init]];
+    self.tabs = [NSMutableArray array];
+    self.loadedFontURLs = [NSMutableSet set];
     self.activeTabIndex = 0;
 
-    NSRect frame = NSMakeRect(100, 100, 1020, 760);
+    // 1280x800 default, min 640x420, full-size content view, transparent titlebar, hidden title.
+    NSRect frame = NSMakeRect(100, 100, 1280, 800);
     self.window = [[NSWindow alloc]
         initWithContentRect:frame
                   styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
-                             NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable)
+                             NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable |
+                             NSWindowStyleMaskFullSizeContentView)
                     backing:NSBackingStoreBuffered
                       defer:NO];
     self.window.title = @"Hokka";
+    self.window.titleVisibility = NSWindowTitleHidden;
+    self.window.titlebarAppearsTransparent = YES;
+    self.window.movableByWindowBackground = YES;
+    self.window.backgroundColor = HKPageBG();
     self.window.delegate = self;
-    self.window.minSize = NSMakeSize(520, 380);
+    self.window.minSize = NSMakeSize(640, 420);
 
     NSView *root = self.window.contentView;
-    CGFloat W = root.bounds.size.width;
-    CGFloat H = root.bounds.size.height;
-    CGFloat barH = 40.0;
-    CGFloat tabH = 28.0;
-    CGFloat statusH = 26.0;
-
-    // Top navigation bar
-    NSView *bar = [[NSView alloc] initWithFrame:NSMakeRect(0, H - barH, W, barH)];
-    bar.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
-
-    NSButton *backBtn = [NSButton buttonWithTitle:@"<" target:self action:@selector(backAction:)];
-    backBtn.frame = NSMakeRect(8, 7, 30, 26);
-    [bar addSubview:backBtn];
-
-    NSButton *fwdBtn = [NSButton buttonWithTitle:@">" target:self action:@selector(forwardAction:)];
-    fwdBtn.frame = NSMakeRect(40, 7, 30, 26);
-    [bar addSubview:fwdBtn];
-
-    NSButton *reloadBtn = [NSButton buttonWithTitle:@"Reload" target:self action:@selector(reloadAction:)];
-    reloadBtn.frame = NSMakeRect(74, 7, 64, 26);
-    [bar addSubview:reloadBtn];
-
-    NSButton *openBtn = [NSButton buttonWithTitle:@"Open..." target:self action:@selector(openDocumentAction:)];
-    openBtn.frame = NSMakeRect(142, 7, 66, 26);
-    [bar addSubview:openBtn];
-
-    NSButton *newTabBtn = [NSButton buttonWithTitle:@"+" target:self action:@selector(newTabAction:)];
-    newTabBtn.frame = NSMakeRect(212, 7, 30, 26);
-    [bar addSubview:newTabBtn];
-
-    self.jsToggle = [NSButton checkboxWithTitle:@"JS" target:nil action:nil];
-    self.jsToggle.frame = NSMakeRect(246, 9, 44, 22);
-    self.jsToggle.state = NSControlStateValueOff;
-    [bar addSubview:self.jsToggle];
-
-    self.locationField = [[NSTextField alloc] initWithFrame:NSMakeRect(294, 8, W - 304, 24)];
-    self.locationField.autoresizingMask = NSViewWidthSizable;
-    self.locationField.placeholderString = @"Enter URL (https://...) or local file path...";
-    self.locationField.target = self;
-    self.locationField.action = @selector(locationSubmitted:);
-    [bar addSubview:self.locationField];
-    [root addSubview:bar];
-
-    // Native tab strip
-    self.tabBar = [[NSSegmentedControl alloc] initWithFrame:NSMakeRect(8, H - barH - tabH + 2, W - 16, 24)];
-    self.tabBar.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
-    self.tabBar.trackingMode = NSSegmentSwitchTrackingSelectOne;
-    self.tabBar.target = self;
-    self.tabBar.action = @selector(tabSelected:);
-    [root addSubview:self.tabBar];
-
-    // Document canvas (webgpu.h / CAMetalLayer)
-    self.canvasView = [[HokkaCanvasView alloc] initWithFrame:NSMakeRect(0, statusH, W, H - barH - tabH - statusH)];
-    self.canvasView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     __weak HokkaAppDelegate *weakSelf = self;
-    self.canvasView.onStatusChange = ^{
-        [weakSelf updateStatusWithMessage:nil];
+
+    // 1. Page canvas fills right of sidebar, edge to edge under transparent titlebar.
+    self.canvasView = [[HokkaCanvasView alloc] initWithFrame:NSZeroRect];
+    self.canvasView.onStatusChange = ^{ [weakSelf refreshChromeUI]; };
+    self.canvasView.onCanvasClick = ^{
+        [weakSelf closeMemoryPanel];
+        if (weakSelf.commandLine.paletteOpen) [weakSelf.commandLine closePalette];
     };
-    self.canvasView.onLinkClick = ^(NSString *href) {
+    self.canvasView.onLinkClick = ^(NSString *href, NSEventModifierFlags mods) {
         HokkaAppDelegate *s = weakSelf;
         if (!s) return;
-        NSString *base = [[s activeTab] currentURL];
-        const char *bc = base.UTF8String;
-        const char *hc = href.UTF8String;
-        sl_u8 b_sl = { (uint8_t *)bc, (int64_t)strlen(bc) };
-        sl_u8 r_sl = { (uint8_t *)hc, (int64_t)strlen(hc) };
-        int64_t rlen = 0;
-        const uint8_t *resolved = hokka_url_resolve(b_sl, r_sl, &rlen);
-        if (resolved && rlen > 0) {
-            NSString *next = [[NSString alloc] initWithBytes:resolved length:(NSUInteger)rlen encoding:NSUTF8StringEncoding];
-            [s navigateTo:next pushHistory:YES];
+        NSString *resolved = [s resolveURL:href againstBase:[[s activeTab] currentURL]];
+        if ((mods & NSEventModifierFlagCommand) && (mods & NSEventModifierFlagOption)) {
+            [s createTabWithURL:resolved asleep:YES];
+            [s refreshChromeUI];
+        } else if (mods & NSEventModifierFlagCommand) {
+            s.contextLinkURL = resolved;
+            [s ctxOpenNewTab:nil];
+        } else {
+            [s navigateTo:resolved pushHistory:YES];
         }
+    };
+    self.canvasView.onBuildContextMenu = ^NSMenu *(NSString *href, NSPoint pt) {
+        return [weakSelf buildContextMenuForHref:href atPoint:pt];
+    };
+    self.canvasView.onForceClickLink = ^(NSString *href, NSPoint pt) {
+        [weakSelf showLinkPreviewForHref:href atPoint:pt];
     };
     [root addSubview:self.canvasView];
 
-    // Bottom status bar
-    self.statusLabel = [NSTextField labelWithString:@"Loading..."];
-    self.statusLabel.frame = NSMakeRect(12, 4, W - 24, 18);
-    self.statusLabel.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
-    self.statusLabel.font = [NSFont monospacedSystemFontOfSize:11.0 weight:NSFontWeightRegular];
-    self.statusLabel.textColor = [NSColor secondaryLabelColor];
-    [root addSubview:self.statusLabel];
+    // 2. Floating inset glass sidebar (244 pt wide, 8 pt inset, radius 14).
+    self.sidebar = [[HokkaSidebarView alloc] initWithFrame:NSMakeRect(kSidebarInset, kSidebarInset, kSidebarWidth, 784)];
+    self.sidebar.onSelectTab = ^(NSInteger idx) {
+        [weakSelf closeMemoryPanel];
+        [weakSelf selectTabAtIndex:idx];
+    };
+    self.sidebar.onNewTab = ^{ [weakSelf newTabAction:nil]; };
+    self.sidebar.onToggleMemory = ^{ [weakSelf toggleMemoryPanelAction:nil]; };
+    // Haptic #1: dragging a tab across the Awake/Asleep boundary -> .alignment + visible state move.
+    self.sidebar.onDragStateChange = ^(NSInteger idx, BOOL makeAwake) {
+        HokkaAppDelegate *s = weakSelf;
+        if (!s || idx < 0 || (NSUInteger)idx >= s.tabs.count) return;
+        HokkaTab *t = s.tabs[(NSUInteger)idx];
+        uint8_t cur = [t coreState];
+        BOOL currentlyAwake = (cur == HOKKA_TAB_ACTIVE || cur == HOKKA_TAB_KEEPALIVE);
+        if (currentlyAwake == makeAwake) return;
+        if (makeAwake) {
+            hokka_tab_transition(t.tabId, (idx == s.activeTabIndex) ? HOKKA_TAB_ACTIVE : HOKKA_TAB_KEEPALIVE);
+        } else if (idx != s.activeTabIndex) {
+            hokka_tab_transition(t.tabId, HOKKA_TAB_FROZEN);
+            hokka_tab_set_reason(t.tabId, HOKKA_REASON_SWITCHED);
+        }
+        [[NSHapticFeedbackManager defaultPerformer]
+            performFeedbackPattern:NSHapticFeedbackPatternAlignment
+                   performanceTime:NSHapticFeedbackPerformanceTimeNow];
+        [s refreshChromeUI];
+    };
+    [root addSubview:self.sidebar positioned:NSWindowAbove relativeTo:self.canvasView];
+
+    // 3. Floating ⌘L command line + palette over bottom-centre of page.
+    self.commandLine = [[HokkaCommandLineController alloc] initWithParent:root];
+    self.commandLine.tabsProvider = ^NSArray<HokkaTab *> *{ return weakSelf.tabs; };
+    self.commandLine.activeIndexProvider = ^NSInteger{ return weakSelf.activeTabIndex; };
+    self.commandLine.jsEnabledProvider = ^BOOL{
+        HokkaTab *t = [weakSelf activeTab];
+        return weakSelf.jsEnabled && !(t && t.jsDisabled);
+    };
+    self.commandLine.onNavigate = ^(NSString *u) {
+        [weakSelf navigateTo:u pushHistory:YES];
+        [weakSelf.window makeFirstResponder:weakSelf.canvasView];
+    };
+    self.commandLine.onWakeTab = ^(NSInteger idx) {
+        [weakSelf selectTabAtIndex:idx];
+        [weakSelf.window makeFirstResponder:weakSelf.canvasView];
+    };
+    self.commandLine.onSleepBackground = ^{ [weakSelf sleepBackgroundTabsAction:nil]; };
+    self.commandLine.onToggleAgentRead = ^{
+        HokkaTab *t = [weakSelf activeTab];
+        if (t) t.agentReadable = !t.agentReadable;
+        [weakSelf showSemanticIRAction:nil];
+    };
+    self.commandLine.onToggleSiteJS = ^{
+        HokkaTab *t = [weakSelf activeTab];
+        if (t) {
+            if (!weakSelf.jsEnabled) { weakSelf.jsEnabled = YES; t.jsDisabled = NO; }
+            else { t.jsDisabled = !t.jsDisabled; }
+            [weakSelf reloadAction:nil];
+        }
+    };
+    self.commandLine.onDismiss = ^{ [weakSelf.window makeFirstResponder:weakSelf.canvasView]; };
+    [root addSubview:self.commandLine.barView positioned:NSWindowAbove relativeTo:self.canvasView];
+    [root addSubview:self.commandLine.paletteView positioned:NSWindowAbove relativeTo:self.commandLine.barView];
+
+    // 4. Floating Memory panel anchored bottom-left over page.
+    self.memoryPanel = [[HokkaMemoryPanelView alloc] initWithFrame:NSMakeRect(kSidebarInset + kSidebarWidth + 14.0, 14.0, 380.0, 240.0)];
+    self.memoryPanel.hidden = YES;
+    self.memoryPanel.onSleepBackground = ^{ [weakSelf sleepBackgroundTabsAction:nil]; };
+    [root addSubview:self.memoryPanel positioned:NSWindowAbove relativeTo:self.commandLine.paletteView];
+
+    [self layoutWindowSubviews];
+    [self createTabWithURL:nil asleep:NO];
+    self.activeTabIndex = 0;
 
     [self.window makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];
+    [self positionTrafficLights];
 
-    [self navigateTo:[self bundledWelcomeURL] pushHistory:YES];
+    NSString *startURL = self.initialURLArg.length > 0 ? self.initialURLArg : [self bundledWelcomeURL];
+    [self navigateTo:startURL pushHistory:YES];
     [self.window makeFirstResponder:self.canvasView];
 }
 
@@ -568,7 +1094,7 @@
 
 @end
 
-// Headless smoke check built into the actual Hokka.app executable for CI validation.
+// Headless smoke check built into Hokka.app for CI bundle validation.
 static int run_smoke_check(const char *html_path) {
     char url[4096];
     snprintf(url, sizeof(url), "file://%.3900s", html_path);
@@ -591,7 +1117,7 @@ static int run_smoke_check(const char *html_path) {
     printf("Hokka.app smoke-check PASS: title=\"%.*s\" nodes=%u scene=%u semantic=%u content_h=%.1f\n",
            (int)tlen, (const char *)title, nodes, scene_n, sem_n, (double)hokka_content_height());
 
-    // Also verify integrated real V8 DOM mutation inside the assembled Hokka.app binary [M:M3].
+    // Verify integrated real V8 DOM mutation inside Hokka.app [M:M3].
     const char *jsDoc = "<!doctype html><html><body><p id='t'>Before</p>"
                         "<script>document.getElementById('t').textContent='V8InHokkaApp';</script></body></html>";
     sl_u8 jsrc = { (uint8_t *)jsDoc, (int64_t)strlen(jsDoc) };
@@ -625,6 +1151,11 @@ int main(int argc, char **argv) {
         NSApplication *app = [NSApplication sharedApplication];
         [app setActivationPolicy:NSApplicationActivationPolicyRegular];
         HokkaAppDelegate *delegate = [[HokkaAppDelegate alloc] init];
+        for (int i = 1; i < argc; i++) {
+            if (strcmp(argv[i], "--url") == 0 && i + 1 < argc) {
+                delegate.initialURLArg = [NSString stringWithUTF8String:argv[++i]];
+            }
+        }
         app.delegate = delegate;
         [app run];
     }
