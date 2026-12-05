@@ -229,6 +229,8 @@ fn dom_reset() {
     eng.styles.clear();
     eng.css_buf.clear();
     eng.css_rules.clear();
+    eng.ext_css.clear();
+    eng.scripts.clear();
     eng.scene.clear();
     eng.semantic.clear();
     eng.sem_text.clear();

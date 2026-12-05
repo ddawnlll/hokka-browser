@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+# ============================================================================
+# judges/m2_net_judge.py — M2 Network, URL resolution, external CSS & security
+# ============================================================================
+#
+# WHY
+#   Verifies M2 navigation capabilities against a deterministic local HTTP
+#   server (never depending on external internet flakiness): URL resolution,
+#   redirects, external stylesheet loading, link hit-testing, HTTP error codes,
+#   and broker security policy enforcement [M:M2] [M:I10].
+#
+# WHAT
+#   Spins up a local ThreadingHTTPServer on 127.0.0.1 and drives `build/hokka`
+#   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
+#   scheme/policy security checks.
+#
+# MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
+# ============================================================================
+import http.server
+import json
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CLI = ROOT / "build" / "hokka"
+
+PAGES = {
+    "/index.html": (
+        200, "text/html; charset=utf-8",
+        """<!doctype html><html lang="en"><head>
+        <title>M2 Home</title>
+        <link rel="stylesheet" href="/assets/theme.css">
+        </head><body>
+        <h1>M2 Navigation</h1>
+        <p class="ext-styled">External CSS applied</p>
+        <p><a href="docs/page2.html">Go to Page 2</a></p>
+        </body></html>"""
+    ),
+    "/assets/theme.css": (
+        200, "text/css",
+        ".ext-styled { color: #0077cc; }"
+    ),
+    "/docs/page2.html": (
+        200, "text/html; charset=utf-8",
+        "<!doctype html><html lang='en'><head><title>Page Two</title></head>"
+        "<body><h1>Arrived at Page 2</h1><p><a href='../index.html'>Back Home</a></p></body></html>"
+    ),
+}
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        pass
+
+    def do_GET(self):
+        if self.path == "/redir":
+            self.send_response(302)
+            self.send_header("Location", "/index.html")
+            self.end_headers()
+            return
+        if self.path in PAGES:
+            code, ctype, body = PAGES[self.path]
+            b = body.encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
+            return
+        self.send_response(404)
+        self.end_headers()
+        self.wfile.write(b"Not Found")
+
+
+def run(args: list[str], expect_rc: int = 0) -> subprocess.CompletedProcess:
+    res = subprocess.run([str(CLI), *args], capture_output=True, text=True)
+    if res.returncode != expect_rc:
+        raise AssertionError(f"hokka {args} exited {res.returncode} (expected {expect_rc}): {res.stderr}")
+    return res
+
+
+def test_url_resolution():
+    cases = [
+        ("https://example.org/a/b/c.html", "d.html", "https://example.org/a/b/d.html"),
+        ("https://example.org/a/b/c.html", "../x.html", "https://example.org/a/x.html"),
+        ("https://example.org/a/b/c.html", "/root.css", "https://example.org/root.css"),
+        ("https://example.org/a/b/c.html", "//cdn.example.org/s.css", "https://cdn.example.org/s.css"),
+        ("https://example.org/a/b/c.html", "#sec2", "https://example.org/a/b/c.html#sec2"),
+        ("https://example.org/a/b/c.html", "?k=1", "https://example.org/a/b/c.html?k=1"),
+        ("file:///tmp/dir/index.html", "../other.html", "file:///tmp/other.html"),
+    ]
+    for base, rel, expect in cases:
+        got = run(["--resolve", base, rel]).stdout.strip()
+        assert got == expect, f"resolve({base!r}, {rel!r}) = {got!r}, expected {expect!r}"
+    print(f"[PASS] M2-URL: {len(cases)} RFC 3986 relative URL resolution cases")
+
+
+def main() -> int:
+    if not CLI.exists():
+        print(f"error: {CLI} not found", file=sys.stderr)
+        return 1
+
+    test_url_resolution()
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    base = f"http://127.0.0.1:{port}"
+
+    try:
+        # 1. HTTP 200 + external stylesheet fetched and applied
+        sc = json.loads(run(["--scene", f"{base}/index.html", "--width", "800"]).stdout)
+        styled = [it for it in sc["items"] if it["kind"] == "text" and "External CSS" in it.get("text", "")]
+        assert styled, "external CSS paragraph missing"
+        assert styled[0]["color"] == 0xFF0077CC, f"external CSS color not applied: {styled[0]['color']:#x}"
+        print("[PASS] M2-HTTP-1: HTTP 200 fetch + external <link rel=stylesheet> applied to Scene IR")
+
+        # 2. HTTP 302 redirect following
+        sem = json.loads(run(["--semantic", f"{base}/redir"]).stdout)
+        assert sem["document"]["title"] == "M2 Home"
+        print("[PASS] M2-HTTP-2: HTTP 302 redirect followed cleanly")
+
+        # 3. Link hit-testing + navigation to resolved page 2
+        link_item = [it for it in sc["items"] if it["kind"] == "text" and "Go to Page 2" in it.get("text", "")][0]
+        hx = link_item["x"] + 5
+        hy = link_item["y"] + 5
+        href = run(["--hit-test", f"{base}/index.html", str(hx), str(hy), "--width", "800"]).stdout.strip()
+        assert href == "docs/page2.html", f"hit-test returned {href!r}"
+        next_url = run(["--resolve", f"{base}/index.html", href]).stdout.strip()
+        assert next_url == f"{base}/docs/page2.html"
+        sem2 = json.loads(run(["--semantic", next_url]).stdout)
+        assert sem2["document"]["title"] == "Page Two"
+        print("[PASS] M2-HTTP-3: Scene IR link hit-testing -> URL resolve -> Page 2 navigation")
+
+        # 4. HTTP 404 returns nonzero exit code
+        run(["--semantic", f"{base}/missing"], expect_rc=1)
+        print("[PASS] M2-HTTP-4: HTTP 404 returns nonzero error status")
+
+        # 5. Security policy: javascript: scheme blocked & public host blocked under LOCAL_ONLY
+        run(["--semantic", "javascript:alert(1)"], expect_rc=1)
+        run(["--semantic", "https://example.com/"], expect_rc=1)
+        print("[PASS] M2-SEC-1: javascript: scheme and non-localhost public URL blocked under LOCAL_ONLY policy")
+    finally:
+        srv.shutdown()
+
+    print("ALL M2 NETWORK & NAVIGATION JUDGES PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

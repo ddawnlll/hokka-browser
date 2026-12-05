@@ -38,26 +38,10 @@
 #endif
 
 #include "hokka_core.h"
+#include "net_broker.h"
 
 #define SCENE_RECT 1
 #define SCENE_TEXT 2
-
-// Reads an entire file into a malloc'd buffer; returns NULL on failure.
-static uint8_t *read_all_file(const char *path, size_t *out_len) {
-    FILE *f = fopen(path, "rb");
-    if (!f) return NULL;
-    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return NULL; }
-    long sz = ftell(f);
-    if (sz < 0) { fclose(f); return NULL; }
-    rewind(f);
-    uint8_t *buf = (uint8_t *)malloc((size_t)sz + 1);
-    if (!buf) { fclose(f); return NULL; }
-    size_t n = fread(buf, 1, (size_t)sz, f);
-    fclose(f);
-    buf[n] = 0;
-    *out_len = n;
-    return buf;
-}
 
 // Returns monotonic clock time in microseconds.
 static double now_us(void) {
@@ -231,13 +215,84 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
 
 static void print_usage(void) {
     fprintf(stderr,
-        "Hokka v0.1.0 headless CLI (Goose core)\n"
+        "Hokka headless CLI (Goose core + libcurl network broker)\n"
         "Usage:\n"
-        "  hokka --dom <file.html>\n"
-        "  hokka --scene <file.html> [--width N]\n"
-        "  hokka --semantic <file.html>\n"
-        "  hokka --render-ppm <file.html> <out.ppm> [--width N --height N]\n"
-        "  hokka --bench <file.html> [--width N]\n");
+        "  hokka --dom <file-or-url> [--public-net]\n"
+        "  hokka --scene <file-or-url> [--width N] [--public-net]\n"
+        "  hokka --semantic <file-or-url> [--public-net]\n"
+        "  hokka --render-ppm <file-or-url> <out.ppm> [--width N --height N]\n"
+        "  hokka --hit-test <file-or-url> <x> <y> [--width N]\n"
+        "  hokka --resolve <base-url> <rel-url>\n"
+        "  hokka --bench <file-or-url> [--width N]\n");
+}
+
+// Loads a local path or URL through the network broker, then fetches any
+// external <link rel="stylesheet"> resources via hokka_url_resolve [M:M2].
+static int load_target_with_resources(const char *target, float width, HokkaNetPolicy policy,
+                                      size_t *out_bytes, double *out_load_us, uint32_t *out_scene_n) {
+    char url_buf[4096];
+    const char *fetch_url = target;
+    if (strncmp(target, "http://", 7) != 0 &&
+        strncmp(target, "https://", 8) != 0 &&
+        strncmp(target, "file://", 7) != 0 &&
+        strstr(target, ":") == NULL) {
+        char resolved[3900];
+        if (realpath(target, resolved)) {
+            snprintf(url_buf, sizeof(url_buf), "file://%.3900s", resolved);
+        } else {
+            snprintf(url_buf, sizeof(url_buf), "file://%.3900s", target);
+        }
+        fetch_url = url_buf;
+    }
+
+    HokkaFetchResult doc = hokka_net_fetch(fetch_url, policy, NULL);
+    if (!doc.ok) {
+        fprintf(stderr, "error: fetch failed for %s: %s\n", target, doc.error);
+        hokka_net_free(&doc);
+        return 1;
+    }
+
+    char base_url[4096];
+    if (doc.final_url && strncmp(doc.final_url, "http", 4) == 0) {
+        snprintf(base_url, sizeof(base_url), "%s", doc.final_url);
+    } else if (doc.final_url && doc.final_url[0] == '/') {
+        snprintf(base_url, sizeof(base_url), "file://%s", doc.final_url);
+    } else {
+        snprintf(base_url, sizeof(base_url), "%s", fetch_url);
+    }
+
+    sl_u8 src = { doc.data, (int64_t)doc.len };
+    double t0 = now_us();
+    uint32_t scene_n = hokka_load_html(src, width);
+
+    // Fetch and apply external <link rel="stylesheet"> resources.
+    uint32_t css_n = hokka_ext_css_count();
+    for (uint32_t i = 0; i < css_n; i++) {
+        int64_t hlen = 0;
+        const uint8_t *href = hokka_ext_css_href(i, &hlen);
+        if (!href || hlen <= 0) continue;
+        sl_u8 b_sl = { (uint8_t *)base_url, (int64_t)strlen(base_url) };
+        sl_u8 r_sl = { (uint8_t *)href, hlen };
+        int64_t rlen = 0;
+        const uint8_t *res_u = hokka_url_resolve(b_sl, r_sl, &rlen);
+        if (!res_u || rlen <= 0 || rlen >= 4095) continue;
+        char css_url[4096];
+        memcpy(css_url, res_u, (size_t)rlen);
+        css_url[rlen] = 0;
+        HokkaFetchResult css = hokka_net_fetch(css_url, policy, NULL);
+        if (css.ok && css.len > 0) {
+            sl_u8 csl = { css.data, (int64_t)css.len };
+            scene_n = hokka_append_css(csl, width);
+        }
+        hokka_net_free(&css);
+    }
+    double t_load_us = now_us() - t0;
+
+    if (out_bytes) *out_bytes = doc.len;
+    if (out_load_us) *out_load_us = t_load_us;
+    if (out_scene_n) *out_scene_n = scene_n;
+    hokka_net_free(&doc);
+    return 0;
 }
 
 int main(int argc, char **argv) {
@@ -247,16 +302,36 @@ int main(int argc, char **argv) {
     }
 
     const char *mode = argv[1];
+    if (strcmp(mode, "--resolve") == 0) {
+        if (argc < 4) { print_usage(); return 2; }
+        goose_init(argc, argv);
+        sl_u8 b = { (uint8_t *)argv[2], (int64_t)strlen(argv[2]) };
+        sl_u8 r = { (uint8_t *)argv[3], (int64_t)strlen(argv[3]) };
+        int64_t len = 0;
+        const uint8_t *out = hokka_url_resolve(b, r, &len);
+        fwrite(out, 1, (size_t)len, stdout);
+        fputc('\n', stdout);
+        goose_exit();
+        return 0;
+    }
+
     const char *html_path = argv[2];
     const char *ppm_out = NULL;
+    float hit_x = 0.0f, hit_y = 0.0f;
     int width = 900;
     int height = 700;
+    HokkaNetPolicy policy = HOKKA_NET_LOCAL_ONLY;
 
     int argi = 3;
     if (strcmp(mode, "--render-ppm") == 0) {
         if (argc < 4) { print_usage(); return 2; }
         ppm_out = argv[3];
         argi = 4;
+    } else if (strcmp(mode, "--hit-test") == 0) {
+        if (argc < 5) { print_usage(); return 2; }
+        hit_x = (float)atof(argv[3]);
+        hit_y = (float)atof(argv[4]);
+        argi = 5;
     }
     while (argi < argc) {
         if (strcmp(argv[argi], "--width") == 0 && argi + 1 < argc) {
@@ -265,26 +340,25 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[argi], "--height") == 0 && argi + 1 < argc) {
             height = atoi(argv[argi + 1]);
             argi += 2;
+        } else if (strcmp(argv[argi], "--public-net") == 0) {
+            policy = HOKKA_NET_PUBLIC;
+            argi += 1;
         } else {
             fprintf(stderr, "error: unknown option: %s\n", argv[argi]);
             return 2;
         }
     }
 
-    size_t html_len = 0;
-    uint8_t *html = read_all_file(html_path, &html_len);
-    if (!html) {
-        fprintf(stderr, "error: cannot read file: %s\n", html_path);
-        return 1;
-    }
-
     uint64_t mem_cold = current_mem_kib();
     goose_init(argc, argv);
 
-    sl_u8 src = { html, (int64_t)html_len };
-    double t0 = now_us();
-    uint32_t scene_n = hokka_load_html(src, (float)width);
-    double t_load_us = now_us() - t0;
+    size_t html_len = 0;
+    double t_load_us = 0.0;
+    uint32_t scene_n = 0;
+    if (load_target_with_resources(html_path, (float)width, policy, &html_len, &t_load_us, &scene_n) != 0) {
+        goose_exit();
+        return 1;
+    }
 
     int rc = 0;
     if (strcmp(mode, "--dom") == 0) {
@@ -299,6 +373,11 @@ int main(int argc, char **argv) {
         int64_t len = 0;
         const uint8_t *s = hokka_semantic_json(&len);
         fwrite(s, 1, (size_t)len, stdout);
+    } else if (strcmp(mode, "--hit-test") == 0) {
+        int64_t len = 0;
+        const uint8_t *s = hokka_hit_test_href(hit_x, hit_y, &len);
+        fwrite(s, 1, (size_t)len, stdout);
+        fputc('\n', stdout);
     } else if (strcmp(mode, "--render-ppm") == 0) {
         rc = render_scene_ppm(ppm_out, width, height);
         if (rc == 0) {
@@ -344,6 +423,5 @@ int main(int argc, char **argv) {
     }
 
     goose_exit();
-    free(html);
     return rc;
 }

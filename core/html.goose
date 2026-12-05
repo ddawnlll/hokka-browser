@@ -180,6 +180,13 @@ fn record_element_meta(dense: u32, tag: u16) {
             if ascii_ieq(rval, "canonical") {
                 eng.doc_meta.canonical_off = h.val_off;
                 eng.doc_meta.canonical_len = h.val_len;
+            } else if ascii_ieq(rval, "stylesheet") {
+                eng.ext_css.push(Attr {
+                    name_off: 0,
+                    name_len: 0,
+                    val_off: h.val_off,
+                    val_len: h.val_len,
+                });
             }
         }
     }
@@ -374,6 +381,22 @@ fn html_parse(src: const u8[:]) -> u32 {
         }
         if tag == TAG_SCRIPT && !self_closing {
             let end_pos = find_rawtext_end(src, i, "script");
+            let sa = find_attr(elem, "src");
+            var code_off: u32 = 0;
+            var code_len: u32 = 0;
+            if end_pos > i {
+                code_off = append_text_bytes(src[i..end_pos]);
+                code_len = (end_pos - i) as u32;
+            }
+            if sa.val_len > 0 || code_len > 0 {
+                // Attr.name_* stores external src URL; Attr.val_* stores inline script text [M:M3].
+                eng.scripts.push(Attr {
+                    name_off: sa.val_off,
+                    name_len: sa.val_len,
+                    val_off: code_off,
+                    val_len: code_len,
+                });
+            }
             i = end_pos;
             while i < src.len && src[i] != 62 { i += 1; }
             if i < src.len { i += 1; }

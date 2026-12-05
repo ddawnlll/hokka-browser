@@ -33,6 +33,7 @@ import html;
 import css;
 import layout;
 import semantic;
+import url;
 
 // Initializes default style table on goose_init startup.
 fn main() {
@@ -74,6 +75,56 @@ export fn hokka_content_height() -> f32 {
 // Hit-tests `(x, y)` against Scene IR and returns the enclosing link href, or empty [M:M2].
 export fn hokka_hit_test_href(x: f32, y: f32) -> const u8[:] {
     hit_test_href(x, y)
+}
+
+// Resolves relative URL `rel` against `base` into eng.out_buf [M:M2].
+export fn hokka_url_resolve(base: const u8[:], rel: const u8[:]) -> const u8[:] {
+    url_resolve(base, rel);
+    eng.out_buf[..]
+}
+
+// Returns the number of external <link rel="stylesheet"> hrefs discovered during parse [M:M2].
+export fn hokka_ext_css_count() -> u32 {
+    eng.ext_css.len as u32
+}
+
+// Returns the href slice for external stylesheet `idx`.
+export fn hokka_ext_css_href(idx: u32) -> const u8[:] {
+    guard idx < eng.ext_css.len else { return ""; }
+    let a .= eng.ext_css[idx];
+    eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)]
+}
+
+// Appends fetched external CSS bytes, recomputes styles, and re-layouts for `viewport_w` [M:M2].
+export fn hokka_append_css(css: const u8[:], viewport_w: f32) -> u32 {
+    if css.len > 0 {
+        eng.css_buf.append(css);
+        eng.css_buf.push(10);
+        css_compute_styles();
+        return layout_document(viewport_w);
+    }
+    eng.scene.len as u32
+}
+
+// Returns the number of <script> entries captured during HTML parsing [M:M3].
+export fn hokka_script_count() -> u32 {
+    eng.scripts.len as u32
+}
+
+// Returns external src URL of script `idx` (empty for inline scripts).
+export fn hokka_script_src(idx: u32) -> const u8[:] {
+    guard idx < eng.scripts.len else { return ""; }
+    let a .= eng.scripts[idx];
+    if a.name_len == 0 { return ""; }
+    eng.text_buf[(a.name_off as i64)..((a.name_off + a.name_len) as i64)]
+}
+
+// Returns inline source code of script `idx` (empty for external scripts).
+export fn hokka_script_code(idx: u32) -> const u8[:] {
+    guard idx < eng.scripts.len else { return ""; }
+    let a .= eng.scripts[idx];
+    if a.val_len == 0 { return ""; }
+    eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)]
 }
 
 // --- Scene IR read API (consumed by macOS WebGPU renderer and headless CLI) ---

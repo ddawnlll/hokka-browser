@@ -22,7 +22,8 @@ else
   endif
 endif
 
-CFLAGS ?= -O2 -Wall -Wextra -I$(BUILD_DIR)
+CFLAGS ?= -O2 -Wall -Wextra -I$(BUILD_DIR) -Ihost
+NET_LIBS := -lcurl
 
 .PHONY: all core cli v8-judge h0 test run benchmark citations clean macos-app
 
@@ -40,8 +41,8 @@ $(BUILD_DIR)/libhokka_core.a: $(CORE_SRCS) core/shaper.c toolchain/goose-version
 
 cli: $(BUILD_DIR)/hokka
 
-$(BUILD_DIR)/hokka: $(BUILD_DIR)/libhokka_core.a cli/hokka_cli.c
-	$(CC) $(CFLAGS) cli/hokka_cli.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) -lm -o $(BUILD_DIR)/hokka
+$(BUILD_DIR)/hokka: $(BUILD_DIR)/libhokka_core.a cli/hokka_cli.c host/net_broker.c host/net_broker.h
+	$(CC) $(CFLAGS) cli/hokka_cli.c host/net_broker.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(NET_LIBS) -lm -o $(BUILD_DIR)/hokka
 
 citations:
 	python3 scripts/check-citations.py
@@ -55,6 +56,7 @@ v8-judge: $(BUILD_DIR)/libhokka_core.a
 test: all citations
 	python3 judges/run_judges.py
 	python3 judges/h0_runner.py
+	python3 judges/m2_net_judge.py
 	$(MAKE) v8-judge
 
 run: all

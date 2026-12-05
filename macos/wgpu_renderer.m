@@ -330,6 +330,10 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
         if (y + it.h_g < -4.0f || y > vh + 4.0f) continue;
 
         if (it.kind_g == SCENE_RECT) {
+            CGContextSaveGState(ctx);
+            if (it.clip_w_g >= 0.0f && it.clip_h_g >= 0.0f) {
+                CGContextClipToRect(ctx, CGRectMake(it.clip_x_g, it.clip_y_g - scroll_y, it.clip_w_g, it.clip_h_g));
+            }
             CGRect rect = CGRectMake(it.x_g, y, it.w_g, it.h_g);
             CGFloat rad = (CGFloat)it.radius_g;
             if (rad > 0.5) {
@@ -357,6 +361,7 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
                     CGContextStrokeRect(ctx, rect);
                 }
             }
+            CGContextRestoreGState(ctx);
         } else if (it.kind_g == SCENE_TEXT) {
             int64_t tlen = 0;
             const uint8_t *txt = hokka_scene_text(i, &tlen);

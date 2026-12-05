@@ -1,0 +1,207 @@
+// ============================================================================
+// host/net_broker.c — libcurl HTTP/HTTPS & local file network broker
+// ============================================================================
+//
+// WHY
+//   Provides Hokka's host-side network broker using mature platform TLS and
+//   HTTP (libcurl + OpenSSL on Linux, libcurl + SecureTransport on macOS)
+//   with strict scheme filtering, redirect limits, size caps, and cancellation.
+//
+// WHAT
+//   Implements hokka_net_fetch() and hokka_net_free() for http://, https://,
+//   and file:// URLs under HOKKA_NET_LOCAL_ONLY or HOKKA_NET_PUBLIC policy.
+//
+// WHERE
+//   cli/hokka_cli.c, macos/main.m, host/v8-host ──calls──▶ host/net_broker.c
+//
+// INVARIANTS
+//   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
+//   - Caps response body at 16 MiB and redirects at 10 hops.
+//   - TLS verification (SSL_VERIFYPEER=1, SSL_VERIFYHOST=2) is never disabled.
+//
+// MONOGRAPH   [M:M2] [M:0.5.2§4.1] [M:0.5.2§12.1]
+// ============================================================================
+
+#include "net_broker.h"
+
+#include <curl/curl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#define HOKKA_MAX_BODY_BYTES (16u * 1024u * 1024u)
+
+typedef struct {
+    uint8_t *buf;
+    size_t   len;
+    size_t   cap;
+    int      overflow;
+} MemSink;
+
+static size_t write_cb(char *ptr, size_t size, size_t nmemb, void *userdata) {
+    MemSink *s = (MemSink *)userdata;
+    size_t n = size * nmemb;
+    if (s->len + n > HOKKA_MAX_BODY_BYTES) {
+        s->overflow = 1;
+        return 0; // Abort transfer cleanly.
+    }
+    if (s->len + n + 1 > s->cap) {
+        size_t ncap = s->cap ? s->cap * 2 : 8192;
+        while (ncap < s->len + n + 1) ncap *= 2;
+        uint8_t *nb = (uint8_t *)realloc(s->buf, ncap);
+        if (!nb) return 0;
+        s->buf = nb;
+        s->cap = ncap;
+    }
+    memcpy(s->buf + s->len, ptr, n);
+    s->len += n;
+    s->buf[s->len] = 0;
+    return n;
+}
+
+static int progress_cb(void *clientp, curl_off_t dltotal, curl_off_t dlnow,
+                       curl_off_t ultotal, curl_off_t ulnow) {
+    (void)dltotal; (void)dlnow; (void)ultotal; (void)ulnow;
+    const volatile int *cancel = (const volatile int *)clientp;
+    return (cancel && *cancel) ? 1 : 0;
+}
+
+static int is_localhost_url(const char *url) {
+    const char *p = strstr(url, "://");
+    if (!p) return 0;
+    p += 3;
+    if (strncasecmp(p, "localhost", 9) == 0 &&
+        (p[9] == ':' || p[9] == '/' || p[9] == '\0')) return 1;
+    if (strncmp(p, "127.0.0.1", 9) == 0 &&
+        (p[9] == ':' || p[9] == '/' || p[9] == '\0')) return 1;
+    if (strncmp(p, "[::1]", 5) == 0 &&
+        (p[5] == ':' || p[5] == '/' || p[5] == '\0')) return 1;
+    return 0;
+}
+
+static HokkaFetchResult fetch_local_file(const char *path) {
+    HokkaFetchResult r;
+    memset(&r, 0, sizeof(r));
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        snprintf(r.error, sizeof(r.error), "cannot open local file: %s", path);
+        return r;
+    }
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); snprintf(r.error, sizeof(r.error), "seek failed"); return r; }
+    long sz = ftell(f);
+    if (sz < 0 || (size_t)sz > HOKKA_MAX_BODY_BYTES) {
+        fclose(f);
+        snprintf(r.error, sizeof(r.error), "file size out of bounds");
+        return r;
+    }
+    rewind(f);
+    r.data = (uint8_t *)malloc((size_t)sz + 1);
+    if (!r.data) { fclose(f); snprintf(r.error, sizeof(r.error), "out of memory"); return r; }
+    r.len = fread(r.data, 1, (size_t)sz, f);
+    r.data[r.len] = 0;
+    fclose(f);
+    r.ok = 1;
+    r.status_code = 200;
+    r.final_url = strdup(path);
+    r.content_type = strdup("text/html; charset=utf-8");
+    return r;
+}
+
+HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
+                                 const volatile int *cancel_flag) {
+    HokkaFetchResult r;
+    memset(&r, 0, sizeof(r));
+    if (!url || !url[0]) {
+        snprintf(r.error, sizeof(r.error), "empty URL");
+        return r;
+    }
+
+    if (strncmp(url, "file://", 7) == 0) {
+        return fetch_local_file(url + 7);
+    }
+
+    int is_http = (strncasecmp(url, "http://", 7) == 0);
+    int is_https = (strncasecmp(url, "https://", 8) == 0);
+    if (!is_http && !is_https) {
+        snprintf(r.error, sizeof(r.error), "blocked URL scheme (only http, https, file allowed)");
+        return r;
+    }
+
+    if (policy == HOKKA_NET_LOCAL_ONLY && !is_localhost_url(url)) {
+        snprintf(r.error, sizeof(r.error), "blocked by LOCAL_ONLY security policy: %s", url);
+        return r;
+    }
+
+    CURL *curl = curl_easy_init();
+    if (!curl) {
+        snprintf(r.error, sizeof(r.error), "curl_easy_init failed");
+        return r;
+    }
+
+    MemSink sink = { NULL, 0, 0, 0 };
+    curl_easy_setopt(curl, CURLOPT_URL, url);
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "Hokka/0.2.0 (Goose; +https://github.com/ddawnlll/hokka-browser)");
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 10L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+    curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http,https");
+    curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_cb);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &sink);
+    if (cancel_flag) {
+        curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+        curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, progress_cb);
+        curl_easy_setopt(curl, CURLOPT_XFERINFODATA, (void *)cancel_flag);
+    }
+
+    CURLcode code = curl_easy_perform(curl);
+    if (code != CURLE_OK) {
+        if (sink.overflow) {
+            snprintf(r.error, sizeof(r.error), "response exceeded 16 MiB limit");
+        } else {
+            snprintf(r.error, sizeof(r.error), "network error: %s", curl_easy_strerror(code));
+        }
+        free(sink.buf);
+        curl_easy_cleanup(curl);
+        return r;
+    }
+
+    long status = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+    char *eff_url = NULL;
+    curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_URL, &eff_url);
+    char *ctype = NULL;
+    curl_easy_getinfo(curl, CURLINFO_CONTENT_TYPE, &ctype);
+
+    // Enforce LOCAL_ONLY even after redirects so a localhost redirect cannot escape to public net.
+    if (policy == HOKKA_NET_LOCAL_ONLY && eff_url && !is_localhost_url(eff_url)) {
+        snprintf(r.error, sizeof(r.error), "redirect escaped LOCAL_ONLY policy: %s", eff_url);
+        free(sink.buf);
+        curl_easy_cleanup(curl);
+        return r;
+    }
+
+    r.status_code = status;
+    r.final_url = eff_url ? strdup(eff_url) : strdup(url);
+    r.content_type = ctype ? strdup(ctype) : strdup("application/octet-stream");
+    r.data = sink.buf ? sink.buf : (uint8_t *)calloc(1, 1);
+    r.len = sink.len;
+    r.ok = (status >= 200 && status < 400);
+    if (!r.ok) {
+        snprintf(r.error, sizeof(r.error), "HTTP %ld", status);
+    }
+    curl_easy_cleanup(curl);
+    return r;
+}
+
+void hokka_net_free(HokkaFetchResult *res) {
+    if (!res) return;
+    free(res->data);
+    free(res->final_url);
+    free(res->content_type);
+    memset(res, 0, sizeof(*res));
+}

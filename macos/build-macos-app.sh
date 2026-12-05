@@ -58,9 +58,11 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
 clang -fobjc-arc -O2 -Wall -Wextra \
     -I"$BUILD_DIR" \
+    -I"$ROOT_DIR/host" \
     -I"$WGPU_DIR/include" \
     "$ROOT_DIR/macos/wgpu_renderer.m" \
     "$ROOT_DIR/macos/main.m" \
+    "$ROOT_DIR/host/net_broker.c" \
     "$BUILD_DIR/libhokka_core.a" \
     "$WGPU_DIR/lib/libwgpu_native.a" \
     -framework Cocoa \
@@ -71,6 +73,7 @@ clang -fobjc-arc -O2 -Wall -Wextra \
     -framework Foundation \
     -framework IOKit \
     -framework UniformTypeIdentifiers \
+    -lcurl \
     -lm \
     -o "$APP_DIR/Contents/MacOS/Hokka"
 

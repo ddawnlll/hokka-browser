@@ -284,6 +284,8 @@ root struct Engine {
     styles:         Style[>..]         = [],
     css_buf:        u8[>..]            = [],
     css_rules:      CssRule[>..]       = [],
+    ext_css:        Attr[>..]          = [],
+    scripts:        Attr[>..]          = [],
     scene:          SceneItem[>..]     = [],
     semantic:       SemanticNode[>..]  = [],
     sem_text:       u8[>..]            = [],
