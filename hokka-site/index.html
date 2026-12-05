@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hokka · tarayıcı</title>
+<meta name="description" content="A browser with its own core. Not Chromium, not Firefox. The tab you're looking at stays awake; the rest sleep. macOS first.">
+<meta name="theme-color" content="#7C92F7">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hokka">
+<meta property="og:title" content="Hokka · Because memory matters.">
+<meta property="og:description" content="A browser with its own core. Not Chromium, not Firefox. The tab you're looking at stays awake; the rest sleep. macOS first.">
+<!-- og:image must be an absolute URL on the real domain: replace og.png with https://YOUR-DOMAIN/og.png when the site is deployed -->
+<meta property="og:image" content="og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Hokka. Because memory matters. Download Hokka.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Hokka · Because memory matters.">
+<meta name="twitter:image" content="og.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Cstyle%3E.a%7Bfill:%2316191D%7D.b%7Bfill:%2320368F%7D%40media%20%28prefers-color-scheme:dark%29%7B.a%7Bfill:%23E6E8EA%7D.b%7Bfill:%237C92F7%7D%7D%3C/style%3E%3Cpath%20class=%22a%22%20fill-rule=%22evenodd%22%20d=%22M5%2039A27%2021%200%201%200%2059%2039A27%2021%200%201%200%205%2039ZM10.5%2039A21.5%2015.5%200%201%201%2053.5%2039A21.5%2015.5%200%201%201%2010.5%2039Z%22/%3E%3Cpath%20class=%22a%22%20d=%22M24.70%2011.50H39.30A2.2%202.2%200%200%201%2041.50%2013.70V23.50H22.50V13.70A2.2%202.2%200%200%201%2024.70%2011.50Z%22/%3E%3Cpath%20class=%22b%22%20d=%22M13.51%2039.50H50.49A18.5%2012.5%200%200%201%2013.51%2039.50Z%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="fonts/fonts.css" onerror="this.onerror=null;this.href='https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&amp;display=swap'">
+<script>{const h=document.documentElement;h.classList.add('js');if(matchMedia('(prefers-reduced-motion: reduce)').matches)h.classList.add('rm');if(matchMedia('(max-width: 900px), (max-height: 620px)').matches)h.classList.add('mob');try{const t=localStorage.getItem('hokka-theme');if(t==='light'||t==='dark')h.dataset.theme=t}catch(e){}}</script>
+<style>
+/* VOICE: sakin, kısa, dürüst; her adımda tek cümle, tek odak
+   IDEA: tek kahraman: bir mürekkep damlası sayfa boyunca dönüşür: sekme, sayfa, sahne, iki IR, ajan, dizi, bütçe, sessizlik
+   PICTURE: sağda yapışkan tek sahne; solda metin doğal kaydırmayla akar (scroll'a el konmaz)
+   COLOUR and TYPE: kaz tüyü grisi zemin, mürekkep metin, tek taze mürekkep mavisi; Bricolage Grotesque, tek aile
+   LAYOUT: 5/6 iki sütun; telefonda sahne üstte yapışkan, metin altında */
+:root{color-scheme:light dark;
+--tuy:light-dark(#D5D8DB,#15181C);--acik:light-dark(#E4E6E8,#1E2227);--cizgi:light-dark(#AEB3B8,#3A4047);
+--ink:light-dark(#16191D,#E6E8EA);--kursun:light-dark(#4A4F56,#A3A9B0);--uyku:light-dark(#6B7178,#7E858D);
+--taze:light-dark(#20368F,#7C92F7);--on-taze:light-dark(#E4E6E8,#15181C);--soft:color-mix(in srgb,var(--ink) 74%,var(--tuy));
+--serif:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;--ui:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light!important}:root[data-theme=dark]{color-scheme:dark!important}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:auto}
+body{margin:0;background:var(--tuy);color:var(--ink);font:16px/1.55 var(--ui);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
+.nav{position:fixed;inset:0 0 auto;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px max(5vw,16px);background:color-mix(in srgb,var(--tuy) 72%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border-bottom:1px solid color-mix(in srgb,var(--cizgi) 45%,transparent)}
+.mark{display:inline-flex;align-items:center;gap:9px;font:700 26px/1 var(--serif);letter-spacing:-.01em;text-decoration:none}.mark svg,footer .fm svg{width:.92em;height:.92em;flex:none}.mark .a,footer .fm .a{fill:var(--ink)}.mark .b,footer .fm .b{fill:var(--taze)}footer .fm{display:inline-flex;align-items:center;gap:7px}
+.veil{position:fixed;inset:0;z-index:9;background:var(--tuy);opacity:0;pointer-events:none}
+.links{display:flex;gap:26px;font-size:14px;font-weight:500;color:var(--kursun)}.links a{text-decoration:none}.links a:hover{color:var(--ink)}
+.right{display:flex;align-items:center;gap:14px}
+.lang{display:flex;gap:2px}.lang button,.theme{font:600 12.5px/1 var(--ui);letter-spacing:.03em;color:var(--uyku);background:none;border:0;padding:9px 5px;cursor:pointer;border-radius:8px}
+.lang button:hover,.theme:hover,.lang button[aria-pressed=true]{color:var(--ink)}.theme{display:grid;place-items:center;padding:8px}
+.tt,.tt *{transition:background-color .5s ease,color .5s ease,border-color .5s ease,fill .5s ease!important}
+.pill{display:inline-flex;align-items:center;min-height:46px;padding:0 24px;border-radius:999px;background:var(--ink);color:var(--tuy);font:500 15px/1 var(--ui);text-decoration:none;white-space:nowrap}
+h1,h2{font-family:var(--serif);margin:0;text-wrap:balance}
+h1{font-size:clamp(44px,5.6vw,80px);line-height:1;letter-spacing:-.015em;font-weight:700}
+h1 span{display:block}
+:lang(en) .s0 h1,:lang(de) .s0 h1{font-size:clamp(40px,4.6vw,68px)}
+h2{font-size:clamp(32px,3.6vw,50px);line-height:1.08;letter-spacing:-.01em;font-weight:650}
+.lead,.cap{font-size:clamp(17px,1.4vw,19px);line-height:1.55;color:var(--soft);margin:22px 0 0;max-width:28em;text-wrap:pretty}
+.cta{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:34px}
+.small{font-size:13px;color:var(--kursun)}
+.status{margin:18px 0 0;font-size:13px;color:var(--kursun);max-width:32em}.status b{font-weight:500;color:var(--ink)}
+.pts{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:8px;max-width:30em;color:var(--soft);font-size:15px}
+.pts li{padding-left:18px;position:relative}.pts li::before{content:"";position:absolute;left:0;top:.62em;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--uyku)}
+
+/* story: text left, sticky stage right */
+.story{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(28px,5vw,80px)}
+.steps{grid-column:1;grid-row:1}
+.step{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:96px 0 48px;transition:opacity .7s cubic-bezier(.25,.1,.25,1)}
+#s8{min-height:150vh;justify-content:flex-start;padding-top:calc(50vh - 110px)}
+.js .step{opacity:.22}.js .step.on,.rm .step{opacity:1}
+.stagewrap{grid-column:2;grid-row:1;position:sticky;top:0;height:100vh;height:100svh;display:grid;place-items:center;padding-top:56px}
+.tabs{list-style:none;margin:0;padding:10px;background:var(--acik);border-radius:12px}
+.stage{position:relative;width:min(100%,480px);aspect-ratio:12/13}
+.stage>*{position:absolute}
+.drop{left:19%;top:12%;width:62%;aspect-ratio:1;will-change:transform}
+.ink{width:100%;height:100%;border-radius:50%;background:var(--taze);transition:background-color .9s cubic-bezier(.25,.1,.25,1)}
+.still .ink{background:var(--uyku)}.live .still .ink{background:var(--taze)}
+.rp{position:absolute;inset:0;border:1.5px solid var(--taze);border-radius:50%;opacity:0}
+.stage .tabs{left:6%;right:6%;top:10%}
+.tab{display:flex;align-items:center;gap:14px;min-height:48px;padding:0 14px;font:500 15px/1.3 var(--ui)}
+.dot{position:relative;flex:none;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--uyku)}
+.dot i{position:absolute;inset:-1.5px;border-radius:50%;background:var(--taze)}
+.tab.f .dot,.tab.m .dot{border-color:var(--taze)}
+.nm{flex:1}.st{font:400 13px/1 var(--ui);color:var(--kursun);text-align:right;white-space:nowrap}
+.sw{display:grid}.sw>b{grid-area:1/1;font-weight:inherit}
+.t{color:var(--taze)}.k{color:var(--kursun)}
+.tab .sw>b:last-child{opacity:0}.tab.m .dot i,.tab.z .dot i{opacity:1}
+.card{left:6%;width:88%;top:8%;height:58%;border-radius:12px;background:var(--acik)}
+.pr{position:absolute;border:1px dashed var(--uyku);border-radius:3px}
+.pr i{position:absolute;inset:-1px;border-radius:3px}
+.lb{position:absolute;left:4px;top:-17px;font:400 11px/1 var(--mono);color:var(--kursun);white-space:nowrap;opacity:0}
+.ad{position:absolute;border:1.5px dashed var(--uyku);border-radius:6px;display:grid;place-items:center;font:400 12px/1.2 var(--ui);color:var(--kursun);text-align:center}
+.ad s{text-decoration:line-through}
+.tag{position:absolute;left:16px;top:9px;z-index:2;font:600 15px/1 var(--serif);opacity:0;white-space:nowrap}
+.tag span{font:400 13px/1 var(--ui);color:var(--kursun);margin-left:8px}
+.ring{position:absolute;inset:-1px;border:2px solid var(--taze);border-radius:12px;opacity:0}
+.mean{padding:44px 20px 20px;border:1px solid var(--cizgi)}
+.mean ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font:400 13px/1.4 var(--mono)}
+.mean li{position:relative;display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;padding:7px 8px;border-radius:6px}
+.mean li code{color:var(--taze);font:inherit}.mean li span{font-family:var(--ui);font-size:14px}
+.hl{position:absolute;inset:0;border-radius:6px;background:color-mix(in srgb,var(--taze) 16%,transparent);opacity:0}
+.mean li>*:not(.hl){position:relative}
+.ask{left:6%;right:6%;top:-3%;display:flex;gap:12px;align-items:baseline;padding:13px 16px;border-radius:12px;background:var(--ink);color:var(--tuy);font-size:15px}
+.ask b{font-weight:500;font-size:13px;opacity:.75}.ask .typed{min-height:1.4em}
+.cells{left:6%;right:6%;top:30%;display:flex;gap:4px}
+.cell{flex:1;aspect-ratio:1;border-radius:6px;background:var(--ink);color:var(--tuy);display:grid;place-items:center;font:500 11px/1 var(--mono)}
+.cell.t{background:var(--taze)}
+.hk{left:6%;right:6%;top:6%;display:grid;gap:14px}
+.row{display:grid;grid-template-columns:7.2em minmax(0,1fr);align-items:center;gap:14px;font-size:14px}
+.trk{height:10px;border-radius:999px;background:var(--acik);overflow:hidden}
+.fill{height:100%;border-radius:999px;transform-origin:left center}
+.row.f .fill{background:var(--taze)}.row.m .fill{background:var(--ink)}.row.z .fill{background:var(--uyku)}.row.z span{color:var(--kursun)}
+.tot{border-top:1px solid var(--cizgi);padding-top:14px}.tot .trk{height:14px}.tot .fill{background:var(--ink)}
+.fps{left:0;right:0;top:77%;display:flex;justify-content:center;align-items:baseline;gap:10px;color:var(--kursun)}
+.fps b{font:650 56px/1 var(--serif);font-variant-numeric:tabular-nums;color:var(--ink)}
+.sn{left:6%;right:6%;top:76%;display:grid;font-size:15px;color:var(--soft)}.sn p{grid-area:1/1;margin:0;opacity:0}
+.sn p b{font-weight:500;color:var(--ink)}
+/* hidden until the story calls them */
+.stage .tabs,.stage .card,.stage .ask,.stage .cells,.stage .hk,.stage .fps{opacity:0}
+.skip{position:fixed;right:max(5vw,16px);bottom:20px;z-index:11;font:400 13px/1 var(--ui);color:var(--kursun);background:none;border:0;padding:12px 0;cursor:pointer;display:none}
+.intro .skip{display:block;color:var(--on-taze);z-index:31}
+.opening{display:none;position:fixed;inset:0;z-index:30;pointer-events:none}.js:not(.rm) .opening{display:block}
+.oc{position:absolute;left:50%;top:50%;width:300vmax;height:300vmax;margin:-150vmax 0 0 -150vmax;border-radius:50%;background:var(--taze);will-change:transform}
+.ot{position:absolute;inset:0;display:grid;place-content:center;text-align:center;margin:0;padding:0 5vw;color:var(--on-taze);font:750 clamp(48px,8.6vw,132px)/1 var(--serif);letter-spacing:-.012em}.ot span{display:block}
+.js h1 span{opacity:0}.rm h1 span{opacity:1}
+.js .s0 .lead,.js .s0 .cta,.js .ink{opacity:0}.rm .s0 .lead,.rm .s0 .cta,.rm .ink{opacity:1}
+
+
+/* small screens: one clear figure per step, no sticky stage */
+.figm{display:none}
+.mob .story{grid-template-columns:minmax(0,1fr)}
+.mob .stagewrap{display:none}
+.mob .figm{display:block;margin-top:28px;width:100%;max-width:440px}
+.mob .step{min-height:0;padding:72px 0 8px;opacity:1}
+.mob .s0{padding-top:112px}
+.mob #s8{min-height:0;padding-top:72px;justify-content:center}
+.fin .tab.z .dot i,.fin .tab.m .dot i,.fin .tab.z .sw>b:first-child,.fin .tab.m .st>b:first-child{opacity:0}
+.fin .tab.z .sw>b:last-child,.fin .tab.m .st>b:last-child{opacity:1}
+.mpg{position:relative;width:100%;aspect-ratio:4/3;border-radius:10px;background:var(--acik)}
+.mpg.out{background:none;border:1.5px dashed var(--uyku)}
+.mpg.out .pr i{opacity:0}
+.pair2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fl{display:block;margin-top:8px;font-size:13px;color:var(--kursun)}.fl b{font-weight:500;color:var(--ink)}
+.mbox{border:1px solid var(--cizgi);border-radius:10px;padding:12px;background:var(--acik)}
+.mbox h3{margin:0 0 8px;font:650 16px/1.2 var(--serif)}.mbox h3 span{display:block;font:400 12px/1.4 var(--ui);color:var(--kursun)}
+.mbox ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font:400 12px/1.5 var(--mono)}.mbox code{color:var(--taze);font:inherit}
+.figm .ask{display:flex;gap:10px;align-items:baseline;padding:12px 14px;border-radius:10px;background:var(--ink);color:var(--tuy);font-size:14px;margin-bottom:10px}
+.figm .res{list-style:none;margin:0;padding:0;border-top:1px solid var(--cizgi)}
+.figm .res li{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;padding:10px 2px;border-bottom:1px solid var(--cizgi);font-size:14px}
+.figm .res code{font:400 12px/1.6 var(--mono);color:var(--taze)}
+.heap{position:relative;height:84px;border:1px dashed var(--cizgi);border-radius:10px}
+.heap i{position:absolute;width:20px;height:20px;border-radius:50%;background:var(--uyku)}
+.arr{display:flex;gap:3px}.arr span{flex:1;aspect-ratio:1;border-radius:5px;background:var(--ink);color:var(--tuy);display:grid;place-items:center;font:500 10px/1 var(--mono)}.arr .t{background:var(--taze)}.arr span{transition:background-color .35s ease}
+.figm .hk{display:grid;gap:12px}
+.figm .fill{transform:scaleX(var(--k,1))}
+.js .f0 .mdrop{opacity:0}.rm .f0 .mdrop{opacity:1}
+.mdrop{width:min(56vw,220px);aspect-ratio:1;border-radius:50%;background:var(--taze);margin:0 auto;transition:background-color .9s cubic-bezier(.25,.1,.25,1)}
+#s8 .mdrop{background:var(--uyku)}.live #s8 .mdrop{background:var(--taze)}
+.mfps{display:flex;justify-content:center;align-items:baseline;gap:10px;margin-top:16px;color:var(--kursun)}.mfps b{font:650 48px/1 var(--serif);color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* finale */
+.wall{margin:44px 0 0;max-width:1120px;font:600 clamp(28px,3.9vw,56px)/1.18 var(--serif);letter-spacing:-.005em;text-wrap:balance}
+.wall span{color:var(--ink);transition:color .7s cubic-bezier(.25,.1,.25,1);transition-delay:calc(var(--i)*80ms)}
+.wall .no{position:relative;color:var(--kursun);white-space:nowrap}
+.wall .no::after{content:"";position:absolute;left:-3%;right:-3%;top:56%;height:.08em;border-radius:99px;background:var(--taze);transform-origin:left center;transition:transform .8s cubic-bezier(.65,0,.35,1);transition-delay:calc(var(--i)*80ms + .35s)}
+.js .wall span{color:var(--cizgi)}.js .wall.in span{color:var(--ink)}.js .wall.in .no{color:var(--kursun)}
+.js .wall .no::after{transform:scaleX(0)}.js .wall.in .no::after{transform:scaleX(1)}
+.finale{position:relative;overflow:hidden;isolation:isolate;min-height:100vh;min-height:100svh;display:grid;align-items:center;padding:120px max(5vw,16px) 56px;color:var(--on-taze)}
+.flood{position:absolute;left:50%;top:50%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;border-radius:50%;background:var(--taze);z-index:-1;will-change:transform}
+.js .flood{transform:scale(.012)}
+.fin-in{max-width:1240px;margin:0 auto;width:100%}
+.huge{font:750 clamp(54px,9.6vw,144px)/1 var(--serif);letter-spacing:-.012em;margin:0;text-wrap:balance}
+.huge span{display:block}
+.bigcta{display:flex;align-items:center;gap:18px 26px;flex-wrap:wrap;margin-top:56px}
+.dl{position:relative;display:inline-flex;align-items:center;gap:14px;min-height:68px;padding:0 36px;border-radius:999px;background:var(--on-taze);color:var(--taze);font:600 19px/1 var(--ui);text-decoration:none;white-space:nowrap}
+.dl svg{flex:none}.dl .rp2{position:absolute;inset:-7px;border:1.5px solid var(--on-taze);border-radius:999px;opacity:0;pointer-events:none}
+.fin-meta{display:grid;gap:4px;font-size:15px}.fin-meta a{color:inherit;font-weight:500;text-underline-offset:4px}
+.finale a:focus-visible{outline-color:var(--on-taze)}
+.js .fin-in>*{opacity:0}
+@media (prefers-reduced-motion:reduce){.wall span,.wall .no::after,.refs li{transition:none!important}}
+.pill svg{margin-right:9px;flex:none}.pill.ghost{background:none;color:var(--ink);border:1px solid var(--cizgi)}.pill.ghost:hover{border-color:var(--ink)}
+.layers{list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;max-width:1120px}
+.layers li{background:var(--acik);border-radius:20px;padding:26px 24px 28px;display:grid;gap:10px;align-content:start}
+.layers b{font:650 clamp(21px,2.1vw,26px)/1.2 var(--serif)}.layers li>span:last-child{color:var(--soft)}
+.lang-tag{justify-self:start;font:500 12px/1 var(--mono);color:var(--taze);border:1px solid color-mix(in srgb,var(--taze) 45%,transparent);border-radius:999px;padding:6px 10px}
+.hooks{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:26px 0 0;font-size:13px;color:var(--kursun)}.hooks code{font:13px var(--mono);color:var(--ink)}
+.spon{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px 48px;align-items:center;margin-top:48px;max-width:1120px}
+.one{margin:0;display:flex;align-items:baseline;gap:16px;color:var(--taze)}.one .d{font:750 clamp(96px,15vw,220px)/.9 var(--serif);letter-spacing:-.02em}.one .u{font:600 clamp(18px,1.8vw,24px)/1 var(--serif)}
+.spon-t p{margin:0 0 12px;font-size:clamp(17px,1.4vw,19px);color:var(--soft);max-width:30em}.spon-t .status{font-size:13px;margin-top:14px}.spon-t .cta{margin-top:24px}
+.wallet{margin-top:56px;max-width:1120px;border-top:1px solid var(--cizgi);padding-top:28px}
+.drops{display:flex;flex-wrap:wrap;gap:14px}.drops i{width:34px;height:34px;border-radius:50%;border:1.5px dashed var(--uyku)}.drops i:first-child{border:1.5px solid var(--taze);background:color-mix(in srgb,var(--taze) 18%,transparent)}
+.wallet p{margin:16px 0 0;font-size:14px;color:var(--kursun)}
+.faq{margin-top:40px;max-width:900px;border-top:1px solid var(--cizgi)}
+.faq details{border-bottom:1px solid var(--cizgi)}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:24px;align-items:center;padding:22px 0;font:650 clamp(18px,1.7vw,22px)/1.3 var(--serif)}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";flex:none;width:12px;height:12px;border-right:1.6px solid var(--kursun);border-bottom:1.6px solid var(--kursun);transform:translateY(-3px) rotate(45deg);transition:transform .35s cubic-bezier(.22,1,.36,1)}
+.faq details[open] summary::after{transform:translateY(3px) rotate(-135deg)}
+.faq details p{margin:0 0 24px;color:var(--soft);max-width:42em}
+.fl2{display:flex;flex-wrap:wrap;gap:6px 20px}.fl2 a{color:inherit;text-decoration:none}.fl2 a:hover{color:var(--ink)}
+@media (max-width:1100px){.links{gap:18px}}
+@media (max-width:760px){.layers,.spon{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.layers li,.drops i{transition:none!important}}
+/* ---- glass, hover, mock ---- */
+.pill,.dl{transition:transform .45s cubic-bezier(.22,1,.36,1),box-shadow .45s cubic-bezier(.22,1,.36,1),background-color .3s,color .3s,border-color .3s}
+.pill:not(.mag):hover{transform:translateY(-2px)}
+.pill:hover,.dl:hover{box-shadow:0 14px 30px -14px color-mix(in srgb,var(--ink) 70%,transparent)}
+.pill:active,.dl:active{transition-duration:.12s;scale:.97}
+.mag,.dl{transform:translate(var(--tx,0px),var(--ty,0px))}
+.dl svg{transition:transform .45s cubic-bezier(.34,1.56,.64,1)}.dl:hover svg{transform:translateY(3px)}
+.links a{position:relative;transition:color .3s}.links a::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:1.5px;border-radius:2px;background:var(--taze);opacity:0;transform:translateY(4px);transition:opacity .35s,transform .45s cubic-bezier(.22,1,.36,1)}
+.links a:hover::after,.links a.cur::after{opacity:1;transform:none}.links a.cur{color:var(--ink)}
+.mark svg{transition:transform .6s cubic-bezier(.34,1.56,.64,1)}.mark:hover svg{transform:rotate(-10deg) translateY(-1px)}
+.theme svg{transition:transform .6s cubic-bezier(.34,1.56,.64,1)}.theme:hover svg{transform:rotate(180deg)}
+.lang button{transition:color .25s,background-color .25s}.lang button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.layers li{position:relative;overflow:hidden;border:1px solid transparent;isolation:isolate}
+.layers li{transition:transform .55s cubic-bezier(.22,1,.36,1),border-color .45s}
+.layers li:hover{transform:translateY(-5px);border-color:color-mix(in srgb,var(--taze) 35%,transparent)}
+.refs li b{transition:transform .45s cubic-bezier(.22,1,.36,1),color .35s}.refs li:hover b{transform:translateX(8px);color:var(--taze)}
+.faq summary{transition:color .3s,padding-left .45s cubic-bezier(.22,1,.36,1)}.faq summary:hover{color:var(--taze);padding-left:8px}
+.drops i{transition:background-color .3s,border-color .3s,transform .45s cubic-bezier(.34,1.56,.64,1)}
+.drops i:hover{transform:scale(1.18);border-style:solid;border-color:var(--taze);background:color-mix(in srgb,var(--taze) 22%,transparent)}
+.js .wall.done span{transition:color .3s;transition-delay:0s}.wall.done span:not(.no):hover{color:var(--taze)}
+.fin-meta a,.fl2 a{transition:color .3s,text-underline-offset .3s}.fin-meta a:hover{text-underline-offset:7px}
+/* segmented control */
+.seg{position:relative;display:inline-flex;gap:2px;padding:4px;margin:40px 0 22px;border-radius:14px;background:color-mix(in srgb,var(--acik) 70%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);border:1px solid color-mix(in srgb,var(--cizgi) 55%,transparent)}
+.seg button{position:relative;z-index:1;font:500 14px/1 var(--ui);color:var(--kursun);background:none;border:0;padding:11px 18px;border-radius:10px;cursor:pointer;transition:color .3s}
+.seg button[aria-selected=true],.seg button:hover{color:var(--ink)}
+.seg-i{position:absolute;top:4px;bottom:4px;left:4px;width:0;border-radius:10px;background:var(--tuy);box-shadow:0 1px 2px rgba(0,0,0,.12),0 6px 16px -8px rgba(0,0,0,.35);transition:left .5s cubic-bezier(.22,1,.36,1),width .5s cubic-bezier(.22,1,.36,1)}
+/* window */
+.gor{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,3fr);gap:28px 40px;align-items:start;max-width:1120px}
+.win{--wb:var(--acik);--sb:var(--tuy);--pb:var(--acik);--r:14px;border-radius:var(--r);overflow:hidden;border:1px solid var(--cizgi);background:var(--wb);box-shadow:0 40px 80px -40px rgba(0,0,0,.55);transition:border-radius .5s,background-color .5s;position:relative}
+.win[data-os=linux]{--r:12px;--sb:color-mix(in srgb,var(--acik) 60%,var(--tuy));--pb:color-mix(in srgb,var(--acik) 70%,#fff 8%)}
+.win[data-os=win]{--r:8px;--sb:transparent;--wb:linear-gradient(135deg,color-mix(in srgb,var(--tuy) 85%,var(--taze) 15%),var(--tuy) 55%,color-mix(in srgb,var(--tuy) 88%,var(--taze) 12%))}
+.win[data-os=win]{background:var(--wb)}
+.wbar{display:none;align-items:center;font-size:12px;color:var(--ink)}
+.win[data-os=mac] .b-mac,.win[data-os=linux] .b-linux,.win[data-os=win] .b-win{display:flex}
+.b-mac{height:38px;gap:7px;padding:0 14px;background:var(--sb)}.b-mac i{width:11px;height:11px;border-radius:50%;background:#FF5F57}.b-mac i:nth-child(2){background:#FEBC2E}.b-mac i:nth-child(3){background:#28C840}
+.b-linux{height:44px;gap:10px;padding:0 10px;border-bottom:1px solid var(--cizgi);background:var(--sb)}.b-linux>b{width:28%}.b-linux .bt{flex:1;text-align:center;font-weight:700}.b-linux .bt span{display:none}.win[data-act="0"] .bt span[data-i="0"]{display:inline}.win[data-act="1"] .bt span[data-i="1"]{display:inline}.win[data-act="2"] .bt span[data-i="2"]{display:inline}.win[data-act="3"] .bt span[data-i="3"]{display:inline}.win[data-act="4"] .bt span[data-i="4"]{display:inline}
+.b-linux .x{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:10px;background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.b-win{height:40px}.b-win .wt{padding:0 14px}.b-win .sp{flex:1}.b-win .cb{width:44px;text-align:center;color:var(--kursun)}
+.chip{font:12px var(--mono);border-radius:6px;padding:5px 9px;background:color-mix(in srgb,var(--ink) 8%,transparent);margin-right:8px}.chip b{font-weight:500}
+.wbody{display:flex;height:360px}
+.side{width:34%;min-width:170px;background:var(--sb);padding:12px 10px;display:flex;flex-direction:column;gap:4px}
+.gh{font-size:10px;font-weight:650;letter-spacing:.08em;color:var(--uyku);padding:6px 8px 4px}.ga{order:0}.gs{order:2;padding-top:12px}
+.trow{order:3;display:flex;align-items:center;gap:9px;width:100%;text-align:left;font:13px/1.2 var(--ui);color:var(--ink);background:none;border:0;border-radius:9px;padding:8px;cursor:pointer;transition:background-color .3s,color .4s}
+.trow[data-s=a]{order:1}.trow:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.trow.cur{background:var(--pb);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.trow .mk{flex:none;width:3px;height:18px;border-radius:2px;background:var(--ink);transition:background-color .4s,opacity .4s}
+.trow.cur .mk{background:var(--taze)}.trow[data-s=s] .mk{opacity:.35}.trow[data-s=d] .mk{background:none;border:1px dashed var(--uyku)}
+.trow[data-s=s]{color:var(--kursun)}.trow[data-s=d]{color:var(--uyku)}.trow[data-s=d] .tt{font-style:italic}
+.tt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm{font:11px var(--mono);color:var(--uyku)}.tm>span{display:none}.trow[data-s=a] .ma,.trow[data-s=s] .ms,.trow[data-s=d] .md{display:inline}.tm b{font-weight:400}
+.hokka{order:4;margin-top:auto;border-radius:10px;padding:9px 10px;font-size:11px;background:color-mix(in srgb,var(--tuy) 55%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid color-mix(in srgb,var(--cizgi) 70%,transparent)}
+.hokka b{font-weight:650}.hb{height:5px;margin-top:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}.hb i{display:block;height:100%;width:0;background:var(--ink);border-radius:3px;transition:width .8s cubic-bezier(.22,1,.36,1)}
+.win:not([data-os=mac]) .hokka{display:none}.win[data-os=mac] .chip{display:none}
+.pane{flex:1;position:relative;background:var(--pb);border-left:1px solid color-mix(in srgb,var(--cizgi) 60%,transparent)}
+.win[data-os=win] .pane{margin:0 8px 8px 0;border:1px solid color-mix(in srgb,var(--cizgi) 60%,transparent);border-radius:8px}
+.pv{position:absolute;inset:0;padding:34px 32px;opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .5s,transform .6s cubic-bezier(.22,1,.36,1),visibility 0s .6s}
+.pv.on{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+.pv h4{margin:0 0 14px;font:650 clamp(20px,2vw,26px)/1.15 var(--serif)}.pv>i{display:block;height:8px;border-radius:4px;margin-bottom:10px;background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.pv .pd{display:none;margin:0 0 14px;font-size:13px;font-style:italic;color:var(--kursun)}
+.line{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:80%;height:38px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;border-radius:11px;background:color-mix(in srgb,var(--tuy) 62%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid color-mix(in srgb,var(--cizgi) 70%,transparent);box-shadow:0 8px 22px -10px rgba(0,0,0,.35);transition:box-shadow .4s,transform .45s cubic-bezier(.22,1,.36,1)}
+.line:hover{transform:translateX(-50%) translateY(-3px);box-shadow:0 14px 30px -12px rgba(0,0,0,.45)}
+.line span{flex:1;color:var(--kursun)}.line kbd{font:11px var(--mono);border:1px solid var(--cizgi);border-radius:5px;padding:2px 6px}
+.k-oth{display:none}.win:not([data-os=mac]) .k-mac{display:none}.win:not([data-os=mac]) .k-oth{display:inline}
+.osn-p{display:none}.osn-p.on{display:block;animation:qfade .6s cubic-bezier(.22,1,.36,1)}
+@keyframes qfade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.osn .tk{margin:0 0 8px;font:12px var(--mono);color:var(--uyku)}.osn h3{margin:0 0 16px;font:650 30px/1.1 var(--serif)}
+.osn ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}.osn li{font-size:15px;line-height:1.55;color:var(--soft);padding-left:16px;border-left:2px solid var(--cizgi);transition:border-color .3s}.osn li:hover{border-color:var(--taze)}
+.win .pv[data-i] h4{transition:color .3s}
+@media (max-width:900px){.gor{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.side .tm,.line>span{display:none}.line b{flex:1}.hokka{font-size:10px}.trow{font-size:12.5px}.wbody{height:330px}.side{width:44%;min-width:0}.pv{padding:24px 18px}.line{width:90%}.b-linux>b{display:none}.seg button{padding:10px 13px}}
+@media (prefers-reduced-motion:reduce){.pv,.seg-i,.hb i{transition:none}}
+.join{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px 64px;margin-top:48px;max-width:1120px}
+.join h3{margin:0 0 6px;font:650 13px/1 var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--kursun)}
+.join .refs{margin-top:14px}.join .refs li{display:block;padding:18px 0}.join .refs b{display:block;margin-bottom:6px;font-size:clamp(19px,1.8vw,22px)}
+.join .cta{margin-top:24px;flex-wrap:wrap}.join .small{margin:14px 0 0}
+.join .one{margin:14px 0 18px}.join .one .d{font-size:clamp(84px,9vw,140px)}
+.jt{margin:0 0 10px;color:var(--soft);font-size:clamp(16px,1.3vw,18px);max-width:30em}
+.join .wallet{margin-top:32px;padding-top:22px}.join .drops i{width:28px;height:28px}
+.menu{order:3;display:none;width:40px;height:40px;border:0;border-radius:10px;background:none;cursor:pointer;place-items:center;align-content:center;gap:6px;padding:0}
+.menu span{display:block;width:18px;height:1.6px;border-radius:2px;background:var(--ink);transition:transform .5s cubic-bezier(.34,1.56,.64,1),background-color .3s}
+.nav.open .menu span:first-child{transform:translateY(3.8px) rotate(45deg)}.nav.open .menu span:last-child{transform:translateY(-3.8px) rotate(-45deg)}
+@media (max-width:900px){.join{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.menu{display:grid}.nav .right>.pill{display:none}.right{gap:4px}
+.nav .links{display:flex;flex-direction:column;align-items:stretch;gap:0;position:absolute;left:0;right:0;top:100%;height:100dvh;padding:8px max(5vw,16px) 64px;background:var(--tuy);border-top:1px solid color-mix(in srgb,var(--cizgi) 45%,transparent);visibility:hidden;opacity:0;transform:translateY(-8px);pointer-events:none;transition:opacity .3s ease,transform .45s cubic-bezier(.22,1,.36,1),visibility 0s .45s}
+.nav.open .links{visibility:visible;opacity:1;transform:none;pointer-events:auto;transition:opacity .35s ease,transform .5s cubic-bezier(.22,1,.36,1),visibility 0s}
+.nav .links a{font:650 30px/1 var(--serif);color:var(--ink);padding:18px 0;border-bottom:1px solid color-mix(in srgb,var(--cizgi) 40%,transparent);opacity:0;transform:translateY(16px);transition:opacity .2s ease,transform .25s ease}
+.nav.open .links a{opacity:1;transform:none;transition:opacity .5s ease calc(.08s + var(--k,0)*.06s),transform .6s cubic-bezier(.22,1,.36,1) calc(.08s + var(--k,0)*.06s)}
+.nav .links a::after{display:none}.nav .links a:active{color:var(--taze)}
+.nav.open .menu span:first-child,.nav.open .menu span:last-child{background:var(--taze)}}
+/* epilogue */
+.band{padding:clamp(72px,10vw,140px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.two{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:40px 72px;margin-top:44px;align-items:start}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{padding:8px 14px;border-radius:999px;background:var(--acik);font-size:14px}
+.chips.x span{background:none;border:1px solid var(--cizgi);color:var(--kursun);text-decoration:line-through}
+.lbl{display:block;font-size:13px;color:var(--kursun);margin-bottom:12px}
+.refs{list-style:none;margin:40px 0 0;padding:0;border-top:1px solid var(--cizgi);max-width:900px}
+.refs li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:8px 48px;padding:26px 0;border-bottom:1px solid var(--cizgi)}
+.refs b{font:650 clamp(20px,2.1vw,25px)/1.25 var(--serif)}.refs span{color:var(--soft)}
+.end h2{max-width:14em}
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px 24px;padding:28px max(5vw,16px);border-top:1px solid var(--cizgi);font-size:13px;color:var(--kursun)}
+.nojs .stage>*:not(.drop){display:none}
+@media(max-width:760px){
+.links{display:none}.right{gap:6px}.nav .pill{min-height:40px;padding:0 16px;font-size:14px}.mark{font-size:22px}
+.story{grid-template-columns:minmax(0,1fr)}
+.stagewrap{grid-column:1;grid-row:1;top:62px;height:46vh;z-index:3;background:var(--tuy);padding:8px 0 0}
+.stage{width:min(100%,calc(44vh*12/13))}
+.steps{grid-row:2}
+.step{min-height:78vh;justify-content:flex-start;padding:24px 0 48px}
+.s0{min-height:auto}
+.two,.refs li{grid-template-columns:minmax(0,1fr)}
+.tab{min-height:38px;font-size:13px}.mean li span{font-size:12px}.ask{font-size:13px}
+}
+</style>
+</head>
+<body>
+<div class="opening" aria-hidden="true"><div class="oc"></div><p class="ot"><span>Yeni web'e</span><span>hoş geldin.</span></p></div>
+<nav class="nav" aria-label="Ana menü">
+<a class="mark" href="#s0" aria-label="Hokka"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="a" fill-rule="evenodd" d="M5 39A27 21 0 1 0 59 39A27 21 0 1 0 5 39ZM10.5 39A21.5 15.5 0 1 1 53.5 39A21.5 15.5 0 1 1 10.5 39Z"/><path class="a" d="M24.70 11.50H39.30A2.2 2.2 0 0 1 41.50 13.70V23.50H22.50V13.70A2.2 2.2 0 0 1 24.70 11.50Z"/><path class="b" d="M13.51 39.50H50.49A18.5 12.5 0 0 1 13.51 39.50Z"/></svg>Hokka</a>
+<div class="links"><a href="#s1">Sekmeler</a><a href="#gor">Görünüm</a><a href="#eko">Modlar</a><a href="#katil">Katıl</a><a href="#sss">SSS</a></div>
+<div class="right"><div class="lang" role="group" aria-label="Dil"><button type="button" data-l="tr">TR</button><button type="button" data-l="en">EN</button><button type="button" data-l="de">DE</button></div><button class="menu" type="button" aria-label="Menü" aria-expanded="false"><span></span><span></span></button><button class="theme" type="button" aria-label="Temayı değiştir"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor"/></svg></button><a class="pill" href="#indir">İndir</a></div>
+</nav>
+<div class="veil" aria-hidden="true"></div>
+<button class="skip" type="button">Geç</button>
+
+<main>
+<div class="story">
+<div class="steps">
+
+<section class="step s0" id="s0">
+<h1><span>Bütün web,</span><span>az bellekle.</span></h1>
+<p class="lead">Hokka baktığın sekmeyi canlı tutar, gerisini dinlendirir. Chromium ya da Firefox tabanlı değil; kendi çekirdeğiyle yazılıyor.</p>
+<div class="cta"><a class="pill mag" href="#indir">Hokka'yı indir</a><a class="pill ghost" href="#gor">Nasıl göründüğüne bak</a><span class="small">macOS · yakında</span></div>
+<div class="figm f0" aria-hidden="true"><div class="mdrop"></div></div>
+</section>
+
+<section class="step" id="s1">
+<h2>Bakmadığın sekme uyur.</h2>
+<p class="cap">Önündeki sekme canlıdır. Diğerleri sessizce uyur, döndüğünde uyanır. Müzik çalan sekme çalmaya devam eder.</p>
+<div class="figm f1"><ul class="tabs fin" aria-label="Sekmeler: biri canlı, müzik çalıyor, diğerleri uyuyor"><li class="tab f"><span class="dot"><i></i></span><span class="nm">Haberler</span><span class="st t">canlı</span></li><li class="tab m"><span class="dot"><i></i></span><span class="nm">Müzik</span><span class="st sw"><b class="t">canlı</b><b>ses çalıyor</b></span></li><li class="tab z"><span class="dot"><i></i></span><span class="nm sw"><b>Mesajlar</b><b class="k">Mesajlar</b></span><span class="st sw"><b class="t">canlı</b><b>uyuyor</b></span></li><li class="tab z"><span class="dot"><i></i></span><span class="nm sw"><b>Tarifler</b><b class="k">Tarifler</b></span><span class="st sw"><b class="t">canlı</b><b>uyuyor</b></span></li><li class="tab z"><span class="dot"><i></i></span><span class="nm sw"><b>Harita</b><b class="k">Harita</b></span><span class="st sw"><b class="t">canlı</b><b>uyuyor</b></span></li></ul></div>
+</section>
+
+<section class="step" id="s2">
+<h2>Reklam ve izleyici hiç başlamaz.</h2>
+<p class="cap">Önce yükleyip sonra engellemez; hiç başlatmaz. Gezdiğin sayfalar hakkında hiçbir yere veri gönderilmez.</p>
+<div class="figm f2" role="img" aria-label="Bir sayfa: reklam ve izleyici kutuları boş kaldı"><div class="mpg"><div class="pr" style="left:0;top:0;width:100%;height:10%;border-radius:10px 10px 0 0"><i style="background:var(--cizgi);border-radius:10px 10px 0 0"></i></div><div class="pr" style="left:7%;top:20%;width:52%;height:10%"><i style="background:var(--ink)"></i></div><div class="pr" style="left:7%;top:38%;width:48%;height:5%"><i style="background:var(--uyku)"></i></div><div class="pr" style="left:7%;top:48%;width:40%;height:5%"><i style="background:var(--uyku)"></i></div><div class="pr" style="left:64%;top:20%;width:29%;height:42%"><i style="background:var(--taze)"></i></div><div class="pr" style="left:7%;top:66%;width:26%;height:11%;border-radius:999px"><i style="background:var(--ink);border-radius:999px"></i></div><div class="ad" style="left:7%;top:84%;width:86%;height:11%"><s>reklam</s>&nbsp;başlamadı</div><div class="ad" style="left:64%;top:66%;width:29%;height:12%"><s>izleyici</s>&nbsp;başlamadı</div></div></div>
+</section>
+
+<section class="step" id="s3">
+<h2>Sayfa bir belge değil, bir sahne.</h2>
+<p class="cap">Hokka neyin çizileceğini tutar, çizilmiş pikseli değil. Sekme arka plana geçince pikseller bırakılır, sahne kalır. Döndüğünde sayfa sahneden yeniden çizilir.</p>
+<p class="status"><b>Durum:</b> tasarlandı. İlk çizim sıradaki kilometre taşı.</p>
+<div class="figm f3" role="img" aria-label="Solda ekrandaki sayfa: sahne ve pikseller. Sağda arka plandaki sayfa: yalnız sahne"><div class="pair2"><div><div class="mpg"><div class="pr" style="left:0;top:0;width:100%;height:10%;border-radius:10px 10px 0 0"><i style="background:var(--cizgi);border-radius:10px 10px 0 0"></i></div><div class="pr" style="left:7%;top:20%;width:52%;height:10%"><i style="background:var(--ink)"></i></div><div class="pr" style="left:7%;top:38%;width:48%;height:5%"><i style="background:var(--uyku)"></i></div><div class="pr" style="left:7%;top:48%;width:40%;height:5%"><i style="background:var(--uyku)"></i></div><div class="pr" style="left:64%;top:20%;width:29%;height:42%"><i style="background:var(--taze)"></i></div><div class="pr" style="left:7%;top:66%;width:26%;height:11%;border-radius:999px"><i style="background:var(--ink);border-radius:999px"></i></div></div><span class="fl"><b>Ekranda</b> · sahne ve pikseller</span></div><div><div class="mpg out"><div class="pr" style="left:0;top:0;width:100%;height:10%;border-radius:10px 10px 0 0"><i style="background:var(--cizgi);border-radius:10px 10px 0 0"></i></div><div class="pr" style="left:7%;top:20%;width:52%;height:10%"><i style="background:var(--ink)"></i></div><div class="pr" style="left:7%;top:38%;width:48%;height:5%"><i style="background:var(--uyku)"></i></div><div class="pr" style="left:7%;top:48%;width:40%;height:5%"><i style="background:var(--uyku)"></i></div><div class="pr" style="left:64%;top:20%;width:29%;height:42%"><i style="background:var(--taze)"></i></div><div class="pr" style="left:7%;top:66%;width:26%;height:11%;border-radius:999px"><i style="background:var(--ink);border-radius:999px"></i></div></div><span class="fl"><b>Arka planda</b> · yalnız sahne</span></div></div></div>
+</section>
+
+<section class="step" id="s4">
+<h2>Bir sayfa iki şeydir.</h2>
+<p class="cap">Nasıl göründüğü ve ne anlama geldiği. Sahne IR GPU'ya neyin çizileceğini söyler; Anlam IR ekran okuyucuya, ajana ve sayfa içi aramaya sayfanın ne olduğunu. Bir rengin değişmesi anlamı, bir etiketin değişmesi pikselleri yeniden üretmez.</p>
+<p class="status"><b>Durum:</b> tasarlandı. Anlam IR'ın ilk sürümü ilk çizimle birlikte geliyor.</p>
+<div class="figm f4"><div class="pair2"><div class="mbox"><h3>Sahne IR<span>ne çizilecek</span></h3><ul><li>dikdörtgen</li><li>glyph dizisi</li><li>doku</li></ul></div><div class="mbox"><h3>Anlam IR<span>ne anlama geliyor</span></h3><ul><li><code>başlık</code> Haberler</li><li><code>bağlantı</code> Devamı</li><li><code>düğme</code> Abone ol</li></ul></div></div><span class="fl">Renk değişirse yalnız Sahne IR, etiket değişirse yalnız Anlam IR güncellenir.</span></div>
+</section>
+
+<section class="step" id="s5">
+<h2>Ajan sayfayı okur, ekran görüntüsünü değil.</h2>
+<p class="cap">Bir yapay zekâ ajanı Hokka'ya doğrudan Anlam IR üzerinden bağlanır: pikselden tahmin etmez, başlıkları, bağlantıları ve düğmeleri adlarıyla okur.</p>
+<ul class="pts">
+<li>Okumak ve eylem yapmak ayrı izinlerdir; yetkiyi sen, sekme sekme verirsin.</li>
+<li>Başka bir sitenin çerçevesi iznin olmadan okunmaz; sayfaya ajanın izi bırakılmaz.</li>
+<li>Uyuyan sekmelerde, JavaScript uyandırılmadan arama yapılır.</li>
+</ul>
+<p class="status"><b>Durum:</b> tasarlandı. Ajan sorgusu canlı sayfa aşamasında geliyor.</p>
+<div class="figm f5"><div class="ask"><b>Ajan</b><span data-tr="Başlıkları ve bağlantıları ver.">Başlıkları ve bağlantıları ver.</span></div><ol class="res" aria-label="Ajanın aldığı cevap, örnek"><li><code>başlık 1</code><span>Günün haberleri</span></li><li><code>bağlantı</code><span>Devamını oku</span></li><li><code>bağlantı</code><span>Hava durumu</span></li></ol></div>
+</section>
+
+<section class="step" id="s6">
+<h2>Düğümler tek dizide durur.</h2>
+<p class="cap">Klasik motorlar her düğümü heap'in rastgele bir yerine koyar. Hokka'da hepsi tek bitişik dizidedir: bağlantılar 8 baytlık pointer yerine 4 baytlık indeks, sayfa kapanınca dizi tek hamlede gider.</p>
+<p class="status"><b>Durum:</b> yazıldı ve ölçülüyor; hedef düğüm başına 32 bayt.</p>
+<div class="figm f6" role="img" aria-label="Klasik motorda dağınık düğümler, Hokka'da tek bitişik dizi"><div class="heap"><i style="left:6%;top:12px"></i><i style="left:22%;top:50px"></i><i style="left:35%;top:18px"></i><i style="left:48%;top:56px"></i><i style="left:60%;top:8px"></i><i style="left:71%;top:40px"></i><i style="left:84%;top:14px"></i><i style="left:90%;top:52px"></i><i style="left:14%;top:30px"></i><i style="left:40%;top:42px"></i></div><span class="fl"><b>Klasik</b> · dağınık heap, 8 baytlık bağlantı</span><div class="arr" style="margin-top:18px"><span class="">0</span><span class="">1</span><span class="">2</span><span class="">3</span><span class="t">4</span><span class="">5</span><span class="">6</span><span class="">7</span><span class="">8</span><span class="">9</span></div><span class="fl"><b>Hokka</b> · tek dizi, 4 baytlık indeks</span></div>
+</section>
+
+<section class="step" id="s7">
+<h2>Belleğin gözünün önünde.</h2>
+<p class="cap">Hokka 1 GB'lık bir bütçeyle çalışır. Hangi sekmenin ne kadar yer kapladığını ve neden uyutulduğunu her an görürsün.</p>
+<p class="status">Temsilî görünüm. Chromium'dan az bellek kullandığı henüz kanıtlanmadı.</p>
+<div class="figm f7"><div class="hk" role="img" aria-label="Sekme başına bellek çubukları; uyuyan sekmeler kısa"><div class="row f"><span>Haberler</span><div class="trk"><div class="fill" style="width:88%"></div></div></div><div class="row m"><span>Müzik</span><div class="trk"><div class="fill" style="width:56%"></div></div></div><div class="row z"><span>Mesajlar</span><div class="trk"><div class="fill" style="width:72%;--k:.28"></div></div></div><div class="row z"><span>Harita</span><div class="trk"><div class="fill" style="width:64%;--k:0"></div></div></div><div class="row tot"><span>Toplam · 1 GB</span><div class="trk"><div class="fill" style="width:92%;--k:.55"></div></div></div></div><span class="fl"><b>Harita</b> diske alındı: uzun süredir bakılmadı.</span></div>
+</section>
+
+<section class="step" id="s8">
+<h2>Sen durunca Hokka da durur.</h2>
+<p class="cap">Kaydırdıkça mürekkep canlanır; durduğunda kurşuna döner ve sayı sıfıra iner. Hokka sayfaları da böyle çizer: ekranda bir şey değişmiyorsa yeni kare yok.</p>
+<div class="figm f8" aria-hidden="true"><div class="mdrop"></div><div class="mfps"><b class="fpsn">0</b><span>kare / saniye</span></div></div>
+</section>
+
+</div>
+
+<div class="stagewrap" aria-hidden="true">
+<div class="stage" id="stage">
+<div class="drop"><div class="ink"></div><span class="rp"></span><span class="rp"></span></div>
+
+<ul class="tabs">
+<li class="tab f"><span class="dot"><i></i></span><span class="nm">Haberler</span><span class="st t">canlı</span></li>
+<li class="tab m"><span class="dot"><i></i></span><span class="nm">Müzik</span><span class="st sw"><b class="t">canlı</b><b>ses çalıyor</b></span></li>
+<li class="tab z"><span class="dot"><i></i></span><span class="nm sw"><b>Mesajlar</b><b class="k">Mesajlar</b></span><span class="st sw"><b class="t">canlı</b><b>uyuyor</b></span></li>
+<li class="tab z"><span class="dot"><i></i></span><span class="nm sw"><b>Tarifler</b><b class="k">Tarifler</b></span><span class="st sw"><b class="t">canlı</b><b>uyuyor</b></span></li>
+<li class="tab z"><span class="dot"><i></i></span><span class="nm sw"><b>Harita</b><b class="k">Harita</b></span><span class="st sw"><b class="t">canlı</b><b>uyuyor</b></span></li>
+<li class="tab z"><span class="dot"><i></i></span><span class="nm sw"><b>Okuma listesi</b><b class="k">Okuma listesi</b></span><span class="st sw"><b class="t">canlı</b><b>uyuyor</b></span></li>
+</ul>
+
+<div class="card pg">
+<span class="tag">Sahne IR<span>ne çizilecek</span></span><span class="ring"></span>
+<div class="pr" style="left:0;top:0;width:100%;height:10%;border-radius:12px 12px 0 0"><i style="background:var(--cizgi);border-radius:12px 12px 0 0"></i></div>
+<div class="pr" style="left:7%;top:20%;width:52%;height:10%"><i style="background:var(--ink)"></i><span class="lb">glyph dizisi</span></div>
+<div class="pr" style="left:7%;top:38%;width:48%;height:4%"><i style="background:var(--uyku)"></i></div>
+<div class="pr" style="left:7%;top:46%;width:44%;height:4%"><i style="background:var(--uyku)"></i></div>
+<div class="pr" style="left:7%;top:54%;width:36%;height:4%"><i style="background:var(--uyku)"></i></div>
+<div class="pr" style="left:64%;top:20%;width:29%;height:42%"><i style="background:var(--taze)"></i><span class="lb">doku</span></div>
+<div class="pr" style="left:7%;top:68%;width:24%;height:10%;border-radius:999px"><i style="background:var(--ink);border-radius:999px"></i><span class="lb">dikdörtgen</span></div>
+<div class="ad" style="left:7%;top:84%;width:86%;height:11%"><s>reklam</s> başlamadı</div>
+<div class="ad" style="left:64%;top:66%;width:29%;height:12%"><s>izleyici</s> başlamadı</div>
+</div>
+
+<div class="card mean">
+<span class="tag">Anlam IR<span>ne anlama geliyor</span></span><span class="ring"></span>
+<ul>
+<li><span class="hl"></span><code>başlık 1</code><span>Günün haberleri</span></li>
+<li><span class="hl"></span><code>resim</code><span>Galata Köprüsü</span></li>
+<li><span class="hl"></span><code>bağlantı</code><span>Devamını oku</span></li>
+<li><span class="hl"></span><code>bağlantı</code><span>Hava durumu</span></li>
+<li><span class="hl"></span><code>düğme</code><span>Abone ol</span></li>
+</ul>
+</div>
+
+<div class="ask"><b>Ajan</b><span class="typed" data-tr="Başlıkları ve bağlantıları ver.">Başlıkları ve bağlantıları ver.</span></div>
+
+<div class="cells"><span class="cell">0</span><span class="cell">1</span><span class="cell">2</span><span class="cell">3</span><span class="cell t">4</span><span class="cell">5</span><span class="cell">6</span><span class="cell">7</span><span class="cell">8</span><span class="cell">9</span><span class="cell">10</span><span class="cell">11</span></div>
+
+<div class="hk">
+<div class="row f"><span>Haberler</span><div class="trk"><div class="fill" style="width:88%"></div></div></div>
+<div class="row m"><span>Müzik</span><div class="trk"><div class="fill" style="width:56%"></div></div></div>
+<div class="row z" data-k=".28"><span>Mesajlar</span><div class="trk"><div class="fill" style="width:72%"></div></div></div>
+<div class="row z" data-k=".21"><span>Tarifler</span><div class="trk"><div class="fill" style="width:56%"></div></div></div>
+<div class="row z" data-k="0"><span>Harita</span><div class="trk"><div class="fill" style="width:64%"></div></div></div>
+<div class="row z" data-k=".25"><span>Okuma listesi</span><div class="trk"><div class="fill" style="width:32%"></div></div></div>
+<div class="row tot"><span>Toplam · 1 GB</span><div class="trk"><div class="fill" style="width:92%"></div></div></div>
+</div>
+
+<div class="fps"><b id="fps">0</b><span>kare / saniye</span></div>
+
+<div class="sn">
+<p>Ekranda: <b>sahne ve pikseller.</b></p>
+<p>Arka planda: <b>pikseller bırakıldı, sahne kaldı.</b></p>
+<p>Geri döndün: <b>sahneden yeniden çizildi.</b></p>
+<p>Rengi değişti: <b>yalnız Sahne IR.</b></p>
+<p>Etiketi değişti: <b>yalnız Anlam IR.</b></p>
+<p>Klasik: <b>dağınık heap, 8 baytlık bağlantılar.</b></p>
+<p>Hokka: <b>tek dizi, 4 baytlık indeks.</b></p>
+<p><b>Mesajlar</b> uyutuldu: başka sekmeye geçtin.</p>
+<p><b>Tarifler</b> uyutuldu: bütçenin %70'i dolmuştu.</p>
+<p><b>Harita</b> diske alındı: uzun süredir bakılmadı.</p>
+<p><b>Okuma listesi</b> uyutuldu: arka planda bekliyordu.</p>
+</div>
+</div>
+</div>
+</div>
+
+<section class="band" id="gor">
+<div class="wrap">
+<h2>Her masada yerli.</h2>
+<p class="lead">Web'in etrafında web teknolojisiyle yapılmış bir çerçeve yok. Her platform kendi araç takımını alır; aynı mürekkep, adres ve komutlar için en altta aynı sakin satır.</p>
+<div class="seg" role="tablist" aria-label="Platformlar"><span class="seg-i" aria-hidden="true"></span><button role="tab" type="button" aria-selected="true" data-os="mac">macOS</button><button role="tab" type="button" aria-selected="false" data-os="linux">Linux</button><button role="tab" type="button" aria-selected="false" data-os="win">Windows 11</button></div>
+<div class="gor">
+<div class="win" data-os="mac" data-act="0" aria-label="Hokka penceresi">
+<div class="wbar b-mac"><i></i><i></i><i></i></div>
+<div class="wbar b-linux"><b>Hokka</b><span class="bt"><span data-i="0">Günün haberleri</span><span data-i="1">Sohbet · #genel</span><span data-i="2">aardappel/goose</span><span data-i="3">Wu wei</span><span data-i="4">Mercimek çorbası</span></span><span class="chip"><b class="hkn">0</b> MB</span><span class="x">✕</span></div>
+<div class="wbar b-win"><span class="wt">Hokka</span><span class="sp"></span><span class="chip"><b class="hkn">0</b> MB</span><span class="cb">—</span><span class="cb">▢</span><span class="cb">✕</span></div>
+<div class="wbody">
+<aside class="side"><div class="gh ga">UYANIK</div><div class="gh gs">UYKUDA</div><button class="trow" type="button" data-i="0" data-s="a"><span class="mk"></span><span class="tt">Günün haberleri</span><span class="tm"><span class="ma"><b class="n">142</b> MB</span><span class="ms">9 MB</span><span class="md">diskte</span></span></button><button class="trow" type="button" data-i="1" data-s="a"><span class="mk"></span><span class="tt">Sohbet · #genel</span><span class="tm"><span class="ma"><b class="n">96</b> MB</span><span class="ms">6 MB</span><span class="md">diskte</span></span></button><button class="trow" type="button" data-i="2" data-s="s"><span class="mk"></span><span class="tt">aardappel/goose</span><span class="tm"><span class="ma"><b class="n">118</b> MB</span><span class="ms">7 MB</span><span class="md">diskte</span></span></button><button class="trow" type="button" data-i="3" data-s="d"><span class="mk"></span><span class="tt">Wu wei</span><span class="tm"><span class="ma"><b class="n">74</b> MB</span><span class="ms">4 MB</span><span class="md">diskte</span></span></button><button class="trow" type="button" data-i="4" data-s="s"><span class="mk"></span><span class="tt">Mercimek çorbası</span><span class="tm"><span class="ma"><b class="n">88</b> MB</span><span class="ms">5 MB</span><span class="md">diskte</span></span></button><div class="hokka"><div>Bellek · <b class="hkn">0</b> / 1024 MB</div><div class="hb"><i></i></div></div></aside>
+<div class="pane"><article class="pv" data-i="0"><h4>Günün haberleri</h4><p class="pd">Diskte. Tıklayınca kaldığı yerden döner.</p><i style="width:88%"></i><i style="width:70%"></i><i style="width:82%"></i><i style="width:58%"></i><div class="line"><b>defter.dawnll.dev</b><span>/ news</span><kbd><span class="k-mac">⌘L</span><span class="k-oth">Ctrl+L</span></kbd></div></article><article class="pv" data-i="1"><h4>Sohbet · #genel</h4><p class="pd">Diskte. Tıklayınca kaldığı yerden döner.</p><i style="width:88%"></i><i style="width:73%"></i><i style="width:78%"></i><i style="width:63%"></i><div class="line"><b>chat.dawnll.dev</b><span>/ general</span><kbd><span class="k-mac">⌘L</span><span class="k-oth">Ctrl+L</span></kbd></div></article><article class="pv" data-i="2"><h4>aardappel/goose</h4><p class="pd">Diskte. Tıklayınca kaldığı yerden döner.</p><i style="width:88%"></i><i style="width:76%"></i><i style="width:74%"></i><i style="width:68%"></i><div class="line"><b>github.com</b><span>/ aardappel/goose</span><kbd><span class="k-mac">⌘L</span><span class="k-oth">Ctrl+L</span></kbd></div></article><article class="pv" data-i="3"><h4>Wu wei</h4><p class="pd">Diskte. Tıklayınca kaldığı yerden döner.</p><i style="width:88%"></i><i style="width:79%"></i><i style="width:70%"></i><i style="width:73%"></i><div class="line"><b>tr.wikipedia.org</b><span>/ Wu_wei</span><kbd><span class="k-mac">⌘L</span><span class="k-oth">Ctrl+L</span></kbd></div></article><article class="pv" data-i="4"><h4>Mercimek çorbası</h4><p class="pd">Diskte. Tıklayınca kaldığı yerden döner.</p><i style="width:88%"></i><i style="width:82%"></i><i style="width:66%"></i><i style="width:78%"></i><div class="line"><b>defter.dawnll.dev</b><span>/ lentil-soup</span><kbd><span class="k-mac">⌘L</span><span class="k-oth">Ctrl+L</span></kbd></div></article></div>
+</div>
+</div>
+<div class="osn"><div class="osn-p" data-os="mac"><p class="tk">AppKit · webgpu.h</p><h3>macOS</h3><ul><li>Trafik ışıkları, tam boy mürekkep şeridinin içinde.</li><li>Bellek göstergesi şeridin en altında yaşıyor.</li><li>⌘L satırı açar: adres, arama ve komut tek yerde.</li></ul></div><div class="osn-p" data-os="linux"><p class="tk">GTK4 · libadwaita'sız</p><h3>Linux</h3><ul><li>Ortasında sayfa başlığı olan gerçek bir GtkHeaderBar.</li><li>Bellek göstergesi başlık çubuğunda; her sekmenin payını oradan görürsün.</li><li>Düz GTK4; GNOME'da da KDE'de de evinde gibi.</li></ul></div><div class="osn-p" data-os="win"><p class="tk">WinUI 3 · Mica</p><h3>Windows 11</h3><ul><li>Altta Mica, üstünde kart olarak sayfa.</li><li>Bellek göstergesi başlık çubuğuna, pencere düğmelerinin yanına taşınıyor.</li><li>Bellek baskısı açılır pencere değil, yerli bir InfoBar olarak geliyor.</li></ul></div></div>
+</div>
+<p class="status">Temsilî görünüm. Bir sekmeye tıkla: uyanır. Arkada kalanlar bir süre sonra uykuya, sonra diske geçer.</p>
+</div>
+</section>
+
+<section class="band" id="eko">
+<div class="wrap">
+<h2>Eklenti değil, mod.</h2>
+<p class="lead">Hokka'da mod dışarıdan takılan bir misafir değil, tarayıcının bir parçası. Kaynak olarak gelir: okursun, güvenirsin, tarayıcıyla birlikte derlenir.</p>
+<ol class="layers">
+<li style="--i:0"><span class="lang-tag">CSS</span><b>Stil modu</b><span>Karanlık tema, site görünümü. Maliyeti sıfıra yakın.</span></li>
+<li style="--i:1"><span class="lang-tag">JS</span><b>Sayfa modu</b><span>Userscript. Sayfanın kendi motorunda çalışır, ek motor yok.</span></li>
+<li style="--i:2"><span class="lang-tag">Goose</span><b>Çekirdek modu</b><span>Reklam engelleme, tuş atamaları, arayüz. Tarayıcının içine derlenir, doğrudan çağrılır.</span></li>
+</ol>
+<p class="hooks"><span>Çekirdek modunun kancaları</span><code>on_request</code><code>on_page_ready</code><code>on_key</code><code>on_tab_state</code><code>ui_panel</code></p>
+<p class="status"><b>Durum:</b> tasarlandı. Çalışan bir mod henüz yok; mod derleme yolu ölçümle seçilecek.</p>
+</div>
+</section>
+
+<section class="band" id="katil">
+<div class="wrap">
+<h2><span>Daha iyi bir web için</span> <span>el ele.</span></h2>
+<p class="lead">Hokka tek başına yazılabilecek bir tarayıcı değil. Hafif bir web isteyen herkese burada yer var: kodla, ölçümle, çeviriyle ya da bir damlayla.</p>
+<div class="join">
+<div class="jcol">
+<h3>Katkı</h3>
+<ul class="refs">
+<li><b>Çekirdek</b><span>HTML, CSS, DOM ve yerleşim Goose ile yazılıyor. Bellek üzerine düşünmeyi sevenleri bekliyor.</span></li>
+<li><b>Ölçüm</b><span>Her karar ölçülür. Test, benchmark ve web-platform-tests yazacak ellere ihtiyaç var.</span></li>
+<li><b>macOS</b><span>Pencereler, sekmeler ve sistemle bağlantı. AppKit bilenleri bekliyor.</span></li>
+<li><b>Tasarım ve çeviri</b><span>Arayüz, belgeler ve bu site. Hokka'yı kendi dilinde anlat.</span></li>
+</ul>
+<div class="cta"><a class="pill" data-link="repo" href="#">GitHub'da katıl</a><a class="pill ghost" data-link="discord" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10H10l-4.5 3.5V15.5H4z"/></svg>Discord'da sohbete katıl</a></div>
+<p class="small">Küçük bir düzeltme de katkıdır.</p>
+</div>
+<div class="jcol">
+<h3>Destek</h3>
+<p class="one"><span class="d">1 $</span><span class="u">ve üzeri</span></p>
+<p class="jt">1 dolar ve üzeri her sponsorluk kabul edilir. Aylık ya da tek seferlik.</p>
+<p class="jt">Hokka'nın reklam modeli yok, kimseye veri satmaz. Yazılması bağış ve sponsorlukla sürüyor.</p>
+<p class="status">Sponsorluk yol haritasında söz hakkı vermez. Hokka'yı bağımsız tutan da bu.</p>
+<div class="cta"><a class="pill" data-link="sponsor" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.8c0 5.5-7.5 10.1-7.5 10.1z"/></svg>Sponsor ol</a></div>
+<div class="wallet" role="img" aria-label="Sponsorlar için yer: henüz boş"><div class="drops"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>İlk damla sen ol.</p></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="sss">
+<div class="wrap">
+<h2>Sık sorulanlar</h2>
+<div class="faq">
+<details><summary>Hokka'yı bugün kullanabilir miyim?</summary><p>Henüz değil. İndirilebilir bir sürüm yok; ilk sürüm macOS için hazırlanıyor.</p></details>
+<details><summary>Siteler düzgün açılacak mı?</summary><p>Hedef bugünün web'i: gerçek sitelerin kullandığı özellikler önce gelir. Uyumluluk tahminle değil, web-platform-tests ve Chrome'la piksel karşılaştırmasıyla ölçülür.</p></details>
+<details><summary>Chrome eklentileri çalışacak mı?</summary><p>Hayır. Onun yerine tarayıcının içine derlenen modlar var. Kaynak olarak gelir, okuyabilirsin.</p></details>
+<details><summary>Netflix gibi DRM'li yayınlar açılır mı?</summary><p>Hokka'nın kendi motorunda açılmaz. İstersen o sekmeyi sistemin motorunda açarsın; bu varsayılan değil ve kaldırılabilir.</p></details>
+<details><summary>“Chromium tabanlı değil” ne demek?</summary><p>HTML, CSS, DOM ve yerleşim çekirdeği sıfırdan Goose ile yazılıyor. JavaScript ve WebAssembly için ölçümle seçilen V8 gömülü olarak kullanılıyor; Chromium'un geri kalanı yok.</p></details>
+<details><summary>Windows ve Linux'ta olacak mı?</summary><p>İlk sürüm macOS. Kabuk her platform için yerel bağdaştırıcıyla yazılıyor; Linux ve Windows sırada.</p></details>
+<details><summary>Gerçekten daha az bellek kullanıyor mu?</summary><p>Henüz kanıtlanmadı. Her karar ölçülüyor; sonuçlar ölçüldükçe burada yayımlanacak.</p></details>
+<details><summary>Neden Goose?</summary><p>Goose'un sorusu Hokka'nınkiyle aynı: bellek dağınık olmak zorunda mı? Goose'da heap yok, çöp toplayıcı yok; değerler scope bitince serbest kalır.</p></details>
+<details><summary>Sponsorluk bağımsızlığı etkiler mi?</summary><p>Hayır. Sponsorluklar koşulsuzdur ve yol haritasında söz hakkı vermez.</p></details>
+</div>
+</div>
+</section>
+
+<section class="finale" id="indir">
+<div class="flood" aria-hidden="true"></div>
+<div class="fin-in">
+<h2 class="huge"><span>Çünkü</span><span>bellek önemli.</span></h2>
+<div class="bigcta">
+<a class="dl" data-link="download" href="https://github.com/ddawnlll/quill-browser/releases"><span class="rp2" aria-hidden="true"></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"></path><path d="M7 10l5 5 5-5"></path><path d="M5 20h14"></path></svg>Hokka'yı indir</a>
+<div class="fin-meta"><span>macOS · ilk sürüm yakında</span><a href="https://github.com/ddawnlll/quill-browser">Monografı oku</a></div>
+</div>
+</div>
+</section>
+</main>
+
+<footer><span class="fm"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="a" fill-rule="evenodd" d="M5 39A27 21 0 1 0 59 39A27 21 0 1 0 5 39ZM10.5 39A21.5 15.5 0 1 1 53.5 39A21.5 15.5 0 1 1 10.5 39Z"/><path class="a" d="M24.70 11.50H39.30A2.2 2.2 0 0 1 41.50 13.70V23.50H22.50V13.70A2.2 2.2 0 0 1 24.70 11.50Z"/><path class="b" d="M13.51 39.50H50.49A18.5 12.5 0 0 1 13.51 39.50Z"/></svg>Hokka</span><span class="fl2"><a href="https://github.com/ddawnlll/quill-browser">GitHub</a><a data-link="discord" href="#">Discord</a><a data-link="sponsor" href="#">Sponsor ol</a><a href="https://github.com/ddawnlll/quill-browser">Monograf</a></span><span id="kb"></span><span>Yusuf Ali Karaca</span></footer>
+
+<script>
+{
+const D={"en": {"Yeni web'e": "Welcome to", "hoş geldin.": "the new web.", "Ana menü": "Main menu", "Sekmeler": "Tabs", "Sahne": "Scene", "Ajanlar": "Agents", "Bellek": "Memory", "İndir": "Download", "Geç": "Skip", "Dil": "Language", "Temayı değiştir": "Switch theme", "Hokka · tarayıcı": "Hokka · browser", "Bütün web,": "The whole web,", "az bellekle.": "on less memory.", "Hokka baktığın sekmeyi canlı tutar, gerisini dinlendirir. Chromium ya da Firefox tabanlı değil; kendi çekirdeğiyle yazılıyor.": "Hokka keeps the tab you're looking at awake and lets the rest rest. It isn't based on Chromium or Firefox; it's being written with its own core.", "Hokka'yı indir": "Download Hokka", "macOS · yakında": "macOS · soon", "Bakmadığın sekme uyur.": "Tabs you're not looking at sleep.", "Önündeki sekme canlıdır. Diğerleri sessizce uyur, döndüğünde uyanır. Müzik çalan sekme çalmaya devam eder.": "The tab in front of you is awake. The others sleep quietly and wake up when you come back. A tab playing music keeps playing.", "Sekmeler: biri canlı, müzik çalıyor, diğerleri uyuyor": "Tabs: one awake, music playing, the rest asleep", "Haberler": "News", "Müzik": "Music", "Mesajlar": "Messages", "Tarifler": "Recipes", "Harita": "Map", "Okuma listesi": "Reading list", "canlı": "awake", "ses çalıyor": "playing audio", "uyuyor": "asleep", "Reklam ve izleyici hiç başlamaz.": "Ads and trackers never start.", "Önce yükleyip sonra engellemez; hiç başlatmaz. Gezdiğin sayfalar hakkında hiçbir yere veri gönderilmez.": "Hokka doesn't load them and then block them; it never starts them. No data about the pages you visit is sent anywhere.", "Bir sayfa: reklam ve izleyici kutuları boş kaldı": "A page: the ad and tracker boxes stayed empty", "reklam": "ad", "izleyici": "tracker", "başlamadı": "never started", "Sayfa bir belge değil, bir sahne.": "A page isn't a document. It's a scene.", "Hokka neyin çizileceğini tutar, çizilmiş pikseli değil. Sekme arka plana geçince pikseller bırakılır, sahne kalır. Döndüğünde sayfa sahneden yeniden çizilir.": "Hokka keeps what to draw, not the drawn pixels. When a tab goes to the background, the pixels are let go and the scene stays. When you come back, the page is redrawn from the scene.", "Durum:": "Status:", "tasarlandı. İlk çizim sıradaki kilometre taşı.": "designed. First paint is the next milestone.", "Solda ekrandaki sayfa: sahne ve pikseller. Sağda arka plandaki sayfa: yalnız sahne": "Left, the page on screen: scene and pixels. Right, the page in the background: scene only", "Ekranda": "On screen", "· sahne ve pikseller": "· scene and pixels", "Arka planda": "In the background", "· yalnız sahne": "· scene only", "Bir sayfa iki şeydir.": "A page is two things.", "Nasıl göründüğü ve ne anlama geldiği. Sahne IR GPU'ya neyin çizileceğini söyler; Anlam IR ekran okuyucuya, ajana ve sayfa içi aramaya sayfanın ne olduğunu. Bir rengin değişmesi anlamı, bir etiketin değişmesi pikselleri yeniden üretmez.": "How it looks and what it means. Scene IR tells the GPU what to draw; Semantic IR tells screen readers, agents and find-in-page what the page is. A new color doesn't rebuild the meaning, and a new label doesn't rebuild the pixels.", "tasarlandı. Anlam IR'ın ilk sürümü ilk çizimle birlikte geliyor.": "designed. The first Semantic IR arrives with first paint.", "Sahne IR": "Scene IR", "Anlam IR": "Semantic IR", "ne çizilecek": "what to draw", "ne anlama geliyor": "what it means", "dikdörtgen": "rectangle", "glyph dizisi": "glyph run", "doku": "texture", "başlık": "heading", "bağlantı": "link", "düğme": "button", "resim": "image", "başlık 1": "heading 1", "Devamı": "Read more", "Abone ol": "Subscribe", "Renk değişirse yalnız Sahne IR, etiket değişirse yalnız Anlam IR güncellenir.": "Change a color and only Scene IR updates; change a label and only Semantic IR does.", "Ajan sayfayı okur, ekran görüntüsünü değil.": "Agents read the page, not a screenshot.", "Bir yapay zekâ ajanı Hokka'ya doğrudan Anlam IR üzerinden bağlanır: pikselden tahmin etmez, başlıkları, bağlantıları ve düğmeleri adlarıyla okur.": "An AI agent connects to Hokka directly through Semantic IR: it doesn't guess from pixels, it reads headings, links and buttons by name.", "Okumak ve eylem yapmak ayrı izinlerdir; yetkiyi sen, sekme sekme verirsin.": "Reading and acting are separate permissions; you grant them, tab by tab.", "Başka bir sitenin çerçevesi iznin olmadan okunmaz; sayfaya ajanın izi bırakılmaz.": "Another site's frame isn't read without your permission; the agent leaves no trace on the page.", "Uyuyan sekmelerde, JavaScript uyandırılmadan arama yapılır.": "Sleeping tabs can be searched without waking JavaScript.", "tasarlandı. Ajan sorgusu canlı sayfa aşamasında geliyor.": "designed. Agent queries arrive with the live-page milestone.", "Ajan": "Agent", "Başlıkları ve bağlantıları ver.": "Give me the headings and links.", "Ajanın aldığı cevap, örnek": "Example of the agent's answer", "Günün haberleri": "Today's news", "Devamını oku": "Read more", "Hava durumu": "Weather", "Galata Köprüsü": "Galata Bridge", "Düğümler tek dizide durur.": "Nodes live in one array.", "Klasik motorlar her düğümü heap'in rastgele bir yerine koyar. Hokka'da hepsi tek bitişik dizidedir: bağlantılar 8 baytlık pointer yerine 4 baytlık indeks, sayfa kapanınca dizi tek hamlede gider.": "Classic engines put each node somewhere random on the heap. In Hokka they all sit in one contiguous array: links are 4-byte indices instead of 8-byte pointers, and when the page closes the array goes in one move.", "yazıldı ve ölçülüyor; hedef düğüm başına 32 bayt.": "written and being measured; the target is 32 bytes per node.", "Klasik motorda dağınık düğümler, Hokka'da tek bitişik dizi": "Scattered nodes in a classic engine, one contiguous array in Hokka", "Klasik": "Classic", "· dağınık heap, 8 baytlık bağlantı": "· scattered heap, 8-byte links", "· tek dizi, 4 baytlık indeks": "· one array, 4-byte indices", "Belleğin gözünün önünde.": "Your memory, in plain sight.", "Hokka 1 GB'lık bir bütçeyle çalışır. Hangi sekmenin ne kadar yer kapladığını ve neden uyutulduğunu her an görürsün.": "Hokka runs on a 1 GB budget. You can always see how much room each tab takes and why it was put to sleep.", "Temsilî görünüm. Chromium'dan az bellek kullandığı henüz kanıtlanmadı.": "Illustrative view. It isn't proven yet that Hokka uses less memory than Chromium.", "Sekme başına bellek çubukları; uyuyan sekmeler kısa": "Memory bars per tab; sleeping tabs are short", "Toplam · 1 GB": "Total · 1 GB", "diske alındı: uzun süredir bakılmadı.": "moved to disk: not viewed in a long time.", "Sen durunca Hokka da durur.": "When you stop, Hokka stops.", "Kaydırdıkça mürekkep canlanır; durduğunda kurşuna döner ve sayı sıfıra iner. Hokka sayfaları da böyle çizer: ekranda bir şey değişmiyorsa yeni kare yok.": "As you scroll, the ink comes alive; when you stop, it turns to lead and the number drops to zero. Hokka draws pages the same way: if nothing on screen changes, there's no new frame.", "kare / saniye": "frames / second", "Ekranda:": "On screen:", "sahne ve pikseller.": "scene and pixels.", "Arka planda:": "In the background:", "pikseller bırakıldı, sahne kaldı.": "pixels released, scene kept.", "Geri döndün:": "You're back:", "sahneden yeniden çizildi.": "redrawn from the scene.", "Rengi değişti:": "Color changed:", "yalnız Sahne IR.": "Scene IR only.", "Etiketi değişti:": "Label changed:", "yalnız Anlam IR.": "Semantic IR only.", "Klasik:": "Classic:", "dağınık heap, 8 baytlık bağlantılar.": "scattered heap, 8-byte links.", "tek dizi, 4 baytlık indeks.": "one array, 4-byte indices.", "uyutuldu: başka sekmeye geçtin.": "put to sleep: you switched tabs.", "uyutuldu: bütçenin %70'i dolmuştu.": "put to sleep: 70% of the budget was in use.", "uyutuldu: arka planda bekliyordu.": "put to sleep: it was waiting in the background.", "Bugünün web'i için.": "For today's web.", "Yirmi yıl öncesinin web'i değil, bugünün web'i. Neyin önce yapılacağına testlerdeki ağırlık değil, gerçek sitelerin kullandıkları karar verir.": "Not the web of twenty years ago, the web of today. What comes first is decided by what real sites use, not by weight in test suites.", "Önce: Flexbox, Grid, CSS değişkenleri, position: sticky, Dönüşümler, Shadow DOM, ES modülleri, WebAssembly, WebSocket, HTTP/3. Hiç: frameset, eski eklentiler.": "First: Flexbox, Grid, CSS variables, position: sticky, Transforms, Shadow DOM, ES modules, WebAssembly, WebSocket, HTTP/3. Never: frameset, legacy plugins.", "CSS değişkenleri.": "CSS variables.", "Dönüşümler.": "Transforms.", "ES modülleri.": "ES modules.", "Eski eklentiler.": "Legacy plugins.", "Uyumluluk tahminle değil hakemle ölçülür: web-platform-tests ve Chrome'la piksel karşılaştırması.": "Compatibility is measured by a referee, not guessed: web-platform-tests and pixel comparison against Chrome.", "Neyi yapmadığını da söyleyelim.": "And here's what it doesn't do.", "Chrome eklentileri çalışmaz.": "Chrome extensions don't run.", "Onun yerine tarayıcının içine derlenen modlar var. Kaynak olarak gelir, okuyabilirsin.": "Instead there are mods compiled into the browser. They ship as source, so you can read them.", "DRM'li yayınlar açılmaz.": "DRM streams don't play.", "Netflix gibi korumalı videolar Hokka'nın kendi motorunda oynamaz. İstersen o sekmeyi sistemin motorunda açarsın.": "Protected video like Netflix won't play in Hokka's own engine. If you want, you open that tab in the system's engine.", "Henüz indirebileceğin bir sürüm yok.": "There's no version to download yet.", "Çalışma sürüyor. Ölçümler tamamlandıkça burada yayımlanacak; ölçülmemiş bir iddia yazılmayacak.": "Work is ongoing. Measurements will be published here as they're done; nothing unmeasured will be claimed.", "Daha iyi bir web için": "For a better web,", "el ele.": "hand in hand.", "Hokka tek başına yazılabilecek bir tarayıcı değil. Hafif bir web isteyen herkese burada yer var.": "Hokka isn't a browser one person can write alone. Anyone who wants a lighter web has a place here.", "Çekirdek": "Core", "HTML, CSS, DOM ve yerleşim Goose ile yazılıyor. Bellek üzerine düşünmeyi sevenleri bekliyor.": "HTML, CSS, DOM and layout are being written in Goose. Made for people who like thinking about memory.", "Ölçüm": "Measurement", "Her karar ölçülür. Test, benchmark ve web-platform-tests yazacak ellere ihtiyaç var.": "Every decision is measured. We need hands for tests, benchmarks and web-platform-tests.", "Pencereler, sekmeler ve sistemle bağlantı. AppKit bilenleri bekliyor.": "Windows, tabs and the bridge to the system. Waiting for people who know AppKit.", "Tasarım ve çeviri": "Design and translation", "Arayüz, belgeler ve bu site. Hokka'yı kendi dilinde anlat.": "The interface, the docs and this site. Tell Hokka's story in your language.", "GitHub'da katıl": "Join on GitHub", "Küçük bir düzeltme de katkıdır.": "A small fix is a contribution too.", "Katkı": "Contribute", "Çünkü": "Because", "bellek önemli.": "memory matters.", "macOS · ilk sürüm yakında": "macOS · first release soon", "Monografı oku": "Read the monograph", "Modlar": "Mods", "Sponsorlar": "Sponsors", "SSS": "FAQ", "Eklenti değil, mod.": "Not extensions. Mods.", "Hokka'da mod dışarıdan takılan bir misafir değil, tarayıcının bir parçası. Kaynak olarak gelir: okursun, güvenirsin, tarayıcıyla birlikte derlenir.": "In Hokka a mod isn't a guest bolted on from outside; it's part of the browser. It ships as source: you read it, you trust it, it's compiled in with the browser.", "Stil modu": "Style mod", "Karanlık tema, site görünümü. Maliyeti sıfıra yakın.": "Dark themes, site looks. Costs next to nothing.", "Sayfa modu": "Page mod", "Userscript. Sayfanın kendi motorunda çalışır, ek motor yok.": "Userscripts. Runs in the page's own engine, no extra engine.", "Çekirdek modu": "Core mod", "Reklam engelleme, tuş atamaları, arayüz. Tarayıcının içine derlenir, doğrudan çağrılır.": "Ad blocking, key bindings, interface. Compiled into the browser and called directly.", "Çekirdek modunun kancaları": "Core mod hooks", "Ajan arayüzü": "Agent interface", "Ajanlar Anlam IR üzerinden bağlanır. Okumak ve eylem yapmak ayrı izinler; yetkiyi sen verirsin.": "Agents connect through Semantic IR. Reading and acting are separate permissions; you grant them.", "Sistem motoru": "System engine", "Bir sekmeyi istersen sistemin motorunda açarsın. Varsayılan değil, çekirdeğe bağlı değil, kaldırılabilir.": "If you want, you open a tab in the system's engine. It's not the default, not tied to the core, and removable.", "Platformlar": "Platforms", "İlk sürüm macOS için. Kabuk yerel bağdaştırıcılarla yazıldığı için Linux ve Windows sonra geliyor.": "The first release is for macOS. The shell uses native adapters, so Linux and Windows come later.", "tasarlandı. Çalışan bir mod henüz yok; mod derleme yolu ölçümle seçilecek.": "designed. There's no working mod yet; the mod build path will be chosen by measurement.", "Discord'da sohbete katıl": "Join the chat on Discord", "Bir damla da yeter.": "A single drop is enough.", "Hokka'nın reklam modeli yok, kimseye veri satmaz. Yazılması bağış ve sponsorlukla sürüyor.": "Hokka has no ad model and sells no one's data. It's written on donations and sponsorships.", "ve üzeri": "and up", "1 dolar ve üzeri her sponsorluk kabul edilir. Aylık ya da tek seferlik.": "Every sponsorship from 1 dollar up is welcome. Monthly or one-time.", "Her sponsorun adı burada yer alır.": "Every sponsor's name goes here.", "Sponsorluk yol haritasında söz hakkı vermez. Hokka'yı bağımsız tutan da bu.": "Sponsorship buys no say over the roadmap. That's what keeps Hokka independent.", "Sponsor ol": "Become a sponsor", "Sponsorlar için yer: henüz boş": "Room for sponsors: still empty", "İlk damla sen ol.": "Be the first drop.", "Sık sorulanlar": "Questions", "Hokka'yı bugün kullanabilir miyim?": "Can I use Hokka today?", "Henüz değil. İndirilebilir bir sürüm yok; ilk sürüm macOS için hazırlanıyor.": "Not yet. There's no downloadable version; the first release is being prepared for macOS.", "“Chromium tabanlı değil” ne demek?": "What does “not based on Chromium” mean?", "HTML, CSS, DOM ve yerleşim çekirdeği sıfırdan Goose ile yazılıyor. JavaScript ve WebAssembly için ölçümle seçilen V8 gömülü olarak kullanılıyor; Chromium'un geri kalanı yok.": "The HTML, CSS, DOM and layout core is written from scratch in Goose. For JavaScript and WebAssembly, V8 is embedded, chosen by measurement; the rest of Chromium isn't there.", "Windows ve Linux'ta olacak mı?": "Will it come to Windows and Linux?", "İlk sürüm macOS. Kabuk her platform için yerel bağdaştırıcıyla yazılıyor; Linux ve Windows sırada.": "The first release is macOS. The shell is written with a native adapter per platform; Linux and Windows are next.", "Gerçekten daha az bellek kullanıyor mu?": "Does it really use less memory?", "Henüz kanıtlanmadı. Her karar ölçülüyor; sonuçlar ölçüldükçe burada yayımlanacak.": "Not proven yet. Every decision is measured; results will be published here as they come in.", "Neden Goose?": "Why Goose?", "Goose'un sorusu Hokka'nınkiyle aynı: bellek dağınık olmak zorunda mı? Goose'da heap yok, çöp toplayıcı yok; değerler scope bitince serbest kalır.": "Goose asks the same question Hokka does: does memory have to be scattered? Goose has no heap and no garbage collector; values are freed when their scope ends.", "Sponsorluk bağımsızlığı etkiler mi?": "Does sponsorship affect independence?", "Hayır. Sponsorluklar koşulsuzdur ve yol haritasında söz hakkı vermez.": "No. Sponsorships are unconditional and give no say over the roadmap.", "Monograf": "Monograph", "1 $": "$1", "Görünüm": "Look", "Nasıl göründüğüne bak": "See how it looks", "Her masada yerli.": "Native on every desk.", "Web'in etrafında web teknolojisiyle yapılmış bir çerçeve yok. Her platform kendi araç takımını alır; aynı mürekkep, adres ve komutlar için en altta aynı sakin satır.": "No web-tech chrome around the web. Each platform gets its own toolkit, the same ink, and the same quiet line at the bottom for addresses and commands.", "UYANIK": "AWAKE", "UYKUDA": "ASLEEP", "diskte": "on disk", "Sohbet · #genel": "Chat · #general", "Mercimek çorbası": "Lentil soup", "Diskte. Tıklayınca kaldığı yerden döner.": "On disk. Click and it comes back where you left it.", "Hokka penceresi": "Hokka window", "Trafik ışıkları, tam boy mürekkep şeridinin içinde.": "Full-height ink sidebar with the traffic lights tucked inside it.", "Hokka şeridin en altında yaşıyor.": "The Hokka lives at the bottom of the sidebar.", "⌘L satırı açar: adres, arama ve komut tek yerde.": "⌘L opens the line: addresses, search and commands in one place.", "GTK4 · libadwaita'sız": "GTK4 · no libadwaita", "Ortasında sayfa başlığı olan gerçek bir GtkHeaderBar.": "A real GtkHeaderBar with the page title in the middle.", "Hokka başlık çubuğunda; her sekmenin payını oradan görürsün.": "The Hokka sits in the header bar; every tab's share is right there.", "Düz GTK4; GNOME'da da KDE'de de evinde gibi.": "Plain GTK4, so it feels at home on GNOME and KDE alike.", "Altta Mica, üstünde kart olarak sayfa.": "Mica underneath, the page as a card on top.", "Hokka başlık çubuğuna, pencere düğmelerinin yanına taşınıyor.": "The Hokka moves into the title bar, next to the caption buttons.", "Bellek baskısı açılır pencere değil, yerli bir InfoBar olarak geliyor.": "Memory pressure arrives as a native InfoBar, not a pop-up.", "Temsilî görünüm. Bir sekmeye tıkla: uyanır. Arkada kalanlar bir süre sonra uykuya, sonra diske geçer.": "Illustrative view. Click a tab and it wakes. The ones left behind fall asleep after a while, then move to disk.", "Katıl": "Get involved", "Destek": "Support", "Hokka tek başına yazılabilecek bir tarayıcı değil. Hafif bir web isteyen herkese burada yer var: kodla, ölçümle, çeviriyle ya da bir damlayla.": "Hokka isn't a browser one person can write alone. Anyone who wants a lighter web has a place here: with code, measurements, translations, or a single drop.", "Bellek ·": "Memory ·", "Menü": "Menu", "Bellek göstergesi şeridin en altında yaşıyor.": "The memory gauge lives at the bottom of the sidebar.", "Bellek göstergesi başlık çubuğunda; her sekmenin payını oradan görürsün.": "The memory gauge sits in the header bar; every tab's share is right there.", "Bellek göstergesi başlık çubuğuna, pencere düğmelerinin yanına taşınıyor.": "The memory gauge moves into the title bar, next to the caption buttons.", "Chrome eklentileri çalışacak mı?": "Will Chrome extensions work?", "Hayır. Onun yerine tarayıcının içine derlenen modlar var. Kaynak olarak gelir, okuyabilirsin.": "No. Instead there are mods compiled into the browser. They ship as source, so you can read them.", "Netflix gibi DRM'li yayınlar açılır mı?": "Will DRM streams like Netflix play?", "Hokka'nın kendi motorunda açılmaz. İstersen o sekmeyi sistemin motorunda açarsın; bu varsayılan değil ve kaldırılabilir.": "Not in Hokka's own engine. If you want, you open that tab in the system's engine; that isn't the default and can be removed.", "Siteler düzgün açılacak mı?": "Will sites work properly?", "Hedef bugünün web'i: gerçek sitelerin kullandığı özellikler önce gelir. Uyumluluk tahminle değil, web-platform-tests ve Chrome'la piksel karşılaştırmasıyla ölçülür.": "The target is today's web: features real sites use come first. Compatibility isn't guessed; it's measured with web-platform-tests and pixel comparison against Chrome."}, "de": {"Yeni web'e": "Willkommen im", "hoş geldin.": "neuen Web.", "Ana menü": "Hauptmenü", "Sekmeler": "Tabs", "Sahne": "Szene", "Ajanlar": "Agenten", "Bellek": "Speicher", "İndir": "Download", "Geç": "Überspringen", "Dil": "Sprache", "Temayı değiştir": "Design wechseln", "Hokka · tarayıcı": "Hokka · Browser", "Bütün web,": "Das ganze Web,", "az bellekle.": "wenig Speicher.", "Hokka baktığın sekmeyi canlı tutar, gerisini dinlendirir. Chromium ya da Firefox tabanlı değil; kendi çekirdeğiyle yazılıyor.": "Hokka hält den Tab wach, den du gerade ansiehst, und lässt den Rest ruhen. Es basiert nicht auf Chromium oder Firefox, sondern bekommt einen eigenen Kern.", "Hokka'yı indir": "Hokka herunterladen", "macOS · yakında": "macOS · bald", "Bakmadığın sekme uyur.": "Tabs, die du nicht ansiehst, schlafen.", "Önündeki sekme canlıdır. Diğerleri sessizce uyur, döndüğünde uyanır. Müzik çalan sekme çalmaya devam eder.": "Der Tab vor dir ist wach. Die anderen schlafen leise und wachen auf, wenn du zurückkommst. Ein Tab, der Musik spielt, spielt weiter.", "Sekmeler: biri canlı, müzik çalıyor, diğerleri uyuyor": "Tabs: einer wach, Musik läuft, die anderen schlafen", "Haberler": "Nachrichten", "Müzik": "Musik", "Mesajlar": "Chats", "Tarifler": "Rezepte", "Harita": "Karte", "Okuma listesi": "Leseliste", "canlı": "wach", "ses çalıyor": "spielt Audio", "uyuyor": "schläft", "Reklam ve izleyici hiç başlamaz.": "Werbung und Tracker starten gar nicht.", "Önce yükleyip sonra engellemez; hiç başlatmaz. Gezdiğin sayfalar hakkında hiçbir yere veri gönderilmez.": "Hokka lädt sie nicht erst, um sie dann zu blockieren; es startet sie gar nicht. Über die Seiten, die du besuchst, gehen nirgendwohin Daten.", "Bir sayfa: reklam ve izleyici kutuları boş kaldı": "Eine Seite: Werbe- und Tracker-Felder bleiben leer", "reklam": "Werbung", "izleyici": "Tracker", "başlamadı": "nie gestartet", "Sayfa bir belge değil, bir sahne.": "Eine Seite ist kein Dokument, sondern eine Szene.", "Hokka neyin çizileceğini tutar, çizilmiş pikseli değil. Sekme arka plana geçince pikseller bırakılır, sahne kalır. Döndüğünde sayfa sahneden yeniden çizilir.": "Hokka behält, was gezeichnet werden soll, nicht die gezeichneten Pixel. Geht ein Tab in den Hintergrund, werden die Pixel freigegeben, die Szene bleibt. Kommst du zurück, wird die Seite aus der Szene neu gezeichnet.", "Durum:": "Stand:", "tasarlandı. İlk çizim sıradaki kilometre taşı.": "entworfen. Das erste Zeichnen ist der nächste Meilenstein.", "Solda ekrandaki sayfa: sahne ve pikseller. Sağda arka plandaki sayfa: yalnız sahne": "Links die Seite auf dem Bildschirm: Szene und Pixel. Rechts die Seite im Hintergrund: nur die Szene", "Ekranda": "Auf dem Bildschirm", "· sahne ve pikseller": "· Szene und Pixel", "Arka planda": "Im Hintergrund", "· yalnız sahne": "· nur die Szene", "Bir sayfa iki şeydir.": "Eine Seite ist zwei Dinge.", "Nasıl göründüğü ve ne anlama geldiği. Sahne IR GPU'ya neyin çizileceğini söyler; Anlam IR ekran okuyucuya, ajana ve sayfa içi aramaya sayfanın ne olduğunu. Bir rengin değişmesi anlamı, bir etiketin değişmesi pikselleri yeniden üretmez.": "Wie sie aussieht und was sie bedeutet. Die Szenen-IR sagt der GPU, was gezeichnet wird; die Bedeutungs-IR sagt Screenreadern, Agenten und der Seitensuche, was die Seite ist. Eine neue Farbe baut die Bedeutung nicht neu, ein neues Label nicht die Pixel.", "tasarlandı. Anlam IR'ın ilk sürümü ilk çizimle birlikte geliyor.": "entworfen. Die erste Bedeutungs-IR kommt mit dem ersten Zeichnen.", "Sahne IR": "Szenen-IR", "Anlam IR": "Bedeutungs-IR", "ne çizilecek": "was gezeichnet wird", "ne anlama geliyor": "was es bedeutet", "dikdörtgen": "Rechteck", "glyph dizisi": "Glyphenfolge", "doku": "Textur", "başlık": "Überschrift", "bağlantı": "Link", "düğme": "Button", "resim": "Bild", "başlık 1": "Überschrift 1", "Devamı": "Weiterlesen", "Abone ol": "Abonnieren", "Renk değişirse yalnız Sahne IR, etiket değişirse yalnız Anlam IR güncellenir.": "Ändert sich eine Farbe, wird nur die Szenen-IR aktualisiert; ändert sich ein Label, nur die Bedeutungs-IR.", "Ajan sayfayı okur, ekran görüntüsünü değil.": "Agenten lesen die Seite, keinen Screenshot.", "Bir yapay zekâ ajanı Hokka'ya doğrudan Anlam IR üzerinden bağlanır: pikselden tahmin etmez, başlıkları, bağlantıları ve düğmeleri adlarıyla okur.": "Ein KI-Agent verbindet sich direkt über die Bedeutungs-IR mit Hokka: Er rät nicht aus Pixeln, sondern liest Überschriften, Links und Buttons beim Namen.", "Okumak ve eylem yapmak ayrı izinlerdir; yetkiyi sen, sekme sekme verirsin.": "Lesen und Handeln sind getrennte Berechtigungen; du vergibst sie, Tab für Tab.", "Başka bir sitenin çerçevesi iznin olmadan okunmaz; sayfaya ajanın izi bırakılmaz.": "Der Frame einer anderen Website wird ohne deine Erlaubnis nicht gelesen; der Agent hinterlässt keine Spur auf der Seite.", "Uyuyan sekmelerde, JavaScript uyandırılmadan arama yapılır.": "Schlafende Tabs lassen sich durchsuchen, ohne JavaScript zu wecken.", "tasarlandı. Ajan sorgusu canlı sayfa aşamasında geliyor.": "entworfen. Agenten-Abfragen kommen mit der Live-Seiten-Phase.", "Ajan": "Agent", "Başlıkları ve bağlantıları ver.": "Gib mir die Überschriften und Links.", "Ajanın aldığı cevap, örnek": "Beispiel für die Antwort des Agenten", "Günün haberleri": "Nachrichten des Tages", "Devamını oku": "Weiterlesen", "Hava durumu": "Wetter", "Galata Köprüsü": "Galatabrücke", "Düğümler tek dizide durur.": "Knoten liegen in einem Array.", "Klasik motorlar her düğümü heap'in rastgele bir yerine koyar. Hokka'da hepsi tek bitişik dizidedir: bağlantılar 8 baytlık pointer yerine 4 baytlık indeks, sayfa kapanınca dizi tek hamlede gider.": "Klassische Engines legen jeden Knoten irgendwo auf den Heap. In Hokka liegen alle in einem zusammenhängenden Array: Verweise sind 4-Byte-Indizes statt 8-Byte-Zeiger, und schließt die Seite, verschwindet das Array in einem Zug.", "yazıldı ve ölçülüyor; hedef düğüm başına 32 bayt.": "geschrieben und in Messung; Ziel: 32 Byte pro Knoten.", "Klasik motorda dağınık düğümler, Hokka'da tek bitişik dizi": "Verstreute Knoten in einer klassischen Engine, ein zusammenhängendes Array in Hokka", "Klasik": "Klassisch", "· dağınık heap, 8 baytlık bağlantı": "· verstreuter Heap, 8-Byte-Verweise", "· tek dizi, 4 baytlık indeks": "· ein Array, 4-Byte-Indizes", "Belleğin gözünün önünde.": "Dein Speicher, immer im Blick.", "Hokka 1 GB'lık bir bütçeyle çalışır. Hangi sekmenin ne kadar yer kapladığını ve neden uyutulduğunu her an görürsün.": "Hokka arbeitet mit einem Budget von 1 GB. Du siehst jederzeit, wie viel Platz jeder Tab belegt und warum er schlafen gelegt wurde.", "Temsilî görünüm. Chromium'dan az bellek kullandığı henüz kanıtlanmadı.": "Beispielhafte Ansicht. Dass Hokka weniger Speicher als Chromium braucht, ist noch nicht bewiesen.", "Sekme başına bellek çubukları; uyuyan sekmeler kısa": "Speicherbalken pro Tab; schlafende Tabs sind kurz", "Toplam · 1 GB": "Gesamt · 1 GB", "diske alındı: uzun süredir bakılmadı.": "auf die Festplatte ausgelagert: lange nicht angesehen.", "Sen durunca Hokka da durur.": "Wenn du anhältst, hält Hokka an.", "Kaydırdıkça mürekkep canlanır; durduğunda kurşuna döner ve sayı sıfıra iner. Hokka sayfaları da böyle çizer: ekranda bir şey değişmiyorsa yeni kare yok.": "Beim Scrollen wird die Tinte lebendig; hältst du an, wird sie zu Blei und die Zahl fällt auf null. So zeichnet Hokka auch Seiten: Ändert sich nichts auf dem Bildschirm, gibt es kein neues Bild.", "kare / saniye": "Bilder / Sekunde", "Ekranda:": "Auf dem Bildschirm:", "sahne ve pikseller.": "Szene und Pixel.", "Arka planda:": "Im Hintergrund:", "pikseller bırakıldı, sahne kaldı.": "Pixel freigegeben, Szene bleibt.", "Geri döndün:": "Du bist zurück:", "sahneden yeniden çizildi.": "aus der Szene neu gezeichnet.", "Rengi değişti:": "Farbe geändert:", "yalnız Sahne IR.": "nur die Szenen-IR.", "Etiketi değişti:": "Label geändert:", "yalnız Anlam IR.": "nur die Bedeutungs-IR.", "Klasik:": "Klassisch:", "dağınık heap, 8 baytlık bağlantılar.": "verstreuter Heap, 8-Byte-Verweise.", "tek dizi, 4 baytlık indeks.": "ein Array, 4-Byte-Indizes.", "uyutuldu: başka sekmeye geçtin.": "schlafen gelegt: du hast den Tab gewechselt.", "uyutuldu: bütçenin %70'i dolmuştu.": "schlafen gelegt: 70 % des Budgets waren belegt.", "uyutuldu: arka planda bekliyordu.": "schlafen gelegt: er wartete im Hintergrund.", "Bugünün web'i için.": "Für das Web von heute.", "Yirmi yıl öncesinin web'i değil, bugünün web'i. Neyin önce yapılacağına testlerdeki ağırlık değil, gerçek sitelerin kullandıkları karar verir.": "Nicht das Web von vor zwanzig Jahren, sondern das von heute. Was zuerst kommt, entscheidet nicht das Gewicht in Testsuiten, sondern was echte Websites nutzen.", "Önce: Flexbox, Grid, CSS değişkenleri, position: sticky, Dönüşümler, Shadow DOM, ES modülleri, WebAssembly, WebSocket, HTTP/3. Hiç: frameset, eski eklentiler.": "Zuerst: Flexbox, Grid, CSS-Variablen, position: sticky, Transformationen, Shadow DOM, ES-Module, WebAssembly, WebSocket, HTTP/3. Nie: frameset, alte Plugins.", "CSS değişkenleri.": "CSS-Variablen.", "Dönüşümler.": "Transformationen.", "ES modülleri.": "ES-Module.", "Eski eklentiler.": "Alte Plugins.", "Uyumluluk tahminle değil hakemle ölçülür: web-platform-tests ve Chrome'la piksel karşılaştırması.": "Kompatibilität wird nicht geschätzt, sondern geprüft: mit web-platform-tests und Pixelvergleich gegen Chrome.", "Neyi yapmadığını da söyleyelim.": "Und das kann Hokka nicht.", "Chrome eklentileri çalışmaz.": "Chrome-Erweiterungen laufen nicht.", "Onun yerine tarayıcının içine derlenen modlar var. Kaynak olarak gelir, okuyabilirsin.": "Stattdessen gibt es Mods, die in den Browser kompiliert werden. Sie kommen als Quelltext, du kannst sie lesen.", "DRM'li yayınlar açılmaz.": "DRM-Streams laufen nicht.", "Netflix gibi korumalı videolar Hokka'nın kendi motorunda oynamaz. İstersen o sekmeyi sistemin motorunda açarsın.": "Geschützte Videos wie Netflix laufen nicht in Hokkas eigener Engine. Wenn du willst, öffnest du diesen Tab in der Engine des Systems.", "Henüz indirebileceğin bir sürüm yok.": "Noch gibt es keine Version zum Herunterladen.", "Çalışma sürüyor. Ölçümler tamamlandıkça burada yayımlanacak; ölçülmemiş bir iddia yazılmayacak.": "Die Arbeit läuft. Messungen erscheinen hier, sobald sie fertig sind; Ungemessenes wird nicht behauptet.", "Daha iyi bir web için": "Für ein besseres Web", "el ele.": "Hand in Hand.", "Hokka tek başına yazılabilecek bir tarayıcı değil. Hafif bir web isteyen herkese burada yer var.": "Hokka ist kein Browser, den eine Person allein schreiben kann. Wer ein leichteres Web will, hat hier einen Platz.", "Çekirdek": "Kern", "HTML, CSS, DOM ve yerleşim Goose ile yazılıyor. Bellek üzerine düşünmeyi sevenleri bekliyor.": "HTML, CSS, DOM und Layout entstehen in Goose. Für alle, die gern über Speicher nachdenken.", "Ölçüm": "Messung", "Her karar ölçülür. Test, benchmark ve web-platform-tests yazacak ellere ihtiyaç var.": "Jede Entscheidung wird gemessen. Wir brauchen Hände für Tests, Benchmarks und web-platform-tests.", "Pencereler, sekmeler ve sistemle bağlantı. AppKit bilenleri bekliyor.": "Fenster, Tabs und die Brücke zum System. Für alle, die AppKit kennen.", "Tasarım ve çeviri": "Design und Übersetzung", "Arayüz, belgeler ve bu site. Hokka'yı kendi dilinde anlat.": "Die Oberfläche, die Doku und diese Website. Erzähl von Hokka in deiner Sprache.", "GitHub'da katıl": "Auf GitHub mitmachen", "Küçük bir düzeltme de katkıdır.": "Auch ein kleiner Fix ist ein Beitrag.", "Katkı": "Beitragen", "Çünkü": "Weil", "bellek önemli.": "Speicher zählt.", "macOS · ilk sürüm yakında": "macOS · erste Version bald", "Monografı oku": "Monografie lesen", "Modlar": "Mods", "Sponsorlar": "Sponsoren", "SSS": "FAQ", "Eklenti değil, mod.": "Keine Erweiterungen. Mods.", "Hokka'da mod dışarıdan takılan bir misafir değil, tarayıcının bir parçası. Kaynak olarak gelir: okursun, güvenirsin, tarayıcıyla birlikte derlenir.": "In Hokka ist ein Mod kein Gast, der von außen angesteckt wird, sondern Teil des Browsers. Er kommt als Quelltext: Du liest ihn, du vertraust ihm, er wird mit dem Browser kompiliert.", "Stil modu": "Stil-Mod", "Karanlık tema, site görünümü. Maliyeti sıfıra yakın.": "Dunkle Themes, Website-Looks. Kostet fast nichts.", "Sayfa modu": "Seiten-Mod", "Userscript. Sayfanın kendi motorunda çalışır, ek motor yok.": "Userscripts. Läuft in der Engine der Seite, ohne zusätzliche Engine.", "Çekirdek modu": "Kern-Mod", "Reklam engelleme, tuş atamaları, arayüz. Tarayıcının içine derlenir, doğrudan çağrılır.": "Werbeblocker, Tastenbelegungen, Oberfläche. Wird in den Browser kompiliert und direkt aufgerufen.", "Çekirdek modunun kancaları": "Hooks für Kern-Mods", "Ajan arayüzü": "Agenten-Schnittstelle", "Ajanlar Anlam IR üzerinden bağlanır. Okumak ve eylem yapmak ayrı izinler; yetkiyi sen verirsin.": "Agenten verbinden sich über die Bedeutungs-IR. Lesen und Handeln sind getrennte Rechte; du vergibst sie.", "Sistem motoru": "System-Engine", "Bir sekmeyi istersen sistemin motorunda açarsın. Varsayılan değil, çekirdeğe bağlı değil, kaldırılabilir.": "Wenn du willst, öffnest du einen Tab in der Engine des Systems. Nicht Standard, nicht an den Kern gebunden, entfernbar.", "Platformlar": "Plattformen", "İlk sürüm macOS için. Kabuk yerel bağdaştırıcılarla yazıldığı için Linux ve Windows sonra geliyor.": "Die erste Version ist für macOS. Die Shell nutzt native Adapter, Linux und Windows folgen später.", "tasarlandı. Çalışan bir mod henüz yok; mod derleme yolu ölçümle seçilecek.": "entworfen. Noch gibt es keinen laufenden Mod; der Build-Weg für Mods wird per Messung gewählt.", "Discord'da sohbete katıl": "Im Discord mitreden", "Bir damla da yeter.": "Ein Tropfen reicht.", "Hokka'nın reklam modeli yok, kimseye veri satmaz. Yazılması bağış ve sponsorlukla sürüyor.": "Hokka hat kein Werbemodell und verkauft keine Daten. Es wird mit Spenden und Sponsoring geschrieben.", "ve üzeri": "und mehr", "1 dolar ve üzeri her sponsorluk kabul edilir. Aylık ya da tek seferlik.": "Jedes Sponsoring ab 1 Dollar ist willkommen. Monatlich oder einmalig.", "Her sponsorun adı burada yer alır.": "Jeder Sponsor wird hier genannt.", "Sponsorluk yol haritasında söz hakkı vermez. Hokka'yı bağımsız tutan da bu.": "Sponsoring bringt kein Mitspracherecht bei der Roadmap. Genau das hält Hokka unabhängig.", "Sponsor ol": "Sponsor werden", "Sponsorlar için yer: henüz boş": "Platz für Sponsoren: noch leer", "İlk damla sen ol.": "Sei der erste Tropfen.", "Sık sorulanlar": "Häufige Fragen", "Hokka'yı bugün kullanabilir miyim?": "Kann ich Hokka heute nutzen?", "Henüz değil. İndirilebilir bir sürüm yok; ilk sürüm macOS için hazırlanıyor.": "Noch nicht. Es gibt keine Version zum Herunterladen; die erste wird für macOS vorbereitet.", "“Chromium tabanlı değil” ne demek?": "Was heißt „nicht auf Chromium basiert“?", "HTML, CSS, DOM ve yerleşim çekirdeği sıfırdan Goose ile yazılıyor. JavaScript ve WebAssembly için ölçümle seçilen V8 gömülü olarak kullanılıyor; Chromium'un geri kalanı yok.": "Der Kern für HTML, CSS, DOM und Layout wird von Grund auf in Goose geschrieben. Für JavaScript und WebAssembly wird V8 eingebettet, per Messung gewählt; der Rest von Chromium fehlt.", "Windows ve Linux'ta olacak mı?": "Kommt es für Windows und Linux?", "İlk sürüm macOS. Kabuk her platform için yerel bağdaştırıcıyla yazılıyor; Linux ve Windows sırada.": "Die erste Version ist für macOS. Die Shell bekommt pro Plattform einen nativen Adapter; Linux und Windows folgen.", "Gerçekten daha az bellek kullanıyor mu?": "Braucht es wirklich weniger Speicher?", "Henüz kanıtlanmadı. Her karar ölçülüyor; sonuçlar ölçüldükçe burada yayımlanacak.": "Noch nicht bewiesen. Jede Entscheidung wird gemessen; Ergebnisse erscheinen hier, sobald sie da sind.", "Neden Goose?": "Warum Goose?", "Goose'un sorusu Hokka'nınkiyle aynı: bellek dağınık olmak zorunda mı? Goose'da heap yok, çöp toplayıcı yok; değerler scope bitince serbest kalır.": "Goose stellt dieselbe Frage wie Hokka: Muss Speicher verstreut sein? Goose hat keinen Heap und keinen Garbage Collector; Werte werden frei, wenn ihr Scope endet.", "Sponsorluk bağımsızlığı etkiler mi?": "Beeinflusst Sponsoring die Unabhängigkeit?", "Hayır. Sponsorluklar koşulsuzdur ve yol haritasında söz hakkı vermez.": "Nein. Sponsorings sind bedingungslos und geben kein Mitspracherecht bei der Roadmap.", "Monograf": "Monografie", "1 $": "1 $", "Görünüm": "Ansicht", "Nasıl göründüğüne bak": "So sieht es aus", "Her masada yerli.": "Auf jedem Schreibtisch zu Hause.", "Web'in etrafında web teknolojisiyle yapılmış bir çerçeve yok. Her platform kendi araç takımını alır; aynı mürekkep, adres ve komutlar için en altta aynı sakin satır.": "Kein Rahmen aus Web-Technik um das Web. Jede Plattform bekommt ihr eigenes Toolkit, dieselbe Tinte und unten dieselbe ruhige Zeile für Adressen und Befehle.", "UYANIK": "WACH", "UYKUDA": "SCHLAFEND", "diskte": "ausgelagert", "Sohbet · #genel": "Chat · #allgemein", "Mercimek çorbası": "Linsensuppe", "Diskte. Tıklayınca kaldığı yerden döner.": "Ausgelagert. Ein Klick, und er ist wieder da, wo du warst.", "Hokka penceresi": "Hokka-Fenster", "Trafik ışıkları, tam boy mürekkep şeridinin içinde.": "Volle Seitenleiste in Tinte, die Ampelknöpfe sitzen darin.", "Hokka şeridin en altında yaşıyor.": "Die Hokka wohnt unten in der Seitenleiste.", "⌘L satırı açar: adres, arama ve komut tek yerde.": "⌘L öffnet die Zeile: Adressen, Suche und Befehle an einem Ort.", "GTK4 · libadwaita'sız": "GTK4 · ohne libadwaita", "Ortasında sayfa başlığı olan gerçek bir GtkHeaderBar.": "Eine echte GtkHeaderBar mit dem Seitentitel in der Mitte.", "Hokka başlık çubuğunda; her sekmenin payını oradan görürsün.": "Die Hokka sitzt in der Kopfleiste; dort siehst du den Anteil jedes Tabs.", "Düz GTK4; GNOME'da da KDE'de de evinde gibi.": "Schlichtes GTK4, auf GNOME wie auf KDE zu Hause.", "Altta Mica, üstünde kart olarak sayfa.": "Unten Mica, darüber die Seite als Karte.", "Hokka başlık çubuğuna, pencere düğmelerinin yanına taşınıyor.": "Die Hokka zieht in die Titelleiste, neben die Fensterknöpfe.", "Bellek baskısı açılır pencere değil, yerli bir InfoBar olarak geliyor.": "Speicherdruck kommt als native InfoBar, nicht als Pop-up.", "Temsilî görünüm. Bir sekmeye tıkla: uyanır. Arkada kalanlar bir süre sonra uykuya, sonra diske geçer.": "Beispielhafte Ansicht. Klick auf einen Tab, und er wacht auf. Die übrigen schlafen nach einer Weile ein und wandern dann auf die Platte.", "Katıl": "Mitmachen", "Destek": "Unterstützen", "Hokka tek başına yazılabilecek bir tarayıcı değil. Hafif bir web isteyen herkese burada yer var: kodla, ölçümle, çeviriyle ya da bir damlayla.": "Hokka ist kein Browser, den eine Person allein schreiben kann. Wer ein leichteres Web will, hat hier einen Platz: mit Code, Messungen, Übersetzungen oder einem einzigen Tropfen.", "Bellek ·": "Speicher ·", "Menü": "Menü", "Bellek göstergesi şeridin en altında yaşıyor.": "Die Speicheranzeige wohnt unten in der Seitenleiste.", "Bellek göstergesi başlık çubuğunda; her sekmenin payını oradan görürsün.": "Die Speicheranzeige sitzt in der Kopfleiste; dort siehst du den Anteil jedes Tabs.", "Bellek göstergesi başlık çubuğuna, pencere düğmelerinin yanına taşınıyor.": "Die Speicheranzeige zieht in die Titelleiste, neben die Fensterknöpfe.", "Chrome eklentileri çalışacak mı?": "Laufen Chrome-Erweiterungen?", "Hayır. Onun yerine tarayıcının içine derlenen modlar var. Kaynak olarak gelir, okuyabilirsin.": "Nein. Stattdessen gibt es Mods, die in den Browser kompiliert werden. Sie kommen als Quelltext, du kannst sie lesen.", "Netflix gibi DRM'li yayınlar açılır mı?": "Laufen DRM-Streams wie Netflix?", "Hokka'nın kendi motorunda açılmaz. İstersen o sekmeyi sistemin motorunda açarsın; bu varsayılan değil ve kaldırılabilir.": "Nicht in Hokkas eigener Engine. Wenn du willst, öffnest du diesen Tab in der Engine des Systems; das ist nicht Standard und lässt sich entfernen.", "Siteler düzgün açılacak mı?": "Funktionieren Websites richtig?", "Hedef bugünün web'i: gerçek sitelerin kullandığı özellikler önce gelir. Uyumluluk tahminle değil, web-platform-tests ve Chrome'la piksel karşılaştırmasıyla ölçülür.": "Ziel ist das Web von heute: Was echte Websites nutzen, kommt zuerst. Kompatibilität wird nicht geschätzt, sondern mit web-platform-tests und Pixelvergleich gegen Chrome gemessen."}};
+const H=document.documentElement, qa=s=>[...document.querySelectorAll(s)];
+const nodes=[], attrs=qa('[aria-label]').map(e=>[e,e.getAttribute('aria-label')]), title=document.title;
+const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode.closest('script,style')||!n.nodeValue.trim()?2:1});
+for(let n;(n=w.nextNode());) nodes.push([n,n.nodeValue]);
+let cur='tr';
+const tr=(s,l)=>{ const k=s.trim(), v=D[l]&&D[l][k]; return v?s.replace(k,()=>v):s; };
+const set=l=>{ cur=D[l]?l:'tr'; H.lang=cur;
+  nodes.forEach(([n,o])=>{ if(n.isConnected) n.nodeValue=tr(o,cur); });
+  attrs.forEach(([e,o])=>e.setAttribute('aria-label',tr(o,cur)));
+  document.title=tr(title,cur);
+  qa('.lang button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.l===cur)));
+  try{localStorage.setItem('hokka-lang',cur)}catch(e){} };
+window.QL={tr:s=>tr(s,cur)};
+let l=null; try{l=localStorage.getItem('hokka-lang')}catch(e){}
+if(!l){ const n=(navigator.language||'tr').slice(0,2).toLowerCase(); l=n==='tr'?'tr':n==='de'?'de':'en'; }
+// language change: words leave with an ease-in (they accelerate away, upward)
+// and arrive with an expo ease-out (they decelerate into place from below), staggered top to bottom
+const SEL='h1 span,h2,h3,h4,p,li,summary,.pill,.dl,.links a,.trow,.seg button,.osn-p,.ask,.mean li,.sn p,.gh,.hokka,.line,.wbar';
+const OUT_E='cubic-bezier(.55,0,1,.45)', IN_E='cubic-bezier(.16,1,.3,1)';
+let busy=false;
+const swap=l=>{ if(l===cur||busy) return;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!document.body.animate){ set(l); return; }
+  const vh=innerHeight, els=qa(SEL).filter(e=>{ const p=e.parentElement&&e.parentElement.closest(SEL); if(p) return false;
+    const r=e.getBoundingClientRect(); return r.width&&r.bottom>0&&r.top<vh; }).sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).slice(0,40);
+  busy=true;
+  const outs=els.map((e,k)=>e.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-10px)'}],{duration:200,delay:k*12,easing:OUT_E,fill:'forwards'}));
+  Promise.all(outs.map(a=>a.finished.catch(()=>{}))).then(()=>{
+    set(l);
+    els.forEach((e,k)=>{ const a=e.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'translateY(0)'}],{duration:560,delay:k*28,easing:IN_E,fill:'backwards'}); });
+    outs.forEach(a=>a.cancel()); setTimeout(()=>{busy=false},560+els.length*28);
+  }); };
+qa('.lang button').forEach(b=>b.addEventListener('click',()=>swap(b.dataset.l)));
+set(l);
+const tb=document.querySelector('.theme');
+if(tb) tb.addEventListener('click',()=>{
+  const cs=getComputedStyle(H).colorScheme.trim(), dark=H.dataset.theme?H.dataset.theme==='dark':cs==='dark'?true:cs==='light'?false:matchMedia('(prefers-color-scheme: dark)').matches, t=dark?'light':'dark';
+  H.classList.add('tt'); H.dataset.theme=t; try{localStorage.setItem('hokka-theme',t)}catch(e){}
+  setTimeout(()=>H.classList.remove('tt'),600); });
+}
+</script>
+<script src="vendor/gsap.min.js"></script><script>window.gsap||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"><\/script>')</script>
+<script src="vendor/ScrollTrigger.min.js"></script><script>window.ScrollTrigger||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"><\/script>')</script>
+<script>
+{
+const H=document.documentElement, g=window.gsap, ST=window.ScrollTrigger;
+const q=s=>document.querySelector(s), qa=s=>[...document.querySelectorAll(s)];
+const RM=H.classList.contains('rm'), MOB=H.classList.contains('mob'), U=2, SOFT='sine.inOut', OUT='power3.out';
+const stage=q('#stage');
+let S=null, MT=null;
+
+const intro=()=>{
+  // opening: the page starts inside the ink, then the ink gathers itself into the hero drop.
+  const ink=q(MOB?'.f0 .mdrop':'.ink'), op=q('.opening'), oc=q('.oc');
+  const tl=g.timeline({defaults:{ease:OUT}});
+  let seen=false; try{seen=sessionStorage.getItem('hokka-intro')==='1'; sessionStorage.setItem('hokka-intro','1')}catch(e){}
+  if(RM||!op){ g.set(ink,{opacity:1}); g.set('h1 span,.s0 .lead,.s0 .cta',{opacity:1}); if(op) op.remove(); return; }
+  if(seen){ op.remove(); g.set(ink,{opacity:1});
+    g.fromTo('h1 span,.s0 .lead,.s0 .cta',{opacity:0,y:14},{opacity:1,y:0,duration:.8,stagger:.08,ease:OUT,delay:.1}); return; }
+  const fit=()=>{ const r=ink.getBoundingClientRect(), d=r.width||1, cx=r.left+d/2, cy=r.top+r.height/2;
+    const far=Math.hypot(Math.max(cx,innerWidth-cx),Math.max(cy,innerHeight-cy));
+    g.set(oc,{left:cx,top:cy,width:d,height:d,marginLeft:-d/2,marginTop:-d/2}); return far*2.1/d; };
+  const S0=fit();
+  g.set(oc,{scale:S0}); g.set(ink,{opacity:0});
+  tl.fromTo('.ot span',{opacity:0,y:26},{opacity:1,y:0,duration:1.1,stagger:.18,ease:'power3.out'},.15)
+    .to('.ot',{opacity:0,y:-12,duration:.45,ease:'sine.in'},1.9)
+    .fromTo(oc,{scale:()=>fit()},{scale:1,duration:1.5,ease:'expo.inOut',immediateRender:false},2.05)
+    .set(ink,{opacity:1},3.55).set(op,{display:'none'},3.56)
+    .fromTo('.rp',{scale:.96,opacity:.55},{scale:1.32,opacity:0,duration:1.3,stagger:.22,ease:'sine.out'},3.5)
+    .fromTo('h1 span',{opacity:0,y:24},{opacity:1,y:0,duration:1,stagger:.14,ease:'power3.out'},3.0)
+    .fromTo('.s0 .lead,.s0 .cta',{opacity:0,y:14},{opacity:1,y:0,duration:.7,stagger:.12},3.6);
+  H.classList.add('intro');
+  const end=()=>{tl.progress(1);done()};
+  const done=()=>{H.classList.remove('intro');removeEventListener('wheel',end);removeEventListener('keydown',end);removeEventListener('touchstart',end)};
+  tl.eventCallback('onComplete',done);
+  q('.skip').addEventListener('click',end);
+  addEventListener('wheel',end,{passive:true,once:true});addEventListener('keydown',end,{once:true});addEventListener('touchstart',end,{passive:true,once:true});
+};
+
+const story=()=>{
+  const T=i=>i*U, drop=q('.drop'), dot0=q('.tab.f .dot'), sn=qa('.sn p');
+  let cur=null;
+  const say=(tl,i,at)=>{ if(cur!==null) tl.to(sn[cur],{opacity:0,duration:.12,ease:'sine.in'},at); tl.to(sn[i],{opacity:1,duration:.16,ease:'sine.out'},at+.1); cur=i; };
+  const quiet=(tl,at)=>{ if(cur!==null) tl.to(sn[cur],{opacity:0,duration:.15},at); cur=null; };
+  const tgt=()=>{const v=stage.getBoundingClientRect(),d=drop.getBoundingClientRect(),t=dot0.getBoundingClientRect(),
+    dcx=v.left+drop.offsetLeft+drop.offsetWidth/2, dcy=v.top+drop.offsetTop+drop.offsetHeight/2;
+    return{x:t.left+t.width/2-dcx,y:t.top+t.height/2-dcy,s:t.width/drop.offsetWidth}};
+  const M=g.timeline({paused:true,defaults:{ease:SOFT}});
+  M.set({},{},T(8)); // fixed length
+
+  // 0 -> 1: the drop becomes the living tab
+  M.to(drop,{x:()=>tgt().x,y:()=>tgt().y,scale:()=>tgt().s,duration:.8,ease:'power2.inOut'},T(0)+.85)
+   .to('.tabs',{opacity:1,duration:.3},T(1)-.55)
+   .to(drop,{opacity:0,duration:.2},T(1)-.38);
+  // 1: the others fall asleep
+  qa('.tab.z').forEach((t,i)=>{ const at=T(1)-.3+i*.14;
+    M.to(t.querySelector('.dot i'),{opacity:0,scale:.3,duration:.3},at)
+     .to(t.querySelectorAll('.sw>b:first-child'),{opacity:0,duration:.3},at)
+     .to(t.querySelectorAll('.sw>b:last-child'),{opacity:1,duration:.3},at+.08); });
+  const m=q('.tab.m'); M.to(m.querySelector('.dot i'),{opacity:0,scale:.3,duration:.3},T(1)+.28)
+   .to(m.querySelector('.st>b:first-child'),{opacity:0,duration:.3},T(1)+.28).to(m.querySelector('.st>b:last-child'),{opacity:1,duration:.3},T(1)+.36);
+  // 1 -> 2: the living tab opens into its page; ads never start
+  M.to('.tabs .tab:not(.f)',{opacity:0,y:-6,duration:.35,stagger:.04},T(1)+.6)
+   .to('.tabs',{opacity:0,duration:.3},T(1)+1)
+   .fromTo('.pg',{opacity:0,y:34},{opacity:1,y:0,duration:.7,ease:'power2.out'},T(1)+.95)
+   .fromTo('.pg .ad',{opacity:0,scale:.96},{opacity:1,scale:1,duration:.35,stagger:.15},T(2)-.45);
+  // 3: scene - primitives, pixels released and redrawn
+  const fills=qa('.pg .pr i');
+  M.to('.pg .lb',{opacity:1,duration:.3,stagger:.05},T(3)-.7); say(M,0,T(3)-.7);
+  M.to(fills,{opacity:0,duration:.45,stagger:.04},T(3)-.3); say(M,1,T(3)-.3);
+  M.to(fills,{opacity:1,duration:.45,stagger:{each:.04,from:'end'}},T(3)+.25); say(M,2,T(3)+.25);
+  // 3 -> 4: one page, two layers
+  M.to('.pg .lb,.pg .ad',{opacity:0,duration:.3},T(3)+.7);
+  M.to('.pg',{xPercent:-6,yPercent:-7,scale:.9,duration:.8},T(3)+.8)
+   .fromTo('.mean',{opacity:0,xPercent:0,yPercent:0,scale:.9},{opacity:1,xPercent:7,yPercent:10,scale:.9,duration:.8},T(3)+.85)
+   .to('.card .tag',{opacity:1,duration:.4,stagger:.1},T(4)-.5);
+  say(M,3,T(4)-.2); M.to('.pg .ring',{opacity:1,duration:.2,yoyo:true,repeat:1},T(4)-.15);
+  say(M,4,T(4)+.25); M.to('.mean .ring',{opacity:1,duration:.2,yoyo:true,repeat:1},T(4)+.3);
+  // 4 -> 5: the agent reads the meaning layer
+  quiet(M,T(4)+.6);
+  M.to('.pg',{opacity:0,xPercent:-14,duration:.6},T(4)+.65)
+   .to('.mean',{xPercent:0,yPercent:12,scale:1,duration:.8},T(4)+.7)
+   .to('.card .tag',{opacity:0,duration:.3},T(4)+.7)
+   .fromTo('.ask',{opacity:0,y:12},{opacity:1,y:0,duration:.5,ease:OUT},T(5)-.6);
+  const el=q('.typed'), txt=el.dataset.tr, o={n:txt.length}; el.textContent='';
+  M.fromTo(o,{n:0},{n:txt.length,duration:.6,ease:'none',immediateRender:false,onUpdate:()=>{const f=window.QL?QL.tr(txt):txt; el.textContent=f.slice(0,Math.round(o.n/txt.length*f.length))}},T(5)-.2);
+  [0,2,3].forEach((r,i)=>M.to(qa('.mean .hl')[r],{opacity:1,duration:.2},T(5)+.45+i*.1));
+  // 5 -> 6: meaning dissolves into nodes, nodes gather into one array
+  M.to('.ask,.mean',{opacity:0,duration:.4},T(5)+.75);
+  const cells=qa('.cell');
+  M.set('.cells',{opacity:1},T(5)+1);
+  M.fromTo(cells,{opacity:0,x:()=>g.utils.random(-120,120),y:()=>g.utils.random(-130,170),rotation:()=>g.utils.random(-30,30),borderRadius:'50%'},
+     {opacity:1,duration:.3,stagger:.02,immediateRender:false},T(5)+1);
+  say(M,5,T(6)-.6);
+  M.to(cells,{x:0,y:0,rotation:0,borderRadius:6,duration:.8,stagger:{each:.03,from:'random'},ease:'expo.inOut'},T(6)-.25);
+  say(M,6,T(6)+.3);
+  // 6 -> 7: the array becomes the budget
+  quiet(M,T(6)+.7);
+  M.to(cells,{opacity:0,y:-10,duration:.3,stagger:.015},T(6)+.75)
+   .fromTo('.hk',{opacity:0,y:14},{opacity:1,y:0,duration:.5,ease:OUT},T(7)-.8);
+  qa('.row.z').forEach((r,i)=>{ const at=T(7)-.4+i*.32;
+    M.to(r.querySelector('.fill'),{scaleX:+r.dataset.k,duration:.35,ease:'power2.inOut'},at); say(M,7+i,at); });
+  M.to('.tot .fill',{scaleX:.5,duration:1.2},T(7)-.4);
+  // 7 -> 8: everything lets go; the drop returns
+  quiet(M,T(7)+.75);
+  M.to('.hk',{opacity:0,duration:.4},T(7)+.75)
+   .fromTo(drop,{x:0,y:0,scale:.06,opacity:0},{x:0,y:0,scale:1,opacity:1,duration:.8,ease:'expo.out',immediateRender:false},T(7)+1)
+   .to('.fps',{opacity:1,duration:.4},T(8)-.4);
+
+  if(RM){
+    qa('.step').forEach((s,i)=>ST.create({trigger:s,start:'top 55%',end:'bottom 45%',onToggle:e=>{if(e.isActive)M.seek(Math.min(T(i)+.45,T(8)))}}));
+  } else {
+    S=ST.create({trigger:'.steps',start:'top 25%',end:()=>'+='+innerHeight*8,scrub:1.3,animation:M,invalidateOnRefresh:true}); MT=M;
+  }
+  qa('.step').forEach(s=>ST.create({trigger:s,start:'top 55%',end:'bottom 45%',toggleClass:'on'}));
+  ST.create({trigger:'#s8',start:'top 55%',end:'max',toggleClass:{targets:stage,className:'still'}});
+};
+
+
+const seen=(el,fn,th)=>{ const n=typeof el==='string'?q(el):el; if(!n) return;
+  if(!('IntersectionObserver' in window)){ fn(); return; }
+  const o=new IntersectionObserver(es=>{ if(es.some(e=>e.isIntersecting)){ o.disconnect(); fn(); } },{threshold:th||.4});
+  o.observe(n); };
+const mobile=()=>{
+  qa('.figm:not(.f0)').forEach(f=>{ g.set(f,{opacity:0,y:28}); seen(f,()=>g.to(f,{opacity:1,y:0,duration:.9,ease:OUT}),.15); });
+  seen('.f1',()=>{ const t=g.timeline({delay:.6,defaults:{ease:SOFT,duration:.55}});
+    qa('.f1 .tab.z, .f1 .tab.m').forEach(r=>{ t.fromTo(r.querySelector('.dot i'),{opacity:1,scale:1},{opacity:0,scale:.3})
+      .fromTo(r.querySelectorAll('.sw>b:first-child'),{opacity:1},{opacity:0},'<').fromTo(r.querySelectorAll('.sw>b:last-child'),{opacity:0},{opacity:1},'<.1'); }); });
+  g.set('.f2 .ad',{opacity:0,scale:.9});
+  seen('.f2',()=>g.to('.f2 .ad',{opacity:1,scale:1,duration:.8,stagger:.35,delay:.6,ease:OUT}));
+  seen('.f3',()=>g.fromTo('.f3 .out .pr i',{opacity:1},{opacity:0,duration:1,stagger:.12,delay:.7,ease:SOFT}));
+  g.set('.f4 .mbox',{opacity:0,y:20});
+  seen('.f4',()=>g.to('.f4 .mbox',{opacity:1,y:0,duration:.8,stagger:.3,delay:.3,ease:OUT}));
+  const el=q('.f5 .ask span'), txt=el.dataset.tr, o={n:0}; el.textContent=''; g.set('.f5 .res li',{opacity:0,y:12});
+  seen('.f5',()=>g.timeline({delay:.4}).to(o,{n:txt.length,duration:1.3,ease:'none',onUpdate:()=>{const f=window.QL?QL.tr(txt):txt; el.textContent=f.slice(0,Math.round(o.n/txt.length*f.length))}})
+     .to('.f5 .res li',{opacity:1,y:0,duration:.6,stagger:.25,ease:OUT},'+=.2'));
+  { // nodes: scattered heap drifts, the array fills in, an index walks along it; plays in and out with the view
+    const fig=q('.f6'), heap=qa('.f6 .heap i'), cells=qa('.f6 .arr span');
+    g.set(cells,{opacity:0,y:12}); g.set(heap,{opacity:0,scale:.5});
+    const tin=g.timeline({paused:true})
+      .to(heap,{opacity:1,scale:1,duration:.55,stagger:{each:.06,from:'random'},ease:OUT})
+      .to(cells,{opacity:1,y:0,duration:.45,stagger:.06,ease:OUT},'-=.2');
+    const floats=heap.map((d,k)=>g.to(d,{y:(k%2?-1:1)*6,x:(k%3-1)*4,duration:1.7+(k%4)*.4,repeat:-1,yoyo:true,ease:'sine.inOut',paused:true}));
+    let walk=0, wi=4;
+    const go=()=>{ tin.timeScale(1).play(); floats.forEach(f=>f.play()); clearInterval(walk);
+      walk=setInterval(()=>{ wi=(wi+1)%cells.length; cells.forEach((c,k)=>c.classList.toggle('t',k===wi)); },750); };
+    const stop=()=>{ tin.timeScale(1.6).reverse(); floats.forEach(f=>f.pause()); clearInterval(walk); };
+    new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?go():stop()),{threshold:.35}).observe(fig);
+  }
+  const bars=qa('.f7 .fill'); bars.forEach(b=>g.set(b,{scaleX:1}));
+  seen('.f7',()=>g.to(bars,{scaleX:(i,b)=>{const v=getComputedStyle(b).getPropertyValue('--k').trim();return v===''?1:+v},duration:1.2,stagger:.2,delay:.6,ease:SOFT}));
+};
+const seen2=(el,fn,th)=>{ const n=typeof el==='string'?q(el):el; if(!n) return;
+  if(!('IntersectionObserver' in window)){ fn(); return; }
+  const o=new IntersectionObserver(es=>{ if(es.some(e=>e.isIntersecting)){ o.disconnect(); fn(); } },{threshold:th||.35});
+  o.observe(n); };
+const done=(el,ms)=>setTimeout(()=>el.classList.add('done'),ms);
+const finale=()=>{
+  const t=g.timeline({paused:true});
+  t.fromTo('.flood',{scale:.012},{scale:.05,duration:.8,ease:'sine.out'})
+   .to('.flood',{scale:1,duration:1.7,ease:'expo.inOut'},'-=.15')
+   .set('.finale h2',{opacity:1},'-=.55')
+   .fromTo('.huge span',{opacity:0,y:34},{opacity:1,y:0,duration:1.1,stagger:.18,ease:'power3.out'},'-=.55')
+   .fromTo('.fin-in>*:not(h2)',{opacity:0,y:20},{opacity:1,y:0,duration:.9,stagger:.18,ease:OUT},'-=.35')
+   .fromTo('.dl .rp2',{opacity:.8,scale:1},{opacity:0,scale:1.18,duration:1.4,ease:'sine.out'},'-=.3');
+  if(RM){ t.progress(1); return; }
+  seen2('#indir',()=>t.play(),.3);
+};
+// warp: nav links don't fast-forward the whole story. A short veil hides the jump,
+// then only the target compartment's own animation plays.
+const veil=q('.veil');
+const warp=id=>{
+  const t=q(id); if(!t) return;
+  const story=t.classList.contains('step')&&!MOB;
+  const y=id==='#s0'?0:Math.round(t.getBoundingClientRect().top+scrollY+(story?innerHeight*.15:0));
+  try{history.replaceState(null,'',id)}catch(e){}
+  const go=()=>{
+    if(S&&MT&&story){ const p=Math.min(1,Math.max(0,(y-S.start)/(S.end-S.start))); MT.time(Math.max(0,p*MT.duration()-1.5)); }
+    scrollTo({top:y,behavior:'instant'}); if(ST) ST.update();
+  };
+  if(RM||!g){ go(); return; }
+  g.killTweensOf(veil);
+  g.timeline().to(veil,{opacity:1,duration:.24,ease:'sine.in'}).add(go).to(veil,{opacity:0,duration:.55,ease:'sine.out'},'+=.06');
+};
+qa('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{ const h=a.getAttribute('href'); if(h.length<2||!q(h)) return; e.preventDefault(); warp(h); }));
+
+if(g&&ST){ g.registerPlugin(ST); finale(); intro(); if(MOB){ if(!RM) mobile(); } else story(); }
+else H.classList.add('nojs'), H.classList.remove('js');
+
+// ---- links: fill these in once they exist. An empty value hides its buttons. ----
+const LINKS={
+  repo:'https://github.com/ddawnlll/quill-browser',
+  download:'https://github.com/ddawnlll/quill-browser/releases',
+  discord:'',   // e.g. https://discord.gg/xxxx
+  sponsor:''    // e.g. https://github.com/sponsors/ddawnlll
+};
+qa('.lang button').forEach(b=>b.addEventListener('click',()=>setTimeout(()=>qa('.typed,.f5 .ask span').forEach(el=>{ if(el.textContent&&window.QL) el.textContent=QL.tr(el.dataset.tr); }),230)));
+qa('[data-link]').forEach(a=>{ const u=LINKS[a.dataset.link]; if(u) a.href=u; else a.remove(); });
+// mobile menu
+{ const nav=q('.nav'), mb=q('.menu');
+  if(mb){ const close=()=>{nav.classList.remove('open');mb.setAttribute('aria-expanded','false')};
+    mb.addEventListener('click',()=>{const o=nav.classList.toggle('open');mb.setAttribute('aria-expanded',String(o))});
+    qa('.links a').forEach((a,k)=>{a.style.setProperty('--k',k);a.addEventListener('click',close)});
+    addEventListener('keydown',e=>{if(e.key==='Escape')close()}); } }
+// ---- interaction layer ----
+const fine=matchMedia('(hover:hover) and (pointer:fine)').matches;
+if(fine&&!RM){
+  qa('.mag,.dl').forEach(b=>{
+    b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect();b.style.setProperty('--tx',((e.clientX-r.left-r.width/2)*.22).toFixed(1)+'px');b.style.setProperty('--ty',((e.clientY-r.top-r.height/2)*.3).toFixed(1)+'px')});
+    b.addEventListener('pointerleave',()=>{b.style.setProperty('--tx','0px');b.style.setProperty('--ty','0px')});
+  });
+}
+// scrollspy
+{ const map=new Map(qa('.links a').map(a=>[a.getAttribute('href').slice(1),a]));
+  const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ qa('.links a.cur').forEach(x=>x.classList.remove('cur')); const a=map.get(e.target.id); if(a) a.classList.add('cur'); } }),{rootMargin:'-45% 0px -50% 0px'});
+  map.forEach((a,id)=>{ const t=document.getElementById(id); if(t) io.observe(t); }); }
+// the window: tabs wake, sleep and go to disk
+{ const win=q('.win'); if(win){
+  const rows=qa('.win .trow'), panes=qa('.win .pv'), W=[142,96,118,74,88], nums=qa('.win .hkn'), bar=q('.hb i');
+  let act=0, total=0, timers=[];
+  const mb=i=>{const s=rows[i].dataset.s;return s==='a'?W[i]:s==='s'?Math.max(3,Math.round(W[i]*.06)):0};
+  const count=()=>{ const t=rows.reduce((a,_,i)=>a+mb(i),0), o={v:total};
+    if(g&&!RM) g.to(o,{v:t,duration:.8,ease:'power2.out',onUpdate:()=>nums.forEach(n=>n.textContent=Math.round(o.v))}); else nums.forEach(n=>n.textContent=t);
+    total=t; bar.style.width=(t/1024*100).toFixed(1)+'%'; };
+  const flip=fn=>{ const a=rows.map(r=>r.getBoundingClientRect().top); fn();
+    if(g&&!RM) rows.forEach((r,i)=>{const d=a[i]-r.getBoundingClientRect().top; if(d) g.fromTo(r,{y:d},{y:0,duration:.6,ease:'power3.out'})}); count(); };
+  const set=(i,st)=>flip(()=>{rows[i].dataset.s=st});
+  const show=i=>{ panes.forEach((p,k)=>p.classList.toggle('on',k===i)); rows.forEach((r,k)=>r.classList.toggle('cur',k===i)); win.dataset.act=i; };
+  const pick=i=>{ if(i===act&&rows[i].dataset.s==='a') return;
+    const prev=act; act=i; const wasDisk=rows[i].dataset.s==='d';
+    panes[i].querySelector('.pd').style.display=wasDisk?'block':'none';
+    set(i,'a'); show(i);
+    if(wasDisk) setTimeout(()=>{panes[i].querySelector('.pd').style.display='none'},1600);
+    if(prev!==i&&prev!==1) { timers.push(setTimeout(()=>{ if(act!==prev&&rows[prev].dataset.s==='a') set(prev,'s'); },2200));
+      timers.push(setTimeout(()=>{ if(act!==prev&&rows[prev].dataset.s==='s') set(prev,'d'); },9000)); } };
+  rows.forEach((r,i)=>r.addEventListener('click',()=>pick(i)));
+  show(0); count();
+  // platform switch with a sliding glass pill
+  const seg=q('.seg'), ind=q('.seg-i'), btns=qa('.seg button'), notes=qa('.osn-p');
+  const place=b=>{ ind.style.left=b.offsetLeft+'px'; ind.style.width=b.offsetWidth+'px'; };
+  const os=k=>{ win.dataset.os=k; btns.forEach(b=>{const on=b.dataset.os===k;b.setAttribute('aria-selected',on);if(on)place(b)}); notes.forEach(n=>n.classList.toggle('on',n.dataset.os===k)); };
+  btns.forEach(b=>b.addEventListener('click',()=>os(b.dataset.os)));
+  os('mac'); addEventListener('resize',()=>place(q('.seg button[aria-selected=true]')));
+  document.fonts&&document.fonts.ready.then(()=>place(q('.seg button[aria-selected=true]')));
+  qa('.lang button').forEach(b=>b.addEventListener('click',()=>setTimeout(()=>place(q('.seg button[aria-selected=true]')),260)));
+}}
+
+
+
+const nums=qa('#fps,.fpsn'); let times=[], raf=0, last=0; const show=v=>nums.forEach(n=>n.textContent=v);
+const loop=t=>{
+  if(performance.now()-last>180){raf=0;times=[];show('0');H.classList.remove('live');return;}
+  times.push(t); while(times.length&&t-times[0]>1000) times.shift();
+  show(times.length); raf=requestAnimationFrame(loop);
+};
+const act=()=>{last=performance.now();if(!raf){H.classList.add('live');raf=requestAnimationFrame(loop);}};
+['scroll','touchmove','wheel'].forEach(e=>addEventListener(e,act,{passive:true}));
+
+const weigh=()=>setTimeout(()=>{
+  let b=0; for(const e of [...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')]) b+=e.transferSize||0;
+  if(b>20000) q('#kb').textContent='Bu sayfa yaklaşık '+Math.round(b/1024)+' KB.';
+},800);
+if(document.readyState==='complete') weigh(); else addEventListener('load',weigh);
+}
+</script>
+</body>
+</html>

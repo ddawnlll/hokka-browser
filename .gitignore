@@ -1,0 +1,25 @@
+# Build outputs and generated C/headers
+build/
+target/
+*.o
+*.a
+*.so
+*.dylib
+*.app/
+*.zip
+*.dmg
+
+# Local pinned toolchain
+.toolchain/
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Test / benchmark scratch outputs
+.pytest_cache/
+__pycache__/
+*.pyc
