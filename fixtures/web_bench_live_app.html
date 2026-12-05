@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Hokka Live JS + Flexbox + WASM App</title>
+<style>
+  body { background: #f8fafc; color: #0f172a; margin: 24px; max-width: 860px; font-size: 15px; }
+  .grid { display: flex; gap: 16px; margin-top: 16px; }
+  .panel { background: #ffffff; border: 1px solid #cbd5e1; padding: 16px; }
+  .ok { color: #15803d; font-weight: 700; }
+</style></head><body>
+<h1>Live JS + Flexbox + WebAssembly Benchmark</h1>
+<div class="grid">
+  <div class="panel"><h2>DOM &amp; Events</h2><p id="dom-out">Pending...</p></div>
+  <div class="panel"><h2>WebAssembly</h2><p id="wasm-out">Pending...</p></div>
+  <div class="panel"><h2>Async Queue</h2><p id="async-out">Pending...</p></div>
+</div>
+<script>
+  const out = document.getElementById('dom-out');
+  let clicks = 0;
+  out.addEventListener('click', () => { clicks += 1; });
+  for (let i = 0; i < 25; i++) out.dispatchEvent({ type: 'click' });
+  out.textContent = 'Dispatched ' + clicks + ' events';
+  out.style.color = '#15803d';
+
+  const wasmBytes = new Uint8Array([
+    0x00,0x61,0x73,0x6d, 0x01,0x00,0x00,0x00,
+    0x01,0x07,0x01,0x60,0x02,0x7f,0x7f,0x01,0x7f,
+    0x03,0x02,0x01,0x00,
+    0x07,0x07,0x01,0x03,0x61,0x64,0x64,0x00,0x00,
+    0x0a,0x09,0x01,0x07,0x00,0x20,0x00,0x20,0x01,0x6a,0x0b
+  ]);
+  const inst = new WebAssembly.Instance(new WebAssembly.Module(wasmBytes));
+  let sum = 0;
+  for (let i = 0; i < 1000; i++) sum = inst.exports.add(sum, 1);
+  document.getElementById('wasm-out').textContent = 'WASM sum(1000) = ' + sum;
+
+  const seq = ['sync'];
+  queueMicrotask(() => seq.push('micro'));
+  Promise.resolve().then(() => seq.push('promise'));
+  setTimeout(() => {
+    seq.push('timer');
+    document.getElementById('async-out').textContent = seq.join(' -> ');
+  }, 0);
+</script></body></html>

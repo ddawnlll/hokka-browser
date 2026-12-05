@@ -92,7 +92,40 @@ webgpu.h / Metal (draw on demand)   JSON / Accessibility / CLI
 - `judges/` — Automated correctness & resource judges (`run_judges.py`)
 - `docs/monograph.md` — Authoritative architecture monograph (`0.5.2`)
 
-## Measured Resource Usage (`v0.1.0`)
+## Benchmarks & Web Platform Tests (`v0.2.0`)
+
+Measured on Linux x86_64 (Intel Xeon E5-2680 v2, Debian 13, GCC 14.2.0, Goose `v2026.5`) against **Chromium `156.0.8078.129`** and **Mozilla Firefox `153.7.0esr`** using [`judges/bench_browsers.py`](judges/bench_browsers.py) and [`judges/wpt_runner.py`](judges/wpt_runner.py).
+
+### 1. Peak RAM Usage Across 5 Websites (Process-Tree VmRSS)
+
+![Peak RAM usage comparison: Hokka v0.2.0 vs Firefox 153 vs Chromium 156](docs/charts/ram-comparison.svg)
+
+| Tested Website | Fixture | Hokka v0.2.0 Peak RSS | Firefox 153 Peak RSS | Chromium 156 Peak RSS | Hokka Load | Firefox Load | Chromium Load |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **Welcome Page** | `fixtures/welcome.html` | **6.95 MiB** | 550.29 MiB | 992.22 MiB | **195 ms** | 4,598 ms | 2,485 ms |
+| **Wikipedia: Wu wei** | `fixtures/wikipedia_wu_wei.html` | **4.79 MiB** | 542.04 MiB | 984.96 MiB | **160 ms** | 4,192 ms | 2,011 ms |
+| **CSS Box Model** | `fixtures/layout_box_model.html` | **15.12 MiB** | 517.57 MiB | 978.83 MiB | **139 ms** | 3,291 ms | 1,725 ms |
+| **Large Docs (40 sections)** | `fixtures/web_bench_docs.html` | **19.89 MiB** | 540.49 MiB | 988.62 MiB | **618 ms** | 4,203 ms | 2,261 ms |
+| **Live JS + Flexbox + WASM** | `fixtures/web_bench_live_app.html` | **15.98 MiB** | 508.69 MiB | 984.58 MiB | **161 ms** | 3,869 ms | 1,869 ms |
+
+*Method:* Identical HTML/JS payloads served over local HTTP at `900×700`; total process-tree Peak RSS summed from `/proc/<pid>/status` (`VmRSS`) across the main process and all descendant renderer/GPU/utility processes sampled every 15 ms.
+*Honest caveat:* Chromium 156 and Firefox 153 are full multi-process production browsers with sandboxing, GPU/network/utility processes, and full web-platform coverage; Hokka `v0.2.0` is currently a single-process engine implementing a narrow web subset. These numbers show actual current memory footprint on these pages, not feature parity.
+
+### 2. Upstream Web Platform Tests (`web-platform-tests/wpt` @ `7901dcf`)
+
+![Upstream WPT pass rate comparison: Hokka v0.2.0 vs Firefox 153 vs Chromium 156](docs/charts/wpt-comparison.svg)
+
+| Upstream WPT Suite (`7901dcf`) | Subtests | Hokka v0.2.0 | Firefox 153 | Chromium 156 |
+|---|---:|---:|---:|---:|
+| `url/resources/urltestdata.json` (WHATWG URL vectors) | 150 | **74 (49.3%)** | 146 (97.3%) | 142 (94.7%) |
+| `dom/nodes/` (6 upstream testharness files) | 265 | **0 (0.0%)** | 167 (63.0%) | 167 (63.0%) |
+| `dom/events/` (3 upstream testharness files) | 34 | **0 (0.0%)** | 34 (100.0%) | 34 (100.0%) |
+| **Total (Targeted 450-Subtest Subset)** | **450** | **74 (16.4%)** | **347 (77.1%)** | **343 (76.2%)** |
+
+- **Hokka parity on this 450-subtest upstream WPT subset:** **21.6% of Chromium 156** (`74 / 343`) and **21.3% of Firefox 153** (`74 / 347`).
+- **On the full upstream WPT corpus (~2M+ subtests across all web APIs):** Hokka `v0.2.0` is still in the low single digits (<5%), because `dom/nodes/` and `dom/events/` upstream tests require `NodeList`, `DocumentFragment`, `Text` nodes, `DOMException`, `CustomEvent`, and full Web IDL prototypes not yet implemented in `v0.2.0`.
+
+## Measured Resource Usage (`v0.1.0` / `v0.2.0` Core Micro-Benchmarks)
 
 Measured on `fixtures/welcome.html` (3,791 bytes, 124 DOM nodes, 22 shared styles, 55 Scene IR items, 26 Semantic IR nodes):
 

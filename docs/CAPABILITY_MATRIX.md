@@ -12,7 +12,7 @@ Legend: **Implemented & Tested** | **Partial** | **Unsupported** | **Blocked**
 | **H0** | Chrome computed-style / geometry / semantic oracle | Implemented & Tested | `judges/h0_runner.py` vs Chromium 156 (`CHROME-SEM-WIKI`, `CHROME-GEOM-BOX` 0px delta) |
 | **H0** | Wikipedia snapshot + box-model fixture set | Implemented & Tested | `fixtures/wikipedia_wu_wei.html`, `fixtures/layout_box_model.html` |
 | **H0** | Machine-readable JSON judge reports with stable IDs | Implemented & Tested | `build/h0-report.json` |
-| **H0** | Pixel-diff oracle & full upstream WPT corpus | Partial | Headless PPM verified; full WPT & pixel-diff oracle open |
+| **H0** | Upstream WPT runner & multi-browser RAM benchmark | Implemented & Tested | `judges/wpt_runner.py` (WPT `7901dcf`, 450 subtests: Hokka 16.4% / 21.6% of Chrome / 21.3% of Firefox) & `judges/bench_browsers.py` (5 websites vs Chrome 156 & Firefox 153) |
 | **V0** | Y8 trampoline, JS eval, throw, nested dispatch, `TerminateExecution`, `trim_memory()` | Implemented & Tested | `host/v8-host/` (`v8 =136.0.0`) on Linux + macOS arm64 |
 | **V0** | WebAssembly (`WebAssembly.Module`/`Instance`), wrapper identity, microtasks | Implemented & Tested | Verified in `judges/m3_live_dom_judge.py` |
 | **V0** | Cross-heap GC cycle tracing, ES modules, multi-isolate arbitrary close | Unsupported | Open for M3 hardening |

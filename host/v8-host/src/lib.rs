@@ -423,6 +423,20 @@ const BOOTSTRAP_JS: &str = r#"
       get() { return __hk_tag_name(h); },
       enumerable: true
     });
+    Object.defineProperty(el, 'nodeName', {
+      get() { return __hk_tag_name(h); },
+      enumerable: true
+    });
+    Object.defineProperty(el, 'localName', {
+      get() { return __hk_tag_name(h).toLowerCase(); },
+      enumerable: true
+    });
+    Object.defineProperty(el, 'id', {
+      get() { return __hk_get_attr(h, 'id') || ''; },
+      set(v) { __hk_set_attr(h, 'id', String(v)); },
+      enumerable: true
+    });
+    Object.defineProperty(el, 'nodeType', { value: 1, enumerable: true });
     Object.defineProperty(el, 'textContent', {
       get() { return __hk_get_text(h); },
       set(v) { __hk_set_text(h, String(v)); },
@@ -430,6 +444,7 @@ const BOOTSTRAP_JS: &str = r#"
     });
     el.getAttribute = function(k) { return __hk_get_attr(h, String(k)); };
     el.setAttribute = function(k, v) { __hk_set_attr(h, String(k), String(v)); };
+    el.hasAttribute = function(k) { return __hk_get_attr(h, String(k)) !== null; };
     el.appendChild = function(ch) { return __hk_append_child(h, ch); };
     el.remove = function() { __hk_remove(h); };
     el.addEventListener = function(type, fn) { __hk_add_listener(h, String(type), fn); };
@@ -448,9 +463,19 @@ const BOOTSTRAP_JS: &str = r#"
     });
     return el;
   };
+  g.Event = function Event(type, init) {
+    this.type = String(type);
+    this.bubbles = !!(init && init.bubbles);
+    this.cancelable = !!(init && init.cancelable);
+    this.defaultPrevented = false;
+    this.preventDefault = function() { if (this.cancelable) this.defaultPrevented = true; };
+    this.stopPropagation = function() {};
+  };
   g.document = {
     get title() { return __hk_doc_title(); },
     get body() { return __hk_query_selector('body'); },
+    get head() { return __hk_query_selector('head'); },
+    get documentElement() { return __hk_query_selector('html'); },
     getElementById(id) { return __hk_get_by_id(String(id)); },
     querySelector(sel) { return __hk_query_selector(String(sel)); },
     createElement(tag) { return __hk_create_element(String(tag)); }
@@ -576,7 +601,9 @@ pub extern "C" fn hokka_v8_run_document_scripts(
                         }
                     }
                 }
-                if exit_code != 0 {
+                // Per HTML spec, a normal JS exception in one <script> does not abort
+                // subsequent <script> tags; only watchdog TerminateExecution (code 2) aborts.
+                if exit_code == 2 {
                     break;
                 }
                 scope.perform_microtask_checkpoint();
