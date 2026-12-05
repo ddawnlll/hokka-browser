@@ -239,11 +239,12 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
         strncmp(target, "https://", 8) != 0 &&
         strncmp(target, "file://", 7) != 0 &&
         strstr(target, ":") == NULL) {
-        char resolved[3900];
-        if (realpath(target, resolved)) {
-            snprintf(url_buf, sizeof(url_buf), "file://%.3900s", resolved);
+        char *resolved = realpath(target, NULL);
+        if (resolved) {
+            snprintf(url_buf, sizeof(url_buf), "file://%.4000s", resolved);
+            free(resolved);
         } else {
-            snprintf(url_buf, sizeof(url_buf), "file://%.3900s", target);
+            snprintf(url_buf, sizeof(url_buf), "file://%.4000s", target);
         }
         fetch_url = url_buf;
     }

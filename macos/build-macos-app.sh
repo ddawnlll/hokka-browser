@@ -54,7 +54,10 @@ fi
 
 APP_DIR="$BUILD_DIR/Hokka.app"
 rm -rf "$APP_DIR"
-mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$APP_DIR/Contents/Frameworks"
+
+cp "$WGPU_DIR/lib/libwgpu_native.dylib" "$APP_DIR/Contents/Frameworks/libwgpu_native.dylib"
+install_name_tool -id "@rpath/libwgpu_native.dylib" "$APP_DIR/Contents/Frameworks/libwgpu_native.dylib"
 
 clang -fobjc-arc -O2 -Wall -Wextra \
     -I"$BUILD_DIR" \
@@ -65,7 +68,9 @@ clang -fobjc-arc -O2 -Wall -Wextra \
     "$ROOT_DIR/host/net_broker.c" \
     "$BUILD_DIR/libhokka_v8.a" \
     "$BUILD_DIR/libhokka_core.a" \
-    "$WGPU_DIR/lib/libwgpu_native.a" \
+    -L"$APP_DIR/Contents/Frameworks" \
+    -lwgpu_native \
+    -Wl,-rpath,@executable_path/../Frameworks \
     -framework Cocoa \
     -framework QuartzCore \
     -framework Metal \
