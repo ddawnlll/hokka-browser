@@ -56,7 +56,7 @@ $(V8_LIB): $(BUILD_DIR)/libhokka_core.a host/v8-host/src/lib.rs host/v8-host/Car
 cli: $(BUILD_DIR)/hokka
 
 $(BUILD_DIR)/hokka: $(BUILD_DIR)/libhokka_core.a $(V8_LIB) cli/hokka_cli.c host/net_broker.c host/net_broker.h host/hokka_v8.h
-	$(CC) $(CFLAGS) -DHOKKA_WITH_V8 cli/hokka_cli.c host/net_broker.c $(V8_LIB) $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/hokka
+	$(CC) $(CFLAGS) $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 cli/hokka_cli.c host/net_broker.c $(V8_LIB) $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/hokka
 
 citations:
 	python3 scripts/check-citations.py

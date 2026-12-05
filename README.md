@@ -6,6 +6,20 @@ Hokka is a low-RAM web browser built from scratch in **Goose (`v2026.5`)** with 
 
 The authoritative architecture document is [`docs/monograph.md`](docs/monograph.md) (Monograph `0.5.2`).
 
+## Screenshots (Rendered by Hokka's Own Goose Engine)
+
+Actual output rendered directly from Hokka's Goose `v2026.5` Scene IR (`build/hokka --render-ppm`, HarfBuzz + FreeType — no Chromium or WebKit):
+
+### Bundled Welcome Page (`fixtures/welcome.html`)
+
+![Hokka Welcome Page rendered by Hokka's Goose engine](docs/screenshots/welcome-hokka.png)
+
+### Wikipedia Wu Wei Snapshot (`fixtures/wikipedia_wu_wei.html`)
+
+![Wikipedia Wu Wei snapshot rendered by Hokka's Goose engine](docs/screenshots/wikipedia-wu-wei-hokka.png)
+
+*(Note: CJK glyphs in the infobox show missing-glyph boxes on Linux because DejaVu Sans lacks CJK coverage; font fallback is planned for a subsequent M1c/M2 pass.)*
+
 ## Status: `v0.2.0` — Live Engine, Navigation & Integrated V8
 
 Hokka `v0.2.0` advances across **H0, M1c, M2, M3, and M4** (see [`docs/CAPABILITY_MATRIX.md`](docs/CAPABILITY_MATRIX.md) for exact verified vs open items):
