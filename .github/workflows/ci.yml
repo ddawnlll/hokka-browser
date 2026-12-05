@@ -1,0 +1,68 @@
+name: Hokka CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  linux:
+    name: Linux x64 (Goose v2026.5 + Engine Judges + Real V8 V0)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify pinned Goose v2026.5
+        run: ./scripts/install-goose.sh
+
+      - name: Build Goose core and headless CLI
+        run: make all
+
+      - name: Check monograph citations
+        run: make citations
+
+      - name: Run engine & headless judges
+        run: python3 judges/run_judges.py
+
+      - name: Run real V8 V0 execution-boundary judge
+        run: make v8-judge
+
+      - name: Run engine benchmark
+        run: make benchmark
+
+  macos:
+    name: macOS arm64 (Goose v2026.5 + webgpu.h Hokka.app + Real V8 V0)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify pinned Goose v2026.5
+        run: ./scripts/install-goose.sh
+
+      - name: Build Goose core and headless CLI
+        run: make all
+
+      - name: Check monograph citations
+        run: make citations
+
+      - name: Run engine & headless judges
+        run: python3 judges/run_judges.py
+
+      - name: Run real V8 V0 execution-boundary judge
+        run: make v8-judge
+
+      - name: Build, sign, validate, and package Hokka.app (webgpu.h / Metal)
+        run: make macos-app
+
+      - name: Run engine benchmark on Apple Silicon
+        run: make benchmark
+
+      - name: Upload Hokka.app ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hokka-v0.1.0-macos-arm64
+          path: |
+            build/Hokka-v0.1.0-macos-arm64.zip
+            build/Hokka-v0.1.0-macos-arm64.zip.sha256

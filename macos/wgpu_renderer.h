@@ -1,0 +1,45 @@
+// ============================================================================
+// macos/wgpu_renderer.h — webgpu.h (wgpu-native) draw-on-demand renderer API
+// ============================================================================
+//
+// WHY
+//   Encapsulates Hokka's webgpu.h GPU presentation over a macOS CAMetalLayer
+//   so the AppKit shell stays thin and draw-on-demand [M:I9] [M:0.5.2§10b].
+//
+// WHAT
+//   Declares HokkaRenderer lifecycle, resize, and on-demand Scene IR draw API.
+//
+// WHERE
+//   macos/main.m (AppKit shell) ──calls──▶ macos/wgpu_renderer.m (webgpu.h)
+//                                           │ reads Goose Scene IR via
+//                                           │ hokka_scene_* exports
+//
+// INVARIANTS
+//   - Never runs a continuous display link; draws only when explicitly invoked.
+//   - All calls run on the main AppKit / goose_init thread [M:EXPORT_CONTRACT].
+//
+// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:M1c]
+// ============================================================================
+
+#pragma once
+
+#import <QuartzCore/CAMetalLayer.h>
+#include <stdint.h>
+
+typedef struct HokkaRenderer HokkaRenderer;
+
+// Creates a webgpu.h renderer bound to `metalLayer`. Returns NULL on failure.
+HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px, uint32_t height_px);
+
+// Resizes the WebGPU swapchain surface and backing viewport texture.
+void hokka_renderer_resize(HokkaRenderer *r, uint32_t width_px, uint32_t height_px);
+
+// Renders the current Goose Scene IR at `scroll_y` (logical points) and `scale`
+// (backingScaleFactor) in one WebGPU render pass. Returns 1 on success, 0 on skip/error.
+int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale);
+
+// Returns total WebGPU frames presented by this renderer (proves draw-on-demand).
+uint64_t hokka_renderer_frame_count(const HokkaRenderer *r);
+
+// Releases all WebGPU objects and buffers.
+void hokka_renderer_destroy(HokkaRenderer *r);
