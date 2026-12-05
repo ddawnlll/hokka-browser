@@ -27,6 +27,7 @@
 import argparse
 import http.server
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -85,6 +86,23 @@ TESTHARNESSREPORT_JS = r"""
   });
 })();
 """
+
+
+def find_browser_bin(browser: str) -> str:
+    """Resolves Chrome/Chromium or Firefox binary across macOS and Linux."""
+    candidates = (
+        ["chromium", "google-chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+         "/Applications/Chromium.app/Contents/MacOS/Chromium"]
+        if browser == "chromium"
+        else ["firefox", "/Applications/Firefox.app/Contents/MacOS/firefox"]
+    )
+    for c in candidates:
+        if os.path.isabs(c) and os.path.isfile(c):
+            return c
+        found = shutil.which(c)
+        if found:
+            return found
+    return candidates[0]
 
 
 def extract_missing_api(msg: str | None) -> str | None:
@@ -292,11 +310,11 @@ def run_browser_wpt_files(browser: str, rel_paths: list[str], timeout_s: float =
         try:
             if browser == "chromium":
                 cmd = [
-                    "chromium", "--headless=new", "--no-sandbox", "--disable-gpu",
+                    find_browser_bin("chromium"), "--headless=new", "--no-sandbox", "--disable-gpu",
                     f"--user-data-dir={prof}", "--virtual-time-budget=35000", "--dump-dom", url,
                 ]
             else:
-                cmd = ["firefox", "--headless", "--no-remote", "--profile", prof, url]
+                cmd = [find_browser_bin("firefox"), "--headless", "--no-remote", "--profile", prof, url]
             proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             done_ev.wait(timeout=timeout_s)
         finally:
@@ -438,10 +456,10 @@ for (const v of vectors) {{
             try:
                 url = f"http://127.0.0.1:{port}/__driver"
                 cmd = (
-                    ["chromium", "--headless=new", "--no-sandbox", "--disable-gpu",
+                    [find_browser_bin("chromium"), "--headless=new", "--no-sandbox", "--disable-gpu",
                      f"--user-data-dir={prof}", "--virtual-time-budget=20000", "--dump-dom", url]
                     if target == "chromium"
-                    else ["firefox", "--headless", "--no-remote", "--profile", prof, url]
+                    else [find_browser_bin("firefox"), "--headless", "--no-remote", "--profile", prof, url]
                 )
                 proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 done.wait(timeout=30)
