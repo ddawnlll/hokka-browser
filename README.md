@@ -52,7 +52,7 @@ Hokka `v0.4.0` brings the redesigned native macOS shell and real web typography 
 Download **`Hokka-v0.4.0-macos-arm64.zip`** (Goose `v2026.5` core + integrated real V8 + `ada-url` WHATWG URL + CoreText `@font-face` + `webgpu.h` Metal renderer + `libcurl` TLS):
 
 - **Latest Release (`v0.4.0`):** https://github.com/ddawnlll/hokka-browser/releases/tag/v0.4.0
-- **SHA-256 (`Hokka-v0.4.0-macos-arm64.zip`):** `5ab71e8d518d8c27b7969d9ad934a5e9ef20bdb32f73eb39b24ae1210e122f3c`
+- **SHA-256 (`Hokka-v0.4.0-macos-arm64.zip`):** `c23576f19566a081cf7b8c93da1e218aaa4c5c69a2cc9673915c66ebbc351c8d`
 - **Previous Releases:** [`v0.3.0`](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.3.0) · [`v0.2.0`](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.2.0) · [`v0.1.0`](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.1.0)
 
 ### Signing & Gatekeeper Notice

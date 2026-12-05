@@ -41,7 +41,7 @@ def test_welcome_semantic():
     res = run(["--semantic", str(WELCOME)])
     data = json.loads(res.stdout)
     doc = data["document"]
-    assert doc["title"] == "Hokka v0.1.0 — Developer Preview", f"bad title: {doc['title']!r}"
+    assert doc["title"] == "Hokka v0.4.0 — Developer Preview", f"bad title: {doc['title']!r}"
     assert doc["lang"] == "en"
     assert "Goose" in doc["description"]
     assert doc["canonical"] == "https://github.com/ddawnlll/hokka-browser"
@@ -49,7 +49,7 @@ def test_welcome_semantic():
 
     nodes = data["nodes"]
     headings = [n for n in nodes if n["role"] == "heading"]
-    assert any(h["level"] == 1 and "Hokka v0.1.0" in h["name"] for h in headings)
+    assert any(h["level"] == 1 and "Hokka v0.4.0" in h["name"] for h in headings)
     assert len([h for h in headings if h["level"] == 2]) == 4
 
     links = [n for n in nodes if n["role"] == "link"]
@@ -70,7 +70,7 @@ def test_welcome_scene_and_layout():
 
     # display: none text must not appear in Scene IR.
     texts = [it.get("text", "") for it in s900["items"] if it["kind"] == "text"]
-    assert any("Hokka v0.1.0" in t for t in texts)
+    assert any("Hokka v0.4.0" in t for t in texts)
     assert not any("must never appear" in t for t in texts), "display:none leaked into Scene IR"
 
     # Narrower viewport must wrap more lines and produce greater content height.
