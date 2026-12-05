@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ============================================================================
-# judges/bench_browsers.py — Head-to-head RAM & load benchmark
+# judges/bench_browsers.py — Head-to-head RSS, PSS & Private RAM benchmark
 # ============================================================================
 #
 # WHY
@@ -9,9 +9,10 @@
 #
 # WHAT
 #   Serves 5 deterministic websites over a local HTTP server and measures
-#   total process-tree Peak RSS (MiB) — summing VmRSS across the main process
-#   and ALL descendant child processes — plus wall-clock load time (ms) for:
-#     - Hokka v0.2.0 (`build/hokka`)
+#   total process-tree Peak RSS, PSS (Proportional Set Size), and Private
+#   physical memory (Private_Clean + Private_Dirty via /proc/<pid>/smaps_rollup)
+#   plus wall-clock load time (ms) across:
+#     - Hokka v0.3.0 (`build/hokka`, plus cold/steady/post-disposal via --bench)
 #     - Chromium 156 (`chromium --headless=new`)
 #     - Firefox 153 (`firefox --headless`)
 #   Writes `build/browser-bench.json`.
@@ -41,10 +42,27 @@ SITES = [
 ]
 
 
-def process_tree_rss_kib(root_pid: int) -> int:
-    """Sums VmRSS (KiB) across `root_pid` and all its descendant processes from /proc."""
+def read_smaps_rollup(pid: int) -> tuple[int, int, int]:
+    """Returns (rss_kib, pss_kib, private_kib) for `pid` via /proc/<pid>/smaps_rollup."""
+    rss = pss = priv = 0
+    try:
+        txt = Path(f"/proc/{pid}/smaps_rollup").read_text(encoding="utf-8", errors="ignore")
+        for line in txt.splitlines():
+            if line.startswith("Rss:"):
+                rss = int(line.split()[1])
+            elif line.startswith("Pss:"):
+                pss = int(line.split()[1])
+            elif line.startswith("Private_Clean:") or line.startswith("Private_Dirty:"):
+                priv += int(line.split()[1])
+        return rss, pss, priv
+    except Exception:
+        return 0, 0, 0
+
+
+def process_tree_mem_kib(root_pid: int) -> tuple[int, int, int]:
+    """Sums (rss_kib, pss_kib, private_kib) across `root_pid` and all descendant processes."""
     children_map: dict[int, list[int]] = {}
-    rss_map: dict[int, int] = {}
+    alive: set[int] = set()
     for entry in os.listdir("/proc"):
         if not entry.isdigit():
             continue
@@ -53,19 +71,17 @@ def process_tree_rss_kib(root_pid: int) -> int:
             st = Path(f"/proc/{pid}/status").read_text(encoding="utf-8", errors="ignore")
         except Exception:
             continue
-        ppid = 0
-        rss = 0
+        alive.add(pid)
         for line in st.splitlines():
             if line.startswith("PPid:"):
                 ppid = int(line.split()[1])
-            elif line.startswith("VmRSS:"):
-                rss = int(line.split()[1])
-        children_map.setdefault(ppid, []).append(pid)
-        rss_map[pid] = rss
+                children_map.setdefault(ppid, []).append(pid)
+                break
 
-    if root_pid not in rss_map:
-        return 0
-    total = 0
+    if root_pid not in alive:
+        return 0, 0, 0
+
+    tot_rss = tot_pss = tot_priv = 0
     stack = [root_pid]
     seen = set()
     while stack:
@@ -73,20 +89,27 @@ def process_tree_rss_kib(root_pid: int) -> int:
         if p in seen:
             continue
         seen.add(p)
-        total += rss_map.get(p, 0)
+        r, ps, pr = read_smaps_rollup(p)
+        tot_rss += r
+        tot_pss += ps
+        tot_priv += pr
         stack.extend(children_map.get(p, []))
-    return total
+    return tot_rss, tot_pss, tot_priv
 
 
-def measure_cmd(cmd: list[str], timeout_s: float = 35.0) -> tuple[float, float]:
-    """Runs `cmd`, sampling process-tree RSS every 15ms; returns (peak_rss_mib, elapsed_ms)."""
+def measure_cmd(cmd: list[str], timeout_s: float = 35.0) -> dict:
+    """Runs `cmd`, sampling process-tree RSS/PSS/Private every 15ms."""
     t0 = time.perf_counter()
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    peak_kib = 0
+    peak_rss = peak_pss = peak_priv = 0
     while proc.poll() is None:
-        rss = process_tree_rss_kib(proc.pid)
-        if rss > peak_kib:
-            peak_kib = rss
+        r, ps, pr = process_tree_mem_kib(proc.pid)
+        if r > peak_rss:
+            peak_rss = r
+        if ps > peak_pss:
+            peak_pss = ps
+        if pr > peak_priv:
+            peak_priv = pr
         if time.perf_counter() - t0 > timeout_s:
             proc.terminate()
             break
@@ -96,12 +119,19 @@ def measure_cmd(cmd: list[str], timeout_s: float = 35.0) -> tuple[float, float]:
     except Exception:
         proc.kill()
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
-    return round(peak_kib / 1024.0, 2), round(elapsed_ms, 1)
+    return {
+        "rss_mib": round(peak_rss / 1024.0, 2),
+        "pss_mib": round(peak_pss / 1024.0, 2),
+        "private_mib": round(peak_priv / 1024.0, 2),
+        "ms": round(elapsed_ms, 1),
+    }
 
 
 def main() -> int:
     class SiteHandler(http.server.BaseHTTPRequestHandler):
-        def log_message(self, *a): pass
+        def log_message(self, *a):
+            pass
+
         def do_GET(self):
             rel = self.path.lstrip("/")
             p = (ROOT / rel).resolve()
@@ -125,67 +155,93 @@ def main() -> int:
     try:
         for name, rel, use_js in SITES:
             url = f"http://127.0.0.1:{port}/{rel}"
-            # 1. Hokka (render PPM or semantic+js so full parse+style+layout+render/JS runs)
             with tempfile.NamedTemporaryFile(suffix=".ppm", delete=False) as tf:
                 ppm_p = tf.name
             h_cmd = [str(CLI), "--render-ppm", url, ppm_p, "--width", "900", "--height", "700"]
             if use_js:
                 h_cmd.append("--js")
-            h_mib, h_ms = measure_cmd(h_cmd)
+            h = measure_cmd(h_cmd)
             Path(ppm_p).unlink(missing_ok=True)
-            # If Hokka finished faster than the 15ms poll interval, read exact peak from --bench!
-            if h_mib == 0.0:
-                b_out = json.loads(subprocess.check_output([str(CLI), "--bench", url], text=True))
-                h_mib = round(b_out["mem_peak_kib"] / 1024.0, 2)
+            b_out = json.loads(subprocess.check_output([str(CLI), "--bench", url], text=True))
+            if h["rss_mib"] == 0.0:
+                h["rss_mib"] = round(b_out["mem_peak_kib"] / 1024.0, 2)
+                h["pss_mib"] = h["rss_mib"]
+                h["private_mib"] = h["rss_mib"]
 
-            # 2. Chromium 156 (full headless load + screenshot)
             c_prof = tempfile.mkdtemp(prefix="hokka-bench-chrome-")
             c_cmd = [
                 "chromium", "--headless=new", "--no-sandbox", "--disable-gpu",
                 f"--user-data-dir={c_prof}", "--window-size=900,700",
                 f"--screenshot={c_prof}/out.png", url,
             ]
-            c_mib, c_ms = measure_cmd(c_cmd)
+            c = measure_cmd(c_cmd)
             shutil.rmtree(c_prof, ignore_errors=True)
 
-            # 3. Firefox 153 (full headless load + screenshot)
             f_prof = tempfile.mkdtemp(prefix="hokka-bench-ff-")
             f_cmd = [
                 "firefox", "--headless", "--no-remote", "--profile", f_prof,
                 "--window-size=900,700", "--screenshot", f"{f_prof}/out.png", url,
             ]
-            f_mib, f_ms = measure_cmd(f_cmd)
+            f = measure_cmd(f_cmd)
             shutil.rmtree(f_prof, ignore_errors=True)
 
             row = {
                 "site": name,
                 "fixture": rel,
                 "js_enabled": use_js,
-                "hokka_rss_mib": h_mib,
-                "chrome_rss_mib": c_mib,
-                "firefox_rss_mib": f_mib,
-                "hokka_ms": h_ms,
-                "chrome_ms": c_ms,
-                "firefox_ms": f_ms,
+                "hokka_mib": h["rss_mib"],
+                "hokka_pss_mib": h["pss_mib"],
+                "hokka_private_mib": h["private_mib"],
+                "hokka_cold_mib": round(b_out["mem_cold_kib"] / 1024.0, 2),
+                "hokka_after_trim_mib": round(b_out["mem_after_reset_trim_kib"] / 1024.0, 2),
+                "hokka_ms": h["ms"],
+                "chrome_mib": c["rss_mib"],
+                "chrome_pss_mib": c["pss_mib"],
+                "chrome_private_mib": c["private_mib"],
+                "chrome_ms": c["ms"],
+                "firefox_mib": f["rss_mib"],
+                "firefox_pss_mib": f["pss_mib"],
+                "firefox_private_mib": f["private_mib"],
+                "firefox_ms": f["ms"],
             }
             rows.append(row)
             print(
-                f"{name:26s} | Peak RSS (MiB): Hokka={h_mib:6.2f}  Chrome={c_mib:6.2f}  Firefox={f_mib:6.2f} | "
-                f"Time (ms): Hokka={h_ms:6.1f}  Chrome={c_ms:7.1f}  Firefox={f_ms:7.1f}"
+                f"  {name:26s}  "
+                f"Hokka={h['rss_mib']:6.1f} MiB RSS / {h['pss_mib']:5.1f} PSS / {h['private_mib']:5.1f} Priv ({h['ms']:5.0f}ms) | "
+                f"Chrome={c['rss_mib']:6.1f} RSS / {c['pss_mib']:5.1f} PSS ({c['ms']:5.0f}ms) | "
+                f"Firefox={f['rss_mib']:6.1f} RSS / {f['pss_mib']:5.1f} PSS ({f['ms']:5.0f}ms)",
+                flush=True,
             )
     finally:
         srv.shutdown()
 
+    avg_h = round(sum(r["hokka_mib"] for r in rows) / len(rows), 2)
+    avg_h_pss = round(sum(r["hokka_pss_mib"] for r in rows) / len(rows), 2)
+    avg_c = round(sum(r["chrome_mib"] for r in rows) / len(rows), 2)
+    avg_c_pss = round(sum(r["chrome_pss_mib"] for r in rows) / len(rows), 2)
+    avg_f = round(sum(r["firefox_mib"] for r in rows) / len(rows), 2)
+    avg_f_pss = round(sum(r["firefox_pss_mib"] for r in rows) / len(rows), 2)
+
     report = {
-        "os": subprocess.check_output(["uname", "-srm"], text=True).strip(),
-        "hokka_version": "0.2.0 (Goose v2026.5 + V8 136 + HarfBuzz/FreeType)",
-        "chrome_version": subprocess.check_output(["chromium", "--version"], text=True).strip(),
-        "firefox_version": subprocess.check_output(["firefox", "--version"], text=True).strip(),
-        "method": "Total process-tree Peak RSS (sum of /proc/<pid>/status VmRSS across main + all child processes, sampled every 15ms) loading identical local HTTP pages at 900x700.",
+        "methodology": "Total process-tree Peak RSS, PSS, and Private physical memory (/proc/<pid>/smaps_rollup) across main + all descendant processes on identical local HTTP pages (900x700).",
         "sites": rows,
+        "summary": {
+            "hokka_avg_mib": avg_h,
+            "hokka_avg_pss_mib": avg_h_pss,
+            "chrome_avg_mib": avg_c,
+            "chrome_avg_pss_mib": avg_c_pss,
+            "firefox_avg_mib": avg_f,
+            "firefox_avg_pss_mib": avg_f_pss,
+            "ratio_vs_chrome_rss": round(avg_c / max(avg_h, 0.1), 1),
+            "ratio_vs_chrome_pss": round(avg_c_pss / max(avg_h_pss, 0.1), 1),
+            "ratio_vs_firefox_rss": round(avg_f / max(avg_h, 0.1), 1),
+            "ratio_vs_firefox_pss": round(avg_f_pss / max(avg_h_pss, 0.1), 1),
+        },
     }
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(f"\nAverage RSS: Hokka {avg_h} MiB | Chrome {avg_c} MiB ({report['summary']['ratio_vs_chrome_rss']}x) | Firefox {avg_f} MiB ({report['summary']['ratio_vs_firefox_rss']}x)")
+    print(f"Average PSS: Hokka {avg_h_pss} MiB | Chrome {avg_c_pss} MiB ({report['summary']['ratio_vs_chrome_pss']}x) | Firefox {avg_f_pss} MiB ({report['summary']['ratio_vs_firefox_pss']}x)")
     print(f"Saved -> {OUT_JSON.relative_to(ROOT)}")
     return 0
 

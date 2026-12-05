@@ -289,8 +289,9 @@ static void print_usage(void) {
 }
 
 // Loads a local path or URL through the network broker, then fetches any
-// external <link rel="stylesheet"> resources via hokka_url_resolve [M:M2].
+// external <link rel="stylesheet"> and <script src> resources via hokka_url_resolve [M:M2].
 static int load_target_with_resources(const char *target, float width, HokkaNetPolicy policy,
+                                      int fetch_scripts, char *out_base_url, size_t base_cap,
                                       size_t *out_bytes, double *out_load_us, uint32_t *out_scene_n) {
     char url_buf[4096];
     const char *fetch_url = target;
@@ -323,6 +324,9 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
     } else {
         snprintf(base_url, sizeof(base_url), "%s", fetch_url);
     }
+    if (out_base_url && base_cap > 0) {
+        snprintf(out_base_url, base_cap, "%s", base_url);
+    }
 
     sl_u8 src = { doc.data, (int64_t)doc.len };
     double t0 = now_us();
@@ -349,6 +353,30 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
         }
         hokka_net_free(&css);
     }
+
+    // Fetch external <script src="..."> resources in document order when JS is enabled [M:M3].
+    if (fetch_scripts) {
+        uint32_t sc_n = hokka_script_count();
+        for (uint32_t i = 0; i < sc_n; i++) {
+            int64_t slen = 0;
+            const uint8_t *ssrc = hokka_script_src(i, &slen);
+            if (!ssrc || slen <= 0) continue;
+            sl_u8 b_sl = { (uint8_t *)base_url, (int64_t)strlen(base_url) };
+            sl_u8 r_sl = { (uint8_t *)ssrc, slen };
+            int64_t rlen = 0;
+            const uint8_t *res_u = hokka_url_resolve(b_sl, r_sl, &rlen);
+            if (!res_u || rlen <= 0 || rlen >= 4095) continue;
+            char js_url[4096];
+            memcpy(js_url, res_u, (size_t)rlen);
+            js_url[rlen] = 0;
+            HokkaFetchResult js = hokka_net_fetch(js_url, policy, NULL);
+            if (js.ok && js.len > 0) {
+                sl_u8 jsl = { js.data, (int64_t)js.len };
+                hokka_script_set_code(i, jsl);
+            }
+            hokka_net_free(&js);
+        }
+    }
     double t_load_us = now_us() - t0;
 
     if (out_bytes) *out_bytes = doc.len;
@@ -367,6 +395,17 @@ int main(int argc, char **argv) {
     const char *mode = argv[1];
     if (strcmp(mode, "--resolve") == 0) {
         if (argc < 4) { print_usage(); return 2; }
+#ifdef HOKKA_WITH_V8
+        char out[8192];
+        size_t out_len = 0;
+        if (hokka_whatwg_url_resolve(argv[2], strlen(argv[2]), argv[3], strlen(argv[3]),
+                                     out, sizeof(out), &out_len) == 0) {
+            fwrite(out, 1, out_len, stdout);
+            fputc('\n', stdout);
+            return 0;
+        }
+        return 1;
+#else
         goose_init(argc, argv);
         sl_u8 b = { (uint8_t *)argv[2], (int64_t)strlen(argv[2]) };
         sl_u8 r = { (uint8_t *)argv[3], (int64_t)strlen(argv[3]) };
@@ -376,6 +415,7 @@ int main(int argc, char **argv) {
         fputc('\n', stdout);
         goose_exit();
         return 0;
+#endif
     }
 
     const char *html_path = argv[2];
@@ -416,19 +456,58 @@ int main(int argc, char **argv) {
         }
     }
 
+    int is_wpt = (strcmp(mode, "--wpt") == 0);
+    if (is_wpt) enable_js = 1;
+
     uint64_t mem_cold = current_mem_kib();
     goose_init(argc, argv);
 
+    char base_url[4096] = {0};
     size_t html_len = 0;
     double t_load_us = 0.0;
     uint32_t scene_n = 0;
-    if (load_target_with_resources(html_path, (float)width, policy, &html_len, &t_load_us, &scene_n) != 0) {
+    if (load_target_with_resources(html_path, (float)width, policy, enable_js,
+                                   base_url, sizeof(base_url), &html_len, &t_load_us, &scene_n) != 0) {
         goose_exit();
         return 1;
     }
 
+    if (is_wpt) {
+#ifdef HOKKA_WITH_V8
+        hokka_v8_set_document_url(base_url, strlen(base_url));
+        char js_err[1024] = {0};
+        int jrc = hokka_v8_run_document_scripts((float)width, 8000, js_err, sizeof(js_err));
+        size_t rcap = 1024 * 1024;
+        char *rbuf = (char *)malloc(rcap);
+        size_t rlen = rbuf ? hokka_v8_take_wpt_report(rbuf, rcap) : 0;
+        if (rlen > 0) {
+            fwrite(rbuf, 1, rlen, stdout);
+            fputc('\n', stdout);
+        } else {
+            // Emit structured JSON error so the runner never swallows a harness failure.
+            printf("{\"harness_status\":\"%s\",\"exit_code\":%d,\"error\":\"",
+                   (jrc == 2) ? "TIMEOUT" : "ERROR", jrc);
+            for (const char *p = js_err; *p; p++) {
+                if (*p == '"' || *p == '\\') { putchar('\\'); putchar(*p); }
+                else if (*p == '\n') { fputs("\\n", stdout); }
+                else if (*p == '\r') { fputs("\\r", stdout); }
+                else if ((unsigned char)*p >= 32) { putchar(*p); }
+            }
+            printf("\",\"tests\":[]}\n");
+        }
+        free(rbuf);
+        goose_exit();
+        return 0;
+#else
+        fprintf(stderr, "error: this build was compiled without V8 support\n");
+        goose_exit();
+        return 2;
+#endif
+    }
+
     if (enable_js) {
 #ifdef HOKKA_WITH_V8
+        hokka_v8_set_document_url(base_url, strlen(base_url));
         char js_err[256] = {0};
         int jrc = hokka_v8_run_document_scripts((float)width, 500, js_err, sizeof(js_err));
         if (jrc != 0) {

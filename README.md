@@ -18,129 +18,87 @@ Actual output rendered directly from Hokka's Goose `v2026.5` Scene IR (`build/ho
 
 ![Wikipedia Wu Wei snapshot rendered by Hokka's Goose engine](docs/screenshots/wikipedia-wu-wei-hokka.png)
 
-*(Note: CJK glyphs in the infobox show missing-glyph boxes on Linux because DejaVu Sans lacks CJK coverage; font fallback is planned for a subsequent M1c/M2 pass.)*
+*(Note: CJK glyphs in the infobox show missing-glyph boxes on Linux because DejaVu Sans lacks CJK coverage; font fallback is planned for a subsequent layout pass.)*
 
-## Status: `v0.2.0` — Live Engine, Navigation & Integrated V8
+## Status: `v0.3.0` — Compatibility First
 
-Hokka `v0.2.0` advances across **H0, M1c, M2, M3, and M4** (see [`docs/CAPABILITY_MATRIX.md`](docs/CAPABILITY_MATRIX.md) for exact verified vs open items):
+Hokka `v0.3.0` replaces the v0.2.0 shimmed WPT runner with a **genuine, unmodified upstream `/resources/testharness.js` integration** and implements real web-platform standards on top of Hokka's authoritative Goose Indexed DOM (see [`docs/CAPABILITY_MATRIX.md`](docs/CAPABILITY_MATRIX.md)):
 
-- **H0 Correctness Infrastructure:** 303 `[M:...]` monograph citations verified, 12 `html5lib` cases, 9 CSS cascade/specificity cases, Wikipedia Wu Wei snapshot, and a real **Chromium 156 oracle** (`CHROME-SEM-WIKI` exact heading/link match; `CHROME-GEOM-BOX` **0 px** box-model width delta).
-- **M1c Shaping & Layout:** Real **HarfBuzz + FreeType** (Linux) and **CoreText** (macOS) glyph advance measurement (`core/shaper.c` leaf `extern fn`), CSS `box-sizing: content-box | border-box`, `overflow: hidden` clipping, and true horizontal inline formatting with word wrapping.
-- **M2 Navigation & Networking:** RFC 3986 relative URL resolution (`core/url.goose`), `libcurl` + TLS network broker (`host/net_broker.c`) with scheme filtering, redirect/size caps, and `LOCAL_ONLY`/`PUBLIC` policies, external `<link rel="stylesheet">` loading, Scene IR link hit-testing, Back/Forward history, and native tabs.
-- **M3 Integrated Real V8 & Flexbox:** Real `v8 =136.0.0` (`libhokka_v8.a`) linked **directly into `build/hokka` CLI (`--js`) and `Hokka.app`** (opt-in JS toggle), with DOM wrapper identity over 64-bit Goose generational handles, `document.getElementById`/`querySelector`/`createElement`, `textContent`/attribute/CSSOM mutation & layout invalidation, detached-node lifetime, Y8 `EventTarget` dispatch, `Promise`/`queueMicrotask`/`setTimeout` ordering, real **WebAssembly**, watchdog `TerminateExecution`, and CSS Flexbox row layout.
-- **M4 Tab Lifecycle & Hokka Ledger:** `Active → Frozen → Discarded` state machine (`core/lifecycle.goose`) dropping GPU surface budget on Freeze while preserving Scene IR and releasing core arenas via `trim_memory()` on Discard, with live `HOKKA_LEDGER` JSON and status-bar reporting.
+- **Genuine Upstream WPT Conformance (`web-platform-tests/wpt` @ `7901dcf`):** **3,045 / 3,089 (98.6%)** across 5 pinned upstream suites (**98.5% matched-subtest parity** vs Chromium 156 and Firefox 153):
+  - **WHATWG URL Standard** (`urltestdata.json`, all 915 valid + failure vectors via `ada-url`): **912 / 915 (99.7%)** (Chromium 89.3%, Firefox 91.9%)
+  - **DOM Nodes** (24 upstream `.html` files): **1,869 / 1,897 (98.5%)**
+  - **DOM Events** (15 upstream `.html` files): **78 / 79 (98.7%)**
+  - **Encoding Standard** (`TextEncoder` / `TextDecoder` / `encodeInto`, 3 `.any.js` files): **117 / 123 (95.1%)**
+  - **WebAssembly JS API** (3 `.any.js` files, including `promise_test`): **69 / 75 (92.0%)**
+- **Authoritative Goose Indexed DOM (`core/`):** Full node kinds (`Document`, `Element`, `Text`, `Comment`, `DocumentType`, `DocumentFragment`, `ProcessingInstruction`), tree-order case-sensitive `getElementById`, `insertBefore`/`removeChild`/`replaceChild`/`contains`, exact attribute presence/removal, and implicit HTML5 `<html>`/`<head>`/`<body>` construction.
+- **Web IDL DOM & Event System (`host/v8-host/`):** Zero shadow DOM — every JS node wrapper holds only its 64-bit Goose generational handle (`__h`), implementing `DOMException`, `EventTarget`, `Node`, `Document`, `DocumentType`, `DocumentFragment`, `CharacterData`, `Text`, `CDATASection`, `Comment`, `ProcessingInstruction`, `Element`, `HTMLElement`, `NodeList`, `HTMLCollection`, `DOMImplementation`, `Event`, `CustomEvent`, `UIEvent`, `MouseEvent`, `AbortController`/`AbortSignal`, `URL`/`URLSearchParams`, and `TextEncoder`/`TextDecoder`.
+- **HTML Script & Event Loop:** External `<script src>` fetching in document order, `document.readyState` (`loading` → `interactive` → `complete`), `DOMContentLoaded` and `load` events, delay-ordered `setTimeout`/`clearTimeout`, microtasks, and `promise_test` support.
+- **Low-RAM Discipline Preserved:** Average process-tree **PSS 13.44 MiB** (RSS 20.04 MiB) across 5 websites vs Firefox 153 (**299.11 MiB PSS**, 22.3×) and Chromium 156 (**390.79 MiB PSS**, 29.1×).
 
 ### What Does Not Work Yet (Explicit Scope)
 
-- **Rendering & Layout:** No CSS Grid, floats, `<img>` pipeline wiring (`core/image.c` decoder staged), HTML form controls, or HarfBuzz GPU glyph atlas yet.
-- **JS & Platform:** No JS `fetch()` API, ES module loader, cross-heap GC cycle tracing, or site/GPU process isolation yet (JS toggle in `Hokka.app` defaults to OFF).
+- **DOM / Web Platform:** No `MutationObserver`, Shadow DOM, `<iframe>` sub-documents, JS `fetch()`, ES module loader, or full HTML5 adoption-agency parser yet.
+- **Rendering & Layout:** No CSS Grid, floats, `<img>` layout wiring (`core/image.c` decoder staged), HTML form controls, or HarfBuzz GPU glyph atlas yet.
+- **Isolation:** Single-process engine (no site/GPU process sandboxing yet; JS toggle in `Hokka.app` defaults to OFF).
 
 ## Download (macOS Apple Silicon)
 
-Download the latest **`Hokka-v0.2.0-macos-arm64.zip`** (15 MiB, includes Goose `v2026.5` core + integrated real V8 + `webgpu.h` Metal renderer + `libcurl` TLS) and its SHA-256 checksum from:
+Download **`Hokka-v0.3.0-macos-arm64.zip`** (includes Goose `v2026.5` core + integrated real V8 + `ada-url` WHATWG URL + `webgpu.h` Metal renderer + `libcurl` TLS) and its SHA-256 checksum from:
 
-- **Latest Release (`v0.2.0`):** https://github.com/ddawnlll/hokka-browser/releases/tag/v0.2.0
-- **Historical Developer Preview (`v0.1.0`):** https://github.com/ddawnlll/hokka-browser/releases/tag/v0.1.0
+- **Latest Release (`v0.3.0`):** https://github.com/ddawnlll/hokka-browser/releases/tag/v0.3.0
+- **Previous Releases:** [`v0.2.0`](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.2.0) · [`v0.1.0`](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.1.0)
 
 ### Signing & Gatekeeper Notice
 
-`Hokka.app` is **ad-hoc signed** (`codesign --sign -`) and **not notarized** with an Apple Developer ID. On macOS, unzip the archive, right-click `Hokka.app` → **Open** (or remove the quarantine attribute with `xattr -dr com.apple.quarantine Hokka.app`) before launching.
+`Hokka.app` is **ad-hoc signed** (`codesign --sign -`) and **not notarized** with an Apple Developer ID. On macOS, unzip the archive, right-click `Hokka.app` → **Open** (or run `xattr -dr com.apple.quarantine Hokka.app`) before launching.
 
 ## Build & Test
 
 Hokka pins **Goose `v2026.5`** in [`toolchain/goose-version.txt`](toolchain/goose-version.txt), verified against [`toolchain/SHA256SUMS`](toolchain/SHA256SUMS) by [`scripts/install-goose.sh`](scripts/install-goose.sh).
 
-### Linux & macOS (Engine + CLI + Judges)
-
 ```bash
-make            # Build Goose core (build/libhokka_core.a) and CLI (build/hokka)
-make test       # Verify [M:...] citations, run engine judges, and run real V8 V0 judge
-make run        # Print Semantic IR JSON for fixtures/welcome.html
-make benchmark  # Measure parse/style/layout/semantic latency and memory
+make            # Build Goose core (build/libhokka_core.a), V8 staticlib, and CLI (build/hokka)
+make test       # Verify [M:...] citations, engine judges, H0 Chrome oracle, M2/M3/M4, and V0 V8 judge
+python3 judges/wpt_runner.py      # Run genuine upstream WPT suite across Hokka, Chromium, Firefox
+python3 judges/bench_browsers.py  # Run RSS / PSS / Private memory benchmark across 5 websites
+make macos-app  # (macOS only) Build, ad-hoc sign, smoke-test, and zip build/Hokka.app
 ```
 
-### macOS Native Application (`Hokka.app`)
-
-On Apple Silicon or Intel macOS with Xcode Command Line Tools installed:
-
-```bash
-make macos-app  # Builds, ad-hoc signs, smoke-tests, and zips build/Hokka.app
-```
-
-## Architecture Overview
-
-```text
-HTML / CSS
-    │
-    ▼
-Indexed DOM (Goose v2026.5, contiguous arrays + 64-bit generational handles)
-    │
-    ▼
-Style & Layout (shared style table, block + inline flow)
-    ├───────────────────────────────┐
-    ▼                               ▼
-Scene IR (persistent SoA)       Semantic IR (built on demand)
-    │                               │
-    ▼                               ▼
-webgpu.h / Metal (draw on demand)   JSON / Accessibility / CLI
-```
-
-- `core/` — Goose `v2026.5` engine (`types.goose`, `dom.goose`, `dispatch.goose`, `html.goose`, `css.goose`, `layout.goose`, `semantic.goose`, `hokka.goose`)
-- `host/v8-host/` — Real V8 (`v8 =136.0.0`) Y8 trampoline & V0 execution-boundary judge
-- `cli/` — Headless CLI (`hokka_cli.c`) linked to `build/libhokka_core.a`
-- `macos/` — Native AppKit shell (`main.m`) & `webgpu.h` Metal renderer (`wgpu_renderer.m`)
-- `judges/` — Automated correctness & resource judges (`run_judges.py`)
-- `docs/monograph.md` — Authoritative architecture monograph (`0.5.2`)
-
-## Benchmarks & Web Platform Tests (`v0.2.0`)
+## Benchmarks & Web Platform Tests (`v0.3.0`)
 
 Measured on Linux x86_64 (Intel Xeon E5-2680 v2, Debian 13, GCC 14.2.0, Goose `v2026.5`) against **Chromium `156.0.8078.129`** and **Mozilla Firefox `153.7.0esr`** using [`judges/bench_browsers.py`](judges/bench_browsers.py) and [`judges/wpt_runner.py`](judges/wpt_runner.py).
 
-### 1. Peak RAM Usage Across 5 Websites (Process-Tree VmRSS)
+### 1. Peak Process-Tree Memory Across 5 Websites (PSS, RSS & Private Physical Memory)
 
-![Peak RAM usage comparison: Hokka v0.2.0 vs Firefox 153 vs Chromium 156](docs/charts/ram-comparison.svg)
+![Peak PSS memory usage comparison: Hokka v0.3.0 vs Firefox 153 vs Chromium 156](docs/charts/ram-comparison.svg)
 
-| Tested Website | Fixture | Hokka v0.2.0 Peak RSS | Firefox 153 Peak RSS | Chromium 156 Peak RSS | Hokka Load | Firefox Load | Chromium Load |
-|---|---|---:|---:|---:|---:|---:|---:|
-| **Welcome Page** | `fixtures/welcome.html` | **6.95 MiB** | 550.29 MiB | 992.22 MiB | **195 ms** | 4,598 ms | 2,485 ms |
-| **Wikipedia: Wu wei** | `fixtures/wikipedia_wu_wei.html` | **4.79 MiB** | 542.04 MiB | 984.96 MiB | **160 ms** | 4,192 ms | 2,011 ms |
-| **CSS Box Model** | `fixtures/layout_box_model.html` | **15.12 MiB** | 517.57 MiB | 978.83 MiB | **139 ms** | 3,291 ms | 1,725 ms |
-| **Large Docs (40 sections)** | `fixtures/web_bench_docs.html` | **19.89 MiB** | 540.49 MiB | 988.62 MiB | **618 ms** | 4,203 ms | 2,261 ms |
-| **Live JS + Flexbox + WASM** | `fixtures/web_bench_live_app.html` | **15.98 MiB** | 508.69 MiB | 984.58 MiB | **161 ms** | 3,869 ms | 1,869 ms |
+| Tested Website | Hokka PSS (RSS / Priv) | Firefox 153 PSS (RSS) | Chromium 156 PSS (RSS) | Hokka Load | Firefox Load | Chromium Load |
+|---|---:|---:|---:|---:|---:|---:|
+| **Welcome Page** | **11.7 MiB** (18.5 / 10.5) | 305.2 MiB (529.0) | 389.2 MiB (977.1) | **122 ms** | 3,931 ms | 2,335 ms |
+| **Wikipedia: Wu wei** | **12.1 MiB** (18.5 / 11.1) | 292.8 MiB (527.5) | 395.3 MiB (989.0) | **139 ms** | 4,961 ms | 1,902 ms |
+| **CSS Box Model** | **14.0 MiB** (20.5 / 13.0) | 298.4 MiB (532.5) | 384.0 MiB (975.3) | **90 ms** | 3,627 ms | 1,659 ms |
+| **Large Docs (40 sections)** | **14.4 MiB** (21.3 / 12.9) | 301.0 MiB (527.8) | 397.2 MiB (986.9) | **469 ms** | 4,106 ms | 2,001 ms |
+| **Live JS + Flexbox + WASM** | **14.9 MiB** (21.4 / 13.9) | 298.1 MiB (532.0) | 388.2 MiB (979.6) | **169 ms** | 4,043 ms | 2,226 ms |
+| **5-Site Average** | **13.44 MiB** (20.04 RSS) | **299.11 MiB** (529.75) | **390.79 MiB** (981.58) | **198 ms** | 4,134 ms | 2,025 ms |
 
-*Method:* Identical HTML/JS payloads served over local HTTP at `900×700`; total process-tree Peak RSS summed from `/proc/<pid>/status` (`VmRSS`) across the main process and all descendant renderer/GPU/utility processes sampled every 15 ms.
-*Honest caveat:* Chromium 156 and Firefox 153 are full multi-process production browsers with sandboxing, GPU/network/utility processes, and full web-platform coverage; Hokka `v0.2.0` is currently a single-process engine implementing a narrow web subset. These numbers show actual current memory footprint on these pages, not feature parity.
+*Method:* Identical HTML/JS payloads served over local HTTP at `900×700`; process-tree Peak RSS, PSS, and Private physical memory summed from `/proc/<pid>/smaps_rollup` across main + all descendant processes sampled every 15 ms.
+*Honest caveat:* Reporting **PSS** avoids double-counting shared libraries across Chromium/Firefox child processes. Even on PSS, Chromium and Firefox are full multi-process production browsers with sandboxing and broad web APIs, whereas Hokka `v0.3.0` is a single-process browser implementing a growing core web subset.
 
-### 2. Upstream Web Platform Tests (`web-platform-tests/wpt` @ `7901dcf`)
+### 2. Genuine Upstream Web Platform Tests (`web-platform-tests/wpt` @ `7901dcf`)
 
-![Upstream WPT pass rate comparison: Hokka v0.2.0 vs Firefox 153 vs Chromium 156](docs/charts/wpt-comparison.svg)
+![Upstream WPT pass rate comparison: Hokka v0.3.0 vs Firefox 153 vs Chromium 156](docs/charts/wpt-comparison.svg)
 
-| Upstream WPT Suite (`7901dcf`) | Subtests | Hokka v0.2.0 | Firefox 153 | Chromium 156 |
+| Upstream WPT Suite (`judges/wpt_manifest.json`) | Subtests | Hokka v0.3.0 | Firefox 153 | Chromium 156 |
 |---|---:|---:|---:|---:|
-| `url/resources/urltestdata.json` (WHATWG URL vectors) | 150 | **74 (49.3%)** | 146 (97.3%) | 142 (94.7%) |
-| `dom/nodes/` (6 upstream testharness files) | 265 | **0 (0.0%)** | 167 (63.0%) | 167 (63.0%) |
-| `dom/events/` (3 upstream testharness files) | 34 | **0 (0.0%)** | 34 (100.0%) | 34 (100.0%) |
-| **Total (Targeted 450-Subtest Subset)** | **450** | **74 (16.4%)** | **347 (77.1%)** | **343 (76.2%)** |
+| `url/resources/urltestdata.json` (all valid + failure vectors) | 915 | **912 (99.7%)** | 841 (91.9%) | 817 (89.3%) |
+| `dom/nodes/` (24 upstream `.html` files) | 1,897 | **1,869 (98.5%)** | 1,894 (99.8%) | 1,894 (99.8%) |
+| `dom/events/` (15 upstream `.html` files) | 79 | **78 (98.7%)** | 79 (100.0%) | 79 (100.0%) |
+| `encoding/` (3 upstream `.any.js` files) | 123 | **117 (95.1%)** | 81 (65.9%)* | 81 (65.9%)* |
+| `wasm/jsapi/` (3 upstream `.any.js` files, incl. `promise_test`) | 75 | **69 (92.0%)** | 75 (100.0%) | 75 (100.0%) |
+| **Total (Pinned 5-Suite Manifest)** | **3,089** | **3,045 (98.6%)** | **2,970 (96.1%)** | **2,946 (95.4%)** |
 
-- **Hokka parity on this 450-subtest upstream WPT subset:** **21.6% of Chromium 156** (`74 / 343`) and **21.3% of Firefox 153** (`74 / 347`).
-- **On the full upstream WPT corpus (~2M+ subtests across all web APIs):** Hokka `v0.2.0` is still in the low single digits (<5%), because `dom/nodes/` and `dom/events/` upstream tests require `NodeList`, `DocumentFragment`, `Text` nodes, `DOMException`, `CustomEvent`, and full Web IDL prototypes not yet implemented in `v0.2.0`.
-
-## Measured Resource Usage (`v0.1.0` / `v0.2.0` Core Micro-Benchmarks)
-
-Measured on `fixtures/welcome.html` (3,791 bytes, 124 DOM nodes, 22 shared styles, 55 Scene IR items, 26 Semantic IR nodes):
-
-| Metric | Linux x86_64 (Xeon E5-2680 v2, GCC 14.2) | macOS arm64 (GitHub `macos-15`, Apple Clang) |
-|---|---|---|
-| Memory metric | RSS (`/proc/self/statm`) | `phys_footprint` (`task_info`) |
-| Cold-start memory | 2,000 KiB | 928 KiB |
-| Peak memory (fixture load) | 2,140 KiB | 1,345 KiB |
-| After reset + `trim_memory()` | 2,132 KiB | 1,313 KiB |
-| Parse + CSS + Style + Layout | 354.5 µs | 337.0 µs |
-| On-demand Semantic IR build | 35.7 µs | 8.0 µs |
-| V0 64 MiB stress + trim (V8 alive) | 21,432 → 86,972 → 21,432 KiB RSS | Passed on CI |
-| Binary / Bundle size | `hokka` CLI: 103 KiB (`libhokka_core.a`: 127 KiB) | `Hokka.app` ZIP: 3.7 MiB (`Hokka` bin: 11 MiB) |
-| Clean / incremental CLI build | 9.42 s / 0.56 s | CI job total: 43 s |
+*\*Note: Chromium and Firefox skip `SharedArrayBuffer` subtests in `encoding/encodeInto.any.js` over plain HTTP without COOP/COEP headers. Matched-subtest parity on Chrome-passing subtests is **98.5%** and on Firefox-passing subtests is **98.5%**. This manifest covers core URL, DOM, Events, Encoding, and WASM JS API standards — not the full 2M+ subtest WPT corpus (which includes WebGL, Media, WebRTC, CSS Grid, etc., not yet implemented in Hokka).*
 
 ## License
 
-No repository-wide open-source license has been formally selected by the repository owner yet; licensing remains an explicit owner decision. Third-party dependencies (`Goose`, `V8`/`rusty_v8`, `wgpu-native`) retain their respective upstream licenses.
+No repository-wide open-source license has been formally selected by the repository owner yet; licensing remains an explicit owner decision. Third-party dependencies (`Goose`, `V8`/`rusty_v8`, `ada-url`, `wgpu-native`) retain their respective upstream licenses.

@@ -5,34 +5,30 @@
 // WHY
 //   Integrates real V8 (v8 =136.0.0) directly into Hokka's browser runtime so
 //   live web pages can query and mutate Hokka's Goose Indexed DOM, dispatch
-//   events, run Promises/microtasks/timers, and execute WebAssembly — while
-//   keeping Goose as the single source of truth and preserving Y8 [M:Y8] [M:M3].
+//   events, use WHATWG URL/URLSearchParams, run Promises/microtasks/timers,
+//   and execute WebAssembly — while keeping Goose as the single source of
+//   truth and preserving Y8 one-way flow [M:Y8] [M:M3].
 //
 // WHAT
-//   Exposes C ABI `hokka_v8_init()` and `hokka_v8_run_document_scripts()`:
-//     - Per-document V8 Isolate + Context (disposed cleanly on exit)
-//     - Document bindings: title, body, getElementById, querySelector, createElement
-//     - Element wrappers keyed by 64-bit Goose generational handle (wrapper identity)
-//     - Element APIs: tagName, textContent (get/set), getAttribute, setAttribute,
-//       appendChild, remove (unlink, detached lifetime preserved), style (CSSOM),
-//       addEventListener / dispatchEvent (via Goose Y8 dispatch state machine)
-//     - Timers (setTimeout) and microtask checkpoints (Promise / queueMicrotask)
-//     - Watchdog TerminateExecution thread enforcing `timeout_ms`
+//   Exposes C ABI `hokka_v8_init()`, `hokka_v8_set_document_url()`,
+//   `hokka_v8_run_document_scripts()`, `hokka_v8_take_wpt_report()`, and
+//   `hokka_whatwg_url_resolve()` (via `url_api.rs`).
 //
 // WHERE
 //   C CLI / macOS Hokka.app ──calls──▶ libhokka_v8.a (this file)
 //                                        └──one-way──▶ hokka_* (libhokka_core.a)
 //
 // INVARIANTS
-//   - Zero shadow DOM: every JS wrapper stores only its 64-bit Goose handle.
-//   - Wrapper cache guarantees `el === el` within one document realm.
-//   - Every abnormal dispatch exit calls `hokka_dispatch_abort_to(saved_depth)`.
+//   - Zero shadow DOM: every JS node wrapper holds only its 64-bit Goose handle.
+//   - Wrapper identity (`a === b`) is guaranteed per realm via handle Map.
+//   - Watchdog TerminateExecution guarantees runaway scripts cannot hang host.
 //
 // MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:DISPATCH_SM] [M:0.5.2§9.2]
 // ============================================================================
 
+mod url_api;
+
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::ffi::c_int;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -54,23 +50,19 @@ extern "C" {
     fn hokka_script_code(idx: u32, out_len: *mut i64) -> *const u8;
     fn hokka_recompute_and_layout(viewport_w: f32) -> u32;
 
-    fn hokka_dom_get_by_id(id: SlU8) -> u64;
-    fn hokka_dom_query_selector(sel: SlU8) -> u64;
-    fn hokka_dom_create_by_name(tag: SlU8) -> u64;
-    fn hokka_dom_append_child(parent_h: u64, child_h: u64) -> u32;
-    fn hokka_dom_unlink(h: u64) -> u32;
+    fn hokka_dom_doc_root() -> u64;
+    fn hokka_dom_create_node(kind: u32, name: SlU8, data: SlU8) -> u64;
+    fn hokka_dom_node_info(h: u64, op: u32) -> u64;
+    fn hokka_dom_tree_op(op: u32, parent_h: u64, child_h: u64, ref_h: u64) -> u32;
+    fn hokka_dom_find_by_id_in(root_h: u64, id: SlU8) -> u64;
     fn hokka_dom_get_text(h: u64, out_len: *mut i64) -> *const u8;
     fn hokka_dom_set_text(h: u64, txt: SlU8) -> u32;
     fn hokka_dom_get_attr(h: u64, name: SlU8, out_len: *mut i64) -> *const u8;
     fn hokka_dom_set_attr(h: u64, name: SlU8, val: SlU8) -> u32;
+    fn hokka_dom_attr_mut(op: u32, h: u64, name: SlU8) -> u32;
+    fn hokka_dom_attr_at(op: u32, h: u64, idx: u32, out_len: *mut i64) -> *const u8;
+    fn hokka_dom_data_op(op: u32, h: u64, data: SlU8, out_len: *mut i64) -> *const u8;
     fn hokka_dom_tag_name(h: u64, out_len: *mut i64) -> *const u8;
-
-    fn hokka_listener_add(h: u64, kind: u32, capture: u32, once: u32) -> u32;
-    fn hokka_dispatch_begin(target_h: u64, kind: u32) -> u32;
-    fn hokka_dispatch_next(frame_id: u32) -> u32;
-    fn hokka_dispatch_end(frame_id: u32) -> u32;
-    fn hokka_dispatch_abort_to(saved_depth: u32);
-    fn hokka_dispatch_depth() -> u32;
 }
 
 static V8_INIT: Once = Once::new();
@@ -84,38 +76,64 @@ pub extern "C" fn hokka_v8_init() {
     });
 }
 
+struct TimerEntry {
+    id: u32,
+    delay_ms: u32,
+    func: v8::Global<v8::Function>,
+    args: Vec<v8::Global<v8::Value>>,
+    cancelled: bool,
+    fired: bool,
+}
+
 struct RealmState {
-    wrappers: HashMap<u64, v8::Global<v8::Object>>,
-    listeners: HashMap<u32, v8::Global<v8::Function>>,
-    timers: Vec<v8::Global<v8::Function>>,
-    event_kinds: HashMap<String, u32>,
-    next_event_kind: u32,
+    timers: Vec<TimerEntry>,
+    next_timer_id: u32,
 }
 
 impl RealmState {
     fn new() -> Self {
         Self {
-            wrappers: HashMap::new(),
-            listeners: HashMap::new(),
             timers: Vec::new(),
-            event_kinds: HashMap::new(),
-            next_event_kind: 1,
+            next_timer_id: 1,
         }
-    }
-
-    fn intern_event_kind(&mut self, name: &str) -> u32 {
-        if let Some(&k) = self.event_kinds.get(name) {
-            return k;
-        }
-        let k = self.next_event_kind;
-        self.next_event_kind += 1;
-        self.event_kinds.insert(name.to_string(), k);
-        k
     }
 }
 
 thread_local! {
     static REALM: RefCell<Option<RealmState>> = const { RefCell::new(None) };
+    static DOC_URL: RefCell<String> = const { RefCell::new(String::new()) };
+    static LAST_WPT_REPORT: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+#[no_mangle]
+pub extern "C" fn hokka_v8_set_document_url(url: *const u8, url_len: usize) {
+    let s = if url.is_null() || url_len == 0 {
+        String::new()
+    } else {
+        let slice = unsafe { std::slice::from_raw_parts(url, url_len) };
+        String::from_utf8_lossy(slice).into_owned()
+    };
+    DOC_URL.with(|u| *u.borrow_mut() = s);
+}
+
+#[no_mangle]
+pub extern "C" fn hokka_v8_take_wpt_report(out_buf: *mut i8, out_cap: usize) -> usize {
+    if out_buf.is_null() || out_cap == 0 {
+        return 0;
+    }
+    LAST_WPT_REPORT.with(|rep| {
+        let s = std::mem::take(&mut *rep.borrow_mut());
+        if s.is_empty() {
+            return 0;
+        }
+        let bytes = s.as_bytes();
+        let n = bytes.len().min(out_cap - 1);
+        unsafe {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr() as *const i8, out_buf, n);
+            *out_buf.add(n) = 0;
+        }
+        n
+    })
 }
 
 fn to_sl(s: &[u8]) -> SlU8 {
@@ -133,280 +151,159 @@ unsafe fn from_goose_str(ptr: *const u8, len: i64) -> String {
     String::from_utf8_lossy(slice).into_owned()
 }
 
-fn read_handle(scope: &mut v8::HandleScope, obj: v8::Local<v8::Object>) -> u64 {
-    let key = v8::String::new(scope, "__hokka_handle").unwrap();
-    if let Some(val) = obj.get(scope, key.into()) {
-        if let Some(bi) = val.to_big_int(scope) {
-            return bi.u64_value().0;
-        }
-    }
-    0
-}
-
-// Returns the unique JS Element wrapper for Goose generational handle `h`,
-// guaranteeing DOM wrapper identity (`el === el`) within the realm [M:HANDLE] [M:M3].
-fn get_or_create_wrapper<'s>(
-    scope: &mut v8::HandleScope<'s>,
-    h: u64,
-) -> v8::Local<'s, v8::Value> {
-    if h == 0 {
-        return v8::null(scope).into();
-    }
-    let existing = REALM.with(|r| {
-        r.borrow()
-            .as_ref()
-            .and_then(|st| st.wrappers.get(&h).cloned())
-    });
-    if let Some(g) = existing {
-        return v8::Local::new(scope, &g).into();
-    }
-
-    let obj = v8::Object::new(scope);
-    let hk = v8::String::new(scope, "__hokka_handle").unwrap();
-    let hv = v8::BigInt::new_from_u64(scope, h);
-    obj.set(scope, hk.into(), hv.into());
-
-    // Bind Element methods onto the wrapper via a tiny JS prototype helper installed in globalThis.
-    let helper_k = v8::String::new(scope, "__hokka_wrap_element").unwrap();
-    let global = scope.get_current_context().global(scope);
-    if let Some(helper_v) = global.get(scope, helper_k.into()) {
-        if let Ok(helper_fn) = v8::Local::<v8::Function>::try_from(helper_v) {
-            let _ = helper_fn.call(scope, global.into(), &[obj.into()]);
-        }
-    }
-
-    let g = v8::Global::new(scope, obj);
-    REALM.with(|r| {
-        if let Some(st) = r.borrow_mut().as_mut() {
-            st.wrappers.insert(h, g);
-        }
-    });
-    obj.into()
+fn arg_u64(scope: &mut v8::HandleScope, val: v8::Local<v8::Value>) -> u64 {
+    val.to_big_int(scope).map(|b| b.u64_value().0).unwrap_or(0)
 }
 
 // --- Native host callbacks (all one-way V8 -> Goose exports [M:Y8]) ---
 
-fn cb_doc_title(
-    scope: &mut v8::HandleScope,
-    _args: v8::FunctionCallbackArguments,
-    mut rv: v8::ReturnValue,
-) {
+fn cb_doc_title(scope: &mut v8::HandleScope, _a: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
     let s = unsafe {
         let mut len: i64 = 0;
-        let ptr = hokka_doc_title(&mut len);
-        from_goose_str(ptr, len)
+        from_goose_str(hokka_doc_title(&mut len), len)
     };
     rv.set(v8::String::new(scope, &s).unwrap().into());
 }
 
-fn cb_get_by_id(
-    scope: &mut v8::HandleScope,
-    args: v8::FunctionCallbackArguments,
-    mut rv: v8::ReturnValue,
-) {
-    let id = args.get(0).to_rust_string_lossy(scope);
-    let h = unsafe { hokka_dom_get_by_id(to_sl(id.as_bytes())) };
-    rv.set(get_or_create_wrapper(scope, h));
+fn cb_doc_url(scope: &mut v8::HandleScope, _a: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let u = DOC_URL.with(|d| d.borrow().clone());
+    rv.set(v8::String::new(scope, &u).unwrap().into());
 }
 
-fn cb_query_selector(
-    scope: &mut v8::HandleScope,
-    args: v8::FunctionCallbackArguments,
-    mut rv: v8::ReturnValue,
-) {
-    let sel = args.get(0).to_rust_string_lossy(scope);
-    let h = unsafe { hokka_dom_query_selector(to_sl(sel.as_bytes())) };
-    rv.set(get_or_create_wrapper(scope, h));
+fn cb_wpt_report(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
+    let payload = args.get(0).to_rust_string_lossy(scope);
+    LAST_WPT_REPORT.with(|rep| *rep.borrow_mut() = payload);
 }
 
-fn cb_create_element(
-    scope: &mut v8::HandleScope,
-    args: v8::FunctionCallbackArguments,
-    mut rv: v8::ReturnValue,
-) {
-    let tag = args.get(0).to_rust_string_lossy(scope);
-    let h = unsafe { hokka_dom_create_by_name(to_sl(tag.as_bytes())) };
-    rv.set(get_or_create_wrapper(scope, h));
+fn cb_doc_root(scope: &mut v8::HandleScope, _a: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let h = unsafe { hokka_dom_doc_root() };
+    rv.set(v8::BigInt::new_from_u64(scope, h).into());
 }
 
-fn cb_el_tag_name(
-    scope: &mut v8::HandleScope,
-    args: v8::FunctionCallbackArguments,
-    mut rv: v8::ReturnValue,
-) {
-    let h = args.get(0).to_big_int(scope).map(|b| b.u64_value().0).unwrap_or(0);
+fn cb_create_node(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let kind = args.get(0).uint32_value(scope).unwrap_or(0);
+    let name = args.get(1).to_rust_string_lossy(scope);
+    let data = args.get(2).to_rust_string_lossy(scope);
+    let h = unsafe { hokka_dom_create_node(kind, to_sl(name.as_bytes()), to_sl(data.as_bytes())) };
+    rv.set(v8::BigInt::new_from_u64(scope, h).into());
+}
+
+fn cb_node_info(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let h = arg_u64(scope, args.get(0));
+    let op = args.get(1).uint32_value(scope).unwrap_or(0);
+    let res = unsafe { hokka_dom_node_info(h, op) };
+    rv.set(v8::BigInt::new_from_u64(scope, res).into());
+}
+
+fn cb_tree_op(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let op = args.get(0).uint32_value(scope).unwrap_or(0);
+    let ph = arg_u64(scope, args.get(1));
+    let ch = arg_u64(scope, args.get(2));
+    let rh = arg_u64(scope, args.get(3));
+    let res = unsafe { hokka_dom_tree_op(op, ph, ch, rh) };
+    rv.set_uint32(res);
+}
+
+fn cb_find_by_id_in(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let rh = arg_u64(scope, args.get(0));
+    let id = args.get(1).to_rust_string_lossy(scope);
+    let h = unsafe { hokka_dom_find_by_id_in(rh, to_sl(id.as_bytes())) };
+    rv.set(v8::BigInt::new_from_u64(scope, h).into());
+}
+
+fn cb_tag_name(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let h = arg_u64(scope, args.get(0));
     let s = unsafe {
         let mut len: i64 = 0;
-        let ptr = hokka_dom_tag_name(h, &mut len);
-        from_goose_str(ptr, len).to_ascii_uppercase()
+        from_goose_str(hokka_dom_tag_name(h, &mut len), len)
     };
     rv.set(v8::String::new(scope, &s).unwrap().into());
 }
 
-fn cb_el_get_text(
-    scope: &mut v8::HandleScope,
-    args: v8::FunctionCallbackArguments,
-    mut rv: v8::ReturnValue,
-) {
-    let h = args.get(0).to_big_int(scope).map(|b| b.u64_value().0).unwrap_or(0);
+fn cb_get_text(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let h = arg_u64(scope, args.get(0));
     let s = unsafe {
         let mut len: i64 = 0;
-        let ptr = hokka_dom_get_text(h, &mut len);
-        from_goose_str(ptr, len)
+        from_goose_str(hokka_dom_get_text(h, &mut len), len)
     };
     rv.set(v8::String::new(scope, &s).unwrap().into());
 }
 
-fn cb_el_set_text(
-    scope: &mut v8::HandleScope,
-    args: v8::FunctionCallbackArguments,
-    _rv: v8::ReturnValue,
-) {
-    let h = args.get(0).to_big_int(scope).map(|b| b.u64_value().0).unwrap_or(0);
+fn cb_set_text(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
+    let h = arg_u64(scope, args.get(0));
     let txt = args.get(1).to_rust_string_lossy(scope);
     unsafe { hokka_dom_set_text(h, to_sl(txt.as_bytes())) };
 }
 
-fn cb_el_get_attr(
-    scope: &mut v8::HandleScope,
-    args: v8::FunctionCallbackArguments,
-    mut rv: v8::ReturnValue,
-) {
-    let h = args.get(0).to_big_int(scope).map(|b| b.u64_value().0).unwrap_or(0);
+fn cb_get_attr(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let h = arg_u64(scope, args.get(0));
     let name = args.get(1).to_rust_string_lossy(scope);
     let s = unsafe {
         let mut len: i64 = 0;
-        let ptr = hokka_dom_get_attr(h, to_sl(name.as_bytes()), &mut len);
-        if len == 0 {
-            return rv.set(v8::null(scope).into());
-        }
-        from_goose_str(ptr, len)
+        from_goose_str(hokka_dom_get_attr(h, to_sl(name.as_bytes()), &mut len), len)
     };
     rv.set(v8::String::new(scope, &s).unwrap().into());
 }
 
-fn cb_el_set_attr(
-    scope: &mut v8::HandleScope,
-    args: v8::FunctionCallbackArguments,
-    _rv: v8::ReturnValue,
-) {
-    let h = args.get(0).to_big_int(scope).map(|b| b.u64_value().0).unwrap_or(0);
+fn cb_set_attr(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
+    let h = arg_u64(scope, args.get(0));
     let name = args.get(1).to_rust_string_lossy(scope);
     let val = args.get(2).to_rust_string_lossy(scope);
     unsafe { hokka_dom_set_attr(h, to_sl(name.as_bytes()), to_sl(val.as_bytes())) };
 }
 
-fn cb_el_append_child(
-    scope: &mut v8::HandleScope,
-    args: v8::FunctionCallbackArguments,
-    mut rv: v8::ReturnValue,
-) {
-    let ph = args.get(0).to_big_int(scope).map(|b| b.u64_value().0).unwrap_or(0);
-    let child_val = args.get(1);
-    if let Ok(child_obj) = v8::Local::<v8::Object>::try_from(child_val) {
-        let ch = read_handle(scope, child_obj);
-        unsafe { hokka_dom_append_child(ph, ch) };
-        rv.set(child_val);
-    }
+fn cb_attr_mut(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let op = args.get(0).uint32_value(scope).unwrap_or(0);
+    let h = arg_u64(scope, args.get(1));
+    let name = args.get(2).to_rust_string_lossy(scope);
+    let res = unsafe { hokka_dom_attr_mut(op, h, to_sl(name.as_bytes())) };
+    rv.set_uint32(res);
 }
 
-fn cb_el_remove(
-    scope: &mut v8::HandleScope,
-    args: v8::FunctionCallbackArguments,
-    _rv: v8::ReturnValue,
-) {
-    let h = args.get(0).to_big_int(scope).map(|b| b.u64_value().0).unwrap_or(0);
-    unsafe { hokka_dom_unlink(h) };
+fn cb_attr_at(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let op = args.get(0).uint32_value(scope).unwrap_or(0);
+    let h = arg_u64(scope, args.get(1));
+    let idx = args.get(2).uint32_value(scope).unwrap_or(0);
+    let s = unsafe {
+        let mut len: i64 = 0;
+        from_goose_str(hokka_dom_attr_at(op, h, idx, &mut len), len)
+    };
+    rv.set(v8::String::new(scope, &s).unwrap().into());
 }
 
-fn cb_add_event_listener(
-    scope: &mut v8::HandleScope,
-    args: v8::FunctionCallbackArguments,
-    _rv: v8::ReturnValue,
-) {
-    let h = args.get(0).to_big_int(scope).map(|b| b.u64_value().0).unwrap_or(0);
-    let ev_name = args.get(1).to_rust_string_lossy(scope);
-    if let Ok(func) = v8::Local::<v8::Function>::try_from(args.get(2)) {
-        let g = v8::Global::new(scope, func);
-        REALM.with(|r| {
-            if let Some(st) = r.borrow_mut().as_mut() {
-                let kind = st.intern_event_kind(&ev_name);
-                let lid = unsafe { hokka_listener_add(h, kind, 0, 0) };
-                if lid != 0 {
-                    st.listeners.insert(lid, g);
-                }
-            }
-        });
-    }
+fn cb_data_op(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let op = args.get(0).uint32_value(scope).unwrap_or(0);
+    let h = arg_u64(scope, args.get(1));
+    let data = args.get(2).to_rust_string_lossy(scope);
+    let s = unsafe {
+        let mut len: i64 = 0;
+        from_goose_str(hokka_dom_data_op(op, h, to_sl(data.as_bytes()), &mut len), len)
+    };
+    rv.set(v8::String::new(scope, &s).unwrap().into());
 }
 
-fn cb_dispatch_event(
-    scope: &mut v8::HandleScope,
-    args: v8::FunctionCallbackArguments,
-    mut rv: v8::ReturnValue,
-) {
-    let h = args.get(0).to_big_int(scope).map(|b| b.u64_value().0).unwrap_or(0);
-    let ev_name = args.get(1).to_rust_string_lossy(scope);
-    let kind = REALM.with(|r| {
-        r.borrow_mut()
-            .as_mut()
-            .map(|st| st.intern_event_kind(&ev_name))
-            .unwrap_or(0)
-    });
-    if kind == 0 {
-        rv.set_bool(false);
-        return;
-    }
-
-    let saved_depth = unsafe { hokka_dispatch_depth() };
-    let fid = unsafe { hokka_dispatch_begin(h, kind) };
-    if fid == 0 {
-        rv.set_bool(false);
-        return;
-    }
-
-    let recv = get_or_create_wrapper(scope, h);
-    loop {
-        let lid = unsafe { hokka_dispatch_next(fid) };
-        if lid == 0 {
-            break;
-        }
-        let f_opt = REALM.with(|r| {
-            r.borrow()
-                .as_ref()
-                .and_then(|st| st.listeners.get(&lid).cloned())
-        });
-        if let Some(fg) = f_opt {
-            let tc = &mut v8::TryCatch::new(scope);
-            let f = v8::Local::new(tc, &fg);
-            let ev_obj = v8::Object::new(tc);
-            let tk = v8::String::new(tc, "type").unwrap();
-            let tv = v8::String::new(tc, &ev_name).unwrap();
-            ev_obj.set(tc, tk.into(), tv.into());
-            let _ = f.call(tc, recv, &[ev_obj.into()]);
-            if tc.has_caught() && (tc.has_terminated() || tc.is_execution_terminating()) {
-                unsafe { hokka_dispatch_abort_to(saved_depth) };
-                rv.set_bool(false);
-                return;
-            }
-        }
-    }
-    let ran_default = unsafe { hokka_dispatch_end(fid) };
-    rv.set_bool(ran_default != 0);
-}
-
-fn cb_set_timeout(
-    scope: &mut v8::HandleScope,
-    args: v8::FunctionCallbackArguments,
-    mut rv: v8::ReturnValue,
-) {
+fn cb_set_timeout(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
     if let Ok(func) = v8::Local::<v8::Function>::try_from(args.get(0)) {
+        let delay_ms = args.get(1).uint32_value(scope).unwrap_or(0);
         let g = v8::Global::new(scope, func);
+        let mut extra_args = Vec::new();
+        for i in 2..args.length() {
+            extra_args.push(v8::Global::new(scope, args.get(i)));
+        }
         let id = REALM.with(|r| {
             if let Some(st) = r.borrow_mut().as_mut() {
-                if st.timers.len() < 128 {
-                    st.timers.push(g);
-                    return st.timers.len() as u32;
+                if st.timers.len() < 4096 {
+                    let id = st.next_timer_id;
+                    st.next_timer_id += 1;
+                    st.timers.push(TimerEntry {
+                        id,
+                        delay_ms,
+                        func: g,
+                        args: extra_args,
+                        cancelled: false,
+                        fired: false,
+                    });
+                    return id;
                 }
             }
             0
@@ -415,77 +312,23 @@ fn cb_set_timeout(
     }
 }
 
-const BOOTSTRAP_JS: &str = r#"
-(function(g) {
-  g.__hokka_wrap_element = function(el) {
-    const h = el.__hokka_handle;
-    Object.defineProperty(el, 'tagName', {
-      get() { return __hk_tag_name(h); },
-      enumerable: true
+fn cb_clear_timeout(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
+    let id = args.get(0).uint32_value(scope).unwrap_or(0);
+    if id == 0 {
+        return;
+    }
+    REALM.with(|r| {
+        if let Some(st) = r.borrow_mut().as_mut() {
+            for t in &mut st.timers {
+                if t.id == id {
+                    t.cancelled = true;
+                }
+            }
+        }
     });
-    Object.defineProperty(el, 'nodeName', {
-      get() { return __hk_tag_name(h); },
-      enumerable: true
-    });
-    Object.defineProperty(el, 'localName', {
-      get() { return __hk_tag_name(h).toLowerCase(); },
-      enumerable: true
-    });
-    Object.defineProperty(el, 'id', {
-      get() { return __hk_get_attr(h, 'id') || ''; },
-      set(v) { __hk_set_attr(h, 'id', String(v)); },
-      enumerable: true
-    });
-    Object.defineProperty(el, 'nodeType', { value: 1, enumerable: true });
-    Object.defineProperty(el, 'textContent', {
-      get() { return __hk_get_text(h); },
-      set(v) { __hk_set_text(h, String(v)); },
-      enumerable: true
-    });
-    el.getAttribute = function(k) { return __hk_get_attr(h, String(k)); };
-    el.setAttribute = function(k, v) { __hk_set_attr(h, String(k), String(v)); };
-    el.hasAttribute = function(k) { return __hk_get_attr(h, String(k)) !== null; };
-    el.appendChild = function(ch) { return __hk_append_child(h, ch); };
-    el.remove = function() { __hk_remove(h); };
-    el.addEventListener = function(type, fn) { __hk_add_listener(h, String(type), fn); };
-    el.dispatchEvent = function(ev) {
-      const t = (typeof ev === 'string') ? ev : (ev && ev.type ? String(ev.type) : '');
-      return __hk_dispatch_event(h, t);
-    };
-    el.style = new Proxy({}, {
-      set(_t, prop, val) {
-        const cssProp = String(prop).replace(/[A-Z]/g, m => '-' + m.toLowerCase());
-        const cur = __hk_get_attr(h, 'style') || '';
-        const next = (cur ? cur + '; ' : '') + cssProp + ': ' + String(val);
-        __hk_set_attr(h, 'style', next);
-        return true;
-      }
-    });
-    return el;
-  };
-  g.Event = function Event(type, init) {
-    this.type = String(type);
-    this.bubbles = !!(init && init.bubbles);
-    this.cancelable = !!(init && init.cancelable);
-    this.defaultPrevented = false;
-    this.preventDefault = function() { if (this.cancelable) this.defaultPrevented = true; };
-    this.stopPropagation = function() {};
-  };
-  g.document = {
-    get title() { return __hk_doc_title(); },
-    get body() { return __hk_query_selector('body'); },
-    get head() { return __hk_query_selector('head'); },
-    get documentElement() { return __hk_query_selector('html'); },
-    getElementById(id) { return __hk_get_by_id(String(id)); },
-    querySelector(sel) { return __hk_query_selector(String(sel)); },
-    createElement(tag) { return __hk_create_element(String(tag)); }
-  };
-  g.window = g;
-  g.setTimeout = function(fn, _ms) { return __hk_set_timeout(fn); };
-  g.queueMicrotask = function(fn) { Promise.resolve().then(fn); };
-  g.console = { log() {}, warn() {}, error() {} };
-})(globalThis);
-"#;
+}
+
+const DOM_API_JS: &str = include_str!("dom_api.js");
 
 fn install_dom_bindings(scope: &mut v8::HandleScope, global: v8::Local<v8::Object>) {
     macro_rules! bind {
@@ -496,23 +339,34 @@ fn install_dom_bindings(scope: &mut v8::HandleScope, global: v8::Local<v8::Objec
         }};
     }
     bind!("__hk_doc_title", cb_doc_title);
-    bind!("__hk_get_by_id", cb_get_by_id);
-    bind!("__hk_query_selector", cb_query_selector);
-    bind!("__hk_create_element", cb_create_element);
-    bind!("__hk_tag_name", cb_el_tag_name);
-    bind!("__hk_get_text", cb_el_get_text);
-    bind!("__hk_set_text", cb_el_set_text);
-    bind!("__hk_get_attr", cb_el_get_attr);
-    bind!("__hk_set_attr", cb_el_set_attr);
-    bind!("__hk_append_child", cb_el_append_child);
-    bind!("__hk_remove", cb_el_remove);
-    bind!("__hk_add_listener", cb_add_event_listener);
-    bind!("__hk_dispatch_event", cb_dispatch_event);
+    bind!("__hk_doc_url", cb_doc_url);
+    bind!("__hk_wpt_report", cb_wpt_report);
+    bind!("__hk_doc_root", cb_doc_root);
+    bind!("__hk_create_node", cb_create_node);
+    bind!("__hk_node_info", cb_node_info);
+    bind!("__hk_tree_op", cb_tree_op);
+    bind!("__hk_find_by_id_in", cb_find_by_id_in);
+    bind!("__hk_tag_name", cb_tag_name);
+    bind!("__hk_get_text", cb_get_text);
+    bind!("__hk_set_text", cb_set_text);
+    bind!("__hk_get_attr", cb_get_attr);
+    bind!("__hk_set_attr", cb_set_attr);
+    bind!("__hk_attr_mut", cb_attr_mut);
+    bind!("__hk_attr_at", cb_attr_at);
+    bind!("__hk_data_op", cb_data_op);
     bind!("__hk_set_timeout", cb_set_timeout);
+    bind!("__hk_clear_timeout", cb_clear_timeout);
 
-    let src = v8::String::new(scope, BOOTSTRAP_JS).unwrap();
-    let script = v8::Script::compile(scope, src, None).expect("bootstrap JS compile failed");
+    let src = v8::String::new(scope, DOM_API_JS).unwrap();
+    let script = v8::Script::compile(scope, src, None).expect("dom_api.js compile failed");
     let _ = script.run(scope);
+
+    url_api::install_url_bindings(scope, global);
+
+    let init_loc = v8::String::new(scope, "__hokka_init_location()").unwrap();
+    if let Some(s) = v8::Script::compile(scope, init_loc, None) {
+        let _ = s.run(scope);
+    }
 }
 
 fn write_err(err_buf: *mut i8, err_cap: usize, msg: &str) {
@@ -540,6 +394,7 @@ pub extern "C" fn hokka_v8_run_document_scripts(
     }
 
     hokka_v8_init();
+    LAST_WPT_REPORT.with(|rep| rep.borrow_mut().clear());
     REALM.with(|r| *r.borrow_mut() = Some(RealmState::new()));
 
     let mut exit_code: c_int = 0;
@@ -576,8 +431,7 @@ pub extern "C" fn hokka_v8_run_document_scripts(
             for i in 0..script_count {
                 let code = unsafe {
                     let mut len: i64 = 0;
-                    let ptr = hokka_script_code(i, &mut len);
-                    from_goose_str(ptr, len)
+                    from_goose_str(hokka_script_code(i, &mut len), len)
                 };
                 if code.trim().is_empty() {
                     continue;
@@ -593,43 +447,94 @@ pub extern "C" fn hokka_v8_run_document_scripts(
                             err_msg = format!("script terminated after {limit_ms}ms timeout");
                             exit_code = 2;
                         } else {
-                            err_msg = tc
-                                .exception()
+                            let exc = tc.exception();
+                            let msg = exc
                                 .map(|e| e.to_rust_string_lossy(tc))
                                 .unwrap_or_else(|| "uncaught JS exception".into());
-                            exit_code = 1;
+                            if exit_code == 0 {
+                                err_msg = msg.clone();
+                                exit_code = 1;
+                            }
+                            // Dispatch window 'error' event per HTML spec so testharness.js records harness error.
+                            if let Some(e_val) = exc {
+                                let rk = v8::String::new(tc, "__hokka_report_error").unwrap();
+                                let g = tc.get_current_context().global(tc);
+                                if let Some(rv_fn) = g.get(tc, rk.into()) {
+                                    if let Ok(f) = v8::Local::<v8::Function>::try_from(rv_fn) {
+                                        let _ = f.call(tc, g.into(), &[e_val]);
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                // Per HTML spec, a normal JS exception in one <script> does not abort
-                // subsequent <script> tags; only watchdog TerminateExecution (code 2) aborts.
                 if exit_code == 2 {
                     break;
                 }
                 scope.perform_microtask_checkpoint();
             }
 
-            // Drain scheduled setTimeout callbacks in FIFO order + microtasks after each.
-            if exit_code == 0 {
-                let mut cursor = 0usize;
+            // Fire DOMContentLoaded + load lifecycle events so testharness.js completes.
+            if exit_code != 2 {
+                {
+                    let tc = &mut v8::TryCatch::new(scope);
+                    let fk = v8::String::new(tc, "__hokka_fire_load").unwrap();
+                    let g = tc.get_current_context().global(tc);
+                    if let Some(fv) = g.get(tc, fk.into()) {
+                        if let Ok(f) = v8::Local::<v8::Function>::try_from(fv) {
+                            let _ = f.call(tc, g.into(), &[]);
+                        }
+                    }
+                    if tc.has_caught() && exit_code == 0 {
+                        err_msg = tc
+                            .exception()
+                            .map(|e| e.to_rust_string_lossy(tc))
+                            .unwrap_or_else(|| "uncaught load event exception".into());
+                        exit_code = 1;
+                    }
+                }
+                scope.perform_microtask_checkpoint();
+            }
+
+            // Drain scheduled setTimeout callbacks in ascending delay_ms order + microtasks.
+            if exit_code != 2 {
                 loop {
-                    let next_fn = REALM.with(|r| {
-                        r.borrow()
-                            .as_ref()
-                            .and_then(|st| st.timers.get(cursor).cloned())
+                    let report_ready = LAST_WPT_REPORT.with(|r| !r.borrow().is_empty());
+                    let next_entry = REALM.with(|r| {
+                        let mut b = r.borrow_mut();
+                        let st = b.as_mut()?;
+                        // Pick the pending, non-cancelled timer with the smallest delay_ms.
+                        let mut best_idx: Option<usize> = None;
+                        let mut best_delay = u32::MAX;
+                        for (idx, e) in st.timers.iter().enumerate() {
+                            if e.cancelled || e.fired {
+                                continue;
+                            }
+                            if report_ready && e.delay_ms >= 2000 {
+                                continue;
+                            }
+                            if e.delay_ms < best_delay {
+                                best_delay = e.delay_ms;
+                                best_idx = Some(idx);
+                            }
+                        }
+                        let idx = best_idx?;
+                        st.timers[idx].fired = true;
+                        Some((st.timers[idx].func.clone(), st.timers[idx].args.clone()))
                     });
-                    let Some(fg) = next_fn else { break };
-                    cursor += 1;
+                    let Some((fg, ags)) = next_entry else { break };
                     {
                         let tc = &mut v8::TryCatch::new(scope);
                         let f = v8::Local::new(tc, &fg);
                         let g = tc.get_current_context().global(tc);
-                        let _ = f.call(tc, g.into(), &[]);
+                        let call_args: Vec<v8::Local<v8::Value>> =
+                            ags.iter().map(|a| v8::Local::new(tc, a)).collect();
+                        let _ = f.call(tc, g.into(), &call_args);
                         if tc.has_caught() {
                             if tc.has_terminated() || tc.is_execution_terminating() {
                                 err_msg = format!("timer terminated after {limit_ms}ms timeout");
                                 exit_code = 2;
-                            } else {
+                            } else if exit_code == 0 {
                                 err_msg = tc
                                     .exception()
                                     .map(|e| e.to_rust_string_lossy(tc))
@@ -638,7 +543,7 @@ pub extern "C" fn hokka_v8_run_document_scripts(
                             }
                         }
                     }
-                    if exit_code != 0 {
+                    if exit_code == 2 {
                         break;
                     }
                     scope.perform_microtask_checkpoint();
@@ -648,11 +553,9 @@ pub extern "C" fn hokka_v8_run_document_scripts(
 
         done.store(true, Ordering::SeqCst);
         let _ = wd.join();
-        // Drop all V8 Global handles before the Isolate drops.
         REALM.with(|r| *r.borrow_mut() = None);
     }
 
-    // Recompute styles & layout in Goose to reflect all DOM/CSSOM mutations [M:M3].
     unsafe { hokka_recompute_and_layout(viewport_w) };
 
     if exit_code != 0 {

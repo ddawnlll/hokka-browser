@@ -34,6 +34,10 @@ const NONE_U32: u32 = 4294967295;
 const NODE_DOCUMENT: u8 = 0;
 const NODE_ELEMENT:  u8 = 1;
 const NODE_TEXT:     u8 = 2;
+const NODE_COMMENT:  u8 = 3;
+const NODE_DOCTYPE:  u8 = 4;
+const NODE_FRAGMENT: u8 = 5;
+const NODE_PI:       u8 = 6;
 
 // Known HTML tag IDs (interned small u16 constants for fast dispatch).
 const TAG_UNKNOWN:    u16 = 0;

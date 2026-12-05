@@ -10,3 +10,4 @@ crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 v8 = "=136.0.0"
+ada-url = "4.0"

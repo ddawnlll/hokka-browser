@@ -1,0 +1,75 @@
+{
+  "wpt_commit": "7901dcf",
+  "description": "Pinned upstream web-platform-tests manifest executed identically across Hokka, Chromium, and Firefox using unmodified upstream /resources/testharness.js.",
+  "url": {
+    "source": "url/resources/urltestdata.json",
+    "include_failures": true
+  },
+  "suites": {
+    "dom_nodes": {
+      "label": "WPT dom/nodes/",
+      "files": [
+        "dom/nodes/Document-getElementById.html",
+        "dom/nodes/Element-tagName.html",
+        "dom/nodes/Node-textContent.html",
+        "dom/nodes/Node-appendChild.html",
+        "dom/nodes/Element-setAttribute.html",
+        "dom/nodes/Element-hasAttribute.html",
+        "dom/nodes/Element-removeAttribute.html",
+        "dom/nodes/Node-insertBefore.html",
+        "dom/nodes/Node-removeChild.html",
+        "dom/nodes/Node-replaceChild.html",
+        "dom/nodes/Node-contains.html",
+        "dom/nodes/Node-childNodes.html",
+        "dom/nodes/Node-nodeName.html",
+        "dom/nodes/Node-parentNode.html",
+        "dom/nodes/Comment-constructor.html",
+        "dom/nodes/DocumentFragment-constructor.html",
+        "dom/nodes/CharacterData-appendData.html",
+        "dom/nodes/CharacterData-deleteData.html",
+        "dom/nodes/CharacterData-insertData.html",
+        "dom/nodes/CharacterData-replaceData.html",
+        "dom/nodes/CharacterData-substringData.html",
+        "dom/nodes/CharacterData-remove.html",
+        "dom/nodes/DocumentFragment-getElementById.html",
+        "dom/nodes/ParentNode-replaceChildren.html"
+      ]
+    },
+    "dom_events": {
+      "label": "WPT dom/events/",
+      "files": [
+        "dom/events/EventTarget-dispatchEvent.html",
+        "dom/events/EventTarget-dispatchEvent-returnvalue.html",
+        "dom/events/Event-defaultPrevented.html",
+        "dom/events/Event-defaultPrevented-after-dispatch.html",
+        "dom/events/Event-stopPropagation-cancel-bubbling.html",
+        "dom/events/Event-stopImmediatePropagation.html",
+        "dom/events/Event-initEvent.html",
+        "dom/events/CustomEvent.html",
+        "dom/events/Event-cancelBubble.html",
+        "dom/events/Event-constants.html",
+        "dom/events/Event-dispatch-bubble-canceled.html",
+        "dom/events/Event-dispatch-bubbles-false.html",
+        "dom/events/Event-dispatch-bubbles-true.html",
+        "dom/events/Event-dispatch-handlers-changed.html",
+        "dom/events/Event-dispatch-order.html"
+      ]
+    },
+    "encoding": {
+      "label": "WPT encoding/",
+      "files": [
+        "encoding/api-basics.any.html",
+        "encoding/api-surrogates-utf8.any.html",
+        "encoding/encodeInto.any.html"
+      ]
+    },
+    "wasm_jsapi": {
+      "label": "WPT wasm/jsapi/",
+      "files": [
+        "wasm/jsapi/constructor/compile.any.html",
+        "wasm/jsapi/constructor/validate.any.html",
+        "wasm/jsapi/constructor/toStringTag.any.html"
+      ]
+    }
+  }
+}

@@ -584,17 +584,14 @@ fn css_compute_styles() {
     for i in eng.nodes.len {
         let node .= eng.nodes[i];
         if (node.flags & NODE_FLAG_DEAD) != 0 { continue; }
-        let parent_st = if node.parent != NONE_U32 {
-            eng.styles[eng.nodes[node.parent].style_idx]
-        } else {
-            eng.styles[0]
-        };
+        var p_sidx: u32 = 0;
+        if node.parent != NONE_U32 && node.parent < eng.nodes.len {
+            let cand = eng.nodes[node.parent].style_idx;
+            if cand < eng.styles.len { p_sidx = cand; }
+        }
+        let parent_st = eng.styles[p_sidx];
         if node.kind != NODE_ELEMENT {
-            eng.nodes[i].style_idx = if node.parent != NONE_U32 {
-                eng.nodes[node.parent].style_idx
-            } else {
-                0
-            };
+            eng.nodes[i].style_idx = p_sidx;
             continue;
         }
 

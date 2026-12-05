@@ -84,7 +84,7 @@ def test_events_promises_timers_and_wasm():
       const order = [];
       const btn = document.getElementById('btn');
       btn.addEventListener('click', (ev) => { order.push('ev:' + ev.type); });
-      btn.dispatchEvent({ type: 'click' });
+      btn.dispatchEvent(new Event('click'));
 
       setTimeout(() => {
         order.push('timer');

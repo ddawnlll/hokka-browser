@@ -103,6 +103,9 @@ fn alloc_node(kind: u8, tag: u16) -> u32 {
 // Links `child` as the last child of `parent` (both dense indices).
 fn append_child(parent: u32, child: u32) {
     guard (parent as i64) < eng.nodes.len && (child as i64) < eng.nodes.len else { return; }
+    if eng.nodes[child as i64].parent != NONE_U32 {
+        let _ = unlink_node(child);
+    }
     let last = eng.nodes[parent as i64].last_child;
     eng.nodes[child as i64].parent = parent;
     eng.nodes[child as i64].prev_sibling = last;
@@ -116,6 +119,47 @@ fn append_child(parent: u32, child: u32) {
     eng.nodes[parent as i64].last_child = child;
     eng.scene_dirty = true;
     eng.semantic_dirty = true;
+}
+
+// Inserts `child` into `parent` immediately before `ref_child` (or at end if NONE_U32).
+fn insert_before_node(parent: u32, child: u32, ref_child: u32) -> bool {
+    guard parent < eng.nodes.len && child < eng.nodes.len else { return false; }
+    if ref_child == NONE_U32 {
+        append_child(parent, child);
+        return true;
+    }
+    guard ref_child < eng.nodes.len && eng.nodes[ref_child].parent == parent else { return false; }
+    if child == ref_child { return true; }
+    if eng.nodes[child].parent != NONE_U32 {
+        let _ = unlink_node(child);
+    }
+    let prev = eng.nodes[ref_child].prev_sibling;
+    eng.nodes[child].parent = parent;
+    eng.nodes[child].prev_sibling = prev;
+    eng.nodes[child].next_sibling = ref_child;
+    eng.nodes[child].flags = eng.nodes[child].flags & (255 - NODE_FLAG_DETACHED);
+    eng.nodes[ref_child].prev_sibling = child;
+    if prev != NONE_U32 {
+        eng.nodes[prev].next_sibling = child;
+    } else {
+        eng.nodes[parent].first_child = child;
+    }
+    eng.scene_dirty = true;
+    eng.semantic_dirty = true;
+    true
+}
+
+// Returns true if `anc` is an inclusive ancestor of `desc` in the Indexed DOM.
+fn contains_node(anc: u32, desc: u32) -> bool {
+    guard anc < eng.nodes.len && desc < eng.nodes.len else { return false; }
+    var cur = desc;
+    var hops: u32 = 0;
+    while cur != NONE_U32 && cur < eng.nodes.len && hops < 8192 {
+        if cur == anc { return true; }
+        cur = eng.nodes[cur].parent;
+        hops += 1;
+    }
+    false
 }
 
 // Detaches a node from its parent while keeping its generational handle alive [M:0.5.2§5].
@@ -254,6 +298,15 @@ fn dom_reset() {
     let _ = trim_memory();
 }
 
+// Returns true if slice `a` equals slice `b` byte-for-byte (case-sensitive).
+fn bytes_eq(a: const u8[:], b: const u8[:]) -> bool {
+    if a.len != b.len { return false; }
+    for i in a.len {
+        if a[i] != b[i] { return false; }
+    }
+    true
+}
+
 // Returns true if slice `a` equals ASCII literal `b` case-insensitively.
 fn ascii_ieq(a: const u8[:], b: const u8[:]) -> bool {
     if a.len != b.len { return false; }
@@ -264,6 +317,56 @@ fn ascii_ieq(a: const u8[:], b: const u8[:]) -> bool {
         if cb >= 65 && cb <= 90 { cb += 32; }
         if ca != cb { return false; }
     }
+    true
+}
+
+// Returns true if `dense` has an attribute named `name` (even if value is empty).
+fn has_attr(dense: u32, name: const u8[:]) -> bool {
+    guard dense < eng.nodes.len else { return false; }
+    let start = eng.nodes[dense].attr_start as i64;
+    let count = eng.nodes[dense].attr_count as i64;
+    for i in start..(start + count) {
+        if i >= eng.attrs.len { break; }
+        let a .= eng.attrs[i];
+        let a_name = eng.text_buf[(a.name_off as i64)..((a.name_off + a.name_len) as i64)];
+        if bytes_eq(a_name, name) {
+            return true;
+        }
+    }
+    false
+}
+
+// Removes attribute `name` from `dense` while keeping remaining attrs contiguous.
+fn remove_attr(dense: u32, name: const u8[:]) -> bool {
+    guard dense < eng.nodes.len else { return false; }
+    let start = eng.nodes[dense].attr_start as i64;
+    let count = eng.nodes[dense].attr_count as i64;
+    var found = false;
+    for i in start..(start + count) {
+        if i >= eng.attrs.len { break; }
+        let a .= eng.attrs[i];
+        let a_name = eng.text_buf[(a.name_off as i64)..((a.name_off + a.name_len) as i64)];
+        if bytes_eq(a_name, name) {
+            found = true;
+            break;
+        }
+    }
+    if !found { return false; }
+    let new_start = eng.attrs.len as u32;
+    var new_count: u32 = 0;
+    for i in start..(start + count) {
+        if i >= eng.attrs.len { break; }
+        let a = eng.attrs[i];
+        let a_name = eng.text_buf[(a.name_off as i64)..((a.name_off + a.name_len) as i64)];
+        if !bytes_eq(a_name, name) {
+            eng.attrs.push(a);
+            new_count += 1;
+        }
+    }
+    eng.nodes[dense].attr_start = new_start;
+    eng.nodes[dense].attr_count = new_count;
+    eng.scene_dirty = true;
+    eng.semantic_dirty = true;
     true
 }
 
@@ -283,6 +386,22 @@ fn find_attr(dense: u32, name: const u8[:]) -> Attr {
     Attr { .. }
 }
 
+// Looks up an attribute by exact byte match on element `dense`.
+fn find_attr_exact(dense: u32, name: const u8[:]) -> Attr {
+    guard dense < eng.nodes.len else { return Attr { .. }; }
+    let start = eng.nodes[dense].attr_start as i64;
+    let count = eng.nodes[dense].attr_count as i64;
+    for i in start..(start + count) {
+        if i >= eng.attrs.len { break; }
+        let a .= eng.attrs[i];
+        let a_name = eng.text_buf[(a.name_off as i64)..((a.name_off + a.name_len) as i64)];
+        if bytes_eq(a_name, name) {
+            return a;
+        }
+    }
+    Attr { .. }
+}
+
 // Updates an existing attribute on `dense`, or appends a new attribute if absent [M:M3].
 fn set_attr(dense: u32, name: const u8[:], val: const u8[:]) -> bool {
     guard dense < eng.nodes.len else { return false; }
@@ -294,7 +413,7 @@ fn set_attr(dense: u32, name: const u8[:], val: const u8[:]) -> bool {
         if i >= eng.attrs.len { break; }
         let a .= eng.attrs[i];
         let a_name = eng.text_buf[(a.name_off as i64)..((a.name_off + a.name_len) as i64)];
-        if ascii_ieq(a_name, name) {
+        if bytes_eq(a_name, name) {
             eng.attrs[i].val_off = val_off;
             eng.attrs[i].val_len = val_len;
             eng.scene_dirty = true;
@@ -324,21 +443,47 @@ fn set_attr(dense: u32, name: const u8[:], val: const u8[:]) -> bool {
     true
 }
 
-// Finds the first live element whose `id` attribute matches `want_id`; returns its handle or 0.
-fn find_element_by_id(want_id: const u8[:]) -> u64 {
-    if want_id.len == 0 { return 0; }
-    for i in eng.nodes.len {
-        if eng.nodes[i].kind != NODE_ELEMENT { continue; }
-        if (eng.nodes[i].flags & (NODE_FLAG_DEAD | NODE_FLAG_DETACHED)) != 0 { continue; }
-        let a = find_attr(i as u32, "id");
+// Tree-order, case-sensitive getElementById walk rooted at `root` [M:M3].
+recursive fn find_element_by_id_in(root: u32, want_id: const u8[:]) -> u64 {
+    guard root != NONE_U32 && root < eng.nodes.len else { return 0; }
+    if (eng.nodes[root].flags & NODE_FLAG_DEAD) != 0 { return 0; }
+    if eng.nodes[root].kind == NODE_ELEMENT {
+        let a = find_attr(root, "id");
         if a.val_len > 0 {
             let v = eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)];
-            if ascii_ieq(v, want_id) {
-                return node_handle(i as u32);
+            if bytes_eq(v, want_id) {
+                return node_handle(root);
             }
         }
     }
+    var ch = eng.nodes[root].first_child;
+    while ch != NONE_U32 {
+        let hit = find_element_by_id_in(ch, want_id);
+        if hit != 0 { return hit; }
+        ch = eng.nodes[ch].next_sibling;
+    }
     0
+}
+
+// Finds the first live element in eng.doc_root whose `id` attribute matches `want_id`.
+fn find_element_by_id(want_id: const u8[:]) -> u64 {
+    if want_id.len == 0 || eng.doc_root == NONE_U32 { return 0; }
+    find_element_by_id_in(eng.doc_root, want_id)
+}
+
+// Updates raw text_buf slice on a node (CharacterData, DocumentType, PI, or custom tag).
+fn set_node_data(dense: u32, data: const u8[:]) -> bool {
+    guard dense < eng.nodes.len else { return false; }
+    if data.len == 0 {
+        eng.nodes[dense].text_off = 0;
+        eng.nodes[dense].text_len = 0;
+    } else {
+        eng.nodes[dense].text_off = append_text_bytes(data);
+        eng.nodes[dense].text_len = data.len as u32;
+    }
+    eng.scene_dirty = true;
+    eng.semantic_dirty = true;
+    true
 }
 
 // Finds the first live element with tag `want_tag` (e.g. TAG_BODY); returns its handle or 0.

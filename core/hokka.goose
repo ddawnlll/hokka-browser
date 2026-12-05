@@ -120,12 +120,22 @@ export fn hokka_script_src(idx: u32) -> const u8[:] {
     eng.text_buf[(a.name_off as i64)..((a.name_off + a.name_len) as i64)]
 }
 
-// Returns inline source code of script `idx` (empty for external scripts).
+// Returns inline or populated external source code of script `idx`.
 export fn hokka_script_code(idx: u32) -> const u8[:] {
     guard idx < eng.scripts.len else { return ""; }
     let a .= eng.scripts[idx];
     if a.val_len == 0 { return ""; }
     eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)]
+}
+
+// Populates fetched external <script src> source code for script `idx` [M:M3].
+export fn hokka_script_set_code(idx: u32, code: const u8[:]) -> u32 {
+    guard idx < eng.scripts.len else { return 0; }
+    let off = eng.text_buf.len as u32;
+    eng.text_buf.append(code);
+    eng.scripts[idx].val_off = off;
+    eng.scripts[idx].val_len = code.len as u32;
+    1
 }
 
 // --- Scene IR read API (consumed by macOS WebGPU renderer and headless CLI) ---
@@ -277,11 +287,11 @@ export fn hokka_dom_set_text(h: u64, txt: const u8[:]) -> u32 {
     if set_node_text(d, txt) { 1 } else { 0 }
 }
 
-// Gets attribute `name` on handle `h` [M:M3].
+// Gets attribute `name` on handle `h` (exact match) [M:M3].
 export fn hokka_dom_get_attr(h: u64, name: const u8[:]) -> const u8[:] {
     let d = resolve_handle(h);
     guard d != NONE_U32 else { return ""; }
-    let a = find_attr(d, name);
+    let a = find_attr_exact(d, name);
     if a.val_len == 0 { return ""; }
     eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)]
 }
@@ -297,7 +307,120 @@ export fn hokka_dom_set_attr(h: u64, name: const u8[:], val: const u8[:]) -> u32
 export fn hokka_dom_tag_name(h: u64) -> const u8[:] {
     let d = resolve_handle(h);
     guard d != NONE_U32 else { return ""; }
+    if eng.nodes[d].kind == NODE_ELEMENT && eng.nodes[d].text_len > 0 {
+        let s = eng.nodes[d].text_off as i64;
+        let e = (eng.nodes[d].text_off + eng.nodes[d].text_len) as i64;
+        if e <= eng.text_buf.len { return eng.text_buf[s..e]; }
+    }
     tag_name(eng.nodes[d].tag)
+}
+
+// Returns the generational handle of the parsed document root node, or 0 [M:I6].
+export fn hokka_dom_doc_root() -> u64 {
+    if eng.doc_root == NONE_U32 { return 0; }
+    node_handle(eng.doc_root)
+}
+
+// Creates any DOM node kind (Document/Element/Text/Comment/Doctype/Fragment/PI) [M:I6].
+export fn hokka_dom_create_node(kind: u32, name: const u8[:], data: const u8[:]) -> u64 {
+    let k = kind as u8;
+    var tag: u16 = TAG_UNKNOWN;
+    if k == NODE_ELEMENT {
+        tag = lookup_tag(name);
+    }
+    let dense = alloc_node(k, tag);
+    if k == NODE_ELEMENT {
+        if name.len > 0 { let _ = set_node_data(dense, name); }
+    } else if k == NODE_PI || k == NODE_TEXT || k == NODE_COMMENT {
+        if data.len > 0 { let _ = set_node_data(dense, data); }
+    } else if data.len > 0 {
+        let _ = set_node_data(dense, data);
+    } else if name.len > 0 {
+        let _ = set_node_data(dense, name);
+    }
+    node_handle(dense)
+}
+
+// Multiplexed DOM node metadata query (op: 0=kind, 1=parent, 2=first, 3=last, 4=prev, 5=next, 6=attr_count).
+export fn hokka_dom_node_info(h: u64, op: u32) -> u64 {
+    let d = resolve_handle(h);
+    guard d != NONE_U32 else { return 0; }
+    let n .= eng.nodes[d];
+    if op == 0 { return n.kind as u64; }
+    if op == 1 { return if n.parent == NONE_U32 { 0 } else { node_handle(n.parent) }; }
+    if op == 2 { return if n.first_child == NONE_U32 { 0 } else { node_handle(n.first_child) }; }
+    if op == 3 { return if n.last_child == NONE_U32 { 0 } else { node_handle(n.last_child) }; }
+    if op == 4 { return if n.prev_sibling == NONE_U32 { 0 } else { node_handle(n.prev_sibling) }; }
+    if op == 5 { return if n.next_sibling == NONE_U32 { 0 } else { node_handle(n.next_sibling) }; }
+    if op == 6 { return n.attr_count as u64; }
+    0
+}
+
+// Multiplexed DOM tree mutation (op: 0=insert_before, 1=remove_child, 2=contains).
+export fn hokka_dom_tree_op(op: u32, parent_h: u64, child_h: u64, ref_h: u64) -> u32 {
+    let p = resolve_handle(parent_h);
+    let c = resolve_handle(child_h);
+    guard p != NONE_U32 && c != NONE_U32 else { return 0; }
+    if op == 0 {
+        let r = if ref_h == 0 { NONE_U32 } else { resolve_handle(ref_h) };
+        if ref_h != 0 && r == NONE_U32 { return 0; }
+        return if insert_before_node(p, c, r) { 1 } else { 0 };
+    }
+    if op == 1 {
+        if eng.nodes[c].parent != p { return 0; }
+        return if unlink_node(c) { 1 } else { 0 };
+    }
+    if op == 2 {
+        return if contains_node(p, c) { 1 } else { 0 };
+    }
+    0
+}
+
+// Tree-order case-sensitive getElementById rooted at `root_h` (Document or DocumentFragment).
+export fn hokka_dom_find_by_id_in(root_h: u64, id: const u8[:]) -> u64 {
+    if id.len == 0 { return 0; }
+    let r = resolve_handle(root_h);
+    guard r != NONE_U32 else { return 0; }
+    find_element_by_id_in(r, id)
+}
+
+// Multiplexed attribute presence/removal (op: 0=has_attr, 1=remove_attr).
+export fn hokka_dom_attr_mut(op: u32, h: u64, name: const u8[:]) -> u32 {
+    let d = resolve_handle(h);
+    guard d != NONE_U32 else { return 0; }
+    if op == 0 { return if has_attr(d, name) { 1 } else { 0 }; }
+    if op == 1 { return if remove_attr(d, name) { 1 } else { 0 }; }
+    0
+}
+
+// Multiplexed attribute enumeration (op: 0=name at idx, 1=val at idx).
+export fn hokka_dom_attr_at(op: u32, h: u64, idx: u32) -> const u8[:] {
+    let d = resolve_handle(h);
+    guard d != NONE_U32 else { return ""; }
+    guard idx < eng.nodes[d].attr_count else { return ""; }
+    let pos = (eng.nodes[d].attr_start + idx) as i64;
+    guard pos < eng.attrs.len else { return ""; }
+    let a .= eng.attrs[pos];
+    if op == 0 {
+        return eng.text_buf[(a.name_off as i64)..((a.name_off + a.name_len) as i64)];
+    }
+    if a.val_len == 0 { return ""; }
+    eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)]
+}
+
+// Gets or sets raw node data slice (CharacterData, Comment, Text, Doctype, PI) (op: 0=get, 1=set).
+export fn hokka_dom_data_op(op: u32, h: u64, data: const u8[:]) -> const u8[:] {
+    let d = resolve_handle(h);
+    guard d != NONE_U32 else { return ""; }
+    if op == 1 {
+        let _ = set_node_data(d, data);
+        return "";
+    }
+    if eng.nodes[d].text_len == 0 { return ""; }
+    let s = eng.nodes[d].text_off as i64;
+    let e = (eng.nodes[d].text_off + eng.nodes[d].text_len) as i64;
+    if e <= eng.text_buf.len { return eng.text_buf[s..e]; }
+    ""
 }
 
 // Recomputes CSS styles and re-runs layout for `viewport_w` after JS DOM mutations [M:M3].

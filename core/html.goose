@@ -211,12 +211,32 @@ fn find_rawtext_end(src: const u8[:], pos: i64, tag_name: const u8[:]) -> i64 {
     src.len
 }
 
+// Appends ASCII-lowercased bytes of `s` to eng.text_buf and returns starting offset.
+fn append_lower_bytes(s: const u8[:]) -> u32 {
+    let off = eng.text_buf.len as u32;
+    for k in s.len {
+        var c = s[k];
+        if c >= 65 && c <= 90 { c += 32; }
+        eng.text_buf.push(c);
+    }
+    off
+}
+
+// Returns true if `tag` belongs in <head> before implicit <body> creation.
+fn is_head_tag(tag: u16) -> bool {
+    tag == TAG_TITLE || tag == TAG_META || tag == TAG_LINK || tag == TAG_STYLE || tag == TAG_SCRIPT
+}
+
 // Parses UTF-8 HTML bytes `src` into a fresh Indexed DOM in `eng` [M:K1].
 // Returns the number of nodes created.
 fn html_parse(src: const u8[:]) -> u32 {
     dom_reset();
     let doc = alloc_node(NODE_DOCUMENT, TAG_UNKNOWN);
     eng.doc_root = doc;
+
+    var html_node: u32 = NONE_U32;
+    var head_node: u32 = NONE_U32;
+    var body_node: u32 = NONE_U32;
 
     var stack: u32[>..] = [];
     stack.push(doc);
@@ -237,10 +257,35 @@ fn html_parse(src: const u8[:]) -> u32 {
                     eng.doc_meta.title_off = off;
                     eng.doc_meta.title_len = nbytes;
                 }
+                // Only attach non-whitespace text directly under doc/html by opening <body>.
+                var target = parent;
+                if target == doc || target == html_node {
+                    var only_ws = true;
+                    for wi in raw.len {
+                        if !is_space(raw[wi]) { only_ws = false; break; }
+                    }
+                    if only_ws { continue; }
+                    if html_node == NONE_U32 {
+                        html_node = alloc_node(NODE_ELEMENT, TAG_HTML);
+                        append_child(doc, html_node);
+                        stack.push(html_node);
+                    }
+                    if head_node == NONE_U32 {
+                        head_node = alloc_node(NODE_ELEMENT, TAG_HEAD);
+                        append_child(html_node, head_node);
+                    }
+                    if body_node == NONE_U32 {
+                        body_node = alloc_node(NODE_ELEMENT, TAG_BODY);
+                        append_child(html_node, body_node);
+                        stack.resize(2);
+                        stack.push(body_node);
+                    }
+                    target = body_node;
+                }
                 let tn = alloc_node(NODE_TEXT, TAG_UNKNOWN);
                 eng.nodes[tn].text_off = off;
                 eng.nodes[tn].text_len = nbytes;
-                append_child(parent, tn);
+                append_child(target, tn);
             }
             continue;
         }
@@ -248,16 +293,28 @@ fn html_parse(src: const u8[:]) -> u32 {
         // 2. Comment <!-- ... -->
         if i + 3 < src.len && src[i + 1] == 33 && src[i + 2] == 45 && src[i + 3] == 45 {
             i += 4;
+            let cs = i;
             while i + 2 < src.len && !(src[i] == 45 && src[i + 1] == 45 && src[i + 2] == 62) {
                 i += 1;
             }
+            let ce = i;
+            let cn = alloc_node(NODE_COMMENT, TAG_UNKNOWN);
+            if ce > cs { let _ = set_node_data(cn, src[cs..ce]); }
+            append_child(stack[stack.len - 1], cn);
             if i + 2 < src.len { i += 3; } else { i = src.len; }
             continue;
         }
 
         // 3. DOCTYPE or processing instruction <! ... > / <? ... >
         if i + 1 < src.len && (src[i + 1] == 33 || src[i + 1] == 63) {
+            let is_dt = src[i + 1] == 33;
+            let ds = i + 2;
             while i < src.len && src[i] != 62 { i += 1; }
+            if is_dt && i >= ds + 7 && ascii_ieq(src[ds..(ds + 7)], "doctype") {
+                let dt = alloc_node(NODE_DOCTYPE, TAG_UNKNOWN);
+                let _ = set_node_data(dt, "html");
+                append_child(doc, dt);
+            }
             if i < src.len { i += 1; }
             continue;
         }
@@ -311,6 +368,58 @@ fn html_parse(src: const u8[:]) -> u32 {
         }
 
         let elem = alloc_node(NODE_ELEMENT, tag);
+        if tag == TAG_UNKNOWN && tag_slice.len > 0 {
+            let off = append_lower_bytes(tag_slice);
+            eng.nodes[elem].text_off = off;
+            eng.nodes[elem].text_len = tag_slice.len as u32;
+        }
+        // Track html/head/body and ensure implicit HTML5 document structure.
+        if tag == TAG_HTML {
+            html_node = elem;
+        } else if tag == TAG_HEAD {
+            if html_node == NONE_U32 {
+                html_node = alloc_node(NODE_ELEMENT, TAG_HTML);
+                append_child(doc, html_node);
+                stack.push(html_node);
+            }
+            head_node = elem;
+        } else if tag == TAG_BODY {
+            if html_node == NONE_U32 {
+                html_node = alloc_node(NODE_ELEMENT, TAG_HTML);
+                append_child(doc, html_node);
+                stack.push(html_node);
+            }
+            if head_node == NONE_U32 {
+                head_node = alloc_node(NODE_ELEMENT, TAG_HEAD);
+                append_child(html_node, head_node);
+            }
+            while stack.len > 2 { stack.pop(); }
+            body_node = elem;
+        } else if stack.len == 1 || (stack.len == 2 && stack[1] == html_node) || (head_node != NONE_U32 && stack[stack.len - 1] == head_node && !is_head_tag(tag)) {
+            if html_node == NONE_U32 {
+                html_node = alloc_node(NODE_ELEMENT, TAG_HTML);
+                append_child(doc, html_node);
+                stack.push(html_node);
+            }
+            if is_head_tag(tag) && body_node == NONE_U32 {
+                if head_node == NONE_U32 {
+                    head_node = alloc_node(NODE_ELEMENT, TAG_HEAD);
+                    append_child(html_node, head_node);
+                }
+                stack.push(head_node);
+            } else {
+                if head_node == NONE_U32 {
+                    head_node = alloc_node(NODE_ELEMENT, TAG_HEAD);
+                    append_child(html_node, head_node);
+                }
+                if body_node == NONE_U32 {
+                    body_node = alloc_node(NODE_ELEMENT, TAG_BODY);
+                    append_child(html_node, body_node);
+                }
+                while stack.len > 2 { stack.pop(); }
+                stack.push(body_node);
+            }
+        }
         let attr_start = eng.attrs.len as u32;
         var self_closing = false;
 
@@ -330,7 +439,7 @@ fn html_parse(src: const u8[:]) -> u32 {
                 i += 1;
             }
             if i == as_ { i += 1; continue; }
-            let aname_off = append_text_bytes(src[as_..i]);
+            let aname_off = append_lower_bytes(src[as_..i]);
             let aname_len = (i - as_) as u32;
 
             while i < src.len && is_space(src[i]) { i += 1; }
@@ -406,6 +515,20 @@ fn html_parse(src: const u8[:]) -> u32 {
         if !self_closing && !is_void_tag(tag) {
             stack.push(elem);
         }
+    }
+
+    // Ensure implicit <html>/<head>/<body> exist even on minimal HTML documents.
+    if html_node == NONE_U32 {
+        html_node = alloc_node(NODE_ELEMENT, TAG_HTML);
+        append_child(doc, html_node);
+    }
+    if head_node == NONE_U32 {
+        head_node = alloc_node(NODE_ELEMENT, TAG_HEAD);
+        append_child(html_node, head_node);
+    }
+    if body_node == NONE_U32 {
+        body_node = alloc_node(NODE_ELEMENT, TAG_BODY);
+        append_child(html_node, body_node);
     }
 
     eng.scene_dirty = true;

@@ -38,12 +38,26 @@ extern "C" {
 // Initializes the global V8 platform once (idempotent).
 void hokka_v8_init(void);
 
-// Executes all inline <script> tags captured in the currently loaded Goose
-// document inside a fresh isolated V8 realm, drains microtasks and timers,
-// and recomputes styles + layout for `viewport_w`.
+// Sets the current document URL (UTF-8) for window.location and document.URL.
+void hokka_v8_set_document_url(const char *url, size_t url_len);
+
+// Executes all inline and fetched external <script> tags captured in the currently
+// loaded Goose document inside a fresh isolated V8 realm, drains microtasks and
+// timers, fires DOMContentLoaded/load, and recomputes styles + layout for `viewport_w`.
 // Returns 0 on success, nonzero on JS error or watchdog timeout (details in err_buf).
 int hokka_v8_run_document_scripts(float viewport_w, uint32_t timeout_ms,
                                   char *err_buf, size_t err_cap);
+
+// Copies the JSON payload reported by upstream testharnessreport.js (if any)
+// from the most recent `hokka_v8_run_document_scripts` run into `out_buf`.
+// Returns bytes written (0 if no WPT report was emitted).
+size_t hokka_v8_take_wpt_report(char *out_buf, size_t out_cap);
+
+// Resolves `rel` against optional `base` per the WHATWG URL Standard [M:Y4] [M:M2].
+// Returns 0 on success (writes NUL-terminated href to out_buf), nonzero on invalid URL.
+int hokka_whatwg_url_resolve(const char *base, size_t base_len,
+                             const char *rel, size_t rel_len,
+                             char *out_buf, size_t out_cap, size_t *out_len);
 
 #ifdef __cplusplus
 }

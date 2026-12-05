@@ -1,0 +1,1805 @@
+// ============================================================================
+// host/v8-host/src/dom_api.js — Web IDL DOM & Events backed by Goose handles
+// ============================================================================
+//
+// WHY
+//   Provides the Web IDL prototype hierarchy (EventTarget, Node, Document,
+//   DocumentType, DocumentFragment, CharacterData, Text, Comment, Element,
+//   HTMLElement, NodeList, HTMLCollection, DOMException, Event, CustomEvent)
+//   over Hokka's authoritative Goose Indexed DOM with zero shadow DOM [M:HANDLE].
+//
+// WHAT
+//   - Every DOM node wrapper stores only its 64-bit Goose handle (`__h`).
+//   - Tree structure, attributes, and text live in Goose (`__hk_*` FFI calls).
+//   - Implements WHATWG DOM pre-insertion/replace validity, live NodeList /
+//     HTMLCollection proxies, DOMImplementation, and full DOM Event dispatch.
+//
+// MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:DISPATCH_SM]
+// ============================================================================
+(function(g) {
+  'use strict';
+
+  const HTML_NS = 'http://www.w3.org/1999/xhtml';
+  const XML_NS = 'http://www.w3.org/XML/1998/namespace';
+  const XMLNS_NS = 'http://www.w3.org/2000/xmlns/';
+
+  // Goose node kind constants (mirror core/types.goose).
+  const K_DOC = 0, K_ELEM = 1, K_TEXT = 2, K_COMMENT = 3, K_DOCTYPE = 4, K_FRAG = 5, K_PI = 6;
+
+  // --- DOMException ---
+  const DOM_EX_CODES = {
+    IndexSizeError: 1, HierarchyRequestError: 3, WrongDocumentError: 4,
+    InvalidCharacterError: 5, NoModificationAllowedError: 7, NotFoundError: 8,
+    NotSupportedError: 9, InUseAttributeError: 10, InvalidStateError: 11,
+    SyntaxError: 12, InvalidModificationError: 13, NamespaceError: 14,
+    InvalidAccessError: 15, TypeMismatchError: 17, SecurityError: 18,
+    NetworkError: 19, AbortError: 20, URLMismatchError: 21,
+    QuotaExceededError: 22, TimeoutError: 23, InvalidNodeTypeError: 24,
+    DataCloneError: 25
+  };
+
+  class DOMException extends Error {
+    constructor(message = '', name = 'Error') {
+      super(String(message));
+      this.name = String(name);
+      this.code = DOM_EX_CODES[this.name] || 0;
+    }
+  }
+  Object.assign(DOMException, {
+    INDEX_SIZE_ERR: 1, HIERARCHY_REQUEST_ERR: 3, WRONG_DOCUMENT_ERR: 4,
+    INVALID_CHARACTER_ERR: 5, NO_MODIFICATION_ALLOWED_ERR: 7, NOT_FOUND_ERR: 8,
+    NOT_SUPPORTED_ERR: 9, INUSE_ATTRIBUTE_ERR: 10, INVALID_STATE_ERR: 11,
+    SYNTAX_ERR: 12, INVALID_MODIFICATION_ERR: 13, NAMESPACE_ERR: 14,
+    INVALID_ACCESS_ERR: 15, SECURITY_ERR: 18, NETWORK_ERR: 19, ABORT_ERR: 20,
+    TIMEOUT_ERR: 23, INVALID_NODE_TYPE_ERR: 24, DATA_CLONE_ERR: 25
+  });
+  Object.assign(DOMException.prototype, {
+    INDEX_SIZE_ERR: 1, HIERARCHY_REQUEST_ERR: 3, WRONG_DOCUMENT_ERR: 4,
+    INVALID_CHARACTER_ERR: 5, NO_MODIFICATION_ALLOWED_ERR: 7, NOT_FOUND_ERR: 8,
+    NOT_SUPPORTED_ERR: 9, INUSE_ATTRIBUTE_ERR: 10, INVALID_STATE_ERR: 11,
+    SYNTAX_ERR: 12, INVALID_MODIFICATION_ERR: 13, NAMESPACE_ERR: 14,
+    INVALID_ACCESS_ERR: 15, SECURITY_ERR: 18, NETWORK_ERR: 19, ABORT_ERR: 20,
+    TIMEOUT_ERR: 23, INVALID_NODE_TYPE_ERR: 24, DATA_CLONE_ERR: 25
+  });
+  function domEx(name, msg) { return new DOMException(msg || name, name); }
+
+  // --- Event & CustomEvent ---
+  class Event {
+    constructor(type, init) {
+      if (arguments.length < 1) throw new TypeError("Failed to construct 'Event': 1 argument required");
+      this._type = String(type);
+      this._bubbles = !!(init && init.bubbles);
+      this._cancelable = !!(init && init.cancelable);
+      this._composed = !!(init && init.composed);
+      this._target = null;
+      this._currentTarget = null;
+      this._eventPhase = 0;
+      this._stopProp = false;
+      this._stopImm = false;
+      this._canceled = false;
+      this._inPassive = false;
+      this._dispatching = false;
+      this._initialized = true;
+      this._isTrusted = false;
+      this._path = [];
+      this._timeStamp = Date.now();
+    }
+    get type() { return this._type; }
+    get target() { return this._target; }
+    get srcElement() { return this._target; }
+    get currentTarget() { return this._currentTarget; }
+    get eventPhase() { return this._eventPhase; }
+    get bubbles() { return this._bubbles; }
+    get cancelable() { return this._cancelable; }
+    get composed() { return this._composed; }
+    get defaultPrevented() { return this._canceled; }
+    get isTrusted() { return this._isTrusted; }
+    get timeStamp() { return this._timeStamp; }
+    get cancelBubble() { return this._stopProp; }
+    set cancelBubble(v) { if (v) this._stopProp = true; }
+    get returnValue() { return !this._canceled; }
+    set returnValue(v) { if (!v) this.preventDefault(); }
+    composedPath() { return this._path.slice(); }
+    stopPropagation() { this._stopProp = true; }
+    stopImmediatePropagation() { this._stopProp = true; this._stopImm = true; }
+    preventDefault() {
+      if (this._cancelable && !this._inPassive) this._canceled = true;
+    }
+    initEvent(type, bubbles = false, cancelable = false) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'initEvent': 1 argument required");
+      if (this._dispatching) return;
+      this._initialized = true;
+      this._stopProp = false;
+      this._stopImm = false;
+      this._canceled = false;
+      this._isTrusted = false;
+      this._target = null;
+      this._type = String(type);
+      this._bubbles = !!bubbles;
+      this._cancelable = !!cancelable;
+    }
+  }
+  Object.assign(Event, { NONE: 0, CAPTURING_PHASE: 1, AT_TARGET: 2, BUBBLING_PHASE: 3 });
+  Object.assign(Event.prototype, { NONE: 0, CAPTURING_PHASE: 1, AT_TARGET: 2, BUBBLING_PHASE: 3 });
+
+  class CustomEvent extends Event {
+    constructor(type, init) {
+      if (arguments.length < 1) throw new TypeError("Failed to construct 'CustomEvent': 1 argument required");
+      super(type, init);
+      this._detail = (init && 'detail' in init) ? init.detail : null;
+    }
+    get detail() { return this._detail; }
+    initCustomEvent(type, bubbles = false, cancelable = false, detail = null) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'initCustomEvent': 1 argument required");
+      if (this._dispatching) return;
+      this.initEvent(type, bubbles, cancelable);
+      this._detail = detail;
+    }
+  }
+
+  class UIEvent extends Event {
+    constructor(type, init) {
+      super(type, init);
+      this.view = (init && init.view) || null;
+      this.detail = (init && init.detail) || 0;
+    }
+  }
+
+  class MouseEvent extends UIEvent {
+    constructor(type, init) {
+      super(type, init);
+      this.screenX = (init && init.screenX) || 0;
+      this.screenY = (init && init.screenY) || 0;
+      this.clientX = (init && init.clientX) || 0;
+      this.clientY = (init && init.clientY) || 0;
+      this.button = (init && init.button) || 0;
+      this.buttons = (init && init.buttons) || 0;
+    }
+  }
+
+  // --- EventTarget ---
+  function normalizeListenerOpts(opts) {
+    if (typeof opts === 'boolean') return { capture: opts, once: false, passive: false, signal: null };
+    if (opts && typeof opts === 'object') {
+      return {
+        capture: !!opts.capture,
+        once: !!opts.once,
+        passive: !!opts.passive,
+        signal: opts.signal || null
+      };
+    }
+    return { capture: false, once: false, passive: false, signal: null };
+  }
+
+  class EventTarget {
+    constructor() {
+      this._listeners = null;
+    }
+    addEventListener(type, callback, options) {
+      if (callback === null || callback === undefined) return;
+      if (typeof callback !== 'function' && typeof callback !== 'object') {
+        throw new TypeError("Failed to execute 'addEventListener': parameter 2 is not of type 'EventListener'");
+      }
+      const opts = normalizeListenerOpts(options);
+      if (opts.signal && opts.signal.aborted) return;
+      const t = String(type);
+      if (!this._listeners) this._listeners = Object.create(null);
+      let list = this._listeners[t];
+      if (!list) list = this._listeners[t] = [];
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].cb === callback && list[i].capture === opts.capture) return;
+      }
+      const entry = { cb: callback, capture: opts.capture, once: opts.once, passive: opts.passive, removed: false };
+      list.push(entry);
+      if (opts.signal && typeof opts.signal.addEventListener === 'function') {
+        opts.signal.addEventListener('abort', () => this.removeEventListener(t, callback, opts.capture));
+      }
+    }
+    removeEventListener(type, callback, options) {
+      if (!this._listeners || callback === null || callback === undefined) return;
+      const opts = normalizeListenerOpts(options);
+      const t = String(type);
+      const list = this._listeners[t];
+      if (!list) return;
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].cb === callback && list[i].capture === opts.capture) {
+          list[i].removed = true;
+          list.splice(i, 1);
+          return;
+        }
+      }
+    }
+    dispatchEvent(event) {
+      if (!(event instanceof Event)) {
+        throw new TypeError("Failed to execute 'dispatchEvent': parameter 1 is not of type 'Event'");
+      }
+      if (event._dispatching || !event._initialized) {
+        throw domEx('InvalidStateError', 'The event is already being dispatched or not initialized.');
+      }
+      event._isTrusted = false;
+      event._dispatching = true;
+      event._target = this;
+
+      // Build propagation path from target up to root (and window if connected to main doc).
+      const path = [];
+      let cur = this;
+      while (cur) {
+        path.push(cur);
+        if (cur instanceof Node) {
+          const p = cur.parentNode;
+          if (!p && cur === g.document && event._type !== 'load') {
+            path.push(g);
+            break;
+          }
+          cur = p;
+        } else {
+          break;
+        }
+      }
+      event._path = path.slice();
+
+      const invokeAt = (target, phase, capturePass) => {
+        if (event._stopProp) return;
+        event._currentTarget = target;
+        event._eventPhase = phase;
+        const map = target._listeners;
+        const rawList = map && map[event._type] ? map[event._type].slice() : null;
+        if (rawList) {
+          for (let i = 0; i < rawList.length; i++) {
+            const entry = rawList[i];
+            if (entry.removed) continue;
+            if (capturePass && !entry.capture) continue;
+            if (!capturePass && entry.capture) continue;
+            if (entry.once) {
+              entry.removed = true;
+              const live = target._listeners && target._listeners[event._type];
+              if (live) {
+                const idx = live.indexOf(entry);
+                if (idx >= 0) live.splice(idx, 1);
+              }
+            }
+            const prevPassive = event._inPassive;
+            if (entry.passive) event._inPassive = true;
+            try {
+              if (typeof entry.cb === 'function') entry.cb.call(target, event);
+              else if (entry.cb && typeof entry.cb.handleEvent === 'function') entry.cb.handleEvent(event);
+            } catch (err) {
+              if (typeof g.__hokka_report_error === 'function') g.__hokka_report_error(err);
+            } finally {
+              event._inPassive = prevPassive;
+            }
+            if (event._stopImm) break;
+          }
+        }
+        // Also invoke legacy on<type> handler during non-capturing pass.
+        if (!capturePass && !event._stopImm) {
+          const handler = target['on' + event._type];
+          if (typeof handler === 'function') {
+            try {
+              const res = handler.call(target, event);
+              if (res === false) event.preventDefault();
+            } catch (err) {
+              if (typeof g.__hokka_report_error === 'function') g.__hokka_report_error(err);
+            }
+          }
+        }
+      };
+
+      // 1. Capture pass (root -> target): CAPTURING_PHASE on ancestors, AT_TARGET on target.
+      for (let i = path.length - 1; i >= 0; i--) {
+        invokeAt(path[i], i === 0 ? 2 : 1, true);
+        if (event._stopProp) break;
+      }
+      // 2. Bubble pass (target -> root): AT_TARGET on target, BUBBLING_PHASE on ancestors if bubbles.
+      if (!event._stopProp) {
+        invokeAt(path[0], 2, false);
+      }
+      if (event._bubbles && !event._stopProp) {
+        for (let i = 1; i < path.length; i++) {
+          invokeAt(path[i], 3, false);
+          if (event._stopProp) break;
+        }
+      }
+
+      event._eventPhase = 0;
+      event._currentTarget = null;
+      event._dispatching = false;
+      event._stopProp = false;
+      event._stopImm = false;
+      event._path = [];
+      return !event._canceled;
+    }
+  }
+
+  // --- Wrapper Identity Cache (keyed by 64-bit Goose handle [M:HANDLE]) ---
+  const wrapperCache = new Map();
+  let mainDoc = null;
+
+  function getChildrenHandles(h) {
+    const out = [];
+    let ch = __hk_node_info(h, 2); // first_child
+    while (ch !== 0n) {
+      out.push(ch);
+      ch = __hk_node_info(ch, 5); // next_sibling
+    }
+    return out;
+  }
+
+  function wrapHandle(h, ownerDocOverride) {
+    if (!h || h === 0n) return null;
+    const hit = wrapperCache.get(h);
+    if (hit) return hit;
+    const kind = Number(__hk_node_info(h, 0));
+    let node;
+    if (kind === K_DOC) node = Object.create(Document.prototype);
+    else if (kind === K_ELEM) {
+      const ln = __hk_tag_name(h).toLowerCase();
+      const ctor = HTML_TAG_CTORS[ln] || HTMLElement;
+      node = Object.create(ctor.prototype);
+    }
+    else if (kind === K_TEXT) node = Object.create(Text.prototype);
+    else if (kind === K_COMMENT) node = Object.create(Comment.prototype);
+    else if (kind === K_DOCTYPE) node = Object.create(DocumentType.prototype);
+    else if (kind === K_FRAG) node = Object.create(DocumentFragment.prototype);
+    else if (kind === K_PI) node = Object.create(ProcessingInstruction.prototype);
+    else node = Object.create(Node.prototype);
+
+    node.__h = h;
+    node.__hokka_handle = h;
+    node._listeners = null;
+    node._ownerDoc = (kind === K_DOC) ? null : (ownerDocOverride || mainDoc);
+    if (kind === K_ELEM) {
+      node._ns = HTML_NS;
+      node._prefix = null;
+      node._localName = __hk_tag_name(h).toLowerCase();
+      node._styleProxy = null;
+    } else if (kind === K_DOCTYPE) {
+      node._publicId = '';
+      node._systemId = '';
+    } else if (kind === K_PI) {
+      node._target = '';
+    } else if (kind === K_DOC) {
+      node._isHtml = true;
+      node._contentType = 'text/html';
+    }
+    wrapperCache.set(h, node);
+    return node;
+  }
+
+  // --- Live NodeList & HTMLCollection ---
+  class NodeList {
+    constructor(getItems) {
+      this._getItems = getItems;
+      return new Proxy(this, {
+        get(target, prop, receiver) {
+          if (prop === 'length') return target._getItems().length;
+          if (prop === Symbol.iterator) {
+            return function*() {
+              const items = target._getItems();
+              for (let i = 0; i < items.length; i++) yield items[i];
+            };
+          }
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop)) {
+            const items = target._getItems();
+            return items[Number(prop)];
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+        has(target, prop) {
+          if (prop === 'length') return true;
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop)) {
+            return Number(prop) < target._getItems().length;
+          }
+          return prop in target;
+        },
+        ownKeys(target) {
+          const items = target._getItems();
+          const keys = [];
+          for (let i = 0; i < items.length; i++) keys.push(String(i));
+          return keys;
+        },
+        getOwnPropertyDescriptor(target, prop) {
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop)) {
+            const items = target._getItems();
+            const idx = Number(prop);
+            if (idx < items.length) {
+              return { value: items[idx], writable: false, enumerable: true, configurable: true };
+            }
+          }
+          return Reflect.getOwnPropertyDescriptor(target, prop);
+        }
+      });
+    }
+    item(index) {
+      const items = this._getItems();
+      const idx = Number(index) >>> 0;
+      return idx < items.length ? items[idx] : null;
+    }
+    forEach(cb, thisArg) {
+      const items = this._getItems();
+      for (let i = 0; i < items.length; i++) cb.call(thisArg, items[i], i, this);
+    }
+    entries() { return this._getItems().map((v, i) => [i, v])[Symbol.iterator](); }
+    keys() { return this._getItems().map((_, i) => i)[Symbol.iterator](); }
+    values() { return this._getItems()[Symbol.iterator](); }
+  }
+
+  class HTMLCollection extends NodeList {
+    namedItem(name) {
+      const key = String(name);
+      if (!key) return null;
+      for (const el of this._getItems()) {
+        if (el.getAttribute('id') === key || el.getAttribute('name') === key) return el;
+      }
+      return null;
+    }
+  }
+
+  // --- DOM Tree Algorithms (WHATWG DOM §4.2.3) ---
+  function isParentNode(n) {
+    const t = n.nodeType;
+    return t === 9 || t === 11 || t === 1;
+  }
+
+  function hasElementChild(parent, except) {
+    for (const ch of parent._childNodesArray()) {
+      if (ch !== except && ch.nodeType === 1) return true;
+    }
+    return false;
+  }
+
+  function hasDoctypeChild(parent, except) {
+    for (const ch of parent._childNodesArray()) {
+      if (ch !== except && ch.nodeType === 10) return true;
+    }
+    return false;
+  }
+
+  function hasDoctypeFollowing(node) {
+    let cur = node ? node.nextSibling : null;
+    while (cur) {
+      if (cur.nodeType === 10) return true;
+      cur = cur.nextSibling;
+    }
+    return false;
+  }
+
+  function hasElementPreceding(parent, refChild) {
+    let cur = parent.firstChild;
+    while (cur && cur !== refChild) {
+      if (cur.nodeType === 1) return true;
+      cur = cur.nextSibling;
+    }
+    return false;
+  }
+
+  function ensurePreInsertionValidity(node, parent, child) {
+    if (!isParentNode(parent)) throw domEx('HierarchyRequestError', 'Parent cannot have children.');
+    if (node.contains(parent)) throw domEx('HierarchyRequestError', 'Cannot insert an ancestor into a descendant.');
+    if (child !== null && child.parentNode !== parent) {
+      throw domEx('NotFoundError', 'The node before which the new node is to be inserted is not a child of this node.');
+    }
+    const nt = node.nodeType;
+    if (nt !== 11 && nt !== 10 && nt !== 1 && nt !== 3 && nt !== 4 && nt !== 7 && nt !== 8) {
+      throw domEx('HierarchyRequestError', 'Node type cannot be inserted.');
+    }
+    if (((nt === 3 || nt === 4) && parent.nodeType === 9) || (nt === 10 && parent.nodeType !== 9)) {
+      throw domEx('HierarchyRequestError', 'Invalid parent for this node type.');
+    }
+    if (parent.nodeType === 9) {
+      if (nt === 11) {
+        const kids = node._childNodesArray();
+        let elems = 0;
+        for (const k of kids) {
+          if (k.nodeType === 3) throw domEx('HierarchyRequestError', 'Document cannot contain Text.');
+          if (k.nodeType === 1) elems++;
+        }
+        if (elems > 1) throw domEx('HierarchyRequestError', 'Document cannot have multiple elements.');
+        if (elems === 1) {
+          if (hasElementChild(parent, null) || (child && child.nodeType === 10) || hasDoctypeFollowing(child)) {
+            throw domEx('HierarchyRequestError', 'Invalid Document element insertion.');
+          }
+        }
+      } else if (nt === 1) {
+        if (hasElementChild(parent, null) || (child && child.nodeType === 10) || hasDoctypeFollowing(child)) {
+          throw domEx('HierarchyRequestError', 'Document already has an element or doctype constraint violated.');
+        }
+      } else if (nt === 10) {
+        if (hasDoctypeChild(parent, null) || (child && hasElementPreceding(parent, child)) || (!child && hasElementChild(parent, null))) {
+          throw domEx('HierarchyRequestError', 'Document doctype constraint violated.');
+        }
+      }
+    }
+  }
+
+  function ensureReplaceValidity(node, parent, child) {
+    if (!isParentNode(parent)) throw domEx('HierarchyRequestError', 'Parent cannot have children.');
+    if (node.contains(parent)) throw domEx('HierarchyRequestError', 'Cannot insert an ancestor into a descendant.');
+    if (child.parentNode !== parent) throw domEx('NotFoundError', 'The node to be replaced is not a child of this node.');
+    const nt = node.nodeType;
+    if (nt !== 11 && nt !== 10 && nt !== 1 && nt !== 3 && nt !== 4 && nt !== 7 && nt !== 8) {
+      throw domEx('HierarchyRequestError', 'Node type cannot be inserted.');
+    }
+    if (((nt === 3 || nt === 4) && parent.nodeType === 9) || (nt === 10 && parent.nodeType !== 9)) {
+      throw domEx('HierarchyRequestError', 'Invalid parent for this node type.');
+    }
+    if (parent.nodeType === 9) {
+      if (nt === 11) {
+        const kids = node._childNodesArray();
+        let elems = 0;
+        for (const k of kids) {
+          if (k.nodeType === 3) throw domEx('HierarchyRequestError', 'Document cannot contain Text.');
+          if (k.nodeType === 1) elems++;
+        }
+        if (elems > 1) throw domEx('HierarchyRequestError', 'Document cannot have multiple elements.');
+        if (elems === 1) {
+          if (hasElementChild(parent, child) || hasDoctypeFollowing(child)) {
+            throw domEx('HierarchyRequestError', 'Invalid Document element replacement.');
+          }
+        }
+      } else if (nt === 1) {
+        if (hasElementChild(parent, child) || hasDoctypeFollowing(child)) {
+          throw domEx('HierarchyRequestError', 'Document element replacement constraint violated.');
+        }
+      } else if (nt === 10) {
+        if (hasDoctypeChild(parent, child) || hasElementPreceding(parent, child)) {
+          throw domEx('HierarchyRequestError', 'Document doctype replacement constraint violated.');
+        }
+      }
+    }
+  }
+
+  function adoptSubtree(node, doc) {
+    if (node.nodeType === 9) return;
+    node._ownerDoc = doc;
+    for (const ch of node._childNodesArray()) adoptSubtree(ch, doc);
+  }
+
+  // --- Node ---
+  class Node extends EventTarget {
+    constructor() { throw new TypeError('Illegal constructor'); }
+    _childNodesArray() {
+      return getChildrenHandles(this.__h).map(h => wrapHandle(h, this.nodeType === 9 ? this : this._ownerDoc));
+    }
+    get nodeType() {
+      if (this._isCdata) return 4;
+      const k = Number(__hk_node_info(this.__h, 0));
+      if (k === K_ELEM) return 1;
+      if (k === K_TEXT) return 3;
+      if (k === K_PI) return 7;
+      if (k === K_COMMENT) return 8;
+      if (k === K_DOC) return 9;
+      if (k === K_DOCTYPE) return 10;
+      if (k === K_FRAG) return 11;
+      return 0;
+    }
+    get nodeName() {
+      const t = this.nodeType;
+      if (t === 1) return this.tagName;
+      if (t === 3) return '#text';
+      if (t === 4) return '#cdata-section';
+      if (t === 7) return this._target || '';
+      if (t === 8) return '#comment';
+      if (t === 9) return '#document';
+      if (t === 10) return this.name;
+      if (t === 11) return '#document-fragment';
+      return '';
+    }
+    get nodeValue() {
+      const t = this.nodeType;
+      if (t === 3 || t === 4 || t === 7 || t === 8) return __hk_data_op(0, this.__h, '');
+      return null;
+    }
+    set nodeValue(v) {
+      const t = this.nodeType;
+      if (t === 3 || t === 4 || t === 7 || t === 8) {
+        __hk_data_op(1, this.__h, (v === null || v === undefined) ? '' : String(v));
+      }
+    }
+    get textContent() {
+      const t = this.nodeType;
+      if (t === 9 || t === 10) return null;
+      if (t === 3 || t === 4 || t === 7 || t === 8) return __hk_data_op(0, this.__h, '');
+      return __hk_get_text(this.__h);
+    }
+    set textContent(v) {
+      const t = this.nodeType;
+      if (t === 9 || t === 10) return;
+      const str = (v === null || v === undefined) ? '' : String(v);
+      if (t === 3 || t === 4 || t === 7 || t === 8) {
+        __hk_data_op(1, this.__h, str);
+        return;
+      }
+      __hk_set_text(this.__h, str);
+    }
+    get ownerDocument() {
+      return this.nodeType === 9 ? null : (this._ownerDoc || mainDoc);
+    }
+    get parentNode() {
+      return wrapHandle(__hk_node_info(this.__h, 1), this._ownerDoc);
+    }
+    get parentElement() {
+      const p = this.parentNode;
+      return (p && p.nodeType === 1) ? p : null;
+    }
+    get firstChild() {
+      return wrapHandle(__hk_node_info(this.__h, 2), this.nodeType === 9 ? this : this._ownerDoc);
+    }
+    get lastChild() {
+      return wrapHandle(__hk_node_info(this.__h, 3), this.nodeType === 9 ? this : this._ownerDoc);
+    }
+    get previousSibling() {
+      return wrapHandle(__hk_node_info(this.__h, 4), this._ownerDoc);
+    }
+    get nextSibling() {
+      return wrapHandle(__hk_node_info(this.__h, 5), this._ownerDoc);
+    }
+    get childNodes() {
+      if (!this._childNodesList) {
+        this._childNodesList = new NodeList(() => this._childNodesArray());
+      }
+      return this._childNodesList;
+    }
+    get isConnected() {
+      let cur = this;
+      while (cur.parentNode) cur = cur.parentNode;
+      return cur.nodeType === 9;
+    }
+    get baseURI() { return g.document ? g.document.URL : 'about:blank'; }
+    hasChildNodes() { return __hk_node_info(this.__h, 2) !== 0n; }
+    getRootNode() {
+      let cur = this;
+      while (cur.parentNode) cur = cur.parentNode;
+      return cur;
+    }
+    contains(other) {
+      if (other === null || other === undefined) return false;
+      if (!(other instanceof Node)) throw new TypeError("Failed to execute 'contains': parameter 1 is not of type 'Node'");
+      return __hk_tree_op(2, this.__h, other.__h, 0n) !== 0;
+    }
+    insertBefore(node, child) {
+      if (arguments.length < 2) throw new TypeError("Failed to execute 'insertBefore': 2 arguments required");
+      if (!(node instanceof Node)) throw new TypeError("Failed to execute 'insertBefore': parameter 1 is not of type 'Node'");
+      const ref = (child === null || child === undefined) ? null : child;
+      if (ref !== null && !(ref instanceof Node)) {
+        throw new TypeError("Failed to execute 'insertBefore': parameter 2 is not of type 'Node'");
+      }
+      ensurePreInsertionValidity(node, this, ref);
+      const targetDoc = this.nodeType === 9 ? this : this._ownerDoc;
+      let refNode = ref;
+      if (refNode === node) refNode = node.nextSibling;
+      const refH = refNode ? refNode.__h : 0n;
+      if (node.nodeType === 11) {
+        const kids = node._childNodesArray();
+        for (const k of kids) {
+          adoptSubtree(k, targetDoc);
+          __hk_tree_op(0, this.__h, k.__h, refH);
+        }
+      } else {
+        adoptSubtree(node, targetDoc);
+        __hk_tree_op(0, this.__h, node.__h, refH);
+      }
+      return node;
+    }
+    appendChild(node) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'appendChild': 1 argument required");
+      if (!(node instanceof Node)) throw new TypeError("Failed to execute 'appendChild': parameter 1 is not of type 'Node'");
+      return this.insertBefore(node, null);
+    }
+    removeChild(child) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'removeChild': 1 argument required");
+      if (!(child instanceof Node)) throw new TypeError("Failed to execute 'removeChild': parameter 1 is not of type 'Node'");
+      if (child.parentNode !== this) {
+        throw domEx('NotFoundError', 'The node to be removed is not a child of this node.');
+      }
+      __hk_tree_op(1, this.__h, child.__h, 0n);
+      return child;
+    }
+    replaceChild(node, child) {
+      if (arguments.length < 2) throw new TypeError("Failed to execute 'replaceChild': 2 arguments required");
+      if (!(node instanceof Node)) throw new TypeError("Failed to execute 'replaceChild': parameter 1 is not of type 'Node'");
+      if (!(child instanceof Node)) throw new TypeError("Failed to execute 'replaceChild': parameter 2 is not of type 'Node'");
+      ensureReplaceValidity(node, this, child);
+      let refNode = child.nextSibling;
+      if (refNode === node) refNode = node.nextSibling;
+      if (child !== node) {
+        __hk_tree_op(1, this.__h, child.__h, 0n);
+      }
+      const targetDoc = this.nodeType === 9 ? this : this._ownerDoc;
+      const refH = refNode ? refNode.__h : 0n;
+      if (node.nodeType === 11) {
+        const kids = node._childNodesArray();
+        for (const k of kids) {
+          adoptSubtree(k, targetDoc);
+          __hk_tree_op(0, this.__h, k.__h, refH);
+        }
+      } else if (child !== node) {
+        adoptSubtree(node, targetDoc);
+        __hk_tree_op(0, this.__h, node.__h, refH);
+      }
+      return child;
+    }
+    cloneNode(deep = false) {
+      const doc = this.nodeType === 9 ? this : (this._ownerDoc || mainDoc);
+      let copy;
+      const t = this.nodeType;
+      if (t === 1) {
+        copy = doc.createElementNS(this._ns, this._prefix ? (this._prefix + ':' + this._localName) : this._localName);
+        const cnt = Number(__hk_node_info(this.__h, 6));
+        for (let i = 0; i < cnt; i++) {
+          const an = __hk_attr_at(0, this.__h, i);
+          const av = __hk_attr_at(1, this.__h, i);
+          __hk_set_attr(copy.__h, an, av);
+        }
+      } else if (t === 3) {
+        copy = doc.createTextNode(this.data);
+      } else if (t === 8) {
+        copy = doc.createComment(this.data);
+      } else if (t === 11) {
+        copy = doc.createDocumentFragment();
+      } else if (t === 10) {
+        copy = doc.implementation.createDocumentType(this.name, this.publicId, this.systemId);
+      } else if (t === 7) {
+        copy = doc.createProcessingInstruction(this.target, this.data);
+      } else {
+        copy = new Document();
+        copy._isHtml = this._isHtml;
+        copy._contentType = this._contentType;
+      }
+      if (deep) {
+        for (const ch of this._childNodesArray()) copy.appendChild(ch.cloneNode(true));
+      }
+      return copy;
+    }
+    normalize() {
+      let cur = this.firstChild;
+      while (cur) {
+        const next = cur.nextSibling;
+        if (cur.nodeType === 3) {
+          if (cur.data.length === 0) {
+            this.removeChild(cur);
+          } else {
+            let n = cur.nextSibling;
+            while (n && n.nodeType === 3) {
+              cur.appendData(n.data);
+              const after = n.nextSibling;
+              this.removeChild(n);
+              n = after;
+            }
+          }
+        } else if (cur.hasChildNodes()) {
+          cur.normalize();
+        }
+        cur = next;
+      }
+    }
+    isSameNode(other) { return this === other; }
+    compareDocumentPosition(other) {
+      if (!(other instanceof Node)) throw new TypeError("parameter 1 is not of type 'Node'");
+      if (this === other) return 0;
+      if (this.getRootNode() !== other.getRootNode()) return 1 | 32 | (this.__h < other.__h ? 4 : 2);
+      if (this.contains(other)) return 16 | 4;
+      if (other.contains(this)) return 8 | 2;
+      // Tree-order walk from shared root.
+      const order = [];
+      (function walk(n) {
+        order.push(n);
+        for (const c of n._childNodesArray()) walk(c);
+      })(this.getRootNode());
+      return order.indexOf(this) < order.indexOf(other) ? 4 : 2;
+    }
+  }
+  Object.assign(Node, {
+    ELEMENT_NODE: 1, ATTRIBUTE_NODE: 2, TEXT_NODE: 3, CDATA_SECTION_NODE: 4,
+    ENTITY_REFERENCE_NODE: 5, ENTITY_NODE: 6, PROCESSING_INSTRUCTION_NODE: 7,
+    COMMENT_NODE: 8, DOCUMENT_NODE: 9, DOCUMENT_TYPE_NODE: 10,
+    DOCUMENT_FRAGMENT_NODE: 11, NOTATION_NODE: 12,
+    DOCUMENT_POSITION_DISCONNECTED: 1, DOCUMENT_POSITION_PRECEDING: 2,
+    DOCUMENT_POSITION_FOLLOWING: 4, DOCUMENT_POSITION_CONTAINS: 8,
+    DOCUMENT_POSITION_CONTAINED_BY: 16, DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC: 32
+  });
+  Object.assign(Node.prototype, {
+    ELEMENT_NODE: 1, ATTRIBUTE_NODE: 2, TEXT_NODE: 3, CDATA_SECTION_NODE: 4,
+    ENTITY_REFERENCE_NODE: 5, ENTITY_NODE: 6, PROCESSING_INSTRUCTION_NODE: 7,
+    COMMENT_NODE: 8, DOCUMENT_NODE: 9, DOCUMENT_TYPE_NODE: 10,
+    DOCUMENT_FRAGMENT_NODE: 11, NOTATION_NODE: 12,
+    DOCUMENT_POSITION_DISCONNECTED: 1, DOCUMENT_POSITION_PRECEDING: 2,
+    DOCUMENT_POSITION_FOLLOWING: 4, DOCUMENT_POSITION_CONTAINS: 8,
+    DOCUMENT_POSITION_CONTAINED_BY: 16, DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC: 32
+  });
+
+  // --- CharacterData, Text, Comment, ProcessingInstruction, DocumentType ---
+  class CharacterData extends Node {
+    get data() { return __hk_data_op(0, this.__h, ''); }
+    set data(v) { __hk_data_op(1, this.__h, (v === null || v === undefined) ? '' : String(v)); }
+    get length() { return this.data.length; }
+    substringData(offset, count) {
+      const d = this.data;
+      const off = Number(offset) >>> 0;
+      const cnt = Number(count) >>> 0;
+      if (off > d.length) throw domEx('IndexSizeError', 'Offset exceeds length.');
+      return d.slice(off, off + cnt);
+    }
+    appendData(data) { this.data = this.data + String(data); }
+    insertData(offset, data) { this.replaceData(offset, 0, data); }
+    deleteData(offset, count) { this.replaceData(offset, count, ''); }
+    replaceData(offset, count, data) {
+      const d = this.data;
+      const off = Number(offset) >>> 0;
+      const cnt = Number(count) >>> 0;
+      if (off > d.length) throw domEx('IndexSizeError', 'Offset exceeds length.');
+      this.data = d.slice(0, off) + String(data) + d.slice(off + cnt);
+    }
+    remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+  }
+
+  class Text extends CharacterData {
+    constructor(data = '') {
+      const str = arguments.length === 0 ? '' : String(data);
+      const h = __hk_create_node(K_TEXT, '', str);
+      const obj = wrapHandle(h, mainDoc);
+      return obj;
+    }
+    get wholeText() {
+      let start = this;
+      while (start.previousSibling && start.previousSibling.nodeType === 3) start = start.previousSibling;
+      let out = '', cur = start;
+      while (cur && cur.nodeType === 3) { out += cur.data; cur = cur.nextSibling; }
+      return out;
+    }
+    splitText(offset) {
+      const d = this.data;
+      const off = Number(offset) >>> 0;
+      if (off > d.length) throw domEx('IndexSizeError', 'Offset exceeds length.');
+      const tail = d.slice(off);
+      const newNode = (this._ownerDoc || mainDoc).createTextNode(tail);
+      if (this.parentNode) this.parentNode.insertBefore(newNode, this.nextSibling);
+      this.data = d.slice(0, off);
+      return newNode;
+    }
+  }
+
+  class CDATASection extends Text {}
+
+  class Comment extends CharacterData {
+    constructor(data = '') {
+      const str = arguments.length === 0 ? '' : String(data);
+      const h = __hk_create_node(K_COMMENT, '', str);
+      const obj = wrapHandle(h, mainDoc);
+      return obj;
+    }
+  }
+
+  class ProcessingInstruction extends CharacterData {
+    get target() { return this._target || ''; }
+  }
+
+  class DocumentType extends Node {
+    get name() { return __hk_data_op(0, this.__h, ''); }
+    get publicId() { return this._publicId || ''; }
+    get systemId() { return this._systemId || ''; }
+    remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+  }
+
+  // --- Shared ParentNode query helpers (tree-order walks over Goose handles) ---
+  function walkElements(root, fn) {
+    let ch = root.firstChild;
+    while (ch) {
+      if (ch.nodeType === 1) {
+        fn(ch);
+        walkElements(ch, fn);
+      }
+      ch = ch.nextSibling;
+    }
+  }
+
+  function matchesSimpleSelector(el, sel) {
+    const s = sel.trim();
+    if (!s) return false;
+    if (s === '*') return true;
+    if (s.includes(',')) return s.split(',').some(p => matchesSimpleSelector(el, p));
+    // Handle descendant/child combinators from right to left.
+    const parts = s.split(/\s+/);
+    if (parts.length > 1) {
+      if (!matchesCompound(el, parts[parts.length - 1])) return false;
+      let idx = parts.length - 2;
+      let cur = el.parentElement;
+      while (idx >= 0 && cur) {
+        if (parts[idx] === '>') {
+          idx--;
+          if (!matchesCompound(cur, parts[idx])) return false;
+          idx--;
+          cur = cur.parentElement;
+        } else {
+          if (matchesCompound(cur, parts[idx])) idx--;
+          cur = cur.parentElement;
+        }
+      }
+      return idx < 0;
+    }
+    return matchesCompound(el, s);
+  }
+
+  function matchesCompound(el, s) {
+    // Parse tag, #id, .class, [attr], [attr=val].
+    let rest = s;
+    const tagM = rest.match(/^[A-Za-z0-9_-]+/);
+    if (tagM) {
+      if (el._localName.toLowerCase() !== tagM[0].toLowerCase()) return false;
+      rest = rest.slice(tagM[0].length);
+    } else if (rest.startsWith('*')) {
+      rest = rest.slice(1);
+    }
+    while (rest.length > 0) {
+      if (rest[0] === '#') {
+        const m = rest.slice(1).match(/^[^\s.#\[:]+/);
+        if (!m || el.getAttribute('id') !== m[0]) return false;
+        rest = rest.slice(1 + m[0].length);
+      } else if (rest[0] === '.') {
+        const m = rest.slice(1).match(/^[^\s.#\[:]+/);
+        if (!m) return false;
+        const cls = (el.getAttribute('class') || '').split(/\s+/);
+        if (!cls.includes(m[0])) return false;
+        rest = rest.slice(1 + m[0].length);
+      } else if (rest[0] === '[') {
+        const end = rest.indexOf(']');
+        if (end < 0) return false;
+        const inside = rest.slice(1, end);
+        const eq = inside.indexOf('=');
+        if (eq < 0) {
+          if (!el.hasAttribute(inside.trim())) return false;
+        } else {
+          const an = inside.slice(0, eq).trim();
+          const av = inside.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+          if (el.getAttribute(an) !== av) return false;
+        }
+        rest = rest.slice(end + 1);
+      } else {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function queryAllIn(root, sel) {
+    const out = [];
+    walkElements(root, el => { if (matchesSimpleSelector(el, sel)) out.push(el); });
+    return out;
+  }
+
+  function getByTagIn(root, tag) {
+    const q = String(tag);
+    const isWild = q === '*';
+    const isHtmlDoc = (root.nodeType === 9 ? root : (root._ownerDoc || mainDoc))._isHtml;
+    const qLower = q.toLowerCase();
+    const out = [];
+    walkElements(root, el => {
+      if (isWild) { out.push(el); return; }
+      const qn = el._prefix ? (el._prefix + ':' + el._localName) : el._localName;
+      if (isHtmlDoc && el._ns === HTML_NS) {
+        if (qn.toLowerCase() === qLower) out.push(el);
+      } else if (qn === q) {
+        out.push(el);
+      }
+    });
+    return out;
+  }
+
+  function getByClassIn(root, names) {
+    const want = String(names).trim().split(/\s+/).filter(Boolean);
+    if (want.length === 0) return [];
+    const out = [];
+    walkElements(root, el => {
+      const have = (el.getAttribute('class') || '').split(/\s+/);
+      if (want.every(c => have.includes(c))) out.push(el);
+    });
+    return out;
+  }
+
+  function convertNodesOrStrings(doc, args) {
+    if (args.length === 1) {
+      const a = args[0];
+      return (a instanceof Node) ? a : doc.createTextNode(String(a));
+    }
+    const frag = doc.createDocumentFragment();
+    for (const a of args) {
+      frag.appendChild((a instanceof Node) ? a : doc.createTextNode(String(a)));
+    }
+    return frag;
+  }
+
+  // --- DocumentFragment ---
+  class DocumentFragment extends Node {
+    constructor() {
+      const h = __hk_create_node(K_FRAG, '', '');
+      return wrapHandle(h, mainDoc);
+    }
+    get children() { return new HTMLCollection(() => this._childNodesArray().filter(n => n.nodeType === 1)); }
+    get firstElementChild() { return this._childNodesArray().find(n => n.nodeType === 1) || null; }
+    get lastElementChild() {
+      const kids = this._childNodesArray().filter(n => n.nodeType === 1);
+      return kids.length ? kids[kids.length - 1] : null;
+    }
+    get childElementCount() { return this._childNodesArray().filter(n => n.nodeType === 1).length; }
+    getElementById(id) {
+      const s = String(id);
+      if (!s) return null;
+      return wrapHandle(__hk_find_by_id_in(this.__h, s), this._ownerDoc);
+    }
+    querySelector(sel) { const r = queryAllIn(this, String(sel)); return r.length ? r[0] : null; }
+    querySelectorAll(sel) { const snap = queryAllIn(this, String(sel)); return new NodeList(() => snap); }
+    append(...nodes) { this.appendChild(convertNodesOrStrings(this, nodes)); }
+    prepend(...nodes) { this.insertBefore(convertNodesOrStrings(this, nodes), this.firstChild); }
+    replaceChildren(...nodes) {
+      const frag = convertNodesOrStrings(this, nodes);
+      while (this.firstChild) this.removeChild(this.firstChild);
+      if (nodes.length > 0) this.appendChild(frag);
+    }
+    append(...nodes) { this.appendChild(convertNodesOrStrings(this._ownerDoc || mainDoc, nodes)); }
+    prepend(...nodes) { this.insertBefore(convertNodesOrStrings(this._ownerDoc || mainDoc, nodes), this.firstChild); }
+    replaceChildren(...nodes) {
+      const frag = convertNodesOrStrings(this._ownerDoc || mainDoc, nodes);
+      while (this.firstChild) this.removeChild(this.firstChild);
+      if (nodes.length > 0) this.appendChild(frag);
+    }
+  }
+
+  // --- Attr & NamedNodeMap ---
+  class Attr extends Node {
+    constructor(ownerEl, name, ns = null, prefix = null) {
+      super();
+    }
+  }
+  function makeAttrObj(ownerEl, name, ns = null, prefix = null) {
+    const a = Object.create(Attr.prototype);
+    a._ownerEl = ownerEl;
+    a._name = name;
+    a._ns = ns;
+    a._prefix = prefix;
+    a._localName = prefix ? name.slice(prefix.length + 1) : name;
+    Object.defineProperties(a, {
+      nodeType: { value: 2 },
+      name: { get() { return a._name; } },
+      localName: { get() { return a._localName; } },
+      namespaceURI: { get() { return a._ns; } },
+      prefix: { get() { return a._prefix; } },
+      ownerElement: { get() { return a._ownerEl; } },
+      specified: { value: true },
+      value: {
+        get() { return __hk_get_attr(a._ownerEl.__h, a._name); },
+        set(v) { __hk_set_attr(a._ownerEl.__h, a._name, String(v)); }
+      }
+    });
+    return a;
+  }
+
+  function isValidXmlName(name) {
+    if (!name || name.length === 0) return false;
+    return /^[A-Za-z_:\u00C0-\u02FF\u0370-\u1FFF][A-Za-z0-9_.\-:\u00B7\u00C0-\u02FF\u0300-\u1FFF]*$/.test(name);
+  }
+
+  // --- Element & HTMLElement ---
+  class Element extends Node {
+    get namespaceURI() { return this._ns === undefined ? HTML_NS : this._ns; }
+    get prefix() { return this._prefix || null; }
+    get localName() { return this._localName; }
+    get tagName() {
+      const qn = this._prefix ? (this._prefix + ':' + this._localName) : this._localName;
+      const doc = this._ownerDoc || mainDoc;
+      if (this._ns === HTML_NS && doc && doc._isHtml) return qn.toUpperCase();
+      return qn;
+    }
+    get id() { return this.getAttribute('id') || ''; }
+    set id(v) { this.setAttribute('id', String(v)); }
+    get className() { return this.getAttribute('class') || ''; }
+    set className(v) { this.setAttribute('class', String(v)); }
+    get attributes() {
+      const el = this;
+      const getAttrs = () => {
+        const cnt = Number(__hk_node_info(el.__h, 6));
+        const list = [];
+        for (let i = 0; i < cnt; i++) {
+          const an = __hk_attr_at(0, el.__h, i);
+          list.push(makeAttrObj(el, an));
+        }
+        return list;
+      };
+      return new Proxy({}, {
+        get(_t, prop) {
+          const list = getAttrs();
+          if (prop === 'length') return list.length;
+          if (prop === 'item') return (i) => list[Number(i) >>> 0] || null;
+          if (prop === 'getNamedItem') return (n) => list.find(a => a.name === String(n)) || null;
+          if (prop === Symbol.iterator) return () => list[Symbol.iterator]();
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop)) return list[Number(prop)];
+          return list.find(a => a.name === prop);
+        }
+      });
+    }
+    _normAttrName(name) {
+      const s = String(name);
+      const doc = this._ownerDoc || mainDoc;
+      return (this._ns === HTML_NS && doc && doc._isHtml) ? s.toLowerCase() : s;
+    }
+    getAttribute(name) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'getAttribute': 1 argument required");
+      const k = this._normAttrName(name);
+      if (!__hk_attr_mut(0, this.__h, k)) return null;
+      return __hk_get_attr(this.__h, k);
+    }
+    getAttributeNS(_ns, localName) {
+      const k = String(localName);
+      if (!__hk_attr_mut(0, this.__h, k)) return null;
+      return __hk_get_attr(this.__h, k);
+    }
+    setAttribute(name, value) {
+      if (arguments.length < 2) throw new TypeError("Failed to execute 'setAttribute': 2 arguments required");
+      const raw = String(name);
+      if (!isValidXmlName(raw)) throw domEx('InvalidCharacterError', `Invalid attribute name: ${raw}`);
+      const k = this._normAttrName(raw);
+      __hk_set_attr(this.__h, k, String(value));
+    }
+    setAttributeNS(ns, name, value) {
+      if (arguments.length < 3) throw new TypeError("Failed to execute 'setAttributeNS': 3 arguments required");
+      const raw = String(name);
+      if (!isValidXmlName(raw)) throw domEx('InvalidCharacterError', `Invalid attribute name: ${raw}`);
+      const k = raw.includes(':') ? raw.split(':')[1] : raw;
+      __hk_set_attr(this.__h, k, String(value));
+    }
+    hasAttribute(name) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'hasAttribute': 1 argument required");
+      return __hk_attr_mut(0, this.__h, this._normAttrName(name)) !== 0;
+    }
+    hasAttributeNS(_ns, localName) {
+      return __hk_attr_mut(0, this.__h, String(localName)) !== 0;
+    }
+    hasAttributes() { return Number(__hk_node_info(this.__h, 6)) > 0; }
+    removeAttribute(name) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'removeAttribute': 1 argument required");
+      __hk_attr_mut(1, this.__h, this._normAttrName(name));
+    }
+    removeAttributeNS(_ns, localName) {
+      __hk_attr_mut(1, this.__h, String(localName));
+    }
+    getAttributeNames() {
+      const cnt = Number(__hk_node_info(this.__h, 6));
+      const out = [];
+      for (let i = 0; i < cnt; i++) out.push(__hk_attr_at(0, this.__h, i));
+      return out;
+    }
+    getAttributeNode(name) {
+      const k = this._normAttrName(name);
+      if (!__hk_attr_mut(0, this.__h, k)) return null;
+      return makeAttrObj(this, k);
+    }
+    get children() { return new HTMLCollection(() => this._childNodesArray().filter(n => n.nodeType === 1)); }
+    get firstElementChild() { return this._childNodesArray().find(n => n.nodeType === 1) || null; }
+    get lastElementChild() {
+      const kids = this._childNodesArray().filter(n => n.nodeType === 1);
+      return kids.length ? kids[kids.length - 1] : null;
+    }
+    get childElementCount() { return this._childNodesArray().filter(n => n.nodeType === 1).length; }
+    get previousElementSibling() {
+      let cur = this.previousSibling;
+      while (cur) { if (cur.nodeType === 1) return cur; cur = cur.previousSibling; }
+      return null;
+    }
+    get nextElementSibling() {
+      let cur = this.nextSibling;
+      while (cur) { if (cur.nodeType === 1) return cur; cur = cur.nextSibling; }
+      return null;
+    }
+    getElementsByTagName(tag) { return new HTMLCollection(() => getByTagIn(this, tag)); }
+    getElementsByClassName(names) { return new HTMLCollection(() => getByClassIn(this, names)); }
+    querySelector(sel) { const r = queryAllIn(this, String(sel)); return r.length ? r[0] : null; }
+    querySelectorAll(sel) { const snap = queryAllIn(this, String(sel)); return new NodeList(() => snap); }
+    append(...nodes) { this.appendChild(convertNodesOrStrings(this, nodes)); }
+    prepend(...nodes) { this.insertBefore(convertNodesOrStrings(this, nodes), this.firstChild); }
+    replaceChildren(...nodes) {
+      const frag = convertNodesOrStrings(this, nodes);
+      while (this.firstChild) this.removeChild(this.firstChild);
+      if (nodes.length > 0) this.appendChild(frag);
+    }
+    matches(sel) { return matchesSimpleSelector(this, String(sel)); }
+    closest(sel) {
+      let cur = this;
+      while (cur && cur.nodeType === 1) {
+        if (matchesSimpleSelector(cur, String(sel))) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+    remove() { if (this.parentNode) this.parentNode.removeChild(this); }
+    append(...nodes) { this.appendChild(convertNodesOrStrings(this._ownerDoc || mainDoc, nodes)); }
+    prepend(...nodes) { this.insertBefore(convertNodesOrStrings(this._ownerDoc || mainDoc, nodes), this.firstChild); }
+    replaceChildren(...nodes) {
+      const frag = convertNodesOrStrings(this._ownerDoc || mainDoc, nodes);
+      while (this.firstChild) this.removeChild(this.firstChild);
+      if (nodes.length > 0) this.appendChild(frag);
+    }
+    before(...nodes) {
+      if (!this.parentNode) return;
+      this.parentNode.insertBefore(convertNodesOrStrings(this._ownerDoc || mainDoc, nodes), this);
+    }
+    after(...nodes) {
+      if (!this.parentNode) return;
+      this.parentNode.insertBefore(convertNodesOrStrings(this._ownerDoc || mainDoc, nodes), this.nextSibling);
+    }
+    replaceWith(...nodes) {
+      if (!this.parentNode) return;
+      this.parentNode.replaceChild(convertNodesOrStrings(this._ownerDoc || mainDoc, nodes), this);
+    }
+    set innerHTML(html) {
+      while (this.firstChild) this.removeChild(this.firstChild);
+      const s = String(html);
+      if (!s) return;
+      // Minimal safe fragment parser for common test HTML snippets (<tag attr="v">text</tag>).
+      const doc = this._ownerDoc || mainDoc;
+      const stack = [this];
+      const re = /<!--([\s\S]*?)-->|<\/([A-Za-z0-9_-]+)\s*>|<([A-Za-z0-9_-]+)([^>]*?)(\/?)>|([^<]+)/g;
+      let m;
+      while ((m = re.exec(s)) !== null) {
+        const cur = stack[stack.length - 1];
+        if (m[1] !== undefined) {
+          cur.appendChild(doc.createComment(m[1]));
+        } else if (m[2] !== undefined) {
+          if (stack.length > 1) stack.pop();
+        } else if (m[3] !== undefined) {
+          const el = doc.createElement(m[3]);
+          const attrStr = m[4] || '';
+          const are = /([A-Za-z0-9_:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+          let am;
+          while ((am = are.exec(attrStr)) !== null) {
+            el.setAttribute(am[1], am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : (am[4] || '')));
+          }
+          cur.appendChild(el);
+          const voidTags = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
+          if (!m[5] && !voidTags.has(m[3].toLowerCase())) stack.push(el);
+        } else if (m[6] !== undefined) {
+          cur.appendChild(doc.createTextNode(m[6]));
+        }
+      }
+    }
+    get innerHTML() {
+      let out = '';
+      for (const ch of this._childNodesArray()) {
+        if (ch.nodeType === 3) out += ch.data;
+        else if (ch.nodeType === 8) out += '<!--' + ch.data + '-->';
+        else if (ch.nodeType === 1) out += ch.outerHTML;
+      }
+      return out;
+    }
+    get outerHTML() {
+      const tag = this._localName;
+      let attrs = '';
+      for (const an of this.getAttributeNames()) {
+        attrs += ' ' + an + '="' + (this.getAttribute(an) || '').replace(/"/g, '&quot;') + '"';
+      }
+      return '<' + tag + attrs + '>' + this.innerHTML + '</' + tag + '>';
+    }
+    set outerHTML(html) {
+      const parent = this.parentNode;
+      if (!parent) return;
+      const tmp = (this._ownerDoc || mainDoc).createElement('div');
+      tmp.innerHTML = html;
+      while (tmp.firstChild) parent.insertBefore(tmp.firstChild, this);
+      parent.removeChild(this);
+    }
+  }
+
+  class HTMLElement extends Element {
+    get style() {
+      if (!this._styleProxy) {
+        const h = this.__h;
+        this._styleProxy = new Proxy({}, {
+          get(_t, prop) {
+            if (prop === 'cssText') return __hk_get_attr(h, 'style');
+            return '';
+          },
+          set(_t, prop, val) {
+            if (prop === 'cssText') {
+              __hk_set_attr(h, 'style', String(val));
+              return true;
+            }
+            const cssProp = String(prop).replace(/[A-Z]/g, m => '-' + m.toLowerCase());
+            const cur = __hk_get_attr(h, 'style') || '';
+            const next = (cur ? cur + '; ' : '') + cssProp + ': ' + String(val);
+            __hk_set_attr(h, 'style', next);
+            return true;
+          }
+        });
+      }
+      return this._styleProxy;
+    }
+  }
+
+  class HTMLDivElement extends HTMLElement {}
+  class HTMLSpanElement extends HTMLElement {}
+  class HTMLParagraphElement extends HTMLElement {}
+  class HTMLAnchorElement extends HTMLElement {}
+  class HTMLHeadElement extends HTMLElement {}
+  class HTMLBodyElement extends HTMLElement {}
+  class HTMLHtmlElement extends HTMLElement {}
+  class HTMLScriptElement extends HTMLElement {}
+  class HTMLTitleElement extends HTMLElement {}
+  class HTMLInputElement extends HTMLElement {}
+  class HTMLButtonElement extends HTMLElement {}
+  class HTMLIFrameElement extends HTMLElement {}
+
+  const HTML_TAG_CTORS = {
+    div: HTMLDivElement, span: HTMLSpanElement, p: HTMLParagraphElement,
+    a: HTMLAnchorElement, head: HTMLHeadElement, body: HTMLBodyElement,
+    html: HTMLHtmlElement, script: HTMLScriptElement, title: HTMLTitleElement,
+    input: HTMLInputElement, button: HTMLButtonElement, iframe: HTMLIFrameElement
+  };
+
+  // --- DOMImplementation & Document ---
+  class DOMImplementation {
+    constructor(doc) { this._doc = doc; }
+    hasFeature() { return true; }
+    createDocumentType(qualifiedName, publicId, systemId) {
+      if (arguments.length < 3) throw new TypeError("Failed to execute 'createDocumentType': 3 arguments required");
+      const qn = String(qualifiedName);
+      if (!isValidXmlName(qn)) throw domEx('InvalidCharacterError', `Invalid doctype name: ${qn}`);
+      const h = __hk_create_node(K_DOCTYPE, qn, qn);
+      const dt = wrapHandle(h, this._doc);
+      dt._publicId = String(publicId);
+      dt._systemId = String(systemId);
+      return dt;
+    }
+    createHTMLDocument(title) {
+      const dh = __hk_create_node(K_DOC, '', '');
+      const doc = wrapHandle(dh, null);
+      doc._isHtml = true;
+      doc._contentType = 'text/html';
+      doc.appendChild(doc.implementation.createDocumentType('html', '', ''));
+      const html = doc.createElement('html');
+      const head = doc.createElement('head');
+      if (arguments.length > 0 && title !== undefined) {
+        const t = doc.createElement('title');
+        t.textContent = String(title);
+        head.appendChild(t);
+      }
+      const body = doc.createElement('body');
+      html.appendChild(head);
+      html.appendChild(body);
+      doc.appendChild(html);
+      return doc;
+    }
+    createDocument(namespace, qualifiedName, doctype = null) {
+      const dh = __hk_create_node(K_DOC, '', '');
+      const doc = wrapHandle(dh, null);
+      doc._isHtml = false;
+      const ns = (namespace === null || namespace === undefined || namespace === '') ? null : String(namespace);
+      doc._contentType = ns === HTML_NS ? 'application/xhtml+xml' : 'application/xml';
+      if (doctype !== null && doctype !== undefined) {
+        if (!(doctype instanceof DocumentType)) throw new TypeError('parameter 3 is not of type DocumentType');
+        doc.appendChild(doctype);
+      }
+      const qn = (qualifiedName === null || qualifiedName === undefined) ? '' : String(qualifiedName);
+      if (qn.length > 0) {
+        doc.appendChild(doc.createElementNS(ns, qn));
+      }
+      return doc;
+    }
+  }
+
+  let _readyState = 'loading';
+  const _docUrl = __hk_doc_url() || 'about:blank';
+
+  class Document extends Node {
+    constructor() {
+      const dh = __hk_create_node(K_DOC, '', '');
+      const doc = wrapHandle(dh, null);
+      doc._isHtml = false;
+      doc._contentType = 'application/xml';
+      return doc;
+    }
+    get implementation() {
+      if (!this._impl) this._impl = new DOMImplementation(this);
+      return this._impl;
+    }
+    get title() {
+      const t = this.querySelector('title');
+      return t ? t.textContent : __hk_doc_title();
+    }
+    set title(v) {
+      const t = this.querySelector('title');
+      if (t) t.textContent = String(v);
+    }
+    get readyState() { return _readyState; }
+    get URL() { return _docUrl; }
+    get documentURI() { return _docUrl; }
+    get compatMode() { return 'CSS1Compat'; }
+    get characterSet() { return 'UTF-8'; }
+    get contentType() { return this._contentType || 'text/html'; }
+    get doctype() { return this._childNodesArray().find(n => n.nodeType === 10) || null; }
+    get documentElement() { return this._childNodesArray().find(n => n.nodeType === 1) || null; }
+    get head() {
+      const de = this.documentElement;
+      return de ? (de._childNodesArray().find(n => n.nodeType === 1 && n._localName === 'head') || null) : null;
+    }
+    get body() {
+      const de = this.documentElement;
+      return de ? (de._childNodesArray().find(n => n.nodeType === 1 && (n._localName === 'body' || n._localName === 'frameset')) || null) : null;
+    }
+    get children() { return new HTMLCollection(() => this._childNodesArray().filter(n => n.nodeType === 1)); }
+    get firstElementChild() { return this.documentElement; }
+    get lastElementChild() { return this.documentElement; }
+    get childElementCount() { return this.documentElement ? 1 : 0; }
+    getElementById(id) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'getElementById': 1 argument required");
+      const s = String(id);
+      if (!s) return null;
+      return wrapHandle(__hk_find_by_id_in(this.__h, s), this);
+    }
+    getElementsByTagName(tag) { return new HTMLCollection(() => getByTagIn(this, tag)); }
+    getElementsByClassName(names) { return new HTMLCollection(() => getByClassIn(this, names)); }
+    querySelector(sel) { const r = queryAllIn(this, String(sel)); return r.length ? r[0] : null; }
+    querySelectorAll(sel) { const snap = queryAllIn(this, String(sel)); return new NodeList(() => snap); }
+    append(...nodes) { this.appendChild(convertNodesOrStrings(this, nodes)); }
+    prepend(...nodes) { this.insertBefore(convertNodesOrStrings(this, nodes), this.firstChild); }
+    replaceChildren(...nodes) {
+      const frag = convertNodesOrStrings(this, nodes);
+      while (this.firstChild) this.removeChild(this.firstChild);
+      if (nodes.length > 0) this.appendChild(frag);
+    }
+    createElement(localName) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'createElement': 1 argument required");
+      const raw = String(localName);
+      if (!isValidXmlName(raw)) throw domEx('InvalidCharacterError', `Invalid tag name: ${raw}`);
+      const name = this._isHtml ? raw.toLowerCase() : raw;
+      const h = __hk_create_node(K_ELEM, name, '');
+      const el = wrapHandle(h, this);
+      el._ns = this._isHtml ? HTML_NS : null;
+      el._prefix = null;
+      el._localName = name;
+      return el;
+    }
+    createElementNS(namespace, qualifiedName) {
+      if (arguments.length < 2) throw new TypeError("Failed to execute 'createElementNS': 2 arguments required");
+      const ns = (namespace === null || namespace === undefined || namespace === '') ? null : String(namespace);
+      const qn = String(qualifiedName);
+      if (!isValidXmlName(qn)) throw domEx('InvalidCharacterError', `Invalid qualified name: ${qn}`);
+      let prefix = null, localName = qn;
+      const colon = qn.indexOf(':');
+      if (colon >= 0) {
+        prefix = qn.slice(0, colon);
+        localName = qn.slice(colon + 1);
+        if (!prefix || !localName || localName.includes(':')) throw domEx('NamespaceError', 'Invalid QName');
+        if (ns === null) throw domEx('NamespaceError', 'Prefix requires non-null namespace');
+        if (prefix === 'xml' && ns !== XML_NS) throw domEx('NamespaceError', 'xml prefix requires XML namespace');
+        if ((qn === 'xmlns' || prefix === 'xmlns') && ns !== XMLNS_NS) throw domEx('NamespaceError', 'xmlns requires XMLNS namespace');
+      }
+      if (ns === XMLNS_NS && qn !== 'xmlns' && prefix !== 'xmlns') throw domEx('NamespaceError', 'XMLNS namespace requires xmlns');
+      const h = __hk_create_node(K_ELEM, localName, '');
+      const el = wrapHandle(h, this);
+      el._ns = ns;
+      el._prefix = prefix;
+      el._localName = localName;
+      return el;
+    }
+    createTextNode(data) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'createTextNode': 1 argument required");
+      const h = __hk_create_node(K_TEXT, '', String(data));
+      return wrapHandle(h, this);
+    }
+    createCDATASection(data) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'createCDATASection': 1 argument required");
+      if (this._isHtml) throw domEx('NotSupportedError', 'CDATASection is not supported in HTML documents.');
+      const s = String(data);
+      if (s.includes(']]>')) throw domEx('InvalidCharacterError', 'CDATASection cannot contain ]]>');
+      const h = __hk_create_node(K_TEXT, '', s);
+      const node = wrapHandle(h, this);
+      Object.setPrototypeOf(node, CDATASection.prototype);
+      node._isCdata = true;
+      return node;
+    }
+    createComment(data) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'createComment': 1 argument required");
+      const h = __hk_create_node(K_COMMENT, '', String(data));
+      return wrapHandle(h, this);
+    }
+    createDocumentFragment() {
+      const h = __hk_create_node(K_FRAG, '', '');
+      return wrapHandle(h, this);
+    }
+    createProcessingInstruction(target, data) {
+      if (arguments.length < 2) throw new TypeError("Failed to execute 'createProcessingInstruction': 2 arguments required");
+      const t = String(target), d = String(data);
+      if (!isValidXmlName(t)) throw domEx('InvalidCharacterError', `Invalid PI target: ${t}`);
+      if (d.includes('?>')) throw domEx('InvalidCharacterError', 'PI data cannot contain ?>');
+      const h = __hk_create_node(K_PI, t, d);
+      const pi = wrapHandle(h, this);
+      pi._target = t;
+      return pi;
+    }
+    createEvent(iface) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'createEvent': 1 argument required");
+      const k = String(iface).toLowerCase();
+      const validLegacy = new Set([
+        'beforeunloadevent', 'compositionevent', 'customevent', 'devicemotionevent',
+        'deviceorientationevent', 'dragevent', 'event', 'events', 'focusevent',
+        'hashchangeevent', 'htmlevents', 'keyboardevent', 'messageevent',
+        'mouseevent', 'mouseevents', 'storageevent', 'svgevents', 'textevent',
+        'touchevent', 'uievent', 'uievents'
+      ]);
+      if (!validLegacy.has(k)) {
+        throw domEx('NotSupportedError', `Unsupported event interface: ${iface}`);
+      }
+      let ev;
+      if (k === 'customevent') ev = new CustomEvent('');
+      else if (k === 'mouseevent' || k === 'mouseevents') ev = new MouseEvent('');
+      else if (k === 'uievent' || k === 'uievents') ev = new UIEvent('');
+      else ev = new Event('');
+      ev._initialized = false;
+      return ev;
+    }
+    adoptNode(node) {
+      if (!(node instanceof Node)) throw new TypeError("parameter 1 is not of type 'Node'");
+      if (node.nodeType === 9) throw domEx('NotSupportedError', 'Cannot adopt a Document.');
+      if (node.parentNode) node.parentNode.removeChild(node);
+      adoptSubtree(node, this);
+      return node;
+    }
+    importNode(node, deep = false) {
+      if (!(node instanceof Node)) throw new TypeError("parameter 1 is not of type 'Node'");
+      if (node.nodeType === 9) throw domEx('NotSupportedError', 'Cannot import a Document.');
+      const copy = node.cloneNode(!!deep);
+      adoptSubtree(copy, this);
+      return copy;
+    }
+  }
+
+  class XMLDocument extends Document {}
+
+  // --- Wire global Window / Document / Lifecycle ---
+  const rootH = __hk_doc_root();
+  mainDoc = rootH ? wrapHandle(rootH, null) : new Document();
+  mainDoc._isHtml = true;
+  mainDoc._contentType = 'text/html';
+
+  g.DOMException = DOMException;
+  g.Event = Event;
+  g.CustomEvent = CustomEvent;
+  g.UIEvent = UIEvent;
+  g.MouseEvent = MouseEvent;
+  g.EventTarget = EventTarget;
+  g.Node = Node;
+  g.CharacterData = CharacterData;
+  g.Text = Text;
+  g.CDATASection = CDATASection;
+  g.Comment = Comment;
+  g.ProcessingInstruction = ProcessingInstruction;
+  g.DocumentType = DocumentType;
+  g.DocumentFragment = DocumentFragment;
+  g.Element = Element;
+  g.HTMLElement = HTMLElement;
+  g.HTMLDivElement = HTMLDivElement;
+  g.HTMLSpanElement = HTMLSpanElement;
+  g.HTMLParagraphElement = HTMLParagraphElement;
+  g.HTMLAnchorElement = HTMLAnchorElement;
+  g.HTMLHeadElement = HTMLHeadElement;
+  g.HTMLBodyElement = HTMLBodyElement;
+  g.HTMLHtmlElement = HTMLHtmlElement;
+  g.HTMLScriptElement = HTMLScriptElement;
+  g.HTMLTitleElement = HTMLTitleElement;
+  g.HTMLInputElement = HTMLInputElement;
+  g.HTMLButtonElement = HTMLButtonElement;
+  g.HTMLIFrameElement = HTMLIFrameElement;
+  g.Attr = Attr;
+  g.NodeList = NodeList;
+  g.HTMLCollection = HTMLCollection;
+  g.DOMImplementation = DOMImplementation;
+  g.Document = Document;
+  g.XMLDocument = XMLDocument;
+
+  g.document = mainDoc;
+  g.window = g;
+  g.self = g;
+  g.top = g;
+  g.parent = g;
+  g.opener = null;
+  g.frames = [];
+
+  // EventTarget methods on window/globalThis
+  g._listeners = Object.create(null);
+  g.addEventListener = EventTarget.prototype.addEventListener.bind(g);
+  g.removeEventListener = EventTarget.prototype.removeEventListener.bind(g);
+  g.dispatchEvent = EventTarget.prototype.dispatchEvent.bind(g);
+
+  // window.location backed by WHATWG URL once URL is installed (falls back to _docUrl).
+  g.__hokka_init_location = function() {
+    try {
+      const u = new g.URL(_docUrl);
+      g.location = {
+        href: u.href, origin: u.origin, protocol: u.protocol,
+        host: u.host, hostname: u.hostname, port: u.port,
+        pathname: u.pathname, search: u.search, hash: u.hash,
+        toString() { return u.href; }
+      };
+    } catch (_e) {
+      g.location = {
+        href: _docUrl, origin: 'null', protocol: 'about:',
+        host: '', hostname: '', port: '', pathname: 'blank', search: '', hash: '',
+        toString() { return _docUrl; }
+      };
+    }
+  };
+
+  g.__hokka_fire_load = function() {
+    _readyState = 'interactive';
+    const dcl = new Event('DOMContentLoaded', { bubbles: true });
+    dcl._isTrusted = true;
+    g.document.dispatchEvent(dcl);
+    _readyState = 'complete';
+    const ld = new Event('load', { bubbles: false });
+    ld._isTrusted = true;
+    g.dispatchEvent(ld);
+  };
+  g.__hokka_wpt_report = function(payload) { __hk_wpt_report(String(payload)); };
+  g.__hokka_report_error = function(err) {
+    const ev = new Event('error', { bubbles: false, cancelable: true });
+    ev.error = err;
+    ev.message = err ? String(err.message || err) : 'Error';
+    g.dispatchEvent(ev);
+  };
+  g.setTimeout = function(fn, ms, ...args) { return __hk_set_timeout(fn, Number(ms) || 0, ...args); };
+  g.clearTimeout = function(id) { __hk_clear_timeout(id); };
+  g.queueMicrotask = function(fn) { Promise.resolve().then(fn); };
+  g.console = { log() {}, warn() {}, error() {} };
+
+  // --- AbortController & AbortSignal (WHATWG DOM) ---
+  class AbortSignal extends EventTarget {
+    constructor() {
+      super();
+      this._aborted = false;
+      this._reason = undefined;
+    }
+    get aborted() { return this._aborted; }
+    get reason() { return this._reason; }
+    throwIfAborted() { if (this._aborted) throw this._reason; }
+    static abort(reason) {
+      const s = new AbortSignal();
+      s._aborted = true;
+      s._reason = arguments.length > 0 && reason !== undefined ? reason : domEx('AbortError', 'signal is aborted without reason');
+      return s;
+    }
+  }
+  class AbortController {
+    constructor() { this._signal = new AbortSignal(); }
+    get signal() { return this._signal; }
+    abort(reason) {
+      if (this._signal._aborted) return;
+      this._signal._aborted = true;
+      this._signal._reason = arguments.length > 0 && reason !== undefined ? reason : domEx('AbortError', 'signal is aborted without reason');
+      this._signal.dispatchEvent(new Event('abort'));
+    }
+  }
+  g.AbortSignal = AbortSignal;
+  g.AbortController = AbortController;
+
+  // --- TextEncoder & TextDecoder (WHATWG Encoding Standard — UTF-8) ---
+  class TextEncoder {
+    get encoding() { return 'utf-8'; }
+    encode(input = '') {
+      const s = arguments.length === 0 || input === undefined ? '' : String(input);
+      const out = [];
+      for (let i = 0; i < s.length; i++) {
+        let cp = s.charCodeAt(i);
+        if (cp >= 0xD800 && cp <= 0xDBFF) {
+          if (i + 1 < s.length) {
+            const lo = s.charCodeAt(i + 1);
+            if (lo >= 0xDC00 && lo <= 0xDFFF) {
+              cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+              i++;
+            } else {
+              cp = 0xFFFD;
+            }
+          } else {
+            cp = 0xFFFD;
+          }
+        } else if (cp >= 0xDC00 && cp <= 0xDFFF) {
+          cp = 0xFFFD;
+        }
+        if (cp < 0x80) out.push(cp);
+        else if (cp < 0x800) out.push(0xC0 | (cp >> 6), 0x80 | (cp & 0x3F));
+        else if (cp < 0x10000) out.push(0xE0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+        else out.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3F), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+      }
+      return new Uint8Array(out);
+    }
+    encodeInto(source, destination) {
+      if (!(destination instanceof Uint8Array)) throw new TypeError('destination must be a Uint8Array');
+      const s = String(source);
+      let read = 0, written = 0;
+      const cap = destination.length;
+      for (let i = 0; i < s.length; i++) {
+        let cp = s.charCodeAt(i), step = 1;
+        if (cp >= 0xD800 && cp <= 0xDBFF) {
+          if (i + 1 < s.length) {
+            const lo = s.charCodeAt(i + 1);
+            if (lo >= 0xDC00 && lo <= 0xDFFF) {
+              cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+              step = 2;
+            } else cp = 0xFFFD;
+          } else cp = 0xFFFD;
+        } else if (cp >= 0xDC00 && cp <= 0xDFFF) cp = 0xFFFD;
+        const need = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+        if (written + need > cap) break;
+        if (need === 1) destination[written++] = cp;
+        else if (need === 2) { destination[written++] = 0xC0 | (cp >> 6); destination[written++] = 0x80 | (cp & 0x3F); }
+        else if (need === 3) { destination[written++] = 0xE0 | (cp >> 12); destination[written++] = 0x80 | ((cp >> 6) & 0x3F); destination[written++] = 0x80 | (cp & 0x3F); }
+        else { destination[written++] = 0xF0 | (cp >> 18); destination[written++] = 0x80 | ((cp >> 12) & 0x3F); destination[written++] = 0x80 | ((cp >> 6) & 0x3F); destination[written++] = 0x80 | (cp & 0x3F); }
+        read += step;
+        if (step === 2) i++;
+      }
+      return { read, written };
+    }
+  }
+
+  class TextDecoder {
+    constructor(label = 'utf-8', options = {}) {
+      const norm = String(label).trim().toLowerCase();
+      if (norm !== 'utf-8' && norm !== 'utf8' && norm !== 'unicode-1-1-utf-8') {
+        throw new RangeError(`The encoding label provided ('${label}') is invalid.`);
+      }
+      this._encoding = 'utf-8';
+      this._fatal = !!(options && options.fatal);
+      this._ignoreBOM = !!(options && options.ignoreBOM);
+    }
+    get encoding() { return this._encoding; }
+    get fatal() { return this._fatal; }
+    get ignoreBOM() { return this._ignoreBOM; }
+    decode(input) {
+      if (input === undefined || input === null) return '';
+      let bytes;
+      if (input instanceof Uint8Array) bytes = input;
+      else if (ArrayBuffer.isView(input)) bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+      else if (input instanceof ArrayBuffer) bytes = new Uint8Array(input);
+      else throw new TypeError("Failed to execute 'decode': parameter 1 is not an ArrayBufferView or ArrayBuffer");
+      let i = 0;
+      if (!this._ignoreBOM && bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+        i = 3;
+      }
+      let out = '';
+      while (i < bytes.length) {
+        const b0 = bytes[i++];
+        if (b0 < 0x80) { out += String.fromCharCode(b0); continue; }
+        let cp = -1;
+        if ((b0 & 0xE0) === 0xC0 && b0 >= 0xC2 && i < bytes.length) {
+          const b1 = bytes[i];
+          if ((b1 & 0xC0) === 0x80) { cp = ((b0 & 0x1F) << 6) | (b1 & 0x3F); i++; }
+        } else if ((b0 & 0xF0) === 0xE0 && i + 1 < bytes.length) {
+          const b1 = bytes[i], b2 = bytes[i + 1];
+          const lo = b0 === 0xE0 ? 0xA0 : 0x80;
+          const hi = b0 === 0xED ? 0x9F : 0xBF;
+          if (b1 >= lo && b1 <= hi && (b2 & 0xC0) === 0x80) {
+            cp = ((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F);
+            i += 2;
+          }
+        } else if ((b0 & 0xF8) === 0xF0 && b0 <= 0xF4 && i + 2 < bytes.length) {
+          const b1 = bytes[i], b2 = bytes[i + 1], b3 = bytes[i + 2];
+          const lo = b0 === 0xF0 ? 0x90 : 0x80;
+          const hi = b0 === 0xF4 ? 0x8F : 0xBF;
+          if (b1 >= lo && b1 <= hi && (b2 & 0xC0) === 0x80 && (b3 & 0xC0) === 0x80) {
+            cp = ((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F);
+            i += 3;
+          }
+        }
+        if (cp < 0) {
+          if (this._fatal) throw new TypeError('The encoded data was not valid for encoding utf-8');
+          out += '\uFFFD';
+        } else if (cp <= 0xFFFF) {
+          out += String.fromCharCode(cp);
+        } else {
+          cp -= 0x10000;
+          out += String.fromCharCode(0xD800 | (cp >> 10), 0xDC00 | (cp & 0x3FF));
+        }
+      }
+      return out;
+    }
+  }
+  g.TextEncoder = TextEncoder;
+  g.TextDecoder = TextDecoder;
+})(globalThis);
