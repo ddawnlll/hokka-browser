@@ -350,10 +350,10 @@ static const CGFloat  kSidebarInset     = 8.0;
     NSButton *zoomBtn  = [self.window standardWindowButton:NSWindowZoomButton];
     NSView *tb = closeBtn.superview;
     if (!tb) return;
-    CGFloat y = tb.bounds.size.height - 26.0;
-    if (closeBtn) closeBtn.frame = NSMakeRect(22.0, y, closeBtn.frame.size.width, closeBtn.frame.size.height);
-    if (minBtn)   minBtn.frame   = NSMakeRect(42.0, y, minBtn.frame.size.width, minBtn.frame.size.height);
-    if (zoomBtn)  zoomBtn.frame  = NSMakeRect(62.0, y, zoomBtn.frame.size.width, zoomBtn.frame.size.height);
+    CGFloat y = tb.bounds.size.height - 30.0;
+    if (closeBtn) closeBtn.frame = NSMakeRect(24.0, y, closeBtn.frame.size.width, closeBtn.frame.size.height);
+    if (minBtn)   minBtn.frame   = NSMakeRect(44.0, y, minBtn.frame.size.width, minBtn.frame.size.height);
+    if (zoomBtn)  zoomBtn.frame  = NSMakeRect(64.0, y, zoomBtn.frame.size.width, zoomBtn.frame.size.height);
 }
 
 // Refreshes sidebar, memory card, tooltip, and memory panel from live Goose core state.
@@ -977,7 +977,8 @@ static const CGFloat  kSidebarInset     = 8.0;
     __weak HokkaAppDelegate *weakSelf = self;
 
     // 1. Page canvas fills right of sidebar, edge to edge under transparent titlebar.
-    self.canvasView = [[HokkaCanvasView alloc] initWithFrame:NSZeroRect];
+    CGFloat initPageX = kSidebarInset + kSidebarWidth + kSidebarInset;
+    self.canvasView = [[HokkaCanvasView alloc] initWithFrame:NSMakeRect(initPageX, 0, 1280.0 - initPageX, 800.0)];
     self.canvasView.onStatusChange = ^{ [weakSelf refreshChromeUI]; };
     self.canvasView.onCanvasClick = ^{
         [weakSelf closeMemoryPanel];
@@ -1085,6 +1086,10 @@ static const CGFloat  kSidebarInset     = 8.0;
     NSString *startURL = self.initialURLArg.length > 0 ? self.initialURLArg : [self bundledWelcomeURL];
     [self navigateTo:startURL pushHistory:YES];
     [self.window makeFirstResponder:self.canvasView];
+    // Ensure initial WebGPU present happens after the window and CAMetalLayer are on screen.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [weakSelf.canvasView renderNow];
+    });
 }
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender {
@@ -1154,6 +1159,13 @@ int main(int argc, char **argv) {
         for (int i = 1; i < argc; i++) {
             if (strcmp(argv[i], "--url") == 0 && i + 1 < argc) {
                 delegate.initialURLArg = [NSString stringWithUTF8String:argv[++i]];
+            } else if (strcmp(argv[i], "--appearance") == 0 && i + 1 < argc) {
+                const char *ap = argv[++i];
+                if (strcmp(ap, "dark") == 0) {
+                    app.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+                } else if (strcmp(ap, "light") == 0) {
+                    app.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+                }
             }
         }
         app.delegate = delegate;
