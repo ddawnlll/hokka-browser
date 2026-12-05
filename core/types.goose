@@ -186,9 +186,11 @@ struct Style {
     max_width:     f32 = -1.0, // < 0 means none
     box_sizing:    u8  = 0,    // 0=content-box (CSS default), 1=border-box
     overflow_hide: u8  = 0,    // 1=overflow:hidden
-    flex_dir:      u8  = 0,    // 0=row, 1=column
-    justify:       u8  = 0,    // 0=flex-start, 1=center, 2=space-between, 3=flex-end
-    gap:           f32 = 0.0,
+    flex_dir:        u8  = 0,    // 0=row, 1=column
+    justify:         u8  = 0,    // 0=flex-start, 1=center, 2=space-between, 3=flex-end
+    gap:             f32 = 0.0,
+    font_family_off: u32 = 0,
+    font_family_len: u32 = 0,
 }
 
 // Parsed CSS selector + declaration range into eng.css_buf.
@@ -224,9 +226,11 @@ struct SceneItem {
     dom_gen:      u32 = 0,
     clip_x:       f32 = 0.0,
     clip_y:       f32 = 0.0,
-    clip_w:       f32 = -1.0, // < 0 means unclipped
-    clip_h:       f32 = -1.0,
-    img_id:       u32 = 0,
+    clip_w:          f32 = -1.0, // < 0 means unclipped
+    clip_h:          f32 = -1.0,
+    img_id:          u32 = 0,
+    font_family_off: u32 = 0,
+    font_family_len: u32 = 0,
 }
 
 // On-demand Semantic IR record [M:0.5.2§10d].
@@ -286,7 +290,7 @@ struct DispatchFrame {
 struct TabRecord {
     id:        u32 = 0,
     state:     u8  = 0,
-    pad0:      u8  = 0,
+    reason:    u8  = 0,
     pad1:      u16 = 0,
     gpu_bytes: u64 = 0,
 }
@@ -302,6 +306,7 @@ root struct Engine {
     css_buf:        u8[>..]            = [],
     css_rules:      CssRule[>..]       = [],
     ext_css:        Attr[>..]          = [],
+    font_faces:     Attr[>..]          = [],
     scripts:        Attr[>..]          = [],
     scene:          SceneItem[>..]     = [],
     semantic:       SemanticNode[>..]  = [],

@@ -9,7 +9,7 @@ CORE_SRCS := $(wildcard core/*.goose)
 
 ifeq ($(UNAME_S),Darwin)
   SHAPER_CFLAGS :=
-  SHAPER_LIBS   := -framework CoreText -framework CoreFoundation
+  SHAPER_LIBS   := -framework CoreText -framework CoreGraphics -framework CoreFoundation -lz
 else
   HB_CFLAGS := $(shell pkg-config --cflags harfbuzz freetype2 2>/dev/null)
   HB_LIBS   := $(shell pkg-config --libs harfbuzz freetype2 2>/dev/null)

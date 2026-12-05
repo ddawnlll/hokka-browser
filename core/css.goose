@@ -216,7 +216,11 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:]) {
     } else if ascii_ieq(prop, "font-style") {
         st.is_italic = if ascii_ieq(val, "italic") { 1 } else { 0 };
     } else if ascii_ieq(prop, "font-family") {
-        // Detect monospace font stacks without needing a full font-family list parser.
+        // Carry the full CSS font-family list into Style / Scene IR [M:0.5.2§10b].
+        let ff_off = eng.text_buf.len as u32;
+        eng.text_buf.append(val);
+        st.font_family_off = ff_off;
+        st.font_family_len = val.len as u32;
         var has_mono = false;
         if val.len >= 4 {
             for k in 0..(val.len - 3) {
@@ -306,9 +310,76 @@ fn apply_decl_block(st: Style&, decls: const u8[:]) {
     }
 }
 
+// Strips surrounding single or double quotes and whitespace from a CSS token.
+fn unquote_css(raw: const u8[:]) -> const u8[:] {
+    let s = trim_ws(raw);
+    if s.len >= 2 && ((s[0] == 34 && s[s.len - 1] == 34) || (s[0] == 39 && s[s.len - 1] == 39)) {
+        return s[1..(s.len - 1)];
+    }
+    s
+}
+
+// Extracts @font-face family and url(...) entries into eng.font_faces [M:0.5.2§10b].
+fn parse_font_face_block(decls: const u8[:]) {
+    var fam_off: u32 = 0;
+    var fam_len: u32 = 0;
+    var src_start: i64 = 0;
+    var src_end: i64 = 0;
+
+    var i: i64 = 0;
+    while i < decls.len {
+        var semi = i;
+        while semi < decls.len && decls[semi] != 59 { semi += 1; }
+        let decl = decls[i..semi];
+        var colon: i64 = 0;
+        while colon < decl.len && decl[colon] != 58 { colon += 1; }
+        if colon < decl.len {
+            let prop = trim_ws(decl[0..colon]);
+            let val = trim_ws(decl[(colon + 1)..decl.len]);
+            if ascii_ieq(prop, "font-family") {
+                let fam = unquote_css(val);
+                if fam.len > 0 {
+                    fam_off = eng.text_buf.len as u32;
+                    eng.text_buf.append(fam);
+                    fam_len = fam.len as u32;
+                }
+            } else if ascii_ieq(prop, "src") {
+                src_start = i + colon + 1;
+                src_end = semi;
+            }
+        }
+        i = semi + 1;
+    }
+
+    if fam_len == 0 || src_end <= src_start { return; }
+    let src_val = decls[src_start..src_end];
+    var p: i64 = 0;
+    while p + 4 < src_val.len {
+        if ascii_ieq(src_val[p..(p + 4)], "url(") {
+            var q = p + 4;
+            while q < src_val.len && src_val[q] != 41 { q += 1; } // ')'
+            let u = unquote_css(src_val[(p + 4)..q]);
+            if u.len > 0 {
+                let u_off = eng.text_buf.len as u32;
+                eng.text_buf.append(u);
+                eng.font_faces.push(Attr {
+                    name_off: fam_off,
+                    name_len: fam_len,
+                    val_off: u_off,
+                    val_len: u.len as u32,
+                });
+            }
+            p = q + 1;
+        } else {
+            p += 1;
+        }
+    }
+}
+
 // Parses eng.css_buf into eng.css_rules (stripping /* comments */ and splitting commas).
 fn parse_stylesheet() {
     eng.css_rules.clear();
+    eng.font_faces.clear();
     let src = eng.css_buf[..];
     var i: i64 = 0;
     var order: u32 = 0;
@@ -337,9 +408,15 @@ fn parse_stylesheet() {
         let decl_end = i;
         if i < src.len { i += 1; }
 
-        // Skip @-rules (e.g. @media) cleanly in v0.1.0.
+        // Handle @font-face rules; skip other @-rules (e.g. @media) cleanly.
         let full_sel = trim_ws(src[sel_start..sel_end]);
-        if full_sel.len == 0 || full_sel[0] == 64 { continue; }
+        if full_sel.len == 0 { continue; }
+        if full_sel[0] == 64 {
+            if ascii_ieq(full_sel, "@font-face") {
+                parse_font_face_block(src[decl_start..decl_end]);
+            }
+            continue;
+        }
 
         // Split comma-separated selector list into individual CssRule entries.
         var p = sel_start;
@@ -480,6 +557,8 @@ fn ua_default_style(tag: u16, parent_st: Style) -> Style {
         pad_left: 0.0,
         width: -1.0,
         max_width: -1.0,
+        font_family_off: parent_st.font_family_off,
+        font_family_len: parent_st.font_family_len,
     };
 
     if tag == TAG_HEAD || tag == TAG_TITLE || tag == TAG_META ||
@@ -560,7 +639,11 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.pad_bottom == b.pad_bottom && a.pad_left == b.pad_left &&
     a.width == b.width && a.max_width == b.max_width &&
     a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide &&
-    a.flex_dir == b.flex_dir && a.justify == b.justify && a.gap == b.gap
+    a.flex_dir == b.flex_dir && a.justify == b.justify && a.gap == b.gap &&
+    a.font_family_len == b.font_family_len &&
+    (a.font_family_len == 0 || a.font_family_off == b.font_family_off ||
+     bytes_eq(eng.text_buf[(a.font_family_off as i64)..((a.font_family_off + a.font_family_len) as i64)],
+              eng.text_buf[(b.font_family_off as i64)..((b.font_family_off + b.font_family_len) as i64)]))
 }
 
 // Interns `st` into eng.styles so elements with identical styles share one record [M:I6].

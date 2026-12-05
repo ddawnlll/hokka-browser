@@ -25,6 +25,7 @@
 #include "net_broker.h"
 
 #include <curl/curl.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -80,12 +81,41 @@ static int is_localhost_url(const char *url) {
     return 0;
 }
 
-static HokkaFetchResult fetch_local_file(const char *path) {
+static int hex_digit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+// Decodes a file:// path component: strips optional "localhost" authority,
+// strips ?query / #fragment, and percent-decodes %XX sequences.
+static void decode_file_url_path(const char *raw, char *out, size_t out_sz) {
+    if (strncasecmp(raw, "localhost/", 10) == 0) raw += 9; // keep leading '/'
+    size_t j = 0;
+    for (size_t i = 0; raw[i] && raw[i] != '?' && raw[i] != '#' && j + 1 < out_sz; i++) {
+        if (raw[i] == '%' && raw[i + 1] && raw[i + 2]) {
+            int hi = hex_digit(raw[i + 1]);
+            int lo = hex_digit(raw[i + 2]);
+            if (hi >= 0 && lo >= 0) {
+                out[j++] = (char)((hi << 4) | lo);
+                i += 2;
+                continue;
+            }
+        }
+        out[j++] = raw[i];
+    }
+    out[j] = '\0';
+}
+
+static HokkaFetchResult fetch_local_file(const char *raw_path) {
     HokkaFetchResult r;
     memset(&r, 0, sizeof(r));
+    char path[4096];
+    decode_file_url_path(raw_path, path, sizeof(path));
     FILE *f = fopen(path, "rb");
     if (!f) {
-        snprintf(r.error, sizeof(r.error), "cannot open local file: %s", path);
+        snprintf(r.error, sizeof(r.error), "cannot open local file: %s (%s)", path, strerror(errno));
         return r;
     }
     if (fseek(f, 0, SEEK_END) != 0) { fclose(f); snprintf(r.error, sizeof(r.error), "seek failed"); return r; }
@@ -141,7 +171,7 @@ HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
 
     MemSink sink = { NULL, 0, 0, 0 };
     curl_easy_setopt(curl, CURLOPT_URL, url);
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "Hokka/0.2.0 (Goose; +https://github.com/ddawnlll/hokka-browser)");
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "Hokka/0.4.0 (Goose; +https://github.com/ddawnlll/hokka-browser)");
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 10L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);

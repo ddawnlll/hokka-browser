@@ -162,6 +162,36 @@ export fn hokka_scene_text(idx: u32) -> const u8[:] {
     eng.text_buf[s..e]
 }
 
+// Returns the CSS font-family list slice for Scene IR item `idx` [M:0.5.2§10b].
+export fn hokka_scene_font_family(idx: u32) -> const u8[:] {
+    guard idx < eng.scene.len else { return ""; }
+    let it .= eng.scene[idx];
+    if it.font_family_len == 0 { return ""; }
+    let s = it.font_family_off as i64;
+    let e = (it.font_family_off + it.font_family_len) as i64;
+    if e > eng.text_buf.len { return ""; }
+    eng.text_buf[s..e]
+}
+
+// Returns the number of @font-face declarations parsed in the current document [M:0.5.2§10b].
+export fn hokka_font_face_count() -> u32 {
+    eng.font_faces.len as u32
+}
+
+// Returns the family name for @font-face entry `idx`.
+export fn hokka_font_face_family(idx: u32) -> const u8[:] {
+    guard idx < eng.font_faces.len else { return ""; }
+    let a .= eng.font_faces[idx];
+    eng.text_buf[(a.name_off as i64)..((a.name_off + a.name_len) as i64)]
+}
+
+// Returns the src URL for @font-face entry `idx`.
+export fn hokka_font_face_src(idx: u32) -> const u8[:] {
+    guard idx < eng.font_faces.len else { return ""; }
+    let a .= eng.font_faces[idx];
+    eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)]
+}
+
 // --- Semantic IR & diagnostic dumps ---
 
 // Builds Semantic IR on demand and returns the semantic node count [M:0.5.2§10d].
@@ -537,6 +567,36 @@ export fn hokka_tab_register(gpu_surface_bytes: u64) -> u32 {
 // Transitions `tab_id` to `new_state` (0=Active, 1=KeepAlive, 2=Frozen, 3=OnDisk, 4=Discarded) [M:M4].
 export fn hokka_tab_transition(tab_id: u32, new_state: u8) -> u32 {
     tab_transition(tab_id, new_state)
+}
+
+// Returns the current lifecycle state of `tab_id` [M:M4].
+export fn hokka_tab_state(tab_id: u32) -> u8 {
+    tab_get_state(tab_id)
+}
+
+// Returns the human-readable lifecycle reason for `tab_id` [M:M4].
+export fn hokka_tab_reason(tab_id: u32) -> const u8[:] {
+    tab_get_reason(tab_id)
+}
+
+// Sets a specific lifecycle reason code on `tab_id` [M:M4].
+export fn hokka_tab_set_reason(tab_id: u32, reason: u8) -> u32 {
+    tab_set_reason(tab_id, reason)
+}
+
+// Returns accounted GPU surface bytes for `tab_id` [M:HOKKA_LEDGER].
+export fn hokka_tab_gpu_bytes(tab_id: u32) -> u64 {
+    tab_get_gpu_bytes(tab_id)
+}
+
+// Sets accounted GPU surface bytes for `tab_id` [M:HOKKA_LEDGER].
+export fn hokka_tab_set_gpu_bytes(tab_id: u32, bytes: u64) -> u32 {
+    tab_set_gpu_bytes(tab_id, bytes)
+}
+
+// Transitions all background Active tabs to Frozen, leaving active_tab_id and KeepAlive awake [M:M4].
+export fn hokka_tabs_sleep_background(active_tab_id: u32) -> u32 {
+    tabs_sleep_background(active_tab_id)
 }
 
 // Returns total accounted core + GPU bytes in Hokka's ledger [M:HOKKA_LEDGER].

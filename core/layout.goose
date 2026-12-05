@@ -36,7 +36,8 @@ import html;
 // Leaf C text shaper (HarfBuzz+FreeType on Linux, CoreText on macOS).
 // Guaranteed never to call back into Goose [M:Y8].
 extern fn hokka_measure_text_px(first: const u8&, len: i64, font_size: f32,
-                                font_weight: u32, is_mono: u8) -> f32;
+                                font_weight: u32, is_mono: u8, is_italic: u8,
+                                ff_first: const u8&, ff_len: i64) -> f32;
 
 // Active clip rectangle inherited from overflow:hidden ancestors (w < 0 = unclipped).
 struct ClipRect {
@@ -57,9 +58,15 @@ struct InlineCursor {
 }
 
 // Measures UTF-8 slice `s` in pixels via the platform HarfBuzz/CoreText shaper [M:0.5.2§10b].
-fn measure_text(s: const u8[:], font_size: f32, font_weight: u16, is_mono: u8) -> f32 {
+fn measure_text(s: const u8[:], st: Style) -> f32 {
     if s.len == 0 { return 0.0; }
-    hokka_measure_text_px(s[0], s.len, font_size, font_weight as u32, is_mono)
+    if st.font_family_len > 0 && (st.font_family_off + st.font_family_len) <= eng.text_buf.len {
+        return hokka_measure_text_px(s[0], s.len, st.font_size, st.font_weight, st.is_monospace,
+                                     st.is_italic, eng.text_buf[st.font_family_off as i64],
+                                     st.font_family_len);
+    }
+    hokka_measure_text_px(s[0], s.len, st.font_size, st.font_weight, st.is_monospace,
+                          st.is_italic, s[0], 0)
 }
 
 // Intersects two ClipRects; returns the tighter clip bounds.
@@ -108,6 +115,8 @@ fn emit_rect(x: f32, y: f32, w: f32, h: f32, bg: u32, bcol: u32, bw: f32, rad: f
         clip_w: clip.w,
         clip_h: clip.h,
         img_id: 0,
+        font_family_off: 0,
+        font_family_len: 0,
     });
     idx
 }
@@ -146,6 +155,8 @@ fn emit_text(x: f32, y: f32, w: f32, h: f32, st: Style, text_off: u32, text_len:
         clip_w: clip.w,
         clip_h: clip.h,
         img_id: 0,
+        font_family_off: st.font_family_off,
+        font_family_len: st.font_family_len,
     });
 }
 
@@ -206,7 +217,7 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
             if p == end || eng.text_buf[p] == 10 {
                 let llen = (p - line_s) as u32;
                 if llen > 0 {
-                    let lw = measure_text(eng.text_buf[line_s..p], st.font_size, st.font_weight, st.is_monospace);
+                    let lw = measure_text(eng.text_buf[line_s..p], st);
                     emit_text(ic.x, ic.y, lw, line_h, st, line_s as u32, llen, dense, clip);
                     ic.x += lw;
                     if line_h > ic.line_h { ic.line_h = line_h; }
@@ -244,7 +255,7 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
             var wend = p;
             while wend < end && eng.text_buf[wend] == 32 { wend += 1; }
             while wend < end && eng.text_buf[wend] != 32 { wend += 1; }
-            let cand_w = measure_text(eng.text_buf[run_start..wend], st.font_size, st.font_weight, st.is_monospace);
+            let cand_w = measure_text(eng.text_buf[run_start..wend], st);
             if cand_w <= avail || (!ic.has_content && run_end == run_start) {
                 run_end = wend;
                 run_w = cand_w;
@@ -269,7 +280,7 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
             let final_w = if emit_end == run_end {
                 run_w
             } else {
-                measure_text(eng.text_buf[run_start..emit_end], st.font_size, st.font_weight, st.is_monospace)
+                measure_text(eng.text_buf[run_start..emit_end], st)
             };
             emit_text(ic.x, ic.y, final_w, line_h, st, run_start as u32, (emit_end - run_start) as u32, dense, clip);
             ic.x += final_w;

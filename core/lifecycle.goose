@@ -36,6 +36,15 @@ const TAB_FROZEN:    u8 = 2;
 const TAB_ONDISK:    u8 = 3;
 const TAB_DISCARDED: u8 = 4;
 
+// Tab lifecycle reason codes reported to the shell memory panel [M:M4].
+const REASON_FRONT:         u8 = 0;
+const REASON_KEEPALIVE:     u8 = 1;
+const REASON_SWITCHED:      u8 = 2;
+const REASON_IDLE:          u8 = 3;
+const REASON_ONDISK:        u8 = 4;
+const REASON_OPENED_ASLEEP: u8 = 5;
+const REASON_SLEEP_ALL:     u8 = 6;
+
 // Returns human-readable lifecycle state name.
 fn tab_state_name(st: u8) -> const u8[:] {
     if st == TAB_ACTIVE { return "Active"; }
@@ -45,12 +54,24 @@ fn tab_state_name(st: u8) -> const u8[:] {
     "Discarded"
 }
 
+// Returns human-readable lifecycle reason text for `reason` [M:M4].
+fn tab_reason_text(reason: u8) -> const u8[:] {
+    if reason == REASON_FRONT { return "In front · awake"; }
+    if reason == REASON_KEEPALIVE { return "Live connection · kept awake"; }
+    if reason == REASON_SWITCHED { return "Put to sleep · you switched tabs"; }
+    if reason == REASON_IDLE { return "Put to sleep · not viewed for 10 min"; }
+    if reason == REASON_ONDISK { return "Moved to disk · not viewed for a long time"; }
+    if reason == REASON_OPENED_ASLEEP { return "Opened asleep · waiting until selected"; }
+    "Put to sleep · background sleep"
+}
+
 // Registers a new tab in Active state and returns its tab_id (1-based).
 fn tab_register(gpu_surface_bytes: u64) -> u32 {
     let tid = (eng.tabs.len as u32) + 1;
     eng.tabs.push(TabRecord {
         id: tid,
         state: TAB_ACTIVE,
+        reason: REASON_FRONT,
         gpu_bytes: gpu_surface_bytes,
     });
     tid
@@ -59,14 +80,23 @@ fn tab_register(gpu_surface_bytes: u64) -> u32 {
 // Transitions tab `tid` to `new_state`, applying Hokka's release policy [M:I1] [M:I9].
 // Returns 1 on valid transition, 0 if `tid` is unknown.
 fn tab_transition(tid: u32, new_state: u8) -> u32 {
-    guard tid >= 1 && (tid as i64) <= eng.tabs.len else { return 0; }
+    guard tid >= 1 && tid <= eng.tabs.len else { return 0; }
     let idx = (tid - 1) as i64;
     eng.tabs[idx].state = new_state;
-    if new_state == TAB_FROZEN || new_state == TAB_ONDISK || new_state == TAB_DISCARDED {
+    if new_state == TAB_ACTIVE {
+        eng.tabs[idx].reason = REASON_FRONT;
+    } else if new_state == TAB_KEEPALIVE {
+        eng.tabs[idx].reason = REASON_KEEPALIVE;
+    } else if new_state == TAB_FROZEN {
+        eng.tabs[idx].reason = REASON_SWITCHED;
         // Pixels are disposable: release off-screen GPU textures first [M:I9].
         eng.tabs[idx].gpu_bytes = 0;
-    }
-    if new_state == TAB_DISCARDED {
+    } else if new_state == TAB_ONDISK {
+        eng.tabs[idx].reason = REASON_ONDISK;
+        eng.tabs[idx].gpu_bytes = 0;
+    } else if new_state == TAB_DISCARDED {
+        eng.tabs[idx].reason = REASON_ONDISK;
+        eng.tabs[idx].gpu_bytes = 0;
         // Release document arenas and return pages to OS [M:I1].
         eng.nodes.clear();
         eng.slots.clear();
@@ -77,6 +107,7 @@ fn tab_transition(tid: u32, new_state: u8) -> u32 {
         eng.css_buf.clear();
         eng.css_rules.clear();
         eng.ext_css.clear();
+        eng.font_faces.clear();
         eng.scripts.clear();
         eng.scene.clear();
         eng.semantic.clear();
@@ -86,6 +117,55 @@ fn tab_transition(tid: u32, new_state: u8) -> u32 {
         let _ = trim_memory();
     }
     1
+}
+
+// Returns current lifecycle state of `tid`, or TAB_DISCARDED if unknown.
+fn tab_get_state(tid: u32) -> u8 {
+    guard tid >= 1 && tid <= eng.tabs.len else { return TAB_DISCARDED; }
+    eng.tabs[(tid - 1) as i64].state
+}
+
+// Returns current lifecycle reason text of `tid`.
+fn tab_get_reason(tid: u32) -> const u8[:] {
+    guard tid >= 1 && tid <= eng.tabs.len else { return ""; }
+    tab_reason_text(eng.tabs[(tid - 1) as i64].reason)
+}
+
+// Updates the reason code for `tid` (e.g., REASON_IDLE or REASON_OPENED_ASLEEP).
+fn tab_set_reason(tid: u32, reason: u8) -> u32 {
+    guard tid >= 1 && tid <= eng.tabs.len else { return 0; }
+    eng.tabs[(tid - 1) as i64].reason = reason;
+    1
+}
+
+// Returns accounted GPU bytes for `tid`.
+fn tab_get_gpu_bytes(tid: u32) -> u64 {
+    guard tid >= 1 && tid <= eng.tabs.len else { return 0; }
+    eng.tabs[(tid - 1) as i64].gpu_bytes
+}
+
+// Updates accounted GPU bytes for `tid`.
+fn tab_set_gpu_bytes(tid: u32, bytes: u64) -> u32 {
+    guard tid >= 1 && tid <= eng.tabs.len else { return 0; }
+    eng.tabs[(tid - 1) as i64].gpu_bytes = bytes;
+    1
+}
+
+// Freezes all background TAB_ACTIVE tabs (except `active_tid` and KeepAlive tabs) [M:I1] [M:M4].
+// Returns the number of tabs transitioned to Frozen.
+fn tabs_sleep_background(active_tid: u32) -> u32 {
+    var count: u32 = 0;
+    for i in eng.tabs.len {
+        let tid = eng.tabs[i].id;
+        if tid == active_tid { continue; }
+        if eng.tabs[i].state == TAB_ACTIVE {
+            eng.tabs[i].state = TAB_FROZEN;
+            eng.tabs[i].reason = REASON_SLEEP_ALL;
+            eng.tabs[i].gpu_bytes = 0;
+            count += 1;
+        }
+    }
+    count
 }
 
 // Computes total accounted core + GPU bytes across the active engine and tabs [M:HOKKA_LEDGER].
