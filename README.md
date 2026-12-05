@@ -6,26 +6,27 @@ Hokka is a low-RAM web browser built from scratch in **Goose (`v2026.5`)** with 
 
 The authoritative architecture document is [`docs/monograph.md`](docs/monograph.md) (Monograph `0.5.2`).
 
-## Status: `v0.1.0` — Developer Preview
+## Status: `v0.2.0` — Live Engine, Navigation & Integrated V8
 
-Hokka `v0.1.0` is a **local-document Developer Preview** combining:
+Hokka `v0.2.0` advances across **H0, M1c, M2, M3, and M4** (see [`docs/CAPABILITY_MATRIX.md`](docs/CAPABILITY_MATRIX.md) for exact verified vs open items):
 
-- **V0 execution boundary (validated with real V8):** Goose `v2026.5` exports driven by a blind one-way Y8 trampoline (`host/v8-host/` using `v8 =136.0.0`), with JS evaluation, JS → Goose calls, nested resumable event dispatch, exception handling, watchdog `TerminateExecution` teardown, generational handle compaction, and OS page reclamation (`trim_memory()`).
-- **M1c static browsing vertical slice (Goose core):** HTML tokenizer & tree builder, contiguous Indexed DOM, CSS parser & specificity cascade with shared styles, block + inline layout writing directly into persistent Scene IR (no duplicate display list), and on-demand Semantic IR JSON.
-- **Native macOS application (`Hokka.app`):** Thin AppKit shell + `webgpu.h` (`wgpu-native v29.0.1.1`) draw-on-demand Metal renderer with CoreText typography, Open File (`⌘O`), Reload (`⌘R`), bundled welcome page (`⌘0`), scrolling, and honest error states.
-- **Headless CLI (`build/hokka`):** Exercises the exact same Goose core for `--dom`, `--scene`, `--semantic`, `--render-ppm`, and `--bench`.
+- **H0 Correctness Infrastructure:** 303 `[M:...]` monograph citations verified, 12 `html5lib` cases, 9 CSS cascade/specificity cases, Wikipedia Wu Wei snapshot, and a real **Chromium 156 oracle** (`CHROME-SEM-WIKI` exact heading/link match; `CHROME-GEOM-BOX` **0 px** box-model width delta).
+- **M1c Shaping & Layout:** Real **HarfBuzz + FreeType** (Linux) and **CoreText** (macOS) glyph advance measurement (`core/shaper.c` leaf `extern fn`), CSS `box-sizing: content-box | border-box`, `overflow: hidden` clipping, and true horizontal inline formatting with word wrapping.
+- **M2 Navigation & Networking:** RFC 3986 relative URL resolution (`core/url.goose`), `libcurl` + TLS network broker (`host/net_broker.c`) with scheme filtering, redirect/size caps, and `LOCAL_ONLY`/`PUBLIC` policies, external `<link rel="stylesheet">` loading, Scene IR link hit-testing, Back/Forward history, and native tabs.
+- **M3 Integrated Real V8 & Flexbox:** Real `v8 =136.0.0` (`libhokka_v8.a`) linked **directly into `build/hokka` CLI (`--js`) and `Hokka.app`** (opt-in JS toggle), with DOM wrapper identity over 64-bit Goose generational handles, `document.getElementById`/`querySelector`/`createElement`, `textContent`/attribute/CSSOM mutation & layout invalidation, detached-node lifetime, Y8 `EventTarget` dispatch, `Promise`/`queueMicrotask`/`setTimeout` ordering, real **WebAssembly**, watchdog `TerminateExecution`, and CSS Flexbox row layout.
+- **M4 Tab Lifecycle & Hokka Ledger:** `Active → Frozen → Discarded` state machine (`core/lifecycle.goose`) dropping GPU surface budget on Freeze while preserving Scene IR and releasing core arenas via `trim_memory()` on Discard, with live `HOKKA_LEDGER` JSON and status-bar reporting.
 
 ### What Does Not Work Yet (Explicit Scope)
 
-- **No public internet networking:** `http://` and `https://` are intentionally rejected until the M2/M3 security gates pass. Hokka never silently falls back to WebKit.
-- **No untrusted page JavaScript execution:** The V0 V8 execution foundation is validated separately in `host/v8-host/` and is not exposed to arbitrary HTML documents yet.
-- **Static CSS subset only:** Block and simple inline layout; no Flexbox, Grid, floats, external stylesheets, images, or forms yet.
+- **Rendering & Layout:** No CSS Grid, floats, `<img>` pipeline wiring (`core/image.c` decoder staged), HTML form controls, or HarfBuzz GPU glyph atlas yet.
+- **JS & Platform:** No JS `fetch()` API, ES module loader, cross-heap GC cycle tracing, or site/GPU process isolation yet (JS toggle in `Hokka.app` defaults to OFF).
 
 ## Download (macOS Apple Silicon)
 
-Download the latest **`Hokka-v0.1.0-macos-arm64.zip`** and its SHA-256 checksum from:
+Download the latest **`Hokka-v0.2.0-macos-arm64.zip`** (15 MiB, includes Goose `v2026.5` core + integrated real V8 + `webgpu.h` Metal renderer + `libcurl` TLS) and its SHA-256 checksum from:
 
-- **Release:** https://github.com/ddawnlll/hokka-browser/releases/tag/v0.1.0
+- **Latest Release (`v0.2.0`):** https://github.com/ddawnlll/hokka-browser/releases/tag/v0.2.0
+- **Historical Developer Preview (`v0.1.0`):** https://github.com/ddawnlll/hokka-browser/releases/tag/v0.1.0
 
 ### Signing & Gatekeeper Notice
 

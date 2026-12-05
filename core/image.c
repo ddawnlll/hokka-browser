@@ -1,0 +1,142 @@
+// ============================================================================
+// core/image.c — Platform image decoder (libpng on Linux, ImageIO on macOS)
+// ============================================================================
+//
+// WHY
+//   Provides native image decoding for M1c <img> elements without introducing
+//   a heavy third-party graphics framework [M:Y4] [M:M1c].
+//
+// WHAT
+//   Decodes image bytes into tightly packed RGBA8 buffers stored in a fixed
+//   64-slot table with explicit release via hokka_image_clear_all().
+//
+// WHERE
+//   host / CLI / macOS shell ──calls──▶ core/image.c (this file)
+//
+// INVARIANTS
+//   - Caps decoded image dimensions at 4096x4096 to prevent OOM bombs.
+//   - Pure leaf C; never calls back into Goose [M:Y8].
+//
+// MONOGRAPH   [M:I1] [M:Y4] [M:Y8] [M:M1c]
+// ============================================================================
+
+#include "image.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#define HOKKA_MAX_IMAGES 64
+#define HOKKA_MAX_IMG_DIM 4096
+
+typedef struct {
+    uint8_t *rgba;
+    uint32_t w;
+    uint32_t h;
+} DecodedImage;
+
+static DecodedImage g_images[HOKKA_MAX_IMAGES];
+static uint32_t g_image_count = 0;
+
+void hokka_image_clear_all(void) {
+    for (uint32_t i = 0; i < g_image_count; i++) {
+        free(g_images[i].rgba);
+        g_images[i].rgba = NULL;
+        g_images[i].w = 0;
+        g_images[i].h = 0;
+    }
+    g_image_count = 0;
+}
+
+const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *out_h) {
+    if (img_id == 0 || img_id > g_image_count) return NULL;
+    const DecodedImage *im = &g_images[img_id - 1];
+    if (out_w) *out_w = im->w;
+    if (out_h) *out_h = im->h;
+    return im->rgba;
+}
+
+#ifdef __APPLE__
+#include <CoreGraphics/CoreGraphics.h>
+#include <ImageIO/ImageIO.h>
+
+uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
+                                  uint32_t *out_w, uint32_t *out_h) {
+    if (!data || len == 0 || g_image_count >= HOKKA_MAX_IMAGES) return 0;
+    CFDataRef cfdata = CFDataCreateWithBytesNoCopy(kCFAllocatorDefault, data, (CFIndex)len, kCFAllocatorNull);
+    if (!cfdata) return 0;
+    CGImageSourceRef src = CGImageSourceCreateWithData(cfdata, NULL);
+    CFRelease(cfdata);
+    if (!src) return 0;
+    CGImageRef img = CGImageSourceCreateImageAtIndex(src, 0, NULL);
+    CFRelease(src);
+    if (!img) return 0;
+
+    size_t w = CGImageGetWidth(img);
+    size_t h = CGImageGetHeight(img);
+    if (w == 0 || h == 0 || w > HOKKA_MAX_IMG_DIM || h > HOKKA_MAX_IMG_DIM) {
+        CGImageRelease(img);
+        return 0;
+    }
+
+    uint8_t *rgba = (uint8_t *)calloc(w * h * 4, 1);
+    if (!rgba) { CGImageRelease(img); return 0; }
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(
+        rgba, w, h, 8, w * 4, cs,
+        kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(cs);
+    if (ctx) {
+        CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)w, (CGFloat)h), img);
+        CGContextRelease(ctx);
+    }
+    CGImageRelease(img);
+
+    g_images[g_image_count].rgba = rgba;
+    g_images[g_image_count].w = (uint32_t)w;
+    g_images[g_image_count].h = (uint32_t)h;
+    g_image_count += 1;
+    if (out_w) *out_w = (uint32_t)w;
+    if (out_h) *out_h = (uint32_t)h;
+    return g_image_count;
+}
+
+#elif defined(HOKKA_USE_LIBPNG)
+#include <png.h>
+
+uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
+                                  uint32_t *out_w, uint32_t *out_h) {
+    if (!data || len < 8 || g_image_count >= HOKKA_MAX_IMAGES) return 0;
+    png_image pi;
+    memset(&pi, 0, sizeof(pi));
+    pi.version = PNG_IMAGE_VERSION;
+    if (!png_image_begin_read_from_memory(&pi, data, len)) return 0;
+    if (pi.width == 0 || pi.height == 0 || pi.width > HOKKA_MAX_IMG_DIM || pi.height > HOKKA_MAX_IMG_DIM) {
+        png_image_free(&pi);
+        return 0;
+    }
+    pi.format = PNG_FORMAT_RGBA;
+    size_t sz = PNG_IMAGE_SIZE(pi);
+    uint8_t *rgba = (uint8_t *)malloc(sz);
+    if (!rgba) { png_image_free(&pi); return 0; }
+    if (!png_image_finish_read(&pi, NULL, rgba, 0, NULL)) {
+        free(rgba);
+        return 0;
+    }
+    g_images[g_image_count].rgba = rgba;
+    g_images[g_image_count].w = pi.width;
+    g_images[g_image_count].h = pi.height;
+    g_image_count += 1;
+    if (out_w) *out_w = pi.width;
+    if (out_h) *out_h = pi.height;
+    return g_image_count;
+}
+
+#else
+
+uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
+                                  uint32_t *out_w, uint32_t *out_h) {
+    (void)data; (void)len; (void)out_w; (void)out_h;
+    return 0;
+}
+
+#endif
