@@ -1,0 +1,282 @@
+// ============================================================================
+// core/dom.goose — Indexed DOM, generational handles, compaction, and trim
+// ============================================================================
+//
+// WHY
+//   Implements Hokka's contiguous Indexed DOM with 64-bit generational handles
+//   (slot_id + generation), separate unlink vs destroy, compaction of dead
+//   slots, and page reclamation via os::trim_memory().
+//
+// WHAT
+//   Node creation, tree linking, text/attribute appending, handle resolution,
+//   unlink/destroy, array compaction, full document reset, and trim.
+//
+// WHERE
+//   core/html.goose, core/dispatch.goose, core/hokka.goose ──calls──▶ core/dom.goose
+//                                                            │ mutates eng.nodes, eng.slots,
+//                                                            │         eng.text_buf, eng.attrs
+//
+// INVARIANTS
+//   - Handle layout: (u64(gen) << 32) | u64(slot_id). Invalid handle is 0.
+//   - unlink_node detaches from the tree while keeping slot identity alive.
+//   - destroy_node increments slot generation so stale handles never alias.
+//   - compact_nodes repacks live nodes and updates eng.slots[slot_id].dense.
+//   - dom_reset clears all document arrays and calls os::trim_memory().
+//
+// MONOGRAPH   [M:I1] [M:I6] [M:HANDLE] [M:0.5.2§5] [M:0.5.2§9.2]
+// ============================================================================
+
+import types;
+
+// Packs a (slot_id, gen) pair into a 64-bit generational handle [M:HANDLE].
+fn make_handle(slot_id: u32, gen: u32) -> u64 {
+    ((gen as u64) << 32) | (slot_id as u64)
+}
+
+// Extracts the slot_id from a 64-bit generational handle.
+fn handle_slot(h: u64) -> u32 { (h & 4294967295) as u32 }
+
+// Extracts the generation counter from a 64-bit generational handle.
+fn handle_gen(h: u64) -> u32 { (h >> 32) as u32 }
+
+// Resolves a generational handle to a live dense node index, or NONE_U32 if stale.
+fn resolve_handle(h: u64) -> u32 {
+    if h == 0 { return NONE_U32; }
+    let sid = handle_slot(h);
+    let gen = handle_gen(h);
+    guard (sid as i64) < eng.slots.len else { return NONE_U32; }
+    let s .= eng.slots[sid as i64];
+    if !s.alive || s.gen != gen { return NONE_U32; }
+    if s.dense == NONE_U32 || (s.dense as i64) >= eng.nodes.len { return NONE_U32; }
+    if (eng.nodes[s.dense as i64].flags & NODE_FLAG_DEAD) != 0 { return NONE_U32; }
+    s.dense
+}
+
+// Returns the generational handle for a live dense node index, or 0.
+fn node_handle(dense: u32) -> u64 {
+    guard (dense as i64) < eng.nodes.len else { return 0; }
+    let sid = eng.nodes[dense as i64].slot_id;
+    guard (sid as i64) < eng.slots.len else { return 0; }
+    let s .= eng.slots[sid as i64];
+    if !s.alive { return 0; }
+    make_handle(sid, s.gen)
+}
+
+// Appends raw UTF-8 bytes into eng.text_buf and returns the starting offset.
+fn append_text_bytes(s: const u8[:]) -> u32 {
+    let off = eng.text_buf.len as u32;
+    eng.text_buf.append(s);
+    off
+}
+
+// Allocates a new node in eng.nodes and binds it to a generational slot.
+fn alloc_node(kind: u8, tag: u16) -> u32 {
+    let dense = eng.nodes.len as u32;
+    var sid: u32 = 0;
+    if eng.free_slots.len > 0 {
+        sid = eng.free_slots.pop();
+        eng.slots[sid as i64].dense = dense;
+        eng.slots[sid as i64].alive = true;
+    } else {
+        sid = eng.slots.len as u32;
+        eng.slots.push(Slot { gen: 1, dense: dense, alive: true });
+    }
+    eng.nodes.push(Node {
+        parent: NONE_U32,
+        first_child: NONE_U32,
+        last_child: NONE_U32,
+        next_sibling: NONE_U32,
+        prev_sibling: NONE_U32,
+        slot_id: sid,
+        style_idx: 0,
+        text_off: 0,
+        text_len: 0,
+        attr_start: eng.attrs.len as u32,
+        attr_count: 0,
+        tag: tag,
+        kind: kind,
+        flags: 0,
+    });
+    dense
+}
+
+// Links `child` as the last child of `parent` (both dense indices).
+fn append_child(parent: u32, child: u32) {
+    guard (parent as i64) < eng.nodes.len && (child as i64) < eng.nodes.len else { return; }
+    let last = eng.nodes[parent as i64].last_child;
+    eng.nodes[child as i64].parent = parent;
+    eng.nodes[child as i64].prev_sibling = last;
+    eng.nodes[child as i64].next_sibling = NONE_U32;
+    eng.nodes[child as i64].flags = eng.nodes[child as i64].flags & (255 - NODE_FLAG_DETACHED);
+    if last == NONE_U32 {
+        eng.nodes[parent as i64].first_child = child;
+    } else {
+        eng.nodes[last as i64].next_sibling = child;
+    }
+    eng.nodes[parent as i64].last_child = child;
+    eng.scene_dirty = true;
+    eng.semantic_dirty = true;
+}
+
+// Detaches a node from its parent while keeping its generational handle alive [M:0.5.2§5].
+fn unlink_node(dense: u32) -> bool {
+    guard (dense as i64) < eng.nodes.len else { return false; }
+    let p = eng.nodes[dense as i64].parent;
+    if p == NONE_U32 { return false; }
+    let prev = eng.nodes[dense as i64].prev_sibling;
+    let next = eng.nodes[dense as i64].next_sibling;
+    if prev != NONE_U32 {
+        eng.nodes[prev as i64].next_sibling = next;
+    } else {
+        eng.nodes[p as i64].first_child = next;
+    }
+    if next != NONE_U32 {
+        eng.nodes[next as i64].prev_sibling = prev;
+    } else {
+        eng.nodes[p as i64].last_child = prev;
+    }
+    eng.nodes[dense as i64].parent = NONE_U32;
+    eng.nodes[dense as i64].prev_sibling = NONE_U32;
+    eng.nodes[dense as i64].next_sibling = NONE_U32;
+    eng.nodes[dense as i64].flags = eng.nodes[dense as i64].flags | NODE_FLAG_DETACHED;
+    eng.scene_dirty = true;
+    eng.semantic_dirty = true;
+    true
+}
+
+// Ends a node's lifetime: bumps slot generation so stale handles fail [M:HANDLE] [M:0.5.2§5].
+fn destroy_node(dense: u32) -> bool {
+    guard (dense as i64) < eng.nodes.len else { return false; }
+    if (eng.nodes[dense as i64].flags & NODE_FLAG_DEAD) != 0 { return false; }
+    if eng.nodes[dense as i64].parent != NONE_U32 {
+        unlink_node(dense);
+    }
+    let sid = eng.nodes[dense as i64].slot_id;
+    eng.nodes[dense as i64].flags = eng.nodes[dense as i64].flags | NODE_FLAG_DEAD;
+    if (sid as i64) < eng.slots.len {
+        eng.slots[sid as i64].alive = false;
+        eng.slots[sid as i64].dense = NONE_U32;
+        // Retire slot if generation would overflow; never wrap onto an old handle [M:0.5.2§5.1].
+        if eng.slots[sid as i64].gen < 4294967294 {
+            eng.slots[sid as i64].gen += 1;
+            eng.free_slots.push(sid);
+        }
+    }
+    eng.scene_dirty = true;
+    eng.semantic_dirty = true;
+    true
+}
+
+// Compacts dead holes out of eng.nodes, remapping tree links and slot_to_dense [M:0.5.2§5].
+// Returns the number of dead nodes removed.
+fn compact_nodes() -> u32 {
+    let old_len = eng.nodes.len;
+    if old_len == 0 { return 0; }
+
+    var remap: u32[>..] = [];
+    var write_idx: u32 = 0;
+    for i in old_len {
+        if (eng.nodes[i].flags & NODE_FLAG_DEAD) != 0 {
+            remap.push(NONE_U32);
+        } else {
+            remap.push(write_idx);
+            write_idx += 1;
+        }
+    }
+    let removed = (old_len as u32) - write_idx;
+    if removed == 0 { return 0; }
+
+    // 1. Move live nodes downward in place.
+    for i in old_len {
+        let dst = remap[i];
+        if dst == NONE_U32 { continue; }
+        if (dst as i64) != i {
+            eng.nodes[dst as i64] = eng.nodes[i];
+        }
+    }
+    eng.nodes.resize(write_idx as i64);
+
+    // 2. Patch tree links and stable slot table entries.
+    for i in eng.nodes.len {
+        let p = eng.nodes[i].parent;
+        if p != NONE_U32 { eng.nodes[i].parent = remap[p as i64]; }
+        let fc = eng.nodes[i].first_child;
+        if fc != NONE_U32 { eng.nodes[i].first_child = remap[fc as i64]; }
+        let lc = eng.nodes[i].last_child;
+        if lc != NONE_U32 { eng.nodes[i].last_child = remap[lc as i64]; }
+        let ns = eng.nodes[i].next_sibling;
+        if ns != NONE_U32 { eng.nodes[i].next_sibling = remap[ns as i64]; }
+        let ps = eng.nodes[i].prev_sibling;
+        if ps != NONE_U32 { eng.nodes[i].prev_sibling = remap[ps as i64]; }
+        let sid = eng.nodes[i].slot_id;
+        if (sid as i64) < eng.slots.len && eng.slots[sid as i64].alive {
+            eng.slots[sid as i64].dense = i as u32;
+        }
+    }
+    if eng.doc_root != NONE_U32 && (eng.doc_root as i64) < remap.len {
+        eng.doc_root = remap[eng.doc_root as i64];
+    }
+    removed
+}
+
+// Clears all document state and returns freed pages to the OS [M:I1] [M:0.5.2§9.2].
+fn dom_reset() {
+    eng.nodes.clear();
+    eng.slots.clear();
+    eng.free_slots.clear();
+    eng.text_buf.clear();
+    eng.attrs.clear();
+    eng.styles.clear();
+    eng.css_buf.clear();
+    eng.css_rules.clear();
+    eng.scene.clear();
+    eng.semantic.clear();
+    eng.sem_text.clear();
+    eng.out_buf.clear();
+    eng.listeners.clear();
+    eng.dispatch_path.clear();
+    eng.frames.clear();
+    eng.doc_meta = DocMeta { .. };
+    eng.doc_root = NONE_U32;
+    eng.content_height = 0.0;
+    eng.scene_dirty = true;
+    eng.semantic_dirty = true;
+    eng.next_lis_id = 1;
+    eng.next_frame_id = 1;
+    eng.orphan_frames = 0;
+    eng.default_runs = 0;
+    eng.pending_intent = ACT_IDLE;
+    eng.pending_arg = 0;
+    // Seed default Style[0] so every node always has a valid style index.
+    eng.styles.push(Style { .. });
+    let _ = trim_memory();
+}
+
+// Returns true if slice `a` equals ASCII literal `b` case-insensitively.
+fn ascii_ieq(a: const u8[:], b: const u8[:]) -> bool {
+    if a.len != b.len { return false; }
+    for i in a.len {
+        var ca = a[i];
+        var cb = b[i];
+        if ca >= 65 && ca <= 90 { ca += 32; }
+        if cb >= 65 && cb <= 90 { cb += 32; }
+        if ca != cb { return false; }
+    }
+    true
+}
+
+// Looks up an attribute value slice range on element `dense`; returns (off, len) or (0, 0).
+fn find_attr(dense: u32, name: const u8[:]) -> Attr {
+    guard (dense as i64) < eng.nodes.len else { return Attr { .. }; }
+    let start = eng.nodes[dense as i64].attr_start as i64;
+    let count = eng.nodes[dense as i64].attr_count as i64;
+    for i in start..(start + count) {
+        if i >= eng.attrs.len { break; }
+        let a .= eng.attrs[i];
+        let a_name = eng.text_buf[(a.name_off as i64)..((a.name_off + a.name_len) as i64)];
+        if ascii_ieq(a_name, name) {
+            return a;
+        }
+    }
+    Attr { .. }
+}

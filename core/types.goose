@@ -1,0 +1,302 @@
+// ============================================================================
+// core/types.goose — Contiguous data structures for Hokka's engine core
+// ============================================================================
+//
+// WHY
+//   Hokka stores DOM nodes, generational handles, styles, CSS rules, Scene IR
+//   items, Semantic IR records, and event dispatch state in flat contiguous
+//   arrays inside one global `root struct`, never in scattered heap objects.
+//
+// WHAT
+//   Defines all core structs, constants, and the single global `eng: Engine`
+//   root struct whose fields each live on their own growable Goose data stack.
+//
+// WHERE
+//   core/hokka.goose ──imports──▶ core/types.goose   (this file)
+//   core/dom.goose, dispatch.goose, html.goose, css.goose, layout.goose,
+//   semantic.goose ──read/write──▶ eng.*
+//
+// INVARIANTS
+//   - All cross-structure references use u32 indices or (slot_id, gen) handles,
+//     never stored references into growable arrays.
+//   - NONE_U32 (0xFFFFFFFF) is the sentinel for "no node / no index".
+//   - Every array in `eng` can be cleared and reclaimed via `os::trim_memory()`.
+//
+// MONOGRAPH   [M:I1] [M:I6] [M:I9] [M:Y5] [M:HANDLE] [M:EXPORT_CONTRACT]
+// ============================================================================
+
+import std;
+import os;
+
+const NONE_U32: u32 = 4294967295;
+
+// Node kinds in the Indexed DOM [M:I6].
+const NODE_DOCUMENT: u8 = 0;
+const NODE_ELEMENT:  u8 = 1;
+const NODE_TEXT:     u8 = 2;
+
+// Known HTML tag IDs (interned small u16 constants for fast dispatch).
+const TAG_UNKNOWN:    u16 = 0;
+const TAG_HTML:       u16 = 1;
+const TAG_HEAD:       u16 = 2;
+const TAG_TITLE:      u16 = 3;
+const TAG_META:       u16 = 4;
+const TAG_LINK:       u16 = 5;
+const TAG_STYLE:      u16 = 6;
+const TAG_SCRIPT:     u16 = 7;
+const TAG_BODY:       u16 = 8;
+const TAG_DIV:        u16 = 9;
+const TAG_SPAN:       u16 = 10;
+const TAG_P:          u16 = 11;
+const TAG_H1:         u16 = 12;
+const TAG_H2:         u16 = 13;
+const TAG_H3:         u16 = 14;
+const TAG_H4:         u16 = 15;
+const TAG_H5:         u16 = 16;
+const TAG_H6:         u16 = 17;
+const TAG_A:          u16 = 18;
+const TAG_UL:         u16 = 19;
+const TAG_OL:         u16 = 20;
+const TAG_LI:         u16 = 21;
+const TAG_PRE:        u16 = 22;
+const TAG_CODE:       u16 = 23;
+const TAG_BLOCKQUOTE: u16 = 24;
+const TAG_HEADER:     u16 = 25;
+const TAG_MAIN:       u16 = 26;
+const TAG_FOOTER:     u16 = 27;
+const TAG_NAV:        u16 = 28;
+const TAG_SECTION:    u16 = 29;
+const TAG_ARTICLE:    u16 = 30;
+const TAG_STRONG:     u16 = 31;
+const TAG_EM:         u16 = 32;
+const TAG_BR:         u16 = 33;
+const TAG_HR:         u16 = 34;
+const TAG_IMG:        u16 = 35;
+const TAG_BUTTON:     u16 = 36;
+const TAG_INPUT:      u16 = 37;
+const TAG_TABLE:      u16 = 38;
+const TAG_TR:         u16 = 39;
+const TAG_TD:         u16 = 40;
+const TAG_TH:         u16 = 41;
+
+// CSS display values.
+const DISPLAY_BLOCK:  u8 = 0;
+const DISPLAY_INLINE: u8 = 1;
+const DISPLAY_NONE:   u8 = 2;
+
+// Scene IR primitive kinds [M:0.5.2§10b].
+const SCENE_RECT:  u8 = 1;
+const SCENE_TEXT:  u8 = 2;
+
+// Semantic IR role kinds [M:0.5.2§10d].
+const ROLE_DOCUMENT:   u8 = 0;
+const ROLE_LANDMARK:   u8 = 1;
+const ROLE_HEADING:    u8 = 2;
+const ROLE_LINK:       u8 = 3;
+const ROLE_PARAGRAPH:  u8 = 4;
+const ROLE_LIST:       u8 = 5;
+const ROLE_LISTITEM:   u8 = 6;
+const ROLE_BLOCKQUOTE: u8 = 7;
+const ROLE_CODE:       u8 = 8;
+const ROLE_BUTTON:     u8 = 9;
+
+// Semantic IR flag bits.
+const SEM_FLAG_FOCUSABLE: u8 = 1;
+const SEM_FLAG_HIDDEN:    u8 = 2;
+
+// Trampoline step intents returned by hokka_step [M:Y8] [M:TRAMPOLINE].
+const ACT_IDLE:       u32 = 0;
+const ACT_RUN_SCRIPT: u32 = 1;
+const ACT_MICROTASKS: u32 = 2;
+const ACT_DISPATCH:   u32 = 3;
+const ACT_SUBMIT_GPU: u32 = 4;
+const ACT_WAIT_OS:    u32 = 5;
+
+// Event dispatch phases (WHATWG DOM) [M:DISPATCH_SM].
+const PHASE_CAPTURE: u8 = 1;
+const PHASE_TARGET:  u8 = 2;
+const PHASE_BUBBLE:  u8 = 3;
+
+// Contiguous DOM node record [M:I6] [M:0.5.2§5].
+struct Node {
+    parent:       u32 = 4294967295,
+    first_child:  u32 = 4294967295,
+    last_child:   u32 = 4294967295,
+    next_sibling: u32 = 4294967295,
+    prev_sibling: u32 = 4294967295,
+    slot_id:      u32 = 0,
+    style_idx:    u32 = 0,
+    text_off:     u32 = 0,
+    text_len:     u32 = 0,
+    attr_start:   u32 = 0,
+    attr_count:   u32 = 0,
+    tag:          u16 = 0,
+    kind:         u8  = 0,
+    flags:        u8  = 0,
+}
+
+// Node flag bits.
+const NODE_FLAG_DEAD:     u8 = 1;
+const NODE_FLAG_DETACHED: u8 = 2;
+
+// Stable generational handle slot [M:HANDLE] [M:0.5.2§5].
+struct Slot {
+    gen:   u32  = 1,
+    dense: u32  = 4294967295,
+    alive: bool = false,
+}
+
+// Element attribute stored as offsets into eng.text_buf [M:I6].
+struct Attr {
+    name_off: u32 = 0,
+    name_len: u32 = 0,
+    val_off:  u32 = 0,
+    val_len:  u32 = 0,
+}
+
+// Shared computed style record [M:I6] [M:0.5.2§5].
+struct Style {
+    display:       u8  = 0,
+    font_weight:   u16 = 400,
+    is_italic:     u8  = 0,
+    is_monospace:  u8  = 0,
+    text_align:    u8  = 0, // 0=left, 1=center, 2=right
+    font_size:     f32 = 16.0,
+    line_height:   f32 = 1.45,
+    color:         u32 = 4279835939, // 0xFF1A1A23 (ARGB)
+    bg_color:      u32 = 0,          // 0x00000000 (transparent)
+    border_color:  u32 = 0,
+    border_width:  f32 = 0.0,
+    border_radius: f32 = 0.0,
+    margin_top:    f32 = 0.0,
+    margin_right:  f32 = 0.0,
+    margin_bottom: f32 = 0.0,
+    margin_left:   f32 = 0.0,
+    pad_top:       f32 = 0.0,
+    pad_right:     f32 = 0.0,
+    pad_bottom:    f32 = 0.0,
+    pad_left:      f32 = 0.0,
+    width:         f32 = -1.0, // < 0 means auto
+    max_width:     f32 = -1.0, // < 0 means none
+}
+
+// Parsed CSS selector + declaration range into eng.css_buf.
+struct CssRule {
+    sel_off:  u32 = 0,
+    sel_len:  u32 = 0,
+    decl_off: u32 = 0,
+    decl_len: u32 = 0,
+    spec:     u32 = 0,
+    order:    u32 = 0,
+}
+
+// Persistent Scene IR record written directly by layout [M:Y5] [M:I9] [M:0.5.2§10b].
+struct SceneItem {
+    kind:         u8  = 0,
+    is_monospace: u8  = 0,
+    is_italic:    u8  = 0,
+    pad0:         u8  = 0,
+    font_weight:  u16 = 400,
+    pad1:         u16 = 0,
+    x:            f32 = 0.0,
+    y:            f32 = 0.0,
+    w:            f32 = 0.0,
+    h:            f32 = 0.0,
+    color:        u32 = 0,
+    border_color: u32 = 0,
+    border_width: f32 = 0.0,
+    radius:       f32 = 0.0,
+    font_size:    f32 = 16.0,
+    text_off:     u32 = 0,
+    text_len:     u32 = 0,
+    dom_slot:     u32 = 0,
+    dom_gen:      u32 = 0,
+}
+
+// On-demand Semantic IR record [M:0.5.2§10d].
+struct SemanticNode {
+    role:          u8  = 0,
+    level:         u8  = 0, // 1..6 for headings
+    flags:         u8  = 0,
+    pad0:          u8  = 0,
+    dom_slot:      u32 = 0,
+    parent:        u32 = 4294967295,
+    name_off:      u32 = 0,
+    name_len:      u32 = 0,
+    href_off:      u32 = 0,
+    href_len:      u32 = 0,
+}
+
+// Document metadata extracted during parsing [M:0.5.2§10d].
+struct DocMeta {
+    title_off:     u32 = 0,
+    title_len:     u32 = 0,
+    lang_off:      u32 = 0,
+    lang_len:      u32 = 0,
+    desc_off:      u32 = 0,
+    desc_len:      u32 = 0,
+    canonical_off: u32 = 0,
+    canonical_len: u32 = 0,
+    robots_off:    u32 = 0,
+    robots_len:    u32 = 0,
+}
+
+// Event listener registered on a DOM slot [M:DISPATCH_SM] [M:Y8].
+struct Listener {
+    id:       u32  = 0,
+    slot_id:  u32  = 0,
+    kind:     u32  = 0,
+    capture:  bool = false,
+    once:     bool = false,
+    removed:  bool = false,
+}
+
+// Resumable event dispatch frame stored on an explicit stack [M:DISPATCH_SM].
+struct DispatchFrame {
+    frame_id:   u32  = 0,
+    kind:       u32  = 0,
+    target:     u32  = 0,
+    path_start: u32  = 0,
+    path_len:   u32  = 0,
+    path_idx:   u32  = 0,
+    phase:      u8   = 1,
+    lis_cursor: u32  = 0,
+    lis_limit:  u32  = 0,
+    stopped:    bool = false,
+    canceled:   bool = false,
+}
+
+// Global engine root struct: every dynamic field owns its own Goose data stack [M:EXPORT_CONTRACT].
+root struct Engine {
+    nodes:          Node[>..]          = [],
+    slots:          Slot[>..]          = [],
+    free_slots:     u32[>..]           = [],
+    text_buf:       u8[>..]            = [],
+    attrs:          Attr[>..]          = [],
+    styles:         Style[>..]         = [],
+    css_buf:        u8[>..]            = [],
+    css_rules:      CssRule[>..]       = [],
+    scene:          SceneItem[>..]     = [],
+    semantic:       SemanticNode[>..]  = [],
+    sem_text:       u8[>..]            = [],
+    out_buf:        u8[>..]            = [],
+    listeners:      Listener[>..]      = [],
+    dispatch_path:  u32[>..]           = [],
+    frames:         DispatchFrame[>..] = [],
+    stress_buf:     u8[>..]            = [],
+    doc_meta:       DocMeta            = DocMeta { .. },
+    doc_root:       u32                = 4294967295,
+    content_height: f32                = 0.0,
+    viewport_w:     f32                = 900.0,
+    viewport_h:     f32                = 700.0,
+    scene_dirty:    bool               = true,
+    semantic_dirty: bool               = true,
+    next_lis_id:    u32                = 1,
+    next_frame_id:  u32                = 1,
+    orphan_frames:  u32                = 0,
+    default_runs:   u32                = 0,
+    pending_intent: u32                = 0,
+    pending_arg:    u64                = 0,
+}
+
+var eng: Engine = Engine { .. };

@@ -1,0 +1,391 @@
+// ============================================================================
+// core/html.goose — HTML tokenizer and Indexed DOM tree builder
+// ============================================================================
+//
+// WHY
+//   Parses HTML documents directly into Hokka's contiguous Indexed DOM without
+//   external parser libraries or scattered heap nodes [M:Y1] [M:I6].
+//
+// WHAT
+//   State-machine HTML tokenizer (tags, attributes, comments, DOCTYPE, rawtext
+//   <style>/<script>, character entities) and tree builder with void-element
+//   handling, implicit closing, <style> capture, and document metadata extraction.
+//
+// WHERE
+//   core/hokka.goose ──calls──▶ html_parse() (this file)
+//                                │ populates eng.nodes, eng.slots, eng.attrs,
+//                                │           eng.text_buf, eng.css_buf, eng.doc_meta
+//
+// INVARIANTS
+//   - Malformed or truncated HTML never panics or loops infinitely.
+//   - <script> contents are skipped in static v0.1.0 mode (never executed here).
+//   - <style> contents are appended into eng.css_buf for core/css.goose.
+//   - Document record (title, lang, description, canonical, robots) is filled
+//     during parsing [M:0.5.2§10d].
+//
+// MONOGRAPH   [M:Y1] [M:I6] [M:K1] [M:0.5.2§10d]
+// ============================================================================
+
+import types;
+import dom;
+
+// Maps an ASCII HTML tag name slice (case-insensitive) to a compact TAG_* ID.
+fn lookup_tag(name: const u8[:]) -> u16 {
+    if ascii_ieq(name, "html") { return TAG_HTML; }
+    if ascii_ieq(name, "head") { return TAG_HEAD; }
+    if ascii_ieq(name, "title") { return TAG_TITLE; }
+    if ascii_ieq(name, "meta") { return TAG_META; }
+    if ascii_ieq(name, "link") { return TAG_LINK; }
+    if ascii_ieq(name, "style") { return TAG_STYLE; }
+    if ascii_ieq(name, "script") { return TAG_SCRIPT; }
+    if ascii_ieq(name, "body") { return TAG_BODY; }
+    if ascii_ieq(name, "div") { return TAG_DIV; }
+    if ascii_ieq(name, "span") { return TAG_SPAN; }
+    if ascii_ieq(name, "p") { return TAG_P; }
+    if ascii_ieq(name, "h1") { return TAG_H1; }
+    if ascii_ieq(name, "h2") { return TAG_H2; }
+    if ascii_ieq(name, "h3") { return TAG_H3; }
+    if ascii_ieq(name, "h4") { return TAG_H4; }
+    if ascii_ieq(name, "h5") { return TAG_H5; }
+    if ascii_ieq(name, "h6") { return TAG_H6; }
+    if ascii_ieq(name, "a") { return TAG_A; }
+    if ascii_ieq(name, "ul") { return TAG_UL; }
+    if ascii_ieq(name, "ol") { return TAG_OL; }
+    if ascii_ieq(name, "li") { return TAG_LI; }
+    if ascii_ieq(name, "pre") { return TAG_PRE; }
+    if ascii_ieq(name, "code") { return TAG_CODE; }
+    if ascii_ieq(name, "blockquote") { return TAG_BLOCKQUOTE; }
+    if ascii_ieq(name, "header") { return TAG_HEADER; }
+    if ascii_ieq(name, "main") { return TAG_MAIN; }
+    if ascii_ieq(name, "footer") { return TAG_FOOTER; }
+    if ascii_ieq(name, "nav") { return TAG_NAV; }
+    if ascii_ieq(name, "section") { return TAG_SECTION; }
+    if ascii_ieq(name, "article") { return TAG_ARTICLE; }
+    if ascii_ieq(name, "strong") || ascii_ieq(name, "b") { return TAG_STRONG; }
+    if ascii_ieq(name, "em") || ascii_ieq(name, "i") { return TAG_EM; }
+    if ascii_ieq(name, "br") { return TAG_BR; }
+    if ascii_ieq(name, "hr") { return TAG_HR; }
+    if ascii_ieq(name, "img") { return TAG_IMG; }
+    if ascii_ieq(name, "button") { return TAG_BUTTON; }
+    if ascii_ieq(name, "input") { return TAG_INPUT; }
+    if ascii_ieq(name, "table") { return TAG_TABLE; }
+    if ascii_ieq(name, "tr") { return TAG_TR; }
+    if ascii_ieq(name, "td") { return TAG_TD; }
+    if ascii_ieq(name, "th") { return TAG_TH; }
+    TAG_UNKNOWN
+}
+
+// Returns true if `tag` is an HTML void element that never takes children.
+fn is_void_tag(tag: u16) -> bool {
+    tag == TAG_BR || tag == TAG_HR || tag == TAG_IMG ||
+    tag == TAG_META || tag == TAG_LINK || tag == TAG_INPUT
+}
+
+// Returns true if `tag` is a block-level element that implicitly closes an open <p>.
+fn closes_p_tag(tag: u16) -> bool {
+    tag == TAG_P || tag == TAG_DIV || tag == TAG_H1 || tag == TAG_H2 ||
+    tag == TAG_H3 || tag == TAG_H4 || tag == TAG_H5 || tag == TAG_H6 ||
+    tag == TAG_UL || tag == TAG_OL || tag == TAG_LI || tag == TAG_PRE ||
+    tag == TAG_BLOCKQUOTE || tag == TAG_HEADER || tag == TAG_MAIN ||
+    tag == TAG_FOOTER || tag == TAG_NAV || tag == TAG_SECTION ||
+    tag == TAG_ARTICLE || tag == TAG_HR || tag == TAG_TABLE
+}
+
+// Returns true if byte `c` is valid in an HTML tag or attribute name.
+fn is_name_char(c: u8) -> bool {
+    (c >= 97 && c <= 122) || (c >= 65 && c <= 90) ||
+    (c >= 48 && c <= 57) || c == 45 || c == 95 || c == 58
+}
+
+// Decodes common HTML entities in `raw` and appends UTF-8 bytes into `eng.text_buf`.
+// Returns the number of bytes appended.
+fn decode_entities_to_text(raw: const u8[:]) -> u32 {
+    let start = eng.text_buf.len;
+    var i: i64 = 0;
+    while i < raw.len {
+        if raw[i] == 38 { // '&'
+            var semi = i + 1;
+            while semi < raw.len && semi < i + 12 && raw[semi] != 59 && !is_space(raw[semi]) {
+                semi += 1;
+            }
+            if semi < raw.len && raw[semi] == 59 {
+                let ent = raw[(i + 1)..semi];
+                if ascii_ieq(ent, "amp") { eng.text_buf.push(38); i = semi + 1; continue; }
+                if ascii_ieq(ent, "lt") { eng.text_buf.push(60); i = semi + 1; continue; }
+                if ascii_ieq(ent, "gt") { eng.text_buf.push(62); i = semi + 1; continue; }
+                if ascii_ieq(ent, "quot") { eng.text_buf.push(34); i = semi + 1; continue; }
+                if ascii_ieq(ent, "apos") || ascii_ieq(ent, "#39") { eng.text_buf.push(39); i = semi + 1; continue; }
+                if ascii_ieq(ent, "nbsp") { eng.text_buf.push(32); i = semi + 1; continue; }
+                if ascii_ieq(ent, "mdash") { eng.text_buf.append("—"); i = semi + 1; continue; }
+                if ascii_ieq(ent, "ndash") { eng.text_buf.append("–"); i = semi + 1; continue; }
+                if ascii_ieq(ent, "hellip") { eng.text_buf.append("..."); i = semi + 1; continue; }
+                if ent.len > 1 && ent[0] == 35 { // numeric &#...;
+                    var cp: u32 = 0;
+                    var ok = true;
+                    if ent.len > 2 && (ent[1] == 120 || ent[1] == 88) {
+                        for k in 2..ent.len {
+                            let c = ent[k];
+                            if c >= 48 && c <= 57 { cp = cp * 16 + ((c - 48) as u32); }
+                            else if c >= 97 && c <= 102 { cp = cp * 16 + ((c - 87) as u32); }
+                            else if c >= 65 && c <= 70 { cp = cp * 16 + ((c - 55) as u32); }
+                            else { ok = false; break; }
+                        }
+                    } else {
+                        for k in 1..ent.len {
+                            let c = ent[k];
+                            if c >= 48 && c <= 57 { cp = cp * 10 + ((c - 48) as u32); }
+                            else { ok = false; break; }
+                        }
+                    }
+                    if ok && cp >= 32 && cp < 127 {
+                        eng.text_buf.push(cp as u8);
+                        i = semi + 1;
+                        continue;
+                    }
+                }
+            }
+        }
+        eng.text_buf.push(raw[i]);
+        i += 1;
+    }
+    (eng.text_buf.len - start) as u32
+}
+
+// Extracts document metadata from <html lang>, <meta>, and <link rel="canonical"> [M:0.5.2§10d].
+fn record_element_meta(dense: u32, tag: u16) {
+    if tag == TAG_HTML {
+        let a = find_attr(dense, "lang");
+        if a.val_len > 0 {
+            eng.doc_meta.lang_off = a.val_off;
+            eng.doc_meta.lang_len = a.val_len;
+        }
+    } else if tag == TAG_META {
+        let n = find_attr(dense, "name");
+        let c = find_attr(dense, "content");
+        if n.val_len > 0 && c.val_len > 0 {
+            let nval = eng.text_buf[(n.val_off as i64)..((n.val_off + n.val_len) as i64)];
+            if ascii_ieq(nval, "description") {
+                eng.doc_meta.desc_off = c.val_off;
+                eng.doc_meta.desc_len = c.val_len;
+            } else if ascii_ieq(nval, "robots") {
+                eng.doc_meta.robots_off = c.val_off;
+                eng.doc_meta.robots_len = c.val_len;
+            }
+        }
+    } else if tag == TAG_LINK {
+        let r = find_attr(dense, "rel");
+        let h = find_attr(dense, "href");
+        if r.val_len > 0 && h.val_len > 0 {
+            let rval = eng.text_buf[(r.val_off as i64)..((r.val_off + r.val_len) as i64)];
+            if ascii_ieq(rval, "canonical") {
+                eng.doc_meta.canonical_off = h.val_off;
+                eng.doc_meta.canonical_len = h.val_len;
+            }
+        }
+    }
+}
+
+// Finds the closing tag `</name>` starting at `pos`, returning its index or `src.len`.
+fn find_rawtext_end(src: const u8[:], pos: i64, tag_name: const u8[:]) -> i64 {
+    var i = pos;
+    let tlen = tag_name.len;
+    while i + 2 + tlen <= src.len {
+        if src[i] == 60 && src[i + 1] == 47 { // "</"
+            let cand = src[(i + 2)..(i + 2 + tlen)];
+            if ascii_ieq(cand, tag_name) {
+                let after = i + 2 + tlen;
+                if after == src.len || src[after] == 62 || is_space(src[after]) {
+                    return i;
+                }
+            }
+        }
+        i += 1;
+    }
+    src.len
+}
+
+// Parses UTF-8 HTML bytes `src` into a fresh Indexed DOM in `eng` [M:K1].
+// Returns the number of nodes created.
+fn html_parse(src: const u8[:]) -> u32 {
+    dom_reset();
+    let doc = alloc_node(NODE_DOCUMENT, TAG_UNKNOWN);
+    eng.doc_root = doc;
+
+    var stack: u32[>..] = [];
+    stack.push(doc);
+
+    var i: i64 = 0;
+    while i < src.len {
+        // 1. Plain text until next '<'.
+        if src[i] != 60 {
+            let tstart = i;
+            while i < src.len && src[i] != 60 { i += 1; }
+            let raw = src[tstart..i];
+            let parent = stack[stack.len - 1];
+            let ptag = eng.nodes[parent].tag;
+            let off = eng.text_buf.len as u32;
+            let nbytes = decode_entities_to_text(raw);
+            if nbytes > 0 {
+                if ptag == TAG_TITLE && eng.doc_meta.title_len == 0 {
+                    eng.doc_meta.title_off = off;
+                    eng.doc_meta.title_len = nbytes;
+                }
+                let tn = alloc_node(NODE_TEXT, TAG_UNKNOWN);
+                eng.nodes[tn].text_off = off;
+                eng.nodes[tn].text_len = nbytes;
+                append_child(parent, tn);
+            }
+            continue;
+        }
+
+        // 2. Comment <!-- ... -->
+        if i + 3 < src.len && src[i + 1] == 33 && src[i + 2] == 45 && src[i + 3] == 45 {
+            i += 4;
+            while i + 2 < src.len && !(src[i] == 45 && src[i + 1] == 45 && src[i + 2] == 62) {
+                i += 1;
+            }
+            if i + 2 < src.len { i += 3; } else { i = src.len; }
+            continue;
+        }
+
+        // 3. DOCTYPE or processing instruction <! ... > / <? ... >
+        if i + 1 < src.len && (src[i + 1] == 33 || src[i + 1] == 63) {
+            while i < src.len && src[i] != 62 { i += 1; }
+            if i < src.len { i += 1; }
+            continue;
+        }
+
+        // 4. End tag </name>
+        if i + 1 < src.len && src[i + 1] == 47 {
+            i += 2;
+            let ns = i;
+            while i < src.len && is_name_char(src[i]) { i += 1; }
+            let tag = lookup_tag(src[ns..i]);
+            while i < src.len && src[i] != 62 { i += 1; }
+            if i < src.len { i += 1; }
+
+            // Pop matching open element if present on stack (never pop doc root).
+            var k = stack.len - 1;
+            while k > 0 {
+                if eng.nodes[stack[k]].tag == tag {
+                    stack.resize(k);
+                    break;
+                }
+                k -= 1;
+            }
+            continue;
+        }
+
+        // 5. Start tag <name attr="val" ...>
+        i += 1;
+        let ns = i;
+        while i < src.len && is_name_char(src[i]) { i += 1; }
+        if i == ns {
+            // Bare '<' not starting a tag: emit as literal text.
+            let off = eng.text_buf.len as u32;
+            eng.text_buf.push(60);
+            let tn = alloc_node(NODE_TEXT, TAG_UNKNOWN);
+            eng.nodes[tn].text_off = off;
+            eng.nodes[tn].text_len = 1;
+            append_child(stack[stack.len - 1], tn);
+            continue;
+        }
+        let tag_slice = src[ns..i];
+        let tag = lookup_tag(tag_slice);
+
+        // Implicit closing rules for <p> and <li>.
+        if stack.len > 1 {
+            let top_tag = eng.nodes[stack[stack.len - 1]].tag;
+            if top_tag == TAG_P && closes_p_tag(tag) {
+                stack.pop();
+            } else if top_tag == TAG_LI && tag == TAG_LI {
+                stack.pop();
+            }
+        }
+
+        let elem = alloc_node(NODE_ELEMENT, tag);
+        let attr_start = eng.attrs.len as u32;
+        var self_closing = false;
+
+        // Parse attributes until '>' or '/>'.
+        while i < src.len {
+            while i < src.len && is_space(src[i]) { i += 1; }
+            if i >= src.len { break; }
+            if src[i] == 62 { i += 1; break; } // '>'
+            if src[i] == 47 { // '/>'
+                self_closing = true;
+                i += 1;
+                if i < src.len && src[i] == 62 { i += 1; }
+                break;
+            }
+            let as_ = i;
+            while i < src.len && !is_space(src[i]) && src[i] != 61 && src[i] != 62 && src[i] != 47 {
+                i += 1;
+            }
+            if i == as_ { i += 1; continue; }
+            let aname_off = append_text_bytes(src[as_..i]);
+            let aname_len = (i - as_) as u32;
+
+            while i < src.len && is_space(src[i]) { i += 1; }
+            var aval_off: u32 = 0;
+            var aval_len: u32 = 0;
+            if i < src.len && src[i] == 61 { // '='
+                i += 1;
+                while i < src.len && is_space(src[i]) { i += 1; }
+                if i < src.len && (src[i] == 34 || src[i] == 39) {
+                    let quote = src[i];
+                    i += 1;
+                    let vs = i;
+                    while i < src.len && src[i] != quote { i += 1; }
+                    aval_off = eng.text_buf.len as u32;
+                    aval_len = decode_entities_to_text(src[vs..i]);
+                    if i < src.len { i += 1; }
+                } else {
+                    let vs = i;
+                    while i < src.len && !is_space(src[i]) && src[i] != 62 { i += 1; }
+                    aval_off = eng.text_buf.len as u32;
+                    aval_len = decode_entities_to_text(src[vs..i]);
+                }
+            }
+            eng.attrs.push(Attr {
+                name_off: aname_off,
+                name_len: aname_len,
+                val_off: aval_off,
+                val_len: aval_len,
+            });
+        }
+        eng.nodes[elem].attr_start = attr_start;
+        eng.nodes[elem].attr_count = (eng.attrs.len as u32) - attr_start;
+
+        append_child(stack[stack.len - 1], elem);
+        record_element_meta(elem, tag);
+
+        // Rawtext handling for <style> and <script>.
+        if tag == TAG_STYLE && !self_closing {
+            let end_pos = find_rawtext_end(src, i, "style");
+            if end_pos > i {
+                eng.css_buf.append(src[i..end_pos]);
+                eng.css_buf.push(10);
+            }
+            i = end_pos;
+            while i < src.len && src[i] != 62 { i += 1; }
+            if i < src.len { i += 1; }
+            continue;
+        }
+        if tag == TAG_SCRIPT && !self_closing {
+            let end_pos = find_rawtext_end(src, i, "script");
+            i = end_pos;
+            while i < src.len && src[i] != 62 { i += 1; }
+            if i < src.len { i += 1; }
+            continue;
+        }
+
+        if !self_closing && !is_void_tag(tag) {
+            stack.push(elem);
+        }
+    }
+
+    eng.scene_dirty = true;
+    eng.semantic_dirty = true;
+    eng.nodes.len as u32
+}

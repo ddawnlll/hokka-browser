@@ -1,0 +1,632 @@
+// ============================================================================
+// core/css.goose — CSS parser, selector matcher, cascade, and shared styles
+// ============================================================================
+//
+// WHY
+//   Computes visual styles for every element in the Indexed DOM using UA
+//   defaults, <style> rules, and inline style="..." attributes, storing
+//   deduplicated Style records in eng.styles [M:I6] [M:Y1].
+//
+// WHAT
+//   - CSS rule tokenizer (strips /* comments */, splits selector lists)
+//   - Selector matching: tag, .class, #id, tag.class, descendant combinator
+//   - Declaration parser: display, color, background(-color), font-size,
+//     font-weight, font-style, font-family, line-height, text-align, margin,
+//     padding, border, border-width, border-color, border-radius, width, max-width
+//   - Style inheritance (color, font-size, font-weight, font-style, monospace,
+//     line-height, text-align) and shared style table deduplication
+//
+// WHERE
+//   core/hokka.goose ──calls──▶ css_compute_styles() (this file)
+//                                │ reads  eng.nodes, eng.attrs, eng.css_buf
+//                                │ writes eng.css_rules, eng.styles,
+//                                │        eng.nodes[i].style_idx
+//
+// INVARIANTS
+//   - Invalid CSS rules or properties are skipped cleanly without crashing.
+//   - Every node receives a valid index into eng.styles.
+//   - Identical Style structs share one record in eng.styles [M:I6].
+//
+// MONOGRAPH   [M:Y1] [M:I6] [M:K2] [M:0.5.2§5]
+// ============================================================================
+
+import types;
+import dom;
+import html;
+
+// Trims leading and trailing ASCII whitespace from a byte slice.
+fn trim_ws(s: const u8[:]) -> const u8[:] {
+    var a: i64 = 0;
+    var b: i64 = s.len;
+    while a < b && is_space(s[a]) { a += 1; }
+    while b > a && is_space(s[b - 1]) { b -= 1; }
+    s[a..b]
+}
+
+// Parses a hex digit, or returns 255 on invalid byte.
+fn hex_val(c: u8) -> u32 {
+    if c >= 48 && c <= 57 { return (c - 48) as u32; }
+    if c >= 97 && c <= 102 { return (c - 87) as u32; }
+    if c >= 65 && c <= 70 { return (c - 55) as u32; }
+    255
+}
+
+// Parses a floating-point CSS number (optional leading '-', digits, optional '.digits').
+fn parse_f32_prefix(s: const u8[:]) -> f32 {
+    let t = trim_ws(s);
+    if t.len == 0 { return 0.0; }
+    var i: i64 = 0;
+    var neg = false;
+    if t[0] == 45 { neg = true; i = 1; }
+    else if t[0] == 43 { i = 1; }
+    var val: f32 = 0.0;
+    while i < t.len && t[i] >= 48 && t[i] <= 57 {
+        val = val * 10.0 + ((t[i] - 48) as f32);
+        i += 1;
+    }
+    if i < t.len && t[i] == 46 {
+        i += 1;
+        var frac: f32 = 0.1;
+        while i < t.len && t[i] >= 48 && t[i] <= 57 {
+            val += ((t[i] - 48) as f32) * frac;
+            frac *= 0.1;
+            i += 1;
+        }
+    }
+    if neg { -val } else { val }
+}
+
+// Parses a CSS length into pixels (supports px, rem, em, or unitless 0).
+fn parse_length_px(s: const u8[:], base_em: f32) -> f32 {
+    let t = trim_ws(s);
+    let num = parse_f32_prefix(t);
+    if t.len >= 3 {
+        let tail3 = t[(t.len - 3)..t.len];
+        if ascii_ieq(tail3, "rem") { return num * 16.0; }
+    }
+    if t.len >= 2 {
+        let tail2 = t[(t.len - 2)..t.len];
+        if ascii_ieq(tail2, "em") { return num * base_em; }
+    }
+    num
+}
+
+// Packs ARGB bytes into a u32 color (0xAARRGGBB).
+fn argb(a: u32, r: u32, g: u32, b: u32) -> u32 {
+    ((a & 255) << 24) | ((r & 255) << 16) | ((g & 255) << 8) | (b & 255)
+}
+
+// Parses a CSS color (#rgb, #rrggbb, rgb(r,g,b), named colors).
+// Returns (parsed_color, ok) via u64: high bit 1 = valid, low 32 bits = ARGB.
+fn parse_color(raw: const u8[:]) -> u64 {
+    let s = trim_ws(raw);
+    if s.len == 0 { return 0; }
+    if s[0] == 35 { // '#'
+        if s.len == 4 {
+            let r = hex_val(s[1]); let g = hex_val(s[2]); let b = hex_val(s[3]);
+            if r < 16 && g < 16 && b < 16 {
+                return (1 as u64 << 32) | (argb(255, r * 17, g * 17, b * 17) as u64);
+            }
+        } else if s.len == 7 {
+            let r1 = hex_val(s[1]); let r2 = hex_val(s[2]);
+            let g1 = hex_val(s[3]); let g2 = hex_val(s[4]);
+            let b1 = hex_val(s[5]); let b2 = hex_val(s[6]);
+            if r1 < 16 && r2 < 16 && g1 < 16 && g2 < 16 && b1 < 16 && b2 < 16 {
+                return (1 as u64 << 32) | (argb(255, r1 * 16 + r2, g1 * 16 + g2, b1 * 16 + b2) as u64);
+            }
+        }
+        return 0;
+    }
+    if ascii_ieq(s, "transparent") { return (1 as u64 << 32); }
+    if ascii_ieq(s, "white") { return (1 as u64 << 32) | (argb(255, 255, 255, 255) as u64); }
+    if ascii_ieq(s, "black") { return (1 as u64 << 32) | (argb(255, 0, 0, 0) as u64); }
+    if ascii_ieq(s, "red") { return (1 as u64 << 32) | (argb(255, 220, 38, 38) as u64); }
+    if ascii_ieq(s, "green") { return (1 as u64 << 32) | (argb(255, 22, 163, 74) as u64); }
+    if ascii_ieq(s, "blue") { return (1 as u64 << 32) | (argb(255, 37, 99, 235) as u64); }
+    if ascii_ieq(s, "navy") { return (1 as u64 << 32) | (argb(255, 30, 58, 138) as u64); }
+    if ascii_ieq(s, "teal") { return (1 as u64 << 32) | (argb(255, 13, 148, 136) as u64); }
+    if ascii_ieq(s, "gray") || ascii_ieq(s, "grey") { return (1 as u64 << 32) | (argb(255, 107, 114, 128) as u64); }
+    if ascii_ieq(s, "silver") { return (1 as u64 << 32) | (argb(255, 203, 213, 225) as u64); }
+    if ascii_ieq(s, "orange") { return (1 as u64 << 32) | (argb(255, 234, 88, 12) as u64); }
+    if ascii_ieq(s, "purple") { return (1 as u64 << 32) | (argb(255, 126, 34, 206) as u64); }
+    if ascii_ieq(s, "indigo") { return (1 as u64 << 32) | (argb(255, 55, 48, 163) as u64); }
+
+    // rgb(r, g, b)
+    if s.len > 5 && (s[0] == 114 || s[0] == 82) && (s[1] == 103 || s[1] == 71) && (s[2] == 98 || s[2] == 66) {
+        var open: i64 = 0;
+        while open < s.len && s[open] != 40 { open += 1; }
+        var close: i64 = s.len - 1;
+        while close > open && s[close] != 41 { close -= 1; }
+        if open < close {
+            let inner = s[(open + 1)..close];
+            var vals: u32[4] = [0, 0, 0, 255];
+            var vi: i64 = 0;
+            var p: i64 = 0;
+            while p < inner.len && vi < 3 {
+                var q = p;
+                while q < inner.len && inner[q] != 44 { q += 1; }
+                let n = parse_f32_prefix(inner[p..q]);
+                var cl = n as i32;
+                if cl < 0 { cl = 0; }
+                if cl > 255 { cl = 255; }
+                vals[vi] = cl as u32;
+                vi += 1;
+                p = q + 1;
+            }
+            if vi >= 3 {
+                return (1 as u64 << 32) | (argb(255, vals[0], vals[1], vals[2]) as u64);
+            }
+        }
+    }
+    0
+}
+
+// Applies a CSS 1..4-value box shorthand (margin or padding) into (top, right, bottom, left).
+fn parse_box_shorthand(val: const u8[:], base_em: f32, top: f32&, right: f32&, bottom: f32&, left: f32&) {
+    var nums: f32[4] = [0.0, 0.0, 0.0, 0.0];
+    var cnt: i64 = 0;
+    var i: i64 = 0;
+    while i < val.len && cnt < 4 {
+        while i < val.len && is_space(val[i]) { i += 1; }
+        let start = i;
+        while i < val.len && !is_space(val[i]) { i += 1; }
+        if i > start {
+            nums[cnt] = parse_length_px(val[start..i], base_em);
+            cnt += 1;
+        }
+    }
+    if cnt == 1 {
+        top = nums[0]; right = nums[0]; bottom = nums[0]; left = nums[0];
+    } else if cnt == 2 {
+        top = nums[0]; bottom = nums[0]; right = nums[1]; left = nums[1];
+    } else if cnt == 3 {
+        top = nums[0]; right = nums[1]; left = nums[1]; bottom = nums[2];
+    } else if cnt == 4 {
+        top = nums[0]; right = nums[1]; bottom = nums[2]; left = nums[3];
+    }
+}
+
+// Applies a single CSS `prop: val` declaration onto `st`.
+fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:]) {
+    let prop = trim_ws(prop_raw);
+    let val = trim_ws(val_raw);
+    if prop.len == 0 || val.len == 0 { return; }
+
+    if ascii_ieq(prop, "display") {
+        if ascii_ieq(val, "none") { st.display = DISPLAY_NONE; }
+        else if ascii_ieq(val, "inline") || ascii_ieq(val, "inline-block") { st.display = DISPLAY_INLINE; }
+        else { st.display = DISPLAY_BLOCK; }
+    } else if ascii_ieq(prop, "color") {
+        let c = parse_color(val);
+        if (c >> 32) != 0 { st.color = (c & 4294967295) as u32; }
+    } else if ascii_ieq(prop, "background-color") || ascii_ieq(prop, "background") {
+        let c = parse_color(val);
+        if (c >> 32) != 0 { st.bg_color = (c & 4294967295) as u32; }
+    } else if ascii_ieq(prop, "font-size") {
+        let px = parse_length_px(val, st.font_size);
+        if px >= 6.0 && px <= 128.0 { st.font_size = px; }
+    } else if ascii_ieq(prop, "font-weight") {
+        if ascii_ieq(val, "bold") { st.font_weight = 700; }
+        else if ascii_ieq(val, "normal") { st.font_weight = 400; }
+        else {
+            let w = parse_f32_prefix(val) as i32;
+            if w >= 100 && w <= 900 { st.font_weight = w as u16; }
+        }
+    } else if ascii_ieq(prop, "font-style") {
+        st.is_italic = if ascii_ieq(val, "italic") { 1 } else { 0 };
+    } else if ascii_ieq(prop, "font-family") {
+        // Detect monospace font stacks without needing a full font-family list parser.
+        var has_mono = false;
+        if val.len >= 4 {
+            for k in 0..(val.len - 3) {
+                if ascii_ieq(val[k..(k + 4)], "mono") || ascii_ieq(val[k..(k + 4)], "code") || ascii_ieq(val[k..(k + 4)], "cour") {
+                    has_mono = true;
+                    break;
+                }
+            }
+        }
+        st.is_monospace = if has_mono { 1 } else { 0 };
+    } else if ascii_ieq(prop, "line-height") {
+        let lh = parse_f32_prefix(val);
+        if lh > 0.5 && lh < 6.0 { st.line_height = lh; }
+        else if lh >= 6.0 && st.font_size > 0.0 { st.line_height = lh / st.font_size; }
+    } else if ascii_ieq(prop, "text-align") {
+        if ascii_ieq(val, "center") { st.text_align = 1; }
+        else if ascii_ieq(val, "right") { st.text_align = 2; }
+        else { st.text_align = 0; }
+    } else if ascii_ieq(prop, "margin") {
+        parse_box_shorthand(val, st.font_size, st.margin_top, st.margin_right, st.margin_bottom, st.margin_left);
+    } else if ascii_ieq(prop, "margin-top") { st.margin_top = parse_length_px(val, st.font_size); }
+    else if ascii_ieq(prop, "margin-right") { st.margin_right = parse_length_px(val, st.font_size); }
+    else if ascii_ieq(prop, "margin-bottom") { st.margin_bottom = parse_length_px(val, st.font_size); }
+    else if ascii_ieq(prop, "margin-left") { st.margin_left = parse_length_px(val, st.font_size); }
+    else if ascii_ieq(prop, "padding") {
+        parse_box_shorthand(val, st.font_size, st.pad_top, st.pad_right, st.pad_bottom, st.pad_left);
+    } else if ascii_ieq(prop, "padding-top") { st.pad_top = parse_length_px(val, st.font_size); }
+    else if ascii_ieq(prop, "padding-right") { st.pad_right = parse_length_px(val, st.font_size); }
+    else if ascii_ieq(prop, "padding-bottom") { st.pad_bottom = parse_length_px(val, st.font_size); }
+    else if ascii_ieq(prop, "padding-left") { st.pad_left = parse_length_px(val, st.font_size); }
+    else if ascii_ieq(prop, "border-width") { st.border_width = parse_length_px(val, st.font_size); }
+    else if ascii_ieq(prop, "border-color") {
+        let c = parse_color(val);
+        if (c >> 32) != 0 { st.border_color = (c & 4294967295) as u32; }
+    } else if ascii_ieq(prop, "border-radius") {
+        st.border_radius = parse_length_px(val, st.font_size);
+    } else if ascii_ieq(prop, "border") || ascii_ieq(prop, "border-left") {
+        // Parse tokens like "1px solid #d1d5db".
+        var i: i64 = 0;
+        while i < val.len {
+            while i < val.len && is_space(val[i]) { i += 1; }
+            let s = i;
+            while i < val.len && !is_space(val[i]) { i += 1; }
+            if i > s {
+                let tok = val[s..i];
+                let c = parse_color(tok);
+                if (c >> 32) != 0 {
+                    st.border_color = (c & 4294967295) as u32;
+                } else if tok[0] >= 48 && tok[0] <= 57 {
+                    st.border_width = parse_length_px(tok, st.font_size);
+                }
+            }
+        }
+    } else if ascii_ieq(prop, "width") {
+        if !ascii_ieq(val, "auto") { st.width = parse_length_px(val, st.font_size); }
+    } else if ascii_ieq(prop, "max-width") {
+        if !ascii_ieq(val, "none") { st.max_width = parse_length_px(val, st.font_size); }
+    }
+}
+
+// Applies a semicolon-separated CSS declaration block onto `st`.
+fn apply_decl_block(st: Style&, decls: const u8[:]) {
+    var i: i64 = 0;
+    while i < decls.len {
+        var semi = i;
+        while semi < decls.len && decls[semi] != 59 { semi += 1; }
+        let decl = decls[i..semi];
+        var colon: i64 = 0;
+        while colon < decl.len && decl[colon] != 58 { colon += 1; }
+        if colon < decl.len {
+            apply_declaration(st, decl[0..colon], decl[(colon + 1)..decl.len]);
+        }
+        i = semi + 1;
+    }
+}
+
+// Parses eng.css_buf into eng.css_rules (stripping /* comments */ and splitting commas).
+fn parse_stylesheet() {
+    eng.css_rules.clear();
+    let src = eng.css_buf[..];
+    var i: i64 = 0;
+    var order: u32 = 0;
+    while i < src.len {
+        while i < src.len && is_space(src[i]) { i += 1; }
+        if i >= src.len { break; }
+        // Skip CSS comments /* ... */
+        if i + 1 < src.len && src[i] == 47 && src[i + 1] == 42 {
+            i += 2;
+            while i + 1 < src.len && !(src[i] == 42 && src[i + 1] == 47) { i += 1; }
+            if i + 1 < src.len { i += 2; } else { i = src.len; }
+            continue;
+        }
+        let sel_start = i;
+        while i < src.len && src[i] != 123 { i += 1; } // '{'
+        if i >= src.len { break; }
+        let sel_end = i;
+        i += 1;
+        let decl_start = i;
+        var depth: i32 = 1;
+        while i < src.len && depth > 0 {
+            if src[i] == 123 { depth += 1; }
+            else if src[i] == 125 { depth -= 1; }
+            if depth > 0 { i += 1; }
+        }
+        let decl_end = i;
+        if i < src.len { i += 1; }
+
+        // Skip @-rules (e.g. @media) cleanly in v0.1.0.
+        let full_sel = trim_ws(src[sel_start..sel_end]);
+        if full_sel.len == 0 || full_sel[0] == 64 { continue; }
+
+        // Split comma-separated selector list into individual CssRule entries.
+        var p = sel_start;
+        while p < sel_end {
+            var c = p;
+            while c < sel_end && src[c] != 44 { c += 1; } // ','
+            var a = p;
+            var b = c;
+            while a < b && is_space(src[a]) { a += 1; }
+            while b > a && is_space(src[b - 1]) { b -= 1; }
+            if b > a {
+                // Compute specificity: #id=100, .class=10, tag=1.
+                var spec: u32 = 0;
+                for k in a..b {
+                    if src[k] == 35 { spec += 100; }
+                    else if src[k] == 46 { spec += 10; }
+                }
+                if src[a] != 35 && src[a] != 46 && src[a] != 42 { spec += 1; }
+                eng.css_rules.push(CssRule {
+                    sel_off: a as u32,
+                    sel_len: (b - a) as u32,
+                    decl_off: decl_start as u32,
+                    decl_len: (decl_end - decl_start) as u32,
+                    spec: spec,
+                    order: order,
+                });
+                order += 1;
+            }
+            p = c + 1;
+        }
+    }
+}
+
+// Returns true if space-separated class attribute of `dense` contains `cls`.
+fn element_has_class(dense: u32, cls: const u8[:]) -> bool {
+    let a = find_attr(dense, "class");
+    if a.val_len == 0 { return false; }
+    let val = eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)];
+    var i: i64 = 0;
+    while i < val.len {
+        while i < val.len && is_space(val[i]) { i += 1; }
+        let s = i;
+        while i < val.len && !is_space(val[i]) { i += 1; }
+        if i > s && ascii_ieq(val[s..i], cls) { return true; }
+    }
+    false
+}
+
+// Returns true if simple selector `part` (tag, .class, #id, or tag.class) matches `dense`.
+fn match_simple_selector(dense: u32, part: const u8[:]) -> bool {
+    if part.len == 0 { return false; }
+    if part.len == 1 && part[0] == 42 { return true; } // '*'
+
+    var i: i64 = 0;
+    // Optional leading tag name.
+    if part[0] != 46 && part[0] != 35 {
+        while i < part.len && part[i] != 46 && part[i] != 35 { i += 1; }
+        let want_tag = lookup_tag(part[0..i]);
+        if want_tag == TAG_UNKNOWN || eng.nodes[dense].tag != want_tag { return false; }
+    }
+    // Zero or more .class / #id qualifiers.
+    while i < part.len {
+        let kind = part[i];
+        i += 1;
+        let s = i;
+        while i < part.len && part[i] != 46 && part[i] != 35 { i += 1; }
+        let ident = part[s..i];
+        if kind == 46 {
+            if !element_has_class(dense, ident) { return false; }
+        } else if kind == 35 {
+            let id_attr = find_attr(dense, "id");
+            if id_attr.val_len == 0 { return false; }
+            let id_val = eng.text_buf[(id_attr.val_off as i64)..((id_attr.val_off + id_attr.val_len) as i64)];
+            if !ascii_ieq(id_val, ident) { return false; }
+        }
+    }
+    true
+}
+
+// Returns true if selector `sel` (supporting space descendant combinators) matches `dense`.
+fn match_selector(dense: u32, sel: const u8[:]) -> bool {
+    let s = trim_ws(sel);
+    if s.len == 0 { return false; }
+    // Walk right-to-left over whitespace-separated simple selector parts.
+    var end = s.len;
+    var cur = dense;
+    var first = true;
+    while end > 0 {
+        while end > 0 && is_space(s[end - 1]) { end -= 1; }
+        if end == 0 { break; }
+        var start = end;
+        while start > 0 && !is_space(s[start - 1]) { start -= 1; }
+        let part = s[start..end];
+        if first {
+            if !match_simple_selector(cur, part) { return false; }
+            first = false;
+        } else {
+            // Find any ancestor matching `part`.
+            var anc = eng.nodes[cur].parent;
+            var found = false;
+            while anc != NONE_U32 {
+                if eng.nodes[anc].kind == NODE_ELEMENT && match_simple_selector(anc, part) {
+                    cur = anc;
+                    found = true;
+                    break;
+                }
+                anc = eng.nodes[anc].parent;
+            }
+            if !found { return false; }
+        }
+        end = start;
+    }
+    !first
+}
+
+// Produces the default UA Style for `tag`, inheriting inheritable fields from `parent_st`.
+fn ua_default_style(tag: u16, parent_st: Style) -> Style {
+    var st = Style {
+        display: DISPLAY_BLOCK,
+        font_weight: parent_st.font_weight,
+        is_italic: parent_st.is_italic,
+        is_monospace: parent_st.is_monospace,
+        text_align: parent_st.text_align,
+        font_size: parent_st.font_size,
+        line_height: parent_st.line_height,
+        color: parent_st.color,
+        bg_color: 0,
+        border_color: 0,
+        border_width: 0.0,
+        border_radius: 0.0,
+        margin_top: 0.0,
+        margin_right: 0.0,
+        margin_bottom: 0.0,
+        margin_left: 0.0,
+        pad_top: 0.0,
+        pad_right: 0.0,
+        pad_bottom: 0.0,
+        pad_left: 0.0,
+        width: -1.0,
+        max_width: -1.0,
+    };
+
+    if tag == TAG_HEAD || tag == TAG_TITLE || tag == TAG_META ||
+       tag == TAG_LINK || tag == TAG_STYLE || tag == TAG_SCRIPT {
+        st.display = DISPLAY_NONE;
+    } else if tag == TAG_BODY {
+        st.margin_top = 24.0; st.margin_right = 28.0;
+        st.margin_bottom = 32.0; st.margin_left = 28.0;
+        st.bg_color = argb(255, 250, 249, 245); // warm paper default
+        st.color = argb(255, 26, 26, 35);
+    } else if tag == TAG_H1 {
+        st.font_size = 30.0; st.font_weight = 700; st.line_height = 1.25;
+        st.margin_top = 18.0; st.margin_bottom = 12.0;
+    } else if tag == TAG_H2 {
+        st.font_size = 23.0; st.font_weight = 700; st.line_height = 1.3;
+        st.margin_top = 18.0; st.margin_bottom = 10.0;
+    } else if tag == TAG_H3 {
+        st.font_size = 19.0; st.font_weight = 700; st.line_height = 1.35;
+        st.margin_top = 14.0; st.margin_bottom = 8.0;
+    } else if tag == TAG_H4 || tag == TAG_H5 || tag == TAG_H6 {
+        st.font_size = 16.0; st.font_weight = 700;
+        st.margin_top = 12.0; st.margin_bottom = 6.0;
+    } else if tag == TAG_P {
+        st.margin_top = 8.0; st.margin_bottom = 12.0;
+    } else if tag == TAG_UL || tag == TAG_OL {
+        st.margin_top = 8.0; st.margin_bottom = 12.0; st.pad_left = 24.0;
+    } else if tag == TAG_LI {
+        st.margin_top = 4.0; st.margin_bottom = 4.0;
+    } else if tag == TAG_PRE {
+        st.is_monospace = 1; st.font_size = 14.0; st.line_height = 1.45;
+        st.bg_color = argb(255, 241, 243, 245);
+        st.border_color = argb(255, 212, 216, 222);
+        st.border_width = 1.0; st.border_radius = 6.0;
+        st.pad_top = 12.0; st.pad_right = 14.0; st.pad_bottom = 12.0; st.pad_left = 14.0;
+        st.margin_top = 10.0; st.margin_bottom = 14.0;
+    } else if tag == TAG_BLOCKQUOTE {
+        st.bg_color = argb(255, 244, 244, 240);
+        st.border_color = argb(255, 99, 102, 241);
+        st.border_width = 2.0;
+        st.pad_top = 10.0; st.pad_right = 14.0; st.pad_bottom = 10.0; st.pad_left = 16.0;
+        st.margin_top = 10.0; st.margin_bottom = 14.0;
+    } else if tag == TAG_HR {
+        st.bg_color = argb(255, 216, 218, 224);
+        st.margin_top = 16.0; st.margin_bottom = 16.0;
+    } else if tag == TAG_SPAN {
+        st.display = DISPLAY_INLINE;
+    } else if tag == TAG_A {
+        st.display = DISPLAY_INLINE;
+        st.color = argb(255, 37, 78, 178);
+    } else if tag == TAG_STRONG {
+        st.display = DISPLAY_INLINE;
+        st.font_weight = 700;
+    } else if tag == TAG_EM {
+        st.display = DISPLAY_INLINE;
+        st.is_italic = 1;
+    } else if tag == TAG_CODE {
+        st.display = DISPLAY_INLINE;
+        st.is_monospace = 1;
+        st.font_size = 14.0;
+        st.bg_color = argb(255, 236, 239, 244);
+    } else if tag == TAG_BR {
+        st.display = DISPLAY_INLINE;
+    }
+    st
+}
+
+// Returns true if two Style records are field-for-field equal.
+fn style_eq(a: Style, b: Style) -> bool {
+    a.display == b.display && a.font_weight == b.font_weight &&
+    a.is_italic == b.is_italic && a.is_monospace == b.is_monospace &&
+    a.text_align == b.text_align && a.font_size == b.font_size &&
+    a.line_height == b.line_height && a.color == b.color &&
+    a.bg_color == b.bg_color && a.border_color == b.border_color &&
+    a.border_width == b.border_width && a.border_radius == b.border_radius &&
+    a.margin_top == b.margin_top && a.margin_right == b.margin_right &&
+    a.margin_bottom == b.margin_bottom && a.margin_left == b.margin_left &&
+    a.pad_top == b.pad_top && a.pad_right == b.pad_right &&
+    a.pad_bottom == b.pad_bottom && a.pad_left == b.pad_left &&
+    a.width == b.width && a.max_width == b.max_width
+}
+
+// Interns `st` into eng.styles so elements with identical styles share one record [M:I6].
+fn intern_style(st: Style) -> u32 {
+    for i in eng.styles.len {
+        if style_eq(eng.styles[i], st) {
+            return i as u32;
+        }
+    }
+    let idx = eng.styles.len as u32;
+    eng.styles.push(st);
+    idx
+}
+
+// Computes styles for every node in eng.nodes in pre-order (parents before children) [M:K2].
+fn css_compute_styles() {
+    parse_stylesheet();
+    eng.styles.clear();
+    eng.styles.push(Style { .. });
+
+    for i in eng.nodes.len {
+        let node .= eng.nodes[i];
+        if (node.flags & NODE_FLAG_DEAD) != 0 { continue; }
+        let parent_st = if node.parent != NONE_U32 {
+            eng.styles[eng.nodes[node.parent].style_idx]
+        } else {
+            eng.styles[0]
+        };
+        if node.kind != NODE_ELEMENT {
+            eng.nodes[i].style_idx = if node.parent != NONE_U32 {
+                eng.nodes[node.parent].style_idx
+            } else {
+                0
+            };
+            continue;
+        }
+
+        var st = ua_default_style(node.tag, parent_st);
+
+        // Apply matching stylesheet rules sorted by (specificity, source order).
+        // Collect matching rule indices into a small local array.
+        var matched: u32[>..] = [];
+        for r in eng.css_rules.len {
+            let rule .= eng.css_rules[r];
+            let sel = eng.css_buf[(rule.sel_off as i64)..((rule.sel_off + rule.sel_len) as i64)];
+            if match_selector(i as u32, sel) {
+                matched.push(r as u32);
+            }
+        }
+        // Insertion sort by (spec, order).
+        for a in 1..matched.len {
+            let key = matched[a];
+            let kspec = eng.css_rules[key].spec;
+            let kord = eng.css_rules[key].order;
+            var j = a - 1;
+            while j >= 0 {
+                let rj = matched[j];
+                let s = eng.css_rules[rj].spec;
+                let o = eng.css_rules[rj].order;
+                if s > kspec || (s == kspec && o > kord) {
+                    matched[j + 1] = rj;
+                    j -= 1;
+                } else {
+                    break;
+                }
+            }
+            matched[j + 1] = key;
+        }
+        for m in matched.len {
+            let rule .= eng.css_rules[matched[m]];
+            let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
+            apply_decl_block(st, decl);
+        }
+
+        // Inline style="..." overrides stylesheet rules.
+        let inline_a = find_attr(i as u32, "style");
+        if inline_a.val_len > 0 {
+            let iblk = eng.text_buf[(inline_a.val_off as i64)..((inline_a.val_off + inline_a.val_len) as i64)];
+            apply_decl_block(st, iblk);
+        }
+
+        eng.nodes[i].style_idx = intern_style(st);
+    }
+    eng.scene_dirty = true;
+}

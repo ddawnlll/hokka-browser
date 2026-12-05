@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Hokka v0.1.0 — Developer Preview</title>
+  <meta name="description" content="Hokka is a low-RAM web browser written in Goose with V8, contiguous Indexed DOM, Scene IR, and Semantic IR.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://github.com/ddawnlll/hokka-browser">
+  <style>
+    body {
+      background-color: #faf9f5;
+      color: #1a1a23;
+      font-size: 16px;
+      line-height: 1.55;
+      margin: 28px 36px;
+      max-width: 780px;
+    }
+    header {
+      background-color: #ffffff;
+      border: 1px solid #d6d3cb;
+      border-radius: 8px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      color: #1e293b;
+      font-size: 30px;
+      margin-top: 0px;
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      color: #4b5563;
+      font-size: 16px;
+      margin-top: 0px;
+      margin-bottom: 0px;
+    }
+    .card {
+      background-color: #ffffff;
+      border: 1px solid #e2dfd7;
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+    h2 {
+      color: #1e3a8a;
+      font-size: 20px;
+      margin-top: 4px;
+      margin-bottom: 10px;
+    }
+    .badge {
+      color: #3730a3;
+      font-weight: 700;
+    }
+    .hidden-note {
+      display: none;
+    }
+    footer {
+      color: #6b7280;
+      font-size: 14px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Hokka v0.1.0</h1>
+    <p class="subtitle">The browser that knows how to let go &mdash; Developer Preview</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>What You Are Looking At</h2>
+      <p>This page is parsed, styled, laid out, and rendered by <strong>Hokka's own engine</strong>, written in Goose v2026.5. There is no Chromium, no WebKit, and no borrowed WebView behind this window.</p>
+      <p>Open any local HTML file with <code>Cmd+O</code> or type a local file path in the bar above and press Enter.</p>
+    </section>
+
+    <section class="card">
+      <h2>Architecture Highlights</h2>
+      <ul>
+        <li><span class="badge">Indexed DOM:</span> Contiguous node arrays with 64-bit generational handles and page reclamation via <code>trim_memory()</code>.</li>
+        <li><span class="badge">Direct Scene IR:</span> Layout writes directly into persistent Scene IR records without a duplicate display list.</li>
+        <li><span class="badge">Semantic IR:</span> Built on demand for accessibility, agents, and SEO inspection via <code>hokka --semantic</code>.</li>
+        <li><span class="badge">Y8 Execution Boundary:</span> Validated with real V8 (rusty_v8) via a blind one-way trampoline in the V0 judge suite.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>Pipeline</h2>
+      <pre>HTML / CSS  ->  Indexed DOM (Goose)
+                    |
+                    +--> Layout -> Scene IR -> WebGPU (webgpu.h / Metal)
+                    +--> On-Demand Semantic IR -> JSON / Accessibility</pre>
+      <blockquote>Simplicity is not a goal, but a consequence of naturalness. &mdash; Wu Wei</blockquote>
+    </section>
+
+    <section class="card">
+      <h2>Developer Preview Scope &amp; Limits</h2>
+      <p>Hokka v0.1.0 is an honest local-document preview. Public internet networking and untrusted page JavaScript remain disabled until the M2/M3 security gates pass. Learn more at <a href="https://github.com/ddawnlll/hokka-browser">github.com/ddawnlll/hokka-browser</a>.</p>
+      <p class="hidden-note">This display:none paragraph must never appear in Scene IR or Semantic IR.</p>
+    </section>
+  </main>
+
+  <hr>
+  <footer>
+    <p>Hokka v0.1.0 &middot; Built with Goose v2026.5 &middot; Draw-on-demand GPU rendering (zero frames while idle)</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,8 @@
+[package]
+name = "hokka-v8-host"
+version = "0.1.0"
+edition = "2021"
+description = "Hokka V0 execution boundary host and judge: blind Y8 trampoline connecting Goose core to real V8"
+
+[dependencies]
+v8 = "=136.0.0"
