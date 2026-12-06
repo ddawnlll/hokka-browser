@@ -383,6 +383,14 @@ struct ImageMeta {
     failed:    u8  = 0,
 }
 
+// Transient atomic-box alignment record for the active line box (CSS 2.1 §10.8.1).
+struct LineBoxItem {
+    scene_start: i64 = 0,
+    scene_end:   i64 = 0,
+    valign:      u8  = 0,
+    height:      f32 = 0.0,
+}
+
 // Tab lifecycle record tracked in Hokka's central resource ledger [M:HOKKA_LEDGER].
 struct TabRecord {
     id:        u32 = 0,
@@ -407,11 +415,13 @@ root struct Engine {
     ext_css:        Attr[>..]          = [],
     font_faces:     Attr[>..]          = [],
     images:         ImageMeta[>..]     = [],
-    // CSS custom-property table (--name -> value slices in text_buf).
-    // Populated from :root/html rules before the cascade so var(--x)
-    // resolves generically without per-property hacks.
+    // CSS custom-property table (--name -> value slices in text_buf),
+    // scoped per node via [css_var_start[n] .. css_var_end[n]) so var(--x)
+    // inherits and cascades per element [CSS Variables §2].
     css_var_names:  Attr[>..]          = [],
     css_var_vals:   Attr[>..]          = [],
+    css_var_start:  u32[>..]           = [],
+    css_var_end:    u32[>..]           = [],
     // Scratch buffer for var() substitution results. Separate from out_buf
     // so the compiler can prove substitution does not invalidate `val`.
     var_sub_buf:    u8[>..]            = [],
@@ -419,6 +429,9 @@ root struct Engine {
     script_flags:   u8[>..]            = [],
     scene:          SceneItem[>..]     = [],
     scene_z:        i32[>..]           = [], // transient stacking-context z-index during layout
+    line_items:     LineBoxItem[>..]   = [], // transient atomic line-box items for CSS 2.1 §10.8.1
+    has_line_baseline: bool            = false, // true when an in-flow line box has flushed in scope
+    line_baseline_y:   f32             = 0.0,   // absolute Y of last in-flow line box baseline
     semantic:       SemanticNode[>..]  = [],
     sem_text:       u8[>..]            = [],
     out_buf:        u8[>..]            = [],

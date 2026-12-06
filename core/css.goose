@@ -394,74 +394,90 @@ fn unwrap_var_fallback(raw: const u8[:]) -> const u8[:] {
     s
 }
 
-// Returns the value of custom property `--name` from the :root table, or empty.
-fn css_var_lookup(name_sl: const u8[:]) -> const u8[:] {
+// Returns the value of custom property `--name` on `node_idx` or its nearest
+// ancestor (CSS Variables §2 inheritance), or empty if unset.
+fn css_var_lookup(node_idx: u32, name_sl: const u8[:]) -> const u8[:] {
     let name = trim_ws(name_sl);
-    for i in eng.css_var_names.len {
-        let n .= eng.css_var_names[i];
-        let v .= eng.css_var_vals[i];
-        let ns = eng.text_buf[(n.val_off as i64)..((n.val_off + n.val_len) as i64)];
-        if bytes_eq(ns, name) {
-            return eng.text_buf[(v.val_off as i64)..((v.val_off + v.val_len) as i64)];
+    var cur = node_idx;
+    while cur != NONE_U32 && cur < eng.css_var_start.len {
+        let s = eng.css_var_start[cur];
+        let e = eng.css_var_end[cur];
+        for i in s..e {
+            let n .= eng.css_var_names[i];
+            let v .= eng.css_var_vals[i];
+            let ns = eng.text_buf[(n.val_off as i64)..((n.val_off + n.val_len) as i64)];
+            if bytes_eq(ns, name) {
+                return eng.text_buf[(v.val_off as i64)..((v.val_off + v.val_len) as i64)];
+            }
         }
+        cur = eng.nodes[cur].parent;
     }
     ""
 }
 
-// Substitutes every `var(--name)` / `var(--name, fallback)` in `raw` using the
-// :root custom-property table (CSS Variables §2). Missing names keep `raw` so
-// the caller treats the declaration as invalid and drops it, per spec.
-//
-// The result slice lives in eng.var_sub_buf; the caller must copy it out
-// before calling substitute_vars again.
-fn substitute_vars(raw: const u8[:]) -> const u8[:] {
-    if find_ci(raw, "var(") < 0 { return raw; }
-    eng.var_sub_buf.clear();
-    var i: i64 = 0;
-    // Bound substitutions, not bytes: declarations can be long without var().
-    var var_count: i32 = 0;
-    while i < raw.len {
-        if i + 4 <= raw.len && ascii_ieq(raw[i..(i + 4)], "var(") {
-            if var_count >= 32 { break; }
-            var_count += 1;
-            var depth: i32 = 1;
-            var j = i + 4;
-            while j < raw.len && depth > 0 {
-                if raw[j] == 40 { depth += 1; }
-                else if raw[j] == 41 { depth -= 1; }
-                if depth > 0 { j += 1; }
-            }
-            let inner = raw[(i + 4)..j];
-            var comma: i64 = -1;
-            var d2: i32 = 0;
-            for k in inner.len {
-                if inner[k] == 40 { d2 += 1; }
-                else if inner[k] == 41 { d2 -= 1; }
-                else if inner[k] == 44 && d2 == 0 { comma = k; break; }
-            }
-            let name = if comma >= 0 { trim_ws(inner[0..comma]) } else { trim_ws(inner) };
-            let found = css_var_lookup(name);
-            if found.len > 0 {
-                eng.var_sub_buf.append(found);
-            } else if comma >= 0 {
-                let fb = trim_ws(inner[(comma + 1)..inner.len]);
-                eng.var_sub_buf.append(fb);
+// Substitutes every `var(--name)` / `var(--name, fallback)` in `raw` using
+// per-element inherited custom properties (CSS Variables §2), iterating up to
+// 8 passes to resolve nested `var()` references without cyclic loops.
+fn substitute_vars(node_idx: u32, raw: const u8[:], out: u8[>..]&) {
+    out.clear();
+    for b in 0..raw.len { out.push(raw[b]); }
+    var pass: i32 = 0;
+    while pass < 8 && find_ci(out[..], "var(") >= 0 {
+        pass += 1;
+        eng.var_sub_buf.clear();
+        for b in 0..out.len { eng.var_sub_buf.push(out[b]); }
+        let src = eng.var_sub_buf[..];
+        out.clear();
+        var i: i64 = 0;
+        var var_count: i32 = 0;
+        var changed = false;
+        while i < src.len {
+            if i + 4 <= src.len && ascii_ieq(src[i..(i + 4)], "var(") {
+                if var_count >= 32 { break; }
+                var_count += 1;
+                var pdepth: i32 = 1;
+                var j = i + 4;
+                while j < src.len && pdepth > 0 {
+                    if src[j] == 40 { pdepth += 1; }
+                    else if src[j] == 41 { pdepth -= 1; }
+                    if pdepth > 0 { j += 1; }
+                }
+                let inner = src[(i + 4)..j];
+                var comma: i64 = -1;
+                var d2: i32 = 0;
+                for k in inner.len {
+                    if inner[k] == 40 { d2 += 1; }
+                    else if inner[k] == 41 { d2 -= 1; }
+                    else if inner[k] == 44 && d2 == 0 { comma = k; break; }
+                }
+                let name = if comma >= 0 { trim_ws(inner[0..comma]) } else { trim_ws(inner) };
+                let found = css_var_lookup(node_idx, name);
+                if found.len > 0 {
+                    for b in 0..found.len { out.push(found[b]); }
+                    changed = true;
+                } else if comma >= 0 {
+                    let fb = trim_ws(inner[(comma + 1)..inner.len]);
+                    for b in 0..fb.len { out.push(fb[b]); }
+                    changed = true;
+                } else {
+                    // Invalid at computed-value time: leave the text so the outer
+                    // declaration parser rejects it as an unknown token.
+                    for b in i..(j + 1) { out.push(src[b]); }
+                }
+                i = j + 1;
             } else {
-                // Invalid at computed-value time: leave the text so the outer
-                // declaration parser rejects it as an unknown token.
-                eng.var_sub_buf.append(raw[i..(j + 1)]);
+                out.push(src[i]);
+                i += 1;
             }
-            i = j + 1;
-        } else {
-            eng.var_sub_buf.push(raw[i]);
-            i += 1;
         }
+        if !changed { break; }
     }
-    eng.var_sub_buf[..]
 }
 
-// Collects `--name: value` declarations from a :root/html rule into the table.
-fn collect_css_vars(decls: const u8[:]) {
+// Collects `--name: value` declarations from `decls` for the active node
+// range starting at `var_start`, overwriting any prior entry with the same name
+// so specificity, source order, inline style, and !important cascade cleanly.
+fn collect_node_css_vars(var_start: u32, decls: const u8[:], want_important: bool) {
     var i: i64 = 0;
     while i < decls.len {
         var semi = i;
@@ -477,14 +493,27 @@ fn collect_css_vars(decls: const u8[:]) {
         while colon < decl.len && decl[colon] != 58 { colon += 1; }
         if colon < decl.len {
             let prop = trim_ws(decl[0..colon]);
-            if prop.len >= 2 && prop[0] == 45 && prop[1] == 45 {
-                let val = trim_ws(decl[(colon + 1)..decl.len]);
-                let noff = eng.text_buf.len as u32;
-                eng.text_buf.append(prop);
+            let val_raw = decl[(colon + 1)..decl.len];
+            if prop.len >= 2 && prop[0] == 45 && prop[1] == 45 && has_important(val_raw) == want_important {
+                let val = strip_important(val_raw);
                 let voff = eng.text_buf.len as u32;
                 eng.text_buf.append(val);
-                eng.css_var_names.push(Attr { name_off: 0, name_len: 0, val_off: noff, val_len: prop.len as u32 });
-                eng.css_var_vals.push(Attr { name_off: 0, name_len: 0, val_off: voff, val_len: val.len as u32 });
+                var updated = false;
+                for k in var_start..eng.css_var_names.len {
+                    let n .= eng.css_var_names[k];
+                    let ns = eng.text_buf[(n.val_off as i64)..((n.val_off + n.val_len) as i64)];
+                    if bytes_eq(ns, prop) {
+                        eng.css_var_vals[k] = Attr { name_off: 0, name_len: 0, val_off: voff, val_len: val.len as u32 };
+                        updated = true;
+                        break;
+                    }
+                }
+                if !updated {
+                    let noff = eng.text_buf.len as u32;
+                    eng.text_buf.append(prop);
+                    eng.css_var_names.push(Attr { name_off: 0, name_len: 0, val_off: noff, val_len: prop.len as u32 });
+                    eng.css_var_vals.push(Attr { name_off: 0, name_len: 0, val_off: voff, val_len: val.len as u32 });
+                }
             }
         }
         i = semi + 1;
@@ -492,20 +521,15 @@ fn collect_css_vars(decls: const u8[:]) {
 }
 
 // Applies one declaration with inherited values provided by the parent's computed style.
-fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], parent: Style, want_important: bool) {
+fn apply_declaration(node_idx: u32, st: Style&, prop_raw: const u8[:], val_raw: const u8[:], parent: Style, want_important: bool) {
     if has_important(val_raw) != want_important { return; }
     let prop = trim_ws(prop_raw);
     // Custom properties are collected separately; never applied as styles.
     if prop.len >= 2 && prop[0] == 45 && prop[1] == 45 { return; }
     let stripped = strip_important(val_raw);
-    // Substitute var(--x) from the :root table before any other parsing, so
-    // e.g. `top: var(--ss-pos-top)` resolves generically via the :root table.
-    // The substituted value is copied into a local buffer because the
-    // scratch slice aliases eng.var_sub_buf which the next call may shrink.
     if find_ci(stripped, "var(") >= 0 {
-        let owned = substitute_vars(stripped);
         var owned_copy: u8[>..] = [];
-        for b in 0..owned.len { owned_copy.push(owned[b]); }
+        substitute_vars(node_idx, stripped, owned_copy);
         apply_declaration_value(st, prop, owned_copy[..], parent);
         return;
     }
@@ -870,7 +894,7 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
 }
 
 // Applies a semicolon-separated CSS declaration block onto `st`.
-fn apply_decl_block(st: Style&, decls: const u8[:], parent: Style, want_important: bool) {
+fn apply_decl_block(node_idx: u32, st: Style&, decls: const u8[:], parent: Style, want_important: bool) {
     var i: i64 = 0;
     while i < decls.len {
         // Split on top-level ';' only, so data: URLs with ';' inside url()
@@ -894,7 +918,7 @@ fn apply_decl_block(st: Style&, decls: const u8[:], parent: Style, want_importan
             colon += 1;
         }
         if colon < decl.len {
-            apply_declaration(st, decl[0..colon], decl[(colon + 1)..decl.len], parent, want_important);
+            apply_declaration(node_idx, st, decl[0..colon], decl[(colon + 1)..decl.len], parent, want_important);
         }
         i = semi + 1;
     }
@@ -1120,10 +1144,14 @@ fn parse_font_face_block(decls: const u8[:]) {
     }
 }
 
-// Evaluates a CSS @media prelude against `eng.viewport_w` (handles print, min-width, max-width).
+// Evaluates a CSS @media prelude against `eng.viewport_w` (handles print, prefers-color-scheme, min-width, max-width).
 fn media_query_matches(prelude: const u8[:]) -> bool {
     // Reject print-only media rules (e.g. `@media print`).
     if find_ci(prelude, "print") >= 0 && find_ci(prelude, "screen") < 0 && find_ci(prelude, "all") < 0 {
+        return false;
+    }
+    // Hokka renders in light color scheme; reject dark-scheme-only media blocks.
+    if find_ci(prelude, "prefers-color-scheme") >= 0 && find_ci(prelude, "dark") >= 0 && find_ci(prelude, "light") < 0 {
         return false;
     }
     let vw = eng.viewport_w;
@@ -1740,18 +1768,14 @@ fn intern_style(st: Style) -> u32 {
 fn css_compute_styles() {
     eng.root_font_size = 16.0; // rem on the root's font-size uses the initial font size.
     parse_stylesheet();
-    // Root custom properties (CSS Variables §2): collect --* from :root/html
-    // rules before the cascade so var(--x) resolves generically.
+    // Custom properties (CSS Variables §2) cascade and inherit per element.
     eng.css_var_names.clear();
     eng.css_var_vals.clear();
-    for r in eng.css_rules.len {
-        let rule .= eng.css_rules[r];
-        let sel = eng.css_buf[(rule.sel_off as i64)..((rule.sel_off + rule.sel_len) as i64)];
-        let s = trim_ws(sel);
-        if ascii_ieq(s, ":root") || ascii_ieq(s, "html") {
-            let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
-            collect_css_vars(decl);
-        }
+    eng.css_var_start.clear();
+    eng.css_var_end.clear();
+    for _ in 0..eng.nodes.len {
+        eng.css_var_start.push(0);
+        eng.css_var_end.push(0);
     }
     eng.styles.clear();
     eng.styles.push(Style { .. });
@@ -1801,28 +1825,52 @@ fn css_compute_styles() {
             }
             matched[j + 1] = key;
         }
+        // Inline style="..." overrides normal stylesheet rules.
+        let inline_a = find_attr(i as u32, "style");
+
+        // Cascade --* custom properties for this element before resolving var().
+        let var_start = eng.css_var_names.len as u32;
         for m in matched.len {
             let rule .= eng.css_rules[matched[m]];
             let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
-            apply_decl_block(st, decl, parent_st, false);
+            collect_node_css_vars(var_start, decl, false);
         }
-
-        // Inline style="..." overrides normal stylesheet rules.
-        let inline_a = find_attr(i as u32, "style");
         if inline_a.val_len > 0 {
             let iblk = eng.text_buf[(inline_a.val_off as i64)..((inline_a.val_off + inline_a.val_len) as i64)];
-            apply_decl_block(st, iblk, parent_st, false);
+            collect_node_css_vars(var_start, iblk, false);
+        }
+        for m in matched.len {
+            let rule .= eng.css_rules[matched[m]];
+            let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
+            collect_node_css_vars(var_start, decl, true);
+        }
+        if inline_a.val_len > 0 {
+            let iblk = eng.text_buf[(inline_a.val_off as i64)..((inline_a.val_off + inline_a.val_len) as i64)];
+            collect_node_css_vars(var_start, iblk, true);
+        }
+        eng.css_var_start[i] = var_start;
+        eng.css_var_end[i] = eng.css_var_names.len as u32;
+
+        for m in matched.len {
+            let rule .= eng.css_rules[matched[m]];
+            let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
+            apply_decl_block(i as u32, st, decl, parent_st, false);
+        }
+
+        if inline_a.val_len > 0 {
+            let iblk = eng.text_buf[(inline_a.val_off as i64)..((inline_a.val_off + inline_a.val_len) as i64)];
+            apply_decl_block(i as u32, st, iblk, parent_st, false);
         }
 
         // !important declarations override normal inline styles (#24).
         for m in matched.len {
             let rule .= eng.css_rules[matched[m]];
             let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
-            apply_decl_block(st, decl, parent_st, true);
+            apply_decl_block(i as u32, st, decl, parent_st, true);
         }
         if inline_a.val_len > 0 {
             let iblk = eng.text_buf[(inline_a.val_off as i64)..((inline_a.val_off + inline_a.val_len) as i64)];
-            apply_decl_block(st, iblk, parent_st, true);
+            apply_decl_block(i as u32, st, iblk, parent_st, true);
         }
 
         if st.line_height_px == 2 {

@@ -2145,12 +2145,27 @@
   };
   g.localStorage = _mkStorage();
   g.sessionStorage = _mkStorage();
+  const _intervals = new Map();
+  let _nextIntervalId = 1;
   g.setInterval = function(fn, ms, ...args) {
-    const once = g.setTimeout;
-    const id = once(function tick() { fn(...args); g.setInterval(fn, ms, ...args); }, Number(ms) || 0);
-    return id;
+    const iid = _nextIntervalId++;
+    const delay = Number(ms) || 0;
+    const entry = { timerId: 0 };
+    _intervals.set(iid, entry);
+    function tick() {
+      if (!_intervals.has(iid)) return;
+      fn(...args);
+      if (_intervals.has(iid)) entry.timerId = g.setTimeout(tick, delay);
+    }
+    entry.timerId = g.setTimeout(tick, delay);
+    return iid;
   };
-  g.clearInterval = function(id) { __hk_clear_timeout(id); };
+  g.clearInterval = function(id) {
+    const entry = _intervals.get(id);
+    if (!entry) return;
+    _intervals.delete(id);
+    g.clearTimeout(entry.timerId);
+  };
   g.queueMicrotask = function(fn) { Promise.resolve().then(fn); };
   g.console = { log() {}, warn() {}, error() {} };
 

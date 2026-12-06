@@ -61,7 +61,16 @@ bool hokka_image_reserve(size_t bytes) {
 }
 
 void hokka_image_release_reservation(size_t bytes) {
-    if (bytes) atomic_fetch_sub_explicit(&g_image_reserved_bytes, bytes, memory_order_relaxed);
+    if (!bytes) return;
+    size_t cur = atomic_load_explicit(&g_image_reserved_bytes, memory_order_relaxed);
+    while (cur > 0) {
+        size_t next = (cur > bytes) ? (cur - bytes) : 0;
+        if (atomic_compare_exchange_weak_explicit(
+                &g_image_reserved_bytes, &cur, next,
+                memory_order_relaxed, memory_order_relaxed)) {
+            break;
+        }
+    }
 }
 #endif
 
@@ -69,7 +78,7 @@ void hokka_image_clear_all(void) {
 #ifdef __APPLE__
     // Only release adopted bytes here. In-flight workers from the previous page
     // still own their reservations and return them via release after clear_all.
-    atomic_fetch_sub_explicit(&g_image_reserved_bytes, g_image_total_bytes, memory_order_relaxed);
+    hokka_image_release_reservation(g_image_total_bytes);
 #endif
     for (uint32_t i = 0; i < g_image_count; i++) {
         free(g_images[i].rgba);
@@ -130,6 +139,7 @@ static uint8_t *decode_svg_rgba(const uint8_t *data, size_t len,
     size_t byte_sz = 0;
     NSImage *nsimg = NULL;
     BOOL ok = NO;
+    BOOL reserved = NO;
     // NSImage retains the data via NSData wrapper for the call duration.
     NSData *nsdata = [NSData dataWithBytes:data length:len];
     if (nsdata) {
@@ -142,6 +152,7 @@ static uint8_t *decode_svg_rgba(const uint8_t *data, size_t len,
                 byte_sz = w * h * 4;
                 if (w > 0 && h > 0 && w <= HOKKA_MAX_IMG_DIM && h <= HOKKA_MAX_IMG_DIM &&
                     byte_sz <= HOKKA_MAX_IMG_TOTAL_BYTES && hokka_image_reserve(byte_sz)) {
+                    reserved = YES;
                     NSRect proposed = NSMakeRect(0, 0, css.width, css.height);
                     // NSImage owns this CGImage; the caller must not release it.
                     CGImageRef cg = [nsimg CGImageForProposedRect:&proposed context:nil hints:nil];
@@ -166,7 +177,7 @@ static uint8_t *decode_svg_rgba(const uint8_t *data, size_t len,
     }
     if (!ok) {
         free(rgba);
-        hokka_image_release_reservation(byte_sz);
+        if (reserved) hokka_image_release_reservation(byte_sz);
         rgba = NULL;
     }
     [nsimg release];
@@ -220,8 +231,8 @@ uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h) {
     size_t byte_sz = (size_t)w * h * 4;
     if (!rgba || g_image_count >= HOKKA_MAX_IMAGES ||
         g_image_total_bytes + byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
+        if (rgba) hokka_image_release_reservation(byte_sz);
         free(rgba);
-        hokka_image_release_reservation(byte_sz);
         return 0;
     }
     g_images[g_image_count].rgba = rgba;

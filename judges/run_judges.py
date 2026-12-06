@@ -354,12 +354,12 @@ def test_images_pipeline():
         # Missing & corrupt images fall back to alt text cleanly.
         texts = " ".join(it["text"] for it in sc["items"] if it["kind"] == "text")
         assert "MissingAlt" in texts and "CorruptAlt" in texts, f"alt fallback missing: {texts!r}"
-        # Verify real pixels painted in headless PPM at (10, 10).
+        # Verify real pixels painted in headless PPM inside the first image (baseline-aligned to second image).
         ppm = tdp / "out.ppm"
         run(["--render-ppm", str(html_path), str(ppm), "--width", "200", "--height", "100"])
         raw = ppm.read_bytes()
         pix = raw[raw.index(b"255\n") + 4:]
-        off = (10 * 200 + 10) * 3
+        off = ((int(imgs[0]["y"]) + 10) * 200 + 10) * 3
         assert pix[off:off + 3] == bytes([220, 30, 40]), f"expected red PNG pixel, got {list(pix[off:off+3])}"
         print("[PASS] J11: Image pipeline (PNG decode, intrinsic 40x20, aspect-ratio 80x40, PPM paint, missing/corrupt alt)")
 
@@ -536,6 +536,74 @@ def test_button_outline_zindex_trim_body():
         p.unlink(missing_ok=True)
 
 
+# CSS 2.1 §10.8.1: line-box baseline, middle, top, bottom alignment and inline-block
+# last-line-box baseline propagation (even when the child line holds only an inline-block).
+def test_line_box_vertical_align():
+    html = """<!doctype html><html><head><style>
+      body { margin: 0; font-size: 14px; line-height: 21px; }
+      .icon-wrap { display: inline-block; width: 50px; }
+      .sprite { display: inline-block; vertical-align: middle; width: 47px; height: 47px; background: #112233; }
+      .text-mid { display: inline-block; vertical-align: middle; width: 60px; height: 60px; background: #223344; }
+      .row2-top { display: inline-block; vertical-align: top; width: 20px; height: 10px; background: #334455; }
+      .row2-bot { display: inline-block; vertical-align: bottom; width: 20px; height: 10px; background: #445566; }
+      .row2-tall { display: inline-block; vertical-align: baseline; width: 20px; height: 40px; background: #556677; }
+      .row3-small { display: inline-block; vertical-align: baseline; width: 20px; height: 12px; background: #667788; }
+    </style></head><body>
+      <div><div class="icon-wrap"><div class="sprite"></div></div><div class="text-mid"></div></div>
+      <div><div class="row2-top"></div><div class="row2-bot"></div><div class="row2-tall"></div></div>
+      <div><div class="row3-small"></div><span style="font-size:40px;line-height:48px">Big</span></div>
+    </body></html>"""
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
+        tf.write(html)
+        p = Path(tf.name)
+    try:
+        sc = json.loads(run(["--scene", str(p), "--width", "300"]).stdout)
+        rects = {r["color"]: r for r in sc["items"] if r["kind"] == "rect"}
+        sprite = rects[0xFF112233]
+        text_mid = rects[0xFF223344]
+        # Row 1: .icon-wrap baseline is its middle-aligned 47px child (23.5 + 3.5 = 27.0);
+        # .text-mid (60px, middle) extends 30 + 3.5 = 33.5 above baseline, pushing .sprite down +6px.
+        assert text_mid["y"] == 0, f"tall middle box should sit at row top (y=0): {text_mid}"
+        assert 5 <= sprite["y"] <= 8, f"baseline-aligned icon-wrap should shift down ~6.5px beside 60px middle sibling: {sprite}"
+        # Row 2: top stays at row top (60), bottom aligns to row bottom (100 - 10 = 90) even though tall comes AFTER bottom.
+        r2_top = rects[0xFF334455]
+        r2_bot = rects[0xFF445566]
+        r2_tall = rects[0xFF556677]
+        assert r2_top["y"] == r2_tall["y"], f"vertical-align:top should stay at line top: {r2_top} vs {r2_tall}"
+        assert r2_bot["y"] + r2_bot["h"] >= r2_tall["y"] + r2_tall["h"], f"vertical-align:bottom should align to line bottom: {r2_bot} vs {r2_tall}"
+        # Row 3: 12px inline-block before 40px text shifts down to share the taller baseline.
+        r3_small = rects[0xFF667788]
+        big_txt = next(t for t in sc["items"] if t["kind"] == "text" and t["text"] == "Big")
+        assert r3_small["y"] > big_txt["y"] + 10, f"small inline-block before tall text should shift down to baseline: {r3_small} vs {big_txt}"
+        print("[PASS] J16: CSS 2.1 §10.8.1 vertical-align (middle/top/bottom/baseline + inline-block baseline)")
+    finally:
+        p.unlink(missing_ok=True)
+
+
+# CSS Variables §2: custom properties inherit/cascade per element and resolve recursively.
+def test_scoped_css_vars():
+    html = """<!doctype html><html><head><style>
+      :root { --color: #ff0000; --alias: var(--color); }
+      @media (prefers-color-scheme: dark) { :root { --color: #000000; } }
+      .container { --color: #0000ff; }
+      p { color: var(--alias); }
+    </style></head><body>
+      <p>Outside</p>
+      <div class="container"><p>Inside</p></div>
+    </body></html>"""
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
+        tf.write(html)
+        p = Path(tf.name)
+    try:
+        sc = json.loads(run(["--scene", str(p), "--width", "300"]).stdout)
+        texts = {t["text"]: t["color"] for t in sc["items"] if t["kind"] == "text"}
+        assert texts["Outside"] == 0xFFFF0000, f"expected :root red outside container, got {texts}"
+        assert texts["Inside"] == 0xFF0000FF, f"expected scoped blue inside .container, got {texts}"
+        print("[PASS] J17: CSS Variables §2 per-element cascade, inheritance, and recursive var()")
+    finally:
+        p.unlink(missing_ok=True)
+
+
 def main() -> int:
     if not CLI.exists():
         print(f"error: {CLI} not found; run `make` first", file=sys.stderr)
@@ -555,6 +623,8 @@ def main() -> int:
     test_security_boundaries_and_hostile_input()
     test_text_indent_and_overflow_clip()
     test_button_outline_zindex_trim_body()
+    test_line_box_vertical_align()
+    test_scoped_css_vars()
     print("ALL ENGINE JUDGES PASSED")
     return 0
 

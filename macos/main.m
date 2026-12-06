@@ -731,12 +731,11 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 
         // Bounded concurrent image fetching (max 4 in-flight) with progressive updates (#21).
         dispatch_semaphore_t sem = dispatch_semaphore_create(4);
-        dispatch_group_t grp = dispatch_group_create();
         dispatch_queue_t concQ = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
         for (NSString *iu in imgUniqueURLs) {
             if (*cancelFlag || epoch != weakSelf.navEpoch) break;
             NSArray<NSNumber *> *indices = imgGroups[iu];
-            dispatch_group_async(grp, concQ, ^{
+            dispatch_async(concQ, ^{
                 dispatch_semaphore_wait(sem, DISPATCH_TIME_FOREVER);
                 if (*cancelFlag || epoch != weakSelf.navEpoch) {
                     dispatch_semaphore_signal(sem);
@@ -752,8 +751,8 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                 dispatch_async(dispatch_get_main_queue(), ^{
                     HokkaAppDelegate *strongSelf = weakSelf;
                     if (!strongSelf || epoch != strongSelf.navEpoch) {
+                        if (rgba) hokka_image_release_reservation((size_t)dw * dh * 4);
                         free(rgba);
-                        hokka_image_release_reservation((size_t)dw * dh * 4);
                         return;
                     }
                     BOOL loaded = NO;
@@ -774,7 +773,8 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                 });
             });
         }
-        dispatch_group_wait(grp, DISPATCH_TIME_FOREVER);
+        // Do not block script fetching/execution on slow or remote images; images
+        // schedule incremental relayout as each decode completes.
 
         // Fetch external <script src> bytes off-thread in document order (M3).
         // No Goose exports here: adoption (hokka_script_set_code) is on main below.
