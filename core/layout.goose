@@ -11,8 +11,11 @@
 //   - Leaf `extern fn hokka_measure_text_px` (HarfBuzz+FreeType / CoreText)
 //   - CSS content-box and border-box width calculations
 //   - True inline formatting context: mixed spans/strong/em/a/code flow on
-//     one horizontal line and wrap word-by-word at container bounds
-//   - Overflow clipping propagation into SceneItem clip_x/y/w/h
+//     one horizontal line, apply first-line text-indent, wrap word-by-word,
+//     and align boxes per CSS 2.1 §10.8.1 (strut, baseline, middle, top, bottom)
+//   - Overflow clipping propagation into SceneItem clip_x/y/w/h with empty-clip
+//     suppression [M:0.5.2§10b]
+//   - CSS UI §3 outline painting and CSS 2.1 §9.9 z-index stacking contexts
 //   - Scene IR -> DOM slot link hit-testing (hit_test_href)
 //
 // WHERE
@@ -75,12 +78,67 @@ struct InlineCursor {
     y:              f32  = 0.0,
     start_x:        f32  = 0.0,
     max_x:          f32  = 0.0,
+    clip_x:         f32  = 0.0,        // overflow:hidden ancestor box for line clipping
+    clip_w:         f32  = -1.0,       // < 0: unclipped
+    containing_h:   f32  = -1.0,
     line_h:         f32  = 0.0,
     line_ascent:    f32  = 0.0,
+    line_descent:   f32  = 0.0,
     line_start_idx: i64  = 0,
+    line_item_start: i64 = 0,
     text_align:     u8   = 0,
     has_content:    bool = false,
     prev_was_space: bool = true,
+    owner:          u32  = 4294967295, // block that owns these line boxes
+    cb_x:           f32  = 0.0,        // containing block for positioned descendants
+    cb_y:           f32  = 0.0,
+    cb_w:           f32  = -1.0,       // < 0: use the viewport
+    cb_h:           f32  = -1.0,
+    pct_w:          f32  = -1.0,       // percentage widths resolve against owning block width (< 0: use line width)
+    pending_indent: f32  = 0.0,        // CSS Text §4.1 first-line text-indent waiting to be consumed
+    in_pre:         bool = false,      // true when inside a preformatted container
+}
+
+// Resolves a computed percentage at the point its axis and reference box are known.
+fn resolve_box_length(units: u32, bit: u32, value: f32, basis: f32, indefinite: f32) -> f32 {
+    if (units & bit) == 0 { return value; }
+    if basis < 0.0 { return indefinite; }
+    basis * (value / 100.0)
+}
+
+// Converts a transient style copy to used geometry without touching the shared style table.
+fn resolve_box_style(st: Style&, w: f32, h: f32) {
+    let u = st.box_units;
+    if (u & (((1 << 18) - 1) | LEN_TEXT_INDENT)) == 0 { return; }
+    st.width = resolve_box_length(u, LEN_WIDTH, st.width, w, -1.0);
+    st.height = resolve_box_length(u, LEN_HEIGHT, st.height, h, -1.0);
+    st.min_width = resolve_box_length(u, LEN_MIN_WIDTH, st.min_width, w, 0.0);
+    st.min_height = resolve_box_length(u, LEN_MIN_HEIGHT, st.min_height, h, 0.0);
+    st.max_width = resolve_box_length(u, LEN_MAX_WIDTH, st.max_width, w, -1.0);
+    st.max_height = resolve_box_length(u, LEN_MAX_HEIGHT, st.max_height, h, -1.0);
+    st.pos_top = resolve_box_length(u, LEN_TOP, st.pos_top, h, -1e9);
+    st.pos_right = resolve_box_length(u, LEN_RIGHT, st.pos_right, w, -1e9);
+    st.pos_bottom = resolve_box_length(u, LEN_BOTTOM, st.pos_bottom, h, -1e9);
+    st.pos_left = resolve_box_length(u, LEN_LEFT, st.pos_left, w, -1e9);
+    st.margin_top = resolve_box_length(u, LEN_MARGIN_T, st.margin_top, w, 0.0);
+    st.margin_right = resolve_box_length(u, LEN_MARGIN_R, st.margin_right, w, 0.0);
+    st.margin_bottom = resolve_box_length(u, LEN_MARGIN_B, st.margin_bottom, w, 0.0);
+    st.margin_left = resolve_box_length(u, LEN_MARGIN_L, st.margin_left, w, 0.0);
+    st.pad_top = resolve_box_length(u, LEN_PAD_T, st.pad_top, w, 0.0);
+    st.pad_right = resolve_box_length(u, LEN_PAD_R, st.pad_right, w, 0.0);
+    st.pad_bottom = resolve_box_length(u, LEN_PAD_B, st.pad_bottom, w, 0.0);
+    st.pad_left = resolve_box_length(u, LEN_PAD_L, st.pad_left, w, 0.0);
+    st.text_indent = resolve_box_length(u, LEN_TEXT_INDENT, st.text_indent, w, 0.0);
+    st.box_units = u & (LEN_AUTO_L | LEN_AUTO_R);
+}
+
+// Resolves a block's definite content height for child percentage heights.
+fn definite_box_height(st: Style, forced_h: f32) -> f32 {
+    if forced_h < 0.0 && st.height < 0.0 { return -1.0; }
+    let h = if forced_h >= 0.0 { forced_h } else { st.height };
+    if forced_h < 0.0 && st.box_sizing == 0 { return h; }
+    let content_h = h - 2.0 * st.border_width - st.pad_top - st.pad_bottom;
+    if content_h > 0.0 { content_h } else { 0.0 }
 }
 
 // Measures UTF-8 slice `s` in pixels via the platform HarfBuzz/CoreText shaper [M:0.5.2§10b].
@@ -95,10 +153,118 @@ fn measure_text(s: const u8[:], st: Style) -> f32 {
                           st.is_italic, s[0], 0)
 }
 
+// Keeps transient eng.scene_z synchronized with eng.scene length.
+fn sync_scene_z() {
+    while eng.scene_z.len < eng.scene.len { eng.scene_z.push(0); }
+    if eng.scene_z.len > eng.scene.len { eng.scene_z.resize(eng.scene.len); }
+}
+
+// Moves freshly emitted SceneItems in [from_tail..eng.scene.len) to `insert_at`,
+// preserving transient eng.scene_z alignment. Returns count of moved items.
+fn insert_scene_tail_at(insert_at: i64, from_tail: i64) -> i64 {
+    let n = eng.scene.len - from_tail;
+    if n <= 0 || insert_at >= from_tail { return 0; }
+    sync_scene_z();
+    var moved: SceneItem[>..] = [];
+    var moved_z: i32[>..] = [];
+    for k in from_tail..eng.scene.len {
+        moved.push(eng.scene[k]);
+        moved_z.push(eng.scene_z[k]);
+    }
+    eng.scene.resize(from_tail);
+    eng.scene_z.resize(from_tail);
+    var tail: SceneItem[>..] = [];
+    var tail_z: i32[>..] = [];
+    for t in insert_at..from_tail {
+        tail.push(eng.scene[t]);
+        tail_z.push(eng.scene_z[t]);
+    }
+    eng.scene.resize(insert_at);
+    eng.scene_z.resize(insert_at);
+    for m in moved.len {
+        eng.scene.push(moved[m]);
+        eng.scene_z.push(moved_z[m]);
+    }
+    for t in tail.len {
+        eng.scene.push(tail[t]);
+        eng.scene_z.push(tail_z[t]);
+    }
+    n
+}
+
+// Emits CSS UI §3 solid outline strips around (bx, by, bw, bh) at `insert_at`
+// (behind background/content). Returns number of inserted SceneItems.
+fn insert_outline_rects(insert_at: i64, bx: f32, by: f32, bw: f32, bh: f32,
+                        st: Style, dense: u32, clip: ClipRect) -> i64 {
+    if st.outline_style == 0 || st.outline_width <= 0.0 || st.outline_color == 0 { return 0; }
+    if bw <= 0.0 && bh <= 0.0 { return 0; }
+    let ow = st.outline_width;
+    let before = eng.scene.len;
+    let _ = emit_rect(bx - ow, by - ow, bw + 2.0 * ow, ow, st.outline_color, 0, 0.0, 0.0, dense, clip);
+    let _ = emit_rect(bx - ow, by + bh, bw + 2.0 * ow, ow, st.outline_color, 0, 0.0, 0.0, dense, clip);
+    if bh > 0.0 {
+        let _ = emit_rect(bx - ow, by, ow, bh, st.outline_color, 0, 0.0, 0.0, dense, clip);
+        let _ = emit_rect(bx + bw, by, ow, bh, st.outline_color, 0, 0.0, 0.0, dense, clip);
+    }
+    insert_scene_tail_at(insert_at, before)
+}
+
+// Stably sorts SceneItems in [start..end) by ascending eng.scene_z (CSS 2.1 §9.9).
+fn sort_scene_by_z(start: i64, end: i64) {
+    sync_scene_z();
+    if end - start <= 1 { return; }
+    var any_nz = false;
+    for k in start..end {
+        if eng.scene_z[k] != 0 { any_nz = true; break; }
+    }
+    if !any_nz { return; }
+    // Insertion sort is stable and fast on small per-context ranges.
+    for i in (start + 1)..end {
+        let it = eng.scene[i];
+        let zv = eng.scene_z[i];
+        var j = i - 1;
+        while j >= start && eng.scene_z[j] > zv {
+            eng.scene[j + 1] = eng.scene[j];
+            eng.scene_z[j + 1] = eng.scene_z[j];
+            j -= 1;
+        }
+        eng.scene[j + 1] = it;
+        eng.scene_z[j + 1] = zv;
+    }
+}
+
+// Finalizes stacking-context sorting and z-index stamping for a laid-out box.
+fn finish_stacking_group(box_start: i64, content_start: i64, st: Style) {
+    sync_scene_z();
+    let end = eng.scene.len;
+    if box_start >= end { return; }
+    let has_z = st.position != POS_STATIC && st.z_index != 0;
+    if has_z || st.opacity < 1.0 {
+        sort_scene_by_z(content_start, end);
+    }
+    if has_z {
+        for k in box_start..end { eng.scene_z[k] = st.z_index; }
+    }
+}
+
+// True when a clip rectangle has a non-negative size <= 0 on either axis.
+fn clip_is_empty(c: ClipRect) -> bool {
+    (c.w >= 0.0 && c.w <= 0.0) || (c.h >= 0.0 && c.h <= 0.0)
+}
+
+// True when SceneItem `it` lies completely outside its non-empty clip rect [M:0.5.2§10b].
+fn item_outside_clip(it: SceneItem, c: ClipRect) -> bool {
+    if c.w < 0.0 || c.h < 0.0 { return false; }
+    if clip_is_empty(c) { return true; }
+    let margin_px = if it.kind == SCENE_RECT { it.border_width } else { 4.0 };
+    (it.x + it.w + margin_px) <= c.x || (it.x - margin_px) >= (c.x + c.w) ||
+    (it.y + it.h + margin_px) <= c.y || (it.y - margin_px) >= (c.y + c.h)
+}
+
 // Intersects two ClipRects; returns the tighter clip bounds.
 fn intersect_clip(a: ClipRect, b: ClipRect) -> ClipRect {
-    if a.w < 0.0 { return b; }
-    if b.w < 0.0 { return a; }
+    if a.w < 0.0 || a.h < 0.0 { return b; }
+    if b.w < 0.0 || b.h < 0.0 { return a; }
     let x0 = if a.x > b.x { a.x } else { b.x };
     let y0 = if a.y > b.y { a.y } else { b.y };
     let ax1 = a.x + a.w; let bx1 = b.x + b.w;
@@ -110,9 +276,33 @@ fn intersect_clip(a: ClipRect, b: ClipRect) -> ClipRect {
     ClipRect { x: x0, y: y0, w: w, h: h }
 }
 
-// Emits a SCENE_RECT record and returns its index in eng.scene.
+// Intersects descendant SceneItems in [start..eng.scene.len) with `final_clip`
+// (skipping position:fixed descendants) and drops empty/fully-clipped items [M:0.5.2§10b].
+fn apply_final_clip(start: i64, final_clip: ClipRect, stop_node: u32) {
+    let end = eng.scene.len;
+    if start >= end { return; }
+    var write_idx: i64 = start;
+    for k in start..end {
+        var it = eng.scene[k];
+        if !under_fixed(it.dom_slot, stop_node) {
+            let item_clip = ClipRect { x: it.clip_x, y: it.clip_y, w: it.clip_w, h: it.clip_h };
+            let merged = intersect_clip(item_clip, final_clip);
+            it.clip_x = merged.x;
+            it.clip_y = merged.y;
+            it.clip_w = merged.w;
+            it.clip_h = merged.h;
+            if item_outside_clip(it, merged) { continue; }
+        }
+        eng.scene[write_idx] = it;
+        write_idx += 1;
+    }
+    if write_idx < end { eng.scene.resize(write_idx); }
+}
+
+// Emits a SCENE_RECT record and returns its index in eng.scene, or -1 if clipped empty.
 fn emit_rect(x: f32, y: f32, w: f32, h: f32, bg: u32, bcol: u32, bw: f32, rad: f32,
              dense: u32, clip: ClipRect) -> i64 {
+    if clip_is_empty(clip) { return -1; }
     let idx = eng.scene.len;
     let sid = eng.nodes[dense].slot_id;
     let gen = if sid < eng.slots.len { eng.slots[sid].gen } else { 1 };
@@ -143,6 +333,10 @@ fn emit_rect(x: f32, y: f32, w: f32, h: f32, bg: u32, bcol: u32, bw: f32, rad: f
         img_id: 0,
         font_family_off: 0,
         font_family_len: 0,
+        src_x: 0.0,
+        src_y: 0.0,
+        src_w: -1.0,
+        src_h: -1.0,
     });
     idx
 }
@@ -150,7 +344,7 @@ fn emit_rect(x: f32, y: f32, w: f32, h: f32, bg: u32, bcol: u32, bw: f32, rad: f
 // Emits a SCENE_TEXT record for text slice at (text_off, text_len) in eng.text_buf.
 fn emit_text(x: f32, y: f32, w: f32, h: f32, st: Style, text_off: u32, text_len: u32,
              dense: u32, clip: ClipRect) {
-    if text_len == 0 { return; }
+    if text_len == 0 || clip_is_empty(clip) { return; }
     let sid = eng.nodes[dense].slot_id;
     let gen = if sid < eng.slots.len { eng.slots[sid].gen } else { 1 };
     if st.display == DISPLAY_INLINE && st.bg_color != 0 {
@@ -183,11 +377,23 @@ fn emit_text(x: f32, y: f32, w: f32, h: f32, st: Style, text_off: u32, text_len:
         img_id: 0,
         font_family_off: st.font_family_off,
         font_family_len: st.font_family_len,
+        src_x: 0.0,
+        src_y: 0.0,
+        src_w: -1.0,
+        src_h: -1.0,
     });
 }
 
 // Emits a SCENE_IMAGE record for decoded image `img_id` [M:M1c].
 fn emit_image(x: f32, y: f32, w: f32, h: f32, img_id: u32, dense: u32, clip: ClipRect) {
+    emit_image_src(x, y, w, h, img_id, 0.0, 0.0, -1.0, -1.0, dense, clip);
+}
+
+// Emits a SCENE_IMAGE record showing sub-rect (sx,sy,sw,sh) of the decoded
+// image scaled into (x,y,w,h). sw/sh <= 0 means the whole image.
+fn emit_image_src(x: f32, y: f32, w: f32, h: f32, img_id: u32,
+                  sx: f32, sy: f32, sw: f32, sh: f32, dense: u32, clip: ClipRect) {
+    if clip_is_empty(clip) { return; }
     let sid = eng.nodes[dense].slot_id;
     let gen = if sid < eng.slots.len { eng.slots[sid].gen } else { 1 };
     eng.scene.push(SceneItem {
@@ -217,7 +423,131 @@ fn emit_image(x: f32, y: f32, w: f32, h: f32, img_id: u32, dense: u32, clip: Cli
         img_id: img_id,
         font_family_off: 0,
         font_family_len: 0,
+        src_x: sx,
+        src_y: sy,
+        src_w: sw,
+        src_h: sh,
     });
+}
+
+// Resolves a bg position marker: < -1000 means percent, else px.
+fn resolve_bg_pos(marker: f32, box: f32, img: f32) -> f32 {
+    if marker < -1000.0 {
+        let pct = (-1000.0 - marker) / 100.0;
+        (box - img) * pct
+    } else {
+        marker
+    }
+}
+
+// Emits background-image SCENE_IMAGE items for a laid-out box.
+// The box is the border box (x,y,w,h). Sprite semantics (CSS Backgrounds §3):
+//   - no-repeat on an axis: one tile at bg_pos on that axis; the visible
+//     slice of the tile inside the box becomes the source rect, so the
+//     renderer draws exactly that slice into the box (no clip needed for
+//     the tile itself, only for ancestor overflow clips).
+//   - repeat on an axis: the tile repeats to cover the box on that axis;
+//     tiles partially outside are clipped to the box via clip.
+// The source rect for no-repeat is the in-box slice; for repeat the whole
+// image is the tile. Background colors are already painted as a rect.
+fn emit_background(box_x: f32, box_y: f32, box_w: f32, box_h: f32,
+                    st: Style, dense: u32, clip: ClipRect) {
+    if st.bg_img_len == 0 || box_w <= 0.0 || box_h <= 0.0 { return; }
+    var img_id: u32 = 0;
+    var nat_w: f32 = 0.0;
+    var nat_h: f32 = 0.0;
+    for k in eng.images.len {
+        let im .= eng.images[k];
+        if im.src_len == st.bg_img_len && im.src_off == st.bg_img_off {
+            img_id = im.img_id;
+            nat_w = im.nat_w as f32;
+            nat_h = im.nat_h as f32;
+            break;
+        }
+    }
+    if img_id == 0 {
+        // Fall back to byte-equal match (style interning dedup may differ).
+        var want: u8[>..] = [];
+        want.append(eng.text_buf[(st.bg_img_off as i64)..((st.bg_img_off + st.bg_img_len) as i64)]);
+        for k in eng.images.len {
+            let im .= eng.images[k];
+            if im.src_len != st.bg_img_len { continue; }
+            var eq = true;
+            for b in want.len {
+                if eng.text_buf[(im.src_off as i64) + b] != want[b] { eq = false; break; }
+            }
+            if eq {
+                img_id = im.img_id;
+                nat_w = im.nat_w as f32;
+                nat_h = im.nat_h as f32;
+                break;
+            }
+        }
+    }
+    if img_id == 0 || nat_w <= 0.0 || nat_h <= 0.0 { return; }
+    // background-size (CSS Backgrounds §3.9): pixels, % of box, or auto.
+    var iw = nat_w;
+    var ih = nat_h;
+    if st.bg_size_w == -2.0 {
+        // cover / contain: scale to fill or fit the box.
+        let sx = box_w / nat_w;
+        let sy = box_h / nat_h;
+        let s = if sx > sy { sx } else { sy };
+        iw = nat_w * s;
+        ih = nat_h * s;
+    } else if st.bg_size_w >= 0.0 {
+        if st.bg_size_pct != 0 { iw = box_w * st.bg_size_w / 100.0; }
+        else { iw = st.bg_size_w; }
+        if st.bg_size_h >= 0.0 {
+            if st.bg_size_pct != 0 { ih = box_h * st.bg_size_h / 100.0; }
+            else { ih = st.bg_size_h; }
+        } else if iw > 0.0 {
+            ih = iw * nat_h / nat_w;
+        }
+    }
+    if iw <= 0.0 || ih <= 0.0 { return; }
+    // background-position (CSS Backgrounds §3.6).
+    let px = resolve_bg_pos(st.bg_pos_x, box_w, iw);
+    let py = resolve_bg_pos(st.bg_pos_y, box_h, ih);
+    let bg_clip = intersect_clip(clip, ClipRect { x: box_x, y: box_y, w: box_w, h: box_h });
+    // Tile origins on repeating axes start from the phase tile covering 0
+    // (tiles at bg_pos + k*tile); no-repeat axes use a single tile at bg_pos.
+    var first_x: f32 = px;
+    if st.bg_repeat != 0 {
+        first_x = px - ((px / iw) as i64) as f32 * iw;
+    }
+    var first_y: f32 = py;
+    if st.bg_repeat_y != 0 {
+        first_y = py - ((py / ih) as i64) as f32 * ih;
+    }
+    let xs = iw / nat_w;
+    let ys = ih / nat_h;
+    var tx: f32 = first_x;
+    while tx < box_w + 0.001 {
+        var ty: f32 = first_y;
+        while ty < box_h + 0.001 {
+            // Clip the tile to the box; the clipped slice is the source rect
+            // (in image pixels) drawn into the clipped dest rect. Tiles fully
+            // outside the box are skipped.
+            let cx0 = if tx > 0.0 { tx } else { 0.0 };
+            let cy0 = if ty > 0.0 { ty } else { 0.0 };
+            let cx1 = if tx + iw < box_w { tx + iw } else { box_w };
+            let cy1 = if ty + ih < box_h { ty + ih } else { box_h };
+            if cx1 > cx0 && cy1 > cy0 {
+                let dw = cx1 - cx0;
+                let dh = cy1 - cy0;
+                let sx = (cx0 - tx) / xs;
+                let sy = (cy0 - ty) / ys;
+                let sw = dw / xs;
+                let sh = dh / ys;
+                emit_image_src(box_x + cx0, box_y + cy0, dw, dh, img_id, sx, sy, sw, sh, dense, bg_clip);
+            }
+            if st.bg_repeat_y == 0 { break; }
+            ty += ih;
+        }
+        if st.bg_repeat == 0 { break; }
+        tx += iw;
+    }
 }
 
 // Parses a non-negative integer HTML attribute (e.g. width="200"), or -1 if absent/invalid.
@@ -237,6 +567,92 @@ fn parse_html_dim_attr(dense: u32, attr_name: const u8[:]) -> f32 {
         }
     }
     if any { v } else { -1.0 }
+}
+
+// Applies CSS Text §4.1 text-indent once to the first formatted line of a block.
+fn apply_first_line_indent(ic: InlineCursor&) {
+    if !ic.has_content && ic.pending_indent != 0.0 {
+        ic.x += ic.pending_indent;
+        ic.pending_indent = 0.0;
+    }
+}
+
+// Shifts a contiguous range of scene items vertically along with any vertical clip.
+fn shift_scene_y(start_idx: i64, end_idx: i64, dy: f32) {
+    if dy == 0.0 { return; }
+    let limit = if end_idx <= eng.scene.len { end_idx } else { eng.scene.len };
+    for k in start_idx..limit {
+        eng.scene[k].y += dy;
+        if eng.scene[k].clip_h >= 0.0 { eng.scene[k].clip_y += dy; }
+    }
+}
+
+// Estimates baseline distance from the top of an inline box's line-height box
+// using a 3:1 typographic ascent/descent split plus half-leading (CSS 2.1 §10.8.1).
+fn font_ascent(font_size: f32, line_h: f32) -> f32 {
+    font_size * 0.75 + (line_h - font_size) * 0.5
+}
+
+// Computes CSS 2.1 §9.4.2 / §10.8.1 zero-width strut metrics from the line owner.
+fn line_strut(ic: InlineCursor, strut_a: f32&, strut_d: f32&, half_x: f32&) {
+    strut_a = 0.0;
+    strut_d = 0.0;
+    half_x = 0.0;
+    if ic.owner < eng.nodes.len {
+        let ost = eng.styles[eng.nodes[ic.owner].style_idx];
+        let lh = used_line_height(ost);
+        strut_a = font_ascent(ost.font_size, lh);
+        strut_d = lh - strut_a;
+        if strut_d < 0.0 { strut_d = 0.0; }
+        half_x = ost.font_size * 0.25;
+    }
+}
+
+// Raises line_ascent on the active line and shifts earlier baseline/middle items
+// down by the delta so they stay aligned to the shared baseline [CSS 2.1 §10.8.1].
+fn grow_line_ascent(ic: InlineCursor&, new_ascent: f32) {
+    if new_ascent <= ic.line_ascent { return; }
+    let delta = new_ascent - ic.line_ascent;
+    for i in ic.line_item_start..eng.line_items.len {
+        let item .= eng.line_items[i];
+        if item.valign == 0 || item.valign == 1 {
+            shift_scene_y(item.scene_start, item.scene_end, delta);
+        }
+    }
+    ic.line_ascent = new_ascent;
+}
+
+// Applies CSS 2.1 §10.8.1 vertical-align for an atomic inline box or replaced
+// element, initializing the parent strut and updating line_ascent / line_descent.
+fn align_line_box_item(ic: InlineCursor&, scene_before: i64, box_h: f32,
+                       box_baseline: f32, valign: u8) {
+    var strut_a: f32 = 0.0;
+    var strut_d: f32 = 0.0;
+    var half_x: f32 = 0.0;
+    line_strut(ic, strut_a, strut_d, half_x);
+    grow_line_ascent(ic, strut_a);
+    if strut_d > ic.line_descent { ic.line_descent = strut_d; }
+
+    let scene_end = eng.scene.len;
+    if valign == 0 || valign == 1 {
+        let above = if valign == 1 { box_h * 0.5 + half_x } else { box_baseline };
+        let below = if valign == 1 { box_h * 0.5 - half_x } else { box_h - box_baseline };
+        grow_line_ascent(ic, above);
+        let dy = ic.line_ascent - above;
+        shift_scene_y(scene_before, scene_end, dy);
+        if below > ic.line_descent { ic.line_descent = below; }
+    } else if box_h > ic.line_h {
+        // top (2) stays at ic.y; bottom (3) is aligned in flush_inline once line_h is final.
+        ic.line_h = box_h;
+    }
+    let tot_h = ic.line_ascent + ic.line_descent;
+    if tot_h > ic.line_h { ic.line_h = tot_h; }
+    eng.line_items.push(LineBoxItem {
+        scene_start: scene_before,
+        scene_end: scene_end,
+        valign: valign,
+        height: box_h,
+    });
 }
 
 // Resolves replaced-element <img> dimensions using CSS width/height, HTML attributes,
@@ -293,56 +709,121 @@ fn layout_img_inline(dense: u32, st: Style, ic: InlineCursor&, cur_y: f32&, clip
     if ic.has_content && (ic.x + total_w) > ic.max_x {
         flush_inline(ic, cur_y);
     }
+    apply_first_line_indent(ic);
     if !ic.has_content { ic.line_start_idx = eng.scene.len; }
+    let scene_before = eng.scene.len;
     emit_image(ic.x + st.margin_left, ic.y + st.margin_top, w, h, img_id, dense, clip);
     let total_h = st.margin_top + h + st.margin_bottom;
+    align_line_box_item(ic, scene_before, total_h, total_h, st.vertical_align);
     ic.x += total_w;
-    if total_h > ic.line_h { ic.line_h = total_h; }
-    if total_h > ic.line_ascent { ic.line_ascent = total_h; }
     ic.has_content = true;
     ic.prev_was_space = false;
 }
 
 // Flushes an active inline line, aligning mixed font sizes to a shared baseline,
 // applying text-align (center/right), and advancing cur_y by the line height.
+// Every horizontal/vertical shift of line items also moves their clip with
+// them: an overflow:hidden box shifted by alignment keeps its clip on its
+// own box instead of clipping at the pre-shift origin (CSS Overflow §3).
 fn flush_inline(ic: InlineCursor&, cur_y: f32&) {
     if !ic.has_content { return; }
-    // 1. Baseline-align text runs on this line when mixed font sizes are present.
+    // 0. CSS Text §4.1.2: trim trailing collapsible whitespace at line end
+    // (e.g. before a block child or container end) so it does not widen lines.
+    if !ic.in_pre && ic.line_start_idx < eng.scene.len {
+        let last_k = eng.scene.len - 1;
+        if eng.scene[last_k].kind == SCENE_TEXT && !inside_atomic(eng.scene[last_k].dom_slot, ic.owner) {
+            let off = eng.scene[last_k].text_off as i64;
+            let old_len = eng.scene[last_k].text_len as i64;
+            var new_len = old_len;
+            while new_len > 0 && eng.text_buf[off + new_len - 1] == 32 { new_len -= 1; }
+            if new_len == 0 {
+                ic.x -= eng.scene[last_k].w;
+                if ic.x < ic.start_x { ic.x = ic.start_x; }
+                eng.scene.resize(last_k);
+                sync_scene_z();
+                if eng.scene.len == ic.line_start_idx {
+                    ic.line_h = 0.0;
+                    ic.line_ascent = 0.0;
+                    ic.line_descent = 0.0;
+                    eng.line_items.resize(ic.line_item_start);
+                }
+            } else if new_len < old_len {
+                var tst = eng.styles[eng.nodes[ic.owner].style_idx];
+                let tslot = eng.scene[last_k].dom_slot;
+                if tslot < eng.slots.len && eng.slots[tslot].alive {
+                    tst = eng.styles[eng.nodes[eng.slots[tslot].dense].style_idx];
+                }
+                let new_w = measure_text(eng.text_buf[off..(off + new_len)], tst);
+                let old_w = eng.scene[last_k].w;
+                eng.scene[last_k].text_len = new_len as u32;
+                eng.scene[last_k].w = new_w;
+                ic.x -= (old_w - new_w);
+                if ic.x < ic.start_x { ic.x = ic.start_x; }
+            }
+        }
+    }
+    // 1. Baseline-align text runs and bottom-align vertical-align:bottom items [CSS 2.1 §10.8.1].
     let end_idx = eng.scene.len;
     if ic.line_start_idx < end_idx && ic.line_ascent > 0.0 {
         for k in ic.line_start_idx..end_idx {
             if eng.scene[k].kind == SCENE_TEXT {
                 // Do not re-baseline text that lives inside an atomic inline-block box.
-                let ds = eng.scene[k].dom_slot;
-                let in_ib = ds < eng.nodes.len && eng.nodes[ds].parent != NONE_U32 &&
-                            eng.styles[eng.nodes[eng.nodes[ds].parent].style_idx].display == DISPLAY_INLINE_BLOCK;
-                if in_ib { continue; }
+                if inside_atomic(eng.scene[k].dom_slot, ic.owner) { continue; }
                 let fsz = eng.scene[k].font_size;
                 let lh = eng.scene[k].h;
-                let item_ascent = fsz * 0.85 + (lh - fsz) * 0.5;
+                let item_ascent = font_ascent(fsz, lh);
                 let dy = ic.line_ascent - item_ascent;
                 if dy > 0.01 { eng.scene[k].y += dy; }
             }
         }
     }
+    for i in ic.line_item_start..eng.line_items.len {
+        let item .= eng.line_items[i];
+        if item.valign == 3 {
+            let dy = ic.line_h - item.height;
+            if dy > 0.01 { shift_scene_y(item.scene_start, item.scene_end, dy); }
+        }
+    }
     // 2. Apply horizontal text-align (1=center, 2=right) to the finished line.
+    // Clip moves with the box: a centered overflow:hidden box must clip at
+    // its shifted origin, not at the pre-shift origin.
     if ic.text_align != 0 && ic.line_start_idx < end_idx {
         let slack = (ic.max_x - ic.start_x) - (ic.x - ic.start_x);
         if slack > 0.5 {
             let dx = if ic.text_align == 1 { slack * 0.5 } else { slack };
             for k in ic.line_start_idx..end_idx {
                 eng.scene[k].x += dx;
+                if eng.scene[k].clip_w >= 0.0 && inside_atomic(eng.scene[k].dom_slot, ic.owner) {
+                    eng.scene[k].clip_x += dx;
+                }
             }
         }
+    }
+    // 3. CSS Overflow §3: `overflow:hidden` clips the line horizontally to
+    // the padding box (text-align already ran). Only the immediate owner
+    // box clips; unbounded accumulators keep whole-line semantics.
+    if ic.clip_w >= 0.0 && ic.line_start_idx < end_idx {
+        for k in ic.line_start_idx..end_idx {
+            if eng.scene[k].x + eng.scene[k].w > ic.clip_x + ic.clip_w {
+                eng.scene[k].x = ic.clip_x + ic.clip_w - eng.scene[k].w;
+            }
+        }
+    }
+    if ic.line_h > 0.0 {
+        eng.has_line_baseline = true;
+        eng.line_baseline_y = ic.y + ic.line_ascent;
     }
     ic.y += ic.line_h;
     cur_y = ic.y;
     ic.x = ic.start_x;
     ic.line_h = 0.0;
     ic.line_ascent = 0.0;
+    ic.line_descent = 0.0;
     ic.line_start_idx = eng.scene.len;
+    eng.line_items.resize(ic.line_item_start);
     ic.has_content = false;
     ic.prev_was_space = true;
+    ic.pending_indent = 0.0;
 }
 
 // Normalizes raw text into eng.text_buf, collapsing whitespace runs to single spaces.
@@ -375,15 +856,23 @@ fn normalize_inline_text(raw_off: u32, raw_len: u32, preserve_ws: bool) -> Attr 
     }
 }
 
+// Resolves the inherited line-height as pixels at this element's font size.
+fn used_line_height(st: Style) -> f32 {
+    if st.line_height_px == 0 { st.font_size * st.line_height } else { st.line_height }
+}
+
 // Flows a text node into the active InlineCursor, wrapping word-by-word using real
 // HarfBuzz/CoreText glyph advances [M:0.5.2§10b].
 fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&,
                       cur_y: f32&, preserve_ws: bool, dense: u32, clip: ClipRect) {
     if text_len == 0 { return; }
-    let line_h = st.font_size * st.line_height;
+    let line_h = used_line_height(st);
     let start = text_off as i64;
     let end = (text_off + text_len) as i64;
 
+    let run_ascent = font_ascent(st.font_size, line_h);
+    var run_descent = line_h - run_ascent;
+    if run_descent < 0.0 { run_descent = 0.0; }
     if preserve_ws {
         var line_s = start;
         var p = start;
@@ -391,10 +880,17 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
             if p == end || eng.text_buf[p] == 10 {
                 let llen = (p - line_s) as u32;
                 if llen > 0 {
+                    apply_first_line_indent(ic);
                     let lw = measure_text(eng.text_buf[line_s..p], st);
                     emit_text(ic.x, ic.y, lw, line_h, st, line_s as u32, llen, dense, clip);
                     ic.x += lw;
-                    if line_h > ic.line_h { ic.line_h = line_h; }
+                    var sa: f32 = 0.0; var sd: f32 = 0.0; var hx: f32 = 0.0;
+                    line_strut(ic, sa, sd, hx);
+                    grow_line_ascent(ic, sa);
+                    if sd > ic.line_descent { ic.line_descent = sd; }
+                    grow_line_ascent(ic, run_ascent);
+                    if run_descent > ic.line_descent { ic.line_descent = run_descent; }
+                    if ic.line_ascent + ic.line_descent > ic.line_h { ic.line_h = ic.line_ascent + ic.line_descent; }
                     ic.has_content = true;
                 }
                 if p < end {
@@ -409,7 +905,6 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
     }
 
     // Word-by-word horizontal flow with cross-node whitespace collapsing and baseline tracking.
-    let run_ascent = st.font_size * 0.85 + (line_h - st.font_size) * 0.5;
     var pos = start;
     while pos < end {
         // Skip leading space at start of an empty line or immediately after another space.
@@ -417,6 +912,7 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
             while pos < end && eng.text_buf[pos] == 32 { pos += 1; }
             if pos >= end { break; }
         }
+        apply_first_line_indent(ic);
 
         // Accumulate as many words as fit on the current line.
         let run_start = pos;
@@ -460,8 +956,13 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
             if !ic.has_content { ic.line_start_idx = eng.scene.len; }
             emit_text(ic.x, ic.y, final_w, line_h, st, run_start as u32, (emit_end - run_start) as u32, dense, clip);
             ic.x += final_w;
-            if line_h > ic.line_h { ic.line_h = line_h; }
-            if run_ascent > ic.line_ascent { ic.line_ascent = run_ascent; }
+            var sa: f32 = 0.0; var sd: f32 = 0.0; var hx: f32 = 0.0;
+            line_strut(ic, sa, sd, hx);
+            grow_line_ascent(ic, sa);
+            if sd > ic.line_descent { ic.line_descent = sd; }
+            grow_line_ascent(ic, run_ascent);
+            if run_descent > ic.line_descent { ic.line_descent = run_descent; }
+            if ic.line_ascent + ic.line_descent > ic.line_h { ic.line_h = ic.line_ascent + ic.line_descent; }
             ic.has_content = true;
             ic.prev_was_space = eng.text_buf[emit_end - 1] == 32;
         }
@@ -473,13 +974,66 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
     }
 }
 
+// Accumulates inline children into max-content line state, breaking lines on block children.
+recursive fn measure_intrinsic_inline(dense: u32, cur_line_w: f32&, max_line_w: f32&, last_ws_w: f32&) {
+    var ch = eng.nodes[dense].first_child;
+    while ch != NONE_U32 {
+        if (eng.nodes[ch].flags & NODE_FLAG_DEAD) != 0 { ch = eng.nodes[ch].next_sibling; continue; }
+        let kind = eng.nodes[ch].kind;
+        var cst = eng.styles[eng.nodes[ch].style_idx];
+        if kind == NODE_ELEMENT {
+            if cst.display == DISPLAY_NONE || is_out_of_flow(ch) {
+                ch = eng.nodes[ch].next_sibling;
+                continue;
+            }
+            if is_block_elem(ch) {
+                let lw = cur_line_w - last_ws_w;
+                if lw > max_line_w { max_line_w = lw; }
+                cur_line_w = 0.0;
+                last_ws_w = 0.0;
+                let bw = measure_intrinsic_w(ch);
+                if bw > max_line_w { max_line_w = bw; }
+            } else if cst.display == DISPLAY_INLINE_BLOCK || is_select_elem(ch) {
+                cur_line_w += measure_intrinsic_w(ch);
+                last_ws_w = 0.0;
+            } else {
+                resolve_box_style(cst, -1.0, -1.0);
+                let ichrome = 2.0 * cst.border_width + cst.pad_left + cst.pad_right;
+                cur_line_w += ichrome;
+                measure_intrinsic_inline(ch, cur_line_w, max_line_w, last_ws_w);
+            }
+        } else if kind == NODE_TEXT {
+            let norm = normalize_inline_text(eng.nodes[ch].text_off, eng.nodes[ch].text_len, false);
+            if norm.val_len == 1 && eng.text_buf[norm.val_off] == 32 {
+                if cur_line_w > 0.0 && last_ws_w == 0.0 {
+                    let sw = measure_text(eng.text_buf[(norm.val_off as i64)..((norm.val_off + 1) as i64)], cst);
+                    cur_line_w += sw;
+                    last_ws_w = sw;
+                }
+            } else if norm.val_len > 0 {
+                let s = norm.val_off as i64;
+                let e = (norm.val_off + norm.val_len) as i64;
+                let tw = measure_text(eng.text_buf[s..e], cst);
+                cur_line_w += tw;
+                if eng.text_buf[e - 1] == 32 {
+                    last_ws_w = measure_text(" ", cst);
+                } else {
+                    last_ws_w = 0.0;
+                }
+            }
+        }
+        ch = eng.nodes[ch].next_sibling;
+    }
+}
+
 // Measures intrinsic max-content width of a subtree (used for inline-block shrink-to-fit).
 recursive fn measure_intrinsic_w(dense: u32) -> f32 {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return 0.0; }
     if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return 0.0; }
     let kind = eng.nodes[dense].kind;
-    let st = eng.styles[eng.nodes[dense].style_idx];
-    if kind == NODE_ELEMENT && (st.display == DISPLAY_NONE || st.vis_hidden != 0) { return 0.0; }
+    var st = eng.styles[eng.nodes[dense].style_idx];
+    resolve_box_style(st, -1.0, -1.0);
+    if kind == NODE_ELEMENT && st.display == DISPLAY_NONE { return 0.0; }
     if kind == NODE_TEXT {
         let norm = normalize_inline_text(eng.nodes[dense].text_off, eng.nodes[dense].text_len, false);
         if norm.val_len == 0 { return 0.0; }
@@ -489,23 +1043,70 @@ recursive fn measure_intrinsic_w(dense: u32) -> f32 {
     if st.width >= 0.0 {
         return if st.box_sizing == 1 { st.width } else { st.width + chrome };
     }
-    var total: f32 = 0.0;
-    var ch = eng.nodes[dense].first_child;
-    while ch != NONE_U32 {
-        total += measure_intrinsic_w(ch);
-        ch = eng.nodes[ch].next_sibling;
+    // HTML §4.10.12: a select's max-content is its selected option's text
+    // (options themselves are display:none and measure zero, so measure the
+    // option's text directly with the select's font).
+    if is_select_elem(dense) {
+        let opt = selected_option(dense);
+        if opt != NONE_U32 {
+            var ow: f32 = 0.0;
+            var och = eng.nodes[opt].first_child;
+            while och != NONE_U32 {
+                if eng.nodes[och].kind == NODE_TEXT {
+                    let norm = normalize_inline_text(eng.nodes[och].text_off, eng.nodes[och].text_len, false);
+                    if norm.val_len > 0 {
+                        ow += measure_text(eng.text_buf[(norm.val_off as i64)..((norm.val_off + norm.val_len) as i64)], st);
+                    }
+                }
+                och = eng.nodes[och].next_sibling;
+            }
+            return ow + chrome;
+        }
+        return chrome;
     }
-    total + chrome
+    var cur_line_w: f32 = 0.0;
+    var max_line_w: f32 = 0.0;
+    var last_ws_w: f32 = 0.0;
+    measure_intrinsic_inline(dense, cur_line_w, max_line_w, last_ws_w);
+    let end_w = cur_line_w - last_ws_w;
+    if end_w > max_line_w { max_line_w = end_w; }
+    max_line_w + chrome
 }
 
-// Lays out an inline element subtree into the active InlineCursor.
+// CSS Visibility §2: visibility:hidden elements lay out normally (they hold
+// their box) but paint nothing. The wrapper snapshots the scene length and
+// truncates after layout, so cursor/flow state advances while no Scene IR
+// survives. display:none still returns immediately (no box at all).
+// SKIP: a visibility:visible descendant inside a hidden ancestor still does
+// not paint (snapshot discards it) — CSS re-show is not yet modeled.
 recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
                                    in_pre: bool, clip: ClipRect) {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
     if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
+    let hidden = eng.nodes[dense].kind == NODE_ELEMENT
+                 && eng.styles[eng.nodes[dense].style_idx].vis_hidden != 0;
+    if hidden {
+        let snap = eng.scene.len;
+        layout_inline_subtree_inner(dense, ic, cur_y, in_pre, clip);
+        if eng.scene.len > snap { eng.scene.resize(snap); }
+    } else {
+        layout_inline_subtree_inner(dense, ic, cur_y, in_pre, clip);
+    }
+}
+
+// Inner inline layout: all callers route through layout_inline_subtree.
+recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f32&,
+                                   in_pre: bool, clip: ClipRect) {
+    guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
+    if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
     let kind = eng.nodes[dense].kind;
-    let st = eng.styles[eng.nodes[dense].style_idx];
-    if kind == NODE_ELEMENT && (st.display == DISPLAY_NONE || st.vis_hidden != 0) { return; }
+    var st = eng.styles[eng.nodes[dense].style_idx];
+    // Percentages resolve against the containing block (CSS 2.1 §10.3.2),
+    // not the shortened line box: a 65% inline-block beside a 35% float
+    // must still be 65% of the block, or its children shrink with the line.
+    let pct_w = if (st.display == DISPLAY_INLINE_BLOCK || is_select_elem(dense)) && ic.pct_w >= 0.0 { ic.pct_w } else { ic.max_x - ic.start_x };
+    resolve_box_style(st, pct_w, ic.containing_h);
+    if kind == NODE_ELEMENT && st.display == DISPLAY_NONE { return; }
 
     if kind == NODE_TEXT {
         let norm = normalize_inline_text(eng.nodes[dense].text_off, eng.nodes[dense].text_len, in_pre);
@@ -517,7 +1118,7 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
 
     if eng.nodes[dense].tag == TAG_BR {
         if !ic.has_content {
-            ic.line_h = st.font_size * st.line_height;
+            ic.line_h = used_line_height(st);
             ic.has_content = true;
         }
         flush_inline(ic, cur_y);
@@ -541,24 +1142,64 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
         return;
     }
 
+    // Absolutely/fixed positioned boxes leave normal flow even inside inline
+    // content (CSS 2.1 §9.1): a js-enabled <select> is an in-flow replaced
+    // control only until an author positions it absolute, when it must take
+    // the out-of-flow path below, not the atomic inline-block path.
+    if is_out_of_flow(dense) {
+        let prev_has_base = eng.has_line_baseline;
+        let prev_base_y = eng.line_baseline_y;
+        var oof_m = MarginState { .. };
+        layout_block_ex(dense, ic.x, ic.max_x - ic.start_x, cur_y, oof_m, in_pre, 0, clip,
+                        -1.0, -1.0, if ic.cb_w >= 0.0 { ic.cb_x } else { 0.0 },
+                        if ic.cb_w >= 0.0 { ic.cb_y } else { 0.0 },
+                        if ic.cb_w >= 0.0 { ic.cb_w } else { eng.viewport_w },
+                        if ic.cb_w >= 0.0 { ic.cb_h } else { eng.viewport_h }, ic.containing_h);
+        eng.has_line_baseline = prev_has_base;
+        eng.line_baseline_y = prev_base_y;
+        if !ic.has_content { ic.line_start_idx = eng.scene.len; }
+        return;
+    }
+
     // Inline-block establishes an atomic inline-level BFC box.
-    if st.display == DISPLAY_INLINE_BLOCK {
+    // HTML replaced controls (<select>) stay atomic even when an author
+    // sets `display:inline` (CSS 2.1 replaced-element rule): their
+    // <option> children are display:none, so recursing would paint nothing.
+    // CSS 2.1 §10.8.1: the inline-block's baseline is the baseline of its
+    // last in-flow line box, or its bottom margin edge when it has none.
+    if st.display == DISPLAY_INLINE_BLOCK || is_select_elem(dense) {
         let max_w = ic.max_x - ic.start_x;
-        var ib_w = measure_intrinsic_w(dense);
-        if ib_w > max_w { ib_w = max_w; }
+        let chrome = 2.0 * st.border_width + st.pad_left + st.pad_right;
+        var ib_w = if st.width < 0.0 { measure_intrinsic_w(dense) }
+                   else if st.box_sizing == 1 { st.width } else { st.width + chrome };
+        if st.width < 0.0 && ib_w > max_w { ib_w = max_w; } // only shrink-to-fit is clamped
         let total_w = st.margin_left + ib_w + st.margin_right;
         if ic.has_content && (ic.x + total_w) > ic.max_x {
             flush_inline(ic, cur_y);
         }
+        apply_first_line_indent(ic);
         if !ic.has_content { ic.line_start_idx = eng.scene.len; }
+        let prev_has_base = eng.has_line_baseline;
+        let prev_base_y = eng.line_baseline_y;
+        eng.has_line_baseline = false;
+        eng.line_baseline_y = 0.0;
         var ib_y = ic.y;
+        let scene_before = eng.scene.len;
         var ib_m = MarginState { .. };
-        layout_block(dense, ic.x, ib_w + st.margin_left + st.margin_right, ib_y, ib_m, in_pre, 0, clip);
+        layout_block_ex(dense, ic.x, max_w, ib_y, ib_m, in_pre, 0, clip, ib_w, -1.0,
+                        if ic.cb_w >= 0.0 { ic.cb_x } else { 0.0 }, if ic.cb_w >= 0.0 { ic.cb_y } else { 0.0 },
+                        if ic.cb_w >= 0.0 { ic.cb_w } else { eng.viewport_w },
+                        if ic.cb_w >= 0.0 { ic.cb_h } else { eng.viewport_h }, ic.containing_h);
         let ib_h = (ib_y + margin_resolve(ib_m)) - ic.y;
+        let box_baseline = if st.overflow_hide == 0 && eng.has_line_baseline {
+            eng.line_baseline_y - ic.y
+        } else {
+            ib_h
+        };
+        eng.has_line_baseline = prev_has_base;
+        eng.line_baseline_y = prev_base_y;
+        align_line_box_item(ic, scene_before, ib_h, box_baseline, st.vertical_align);
         ic.x += total_w;
-        if ib_h > ic.line_h { ic.line_h = ib_h; }
-        let ib_asc = if ib_h > 0.0 { ib_h * 0.85 } else { 0.0 };
-        if ib_asc > ic.line_ascent { ic.line_ascent = ib_asc; }
         ic.has_content = true;
         ic.prev_was_space = false;
         return;
@@ -578,6 +1219,72 @@ fn is_block_elem(dense: u32) -> bool {
     d == DISPLAY_BLOCK || d == DISPLAY_FLEX
 }
 
+// Returns true if `dense` is a left float box taken out of normal flow
+// (CSS 2.1 §9.1). Only left floats are packed into rows; right floats
+// remain in normal block flow because no real page needs both yet.
+fn is_left_float(dense: u32) -> bool {
+    eng.nodes[dense].kind == NODE_ELEMENT
+        && eng.styles[eng.nodes[dense].style_idx].float == 1
+}
+
+// Returns true if `dense` is a <select> element (unknown tag named "select").
+fn is_select_elem(dense: u32) -> bool {
+    if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
+    let nd .= eng.nodes[dense];
+    if nd.tag != TAG_UNKNOWN || nd.text_len == 0 { return false; }
+    ascii_ieq(eng.text_buf[(nd.text_off as i64)..((nd.text_off + nd.text_len) as i64)], "select")
+}
+
+// Returns the selected <option> of a <select> (HTML §4.10.12), or the first.
+fn selected_option(select_dense: u32) -> u32 {
+    var first: u32 = NONE_U32;
+    var ch = eng.nodes[select_dense].first_child;
+    while ch != NONE_U32 {
+        let nd .= eng.nodes[ch];
+        if nd.kind == NODE_ELEMENT && nd.tag == TAG_UNKNOWN && nd.text_len > 0 {
+            let tn = eng.text_buf[(nd.text_off as i64)..((nd.text_off + nd.text_len) as i64)];
+            if ascii_ieq(tn, "option") {
+                if first == NONE_U32 { first = ch; }
+                if has_attr(ch, "selected") { return ch; }
+            }
+        }
+        ch = eng.nodes[ch].next_sibling;
+    }
+    first
+}
+
+// True if the node in `slot` sits inside an inline-block below line owner `stop`.
+fn inside_atomic(slot: u32, stop: u32) -> bool {
+    guard slot < eng.slots.len else { return false; }
+    var n = eng.slots[slot].dense;
+    while n != NONE_U32 && n < eng.nodes.len && n != stop {
+        if eng.nodes[n].kind == NODE_ELEMENT && eng.styles[eng.nodes[n].style_idx].display == DISPLAY_INLINE_BLOCK { return true; }
+        n = eng.nodes[n].parent;
+    }
+    false
+}
+
+// True if the node in `slot` is, or sits inside, a fixed box below ancestor `stop`.
+fn under_fixed(slot: u32, stop: u32) -> bool {
+    guard slot < eng.slots.len else { return false; }
+    var n = eng.slots[slot].dense;
+    while n != NONE_U32 && n < eng.nodes.len && n != stop {
+        if eng.nodes[n].kind == NODE_ELEMENT && eng.styles[eng.nodes[n].style_idx].position == POS_FIXED { return true; }
+        n = eng.nodes[n].parent;
+    }
+    false
+}
+
+// True for a box removed from the current normal flow by positioning.
+// visibility:hidden only suppresses paint, not positioning, so it is not
+// consulted here.
+fn is_out_of_flow(dense: u32) -> bool {
+    if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
+    let st = eng.styles[eng.nodes[dense].style_idx];
+    st.display != DISPLAY_NONE &&
+        (st.position == POS_ABSOLUTE || st.position == POS_FIXED)
+}
+
 // Helper: measures all cells in one <tr> row into col_max[0..32] and returns cell count.
 fn measure_table_row(tr_dense: u32, col_max: f32[32]&) -> i64 {
     var c: i64 = 0;
@@ -585,7 +1292,7 @@ fn measure_table_row(tr_dense: u32, col_max: f32[32]&) -> i64 {
     while cell != NONE_U32 && c < 32 {
         if eng.nodes[cell].kind == NODE_ELEMENT {
             let cst = eng.styles[eng.nodes[cell].style_idx];
-            if cst.display != DISPLAY_NONE && cst.vis_hidden == 0 {
+            if cst.display != DISPLAY_NONE {
                 let cw = measure_intrinsic_w(cell);
                 if cw > col_max[c] { col_max[c] = cw; }
                 c += 1;
@@ -607,7 +1314,7 @@ fn layout_one_table_row(tr_dense: u32, inner_x: f32, col_max: f32[32], ncols: i6
     while cell != NONE_U32 && c < ncols {
         if eng.nodes[cell].kind == NODE_ELEMENT {
             let cst = eng.styles[eng.nodes[cell].style_idx];
-            if cst.display != DISPLAY_NONE && cst.vis_hidden == 0 {
+            if cst.display != DISPLAY_NONE {
                 var cell_y = row_top;
                 var cell_m = MarginState { .. };
                 layout_block(cell, fx, col_max[c], cell_y, cell_m, in_pre, 0, clip);
@@ -637,7 +1344,7 @@ fn layout_table_contents(table_dense: u32, inner_x: f32, inner_w: f32, cur_y: f3
     while ch != NONE_U32 {
         if eng.nodes[ch].kind == NODE_ELEMENT {
             let st = eng.styles[eng.nodes[ch].style_idx];
-            if st.display != DISPLAY_NONE && st.vis_hidden == 0 {
+            if st.display != DISPLAY_NONE {
                 if eng.nodes[ch].tag == TAG_TR {
                     let c = measure_table_row(ch, col_max);
                     if c > ncols { ncols = c; }
@@ -646,7 +1353,7 @@ fn layout_table_contents(table_dense: u32, inner_x: f32, inner_w: f32, cur_y: f3
                     while gch != NONE_U32 {
                         if eng.nodes[gch].kind == NODE_ELEMENT && eng.nodes[gch].tag == TAG_TR {
                             let gst = eng.styles[eng.nodes[gch].style_idx];
-                            if gst.display != DISPLAY_NONE && gst.vis_hidden == 0 {
+                            if gst.display != DISPLAY_NONE {
                                 let c = measure_table_row(gch, col_max);
                                 if c > ncols { ncols = c; }
                             }
@@ -676,7 +1383,7 @@ fn layout_table_contents(table_dense: u32, inner_x: f32, inner_w: f32, cur_y: f3
     while ch != NONE_U32 {
         if eng.nodes[ch].kind == NODE_ELEMENT {
             let st = eng.styles[eng.nodes[ch].style_idx];
-            if st.display != DISPLAY_NONE && st.vis_hidden == 0 {
+            if st.display != DISPLAY_NONE {
                 if eng.nodes[ch].tag == TAG_TR {
                     layout_one_table_row(ch, inner_x, col_max, ncols, cur_y, in_pre, clip);
                 } else {
@@ -684,7 +1391,7 @@ fn layout_table_contents(table_dense: u32, inner_x: f32, inner_w: f32, cur_y: f3
                     while gch != NONE_U32 {
                         if eng.nodes[gch].kind == NODE_ELEMENT && eng.nodes[gch].tag == TAG_TR {
                             let gst = eng.styles[eng.nodes[gch].style_idx];
-                            if gst.display != DISPLAY_NONE && gst.vis_hidden == 0 {
+                            if gst.display != DISPLAY_NONE {
                                 layout_one_table_row(gch, inner_x, col_max, ncols, cur_y, in_pre, clip);
                             }
                         }
@@ -701,16 +1408,19 @@ fn layout_table_contents(table_dense: u32, inner_x: f32, inner_w: f32, cur_y: f3
 // justify-content, and align-items (#16). Fixed-size buffers (up to 64 items/row).
 fn layout_flex_row(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32&,
                    in_pre: bool, clip: ClipRect) {
+    let container_h = definite_box_height(st, -1.0);
     var items: u32[64] = [0; 64];
     var bases: f32[64] = [0.0; 64];
     var grows: f32[64] = [0.0; 64];
     var shrinks: f32[64] = [1.0; 64];
+    var orders: i32[64] = [0; 64];
     var n: i64 = 0;
     var fch = eng.nodes[dense].first_child;
     while fch != NONE_U32 && n < 64 {
         if eng.nodes[fch].kind == NODE_ELEMENT {
-            let ist = eng.styles[eng.nodes[fch].style_idx];
-            if ist.display != DISPLAY_NONE && ist.vis_hidden == 0 {
+            var ist = eng.styles[eng.nodes[fch].style_idx];
+            if ist.display != DISPLAY_NONE && !is_out_of_flow(fch) {
+                resolve_box_style(ist, inner_w, container_h);
                 let chrome = 2.0 * ist.border_width + ist.pad_left + ist.pad_right;
                 var base: f32 = 0.0;
                 if ist.flex_basis >= 0.0 {
@@ -725,12 +1435,29 @@ fn layout_flex_row(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32
                 bases[n] = base;
                 grows[n] = ist.flex_grow;
                 shrinks[n] = ist.flex_shrink;
+                orders[n] = ist.flex_order;
                 n += 1;
             }
         }
         fch = eng.nodes[fch].next_sibling;
     }
     if n == 0 { return; }
+    // CSS Flexbox §4.2: `order` sorts items before layout (stable, by (order, dom)).
+    var srt: i64 = 0;
+    while srt < n - 1 {
+        var s2 = srt + 1;
+        while s2 < n {
+            if orders[s2] < orders[srt] {
+                let ti = items[srt]; items[srt] = items[s2]; items[s2] = ti;
+                let tb = bases[srt]; bases[srt] = bases[s2]; bases[s2] = tb;
+                let tg = grows[srt]; grows[srt] = grows[s2]; grows[s2] = tg;
+                let ts = shrinks[srt]; shrinks[srt] = shrinks[s2]; shrinks[s2] = ts;
+                let to = orders[srt]; orders[srt] = orders[s2]; orders[s2] = to;
+            }
+            s2 += 1;
+        }
+        srt += 1;
+    }
 
     // 1. Resolve flex-grow / flex-shrink against free space.
     let total_gap = st.gap * (n - 1);
@@ -746,7 +1473,8 @@ fn layout_flex_row(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32
     var widths: f32[64] = [0.0; 64];
     var used_w: f32 = total_gap;
     for i in n {
-        let ist = eng.styles[eng.nodes[items[i]].style_idx];
+        var ist = eng.styles[eng.nodes[items[i]].style_idx];
+        resolve_box_style(ist, inner_w, container_h);
         let chrome = 2.0 * ist.border_width + ist.pad_left + ist.pad_right;
         let h_margin = ist.margin_left + ist.margin_right;
         var w = bases[i];
@@ -802,21 +1530,19 @@ fn layout_flex_row(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32
     var scene_starts: i64[64] = [0; 64];
     var scene_ends: i64[64] = [0; 64];
     var item_bots: f32[64] = [0.0; 64];
-    let container_h = if st.height >= 0.0 {
-        if st.box_sizing == 1 { st.height - 2.0 * st.border_width - st.pad_top - st.pad_bottom } else { st.height }
-    } else { -1.0 };
     for i in n {
         let s0 = eng.scene.len;
         var item_y = row_top;
         var item_m = MarginState { .. };
-        let ist = eng.styles[eng.nodes[items[i]].style_idx];
+        var ist = eng.styles[eng.nodes[items[i]].style_idx];
+        resolve_box_style(ist, inner_w, container_h);
         let stretch_h = if st.align_items == 0 && ist.height < 0.0 && container_h > 0.0 {
             let sh = container_h - ist.margin_top - ist.margin_bottom;
             if sh > 0.0 { sh } else { 0.0 }
         } else { -1.0 };
-        layout_block_ex(items[i], fx, widths[i], item_y, item_m, in_pre, 0, clip,
+        layout_block_ex(items[i], fx, inner_w, item_y, item_m, in_pre, 0, clip,
                         widths[i] - ist.margin_left - ist.margin_right, stretch_h,
-                        inner_x, row_top, inner_w, container_h);
+                        inner_x, row_top, inner_w, container_h, container_h);
         item_y += margin_resolve(item_m);
         if item_y > max_bot { max_bot = item_y; }
         scene_starts[i] = s0;
@@ -840,24 +1566,60 @@ fn layout_flex_row(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32
     cur_y = max_bot;
 }
 
+// CSS Overflow §3: <body> overflow propagates to the viewport when <html> has
+// overflow:visible and no paint containment, so <body> stays non-BFC.
+fn body_propagates_overflow(dense: u32, st: Style) -> bool {
+    let nd .= eng.nodes[dense];
+    if nd.tag != TAG_BODY || st.overflow_hide == 0 || st.contain_paint != 0 { return false; }
+    if st.display == DISPLAY_NONE || st.display == DISPLAY_CONTENTS { return false; }
+    if nd.parent == NONE_U32 || nd.parent >= eng.nodes.len { return false; }
+    let p .= eng.nodes[nd.parent];
+    if p.tag != TAG_HTML { return false; }
+    let pst = eng.styles[p.style_idx];
+    pst.overflow_hide == 0 && pst.contain_paint == 0 &&
+    pst.display != DISPLAY_NONE && pst.display != DISPLAY_CONTENTS
+}
+
 // Convenience wrapper for normal-flow block layout (no forced flex dimensions).
 recursive fn layout_block(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pending_m: MarginState&,
                           in_pre: bool, li_index: u32, clip: ClipRect) {
     layout_block_ex(dense, x, avail_w, cur_y, pending_m, in_pre, li_index, clip,
-                    -1.0, -1.0, 0.0, 0.0, eng.viewport_w, -1.0);
+                    -1.0, -1.0, 0.0, 0.0, eng.viewport_w, eng.viewport_h, -1.0);
 }
 
 // Lays out a block subtree rooted at `dense` inside `(x, avail_w)` at `cur_y`,
 // applying CSS 2.1 §8.3.1 vertical margin collapsing and CSS positioning.
+// CSS Visibility §2: visibility:hidden boxes lay out normally but paint
+// nothing; the wrapper snapshots and truncates so flow state advances.
 recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pending_m: MarginState&,
                              in_pre: bool, li_index: u32, clip: ClipRect,
                              forced_w: f32, forced_h: f32,
-                             cb_x: f32, cb_y: f32, cb_w: f32, cb_h: f32) {
+                             cb_x: f32, cb_y: f32, cb_w: f32, cb_h: f32, parent_h: f32) {
+    guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
+    if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
+    let hidden = eng.nodes[dense].kind == NODE_ELEMENT
+                 && eng.styles[eng.nodes[dense].style_idx].vis_hidden != 0;
+    if hidden {
+        let snap = eng.scene.len;
+        layout_block_inner(dense, x, avail_w, cur_y, pending_m, in_pre, li_index, clip,
+                           forced_w, forced_h, cb_x, cb_y, cb_w, cb_h, parent_h);
+        if eng.scene.len > snap { eng.scene.resize(snap); }
+    } else {
+        layout_block_inner(dense, x, avail_w, cur_y, pending_m, in_pre, li_index, clip,
+                           forced_w, forced_h, cb_x, cb_y, cb_w, cb_h, parent_h);
+    }
+}
+
+// Inner block layout: all callers route through layout_block_ex.
+recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pending_m: MarginState&,
+                             in_pre: bool, li_index: u32, clip: ClipRect,
+                             forced_w: f32, forced_h: f32,
+                             cb_x: f32, cb_y: f32, cb_w: f32, cb_h: f32, parent_h: f32) {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
     if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
     let kind = eng.nodes[dense].kind;
-    let st = eng.styles[eng.nodes[dense].style_idx];
-    if kind == NODE_ELEMENT && (st.display == DISPLAY_NONE || st.vis_hidden != 0) { return; }
+    var st = eng.styles[eng.nodes[dense].style_idx];
+    if kind == NODE_ELEMENT && st.display == DISPLAY_NONE { return; }
 
     if kind == NODE_DOCUMENT {
         var ch = eng.nodes[dense].first_child;
@@ -876,7 +1638,7 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
         while ch != NONE_U32 {
             if is_block_elem(ch) {
                 layout_block_ex(ch, x, avail_w, cur_y, pending_m, in_pre, 0, clip,
-                                -1.0, -1.0, cb_x, cb_y, cb_w, cb_h);
+                                -1.0, -1.0, cb_x, cb_y, cb_w, cb_h, parent_h);
             }
             ch = eng.nodes[ch].next_sibling;
         }
@@ -887,60 +1649,119 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
     if st.position == POS_ABSOLUTE || st.position == POS_FIXED {
         let base_x = if st.position == POS_FIXED { 0.0 } else { cb_x };
         let base_y = if st.position == POS_FIXED { 0.0 } else { cb_y };
-        let ref_w = if st.position == POS_FIXED { eng.viewport_w } else if cb_w > 0.0 { cb_w } else { avail_w };
-        var abs_x = base_x;
-        var abs_y = base_y;
-        if st.pos_left > -1e8 { abs_x = base_x + st.pos_left; }
-        else if st.pos_right > -1e8 && st.width >= 0.0 { abs_x = base_x + ref_w - st.pos_right - st.width - st.margin_left - st.margin_right; }
-        if st.pos_top > -1e8 { abs_y = base_y + st.pos_top; }
-        else if st.pos_bottom > -1e8 && cb_h > 0.0 && st.height >= 0.0 { abs_y = base_y + cb_h - st.pos_bottom - st.height - st.margin_top - st.margin_bottom; }
-        var dummy_y = abs_y;
-        var dummy_m = MarginState { .. };
+        let ref_w = if st.position == POS_FIXED { eng.viewport_w } else { cb_w };
+        let ref_h = if st.position == POS_FIXED { eng.viewport_h } else { cb_h };
+        resolve_box_style(st, ref_w, ref_h);
+        let left = st.pos_left > -1e8;
+        let right = st.pos_right > -1e8;
+        let top = st.pos_top > -1e8;
+        let bottom = ref_h >= 0.0 && st.pos_bottom > -1e8;
+        let replaced = eng.nodes[dense].tag == TAG_IMG;
         let horiz_chrome = 2.0 * st.border_width + st.pad_left + st.pad_right;
+        let vert_chrome = 2.0 * st.border_width + st.pad_top + st.pad_bottom;
+        if replaced {
+            if st.width < 0.0 { st.width = parse_html_dim_attr(dense, "width"); }
+            if st.height < 0.0 { st.height = parse_html_dim_attr(dense, "height"); }
+        }
         var bw = if st.width >= 0.0 {
             if st.box_sizing == 1 { st.width } else { st.width + horiz_chrome }
+        } else if left && right && !replaced {
+            ref_w - st.pos_left - st.pos_right - st.margin_left - st.margin_right
         } else { measure_intrinsic_w(dense) };
         if st.max_width >= 0.0 {
             let mw = if st.box_sizing == 1 { st.max_width } else { st.max_width + horiz_chrome };
             if mw < bw { bw = mw; }
         }
-        let bx = abs_x + st.margin_left;
-        let by = abs_y + st.margin_top;
+        if st.min_width > 0.0 {
+            let mw = if st.box_sizing == 1 { st.min_width } else { st.min_width + horiz_chrome };
+            if mw > bw { bw = mw; }
+        }
+        if bw < horiz_chrome { bw = horiz_chrome; }
+        let fixed_h = if st.height >= 0.0 {
+            if st.box_sizing == 1 { st.height } else { st.height + vert_chrome }
+        } else if top && bottom && !replaced { ref_h - st.pos_top - st.pos_bottom - st.margin_top - st.margin_bottom }
+        else { -1.0 };
+        let bx = if left { base_x + st.pos_left + st.margin_left }
+                 else if right { base_x + ref_w - st.pos_right - bw - st.margin_right }
+                 else { x + st.margin_left };
+        let by = if top { base_y + st.pos_top + st.margin_top }
+                 else if bottom && fixed_h >= 0.0 { base_y + ref_h - st.pos_bottom - fixed_h - st.margin_bottom }
+                 else { cur_y + st.margin_top };
+        var dummy_m = MarginState { .. };
+        let self_clip = if st.position == POS_FIXED { ClipRect { .. } } else { clip };
+        let oof_scene_start = eng.scene.len;
         var bg_i: i64 = -1;
         if st.bg_color != 0 || st.border_width > 0.0 {
             bg_i = emit_rect(bx, by, bw, 0.0, st.bg_color, st.border_color,
-                             st.border_width, st.border_radius, dense, clip);
+                             st.border_width, st.border_radius, dense, self_clip);
         }
-        dummy_y = by + st.border_width + st.pad_top;
+        let children_scene_start = eng.scene.len;
+        let init_h = if fixed_h >= 0.0 { fixed_h }
+                     else if st.max_height >= 0.0 && st.min_height <= st.max_height { st.max_height }
+                     else { 1000000.0 };
+        let oof_clip = if st.overflow_hide != 0 {
+            intersect_clip(self_clip, ClipRect { x: bx, y: by, w: bw, h: init_h })
+        } else {
+            self_clip
+        };
+        var dummy_y = by + st.border_width + st.pad_top;
         let ix = bx + st.border_width + st.pad_left;
         let iw = if bw > horiz_chrome { bw - horiz_chrome } else { 0.0 };
+        let abs_h = definite_box_height(st, fixed_h);
         var ic = InlineCursor {
+            owner: dense,
+            cb_x: bx + st.border_width, cb_y: by + st.border_width,
+            cb_w: bw - 2.0 * st.border_width,
+            cb_h: if abs_h >= 0.0 { abs_h + st.pad_top + st.pad_bottom } else { -1.0 },
+            pct_w: iw,
+            clip_x: if st.overflow_hide != 0 { bx + st.border_width } else { ix },
+            clip_w: if st.overflow_hide != 0 { iw + st.pad_left + st.pad_right } else { -1.0 },
             x: ix, y: dummy_y, start_x: ix, max_x: ix + iw,
+            containing_h: abs_h,
             line_h: 0.0, line_ascent: 0.0, line_start_idx: eng.scene.len,
+            line_item_start: eng.line_items.len,
             text_align: st.text_align, has_content: false, prev_was_space: true,
+            pending_indent: st.text_indent,
+            in_pre: in_pre,
         };
+        if replaced {
+            st.margin_left = 0.0; st.margin_right = 0.0;
+            st.margin_top = 0.0; st.margin_bottom = 0.0;
+            layout_img_inline(dense, st, ic, dummy_y, oof_clip);
+        }
         var ch = eng.nodes[dense].first_child;
         while ch != NONE_U32 {
             if is_block_elem(ch) {
                 flush_inline(ic, dummy_y);
-                layout_block_ex(ch, ix, iw, dummy_y, dummy_m, in_pre, 0, clip,
-                                -1.0, -1.0, bx, by, bw, st.height);
+                ic.pending_indent = 0.0;
+                layout_block_ex(ch, ix, iw, dummy_y, dummy_m, in_pre, 0, oof_clip,
+                                -1.0, -1.0, bx + st.border_width, by + st.border_width,
+                                bw - 2.0 * st.border_width,
+                                if abs_h >= 0.0 { abs_h + st.pad_top + st.pad_bottom } else { -1.0 }, abs_h);
                 ic.y = dummy_y; ic.x = ix; ic.line_start_idx = eng.scene.len;
             } else {
                 ic.y = dummy_y;
-                layout_inline_subtree(ch, ic, dummy_y, in_pre, clip);
+                layout_inline_subtree(ch, ic, dummy_y, in_pre, oof_clip);
             }
             ch = eng.nodes[ch].next_sibling;
         }
         flush_inline(ic, dummy_y);
         dummy_y += margin_resolve(dummy_m) + st.pad_bottom + st.border_width;
-        let bh = if st.height >= 0.0 {
-            if st.box_sizing == 1 { st.height } else { st.height + 2.0 * st.border_width + st.pad_top + st.pad_bottom }
-        } else { dummy_y - by };
+        var bh = if fixed_h >= 0.0 { fixed_h } else { dummy_y - by };
+        if st.min_height > 0.0 && bh < st.min_height { bh = st.min_height; }
+        if st.max_height >= 0.0 && bh > st.max_height { bh = st.max_height; }
         if bg_i >= 0 { eng.scene[bg_i].h = bh; }
+        if st.overflow_hide != 0 {
+            let final_clip = intersect_clip(self_clip, ClipRect { x: bx, y: by, w: bw, h: bh });
+            apply_final_clip(children_scene_start, final_clip, dense);
+        }
+        let out_at = if bg_i >= 0 { bg_i } else { children_scene_start };
+        let n_out = insert_outline_rects(out_at, bx, by, bw, bh, st, dense, self_clip);
+        finish_stacking_group(oof_scene_start, children_scene_start + n_out, st);
         return;
     }
 
+    resolve_box_style(st, avail_w, parent_h);
     let scene_start_for_rel = eng.scene.len;
 
     let tag = eng.nodes[dense].tag;
@@ -956,8 +1777,9 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
         return;
     }
 
-    // 1. Margin collapsing classification (CSS 2.1 §8.3.1).
-    let is_bfc = st.overflow_hide != 0 || st.display == DISPLAY_FLEX ||
+    // 1. Margin collapsing classification (CSS 2.1 §8.3.1) + CSS Overflow §3 body propagation.
+    let eff_overflow_hide: u8 = if st.overflow_hide != 0 && !body_propagates_overflow(dense, st) { 1 } else { 0 };
+    let is_bfc = eff_overflow_hide != 0 || st.display == DISPLAY_FLEX ||
                  st.display == DISPLAY_INLINE_BLOCK || tag == TAG_HTML || tag == TAG_TABLE;
     let has_top_sep = is_bfc || st.border_width > 0.0 || st.pad_top > 0.0;
     let has_bot_sep = is_bfc || st.border_width > 0.0 || st.pad_bottom > 0.0 || st.height >= 0.0;
@@ -969,15 +1791,12 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
     }
 
     // 2. Block width: CSS content-box (default) vs border-box [M:H0].
-    let box_x = x + st.margin_left;
     let horiz_chrome = 2.0 * st.border_width + st.pad_left + st.pad_right;
     var box_w = avail_w - st.margin_left - st.margin_right;
     if forced_w >= 0.0 {
         box_w = forced_w;
     } else if st.width >= 0.0 {
         box_w = if st.box_sizing == 1 { st.width } else { st.width + horiz_chrome };
-    } else if st.width_pct >= 0.0 {
-        box_w = (avail_w * st.width_pct) / 100.0;
     }
     if st.max_width >= 0.0 {
         let mw = if st.box_sizing == 1 { st.max_width } else { st.max_width + horiz_chrome };
@@ -988,6 +1807,11 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
         if minw > box_w { box_w = minw; }
     }
     if box_w < 0.0 { box_w = 0.0; }
+    let free_w = avail_w - st.margin_left - st.margin_right - box_w;
+    let auto_offset = if forced_w < 0.0 && free_w > 0.0 && (st.box_units & LEN_AUTO_L) != 0 {
+        if (st.box_units & LEN_AUTO_R) != 0 { free_w * 0.5 } else { free_w }
+    } else { 0.0 };
+    let box_x = x + st.margin_left + auto_offset;
 
     var box_top = cur_y;
     var top_anchored = has_top_sep;
@@ -1005,10 +1829,13 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
     let inner_x = box_x + st.border_width + st.pad_left;
     var inner_w = box_w - horiz_chrome;
     if inner_w < 0.0 { inner_w = 0.0; }
+    let inner_h = definite_box_height(st, forced_h);
+    let children_scene_start = eng.scene.len;
 
-    // Clip children if overflow: hidden is set on this block.
-    let child_clip = if st.overflow_hide != 0 {
-        intersect_clip(clip, ClipRect { x: box_x, y: box_top, w: box_w, h: 1000000.0 })
+    // Clip children if overflow: hidden is set on this block (bound height early when max-height is definite).
+    let init_clip_h = if st.max_height >= 0.0 && st.min_height <= st.max_height { st.max_height } else { 1000000.0 };
+    let child_clip = if eff_overflow_hide != 0 {
+        intersect_clip(clip, ClipRect { x: box_x, y: box_top, w: box_w, h: init_clip_h })
     } else {
         clip
     };
@@ -1026,14 +1853,83 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
         if li_index > 0 { format(eng.text_buf, li_index, "."); }
         else { eng.text_buf.append("•"); }
         let marker_len = (eng.text_buf.len as u32) - marker_off;
-        emit_text(inner_x - 16.0, cur_y, 14.0, st.font_size * st.line_height, st,
+        emit_text(inner_x - 16.0, cur_y, 14.0, used_line_height(st), st,
                   marker_off, marker_len, dense, child_clip);
     }
 
     let child_pre = in_pre || tag == TAG_PRE;
 
-    // 3. Table layout (shared column widths across rows) and CSS Flexbox row layout (#16).
-    if tag == TAG_TABLE {
+    // CSS Flexbox §4.5: column containers stack items in `order` sequence.
+    // SKIP: flex-column stretch sizing (align-items) not yet applied — children
+    // use normal block width; the portal footer only needs vertical order.
+    if st.display == DISPLAY_FLEX && st.flex_dir == 1 {
+        if !top_anchored {
+            cur_y += margin_resolve(pending_m);
+            margin_clear(pending_m);
+            box_top = cur_y;
+            top_anchored = true;
+            if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
+        }
+        var items: u32[64] = [0; 64];
+        var orders: i32[64] = [0; 64];
+        var n: i64 = 0;
+        var fch = eng.nodes[dense].first_child;
+        while fch != NONE_U32 && n < 64 {
+            if eng.nodes[fch].kind == NODE_ELEMENT {
+                var ist = eng.styles[eng.nodes[fch].style_idx];
+                if ist.display != DISPLAY_NONE && !is_out_of_flow(fch) {
+                    items[n] = fch;
+                    orders[n] = ist.flex_order;
+                    n += 1;
+                }
+            }
+            fch = eng.nodes[fch].next_sibling;
+        }
+        // Stable sort by (order, DOM index).
+        var srt: i64 = 0;
+        while srt < n - 1 {
+            var s2 = srt + 1;
+            while s2 < n {
+                if orders[s2] < orders[srt] {
+                    let ti = items[srt]; items[srt] = items[s2]; items[s2] = ti;
+                    let to = orders[srt]; orders[srt] = orders[s2]; orders[s2] = to;
+                }
+                s2 += 1;
+            }
+            srt += 1;
+        }
+        for i in n {
+            var item_m = MarginState { .. };
+            let child_cb_x = if st.position != POS_STATIC { box_x + st.border_width } else { cb_x };
+            let child_cb_y = if st.position != POS_STATIC { box_top + st.border_width } else { cb_y };
+            let child_cb_w = if st.position != POS_STATIC { inner_w + st.pad_left + st.pad_right } else { cb_w };
+            let child_cb_h = if st.position == POS_STATIC { cb_h }
+                             else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 };
+            layout_block_ex(items[i], inner_x, inner_w, cur_y, item_m, child_pre, 0, child_clip,
+                            -1.0, -1.0, child_cb_x, child_cb_y, child_cb_w, child_cb_h, inner_h);
+            cur_y += margin_resolve(item_m);
+        }
+        // Out-of-flow flex children: place from the content-box start (paint order).
+        let prev_has_base_fc = eng.has_line_baseline;
+        let prev_base_y_fc = eng.line_baseline_y;
+        var ach = eng.nodes[dense].first_child;
+        while ach != NONE_U32 {
+            if is_out_of_flow(ach) {
+                var ay = box_top + st.pad_top;
+                var am = MarginState { .. };
+                let positioned = st.position != POS_STATIC;
+                layout_block_ex(ach, inner_x, inner_w, ay, am, child_pre, 0, child_clip, -1.0, -1.0,
+                                if positioned { box_x + st.border_width } else { cb_x },
+                                if positioned { box_top + st.border_width } else { cb_y },
+                                if positioned { inner_w + st.pad_left + st.pad_right } else { cb_w },
+                                if !positioned { cb_h } else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 },
+                                inner_h);
+            }
+            ach = eng.nodes[ach].next_sibling;
+        }
+        eng.has_line_baseline = prev_has_base_fc;
+        eng.line_baseline_y = prev_base_y_fc;
+    } else if tag == TAG_TABLE {
         if !top_anchored {
             cur_y += margin_resolve(pending_m);
             margin_clear(pending_m);
@@ -1050,26 +1946,189 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
             top_anchored = true;
             if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
         }
+        let flex_top = cur_y;
         layout_flex_row(dense, st, inner_x, inner_w, cur_y, child_pre, child_clip);
-    } else {
+        // Absolutely positioned flex children are not flex items; place them from the content-box start.
+        // They must paint ABOVE in-flow flex items (CSS Painting Order §3), so
+        // they are laid out last: their items land after every flex item.
+        let prev_has_base_fr = eng.has_line_baseline;
+        let prev_base_y_fr = eng.line_baseline_y;
+        var ach = eng.nodes[dense].first_child;
+        while ach != NONE_U32 {
+            if is_out_of_flow(ach) {
+                var ay = flex_top;
+                var am = MarginState { .. };
+                let positioned = st.position != POS_STATIC;
+                layout_block_ex(ach, inner_x, inner_w, ay, am, child_pre, 0, child_clip, -1.0, -1.0,
+                                if positioned { box_x + st.border_width } else { cb_x },
+                                if positioned { box_top + st.border_width } else { cb_y },
+                                if positioned { inner_w + st.pad_left + st.pad_right } else { cb_w },
+                                if !positioned { cb_h } else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 },
+                                inner_h);
+            }
+            ach = eng.nodes[ach].next_sibling;
+        }
+        eng.has_line_baseline = prev_has_base_fr;
+        eng.line_baseline_y = prev_base_y_fr;
+    } else if is_select_elem(dense) {
+        // HTML §4.10.12: a select renders its selected option's text. Options
+        // are display:none, so generic inline layout would paint nothing.
+        if !top_anchored {
+            cur_y += margin_resolve(pending_m);
+            margin_clear(pending_m);
+            box_top = cur_y;
+            top_anchored = true;
+            if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
+        }
         var ic = InlineCursor {
+            owner: dense,
             x: inner_x,
             y: cur_y,
             start_x: inner_x,
             max_x: inner_x + inner_w,
+            containing_h: inner_h,
+            pct_w: inner_w,
+            cb_x: if st.position != POS_STATIC { box_x + st.border_width } else { cb_x },
+            cb_y: if st.position != POS_STATIC { box_top + st.border_width } else { cb_y },
+            cb_w: if st.position != POS_STATIC { inner_w + st.pad_left + st.pad_right } else { cb_w },
+            cb_h: if st.position == POS_STATIC { cb_h } else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 },
             line_h: 0.0,
             line_ascent: 0.0,
             line_start_idx: eng.scene.len,
+            line_item_start: eng.line_items.len,
             text_align: st.text_align,
             has_content: false,
             prev_was_space: true,
         };
+        let opt = selected_option(dense);
+        if opt != NONE_U32 {
+            var och = eng.nodes[opt].first_child;
+            while och != NONE_U32 {
+                if eng.nodes[och].kind == NODE_TEXT {
+                    let norm = normalize_inline_text(eng.nodes[och].text_off, eng.nodes[och].text_len, false);
+                    if norm.val_len > 0 {
+                        layout_inline_text(norm.val_off, norm.val_len, st, ic, cur_y, false, dense, child_clip);
+                    }
+                }
+                och = eng.nodes[och].next_sibling;
+            }
+        }
+        flush_inline(ic, cur_y);
+    } else {
+        var ic = InlineCursor {
+            owner: dense,
+            x: inner_x,
+            y: cur_y,
+            start_x: inner_x,
+            max_x: inner_x + inner_w,
+            pct_w: inner_w,
+            clip_x: if eff_overflow_hide != 0 { box_x + st.border_width } else { inner_x },
+            clip_w: if eff_overflow_hide != 0 { inner_w + st.pad_left + st.pad_right } else { -1.0 },
+            containing_h: inner_h,
+            cb_x: if st.position != POS_STATIC { box_x + st.border_width } else { cb_x },
+            cb_y: if st.position != POS_STATIC { box_top + st.border_width } else { cb_y },
+            cb_w: if st.position != POS_STATIC { inner_w + st.pad_left + st.pad_right } else { cb_w },
+            cb_h: if st.position == POS_STATIC { cb_h } else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 },
+            line_h: 0.0,
+            line_ascent: 0.0,
+            line_start_idx: eng.scene.len,
+            line_item_start: eng.line_items.len,
+            text_align: st.text_align,
+            has_content: false,
+            prev_was_space: true,
+            pending_indent: st.text_indent,
+            in_pre: child_pre,
+        };
 
         var child_li: u32 = 0;
+        // CSS 2.1 §9.1 float rows for this block: floats advance fx on the
+        // current row; a float wider than the remaining width drops below the
+        // deepest float of the row. cur_y does not advance past floats
+        // (no clear on the portal grids), but a following in-flow block must
+        // start below the floats (CSS 2.1 §9.4: floats hang below, they do
+        // not stretch the flow height until cleared).
+        var float_fx: f32 = inner_x;
+        var float_row_bottom: f32 = cur_y;
+        var float_row_top: f32 = cur_y;
         var ch = eng.nodes[dense].first_child;
         while ch != NONE_U32 {
-            if is_block_elem(ch) {
+            if is_out_of_flow(ch) {
+                let prev_has_base = eng.has_line_baseline;
+                let prev_base_y = eng.line_baseline_y;
+                let static_y = cur_y + (if ic.has_content { 0.0 } else { margin_resolve(pending_m) });
+                let child_cb_x = if st.position != POS_STATIC { box_x + st.border_width } else { cb_x };
+                let child_cb_y = if st.position != POS_STATIC {
+                    (if top_anchored { box_top } else { static_y }) + st.border_width
+                } else { cb_y };
+                let child_cb_w = if st.position != POS_STATIC { inner_w + st.pad_left + st.pad_right } else { cb_w };
+                let child_cb_h = if st.position == POS_STATIC { cb_h }
+                                 else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 };
+                var dummy_y = static_y;
+                var dummy_m = MarginState { .. };
+                layout_block_ex(ch, ic.x, inner_w, dummy_y, dummy_m, child_pre, 0, child_clip,
+                                -1.0, -1.0, child_cb_x, child_cb_y, child_cb_w, child_cb_h, inner_h);
+                eng.has_line_baseline = prev_has_base;
+                eng.line_baseline_y = prev_base_y;
+                if !ic.has_content { ic.line_start_idx = eng.scene.len; }
+            } else if is_block_elem(ch) && is_left_float(ch) {
+                // CSS 2.1 §9: left floats pack left-to-right in max-content
+                // rows; they do not advance cur_y (BFC-lite: floats hang).
                 flush_inline(ic, cur_y);
+                let prev_has_base = eng.has_line_baseline;
+                let prev_base_y = eng.line_baseline_y;
+                var fst = eng.styles[eng.nodes[ch].style_idx];
+                resolve_box_style(fst, inner_w, inner_h);
+                let f_chrome = 2.0 * fst.border_width + fst.pad_left + fst.pad_right;
+                var f_w = if fst.width >= 0.0 {
+                    if fst.box_sizing == 1 { fst.width } else { fst.width + f_chrome }
+                } else { measure_intrinsic_w(ch) };
+                if fst.min_width > 0.0 {
+                    let mw = if fst.box_sizing == 1 { fst.min_width } else { fst.min_width + f_chrome };
+                    if mw > f_w { f_w = mw; }
+                }
+                if fst.max_width >= 0.0 {
+                    let mw = if fst.box_sizing == 1 { fst.max_width } else { fst.max_width + f_chrome };
+                    if mw < f_w { f_w = mw; }
+                }
+                let f_outer = fst.margin_left + f_w + fst.margin_right;
+                // CSS 2.1 §9.4.2: clear:left/both on a float puts it below
+                // all preceding floats (new row), as the footer sidebars do.
+                if float_fx > inner_x && ((fst.clear == 1 || fst.clear == 3) || (float_fx + f_outer) > (inner_x + inner_w)) {
+                    float_fx = inner_x;
+                    float_row_top = float_row_bottom;
+                }
+                let before_y = cur_y;
+                let child_cb_x = if st.position != POS_STATIC { box_x + st.border_width } else { cb_x };
+                let child_cb_y = if st.position != POS_STATIC { box_top + st.border_width } else { cb_y };
+                let child_cb_w = if st.position != POS_STATIC { inner_w + st.pad_left + st.pad_right } else { cb_w };
+                let child_cb_h = if st.position == POS_STATIC { cb_h }
+                                 else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 };
+                var f_y = float_row_top;
+                var f_m = MarginState { .. };
+                layout_block_ex(ch, float_fx, inner_w, f_y, f_m, child_pre, 0, child_clip,
+                                f_w, -1.0, child_cb_x, child_cb_y, child_cb_w, child_cb_h, inner_h);
+                eng.has_line_baseline = prev_has_base;
+                eng.line_baseline_y = prev_base_y;
+                let f_bot = f_y + margin_resolve(f_m);
+                if f_bot > float_row_bottom { float_row_bottom = f_bot; }
+                float_fx += f_outer;
+                // Floats hang: cur_y stays where it was. The inline cursor
+                // for following content in this block must start to the
+                // right of the floats on the current line (CSS 2.1 §9.4.1:
+                // line boxes are shortened by floats).
+                let _ = before_y;
+                ic.y = cur_y;
+                if cur_y < float_row_bottom {
+                    ic.start_x = float_fx;
+                    ic.x = float_fx;
+                } else {
+                    ic.start_x = inner_x;
+                    ic.x = inner_x;
+                }
+                ic.line_start_idx = eng.scene.len;
+            } else if is_block_elem(ch) {
+                flush_inline(ic, cur_y);
+                ic.pending_indent = 0.0;
                 var next_li: u32 = 0;
                 if tag == TAG_OL && eng.nodes[ch].tag == TAG_LI {
                     child_li += 1;
@@ -1077,12 +2136,13 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
                 }
                 let before_scene = eng.scene.len;
                 let before_y = cur_y;
-                let child_cb_x = if st.position != POS_STATIC { inner_x } else { cb_x };
-                let child_cb_y = if st.position != POS_STATIC { box_top + st.border_width + st.pad_top } else { cb_y };
-                let child_cb_w = if st.position != POS_STATIC { inner_w } else { cb_w };
-                let child_cb_h = if st.position != POS_STATIC { st.height } else { cb_h };
+                let child_cb_x = if st.position != POS_STATIC { box_x + st.border_width } else { cb_x };
+                let child_cb_y = if st.position != POS_STATIC { box_top + st.border_width } else { cb_y };
+                let child_cb_w = if st.position != POS_STATIC { inner_w + st.pad_left + st.pad_right } else { cb_w };
+                let child_cb_h = if st.position == POS_STATIC { cb_h }
+                                 else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 };
                 layout_block_ex(ch, inner_x, inner_w, cur_y, pending_m, child_pre, next_li, child_clip,
-                                -1.0, -1.0, child_cb_x, child_cb_y, child_cb_w, child_cb_h);
+                                -1.0, -1.0, child_cb_x, child_cb_y, child_cb_w, child_cb_h, inner_h);
                 // If this first child flushed our collapsed top margin, sync box_top to where content started.
                 if !top_anchored && (eng.scene.len > before_scene || cur_y != before_y) {
                     if eng.scene.len > before_scene {
@@ -1121,27 +2181,15 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
                         if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
                     }
                 }
-                // Inline positioned absolute/fixed element inside a positioned block (e.g. span { position: absolute })
-                if eng.nodes[ch].kind == NODE_ELEMENT &&
-                   (eng.styles[eng.nodes[ch].style_idx].position == POS_ABSOLUTE ||
-                    eng.styles[eng.nodes[ch].style_idx].position == POS_FIXED) {
-                    let child_cb_x = if st.position != POS_STATIC { inner_x } else { cb_x };
-                    let child_cb_y = if st.position != POS_STATIC { box_top + st.border_width + st.pad_top } else { cb_y };
-                    let child_cb_w = if st.position != POS_STATIC { inner_w } else { cb_w };
-                    let child_cb_h = if st.position != POS_STATIC { st.height } else { cb_h };
-                    var dummy_y = cur_y;
-                    var dummy_m = MarginState { .. };
-                    layout_block_ex(ch, inner_x, inner_w, dummy_y, dummy_m, child_pre, 0, child_clip,
-                                    -1.0, -1.0, child_cb_x, child_cb_y, child_cb_w, child_cb_h);
-                    ch = eng.nodes[ch].next_sibling;
-                    continue;
-                }
                 ic.y = cur_y;
                 layout_inline_subtree(ch, ic, cur_y, child_pre, child_clip);
             }
             ch = eng.nodes[ch].next_sibling;
         }
         flush_inline(ic, cur_y);
+        // CSS 2.1 §9.4/§10.6.8 (BFC-lite): a block containing floats must
+        // enclose them, or later siblings overlap the floated rows.
+        if float_row_bottom > cur_y { cur_y = float_row_bottom; }
     }
 
     // 4. Finalize box height (forced flex stretch, explicit CSS height, or content height) and bottom margin collapsing.
@@ -1175,26 +2223,43 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
     if bg_idx >= 0 {
         eng.scene[bg_idx].h = box_h;
     }
+    let final_clip = if eff_overflow_hide != 0 {
+        let fc = intersect_clip(clip, ClipRect { x: box_x, y: box_top, w: box_w, h: box_h });
+        apply_final_clip(children_scene_start, fc, dense);
+        fc
+    } else {
+        clip
+    };
+    var own_inserted: i64 = 0;
+    // Background image paints over the bg color rect but under content.
+    if st.bg_img_len > 0 {
+        let before = eng.scene.len;
+        emit_background(box_x, box_top, box_w, box_h, st, dense, final_clip);
+        if eng.scene.len > before {
+            let insert_at: i64 = if bg_idx >= 0 { bg_idx + 1 } else { children_scene_start };
+            own_inserted += insert_scene_tail_at(insert_at, before);
+        }
+    }
+    // CSS UI §3: solid outline paints outside the border box behind background/content.
+    let out_at = if bg_idx >= 0 { bg_idx } else { children_scene_start };
+    own_inserted += insert_outline_rects(out_at, box_x, box_top, box_w, box_h, st, dense, clip);
     // Apply CSS `position: relative` visual offset to all items emitted by this subtree.
+    // Clip moves with the box for the same reason as alignment shifts above.
     if st.position == POS_RELATIVE {
         let dx = if st.pos_left > -1e8 { st.pos_left } else if st.pos_right > -1e8 { -st.pos_right } else { 0.0 };
         let dy = if st.pos_top > -1e8 { st.pos_top } else if st.pos_bottom > -1e8 { -st.pos_bottom } else { 0.0 };
         if dx != 0.0 || dy != 0.0 {
             for k in scene_start_for_rel..eng.scene.len {
+                if under_fixed(eng.scene[k].dom_slot, dense) { continue; } // fixed boxes ignore ancestor offsets
                 eng.scene[k].x += dx;
                 eng.scene[k].y += dy;
+                if eng.scene[k].clip_w >= 0.0 { eng.scene[k].clip_x += dx; }
+                if eng.scene[k].clip_h >= 0.0 { eng.scene[k].clip_y += dy; }
             }
+            if eng.has_line_baseline { eng.line_baseline_y += dy; }
         }
     }
-    // Patch actual clip height on children emitted inside an overflow:hidden block.
-    if st.overflow_hide != 0 && bg_idx >= 0 {
-        let final_clip = intersect_clip(clip, ClipRect { x: box_x, y: box_top, w: box_w, h: box_h });
-        for k in (bg_idx + 1)..eng.scene.len {
-            if eng.scene[k].clip_w >= 0.0 && eng.scene[k].clip_h > box_h {
-                eng.scene[k].clip_h = final_clip.h;
-            }
-        }
-    }
+    finish_stacking_group(scene_start_for_rel, children_scene_start + own_inserted, st);
     margin_add(pending_m, st.margin_bottom);
 }
 
@@ -1202,6 +2267,10 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
 fn layout_document(viewport_w: f32) -> u32 {
     eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 };
     eng.scene.clear();
+    eng.scene_z.clear();
+    eng.line_items.clear();
+    eng.has_line_baseline = false;
+    eng.line_baseline_y = 0.0;
     // Reclaim layout-generated text from the previous pass if no DOM/CSS
     // strings were appended since then (#28).
     if eng.layout_text_end > 0 && (eng.text_buf.len as u32) == eng.layout_text_end {
@@ -1218,6 +2287,11 @@ fn layout_document(viewport_w: f32) -> u32 {
     var cur_y: f32 = 0.0;
     var pending_m = MarginState { .. };
     layout_block(eng.doc_root, 0.0, eng.viewport_w, cur_y, pending_m, false, 0, ClipRect { .. });
+    sort_scene_by_z(0, eng.scene.len);
+    eng.scene_z.clear();
+    eng.line_items.clear();
+    eng.has_line_baseline = false;
+    eng.line_baseline_y = 0.0;
     eng.layout_text_end = eng.text_buf.len as u32;
     eng.content_height = cur_y;
     eng.scene_dirty = false;
@@ -1231,8 +2305,9 @@ fn hit_test_href(x: f32, y: f32) -> const u8[:] {
     while i >= 0 {
         let it .= eng.scene[i];
         let in_clip = it.clip_w < 0.0 ||
-                      (x >= it.clip_x && x <= it.clip_x + it.clip_w &&
-                       y >= it.clip_y && y <= it.clip_y + it.clip_h);
+                      (it.clip_w > 0.0 && it.clip_h > 0.0 &&
+                       x >= it.clip_x && x < it.clip_x + it.clip_w &&
+                       y >= it.clip_y && y < it.clip_y + it.clip_h);
         if in_clip && x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h {
             if it.dom_slot < eng.slots.len && eng.slots[it.dom_slot].alive {
                 var cur = eng.slots[it.dom_slot].dense;

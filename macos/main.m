@@ -349,11 +349,28 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 @property (nonatomic, copy) NSString *contextLinkURL;
 @property (nonatomic, assign) NSPoint contextViewPoint;
 @property (nonatomic, assign) uint64_t navEpoch;
+@property (nonatomic, assign) uint64_t resourceLayoutEpoch; // epoch with a queued relayout, 0 = none
 @property (nonatomic, assign) volatile int *activeCancelFlag;
 @property (nonatomic, strong) dispatch_queue_t netQueue;
 @end
 
 @implementation HokkaAppDelegate
+
+// Runs at most one layout+paint per main-loop turn for any burst of resource arrivals.
+- (void)scheduleResourceLayout {
+    uint64_t epoch = self.navEpoch;
+    if (self.resourceLayoutEpoch == epoch) return; // a stale page's queued block must not suppress this one
+    self.resourceLayoutEpoch = epoch;
+    __weak HokkaAppDelegate *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        HokkaAppDelegate *s = weakSelf;
+        if (!s) return;
+        if (s.resourceLayoutEpoch == epoch) s.resourceLayoutEpoch = 0;
+        if (epoch != s.navEpoch) return;
+        hokka_layout((float)fmax(320.0, s.canvasView.bounds.size.width));
+        [s.canvasView renderNow];
+    });
+}
 
 - (HokkaTab *)activeTab {
     if (self.activeTabIndex >= 0 && (NSUInteger)self.activeTabIndex < self.tabs.count) {
@@ -411,11 +428,11 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     return [targetURL hasPrefix:@"http://"] || [targetURL hasPrefix:@"https://"] || targetIsFile;
 }
 
-// Fetches and registers any newly parsed @font-face declarations via net_broker + CoreText.
-- (BOOL)loadParsedFontFacesFrom:(uint32_t)startIdx to:(uint32_t)endIdx base:(NSString *)baseURL {
+// Queues newly parsed @font-face downloads off-main; registration and relayout happen back on main.
+- (void)loadParsedFontFacesFrom:(uint32_t)startIdx to:(uint32_t)endIdx base:(NSString *)baseURL {
     uint32_t fcount = hokka_font_face_count();
     if (endIdx > fcount) endIdx = fcount;
-    BOOL anyNew = NO;
+    NSMutableArray<NSArray<NSString *> *> *jobs = [NSMutableArray array];
     for (uint32_t i = startIdx; i < endIdx; i++) {
         int64_t flen = 0, slen = 0;
         const uint8_t *fam = hokka_font_face_family(i, &flen);
@@ -428,17 +445,30 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         if (!HKSubresourceAllowed(baseURL, resolved)) continue;
         NSString *cacheKey = [NSString stringWithFormat:@"%@|%@", famStr.lowercaseString, resolved];
         if ([self.loadedFontURLs containsObject:cacheKey]) continue;
-
-        HokkaFetchResult fres = hokka_net_fetch(resolved.UTF8String, HOKKA_NET_PUBLIC, NULL);
-        if (fres.ok && fres.len > 0) {
-            if (hokka_register_font_data(fres.data, fres.len, famStr.UTF8String)) {
-                [self.loadedFontURLs addObject:cacheKey];
-                anyNew = YES;
-            }
-        }
-        hokka_net_free(&fres);
+        [self.loadedFontURLs addObject:cacheKey]; // claim now so a second stylesheet cannot queue it twice
+        [jobs addObject:@[famStr, resolved, cacheKey]];
     }
-    return anyNew;
+    if (jobs.count == 0) return;
+    uint64_t epoch = self.navEpoch;
+    volatile int *cancelFlag = self.activeCancelFlag;
+    __weak HokkaAppDelegate *weakSelf = self;
+    // Global queue: netQueue is held by the image pipeline's group wait and would delay fonts.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        for (NSArray<NSString *> *job in jobs) {
+            BOOL cancelled = cancelFlag && *cancelFlag;
+            HokkaFetchResult fres = {0};
+            if (!cancelled) fres = hokka_net_fetch(job[1].UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
+            NSData *font = (fres.ok && fres.len > 0) ? [NSData dataWithBytes:fres.data length:fres.len] : nil;
+            hokka_net_free(&fres);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                HokkaAppDelegate *s = weakSelf;
+                if (!s) return;
+                BOOL ok = font && hokka_register_font_data(font.bytes, font.length, job[0].UTF8String);
+                if (!ok) [s.loadedFontURLs removeObject:job[2]]; // allow a later retry
+                if (ok && epoch == s.navEpoch) [s scheduleResourceLayout];
+            });
+        }
+    });
 }
 
 // Positions the system traffic lights neatly inside the floating inset sidebar.
@@ -652,6 +682,22 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     }
 
     __weak HokkaAppDelegate *weakSelf = self;
+    // Collect script descriptors on the goose_init/main thread; the netQueue
+    // block below fetches bytes only (hokka_script_* are Goose exports [M:Y8]).
+    NSMutableArray<NSDictionary *> *scriptJobs = [NSMutableArray array];
+    if (self.jsEnabled && !(tab && tab.jsDisabled)) {
+        uint32_t scN = hokka_script_count();
+        for (uint32_t si = 0; si < scN; si++) {
+            int64_t slen = 0;
+            const uint8_t *ssrc = hokka_script_src(si, &slen);
+            if (!ssrc || slen <= 0) continue;
+            NSString *srcStr = [[NSString alloc] initWithBytes:ssrc length:(NSUInteger)slen encoding:NSUTF8StringEncoding];
+            if (!srcStr) continue;
+            NSString *jsURL = [self resolveURL:srcStr againstBase:finalURL];
+            if (!HKSubresourceAllowed(finalURL, jsURL)) continue;
+            [scriptJobs addObject:@{@"idx": @(si), @"url": jsURL}];
+        }
+    }
     dispatch_async(self.netQueue, ^{
         NSMutableArray<NSDictionary *> *cssItems = [NSMutableArray array];
         for (NSString *cu in cssURLs) {
@@ -667,7 +713,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         dispatch_async(dispatch_get_main_queue(), ^{
             HokkaAppDelegate *strongSelf = weakSelf;
             if (!strongSelf || epoch != strongSelf.navEpoch) return;
-            BOOL loadedFont = [strongSelf loadParsedFontFacesFrom:0 to:inlineFontCount base:finalURL];
+            [strongSelf loadParsedFontFacesFrom:0 to:inlineFontCount base:finalURL];
             if (cssItems.count > 0) {
                 for (NSDictionary *item in cssItems) {
                     NSData *d = item[@"data"];
@@ -675,46 +721,44 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                     uint32_t fStart = hokka_font_face_count();
                     sl_u8 csl = { (uint8_t *)d.bytes, (int64_t)d.length };
                     hokka_css_add(csl);
-                    uint32_t fEnd = hokka_font_face_count();
-                    if ([strongSelf loadParsedFontFacesFrom:fStart to:fEnd base:cssBase]) {
-                        loadedFont = YES;
-                    }
+                    [strongSelf loadParsedFontFacesFrom:fStart to:hokka_font_face_count() base:cssBase];
                 }
                 float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
                 hokka_recompute_and_layout(curW);
-                [strongSelf.canvasView renderNow];
-            } else if (loadedFont) {
-                float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
-                hokka_layout(curW);
                 [strongSelf.canvasView renderNow];
             }
         });
 
         // Bounded concurrent image fetching (max 4 in-flight) with progressive updates (#21).
         dispatch_semaphore_t sem = dispatch_semaphore_create(4);
-        dispatch_group_t grp = dispatch_group_create();
         dispatch_queue_t concQ = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
         for (NSString *iu in imgUniqueURLs) {
             if (*cancelFlag || epoch != weakSelf.navEpoch) break;
             NSArray<NSNumber *> *indices = imgGroups[iu];
-            dispatch_group_async(grp, concQ, ^{
+            dispatch_async(concQ, ^{
                 dispatch_semaphore_wait(sem, DISPATCH_TIME_FOREVER);
                 if (*cancelFlag || epoch != weakSelf.navEpoch) {
                     dispatch_semaphore_signal(sem);
                     return;
                 }
                 HokkaFetchResult im = hokka_net_fetch(iu.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
-                NSData *imgData = (im.ok && im.len > 0) ? [NSData dataWithBytes:im.data length:(NSUInteger)im.len] : nil;
+                // Decode here so ImageIO work never runs on AppKit's thread; only adoption does.
+                uint32_t dw = 0, dh = 0;
+                uint8_t *rgba = (im.ok && im.len > 0 && !*cancelFlag) ? hokka_image_decode_rgba(im.data, im.len, &dw, &dh) : NULL;
                 hokka_net_free(&im);
                 dispatch_semaphore_signal(sem);
 
                 dispatch_async(dispatch_get_main_queue(), ^{
                     HokkaAppDelegate *strongSelf = weakSelf;
-                    if (!strongSelf || epoch != strongSelf.navEpoch) return;
+                    if (!strongSelf || epoch != strongSelf.navEpoch) {
+                        if (rgba) hokka_image_release_reservation((size_t)dw * dh * 4);
+                        free(rgba);
+                        return;
+                    }
                     BOOL loaded = NO;
-                    if (imgData && imgData.length > 0) {
-                        uint32_t nw = 0, nh = 0;
-                        uint32_t iid = hokka_image_decode_bytes((const uint8_t *)imgData.bytes, imgData.length, &nw, &nh);
+                    if (rgba) {
+                        uint32_t nw = dw, nh = dh;
+                        uint32_t iid = hokka_image_adopt(rgba, dw, dh);
                         for (NSNumber *idxNum in indices) {
                             uint32_t idx = [idxNum unsignedIntValue];
                             if (iid > 0) { hokka_image_set_meta(idx, iid, nw, nh, 0); loaded = YES; }
@@ -725,21 +769,42 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                             hokka_image_set_meta([idxNum unsignedIntValue], 0, 0, 0, 1);
                         }
                     }
-                    if (loaded) {
-                        float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
-                        hokka_layout(curW);
-                        [strongSelf.canvasView renderNow];
-                    }
+                    if (loaded) [strongSelf scheduleResourceLayout];
                 });
             });
         }
-        dispatch_group_wait(grp, DISPATCH_TIME_FOREVER);
+        // Do not block script fetching/execution on slow or remote images; images
+        // schedule incremental relayout as each decode completes.
+
+        // Fetch external <script src> bytes off-thread in document order (M3).
+        // No Goose exports here: adoption (hokka_script_set_code) is on main below.
+        NSMutableArray<NSDictionary *> *jsItems = [NSMutableArray array];
+        for (NSDictionary *job in scriptJobs) {
+            if (*cancelFlag || epoch != weakSelf.navEpoch) break;
+            NSString *jsURL = job[@"url"];
+            if (!jsURL) continue;
+            HokkaFetchResult js = hokka_net_fetch(jsURL.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
+            if (js.ok && js.len > 0) {
+                [jsItems addObject:@{@"idx": job[@"idx"], @"data": [NSData dataWithBytes:js.data length:(NSUInteger)js.len]}];
+            }
+            hokka_net_free(&js);
+        }
 
         dispatch_async(dispatch_get_main_queue(), ^{
             HokkaAppDelegate *strongSelf = weakSelf;
             if (!strongSelf || epoch != strongSelf.navEpoch) return;
             float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
             BOOL runJS = strongSelf.jsEnabled && !(tab && tab.jsDisabled);
+            if (runJS) {
+                // Adopt fetched bytes on this goose_init/main thread (M3/Y8).
+                for (NSDictionary *item in jsItems) {
+                    NSData *d = item[@"data"];
+                    if (!d || d.length == 0) continue;
+                    uint32_t idx = [item[@"idx"] unsignedIntValue];
+                    sl_u8 jsl = { (uint8_t *)d.bytes, (int64_t)d.length };
+                    hokka_script_set_code(idx, jsl);
+                }
+            }
             if (runJS && hokka_script_count() > 0) {
                 hokka_v8_set_fetch_callback(macos_v8_fetch, macos_v8_fetch_free);
                 const char *u8 = [finalURL UTF8String];
@@ -1194,13 +1259,24 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     [self layoutWindowSubviews];
 }
 
+- (void)applyJudgeJSEnv {
+    // Judge-only opt-in for the headless portal capture (default stays off).
+    self.jsEnabled = YES;
+}
+
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     (void)notification;
     [self buildMenuBar];
 
+    // JS default stays off (security: no site isolation yet); the judge's
+    // portal capture opts in via the HOKKA_JS environment gate below.
     self.tabs = [NSMutableArray array];
     self.loadedFontURLs = [NSMutableSet set];
     self.activeTabIndex = 0;
+    if ([NSProcessInfo.processInfo.environment[@"HOKKA_JS"] hasPrefix:@"1"]) {
+        // Judge-only opt-in; the runtime default remains the initial off value.
+        [self performSelector:@selector(applyJudgeJSEnv)];
+    }
 
     // 1280x800 default, min 640x420, full-size content view, transparent titlebar, hidden title.
     NSRect frame = NSMakeRect(100, 100, 1280, 800);

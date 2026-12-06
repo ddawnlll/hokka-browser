@@ -9,9 +9,9 @@ CORE_SRCS := $(wildcard core/*.goose)
 
 ifeq ($(UNAME_S),Darwin)
   SHAPER_CFLAGS :=
-  SHAPER_LIBS   := -framework CoreText -framework CoreGraphics -framework CoreFoundation -framework ImageIO -lz
-  IMAGE_CFLAGS  :=
-  IMAGE_LIBS    :=
+  SHAPER_LIBS   := -framework CoreText -framework CoreGraphics -framework CoreFoundation -framework ImageIO -framework AppKit -lz
+  IMAGE_CFLAGS  := -x objective-c
+  IMAGE_LIBS    := -framework AppKit
 else
   HB_CFLAGS := $(shell pkg-config --cflags harfbuzz freetype2 2>/dev/null)
   HB_LIBS   := $(shell pkg-config --libs harfbuzz freetype2 2>/dev/null)

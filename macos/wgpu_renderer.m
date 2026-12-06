@@ -339,6 +339,9 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
     uint32_t count = hokka_scene_count();
     for (uint32_t i = 0; i < count; i++) {
         SceneItem_g it = hokka_scene_item(i);
+        // Dead-draw elimination for empty overflow:hidden clips [M:0.5.2§10b].
+        if ((it.clip_w_g >= 0.0f && it.clip_w_g <= 0.0f) ||
+            (it.clip_h_g >= 0.0f && it.clip_h_g <= 0.0f)) continue;
         float y = it.y_g - scroll_y;
         // Viewport culling: skip off-screen items [M:0.5.2§10b].
         if (y + it.h_g < -4.0f || y > vh + 4.0f) continue;
@@ -377,6 +380,7 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
             }
             CGContextRestoreGState(ctx);
         } else if (it.kind_g == SCENE_TEXT) {
+            if (it.x_g + it.w_g < -32.0f || it.x_g > vw + 32.0f) continue;
             int64_t tlen = 0;
             const uint8_t *txt = hokka_scene_text(i, &tlen);
             if (!txt || tlen <= 0) continue;
@@ -408,6 +412,9 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
             CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)astr);
 
             CGContextSaveGState(ctx);
+            if (it.clip_w_g >= 0.0f && it.clip_h_g >= 0.0f) {
+                CGContextClipToRect(ctx, CGRectMake(it.clip_x_g, it.clip_y_g - scroll_y, it.clip_w_g, it.clip_h_g));
+            }
             // CoreText draws upright in non-flipped coordinates; CTLineDraw applies per-glyph fallback automatically.
             CGContextSetTextMatrix(ctx, CGAffineTransformMakeScale(1.0, -1.0));
             CGContextSetTextPosition(ctx, it.x_g, y + fsize * 0.92f);
@@ -435,11 +442,29 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
                     if (it.clip_w_g >= 0.0f && it.clip_h_g >= 0.0f) {
                         CGContextClipToRect(ctx, CGRectMake(it.clip_x_g, it.clip_y_g - scroll_y, it.clip_w_g, it.clip_h_g));
                     }
-                    // Unflip locally for CGContextDrawImage so image renders right-side up.
-                    CGContextTranslateCTM(ctx, it.x_g, y + it.h_g);
-                    CGContextScaleCTM(ctx, 1.0, -1.0);
-                    CGContextDrawImage(ctx, CGRectMake(0, 0, it.w_g, it.h_g), cgImg);
-                    CGContextRestoreGState(ctx);
+                    if (it.src_w_g > 0.5f && it.src_h_g > 0.5f) {
+                        // Sprite cell: draw only the sub-rect scaled into (x,y,w,h).
+                        CGContextRestoreGState(ctx);
+                        CGImageRef cell = CGImageCreateWithImageInRect(cgImg, CGRectMake(
+                            it.src_x_g, it.src_y_g, it.src_w_g, it.src_h_g));
+                        if (cell) {
+                            CGContextSaveGState(ctx);
+                            if (it.clip_w_g >= 0.0f && it.clip_h_g >= 0.0f) {
+                                CGContextClipToRect(ctx, CGRectMake(it.clip_x_g, it.clip_y_g - scroll_y, it.clip_w_g, it.clip_h_g));
+                            }
+                            CGContextTranslateCTM(ctx, it.x_g, y + it.h_g);
+                            CGContextScaleCTM(ctx, 1.0, -1.0);
+                            CGContextDrawImage(ctx, CGRectMake(0, 0, it.w_g, it.h_g), cell);
+                            CGContextRestoreGState(ctx);
+                            CGImageRelease(cell);
+                        }
+                    } else {
+                        // Unflip locally for CGContextDrawImage so image renders right-side up.
+                        CGContextTranslateCTM(ctx, it.x_g, y + it.h_g);
+                        CGContextScaleCTM(ctx, 1.0, -1.0);
+                        CGContextDrawImage(ctx, CGRectMake(0, 0, it.w_g, it.h_g), cgImg);
+                        CGContextRestoreGState(ctx);
+                    }
                     CGImageRelease(cgImg);
                 }
             }

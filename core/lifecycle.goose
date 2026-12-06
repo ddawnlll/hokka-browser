@@ -105,6 +105,7 @@ fn tab_transition(tid: u32, new_state: u8) -> u32 {
         eng.css_rules.clear();
         eng.ext_css.clear();
         eng.font_faces.clear();
+        eng.images.clear();
         eng.scripts.clear();
         eng.script_flags.clear();
         eng.scene.clear();
@@ -166,14 +167,30 @@ fn tabs_sleep_background(active_tid: u32) -> u32 {
     count
 }
 
+// Adopted decoded-image bytes from host metadata (RGBA8 per pixel) [M:M1c].
+// SKIP: in-flight reservations (reserved, not yet adopted on macOS) live only
+// in core/image.c and are not visible here; adopted bytes are the stable,
+// auditable figure the ledger can count without a new export [M:Y8].
+fn adopted_image_bytes() -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.img_id != 0 && im.nat_w != 0 && im.nat_h != 0 {
+            b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+        }
+    }
+    b
+}
+
 // Computes total accounted core + GPU bytes across the active engine and tabs [M:HOKKA_LEDGER].
 fn ledger_total_bytes() -> u64 {
     let dom_b = (eng.nodes.len as u64) * 56 + (eng.slots.len as u64) * 12 + (eng.attrs.len as u64) * 16;
     let txt_b = (eng.text_buf.len as u64) + (eng.css_buf.len as u64) + (eng.sem_text.len as u64);
     let ir_b  = (eng.scene.len as u64) * 76 + (eng.semantic.len as u64) * 32 + (eng.styles.len as u64) * 88;
+    let img_b = adopted_image_bytes();
     var gpu_b: u64 = 0;
     for i in eng.tabs.len { gpu_b += eng.tabs[i].gpu_bytes; }
-    dom_b + txt_b + ir_b + gpu_b
+    dom_b + txt_b + ir_b + img_b + gpu_b
 }
 
 // Serializes the live Hokka Resource Ledger into eng.out_buf as JSON [M:HOKKA_LEDGER].
@@ -181,9 +198,10 @@ fn ledger_to_json() {
     let dom_b = (eng.nodes.len as u64) * 56 + (eng.slots.len as u64) * 12 + (eng.attrs.len as u64) * 16;
     let txt_b = (eng.text_buf.len as u64) + (eng.css_buf.len as u64) + (eng.sem_text.len as u64);
     let ir_b  = (eng.scene.len as u64) * 76 + (eng.semantic.len as u64) * 32 + (eng.styles.len as u64) * 88;
+    let img_b = adopted_image_bytes();
     var gpu_b: u64 = 0;
     for i in eng.tabs.len { gpu_b += eng.tabs[i].gpu_bytes; }
-    let total = dom_b + txt_b + ir_b + gpu_b;
+    let total = dom_b + txt_b + ir_b + img_b + gpu_b;
 
     eng.out_buf.clear();
     format(eng.out_buf,
@@ -192,6 +210,7 @@ fn ledger_to_json() {
         ",\n  \"core_dom_bytes\": ", dom_b,
         ",\n  \"core_text_css_bytes\": ", txt_b,
         ",\n  \"core_ir_bytes\": ", ir_b,
+        ",\n  \"image_bytes\": ", img_b,
         ",\n  \"gpu_surface_bytes\": ", gpu_b,
         ",\n  \"tabs\": [\n");
     for i in eng.tabs.len {

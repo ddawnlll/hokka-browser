@@ -79,12 +79,22 @@ def test_events_promises_timers_and_wasm():
     html = """<!doctype html><html><body>
     <button id="btn">Click</button>
     <p id="log"></p>
+    <p id="iv-out"></p>
     <p id="wasm-out"></p>
     <script>
       const order = [];
       const btn = document.getElementById('btn');
       btn.addEventListener('click', (ev) => { order.push('ev:' + ev.type); });
       btn.dispatchEvent(new Event('click'));
+
+      let ivCount = 0;
+      const iv = setInterval(() => {
+        ivCount += 1;
+        if (ivCount === 2) clearInterval(iv);
+      }, 1);
+      setTimeout(() => {
+        document.getElementById('iv-out').textContent = 'iv=' + ivCount;
+      }, 40);
 
       setTimeout(() => {
         order.push('timer');
@@ -109,6 +119,7 @@ def test_events_promises_timers_and_wasm():
     sem = json.loads(run_js_html(html, "--semantic").stdout)
     paras = [n["name"] for n in sem["nodes"] if n["role"] == "paragraph"]
     assert "ev:click,sync,micro,promise,timer" in paras, f"unexpected event/microtask/timer order: {paras}"
+    assert "iv=2" in paras, f"clearInterval failed to stop interval: {paras}"
     assert "wasm=42" in paras, f"WebAssembly execution failed: {paras}"
     print("[PASS] M3-2: EventTarget Y8 dispatch, sync->microtask->Promise->setTimeout ordering, and real V8 WebAssembly")
 

@@ -204,14 +204,19 @@ struct Style {
     flex_grow:       f32 = 0.0,
     flex_shrink:     f32 = 1.0,
     flex_basis:      f32 = -1.0, // < 0 means auto
+    flex_order:      i32 = 0,    // CSS Flexbox order (sorted before layout)
+    outline_width:   f32 = 0.0,  // CSS outline drawn outside the border box
+    outline_color:   u32 = 0,
+    outline_style:   u8  = 0,    // 0=none/hidden, 1=solid/visible
     font_family_off: u32 = 0,
     font_family_len: u32 = 0,
     list_none:       u8  = 0,    // 1=list-style:none (inherited)
-    vis_hidden:      u8  = 0,    // 1=visibility:hidden / clipped (forces display none)
+    vis_hidden:      u8  = 0,    // 1=visibility:hidden / clipped (in-flow box, paint suppressed)
     color_scheme:    u8  = 0,    // 0=normal/light, 1=dark, 2=light dark (inherited)
     text_deco:       u8  = 0,    // 0=none, 1=underline, 2=line-through
     contain_paint:   u8  = 0,    // 1=contain: paint/layout/content/strict (blocks body bg propagation)
     position:        u8  = 0,    // 0=static, 1=relative, 2=absolute, 3=fixed
+    line_height_px:  u8  = 0,    // 0=multiplier, 1=pixels, 2=em before cascade ends
     pos_top:         f32 = -1e9, // -1e9 means auto
     pos_left:        f32 = -1e9,
     pos_right:       f32 = -1e9,
@@ -220,9 +225,50 @@ struct Style {
     min_width:       f32 = 0.0,
     min_height:      f32 = 0.0,
     max_height:      f32 = -1.0, // < 0 means none
-    width_pct:       f32 = -1.0, // >= 0 means percentage width (0..100+)
-    height_pct:      f32 = -1.0, // >= 0 means percentage height (0..100+)
+    box_units:       u32 = 0,    // percentage and auto-margin bits for the numeric fields
+    // Minimal background-image (CSS Backgrounds 3 §3): url() slice in text_buf
+    // plus position/size/repeat for sprite sheets. Not inherited.
+    bg_img_off:      u32 = 0,
+    bg_img_len:      u32 = 0,
+    bg_pos_x:        f32 = 0.0,
+    bg_pos_y:        f32 = 0.0,
+    bg_size_w:       f32 = -1.0, // < 0 means auto (natural size)
+    bg_size_h:       f32 = -1.0,
+    bg_size_pct:     u8  = 0,    // 1 when background-size used % (of element box)
+    bg_repeat:       u8  = 1,    // x-axis: 0=no-repeat, 1=repeat (CSS Backgrounds §3.5)
+    bg_repeat_y:     u8  = 1,    // y-axis repeat (repeat-x/repeat-y split it)
+    vertical_align:  u8  = 0,    // 0=baseline, 1=middle, 2=top, 3=bottom
+    float:           u8  = 0,    // 0=none, 1=left, 2=right (left-only layout)
+    clear:           u8  = 0,    // 0=none, 1=left, 2=right, 3=both
+    opacity:         f32 = 1.0,  // CSS opacity (1 = fully opaque)
+    text_indent:     f32 = 0.0,  // CSS Text §4.1 first-line indent (inherited)
+    // Custom properties (CSS Variables §2): --name / value slices in text_buf.
+    // Resolved from the :root/html rule at compute time; not inherited here.
+    // Stored as parallel off/len pairs via css_vars (see Engine).
 }
+
+// Box lengths keep their percentage unit until the containing box is known.
+const LEN_WIDTH:      u32 = 1 << 0;
+const LEN_HEIGHT:     u32 = 1 << 1;
+const LEN_MIN_WIDTH:  u32 = 1 << 2;
+const LEN_MIN_HEIGHT: u32 = 1 << 3;
+const LEN_MAX_WIDTH:  u32 = 1 << 4;
+const LEN_MAX_HEIGHT: u32 = 1 << 5;
+const LEN_TOP:        u32 = 1 << 6;
+const LEN_RIGHT:      u32 = 1 << 7;
+const LEN_BOTTOM:     u32 = 1 << 8;
+const LEN_LEFT:       u32 = 1 << 9;
+const LEN_MARGIN_T:   u32 = 1 << 10;
+const LEN_MARGIN_R:   u32 = 1 << 11;
+const LEN_MARGIN_B:   u32 = 1 << 12;
+const LEN_MARGIN_L:   u32 = 1 << 13;
+const LEN_PAD_T:      u32 = 1 << 14;
+const LEN_PAD_R:      u32 = 1 << 15;
+const LEN_PAD_B:      u32 = 1 << 16;
+const LEN_PAD_L:      u32 = 1 << 17;
+const LEN_AUTO_R:     u32 = 1 << 18;
+const LEN_AUTO_L:     u32 = 1 << 19;
+const LEN_TEXT_INDENT: u32 = 1 << 20;
 
 // Parsed CSS selector + declaration range into eng.css_buf.
 struct CssRule {
@@ -262,6 +308,13 @@ struct SceneItem {
     img_id:          u32 = 0,
     font_family_off: u32 = 0,
     font_family_len: u32 = 0,
+    // Source rect of a sprite cell inside the decoded image (CSS
+    // Backgrounds §3). w/h <= 0 means the whole image. The renderer
+    // draws only this sub-rect scaled into (x,y,w,h).
+    src_x:           f32 = 0.0,
+    src_y:           f32 = 0.0,
+    src_w:           f32 = -1.0,
+    src_h:           f32 = -1.0,
 }
 
 // On-demand Semantic IR record [M:0.5.2§10d].
@@ -318,6 +371,8 @@ struct DispatchFrame {
 }
 
 // Image metadata entry discovered during HTML parsing and populated by host decoder [M:M1c].
+// dom_dense == NONE_U32 marks a CSS background-image resource (no <img> owner);
+// layout resolves it by matching src bytes against Style.bg_img_*.
 struct ImageMeta {
     dom_dense: u32 = 4294967295,
     src_off:   u32 = 0,
@@ -326,6 +381,14 @@ struct ImageMeta {
     nat_w:     u32 = 0,
     nat_h:     u32 = 0,
     failed:    u8  = 0,
+}
+
+// Transient atomic-box alignment record for the active line box (CSS 2.1 §10.8.1).
+struct LineBoxItem {
+    scene_start: i64 = 0,
+    scene_end:   i64 = 0,
+    valign:      u8  = 0,
+    height:      f32 = 0.0,
 }
 
 // Tab lifecycle record tracked in Hokka's central resource ledger [M:HOKKA_LEDGER].
@@ -352,9 +415,23 @@ root struct Engine {
     ext_css:        Attr[>..]          = [],
     font_faces:     Attr[>..]          = [],
     images:         ImageMeta[>..]     = [],
+    // CSS custom-property table (--name -> value slices in text_buf),
+    // scoped per node via [css_var_start[n] .. css_var_end[n]) so var(--x)
+    // inherits and cascades per element [CSS Variables §2].
+    css_var_names:  Attr[>..]          = [],
+    css_var_vals:   Attr[>..]          = [],
+    css_var_start:  u32[>..]           = [],
+    css_var_end:    u32[>..]           = [],
+    // Scratch buffer for var() substitution results. Separate from out_buf
+    // so the compiler can prove substitution does not invalidate `val`.
+    var_sub_buf:    u8[>..]            = [],
     scripts:        Attr[>..]          = [],
     script_flags:   u8[>..]            = [],
     scene:          SceneItem[>..]     = [],
+    scene_z:        i32[>..]           = [], // transient stacking-context z-index during layout
+    line_items:     LineBoxItem[>..]   = [], // transient atomic line-box items for CSS 2.1 §10.8.1
+    has_line_baseline: bool            = false, // true when an in-flow line box has flushed in scope
+    line_baseline_y:   f32             = 0.0,   // absolute Y of last in-flow line box baseline
     semantic:       SemanticNode[>..]  = [],
     sem_text:       u8[>..]            = [],
     out_buf:        u8[>..]            = [],
