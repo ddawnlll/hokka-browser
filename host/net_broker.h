@@ -12,7 +12,8 @@
 //   hokka_net_free().
 //
 // WHERE
-//   CLI / macOS shell / V8 fetch host ──calls──▶ host/net_broker.c (libcurl)
+//   CLI / macOS shell / V8 fetch host ──calls──▶ host/net_broker.c
+//                                                (libcurl on Unix, WinHTTP on Windows)
 //
 // INVARIANTS
 //   - Only http://, https://, and file:// (when permitted) are allowed.
@@ -26,6 +27,10 @@
 
 #include <stddef.h>
 #include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 typedef enum {
     HOKKA_NET_LOCAL_ONLY = 0, // Allows file:// and http(s):// to localhost / 127.0.0.1 / [::1] only
@@ -76,3 +81,7 @@ HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req);
 
 // Releases all buffers owned by `res` and zeroes the struct.
 void hokka_net_free(HokkaFetchResult *res);
+
+#ifdef __cplusplus
+}
+#endif

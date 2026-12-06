@@ -1,11 +1,13 @@
 // ============================================================================
-// host/net_broker.c — libcurl HTTP/HTTPS & local file network broker
+// host/net_broker.c — HTTP/HTTPS & local file network broker (libcurl / WinHTTP)
 // ============================================================================
 //
 // WHY
 //   Provides Hokka's host-side network broker using mature platform TLS and
-//   HTTP (libcurl + OpenSSL on Linux, libcurl + SecureTransport on macOS)
-//   with strict scheme filtering, redirect limits, size caps, and cancellation.
+//   HTTP (libcurl + OpenSSL on Linux, libcurl + SecureTransport on macOS,
+//   WinHTTP + Schannel on Windows) with strict scheme filtering, redirect
+//   limits, size caps, and cancellation. On Windows redirects are followed
+//   manually so scheme/LOCAL_ONLY policy is enforced at every hop.
 //
 // WHAT
 //   Implements hokka_net_fetch() and hokka_net_free() for http://, https://,
@@ -17,12 +19,15 @@
 // INVARIANTS
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
 //   - Caps response body at 16 MiB and redirects at 10 hops.
-//   - TLS verification (SSL_VERIFYPEER=1, SSL_VERIFYHOST=2) is never disabled.
+//   - TLS verification is never disabled (curl VERIFYPEER/VERIFYHOST on Unix;
+//     WinHTTP's default Schannel certificate validation on Windows).
 //
 // MONOGRAPH   [M:M2] [M:0.5.2§4.1] [M:0.5.2§12.1]
 // ============================================================================
 
 #include "net_broker.h"
+
+#ifndef _WIN32 // ── Unix implementation (libcurl) ─────────────────────────────
 
 #include <curl/curl.h>
 #include <errno.h>
@@ -326,3 +331,464 @@ void hokka_net_free(HokkaFetchResult *res) {
     free(res->resp_headers);
     memset(res, 0, sizeof(*res));
 }
+
+#else // _WIN32 ── Windows implementation (WinHTTP + Schannel) ────────────────
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <winhttp.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#pragma comment(lib, "winhttp.lib")
+
+#define HOKKA_MAX_BODY_BYTES (16u * 1024u * 1024u)
+
+typedef struct {
+    uint8_t *buf;
+    size_t   len;
+    size_t   cap;
+    int      overflow;
+} MemSink;
+
+// Appends `n` bytes to `s` (NUL-terminated), enforcing `limit`. 0 on failure.
+static int sink_append(MemSink *s, const void *ptr, size_t n, size_t limit) {
+    if (s->len + n > limit) { s->overflow = 1; return 0; }
+    if (s->len + n + 1 > s->cap) {
+        size_t ncap = s->cap ? s->cap * 2 : 8192;
+        while (ncap < s->len + n + 1) ncap *= 2;
+        uint8_t *nb = (uint8_t *)realloc(s->buf, ncap);
+        if (!nb) return 0;
+        s->buf = nb;
+        s->cap = ncap;
+    }
+    memcpy(s->buf + s->len, ptr, n);
+    s->len += n;
+    s->buf[s->len] = 0;
+    return 1;
+}
+
+// Monotonic microseconds from the performance counter (timings only).
+static double qpc_now_us(void) {
+    LARGE_INTEGER f, t;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&t);
+    return (double)t.QuadPart * 1e6 / (double)f.QuadPart;
+}
+
+// malloc'd UTF-16 copy of a UTF-8 string, or NULL on failure.
+static wchar_t *utf8_to_wide(const char *s) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0);
+    if (n <= 0) return NULL;
+    wchar_t *w = (wchar_t *)malloc((size_t)n * sizeof(wchar_t));
+    if (w) MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n);
+    return w;
+}
+
+// malloc'd UTF-8 copy of a UTF-16 string, or NULL on failure.
+static char *wide_to_utf8(const wchar_t *w) {
+    int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL);
+    if (n <= 0) return NULL;
+    char *s = (char *)malloc((size_t)n);
+    if (s) WideCharToMultiByte(CP_UTF8, 0, w, -1, s, n, NULL, NULL);
+    return s;
+}
+
+static int is_localhost_url(const char *url) {
+    const char *p = strstr(url, "://");
+    if (!p) return 0;
+    p += 3;
+    if (_strnicmp(p, "localhost", 9) == 0 &&
+        (p[9] == ':' || p[9] == '/' || p[9] == '\0')) return 1;
+    if (strncmp(p, "127.0.0.1", 9) == 0 &&
+        (p[9] == ':' || p[9] == '/' || p[9] == '\0')) return 1;
+    if (strncmp(p, "[::1]", 5) == 0 &&
+        (p[5] == ':' || p[5] == '/' || p[5] == '\0')) return 1;
+    return 0;
+}
+
+static int hex_digit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+// Decodes a file:// path component: strips optional "localhost" authority,
+// strips ?query / #fragment, and percent-decodes %XX sequences (UTF-8 bytes).
+static void decode_file_url_path(const char *raw, char *out, size_t out_sz) {
+    if (_strnicmp(raw, "localhost/", 10) == 0) raw += 9; // keep leading '/'
+    size_t j = 0;
+    for (size_t i = 0; raw[i] && raw[i] != '?' && raw[i] != '#' && j + 1 < out_sz; i++) {
+        if (raw[i] == '%' && raw[i + 1] && raw[i + 2]) {
+            int hi = hex_digit(raw[i + 1]);
+            int lo = hex_digit(raw[i + 2]);
+            if (hi >= 0 && lo >= 0) {
+                out[j++] = (char)((hi << 4) | lo);
+                i += 2;
+                continue;
+            }
+        }
+        out[j++] = raw[i];
+    }
+    out[j] = '\0';
+}
+
+// Reads a local file:// path: "/C:/foo" -> "C:\foo", opened via _wfopen.
+static HokkaFetchResult fetch_local_file(const char *raw_path) {
+    HokkaFetchResult r;
+    memset(&r, 0, sizeof(r));
+    char path[4096];
+    decode_file_url_path(raw_path, path, sizeof(path));
+    char *p = path;
+    // Strip the leading '/' before a drive letter: "/C:/foo" -> "C:/foo".
+    if (p[0] == '/' && ((p[1] >= 'A' && p[1] <= 'Z') || (p[1] >= 'a' && p[1] <= 'z')) && p[2] == ':') p++;
+    for (char *q = p; *q; q++) if (*q == '/') *q = '\\';
+    wchar_t *wpath = utf8_to_wide(p);
+    FILE *f = wpath ? _wfopen(wpath, L"rb") : NULL;
+    free(wpath);
+    if (!f) {
+        snprintf(r.error, sizeof(r.error), "cannot open local file: %.180s", p);
+        return r;
+    }
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); snprintf(r.error, sizeof(r.error), "seek failed"); return r; }
+    long sz = ftell(f);
+    if (sz < 0 || (size_t)sz > HOKKA_MAX_BODY_BYTES) {
+        fclose(f);
+        snprintf(r.error, sizeof(r.error), "file size out of bounds");
+        return r;
+    }
+    rewind(f);
+    r.data = (uint8_t *)malloc((size_t)sz + 1);
+    if (!r.data) { fclose(f); snprintf(r.error, sizeof(r.error), "out of memory"); return r; }
+    r.len = fread(r.data, 1, (size_t)sz, f);
+    r.data[r.len] = 0;
+    fclose(f);
+    r.ok = 1;
+    r.status_code = 200;
+    r.final_url = _strdup(p);
+    r.content_type = _strdup("text/html");
+    return r;
+}
+
+typedef struct {
+    int           https;
+    INTERNET_PORT port;
+    wchar_t       host[256];
+    wchar_t       path[4096]; // path + query/fragment
+} WinUrl;
+
+// Cracks an absolute URL; returns 0 for any non-http(s) scheme or overflow.
+static int crack_win_url(const char *url, WinUrl *out) {
+    wchar_t *wurl = utf8_to_wide(url);
+    if (!wurl) return 0;
+    URL_COMPONENTS uc;
+    memset(&uc, 0, sizeof(uc));
+    uc.dwStructSize = sizeof(uc);
+    uc.lpszHostName = out->host;
+    uc.dwHostNameLength = 256;
+    uc.dwUrlPathLength = (DWORD)-1;  // point into wurl instead of copying
+    uc.dwExtraInfoLength = (DWORD)-1;
+    int ok = WinHttpCrackUrl(wurl, 0, 0, &uc) &&
+             (uc.nScheme == INTERNET_SCHEME_HTTP ||
+              uc.nScheme == INTERNET_SCHEME_HTTPS);
+    if (ok) {
+        out->https = (uc.nScheme == INTERNET_SCHEME_HTTPS);
+        out->port = uc.nPort;
+        const wchar_t *p = uc.lpszUrlPath;
+        size_t plen = uc.dwUrlPathLength;
+        if (plen == 0) { p = L"/"; plen = 1; }
+        size_t elen = uc.dwExtraInfoLength;
+        if (plen + elen < 4096) {
+            memcpy(out->path, p, plen * sizeof(wchar_t));
+            if (elen) memcpy(out->path + plen, uc.lpszExtraInfo, elen * sizeof(wchar_t));
+            out->path[plen + elen] = 0;
+        } else {
+            ok = 0;
+        }
+    }
+    free(wurl);
+    return ok;
+}
+
+// Resolves a Location value (absolute, scheme-relative, or path) against base.
+// Returns a malloc'd URL; scheme/policy validation happens before it is used.
+static char *resolve_redirect(const char *base, const char *loc) {
+    size_t n = strlen(base) + strlen(loc) + 8;
+    char *out = (char *)malloc(n);
+    if (!out) return NULL;
+    if (strstr(loc, "://")) { snprintf(out, n, "%s", loc); return out; }
+    const char *auth = strstr(base, "://");
+    auth = auth ? auth + 3 : base;
+    if (loc[0] == '/' && loc[1] == '/') {          // "//host/path": keep scheme
+        snprintf(out, n, "%.*s:%s", (int)(auth - base), base, loc);
+    } else if (loc[0] == '/') {                    // absolute path: keep authority
+        const char *slash = strchr(auth, '/');
+        size_t keep = slash ? (size_t)(slash - base) : strlen(base);
+        snprintf(out, n, "%.*s%s", (int)keep, base, loc);
+    } else if (loc[0] == '?') {                    // query-only: replace query
+        snprintf(out, n, "%.*s%s", (int)strcspn(base, "?#"), base, loc);
+    } else {                                       // relative path segment
+        const char *slash = strrchr(auth, '/');
+        if (slash) snprintf(out, n, "%.*s%s", (int)(slash - base) + 1, base, loc);
+        else       snprintf(out, n, "%s/%s", base, loc);
+    }
+    return out;
+}
+
+// Reads one response header as malloc'd UTF-8, or NULL when absent.
+static char *win_query_header(HINTERNET hreq, DWORD info) {
+    DWORD len = 0;
+    WinHttpQueryHeaders(hreq, info, WINHTTP_HEADER_NAME_BY_INDEX,
+                        NULL, &len, WINHTTP_NO_HEADER_INDEX);
+    if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || len == 0) return NULL;
+    wchar_t *w = (wchar_t *)malloc((size_t)len + sizeof(wchar_t));
+    if (!w) return NULL;
+    if (!WinHttpQueryHeaders(hreq, info, WINHTTP_HEADER_NAME_BY_INDEX,
+                             w, &len, WINHTTP_NO_HEADER_INDEX)) {
+        free(w);
+        return NULL;
+    }
+    char *u = wide_to_utf8(w);
+    free(w);
+    return u;
+}
+
+// Reads the body into `sink`, honoring cancel flag, 15 s total deadline, 16 MiB cap.
+// Returns 1 on success; on failure writes `err` and returns 0.
+static int win_read_body(HINTERNET hreq, MemSink *sink, const volatile int *cancel,
+                         double t0, char *err, size_t err_sz) {
+    for (;;) {
+        if (cancel && *cancel) { snprintf(err, err_sz, "cancelled"); return 0; }
+        if (qpc_now_us() - t0 > 15e6) { snprintf(err, err_sz, "network error: total timeout (15 s)"); return 0; }
+        DWORD avail = 0;
+        if (!WinHttpQueryDataAvailable(hreq, &avail)) {
+            snprintf(err, err_sz, "network error: WinHTTP %lu", GetLastError());
+            return 0;
+        }
+        if (avail == 0) return 1;
+        char tmp[8192];
+        DWORD chunk = avail > sizeof(tmp) ? (DWORD)sizeof(tmp) : avail;
+        DWORD got = 0;
+        if (!WinHttpReadData(hreq, tmp, chunk, &got)) {
+            snprintf(err, err_sz, "network error: WinHTTP %lu", GetLastError());
+            return 0;
+        }
+        if (got == 0) return 1;
+        if (!sink_append(sink, tmp, got, HOKKA_MAX_BODY_BYTES)) {
+            snprintf(err, err_sz, sink->overflow ? "response exceeded 16 MiB limit" : "out of memory");
+            return 0;
+        }
+    }
+}
+
+HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
+    HokkaFetchResult r;
+    memset(&r, 0, sizeof(r));
+    if (!req || !req->url || !req->url[0]) {
+        snprintf(r.error, sizeof(r.error), "empty URL");
+        return r;
+    }
+    const char *url = req->url;
+    if (_strnicmp(url, "file://", 7) == 0) return fetch_local_file(url + 7);
+    if (_strnicmp(url, "http://", 7) != 0 && _strnicmp(url, "https://", 8) != 0) {
+        snprintf(r.error, sizeof(r.error), "blocked URL scheme (only http, https, file allowed)");
+        return r;
+    }
+    if (req->policy == HOKKA_NET_LOCAL_ONLY && !is_localhost_url(url)) {
+        snprintf(r.error, sizeof(r.error), "blocked by LOCAL_ONLY security policy: %.180s", url);
+        return r;
+    }
+
+    double t0 = qpc_now_us();
+    HINTERNET session = WinHttpOpen(
+        L"Hokka/0.6.0 (Goose; +https://github.com/ddawnlll/hokka-browser)",
+        WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) {
+        snprintf(r.error, sizeof(r.error), "WinHttpOpen failed (%lu)", GetLastError());
+        return r;
+    }
+    WinHttpSetTimeouts(session, 10000, 10000, 15000, 15000); // resolve/connect 10 s, send/receive 15 s
+
+    char *cur = _strdup(url);
+    const char *method = (req->method && req->method[0]) ? req->method : "GET";
+    int send_body = (req->body && req->body_len > 0);
+    MemSink sink = { NULL, 0, 0, 0 };
+    int failed = 0;
+
+    // Manual redirect loop: re-check scheme + LOCAL_ONLY at EVERY hop [M:M2].
+    for (int hop = 0; cur && !failed; hop++) {
+        WinUrl wu;
+        if (!crack_win_url(cur, &wu)) {
+            snprintf(r.error, sizeof(r.error), "blocked URL scheme (only http, https allowed): %.180s", cur);
+            failed = 1;
+            break;
+        }
+        if (req->policy == HOKKA_NET_LOCAL_ONLY && !is_localhost_url(cur)) {
+            snprintf(r.error, sizeof(r.error), hop == 0
+                     ? "blocked by LOCAL_ONLY security policy: %.180s"
+                     : "redirect escaped LOCAL_ONLY policy: %.180s", cur);
+            failed = 1;
+            break;
+        }
+        if (req->cancel_flag && *req->cancel_flag) {
+            snprintf(r.error, sizeof(r.error), "cancelled");
+            failed = 1;
+            break;
+        }
+
+        wchar_t *wmethod = utf8_to_wide(method);
+        HINTERNET conn = WinHttpConnect(session, wu.host, wu.port, 0);
+        // TLS: WinHTTP's default Schannel certificate validation stays enabled.
+        HINTERNET hreq = conn ? WinHttpOpenRequest(conn, wmethod ? wmethod : L"GET", wu.path,
+                                                   NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                                   wu.https ? WINHTTP_FLAG_SECURE : 0) : NULL;
+        free(wmethod);
+        if (!hreq) {
+            snprintf(r.error, sizeof(r.error), "network error: WinHTTP %lu", GetLastError());
+            if (conn) WinHttpCloseHandle(conn);
+            failed = 1;
+            break;
+        }
+        DWORD disable = WINHTTP_DISABLE_REDIRECTS; // we follow redirects ourselves, per-hop policy
+        WinHttpSetOption(hreq, WINHTTP_OPTION_DISABLE_FEATURE, &disable, sizeof(disable));
+
+        wchar_t *whdrs = (req->req_headers && req->req_headers[0]) ? utf8_to_wide(req->req_headers) : NULL;
+        BOOL ok = WinHttpSendRequest(hreq,
+                                     whdrs ? whdrs : WINHTTP_NO_ADDITIONAL_HEADERS,
+                                     whdrs ? (DWORD)-1 : 0,
+                                     send_body ? (LPVOID)req->body : WINHTTP_NO_REQUEST_DATA,
+                                     send_body ? (DWORD)req->body_len : 0,
+                                     send_body ? (DWORD)req->body_len : 0, 0);
+        free(whdrs);
+        double t_send = qpc_now_us();
+        ok = ok && WinHttpReceiveResponse(hreq, NULL);
+        if (!ok) {
+            if (req->cancel_flag && *req->cancel_flag)
+                snprintf(r.error, sizeof(r.error), "cancelled");
+            else
+                snprintf(r.error, sizeof(r.error), "network error: WinHTTP %lu", GetLastError());
+            WinHttpCloseHandle(hreq);
+            WinHttpCloseHandle(conn);
+            failed = 1;
+            break;
+        }
+        // SKIP: WinHTTP exposes no per-phase DNS/TLS timings; send/receive marks approximate them.
+        r.namelookup_us = t_send - t0;
+        r.connect_us = t_send - t0;
+        r.appconnect_us = wu.https ? t_send - t0 : 0.0;
+        r.starttransfer_us = qpc_now_us() - t0;
+
+        DWORD status = 0, sz = sizeof(status);
+        WinHttpQueryHeaders(hreq, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                            WINHTTP_HEADER_NAME_BY_INDEX, &status, &sz, WINHTTP_NO_HEADER_INDEX);
+
+        char *location = (status >= 300 && status < 400)
+                         ? win_query_header(hreq, WINHTTP_QUERY_LOCATION) : NULL;
+        if (location && req->redirect == HOKKA_REDIR_ERROR) {
+            snprintf(r.error, sizeof(r.error), "redirect disallowed by redirect=error policy");
+            free(location);
+            WinHttpCloseHandle(hreq);
+            WinHttpCloseHandle(conn);
+            failed = 1;
+            break;
+        }
+        if (location && req->redirect == HOKKA_REDIR_FOLLOW) {
+            if (hop >= 10) {
+                snprintf(r.error, sizeof(r.error), "too many redirects (max 10)");
+                free(location);
+                WinHttpCloseHandle(hreq);
+                WinHttpCloseHandle(conn);
+                failed = 1;
+                break;
+            }
+            char *next = resolve_redirect(cur, location);
+            free(location);
+            if (!next) {
+                snprintf(r.error, sizeof(r.error), "out of memory");
+                WinHttpCloseHandle(hreq);
+                WinHttpCloseHandle(conn);
+                failed = 1;
+                break;
+            }
+            // 303, and 301/302 on non-GET/HEAD, rewrite the method to GET and drop the body.
+            if (status == 303 || ((status == 301 || status == 302) &&
+                                  _stricmp(method, "GET") != 0 && _stricmp(method, "HEAD") != 0)) {
+                method = "GET";
+                send_body = 0;
+            }
+            free(cur);
+            cur = next; // validated at the top of the next iteration, BEFORE any request
+            WinHttpCloseHandle(hreq);
+            WinHttpCloseHandle(conn);
+            continue;
+        }
+        free(location); // MANUAL (or 3xx without Location): return the redirect response itself
+
+        // Capture headers of the final response: "\n"-separated, capped at 64 KiB [M:I3].
+        char *raw = win_query_header(hreq, WINHTTP_QUERY_RAW_HEADERS_CRLF);
+        if (raw) {
+            char *w = raw;
+            for (const char *q = raw; *q; q++) if (*q != '\r') *w++ = *q;
+            *w = 0;
+            if (strlen(raw) > 65536u) raw[65536u] = 0;
+        }
+        char *ctype = win_query_header(hreq, WINHTTP_QUERY_CONTENT_TYPE);
+
+        int body_ok = win_read_body(hreq, &sink, req->cancel_flag, t0, r.error, sizeof(r.error));
+        WinHttpCloseHandle(hreq);
+        WinHttpCloseHandle(conn);
+        if (!body_ok) {
+            free(raw);
+            free(ctype);
+            failed = 1;
+            break;
+        }
+
+        r.status_code = (long)status;
+        r.final_url = _strdup(cur);
+        r.content_type = ctype ? ctype : _strdup("application/octet-stream");
+        r.resp_headers = raw ? raw : _strdup("");
+        r.data = sink.buf ? sink.buf : (uint8_t *)calloc(1, 1);
+        r.len = sink.len;
+        r.total_us = qpc_now_us() - t0;
+        r.ok = (status >= 200 && status < 400);
+        if (!r.ok) snprintf(r.error, sizeof(r.error), "HTTP %ld", r.status_code);
+        break;
+    }
+    if (!cur && !failed) snprintf(r.error, sizeof(r.error), "out of memory");
+    if (failed) {
+        free(sink.buf);
+        // Zero every field before `error` (its last member); keep the error text.
+        memset(&r, 0, offsetof(HokkaFetchResult, error));
+    }
+    free(cur);
+    WinHttpCloseHandle(session);
+    return r;
+}
+
+HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
+                                 const volatile int *cancel_flag) {
+    HokkaFetchRequest req;
+    memset(&req, 0, sizeof(req));
+    req.url = url;
+    req.method = "GET";
+    req.policy = policy;
+    req.redirect = HOKKA_REDIR_FOLLOW;
+    req.cancel_flag = cancel_flag;
+    return hokka_net_fetch_ex(&req);
+}
+
+void hokka_net_free(HokkaFetchResult *res) {
+    if (!res) return;
+    free(res->data);
+    free(res->final_url);
+    free(res->content_type);
+    free(res->resp_headers);
+    memset(res, 0, sizeof(*res));
+}
+
+#endif // _WIN32

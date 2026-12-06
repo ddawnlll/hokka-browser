@@ -13,6 +13,8 @@
 //     measurement (this file) and drawing (macos/wgpu_renderer.m).
 //   - `@font-face` registration (`hokka_register_font_data`) supporting TTF,
 //     OTF, WOFF (zlib-decompressed to SFNT), and WOFF2 via CoreText.
+//   - On _WIN32 this file compiles to nothing; windows/shaper_win.cpp (DirectWrite)
+//     provides every symbol instead.
 //
 // WHERE
 //   core/layout.goose ──extern fn (leaf)──▶ core/shaper.c (this file)
@@ -28,6 +30,10 @@
 // ============================================================================
 
 #include "shaper.h"
+
+// Windows gets all symbols from windows/shaper_win.cpp; nothing here compiles
+// under MSVC (no POSIX headers, no duplicate symbols).
+#ifndef _WIN32
 
 #include <ctype.h>
 #include <stdint.h>
@@ -667,3 +673,5 @@ double hokka_monotonic_us(void) {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec / 1e3;
 }
+
+#endif // !_WIN32
