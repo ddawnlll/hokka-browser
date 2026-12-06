@@ -1309,7 +1309,16 @@ recursive fn match_simple_selector(dense: u32, part: const u8[:]) -> bool {
                 }
                 return false;
             }
-            // Dynamic states (:focus, :hover, :checked, :active) are false in static render.
+            // :focus matches the element carrying autofocus (HTML §4.10.11).
+            // Without a live focus model, only autofocus is honored so authors'
+            // focus styles paint on load exactly as in Chrome. Attribute names
+            // are case-normalized to lowercase at parse time (find_attr is the
+            // case-insensitive lookup; has_attr is exact, so it cannot see them).
+            if ascii_ieq(pname, "focus") {
+                if find_attr(dense, "autofocus").val_len > 0 || has_attr(dense, "autofocus") { continue; }
+                return false;
+            }
+            // Other dynamic states (:hover, :checked, :active) are false in static render.
             return false;
         }
         let s = i;
