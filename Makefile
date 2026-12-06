@@ -19,8 +19,7 @@ else
     SHAPER_CFLAGS := -DHOKKA_USE_HARFBUZZ $(HB_CFLAGS)
     SHAPER_LIBS   := $(HB_LIBS)
   else
-    SHAPER_CFLAGS :=
-    SHAPER_LIBS   :=
+    $(error harfbuzz and freetype2 are required for native Linux builds (#46))
   endif
   PNG_CFLAGS := $(shell pkg-config --cflags libpng 2>/dev/null)
   PNG_LIBS   := $(shell pkg-config --libs libpng 2>/dev/null)

@@ -399,12 +399,19 @@ float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
 
     CFStringRef str = CFStringCreateWithBytes(
         kCFAllocatorDefault, utf8, (CFIndex)len, kCFStringEncodingUTF8, false);
-    if (!str) return (float)len * font_size * 0.54f;
+    if (!str) {
+        fprintf(stderr, "fatal: CoreText failed to decode UTF-8 text\n");
+        abort();
+    }
 
     CTFontRef font = hokka_resolve_ctfont(font_family, ff_len, font_size, font_weight, is_italic, is_mono);
     if (!font) {
+        font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, font_size, NULL);
+    }
+    if (!font) {
         CFRelease(str);
-        return (float)len * font_size * 0.54f;
+        fprintf(stderr, "fatal: CoreText failed to resolve any system font\n");
+        abort();
     }
 
     const void *keys[1] = { kCTFontAttributeName };
@@ -486,12 +493,8 @@ float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
     init_harfbuzz_once();
     FT_Face face = is_mono ? g_face_mono : (font_weight >= 600 ? g_face_bold : g_face_regular);
     if (!face || !g_hb_buf) {
-        float cw = is_mono ? font_size * 0.60f : font_size * 0.53f;
-        float cnt = 0.0f;
-        for (int64_t i = 0; i < len; i++) {
-            if ((utf8[i] & 0xC0) != 0x80) cnt += 1.0f;
-        }
-        return cnt * cw;
+        fprintf(stderr, "fatal: HarfBuzz/FreeType font backend failed to initialize (#46)\n");
+        abort();
     }
 
     FT_Set_Char_Size(face, 0, (FT_F26Dot6)(font_size * 64.0f), 72, 72);
@@ -511,7 +514,7 @@ float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
     return (float)total_26_6 / 64.0f;
 }
 
-#else
+#elif defined(HOKKA_ALLOW_APPROX_METRICS)
 
 float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
                             uint32_t font_weight, uint8_t is_mono, uint8_t is_italic,
@@ -525,6 +528,9 @@ float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
     }
     return cnt * cw;
 }
+
+#else
+#error "Native release build requires CoreText (__APPLE__) or HarfBuzz+FreeType (HOKKA_USE_HARFBUZZ) (#46)"
 
 #endif
 
