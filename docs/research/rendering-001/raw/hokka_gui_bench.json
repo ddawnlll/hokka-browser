@@ -1,0 +1,6025 @@
+[
+  {
+    "case_id": "R01_empty",
+    "fixture": "r01_empty.html",
+    "duration_s": 2.0,
+    "js_on": false,
+    "scroll_summary": {
+      "base_fp_mb": 102.05,
+      "peak_fp_mb": 102.05,
+      "rec_fp_mb": 101.95,
+      "base_rss_mb": 131.11,
+      "peak_rss_mb": 131.11,
+      "rec_rss_mb": 100.16,
+      "frames_delta": 0,
+      "p50_ms": 0.0,
+      "p95_ms": 0.0,
+      "max_ms": 0.0
+    },
+    "render_frame_count": 2,
+    "raster_ms_p50": 1.77,
+    "present_ms_p50": 8.23,
+    "footprint_samples": [
+      {
+        "phase": "baseline",
+        "t": 1.54,
+        "pid": 18275,
+        "name": "Hokka",
+        "footprint_bytes": 288113864,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1526189,
+            "clean": 0,
+            "swapped": 255140,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1810070,
+            "clean": 0,
+            "swapped": 180082,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 114688,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 425984,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 278528,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 25616,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 853192,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 26476544,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 32686080,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17186816,
+            "swapped": 49152,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1146880,
+            "clean": 0,
+            "swapped": 589824,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 14663680,
+            "clean": 0,
+            "swapped": 1654784,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 720896,
+            "clean": 0,
+            "swapped": 65536,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 467237,
+            "clean": 0,
+            "swapped": 161754,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 186630144,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6504448,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 950272,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 4194304,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "mid_scroll",
+        "t": 3.04,
+        "pid": 18275,
+        "name": "Hokka",
+        "footprint_bytes": 106972360,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1526189,
+            "clean": 0,
+            "swapped": 255140,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1810070,
+            "clean": 0,
+            "swapped": 163714,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 114688,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 425984,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 278528,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 25616,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 853192,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 26476544,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 27590656,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 5095424
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17186816,
+            "swapped": 49152,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1146880,
+            "clean": 0,
+            "swapped": 589824,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 14778368,
+            "clean": 0,
+            "swapped": 2195456,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 720896,
+            "clean": 0,
+            "swapped": 278528,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 467237,
+            "clean": 0,
+            "swapped": 161738,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 14663680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 4194304
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6504448,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 950272,
+            "clean": 0,
+            "swapped": 294912,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "recovery",
+        "t": 6.54,
+        "pid": 18275,
+        "name": "Hokka",
+        "footprint_bytes": 106874056,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1526189,
+            "clean": 0,
+            "swapped": 287904,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1810070,
+            "clean": 0,
+            "swapped": 184114,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 114688,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 3031040,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 327680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 16384
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 409600,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 44312,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 853192,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 26476544,
+            "clean": 0,
+            "swapped": 49152,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 27590656,
+            "clean": 0,
+            "swapped": 5210112,
+            "reclaimable": 1212416
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17186816,
+            "swapped": 49152,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1146880,
+            "clean": 0,
+            "swapped": 589824,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 14778368,
+            "clean": 0,
+            "swapped": 3440640,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 720896,
+            "clean": 0,
+            "swapped": 294912,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 467237,
+            "clean": 0,
+            "swapped": 204566,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 14663680,
+            "clean": 0,
+            "swapped": 212992,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6504448,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 950272,
+            "clean": 0,
+            "swapped": 409600,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "R02_typo_10k",
+    "fixture": "r02_typo_10k.html",
+    "duration_s": 5.0,
+    "js_on": false,
+    "scroll_summary": {
+      "base_fp_mb": 108.81,
+      "peak_fp_mb": 291.5,
+      "rec_fp_mb": 119.44,
+      "base_rss_mb": 143.22,
+      "peak_rss_mb": 143.45,
+      "rec_rss_mb": 132.38,
+      "frames_delta": 293,
+      "p50_ms": 16.63,
+      "p95_ms": 17.56,
+      "max_ms": 33.66
+    },
+    "render_frame_count": 295,
+    "raster_ms_p50": 5.23,
+    "present_ms_p50": 11.48,
+    "footprint_samples": [
+      {
+        "phase": "baseline",
+        "t": 1.56,
+        "pid": 18281,
+        "name": "Hokka",
+        "footprint_bytes": 290686296,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1491116,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1772694,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 344064,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341688,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 951640,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 26476544,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 30457856,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 19841024,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1146880,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 19251200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 1277952,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 441374,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 186630144,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6602752,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 327680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 688128,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 4194304,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "mid_scroll",
+        "t": 4.51,
+        "pid": 18281,
+        "name": "Hokka",
+        "footprint_bytes": 305562968,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1491116,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1772694,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 360448,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341688,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 951640,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 31703040,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 19955712,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1146880,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 19316736,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 1277952,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 441374,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 186630144,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6619136,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 327680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 983040,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 4194304,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "recovery",
+        "t": 9.6,
+        "pid": 18281,
+        "name": "Hokka",
+        "footprint_bytes": 144786776,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1491116,
+            "clean": 0,
+            "swapped": 346547,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1772694,
+            "clean": 0,
+            "swapped": 316088,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 114688,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 360448,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 409600,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341688,
+            "clean": 0,
+            "swapped": 81984,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 951640,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 30146560,
+            "clean": 0,
+            "swapped": 524288,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 19955712,
+            "swapped": 327680,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1146880,
+            "clean": 0,
+            "swapped": 704512,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 19480576,
+            "clean": 0,
+            "swapped": 7307264,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 1277952,
+            "clean": 0,
+            "swapped": 524288,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 441374,
+            "clean": 0,
+            "swapped": 238421,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 31440896,
+            "clean": 0,
+            "swapped": 524288,
+            "reclaimable": 149422080
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6619136,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 327680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 49152,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 983040,
+            "clean": 0,
+            "swapped": 98304,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 2621440
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "R04_geom_10k",
+    "fixture": "r04_geom_10k.html",
+    "duration_s": 5.0,
+    "js_on": false,
+    "scroll_summary": {
+      "base_fp_mb": 103.77,
+      "peak_fp_mb": 287.2,
+      "rec_fp_mb": 116.55,
+      "base_rss_mb": 126.86,
+      "peak_rss_mb": 131.06,
+      "rec_rss_mb": 130.67,
+      "frames_delta": 289,
+      "p50_ms": 16.64,
+      "p95_ms": 17.82,
+      "max_ms": 34.18
+    },
+    "render_frame_count": 291,
+    "raster_ms_p50": 11.27,
+    "present_ms_p50": 5.4,
+    "footprint_samples": [
+      {
+        "phase": "baseline",
+        "t": 1.55,
+        "pid": 18365,
+        "name": "Hokka",
+        "footprint_bytes": 288294280,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1491116,
+            "clean": 0,
+            "swapped": 154515,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1772694,
+            "clean": 0,
+            "swapped": 142706,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 393216,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 65536
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 42000,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 984456,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 26476544,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 30457856,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17170432,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1130496,
+            "clean": 0,
+            "swapped": 442368,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 14368768,
+            "clean": 0,
+            "swapped": 1277952,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 2981888,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 441382,
+            "clean": 0,
+            "swapped": 135915,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 186630144,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6602752,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 1409024,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 4194304,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "mid_scroll",
+        "t": 4.58,
+        "pid": 18365,
+        "name": "Hokka",
+        "footprint_bytes": 301057392,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1491116,
+            "clean": 0,
+            "swapped": 286171,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1772694,
+            "clean": 0,
+            "swapped": 185106,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 131072,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 327680,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 32768
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 409600,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 44320,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 968048,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 30146560,
+            "clean": 0,
+            "swapped": 49152,
+            "reclaimable": 311296
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17170432,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1130496,
+            "clean": 0,
+            "swapped": 622592,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 14712832,
+            "clean": 0,
+            "swapped": 2686976,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 2981888,
+            "clean": 0,
+            "swapped": 1490944,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 441382,
+            "clean": 0,
+            "swapped": 188915,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 186630144,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6602752,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 983040,
+            "clean": 0,
+            "swapped": 327680,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 4194304,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "recovery",
+        "t": 9.54,
+        "pid": 18365,
+        "name": "Hokka",
+        "footprint_bytes": 122176880,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1491116,
+            "clean": 0,
+            "swapped": 286171,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1772694,
+            "clean": 0,
+            "swapped": 185106,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 131072,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 278528,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 81920
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 409600,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 44320,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 968048,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 27394048,
+            "clean": 0,
+            "swapped": 49152,
+            "reclaimable": 3063808
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17170432,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1130496,
+            "clean": 0,
+            "swapped": 622592,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 14794752,
+            "clean": 0,
+            "swapped": 2686976,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 2981888,
+            "clean": 0,
+            "swapped": 1490944,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 441382,
+            "clean": 0,
+            "swapped": 188915,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 14663680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 88080384
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6602752,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 983040,
+            "clean": 0,
+            "swapped": 327680,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "R05_text_8s",
+    "fixture": "r05_scroll_text.html",
+    "duration_s": 8.0,
+    "js_on": false,
+    "scroll_summary": {
+      "base_fp_mb": 103.2,
+      "peak_fp_mb": 288.69,
+      "rec_fp_mb": 116.52,
+      "base_rss_mb": 136.66,
+      "peak_rss_mb": 137.61,
+      "rec_rss_mb": 117.47,
+      "frames_delta": 27,
+      "p50_ms": 16.78,
+      "p95_ms": 25.56,
+      "max_ms": 32.72
+    },
+    "render_frame_count": 29,
+    "raster_ms_p50": 4.95,
+    "present_ms_p50": 11.93,
+    "footprint_samples": [
+      {
+        "phase": "baseline",
+        "t": 1.55,
+        "pid": 18371,
+        "name": "Hokka",
+        "footprint_bytes": 289441136,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1491116,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1772694,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 475136,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 968048,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 26476544,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 32686080,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17350656,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1130496,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 15482880,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 1130496,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 441382,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 186630144,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6569984,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 327680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 983040,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 4194304,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "mid_scroll",
+        "t": 6.07,
+        "pid": 18371,
+        "name": "Hokka",
+        "footprint_bytes": 122209648,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1491116,
+            "clean": 0,
+            "swapped": 302555,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1772694,
+            "clean": 0,
+            "swapped": 249410,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 114688,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 376832,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 409600,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 93456,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 968048,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 27459584,
+            "clean": 0,
+            "swapped": 573440,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17367040,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1146880,
+            "clean": 0,
+            "swapped": 622592,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 16482304,
+            "clean": 0,
+            "swapped": 3178496,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 1130496,
+            "clean": 0,
+            "swapped": 540672,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 441382,
+            "clean": 0,
+            "swapped": 222931,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 14663680,
+            "clean": 0,
+            "swapped": 524288,
+            "reclaimable": 104857600
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6619136,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 327680,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 983040,
+            "clean": 0,
+            "swapped": 425984,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 4194304
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "recovery",
+        "t": 12.58,
+        "pid": 18371,
+        "name": "Hokka",
+        "footprint_bytes": 122144112,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1491116,
+            "clean": 0,
+            "swapped": 302555,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1772694,
+            "clean": 0,
+            "swapped": 249410,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 114688,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 278528,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 409600,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 93456,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 968048,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 30343168,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 27459584,
+            "clean": 0,
+            "swapped": 13942784,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17367040,
+            "swapped": 180224,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1146880,
+            "clean": 0,
+            "swapped": 622592,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 16515072,
+            "clean": 0,
+            "swapped": 3112960,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 1130496,
+            "clean": 0,
+            "swapped": 557056,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 441382,
+            "clean": 0,
+            "swapped": 222931,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 14663680,
+            "clean": 0,
+            "swapped": 14630912,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6619136,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 327680,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 983040,
+            "clean": 0,
+            "swapped": 966656,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "R05_mixed_8s",
+    "fixture": "r05_scroll_mixed.html",
+    "duration_s": 8.0,
+    "js_on": false,
+    "scroll_summary": {
+      "base_fp_mb": 122.28,
+      "peak_fp_mb": 122.28,
+      "rec_fp_mb": 117.49,
+      "base_rss_mb": 140.52,
+      "peak_rss_mb": 140.55,
+      "rec_rss_mb": 121.0,
+      "frames_delta": 0,
+      "p50_ms": 0.0,
+      "p95_ms": 0.0,
+      "max_ms": 0.0
+    },
+    "render_frame_count": 3,
+    "raster_ms_p50": 6.44,
+    "present_ms_p50": 4.44,
+    "footprint_samples": [
+      {
+        "phase": "baseline",
+        "t": 1.55,
+        "pid": 18669,
+        "name": "Hokka",
+        "footprint_bytes": 304809400,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1578744,
+            "clean": 0,
+            "swapped": 71792,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1922750,
+            "clean": 0,
+            "swapped": 114306,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 507904,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 358064,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 1017272,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 32931840,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 20332544,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1146880,
+            "clean": 0,
+            "swapped": 442368,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 17072128,
+            "clean": 0,
+            "swapped": 819200,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 1064960,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 32768
+          },
+          "unused dyld shared cache area": {
+            "dirty": 465842,
+            "clean": 0,
+            "swapped": 92430,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 186630144,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6602752,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 999424,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 4194304,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "mid_scroll",
+        "t": 6.07,
+        "pid": 18669,
+        "name": "Hokka",
+        "footprint_bytes": 123209144,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1578744,
+            "clean": 0,
+            "swapped": 119208,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1922750,
+            "clean": 0,
+            "swapped": 161966,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 327680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 358064,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 1017272,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 27525120,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 311296
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 20332544,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1146880,
+            "clean": 0,
+            "swapped": 442368,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 17219584,
+            "clean": 0,
+            "swapped": 1196032,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 1064960,
+            "clean": 0,
+            "swapped": 49152,
+            "reclaimable": 16384
+          },
+          "unused dyld shared cache area": {
+            "dirty": 465842,
+            "clean": 0,
+            "swapped": 95658,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 14663680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6619136,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 999424,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "recovery",
+        "t": 12.56,
+        "pid": 18669,
+        "name": "Hokka",
+        "footprint_bytes": 123159992,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1578744,
+            "clean": 0,
+            "swapped": 324647,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1922750,
+            "clean": 0,
+            "swapped": 280870,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 114688,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 278528,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 32768
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 409600,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 358064,
+            "clean": 0,
+            "swapped": 93464,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 1017272,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 39714816,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 27525120,
+            "clean": 0,
+            "swapped": 14352384,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 20332544,
+            "swapped": 49152,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1146880,
+            "clean": 0,
+            "swapped": 589824,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 17219584,
+            "clean": 0,
+            "swapped": 3932160,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 1064960,
+            "clean": 0,
+            "swapped": 360448,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 465842,
+            "clean": 0,
+            "swapped": 218523,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 14663680,
+            "clean": 0,
+            "swapped": 14614528,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6619136,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 999424,
+            "clean": 0,
+            "swapped": 983040,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "R05_text_60s",
+    "fixture": "r05_scroll_text.html",
+    "duration_s": 60.0,
+    "js_on": false,
+    "scroll_summary": {},
+    "render_frame_count": 656,
+    "raster_ms_p50": 5.07,
+    "present_ms_p50": 11.83,
+    "footprint_samples": [
+      {
+        "phase": "baseline",
+        "t": 1.55,
+        "pid": 18751,
+        "name": "Hokka",
+        "footprint_bytes": 303662472,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1573024,
+            "clean": 0,
+            "swapped": 104568,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1922750,
+            "clean": 0,
+            "swapped": 50598,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 114688,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 425984,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 358064,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 984456,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 32653312,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 20414464,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1130496,
+            "clean": 0,
+            "swapped": 196608,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 16302080,
+            "clean": 0,
+            "swapped": 327680,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 1130496,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 455178,
+            "clean": 0,
+            "swapped": 57826,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 186630144,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6602752,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 983040,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 4194304,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "mid_scroll",
+        "t": 32.06,
+        "pid": 18751,
+        "name": "Hokka",
+        "footprint_bytes": 124437896,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1573024,
+            "clean": 0,
+            "swapped": 1175786,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1922750,
+            "clean": 0,
+            "swapped": 1402905,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 131072,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 229376,
+            "clean": 0,
+            "swapped": 81920,
+            "reclaimable": 0
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 409600,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 374448,
+            "clean": 0,
+            "swapped": 340576,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 984456,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 27459584,
+            "clean": 0,
+            "swapped": 589824,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 20480000,
+            "swapped": 294912,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1163264,
+            "clean": 0,
+            "swapped": 786432,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 17612800,
+            "clean": 0,
+            "swapped": 9895936,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 1146880,
+            "clean": 0,
+            "swapped": 786432,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 196608,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 455178,
+            "clean": 0,
+            "swapped": 423069,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 15564800,
+            "clean": 0,
+            "swapped": 1376256,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6619136,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 180224,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 81920,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 1015808,
+            "clean": 0,
+            "swapped": 458752,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 81920,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "recovery",
+        "t": 64.5,
+        "pid": 18751,
+        "name": "Hokka",
+        "footprint_bytes": 124470664,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1573024,
+            "clean": 0,
+            "swapped": 1523924,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1922750,
+            "clean": 0,
+            "swapped": 1733958,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 131072,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 13107200,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 229376,
+            "clean": 0,
+            "swapped": 147456,
+            "reclaimable": 0
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 409600,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 374448,
+            "clean": 0,
+            "swapped": 374448,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 984456,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 26476544,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 27459584,
+            "clean": 0,
+            "swapped": 27459584,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 20480000,
+            "swapped": 311296,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1163264,
+            "clean": 0,
+            "swapped": 999424,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 17612800,
+            "clean": 0,
+            "swapped": 16957440,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 1179648,
+            "clean": 0,
+            "swapped": 983040,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 455178,
+            "clean": 0,
+            "swapped": 447286,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 344064,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 15564800,
+            "clean": 0,
+            "swapped": 15466496,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6619136,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 245760,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 98304,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 1015808,
+            "clean": 0,
+            "swapped": 458752,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 81920,
+            "reclaimable": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "R06_small_inv",
+    "fixture": "r06_small_invalidation.html",
+    "duration_s": 5.0,
+    "js_on": true,
+    "scroll_summary": {
+      "base_fp_mb": 268.89,
+      "peak_fp_mb": 433.85,
+      "rec_fp_mb": 275.78,
+      "base_rss_mb": 289.73,
+      "peak_rss_mb": 289.95,
+      "rec_rss_mb": 142.97,
+      "frames_delta": 293,
+      "p50_ms": 16.57,
+      "p95_ms": 18.18,
+      "max_ms": 1009.16
+    },
+    "render_frame_count": 296,
+    "raster_ms_p50": 6.5,
+    "present_ms_p50": 10.01,
+    "footprint_samples": [
+      {
+        "phase": "baseline",
+        "t": 1.55,
+        "pid": 19372,
+        "name": "Hokka",
+        "footprint_bytes": 441321440,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1671340,
+            "clean": 0,
+            "swapped": 93704,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1857344,
+            "clean": 0,
+            "swapped": 171392,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "app-specific tag 16": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 557056,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 1394656,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 26476544,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 30212096,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 2441216
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17334272,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1163264,
+            "clean": 0,
+            "swapped": 196608,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 17137664,
+            "clean": 0,
+            "swapped": 1294336,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 152977408,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 32768
+          },
+          "unused dyld shared cache area": {
+            "dirty": 455036,
+            "clean": 0,
+            "swapped": 144504,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 458752,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 186630144,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 16826368,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 1032192,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreGraphics": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 4194304,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "mid_scroll",
+        "t": 4.55,
+        "pid": 19372,
+        "name": "Hokka",
+        "footprint_bytes": 454723552,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1671340,
+            "clean": 0,
+            "swapped": 335323,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1857344,
+            "clean": 0,
+            "swapped": 243408,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 114688,
+            "reclaimable": 0
+          },
+          "app-specific tag 16": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 409600,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 77072,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 524288,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 1394656,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 30212096,
+            "clean": 0,
+            "swapped": 114688,
+            "reclaimable": 2441216
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17334272,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1163264,
+            "clean": 0,
+            "swapped": 671744,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 17334272,
+            "clean": 0,
+            "swapped": 4063232,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 152977408,
+            "clean": 0,
+            "swapped": 151355392,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 455036,
+            "clean": 0,
+            "swapped": 196165,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 458752,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 186630144,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 16842752,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreGraphics": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 1032192,
+            "clean": 0,
+            "swapped": 327680,
+            "reclaimable": 32768
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 4194304,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "recovery",
+        "t": 9.5,
+        "pid": 19372,
+        "name": "Hokka",
+        "footprint_bytes": 308660192,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1671340,
+            "clean": 0,
+            "swapped": 335323,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 32768,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1857344,
+            "clean": 0,
+            "swapped": 243424,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 13107200,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "app-specific tag 16": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 65536
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 114688,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 60696,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 409600,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 1394656,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 52953088,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 30212096,
+            "clean": 0,
+            "swapped": 573440,
+            "reclaimable": 0
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17334272,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1163264,
+            "clean": 0,
+            "swapped": 671744,
+            "reclaimable": 0
+          },
+          "MALLOC_SMALL": {
+            "dirty": 17530880,
+            "clean": 0,
+            "swapped": 3932160,
+            "reclaimable": 0
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 152977408,
+            "clean": 0,
+            "swapped": 151339008,
+            "reclaimable": 0
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 458752,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 455036,
+            "clean": 0,
+            "swapped": 196141,
+            "reclaimable": 0
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 31440896,
+            "clean": 0,
+            "swapped": 524288,
+            "reclaimable": 155189248
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 16842752,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 1032192,
+            "clean": 0,
+            "swapped": 425984,
+            "reclaimable": 32768
+          },
+          "CoreGraphics": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 4194304
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 16384,
+            "reclaimable": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "R10_images",
+    "fixture": "r10_images.html",
+    "duration_s": 5.0,
+    "js_on": false,
+    "scroll_summary": {
+      "base_fp_mb": 130.77,
+      "peak_fp_mb": 132.81,
+      "rec_fp_mb": 132.31,
+      "base_rss_mb": 154.2,
+      "peak_rss_mb": 165.92,
+      "rec_rss_mb": 165.89,
+      "frames_delta": 0,
+      "p50_ms": 0.0,
+      "p95_ms": 0.0,
+      "max_ms": 0.0
+    },
+    "render_frame_count": 4,
+    "raster_ms_p50": 8.97,
+    "present_ms_p50": 4.52,
+    "footprint_samples": [
+      {
+        "phase": "baseline",
+        "t": 1.54,
+        "pid": 19442,
+        "name": "Hokka",
+        "footprint_bytes": 153798096,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1513220,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1842330,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 29884416,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 573440,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 65536
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 1033680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 27394048,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 3063808
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17317888,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1179648,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 16384
+          },
+          "MALLOC_SMALL": {
+            "dirty": 14450688,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 2228224
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 884736,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 464330,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 31440896,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 155189248
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6619136,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 950272,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 4194304
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "mid_scroll",
+        "t": 4.53,
+        "pid": 19442,
+        "name": "Hokka",
+        "footprint_bytes": 138642872,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1513220,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1842330,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 29884416,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 475136,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 65536
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 1017272,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 27394048,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 3063808
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17317888,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1196032,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 16384
+          },
+          "MALLOC_SMALL": {
+            "dirty": 16171008,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 589824
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 884736,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 464330,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 14663680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 83886080
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6619136,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 950272,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 4194304
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          }
+        }
+      },
+      {
+        "phase": "recovery",
+        "t": 9.59,
+        "pid": 19442,
+        "name": "Hokka",
+        "footprint_bytes": 138708408,
+        "categories": {
+          "IOAccelerator": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA": {
+            "dirty": 1513220,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Activity Tracing": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CG image": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_NANO": {
+            "dirty": 32768,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_DIRTY": {
+            "dirty": 1842330,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Accelerate image backing stores": {
+            "dirty": 131072,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_LARGE": {
+            "dirty": 29884416,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "stack": {
+            "dirty": 278528,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreUI image data": {
+            "dirty": 409600,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH": {
+            "dirty": 341680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__LINKEDIT": {
+            "dirty": 0,
+            "clean": 131072,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "page table": {
+            "dirty": 1017272,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__FONT_DATA": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOSurface": {
+            "dirty": 39714816,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreServices": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOAccelerator (graphics)": {
+            "dirty": 27394048,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 3063808
+          },
+          "commpage (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "mapped file": {
+            "dirty": 376832,
+            "clean": 17317888,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC metadata": {
+            "dirty": 1196032,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 16384
+          },
+          "MALLOC_SMALL": {
+            "dirty": 16433152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 12910592
+          },
+          "untagged (VM_ALLOCATE)": {
+            "dirty": 884736,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "os_alloc_once": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__DATA_CONST": {
+            "dirty": 344064,
+            "clean": 49152,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Foundation": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "unused dyld shared cache area": {
+            "dirty": 464330,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped) (graphics)": {
+            "dirty": 14663680,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 29360128
+          },
+          "__INFO_FILTER": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "GPU Carveout (reserved)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__TEXT": {
+            "dirty": 0,
+            "clean": 6619136,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__CTF": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "MALLOC_TINY": {
+            "dirty": 311296,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "__AUTH_CONST": {
+            "dirty": 114688,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "CoreAnimation": {
+            "dirty": 950272,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 32768
+          },
+          "CoreGraphics": {
+            "dirty": 49152,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "ColorSync": {
+            "dirty": 16384,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "IOKit": {
+            "dirty": 65536,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          },
+          "Owned physical footprint (unmapped)": {
+            "dirty": 0,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 4194304
+          },
+          "__TPRO_CONST": {
+            "dirty": 114664,
+            "clean": 0,
+            "swapped": 0,
+            "reclaimable": 0
+          }
+        }
+      }
+    ]
+  }
+]

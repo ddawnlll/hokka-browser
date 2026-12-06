@@ -1,0 +1,9 @@
+{"backend":"cpu_cg_wgpu_upload","n":100,"p50_ms":17.385,"p95_ms":41.673,"mean_ms":23.908,"phys_footprint_mb":243.30}
+{"backend":"direct_wgsl_instanced","n":100,"p50_ms":1.585,"p95_ms":15.168,"mean_ms":6.414,"phys_footprint_mb":229.23}
+{"backend":"cached_texture_blit","n":100,"p50_ms":2.209,"p95_ms":8.863,"mean_ms":4.021,"phys_footprint_mb":229.23}
+{"backend":"cpu_cg_wgpu_upload","n":1000,"p50_ms":68.850,"p95_ms":106.619,"mean_ms":68.268,"phys_footprint_mb":244.97}
+{"backend":"direct_wgsl_instanced","n":1000,"p50_ms":8.566,"p95_ms":23.175,"mean_ms":9.516,"phys_footprint_mb":229.39}
+{"backend":"cached_texture_blit","n":1000,"p50_ms":1.700,"p95_ms":17.343,"mean_ms":7.104,"phys_footprint_mb":229.33}
+{"backend":"cpu_cg_wgpu_upload","n":10000,"p50_ms":289.515,"p95_ms":546.780,"mean_ms":336.721,"phys_footprint_mb":245.20}
+{"backend":"direct_wgsl_instanced","n":10000,"p50_ms":1.409,"p95_ms":3.949,"mean_ms":1.919,"phys_footprint_mb":232.44}
+{"backend":"cached_texture_blit","n":10000,"p50_ms":1.421,"p95_ms":4.043,"mean_ms":1.839,"phys_footprint_mb":232.44}

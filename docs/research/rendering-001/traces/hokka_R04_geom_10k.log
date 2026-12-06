@@ -1,0 +1,322 @@
+[hokka-render] frame=1 2040x1600@2.0x raster=11.77ms upload+present=3.75ms total=15.52ms
+[hokka-render] frame=2 2040x1600@2.0x raster=12.27ms upload+present=2.12ms total=14.39ms
+[scroll-bench] BASELINE fp=103.77MB rss=126.86MB ledger=26.51MB maxScroll=14665.5 frames=2
+[hokka-render] frame=3 2040x1600@2.0x raster=19.51ms upload+present=1.78ms total=21.29ms
+[hokka-render] frame=4 2040x1600@2.0x raster=11.35ms upload+present=2.60ms total=13.95ms
+[hokka-render] frame=5 2040x1600@2.0x raster=10.79ms upload+present=1.27ms total=12.06ms
+[hokka-render] frame=6 2040x1600@2.0x raster=11.20ms upload+present=3.65ms total=14.86ms
+[hokka-render] frame=7 2040x1600@2.0x raster=11.44ms upload+present=4.95ms total=16.39ms
+[hokka-render] frame=8 2040x1600@2.0x raster=11.31ms upload+present=22.17ms total=33.48ms
+[hokka-render] frame=9 2040x1600@2.0x raster=11.19ms upload+present=22.38ms total=33.57ms
+[hokka-render] frame=10 2040x1600@2.0x raster=10.79ms upload+present=5.39ms total=16.19ms
+[hokka-render] frame=11 2040x1600@2.0x raster=11.47ms upload+present=4.97ms total=16.44ms
+[hokka-render] frame=12 2040x1600@2.0x raster=10.84ms upload+present=5.77ms total=16.61ms
+[hokka-render] frame=13 2040x1600@2.0x raster=11.46ms upload+present=5.11ms total=16.56ms
+[hokka-render] frame=14 2040x1600@2.0x raster=10.81ms upload+present=6.23ms total=17.04ms
+[hokka-render] frame=15 2040x1600@2.0x raster=11.02ms upload+present=5.75ms total=16.76ms
+[scroll-bench] SCROLL t=0.26s scrollY=336.0 fp=287.08MB peak_fp=287.08MB rss=130.86MB frames=15
+[hokka-render] frame=16 2040x1600@2.0x raster=11.29ms upload+present=5.07ms total=16.36ms
+[hokka-render] frame=17 2040x1600@2.0x raster=11.19ms upload+present=21.77ms total=32.96ms
+[hokka-render] frame=18 2040x1600@2.0x raster=11.00ms upload+present=5.87ms total=16.88ms
+[hokka-render] frame=19 2040x1600@2.0x raster=11.49ms upload+present=5.06ms total=16.55ms
+[hokka-render] frame=20 2040x1600@2.0x raster=11.00ms upload+present=5.73ms total=16.73ms
+[hokka-render] frame=21 2040x1600@2.0x raster=11.63ms upload+present=5.29ms total=16.92ms
+[hokka-render] frame=22 2040x1600@2.0x raster=11.14ms upload+present=5.18ms total=16.32ms
+[hokka-render] frame=23 2040x1600@2.0x raster=11.64ms upload+present=4.88ms total=16.52ms
+[hokka-render] frame=24 2040x1600@2.0x raster=11.34ms upload+present=4.86ms total=16.20ms
+[hokka-render] frame=25 2040x1600@2.0x raster=11.10ms upload+present=5.69ms total=16.80ms
+[hokka-render] frame=26 2040x1600@2.0x raster=11.71ms upload+present=4.80ms total=16.51ms
+[hokka-render] frame=27 2040x1600@2.0x raster=10.99ms upload+present=6.24ms total=17.24ms
+[hokka-render] frame=28 2040x1600@2.0x raster=11.58ms upload+present=4.42ms total=16.00ms
+[hokka-render] frame=29 2040x1600@2.0x raster=11.44ms upload+present=5.07ms total=16.52ms
+[hokka-render] frame=30 2040x1600@2.0x raster=11.14ms upload+present=5.53ms total=16.67ms
+[scroll-bench] SCROLL t=0.52s scrollY=696.0 fp=287.11MB peak_fp=287.11MB rss=130.89MB frames=30
+[hokka-render] frame=31 2040x1600@2.0x raster=10.74ms upload+present=6.14ms total=16.88ms
+[hokka-render] frame=32 2040x1600@2.0x raster=10.68ms upload+present=5.82ms total=16.49ms
+[hokka-render] frame=33 2040x1600@2.0x raster=10.71ms upload+present=5.69ms total=16.40ms
+[hokka-render] frame=34 2040x1600@2.0x raster=10.70ms upload+present=6.50ms total=17.20ms
+[hokka-render] frame=35 2040x1600@2.0x raster=10.89ms upload+present=5.75ms total=16.64ms
+[hokka-render] frame=36 2040x1600@2.0x raster=11.11ms upload+present=5.10ms total=16.20ms
+[hokka-render] frame=37 2040x1600@2.0x raster=11.68ms upload+present=5.02ms total=16.70ms
+[hokka-render] frame=38 2040x1600@2.0x raster=11.63ms upload+present=4.96ms total=16.59ms
+[hokka-render] frame=39 2040x1600@2.0x raster=11.67ms upload+present=5.18ms total=16.85ms
+[hokka-render] frame=40 2040x1600@2.0x raster=11.59ms upload+present=4.74ms total=16.33ms
+[hokka-render] frame=41 2040x1600@2.0x raster=11.57ms upload+present=5.13ms total=16.70ms
+[hokka-render] frame=42 2040x1600@2.0x raster=11.62ms upload+present=4.72ms total=16.34ms
+[hokka-render] frame=43 2040x1600@2.0x raster=11.64ms upload+present=5.12ms total=16.76ms
+[hokka-render] frame=44 2040x1600@2.0x raster=11.93ms upload+present=4.82ms total=16.75ms
+[hokka-render] frame=45 2040x1600@2.0x raster=11.59ms upload+present=4.45ms total=16.03ms
+[hokka-render] frame=46 2040x1600@2.0x raster=11.14ms upload+present=5.82ms total=16.97ms
+[scroll-bench] SCROLL t=0.79s scrollY=1080.0 fp=287.13MB peak_fp=287.13MB rss=130.91MB frames=46
+[hokka-render] frame=47 2040x1600@2.0x raster=11.73ms upload+present=4.47ms total=16.20ms
+[hokka-render] frame=48 2040x1600@2.0x raster=11.04ms upload+present=5.92ms total=16.95ms
+[hokka-render] frame=49 2040x1600@2.0x raster=11.63ms upload+present=4.70ms total=16.33ms
+[hokka-render] frame=50 2040x1600@2.0x raster=10.76ms upload+present=6.13ms total=16.89ms
+[hokka-render] frame=51 2040x1600@2.0x raster=11.54ms upload+present=5.35ms total=16.89ms
+[hokka-render] frame=52 2040x1600@2.0x raster=10.92ms upload+present=5.36ms total=16.28ms
+[hokka-render] frame=53 2040x1600@2.0x raster=11.45ms upload+present=5.12ms total=16.57ms
+[hokka-render] frame=54 2040x1600@2.0x raster=11.51ms upload+present=4.92ms total=16.43ms
+[hokka-render] frame=55 2040x1600@2.0x raster=11.81ms upload+present=6.47ms total=18.28ms
+[hokka-render] frame=56 2040x1600@2.0x raster=11.40ms upload+present=4.96ms total=16.36ms
+[hokka-render] frame=57 2040x1600@2.0x raster=11.35ms upload+present=3.66ms total=15.01ms
+[hokka-render] frame=58 2040x1600@2.0x raster=11.01ms upload+present=5.77ms total=16.78ms
+[hokka-render] frame=59 2040x1600@2.0x raster=10.94ms upload+present=5.68ms total=16.62ms
+[hokka-render] frame=60 2040x1600@2.0x raster=11.59ms upload+present=4.83ms total=16.42ms
+[hokka-render] frame=61 2040x1600@2.0x raster=10.90ms upload+present=5.74ms total=16.65ms
+[hokka-render] frame=62 2040x1600@2.0x raster=11.27ms upload+present=5.23ms total=16.50ms
+[scroll-bench] SCROLL t=1.06s scrollY=1464.0 fp=287.16MB peak_fp=287.16MB rss=130.95MB frames=62
+[hokka-render] frame=63 2040x1600@2.0x raster=11.34ms upload+present=5.31ms total=16.65ms
+[hokka-render] frame=64 2040x1600@2.0x raster=11.08ms upload+present=5.58ms total=16.66ms
+[hokka-render] frame=65 2040x1600@2.0x raster=11.52ms upload+present=5.22ms total=16.74ms
+[hokka-render] frame=66 2040x1600@2.0x raster=11.36ms upload+present=5.07ms total=16.43ms
+[hokka-render] frame=67 2040x1600@2.0x raster=11.29ms upload+present=5.30ms total=16.59ms
+[hokka-render] frame=68 2040x1600@2.0x raster=11.14ms upload+present=5.48ms total=16.62ms
+[hokka-render] frame=69 2040x1600@2.0x raster=11.35ms upload+present=5.26ms total=16.61ms
+[hokka-render] frame=70 2040x1600@2.0x raster=11.12ms upload+present=5.58ms total=16.71ms
+[hokka-render] frame=71 2040x1600@2.0x raster=11.36ms upload+present=5.30ms total=16.66ms
+[hokka-render] frame=72 2040x1600@2.0x raster=11.14ms upload+present=5.34ms total=16.48ms
+[hokka-render] frame=73 2040x1600@2.0x raster=10.79ms upload+present=5.79ms total=16.58ms
+[hokka-render] frame=74 2040x1600@2.0x raster=11.17ms upload+present=5.68ms total=16.85ms
+[hokka-render] frame=75 2040x1600@2.0x raster=11.09ms upload+present=5.59ms total=16.68ms
+[hokka-render] frame=76 2040x1600@2.0x raster=10.74ms upload+present=5.89ms total=16.63ms
+[hokka-render] frame=77 2040x1600@2.0x raster=11.14ms upload+present=5.15ms total=16.29ms
+[scroll-bench] SCROLL t=1.31s scrollY=1824.0 fp=287.17MB peak_fp=287.17MB rss=130.97MB frames=77
+[hokka-render] frame=78 2040x1600@2.0x raster=10.91ms upload+present=5.67ms total=16.57ms
+[hokka-render] frame=79 2040x1600@2.0x raster=11.01ms upload+present=5.70ms total=16.71ms
+[hokka-render] frame=80 2040x1600@2.0x raster=11.13ms upload+present=5.43ms total=16.56ms
+[hokka-render] frame=81 2040x1600@2.0x raster=10.95ms upload+present=5.76ms total=16.70ms
+[hokka-render] frame=82 2040x1600@2.0x raster=11.01ms upload+present=5.67ms total=16.68ms
+[hokka-render] frame=83 2040x1600@2.0x raster=10.93ms upload+present=5.67ms total=16.59ms
+[hokka-render] frame=84 2040x1600@2.0x raster=11.04ms upload+present=6.47ms total=17.51ms
+[hokka-render] frame=85 2040x1600@2.0x raster=10.82ms upload+present=4.14ms total=14.96ms
+[hokka-render] frame=86 2040x1600@2.0x raster=11.35ms upload+present=5.45ms total=16.80ms
+[hokka-render] frame=87 2040x1600@2.0x raster=11.19ms upload+present=5.83ms total=17.02ms
+[hokka-render] frame=88 2040x1600@2.0x raster=11.31ms upload+present=5.14ms total=16.44ms
+[hokka-render] frame=89 2040x1600@2.0x raster=11.27ms upload+present=6.45ms total=17.72ms
+[hokka-render] frame=90 2040x1600@2.0x raster=11.51ms upload+present=17.13ms total=28.64ms
+[hokka-render] frame=91 2040x1600@2.0x raster=11.65ms upload+present=6.00ms total=17.65ms
+[hokka-render] frame=92 2040x1600@2.0x raster=11.56ms upload+present=5.21ms total=16.77ms
+[scroll-bench] SCROLL t=1.57s scrollY=2184.0 fp=287.11MB peak_fp=287.17MB rss=130.95MB frames=92
+[hokka-render] frame=93 2040x1600@2.0x raster=11.46ms upload+present=3.66ms total=15.12ms
+[hokka-render] frame=94 2040x1600@2.0x raster=11.43ms upload+present=5.29ms total=16.72ms
+[hokka-render] frame=95 2040x1600@2.0x raster=11.04ms upload+present=5.60ms total=16.65ms
+[hokka-render] frame=96 2040x1600@2.0x raster=10.98ms upload+present=5.60ms total=16.58ms
+[hokka-render] frame=97 2040x1600@2.0x raster=11.04ms upload+present=5.34ms total=16.38ms
+[hokka-render] frame=98 2040x1600@2.0x raster=10.96ms upload+present=5.86ms total=16.82ms
+[hokka-render] frame=99 2040x1600@2.0x raster=11.37ms upload+present=5.18ms total=16.56ms
+[hokka-render] frame=100 2040x1600@2.0x raster=10.93ms upload+present=5.82ms total=16.76ms
+[hokka-render] frame=101 2040x1600@2.0x raster=11.29ms upload+present=6.42ms total=17.71ms
+[hokka-render] frame=102 2040x1600@2.0x raster=11.12ms upload+present=5.41ms total=16.54ms
+[hokka-render] frame=103 2040x1600@2.0x raster=11.39ms upload+present=5.41ms total=16.80ms
+[hokka-render] frame=104 2040x1600@2.0x raster=11.13ms upload+present=5.45ms total=16.58ms
+[hokka-render] frame=105 2040x1600@2.0x raster=11.31ms upload+present=3.92ms total=15.23ms
+[hokka-render] frame=106 2040x1600@2.0x raster=11.79ms upload+present=4.89ms total=16.69ms
+[hokka-render] frame=107 2040x1600@2.0x raster=10.90ms upload+present=5.55ms total=16.45ms
+[hokka-render] frame=108 2040x1600@2.0x raster=11.17ms upload+present=5.41ms total=16.59ms
+[scroll-bench] SCROLL t=1.83s scrollY=2568.0 fp=287.13MB peak_fp=287.17MB rss=130.97MB frames=108
+[hokka-render] frame=109 2040x1600@2.0x raster=11.01ms upload+present=5.80ms total=16.81ms
+[hokka-render] frame=110 2040x1600@2.0x raster=10.78ms upload+present=6.00ms total=16.78ms
+[hokka-render] frame=111 2040x1600@2.0x raster=10.81ms upload+present=5.38ms total=16.19ms
+[hokka-render] frame=112 2040x1600@2.0x raster=11.21ms upload+present=5.78ms total=16.99ms
+[hokka-render] frame=113 2040x1600@2.0x raster=11.29ms upload+present=5.05ms total=16.35ms
+[hokka-render] frame=114 2040x1600@2.0x raster=10.92ms upload+present=5.93ms total=16.86ms
+[hokka-render] frame=115 2040x1600@2.0x raster=12.28ms upload+present=5.53ms total=17.81ms
+[hokka-render] frame=116 2040x1600@2.0x raster=11.22ms upload+present=5.94ms total=17.16ms
+[hokka-render] frame=117 2040x1600@2.0x raster=11.85ms upload+present=4.00ms total=15.84ms
+[hokka-render] frame=118 2040x1600@2.0x raster=10.96ms upload+present=5.68ms total=16.65ms
+[hokka-render] frame=119 2040x1600@2.0x raster=11.28ms upload+present=5.07ms total=16.35ms
+[hokka-render] frame=120 2040x1600@2.0x raster=11.25ms upload+present=4.48ms total=15.73ms
+[hokka-render] frame=121 2040x1600@2.0x raster=11.06ms upload+present=5.24ms total=16.30ms
+[hokka-render] frame=122 2040x1600@2.0x raster=11.05ms upload+present=5.63ms total=16.69ms
+[hokka-render] frame=123 2040x1600@2.0x raster=11.20ms upload+present=5.63ms total=16.83ms
+[scroll-bench] SCROLL t=2.08s scrollY=2928.0 fp=287.14MB peak_fp=287.17MB rss=130.98MB frames=123
+[hokka-render] frame=124 2040x1600@2.0x raster=11.27ms upload+present=6.34ms total=17.61ms
+[hokka-render] frame=125 2040x1600@2.0x raster=11.76ms upload+present=20.77ms total=32.53ms
+[hokka-render] frame=126 2040x1600@2.0x raster=11.54ms upload+present=5.89ms total=17.43ms
+[hokka-render] frame=127 2040x1600@2.0x raster=11.35ms upload+present=5.34ms total=16.69ms
+[hokka-render] frame=128 2040x1600@2.0x raster=11.66ms upload+present=20.82ms total=32.48ms
+[hokka-render] frame=129 2040x1600@2.0x raster=11.88ms upload+present=12.97ms total=24.85ms
+[hokka-render] frame=130 2040x1600@2.0x raster=11.81ms upload+present=13.06ms total=24.87ms
+[hokka-render] frame=131 2040x1600@2.0x raster=11.52ms upload+present=5.73ms total=17.24ms
+[hokka-render] frame=132 2040x1600@2.0x raster=11.93ms upload+present=3.83ms total=15.76ms
+[hokka-render] frame=133 2040x1600@2.0x raster=11.56ms upload+present=4.68ms total=16.24ms
+[hokka-render] frame=134 2040x1600@2.0x raster=10.96ms upload+present=5.76ms total=16.72ms
+[hokka-render] frame=135 2040x1600@2.0x raster=11.33ms upload+present=5.41ms total=16.74ms
+[scroll-bench] SCROLL t=2.33s scrollY=3216.0 fp=287.14MB peak_fp=287.17MB rss=130.98MB frames=135
+[hokka-render] frame=136 2040x1600@2.0x raster=10.82ms upload+present=5.72ms total=16.54ms
+[hokka-render] frame=137 2040x1600@2.0x raster=11.27ms upload+present=5.69ms total=16.97ms
+[hokka-render] frame=138 2040x1600@2.0x raster=11.02ms upload+present=5.16ms total=16.18ms
+[hokka-render] frame=139 2040x1600@2.0x raster=12.01ms upload+present=4.47ms total=16.49ms
+[hokka-render] frame=140 2040x1600@2.0x raster=11.31ms upload+present=5.08ms total=16.39ms
+[hokka-render] frame=141 2040x1600@2.0x raster=11.81ms upload+present=4.87ms total=16.67ms
+[hokka-render] frame=142 2040x1600@2.0x raster=11.39ms upload+present=5.00ms total=16.39ms
+[hokka-render] frame=143 2040x1600@2.0x raster=11.14ms upload+present=5.62ms total=16.75ms
+[hokka-render] frame=144 2040x1600@2.0x raster=11.49ms upload+present=4.73ms total=16.22ms
+[hokka-render] frame=145 2040x1600@2.0x raster=11.09ms upload+present=5.96ms total=17.05ms
+[hokka-render] frame=146 2040x1600@2.0x raster=11.70ms upload+present=4.53ms total=16.23ms
+[hokka-render] frame=147 2040x1600@2.0x raster=11.17ms upload+present=5.64ms total=16.82ms
+[hokka-render] frame=148 2040x1600@2.0x raster=11.55ms upload+present=4.80ms total=16.35ms
+[hokka-render] frame=149 2040x1600@2.0x raster=11.05ms upload+present=5.57ms total=16.62ms
+[hokka-render] frame=150 2040x1600@2.0x raster=10.94ms upload+present=5.85ms total=16.78ms
+[hokka-render] frame=151 2040x1600@2.0x raster=11.21ms upload+present=5.90ms total=17.11ms
+[scroll-bench] SCROLL t=2.60s scrollY=3600.0 fp=287.16MB peak_fp=287.17MB rss=131.00MB frames=151
+[hokka-render] frame=152 2040x1600@2.0x raster=11.14ms upload+present=5.12ms total=16.25ms
+[hokka-render] frame=153 2040x1600@2.0x raster=11.22ms upload+present=5.54ms total=16.76ms
+[hokka-render] frame=154 2040x1600@2.0x raster=12.05ms upload+present=4.30ms total=16.34ms
+[hokka-render] frame=155 2040x1600@2.0x raster=11.05ms upload+present=22.54ms total=33.59ms
+[hokka-render] frame=156 2040x1600@2.0x raster=11.91ms upload+present=3.99ms total=15.91ms
+[hokka-render] frame=157 2040x1600@2.0x raster=11.46ms upload+present=5.58ms total=17.05ms
+[hokka-render] frame=158 2040x1600@2.0x raster=11.98ms upload+present=4.21ms total=16.19ms
+[hokka-render] frame=159 2040x1600@2.0x raster=11.17ms upload+present=5.75ms total=16.92ms
+[hokka-render] frame=160 2040x1600@2.0x raster=11.66ms upload+present=5.87ms total=17.53ms
+[hokka-render] frame=161 2040x1600@2.0x raster=11.14ms upload+present=5.56ms total=16.70ms
+[hokka-render] frame=162 2040x1600@2.0x raster=11.51ms upload+present=5.12ms total=16.63ms
+[hokka-render] frame=163 2040x1600@2.0x raster=11.10ms upload+present=4.16ms total=15.26ms
+[hokka-render] frame=164 2040x1600@2.0x raster=10.68ms upload+present=6.23ms total=16.90ms
+[hokka-render] frame=165 2040x1600@2.0x raster=11.04ms upload+present=5.24ms total=16.28ms
+[hokka-render] frame=166 2040x1600@2.0x raster=10.75ms upload+present=6.05ms total=16.80ms
+[scroll-bench] SCROLL t=2.87s scrollY=3960.0 fp=287.17MB peak_fp=287.17MB rss=131.02MB frames=166
+[hokka-render] frame=167 2040x1600@2.0x raster=10.97ms upload+present=5.54ms total=16.51ms
+[hokka-render] frame=168 2040x1600@2.0x raster=11.16ms upload+present=5.51ms total=16.67ms
+[hokka-render] frame=169 2040x1600@2.0x raster=11.37ms upload+present=5.21ms total=16.58ms
+[hokka-render] frame=170 2040x1600@2.0x raster=11.84ms upload+present=4.91ms total=16.75ms
+[hokka-render] frame=171 2040x1600@2.0x raster=11.54ms upload+present=4.75ms total=16.30ms
+[hokka-render] frame=172 2040x1600@2.0x raster=11.39ms upload+present=5.81ms total=17.20ms
+[hokka-render] frame=173 2040x1600@2.0x raster=11.41ms upload+present=4.75ms total=16.17ms
+[hokka-render] frame=174 2040x1600@2.0x raster=11.13ms upload+present=5.73ms total=16.86ms
+[hokka-render] frame=175 2040x1600@2.0x raster=11.43ms upload+present=4.78ms total=16.21ms
+[hokka-render] frame=176 2040x1600@2.0x raster=10.84ms upload+present=6.04ms total=16.88ms
+[hokka-render] frame=177 2040x1600@2.0x raster=11.63ms upload+present=5.23ms total=16.86ms
+[hokka-render] frame=178 2040x1600@2.0x raster=10.92ms upload+present=5.65ms total=16.57ms
+[hokka-render] frame=179 2040x1600@2.0x raster=11.63ms upload+present=4.99ms total=16.62ms
+[hokka-render] frame=180 2040x1600@2.0x raster=11.07ms upload+present=5.10ms total=16.17ms
+[hokka-render] frame=181 2040x1600@2.0x raster=11.95ms upload+present=5.85ms total=17.80ms
+[scroll-bench] SCROLL t=3.12s scrollY=4320.0 fp=287.17MB peak_fp=287.17MB rss=131.02MB frames=181
+[hokka-render] frame=182 2040x1600@2.0x raster=11.09ms upload+present=5.32ms total=16.42ms
+[hokka-render] frame=183 2040x1600@2.0x raster=11.23ms upload+present=5.29ms total=16.53ms
+[hokka-render] frame=184 2040x1600@2.0x raster=11.09ms upload+present=4.37ms total=15.45ms
+[hokka-render] frame=185 2040x1600@2.0x raster=10.66ms upload+present=6.26ms total=16.91ms
+[hokka-render] frame=186 2040x1600@2.0x raster=11.80ms upload+present=4.58ms total=16.38ms
+[hokka-render] frame=187 2040x1600@2.0x raster=10.80ms upload+present=5.74ms total=16.54ms
+[hokka-render] frame=188 2040x1600@2.0x raster=11.04ms upload+present=5.76ms total=16.81ms
+[hokka-render] frame=189 2040x1600@2.0x raster=11.33ms upload+present=5.21ms total=16.54ms
+[hokka-render] frame=190 2040x1600@2.0x raster=11.45ms upload+present=5.60ms total=17.05ms
+[hokka-render] frame=191 2040x1600@2.0x raster=10.70ms upload+present=5.62ms total=16.32ms
+[hokka-render] frame=192 2040x1600@2.0x raster=11.76ms upload+present=5.15ms total=16.91ms
+[hokka-render] frame=193 2040x1600@2.0x raster=10.79ms upload+present=5.84ms total=16.64ms
+[hokka-render] frame=194 2040x1600@2.0x raster=11.29ms upload+present=5.05ms total=16.34ms
+[hokka-render] frame=195 2040x1600@2.0x raster=11.51ms upload+present=4.93ms total=16.44ms
+[hokka-render] frame=196 2040x1600@2.0x raster=11.68ms upload+present=5.15ms total=16.83ms
+[hokka-render] frame=197 2040x1600@2.0x raster=11.89ms upload+present=4.54ms total=16.43ms
+[scroll-bench] SCROLL t=3.38s scrollY=4704.0 fp=287.19MB peak_fp=287.19MB rss=131.03MB frames=197
+[hokka-render] frame=198 2040x1600@2.0x raster=11.62ms upload+present=5.29ms total=16.91ms
+[hokka-render] frame=199 2040x1600@2.0x raster=11.48ms upload+present=4.58ms total=16.06ms
+[hokka-render] frame=200 2040x1600@2.0x raster=11.72ms upload+present=4.88ms total=16.60ms
+[hokka-render] frame=201 2040x1600@2.0x raster=11.49ms upload+present=4.86ms total=16.35ms
+[hokka-render] frame=202 2040x1600@2.0x raster=11.29ms upload+present=5.72ms total=17.01ms
+[hokka-render] frame=203 2040x1600@2.0x raster=11.55ms upload+present=4.61ms total=16.16ms
+[hokka-render] frame=204 2040x1600@2.0x raster=11.30ms upload+present=5.45ms total=16.74ms
+[hokka-render] frame=205 2040x1600@2.0x raster=11.77ms upload+present=4.67ms total=16.44ms
+[hokka-render] frame=206 2040x1600@2.0x raster=11.19ms upload+present=5.40ms total=16.58ms
+[hokka-render] frame=207 2040x1600@2.0x raster=10.98ms upload+present=5.70ms total=16.68ms
+[hokka-render] frame=208 2040x1600@2.0x raster=10.76ms upload+present=5.80ms total=16.56ms
+[hokka-render] frame=209 2040x1600@2.0x raster=10.82ms upload+present=6.28ms total=17.10ms
+[hokka-render] frame=210 2040x1600@2.0x raster=11.56ms upload+present=4.93ms total=16.48ms
+[hokka-render] frame=211 2040x1600@2.0x raster=11.45ms upload+present=5.44ms total=16.89ms
+[hokka-render] frame=212 2040x1600@2.0x raster=11.78ms upload+present=4.62ms total=16.40ms
+[scroll-bench] SCROLL t=3.63s scrollY=5064.0 fp=287.19MB peak_fp=287.19MB rss=131.03MB frames=212
+[hokka-render] frame=213 2040x1600@2.0x raster=11.75ms upload+present=4.79ms total=16.54ms
+[hokka-render] frame=214 2040x1600@2.0x raster=11.60ms upload+present=5.09ms total=16.70ms
+[hokka-render] frame=215 2040x1600@2.0x raster=11.79ms upload+present=5.12ms total=16.91ms
+[hokka-render] frame=216 2040x1600@2.0x raster=11.52ms upload+present=4.27ms total=15.80ms
+[hokka-render] frame=217 2040x1600@2.0x raster=11.49ms upload+present=5.27ms total=16.76ms
+[hokka-render] frame=218 2040x1600@2.0x raster=11.25ms upload+present=5.06ms total=16.32ms
+[hokka-render] frame=219 2040x1600@2.0x raster=10.91ms upload+present=5.78ms total=16.69ms
+[hokka-render] frame=220 2040x1600@2.0x raster=11.39ms upload+present=5.20ms total=16.60ms
+[hokka-render] frame=221 2040x1600@2.0x raster=11.16ms upload+present=5.61ms total=16.77ms
+[hokka-render] frame=222 2040x1600@2.0x raster=11.76ms upload+present=4.60ms total=16.36ms
+[hokka-render] frame=223 2040x1600@2.0x raster=10.98ms upload+present=5.70ms total=16.68ms
+[hokka-render] frame=224 2040x1600@2.0x raster=11.56ms upload+present=5.18ms total=16.74ms
+[hokka-render] frame=225 2040x1600@2.0x raster=11.32ms upload+present=5.14ms total=16.46ms
+[hokka-render] frame=226 2040x1600@2.0x raster=10.81ms upload+present=5.92ms total=16.73ms
+[hokka-render] frame=227 2040x1600@2.0x raster=11.38ms upload+present=5.23ms total=16.62ms
+[hokka-render] frame=228 2040x1600@2.0x raster=11.31ms upload+present=21.81ms total=33.12ms
+[scroll-bench] SCROLL t=3.92s scrollY=5448.0 fp=287.16MB peak_fp=287.20MB rss=131.05MB frames=228
+[hokka-render] frame=229 2040x1600@2.0x raster=11.62ms upload+present=5.26ms total=16.88ms
+[hokka-render] frame=230 2040x1600@2.0x raster=11.40ms upload+present=4.84ms total=16.25ms
+[hokka-render] frame=231 2040x1600@2.0x raster=11.23ms upload+present=5.67ms total=16.90ms
+[hokka-render] frame=232 2040x1600@2.0x raster=11.58ms upload+present=4.85ms total=16.43ms
+[hokka-render] frame=233 2040x1600@2.0x raster=11.57ms upload+present=5.04ms total=16.61ms
+[hokka-render] frame=234 2040x1600@2.0x raster=11.48ms upload+present=5.00ms total=16.47ms
+[hokka-render] frame=235 2040x1600@2.0x raster=11.50ms upload+present=5.13ms total=16.63ms
+[hokka-render] frame=236 2040x1600@2.0x raster=11.69ms upload+present=4.87ms total=16.55ms
+[hokka-render] frame=237 2040x1600@2.0x raster=11.22ms upload+present=5.56ms total=16.79ms
+[hokka-render] frame=238 2040x1600@2.0x raster=11.70ms upload+present=4.80ms total=16.50ms
+[hokka-render] frame=239 2040x1600@2.0x raster=10.80ms upload+present=6.09ms total=16.89ms
+[hokka-render] frame=240 2040x1600@2.0x raster=11.72ms upload+present=4.70ms total=16.43ms
+[hokka-render] frame=241 2040x1600@2.0x raster=11.39ms upload+present=5.08ms total=16.47ms
+[hokka-render] frame=242 2040x1600@2.0x raster=11.10ms upload+present=5.68ms total=16.78ms
+[hokka-render] frame=243 2040x1600@2.0x raster=11.36ms upload+present=5.15ms total=16.50ms
+[scroll-bench] SCROLL t=4.17s scrollY=5808.0 fp=287.16MB peak_fp=287.20MB rss=131.05MB frames=243
+[hokka-render] frame=244 2040x1600@2.0x raster=10.93ms upload+present=5.81ms total=16.74ms
+[hokka-render] frame=245 2040x1600@2.0x raster=11.48ms upload+present=4.96ms total=16.44ms
+[hokka-render] frame=246 2040x1600@2.0x raster=10.96ms upload+present=5.52ms total=16.49ms
+[hokka-render] frame=247 2040x1600@2.0x raster=11.03ms upload+present=5.66ms total=16.69ms
+[hokka-render] frame=248 2040x1600@2.0x raster=10.85ms upload+present=5.70ms total=16.55ms
+[hokka-render] frame=249 2040x1600@2.0x raster=10.98ms upload+present=5.79ms total=16.77ms
+[hokka-render] frame=250 2040x1600@2.0x raster=10.83ms upload+present=6.02ms total=16.85ms
+[hokka-render] frame=251 2040x1600@2.0x raster=10.99ms upload+present=5.43ms total=16.42ms
+[hokka-render] frame=252 2040x1600@2.0x raster=10.84ms upload+present=19.31ms total=30.16ms
+[hokka-render] frame=253 2040x1600@2.0x raster=12.01ms upload+present=20.70ms total=32.71ms
+[hokka-render] frame=254 2040x1600@2.0x raster=11.71ms upload+present=5.76ms total=17.47ms
+[hokka-render] frame=255 2040x1600@2.0x raster=11.90ms upload+present=4.34ms total=16.24ms
+[hokka-render] frame=256 2040x1600@2.0x raster=11.62ms upload+present=3.97ms total=15.59ms
+[hokka-render] frame=257 2040x1600@2.0x raster=11.16ms upload+present=5.33ms total=16.49ms
+[scroll-bench] SCROLL t=4.43s scrollY=6144.0 fp=287.16MB peak_fp=287.20MB rss=131.05MB frames=257
+[hokka-render] frame=258 2040x1600@2.0x raster=11.00ms upload+present=5.44ms total=16.44ms
+[hokka-render] frame=259 2040x1600@2.0x raster=11.07ms upload+present=5.60ms total=16.66ms
+[hokka-render] frame=260 2040x1600@2.0x raster=10.97ms upload+present=5.66ms total=16.63ms
+[hokka-render] frame=261 2040x1600@2.0x raster=11.39ms upload+present=5.29ms total=16.68ms
+[hokka-render] frame=262 2040x1600@2.0x raster=11.35ms upload+present=5.26ms total=16.62ms
+[hokka-render] frame=263 2040x1600@2.0x raster=11.21ms upload+present=5.35ms total=16.57ms
+[hokka-render] frame=264 2040x1600@2.0x raster=11.09ms upload+present=5.36ms total=16.45ms
+[hokka-render] frame=265 2040x1600@2.0x raster=11.13ms upload+present=5.82ms total=16.96ms
+[hokka-render] frame=266 2040x1600@2.0x raster=11.00ms upload+present=5.49ms total=16.49ms
+[hokka-render] frame=267 2040x1600@2.0x raster=10.81ms upload+present=5.78ms total=16.59ms
+[hokka-render] frame=268 2040x1600@2.0x raster=11.04ms upload+present=5.64ms total=16.68ms
+[hokka-render] frame=269 2040x1600@2.0x raster=10.88ms upload+present=5.86ms total=16.74ms
+[hokka-render] frame=270 2040x1600@2.0x raster=10.87ms upload+present=5.73ms total=16.61ms
+[hokka-render] frame=271 2040x1600@2.0x raster=10.95ms upload+present=5.78ms total=16.73ms
+[hokka-render] frame=272 2040x1600@2.0x raster=11.09ms upload+present=5.47ms total=16.55ms
+[scroll-bench] SCROLL t=4.68s scrollY=6504.0 fp=287.17MB peak_fp=287.20MB rss=131.06MB frames=272
+[hokka-render] frame=273 2040x1600@2.0x raster=10.94ms upload+present=5.69ms total=16.63ms
+[hokka-render] frame=274 2040x1600@2.0x raster=10.98ms upload+present=5.44ms total=16.43ms
+[hokka-render] frame=275 2040x1600@2.0x raster=11.43ms upload+present=5.17ms total=16.60ms
+[hokka-render] frame=276 2040x1600@2.0x raster=11.60ms upload+present=22.56ms total=34.17ms
+[hokka-render] frame=277 2040x1600@2.0x raster=11.31ms upload+present=5.94ms total=17.25ms
+[hokka-render] frame=278 2040x1600@2.0x raster=11.06ms upload+present=5.18ms total=16.25ms
+[hokka-render] frame=279 2040x1600@2.0x raster=10.87ms upload+present=4.48ms total=15.35ms
+[hokka-render] frame=280 2040x1600@2.0x raster=10.74ms upload+present=5.75ms total=16.49ms
+[hokka-render] frame=281 2040x1600@2.0x raster=10.65ms upload+present=6.05ms total=16.70ms
+[hokka-render] frame=282 2040x1600@2.0x raster=11.44ms upload+present=5.15ms total=16.59ms
+[hokka-render] frame=283 2040x1600@2.0x raster=11.38ms upload+present=5.13ms total=16.51ms
+[hokka-render] frame=284 2040x1600@2.0x raster=11.21ms upload+present=5.40ms total=16.62ms
+[hokka-render] frame=285 2040x1600@2.0x raster=10.83ms upload+present=5.87ms total=16.70ms
+[hokka-render] frame=286 2040x1600@2.0x raster=11.46ms upload+present=5.18ms total=16.64ms
+[hokka-render] frame=287 2040x1600@2.0x raster=10.94ms upload+present=6.07ms total=17.00ms
+[scroll-bench] SCROLL t=4.95s scrollY=6864.0 fp=287.17MB peak_fp=287.20MB rss=131.06MB frames=287
+[hokka-render] frame=288 2040x1600@2.0x raster=11.58ms upload+present=4.43ms total=16.01ms
+[hokka-render] frame=289 2040x1600@2.0x raster=10.81ms upload+present=6.27ms total=17.08ms
+[hokka-render] frame=290 2040x1600@2.0x raster=11.80ms upload+present=4.38ms total=16.18ms
+[hokka-render] frame=291 2040x1600@2.0x raster=10.96ms upload+present=6.45ms total=17.41ms
+[scroll-bench] RECOVERY t=0.50s fp=287.17MB rss=131.06MB ledger=26.51MB frames=291
+[scroll-bench] RECOVERY t=1.00s fp=287.17MB rss=131.06MB ledger=26.51MB frames=291
+[scroll-bench] RECOVERY t=1.50s fp=116.55MB rss=131.06MB ledger=26.51MB frames=291
+[scroll-bench] RECOVERY t=2.00s fp=116.55MB rss=131.06MB ledger=26.51MB frames=291
+[scroll-bench] RECOVERY t=2.50s fp=116.55MB rss=131.06MB ledger=26.51MB frames=291
+[scroll-bench] RECOVERY t=3.00s fp=116.55MB rss=131.06MB ledger=26.51MB frames=291
+[scroll-bench] RECOVERY t=3.50s fp=116.55MB rss=131.06MB ledger=26.51MB frames=291
+[scroll-bench] RECOVERY t=4.00s fp=116.55MB rss=131.09MB ledger=26.51MB frames=291
+[scroll-bench] RECOVERY t=4.50s fp=116.55MB rss=130.70MB ledger=26.51MB frames=291
+[scroll-bench] RECOVERY t=5.00s fp=116.55MB rss=130.67MB ledger=26.51MB frames=291
+[scroll-bench] SUMMARY base_fp=103.77MB peak_fp=287.20MB rec_fp=116.55MB base_rss=126.86MB peak_rss=131.06MB rec_rss=130.67MB frames_delta=289 p50=16.64ms p95=17.82ms max=34.18ms

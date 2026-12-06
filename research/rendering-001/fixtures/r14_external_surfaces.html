@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>R14 External Surfaces</title>
+<style>
+body{margin:20px;font-family:monospace;}
+</style>
+</head>
+<body>
+<canvas id="c2d" width="200" height="100"></canvas>
+<pre id="caps"></pre>
+<script>
+const c = document.getElementById('c2d');
+const ctx2d = c.getContext ? c.getContext('2d') : null;
+const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+const wgpu = typeof navigator !== 'undefined' && !!navigator.gpu;
+const vid = typeof document.createElement('video').canPlayType === 'function';
+if (ctx2d) { ctx2d.fillStyle = '#2b4c7e'; ctx2d.fillRect(10, 10, 180, 80); }
+document.getElementById('caps').textContent = JSON.stringify({canvas2d: !!ctx2d, webgl: !!gl, webgpu: wgpu, videoElement: vid});
+</script>
+</body>
+</html>
