@@ -84,7 +84,7 @@ fn starts_numeric(s: const u8[:]) -> bool {
     (c >= 48 && c <= 57) || c == 46 || c == 45 || c == 43
 }
 
-// Parses a CSS length into pixels (supports px, rem, em, %, or unitless 0).
+// Parses a CSS length into pixels (supports px, rem, em, vw, vh, %, or unitless 0).
 fn parse_length_px(s: const u8[:], base_em: f32) -> f32 {
     let t = trim_ws(s);
     if !starts_numeric(t) { return 0.0; }
@@ -94,27 +94,29 @@ fn parse_length_px(s: const u8[:], base_em: f32) -> f32 {
     }
     if t.len >= 3 {
         let tail3 = t[(t.len - 3)..t.len];
-        if ascii_ieq(tail3, "rem") { return num * 16.0; }
+        if ascii_ieq(tail3, "rem") { return num * eng.root_font_size; }
     }
     if t.len >= 2 {
         let tail2 = t[(t.len - 2)..t.len];
         if ascii_ieq(tail2, "em") { return num * base_em; }
+        if ascii_ieq(tail2, "vw") { return (num / 100.0) * eng.viewport_w; }
+        if ascii_ieq(tail2, "vh") { return (num / 100.0) * eng.viewport_h; }
     }
     num
 }
 
-// Parses an explicit pixel/em/rem box width (returns < 0 for auto, %, or keywords like max-content).
+// Parses an explicit pixel/em/rem/vw/vh box width (returns < 0 for auto, %, or keywords).
 fn parse_box_width_px(s: const u8[:], base_em: f32) -> f32 {
     let t = trim_ws(s);
     if !starts_numeric(t) { return -1.0; }
-    // Percentage and viewport widths (e.g. width: 100%, 100vw) defer to container width.
+    // Percentage widths (e.g. width: 100%) defer to container width.
     if t[t.len - 1] == 37 { return -1.0; }
     if t.len >= 2 {
         let tail2 = t[(t.len - 2)..t.len];
-        if ascii_ieq(tail2, "vw") || ascii_ieq(tail2, "vh") || ascii_ieq(tail2, "ch") { return -1.0; }
+        if ascii_ieq(tail2, "ch") { return -1.0; }
     }
     let px = parse_length_px(t, base_em);
-    if px <= 0.0 { return -1.0; }
+    if px < 0.0 { return -1.0; }
     px
 }
 
