@@ -85,25 +85,148 @@ fn starts_numeric(s: const u8[:]) -> bool {
     (c >= 48 && c <= 57) || c == 46 || c == 45 || c == 43
 }
 
-// Parses a CSS length into pixels (supports px, rem, em, vw, vh, %, or unitless 0).
+// Converts a numeric value + CSS unit suffix into pixels, or returns -1e9 on unknown unit.
+fn unit_to_px(num: f32, unit: const u8[:], base_em: f32) -> f32 {
+    if unit.len == 0 { return if num == 0.0 { 0.0 } else { -1000000000.0 }; }
+    if ascii_ieq(unit, "px") { return num; }
+    if ascii_ieq(unit, "%") { return (num / 100.0) * base_em; }
+    if ascii_ieq(unit, "rem") { return num * eng.root_font_size; }
+    if ascii_ieq(unit, "em") { return num * base_em; }
+    if ascii_ieq(unit, "ch") || ascii_ieq(unit, "ex") { return num * base_em * 0.5; }
+    if ascii_ieq(unit, "vw") { return (num / 100.0) * eng.viewport_w; }
+    if ascii_ieq(unit, "vh") { return (num / 100.0) * eng.viewport_h; }
+    if ascii_ieq(unit, "vmin") {
+        let m = if eng.viewport_w < eng.viewport_h { eng.viewport_w } else { eng.viewport_h };
+        return (num / 100.0) * m;
+    }
+    if ascii_ieq(unit, "vmax") {
+        let m = if eng.viewport_w > eng.viewport_h { eng.viewport_w } else { eng.viewport_h };
+        return (num / 100.0) * m;
+    }
+    if ascii_ieq(unit, "pt") { return num * (96.0 / 72.0); }
+    if ascii_ieq(unit, "pc") { return num * 16.0; }
+    if ascii_ieq(unit, "in") { return num * 96.0; }
+    if ascii_ieq(unit, "cm") { return num * (96.0 / 2.54); }
+    if ascii_ieq(unit, "mm") { return num * (96.0 / 25.4); }
+    if ascii_ieq(unit, "q") { return num * (96.0 / 101.6); }
+    -1000000000.0
+}
+
+// Evaluates a CSS math expression (`+`, `-`, `*`, `/`, nested parens, `calc`/`min`/`max`/`clamp`).
+recursive fn eval_math_expr(s: const u8[:], pos: i64&, base_em: f32, depth: i32, ok: bool&) -> f32 {
+    guard depth < 16 && ok else { ok = false; return 0.0; }
+    var v = eval_math_term(s, pos, base_em, depth + 1, ok);
+    while pos < s.len && ok {
+        while pos < s.len && is_space(s[pos]) { pos += 1; }
+        if pos >= s.len { break; }
+        let op = s[pos];
+        if op == 43 || op == 45 { // '+' or '-'
+            pos += 1;
+            let rhs = eval_math_term(s, pos, base_em, depth + 1, ok);
+            if op == 43 { v += rhs; } else { v -= rhs; }
+        } else {
+            break;
+        }
+    }
+    v
+}
+
+// Evaluates `*` / `/` terms inside a CSS math expression.
+recursive fn eval_math_term(s: const u8[:], pos: i64&, base_em: f32, depth: i32, ok: bool&) -> f32 {
+    var v = eval_math_factor(s, pos, base_em, depth + 1, ok);
+    while pos < s.len && ok {
+        while pos < s.len && is_space(s[pos]) { pos += 1; }
+        if pos >= s.len { break; }
+        let op = s[pos];
+        if op == 42 || op == 47 { // '*' or '/'
+            pos += 1;
+            let rhs = eval_math_factor(s, pos, base_em, depth + 1, ok);
+            if op == 42 { v *= rhs; }
+            else if rhs != 0.0 { v /= rhs; }
+            else { ok = false; }
+        } else {
+            break;
+        }
+    }
+    v
+}
+
+// Evaluates a primary factor (number+unit, `(...)`, or `calc`/`min`/`max`/`clamp`).
+recursive fn eval_math_factor(s: const u8[:], pos: i64&, base_em: f32, depth: i32, ok: bool&) -> f32 {
+    guard depth < 16 && ok else { ok = false; return 0.0; }
+    while pos < s.len && is_space(s[pos]) { pos += 1; }
+    if pos >= s.len { ok = false; return 0.0; }
+    if s[pos] == 40 { // '('
+        pos += 1;
+        let v = eval_math_expr(s, pos, base_em, depth + 1, ok);
+        while pos < s.len && is_space(s[pos]) { pos += 1; }
+        if pos < s.len && s[pos] == 41 { pos += 1; }
+        return v;
+    }
+    // Check nested calc/min/max/clamp
+    var fn_kind: u8 = 0; // 1=calc, 2=min, 3=max, 4=clamp
+    if pos + 5 <= s.len && ascii_ieq(s[pos..(pos + 5)], "calc(") { fn_kind = 1; pos += 5; }
+    else if pos + 4 <= s.len && ascii_ieq(s[pos..(pos + 4)], "min(") { fn_kind = 2; pos += 4; }
+    else if pos + 4 <= s.len && ascii_ieq(s[pos..(pos + 4)], "max(") { fn_kind = 3; pos += 4; }
+    else if pos + 6 <= s.len && ascii_ieq(s[pos..(pos + 6)], "clamp(") { fn_kind = 4; pos += 6; }
+    if fn_kind != 0 {
+        var res = eval_math_expr(s, pos, base_em, depth + 1, ok);
+        var arg_idx: i32 = 1;
+        while pos < s.len && ok {
+            while pos < s.len && is_space(s[pos]) { pos += 1; }
+            if pos < s.len && s[pos] == 44 { // ','
+                pos += 1;
+                let nxt = eval_math_expr(s, pos, base_em, depth + 1, ok);
+                if fn_kind == 2 && nxt < res { res = nxt; }
+                else if fn_kind == 3 && nxt > res { res = nxt; }
+                else if fn_kind == 4 {
+                    if arg_idx == 1 && nxt > res { res = nxt; } // max(min_v, val)
+                    else if arg_idx == 2 && nxt < res { res = nxt; } // min(..., max_v)
+                }
+                arg_idx += 1;
+            } else {
+                break;
+            }
+        }
+        while pos < s.len && is_space(s[pos]) { pos += 1; }
+        if pos < s.len && s[pos] == 41 { pos += 1; }
+        return res;
+    }
+    let rest = s[pos..s.len];
+    let nend = css_number_end(rest);
+    if nend <= 0 { ok = false; return 0.0; }
+    let num = parse_f32_prefix(rest[0..nend]);
+    pos += nend;
+    let us = pos;
+    while pos < s.len && ((s[pos] >= 97 && s[pos] <= 122) || (s[pos] >= 65 && s[pos] <= 90) || s[pos] == 37) {
+        pos += 1;
+    }
+    let unit = s[us..pos];
+    if unit.len == 0 { return num; }
+    let px = unit_to_px(num, unit, base_em);
+    if px < -500000000.0 { ok = false; return 0.0; }
+    px
+}
+
+// Parses a CSS length or math expression into pixels (CSS Values §5, §10).
 fn parse_length_px(s: const u8[:], base_em: f32) -> f32 {
     let t = trim_ws(s);
+    if (t.len >= 5 && ascii_ieq(t[0..5], "calc(")) ||
+       (t.len >= 4 && (ascii_ieq(t[0..4], "min(") || ascii_ieq(t[0..4], "max("))) ||
+       (t.len >= 6 && ascii_ieq(t[0..6], "clamp(")) {
+        var pos: i64 = 0;
+        var ok = true;
+        let v = eval_math_expr(t, pos, base_em, 0, ok);
+        return if ok { v } else { 0.0 };
+    }
     if !starts_numeric(t) { return 0.0; }
-    let num = parse_f32_prefix(t);
-    if t.len >= 1 && t[t.len - 1] == 37 { // '%'
-        return (num / 100.0) * base_em;
-    }
-    if t.len >= 3 {
-        let tail3 = t[(t.len - 3)..t.len];
-        if ascii_ieq(tail3, "rem") { return num * eng.root_font_size; }
-    }
-    if t.len >= 2 {
-        let tail2 = t[(t.len - 2)..t.len];
-        if ascii_ieq(tail2, "em") { return num * base_em; }
-        if ascii_ieq(tail2, "vw") { return (num / 100.0) * eng.viewport_w; }
-        if ascii_ieq(tail2, "vh") { return (num / 100.0) * eng.viewport_h; }
-    }
-    num
+    let i = css_number_end(t);
+    if i <= 0 { return 0.0; }
+    let num = parse_f32_prefix(t[0..i]);
+    let unit = t[i..t.len];
+    if unit.len == 0 { return num; }
+    let px = unit_to_px(num, unit, base_em);
+    if px < -500000000.0 { num } else { px }
 }
 
 struct BoxLength {
@@ -113,6 +236,17 @@ struct BoxLength {
 
 // Parses a box length, retaining percentages for layout and rejecting unknown units.
 fn parse_box_length(t: const u8[:], base_em: f32, allow_negative: bool) -> BoxLength {
+    if (t.len >= 5 && ascii_ieq(t[0..5], "calc(")) ||
+       (t.len >= 4 && (ascii_ieq(t[0..4], "min(") || ascii_ieq(t[0..4], "max("))) ||
+       (t.len >= 6 && ascii_ieq(t[0..6], "clamp(")) {
+        var pos: i64 = 0;
+        var ok = true;
+        let v = eval_math_expr(t, pos, base_em, 0, ok);
+        guard ok && v >= -10000000.0 && v <= 10000000.0 && (allow_negative || v >= 0.0) else {
+            return BoxLength { .. };
+        }
+        return BoxLength { value: v, kind: 1 };
+    }
     guard starts_numeric(t) else { return BoxLength { .. }; }
     let i = css_number_end(t);
     guard i > 0 else { return BoxLength { .. }; }
@@ -120,9 +254,9 @@ fn parse_box_length(t: const u8[:], base_em: f32, allow_negative: bool) -> BoxLe
     guard n >= -10000000.0 && n <= 10000000.0 && (allow_negative || n >= 0.0) else { return BoxLength { .. }; }
     let unit = t[i..t.len];
     if ascii_ieq(unit, "%") { return BoxLength { value: n, kind: 2 }; }
-    if ascii_ieq(unit, "px") || (unit.len == 0 && n == 0.0) { return BoxLength { value: n, kind: 1 }; }
-    if ascii_ieq(unit, "em") || ascii_ieq(unit, "rem") || ascii_ieq(unit, "vw") || ascii_ieq(unit, "vh") {
-        return BoxLength { value: parse_length_px(t, base_em), kind: 1 };
+    let px = unit_to_px(n, unit, base_em);
+    if px >= -500000000.0 {
+        return BoxLength { value: px, kind: 1 };
     }
     BoxLength { .. }
 }
