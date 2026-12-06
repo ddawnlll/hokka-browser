@@ -644,7 +644,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     BOOL runJS = self.jsEnabled && !(tab && tab.jsDisabled);
     if (runJS && hokka_script_count() > 0) {
         hokka_v8_set_fetch_callback(macos_v8_fetch, macos_v8_fetch_free);
-        const char *u8 = [finalStr UTF8String];
+        const char *u8 = [finalURL UTF8String];
         if (u8) hokka_v8_set_document_url(u8, strlen(u8));
         char jsErr[256] = {0};
         (void)hokka_v8_run_document_scripts(vw, 500, jsErr, sizeof(jsErr));
