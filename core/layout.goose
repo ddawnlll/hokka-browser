@@ -298,8 +298,10 @@ fn resolve_bg_pos(marker: f32, box: f32, img: f32) -> f32 {
 
 // Emits background-image SCENE_IMAGE items for a laid-out box.
 // The box is the border box (x,y,w,h). Sprite semantics (CSS Backgrounds §3):
-//   - no-repeat: image tile placed at bg_pos, clipped to the box via clip.
-//   - repeat: tiled across the box (sampling is periodic in the renderer).
+//   - no-repeat on an axis: one tile at bg_pos on that axis; tile geometry
+//     beyond the box is clipped to the box via clip.
+//   - repeat on an axis: the tile repeats to cover the box on that axis;
+//     tiles partially outside are clipped, edge tiles may be partial.
 // The source rect for no-repeat is the tile itself; for repeat the whole
 // image is the tile. Background colors are already painted as a rect.
 fn emit_background(box_x: f32, box_y: f32, box_w: f32, box_h: f32,
@@ -362,13 +364,26 @@ fn emit_background(box_x: f32, box_y: f32, box_w: f32, box_h: f32,
     let px = resolve_bg_pos(st.bg_pos_x, box_w, iw);
     let py = resolve_bg_pos(st.bg_pos_y, box_h, ih);
     let bg_clip = intersect_clip(clip, ClipRect { x: box_x, y: box_y, w: box_w, h: box_h });
-    if st.bg_repeat == 0 {
-        // One tile at (px, py); the clip restricts it to the box.
-        emit_image_src(box_x + px, box_y + py, iw, ih, img_id, 0.0, 0.0, -1.0, -1.0, dense, bg_clip);
-    } else {
-        // Tiled cover: one item spanning the box, periodic sampling.
-        // src_x/src_y carry the tile phase in dest px (see emit_image_src).
-        emit_image_src(box_x, box_y, box_w, box_h, img_id, px, py, iw, ih, dense, bg_clip);
+    // Tile origins on repeating axes start from the phase tile covering 0
+    // (tiles at bg_pos + k*tile); no-repeat axes use a single tile at bg_pos.
+    var first_x: f32 = px;
+    if st.bg_repeat != 0 {
+        first_x = px - ((px / iw) as i64) as f32 * iw;
+    }
+    var first_y: f32 = py;
+    if st.bg_repeat_y != 0 {
+        first_y = py - ((py / ih) as i64) as f32 * ih;
+    }
+    var tx: f32 = first_x;
+    while tx < box_w + 0.001 {
+        var ty: f32 = first_y;
+        while ty < box_h + 0.001 {
+            emit_image_src(box_x + tx, box_y + ty, iw, ih, img_id, 0.0, 0.0, -1.0, -1.0, dense, bg_clip);
+            if st.bg_repeat_y == 0 { break; }
+            ty += ih;
+        }
+        if st.bg_repeat == 0 { break; }
+        tx += iw;
     }
 }
 

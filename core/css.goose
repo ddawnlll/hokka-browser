@@ -626,9 +626,23 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
     } else if ascii_ieq(prop, "background-size") {
         apply_bg_size(st, val);
     } else if ascii_ieq(prop, "background-repeat") {
-        st.bg_repeat = if find_ci(val, "no-repeat") >= 0 || find_ci(val, "repeat-x") >= 0 && find_ci(val, "no-repeat") >= 0 { 0 } else { 1 };
-        if ascii_ieq(val, "repeat") { st.bg_repeat = 1; }
-        else if ascii_ieq(val, "no-repeat") { st.bg_repeat = 0; }
+        // CSS Backgrounds §3.5: repeat on both axes, no-repeat on neither,
+        // repeat-x = repeat/repeat-x only, repeat-y = only y.
+        let has_x = find_ci(val, "repeat-x") >= 0;
+        let has_y = find_ci(val, "repeat-y") >= 0;
+        if find_ci(val, "no-repeat") >= 0 {
+            st.bg_repeat = 0;
+            st.bg_repeat_y = 0;
+        } else if has_x {
+            st.bg_repeat = 1;
+            st.bg_repeat_y = 0;
+        } else if has_y {
+            st.bg_repeat = 0;
+            st.bg_repeat_y = 1;
+        } else if ascii_ieq(val, "repeat") {
+            st.bg_repeat = 1;
+            st.bg_repeat_y = 1;
+        }
     } else if ascii_ieq(prop, "background") {
         // Shorthand: extract color and url() when present; ignore gradients.
         let c = parse_color(val);
@@ -1588,7 +1602,7 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.box_units == b.box_units &&
     a.bg_img_len == b.bg_img_len && a.bg_pos_x == b.bg_pos_x && a.bg_pos_y == b.bg_pos_y &&
     a.bg_size_w == b.bg_size_w && a.bg_size_h == b.bg_size_h && a.bg_size_pct == b.bg_size_pct &&
-    a.bg_repeat == b.bg_repeat && a.vertical_align == b.vertical_align && a.opacity == b.opacity &&
+    a.bg_repeat == b.bg_repeat && a.bg_repeat_y == b.bg_repeat_y && a.vertical_align == b.vertical_align && a.opacity == b.opacity &&
     a.font_family_len == b.font_family_len &&
     (a.font_family_len == 0 || a.font_family_off == b.font_family_off ||
      bytes_eq(eng.text_buf[(a.font_family_off as i64)..((a.font_family_off + a.font_family_len) as i64)],

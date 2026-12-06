@@ -231,7 +231,8 @@ struct Style {
     bg_size_w:       f32 = -1.0, // < 0 means auto (natural size)
     bg_size_h:       f32 = -1.0,
     bg_size_pct:     u8  = 0,    // 1 when background-size used % (of element box)
-    bg_repeat:       u8  = 1,    // 0=no-repeat, 1=repeat (default)
+    bg_repeat:       u8  = 1,    // x-axis: 0=no-repeat, 1=repeat (CSS Backgrounds §3.5)
+    bg_repeat_y:     u8  = 1,    // y-axis repeat (repeat-x/repeat-y split it)
     vertical_align:  u8  = 0,    // 0=baseline, 1=middle, 2=top, 3=bottom
     opacity:         f32 = 1.0,  // CSS opacity (1 = fully opaque)
     // Custom properties (CSS Variables §2): --name / value slices in text_buf.
