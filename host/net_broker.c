@@ -171,7 +171,7 @@ HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
 
     MemSink sink = { NULL, 0, 0, 0 };
     curl_easy_setopt(curl, CURLOPT_URL, url);
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "Hokka/0.4.0 (Goose; +https://github.com/ddawnlll/hokka-browser)");
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "Hokka/0.5.0 (Goose; +https://github.com/ddawnlll/hokka-browser)");
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 10L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);

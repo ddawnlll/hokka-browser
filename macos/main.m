@@ -362,6 +362,15 @@ static const CGFloat  kSidebarInset     = 8.0;
     return rel;
 }
 
+// Security boundary (#19): remote http(s) pages may never fetch or navigate to file://.
+static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
+    if (!targetURL || targetURL.length == 0) return NO;
+    BOOL targetIsFile = [targetURL hasPrefix:@"file://"];
+    BOOL baseIsRemote = [baseURL hasPrefix:@"http://"] || [baseURL hasPrefix:@"https://"];
+    if (baseIsRemote && targetIsFile) return NO;
+    return [targetURL hasPrefix:@"http://"] || [targetURL hasPrefix:@"https://"] || targetIsFile;
+}
+
 // Fetches and registers any newly parsed @font-face declarations via net_broker + CoreText.
 - (BOOL)loadParsedFontFacesWithBase:(NSString *)baseURL {
     uint32_t fcount = hokka_font_face_count();
@@ -375,6 +384,7 @@ static const CGFloat  kSidebarInset     = 8.0;
         NSString *srcStr = [[NSString alloc] initWithBytes:src length:(NSUInteger)slen encoding:NSUTF8StringEncoding];
         if (famStr.length == 0 || srcStr.length == 0) continue;
         NSString *resolved = [self resolveURL:srcStr againstBase:baseURL];
+        if (!HKSubresourceAllowed(baseURL, resolved)) continue;
         NSString *cacheKey = [NSString stringWithFormat:@"%@|%@", famStr.lowercaseString, resolved];
         if ([self.loadedFontURLs containsObject:cacheKey]) continue;
 
@@ -543,6 +553,7 @@ static const CGFloat  kSidebarInset     = 8.0;
         if (!href || hlen <= 0) continue;
         NSString *hrefStr = [[NSString alloc] initWithBytes:href length:(NSUInteger)hlen encoding:NSUTF8StringEncoding];
         NSString *cssURL = [self resolveURL:hrefStr againstBase:finalURL];
+        if (!HKSubresourceAllowed(finalURL, cssURL)) continue;
         HokkaFetchResult css = hokka_net_fetch(cssURL.UTF8String, HOKKA_NET_PUBLIC, NULL);
         if (css.ok && css.len > 0) {
             sl_u8 csl = { css.data, (int64_t)css.len };
@@ -572,6 +583,7 @@ static const CGFloat  kSidebarInset     = 8.0;
         if (!isrc || ilen <= 0) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
         NSString *srcStr = [[NSString alloc] initWithBytes:isrc length:(NSUInteger)ilen encoding:NSUTF8StringEncoding];
         NSString *imgURL = [self resolveURL:srcStr againstBase:finalURL];
+        if (!HKSubresourceAllowed(finalURL, imgURL)) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
         HokkaFetchResult im = hokka_net_fetch(imgURL.UTF8String, HOKKA_NET_PUBLIC, NULL);
         if (im.ok && im.len > 0) {
             uint32_t nw = 0, nh = 0;
@@ -1082,7 +1094,9 @@ static const CGFloat  kSidebarInset     = 8.0;
     self.canvasView.onLinkClick = ^(NSString *href, NSEventModifierFlags mods) {
         HokkaAppDelegate *s = weakSelf;
         if (!s) return;
-        NSString *resolved = [s resolveURL:href againstBase:[[s activeTab] currentURL]];
+        NSString *baseURL = [[s activeTab] currentURL];
+        NSString *resolved = [s resolveURL:href againstBase:baseURL];
+        if (!HKSubresourceAllowed(baseURL, resolved)) return;
         if ((mods & NSEventModifierFlagCommand) && (mods & NSEventModifierFlagOption)) {
             [s createTabWithURL:resolved asleep:YES];
             [s refreshChromeUI];
