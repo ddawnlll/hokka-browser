@@ -191,6 +191,8 @@ struct Style {
     gap:             f32 = 0.0,
     font_family_off: u32 = 0,
     font_family_len: u32 = 0,
+    list_none:       u8  = 0,    // 1=list-style:none (inherited)
+    vis_hidden:      u8  = 0,    // 1=visibility:hidden / clipped (forces display none)
 }
 
 // Parsed CSS selector + declaration range into eng.css_buf.

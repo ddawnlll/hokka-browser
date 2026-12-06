@@ -302,7 +302,7 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
     if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
     let kind = eng.nodes[dense].kind;
     let st = eng.styles[eng.nodes[dense].style_idx];
-    if kind == NODE_ELEMENT && st.display == DISPLAY_NONE { return; }
+    if kind == NODE_ELEMENT && (st.display == DISPLAY_NONE || st.vis_hidden != 0) { return; }
 
     if kind == NODE_TEXT {
         let norm = normalize_inline_text(eng.nodes[dense].text_off, eng.nodes[dense].text_len, in_pre);
@@ -342,7 +342,7 @@ recursive fn layout_block(dense: u32, x: f32, avail_w: f32, cur_y: f32&,
     if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
     let kind = eng.nodes[dense].kind;
     let st = eng.styles[eng.nodes[dense].style_idx];
-    if kind == NODE_ELEMENT && st.display == DISPLAY_NONE { return; }
+    if kind == NODE_ELEMENT && (st.display == DISPLAY_NONE || st.vis_hidden != 0) { return; }
 
     if kind == NODE_DOCUMENT {
         var ch = eng.nodes[dense].first_child;
@@ -395,7 +395,7 @@ recursive fn layout_block(dense: u32, x: f32, avail_w: f32, cur_y: f32&,
     };
 
     // Draw list marker for <li> elements.
-    if tag == TAG_LI {
+    if tag == TAG_LI && st.list_none == 0 {
         let marker_off = eng.text_buf.len as u32;
         if li_index > 0 { format(eng.text_buf, li_index, "."); }
         else { eng.text_buf.append("•"); }
@@ -406,20 +406,32 @@ recursive fn layout_block(dense: u32, x: f32, avail_w: f32, cur_y: f32&,
 
     let child_pre = in_pre || tag == TAG_PRE;
 
-    // CSS Flexbox row layout [M:M3]: count visible element children, then lay out side-by-side.
-    if st.display == DISPLAY_FLEX && st.flex_dir == 0 {
+    // CSS Flexbox / Grid row layout [M:M3] & HTML table rows (<tr>): lay out visible element children side-by-side.
+    if (st.display == DISPLAY_FLEX && st.flex_dir == 0) || tag == TAG_TR {
         var n_items: i64 = 0;
+        var n_auto: i64 = 0;
+        var fixed_w: f32 = 0.0;
         var fch = eng.nodes[dense].first_child;
         while fch != NONE_U32 {
             if eng.nodes[fch].kind == NODE_ELEMENT &&
-               eng.styles[eng.nodes[fch].style_idx].display != DISPLAY_NONE {
+               eng.styles[eng.nodes[fch].style_idx].display != DISPLAY_NONE &&
+               eng.styles[eng.nodes[fch].style_idx].vis_hidden == 0 {
+                let ist = eng.styles[eng.nodes[fch].style_idx];
                 n_items += 1;
+                if ist.width >= 0.0 {
+                    let iw = if ist.box_sizing == 1 { ist.width }
+                             else { ist.width + 2.0 * ist.border_width + ist.pad_left + ist.pad_right };
+                    fixed_w += iw;
+                } else {
+                    n_auto += 1;
+                }
             }
             fch = eng.nodes[fch].next_sibling;
         }
         if n_items > 0 {
             let total_gap = st.gap * (n_items - 1);
-            var col_w = (inner_w - total_gap) / n_items;
+            let rem_w = inner_w - fixed_w - total_gap;
+            var col_w = if n_auto > 0 && rem_w > 0.0 { rem_w / n_auto } else { (inner_w - total_gap) / n_items };
             if col_w < 24.0 { col_w = 24.0; }
             var fx = inner_x;
             let row_top = cur_y;
@@ -427,7 +439,8 @@ recursive fn layout_block(dense: u32, x: f32, avail_w: f32, cur_y: f32&,
             fch = eng.nodes[dense].first_child;
             while fch != NONE_U32 {
                 if eng.nodes[fch].kind == NODE_ELEMENT &&
-                   eng.styles[eng.nodes[fch].style_idx].display != DISPLAY_NONE {
+                   eng.styles[eng.nodes[fch].style_idx].display != DISPLAY_NONE &&
+                   eng.styles[eng.nodes[fch].style_idx].vis_hidden == 0 {
                     var item_y = row_top;
                     let item_st = eng.styles[eng.nodes[fch].style_idx];
                     let item_w = if item_st.width >= 0.0 {

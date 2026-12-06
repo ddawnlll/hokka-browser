@@ -308,6 +308,17 @@ fn bytes_eq(a: const u8[:], b: const u8[:]) -> bool {
     true
 }
 
+// Returns the index of the first case-insensitive occurrence of `needle` in `hay`, or -1.
+fn find_ci(hay: const u8[:], needle: const u8[:]) -> i64 {
+    if needle.len == 0 || hay.len < needle.len { return -1; }
+    var i: i64 = 0;
+    while i + needle.len <= hay.len {
+        if ascii_ieq(hay[i..(i + needle.len)], needle) { return i; }
+        i += 1;
+    }
+    -1
+}
+
 // Returns true if slice `a` equals ASCII literal `b` case-insensitively.
 fn ascii_ieq(a: const u8[:], b: const u8[:]) -> bool {
     if a.len != b.len { return false; }

@@ -53,6 +53,7 @@ export fn hokka_doc_reset() {
 // Parses HTML bytes, computes styles, and lays out the document for `viewport_w`.
 // Returns the number of Scene IR items emitted [M:M1c].
 export fn hokka_load_html(src: const u8[:], viewport_w: f32) -> u32 {
+    eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 }; // @media needs the width before styling
     let _ = html_parse(src);
     css_compute_styles();
     layout_document(viewport_w)
@@ -98,6 +99,7 @@ export fn hokka_ext_css_href(idx: u32) -> const u8[:] {
 
 // Appends fetched external CSS bytes, recomputes styles, and re-layouts for `viewport_w` [M:M2].
 export fn hokka_append_css(css: const u8[:], viewport_w: f32) -> u32 {
+    eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 };
     if css.len > 0 {
         eng.css_buf.append(css);
         eng.css_buf.push(10);
@@ -105,6 +107,15 @@ export fn hokka_append_css(css: const u8[:], viewport_w: f32) -> u32 {
         return layout_document(viewport_w);
     }
     eng.scene.len as u32
+}
+
+// Appends fetched external CSS bytes WITHOUT restyling; call hokka_recompute_and_layout once
+// after the last sheet so big sheets (e.g. Wikipedia) are cascaded one time, not per sheet [M:M2].
+export fn hokka_css_add(css: const u8[:]) {
+    if css.len > 0 {
+        eng.css_buf.append(css);
+        eng.css_buf.push(10);
+    }
 }
 
 // Returns the number of <script> entries captured during HTML parsing [M:M3].
@@ -455,6 +466,7 @@ export fn hokka_dom_data_op(op: u32, h: u64, data: const u8[:]) -> const u8[:] {
 
 // Recomputes CSS styles and re-runs layout for `viewport_w` after JS DOM mutations [M:M3].
 export fn hokka_recompute_and_layout(viewport_w: f32) -> u32 {
+    eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 };
     css_compute_styles();
     layout_document(viewport_w)
 }

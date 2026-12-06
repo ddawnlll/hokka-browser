@@ -81,6 +81,22 @@ fn is_void_tag(tag: u16) -> bool {
     tag == TAG_META || tag == TAG_LINK || tag == TAG_INPUT
 }
 
+// Returns true if `name` is an HTML void element that this parser has no TAG_* id for.
+fn is_void_name(name: const u8[:]) -> bool {
+    ascii_ieq(name, "wbr") || ascii_ieq(name, "source") || ascii_ieq(name, "track") ||
+    ascii_ieq(name, "area") || ascii_ieq(name, "base") || ascii_ieq(name, "col") ||
+    ascii_ieq(name, "embed") || ascii_ieq(name, "param")
+}
+
+// Returns true if open element `node` is the element an end tag `</name>` closes (unknown tags match by name).
+fn same_open_tag(node: u32, tag: u16, name: const u8[:]) -> bool {
+    if eng.nodes[node].tag != tag { return false; }
+    if tag != TAG_UNKNOWN { return true; }
+    let nd .= eng.nodes[node];
+    if nd.text_len == 0 { return false; }
+    ascii_ieq(eng.text_buf[(nd.text_off as i64)..((nd.text_off + nd.text_len) as i64)], name)
+}
+
 // Returns true if `tag` is a block-level element that implicitly closes an open <p>.
 fn closes_p_tag(tag: u16) -> bool {
     tag == TAG_P || tag == TAG_DIV || tag == TAG_H1 || tag == TAG_H2 ||
@@ -95,6 +111,55 @@ fn closes_p_tag(tag: u16) -> bool {
 fn is_name_char(c: u8) -> bool {
     (c >= 97 && c <= 122) || (c >= 65 && c <= 90) ||
     (c >= 48 && c <= 57) || c == 45 || c == 95 || c == 58
+}
+
+// Appends code point `cp` to eng.text_buf as UTF-8.
+fn push_utf8(cp: u32) {
+    if cp < 128 {
+        eng.text_buf.push(cp as u8);
+    } else if cp < 2048 {
+        eng.text_buf.push((192 | (cp >> 6)) as u8);
+        eng.text_buf.push((128 | (cp & 63)) as u8);
+    } else if cp < 65536 {
+        eng.text_buf.push((224 | (cp >> 12)) as u8);
+        eng.text_buf.push((128 | ((cp >> 6) & 63)) as u8);
+        eng.text_buf.push((128 | (cp & 63)) as u8);
+    } else {
+        eng.text_buf.push((240 | (cp >> 18)) as u8);
+        eng.text_buf.push((128 | ((cp >> 12) & 63)) as u8);
+        eng.text_buf.push((128 | ((cp >> 6) & 63)) as u8);
+        eng.text_buf.push((128 | (cp & 63)) as u8);
+    }
+}
+
+// Returns the UTF-8 text of a common named entity, or "" if unknown.
+fn named_entity(ent: const u8[:]) -> const u8[:] {
+    if ascii_ieq(ent, "middot") { return "·"; }
+    if ascii_ieq(ent, "copy") { return "©"; }
+    if ascii_ieq(ent, "reg") { return "®"; }
+    if ascii_ieq(ent, "trade") { return "™"; }
+    if ascii_ieq(ent, "laquo") { return "«"; }
+    if ascii_ieq(ent, "raquo") { return "»"; }
+    if ascii_ieq(ent, "bull") { return "•"; }
+    if ascii_ieq(ent, "rsquo") { return "’"; }
+    if ascii_ieq(ent, "lsquo") { return "‘"; }
+    if ascii_ieq(ent, "ldquo") { return "“"; }
+    if ascii_ieq(ent, "rdquo") { return "”"; }
+    if ascii_ieq(ent, "times") { return "×"; }
+    if ascii_ieq(ent, "divide") { return "÷"; }
+    if ascii_ieq(ent, "deg") { return "°"; }
+    if ascii_ieq(ent, "plusmn") { return "±"; }
+    if ascii_ieq(ent, "euro") { return "€"; }
+    if ascii_ieq(ent, "pound") { return "£"; }
+    if ascii_ieq(ent, "sect") { return "§"; }
+    if ascii_ieq(ent, "para") { return "¶"; }
+    if ascii_ieq(ent, "larr") { return "←"; }
+    if ascii_ieq(ent, "rarr") { return "→"; }
+    if ascii_ieq(ent, "uarr") { return "↑"; }
+    if ascii_ieq(ent, "darr") { return "↓"; }
+    if ascii_ieq(ent, "minus") { return "−"; }
+    if ascii_ieq(ent, "thinsp") || ascii_ieq(ent, "ensp") || ascii_ieq(ent, "emsp") { return " "; }
+    ""
 }
 
 // Decodes common HTML entities in `raw` and appends UTF-8 bytes into `eng.text_buf`.
@@ -119,6 +184,10 @@ fn decode_entities_to_text(raw: const u8[:]) -> u32 {
                 if ascii_ieq(ent, "mdash") { eng.text_buf.append("—"); i = semi + 1; continue; }
                 if ascii_ieq(ent, "ndash") { eng.text_buf.append("–"); i = semi + 1; continue; }
                 if ascii_ieq(ent, "hellip") { eng.text_buf.append("..."); i = semi + 1; continue; }
+                let named = named_entity(ent);
+                if named.len > 0 { eng.text_buf.append(named); i = semi + 1; continue; }
+                if ascii_ieq(ent, "shy") || ascii_ieq(ent, "zwnj") || ascii_ieq(ent, "zwj") ||
+                   ascii_ieq(ent, "lrm") || ascii_ieq(ent, "rlm") { i = semi + 1; continue; }
                 if ent.len > 1 && ent[0] == 35 { // numeric &#...;
                     var cp: u32 = 0;
                     var ok = true;
@@ -137,8 +206,9 @@ fn decode_entities_to_text(raw: const u8[:]) -> u32 {
                             else { ok = false; break; }
                         }
                     }
-                    if ok && cp >= 32 && cp < 127 {
-                        eng.text_buf.push(cp as u8);
+                    if ok && cp == 160 { eng.text_buf.push(32); i = semi + 1; continue; }
+                    if ok && cp >= 32 && cp != 127 && cp <= 1114111 && !(cp >= 55296 && cp <= 57343) {
+                        push_utf8(cp);
                         i = semi + 1;
                         continue;
                     }
@@ -181,6 +251,8 @@ fn record_element_meta(dense: u32, tag: u16) {
                 eng.doc_meta.canonical_off = h.val_off;
                 eng.doc_meta.canonical_len = h.val_len;
             } else if ascii_ieq(rval, "stylesheet") {
+                let m = find_attr(dense, "media");
+                if m.val_len > 0 && find_ci(eng.text_buf[(m.val_off as i64)..((m.val_off + m.val_len) as i64)], "print") >= 0 { return; }
                 eng.ext_css.push(Attr {
                     name_off: 0,
                     name_len: 0,
@@ -325,13 +397,14 @@ fn html_parse(src: const u8[:]) -> u32 {
             let ns = i;
             while i < src.len && is_name_char(src[i]) { i += 1; }
             let tag = lookup_tag(src[ns..i]);
+            let ename = src[ns..i];
             while i < src.len && src[i] != 62 { i += 1; }
             if i < src.len { i += 1; }
 
             // Pop matching open element if present on stack (never pop doc root).
             var k = stack.len - 1;
             while k > 0 {
-                if eng.nodes[stack[k]].tag == tag {
+                if same_open_tag(stack[k], tag, ename) {
                     stack.resize(k);
                     break;
                 }
@@ -512,7 +585,7 @@ fn html_parse(src: const u8[:]) -> u32 {
             continue;
         }
 
-        if !self_closing && !is_void_tag(tag) {
+        if !self_closing && !is_void_tag(tag) && !(tag == TAG_UNKNOWN && is_void_name(tag_slice)) {
             stack.push(elem);
         }
     }

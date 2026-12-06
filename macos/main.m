@@ -483,8 +483,10 @@ static const CGFloat  kSidebarInset     = 8.0;
     hokka_load_html(src, vw);
 
     // Fetch external <link rel="stylesheet"> resources via net_broker [M:M2].
+    // Batch all external sheets and recompute styles/layout once for speed on large sites.
     uint32_t cssCount = hokka_ext_css_count();
-    BOOL loadedNewFont = [self loadParsedFontFacesWithBase:finalURL];
+    BOOL addedExtCSS = NO;
+    NSMutableArray<NSString *> *cssBases = [NSMutableArray arrayWithObject:finalURL];
     for (uint32_t i = 0; i < cssCount; i++) {
         int64_t hlen = 0;
         const uint8_t *href = hokka_ext_css_href(i, &hlen);
@@ -494,13 +496,21 @@ static const CGFloat  kSidebarInset     = 8.0;
         HokkaFetchResult css = hokka_net_fetch(cssURL.UTF8String, HOKKA_NET_PUBLIC, NULL);
         if (css.ok && css.len > 0) {
             sl_u8 csl = { css.data, (int64_t)css.len };
-            hokka_append_css(csl, vw);
-            if ([self loadParsedFontFacesWithBase:cssURL]) loadedNewFont = YES;
+            hokka_css_add(csl);
+            [cssBases addObject:cssURL];
+            addedExtCSS = YES;
         }
         hokka_net_free(&css);
     }
+    if (addedExtCSS) {
+        hokka_recompute_and_layout(vw);
+    }
 
-    // Re-layout if any @font-face was newly registered so measurement matches drawing.
+    // Load any @font-face declarations parsed from inline or external CSS.
+    BOOL loadedNewFont = NO;
+    for (NSString *b in cssBases) {
+        if ([self loadParsedFontFacesWithBase:b]) loadedNewFont = YES;
+    }
     if (loadedNewFont) hokka_layout(vw);
 
     hokka_net_free(&doc);
@@ -1086,8 +1096,9 @@ static const CGFloat  kSidebarInset     = 8.0;
     NSString *startURL = self.initialURLArg.length > 0 ? self.initialURLArg : [self bundledWelcomeURL];
     [self navigateTo:startURL pushHistory:YES];
     [self.window makeFirstResponder:self.canvasView];
-    // Ensure initial WebGPU present happens after the window and CAMetalLayer are on screen.
-    dispatch_async(dispatch_get_main_queue(), ^{
+    // Ensure initial WebGPU present happens after the window and CAMetalLayer are attached on screen.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(150 * NSEC_PER_MSEC)),
+                   dispatch_get_main_queue(), ^{
         [weakSelf.canvasView renderNow];
     });
 }

@@ -433,6 +433,13 @@ int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale) {
 
     WGPUSurfaceTexture stex = WGPU_SURFACE_TEXTURE_INIT;
     wgpuSurfaceGetCurrentTexture(r->surface, &stex);
+    if (stex.status == WGPUSurfaceGetCurrentTextureStatus_Outdated ||
+        stex.status == WGPUSurfaceGetCurrentTextureStatus_Lost) {
+        if (stex.texture) wgpuTextureRelease(stex.texture);
+        rebuild_viewport_resources(r, r->width_px, r->height_px);
+        stex = (WGPUSurfaceTexture)WGPU_SURFACE_TEXTURE_INIT;
+        wgpuSurfaceGetCurrentTexture(r->surface, &stex);
+    }
     if (stex.status != WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal &&
         stex.status != WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal) {
         if (stex.texture) wgpuTextureRelease(stex.texture);
