@@ -204,6 +204,7 @@ struct AppState {
     bool js_enabled = false;
     bool closing = false;
     bool mouse_tracking = false;
+    LRESULT caption_pressed = HTNOWHERE;  // caption button under a pending left press
     bool was_over_seventy = false;
 
     uint64_t nav_epoch = 0;
@@ -1721,6 +1722,23 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+// Returns HTMINBUTTON / HTMAXBUTTON / HTCLOSE when screen point (sx, sy) lies on
+// the caption buttons DWM draws, else HTNOWHERE. Uses their drawn bounds, so it
+// holds when maximized too: there WM_NCCALCSIZE pins the client to the work
+// area and DwmDefWindowProc's own hit-test misses the buttons.
+static LRESULT caption_button_at(HWND hwnd, int sx, int sy) {
+    RECT wr = {}, cb = {};
+    if (!GetWindowRect(hwnd, &wr) ||
+        FAILED(DwmGetWindowAttribute(hwnd, DWMWA_CAPTION_BUTTON_BOUNDS, &cb, sizeof(cb))) ||
+        cb.right - cb.left < 3) {
+        return HTNOWHERE;
+    }
+    int x = sx - wr.left, y = sy - wr.top;   // bounds are window-relative
+    if (x < cb.left || x >= cb.right || y < cb.top || y >= cb.bottom) return HTNOWHERE;
+    int i = (x - cb.left) * 3 / (cb.right - cb.left);   // three equal-width buttons
+    return i == 0 ? HTMINBUTTON : (i == 1 ? HTMAXBUTTON : HTCLOSE);
+}
+
 // Main frameless window procedure: Mica chrome, hit-testing, input, and worker posts.
 static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     // The caption buttons are Windows' own, drawn by DWM on the extended frame;
@@ -1773,9 +1791,32 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             break;
         case WM_NCHITTEST: {
             if (!g_app.ui) break;
+            // HTMAXBUTTON here is also what makes Windows 11 offer Snap Layouts.
+            LRESULT btn = caption_button_at(hwnd, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+            if (btn != HTNOWHERE) return btn;
             POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
             ScreenToClient(hwnd, &pt);
             return hokka_win_ui_nchittest(g_app.ui, &g_app.ui_state, pt.x, pt.y);
+        }
+        // Caption buttons DwmDefWindowProc let through: act on release over the
+        // same button, like a real button. DefWindowProc is kept out because it
+        // would paint classic (pre-DWM) buttons over our client area.
+        case WM_NCLBUTTONDOWN:
+            if (wParam == HTMINBUTTON || wParam == HTMAXBUTTON || wParam == HTCLOSE) {
+                g_app.caption_pressed = static_cast<LRESULT>(wParam);
+                return 0;
+            }
+            g_app.caption_pressed = HTNOWHERE;
+            break;
+        case WM_NCLBUTTONUP: {
+            LRESULT pressed = g_app.caption_pressed;
+            g_app.caption_pressed = HTNOWHERE;
+            if (pressed == HTNOWHERE) break;
+            if (static_cast<LRESULT>(wParam) != pressed) return 0;   // dragged off: cancel
+            if (pressed == HTMINBUTTON)      ShowWindow(hwnd, SW_MINIMIZE);
+            else if (pressed == HTMAXBUTTON) ShowWindow(hwnd, IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
+            else                             PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            return 0;
         }
         case WM_GETMINMAXINFO: {
             auto *mmi = reinterpret_cast<MINMAXINFO *>(lParam);
