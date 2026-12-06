@@ -790,6 +790,21 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
         return;
     }
 
+    // Absolutely/fixed positioned boxes leave normal flow even inside inline
+    // content (CSS 2.1 §9.1): a js-enabled <select> is an in-flow replaced
+    // control only until an author positions it absolute, when it must take
+    // the out-of-flow path below, not the atomic inline-block path.
+    if is_out_of_flow(dense) {
+        var oof_m = MarginState { .. };
+        layout_block_ex(dense, ic.x, ic.max_x - ic.start_x, cur_y, oof_m, in_pre, 0, clip,
+                        -1.0, -1.0, if ic.cb_w >= 0.0 { ic.cb_x } else { 0.0 },
+                        if ic.cb_w >= 0.0 { ic.cb_y } else { 0.0 },
+                        if ic.cb_w >= 0.0 { ic.cb_w } else { eng.viewport_w },
+                        if ic.cb_w >= 0.0 { ic.cb_h } else { eng.viewport_h }, ic.containing_h);
+        if !ic.has_content { ic.line_start_idx = eng.scene.len; }
+        return;
+    }
+
     // Inline-block establishes an atomic inline-level BFC box.
     // HTML replaced controls (<select>) stay atomic even when an author
     // sets `display:inline` (CSS 2.1 replaced-element rule): their
