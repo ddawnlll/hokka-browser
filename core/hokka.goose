@@ -613,10 +613,12 @@ export fn hokka_dom_data_op(op: u32, h: u64, data: const u8[:]) -> const u8[:] {
 // Coalesces redundant calls when neither DOM/CSS styles nor viewport changed.
 export fn hokka_recompute_and_layout(viewport_w: f32) -> u32 {
     let vw = if viewport_w > 64.0 { viewport_w } else { 900.0 };
-    if eng.style_dirty || eng.styles.len == 0 {
+    let vp_changed = vw != eng.viewport_w;
+    eng.viewport_w = vw;
+    if eng.style_dirty || vp_changed || eng.styles.len == 0 {
         css_compute_styles();
     }
-    if eng.scene_dirty || vw != eng.viewport_w {
+    if eng.scene_dirty || vp_changed {
         return layout_document(viewport_w);
     }
     eng.scene.len as u32

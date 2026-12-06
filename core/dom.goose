@@ -438,6 +438,7 @@ fn set_attr(dense: u32, name: const u8[:], val: const u8[:]) -> bool {
         if bytes_eq(a_name, name) {
             eng.attrs[i].val_off = val_off;
             eng.attrs[i].val_len = val_len;
+            eng.style_dirty = true;
             eng.scene_dirty = true;
             eng.semantic_dirty = true;
             return true;
