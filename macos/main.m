@@ -246,7 +246,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 - (void)setFrameSize:(NSSize)newSize {
     [super setFrameSize:newSize];
     if (newSize.width > 64.0 && hokka_dom_node_count() > 0) {
-        hokka_layout((float)newSize.width);
+        hokka_recompute_and_layout((float)newSize.width);
         [self renderNow];
     }
 }
