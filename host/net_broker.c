@@ -138,14 +138,35 @@ static HokkaFetchResult fetch_local_file(const char *raw_path) {
     return r;
 }
 
-HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
-                                 const volatile int *cancel_flag) {
+static size_t header_cb(char *ptr, size_t size, size_t nmemb, void *userdata) {
+    size_t n = size * nmemb;
+    MemSink *s = (MemSink *)userdata;
+    // Cap captured response headers at 64 KiB [M:I3].
+    if (s->len + n > 65536u) return n;
+    if (s->len + n + 1 > s->cap) {
+        size_t ncap = s->cap ? s->cap * 2 : 1024;
+        while (ncap < s->len + n + 1) ncap *= 2;
+        uint8_t *nb = (uint8_t *)realloc(s->buf, ncap);
+        if (!nb) return n;
+        s->buf = nb;
+        s->cap = ncap;
+    }
+    memcpy(s->buf + s->len, ptr, n);
+    s->len += n;
+    s->buf[s->len] = 0;
+    return n;
+}
+
+HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
     HokkaFetchResult r;
     memset(&r, 0, sizeof(r));
-    if (!url || !url[0]) {
+    if (!req || !req->url || !req->url[0]) {
         snprintf(r.error, sizeof(r.error), "empty URL");
         return r;
     }
+
+    const char *url = req->url;
+    HokkaNetPolicy policy = req->policy;
 
     if (strncmp(url, "file://", 7) == 0) {
         return fetch_local_file(url + 7);
@@ -159,7 +180,7 @@ HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
     }
 
     if (policy == HOKKA_NET_LOCAL_ONLY && !is_localhost_url(url)) {
-        snprintf(r.error, sizeof(r.error), "blocked by LOCAL_ONLY security policy: %s", url);
+        snprintf(r.error, sizeof(r.error), "blocked by LOCAL_ONLY security policy: %.180s", url);
         return r;
     }
 
@@ -170,9 +191,12 @@ HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
     }
 
     MemSink sink = { NULL, 0, 0, 0 };
+    MemSink hdr_sink = { NULL, 0, 0, 0 };
+    struct curl_slist *hdr_list = NULL;
+
     curl_easy_setopt(curl, CURLOPT_URL, url);
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "Hokka/0.5.0 (Goose; +https://github.com/ddawnlll/hokka-browser)");
-    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "Hokka/0.6.0 (Goose; +https://github.com/ddawnlll/hokka-browser)");
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, req->redirect == HOKKA_REDIR_FOLLOW ? 1L : 0L);
     curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 10L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);
@@ -182,13 +206,45 @@ HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
     curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_cb);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &sink);
-    if (cancel_flag) {
+    curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, header_cb);
+    curl_easy_setopt(curl, CURLOPT_HEADERDATA, &hdr_sink);
+
+    if (req->method && req->method[0] && strcasecmp(req->method, "GET") != 0) {
+        if (strcasecmp(req->method, "HEAD") == 0) {
+            curl_easy_setopt(curl, CURLOPT_NOBODY, 1L);
+        } else {
+            curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, req->method);
+        }
+    }
+    if (req->body && req->body_len > 0) {
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, req->body);
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE, (curl_off_t)req->body_len);
+    }
+    if (req->req_headers && req->req_headers[0]) {
+        const char *p = req->req_headers;
+        while (*p) {
+            const char *nl = strpbrk(p, "\r\n");
+            size_t len = nl ? (size_t)(nl - p) : strlen(p);
+            if (len > 0 && len < 4096) {
+                char line[4096];
+                memcpy(line, p, len);
+                line[len] = 0;
+                hdr_list = curl_slist_append(hdr_list, line);
+            }
+            if (!nl) break;
+            p = nl;
+            while (*p == '\r' || *p == '\n') p++;
+        }
+        if (hdr_list) curl_easy_setopt(curl, CURLOPT_HTTPHEADER, hdr_list);
+    }
+    if (req->cancel_flag) {
         curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
         curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, progress_cb);
-        curl_easy_setopt(curl, CURLOPT_XFERINFODATA, (void *)cancel_flag);
+        curl_easy_setopt(curl, CURLOPT_XFERINFODATA, (void *)req->cancel_flag);
     }
 
     CURLcode code = curl_easy_perform(curl);
+    if (hdr_list) curl_slist_free_all(hdr_list);
     if (code != CURLE_OK) {
         if (sink.overflow) {
             snprintf(r.error, sizeof(r.error), "response exceeded 16 MiB limit");
@@ -196,6 +252,7 @@ HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
             snprintf(r.error, sizeof(r.error), "network error: %s", curl_easy_strerror(code));
         }
         free(sink.buf);
+        free(hdr_sink.buf);
         curl_easy_cleanup(curl);
         return r;
     }
@@ -207,10 +264,19 @@ HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
     char *ctype = NULL;
     curl_easy_getinfo(curl, CURLINFO_CONTENT_TYPE, &ctype);
 
+    if (req->redirect == HOKKA_REDIR_ERROR && status >= 300 && status < 400) {
+        snprintf(r.error, sizeof(r.error), "redirect disallowed by redirect=error policy");
+        free(sink.buf);
+        free(hdr_sink.buf);
+        curl_easy_cleanup(curl);
+        return r;
+    }
+
     // Enforce LOCAL_ONLY even after redirects so a localhost redirect cannot escape to public net.
     if (policy == HOKKA_NET_LOCAL_ONLY && eff_url && !is_localhost_url(eff_url)) {
-        snprintf(r.error, sizeof(r.error), "redirect escaped LOCAL_ONLY policy: %s", eff_url);
+        snprintf(r.error, sizeof(r.error), "redirect escaped LOCAL_ONLY policy: %.180s", eff_url);
         free(sink.buf);
+        free(hdr_sink.buf);
         curl_easy_cleanup(curl);
         return r;
     }
@@ -218,6 +284,7 @@ HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
     r.status_code = status;
     r.final_url = eff_url ? strdup(eff_url) : strdup(url);
     r.content_type = ctype ? strdup(ctype) : strdup("application/octet-stream");
+    r.resp_headers = hdr_sink.buf ? (char *)hdr_sink.buf : strdup("");
     r.data = sink.buf ? sink.buf : (uint8_t *)calloc(1, 1);
     r.len = sink.len;
     r.ok = (status >= 200 && status < 400);
@@ -228,10 +295,23 @@ HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
     return r;
 }
 
+HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
+                                 const volatile int *cancel_flag) {
+    HokkaFetchRequest req;
+    memset(&req, 0, sizeof(req));
+    req.url = url;
+    req.method = "GET";
+    req.policy = policy;
+    req.redirect = HOKKA_REDIR_FOLLOW;
+    req.cancel_flag = cancel_flag;
+    return hokka_net_fetch_ex(&req);
+}
+
 void hokka_net_free(HokkaFetchResult *res) {
     if (!res) return;
     free(res->data);
     free(res->final_url);
     free(res->content_type);
+    free(res->resp_headers);
     memset(res, 0, sizeof(*res));
 }

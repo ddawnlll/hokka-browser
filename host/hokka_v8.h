@@ -45,6 +45,28 @@ void hokka_v8_set_document_url(const char *url, size_t url_len);
 // Returns the current monotonic document navigation epoch.
 uint64_t hokka_v8_doc_epoch(void);
 
+// Host-provided network fetch response for ES modules and fetch() [M:M2] [M:M3].
+typedef struct {
+    int32_t  ok;
+    int32_t  status_code;
+    uint8_t *body;
+    size_t   body_len;
+    char    *final_url;
+    char    *content_type;
+    char    *resp_headers;
+    char     error[256];
+} HokkaV8FetchResp;
+
+typedef void (*HokkaV8FetchFn)(
+    const char *method, const char *url,
+    const char *req_headers, const uint8_t *body, size_t body_len,
+    int32_t redirect_mode, HokkaV8FetchResp *out_resp);
+
+typedef void (*HokkaV8FetchFreeFn)(HokkaV8FetchResp *resp);
+
+// Registers the central network broker callback used by V8 ES modules and fetch().
+void hokka_v8_set_fetch_callback(HokkaV8FetchFn fetch_fn, HokkaV8FetchFreeFn free_fn);
+
 // Executes all inline and fetched external <script> tags captured in the currently
 // loaded Goose document inside a fresh isolated V8 realm, drains microtasks and
 // timers, fires DOMContentLoaded/load, and recomputes styles + layout for `viewport_w`.

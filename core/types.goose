@@ -334,6 +334,7 @@ root struct Engine {
     font_faces:     Attr[>..]          = [],
     images:         ImageMeta[>..]     = [],
     scripts:        Attr[>..]          = [],
+    script_flags:   u8[>..]            = [],
     scene:          SceneItem[>..]     = [],
     semantic:       SemanticNode[>..]  = [],
     sem_text:       u8[>..]            = [],

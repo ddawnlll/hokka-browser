@@ -32,6 +32,23 @@ typedef enum {
     HOKKA_NET_PUBLIC     = 1  // Allows http(s):// to public hosts with TLS verification + file://
 } HokkaNetPolicy;
 
+typedef enum {
+    HOKKA_REDIR_FOLLOW = 0,
+    HOKKA_REDIR_MANUAL = 1,
+    HOKKA_REDIR_ERROR  = 2
+} HokkaRedirectPolicy;
+
+typedef struct {
+    const char         *url;
+    const char         *method;        // NULL or empty defaults to "GET"
+    const char         *req_headers;   // Optional "\r\n"-separated "Key: Value" lines
+    const uint8_t      *body;
+    size_t              body_len;
+    HokkaNetPolicy      policy;
+    HokkaRedirectPolicy redirect;
+    const volatile int *cancel_flag;
+} HokkaFetchRequest;
+
 typedef struct {
     int      ok;
     long     status_code;
@@ -39,6 +56,7 @@ typedef struct {
     size_t   len;
     char    *final_url;
     char    *content_type;
+    char    *resp_headers;   // Captured "\n"-separated "name: value" response headers
     char     error[256];
 } HokkaFetchResult;
 
@@ -46,6 +64,10 @@ typedef struct {
 // the transfer is aborted immediately. Always call hokka_net_free(&res).
 HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
                                  const volatile int *cancel_flag);
+
+// Extended HTTP/HTTPS/file fetch supporting methods, headers, request body,
+// redirect policy, and captured response headers [M:M2] [M:M3].
+HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req);
 
 // Releases all buffers owned by `res` and zeroes the struct.
 void hokka_net_free(HokkaFetchResult *res);

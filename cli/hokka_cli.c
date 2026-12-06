@@ -317,6 +317,46 @@ static void print_usage(void) {
         "  hokka --bench <file-or-url> [--width N]\n");
 }
 
+#ifdef HOKKA_WITH_V8
+static HokkaNetPolicy g_v8_net_policy = HOKKA_NET_LOCAL_ONLY;
+
+// Bridges V8 ES module / fetch() requests to the central libcurl net_broker [M:M2] [M:M3].
+static void cli_v8_fetch(const char *method, const char *url,
+                         const char *req_headers, const uint8_t *body, size_t body_len,
+                         int32_t redirect_mode, HokkaV8FetchResp *out) {
+    memset(out, 0, sizeof(*out));
+    HokkaFetchRequest req;
+    memset(&req, 0, sizeof(req));
+    req.url = url;
+    req.method = (method && method[0]) ? method : "GET";
+    req.req_headers = req_headers;
+    req.body = body;
+    req.body_len = body_len;
+    req.policy = g_v8_net_policy;
+    req.redirect = (redirect_mode == 1) ? HOKKA_REDIR_MANUAL
+                 : (redirect_mode == 2) ? HOKKA_REDIR_ERROR
+                 : HOKKA_REDIR_FOLLOW;
+    HokkaFetchResult r = hokka_net_fetch_ex(&req);
+    out->ok = r.ok ? 1 : 0;
+    out->status_code = (int32_t)r.status_code;
+    out->body = r.data;
+    out->body_len = r.len;
+    out->final_url = r.final_url;
+    out->content_type = r.content_type;
+    out->resp_headers = r.resp_headers;
+    memcpy(out->error, r.error, sizeof(out->error));
+}
+
+static void cli_v8_fetch_free(HokkaV8FetchResp *resp) {
+    if (!resp) return;
+    free(resp->body);
+    free(resp->final_url);
+    free(resp->content_type);
+    free(resp->resp_headers);
+    memset(resp, 0, sizeof(*resp));
+}
+#endif
+
 // Loads a local path or URL through the network broker, then fetches any
 // external <link rel="stylesheet"> and <script src> resources via hokka_url_resolve [M:M2].
 static int load_target_with_resources(const char *target, float width, HokkaNetPolicy policy,
@@ -538,6 +578,8 @@ int main(int argc, char **argv) {
 
     if (is_wpt) {
 #ifdef HOKKA_WITH_V8
+        g_v8_net_policy = policy;
+        hokka_v8_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
         hokka_v8_set_document_url(base_url, strlen(base_url));
         char js_err[1024] = {0};
         int jrc = hokka_v8_run_document_scripts((float)width, 8000, js_err, sizeof(js_err));
@@ -571,6 +613,8 @@ int main(int argc, char **argv) {
 
     if (enable_js) {
 #ifdef HOKKA_WITH_V8
+        g_v8_net_policy = policy;
+        hokka_v8_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
         hokka_v8_set_document_url(base_url, strlen(base_url));
         char js_err[256] = {0};
         int jrc = hokka_v8_run_document_scripts((float)width, 500, js_err, sizeof(js_err));

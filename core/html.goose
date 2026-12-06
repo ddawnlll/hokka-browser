@@ -651,12 +651,19 @@ fn html_parse(src: const u8[:]) -> u32 {
             }
             if sa.val_len > 0 || code_len > 0 {
                 // Attr.name_* stores external src URL; Attr.val_* stores inline script text [M:M3].
+                let ta = find_attr(elem, "type");
+                var sflag: u8 = 0;
+                if ta.val_len > 0 {
+                    let tslice = eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)];
+                    if ascii_ieq(tslice, "module") { sflag = 1; }
+                }
                 eng.scripts.push(Attr {
                     name_off: sa.val_off,
                     name_len: sa.val_len,
                     val_off: code_off,
                     val_len: code_len,
                 });
+                eng.script_flags.push(sflag);
             }
             i = end_pos;
             while i < src.len && src[i] != 62 { i += 1; }

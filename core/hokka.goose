@@ -133,6 +133,12 @@ export fn hokka_script_count() -> u32 {
     eng.scripts.len as u32
 }
 
+// Returns 1 if script `idx` was declared with `type="module"`, else 0 [M:M3].
+export fn hokka_script_is_module(idx: u32) -> u32 {
+    guard idx < eng.script_flags.len else { return 0; }
+    eng.script_flags[idx]
+}
+
 // Returns external src URL of script `idx` (empty for inline scripts).
 export fn hokka_script_src(idx: u32) -> const u8[:] {
     guard idx < eng.scripts.len else { return ""; }
@@ -482,12 +488,72 @@ export fn hokka_dom_attr_at(op: u32, h: u64, idx: u32) -> const u8[:] {
 }
 
 // Gets or sets raw node data slice (CharacterData, Comment, Text, Doctype, PI) (op: 0=get, 1=set).
+// Multiplexed node data & layout/style query (op: 0=get data, 1=set data,
+// 2=get Scene IR bounding rect "x,y,w,h", 3=get computed style summary) [M:M3].
 export fn hokka_dom_data_op(op: u32, h: u64, data: const u8[:]) -> const u8[:] {
     let d = resolve_handle(h);
     guard d != NONE_U32 else { return ""; }
     if op == 1 {
         let _ = set_node_data(d, data);
         return "";
+    }
+    if op == 2 {
+        // Recompute styles & layout if scene is empty, then find bounding box for `d`.
+        if eng.scene.len == 0 {
+            css_compute_styles();
+            let _ = layout_document(eng.viewport_w);
+        }
+        var found = false;
+        var min_x: f32 = 1e9;
+        var min_y: f32 = 1e9;
+        var max_x: f32 = -1e9;
+        var max_y: f32 = -1e9;
+        var i: u32 = 0;
+        while i < eng.scene.len {
+            let it .= eng.scene[i];
+            if it.dom_slot == d {
+                if !found || it.x < min_x { min_x = it.x; }
+                if !found || it.y < min_y { min_y = it.y; }
+                if !found || (it.x + it.w) > max_x { max_x = it.x + it.w; }
+                if !found || (it.y + it.h) > max_y { max_y = it.y + it.h; }
+                found = true;
+            }
+            i += 1;
+        }
+        eng.out_buf.clear();
+        if !found {
+            eng.out_buf.append("0,0,0,0");
+        } else {
+            format(eng.out_buf, min_x as i32, ",", min_y as i32, ",", (max_x - min_x) as i32, ",", (max_y - min_y) as i32);
+        }
+        return eng.out_buf[..];
+    }
+    if op == 3 {
+        let sid = eng.nodes[d].style_idx;
+        guard sid < eng.styles.len else { return ""; }
+        let st .= eng.styles[sid];
+        let disp = if st.display == DISPLAY_NONE { "none" }
+                   else if st.display == DISPLAY_INLINE { "inline" }
+                   else if st.display == DISPLAY_FLEX { "flex" }
+                   else if st.display == DISPLAY_INLINE_BLOCK { "inline-block" }
+                   else { "block" };
+        let cr = (st.color >> 16) & 255;
+        let cg = (st.color >> 8) & 255;
+        let cb = st.color & 255;
+        let ba = (st.bg_color >> 24) & 255;
+        let br = (st.bg_color >> 16) & 255;
+        let bg = (st.bg_color >> 8) & 255;
+        let bb = st.bg_color & 255;
+        eng.out_buf.clear();
+        format(eng.out_buf, "display:", disp, ";color:rgb(", cr, ", ", cg, ", ", cb, ");background-color:");
+        if ba == 0 {
+            eng.out_buf.append("rgba(0, 0, 0, 0)");
+        } else {
+            format(eng.out_buf, "rgb(", br, ", ", bg, ", ", bb, ")");
+        }
+        format(eng.out_buf, ";font-size:", st.font_size as i32, "px;font-weight:", st.font_weight,
+               ";overflow:", if st.overflow_hide != 0 { "hidden" } else { "visible" });
+        return eng.out_buf[..];
     }
     if eng.nodes[d].text_len == 0 { return ""; }
     let s = eng.nodes[d].text_off as i64;

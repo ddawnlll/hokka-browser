@@ -55,6 +55,42 @@ static const uint64_t kHokkaBudgetBytes = 1024ULL * 1024ULL * 1024ULL;
 static const CGFloat  kSidebarWidth     = 244.0;
 static const CGFloat  kSidebarInset     = 8.0;
 
+// Bridges V8 ES module / fetch() requests to the central net_broker in Hokka.app [M:M2] [M:M3].
+static void macos_v8_fetch(const char *method, const char *url,
+                           const char *req_headers, const uint8_t *body, size_t body_len,
+                           int32_t redirect_mode, HokkaV8FetchResp *out) {
+    memset(out, 0, sizeof(*out));
+    HokkaFetchRequest req;
+    memset(&req, 0, sizeof(req));
+    req.url = url;
+    req.method = (method && method[0]) ? method : "GET";
+    req.req_headers = req_headers;
+    req.body = body;
+    req.body_len = body_len;
+    req.policy = HOKKA_NET_PUBLIC;
+    req.redirect = (redirect_mode == 1) ? HOKKA_REDIR_MANUAL
+                 : (redirect_mode == 2) ? HOKKA_REDIR_ERROR
+                 : HOKKA_REDIR_FOLLOW;
+    HokkaFetchResult r = hokka_net_fetch_ex(&req);
+    out->ok = r.ok ? 1 : 0;
+    out->status_code = (int32_t)r.status_code;
+    out->body = r.data;
+    out->body_len = r.len;
+    out->final_url = r.final_url;
+    out->content_type = r.content_type;
+    out->resp_headers = r.resp_headers;
+    memcpy(out->error, r.error, sizeof(out->error));
+}
+
+static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
+    if (!resp) return;
+    free(resp->body);
+    free(resp->final_url);
+    free(resp->content_type);
+    free(resp->resp_headers);
+    memset(resp, 0, sizeof(*resp));
+}
+
 // ---- HokkaTab implementation (backed by core/lifecycle.goose) ----
 
 @implementation HokkaTab
@@ -605,6 +641,9 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 
     BOOL runJS = self.jsEnabled && !(tab && tab.jsDisabled);
     if (runJS && hokka_script_count() > 0) {
+        hokka_v8_set_fetch_callback(macos_v8_fetch, macos_v8_fetch_free);
+        const char *u8 = [finalStr UTF8String];
+        if (u8) hokka_v8_set_document_url(u8, strlen(u8));
         char jsErr[256] = {0};
         (void)hokka_v8_run_document_scripts(vw, 500, jsErr, sizeof(jsErr));
     }
