@@ -11,8 +11,9 @@
 //   - Leaf `extern fn hokka_measure_text_px` (HarfBuzz+FreeType / CoreText)
 //   - CSS content-box and border-box width calculations
 //   - True inline formatting context: mixed spans/strong/em/a/code flow on
-//     one horizontal line and wrap word-by-word at container bounds
-//   - Overflow clipping propagation into SceneItem clip_x/y/w/h
+//     one horizontal line, apply first-line text-indent, and wrap word-by-word
+//   - Overflow clipping propagation into SceneItem clip_x/y/w/h with empty-clip
+//     suppression [M:0.5.2§10b]
 //   - Scene IR -> DOM slot link hit-testing (hit_test_href)
 //
 // WHERE
@@ -90,6 +91,7 @@ struct InlineCursor {
     cb_w:           f32  = -1.0,       // < 0: use the viewport
     cb_h:           f32  = -1.0,
     pct_w:          f32  = -1.0,       // percentage widths resolve against owning block width (< 0: use line width)
+    pending_indent: f32  = 0.0,        // CSS Text §4.1 first-line text-indent waiting to be consumed
 }
 
 // Resolves a computed percentage at the point its axis and reference box are known.
@@ -102,7 +104,7 @@ fn resolve_box_length(units: u32, bit: u32, value: f32, basis: f32, indefinite: 
 // Converts a transient style copy to used geometry without touching the shared style table.
 fn resolve_box_style(st: Style&, w: f32, h: f32) {
     let u = st.box_units;
-    if (u & ((1 << 18) - 1)) == 0 { return; }
+    if (u & (((1 << 18) - 1) | LEN_TEXT_INDENT)) == 0 { return; }
     st.width = resolve_box_length(u, LEN_WIDTH, st.width, w, -1.0);
     st.height = resolve_box_length(u, LEN_HEIGHT, st.height, h, -1.0);
     st.min_width = resolve_box_length(u, LEN_MIN_WIDTH, st.min_width, w, 0.0);
@@ -121,6 +123,7 @@ fn resolve_box_style(st: Style&, w: f32, h: f32) {
     st.pad_right = resolve_box_length(u, LEN_PAD_R, st.pad_right, w, 0.0);
     st.pad_bottom = resolve_box_length(u, LEN_PAD_B, st.pad_bottom, w, 0.0);
     st.pad_left = resolve_box_length(u, LEN_PAD_L, st.pad_left, w, 0.0);
+    st.text_indent = resolve_box_length(u, LEN_TEXT_INDENT, st.text_indent, w, 0.0);
     st.box_units = u & (LEN_AUTO_L | LEN_AUTO_R);
 }
 
@@ -145,10 +148,24 @@ fn measure_text(s: const u8[:], st: Style) -> f32 {
                           st.is_italic, s[0], 0)
 }
 
+// True when a clip rectangle has a non-negative size <= 0 on either axis.
+fn clip_is_empty(c: ClipRect) -> bool {
+    (c.w >= 0.0 && c.w <= 0.0) || (c.h >= 0.0 && c.h <= 0.0)
+}
+
+// True when SceneItem `it` lies completely outside its non-empty clip rect [M:0.5.2§10b].
+fn item_outside_clip(it: SceneItem, c: ClipRect) -> bool {
+    if c.w < 0.0 || c.h < 0.0 { return false; }
+    if clip_is_empty(c) { return true; }
+    let margin_px = if it.kind == SCENE_RECT { it.border_width } else { 4.0 };
+    (it.x + it.w + margin_px) <= c.x || (it.x - margin_px) >= (c.x + c.w) ||
+    (it.y + it.h + margin_px) <= c.y || (it.y - margin_px) >= (c.y + c.h)
+}
+
 // Intersects two ClipRects; returns the tighter clip bounds.
 fn intersect_clip(a: ClipRect, b: ClipRect) -> ClipRect {
-    if a.w < 0.0 { return b; }
-    if b.w < 0.0 { return a; }
+    if a.w < 0.0 || a.h < 0.0 { return b; }
+    if b.w < 0.0 || b.h < 0.0 { return a; }
     let x0 = if a.x > b.x { a.x } else { b.x };
     let y0 = if a.y > b.y { a.y } else { b.y };
     let ax1 = a.x + a.w; let bx1 = b.x + b.w;
@@ -160,9 +177,33 @@ fn intersect_clip(a: ClipRect, b: ClipRect) -> ClipRect {
     ClipRect { x: x0, y: y0, w: w, h: h }
 }
 
-// Emits a SCENE_RECT record and returns its index in eng.scene.
+// Intersects descendant SceneItems in [start..eng.scene.len) with `final_clip`
+// (skipping position:fixed descendants) and drops empty/fully-clipped items [M:0.5.2§10b].
+fn apply_final_clip(start: i64, final_clip: ClipRect, stop_node: u32) {
+    let end = eng.scene.len;
+    if start >= end { return; }
+    var write_idx: i64 = start;
+    for k in start..end {
+        var it = eng.scene[k];
+        if !under_fixed(it.dom_slot, stop_node) {
+            let item_clip = ClipRect { x: it.clip_x, y: it.clip_y, w: it.clip_w, h: it.clip_h };
+            let merged = intersect_clip(item_clip, final_clip);
+            it.clip_x = merged.x;
+            it.clip_y = merged.y;
+            it.clip_w = merged.w;
+            it.clip_h = merged.h;
+            if item_outside_clip(it, merged) { continue; }
+        }
+        eng.scene[write_idx] = it;
+        write_idx += 1;
+    }
+    if write_idx < end { eng.scene.resize(write_idx); }
+}
+
+// Emits a SCENE_RECT record and returns its index in eng.scene, or -1 if clipped empty.
 fn emit_rect(x: f32, y: f32, w: f32, h: f32, bg: u32, bcol: u32, bw: f32, rad: f32,
              dense: u32, clip: ClipRect) -> i64 {
+    if clip_is_empty(clip) { return -1; }
     let idx = eng.scene.len;
     let sid = eng.nodes[dense].slot_id;
     let gen = if sid < eng.slots.len { eng.slots[sid].gen } else { 1 };
@@ -204,7 +245,7 @@ fn emit_rect(x: f32, y: f32, w: f32, h: f32, bg: u32, bcol: u32, bw: f32, rad: f
 // Emits a SCENE_TEXT record for text slice at (text_off, text_len) in eng.text_buf.
 fn emit_text(x: f32, y: f32, w: f32, h: f32, st: Style, text_off: u32, text_len: u32,
              dense: u32, clip: ClipRect) {
-    if text_len == 0 { return; }
+    if text_len == 0 || clip_is_empty(clip) { return; }
     let sid = eng.nodes[dense].slot_id;
     let gen = if sid < eng.slots.len { eng.slots[sid].gen } else { 1 };
     if st.display == DISPLAY_INLINE && st.bg_color != 0 {
@@ -253,6 +294,7 @@ fn emit_image(x: f32, y: f32, w: f32, h: f32, img_id: u32, dense: u32, clip: Cli
 // image scaled into (x,y,w,h). sw/sh <= 0 means the whole image.
 fn emit_image_src(x: f32, y: f32, w: f32, h: f32, img_id: u32,
                   sx: f32, sy: f32, sw: f32, sh: f32, dense: u32, clip: ClipRect) {
+    if clip_is_empty(clip) { return; }
     let sid = eng.nodes[dense].slot_id;
     let gen = if sid < eng.slots.len { eng.slots[sid].gen } else { 1 };
     eng.scene.push(SceneItem {
@@ -428,6 +470,14 @@ fn parse_html_dim_attr(dense: u32, attr_name: const u8[:]) -> f32 {
     if any { v } else { -1.0 }
 }
 
+// Applies CSS Text §4.1 text-indent once to the first formatted line of a block.
+fn apply_first_line_indent(ic: InlineCursor&) {
+    if !ic.has_content && ic.pending_indent != 0.0 {
+        ic.x += ic.pending_indent;
+        ic.pending_indent = 0.0;
+    }
+}
+
 // Resolves replaced-element <img> dimensions using CSS width/height, HTML attributes,
 // and intrinsic aspect ratio (CSS 2.1 §10.3.2 & §10.6.2).
 fn layout_img_inline(dense: u32, st: Style, ic: InlineCursor&, cur_y: f32&, clip: ClipRect) {
@@ -482,6 +532,7 @@ fn layout_img_inline(dense: u32, st: Style, ic: InlineCursor&, cur_y: f32&, clip
     if ic.has_content && (ic.x + total_w) > ic.max_x {
         flush_inline(ic, cur_y);
     }
+    apply_first_line_indent(ic);
     if !ic.has_content { ic.line_start_idx = eng.scene.len; }
     emit_image(ic.x + st.margin_left, ic.y + st.margin_top, w, h, img_id, dense, clip);
     let total_h = st.margin_top + h + st.margin_bottom;
@@ -523,7 +574,9 @@ fn flush_inline(ic: InlineCursor&, cur_y: f32&) {
             let dx = if ic.text_align == 1 { slack * 0.5 } else { slack };
             for k in ic.line_start_idx..end_idx {
                 eng.scene[k].x += dx;
-                if eng.scene[k].clip_w >= 0.0 { eng.scene[k].clip_x += dx; }
+                if eng.scene[k].clip_w >= 0.0 && inside_atomic(eng.scene[k].dom_slot, ic.owner) {
+                    eng.scene[k].clip_x += dx;
+                }
             }
         }
     }
@@ -545,6 +598,7 @@ fn flush_inline(ic: InlineCursor&, cur_y: f32&) {
     ic.line_start_idx = eng.scene.len;
     ic.has_content = false;
     ic.prev_was_space = true;
+    ic.pending_indent = 0.0;
 }
 
 // Normalizes raw text into eng.text_buf, collapsing whitespace runs to single spaces.
@@ -598,6 +652,7 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
             if p == end || eng.text_buf[p] == 10 {
                 let llen = (p - line_s) as u32;
                 if llen > 0 {
+                    apply_first_line_indent(ic);
                     let lw = measure_text(eng.text_buf[line_s..p], st);
                     emit_text(ic.x, ic.y, lw, line_h, st, line_s as u32, llen, dense, clip);
                     ic.x += lw;
@@ -624,6 +679,7 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
             while pos < end && eng.text_buf[pos] == 32 { pos += 1; }
             if pos >= end { break; }
         }
+        apply_first_line_indent(ic);
 
         // Accumulate as many words as fit on the current line.
         let run_start = pos;
@@ -829,6 +885,7 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
         if ic.has_content && (ic.x + total_w) > ic.max_x {
             flush_inline(ic, cur_y);
         }
+        apply_first_line_indent(ic);
         if !ic.has_content { ic.line_start_idx = eng.scene.len; }
         // Strut from the line owner: every line box has a zero-width strut
         // with the owner's font metrics (CSS 2.1 §9.4.2). This is what makes
@@ -852,56 +909,49 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
                         if ic.cb_w >= 0.0 { ic.cb_w } else { eng.viewport_w },
                         if ic.cb_w >= 0.0 { ic.cb_h } else { eng.viewport_h }, ic.containing_h);
         let ib_h = (ib_y + margin_resolve(ib_m)) - ic.y;
-        // Baseline of the inline-block (CSS 2.1 §10.8.1): last line box baseline.
+        // Baseline of the inline-block (CSS 2.1 §10.8.1): last line box baseline,
+        // or bottom margin edge when it has no in-flow line boxes or overflow != visible.
         var has_text = false;
         var last_base: f32 = 0.0;
-        for k in scene_before..eng.scene.len {
-            if eng.scene[k].kind == SCENE_TEXT {
-                has_text = true;
-                let fsz = eng.scene[k].font_size;
-                let lh = eng.scene[k].h;
-                last_base = eng.scene[k].y + fsz * 0.85 + (lh - fsz) * 0.5 - ic.y;
+        if st.overflow_hide == 0 {
+            for k in scene_before..eng.scene.len {
+                if eng.scene[k].kind == SCENE_TEXT {
+                    has_text = true;
+                    let fsz = eng.scene[k].font_size;
+                    let lh = eng.scene[k].h;
+                    last_base = eng.scene[k].y + fsz * 0.85 + (lh - fsz) * 0.5 - ic.y;
+                }
             }
         }
-        // Bottom margin edge (no in-flow line boxes) IS the baseline; strut descent
-        // extends below the box, strut ascent above it. This matches the spec and
-        // keeps twin empty boxes aligned instead of shifting only the first one
-        // by the current line's ascent, which is computed only after layout.
         let box_baseline = if has_text { last_base } else { ib_h };
-        // Grow the line ascent to contain this box before vertical alignment:
-        // the line box must include the box (CSS 2.1 §9.4.2), so alignment is
-        // against an ascent that already fits the box. Otherwise a tall box
-        // is pulled up to the small strut ascent and overlaps earlier lines
-        // (the portal's stacked sister list surfaced this).
-        if box_baseline > ic.line_ascent { ic.line_ascent = box_baseline; }
-        // The line box must also contain the box below its baseline
-        // (CSS 2.1 §9.4.2), so middle/bottom alignment below is computed
-        // against a line height that already fits the box. Otherwise
-        // vertical-align:bottom pulls a tall box up (wordmark surfaced this).
-        let box_below_pre = ib_h - box_baseline;
-        if ic.line_ascent + box_below_pre > ic.line_h { ic.line_h = ic.line_ascent + box_below_pre; }
-        if !has_text {
-            // Without text, bottom edge is the baseline. Ensure the line extends
-            // past the full box plus strut descent; do not shift the box.
-            let min_line_h = ib_h + strut_descent;
-            if min_line_h > ic.line_h { ic.line_h = min_line_h; }
-        } else if st.vertical_align == 1 {
+        if st.vertical_align == 1 {
             // middle: center of box on line center (x-height approx).
             let line_center = ic.line_ascent * 0.5;
-            let dy = line_center - ib_h * 0.5;
+            var dy = line_center - ib_h * 0.5;
+            if dy < 0.0 && ib_h > ic.line_h {
+                // Tall middle-aligned box expands the line without overlapping earlier lines.
+                dy = 0.0;
+                let center_delta = ib_h * 0.5 - line_center;
+                if center_delta > 0.0 { ic.line_ascent += center_delta; }
+            }
             if dy != 0.0 {
                 for k in scene_before..eng.scene.len {
                     eng.scene[k].y += dy;
                     if eng.scene[k].clip_h >= 0.0 { eng.scene[k].clip_y += dy; } // clip moves with the box
                 }
             }
+            if dy + ib_h > ic.line_h { ic.line_h = dy + ib_h; }
+            if ic.line_ascent + strut_descent > ic.line_h { ic.line_h = ic.line_ascent + strut_descent; }
         } else if st.vertical_align == 2 {
             // top: top of box at top of line.
-            // Top aligns to the strut top; items already at ic.y, no shift.
+            if ib_h > ic.line_h { ic.line_h = ib_h; }
         } else if st.vertical_align == 3 {
             // bottom: bottom of box at bottom of line (descent included).
-            let line_bottom = ic.line_ascent + (ic.line_h - ic.line_ascent);
-            let dy = line_bottom - ib_h;
+            if box_baseline > ic.line_ascent { ic.line_ascent = box_baseline; }
+            let box_below = ib_h - box_baseline;
+            if ic.line_ascent + box_below > ic.line_h { ic.line_h = ic.line_ascent + box_below; }
+            if ib_h > ic.line_h { ic.line_h = ib_h; }
+            let dy = ic.line_h - ib_h;
             if dy != 0.0 {
                 for k in scene_before..eng.scene.len {
                     eng.scene[k].y += dy;
@@ -909,7 +959,9 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
                 }
             }
         } else {
-            // baseline: box baseline on the line baseline.
+            // baseline: box baseline on the line baseline (CSS 2.1 §10.8.1).
+            // Grow line ascent first so tall boxes don't shift above ic.y.
+            if box_baseline > ic.line_ascent { ic.line_ascent = box_baseline; }
             let dy = ic.line_ascent - box_baseline;
             if dy != 0.0 {
                 for k in scene_before..eng.scene.len {
@@ -917,17 +969,11 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
                     if eng.scene[k].clip_h >= 0.0 { eng.scene[k].clip_y += dy; } // clip moves with the box
                 }
             }
+            let box_below = ib_h - box_baseline;
+            let need_below = if strut_descent > box_below { strut_descent } else { box_below };
+            if ic.line_ascent + need_below > ic.line_h { ic.line_h = ic.line_ascent + need_below; }
         }
         ic.x += total_w;
-        // Line box must contain the (possibly shifted) box plus the strut.
-        // Recompute extent above/below the baseline.
-        let extent_above = ic.line_ascent;
-        let extent_below = ic.line_h - ic.line_ascent;
-        let box_above = box_baseline;
-        let box_below = ib_h - box_baseline;
-        if box_above > extent_above { ic.line_ascent = box_above; }
-        if box_below > extent_below { ic.line_h = ic.line_ascent + box_below; }
-        if ib_h > ic.line_h && !has_text { ic.line_h = ib_h; }
         ic.has_content = true;
         ic.prev_was_space = false;
         return;
@@ -1402,11 +1448,21 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
                  else if bottom && fixed_h >= 0.0 { base_y + ref_h - st.pos_bottom - fixed_h - st.margin_bottom }
                  else { cur_y + st.margin_top };
         var dummy_m = MarginState { .. };
+        let self_clip = if st.position == POS_FIXED { ClipRect { .. } } else { clip };
         var bg_i: i64 = -1;
         if st.bg_color != 0 || st.border_width > 0.0 {
             bg_i = emit_rect(bx, by, bw, 0.0, st.bg_color, st.border_color,
-                             st.border_width, st.border_radius, dense, clip);
+                             st.border_width, st.border_radius, dense, self_clip);
         }
+        let children_scene_start = eng.scene.len;
+        let init_h = if fixed_h >= 0.0 { fixed_h }
+                     else if st.max_height >= 0.0 && st.min_height <= st.max_height { st.max_height }
+                     else { 1000000.0 };
+        let oof_clip = if st.overflow_hide != 0 {
+            intersect_clip(self_clip, ClipRect { x: bx, y: by, w: bw, h: init_h })
+        } else {
+            self_clip
+        };
         var dummy_y = by + st.border_width + st.pad_top;
         let ix = bx + st.border_width + st.pad_left;
         let iw = if bw > horiz_chrome { bw - horiz_chrome } else { 0.0 };
@@ -1417,35 +1473,45 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             cb_w: bw - 2.0 * st.border_width,
             cb_h: if abs_h >= 0.0 { abs_h + st.pad_top + st.pad_bottom } else { -1.0 },
             pct_w: iw,
+            clip_x: if st.overflow_hide != 0 { bx + st.border_width } else { ix },
+            clip_w: if st.overflow_hide != 0 { iw + st.pad_left + st.pad_right } else { -1.0 },
             x: ix, y: dummy_y, start_x: ix, max_x: ix + iw,
             containing_h: abs_h,
             line_h: 0.0, line_ascent: 0.0, line_start_idx: eng.scene.len,
             text_align: st.text_align, has_content: false, prev_was_space: true,
+            pending_indent: st.text_indent,
         };
         if replaced {
             st.margin_left = 0.0; st.margin_right = 0.0;
             st.margin_top = 0.0; st.margin_bottom = 0.0;
-            layout_img_inline(dense, st, ic, dummy_y, clip);
+            layout_img_inline(dense, st, ic, dummy_y, oof_clip);
         }
         var ch = eng.nodes[dense].first_child;
         while ch != NONE_U32 {
             if is_block_elem(ch) {
                 flush_inline(ic, dummy_y);
-                layout_block_ex(ch, ix, iw, dummy_y, dummy_m, in_pre, 0, clip,
+                ic.pending_indent = 0.0;
+                layout_block_ex(ch, ix, iw, dummy_y, dummy_m, in_pre, 0, oof_clip,
                                 -1.0, -1.0, bx + st.border_width, by + st.border_width,
                                 bw - 2.0 * st.border_width,
                                 if abs_h >= 0.0 { abs_h + st.pad_top + st.pad_bottom } else { -1.0 }, abs_h);
                 ic.y = dummy_y; ic.x = ix; ic.line_start_idx = eng.scene.len;
             } else {
                 ic.y = dummy_y;
-                layout_inline_subtree(ch, ic, dummy_y, in_pre, clip);
+                layout_inline_subtree(ch, ic, dummy_y, in_pre, oof_clip);
             }
             ch = eng.nodes[ch].next_sibling;
         }
         flush_inline(ic, dummy_y);
         dummy_y += margin_resolve(dummy_m) + st.pad_bottom + st.border_width;
-        let bh = if fixed_h >= 0.0 { fixed_h } else { dummy_y - by };
+        var bh = if fixed_h >= 0.0 { fixed_h } else { dummy_y - by };
+        if st.min_height > 0.0 && bh < st.min_height { bh = st.min_height; }
+        if st.max_height >= 0.0 && bh > st.max_height { bh = st.max_height; }
         if bg_i >= 0 { eng.scene[bg_i].h = bh; }
+        if st.overflow_hide != 0 {
+            let final_clip = intersect_clip(self_clip, ClipRect { x: bx, y: by, w: bw, h: bh });
+            apply_final_clip(children_scene_start, final_clip, dense);
+        }
         return;
     }
 
@@ -1531,10 +1597,12 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
     var inner_w = box_w - horiz_chrome;
     if inner_w < 0.0 { inner_w = 0.0; }
     let inner_h = definite_box_height(st, forced_h);
+    let children_scene_start = eng.scene.len;
 
-    // Clip children if overflow: hidden is set on this block.
+    // Clip children if overflow: hidden is set on this block (bound height early when max-height is definite).
+    let init_clip_h = if st.max_height >= 0.0 && st.min_height <= st.max_height { st.max_height } else { 1000000.0 };
     let child_clip = if st.overflow_hide != 0 {
-        intersect_clip(clip, ClipRect { x: box_x, y: box_top, w: box_w, h: 1000000.0 })
+        intersect_clip(clip, ClipRect { x: box_x, y: box_top, w: box_w, h: init_clip_h })
     } else {
         clip
     };
@@ -1725,6 +1793,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             text_align: st.text_align,
             has_content: false,
             prev_was_space: true,
+            pending_indent: st.text_indent,
         };
 
         var child_li: u32 = 0;
@@ -1807,6 +1876,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
                 ic.line_start_idx = eng.scene.len;
             } else if is_block_elem(ch) {
                 flush_inline(ic, cur_y);
+                ic.pending_indent = 0.0;
                 var next_li: u32 = 0;
                 if tag == TAG_OL && eng.nodes[ch].tag == TAG_LI {
                     child_li += 1;
@@ -1901,6 +1971,13 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
     if bg_idx >= 0 {
         eng.scene[bg_idx].h = box_h;
     }
+    let final_clip = if st.overflow_hide != 0 {
+        let fc = intersect_clip(clip, ClipRect { x: box_x, y: box_top, w: box_w, h: box_h });
+        apply_final_clip(children_scene_start, fc, dense);
+        fc
+    } else {
+        clip
+    };
     // CSS UI §3: outline side strips were emitted with zero height (the box
     // height was not final at emit time); patch them now, and add the
     // bottom strip under the box.
@@ -1923,8 +2000,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
     // to just after the bg rect so later content paints over it.
     if st.bg_img_len > 0 {
         let before = eng.scene.len;
-        emit_background(box_x, box_top, box_w, box_h, st, dense,
-                        if st.overflow_hide != 0 { child_clip } else { clip });
+        emit_background(box_x, box_top, box_w, box_h, st, dense, final_clip);
         // Move freshly emitted bg items to just after the bg rect.
         if eng.scene.len > before {
             var insert_at: i64 = if bg_idx >= 0 { bg_idx + 1 } else { before };
@@ -1955,15 +2031,6 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
                 eng.scene[k].y += dy;
                 if eng.scene[k].clip_w >= 0.0 { eng.scene[k].clip_x += dx; }
                 if eng.scene[k].clip_h >= 0.0 { eng.scene[k].clip_y += dy; }
-            }
-        }
-    }
-    // Patch actual clip height on children emitted inside an overflow:hidden block.
-    if st.overflow_hide != 0 && bg_idx >= 0 {
-        let final_clip = intersect_clip(clip, ClipRect { x: box_x, y: box_top, w: box_w, h: box_h });
-        for k in (bg_idx + 1)..eng.scene.len {
-            if eng.scene[k].clip_w >= 0.0 && eng.scene[k].clip_h > box_h {
-                eng.scene[k].clip_h = final_clip.h;
             }
         }
     }
@@ -2003,8 +2070,9 @@ fn hit_test_href(x: f32, y: f32) -> const u8[:] {
     while i >= 0 {
         let it .= eng.scene[i];
         let in_clip = it.clip_w < 0.0 ||
-                      (x >= it.clip_x && x <= it.clip_x + it.clip_w &&
-                       y >= it.clip_y && y <= it.clip_y + it.clip_h);
+                      (it.clip_w > 0.0 && it.clip_h > 0.0 &&
+                       x >= it.clip_x && x < it.clip_x + it.clip_w &&
+                       y >= it.clip_y && y < it.clip_y + it.clip_h);
         if in_clip && x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h {
             if it.dom_slot < eng.slots.len && eng.slots[it.dom_slot].alive {
                 var cur = eng.slots[it.dom_slot].dense;

@@ -240,6 +240,7 @@ struct Style {
     float:           u8  = 0,    // 0=none, 1=left, 2=right (left-only layout)
     clear:           u8  = 0,    // 0=none, 1=left, 2=right, 3=both
     opacity:         f32 = 1.0,  // CSS opacity (1 = fully opaque)
+    text_indent:     f32 = 0.0,  // CSS Text §4.1 first-line indent (inherited)
     // Custom properties (CSS Variables §2): --name / value slices in text_buf.
     // Resolved from the :root/html rule at compute time; not inherited here.
     // Stored as parallel off/len pairs via css_vars (see Engine).
@@ -266,6 +267,7 @@ const LEN_PAD_B:      u32 = 1 << 16;
 const LEN_PAD_L:      u32 = 1 << 17;
 const LEN_AUTO_R:     u32 = 1 << 18;
 const LEN_AUTO_L:     u32 = 1 << 19;
+const LEN_TEXT_INDENT: u32 = 1 << 20;
 
 // Parsed CSS selector + declaration range into eng.css_buf.
 struct CssRule {

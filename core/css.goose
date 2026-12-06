@@ -11,10 +11,11 @@
 //   - CSS rule tokenizer (strips /* comments */, splits selector lists)
 //   - Selector matching: tag, .class, #id, tag.class, descendant combinator
 //   - Declaration parser: display, color, background(-color), font-size,
-//     font-weight, font-style, font-family, line-height, text-align, margin,
-//     padding, border, border-width, border-color, border-radius, width, max-width
+//     font-weight, font-style, font-family, line-height, text-align,
+//     text-indent, margin, padding, border, border-width, border-color,
+//     border-radius, width, max-width, overflow, max-height
 //   - Style inheritance (color, font-size, font-weight, font-style, monospace,
-//     line-height, text-align) and shared style table deduplication
+//     line-height, text-align, text-indent) and shared style table deduplication
 //
 // WHERE
 //   core/hokka.goose ──calls──▶ css_compute_styles() (this file)
@@ -531,11 +532,14 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
             let keep_ffo = st.font_family_off;
             let keep_ffl = st.font_family_len;
             let keep_cs = st.color_scheme;
+            let keep_ti = st.text_indent;
+            let keep_ti_pct = st.box_units & LEN_TEXT_INDENT;
             st = Style {
                 display: DISPLAY_INLINE,
                 color: keep_col, font_size: keep_fs, font_weight: keep_fw,
                 is_italic: keep_it, is_monospace: keep_mo, line_height: keep_lh, line_height_px: keep_lh_px,
-                font_family_off: keep_ffo, font_family_len: keep_ffl, color_scheme: keep_cs, ..
+                font_family_off: keep_ffo, font_family_len: keep_ffl, color_scheme: keep_cs,
+                text_indent: keep_ti, box_units: keep_ti_pct, ..
             };
         }
         return;
@@ -702,6 +706,14 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         if ascii_ieq(val, "center") { st.text_align = 1; }
         else if ascii_ieq(val, "right") { st.text_align = 2; }
         else { st.text_align = 0; }
+    } else if ascii_ieq(prop, "text-indent") {
+        // CSS Text §4.1: <length> | <percentage> | inherit (negative allowed).
+        if ascii_ieq(val, "inherit") {
+            st.text_indent = parent.text_indent;
+            st.box_units = (st.box_units & ~LEN_TEXT_INDENT) | (parent.box_units & LEN_TEXT_INDENT);
+        } else {
+            set_box_length(st.box_units, st.text_indent, LEN_TEXT_INDENT, val, st.font_size, true, "", 0.0, 0);
+        }
     } else if ascii_ieq(prop, "margin") {
         apply_box_shorthand(st, val, true);
     } else if ascii_ieq(prop, "margin-top") { set_box_length(st.box_units, st.margin_top, LEN_MARGIN_T, val, st.font_size, true, "auto", 0.0, 0); }
@@ -1432,6 +1444,8 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
         vis_hidden: 0,
         color_scheme: parent_st.color_scheme,
         text_deco: parent_st.text_deco,
+        text_indent: parent_st.text_indent,
+        box_units: parent_st.box_units & LEN_TEXT_INDENT,
     };
 
     if has_attr(dense, "hidden") {
@@ -1655,6 +1669,7 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.bg_img_len == b.bg_img_len && a.bg_pos_x == b.bg_pos_x && a.bg_pos_y == b.bg_pos_y &&
     a.bg_size_w == b.bg_size_w && a.bg_size_h == b.bg_size_h && a.bg_size_pct == b.bg_size_pct &&
     a.bg_repeat == b.bg_repeat && a.bg_repeat_y == b.bg_repeat_y && a.vertical_align == b.vertical_align && a.opacity == b.opacity &&
+    a.text_indent == b.text_indent &&
     a.font_family_len == b.font_family_len &&
     (a.font_family_len == 0 || a.font_family_off == b.font_family_off ||
      bytes_eq(eng.text_buf[(a.font_family_off as i64)..((a.font_family_off + a.font_family_len) as i64)],

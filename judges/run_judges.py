@@ -426,6 +426,57 @@ def test_security_boundaries_and_hostile_input():
         p.unlink(missing_ok=True)
 
 
+def test_text_indent_and_overflow_clip():
+    html = """<!doctype html><html><head><style>
+      body { margin: 0; }
+      .ti-px { width: 200px; text-indent: 24px; }
+      .ti-pct-wrap { width: 200px; text-indent: 10%; }
+      .ti-hide { display: inline-block; width: 32px; height: 20px; overflow: hidden; text-indent: -9999px; }
+      .ti-btn { display: inline-block; width: 32px; height: 20px; text-align: center; text-indent: -9999px; }
+      .collapsed { max-height: 0; overflow: hidden; }
+      .collapsed-box { height: 40px; background: #aa1122; }
+      .outer-clip { width: 100px; height: 50px; overflow: hidden; }
+      .inner-clip { margin-left: 60px; margin-top: 20px; width: 80px; height: 60px; overflow: hidden; }
+      .clipped-target { height: 20px; background: #11aa22; }
+    </style></head><body>
+      <p class="ti-px">FirstLineWord SecondLineShouldNotIndentIfWrappedLongEnoughForSure</p>
+      <div class="ti-pct-wrap"><p>InheritedPct</p></div>
+      <span class="ti-hide">HiddenByIndent</span>
+      <span class="ti-btn">OffscreenLabel</span>
+      <div class="collapsed"><div class="collapsed-box"></div><p>CollapsedText</p></div>
+      <div class="outer-clip"><div class="inner-clip"><div class="clipped-target">ClippedHello</div></div></div>
+    </body></html>"""
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
+        tf.write(html)
+        p = Path(tf.name)
+    try:
+        sc = json.loads(run(["--scene", str(p), "--width", "300"]).stdout)
+        texts = [it for it in sc["items"] if it["kind"] == "text"]
+        by_text = {it["text"].strip(): it for it in texts}
+        # Positive text-indent shifts only the first line; wrapped second line returns to x=0.
+        first_runs = [it for it in texts if "FirstLineWord" in it["text"]]
+        assert first_runs and first_runs[0]["x"] == 24, f"expected 24px first-line indent, got {first_runs}"
+        # Inherited 10% text-indent resolves against 200px containing block -> x=20.
+        assert by_text["InheritedPct"]["x"] == 20, f"expected 20px inherited % indent, got {by_text['InheritedPct']}"
+        # text-indent: -9999px inside overflow:hidden is completely outside clip and suppressed.
+        assert "HiddenByIndent" not in by_text, f"negative text-indent inside overflow:hidden should be suppressed: {by_text.get('HiddenByIndent')}"
+        # text-indent: -9999px with text-align:center stays far off-screen left (< 0).
+        assert by_text["OffscreenLabel"]["x"] + by_text["OffscreenLabel"]["w"] < 0, f"offscreen label not shifted left: {by_text['OffscreenLabel']}"
+        # max-height:0 + overflow:hidden suppresses all descendant rects and text.
+        rects = [it for it in sc["items"] if it["kind"] == "rect"]
+        assert not any(r["color"] == 0xFFAA1122 for r in rects), "collapsed max-height:0 container painted child rect"
+        assert "CollapsedText" not in by_text, "collapsed max-height:0 container painted child text"
+        # Nested overflow:hidden (100x50 at 0,0) and (80x60 at 60,y) intersects to x=60, w=40, h=30.
+        target_rects = [r for r in rects if r["color"] == 0xFF11AA22]
+        assert len(target_rects) == 1, f"expected 1 clipped target rect, got {target_rects}"
+        tr = target_rects[0]
+        assert tr["clip_x"] == 60 and tr["clip_w"] == 40 and tr["clip_h"] == 30, f"wrong nested clip: {tr}"
+        assert by_text["ClippedHello"]["clip_x"] == 60 and by_text["ClippedHello"]["clip_w"] == 40 and by_text["ClippedHello"]["clip_h"] == 30
+        print("[PASS] J14: Generic CSS text-indent and ancestor overflow:hidden clip propagation + empty-clip suppression")
+    finally:
+        p.unlink(missing_ok=True)
+
+
 def main() -> int:
     if not CLI.exists():
         print(f"error: {CLI} not found; run `make` first", file=sys.stderr)
@@ -443,6 +494,7 @@ def main() -> int:
     test_images_pipeline()
     test_tables_and_flexbox()
     test_security_boundaries_and_hostile_input()
+    test_text_indent_and_overflow_clip()
     print("ALL ENGINE JUDGES PASSED")
     return 0
 

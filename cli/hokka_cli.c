@@ -144,7 +144,7 @@ static void glyph_5x7(uint8_t ch, uint8_t rows[7]) {
     rows[2] = 0x0E; rows[3] = 0x0E; rows[4] = 0x0E;
 }
 
-// Blends an ARGB color onto an RGB pixel buffer at (x, y).
+// Blends an ARGB color onto an RGB pixel buffer at (x, y) within clip bounds.
 static void put_px(uint8_t *rgb, int W, int H, int x, int y, uint32_t argb) {
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     uint32_t a = (argb >> 24) & 0xFF;
@@ -160,6 +160,17 @@ static void put_px(uint8_t *rgb, int W, int H, int x, int y, uint32_t argb) {
         rgb[idx + 1] = (uint8_t)((g * a + rgb[idx + 1] * (255 - a)) / 255);
         rgb[idx + 2] = (uint8_t)((b * a + rgb[idx + 2] * (255 - a)) / 255);
     }
+}
+
+// Blends an ARGB color only when (x, y) falls inside the item's optional clip rectangle.
+static void put_px_clipped(uint8_t *rgb, int W, int H, int x, int y, uint32_t argb, const SceneItem_g *it) {
+    if (it->clip_w_g >= 0.0f && it->clip_h_g >= 0.0f) {
+        if ((float)x < it->clip_x_g || (float)x >= it->clip_x_g + it->clip_w_g ||
+            (float)y < it->clip_y_g || (float)y >= it->clip_y_g + it->clip_h_g) {
+            return;
+        }
+    }
+    put_px(rgb, W, H, x, y, argb);
 }
 
 // Renders current Goose Scene IR into a P6 PPM file using FreeType (when available) or 5x7 fallback.
@@ -190,13 +201,15 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
     uint32_t count = hokka_scene_count();
     for (uint32_t i = 0; i < count; i++) {
         SceneItem_g it = hokka_scene_item(i);
+        if ((it.clip_w_g >= 0.0f && it.clip_w_g <= 0.0f) ||
+            (it.clip_h_g >= 0.0f && it.clip_h_g <= 0.0f)) continue;
         if (it.kind_g == SCENE_RECT) {
             int x0 = (int)it.x_g, y0 = (int)it.y_g;
             int x1 = (int)(it.x_g + it.w_g), y1 = (int)(it.y_g + it.h_g);
             if (it.color_g != 0) {
                 for (int y = y0; y < y1; y++)
                     for (int x = x0; x < x1; x++)
-                        put_px(rgb, W, H, x, y, it.color_g);
+                        put_px_clipped(rgb, W, H, x, y, it.color_g, &it);
             }
             if (it.border_width_g > 0.0f && it.border_color_g != 0) {
                 int bw = (int)it.border_width_g;
@@ -204,7 +217,7 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
                 for (int y = y0; y < y1; y++) {
                     for (int x = x0; x < x1; x++) {
                         if (x < x0 + bw || x >= x1 - bw || y < y0 + bw || y >= y1 - bw) {
-                            put_px(rgb, W, H, x, y, it.border_color_g);
+                            put_px_clipped(rgb, W, H, x, y, it.border_color_g, &it);
                         }
                     }
                 }
@@ -239,8 +252,8 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
                                 uint8_t cov = g->bitmap.buffer[row * (unsigned int)g->bitmap.pitch + col];
                                 if (cov == 0) continue;
                                 uint32_t a = (cov * base_a) / 255u;
-                                put_px(rgb, W, H, pen_x + g->bitmap_left + (int)col,
-                                       base_y - g->bitmap_top + (int)row, (a << 24) | base_rgb);
+                                put_px_clipped(rgb, W, H, pen_x + g->bitmap_left + (int)col,
+                                       base_y - g->bitmap_top + (int)row, (a << 24) | base_rgb, &it);
                             }
                         }
                         pen_x += (int)(g->advance.x >> 6);
@@ -262,7 +275,7 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
                         if (rows[r] & (1u << (4 - c))) {
                             for (int sy = 0; sy < scale; sy++)
                                 for (int sx = 0; sx < scale; sx++)
-                                    put_px(rgb, W, H, cx + c * scale + sx, cy + r * scale + sy, it.color_g);
+                                    put_px_clipped(rgb, W, H, cx + c * scale + sx, cy + r * scale + sy, it.color_g, &it);
                         }
                     }
                 }
@@ -271,7 +284,7 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
             if (it.text_deco_g == 1 || it.text_deco_g == 2) {
                 int ly = (it.text_deco_g == 1) ? ((int)(it.y_g + it.font_size_g * 0.95f) + 1) : ((int)(it.y_g + it.font_size_g * 0.55f));
                 int x0 = (int)it.x_g, x1 = (int)(it.x_g + it.w_g);
-                for (int x = x0; x < x1; x++) put_px(rgb, W, H, x, ly, it.color_g);
+                for (int x = x0; x < x1; x++) put_px_clipped(rgb, W, H, x, ly, it.color_g, &it);
             }
         } else if (it.kind_g == SCENE_IMAGE && it.img_id_g > 0) {
             uint32_t iw = 0, ih = 0;
@@ -297,7 +310,7 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
                         if (sx >= (uint32_t)(sx0 + sw)) sx = (uint32_t)(sx0 + sw - 1);
                         const uint8_t *p = rgba + ((size_t)sy * iw + sx) * 4;
                         uint32_t argb = ((uint32_t)p[3] << 24) | ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
-                        put_px(rgb, W, H, dx0 + dx, dy0 + dy, argb);
+                        put_px_clipped(rgb, W, H, dx0 + dx, dy0 + dy, argb, &it);
                     }
                 }
             }
