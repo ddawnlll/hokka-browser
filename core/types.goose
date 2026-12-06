@@ -116,6 +116,9 @@ const ROLE_LISTITEM:   u8 = 6;
 const ROLE_BLOCKQUOTE: u8 = 7;
 const ROLE_CODE:       u8 = 8;
 const ROLE_BUTTON:     u8 = 9;
+const ROLE_IMAGE:      u8 = 10;
+const ROLE_INPUT:      u8 = 11;
+const ROLE_TABLE:      u8 = 12;
 
 // Semantic IR flag bits.
 const SEM_FLAG_FOCUSABLE: u8 = 1;
