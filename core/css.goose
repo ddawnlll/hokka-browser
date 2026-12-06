@@ -147,16 +147,22 @@ fn parse_color(raw: const u8[:]) -> u64 {
     if ascii_ieq(s, "transparent") { return (1 as u64 << 32); }
     if ascii_ieq(s, "white") { return (1 as u64 << 32) | (argb(255, 255, 255, 255) as u64); }
     if ascii_ieq(s, "black") { return (1 as u64 << 32) | (argb(255, 0, 0, 0) as u64); }
-    if ascii_ieq(s, "red") { return (1 as u64 << 32) | (argb(255, 220, 38, 38) as u64); }
-    if ascii_ieq(s, "green") { return (1 as u64 << 32) | (argb(255, 22, 163, 74) as u64); }
-    if ascii_ieq(s, "blue") { return (1 as u64 << 32) | (argb(255, 37, 99, 235) as u64); }
-    if ascii_ieq(s, "navy") { return (1 as u64 << 32) | (argb(255, 30, 58, 138) as u64); }
-    if ascii_ieq(s, "teal") { return (1 as u64 << 32) | (argb(255, 13, 148, 136) as u64); }
-    if ascii_ieq(s, "gray") || ascii_ieq(s, "grey") { return (1 as u64 << 32) | (argb(255, 107, 114, 128) as u64); }
-    if ascii_ieq(s, "silver") { return (1 as u64 << 32) | (argb(255, 203, 213, 225) as u64); }
-    if ascii_ieq(s, "orange") { return (1 as u64 << 32) | (argb(255, 234, 88, 12) as u64); }
-    if ascii_ieq(s, "purple") { return (1 as u64 << 32) | (argb(255, 126, 34, 206) as u64); }
-    if ascii_ieq(s, "indigo") { return (1 as u64 << 32) | (argb(255, 55, 48, 163) as u64); }
+    if ascii_ieq(s, "red") { return (1 as u64 << 32) | (argb(255, 255, 0, 0) as u64); }
+    if ascii_ieq(s, "green") { return (1 as u64 << 32) | (argb(255, 0, 128, 0) as u64); }
+    if ascii_ieq(s, "lime") { return (1 as u64 << 32) | (argb(255, 0, 255, 0) as u64); }
+    if ascii_ieq(s, "blue") { return (1 as u64 << 32) | (argb(255, 0, 0, 255) as u64); }
+    if ascii_ieq(s, "navy") { return (1 as u64 << 32) | (argb(255, 0, 0, 128) as u64); }
+    if ascii_ieq(s, "teal") { return (1 as u64 << 32) | (argb(255, 0, 128, 128) as u64); }
+    if ascii_ieq(s, "gray") || ascii_ieq(s, "grey") { return (1 as u64 << 32) | (argb(255, 128, 128, 128) as u64); }
+    if ascii_ieq(s, "silver") { return (1 as u64 << 32) | (argb(255, 192, 192, 192) as u64); }
+    if ascii_ieq(s, "orange") { return (1 as u64 << 32) | (argb(255, 255, 165, 0) as u64); }
+    if ascii_ieq(s, "yellow") { return (1 as u64 << 32) | (argb(255, 255, 255, 0) as u64); }
+    if ascii_ieq(s, "purple") { return (1 as u64 << 32) | (argb(255, 128, 0, 128) as u64); }
+    if ascii_ieq(s, "indigo") { return (1 as u64 << 32) | (argb(255, 75, 0, 130) as u64); }
+    if ascii_ieq(s, "maroon") { return (1 as u64 << 32) | (argb(255, 128, 0, 0) as u64); }
+    if ascii_ieq(s, "olive") { return (1 as u64 << 32) | (argb(255, 128, 128, 0) as u64); }
+    if ascii_ieq(s, "aqua") || ascii_ieq(s, "cyan") { return (1 as u64 << 32) | (argb(255, 0, 255, 255) as u64); }
+    if ascii_ieq(s, "fuchsia") || ascii_ieq(s, "magenta") { return (1 as u64 << 32) | (argb(255, 255, 0, 255) as u64); }
 
     // rgb(r, g, b)
     if s.len > 5 && (s[0] == 114 || s[0] == 82) && (s[1] == 103 || s[1] == 71) && (s[2] == 98 || s[2] == 66) {
@@ -266,6 +272,10 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
         }
     } else if ascii_ieq(prop, "list-style") || ascii_ieq(prop, "list-style-type") {
         st.list_none = if find_ci(val, "none") >= 0 { 1 } else { 0 };
+    } else if ascii_ieq(prop, "text-decoration") || ascii_ieq(prop, "text-decoration-line") {
+        if find_ci(val, "none") >= 0 { st.text_deco = 0; }
+        else if find_ci(val, "underline") >= 0 { st.text_deco = 1; }
+        else if find_ci(val, "line-through") >= 0 { st.text_deco = 2; }
     } else if ascii_ieq(prop, "color-scheme") {
         let has_dark = find_ci(val, "dark") >= 0;
         let has_light = find_ci(val, "light") >= 0;
@@ -787,6 +797,7 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
         list_none: parent_st.list_none,
         vis_hidden: 0,
         color_scheme: parent_st.color_scheme,
+        text_deco: parent_st.text_deco,
     };
 
     if has_attr(dense, "hidden") {
@@ -817,61 +828,85 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
                ascii_ieq(tn, "iframe") || ascii_ieq(tn, "option") || ascii_ieq(tn, "select") ||
                ascii_ieq(tn, "form") {
                 st.display = DISPLAY_NONE;
+            } else if ascii_ieq(tn, "address") {
+                st.is_italic = 1;
+            } else if ascii_ieq(tn, "figure") {
+                st.margin_top = st.font_size; st.margin_bottom = st.font_size;
+                st.margin_left = 40.0; st.margin_right = 40.0;
             } else if ascii_ieq(tn, "sup") || ascii_ieq(tn, "sub") || ascii_ieq(tn, "small") {
                 st.display = DISPLAY_INLINE;
-                st.font_size = parent_st.font_size * 0.80;
-            } else if ascii_ieq(tn, "label") || ascii_ieq(tn, "cite") || ascii_ieq(tn, "abbr") ||
+                st.font_size = parent_st.font_size * 0.83;
+            } else if ascii_ieq(tn, "u") || ascii_ieq(tn, "ins") {
+                st.display = DISPLAY_INLINE;
+                st.text_deco = 1;
+            } else if ascii_ieq(tn, "s") || ascii_ieq(tn, "del") {
+                st.display = DISPLAY_INLINE;
+                st.text_deco = 2;
+            } else if ascii_ieq(tn, "kbd") || ascii_ieq(tn, "samp") || ascii_ieq(tn, "tt") {
+                st.display = DISPLAY_INLINE;
+                st.is_monospace = 1;
+            } else if ascii_ieq(tn, "cite") || ascii_ieq(tn, "dfn") || ascii_ieq(tn, "var") {
+                st.display = DISPLAY_INLINE;
+                st.is_italic = 1;
+            } else if ascii_ieq(tn, "label") || ascii_ieq(tn, "abbr") ||
                       ascii_ieq(tn, "time") || ascii_ieq(tn, "bdi") || ascii_ieq(tn, "bdo") ||
-                      ascii_ieq(tn, "q") || ascii_ieq(tn, "dfn") || ascii_ieq(tn, "kbd") ||
-                      ascii_ieq(tn, "samp") || ascii_ieq(tn, "var") || ascii_ieq(tn, "mark") ||
-                      ascii_ieq(tn, "s") || ascii_ieq(tn, "u") || ascii_ieq(tn, "del") ||
-                      ascii_ieq(tn, "ins") || ascii_ieq(tn, "data") || ascii_ieq(tn, "wbr") {
+                      ascii_ieq(tn, "q") || ascii_ieq(tn, "mark") ||
+                      ascii_ieq(tn, "data") || ascii_ieq(tn, "wbr") {
                 st.display = DISPLAY_INLINE;
             }
         }
     } else if tag == TAG_BODY {
-        st.margin_top = 24.0; st.margin_right = 28.0;
-        st.margin_bottom = 32.0; st.margin_left = 28.0;
-        st.color = argb(255, 26, 26, 35);
+        // WHATWG HTML §15.3.2: body has 8px margin and transparent background.
+        st.margin_top = 8.0; st.margin_right = 8.0;
+        st.margin_bottom = 8.0; st.margin_left = 8.0;
     } else if tag == TAG_H1 {
-        st.font_size = 30.0; st.font_weight = 700; st.line_height = 1.25;
-        st.margin_top = 18.0; st.margin_bottom = 12.0;
+        st.font_size = parent_st.font_size * 2.0; st.font_weight = 700;
+        st.margin_top = st.font_size * 0.67; st.margin_bottom = st.font_size * 0.67;
     } else if tag == TAG_H2 {
-        st.font_size = 23.0; st.font_weight = 700; st.line_height = 1.3;
-        st.margin_top = 18.0; st.margin_bottom = 10.0;
+        st.font_size = parent_st.font_size * 1.5; st.font_weight = 700;
+        st.margin_top = st.font_size * 0.83; st.margin_bottom = st.font_size * 0.83;
     } else if tag == TAG_H3 {
-        st.font_size = 19.0; st.font_weight = 700; st.line_height = 1.35;
-        st.margin_top = 14.0; st.margin_bottom = 8.0;
-    } else if tag == TAG_H4 || tag == TAG_H5 || tag == TAG_H6 {
-        st.font_size = 16.0; st.font_weight = 700;
-        st.margin_top = 12.0; st.margin_bottom = 6.0;
+        st.font_size = parent_st.font_size * 1.17; st.font_weight = 700;
+        st.margin_top = st.font_size; st.margin_bottom = st.font_size;
+    } else if tag == TAG_H4 {
+        st.font_size = parent_st.font_size; st.font_weight = 700;
+        st.margin_top = st.font_size * 1.33; st.margin_bottom = st.font_size * 1.33;
+    } else if tag == TAG_H5 {
+        st.font_size = parent_st.font_size * 0.83; st.font_weight = 700;
+        st.margin_top = st.font_size * 1.67; st.margin_bottom = st.font_size * 1.67;
+    } else if tag == TAG_H6 {
+        st.font_size = parent_st.font_size * 0.67; st.font_weight = 700;
+        st.margin_top = st.font_size * 2.33; st.margin_bottom = st.font_size * 2.33;
     } else if tag == TAG_P {
-        st.margin_top = 8.0; st.margin_bottom = 12.0;
+        st.margin_top = st.font_size; st.margin_bottom = st.font_size;
     } else if tag == TAG_UL || tag == TAG_OL {
-        st.margin_top = 8.0; st.margin_bottom = 12.0; st.pad_left = 24.0;
+        st.margin_top = st.font_size; st.margin_bottom = st.font_size; st.pad_left = 40.0;
     } else if tag == TAG_LI {
-        st.margin_top = 4.0; st.margin_bottom = 4.0;
+        st.margin_top = 0.0; st.margin_bottom = 0.0;
+    } else if tag == TAG_DL {
+        st.margin_top = st.font_size; st.margin_bottom = st.font_size;
+    } else if tag == TAG_DT {
+        st.display = DISPLAY_BLOCK;
+    } else if tag == TAG_DD {
+        st.display = DISPLAY_BLOCK;
+        st.margin_left = 40.0;
     } else if tag == TAG_PRE {
-        st.is_monospace = 1; st.font_size = 14.0; st.line_height = 1.45;
-        st.bg_color = argb(255, 241, 243, 245);
-        st.border_color = argb(255, 212, 216, 222);
-        st.border_width = 1.0; st.border_radius = 6.0;
-        st.pad_top = 12.0; st.pad_right = 14.0; st.pad_bottom = 12.0; st.pad_left = 14.0;
-        st.margin_top = 10.0; st.margin_bottom = 14.0;
+        st.is_monospace = 1; st.font_size = 13.0;
+        st.margin_top = st.font_size; st.margin_bottom = st.font_size;
     } else if tag == TAG_BLOCKQUOTE {
-        st.bg_color = argb(255, 244, 244, 240);
-        st.border_color = argb(255, 99, 102, 241);
-        st.border_width = 2.0;
-        st.pad_top = 10.0; st.pad_right = 14.0; st.pad_bottom = 10.0; st.pad_left = 16.0;
-        st.margin_top = 10.0; st.margin_bottom = 14.0;
+        st.margin_top = st.font_size; st.margin_bottom = st.font_size;
+        st.margin_left = 40.0; st.margin_right = 40.0;
     } else if tag == TAG_HR {
-        st.bg_color = argb(255, 216, 218, 224);
-        st.margin_top = 16.0; st.margin_bottom = 16.0;
+        st.bg_color = argb(255, 128, 128, 128);
+        st.margin_top = st.font_size * 0.5; st.margin_bottom = st.font_size * 0.5;
     } else if tag == TAG_SPAN {
         st.display = DISPLAY_INLINE;
     } else if tag == TAG_A {
         st.display = DISPLAY_INLINE;
-        st.color = argb(255, 37, 78, 178);
+        if has_attr(dense, "href") {
+            st.color = argb(255, 0, 0, 238); // #0000EE standard unvisited link
+            st.text_deco = 1;
+        }
     } else if tag == TAG_STRONG {
         st.display = DISPLAY_INLINE;
         st.font_weight = 700;
@@ -881,8 +916,6 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
     } else if tag == TAG_CODE {
         st.display = DISPLAY_INLINE;
         st.is_monospace = 1;
-        st.font_size = 14.0;
-        st.bg_color = argb(255, 236, 239, 244);
     } else if tag == TAG_BR {
         st.display = DISPLAY_INLINE;
     }
@@ -905,7 +938,7 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide &&
     a.flex_dir == b.flex_dir && a.justify == b.justify && a.gap == b.gap &&
     a.list_none == b.list_none && a.vis_hidden == b.vis_hidden &&
-    a.color_scheme == b.color_scheme &&
+    a.color_scheme == b.color_scheme && a.text_deco == b.text_deco &&
     a.font_family_len == b.font_family_len &&
     (a.font_family_len == 0 || a.font_family_off == b.font_family_off ||
      bytes_eq(eng.text_buf[(a.font_family_off as i64)..((a.font_family_off + a.font_family_len) as i64)],

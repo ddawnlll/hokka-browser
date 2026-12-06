@@ -272,7 +272,7 @@ static CTFontRef resolve_single_family(const char *fam, float font_size,
         return f;
     }
     if (strcasecmp(fam, "serif") == 0 || strcasecmp(fam, "ui-serif") == 0) {
-        fam = "Georgia";
+        fam = "Times";
     } else if (strcasecmp(fam, "cursive") == 0) {
         fam = "Snell Roundhand";
     } else if (strcasecmp(fam, "fantasy") == 0) {
@@ -359,12 +359,18 @@ CTFontRef hokka_resolve_ctfont(const uint8_t *family_list, int64_t ff_len,
     }
 
     if (!resolved) {
-        CTFontUIFontType uiType = is_mono
-            ? kCTFontUIFontUserFixedPitch
-            : (font_weight >= 600 ? kCTFontUIFontEmphasizedSystem : kCTFontUIFontSystem);
-        resolved = CTFontCreateUIFontForLanguage(uiType, (CGFloat)font_size, NULL);
-        if (resolved && is_italic) {
-            resolved = apply_traits(resolved, is_mono ? font_weight : 400, 1);
+        if (is_mono) {
+            resolved = CTFontCreateUIFontForLanguage(kCTFontUIFontUserFixedPitch, (CGFloat)font_size, NULL);
+            if (resolved) resolved = apply_traits(resolved, font_weight, is_italic);
+        } else {
+            // WHATWG/CSS default generic font family is serif (Times on macOS).
+            resolved = resolve_single_family("Times", font_size, font_weight, is_italic);
+            if (!resolved) {
+                CTFontUIFontType uiType = (font_weight >= 600)
+                    ? kCTFontUIFontEmphasizedSystem : kCTFontUIFontSystem;
+                resolved = CTFontCreateUIFontForLanguage(uiType, (CGFloat)font_size, NULL);
+                if (resolved && is_italic) resolved = apply_traits(resolved, 400, 1);
+            }
         }
     }
 

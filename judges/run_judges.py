@@ -210,6 +210,41 @@ def test_canvas_background_propagation():
     print("[PASS] J7: CSS canvas background propagation (unstyled white, body->canvas, html wins, color-scheme)")
 
 
+def test_ua_defaults_and_overrides():
+    html = """<!doctype html><html><head><style>
+      .plain-link { text-decoration: none; color: #008000; }
+    </style></head><body>
+      <h1>Heading 1</h1>
+      <h2>Heading 2</h2>
+      <p>Plain paragraph</p>
+      <p><a href="https://example.com">Default link</a> <a class="plain-link" href="https://example.com">Override link</a> <a>No href</a></p>
+      <blockquote>Quoted text</blockquote>
+      <pre>preformatted</pre>
+    </body></html>"""
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
+        tf.write(html)
+        p = Path(tf.name)
+    try:
+        sc = json.loads(run(["--scene", str(p)]).stdout)
+        # No decorative background rects on body, blockquote, or pre.
+        rects = [it for it in sc["items"] if it["kind"] == "rect"]
+        assert len(rects) == 0, f"unexpected decorative UA rects: {rects}"
+        by_text = {it["text"].strip(): it for it in sc["items"] if it["kind"] == "text"}
+        # Body margin 8px -> h1 starts at x=8; h1=32px (2em), h2=24px (1.5em), p=16px black.
+        assert by_text["Heading 1"]["x"] == 8 and by_text["Heading 1"]["font_size"] == 32
+        assert by_text["Heading 2"]["font_size"] == 24
+        assert by_text["Plain paragraph"]["color"] == 0xFF000000
+        # Link defaults: #0000EE + underline (text_deco=1); author CSS overrides both; <a> without href is black & no underline.
+        assert by_text["Default link"]["color"] == 0xFF0000EE and by_text["Default link"].get("text_deco") == 1
+        assert by_text["Override link"]["color"] == 0xFF008000 and by_text["Override link"].get("text_deco", 0) == 0
+        assert by_text["No href"]["color"] == 0xFF000000 and by_text["No href"].get("text_deco", 0) == 0
+        # Blockquote indented by body(8) + blockquote(40) = 48px.
+        assert by_text["Quoted text"]["x"] == 48
+        print("[PASS] J8: Interoperable UA defaults (8px body, relative h1-h6, #0000EE underlined links, clean blockquote/pre)")
+    finally:
+        p.unlink(missing_ok=True)
+
+
 def main() -> int:
     if not CLI.exists():
         print(f"error: {CLI} not found; run `make` first", file=sys.stderr)
@@ -221,6 +256,7 @@ def main() -> int:
     test_headless_ppm_render()
     test_bench_and_style_sharing()
     test_canvas_background_propagation()
+    test_ua_defaults_and_overrides()
     print("ALL ENGINE JUDGES PASSED")
     return 0
 

@@ -402,6 +402,11 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
             CGContextSetTextMatrix(ctx, CGAffineTransformMakeScale(1.0, -1.0));
             CGContextSetTextPosition(ctx, it.x_g, y + fsize * 0.92f);
             CTLineDraw(line, ctx);
+            if (it.text_deco_g == 1 || it.text_deco_g == 2) {
+                float lineY = (it.text_deco_g == 1) ? (y + fsize * 0.92f + 1.5f) : (y + fsize * 0.55f);
+                set_cg_color(ctx, it.color_g, 0);
+                CGContextFillRect(ctx, CGRectMake(it.x_g, lineY, it.w_g, 1.0));
+            }
             CGContextRestoreGState(ctx);
             CFRelease(line);
             CFRelease(ctFont);

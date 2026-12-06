@@ -260,6 +260,11 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
                 }
                 cx += 6 * scale;
             }
+            if (it.text_deco_g == 1 || it.text_deco_g == 2) {
+                int ly = (it.text_deco_g == 1) ? ((int)(it.y_g + it.font_size_g * 0.95f) + 1) : ((int)(it.y_g + it.font_size_g * 0.55f));
+                int x0 = (int)it.x_g, x1 = (int)(it.x_g + it.w_g);
+                for (int x = x0; x < x1; x++) put_px(rgb, W, H, x, ly, it.color_g);
+            }
         }
     }
 

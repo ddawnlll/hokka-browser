@@ -82,6 +82,9 @@ const TAG_TABLE:      u16 = 38;
 const TAG_TR:         u16 = 39;
 const TAG_TD:         u16 = 40;
 const TAG_TH:         u16 = 41;
+const TAG_DL:         u16 = 42;
+const TAG_DT:         u16 = 43;
+const TAG_DD:         u16 = 44;
 
 // CSS display values.
 const DISPLAY_BLOCK:  u8 = 0;
@@ -168,8 +171,8 @@ struct Style {
     is_monospace:  u8  = 0,
     text_align:    u8  = 0, // 0=left, 1=center, 2=right
     font_size:     f32 = 16.0,
-    line_height:   f32 = 1.45,
-    color:         u32 = 4279835939, // 0xFF1A1A23 (ARGB)
+    line_height:   f32 = 1.2,
+    color:         u32 = 4278190080, // 0xFF000000 (CSS initial black)
     bg_color:      u32 = 0,          // 0x00000000 (transparent)
     border_color:  u32 = 0,
     border_width:  f32 = 0.0,
@@ -194,6 +197,7 @@ struct Style {
     list_none:       u8  = 0,    // 1=list-style:none (inherited)
     vis_hidden:      u8  = 0,    // 1=visibility:hidden / clipped (forces display none)
     color_scheme:    u8  = 0,    // 0=normal/light, 1=dark, 2=light dark (inherited)
+    text_deco:       u8  = 0,    // 0=none, 1=underline, 2=line-through
 }
 
 // Parsed CSS selector + declaration range into eng.css_buf.
@@ -211,7 +215,7 @@ struct SceneItem {
     kind:         u8  = 0,
     is_monospace: u8  = 0,
     is_italic:    u8  = 0,
-    pad0:         u8  = 0,
+    text_deco:    u8  = 0, // 0=none, 1=underline, 2=line-through
     font_weight:  u16 = 400,
     pad1:         u16 = 0,
     x:            f32 = 0.0,
