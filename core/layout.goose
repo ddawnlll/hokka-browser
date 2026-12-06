@@ -630,6 +630,17 @@ fn is_block_elem(dense: u32) -> bool {
     d == DISPLAY_BLOCK || d == DISPLAY_FLEX
 }
 
+// True if the node in `slot` is, or sits inside, a fixed box below ancestor `stop`.
+fn under_fixed(slot: u32, stop: u32) -> bool {
+    guard slot < eng.slots.len else { return false; }
+    var n = eng.slots[slot].dense;
+    while n != NONE_U32 && n < eng.nodes.len && n != stop {
+        if eng.nodes[n].kind == NODE_ELEMENT && eng.styles[eng.nodes[n].style_idx].position == POS_FIXED { return true; }
+        n = eng.nodes[n].parent;
+    }
+    false
+}
+
 // True for a visible box removed from the current normal flow by positioning.
 fn is_out_of_flow(dense: u32) -> bool {
     if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
@@ -1274,6 +1285,7 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
         let dy = if st.pos_top > -1e8 { st.pos_top } else if st.pos_bottom > -1e8 { -st.pos_bottom } else { 0.0 };
         if dx != 0.0 || dy != 0.0 {
             for k in scene_start_for_rel..eng.scene.len {
+                if under_fixed(eng.scene[k].dom_slot, dense) { continue; } // fixed boxes ignore ancestor offsets
                 eng.scene[k].x += dx;
                 eng.scene[k].y += dy;
             }
