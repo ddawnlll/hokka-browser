@@ -691,6 +691,67 @@ fn parse_color_with_scheme(raw: const u8[:], cs: u8) -> u64 {
     parse_color(t)
 }
 
+// Sets uniform border width and color across all 4 sides (for UA defaults).
+fn set_ua_border(st: Style&, w: f32, c: u32) {
+    st.border_width = w; st.border_top_w = w; st.border_right_w = w; st.border_bottom_w = w; st.border_left_w = w;
+    st.border_color = c; st.border_top_c = c; st.border_right_c = c; st.border_bottom_c = c; st.border_left_c = c;
+}
+
+// Parses a CSS border-width token (thin/medium/thick or length) into pixels.
+fn parse_border_w_tok(tok: const u8[:], font_size: f32) -> f32 {
+    if ascii_ieq(tok, "thin") { return 1.0; }
+    if ascii_ieq(tok, "medium") { return 3.0; }
+    if ascii_ieq(tok, "thick") { return 5.0; }
+    parse_length_px(tok, font_size)
+}
+
+// Applies width/color/style to a bitmask of border sides (1=top, 2=right, 4=bottom, 8=left).
+fn apply_border_side(st: Style&, sides: u8, val: const u8[:], mode: u8) {
+    var set_w = false;
+    var w: f32 = 0.0;
+    var set_c = false;
+    var c: u32 = 0;
+    if mode == 1 {
+        set_w = true;
+        w = parse_border_w_tok(val, st.font_size);
+    } else if mode == 2 {
+        let pc = parse_color_with_scheme(val, st.color_scheme);
+        if (pc >> 32) != 0 { set_c = true; c = (pc & 4294967295) as u32; }
+    } else if mode == 3 {
+        if ascii_ieq(val, "none") || ascii_ieq(val, "hidden") { set_w = true; w = 0.0; }
+    } else {
+        var i: i64 = 0;
+        var has_none = false;
+        while i < val.len {
+            while i < val.len && is_space(val[i]) { i += 1; }
+            let s = i;
+            while i < val.len && !is_space(val[i]) { i += 1; }
+            if i > s {
+                let tok = val[s..i];
+                if ascii_ieq(tok, "none") || ascii_ieq(tok, "hidden") {
+                    has_none = true;
+                } else {
+                    let pc = parse_color_with_scheme(tok, st.color_scheme);
+                    if (pc >> 32) != 0 {
+                        set_c = true; c = (pc & 4294967295) as u32;
+                    } else if (tok[0] >= 48 && tok[0] <= 57) || ascii_ieq(tok, "thin") || ascii_ieq(tok, "medium") || ascii_ieq(tok, "thick") {
+                        set_w = true; w = parse_border_w_tok(tok, st.font_size);
+                    }
+                }
+            }
+        }
+        if has_none { set_w = true; w = 0.0; }
+    }
+    if (sides & 1) != 0 { if set_w { st.border_top_w = w; } if set_c { st.border_top_c = c; } }
+    if (sides & 2) != 0 { if set_w { st.border_right_w = w; } if set_c { st.border_right_c = c; } }
+    if (sides & 4) != 0 { if set_w { st.border_bottom_w = w; } if set_c { st.border_bottom_c = c; } }
+    if (sides & 8) != 0 { if set_w { st.border_left_w = w; } if set_c { st.border_left_c = c; } }
+    if sides == 15 {
+        if set_w { st.border_width = w; }
+        if set_c { st.border_color = c; }
+    }
+}
+
 // Applies an already-substituted declaration value.
 fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], parent: Style) {
     if prop.len == 0 || val.len == 0 { return; }
@@ -958,30 +1019,27 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
     else if ascii_ieq(prop, "padding-right") { set_box_length(st.box_units, st.pad_right, LEN_PAD_R, val, st.font_size, false, "", 0.0, 0); }
     else if ascii_ieq(prop, "padding-bottom") { set_box_length(st.box_units, st.pad_bottom, LEN_PAD_B, val, st.font_size, false, "", 0.0, 0); }
     else if ascii_ieq(prop, "padding-left") { set_box_length(st.box_units, st.pad_left, LEN_PAD_L, val, st.font_size, false, "", 0.0, 0); }
-    else if ascii_ieq(prop, "border-width") { st.border_width = parse_length_px(val, st.font_size); }
-    else if ascii_ieq(prop, "border-color") {
-        let c = parse_color(val);
-        if (c >> 32) != 0 { st.border_color = (c & 4294967295) as u32; }
-    } else if ascii_ieq(prop, "border-radius") {
-        st.border_radius = parse_length_px(val, st.font_size);
-    } else if ascii_ieq(prop, "border") || ascii_ieq(prop, "border-left") {
-        // Parse tokens like "1px solid #d1d5db".
-        var i: i64 = 0;
-        while i < val.len {
-            while i < val.len && is_space(val[i]) { i += 1; }
-            let s = i;
-            while i < val.len && !is_space(val[i]) { i += 1; }
-            if i > s {
-                let tok = val[s..i];
-                let c = parse_color(tok);
-                if (c >> 32) != 0 {
-                    st.border_color = (c & 4294967295) as u32;
-                } else if tok[0] >= 48 && tok[0] <= 57 {
-                    st.border_width = parse_length_px(tok, st.font_size);
-                }
-            }
-        }
-    } else if ascii_ieq(prop, "width") {
+    else if ascii_ieq(prop, "border-width") { apply_border_side(st, 15, val, 1); }
+    else if ascii_ieq(prop, "border-color") { apply_border_side(st, 15, val, 2); }
+    else if ascii_ieq(prop, "border-style") { apply_border_side(st, 15, val, 3); }
+    else if ascii_ieq(prop, "border-radius") { st.border_radius = parse_length_px(val, st.font_size); }
+    else if ascii_ieq(prop, "border") { apply_border_side(st, 15, val, 0); }
+    else if ascii_ieq(prop, "border-top") { apply_border_side(st, 1, val, 0); }
+    else if ascii_ieq(prop, "border-right") { apply_border_side(st, 2, val, 0); }
+    else if ascii_ieq(prop, "border-bottom") { apply_border_side(st, 4, val, 0); }
+    else if ascii_ieq(prop, "border-left") { apply_border_side(st, 8, val, 0); }
+    else if ascii_ieq(prop, "border-top-width") { apply_border_side(st, 1, val, 1); }
+    else if ascii_ieq(prop, "border-right-width") { apply_border_side(st, 2, val, 1); }
+    else if ascii_ieq(prop, "border-bottom-width") { apply_border_side(st, 4, val, 1); }
+    else if ascii_ieq(prop, "border-left-width") { apply_border_side(st, 8, val, 1); }
+    else if ascii_ieq(prop, "border-top-color") { apply_border_side(st, 1, val, 2); }
+    else if ascii_ieq(prop, "border-right-color") { apply_border_side(st, 2, val, 2); }
+    else if ascii_ieq(prop, "border-bottom-color") { apply_border_side(st, 4, val, 2); }
+    else if ascii_ieq(prop, "border-left-color") { apply_border_side(st, 8, val, 2); }
+    else if ascii_ieq(prop, "border-top-style") { apply_border_side(st, 1, val, 3); }
+    else if ascii_ieq(prop, "border-right-style") { apply_border_side(st, 2, val, 3); }
+    else if ascii_ieq(prop, "border-bottom-style") { apply_border_side(st, 4, val, 3); }
+    else if ascii_ieq(prop, "border-left-style") { apply_border_side(st, 8, val, 3); } else if ascii_ieq(prop, "width") {
         set_box_length(st.box_units, st.width, LEN_WIDTH, val, st.font_size, false, "auto", -1.0, 0);
     } else if ascii_ieq(prop, "height") {
         set_box_length(st.box_units, st.height, LEN_HEIGHT, val, st.font_size, false, "auto", -1.0, 0);
@@ -1833,8 +1891,7 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
             st.display = DISPLAY_NONE;
         } else {
             st.display = DISPLAY_INLINE_BLOCK;
-            st.border_width = 1.0;
-            st.border_color = 0xFF94A3B8;
+            set_ua_border(st, 1.0, 0xFF94A3B8);
             st.border_radius = 4.0;
             st.bg_color = 0xFFFFFFFF;
             if ta.val_len > 0 && (ascii_ieq(tval, "checkbox") || ascii_ieq(tval, "radio")) {
@@ -1850,8 +1907,7 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
         }
     } else if tag == TAG_BUTTON {
         st.display = DISPLAY_INLINE_BLOCK;
-        st.border_width = 1.0;
-        st.border_color = 0xFF94A3B8;
+        set_ua_border(st, 1.0, 0xFF94A3B8);
         st.border_radius = 4.0;
         st.bg_color = 0xFFE2E8F0;
         st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 10.0; st.pad_right = 10.0;
@@ -1873,13 +1929,13 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
             } else if ascii_ieq(tn, "textarea") {
                 st.display = DISPLAY_INLINE_BLOCK;
                 st.width = 220.0; st.height = 64.0;
-                st.border_width = 1.0; st.border_color = 0xFF94A3B8; st.border_radius = 4.0;
+                set_ua_border(st, 1.0, 0xFF94A3B8); st.border_radius = 4.0;
                 st.bg_color = 0xFFFFFFFF;
                 st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 6.0; st.pad_right = 6.0;
             } else if ascii_ieq(tn, "select") {
                 st.display = DISPLAY_INLINE_BLOCK;
                 st.width = 160.0; st.height = 28.0;
-                st.border_width = 1.0; st.border_color = 0xFF94A3B8; st.border_radius = 4.0;
+                set_ua_border(st, 1.0, 0xFF94A3B8); st.border_radius = 4.0;
                 st.bg_color = 0xFFFFFFFF;
                 st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 6.0; st.pad_right = 6.0;
             } else if ascii_ieq(tn, "label") {
@@ -2004,6 +2060,10 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.line_height == b.line_height && a.line_height_px == b.line_height_px && a.color == b.color &&
     a.bg_color == b.bg_color && a.border_color == b.border_color &&
     a.border_width == b.border_width && a.border_radius == b.border_radius &&
+    a.border_top_w == b.border_top_w && a.border_right_w == b.border_right_w &&
+    a.border_bottom_w == b.border_bottom_w && a.border_left_w == b.border_left_w &&
+    a.border_top_c == b.border_top_c && a.border_right_c == b.border_right_c &&
+    a.border_bottom_c == b.border_bottom_c && a.border_left_c == b.border_left_c &&
     a.margin_top == b.margin_top && a.margin_right == b.margin_right &&
     a.margin_bottom == b.margin_bottom && a.margin_left == b.margin_left &&
     a.pad_top == b.pad_top && a.pad_right == b.pad_right &&
