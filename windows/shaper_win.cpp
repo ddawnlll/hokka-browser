@@ -1,5 +1,5 @@
 // ============================================================================
-// core/shaper_win.cpp — Windows DirectWrite text shaping, drawing & @font-face
+// windows/shaper_win.cpp — Windows DirectWrite text shaping, drawing & @font-face
 // ============================================================================
 //
 // WHY

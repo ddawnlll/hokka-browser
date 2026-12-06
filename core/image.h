@@ -12,7 +12,7 @@
 //   hokka_image_clear_all(), and (macOS/Windows) the split decode_rgba/adopt pair.
 //
 // WHERE
-//   CLI / macOS shell ──decodes fetched <img>──▶ core/image.c (core/image_win.cpp on Windows)
+//   CLI / macOS shell ──decodes fetched <img>──▶ core/image.c (windows/image_win.cpp on Windows)
 //   Renderer (PPM / webgpu.h) ──reads pixels──▶ core/image.c
 //
 // INVARIANTS

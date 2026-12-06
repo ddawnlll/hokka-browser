@@ -21,7 +21,7 @@ headless Linux.
 ```
 HTTP bytes ─▶ core/encoding.goose  (BOM → transport charset → <meta> → UTF-8)
            ─▶ DOM / layout (UTF-8)  ─▶ Scene IR SCENE_TEXT runs (UTF-8)
-           ─▶ core/shaper_win.cpp   utf8_to_utf16 → IDWriteTextLayout
+           ─▶ windows/shaper_win.cpp   utf8_to_utf16 → IDWriteTextLayout
                  measure: hokka_measure_text_px   (layout, extern leaf [M:Y8])
                  paint:   hokka_win_draw_text      (windows/wgpu_renderer.cpp)
 ```
@@ -70,8 +70,8 @@ color layers were dropped and skin-tone modifiers had no visible effect.
 
 ### 3. Code points survive every hop (verified)
 
-`scripts/win-text-trace.ps1` builds `scripts/win-text-trace.cpp`. The tool
-`#include`s the shipping `core/shaper_win.cpp` and links the real core. For
+`windows/win-text-trace.ps1` builds `windows/win-text-trace.cpp`. The tool
+`#include`s the shipping `windows/shaper_win.cpp` and links the real core. For
 every fixture it checks four hops:
 - **DOM:** the expected strings are present.
 - **Scene IR:** each text run is strict, valid UTF-8.
@@ -167,7 +167,7 @@ set.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File windows\build-windows-app.ps1
-pwsh -File scripts\win-text-trace.ps1        # writes trace.jsonl; exit 1 = finding 4
+pwsh -File windows\win-text-trace.ps1        # writes trace.jsonl; exit 1 = finding 4
 python scripts\gen-text-fixtures.py           # fixtures only
 build\Hokka.exe --appearance light --url <file-or-https-url> --screenshot out.png
 ```

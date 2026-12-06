@@ -1,5 +1,5 @@
 // ============================================================================
-// core/image_win.cpp — Windows WIC image decoder for M1c <img> rendering
+// windows/image_win.cpp — Windows WIC image decoder for M1c <img> rendering
 // ============================================================================
 //
 // WHY

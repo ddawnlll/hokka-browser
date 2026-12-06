@@ -14,7 +14,8 @@
 #   3. Initializes the MSVC x64 toolchain via vswhere.exe -> vcvars64.bat
 #      (or reuses an already initialized cl.exe/lib.exe/link.exe environment).
 #   4. Emits build/hokka_core.h & build/hokka_core.c from core/hokka.goose and
-#      compiles the C/C++ core into build/hokka_core.lib.
+#      compiles the C/C++ core, with the Windows text and image backends
+#      (windows/shaper_win.cpp, windows/image_win.cpp), into build/hokka_core.lib.
 #   5. Builds host/v8-host (cargo build --release --lib) and copies
 #      hokka_v8.lib to build/hokka_v8.lib.
 #   6. Compiles host/net_broker.c and windows/{wgpu_renderer,hokka_ui,main}.cpp
@@ -224,9 +225,9 @@ $CoreLib      = Join-Path $BuildDir 'hokka_core.lib'
 
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', $CoreC, "/Fo$CoreObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'shaper.c'), "/Fo$ShaperObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'shaper_win.cpp'), "/Fo$ShaperWinObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'shaper_win.cpp'), "/Fo$ShaperWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'image.c'), "/Fo$ImageObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'image_win.cpp'), "/Fo$ImageWinObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'image_win.cpp'), "/Fo$ImageWinObj"))
 
 Invoke-Native 'lib.exe' @('/NOLOGO', "/OUT:$CoreLib", $CoreObj, $ShaperObj, $ShaperWinObj, $ImageObj, $ImageWinObj)
 

@@ -1,6 +1,6 @@
 // ============================================================================
 // core/image.c — Platform image decoder (libpng on Linux, ImageIO on macOS;
-//                Windows lives in core/image_win.cpp)
+//                Windows lives in windows/image_win.cpp)
 // ============================================================================
 //
 // WHY
@@ -21,7 +21,7 @@
 // MONOGRAPH   [M:I1] [M:Y4] [M:Y8] [M:M1c]
 // ============================================================================
 
-#ifndef _WIN32  // Windows implementation lives in core/image_win.cpp (WIC).
+#ifndef _WIN32  // Windows implementation lives in windows/image_win.cpp (WIC).
 
 #include "image.h"
 

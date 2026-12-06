@@ -1,12 +1,12 @@
 # ============================================================================
-# scripts/win-text-trace.ps1 — build and run the issue #44 text trace
+# windows/win-text-trace.ps1 — build and run the issue #44 text trace
 # ============================================================================
 #
 # WHY   One command reproduces the code-point evidence for issue #44.
-# WHAT  Builds scripts/win-text-trace.cpp against build/hokka_core.lib (made
+# WHAT  Builds windows/win-text-trace.cpp against build/hokka_core.lib (made
 #       by windows/build-windows-app.ps1, run that first), regenerates the
 #       fixtures, traces them, and writes the JSON lines to -Out.
-# WHERE scripts/win-text-trace.cpp (tool) · fixtures/text_*.html (inputs)
+# WHERE windows/win-text-trace.cpp (tool) · fixtures/text_*.html (inputs)
 # ============================================================================
 param([string]$Out = 'docs/evidence/issue-44/trace.jsonl')
 
@@ -20,10 +20,10 @@ $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer
 $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
 
-# 2. Build: the tool #includes core/shaper_win.cpp, so it links the core
+# 2. Build: the tool #includes windows/shaper_win.cpp, so it links the core
 #    library only (the shaper symbols come from the tool itself).
 $cl = "cl /nologo /O2 /MT /EHsc /std:c++17 /I`"$Build`" /I`"$Root\core`" " +
-      "`"$Root\scripts\win-text-trace.cpp`" /Fo`"$Build\win-text-trace.obj`" /Fe`"$Exe`" " +
+      "`"$Root\windows\win-text-trace.cpp`" /Fo`"$Build\win-text-trace.obj`" /Fe`"$Exe`" " +
       "/link `"$Build\hokka_core.lib`" dwrite.lib d2d1.lib windowscodecs.lib ole32.lib shell32.lib user32.lib"
 cmd /c "`"$vcvars`" >nul && $cl"
 if ($LASTEXITCODE -ne 0) { throw "win-text-trace build failed" }

@@ -1,5 +1,5 @@
 // ============================================================================
-// scripts/win-text-trace.cpp — issue #44 code-point trace, DOM → Scene IR → DirectWrite
+// windows/win-text-trace.cpp — issue #44 code-point trace, DOM → Scene IR → DirectWrite
 // ============================================================================
 //
 // WHY
@@ -22,9 +22,9 @@
 //   Prints one JSON object per fixture on stdout.
 //
 // WHERE
-//   Test tool only; never shipped. It #includes core/shaper_win.cpp so it
+//   Test tool only; never shipped. It #includes windows/shaper_win.cpp so it
 //   runs the shipping conversion and layout code, not a copy. Built by
-//   scripts/win-text-trace.ps1.
+//   windows/win-text-trace.ps1.
 //
 // INVARIANTS
 //   - Reads only; never writes the engine state it inspects.
@@ -33,7 +33,7 @@
 // MONOGRAPH   [M:Y4] [M:Y8] [M:0.5.2§10b]
 // ============================================================================
 
-#include "../core/shaper_win.cpp"   // the shipping shaper, statics included
+#include "shaper_win.cpp"        // the shipping shaper, statics included
 #include "hokka_core.h"
 
 #include <shellapi.h>

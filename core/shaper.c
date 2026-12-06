@@ -13,7 +13,7 @@
 //     measurement (this file) and drawing (macos/wgpu_renderer.m).
 //   - `@font-face` registration (`hokka_register_font_data`) supporting TTF,
 //     OTF, WOFF (zlib-decompressed to SFNT), and WOFF2 via CoreText.
-//   - On _WIN32 this file compiles to nothing; core/shaper_win.cpp (DirectWrite)
+//   - On _WIN32 this file compiles to nothing; windows/shaper_win.cpp (DirectWrite)
 //     provides every symbol instead.
 //
 // WHERE
@@ -31,7 +31,7 @@
 
 #include "shaper.h"
 
-// Windows gets all symbols from core/shaper_win.cpp; nothing here compiles
+// Windows gets all symbols from windows/shaper_win.cpp; nothing here compiles
 // under MSVC (no POSIX headers, no duplicate symbols).
 #ifndef _WIN32
 
