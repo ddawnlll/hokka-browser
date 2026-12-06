@@ -412,10 +412,11 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 }
 
 // Fetches and registers any newly parsed @font-face declarations via net_broker + CoreText.
-- (BOOL)loadParsedFontFacesWithBase:(NSString *)baseURL {
+- (BOOL)loadParsedFontFacesFrom:(uint32_t)startIdx to:(uint32_t)endIdx base:(NSString *)baseURL {
     uint32_t fcount = hokka_font_face_count();
+    if (endIdx > fcount) endIdx = fcount;
     BOOL anyNew = NO;
-    for (uint32_t i = 0; i < fcount; i++) {
+    for (uint32_t i = startIdx; i < endIdx; i++) {
         int64_t flen = 0, slen = 0;
         const uint8_t *fam = hokka_font_face_family(i, &flen);
         const uint8_t *src = hokka_font_face_src(i, &slen);
@@ -612,6 +613,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     hokka_load_html(src, vw);
     hokka_net_free(&doc);
 
+    uint32_t inlineFontCount = hokka_font_face_count();
     // Present first paint immediately before fetching subresources (#20).
     self.canvasView.scrollY = push ? 0.0f : (tab ? tab.scrollY : 0.0f);
     [self.canvasView renderNow];
@@ -651,31 +653,42 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 
     __weak HokkaAppDelegate *weakSelf = self;
     dispatch_async(self.netQueue, ^{
-        NSMutableArray<NSData *> *cssDatas = [NSMutableArray array];
-        NSMutableArray<NSString *> *cssBases = [NSMutableArray arrayWithObject:finalURL];
+        NSMutableArray<NSDictionary *> *cssItems = [NSMutableArray array];
         for (NSString *cu in cssURLs) {
             if (*cancelFlag || epoch != weakSelf.navEpoch) return;
             HokkaFetchResult css = hokka_net_fetch(cu.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
             if (css.ok && css.len > 0) {
-                [cssDatas addObject:[NSData dataWithBytes:css.data length:(NSUInteger)css.len]];
-                [cssBases addObject:cu];
+                NSString *cssFinal = css.final_url ? [NSString stringWithUTF8String:css.final_url] : cu;
+                [cssItems addObject:@{@"data": [NSData dataWithBytes:css.data length:(NSUInteger)css.len], @"base": cssFinal}];
             }
             hokka_net_free(&css);
         }
 
-        if (cssDatas.count > 0) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                HokkaAppDelegate *strongSelf = weakSelf;
-                if (!strongSelf || epoch != strongSelf.navEpoch) return;
-                for (NSData *d in cssDatas) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            HokkaAppDelegate *strongSelf = weakSelf;
+            if (!strongSelf || epoch != strongSelf.navEpoch) return;
+            BOOL loadedFont = [strongSelf loadParsedFontFacesFrom:0 to:inlineFontCount base:finalURL];
+            if (cssItems.count > 0) {
+                for (NSDictionary *item in cssItems) {
+                    NSData *d = item[@"data"];
+                    NSString *cssBase = item[@"base"];
+                    uint32_t fStart = hokka_font_face_count();
                     sl_u8 csl = { (uint8_t *)d.bytes, (int64_t)d.length };
                     hokka_css_add(csl);
+                    uint32_t fEnd = hokka_font_face_count();
+                    if ([strongSelf loadParsedFontFacesFrom:fStart to:fEnd base:cssBase]) {
+                        loadedFont = YES;
+                    }
                 }
                 float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
                 hokka_recompute_and_layout(curW);
                 [strongSelf.canvasView renderNow];
-            });
-        }
+            } else if (loadedFont) {
+                float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
+                hokka_layout(curW);
+                [strongSelf.canvasView renderNow];
+            }
+        });
 
         // Bounded concurrent image fetching (max 4 in-flight) with progressive updates (#21).
         dispatch_semaphore_t sem = dispatch_semaphore_create(4);
