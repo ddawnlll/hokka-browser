@@ -349,6 +349,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 @property (nonatomic, copy) NSString *contextLinkURL;
 @property (nonatomic, assign) NSPoint contextViewPoint;
 @property (nonatomic, assign) uint64_t navEpoch;
+@property (nonatomic, assign) volatile int *activeCancelFlag;
 @property (nonatomic, strong) dispatch_queue_t netQueue;
 @end
 
@@ -556,23 +557,29 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     }
     self.navEpoch += 1;
     uint64_t epoch = self.navEpoch;
+    if (self.activeCancelFlag) {
+        *self.activeCancelFlag = 1;
+    }
+    volatile int *cancelFlag = (volatile int *)calloc(1, sizeof(int));
+    self.activeCancelFlag = cancelFlag;
     [self.commandLine setDisplayedURL:urlStr];
 
     __weak HokkaAppDelegate *weakSelf = self;
     dispatch_async(self.netQueue, ^{
-        HokkaFetchResult doc = hokka_net_fetch(urlStr.UTF8String, HOKKA_NET_PUBLIC, NULL);
+        HokkaFetchResult doc = hokka_net_fetch(urlStr.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
         dispatch_async(dispatch_get_main_queue(), ^{
             HokkaAppDelegate *strongSelf = weakSelf;
             if (!strongSelf || epoch != strongSelf.navEpoch) {
-                hokka_net_free(&doc);
+                HokkaFetchResult tmp = doc;
+                hokka_net_free(&tmp);
                 return;
             }
-            [strongSelf finishDocumentFetch:doc requestedURL:urlStr pushHistory:push epoch:epoch];
+            [strongSelf finishDocumentFetch:doc requestedURL:urlStr pushHistory:push epoch:epoch cancelFlag:cancelFlag];
         });
     });
 }
 
-- (void)finishDocumentFetch:(HokkaFetchResult)doc requestedURL:(NSString *)urlStr pushHistory:(BOOL)push epoch:(uint64_t)epoch {
+- (void)finishDocumentFetch:(HokkaFetchResult)doc requestedURL:(NSString *)urlStr pushHistory:(BOOL)push epoch:(uint64_t)epoch cancelFlag:(volatile int *)cancelFlag {
     if (!doc.ok) {
         NSString *errStr = [NSString stringWithUTF8String:(doc.error[0] ? doc.error : "Network error")];
         hokka_net_free(&doc);
@@ -622,17 +629,24 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         if (HKSubresourceAllowed(finalURL, cssURL)) [cssURLs addObject:cssURL];
     }
 
-    // Collect <img> URLs on main thread, fetch off-thread.
+    // Collect <img> URLs on main thread, deduplicated by URL, without arbitrary 64-image cutoff (#21).
     uint32_t imgCount = hokka_image_count();
-    NSMutableArray<NSDictionary *> *imgReqs = [NSMutableArray array];
-    for (uint32_t i = 0; i < imgCount && i < 64; i++) {
+    NSMutableDictionary<NSString *, NSMutableArray<NSNumber *> *> *imgGroups = [NSMutableDictionary dictionary];
+    NSMutableArray<NSString *> *imgUniqueURLs = [NSMutableArray array];
+    for (uint32_t i = 0; i < imgCount; i++) {
         int64_t ilen = 0;
         const uint8_t *isrc = hokka_image_src(i, &ilen);
         if (!isrc || ilen <= 0) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
         NSString *srcStr = [[NSString alloc] initWithBytes:isrc length:(NSUInteger)ilen encoding:NSUTF8StringEncoding];
         NSString *imgURL = [self resolveURL:srcStr againstBase:finalURL];
         if (!HKSubresourceAllowed(finalURL, imgURL)) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
-        [imgReqs addObject:@{@"idx": @(i), @"url": imgURL}];
+        NSMutableArray<NSNumber *> *indices = imgGroups[imgURL];
+        if (!indices) {
+            indices = [NSMutableArray array];
+            imgGroups[imgURL] = indices;
+            [imgUniqueURLs addObject:imgURL];
+        }
+        [indices addObject:@(i)];
     }
 
     __weak HokkaAppDelegate *weakSelf = self;
@@ -640,8 +654,8 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         NSMutableArray<NSData *> *cssDatas = [NSMutableArray array];
         NSMutableArray<NSString *> *cssBases = [NSMutableArray arrayWithObject:finalURL];
         for (NSString *cu in cssURLs) {
-            if (epoch != weakSelf.navEpoch) return;
-            HokkaFetchResult css = hokka_net_fetch(cu.UTF8String, HOKKA_NET_PUBLIC, NULL);
+            if (*cancelFlag || epoch != weakSelf.navEpoch) return;
+            HokkaFetchResult css = hokka_net_fetch(cu.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
             if (css.ok && css.len > 0) {
                 [cssDatas addObject:[NSData dataWithBytes:css.data length:(NSUInteger)css.len]];
                 [cssBases addObject:cu];
@@ -663,45 +677,55 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
             });
         }
 
-        // Fetch images off-thread and apply in batches.
-        NSMutableArray<NSDictionary *> *decodedImgs = [NSMutableArray array];
-        for (NSDictionary *req in imgReqs) {
-            if (epoch != weakSelf.navEpoch) return;
-            NSString *iu = req[@"url"];
-            HokkaFetchResult im = hokka_net_fetch(iu.UTF8String, HOKKA_NET_PUBLIC, NULL);
-            if (im.ok && im.len > 0) {
-                [decodedImgs addObject:@{@"idx": req[@"idx"], @"data": [NSData dataWithBytes:im.data length:(NSUInteger)im.len]}];
-            } else {
-                [decodedImgs addObject:@{@"idx": req[@"idx"]}];
-            }
-            hokka_net_free(&im);
+        // Bounded concurrent image fetching (max 4 in-flight) with progressive updates (#21).
+        dispatch_semaphore_t sem = dispatch_semaphore_create(4);
+        dispatch_group_t grp = dispatch_group_create();
+        dispatch_queue_t concQ = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
+        for (NSString *iu in imgUniqueURLs) {
+            if (*cancelFlag || epoch != weakSelf.navEpoch) break;
+            NSArray<NSNumber *> *indices = imgGroups[iu];
+            dispatch_group_async(grp, concQ, ^{
+                dispatch_semaphore_wait(sem, DISPATCH_TIME_FOREVER);
+                if (*cancelFlag || epoch != weakSelf.navEpoch) {
+                    dispatch_semaphore_signal(sem);
+                    return;
+                }
+                HokkaFetchResult im = hokka_net_fetch(iu.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
+                NSData *imgData = (im.ok && im.len > 0) ? [NSData dataWithBytes:im.data length:(NSUInteger)im.len] : nil;
+                hokka_net_free(&im);
+                dispatch_semaphore_signal(sem);
+
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    HokkaAppDelegate *strongSelf = weakSelf;
+                    if (!strongSelf || epoch != strongSelf.navEpoch) return;
+                    BOOL loaded = NO;
+                    if (imgData && imgData.length > 0) {
+                        uint32_t nw = 0, nh = 0;
+                        uint32_t iid = hokka_image_decode_bytes((const uint8_t *)imgData.bytes, imgData.length, &nw, &nh);
+                        for (NSNumber *idxNum in indices) {
+                            uint32_t idx = [idxNum unsignedIntValue];
+                            if (iid > 0) { hokka_image_set_meta(idx, iid, nw, nh, 0); loaded = YES; }
+                            else { hokka_image_set_meta(idx, 0, 0, 0, 1); }
+                        }
+                    } else {
+                        for (NSNumber *idxNum in indices) {
+                            hokka_image_set_meta([idxNum unsignedIntValue], 0, 0, 0, 1);
+                        }
+                    }
+                    if (loaded) {
+                        float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
+                        hokka_layout(curW);
+                        [strongSelf.canvasView renderNow];
+                    }
+                });
+            });
         }
+        dispatch_group_wait(grp, DISPATCH_TIME_FOREVER);
 
         dispatch_async(dispatch_get_main_queue(), ^{
             HokkaAppDelegate *strongSelf = weakSelf;
             if (!strongSelf || epoch != strongSelf.navEpoch) return;
-            BOOL loadedAnyImg = NO;
-            for (NSDictionary *item in decodedImgs) {
-                uint32_t idx = [item[@"idx"] unsignedIntValue];
-                NSData *d = item[@"data"];
-                if (d && d.length > 0) {
-                    uint32_t nw = 0, nh = 0;
-                    uint32_t iid = hokka_image_decode_bytes((const uint8_t *)d.bytes, d.length, &nw, &nh);
-                    if (iid > 0) {
-                        hokka_image_set_meta(idx, iid, nw, nh, 0);
-                        loadedAnyImg = YES;
-                    } else {
-                        hokka_image_set_meta(idx, 0, 0, 0, 1);
-                    }
-                } else {
-                    hokka_image_set_meta(idx, 0, 0, 0, 1);
-                }
-            }
             float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
-            if (loadedAnyImg) {
-                hokka_layout(curW);
-                [strongSelf.canvasView renderNow];
-            }
             BOOL runJS = strongSelf.jsEnabled && !(tab && tab.jsDisabled);
             if (runJS && hokka_script_count() > 0) {
                 hokka_v8_set_fetch_callback(macos_v8_fetch, macos_v8_fetch_free);
