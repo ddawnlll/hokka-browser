@@ -10,7 +10,7 @@
 //
 // WHAT
 //   - hokka_measure_text_px: advance width via IDWriteTextLayout metrics.
-//   - hokka_win_draw_text: DrawTextLayout into a caller-owned D2D render target.
+//   - hokka_win_draw_text: DrawTextLayout (color glyphs on) into a caller-owned D2D target.
 //   - hokka_paint_text_rgb: WIC 32bppPBGRA bitmap + D2D WIC target onto rgb,
 //     honoring the clip rect (headless PPM path, same contract as Linux).
 //   - hokka_register_font_data: @font-face TTF/OTF/WOFF1/WOFF2 via
@@ -233,6 +233,11 @@ static IDWriteTextFormat *get_text_format(const uint8_t *ff, int64_t ff_len,
     return fmt;
 }
 
+// Draw options shared by window and headless paint: color glyph layers
+// (COLR/SVG emoji such as Segoe UI Emoji) instead of one-color outlines.
+// Render targets that cannot draw color fall back to outlines (Windows 8.1+).
+static const D2D1_DRAW_TEXT_OPTIONS kTextDrawOptions = D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT;
+
 // Shared layout builder for measure / draw / paint so metrics never drift.
 // Returns S_OK and a +1 layout the caller must Release; failure leaves *out null.
 static HRESULT build_text_layout(const uint8_t *utf8, int64_t len, float size,
@@ -291,7 +296,7 @@ extern "C" int hokka_win_draw_text(void *d2d_rt, float x, float y, float max_w, 
                      (argb_color & 0xFF) / 255.0f,
                      ((argb_color >> 24) & 0xFF) / 255.0f), &brush);
     if (SUCCEEDED(hr)) {
-        rt->DrawTextLayout(D2D1::Point2F(x, y), layout, brush, D2D1_DRAW_TEXT_OPTIONS_NONE);
+        rt->DrawTextLayout(D2D1::Point2F(x, y), layout, brush, kTextDrawOptions);
         brush->Release();
     }
     layout->Release();
@@ -358,7 +363,7 @@ extern "C" void hokka_paint_text_rgb(uint8_t *rgb, int W, int H, int x, int y,
                                         (float)(clip_x + clip_w), (float)(clip_y + clip_h)),
                                         D2D1_ANTIALIAS_MODE_ALIASED);
             rt->DrawTextLayout(D2D1::Point2F((float)x, (float)y), layout, brush,
-                               D2D1_DRAW_TEXT_OPTIONS_NONE);
+                               kTextDrawOptions);
             if (clipped) rt->PopAxisAlignedClip();
             rt->EndDraw();
             brush->Release();

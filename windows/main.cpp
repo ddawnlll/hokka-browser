@@ -243,6 +243,15 @@ static inline sl_u8 str_slice(const std::string &s) {
     return make_slice(reinterpret_cast<const uint8_t *>(s.data()), s.size());
 }
 
+// Hands a fetched document's Content-Type to the core for the next
+// hokka_load_html: its charset outranks <meta> in encoding sniffing, and is
+// the only label on pages such as Google's ISO-8859-9 reply [M:0.5.2§10d].
+// The core clears the hint after each parse, so unfetched pages need no call.
+static void set_transport_charset(const char *content_type) {
+    size_t n = content_type ? strlen(content_type) : 0;
+    hokka_set_doc_charset(make_slice(reinterpret_cast<const uint8_t *>(content_type), n));
+}
+
 // Converts UTF-8 bytes of known length to UTF-16.
 static std::wstring utf8_to_wide(const char *s, size_t len) {
     if (!s || len == 0) return std::wstring();
@@ -1004,6 +1013,7 @@ static void handle_doc_ready(std::unique_ptr<DocReadyMsg> msg) {
     g_app.loaded_font_keys.clear();
 
     sl_u8 src = make_slice(msg->doc.data, msg->doc.len);
+    set_transport_charset(msg->doc.content_type);
     hokka_load_html(src, vw);
     hokka_net_free(&msg->doc);
 
@@ -1949,6 +1959,7 @@ static int run_smoke_check(const std::wstring &html_path_w) {
         return 1;
     }
 
+    set_transport_charset(doc.content_type);
     uint32_t scene_n = hokka_load_html(make_slice(doc.data, doc.len), 900.0f);
     uint32_t sem_n = hokka_semantic_count();
     uint32_t nodes = hokka_dom_node_count();
@@ -2011,6 +2022,7 @@ static bool load_page_sync_for_screenshot(const std::string &url, float vw_dip) 
         final_url = path_to_file_url(final_url);
     }
 
+    set_transport_charset(doc.content_type);
     hokka_load_html(make_slice(doc.data, doc.len), vw_dip);
     hokka_net_free(&doc);
 
