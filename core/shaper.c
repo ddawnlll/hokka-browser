@@ -527,3 +527,12 @@ float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
 }
 
 #endif
+
+#include <time.h>
+
+// Monotonic clock helper in microseconds for stage instrumentation (leaf C, [M:Y8]).
+double hokka_monotonic_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec / 1e3;
+}

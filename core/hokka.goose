@@ -36,6 +36,8 @@ import semantic;
 import url;
 import lifecycle;
 
+extern fn hokka_monotonic_us() -> f64;
+
 // Initializes default style table on goose_init startup.
 fn main() {
     if eng.styles.len == 0 {
@@ -54,14 +56,30 @@ export fn hokka_doc_reset() {
 // Returns the number of Scene IR items emitted [M:M1c].
 export fn hokka_load_html(src: const u8[:], viewport_w: f32) -> u32 {
     eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 }; // @media needs the width before styling
+    let t0 = hokka_monotonic_us();
     let _ = html_parse(src);
+    let t1 = hokka_monotonic_us();
     css_compute_styles();
-    layout_document(viewport_w)
+    let t2 = hokka_monotonic_us();
+    let n = layout_document(viewport_w);
+    let t3 = hokka_monotonic_us();
+    eng.timings.html_parse_us = t1 - t0;
+    eng.timings.css_compute_us = t2 - t1;
+    eng.timings.layout_us = t3 - t2;
+    n
 }
 
 // Re-runs layout for a new viewport width without re-parsing HTML or CSS.
 export fn hokka_layout(viewport_w: f32) -> u32 {
-    layout_document(viewport_w)
+    let t0 = hokka_monotonic_us();
+    let n = layout_document(viewport_w);
+    eng.timings.layout_us += hokka_monotonic_us() - t0;
+    n
+}
+
+// Returns the last recorded core stage timings in microseconds.
+export fn hokka_stage_timings() -> StageTimings {
+    eng.timings
 }
 
 // Returns the document title extracted during HTML parsing [M:0.5.2§10d].
@@ -113,8 +131,14 @@ export fn hokka_append_css(css: const u8[:], viewport_w: f32) -> u32 {
     if css.len > 0 {
         eng.css_buf.append(css);
         eng.css_buf.push(10);
+        let t0 = hokka_monotonic_us();
         css_compute_styles();
-        return layout_document(viewport_w);
+        let t1 = hokka_monotonic_us();
+        let n = layout_document(viewport_w);
+        let t2 = hokka_monotonic_us();
+        eng.timings.css_compute_us += t1 - t0;
+        eng.timings.layout_us += t2 - t1;
+        return n;
     }
     eng.scene.len as u32
 }

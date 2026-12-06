@@ -400,6 +400,13 @@ struct TabRecord {
     gpu_bytes: u64 = 0,
 }
 
+// Monotonic per-stage timings inside the Goose core (microseconds) [M:0.5.2§10b].
+struct StageTimings {
+    html_parse_us:  f64 = 0.0,
+    css_compute_us: f64 = 0.0,
+    layout_us:      f64 = 0.0,
+}
+
 // Global engine root struct: every dynamic field owns its own Goose data stack [M:EXPORT_CONTRACT].
 root struct Engine {
     nodes:          Node[>..]          = [],
@@ -458,6 +465,7 @@ root struct Engine {
     default_runs:   u32                = 0,
     pending_intent: u32                = 0,
     pending_arg:    u64                = 0,
+    timings:        StageTimings       = StageTimings { .. },
 }
 
 var eng: Engine = Engine { .. };

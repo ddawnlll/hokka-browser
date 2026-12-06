@@ -282,6 +282,17 @@ HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
     }
 
     r.status_code = status;
+    curl_off_t t_dns = 0, t_conn = 0, t_tls = 0, t_ttfb = 0, t_tot = 0;
+    curl_easy_getinfo(curl, CURLINFO_NAMELOOKUP_TIME_T, &t_dns);
+    curl_easy_getinfo(curl, CURLINFO_CONNECT_TIME_T, &t_conn);
+    curl_easy_getinfo(curl, CURLINFO_APPCONNECT_TIME_T, &t_tls);
+    curl_easy_getinfo(curl, CURLINFO_STARTTRANSFER_TIME_T, &t_ttfb);
+    curl_easy_getinfo(curl, CURLINFO_TOTAL_TIME_T, &t_tot);
+    r.namelookup_us = (double)t_dns;
+    r.connect_us = (double)t_conn;
+    r.appconnect_us = (double)t_tls;
+    r.starttransfer_us = (double)t_ttfb;
+    r.total_us = (double)t_tot;
     r.final_url = eff_url ? strdup(eff_url) : strdup(url);
     r.content_type = ctype ? strdup(ctype) : strdup("application/octet-stream");
     r.resp_headers = hdr_sink.buf ? (char *)hdr_sink.buf : strdup("");
