@@ -113,14 +113,8 @@ struct BoxLength {
 // Parses a box length, retaining percentages for layout and rejecting unknown units.
 fn parse_box_length(t: const u8[:], base_em: f32, allow_negative: bool) -> BoxLength {
     guard starts_numeric(t) else { return BoxLength { .. }; }
-    var i: i64 = if t[0] == 43 || t[0] == 45 { 1 } else { 0 };
-    var digits: i64 = 0;
-    while i < t.len && t[i] >= 48 && t[i] <= 57 { i += 1; digits += 1; }
-    if i + 1 < t.len && t[i] == 46 && t[i + 1] >= 48 && t[i + 1] <= 57 {
-        i += 1;
-        while i < t.len && t[i] >= 48 && t[i] <= 57 { i += 1; digits += 1; }
-    }
-    guard digits > 0 else { return BoxLength { .. }; }
+    let i = css_number_end(t);
+    guard i > 0 else { return BoxLength { .. }; }
     let n = parse_f32_prefix(t[0..i]);
     guard n >= -10000000.0 && n <= 10000000.0 && (allow_negative || n >= 0.0) else { return BoxLength { .. }; }
     let unit = t[i..t.len];
@@ -130,6 +124,95 @@ fn parse_box_length(t: const u8[:], base_em: f32, allow_negative: bool) -> BoxLe
         return BoxLength { value: parse_length_px(t, base_em), kind: 1 };
     }
     BoxLength { .. }
+}
+
+// Returns the end of a CSS decimal token, or zero if it has no digits.
+fn css_number_end(t: const u8[:]) -> i64 {
+    if t.len == 0 { return 0; }
+    var i: i64 = if t[0] == 43 || t[0] == 45 { 1 } else { 0 };
+    var digits: i64 = 0;
+    while i < t.len && t[i] >= 48 && t[i] <= 57 { i += 1; digits += 1; }
+    if i + 1 < t.len && t[i] == 46 && t[i + 1] >= 48 && t[i + 1] <= 57 {
+        i += 1;
+        while i < t.len && t[i] >= 48 && t[i] <= 57 { i += 1; digits += 1; }
+    }
+    if digits > 0 { i } else { 0 }
+}
+
+// Reads a line-height, retaining em/% until the final font size is known.
+fn parse_line_height(val: const u8[:]) -> BoxLength {
+    if ascii_ieq(val, "normal") { return BoxLength { value: 1.2, kind: 1 }; }
+    if val.len > 0 && css_number_end(val) == val.len {
+        let n = parse_f32_prefix(val);
+        if n >= 0.0 && n <= 10000000.0 { return BoxLength { value: n, kind: 1 }; }
+        return BoxLength { .. };
+    }
+    let len = parse_box_length(val, 1.0, false);
+    if len.kind == 0 { return len; }
+    if len.kind == 2 { return BoxLength { value: len.value / 100.0, kind: 3 }; }
+    if ascii_ieq(val[css_number_end(val)..val.len], "em") { return BoxLength { value: len.value, kind: 3 }; }
+    BoxLength { value: len.value, kind: 2 }
+}
+
+// Stores a validated family list for both the longhand and shorthand.
+fn set_font_family(st: Style&, val: const u8[:]) {
+    st.font_family_off = eng.text_buf.len as u32;
+    eng.text_buf.append(val);
+    st.font_family_len = val.len as u32;
+    st.is_monospace = if find_ci(val, "mono") >= 0 || find_ci(val, "code") >= 0 || find_ci(val, "cour") >= 0 { 1 } else { 0 };
+}
+
+// Reads a supported CSS font-size token, returning -1 for invalid input.
+fn read_font_size(val: const u8[:], parent_em: f32) -> f32 {
+    if ascii_ieq(val, "x-small") { return 11.0; }
+    if ascii_ieq(val, "small") { return 13.0; }
+    if ascii_ieq(val, "medium") { return 16.0; }
+    if ascii_ieq(val, "large") { return 18.0; }
+    let len = parse_box_length(val, parent_em, false);
+    if len.kind == 0 { return -1.0; }
+    let px = if len.kind == 2 { len.value * parent_em / 100.0 } else { len.value };
+    if px >= 6.0 && px <= 96.0 { px } else { -1.0 }
+}
+
+// Applies optional style/weight, required size and family, and optional /line-height.
+fn apply_font_short(st: Style&, val: const u8[:], parent_em: f32) {
+    var i: i64 = 0;
+    var size: f32 = -1.0;
+    var weight: u16 = 400;
+    var italic: u8 = 0;
+    while i < val.len {
+        let start = i;
+        while i < val.len && !is_space(val[i]) && val[i] != 47 { i += 1; }
+        let tok = val[start..i];
+        size = read_font_size(tok, parent_em);
+        if size >= 0.0 { break; }
+        if ascii_ieq(tok, "italic") || ascii_ieq(tok, "oblique") { italic = 1; }
+        else if ascii_ieq(tok, "bold") { weight = 700; }
+        else if !ascii_ieq(tok, "normal") {
+            let n = parse_f32_prefix(tok);
+            guard tok.len > 0 && css_number_end(tok) == tok.len && n >= 100.0 && n <= 900.0 else { return; }
+            weight = n as u16;
+        }
+        while i < val.len && is_space(val[i]) { i += 1; }
+    }
+    guard size >= 0.0 else { return; }
+    while i < val.len && is_space(val[i]) { i += 1; }
+    var lh = BoxLength { value: 1.2, kind: 1 };
+    if i < val.len && val[i] == 47 {
+        i += 1;
+        while i < val.len && is_space(val[i]) { i += 1; }
+        let start = i;
+        while i < val.len && !is_space(val[i]) { i += 1; }
+        lh = parse_line_height(val[start..i]);
+    }
+    let family = trim_ws(val[i..val.len]);
+    guard lh.kind != 0 && family.len > 0 else { return; }
+    st.font_size = size;
+    st.font_weight = weight;
+    st.is_italic = italic;
+    st.line_height = lh.value;
+    st.line_height_px = lh.kind - 1;
+    set_font_family(st, family);
 }
 
 // Commits a valid box length without clearing an earlier declaration on error.
@@ -310,12 +393,13 @@ fn unwrap_var_fallback(raw: const u8[:]) -> const u8[:] {
     s
 }
 
-// Applies a single CSS `prop: val` declaration onto `st` (`parent_em` is parent's font-size for em/%).
-fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], parent_em: f32, want_important: bool) {
+// Applies one declaration with inherited values provided by the parent's computed style.
+fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], parent: Style, want_important: bool) {
     if has_important(val_raw) != want_important { return; }
     let prop = trim_ws(prop_raw);
     let val = unwrap_var_fallback(strip_important(val_raw));
     if prop.len == 0 || val.len == 0 { return; }
+    if val.len >= 4 && ascii_ieq(val[0..4], "var(") { return; }
 
     if ascii_ieq(prop, "all") {
         if ascii_ieq(val, "initial") {
@@ -327,13 +411,14 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
             let keep_it = st.is_italic;
             let keep_mo = st.is_monospace;
             let keep_lh = st.line_height;
+            let keep_lh_px = st.line_height_px;
             let keep_ffo = st.font_family_off;
             let keep_ffl = st.font_family_len;
             let keep_cs = st.color_scheme;
             st = Style {
                 display: DISPLAY_INLINE,
                 color: keep_col, font_size: keep_fs, font_weight: keep_fw,
-                is_italic: keep_it, is_monospace: keep_mo, line_height: keep_lh,
+                is_italic: keep_it, is_monospace: keep_mo, line_height: keep_lh, line_height_px: keep_lh_px,
                 font_family_off: keep_ffo, font_family_len: keep_ffl, color_scheme: keep_cs, ..
             };
         }
@@ -370,29 +455,16 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
     } else if ascii_ieq(prop, "max-height") {
         set_box_length(st.box_units, st.max_height, LEN_MAX_HEIGHT, val, st.font_size, false, "none", -1.0, 0);
     } else if ascii_ieq(prop, "font") {
-        // CSS font shorthand (e.g. `font: 16px monospace` or `font: bold 14px/1.4 sans-serif`).
-        var fi: i64 = 0;
-        while fi < val.len {
-            while fi < val.len && is_space(val[fi]) { fi += 1; }
-            let fs = fi;
-            while fi < val.len && !is_space(val[fi]) { fi += 1; }
-            if fi > fs {
-                let tok = val[fs..fi];
-                if ascii_ieq(tok, "bold") { st.font_weight = 700; }
-                else if ascii_ieq(tok, "italic") { st.is_italic = 1; }
-                else if starts_numeric(tok) {
-                    let px = parse_length_px(tok, parent_em);
-                    if px >= 6.0 && px <= 96.0 { st.font_size = px; }
-                } else {
-                    if find_ci(tok, "mono") >= 0 { st.is_monospace = 1; }
-                    let off = eng.text_buf.len as u32;
-                    eng.text_buf.append(val[fs..val.len]);
-                    st.font_family_off = off;
-                    st.font_family_len = (val.len - fs) as u32;
-                    break;
-                }
-            }
-        }
+        if ascii_ieq(val, "inherit") {
+            st.font_size = parent.font_size;
+            st.font_weight = parent.font_weight;
+            st.is_italic = parent.is_italic;
+            st.line_height = parent.line_height;
+            st.line_height_px = parent.line_height_px;
+            st.font_family_off = parent.font_family_off;
+            st.font_family_len = parent.font_family_len;
+            st.is_monospace = parent.is_monospace;
+        } else { apply_font_short(st, val, parent.font_size); }
     } else if ascii_ieq(prop, "visibility") {
         if ascii_ieq(val, "hidden") || ascii_ieq(val, "collapse") { st.vis_hidden = 1; }
         else if ascii_ieq(val, "visible") { st.vis_hidden = 0; }
@@ -424,14 +496,8 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
         let c = parse_color(val);
         if (c >> 32) != 0 { st.bg_color = (c & 4294967295) as u32; }
     } else if ascii_ieq(prop, "font-size") {
-        if ascii_ieq(val, "small") { st.font_size = 13.0; }
-        else if ascii_ieq(val, "medium") { st.font_size = 16.0; }
-        else if ascii_ieq(val, "large") { st.font_size = 18.0; }
-        else if ascii_ieq(val, "x-small") { st.font_size = 11.0; }
-        else if starts_numeric(val) {
-            let px = parse_length_px(val, parent_em);
-            if px >= 6.0 && px <= 96.0 { st.font_size = px; }
-        }
+        let px = read_font_size(val, parent.font_size);
+        if px >= 0.0 { st.font_size = px; }
     } else if ascii_ieq(prop, "font-weight") {
         if ascii_ieq(val, "bold") { st.font_weight = 700; }
         else if ascii_ieq(val, "normal") { st.font_weight = 400; }
@@ -442,25 +508,13 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
     } else if ascii_ieq(prop, "font-style") {
         st.is_italic = if ascii_ieq(val, "italic") { 1 } else { 0 };
     } else if ascii_ieq(prop, "font-family") {
-        // Carry the full CSS font-family list into Style / Scene IR [M:0.5.2§10b].
-        let ff_off = eng.text_buf.len as u32;
-        eng.text_buf.append(val);
-        st.font_family_off = ff_off;
-        st.font_family_len = val.len as u32;
-        var has_mono = false;
-        if val.len >= 4 {
-            for k in 0..(val.len - 3) {
-                if ascii_ieq(val[k..(k + 4)], "mono") || ascii_ieq(val[k..(k + 4)], "code") || ascii_ieq(val[k..(k + 4)], "cour") {
-                    has_mono = true;
-                    break;
-                }
-            }
-        }
-        st.is_monospace = if has_mono { 1 } else { 0 };
+        set_font_family(st, val);
     } else if ascii_ieq(prop, "line-height") {
-        let lh = parse_f32_prefix(val);
-        if lh > 0.5 && lh < 6.0 { st.line_height = lh; }
-        else if lh >= 6.0 && st.font_size > 0.0 { st.line_height = lh / st.font_size; }
+        let lh = parse_line_height(val);
+        if lh.kind != 0 {
+            st.line_height = lh.value;
+            st.line_height_px = lh.kind - 1;
+        }
     } else if ascii_ieq(prop, "text-align") {
         if ascii_ieq(val, "center") { st.text_align = 1; }
         else if ascii_ieq(val, "right") { st.text_align = 2; }
@@ -571,7 +625,7 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
 }
 
 // Applies a semicolon-separated CSS declaration block onto `st`.
-fn apply_decl_block(st: Style&, decls: const u8[:], parent_em: f32, want_important: bool) {
+fn apply_decl_block(st: Style&, decls: const u8[:], parent: Style, want_important: bool) {
     var i: i64 = 0;
     while i < decls.len {
         var semi = i;
@@ -580,7 +634,7 @@ fn apply_decl_block(st: Style&, decls: const u8[:], parent_em: f32, want_importa
         var colon: i64 = 0;
         while colon < decl.len && decl[colon] != 58 { colon += 1; }
         if colon < decl.len {
-            apply_declaration(st, decl[0..colon], decl[(colon + 1)..decl.len], parent_em, want_important);
+            apply_declaration(st, decl[0..colon], decl[(colon + 1)..decl.len], parent, want_important);
         }
         i = semi + 1;
     }
@@ -992,6 +1046,7 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
         text_align: parent_st.text_align,
         font_size: parent_st.font_size,
         line_height: parent_st.line_height,
+        line_height_px: parent_st.line_height_px,
         color: parent_st.color,
         bg_color: 0,
         border_color: 0,
@@ -1201,7 +1256,7 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.display == b.display && a.font_weight == b.font_weight &&
     a.is_italic == b.is_italic && a.is_monospace == b.is_monospace &&
     a.text_align == b.text_align && a.font_size == b.font_size &&
-    a.line_height == b.line_height && a.color == b.color &&
+    a.line_height == b.line_height && a.line_height_px == b.line_height_px && a.color == b.color &&
     a.bg_color == b.bg_color && a.border_color == b.border_color &&
     a.border_width == b.border_width && a.border_radius == b.border_radius &&
     a.margin_top == b.margin_top && a.margin_right == b.margin_right &&
@@ -1293,27 +1348,31 @@ fn css_compute_styles() {
         for m in matched.len {
             let rule .= eng.css_rules[matched[m]];
             let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
-            apply_decl_block(st, decl, parent_st.font_size, false);
+            apply_decl_block(st, decl, parent_st, false);
         }
 
         // Inline style="..." overrides normal stylesheet rules.
         let inline_a = find_attr(i as u32, "style");
         if inline_a.val_len > 0 {
             let iblk = eng.text_buf[(inline_a.val_off as i64)..((inline_a.val_off + inline_a.val_len) as i64)];
-            apply_decl_block(st, iblk, parent_st.font_size, false);
+            apply_decl_block(st, iblk, parent_st, false);
         }
 
         // !important declarations override normal inline styles (#24).
         for m in matched.len {
             let rule .= eng.css_rules[matched[m]];
             let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
-            apply_decl_block(st, decl, parent_st.font_size, true);
+            apply_decl_block(st, decl, parent_st, true);
         }
         if inline_a.val_len > 0 {
             let iblk = eng.text_buf[(inline_a.val_off as i64)..((inline_a.val_off + inline_a.val_len) as i64)];
-            apply_decl_block(st, iblk, parent_st.font_size, true);
+            apply_decl_block(st, iblk, parent_st, true);
         }
 
+        if st.line_height_px == 2 {
+            st.line_height *= st.font_size;
+            st.line_height_px = 1;
+        }
         if eng.nodes[i].tag == TAG_HTML {
             eng.root_font_size = st.font_size;
         }

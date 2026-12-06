@@ -417,12 +417,17 @@ fn normalize_inline_text(raw_off: u32, raw_len: u32, preserve_ws: bool) -> Attr 
     }
 }
 
+// Resolves the inherited line-height as pixels at this element's font size.
+fn used_line_height(st: Style) -> f32 {
+    if st.line_height_px == 0 { st.font_size * st.line_height } else { st.line_height }
+}
+
 // Flows a text node into the active InlineCursor, wrapping word-by-word using real
 // HarfBuzz/CoreText glyph advances [M:0.5.2§10b].
 fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&,
                       cur_y: f32&, preserve_ws: bool, dense: u32, clip: ClipRect) {
     if text_len == 0 { return; }
-    let line_h = st.font_size * st.line_height;
+    let line_h = used_line_height(st);
     let start = text_off as i64;
     let end = (text_off + text_len) as i64;
 
@@ -561,7 +566,7 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
 
     if eng.nodes[dense].tag == TAG_BR {
         if !ic.has_content {
-            ic.line_h = st.font_size * st.line_height;
+            ic.line_h = used_line_height(st);
             ic.has_content = true;
         }
         flush_inline(ic, cur_y);
@@ -1113,7 +1118,7 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
         if li_index > 0 { format(eng.text_buf, li_index, "."); }
         else { eng.text_buf.append("•"); }
         let marker_len = (eng.text_buf.len as u32) - marker_off;
-        emit_text(inner_x - 16.0, cur_y, 14.0, st.font_size * st.line_height, st,
+        emit_text(inner_x - 16.0, cur_y, 14.0, used_line_height(st), st,
                   marker_off, marker_len, dense, child_clip);
     }
 
