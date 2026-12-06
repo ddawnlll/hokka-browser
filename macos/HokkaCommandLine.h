@@ -36,6 +36,9 @@
 @property (nonatomic, copy) NSInteger (^activeIndexProvider)(void);
 @property (nonatomic, copy) BOOL (^jsEnabledProvider)(void);
 @property (nonatomic, copy) void (^onNavigate)(NSString *urlOrSearch);
+@property (nonatomic, copy) void (^onBack)(void);
+@property (nonatomic, copy) void (^onForward)(void);
+@property (nonatomic, copy) void (^onReload)(void);
 @property (nonatomic, copy) void (^onWakeTab)(NSInteger index);
 @property (nonatomic, copy) void (^onSleepBackground)(void);
 @property (nonatomic, copy) void (^onToggleAgentRead)(void);
@@ -45,6 +48,7 @@
 - (instancetype)initWithParent:(NSView *)parent;
 - (void)layoutInPageRect:(NSRect)pageRect;
 - (void)setDisplayedURL:(NSString *)urlStr;
+- (void)setCanGoBack:(BOOL)canBack canGoForward:(BOOL)canForward;
 - (void)focusAndOpenPalette:(BOOL)openPalette;
 - (void)closePalette;
 @end

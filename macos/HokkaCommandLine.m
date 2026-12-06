@@ -158,6 +158,9 @@ typedef NS_ENUM(NSInteger, HKPaletteItemKind) {
 @property (nonatomic, assign, readwrite) BOOL paletteOpen;
 @property (nonatomic, strong) NSView *barContent;
 @property (nonatomic, strong) NSView *paletteContent;
+@property (nonatomic, strong) NSButton *backBtn;
+@property (nonatomic, strong) NSButton *fwdBtn;
+@property (nonatomic, strong) NSButton *reloadBtn;
 @property (nonatomic, strong) NSImageView *lockIcon;
 @property (nonatomic, strong) HKCommandBarSurface *idleDisplay;
 @property (nonatomic, strong) NSTextField *hostLabel;
@@ -194,14 +197,41 @@ typedef NS_ENUM(NSInteger, HKPaletteItemKind) {
         _barView.layer.shadowOffset = NSMakeSize(0, -5);
         _barContent = barInner;
 
-        _lockIcon = [[NSImageView alloc] initWithFrame:NSMakeRect(14, 14, 14, 14)];
+        // Compact native Back / Forward / Reload controls (#17) with VoiceOver labels.
+        _backBtn = [NSButton buttonWithTitle:@"‹" target:self action:@selector(handleBackBtn:)];
+        _backBtn.bordered = NO;
+        _backBtn.font = [NSFont systemFontOfSize:16.0 weight:NSFontWeightMedium];
+        _backBtn.frame = NSMakeRect(8, 9, 22, 24);
+        _backBtn.accessibilityLabel = @"Back";
+        _backBtn.toolTip = @"Back (⌘[)";
+        _backBtn.enabled = NO;
+        [_barContent addSubview:_backBtn];
+
+        _fwdBtn = [NSButton buttonWithTitle:@"›" target:self action:@selector(handleFwdBtn:)];
+        _fwdBtn.bordered = NO;
+        _fwdBtn.font = [NSFont systemFontOfSize:16.0 weight:NSFontWeightMedium];
+        _fwdBtn.frame = NSMakeRect(28, 9, 22, 24);
+        _fwdBtn.accessibilityLabel = @"Forward";
+        _fwdBtn.toolTip = @"Forward (⌘])";
+        _fwdBtn.enabled = NO;
+        [_barContent addSubview:_fwdBtn];
+
+        _reloadBtn = [NSButton buttonWithTitle:@"↻" target:self action:@selector(handleReloadBtn:)];
+        _reloadBtn.bordered = NO;
+        _reloadBtn.font = [NSFont systemFontOfSize:13.0 weight:NSFontWeightMedium];
+        _reloadBtn.frame = NSMakeRect(50, 9, 22, 24);
+        _reloadBtn.accessibilityLabel = @"Reload";
+        _reloadBtn.toolTip = @"Reload (⌘R)";
+        [_barContent addSubview:_reloadBtn];
+
+        _lockIcon = [[NSImageView alloc] initWithFrame:NSMakeRect(76, 14, 14, 14)];
         if (@available(macOS 11.0, *)) {
             _lockIcon.image = [NSImage imageWithSystemSymbolName:@"lock.fill" accessibilityDescription:@"Secure"];
         }
         _lockIcon.contentTintColor = HKSecondary();
         [_barContent addSubview:_lockIcon];
 
-        _idleDisplay = [[HKCommandBarSurface alloc] initWithFrame:NSMakeRect(34, 0, 474, 42)];
+        _idleDisplay = [[HKCommandBarSurface alloc] initWithFrame:NSMakeRect(96, 0, 412, 42)];
         _idleDisplay.autoresizingMask = NSViewWidthSizable;
         __weak HokkaCommandLineController *weakSelf = self;
         _idleDisplay.onPress = ^{ [weakSelf focusAndOpenPalette:YES]; };
@@ -218,7 +248,7 @@ typedef NS_ENUM(NSInteger, HKPaletteItemKind) {
         _pathLabel.lineBreakMode = NSLineBreakByTruncatingTail;
         [_idleDisplay addSubview:_pathLabel];
 
-        _inputField = [[NSTextField alloc] initWithFrame:NSMakeRect(34, 11, 474, 20)];
+        _inputField = [[NSTextField alloc] initWithFrame:NSMakeRect(96, 11, 412, 20)];
         _inputField.autoresizingMask = NSViewWidthSizable;
         _inputField.bordered = NO;
         _inputField.drawsBackground = NO;
@@ -283,6 +313,15 @@ typedef NS_ENUM(NSInteger, HKPaletteItemKind) {
     self.pathLabel.frame = NSMakeRect(px, 12, fmax(0.0, availW - px), 18);
 }
 
+- (void)handleBackBtn:(id)sender { (void)sender; if (self.onBack) self.onBack(); }
+- (void)handleFwdBtn:(id)sender { (void)sender; if (self.onForward) self.onForward(); }
+- (void)handleReloadBtn:(id)sender { (void)sender; if (self.onReload) self.onReload(); }
+
+- (void)setCanGoBack:(BOOL)canBack canGoForward:(BOOL)canForward {
+    self.backBtn.enabled = canBack;
+    self.fwdBtn.enabled = canForward;
+}
+
 - (void)setDisplayedURL:(NSString *)urlStr {
     self.currentURL = urlStr ?: @"";
     if (!self.paletteOpen) {
@@ -292,24 +331,40 @@ typedef NS_ENUM(NSInteger, HKPaletteItemKind) {
     NSString *host = @"";
     NSString *path = @"";
     NSString *sym = @"lock.fill";
-    if ([self.currentURL hasPrefix:@"https://"] || [self.currentURL hasPrefix:@"http://"]) {
+    NSString *secDesc = @"Local file";
+    NSColor *secTint = HKSecondary();
+    if ([self.currentURL hasPrefix:@"https://"]) {
         NSURL *u = [NSURL URLWithString:self.currentURL];
         host = u.host ?: self.currentURL;
         path = u.path.length > 0 ? u.path : @"";
         if (u.query.length > 0) path = [path stringByAppendingFormat:@"?%@", u.query];
-        sym = [self.currentURL hasPrefix:@"https://"] ? @"lock.fill" : @"globe";
+        sym = @"lock.fill";
+        secDesc = @"Secure connection (HTTPS)";
+        secTint = [NSColor systemGreenColor];
+    } else if ([self.currentURL hasPrefix:@"http://"]) {
+        NSURL *u = [NSURL URLWithString:self.currentURL];
+        host = u.host ?: self.currentURL;
+        path = u.path.length > 0 ? u.path : @"";
+        if (u.query.length > 0) path = [path stringByAppendingFormat:@"?%@", u.query];
+        sym = @"exclamationmark.triangle.fill";
+        secDesc = @"Not Secure (unencrypted HTTP)";
+        secTint = [NSColor systemOrangeColor];
     } else if ([self.currentURL hasPrefix:@"file://"]) {
         NSString *p = [self.currentURL substringFromIndex:7];
         host = p.lastPathComponent ?: @"welcome.html";
         path = [p containsString:@"Hokka.app/Contents/Resources/welcome.html"] ? @"bundled welcome" : p.stringByDeletingLastPathComponent;
         sym = @"doc.text";
+        secDesc = @"Local file";
+        secTint = HKSecondary();
     } else {
         host = self.currentURL;
     }
 
     if (@available(macOS 11.0, *)) {
-        self.lockIcon.image = [NSImage imageWithSystemSymbolName:sym accessibilityDescription:nil];
+        self.lockIcon.image = [NSImage imageWithSystemSymbolName:sym accessibilityDescription:secDesc];
     }
+    self.lockIcon.contentTintColor = secTint;
+    self.lockIcon.toolTip = secDesc;
     self.hostLabel.stringValue = host;
     self.pathLabel.stringValue = path;
     [self relayoutIdleLabels];

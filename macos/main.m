@@ -306,6 +306,7 @@ static const CGFloat  kSidebarInset     = 8.0;
 @property (nonatomic, assign) NSInteger activeTabIndex;
 @property (nonatomic, assign) BOOL jsEnabled;
 @property (nonatomic, assign) BOOL memoryPanelOpen;
+@property (nonatomic, assign) BOOL sidebarCollapsed;
 @property (nonatomic, assign) BOOL wasOverSeventyPercent;
 @property (nonatomic, copy) NSString *initialURLArg;
 @property (nonatomic, copy) NSString *contextLinkURL;
@@ -523,6 +524,8 @@ static const CGFloat  kSidebarInset     = 8.0;
         }
     }
     [self.commandLine setDisplayedURL:finalURL];
+    [self.commandLine setCanGoBack:(tab && tab.historyIndex > 0)
+                      canGoForward:(tab && tab.historyIndex + 1 < (NSInteger)tab.history.count)];
 
     float vw = (float)fmax(320.0, self.canvasView.bounds.size.width);
     sl_u8 src = { doc.data, (int64_t)doc.len };
@@ -746,6 +749,13 @@ static const CGFloat  kSidebarInset     = 8.0;
     (void)sender;
     [self closeMemoryPanel];
     [self.commandLine focusAndOpenPalette:YES];
+}
+
+- (void)toggleSidebarAction:(id)sender {
+    (void)sender;
+    self.sidebarCollapsed = !self.sidebarCollapsed;
+    self.sidebar.hidden = self.sidebarCollapsed;
+    [self layoutWindowSubviews];
 }
 
 - (void)toggleMemoryPanelAction:(id)sender {
@@ -991,6 +1001,8 @@ static const CGFloat  kSidebarInset     = 8.0;
     [viewMenu addItemWithTitle:@"Back" action:@selector(backAction:) keyEquivalent:@"["];
     [viewMenu addItemWithTitle:@"Forward" action:@selector(forwardAction:) keyEquivalent:@"]"];
     [viewMenu addItem:[NSMenuItem separatorItem]];
+    [viewMenu addItemWithTitle:@"Toggle Sidebar" action:@selector(toggleSidebarAction:) keyEquivalent:@"\\"];
+    [viewMenu addItem:[NSMenuItem separatorItem]];
     NSMenuItem *next = [viewMenu addItemWithTitle:@"Next Tab" action:@selector(nextTabAction:) keyEquivalent:@"\t"];
     next.keyEquivalentModifierMask = NSEventModifierFlagControl;
     NSMenuItem *prev = [viewMenu addItemWithTitle:@"Previous Tab" action:@selector(previousTabAction:) keyEquivalent:@"\t"];
@@ -1017,7 +1029,7 @@ static const CGFloat  kSidebarInset     = 8.0;
     NSView *root = self.window.contentView;
     CGFloat W = root.bounds.size.width;
     CGFloat H = root.bounds.size.height;
-    CGFloat pageX = kSidebarInset + kSidebarWidth + kSidebarInset;
+    CGFloat pageX = self.sidebarCollapsed ? 0.0 : (kSidebarInset + kSidebarWidth + kSidebarInset);
     CGFloat pageW = fmax(200.0, W - pageX);
 
     self.sidebar.frame = NSMakeRect(kSidebarInset, kSidebarInset, kSidebarWidth, fmax(200.0, H - kSidebarInset * 2.0));
@@ -1130,6 +1142,9 @@ static const CGFloat  kSidebarInset     = 8.0;
         [weakSelf navigateTo:u pushHistory:YES];
         [weakSelf.window makeFirstResponder:weakSelf.canvasView];
     };
+    self.commandLine.onBack = ^{ [weakSelf backAction:nil]; };
+    self.commandLine.onForward = ^{ [weakSelf forwardAction:nil]; };
+    self.commandLine.onReload = ^{ [weakSelf reloadAction:nil]; };
     self.commandLine.onWakeTab = ^(NSInteger idx) {
         [weakSelf selectTabAtIndex:idx];
         [weakSelf.window makeFirstResponder:weakSelf.canvasView];
