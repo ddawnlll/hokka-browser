@@ -45,7 +45,8 @@ struct HokkaTheme {
     D2D1_COLOR_F line;
     D2D1_COLOR_F taze;      // #20368F light / #7C92F7 dark
     D2D1_COLOR_F on_taze;   // #FFFFFF light / #15181C dark
-    D2D1_COLOR_F acrylic;
+    D2D1_COLOR_F acrylic;   // near-opaque: D2D draws no blur, so a design-alpha wash
+                            // (0.90 / 0.92) would only show ghosted text underneath
     D2D1_COLOR_F row_on;
     D2D1_COLOR_F row_hover;
     D2D1_COLOR_F track;
@@ -117,7 +118,7 @@ static inline HokkaTheme hokka_theme_resolve(int appearance_override) {
         t.line       = hokka_rgbaf(0xFFFFFF, 0.08f);
         t.taze       = hokka_rgbaf(0x7C92F7, 1.00f);
         t.on_taze    = hokka_rgbaf(0x15181C, 1.00f);
-        t.acrylic    = hokka_rgbaf(0x2C2C2C, 0.90f);
+        t.acrylic    = hokka_rgbaf(0x2C2C2C, 0.98f);
         t.row_on     = hokka_rgbaf(0xFFFFFF, 0.06f);
         t.row_hover  = hokka_rgbaf(0xFFFFFF, 0.04f);
         t.track      = hokka_rgbaf(0xFFFFFF, 0.12f);
@@ -133,7 +134,7 @@ static inline HokkaTheme hokka_theme_resolve(int appearance_override) {
         t.line       = hokka_rgbaf(0x000000, 0.08f);
         t.taze       = hokka_rgbaf(0x20368F, 1.00f);
         t.on_taze    = hokka_rgbaf(0xFFFFFF, 1.00f);
-        t.acrylic    = hokka_rgbaf(0xF9F9F9, 0.92f);
+        t.acrylic    = hokka_rgbaf(0xF9F9F9, 0.98f);
         t.row_on     = hokka_rgbaf(0x000000, 0.055f);
         t.row_hover  = hokka_rgbaf(0x000000, 0.035f);
         t.track      = hokka_rgbaf(0x000000, 0.10f);

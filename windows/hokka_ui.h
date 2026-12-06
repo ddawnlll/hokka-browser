@@ -17,7 +17,8 @@
 // WHERE
 //   windows main shell ──calls──▶ windows/hokka_ui.cpp (this API)
 //                                  │ reads windows/hokka_theme.h tokens
-//   The shell places the page renderer inside hokka_win_ui_canvas_rect().
+//   The shell places the page renderer inside hokka_win_ui_canvas_rect() and
+//   cuts hokka_win_ui_page_holes() out of it, so floating chrome stays on top.
 //
 // INVARIANTS
 //   - All calls run on the main / goose_init thread [M:EXPORT_CONTRACT].
@@ -79,6 +80,8 @@ struct HokkaUiState {
     wchar_t  command_text[256]; // typed into the command bar while COMMAND
     int      context_x;         // context menu anchor, PHYSICAL client px
     int      context_y;
+    uint32_t page_bg_argb;      // page canvas color (ARGB); alpha 0 -> theme page color.
+                                // Fills the card edge and the page holes so they match the page.
 };
 
 // What the shell should do after an input event.
@@ -132,6 +135,12 @@ void hokka_win_ui_resize(HokkaWinUi *ui, uint32_t width, uint32_t height, float 
 // Outputs the page card interior in PHYSICAL pixels: where the shell places
 // the page renderer. Rounded top-left corner is drawn by the chrome.
 void hokka_win_ui_canvas_rect(const HokkaWinUi *ui, const HokkaUiState *st, RECT *out);
+
+// Outputs, in PHYSICAL client pixels, where chrome floats over the page card:
+// the command bar, plus the open flyout / menu / popover (shadow included).
+// The shell cuts these out of the page HWND (SetWindowRgn) so the chrome
+// beneath shows through and gets the input. Returns the count written (<= cap).
+int hokka_win_ui_page_holes(const HokkaWinUi *ui, const HokkaUiState *st, RECT *out, int cap);
 
 // Draws the whole chrome in one on-demand pass. Non-high-contrast frames
 // clear to transparent alpha so DWM Mica shows through [SPEC.md].

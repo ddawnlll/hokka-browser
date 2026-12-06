@@ -12,8 +12,9 @@
 // WHAT
 //   - Lifecycle, resize, DWM Mica backdrop & high-contrast handling.
 //   - Shared DIP layout & hit-testing so rendering, mouse hover, clicks,
-//     WM_NCHITTEST, and canvas_rect never drift.
-//   - Vector Hokka mark from hokka-mark.svg + fluent 1px stroke glyphs.
+//     WM_NCHITTEST, canvas_rect and page_holes never drift.
+//   - Vector Hokka mark from hokka-mark.svg; stroke icons parsed once from
+//     the exact SVG paths of WinMain.dc.html (create_svg_path).
 //   - UI Automation Narrator announcements (UiaRaiseNotificationEvent).
 //   - Headless/windowed WIC PNG composite export.
 //
@@ -49,6 +50,7 @@
 #include <uiautomation.h>
 #include <objbase.h>
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -125,18 +127,47 @@ enum CmdRowKind {
     CMD_ROW_JS_TOGGLE,
 };
 
-enum CmdIconKind {
+// 16x16 stroke icons, one per SVG path drawn in WinMain.dc.html.
+enum IconKind {
     CMD_IC_TAB = 0,
     CMD_IC_LINK,
     CMD_IC_SEARCH,
     CMD_IC_MOON,
     CMD_IC_AGENT,
     CMD_IC_CODE,
+    IC_OPEN,
+    IC_COPY,
+    IC_TREE,
+    IC_SHARE,
+    IC_PLUS,
+    IC_GEAR,
+    IC_LOCK,
+    IC_COUNT,
+};
+
+// SVG `d` strings copied verbatim from WinMain.dc.html (viewBox 0 0 16 16).
+// The circle/rect primitives of gear and lock are rewritten as arcs.
+static const char *const kIconPaths[IC_COUNT] = {
+    "M2.5 4.5h11v8h-11zM2.5 7h11",
+    "M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 0 0 0-11zM2.5 8h11M8 2.5c1.8 2 1.8 9 0 11M8 2.5c-1.8 2-1.8 9 0 11",
+    "M7 3a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM10 10l3.5 3.5",
+    "M12.5 9.5A5 5 0 0 1 6.5 3.5a5 5 0 1 0 6 6z",
+    "M3 13c0-2.5 2.2-4 5-4s5 1.5 5 4M8 3a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5z",
+    "M5.5 4.5L2.5 8l3 3.5M10.5 4.5l3 3.5-3 3.5",
+    "M9 2.5h4.5V7M13.5 2.5L7 9M11.5 9.5v3.5a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3.5",
+    "M5.5 5.5h7v8h-7zM3.5 10.5v-8h7",
+    "M3 3.5h4M3 8h10M3 12.5h7M5 3.5v9",
+    "M8 2.5v8M5 5.5l3-3 3 3M3.5 9v4h9V9",
+    "M8 2.5v11M2.5 8h11",
+    "M5.8 8a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0zM8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8"
+    "M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M3.6 12.4l1.3-1.3M11.1 4.9l1.3-1.3",
+    "M5 7h6a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1-1.5 1.5h-6a1.5 1.5 0 0 1-1.5-1.5v-3.5"
+    "a1.5 1.5 0 0 1 1.5-1.5zM5.5 7V5a2.5 2.5 0 0 1 5 0v2",
 };
 
 struct CmdRow {
     CmdRowKind  kind;
-    CmdIconKind icon;
+    IconKind    icon;
     int         tab_index;
     wchar_t     title[256];
     wchar_t     sub[256];
@@ -147,20 +178,20 @@ struct CmdRow {
 struct CtxItem {
     bool              sep;
     HokkaUiActionKind action;
-    int               icon;
+    IconKind          icon;
     const wchar_t    *label;
     const wchar_t    *kbd;
 };
 
 static const CtxItem kCtxItems[] = {
-    { false, HOKKA_UI_ACTION_CONTEXT_NEW_TAB,      0, L"Ba\u011flant\u0131y\u0131 yeni sekmede a\u00e7", L"Ctrl+Enter" },
-    { false, HOKKA_UI_ACTION_CONTEXT_SLEEPING_TAB, 1, L"Uyuyan bir sekmede a\u00e7",                     L"Ctrl+Shift+Enter" },
-    { false, HOKKA_UI_ACTION_CONTEXT_COPY_LINK,    2, L"Ba\u011flant\u0131y\u0131 kopyala",              L"Ctrl+C" },
-    { true,  HOKKA_UI_ACTION_NONE,                 0, nullptr,                                           nullptr },
-    { false, HOKKA_UI_ACTION_CONTEXT_ASK_AGENT,    3, L"Ajana sor: bu ba\u011flant\u0131 ne?",           L"" },
-    { false, HOKKA_UI_ACTION_CONTEXT_SHOW_IR,      4, L"Anlam IR\u2019da g\u00f6ster",                   L"Ctrl+Shift+I" },
-    { true,  HOKKA_UI_ACTION_NONE,                 0, nullptr,                                           nullptr },
-    { false, HOKKA_UI_ACTION_CONTEXT_SHARE,        5, L"Payla\u015f",                                    L"" },
+    { false, HOKKA_UI_ACTION_CONTEXT_NEW_TAB,      IC_OPEN,      L"Ba\u011flant\u0131y\u0131 yeni sekmede a\u00e7", L"Ctrl+Enter" },
+    { false, HOKKA_UI_ACTION_CONTEXT_SLEEPING_TAB, CMD_IC_MOON,  L"Uyuyan bir sekmede a\u00e7",                     L"Ctrl+Shift+Enter" },
+    { false, HOKKA_UI_ACTION_CONTEXT_COPY_LINK,    IC_COPY,      L"Ba\u011flant\u0131y\u0131 kopyala",              L"Ctrl+C" },
+    { true,  HOKKA_UI_ACTION_NONE,                 IC_COUNT,     nullptr,                                           nullptr },
+    { false, HOKKA_UI_ACTION_CONTEXT_ASK_AGENT,    CMD_IC_AGENT, L"Ajana sor: bu ba\u011flant\u0131 ne?",           L"" },
+    { false, HOKKA_UI_ACTION_CONTEXT_SHOW_IR,      IC_TREE,      L"Anlam IR\u2019da g\u00f6ster",                   L"Ctrl+Shift+I" },
+    { true,  HOKKA_UI_ACTION_NONE,                 IC_COUNT,     nullptr,                                           nullptr },
+    { false, HOKKA_UI_ACTION_CONTEXT_SHARE,        IC_SHARE,     L"Payla\u015f",                                    L"" },
 };
 
 // UI Automation function pointers resolved dynamically from uiautomationcore.dll.
@@ -197,6 +228,10 @@ struct HokkaWinUi {
     ID2D1PathGeometry *mark_ring;
     ID2D1PathGeometry *mark_cap;
     ID2D1PathGeometry *mark_fill;
+
+    // Stroke icons built once from kIconPaths, drawn with round caps/joins.
+    ID2D1PathGeometry *icons[IC_COUNT];
+    ID2D1StrokeStyle  *round_stroke;
 
     // Optional UI Automation module & functions.
     HMODULE                       uia_mod;
@@ -395,6 +430,99 @@ static bool create_mark_geometries(HokkaWinUi *ui) {
     return true;
 }
 
+// Reads the next SVG path number, skipping separators. Sets *ok = false when
+// no number is there, so a malformed path stops instead of looping.
+static float svg_num(const char **p, bool *ok) {
+    while (**p == ' ' || **p == ',') ++*p;
+    char *end = nullptr;
+    float v = strtof(*p, &end);
+    if (end == *p) *ok = false;
+    *p = end;
+    return v;
+}
+
+// Builds a stroke-only D2D path from an SVG `d` string: M L H V A C S Z, absolute
+// and relative, with implicit repeats. SVG arcs and D2D arcs share the same
+// endpoint form, so A maps 1:1 (sweep 1 = clockwise in y-down space).
+// Fails  returns NULL on a D2D error; a malformed tail is dropped, not fatal.
+// Cost   O(len(d)), once per icon at startup.
+static ID2D1PathGeometry *create_svg_path(ID2D1Factory *f, const char *d) {
+    ID2D1PathGeometry *geo = nullptr;
+    ID2D1GeometrySink *sink = nullptr;
+    if (FAILED(f->CreatePathGeometry(&geo))) return nullptr;
+    if (FAILED(geo->Open(&sink))) { geo->Release(); return nullptr; }
+
+    float x = 0, y = 0, x0 = 0, y0 = 0, c2x = 0, c2y = 0; // pen, figure start, last cubic ctrl
+    bool in_fig = false, ok = true, had_cubic = false;
+    char cmd = 0;
+    const char *p = d;
+    while (ok) {
+        while (*p == ' ' || *p == ',') ++p;
+        if (!*p) break;
+        if (isalpha((unsigned char)*p)) cmd = *p++;
+        else if (cmd == 'M') cmd = 'L';   // numbers after a moveto are linetos
+        else if (cmd == 'm') cmd = 'l';
+        bool rel = islower((unsigned char)cmd) != 0;
+        float ox = rel ? x : 0.0f, oy = rel ? y : 0.0f;
+        char k = (char)toupper((unsigned char)cmd);
+        bool cubic = false;
+
+        if (k == 'Z') {
+            if (in_fig) sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            in_fig = false; x = x0; y = y0;
+        } else if (k == 'M') {
+            if (in_fig) sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            x = x0 = ox + svg_num(&p, &ok);
+            y = y0 = oy + svg_num(&p, &ok);
+            sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_HOLLOW);
+            in_fig = true;
+        } else if (!in_fig) {
+            break;  // drawing before a moveto: malformed
+        } else if (k == 'L' || k == 'H' || k == 'V') {
+            if (k != 'V') x = ox + svg_num(&p, &ok);
+            if (k != 'H') y = oy + svg_num(&p, &ok);
+            sink->AddLine(D2D1::Point2F(x, y));
+        } else if (k == 'A') {
+            float rx = svg_num(&p, &ok), ry = svg_num(&p, &ok), rot = svg_num(&p, &ok);
+            float large = svg_num(&p, &ok), sweep = svg_num(&p, &ok);
+            x = ox + svg_num(&p, &ok);
+            y = oy + svg_num(&p, &ok);
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(x, y), D2D1::SizeF(rx, ry), rot,
+                sweep != 0.0f ? D2D1_SWEEP_DIRECTION_CLOCKWISE : D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
+                large != 0.0f ? D2D1_ARC_SIZE_LARGE : D2D1_ARC_SIZE_SMALL));
+        } else if (k == 'C' || k == 'S') {
+            // S reflects the previous cubic's second control point [SVG 1.1 §8.3.6].
+            float c1x = had_cubic ? 2.0f * x - c2x : x, c1y = had_cubic ? 2.0f * y - c2y : y;
+            if (k == 'C') { c1x = ox + svg_num(&p, &ok); c1y = oy + svg_num(&p, &ok); }
+            c2x = ox + svg_num(&p, &ok); c2y = oy + svg_num(&p, &ok);
+            x = ox + svg_num(&p, &ok);   y = oy + svg_num(&p, &ok);
+            sink->AddBezier(D2D1::BezierSegment(D2D1::Point2F(c1x, c1y), D2D1::Point2F(c2x, c2y),
+                                                D2D1::Point2F(x, y)));
+            cubic = true;
+        } else {
+            break;  // unsupported command: icons here never use it
+        }
+        had_cubic = cubic;
+    }
+    if (in_fig) sink->EndFigure(D2D1_FIGURE_END_OPEN);
+    HRESULT hr = sink->Close();
+    sink->Release();
+    if (FAILED(hr)) { geo->Release(); return nullptr; }
+    return geo;
+}
+
+// Builds every icon geometry and the shared round-cap stroke style.
+static bool create_icons(HokkaWinUi *ui) {
+    D2D1_STROKE_STYLE_PROPERTIES sp = D2D1::StrokeStyleProperties(
+        D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND);
+    if (FAILED(ui->d2d_factory->CreateStrokeStyle(sp, nullptr, 0, &ui->round_stroke))) return false;
+    for (int i = 0; i < IC_COUNT; ++i) {
+        ui->icons[i] = create_svg_path(ui->d2d_factory, kIconPaths[i]);
+        if (!ui->icons[i]) return false;
+    }
+    return true;
+}
+
 // (Re)creates the ID2D1HwndRenderTarget with premultiplied alpha so DWM Mica shows through.
 static bool create_hwnd_target(HokkaWinUi *ui) {
     if (!ui->hwnd) return true; // Headless mode uses WIC target on demand.
@@ -590,6 +718,8 @@ static int build_command_rows(const HokkaUiState *st, CmdRow *rows, int cap) {
         wcs_copy(r.kbd, 32, L"\u21a9");
         wake_shown++;
     }
+    // No query and nothing asleep: an "ÖNERİLER" header over no rows is noise.
+    if (!has_q && wake_shown == 0 && n > 0) n--;
 
     // 3. Direct URL navigation and DuckDuckGo search when query is non-empty.
     if (has_q && n < cap) {
@@ -736,11 +866,13 @@ static void layout_context_menu(const HokkaWinUi *ui, const HokkaUiState *st,
 static void layout_settings_popover(const HokkaWinUi *ui, const HokkaUiState *st,
                                     D2D1_RECT_F *out_panel, D2D1_RECT_F out_theme[3],
                                     D2D1_RECT_F *out_ir, D2D1_RECT_F *out_js) {
-    float pageX = st->sidebar_visible ? kSidebarW : 0.0f;
+    // Opens upward from the sidebar's "Ayarlar" button, like a WinUI flyout with
+    // Placement=Top, so it never lands on the page's command bar.
+    (void)st;
     float H = dip_h(ui);
-    float x = pageX + 12.0f;
+    float x = 8.0f;
     float h = 180.0f;
-    float y = H - 12.0f - h;
+    float y = H - 8.0f - kTabRowH - 4.0f - h;
     if (y < kTitlebarH + 8.0f) y = kTitlebarH + 8.0f;
     *out_panel = D2D1::RectF(x, y, x + kSettingsW, y + h);
 
@@ -754,6 +886,34 @@ static void layout_settings_popover(const HokkaWinUi *ui, const HokkaUiState *st
     }
     *out_ir = D2D1::RectF(x + 12.0f, y + 98.0f,  x + kSettingsW - 12.0f, y + 130.0f);
     *out_js = D2D1::RectF(x + 12.0f, y + 136.0f, x + kSettingsW - 12.0f, y + 168.0f);
+}
+
+// Fills `out` with the DIP rects where chrome floats over the page card: the
+// command bar always, plus the open flyout, menu or popover. Each rect is grown
+// by the reach of draw_drop_shadow (6 px sides, 12 px below). Returns the count.
+static int page_hole_dips(const HokkaWinUi *ui, const HokkaUiState *st, D2D1_RECT_F out[2]) {
+    int n = 0;
+    out[n++] = layout_command_bar(ui, st);
+
+    D2D1_RECT_F panel, a, b[8], th[3];
+    int vis = 0;
+    switch (st->overlay) {
+    case HOKKA_OVERLAY_COMMAND: {
+        CmdRow rows[16];
+        D2D1_RECT_F rr[16];
+        layout_command_flyout(ui, st, rows, build_command_rows(st, rows, 16), &panel, rr);
+        out[n++] = panel;
+        break;
+    }
+    case HOKKA_OVERLAY_MEMORY:   layout_memory_flyout(ui, st, &panel, &a, &vis);   out[n++] = panel; break;
+    case HOKKA_OVERLAY_CONTEXT:  layout_context_menu(ui, st, &panel, b);           out[n++] = panel; break;
+    case HOKKA_OVERLAY_SETTINGS: layout_settings_popover(ui, st, &panel, th, &a, &b[0]); out[n++] = panel; break;
+    default: break;
+    }
+    for (int i = 0; i < n; ++i) {
+        out[i].left -= 6.0f; out[i].right += 6.0f; out[i].bottom += 12.0f;
+    }
+    return n;
 }
 
 // Hit-tests a DIP coordinate (dx, dy) against the active overlay and chrome.
@@ -918,64 +1078,18 @@ static void draw_caption_glyph(ID2D1RenderTarget *rt, ID2D1SolidColorBrush *br,
     }
 }
 
-// Draws small 16x16 fluent stroke icons for sidebar/command/context rows.
-static void draw_small_icon(ID2D1RenderTarget *rt, ID2D1SolidColorBrush *br,
-                            D2D1_COLOR_F col, float x, float y, int kind) {
+// Draws icon `kind` with its top-left at (x, y), `size` DIPs square, in the
+// 1.2-unit round stroke of WinMain.dc.html.
+static void draw_icon(HokkaWinUi *ui, ID2D1RenderTarget *rt, ID2D1SolidColorBrush *br,
+                      D2D1_COLOR_F col, float x, float y, IconKind kind, float size = 16.0f) {
+    if (kind < 0 || kind >= IC_COUNT || !ui->icons[kind]) return;
+    float s = size / 16.0f;
+    D2D1_MATRIX_3X2_F prev;
+    rt->GetTransform(&prev);
+    rt->SetTransform(D2D1::Matrix3x2F::Scale(s, s) * D2D1::Matrix3x2F::Translation(x, y) * prev);
     br->SetColor(col);
-    switch (kind) {
-    case 10: // Plus ("Yeni sekme")
-        rt->DrawLine(D2D1::Point2F(x + 8.0f, y + 2.5f), D2D1::Point2F(x + 8.0f, y + 13.5f), br, 1.2f);
-        rt->DrawLine(D2D1::Point2F(x + 2.5f, y + 8.0f), D2D1::Point2F(x + 13.5f, y + 8.0f), br, 1.2f);
-        break;
-    case 11: // Gear ("Ayarlar")
-        rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(x + 8.0f, y + 8.0f), 2.3f, 2.3f), br, 1.2f);
-        for (int a = 0; a < 8; ++a) {
-            float rad = (float)a * 0.785398f;
-            float c = cosf(rad), s = sinf(rad);
-            rt->DrawLine(D2D1::Point2F(x + 8.0f + c * 4.2f, y + 8.0f + s * 4.2f),
-                         D2D1::Point2F(x + 8.0f + c * 6.2f, y + 8.0f + s * 6.2f), br, 1.2f);
-        }
-        break;
-    case 12: // Lock (command bar)
-        rt->DrawRoundedRectangle(
-            D2D1::RoundedRect(D2D1::RectF(x + 3.5f, y + 7.0f, x + 12.5f, y + 13.5f), 1.5f, 1.5f), br, 1.2f);
-        rt->DrawLine(D2D1::Point2F(x + 5.5f, y + 7.0f), D2D1::Point2F(x + 5.5f, y + 4.5f), br, 1.2f);
-        rt->DrawLine(D2D1::Point2F(x + 5.5f, y + 4.5f), D2D1::Point2F(x + 10.5f, y + 4.5f), br, 1.2f);
-        rt->DrawLine(D2D1::Point2F(x + 10.5f, y + 4.5f), D2D1::Point2F(x + 10.5f, y + 7.0f), br, 1.2f);
-        break;
-    case CMD_IC_TAB: // Tab rectangle
-        rt->DrawRectangle(D2D1::RectF(x + 2.5f, y + 4.5f, x + 13.5f, y + 12.5f), br, 1.2f);
-        rt->DrawLine(D2D1::Point2F(x + 2.5f, y + 7.0f), D2D1::Point2F(x + 13.5f, y + 7.0f), br, 1.2f);
-        break;
-    case CMD_IC_LINK: // Globe / URL
-        rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(x + 8.0f, y + 8.0f), 5.5f, 5.5f), br, 1.2f);
-        rt->DrawLine(D2D1::Point2F(x + 2.5f, y + 8.0f), D2D1::Point2F(x + 13.5f, y + 8.0f), br, 1.2f);
-        rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(x + 8.0f, y + 8.0f), 2.4f, 5.5f), br, 1.1f);
-        break;
-    case CMD_IC_SEARCH: // Magnifier
-        rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(x + 6.8f, y + 6.8f), 4.0f, 4.0f), br, 1.2f);
-        rt->DrawLine(D2D1::Point2F(x + 9.8f, y + 9.8f), D2D1::Point2F(x + 13.5f, y + 13.5f), br, 1.2f);
-        break;
-    case CMD_IC_MOON: // Crescent moon
-        rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(x + 8.0f, y + 8.0f), 4.8f, 4.8f), br, 1.2f);
-        break;
-    case CMD_IC_AGENT: // Person / Agent
-        rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(x + 8.0f, y + 5.5f), 2.5f, 2.5f), br, 1.2f);
-        rt->DrawRoundedRectangle(
-            D2D1::RoundedRect(D2D1::RectF(x + 3.5f, y + 9.5f, x + 12.5f, y + 14.0f), 2.2f, 2.2f), br, 1.2f);
-        break;
-    case CMD_IC_CODE: // Code <>
-        rt->DrawLine(D2D1::Point2F(x + 5.5f, y + 4.5f), D2D1::Point2F(x + 2.5f, y + 8.0f), br, 1.2f);
-        rt->DrawLine(D2D1::Point2F(x + 2.5f, y + 8.0f), D2D1::Point2F(x + 5.5f, y + 11.5f), br, 1.2f);
-        rt->DrawLine(D2D1::Point2F(x + 10.5f, y + 4.5f), D2D1::Point2F(x + 13.5f, y + 8.0f), br, 1.2f);
-        rt->DrawLine(D2D1::Point2F(x + 13.5f, y + 8.0f), D2D1::Point2F(x + 10.5f, y + 11.5f), br, 1.2f);
-        break;
-    default: // Generic 3-line tree / copy / share
-        rt->DrawLine(D2D1::Point2F(x + 3.0f, y + 4.0f),  D2D1::Point2F(x + 13.0f, y + 4.0f), br, 1.2f);
-        rt->DrawLine(D2D1::Point2F(x + 3.0f, y + 8.0f),  D2D1::Point2F(x + 13.0f, y + 8.0f), br, 1.2f);
-        rt->DrawLine(D2D1::Point2F(x + 3.0f, y + 12.0f), D2D1::Point2F(x + 10.0f, y + 12.0f), br, 1.2f);
-        break;
-    }
+    rt->DrawGeometry(ui->icons[kind], br, 1.2f, ui->round_stroke);
+    rt->SetTransform(prev);
 }
 
 // Draws the 48px titlebar: Hokka mark, title, interactive memory chip, and 3 caption buttons.
@@ -1108,7 +1222,7 @@ static void draw_sidebar(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTarg
         br->SetColor(t.row_hover);
         rt->FillRoundedRectangle(D2D1::RoundedRect(new_btn, 4.0f, 4.0f), br);
     }
-    draw_small_icon(rt, br, t.ink, new_btn.left + 16.0f, new_btn.top + 10.0f, 10);
+    draw_icon(ui, rt, br, t.ink, new_btn.left + 16.0f, new_btn.top + 10.0f, IC_PLUS);
     draw_text_rect(rt, ui->dw_factory, br, ui->fmt_14, t.ink,
                    D2D1::RectF(new_btn.left + 44.0f, new_btn.top, new_btn.right - 12.0f, new_btn.bottom),
                    L"Yeni sekme");
@@ -1117,7 +1231,7 @@ static void draw_sidebar(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTarg
         br->SetColor(st->overlay == HOKKA_OVERLAY_SETTINGS ? t.row_on : t.row_hover);
         rt->FillRoundedRectangle(D2D1::RoundedRect(set_btn, 4.0f, 4.0f), br);
     }
-    draw_small_icon(rt, br, t.ink, set_btn.left + 16.0f, set_btn.top + 10.0f, 11);
+    draw_icon(ui, rt, br, t.ink, set_btn.left + 16.0f, set_btn.top + 10.0f, IC_GEAR);
     draw_text_rect(rt, ui->dw_factory, br, ui->fmt_14, t.ink,
                    D2D1::RectF(set_btn.left + 44.0f, set_btn.top, set_btn.right - 12.0f, set_btn.bottom),
                    L"Ayarlar");
@@ -1222,6 +1336,8 @@ static void draw_command_overlay(HokkaWinUi *ui, const HokkaUiState *st, ID2D1Re
         br->SetColor(t.line);
         rt->DrawRoundedRectangle(D2D1::RoundedRect(panel, 8.0f, 8.0f), br, 1.0f);
 
+        // Hover wins over the keyboard cursor so only one row is ever highlighted.
+        bool hovering = (ui->hover_kind == HOV_CMD_ROW);
         int sel_ordinal = 0;
         for (int i = 0; i < rcount; ++i) {
             D2D1_RECT_F rr = rrects[i];
@@ -1231,8 +1347,7 @@ static void draw_command_overlay(HokkaWinUi *ui, const HokkaUiState *st, ID2D1Re
                                rows[i].title);
                 continue;
             }
-            bool selected = (sel_ordinal == ui->cmd_sel) ||
-                            (ui->hover_kind == HOV_CMD_ROW && ui->hover_idx == i);
+            bool selected = hovering ? (ui->hover_idx == i) : (sel_ordinal == ui->cmd_sel);
             sel_ordinal++;
 
             if (selected) {
@@ -1245,7 +1360,7 @@ static void draw_command_overlay(HokkaWinUi *ui, const HokkaUiState *st, ID2D1Re
                                       1.5f, 1.5f),
                     br);
             }
-            draw_small_icon(rt, br, selected ? t.taze : t.soft,
+            draw_icon(ui, rt, br, selected ? t.taze : t.soft,
                             rr.left + 16.0f, (rr.top + rr.bottom) * 0.5f - 8.0f, rows[i].icon);
 
             float kbd_w = rows[i].kbd[0] ? measure_text_w(ui->dw_factory, ui->fmt_12, rows[i].kbd) + 12.0f : 0.0f;
@@ -1279,7 +1394,7 @@ static void draw_command_overlay(HokkaWinUi *ui, const HokkaUiState *st, ID2D1Re
                      D2D1::Point2F(bar.right - 3.0f, bar.bottom - 1.0f), br, 2.0f);
     }
 
-    draw_small_icon(rt, br, t.soft, bar.left + 12.0f, bar.top + 12.0f, 12);
+    draw_icon(ui, rt, br, t.soft, bar.left + 12.0f, bar.top + 13.0f, IC_LOCK, 14.0f);
 
     float kbd_w = measure_text_w(ui->dw_factory, ui->fmt_12, L"Ctrl+L") + 14.0f;
     D2D1_RECT_F kbd_r = D2D1::RectF(bar.right - 12.0f - kbd_w, bar.top + 9.0f,
@@ -1431,10 +1546,8 @@ static void draw_context_menu(HokkaWinUi *ui, const HokkaUiState *st, ID2D1Rende
                                   1.5f, 1.5f),
                 br);
         }
-        int icon_id = kCtxItems[i].icon == 1 ? CMD_IC_MOON
-                    : kCtxItems[i].icon == 3 ? CMD_IC_AGENT : 99;
-        draw_small_icon(rt, br, on && t.high_contrast ? t.on_taze : t.ink,
-                        rr.left + 12.0f, rr.top + 8.0f, icon_id);
+        draw_icon(ui, rt, br, on && t.high_contrast ? t.on_taze : t.ink,
+                  rr.left + 12.0f, rr.top + 8.0f, kCtxItems[i].icon);
         float kbd_w = kCtxItems[i].kbd[0] ? measure_text_w(ui->dw_factory, ui->fmt_12, kCtxItems[i].kbd) + 12.0f : 0.0f;
         draw_text_rect(rt, ui->dw_factory, br, ui->fmt_14, on && t.high_contrast ? t.on_taze : t.ink,
                        D2D1::RectF(rr.left + 40.0f, rr.top, rr.right - 12.0f - kbd_w, rr.bottom),
@@ -1511,6 +1624,11 @@ static void render_chrome(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTar
     ID2D1SolidColorBrush *br = nullptr;
     if (FAILED(rt->CreateSolidColorBrush(t.ink, &br)) || !br) return;
 
+    // The card shows the page's own canvas color, not the theme's: a light page in
+    // dark mode must not get a dark rim or dark rectangles under floating chrome.
+    uint32_t bg = st->page_bg_argb;
+    D2D1_COLOR_F page_col = (bg >> 24) ? hokka_rgbaf(bg & 0xFFFFFFu, (float)(bg >> 24) / 255.0f) : t.page;
+
     rt->BeginDraw();
 
     // 1. Clear to transparent so DWM Mica shows through, or flat mica in HC / PNG mode.
@@ -1523,7 +1641,7 @@ static void render_chrome(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTar
     ID2D1PathGeometry *card_geo = create_top_left_rounded_rect(
         ui->d2d_factory, pageX, kTitlebarH, W - pageX, H - kTitlebarH, kCardRadius);
     if (card_geo) {
-        br->SetColor(t.page);
+        br->SetColor(page_col);
         rt->FillGeometry(card_geo, br);
         if (composite_page_bmp) {
             RECT cr;
@@ -1539,6 +1657,18 @@ static void render_chrome(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTar
                 layer->Release();
             } else {
                 rt->DrawBitmap(composite_page_bmp, &dst, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+            }
+            // Live, the page HWND has these holes cut out (hokka_win_ui_page_holes);
+            // paint them the same way so the PNG shows what the window shows.
+            D2D1_RECT_F holes[2];
+            int nh = page_hole_dips(ui, st, holes);
+            br->SetColor(page_col);
+            for (int i = 0; i < nh; ++i) {
+                // Holes only cut the page HWND, so clip them to the card.
+                D2D1_RECT_F h = holes[i];
+                h.left = fmaxf(h.left, dst.left);  h.top = fmaxf(h.top, dst.top);
+                h.right = fminf(h.right, dst.right); h.bottom = fminf(h.bottom, dst.bottom);
+                if (h.right > h.left && h.bottom > h.top) rt->FillRectangle(h, br);
             }
         }
         card_geo->Release();
@@ -1635,7 +1765,8 @@ HokkaWinUi *hokka_win_ui_create(HWND hwnd, uint32_t width, uint32_t height, floa
         hokka_win_ui_destroy(ui);
         return nullptr;
     }
-    if (!create_text_formats(ui) || !create_mark_geometries(ui) || !create_hwnd_target(ui)) {
+    if (!create_text_formats(ui) || !create_mark_geometries(ui) || !create_icons(ui) ||
+        !create_hwnd_target(ui)) {
         hokka_win_ui_destroy(ui);
         return nullptr;
     }
@@ -1650,6 +1781,8 @@ void hokka_win_ui_destroy(HokkaWinUi *ui) {
     safe_release(&ui->mark_ring);
     safe_release(&ui->mark_cap);
     safe_release(&ui->mark_fill);
+    for (int i = 0; i < IC_COUNT; ++i) safe_release(&ui->icons[i]);
+    safe_release(&ui->round_stroke);
     safe_release(&ui->fmt_12);
     safe_release(&ui->fmt_12_semi);
     safe_release(&ui->fmt_12_mono);
@@ -1698,6 +1831,21 @@ void hokka_win_ui_canvas_rect(const HokkaWinUi *ui, const HokkaUiState *st, RECT
     out->top = t;
     out->right = r;
     out->bottom = b;
+}
+
+// Outputs the PHYSICAL client rects the shell must cut out of the page HWND.
+int hokka_win_ui_page_holes(const HokkaWinUi *ui, const HokkaUiState *st, RECT *out, int cap) {
+    if (!ui || !st || !out || cap <= 0) return 0;
+    D2D1_RECT_F holes[2];
+    int n = page_hole_dips(ui, st, holes);
+    if (n > cap) n = cap;
+    for (int i = 0; i < n; ++i) {
+        out[i].left   = (LONG)floorf(holes[i].left * ui->dpi_scale);
+        out[i].top    = (LONG)floorf(holes[i].top * ui->dpi_scale);
+        out[i].right  = (LONG)ceilf(holes[i].right * ui->dpi_scale);
+        out[i].bottom = (LONG)ceilf(holes[i].bottom * ui->dpi_scale);
+    }
+    return n;
 }
 
 // Draws the whole chrome in one on-demand pass. Non-high-contrast frames
@@ -1760,7 +1908,7 @@ HokkaUiAction hokka_win_ui_on_click(HokkaWinUi *ui, const HokkaUiState *st, int 
     case HOV_BTN_CLOSE:     return make_action(HOKKA_UI_ACTION_CLOSE_WINDOW);
     case HOV_NEW_TAB:       return make_action(HOKKA_UI_ACTION_NEW_TAB);
     case HOV_SETTINGS:      return make_action(HOKKA_UI_ACTION_SETTINGS_TOGGLE);
-    case HOV_CMD_BAR:       return make_action(HOKKA_UI_ACTION_COMMAND_TOGGLE);
+    case HOV_CMD_BAR:       ui->cmd_sel = 0; return make_action(HOKKA_UI_ACTION_COMMAND_TOGGLE);
     case HOV_INFO_MEM:      return make_action(HOKKA_UI_ACTION_MEMORY_TOGGLE);
     case HOV_INFO_CLOSE:    return make_action(HOKKA_UI_ACTION_OVERLAY_CLOSE);
     case HOV_MEM_SLEEP_ALL: return make_action(HOKKA_UI_ACTION_SLEEP_BACKGROUND);
@@ -1828,7 +1976,8 @@ HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, b
         st->overlay = HOKKA_OVERLAY_COMMAND;
         st->command_text[0] = 0;
         ui->cmd_sel = 0;
-        return make_action(HOKKA_UI_ACTION_COMMAND_TOGGLE);
+        // State is already open; a TOGGLE action here would close it again.
+        return make_action(HOKKA_UI_ACTION_NONE);
     }
     if (ctrl && shift && vk == 'S') return make_action(HOKKA_UI_ACTION_SLEEP_BACKGROUND);
     if (ctrl && shift && vk == 'I') {

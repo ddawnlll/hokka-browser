@@ -11,9 +11,9 @@
 // WHAT
 //   - Frameless DPI-aware Win32 main window (1280x800, min 640x420) with
 //     Windows 11 Mica backdrop, WM_NCCALCSIZE, WM_NCHITTEST, WM_SETTINGCHANGE
-//   - Child canvas HWND hosting HokkaWinRenderer, hidden when modal overlays
-//     (COMMAND, MEMORY, CONTEXT, SETTINGS) are open so Direct2D overlays paint
-//     and receive input cleanly
+//   - Child canvas HWND hosting HokkaWinRenderer, with the command bar and any
+//     open flyout cut out of it by a window region (sync_canvas_region), so the
+//     Direct2D chrome floats over a still-visible page and receives input
 //   - Async std::thread fetches (HTML, external CSS, @font-face, <img>, JS)
 //     keyed by nav_epoch and posted via WM_APP+1..5 so all Goose exports run
 //     strictly on the UI thread [M:EXPORT_CONTRACT]
@@ -135,7 +135,7 @@ struct ShellTab {
     uint32_t tab_id = 0;
     std::vector<std::string> history;
     int history_index = -1;
-    std::string title = "New Tab";
+    std::string title = "Yeni sekme";
     float scroll_y = 0.0f;
     bool loaded_once = false;
     bool js_disabled = false;
@@ -223,7 +223,7 @@ static void navigate_to(const std::string &raw_input, bool push_history);
 static void render_page(void);
 static void refresh_chrome_ui(void);
 static void layout_children(void);
-static void sync_canvas_visibility(void);
+static void sync_canvas_region(void);
 static void apply_theme_and_mica(void);
 static void show_semantic_ir_window(const char *highlight_url);
 
@@ -578,25 +578,44 @@ static void render_page(void) {
     ShellTab *t = active_tab_ptr();
     float sy = clamp_scroll_y(t ? t->scroll_y : 0.0f);
     hokka_win_renderer_draw(g_app.renderer, sy);
+
+    // Chrome paints the page holes in the page's canvas color; repaint it on change.
+    uint32_t bg = hokka_canvas_bg_color();
+    if ((bg >> 24) == 0) bg = 0xFFFFFFFFu;   // same fallback as the renderer
+    if (bg != g_app.ui_state.page_bg_argb) {
+        g_app.ui_state.page_bg_argb = bg;
+        if (g_app.main_hwnd) InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+    }
 }
 
-// Hides the child WebGPU HWND while modal overlays are open so Direct2D overlays
-// receive input and paint cleanly; shows it again for NONE / PRESSURE.
-static void sync_canvas_visibility(void) {
-    if (!g_app.canvas_hwnd) return;
-    bool modal = (g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND ||
-                  g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY ||
-                  g_app.ui_state.overlay == HOKKA_OVERLAY_CONTEXT ||
-                  g_app.ui_state.overlay == HOKKA_OVERLAY_SETTINGS);
-    BOOL was_visible = IsWindowVisible(g_app.canvas_hwnd);
-    if (modal && was_visible) {
-        ShowWindow(g_app.canvas_hwnd, SW_HIDE);
-        InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
-    } else if (!modal && !was_visible) {
-        ShowWindow(g_app.canvas_hwnd, SW_SHOWNA);
-        render_page();
-        InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+// Cuts the floating chrome (command bar, open flyout or menu) out of the child
+// page HWND with a window region. The Direct2D chrome under each hole shows
+// through and takes the input there, while the page stays visible around it.
+static void sync_canvas_region(void) {
+    if (!g_app.ui || !g_app.canvas_hwnd) return;
+    RECT crc = {};
+    hokka_win_ui_canvas_rect(g_app.ui, &g_app.ui_state, &crc);
+    HRGN rgn = CreateRectRgn(0, 0, crc.right - crc.left, crc.bottom - crc.top);
+    if (!rgn) return;
+    RECT holes[2];
+    int n = hokka_win_ui_page_holes(g_app.ui, &g_app.ui_state, holes, 2);
+    for (int i = 0; i < n; i++) {
+        HRGN h = CreateRectRgn(holes[i].left - crc.left, holes[i].top - crc.top,
+                               holes[i].right - crc.left, holes[i].bottom - crc.top);
+        if (h) { CombineRgn(rgn, rgn, h, RGN_DIFF); DeleteObject(h); }
     }
+    if (!SetWindowRgn(g_app.canvas_hwnd, rgn, TRUE)) DeleteObject(rgn); // on success the system owns rgn
+    InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+}
+
+// Closes an open flyout / menu / popover. A click on the page while one is open
+// only dismisses it, as a WinUI light-dismiss flyout does. Returns true if it did.
+static bool dismiss_open_overlay(void) {
+    HokkaOverlayKind ov = g_app.ui_state.overlay;
+    if (ov == HOKKA_OVERLAY_NONE || ov == HOKKA_OVERLAY_PRESSURE) return false;
+    g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+    sync_canvas_region();
+    return true;
 }
 
 // Positions canvas_hwnd to hokka_win_ui_canvas_rect and resizes the GPU surface.
@@ -608,6 +627,7 @@ static void layout_children(void) {
     int h = (std::max)(1, static_cast<int>(rc.bottom - rc.top));
     SetWindowPos(g_app.canvas_hwnd, nullptr, rc.left, rc.top, w, h,
                  SWP_NOZORDER | SWP_NOACTIVATE);
+    sync_canvas_region();
     if (g_app.renderer) {
         hokka_win_renderer_resize(g_app.renderer, static_cast<uint32_t>(w),
                                   static_cast<uint32_t>(h), g_app.dpi_scale);
@@ -714,7 +734,7 @@ static void refresh_chrome_ui(void) {
 
         std::string host, path;
         extract_url_host_path(tab_current_url(t), host, path);
-        copy_utf8_to_wbuf(t.title.empty() ? "New Tab" : t.title, dst.title, 128);
+        copy_utf8_to_wbuf(t.title.empty() ? "Yeni sekme" : t.title, dst.title, 128);
         copy_utf8_to_wbuf(host, dst.host, 128);
         copy_utf8_to_wbuf(path, dst.path, 256);
 
@@ -729,7 +749,7 @@ static void refresh_chrome_ui(void) {
     bool over70 = static_cast<double>(used_bytes) >= static_cast<double>(kDefaultBudgetBytes) * 0.70;
     if (over70 && !g_app.was_over_seventy && g_app.ui_state.overlay == HOKKA_OVERLAY_NONE) {
         g_app.ui_state.overlay = HOKKA_OVERLAY_PRESSURE;
-        if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Memory usage passed 70 percent of budget");
+        if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Bellek bütçesinin yüzde 70’i doldu");
     }
     g_app.was_over_seventy = over70;
 
@@ -992,7 +1012,7 @@ static void handle_doc_ready(std::unique_ptr<DocReadyMsg> msg) {
 
     if (g_app.ui) {
         ShellTab *act = active_tab_ptr();
-        std::wstring msg_w = L"Loaded " + utf8_to_wide(act ? act->title : "page");
+        std::wstring msg_w = utf8_to_wide(act ? act->title : "Sayfa") + L" yüklendi";
         hokka_win_ui_announce(g_app.ui, msg_w.c_str());
     }
 
@@ -1164,6 +1184,13 @@ static void select_tab(int idx) {
     hokka_tab_transition(next->tab_id, CORE_TAB_ACTIVE);
     hokka_tab_set_gpu_bytes(next->tab_id, static_cast<uint64_t>(wpx) * hpx * 4ULL * 2ULL);
 
+    // Windows has no haptics: wake/sleep is a visual change plus a Narrator cue [SPEC.md].
+    if (g_app.ui) {
+        std::wstring cue = utf8_to_wide(next->title.empty() ? "Sekme" : next->title) +
+                           L" uyandı, önceki sekme uyutuldu";
+        hokka_win_ui_announce(g_app.ui, cue.c_str());
+    }
+
     std::string url = tab_current_url(*next);
     if (!url.empty()) {
         navigate_to(url, false);
@@ -1181,7 +1208,7 @@ static void new_tab(void) {
         }
     }
     g_app.active_tab = create_tab(std::string(), false);
-    if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Opened new tab");
+    if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Yeni sekme açıldı");
     navigate_to(bundled_welcome_url(), true);
 }
 
@@ -1237,7 +1264,7 @@ static void sleep_background_tabs(void) {
 
     if (g_app.ui) {
         wchar_t msg[128];
-        swprintf(msg, 128, L"Put %u background tabs to sleep", slept);
+        swprintf(msg, 128, L"%u arka plan sekmesi uyutuldu", slept);
         hokka_win_ui_announce(g_app.ui, msg);
     }
 }
@@ -1247,7 +1274,7 @@ static void toggle_js(void) {
     g_app.js_enabled = !g_app.js_enabled;
     g_app.ui_state.js_enabled = g_app.js_enabled;
     if (g_app.ui) {
-        hokka_win_ui_announce(g_app.ui, g_app.js_enabled ? L"JavaScript enabled" : L"JavaScript disabled");
+        hokka_win_ui_announce(g_app.ui, g_app.js_enabled ? L"JavaScript açıldı" : L"JavaScript kapatıldı");
     }
     refresh_chrome_ui();
     reload_current();
@@ -1375,6 +1402,9 @@ static void show_semantic_ir_window(const char *highlight_url) {
 
 // Executes a HokkaUiAction returned by hokka_win_ui_on_click/on_key/on_char.
 static void execute_ui_action(const HokkaUiAction &act) {
+    RECT before = {};
+    if (g_app.ui) hokka_win_ui_canvas_rect(g_app.ui, &g_app.ui_state, &before);
+
     switch (act.kind) {
         case HOKKA_UI_ACTION_NONE:
             break;
@@ -1455,7 +1485,7 @@ static void execute_ui_action(const HokkaUiAction &act) {
             if (!g_app.context_link_url.empty()) {
                 create_tab(g_app.context_link_url, true);
                 refresh_chrome_ui();
-                if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Opened link in sleeping tab");
+                if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Bağlantı uyuyan bir sekmede açıldı");
             }
             break;
         case HOKKA_UI_ACTION_CONTEXT_COPY_LINK:
@@ -1466,7 +1496,7 @@ static void execute_ui_action(const HokkaUiAction &act) {
                 ? g_app.context_link_url
                 : (act_tab ? tab_current_url(*act_tab) : std::string());
             copy_text_to_clipboard(u);
-            if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Link copied to clipboard");
+            if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Bağlantı kopyalandı");
             break;
         }
         case HOKKA_UI_ACTION_CONTEXT_ASK_AGENT:
@@ -1480,9 +1510,12 @@ static void execute_ui_action(const HokkaUiAction &act) {
             break;
     }
 
-    sync_canvas_visibility();
-    layout_children();
-    if (g_app.main_hwnd) InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+    // Typing in the command bar must not re-run page layout per keystroke:
+    // relayout only when the page card actually moved, else just re-cut holes.
+    RECT after = {};
+    if (g_app.ui) hokka_win_ui_canvas_rect(g_app.ui, &g_app.ui_state, &after);
+    if (!EqualRect(&before, &after)) layout_children();
+    else sync_canvas_region();
 }
 
 // Scrolls the active page by `delta_dip` logical pixels and repaints if moved.
@@ -1540,7 +1573,7 @@ static bool handle_keydown(WPARAM vk) {
             g_app.ui_state.overlay = (g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY)
                 ? HOKKA_OVERLAY_NONE : HOKKA_OVERLAY_MEMORY;
             if (g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY) refresh_chrome_ui();
-            sync_canvas_visibility();
+            sync_canvas_region();
             InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
             return true;
         }
@@ -1560,7 +1593,7 @@ static bool handle_keydown(WPARAM vk) {
             g_app.ui_state.command_text[0] = L'\0';
             g_app.ui_state.overlay = (g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND)
                 ? HOKKA_OVERLAY_NONE : HOKKA_OVERLAY_COMMAND;
-            sync_canvas_visibility();
+            sync_canvas_region();
             InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
             return true;
         }
@@ -1584,7 +1617,7 @@ static bool handle_keydown(WPARAM vk) {
     if (vk == VK_F5) { reload_current(); return true; }
     if (vk == VK_ESCAPE && g_app.ui_state.overlay != HOKKA_OVERLAY_NONE) {
         g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
-        sync_canvas_visibility();
+        sync_canvas_region();
         InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
         return true;
     }
@@ -1621,6 +1654,7 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         }
         case WM_LBUTTONUP: {
             SetFocus(g_app.main_hwnd);
+            if (dismiss_open_overlay()) return 0;
             float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
             ShellTab *tab = active_tab_ptr();
             float doc_x = static_cast<float>(GET_X_LPARAM(lParam)) / scale;
@@ -1675,7 +1709,7 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             g_app.ui_state.context_x = pt.x;
             g_app.ui_state.context_y = pt.y;
             g_app.ui_state.overlay = HOKKA_OVERLAY_CONTEXT;
-            sync_canvas_visibility();
+            sync_canvas_region();
             InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
             return 0;
         }
@@ -2045,6 +2079,8 @@ static int run_screenshot(const std::wstring &out_png_w, const std::string &targ
         return 1;
     }
     refresh_chrome_ui();
+    uint32_t page_bg = hokka_canvas_bg_color();
+    g_app.ui_state.page_bg_argb = (page_bg >> 24) ? page_bg : 0xFFFFFFFFu;
 
     HokkaWinRenderer *hr = hokka_win_renderer_create(nullptr, cw, ch, dpi);
     if (!hr) {
@@ -2206,7 +2242,7 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
     ShowWindow(g_app.main_hwnd, nCmdShow);
     UpdateWindow(g_app.main_hwnd);
-    sync_canvas_visibility();
+    sync_canvas_region();
 
     std::string start_url = g_app.initial_url.empty() ? bundled_welcome_url() : g_app.initial_url;
     navigate_to(start_url, true);
