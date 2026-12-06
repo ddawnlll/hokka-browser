@@ -321,6 +321,13 @@ fn tag_name(tag: u16) -> const u8[:] {
     if tag == TAG_IMG { return "img"; }
     if tag == TAG_BUTTON { return "button"; }
     if tag == TAG_INPUT { return "input"; }
+    if tag == TAG_TABLE { return "table"; }
+    if tag == TAG_TR { return "tr"; }
+    if tag == TAG_TD { return "td"; }
+    if tag == TAG_TH { return "th"; }
+    if tag == TAG_DL { return "dl"; }
+    if tag == TAG_DT { return "dt"; }
+    if tag == TAG_DD { return "dd"; }
     "elem"
 }
 

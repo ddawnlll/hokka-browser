@@ -245,6 +245,38 @@ def test_ua_defaults_and_overrides():
         p.unlink(missing_ok=True)
 
 
+def test_html_tree_construction_and_cern():
+    # 1. CERN project page: single <body>, <dl> with sibling <dt>/<dd>, <dd> indented 48px, <dt> at 8px.
+    dom = run(["--dom", str(ROOT / "fixtures" / "cern_project.html")]).stdout
+    assert dom.count("<body>") == 1, f"expected exactly one <body>, got:\n{dom[:500]}"
+    assert "<dl>" in dom and "<dt>" in dom and "<dd>" in dom
+    # <dt> and <dd> must be siblings at the same indentation level inside <dl>.
+    dt_indents = {len(l) - len(l.lstrip()) for l in dom.splitlines() if l.lstrip().startswith("<dt>")}
+    dd_indents = {len(l) - len(l.lstrip()) for l in dom.splitlines() if l.lstrip().startswith("<dd>")}
+    assert dt_indents == dd_indents and len(dt_indents) == 1, f"dt/dd nesting wrong: dt={dt_indents} dd={dd_indents}"
+
+    sc = json.loads(run(["--scene", str(ROOT / "fixtures" / "cern_project.html")]).stdout)
+    by_text = {it["text"].strip(): it for it in sc["items"] if it["kind"] == "text"}
+    assert by_text["What's out there?"]["x"] == 8, f"dt should be at x=8, got {by_text['What\'s out there?']}"
+    assert by_text["Pointers to the world's online information,"]["x"] == 48, (
+        f"dd should be indented to x=48, got {by_text['Pointers to the world\'s online information,']}"
+    )
+
+    # 2. Scope-aware implicit close of <p><b>...<dl> and <li><b>...<li>.
+    html = "<p><b>One<dl><dt>T1<dd>D1<dt>T2<dd>D2</dl><ul><li><b>A<li>B</ul>"
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
+        tf.write(html)
+        p = Path(tf.name)
+    try:
+        d2 = run(["--dom", str(p)]).stdout
+        assert d2.count("<body>") == 1
+        li_indents = {len(l) - len(l.lstrip()) for l in d2.splitlines() if l.lstrip().startswith("<li>")}
+        assert len(li_indents) == 1, f"<li> elements must be siblings, got indents {li_indents}"
+        print("[PASS] J9: HTML tree construction (CERN legacy <header>+<body>, <dl>/<dt>/<dd>, scope-aware implicit close)")
+    finally:
+        p.unlink(missing_ok=True)
+
+
 def main() -> int:
     if not CLI.exists():
         print(f"error: {CLI} not found; run `make` first", file=sys.stderr)
@@ -257,6 +289,7 @@ def main() -> int:
     test_bench_and_style_sharing()
     test_canvas_background_propagation()
     test_ua_defaults_and_overrides()
+    test_html_tree_construction_and_cern()
     print("ALL ENGINE JUDGES PASSED")
     return 0
 

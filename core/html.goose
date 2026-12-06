@@ -72,6 +72,9 @@ fn lookup_tag(name: const u8[:]) -> u16 {
     if ascii_ieq(name, "tr") { return TAG_TR; }
     if ascii_ieq(name, "td") { return TAG_TD; }
     if ascii_ieq(name, "th") { return TAG_TH; }
+    if ascii_ieq(name, "dl") { return TAG_DL; }
+    if ascii_ieq(name, "dt") { return TAG_DT; }
+    if ascii_ieq(name, "dd") { return TAG_DD; }
     TAG_UNKNOWN
 }
 
@@ -97,14 +100,74 @@ fn same_open_tag(node: u32, tag: u16, name: const u8[:]) -> bool {
     ascii_ieq(eng.text_buf[(nd.text_off as i64)..((nd.text_off + nd.text_len) as i64)], name)
 }
 
-// Returns true if `tag` is a block-level element that implicitly closes an open <p>.
+// Returns true if `tag` is a block-level element that implicitly closes an open <p> (WHATWG §13.2.6.4.7).
 fn closes_p_tag(tag: u16) -> bool {
     tag == TAG_P || tag == TAG_DIV || tag == TAG_H1 || tag == TAG_H2 ||
     tag == TAG_H3 || tag == TAG_H4 || tag == TAG_H5 || tag == TAG_H6 ||
     tag == TAG_UL || tag == TAG_OL || tag == TAG_LI || tag == TAG_PRE ||
     tag == TAG_BLOCKQUOTE || tag == TAG_HEADER || tag == TAG_MAIN ||
     tag == TAG_FOOTER || tag == TAG_NAV || tag == TAG_SECTION ||
-    tag == TAG_ARTICLE || tag == TAG_HR || tag == TAG_TABLE
+    tag == TAG_ARTICLE || tag == TAG_HR || tag == TAG_TABLE ||
+    tag == TAG_DL || tag == TAG_DT || tag == TAG_DD
+}
+
+// Returns true if `tag` is a scope boundary that stops implicit <p> closing.
+fn is_p_scope_boundary(tag: u16) -> bool {
+    tag == TAG_HTML || tag == TAG_BODY || tag == TAG_TABLE ||
+    tag == TAG_TD || tag == TAG_TH || tag == TAG_BUTTON
+}
+
+// Implicitly closes open elements on `stack` before inserting a start tag `tag`
+// per WHATWG HTML5 tree construction rules for <p>, <li>, <dt>/<dd>, and table cells.
+fn apply_implicit_closes(stack: u32[>..]&, tag: u16) {
+    // 1. Close an open <p> in button scope when a block-level element starts.
+    if closes_p_tag(tag) {
+        var k = stack.len - 1;
+        while k > 0 {
+            let kt = eng.nodes[stack[k]].tag;
+            if kt == TAG_P { stack.resize(k); break; }
+            if is_p_scope_boundary(kt) { break; }
+            k -= 1;
+        }
+    }
+    // 2. Close an open <li> in list scope before another <li>.
+    if tag == TAG_LI {
+        var k = stack.len - 1;
+        while k > 0 {
+            let kt = eng.nodes[stack[k]].tag;
+            if kt == TAG_LI { stack.resize(k); break; }
+            if kt == TAG_UL || kt == TAG_OL || kt == TAG_BODY || kt == TAG_HTML || kt == TAG_TABLE || kt == TAG_TD || kt == TAG_TH { break; }
+            k -= 1;
+        }
+    }
+    // 3. Close an open <dt> or <dd> in description-list scope before another <dt>/<dd>.
+    if tag == TAG_DT || tag == TAG_DD {
+        var k = stack.len - 1;
+        while k > 0 {
+            let kt = eng.nodes[stack[k]].tag;
+            if kt == TAG_DT || kt == TAG_DD { stack.resize(k); break; }
+            if kt == TAG_DL || kt == TAG_BODY || kt == TAG_HTML || kt == TAG_TABLE || kt == TAG_TD || kt == TAG_TH { break; }
+            k -= 1;
+        }
+    }
+    // 4. Close an open <td>/<th> before another <td>/<th>, or <tr> before <tr>.
+    if tag == TAG_TD || tag == TAG_TH {
+        var k = stack.len - 1;
+        while k > 0 {
+            let kt = eng.nodes[stack[k]].tag;
+            if kt == TAG_TD || kt == TAG_TH { stack.resize(k); break; }
+            if kt == TAG_TR || kt == TAG_TABLE || kt == TAG_BODY || kt == TAG_HTML { break; }
+            k -= 1;
+        }
+    } else if tag == TAG_TR {
+        var k = stack.len - 1;
+        while k > 0 {
+            let kt = eng.nodes[stack[k]].tag;
+            if kt == TAG_TR { stack.resize(k); break; }
+            if kt == TAG_TABLE || kt == TAG_BODY || kt == TAG_HTML { break; }
+            k -= 1;
+        }
+    }
 }
 
 // Returns true if byte `c` is valid in an HTML tag or attribute name.
@@ -430,14 +493,17 @@ fn html_parse(src: const u8[:]) -> u32 {
         let tag_slice = src[ns..i];
         let tag = lookup_tag(tag_slice);
 
-        // Implicit closing rules for <p> and <li>.
-        if stack.len > 1 {
-            let top_tag = eng.nodes[stack[stack.len - 1]].tag;
-            if top_tag == TAG_P && closes_p_tag(tag) {
-                stack.pop();
-            } else if top_tag == TAG_LI && tag == TAG_LI {
-                stack.pop();
-            }
+        // Implicit closing rules for <p>, <li>, <dt>/<dd>, and table rows/cells.
+        apply_implicit_closes(stack, tag);
+
+        // Ignore duplicate <html>, <head>, or <body> start tags (e.g. legacy <HEADER>...</HEADER><BODY>)
+        // per WHATWG HTML5 §13.2.6.4.7: skip their tag attributes without creating a second element.
+        if (tag == TAG_HTML && html_node != NONE_U32) ||
+           (tag == TAG_HEAD && head_node != NONE_U32) ||
+           (tag == TAG_BODY && body_node != NONE_U32) {
+            while i < src.len && src[i] != 62 { i += 1; }
+            if i < src.len { i += 1; }
+            continue;
         }
 
         let elem = alloc_node(NODE_ELEMENT, tag);
