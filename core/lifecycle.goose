@@ -91,10 +91,7 @@ fn tab_transition(tid: u32, new_state: u8) -> u32 {
         eng.tabs[idx].reason = REASON_SWITCHED;
         // Pixels are disposable: release off-screen GPU textures first [M:I9].
         eng.tabs[idx].gpu_bytes = 0;
-    } else if new_state == TAB_ONDISK {
-        eng.tabs[idx].reason = REASON_ONDISK;
-        eng.tabs[idx].gpu_bytes = 0;
-    } else if new_state == TAB_DISCARDED {
+    } else if new_state == TAB_ONDISK || new_state == TAB_DISCARDED {
         eng.tabs[idx].reason = REASON_ONDISK;
         eng.tabs[idx].gpu_bytes = 0;
         // Release document arenas and return pages to OS [M:I1].
@@ -109,6 +106,7 @@ fn tab_transition(tid: u32, new_state: u8) -> u32 {
         eng.ext_css.clear();
         eng.font_faces.clear();
         eng.scripts.clear();
+        eng.script_flags.clear();
         eng.scene.clear();
         eng.semantic.clear();
         eng.sem_text.clear();

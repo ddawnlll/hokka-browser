@@ -32,6 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #ifdef __APPLE__
 #include <mach/mach.h>
@@ -531,6 +532,7 @@ int main(int argc, char **argv) {
     HokkaNetPolicy policy = HOKKA_NET_LOCAL_ONLY;
 
     int argi = 3;
+    int lifecycle_tabs = 0;
     if (strcmp(mode, "--render-ppm") == 0) {
         if (argc < 4) { print_usage(); return 2; }
         ppm_out = argv[3];
@@ -540,6 +542,12 @@ int main(int argc, char **argv) {
         hit_x = (float)atof(argv[3]);
         hit_y = (float)atof(argv[4]);
         argi = 5;
+    } else if (strcmp(mode, "--lifecycle-bench") == 0) {
+        if (argc < 4) { print_usage(); return 2; }
+        lifecycle_tabs = atoi(argv[3]);
+        if (lifecycle_tabs < 1) lifecycle_tabs = 1;
+        if (lifecycle_tabs > 500) lifecycle_tabs = 500;
+        argi = 4;
     }
     while (argi < argc) {
         if (strcmp(argv[argi], "--width") == 0 && argi + 1 < argc) {
@@ -655,6 +663,98 @@ int main(int argc, char **argv) {
             printf("rendered %s (%dx%d, %u scene items, content_h=%.1f)\n",
                    ppm_out, width, height, scene_n, (double)hokka_content_height());
         }
+    } else if (strcmp(mode, "--lifecycle-bench") == 0) {
+        // Real multi-tab lifecycle benchmark: ACTIVE -> FROZEN -> ON DISK -> DISCARDED -> RESTORED [M:I1] [M:M4].
+        uint32_t tids[512];
+        int n = lifecycle_tabs;
+        for (int i = 0; i < n; i++) {
+            tids[i] = hokka_tab_register(4ULL * 1024ULL * 1024ULL); // 4 MiB surface budget per active tab
+        }
+        uint64_t b_active = hokka_ledger_total_bytes();
+        uint64_t mem_active = current_mem_kib();
+
+        // Transition all background tabs (1..n-1) to FROZEN, then all to FROZEN.
+        for (int i = 0; i < n; i++) hokka_tab_transition(tids[i], 2);
+        uint64_t b_frozen = hokka_ledger_total_bytes();
+        uint64_t mem_frozen = current_mem_kib();
+
+        // Persist lightweight snapshots (URL + title + scrollY; never passwords) to temp dir and transition to ON DISK.
+        char snap_dir[] = "/tmp/hokka_snap_XXXXXX";
+        size_t disk_bytes = 0;
+        int64_t tlen = 0;
+        const uint8_t *tptr = hokka_doc_title(&tlen);
+        if (mkdtemp(snap_dir)) {
+            for (int i = 0; i < n; i++) {
+                char spath[512];
+                snprintf(spath, sizeof(spath), "%s/tab_%u.json", snap_dir, tids[i]);
+                FILE *sf = fopen(spath, "wb");
+                if (sf) {
+                    int w = fprintf(sf, "{\"tab\":%u,\"url\":\"%s\",\"title\":\"%.*s\",\"scrollY\":0}\n",
+                                    tids[i], base_url, (int)(tlen > 120 ? 120 : tlen), tptr ? (const char *)tptr : "");
+                    if (w > 0) disk_bytes += (size_t)w;
+                    fclose(sf);
+                }
+                hokka_tab_transition(tids[i], 3); // TAB_ONDISK: releases arenas + trim_memory()
+            }
+        }
+        uint64_t b_ondisk = hokka_ledger_total_bytes();
+        uint64_t mem_ondisk = current_mem_kib();
+
+        for (int i = 0; i < n; i++) hokka_tab_transition(tids[i], 4); // TAB_DISCARDED
+        uint64_t b_discarded = hokka_ledger_total_bytes();
+        uint64_t mem_discarded = current_mem_kib();
+
+        // Restore tab 0 from disk + reload document and measure latency.
+        double tr0 = now_us();
+        char rpath[512];
+        snprintf(rpath, sizeof(rpath), "%s/tab_%u.json", snap_dir, tids[0]);
+        FILE *rf = fopen(rpath, "rb");
+        if (rf) { char rbuf[512]; (void)fread(rbuf, 1, sizeof(rbuf), rf); fclose(rf); }
+        hokka_tab_transition(tids[0], 0); // TAB_ACTIVE
+        char rbase[4096] = {0};
+        size_t rlen = 0;
+        double rtus = 0.0;
+        uint32_t rsc = 0;
+        (void)load_target_with_resources(html_path, (float)width, policy, 0, rbase, sizeof(rbase), &rlen, &rtus, &rsc);
+        double restore_ms = (now_us() - tr0) / 1000.0;
+        uint64_t mem_restored = current_mem_kib();
+
+        // Clean up temp snapshot files.
+        for (int i = 0; i < n; i++) {
+            char spath[512];
+            snprintf(spath, sizeof(spath), "%s/tab_%u.json", snap_dir, tids[i]);
+            remove(spath);
+        }
+        rmdir(snap_dir);
+
+        printf("{\n"
+               "  \"tabs\": %d,\n"
+               "  \"active_ledger_bytes\": %llu,\n"
+               "  \"frozen_ledger_bytes\": %llu,\n"
+               "  \"ondisk_ledger_bytes\": %llu,\n"
+               "  \"discarded_ledger_bytes\": %llu,\n"
+               "  \"disk_snapshot_bytes\": %zu,\n"
+               "  \"phys_cold_kib\": %llu,\n"
+               "  \"phys_active_kib\": %llu,\n"
+               "  \"phys_frozen_kib\": %llu,\n"
+               "  \"phys_ondisk_kib\": %llu,\n"
+               "  \"phys_discarded_kib\": %llu,\n"
+               "  \"phys_restored_kib\": %llu,\n"
+               "  \"restore_ms\": %.3f\n"
+               "}\n",
+               n,
+               (unsigned long long)b_active,
+               (unsigned long long)b_frozen,
+               (unsigned long long)b_ondisk,
+               (unsigned long long)b_discarded,
+               disk_bytes,
+               (unsigned long long)mem_cold,
+               (unsigned long long)mem_active,
+               (unsigned long long)mem_frozen,
+               (unsigned long long)mem_ondisk,
+               (unsigned long long)mem_discarded,
+               (unsigned long long)mem_restored,
+               restore_ms);
     } else if (strcmp(mode, "--ledger") == 0) {
         uint32_t tid = hokka_tab_register(8ULL * 1024ULL * 1024ULL); // 8 MiB simulated GPU surface
         uint64_t b_active = hokka_ledger_total_bytes();
