@@ -62,7 +62,9 @@ void hokka_image_release_reservation(size_t bytes) {
 }
 
 void hokka_image_clear_all(void) {
-    atomic_store_explicit(&g_image_reserved_bytes, 0, memory_order_relaxed);
+    // Only release adopted bytes here. In-flight workers from the previous page
+    // still own their reservations and return them via release after clear_all.
+    atomic_fetch_sub_explicit(&g_image_reserved_bytes, g_image_total_bytes, memory_order_relaxed);
     for (uint32_t i = 0; i < g_image_count; i++) {
         free(g_images[i].rgba);
         g_images[i].rgba = NULL;
