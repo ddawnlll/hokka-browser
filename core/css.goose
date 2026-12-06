@@ -981,9 +981,34 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
     } else if tag == TAG_IMG {
         st.display = DISPLAY_INLINE;
     } else if tag == TAG_INPUT {
-        st.display = DISPLAY_NONE; // form inputs are not interactive widgets yet
+        let ta = find_attr(dense, "type");
+        let tval = eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)];
+        if ta.val_len > 0 && ascii_ieq(tval, "hidden") {
+            st.display = DISPLAY_NONE;
+        } else {
+            st.display = DISPLAY_INLINE_BLOCK;
+            st.border_width = 1.0;
+            st.border_color = 0xFF94A3B8;
+            st.border_radius = 4.0;
+            st.bg_color = 0xFFFFFFFF;
+            if ta.val_len > 0 && (ascii_ieq(tval, "checkbox") || ascii_ieq(tval, "radio")) {
+                st.width = 16.0; st.height = 16.0;
+                st.margin_right = 4.0;
+            } else if ta.val_len > 0 && (ascii_ieq(tval, "submit") || ascii_ieq(tval, "button") || ascii_ieq(tval, "reset")) {
+                st.bg_color = 0xFFE2E8F0;
+                st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 10.0; st.pad_right = 10.0;
+            } else {
+                st.width = 180.0; st.height = 28.0;
+                st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 6.0; st.pad_right = 6.0;
+            }
+        }
     } else if tag == TAG_BUTTON {
-        st.display = DISPLAY_INLINE;
+        st.display = DISPLAY_INLINE_BLOCK;
+        st.border_width = 1.0;
+        st.border_color = 0xFF94A3B8;
+        st.border_radius = 4.0;
+        st.bg_color = 0xFFE2E8F0;
+        st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 10.0; st.pad_right = 10.0;
     } else if tag == TAG_TABLE {
         st.margin_top = 10.0; st.margin_bottom = 14.0;
     } else if tag == TAG_TH {
@@ -997,9 +1022,22 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
             let tn = eng.text_buf[(nd.text_off as i64)..((nd.text_off + nd.text_len) as i64)];
             if ascii_ieq(tn, "svg") || ascii_ieq(tn, "template") || ascii_ieq(tn, "noscript") ||
                ascii_ieq(tn, "audio") || ascii_ieq(tn, "video") || ascii_ieq(tn, "canvas") ||
-               ascii_ieq(tn, "iframe") || ascii_ieq(tn, "option") || ascii_ieq(tn, "select") ||
-               ascii_ieq(tn, "form") {
+               ascii_ieq(tn, "iframe") || ascii_ieq(tn, "option") {
                 st.display = DISPLAY_NONE;
+            } else if ascii_ieq(tn, "textarea") {
+                st.display = DISPLAY_INLINE_BLOCK;
+                st.width = 220.0; st.height = 64.0;
+                st.border_width = 1.0; st.border_color = 0xFF94A3B8; st.border_radius = 4.0;
+                st.bg_color = 0xFFFFFFFF;
+                st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 6.0; st.pad_right = 6.0;
+            } else if ascii_ieq(tn, "select") {
+                st.display = DISPLAY_INLINE_BLOCK;
+                st.width = 160.0; st.height = 28.0;
+                st.border_width = 1.0; st.border_color = 0xFF94A3B8; st.border_radius = 4.0;
+                st.bg_color = 0xFFFFFFFF;
+                st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 6.0; st.pad_right = 6.0;
+            } else if ascii_ieq(tn, "label") {
+                st.display = DISPLAY_INLINE;
             } else if ascii_ieq(tn, "address") {
                 st.is_italic = 1;
             } else if ascii_ieq(tn, "figure") {

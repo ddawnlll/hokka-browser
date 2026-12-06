@@ -1473,15 +1473,312 @@
   class HTMLHtmlElement extends HTMLElement {}
   class HTMLScriptElement extends HTMLElement {}
   class HTMLTitleElement extends HTMLElement {}
-  class HTMLInputElement extends HTMLElement {}
-  class HTMLButtonElement extends HTMLElement {}
+  function _findAncestorForm(el) {
+    let cur = el.parentNode;
+    while (cur) {
+      if (cur instanceof HTMLFormElement) return cur;
+      cur = cur.parentNode;
+    }
+    return null;
+  }
+
+  function _collectFormControls(root, out) {
+    for (let c = root.firstChild; c; c = c.nextSibling) {
+      if (c instanceof HTMLInputElement || c instanceof HTMLTextAreaElement ||
+          c instanceof HTMLSelectElement || c instanceof HTMLButtonElement) {
+        out.push(c);
+      }
+      if (c.firstChild) _collectFormControls(c, out);
+    }
+    return out;
+  }
+
+  class HTMLFormElement extends HTMLElement {
+    get action() { return this.getAttribute('action') || ''; }
+    set action(v) { this.setAttribute('action', String(v)); }
+    get method() {
+      const m = (this.getAttribute('method') || 'get').toLowerCase();
+      return (m === 'post') ? 'post' : 'get';
+    }
+    set method(v) { this.setAttribute('method', String(v)); }
+    get elements() { return _collectFormControls(this, []); }
+    submit() {
+      const fd = new FormData(this);
+      const params = new URLSearchParams();
+      for (const [k, v] of fd.entries()) params.append(k, v);
+      const encoded = params.toString();
+      const method = this.method.toUpperCase();
+      const base = (typeof location !== 'undefined' && location.href) ? location.href : 'about:blank';
+      let targetUrl = this.action || base;
+      try { targetUrl = new URL(targetUrl, base).href; } catch (_) {}
+      if (method === 'GET') {
+        const sep = targetUrl.includes('?') ? '&' : '?';
+        if (encoded) targetUrl = targetUrl.split('#')[0] + sep + encoded;
+      }
+      g.__hk_lastFormSubmission = { method, url: targetUrl, body: method === 'POST' ? encoded : '' };
+      if (typeof fetch === 'function' && /^https?:/i.test(targetUrl)) {
+        const init = method === 'POST'
+          ? { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: encoded }
+          : { method: 'GET' };
+        try { fetch(targetUrl, init).catch(() => {}); } catch (_) {}
+      }
+    }
+    requestSubmit(submitter) {
+      const ev = new Event('submit', { bubbles: true, cancelable: true });
+      ev.submitter = submitter || null;
+      if (this.dispatchEvent(ev)) this.submit();
+    }
+    reset() {
+      const ev = new Event('reset', { bubbles: true, cancelable: true });
+      if (!this.dispatchEvent(ev)) return;
+      for (const ctrl of this.elements) {
+        if (ctrl instanceof HTMLInputElement) {
+          ctrl._dirtyValue = false;
+          ctrl._value = undefined;
+          ctrl._dirtyChecked = false;
+          ctrl._checked = undefined;
+        } else if (ctrl instanceof HTMLTextAreaElement) {
+          ctrl._dirtyValue = false;
+          ctrl._value = undefined;
+        } else if (ctrl instanceof HTMLSelectElement) {
+          for (const opt of ctrl.options) {
+            opt._dirtySelected = false;
+            opt._selected = undefined;
+          }
+        }
+      }
+    }
+  }
+
+  class HTMLInputElement extends HTMLElement {
+    get type() { return (this.getAttribute('type') || 'text').toLowerCase(); }
+    set type(v) { this.setAttribute('type', String(v)); }
+    get name() { return this.getAttribute('name') || ''; }
+    set name(v) { this.setAttribute('name', String(v)); }
+    get placeholder() { return this.getAttribute('placeholder') || ''; }
+    set placeholder(v) { this.setAttribute('placeholder', String(v)); }
+    get disabled() { return this.hasAttribute('disabled'); }
+    set disabled(v) { if (v) this.setAttribute('disabled', ''); else this.removeAttribute('disabled'); }
+    get readOnly() { return this.hasAttribute('readonly'); }
+    set readOnly(v) { if (v) this.setAttribute('readonly', ''); else this.removeAttribute('readonly'); }
+    get defaultValue() { return this.getAttribute('value') || ''; }
+    set defaultValue(v) { this.setAttribute('value', String(v)); }
+    get value() {
+      if (this._dirtyValue) return this._value;
+      const a = this.getAttribute('value');
+      if (a !== null) return a;
+      return (this.type === 'checkbox' || this.type === 'radio') ? 'on' : '';
+    }
+    set value(v) {
+      const s = String(v);
+      this._dirtyValue = true;
+      this._value = s;
+      // Password protection: never write plaintext password values into Goose DOM/Scene/Semantic IR.
+      if (this.type === 'password') {
+        if (this.hasAttribute('value')) this.removeAttribute('value');
+      }
+    }
+    get defaultChecked() { return this.hasAttribute('checked'); }
+    set defaultChecked(v) { if (v) this.setAttribute('checked', ''); else this.removeAttribute('checked'); }
+    get checked() {
+      if (this._dirtyChecked) return !!this._checked;
+      return this.hasAttribute('checked');
+    }
+    set checked(v) {
+      const b = !!v;
+      this._dirtyChecked = true;
+      this._checked = b;
+      if (b && this.type === 'radio' && this.name) {
+        const scope = this.form || this.ownerDocument;
+        if (scope) {
+          for (const el of _collectFormControls(scope, [])) {
+            if (el !== this && el instanceof HTMLInputElement && el.type === 'radio' && el.name === this.name) {
+              el._dirtyChecked = true;
+              el._checked = false;
+            }
+          }
+        }
+      }
+    }
+    get form() { return _findAncestorForm(this); }
+    click() {
+      if (this.disabled) return;
+      const t = this.type;
+      const prevChecked = this.checked;
+      if (t === 'checkbox') {
+        this.checked = !prevChecked;
+      } else if (t === 'radio') {
+        this.checked = true;
+      }
+      const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+      const ok = this.dispatchEvent(ev);
+      if (!ok) {
+        if (t === 'checkbox' || t === 'radio') this.checked = prevChecked;
+        return;
+      }
+      if (t === 'checkbox' || (t === 'radio' && !prevChecked)) {
+        this.dispatchEvent(new Event('input', { bubbles: true }));
+        this.dispatchEvent(new Event('change', { bubbles: true }));
+      } else if (t === 'submit' && this.form) {
+        this.form.requestSubmit(this);
+      } else if (t === 'reset' && this.form) {
+        this.form.reset();
+      }
+    }
+  }
+
+  class HTMLTextAreaElement extends HTMLElement {
+    get name() { return this.getAttribute('name') || ''; }
+    set name(v) { this.setAttribute('name', String(v)); }
+    get placeholder() { return this.getAttribute('placeholder') || ''; }
+    set placeholder(v) { this.setAttribute('placeholder', String(v)); }
+    get disabled() { return this.hasAttribute('disabled'); }
+    set disabled(v) { if (v) this.setAttribute('disabled', ''); else this.removeAttribute('disabled'); }
+    get defaultValue() { return this.textContent; }
+    set defaultValue(v) { this.textContent = String(v); }
+    get value() { return this._dirtyValue ? this._value : this.textContent; }
+    set value(v) { this._dirtyValue = true; this._value = String(v); }
+    get form() { return _findAncestorForm(this); }
+  }
+
+  class HTMLOptionElement extends HTMLElement {
+    get text() { return this.textContent.trim(); }
+    get value() { const a = this.getAttribute('value'); return a !== null ? a : this.text; }
+    set value(v) { this.setAttribute('value', String(v)); }
+    get defaultSelected() { return this.hasAttribute('selected'); }
+    set defaultSelected(v) { if (v) this.setAttribute('selected', ''); else this.removeAttribute('selected'); }
+    get selected() { return this._dirtySelected ? !!this._selected : this.hasAttribute('selected'); }
+    set selected(v) { this._dirtySelected = true; this._selected = !!v; }
+  }
+
+  class HTMLSelectElement extends HTMLElement {
+    get name() { return this.getAttribute('name') || ''; }
+    set name(v) { this.setAttribute('name', String(v)); }
+    get disabled() { return this.hasAttribute('disabled'); }
+    set disabled(v) { if (v) this.setAttribute('disabled', ''); else this.removeAttribute('disabled'); }
+    get options() {
+      const out = [];
+      (function walk(n) {
+        for (let c = n.firstChild; c; c = c.nextSibling) {
+          if (c instanceof HTMLOptionElement) out.push(c);
+          else if (c.firstChild) walk(c);
+        }
+      })(this);
+      return out;
+    }
+    get selectedIndex() {
+      const opts = this.options;
+      if (!opts.length) return -1;
+      for (let i = 0; i < opts.length; i++) if (opts[i].selected) return i;
+      return 0;
+    }
+    set selectedIndex(idx) {
+      const opts = this.options;
+      const n = Number(idx) | 0;
+      for (let i = 0; i < opts.length; i++) opts[i].selected = (i === n);
+    }
+    get value() {
+      const opts = this.options;
+      const idx = this.selectedIndex;
+      return idx >= 0 && idx < opts.length ? opts[idx].value : '';
+    }
+    set value(v) {
+      const s = String(v);
+      const opts = this.options;
+      for (let i = 0; i < opts.length; i++) {
+        opts[i].selected = (opts[i].value === s);
+      }
+    }
+    get form() { return _findAncestorForm(this); }
+  }
+
+  class HTMLButtonElement extends HTMLElement {
+    get type() {
+      const t = (this.getAttribute('type') || 'submit').toLowerCase();
+      return (t === 'button' || t === 'reset') ? t : 'submit';
+    }
+    set type(v) { this.setAttribute('type', String(v)); }
+    get name() { return this.getAttribute('name') || ''; }
+    set name(v) { this.setAttribute('name', String(v)); }
+    get value() { return this.getAttribute('value') || ''; }
+    set value(v) { this.setAttribute('value', String(v)); }
+    get disabled() { return this.hasAttribute('disabled'); }
+    set disabled(v) { if (v) this.setAttribute('disabled', ''); else this.removeAttribute('disabled'); }
+    get form() { return _findAncestorForm(this); }
+    click() {
+      if (this.disabled) return;
+      const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+      if (!this.dispatchEvent(ev)) return;
+      if (this.type === 'submit' && this.form) this.form.requestSubmit(this);
+      else if (this.type === 'reset' && this.form) this.form.reset();
+    }
+  }
+
+  class HTMLLabelElement extends HTMLElement {
+    get htmlFor() { return this.getAttribute('for') || ''; }
+    set htmlFor(v) { this.setAttribute('for', String(v)); }
+    get control() {
+      if (this.htmlFor && this.ownerDocument) return this.ownerDocument.getElementById(this.htmlFor);
+      const ctrls = _collectFormControls(this, []);
+      return ctrls.length ? ctrls[0] : null;
+    }
+    click() {
+      const c = this.control;
+      if (c) { c.focus(); if (typeof c.click === 'function') c.click(); }
+    }
+  }
+
+  class FormData {
+    constructor(form) {
+      this._entries = [];
+      if (form instanceof HTMLFormElement) {
+        for (const ctrl of form.elements) {
+          if (ctrl.disabled || !ctrl.name) continue;
+          if (ctrl instanceof HTMLInputElement) {
+            const t = ctrl.type;
+            if ((t === 'checkbox' || t === 'radio') && !ctrl.checked) continue;
+            if (t === 'submit' || t === 'button' || t === 'reset') continue;
+            this._entries.push([ctrl.name, ctrl.value]);
+          } else if (ctrl instanceof HTMLTextAreaElement || ctrl instanceof HTMLSelectElement) {
+            this._entries.push([ctrl.name, ctrl.value]);
+          }
+        }
+      }
+    }
+    append(name, value) { this._entries.push([String(name), String(value)]); }
+    set(name, value) {
+      const k = String(name), v = String(value);
+      let replaced = false;
+      this._entries = this._entries.filter(([ek]) => {
+        if (ek !== k) return true;
+        if (!replaced) { replaced = true; return true; }
+        return false;
+      });
+      if (replaced) {
+        for (const pair of this._entries) if (pair[0] === k) { pair[1] = v; break; }
+      } else {
+        this._entries.push([k, v]);
+      }
+    }
+    get(name) { const k = String(name); const f = this._entries.find(([ek]) => ek === k); return f ? f[1] : null; }
+    getAll(name) { const k = String(name); return this._entries.filter(([ek]) => ek === k).map(([, v]) => v); }
+    has(name) { const k = String(name); return this._entries.some(([ek]) => ek === k); }
+    delete(name) { const k = String(name); this._entries = this._entries.filter(([ek]) => ek !== k); }
+    entries() { return this._entries[Symbol.iterator](); }
+    keys() { return this._entries.map(([k]) => k)[Symbol.iterator](); }
+    values() { return this._entries.map(([, v]) => v)[Symbol.iterator](); }
+    [Symbol.iterator]() { return this.entries(); }
+  }
+
   class HTMLIFrameElement extends HTMLElement {}
 
   const HTML_TAG_CTORS = {
     div: HTMLDivElement, span: HTMLSpanElement, p: HTMLParagraphElement,
     a: HTMLAnchorElement, head: HTMLHeadElement, body: HTMLBodyElement,
     html: HTMLHtmlElement, script: HTMLScriptElement, title: HTMLTitleElement,
-    input: HTMLInputElement, button: HTMLButtonElement, iframe: HTMLIFrameElement
+    form: HTMLFormElement, input: HTMLInputElement, textarea: HTMLTextAreaElement,
+    select: HTMLSelectElement, option: HTMLOptionElement, button: HTMLButtonElement,
+    label: HTMLLabelElement, iframe: HTMLIFrameElement
   };
 
   // --- DOMImplementation & Document ---
@@ -1735,7 +2032,14 @@
   g.HTMLHtmlElement = HTMLHtmlElement;
   g.HTMLScriptElement = HTMLScriptElement;
   g.HTMLTitleElement = HTMLTitleElement;
+  g.HTMLFormElement = HTMLFormElement;
   g.HTMLInputElement = HTMLInputElement;
+  g.HTMLTextAreaElement = HTMLTextAreaElement;
+  g.HTMLSelectElement = HTMLSelectElement;
+  g.HTMLOptionElement = HTMLOptionElement;
+  g.HTMLButtonElement = HTMLButtonElement;
+  g.HTMLLabelElement = HTMLLabelElement;
+  g.FormData = FormData;
   g.HTMLButtonElement = HTMLButtonElement;
   g.HTMLIFrameElement = HTMLIFrameElement;
   g.Attr = Attr;
