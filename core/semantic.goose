@@ -141,9 +141,9 @@ recursive fn build_semantic_walk(dense: u32, sem_parent: u32) {
         } else if tag == TAG_P {
             role = ROLE_PARAGRAPH;
             want_name = true;
-        } else if tag == TAG_UL || tag == TAG_OL {
+        } else if tag == TAG_UL || tag == TAG_OL || tag == TAG_DL {
             role = ROLE_LIST;
-        } else if tag == TAG_LI {
+        } else if tag == TAG_LI || tag == TAG_DT || tag == TAG_DD {
             role = ROLE_LISTITEM;
             want_name = true;
         } else if tag == TAG_BLOCKQUOTE {
@@ -156,20 +156,62 @@ recursive fn build_semantic_walk(dense: u32, sem_parent: u32) {
             role = ROLE_BUTTON;
             flags = SEM_FLAG_FOCUSABLE;
             want_name = true;
+        } else if tag == TAG_IMG {
+            role = ROLE_IMAGE;
+            want_name = true;
+        } else if tag == TAG_INPUT {
+            let ta = find_attr(dense, "type");
+            let tval = eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)];
+            if !(ta.val_len > 0 && ascii_ieq(tval, "hidden")) {
+                role = if ta.val_len > 0 && (ascii_ieq(tval, "submit") || ascii_ieq(tval, "button") || ascii_ieq(tval, "reset")) {
+                    ROLE_BUTTON
+                } else {
+                    ROLE_INPUT
+                };
+                flags = SEM_FLAG_FOCUSABLE;
+                want_name = true;
+            }
+        } else if tag == TAG_TABLE {
+            role = ROLE_TABLE;
         }
 
         if role != 255 {
             var noff: u32 = 0;
             var nlen: u32 = 0;
             if want_name {
-                noff = eng.sem_text.len as u32;
-                var started = false;
-                var prev_ws = false;
-                collect_subtree_text(dense, started, prev_ws);
-                if eng.sem_text.len > (noff as i64) && eng.sem_text[eng.sem_text.len - 1] == 32 {
-                    eng.sem_text.pop();
+                // AccName §4.3.2: check aria-label, then element-specific attrs (alt/placeholder/value), then subtree text.
+                let al = find_attr(dense, "aria-label");
+                if al.val_len > 0 {
+                    noff = eng.sem_text.len as u32;
+                    eng.sem_text.append(eng.text_buf[(al.val_off as i64)..((al.val_off + al.val_len) as i64)]);
+                    nlen = al.val_len;
+                } else if tag == TAG_IMG {
+                    let aa = find_attr(dense, "alt");
+                    let srca = if aa.val_len > 0 { aa } else { find_attr(dense, "title") };
+                    if srca.val_len > 0 {
+                        noff = eng.sem_text.len as u32;
+                        eng.sem_text.append(eng.text_buf[(srca.val_off as i64)..((srca.val_off + srca.val_len) as i64)]);
+                        nlen = srca.val_len;
+                    }
+                } else if tag == TAG_INPUT {
+                    let va = find_attr(dense, "value");
+                    let pa = find_attr(dense, "placeholder");
+                    let srca = if va.val_len > 0 { va } else { pa };
+                    if srca.val_len > 0 {
+                        noff = eng.sem_text.len as u32;
+                        eng.sem_text.append(eng.text_buf[(srca.val_off as i64)..((srca.val_off + srca.val_len) as i64)]);
+                        nlen = srca.val_len;
+                    }
+                } else {
+                    noff = eng.sem_text.len as u32;
+                    var started = false;
+                    var prev_ws = false;
+                    collect_subtree_text(dense, started, prev_ws);
+                    if eng.sem_text.len > (noff as i64) && eng.sem_text[eng.sem_text.len - 1] == 32 {
+                        eng.sem_text.pop();
+                    }
+                    nlen = (eng.sem_text.len as u32) - noff;
                 }
-                nlen = (eng.sem_text.len as u32) - noff;
             }
             let idx = eng.semantic.len as u32;
             eng.semantic.push(SemanticNode {
@@ -222,6 +264,9 @@ fn role_name(role: u8) -> const u8[:] {
     if role == ROLE_BLOCKQUOTE { return "blockquote"; }
     if role == ROLE_CODE { return "code"; }
     if role == ROLE_BUTTON { return "button"; }
+    if role == ROLE_IMAGE { return "image"; }
+    if role == ROLE_INPUT { return "input"; }
+    if role == ROLE_TABLE { return "table"; }
     "unknown"
 }
 
