@@ -462,6 +462,7 @@ fn set_attr(dense: u32, name: const u8[:], val: const u8[:]) -> bool {
 // Tree-order, case-sensitive getElementById walk rooted at `root` [M:M3].
 recursive fn find_element_by_id_in(root: u32, want_id: const u8[:]) -> u64 {
     guard root != NONE_U32 && root < eng.nodes.len else { return 0; }
+    guard eng.tree_depth < MAX_TREE_DEPTH else { return 0; }
     if (eng.nodes[root].flags & NODE_FLAG_DEAD) != 0 { return 0; }
     if eng.nodes[root].kind == NODE_ELEMENT {
         let a = find_attr(root, "id");
@@ -472,13 +473,16 @@ recursive fn find_element_by_id_in(root: u32, want_id: const u8[:]) -> u64 {
             }
         }
     }
+    eng.tree_depth += 1;
     var ch = eng.nodes[root].first_child;
+    var hit: u64 = 0;
     while ch != NONE_U32 {
-        let hit = find_element_by_id_in(ch, want_id);
-        if hit != 0 { return hit; }
+        hit = find_element_by_id_in(ch, want_id);
+        if hit != 0 { break; }
         ch = eng.nodes[ch].next_sibling;
     }
-    0
+    eng.tree_depth -= 1;
+    hit
 }
 
 // Finds the first live element in eng.doc_root whose `id` attribute matches `want_id`.
@@ -516,17 +520,20 @@ fn find_element_by_tag(want_tag: u16) -> u64 {
 // Collects all descendant text bytes of `dense` into `eng.out_buf`.
 recursive fn collect_raw_text(dense: u32) {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
+    guard eng.tree_depth < MAX_TREE_DEPTH else { return; }
     if eng.nodes[dense].kind == NODE_TEXT {
         let s = eng.nodes[dense].text_off as i64;
         let e = (eng.nodes[dense].text_off + eng.nodes[dense].text_len) as i64;
         if e <= eng.text_buf.len { eng.out_buf.append(eng.text_buf[s..e]); }
         return;
     }
+    eng.tree_depth += 1;
     var ch = eng.nodes[dense].first_child;
     while ch != NONE_U32 {
         collect_raw_text(ch);
         ch = eng.nodes[ch].next_sibling;
     }
+    eng.tree_depth -= 1;
 }
 
 // Replaces all children of `dense` with a single text node containing `txt` [M:M3].
