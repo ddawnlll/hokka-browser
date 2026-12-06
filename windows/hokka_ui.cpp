@@ -209,6 +209,8 @@ struct HokkaWinUi {
     float    dpi_scale;
     bool     co_inited;
     int      last_dark_attr; // -1 unset, 0 light, 1 dark
+    float    sys_caption_w;  // DIP width of the DWM-drawn caption buttons; 0 = none
+                             // (offscreen PNG window), then the chrome draws its own
 
     // Core factories and D2D window target.
     ID2D1Factory          *d2d_factory;
@@ -223,6 +225,7 @@ struct HokkaWinUi {
     IDWriteTextFormat *fmt_14;
     IDWriteTextFormat *fmt_14_semi;
     IDWriteTextFormat *fmt_14_italic;
+    IDWriteTextFormat *fmt_caption;   // system caption-button icon font; NULL if absent
 
     // Vector Hokka mark geometries in 64x64 viewBox space.
     ID2D1PathGeometry *mark_ring;
@@ -346,6 +349,19 @@ static bool create_text_formats(HokkaWinUi *ui) {
         BOOL exists = FALSE;
         if (SUCCEEDED(sys_fonts->FindFamilyName(L"Segoe UI Variable Text", &idx, &exists)) && exists) {
             ui_font = L"Segoe UI Variable Text";
+        }
+        // Caption buttons use the same icon font Windows draws its own with:
+        // Segoe Fluent Icons on Windows 11, Segoe MDL2 Assets on Windows 10.
+        const wchar_t *icon_fonts[2] = { L"Segoe Fluent Icons", L"Segoe MDL2 Assets" };
+        for (int i = 0; i < 2 && !ui->fmt_caption; ++i) {
+            exists = FALSE;
+            if (SUCCEEDED(sys_fonts->FindFamilyName(icon_fonts[i], &idx, &exists)) && exists &&
+                SUCCEEDED(ui->dw_factory->CreateTextFormat(icon_fonts[i], nullptr,
+                    DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                    10.0f, L"", &ui->fmt_caption))) {
+                ui->fmt_caption->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                ui->fmt_caption->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            }
         }
         sys_fonts->Release();
     }
@@ -568,6 +584,26 @@ static ID2D1PathGeometry *create_top_left_rounded_rect(ID2D1Factory *f, float x,
     return geo;
 }
 
+// Reads the bounds of the caption buttons DWM draws on our extended-glass
+// frame. Windows owns those buttons (look, hover, Snap Layouts); the chrome
+// only keeps clear of them. Stays 0 for a window without a caption.
+static void refresh_sys_caption(HokkaWinUi *ui) {
+    RECT r = {};
+    ui->sys_caption_w = 0.0f;
+    // High Contrast skips the glass extension, so DWM shows no buttons there.
+    if (ui->hwnd && !hokka_win_is_high_contrast() &&
+        (GetWindowLongW(ui->hwnd, GWL_STYLE) & WS_CAPTION) == WS_CAPTION &&
+        SUCCEEDED(DwmGetWindowAttribute(ui->hwnd, DWMWA_CAPTION_BUTTON_BOUNDS, &r, sizeof(r))) &&
+        r.right > r.left) {
+        ui->sys_caption_w = (float)(r.right - r.left) / ui->dpi_scale;
+    }
+}
+
+// DIP width kept free at the titlebar's right edge for the caption buttons.
+static inline float caption_reserve(const HokkaWinUi *ui) {
+    return ui->sys_caption_w > 0.0f ? ui->sys_caption_w : kCaptionW * 3.0f;
+}
+
 // Computes the titlebar memory chip DIP rect using actual measured text width.
 static D2D1_RECT_F layout_memory_chip(const HokkaWinUi *ui, const HokkaUiState *st) {
     wchar_t mb_buf[32];
@@ -576,13 +612,13 @@ static D2D1_RECT_F layout_memory_chip(const HokkaWinUi *ui, const HokkaUiState *
     float mb_w  = measure_text_w(ui->dw_factory, ui->fmt_12_mono, mb_buf);
     // 12px pad + "Bellek" + 8px gap + 44px bar + 8px gap + mb + 12px pad.
     float chip_w = 12.0f + lbl_w + 8.0f + 44.0f + 8.0f + mb_w + 12.0f;
-    float right = dip_w(ui) - (kCaptionW * 3.0f) - 4.0f;
+    float right = dip_w(ui) - caption_reserve(ui) - 8.0f;
     float left = right - chip_w;
     if (left < 110.0f) left = 110.0f;
     return D2D1::RectF(left, 9.0f, right, 39.0f);
 }
 
-// Computes the 3 caption button DIP rects: index 0=Min, 1=Max, 2=Close.
+// Computes our own 3 caption button DIP rects (PNG export only): 0=Min, 1=Max, 2=Close.
 static D2D1_RECT_F layout_caption_btn(const HokkaWinUi *ui, int idx) {
     float W = dip_w(ui);
     float x1 = W - (2 - idx) * kCaptionW;
@@ -923,7 +959,8 @@ static UiHoverKind hit_test_ui(const HokkaWinUi *ui, const HokkaUiState *st,
     *out_idx = -1;
 
     // 1. Caption buttons & memory chip sit in the titlebar above overlays.
-    for (int i = 0; i < 3; ++i) {
+    //    DWM-drawn buttons never reach the client, so only ours are tested.
+    for (int i = 0; i < 3 && ui->sys_caption_w <= 0.0f; ++i) {
         if (pt_in_rect(dx, dy, layout_caption_btn(ui, i))) {
             return i == 0 ? HOV_BTN_MIN : (i == 1 ? HOV_BTN_MAX : HOV_BTN_CLOSE);
         }
@@ -1054,12 +1091,21 @@ static void draw_hokka_mark(HokkaWinUi *ui, ID2D1RenderTarget *rt, ID2D1SolidCol
     rt->SetTransform(prev);
 }
 
-// Draws the 10x10 fluent stroke glyph for Minimize (0), Maximize (1), or Close (2).
-static void draw_caption_glyph(ID2D1RenderTarget *rt, ID2D1SolidColorBrush *br,
+// Draws the Minimize (0), Maximize/Restore (1) or Close (2) glyph centered in `box`.
+// Uses the system icon font (ChromeMinimize/Maximize/Restore/Close), which is
+// hinted for 10 px and stays crisp at fractional DPI; hand-drawn 1 px lines at
+// 125-150% scale land on half pixels and blur. Falls back to vectors if absent.
+static void draw_caption_glyph(HokkaWinUi *ui, ID2D1RenderTarget *rt, ID2D1SolidColorBrush *br,
                                D2D1_COLOR_F col, D2D1_RECT_F box, int kind, bool maximized) {
+    br->SetColor(col);
+    if (ui->fmt_caption) {
+        const wchar_t glyph = kind == 0 ? L'\uE921' : kind == 2 ? L'\uE8BB'
+                            : (maximized ? L'\uE923' : L'\uE922');
+        rt->DrawText(&glyph, 1, ui->fmt_caption, box, br);
+        return;
+    }
     float cx = (box.left + box.right) * 0.5f;
     float cy = (box.top + box.bottom) * 0.5f;
-    br->SetColor(col);
     if (kind == 0) {
         rt->DrawLine(D2D1::Point2F(cx - 5.0f, cy), D2D1::Point2F(cx + 5.0f, cy), br, 1.0f);
     } else if (kind == 1) {
@@ -1132,7 +1178,9 @@ static void draw_titlebar(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTar
     draw_text_rect(rt, ui->dw_factory, br, ui->fmt_12_mono, t.soft,
                    D2D1::RectF(x, chip.top, chip.right - 10.0f, chip.bottom), mb_buf);
 
-    // 3. Caption buttons (Minimize, Maximize/Restore, Close with #C42B1C hover).
+    // 3. Caption buttons: Windows draws them on a live window; draw stand-ins
+    //    (Close hovers #C42B1C) only where there are none, e.g. PNG export.
+    if (ui->sys_caption_w > 0.0f) return;
     UiHoverKind hovs[3] = { HOV_BTN_MIN, HOV_BTN_MAX, HOV_BTN_CLOSE };
     for (int i = 0; i < 3; ++i) {
         D2D1_RECT_F b = layout_caption_btn(ui, i);
@@ -1143,7 +1191,7 @@ static void draw_titlebar(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTar
             rt->FillRectangle(b, br);
             if (i == 2) glyph_col = D2D1::ColorF(1, 1, 1, 1);
         }
-        draw_caption_glyph(rt, br, glyph_col, b, i, st->maximized);
+        draw_caption_glyph(ui, rt, br, glyph_col, b, i, st->maximized);
     }
 }
 
@@ -1316,7 +1364,7 @@ static void draw_pressure_infobar(HokkaWinUi *ui, const HokkaUiState *st, ID2D1R
         br->SetColor(t.row_hover);
         rt->FillRoundedRectangle(D2D1::RoundedRect(close_btn, 4.0f, 4.0f), br);
     }
-    draw_caption_glyph(rt, br, t.ink, close_btn, 2, false);
+    draw_caption_glyph(ui, rt, br, t.ink, close_btn, 2, false);
 }
 
 // Draws the bottom-center 580x40 Acrylic command bar and (if open) upward results flyout.
@@ -1771,6 +1819,7 @@ HokkaWinUi *hokka_win_ui_create(HWND hwnd, uint32_t width, uint32_t height, floa
         return nullptr;
     }
     apply_dwm_backdrop(ui, -1);
+    refresh_sys_caption(ui);
     return ui;
 }
 
@@ -1789,6 +1838,7 @@ void hokka_win_ui_destroy(HokkaWinUi *ui) {
     safe_release(&ui->fmt_14);
     safe_release(&ui->fmt_14_semi);
     safe_release(&ui->fmt_14_italic);
+    safe_release(&ui->fmt_caption);
     safe_release(&ui->hwnd_rt);
     safe_release(&ui->wic_factory);
     safe_release(&ui->dw_factory);
@@ -1803,6 +1853,7 @@ void hokka_win_ui_resize(HokkaWinUi *ui, uint32_t width, uint32_t height, float 
     ui->width_px = width > 0 ? width : 1;
     ui->height_px = height > 0 ? height : 1;
     if (dpi_scale > 0.0f) ui->dpi_scale = dpi_scale;
+    refresh_sys_caption(ui);   // button width changes with DPI and maximize
 
     if (ui->hwnd_rt) {
         ui->hwnd_rt->SetDpi(96.0f * ui->dpi_scale, 96.0f * ui->dpi_scale);
@@ -1884,7 +1935,8 @@ LRESULT hokka_win_ui_nchittest(HokkaWinUi *ui, const HokkaUiState *st, int x, in
     float dy = (float)y / ui->dpi_scale;
     if (dy < kTitlebarH) {
         if (pt_in_rect(dx, dy, layout_memory_chip(ui, st))) return HTCLIENT;
-        for (int i = 0; i < 3; ++i) {
+        // System buttons were already claimed by DwmDefWindowProc in the shell.
+        for (int i = 0; i < 3 && ui->sys_caption_w <= 0.0f; ++i) {
             if (pt_in_rect(dx, dy, layout_caption_btn(ui, i))) return HTCLIENT;
         }
         return HTCAPTION;

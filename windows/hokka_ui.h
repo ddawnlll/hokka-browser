@@ -146,8 +146,9 @@ int hokka_win_ui_page_holes(const HokkaWinUi *ui, const HokkaUiState *st, RECT *
 // clear to transparent alpha so DWM Mica shows through [SPEC.md].
 void hokka_win_ui_render(HokkaWinUi *ui, const HokkaUiState *st);
 
-// WM_NCHITTEST handler: HTCLIENT on the memory chip, caption buttons and all
-// chrome; HTCAPTION on empty titlebar; resize borders when not maximized.
+// WM_NCHITTEST handler: HTCLIENT on the memory chip and all chrome; HTCAPTION
+// on empty titlebar; resize borders when not maximized. On a live window the
+// caption buttons are Windows' own: the shell must run DwmDefWindowProc first.
 LRESULT hokka_win_ui_nchittest(HokkaWinUi *ui, const HokkaUiState *st, int x, int y);
 
 // Left click at PHYSICAL client (x, y). Returns the action to execute.

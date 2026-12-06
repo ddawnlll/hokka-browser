@@ -749,7 +749,7 @@ static void refresh_chrome_ui(void) {
     bool over70 = static_cast<double>(used_bytes) >= static_cast<double>(kDefaultBudgetBytes) * 0.70;
     if (over70 && !g_app.was_over_seventy && g_app.ui_state.overlay == HOKKA_OVERLAY_NONE) {
         g_app.ui_state.overlay = HOKKA_OVERLAY_PRESSURE;
-        if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Bellek bütçesinin yüzde 70’i doldu");
+        if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Bellek b\u00fct\u00e7esinin y\u00fczde 70\u2019i doldu");
     }
     g_app.was_over_seventy = over70;
 
@@ -1012,7 +1012,7 @@ static void handle_doc_ready(std::unique_ptr<DocReadyMsg> msg) {
 
     if (g_app.ui) {
         ShellTab *act = active_tab_ptr();
-        std::wstring msg_w = utf8_to_wide(act ? act->title : "Sayfa") + L" yüklendi";
+        std::wstring msg_w = utf8_to_wide(act ? act->title : "Sayfa") + L" y\u00fcklendi";
         hokka_win_ui_announce(g_app.ui, msg_w.c_str());
     }
 
@@ -1187,7 +1187,7 @@ static void select_tab(int idx) {
     // Windows has no haptics: wake/sleep is a visual change plus a Narrator cue [SPEC.md].
     if (g_app.ui) {
         std::wstring cue = utf8_to_wide(next->title.empty() ? "Sekme" : next->title) +
-                           L" uyandı, önceki sekme uyutuldu";
+                           L" uyand\u0131, \u00f6nceki sekme uyutuldu";
         hokka_win_ui_announce(g_app.ui, cue.c_str());
     }
 
@@ -1208,7 +1208,7 @@ static void new_tab(void) {
         }
     }
     g_app.active_tab = create_tab(std::string(), false);
-    if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Yeni sekme açıldı");
+    if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Yeni sekme a\u00e7\u0131ld\u0131");
     navigate_to(bundled_welcome_url(), true);
 }
 
@@ -1274,7 +1274,7 @@ static void toggle_js(void) {
     g_app.js_enabled = !g_app.js_enabled;
     g_app.ui_state.js_enabled = g_app.js_enabled;
     if (g_app.ui) {
-        hokka_win_ui_announce(g_app.ui, g_app.js_enabled ? L"JavaScript açıldı" : L"JavaScript kapatıldı");
+        hokka_win_ui_announce(g_app.ui, g_app.js_enabled ? L"JavaScript a\u00e7\u0131ld\u0131" : L"JavaScript kapat\u0131ld\u0131");
     }
     refresh_chrome_ui();
     reload_current();
@@ -1485,7 +1485,7 @@ static void execute_ui_action(const HokkaUiAction &act) {
             if (!g_app.context_link_url.empty()) {
                 create_tab(g_app.context_link_url, true);
                 refresh_chrome_ui();
-                if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Bağlantı uyuyan bir sekmede açıldı");
+                if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Ba\u011flant\u0131 uyuyan bir sekmede a\u00e7\u0131ld\u0131");
             }
             break;
         case HOKKA_UI_ACTION_CONTEXT_COPY_LINK:
@@ -1496,7 +1496,7 @@ static void execute_ui_action(const HokkaUiAction &act) {
                 ? g_app.context_link_url
                 : (act_tab ? tab_current_url(*act_tab) : std::string());
             copy_text_to_clipboard(u);
-            if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Bağlantı kopyalandı");
+            if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Ba\u011flant\u0131 kopyaland\u0131");
             break;
         }
         case HOKKA_UI_ACTION_CONTEXT_ASK_AGENT:
@@ -1723,6 +1723,13 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
 
 // Main frameless window procedure: Mica chrome, hit-testing, input, and worker posts.
 static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    // The caption buttons are Windows' own, drawn by DWM on the extended frame;
+    // DWM must see hit-tests and mouse input first so they hover, press and
+    // offer Snap Layouts like any other window.
+    LRESULT dwm_result = 0;
+    if (!g_app.headless_mode && DwmDefWindowProc(hwnd, msg, wParam, lParam, &dwm_result)) {
+        return dwm_result;
+    }
     switch (msg) {
         case WM_CREATE: {
             if (g_app.headless_mode) return 0;
