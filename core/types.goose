@@ -468,6 +468,8 @@ root struct Engine {
     pending_arg:    u64                = 0,
     timings:        StageTimings       = StageTimings { .. },
     tree_depth:     u32                = 0,
+    doc_charset:    u8[>..]            = [],
+    decoded_html:   u8[>..]            = [],
 }
 
 var eng: Engine = Engine { .. };

@@ -134,7 +134,7 @@ static HokkaFetchResult fetch_local_file(const char *raw_path) {
     r.ok = 1;
     r.status_code = 200;
     r.final_url = strdup(path);
-    r.content_type = strdup("text/html; charset=utf-8");
+    r.content_type = strdup("text/html");
     return r;
 }
 

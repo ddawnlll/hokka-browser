@@ -28,6 +28,7 @@
 
 import types;
 import dom;
+import encoding;
 
 // Maps an ASCII HTML tag name slice (case-insensitive) to a compact TAG_* ID.
 fn lookup_tag(name: const u8[:]) -> u16 {
@@ -375,10 +376,13 @@ fn is_head_tag(tag: u16) -> bool {
     tag == TAG_TITLE || tag == TAG_META || tag == TAG_LINK || tag == TAG_STYLE || tag == TAG_SCRIPT
 }
 
-// Parses UTF-8 HTML bytes `src` into a fresh Indexed DOM in `eng` [M:K1].
+// Parses HTML bytes `raw_src` (decoding via WHATWG encoding sniffing) into a fresh Indexed DOM [M:K1].
 // Returns the number of nodes created.
-fn html_parse(src: const u8[:]) -> u32 {
+fn html_parse(raw_src: const u8[:]) -> u32 {
+    decode_html_to_utf8(raw_src, eng.doc_charset[..], eng.decoded_html);
+    eng.doc_charset.clear();
     dom_reset();
+    let src = eng.decoded_html[..];
     let doc = alloc_node(NODE_DOCUMENT, TAG_UNKNOWN);
     eng.doc_root = doc;
 
