@@ -28,24 +28,25 @@ Every screenshot below is captured directly from the running native macOS `Hokka
 |---|---|---|
 | ![Google Font Bricolage Grotesque rendered by Hokka v0.4.0](docs/screenshots/macos-webfont.png) | ![Bundled welcome page in Hokka v0.4.0](docs/screenshots/welcome-hokka.png) | ![Wikipedia Wu wei in Hokka v0.4.0](docs/screenshots/wikipedia-wu-wei-hokka.png) |
 
-## Status: `v0.4.0` — Native macOS Shell & Typography
+## Status: `v0.5.0` — Correctness Without Complexity
 
-Hokka `v0.4.0` brings the redesigned native macOS shell and real web typography on top of the `v0.3.0` web-platform engine (see [`docs/CAPABILITY_MATRIX.md`](docs/CAPABILITY_MATRIX.md)):
+Hokka `v0.5.0` hardens web rendering correctness, image support, honest memory accounting, native macOS usability, and security boundaries while keeping incremental Goose builds under 2 seconds (without rebuilding V8) (see [`docs/CAPABILITY_MATRIX.md`](docs/CAPABILITY_MATRIX.md)):
 
-- **Native macOS Glass Shell (`macos/`):** Full-size content view (`1280×800` default), transparent titlebar, hidden title, floating inset glass sidebar (`NSGlassEffectView` on macOS 26, `NSVisualEffectView` `.sidebar` on macOS 13–15) with traffic lights inside it, and zero toolbar or status bar chrome. All actions live in native menus with keyboard shortcuts (`⌘[`, `⌘]`, `⌘R`, `⌘O`, `⌘T`, `⌘W`, `⌘L`, `⌃⇥`/`⌃⇧⇥`, `⌥⌘S`, `⌥⌘M`, `⌥⌘I`, `⌥⌘J`).
-- **Real Core Lifecycle UI:** Sidebar (`AWAKE` / `ASLEEP` / `on disk`), bottom Memory card (`hokka_ledger_total_bytes` + engine stats tooltip), and Memory panel are driven directly by `core/lifecycle.goose` (`Active` / `KeepAlive` / `Frozen` / `OnDisk` / `Discarded`) — never faked in the UI.
-- **Floating `⌘L` Command Line & Palette:** Wakes sleeping tabs (`↩`), navigates addresses, searches, and runs commands (Sleep background tabs, Open tab to agent, Toggle JS on site).
-- **Native Context Menus & Haptics:** Link and page `NSMenu`s including **Open in a Sleeping Tab** (stays `Frozen` until selected) and **Share…** (`NSSharingServicePicker`), plus `NSHapticFeedbackManager` at the four design-spec moments (Awake/Asleep drag, 70% budget crossing, Sleep background tabs, Force Click link preview), each paired with a visible change.
-- **Real Web Typography (`core/css.goose`, `core/shaper.c`, `macos/wgpu_renderer.m`):** Carries the full CSS `font-family` list into Scene IR, fetches `@font-face` (`ttf`/`otf`/`woff`/`woff2`) via `host/net_broker.c`, registers fonts with `CTFontManagerRegisterGraphicsFont`, and resolves every text run through a single shared `CTFontRef` resolver with CoreText per-glyph fallback (so measurement and drawing never drift, and CJK/extended scripts render cleanly).
-- **App Translocation & `file://` URL Fix:** Percent-decoding, `localhost` authority handling, and `?`/`#` stripping in `host/net_broker.c`, plus `_NSGetExecutablePath`-relative bundle resource resolution in `macos/main.m`, so quarantined launches from `~/Downloads` under macOS App Translocation and `/Applications` both load the bundled welcome page cleanly.
-- **Genuine Upstream WPT Conformance (`web-platform-tests/wpt` @ `7901dcf`):** **3,045 / 3,089 (98.6%)** across 5 pinned upstream suites (**98.5% matched-subtest parity** vs Chrome `158.0.8127.108` and Firefox `161.0`).
+- **Spec-Compliant Web Canvas & UA Defaults (#8, #9):** CSS Backgrounds §2.11.2 `<html>`/`<body>` background propagation to the infinite viewport canvas independent of macOS light/dark shell appearance, `color-scheme` / `<meta name="color-scheme">`, and WHATWG HTML §15 UA defaults (white canvas, `8px` body margin, relative `h1`–`h6`, `Times` serif default, `#0000EE` underlined `<a href>`, `<dl>/<dt>/<dd>`, CSS Color 4 named colors).
+- **HTML Tree Construction & Normal-Flow Layout (#10, #11, #16):** Scope-aware implicit closing (`<p>`, `<li>`, `<dt>/<dd>`, `<td>`/`<th>`/`<tr>`), duplicate `<html>`/`<head>`/`<body>` handling (fixing legacy CERN `TheProject.html`), CSS 2.1 §8.3.1 vertical margin collapsing, mixed-font baseline alignment, `display: inline-block` shrink-to-fit, cross-node whitespace collapsing, multi-row `<table>` column alignment, and CSS Flexbox (`flex-basis`/`flex-grow`/`flex-shrink`/`justify-content`/`align-items`) without faking CSS Grid.
+- **Bounded Image Pipeline (#13):** Decodes `<img>` resources (PNG/JPEG/GIF/WebP via macOS ImageIO or libpng/libjpeg) under a 64 MiB total decode budget and 8192px cap, with intrinsic sizing, aspect-ratio preservation, `alt` fallback, and full release on navigation.
+- **Unified Scroll & Retina Coordinate Model (#14, #18):** Single CSS px / AppKit pt / backing-scale coordinate path (`viewDidChangeBackingProperties`, zero `+88` workaround, `overflow:hidden` clip-aware hit-testing), cached `CGColorSpaceRef`/`CGContextRef` + `@autoreleasepool` (0.22 ms/frame Retina 2x scroll rasterization), and opt-in `HOKKA_PROFILE_RENDER=1`.
+- **Honest Memory Accounting (#15):** Separates the Goose engine ledger from real macOS process RSS (`130.4 MiB` steady) and `vmmap` physical footprint (`89.2 MiB`) in both the native UI (`App X MB · Ledger Y MB`) and `judges/bench_browsers.py` (CLI vs GUI reported separately).
+- **Native macOS Usability & Security Boundaries (#17, #19):** Collapsible sidebar (`⌘\`), compact Back/Forward/Reload controls, clear HTTPS/HTTP/Local security indicators, Reduce Motion support, strict remote `http(s)`→`file://` subresource/link isolation, and 13 engine judges (`J1`–`J13`).
+- **Genuine Upstream WPT Conformance (`web-platform-tests/wpt` @ `7901dcf`, #12):** **3,045 / 3,089 (98.6%)** across 5 API suites, plus **25 pinned upstream static CSS/HTML rendering reftests** executed via real PPM pixel comparison (**7 / 25, 28.0%** honest baseline).
+- **Fast Incremental Builds:** No-op `make` **0.01s**; incremental Goose core edit **1.83s** (V8 `libhokka_v8.a` is never rebuilt on Goose changes).
 
 ### What Does Not Work Yet (Explicit Scope)
 
 - **DOM / Web Platform:** No `MutationObserver`, Shadow DOM, `<iframe>` sub-documents, JS `fetch()`, ES module loader, or full HTML5 adoption-agency parser yet.
-- **Rendering & Layout:** No CSS Grid, floats, `<img>` layout wiring (`core/image.c` decoder staged, not wired), HTML form controls, or GPU glyph atlas yet.
-- **Lifecycle & Isolation:** Manual sleep/wake and `OnDisk` state work; automatic idle-timer DOM serialization to disk and live memory-pressure daemon remain open. Single-process engine (no site/GPU sandboxing yet; JS defaults to OFF in `Hokka.app`).
-- **Platforms & Signing:** Native shell is macOS only (`Linux` and `Windows 11` do not exist yet); `Hokka.app` is ad-hoc signed, not notarized.
+- **Rendering & Layout:** No CSS Grid, floats, sticky/fixed/absolute positioning, HTML form controls, or GPU glyph atlas yet.
+- **Lifecycle & Security Posture (Experimental):** Single-process engine with no per-site or GPU process sandboxing yet (JS defaults to OFF in `Hokka.app`). Suitable for local/developer testing and experimental browsing, **not** production daily-driver browsing of untrusted sites. Automatic idle-timer DOM serialization to disk remains open.
+- **Platforms & Signing:** Native shell is macOS only; `Hokka.app` is ad-hoc signed, not notarized.
 
 ## Download (macOS Apple Silicon)
 
