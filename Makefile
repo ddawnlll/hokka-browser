@@ -48,7 +48,7 @@ $(BUILD_DIR)/libhokka_core.a: $(CORE_SRCS) core/shaper.c toolchain/goose-version
 
 v8-lib: $(V8_LIB)
 
-$(V8_LIB): $(BUILD_DIR)/libhokka_core.a host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/url_api.rs host/v8-host/Cargo.toml
+$(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/url_api.rs host/v8-host/Cargo.toml | $(BUILD_DIR)/libhokka_core.a
 	cd host/v8-host && cargo build --release --lib
 	@V8_TARGET="$$(cd host/v8-host && cargo metadata --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')" && \
 	 cp "$$V8_TARGET/release/libhokka_v8.a" $(V8_LIB)
