@@ -139,6 +139,233 @@ def test_flexbox_row_layout():
     print(f"[PASS] M3-4: CSS Flexbox row layout verified (ColLeft x={left['x']} y={left['y']}, ColRight x={right['x']} y={right['y']})")
 
 
+def test_es_modules_and_fetch_cors():
+    import http.server
+    import threading
+
+    # Two local HTTP servers on distinct ports to test same-origin vs cross-origin CORS.
+    class MainHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args): pass
+        def do_GET(self):
+            if self.path == "/index.html":
+                body = b"""<!doctype html><html><body>
+                  <h1 id="out">init</h1>
+                  <script type="module">
+                    import { sumCycle, hits } from './a.mjs';
+                    import { hits as hits2 } from './counter.mjs';
+                    const out = document.getElementById('out');
+                    out.textContent = 'mod:' + sumCycle() + ':' + hits + ':' + hits2;
+                  </script>
+                </body></html>"""
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(body)
+            elif self.path == "/a.mjs":
+                body = b"import { bVal, sumCycle } from './b.mjs'; import { hits } from './counter.mjs'; export const aVal = 19; export { sumCycle, hits };"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript")
+                self.end_headers()
+                self.wfile.write(body)
+            elif self.path == "/b.mjs":
+                body = b"import { aVal } from './a.mjs'; export const bVal = 23; export function sumCycle() { return aVal + bVal; }"
+                self.send_response(200)
+                self.send_header("Content-Type", "application/javascript")
+                self.end_headers()
+                self.wfile.write(body)
+            elif self.path == "/counter.mjs":
+                body = b"globalThis.__c = (globalThis.__c || 0) + 1; export const hits = globalThis.__c;"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript")
+                self.end_headers()
+                self.wfile.write(body)
+            elif self.path == "/bad_mime.html":
+                body = b"""<!doctype html><html><body><script type="module">import './bad.txt';</script></body></html>"""
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(body)
+            elif self.path == "/bad.txt":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"export const x = 1;")
+            elif self.path == "/redir":
+                self.send_response(302)
+                self.send_header("Location", "/api/echo")
+                self.end_headers()
+            elif self.path.startswith("/fetch_test.html"):
+                cors_port = self.server.cors_port
+                body = f"""<!doctype html><html><body>
+                  <h1 id="res">pending</h1>
+                  <script>
+                    (async () => {{
+                      const out = [];
+                      // 1. Same-origin POST + custom header + JSON response
+                      const r1 = await fetch('/api/echo', {{
+                        method: 'POST',
+                        headers: {{ 'X-Hokka': 'v060' }},
+                        body: 'ping'
+                      }});
+                      const j1 = await r1.json();
+                      out.push('post=' + j1.method + ':' + j1.hdr + ':' + j1.body);
+
+                      // 2. Pre-aborted AbortSignal rejects with AbortError
+                      const ac = new AbortController();
+                      ac.abort();
+                      try {{
+                        await fetch('/api/echo', {{ signal: ac.signal }});
+                        out.push('abort=FAIL');
+                      }} catch (e) {{
+                        out.push('abort=' + e.name);
+                      }}
+
+                      // 3. redirect: 'error' rejects on 302
+                      try {{
+                        await fetch('/redir', {{ redirect: 'error' }});
+                        out.push('redir=FAIL');
+                      }} catch (e) {{
+                        out.push('redir=rejected');
+                      }}
+
+                      // 4. Cross-origin without ACAO blocked; with ACAO allowed
+                      try {{
+                        await fetch('http://127.0.0.1:{cors_port}/no-cors');
+                        out.push('nocors=FAIL');
+                      }} catch (e) {{
+                        out.push('nocors=blocked');
+                      }}
+                      const r2 = await fetch('http://127.0.0.1:{cors_port}/ok-cors');
+                      out.push('cors=' + (await r2.text()));
+
+                      document.getElementById('res').textContent = out.join('|');
+                    }})();
+                  </script>
+                </body></html>""".encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self.send_response(404)
+                self.end_headers()
+
+        def do_POST(self):
+            ln = int(self.headers.get("Content-Length", "0"))
+            data = self.rfile.read(ln).decode("utf-8", "replace")
+            payload = json.dumps({
+                "method": "POST",
+                "hdr": self.headers.get("X-Hokka", ""),
+                "body": data,
+            }).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(payload)
+
+    class CorsHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args): pass
+        def do_GET(self):
+            if self.path == "/ok-cors":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(b"allowed")
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"secret")
+
+    cors_srv = http.server.HTTPServer(("127.0.0.1", 0), CorsHandler)
+    main_srv = http.server.HTTPServer(("127.0.0.1", 0), MainHandler)
+    main_srv.cors_port = cors_srv.server_port
+    t1 = threading.Thread(target=cors_srv.serve_forever, daemon=True)
+    t2 = threading.Thread(target=main_srv.serve_forever, daemon=True)
+    t1.start()
+    t2.start()
+    try:
+        base = f"http://127.0.0.1:{main_srv.server_port}"
+        # M3-5a: Cyclic ES modules + module identity (counter.mjs evaluated once)
+        r = subprocess.run([str(CLI), "--semantic", f"{base}/index.html", "--js"],
+                           capture_output=True, text=True, check=True)
+        sem = json.loads(r.stdout)
+        h1 = next(n["name"] for n in sem["nodes"] if n["role"] == "heading")
+        assert h1 == "mod:42:1:1", f"ES module mismatch: {h1}"
+
+        # M3-5b: Non-JS MIME type rejected
+        r_bad = subprocess.run([str(CLI), "--semantic", f"{base}/bad_mime.html", "--js"],
+                               capture_output=True, text=True)
+        assert r_bad.returncode != 0, "expected non-JS MIME module to fail"
+        print("[PASS] M3-5: ES Modules (cyclic graph, identity=1, MIME check enforced)")
+
+        # M3-6: Fetch POST/JSON + AbortSignal + redirect=error + CORS enforcement
+        rf = subprocess.run([str(CLI), "--semantic", f"{base}/fetch_test.html", "--js"],
+                            capture_output=True, text=True, check=True)
+        fsem = json.loads(rf.stdout)
+        fh1 = next(n["name"] for n in fsem["nodes"] if n["role"] == "heading")
+        expected = "post=POST:v060:ping|abort=AbortError|redir=rejected|nocors=blocked|cors=allowed"
+        assert fh1 == expected, f"Fetch mismatch:\n  got:  {fh1}\n  want: {expected}"
+        print("[PASS] M3-6: Fetch API (POST/headers/JSON, AbortSignal, redirect=error, CORS)")
+    finally:
+        main_srv.shutdown()
+        cors_srv.shutdown()
+
+
+def test_mutation_observer_cssom_and_raf():
+    html = """<!doctype html><html><head><style>
+      #box { width: 200px; height: 80px; color: #ff0000; background-color: #00ff00; overflow: hidden; }
+    </style></head><body>
+      <div id="box" class="a b">hello</div>
+      <h1 id="out">init</h1>
+      <script>
+        const box = document.getElementById('box');
+        const out = document.getElementById('out');
+        const log = [];
+
+        const mo = new MutationObserver((recs) => {
+          for (const r of recs) {
+            log.push(r.type + ':' + (r.attributeName || r.addedNodes.length));
+          }
+          mo.disconnect();
+        });
+        mo.observe(box, { childList: true, attributes: true, attributeOldValue: true });
+
+        box.classList.add('c');
+        box.classList.remove('a');
+        const hasB = box.classList.contains('b');
+        const toggled = box.classList.toggle('d');
+        const sp = document.createElement('span');
+        sp.textContent = 'kid';
+        box.appendChild(sp);
+
+        box.focus();
+        const focused = (document.activeElement === box);
+        const rect = box.getBoundingClientRect();
+        const cs = getComputedStyle(box);
+
+        requestAnimationFrame(() => {
+          out.textContent = [
+            'cls=' + box.className + ':' + hasB + ':' + toggled,
+            'mo=' + log.join(','),
+            'focus=' + focused,
+            'rect=' + rect.width + 'x' + rect.height,
+            'cs=' + cs.display + ':' + cs.overflow
+          ].join('|');
+        });
+      </script>
+    </body></html>"""
+    sem = json.loads(run_js_html(html, "--semantic").stdout)
+    h1 = next(n["name"] for n in sem["nodes"] if n["role"] == "heading")
+    assert "cls=b c d:true:true" in h1, f"classList mismatch: {h1}"
+    assert "mo=attributes:class,attributes:class,attributes:class,childList:1" in h1, f"MutationObserver mismatch: {h1}"
+    assert "focus=true" in h1, f"focus/activeElement mismatch: {h1}"
+    assert "rect=200x80" in h1, f"getBoundingClientRect mismatch: {h1}"
+    assert "cs=block:hidden" in h1, f"getComputedStyle mismatch: {h1}"
+    print(f"[PASS] M3-7: MutationObserver, classList, focus/activeElement, getBoundingClientRect, getComputedStyle, rAF")
+
+
 def main() -> int:
     if not CLI.exists():
         print(f"error: {CLI} not found", file=sys.stderr)
@@ -147,7 +374,9 @@ def main() -> int:
     test_events_promises_timers_and_wasm()
     test_watchdog_termination()
     test_flexbox_row_layout()
-    print("ALL M3 INTEGRATED V8 + LIVE DOM + WASM + FLEXBOX JUDGES PASSED")
+    test_es_modules_and_fetch_cors()
+    test_mutation_observer_cssom_and_raf()
+    print("ALL M3 INTEGRATED V8 + LIVE DOM + WASM + FLEXBOX + MODULES + FETCH JUDGES PASSED")
     return 0
 
 
