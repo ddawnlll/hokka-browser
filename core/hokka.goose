@@ -35,6 +35,7 @@ import layout;
 import semantic;
 import url;
 import lifecycle;
+import pointer;
 
 extern fn hokka_monotonic_us() -> f64;
 
