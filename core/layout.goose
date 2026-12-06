@@ -596,7 +596,7 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
         let chrome = 2.0 * st.border_width + st.pad_left + st.pad_right;
         var ib_w = if st.width < 0.0 { measure_intrinsic_w(dense) }
                    else if st.box_sizing == 1 { st.width } else { st.width + chrome };
-        if ib_w > max_w { ib_w = max_w; }
+        if st.width < 0.0 && ib_w > max_w { ib_w = max_w; } // only shrink-to-fit is clamped
         let total_w = st.margin_left + ib_w + st.margin_right;
         if ic.has_content && (ic.x + total_w) > ic.max_x {
             flush_inline(ic, cur_y);
