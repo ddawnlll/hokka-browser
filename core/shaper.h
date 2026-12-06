@@ -29,6 +29,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
                             uint32_t font_weight, uint8_t is_mono, uint8_t is_italic,
                             const uint8_t *font_family, int64_t ff_len);
@@ -41,6 +45,12 @@ void hokka_paint_text_rgb(uint8_t *rgb, int W, int H, int x, int y,
                           float font_size, uint32_t font_weight, uint8_t is_mono,
                           uint8_t is_italic, const uint8_t *font_family, int64_t ff_len);
 
+#if defined(__APPLE__) || defined(_WIN32)
+// Registers @font-face font bytes (TTF, OTF, WOFF, WOFF2) and binds them to
+// `css_family`. Returns 1 on success, 0 on failure.
+int hokka_register_font_data(const uint8_t *data, size_t len, const char *css_family);
+#endif
+
 #ifdef __APPLE__
 #include <CoreText/CoreText.h>
 
@@ -50,8 +60,21 @@ CTFontRef hokka_resolve_ctfont(const uint8_t *family_list, int64_t ff_len,
                                float font_size, uint32_t font_weight,
                                uint8_t is_italic, uint8_t is_mono);
 
-// Registers @font-face font bytes (TTF, OTF, WOFF, WOFF2) via CoreText and binds
-// them to `css_family`. Returns 1 on success, 0 on failure.
-int hokka_register_font_data(const uint8_t *data, size_t len, const char *css_family);
+#endif
 
+#ifdef _WIN32
+// Clears all registered @font-face fonts on the DirectWrite backend, bumping the
+// font generation so cached IDWriteTextFormat objects are rebuilt.
+void hokka_win_shaper_reset_fonts(void);
+
+// Draws UTF-8 text into a Direct2D render target at (x, y), clipped to max_w/max_h.
+// argb_color is the 0xAARRGGBB fill colour. Returns 0 on success, non-zero on failure.
+int hokka_win_draw_text(void *d2d_rt, float x, float y, float max_w, float max_h,
+                        uint32_t argb_color, const uint8_t *utf8, int64_t len,
+                        float font_size, uint32_t font_weight, uint8_t is_mono,
+                        uint8_t is_italic, const uint8_t *font_family, int64_t ff_len);
+#endif
+
+#ifdef __cplusplus
+} // extern "C"
 #endif

@@ -1,0 +1,342 @@
+﻿# ============================================================================
+# windows/build-windows-app.ps1 — Build, smoke-test & package Hokka.exe (x64)
+# ============================================================================
+#
+# WHY
+#   Builds the native Windows application on MSVC x64 using pinned Goose
+#   v2026.5 + wgpu-native v29.0.1.1 (DX12) + Direct2D/DirectWrite + integrated
+#   V8 staticlib, verifies it via --smoke-check, and produces a release ZIP +
+#   SHA-256 checksum [M:I9] [M:0.5.2§10b] [M:M1c].
+#
+# WHAT
+#   1. Resolves pinned goose.exe via scripts/install-goose.ps1.
+#   2. Downloads and SHA-256 verifies wgpu-native v29.0.1.1 for windows-x86_64.
+#   3. Initializes the MSVC x64 toolchain via vswhere.exe -> vcvars64.bat
+#      (or reuses an already initialized cl.exe/lib.exe/link.exe environment).
+#   4. Emits build/hokka_core.h & build/hokka_core.c from core/hokka.goose and
+#      compiles the C/C++ core into build/hokka_core.lib.
+#   5. Builds host/v8-host (cargo build --release --lib) and copies
+#      hokka_v8.lib to build/hokka_v8.lib.
+#   6. Compiles host/net_broker.c and windows/{wgpu_renderer,hokka_ui,main}.cpp
+#      and links build/Hokka.exe (/SUBSYSTEM:WINDOWS) with wgpu_native.dll.lib
+#      and required Windows SDK libraries.
+#   7. Copies wgpu_native.dll and fixtures/welcome.html into build/, runs
+#      `build/Hokka.exe --smoke-check fixtures/welcome.html` (unless
+#      -SkipSmokeTest is set), and packages build/Hokka-v0.6.2-windows-x64.zip
+#      alongside its .sha256 file.
+#
+# WHERE
+#   CI / developer shell ──runs──▶ windows/build-windows-app.ps1 (this file)
+#                                   ├──calls──▶ scripts/install-goose.ps1
+#                                   ├──calls──▶ cargo build --release --lib
+#                                   └──emits──▶ build/Hokka-v0.6.2-windows-x64.zip
+#
+# INVARIANTS
+#   - Every downloaded toolchain archive is SHA-256 verified before extraction.
+#   - build/hokka_core.lib is built before host/v8-host so build.rs links it.
+#   - Every native compiler/linker/test invocation checks $LASTEXITCODE.
+#
+# MONOGRAPH   [M:I9] [M:0.5.2§10b] [M:M1c]
+# ============================================================================
+
+param(
+    [switch]$SkipSmokeTest
+)
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+$RootDir  = Split-Path -Parent $PSScriptRoot
+$BuildDir = Join-Path $RootDir 'build'
+$CoreDir  = Join-Path $RootDir 'core'
+$HostDir  = Join-Path $RootDir 'host'
+$WinDir   = Join-Path $RootDir 'windows'
+
+$WgpuVer     = 'v29.0.1.1'
+$WgpuArchive = 'wgpu-windows-x86_64-msvc-release.zip'
+$WgpuSha256  = '7e67d7445c42aeb85e30f88930fd8d7d83ee769e3390aeb1ada75ebf3cf78132'
+$WgpuDir     = Join-Path $RootDir ".toolchain\wgpu-$WgpuVer-windows-x86_64"
+$WgpuInc     = Join-Path $WgpuDir 'include'
+$WgpuLib     = Join-Path $WgpuDir 'lib\wgpu_native.dll.lib'
+$WgpuDll     = Join-Path $WgpuDir 'lib\wgpu_native.dll'
+
+# Runs a native executable, surfacing diagnostics without PowerShell treating
+# native stderr output as a terminating record, and failing on non-zero exit.
+function Invoke-Native([string]$Exe, [string[]]$ToolArgs) {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    # Piping to Out-Host ensures PowerShell waits synchronously even for /SUBSYSTEM:WINDOWS binaries.
+    & $Exe @ToolArgs | Out-Host
+    $rc = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    if ($rc -ne 0) {
+        throw "Command failed with exit code ${rc}: $Exe $($ToolArgs -join ' ')"
+    }
+}
+
+# Ensures MSVC x64 tools (cl.exe, lib.exe, link.exe) are on PATH.
+function Initialize-MsvcX64 {
+    if ((Get-Command cl.exe -ErrorAction SilentlyContinue) -and
+        (Get-Command lib.exe -ErrorAction SilentlyContinue) -and
+        (Get-Command link.exe -ErrorAction SilentlyContinue)) {
+        return
+    }
+
+    $vcvars = $null
+    $vswhereCandidates = @(
+        (Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'),
+        (Join-Path $env:ProgramFiles 'Microsoft Visual Studio\Installer\vswhere.exe')
+    )
+    foreach ($vswhere in $vswhereCandidates) {
+        if (-not [string]::IsNullOrWhiteSpace($vswhere) -and (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
+            $installPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
+            if ([string]::IsNullOrWhiteSpace($installPath)) {
+                $installPath = (& $vswhere -latest -products * -property installationPath | Select-Object -First 1)
+            }
+            if (-not [string]::IsNullOrWhiteSpace($installPath)) {
+                $cand = Join-Path $installPath.Trim() 'VC\Auxiliary\Build\vcvars64.bat'
+                if (Test-Path -LiteralPath $cand -PathType Leaf) {
+                    $vcvars = $cand
+                    break
+                }
+            }
+        }
+    }
+
+    # Fallback probe when vswhere cannot read host instance metadata.
+    if (-not $vcvars) {
+        foreach ($pf in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+            if ([string]::IsNullOrWhiteSpace($pf)) { continue }
+            foreach ($ver in @('2022', '2019')) {
+                foreach ($ed in @('Enterprise', 'Professional', 'Community', 'BuildTools')) {
+                    $cand = Join-Path $pf "Microsoft Visual Studio\$ver\$ed\VC\Auxiliary\Build\vcvars64.bat"
+                    if (Test-Path -LiteralPath $cand -PathType Leaf) {
+                        $vcvars = $cand
+                        break
+                    }
+                }
+                if ($vcvars) { break }
+            }
+            if ($vcvars) { break }
+        }
+    }
+
+    if (-not $vcvars) {
+        throw 'Unable to locate vcvars64.bat via vswhere.exe or standard Visual Studio install paths.'
+    }
+
+    Write-Host "Initializing MSVC x64 from $vcvars ..."
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $envLines = & cmd.exe /c "`"$vcvars`" >nul && set"
+    $rc = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    if ($rc -ne 0) {
+        throw "vcvars64.bat failed with exit code $rc"
+    }
+    foreach ($line in $envLines) {
+        if ($line -match '^([^=]+)=(.*)$') {
+            [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
+        }
+    }
+}
+
+# 1. Resolve pinned Goose v2026.5 compiler.
+$InstallGoose = Join-Path $RootDir 'scripts\install-goose.ps1'
+$prev = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+$GooseExe = (& $InstallGoose | Select-Object -Last 1)
+$gooseRc = $LASTEXITCODE
+$ErrorActionPreference = $prev
+if ($gooseRc -ne 0 -or [string]::IsNullOrWhiteSpace($GooseExe)) {
+    throw "scripts/install-goose.ps1 failed (exit $gooseRc)"
+}
+$GooseExe = $GooseExe.Trim()
+if (-not (Test-Path -LiteralPath $GooseExe -PathType Leaf)) {
+    throw "Resolved goose.exe not found: $GooseExe"
+}
+Write-Host "Using Goose: $GooseExe"
+
+# 2. Download & SHA-256 verify wgpu-native v29.0.1.1 if not already extracted.
+$WgpuReady = (Test-Path -LiteralPath $WgpuLib -PathType Leaf) -and
+             (Test-Path -LiteralPath $WgpuDll -PathType Leaf) -and
+             (Test-Path -LiteralPath (Join-Path $WgpuInc 'webgpu\webgpu.h') -PathType Leaf)
+if (-not $WgpuReady) {
+    $DownloadDir = Join-Path $RootDir '.toolchain\downloads'
+    $ZipPath     = Join-Path $DownloadDir $WgpuArchive
+    New-Item -ItemType Directory -Force -Path $DownloadDir, $WgpuDir | Out-Null
+
+    if (-not (Test-Path -LiteralPath $ZipPath -PathType Leaf)) {
+        $WgpuUrl = "https://github.com/gfx-rs/wgpu-native/releases/download/$WgpuVer/$WgpuArchive"
+        Write-Host "Downloading $WgpuUrl ..."
+        try {
+            Invoke-WebRequest -Uri $WgpuUrl -OutFile $ZipPath -UseBasicParsing
+        } catch {
+            Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue
+            throw "Failed to download ${WgpuUrl}: $($_.Exception.Message)"
+        }
+    }
+
+    $ActualHash = (Get-FileHash -LiteralPath $ZipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($ActualHash -ne $WgpuSha256) {
+        Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue
+        throw "SHA-256 mismatch for ${WgpuArchive}: expected $WgpuSha256, got $ActualHash"
+    }
+
+    Write-Host "Extracting $WgpuArchive into $WgpuDir ..."
+    Expand-Archive -LiteralPath $ZipPath -DestinationPath $WgpuDir -Force
+    if (-not (Test-Path -LiteralPath $WgpuLib -PathType Leaf)) {
+        throw "Expected $WgpuLib missing after extraction."
+    }
+}
+
+# 3. Initialize MSVC x64 toolchain & ensure cargo is discoverable.
+Initialize-MsvcX64
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+    $CargoBin = Join-Path $env:USERPROFILE '.cargo\bin'
+    if (Test-Path -LiteralPath (Join-Path $CargoBin 'cargo.exe') -PathType Leaf) {
+        $env:PATH = "$CargoBin;$env:PATH"
+    } else {
+        throw 'cargo.exe not found on PATH or in %USERPROFILE%\.cargo\bin'
+    }
+}
+
+# 4. Generate C core from Goose and build build/hokka_core.lib.
+New-Item -ItemType Directory -Force -Path $BuildDir | Out-Null
+$CoreH = Join-Path $BuildDir 'hokka_core.h'
+$CoreC = Join-Path $BuildDir 'hokka_core.c'
+Invoke-Native $GooseExe @('--standalone', '--header', $CoreH, '-o', $CoreC, (Join-Path $CoreDir 'hokka.goose'))
+
+$IncludeFlags = @(
+    "/I$BuildDir",
+    "/I$CoreDir",
+    "/I$HostDir",
+    "/I$WinDir",
+    "/I$WgpuInc"
+)
+
+$CoreObj      = Join-Path $BuildDir 'hokka_core.obj'
+$ShaperObj    = Join-Path $BuildDir 'shaper.obj'
+$ShaperWinObj = Join-Path $BuildDir 'shaper_win.obj'
+$ImageObj     = Join-Path $BuildDir 'image.obj'
+$ImageWinObj  = Join-Path $BuildDir 'image_win.obj'
+$CoreLib      = Join-Path $BuildDir 'hokka_core.lib'
+
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', $CoreC, "/Fo$CoreObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'shaper.c'), "/Fo$ShaperObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'shaper_win.cpp'), "/Fo$ShaperWinObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'image.c'), "/Fo$ImageObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'image_win.cpp'), "/Fo$ImageWinObj"))
+
+Invoke-Native 'lib.exe' @('/NOLOGO', "/OUT:$CoreLib", $CoreObj, $ShaperObj, $ShaperWinObj, $ImageObj, $ImageWinObj)
+
+# 5. Build integrated V8 staticlib (links against build/hokka_core.lib via build.rs).
+Push-Location (Join-Path $HostDir 'v8-host')
+try {
+    Invoke-Native 'cargo' @('build', '--release', '--lib')
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $MetaJson = (& cargo metadata --format-version 1 --no-deps | Out-String)
+    $metaRc = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    if ($metaRc -ne 0) {
+        throw "cargo metadata failed with exit code $metaRc"
+    }
+    $TargetDir = ($MetaJson | ConvertFrom-Json).target_directory
+} finally {
+    Pop-Location
+}
+
+$V8BuiltLib = Join-Path $TargetDir 'release\hokka_v8.lib'
+if (-not (Test-Path -LiteralPath $V8BuiltLib -PathType Leaf)) {
+    throw "Expected V8 staticlib not found: $V8BuiltLib"
+}
+$V8Lib = Join-Path $BuildDir 'hokka_v8.lib'
+Copy-Item -LiteralPath $V8BuiltLib -Destination $V8Lib -Force
+
+# 6. Compile Windows shell & network broker, then link build/Hokka.exe.
+$NetObj      = Join-Path $BuildDir 'net_broker.obj'
+$RendererObj = Join-Path $BuildDir 'wgpu_renderer.obj'
+$UiObj       = Join-Path $BuildDir 'hokka_ui.obj'
+$MainObj     = Join-Path $BuildDir 'main.obj'
+$MainCpp     = Join-Path $WinDir 'main.cpp'
+
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $HostDir 'net_broker.c'), "/Fo$NetObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'wgpu_renderer.cpp'), "/Fo$RendererObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'hokka_ui.cpp'), "/Fo$UiObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', $MainCpp, "/Fo$MainObj"))
+
+$ExePath = Join-Path $BuildDir 'Hokka.exe'
+$MainSrc = Get-Content -LiteralPath $MainCpp -Raw
+$EntryFlag = '/ENTRY:wWinMainCRTStartup'
+if ($MainSrc -match '\bWinMain\s*\(' -and $MainSrc -notmatch '\bwWinMain\s*\(') {
+    $EntryFlag = '/ENTRY:WinMainCRTStartup'
+} elseif ($MainSrc -match '\bmain\s*\(' -and $MainSrc -notmatch '\bw?WinMain\s*\(') {
+    $EntryFlag = '/ENTRY:mainCRTStartup'
+}
+
+$WinSdkLibs = @(
+    'dwrite.lib',
+    'd2d1.lib',
+    'dwmapi.lib',
+    'winhttp.lib',
+    'windowscodecs.lib',
+    'uiautomationcore.lib',
+    'ole32.lib',
+    'oleaut32.lib',
+    'psapi.lib',
+    'user32.lib',
+    'gdi32.lib',
+    'shell32.lib',
+    'comdlg32.lib',
+    'advapi32.lib',
+    'ws2_32.lib',
+    'bcrypt.lib',
+    'userenv.lib',
+    'ntdll.lib',
+    'propsys.lib',
+    'runtimeobject.lib',
+    'winmm.lib',
+    'dbghelp.lib',
+    'synchronization.lib'
+)
+
+$LinkArgs = @(
+    '/NOLOGO',
+    '/SUBSYSTEM:WINDOWS',
+    $EntryFlag,
+    "/OUT:$ExePath",
+    $NetObj,
+    $RendererObj,
+    $UiObj,
+    $MainObj,
+    $V8Lib,
+    $CoreLib,
+    $WgpuLib
+) + $WinSdkLibs
+
+Invoke-Native 'link.exe' $LinkArgs
+
+# 7. Stage runtime assets, run smoke check, and package ZIP + SHA-256.
+$OutDll     = Join-Path $BuildDir 'wgpu_native.dll'
+$OutWelcome = Join-Path $BuildDir 'welcome.html'
+Copy-Item -LiteralPath $WgpuDll -Destination $OutDll -Force
+Copy-Item -LiteralPath (Join-Path $RootDir 'fixtures\welcome.html') -Destination $OutWelcome -Force
+
+if (-not $SkipSmokeTest) {
+    Write-Host '--- Running Hokka.exe smoke-check ---'
+    Invoke-Native $ExePath @('--smoke-check', (Join-Path $RootDir 'fixtures\welcome.html'))
+}
+
+$ZipName = 'Hokka-v0.6.2-windows-x64.zip'
+$ZipPath = Join-Path $BuildDir $ZipName
+$ShaPath = "$ZipPath.sha256"
+
+if (Test-Path -LiteralPath $ZipPath) { Remove-Item -LiteralPath $ZipPath -Force }
+Compress-Archive -LiteralPath @($ExePath, $OutDll, $OutWelcome) -DestinationPath $ZipPath -Force
+
+$ZipHash = (Get-FileHash -LiteralPath $ZipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+[System.IO.File]::WriteAllText($ShaPath, "$ZipHash  $ZipName`n")
+
+Write-Host "$ZipHash  $ZipName"
+Get-Item -LiteralPath $ZipPath, $ExePath | Format-Table Name, Length -AutoSize

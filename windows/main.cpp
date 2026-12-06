@@ -1,0 +1,2222 @@
+// ============================================================================
+// windows/main.cpp — Native Win32 + WebGPU + Direct2D shell for Hokka
+// ============================================================================
+//
+// WHY
+//   Drives Hokka's Goose core, host/net_broker.c (WinHTTP + Schannel TLS),
+//   real V8 (host/v8-host), DirectWrite @font-face shaper, WIC image decoder,
+//   Direct2D Mica chrome (windows/hokka_ui.h), and webgpu.h DX12 draw-on-demand
+//   renderer (windows/wgpu_renderer.h) inside a frameless Windows 11 shell.
+//
+// WHAT
+//   - Frameless DPI-aware Win32 main window (1280x800, min 640x420) with
+//     Windows 11 Mica backdrop, WM_NCCALCSIZE, WM_NCHITTEST, WM_SETTINGCHANGE
+//   - Child canvas HWND hosting HokkaWinRenderer, hidden when modal overlays
+//     (COMMAND, MEMORY, CONTEXT, SETTINGS) are open so Direct2D overlays paint
+//     and receive input cleanly
+//   - Async std::thread fetches (HTML, external CSS, @font-face, <img>, JS)
+//     keyed by nav_epoch and posted via WM_APP+1..5 so all Goose exports run
+//     strictly on the UI thread [M:EXPORT_CONTRACT]
+//   - Tab lifecycle (Active / KeepAlive / Frozen / OnDisk), memory chip &
+//     pressure InfoBar, keyboard shortcuts, Semantic IR viewer, Narrator cues
+//   - CLI modes: --smoke-check, --screenshot, --url, --appearance, --overlay
+//
+// WHERE
+//   Win32 messages & worker posts (this file)
+//     ──calls──▶ hokka_* (build/hokka_core.h, UI thread only [M:Y8])
+//     ──calls──▶ hokka_win_ui_* (windows/hokka_ui.h)
+//     ──calls──▶ hokka_win_renderer_* (windows/wgpu_renderer.h)
+//     ──calls──▶ hokka_net_fetch_ex (host/net_broker.h, worker threads OK)
+//     ──calls──▶ hokka_v8_* (host/hokka_v8.h, UI thread only)
+//
+// INVARIANTS
+//   - Every Goose export runs exclusively on the UI / goose_init thread.
+//   - Remote http(s) pages can never load or navigate to file:// URLs.
+//   - Zero idle GPU frames: HokkaWinRenderer draws only on demand [M:I9].
+//   - JavaScript defaults to OFF (enable via HOKKA_JS=1 or Ctrl+Shift+J).
+//
+// MONOGRAPH   [M:Y8] [M:I1] [M:I2] [M:I3] [M:I9] [M:M1c] [M:M2] [M:M3] [M:M4]
+// ============================================================================
+
+#ifndef UNICODE
+#define UNICODE
+#endif
+#ifndef _UNICODE
+#define _UNICODE
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
+#include <windows.h>
+#include <windowsx.h>
+#include <commdlg.h>
+#include <dwmapi.h>
+#include <fcntl.h>
+#include <io.h>
+#include <psapi.h>
+#include <shellapi.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <thread>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "hokka_core.h"
+#include "hokka_ui.h"
+#include "hokka_v8.h"
+#include "image.h"
+#include "net_broker.h"
+#include "shaper.h"
+#include "wgpu_renderer.h"
+
+#pragma comment(lib, "user32.lib")
+#pragma comment(lib, "gdi32.lib")
+#pragma comment(lib, "dwmapi.lib")
+#pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "comdlg32.lib")
+#pragma comment(lib, "psapi.lib")
+#pragma comment(lib, "ole32.lib")
+
+#ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
+#define DWMWA_USE_IMMERSIVE_DARK_MODE 20
+#endif
+#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
+#define DWMWA_WINDOW_CORNER_PREFERENCE 33
+#endif
+#ifndef DWMWA_SYSTEMBACKDROP_TYPE
+#define DWMWA_SYSTEMBACKDROP_TYPE 38
+#endif
+
+// Custom UI-thread completion messages posted by async fetch workers [M:EXPORT_CONTRACT].
+enum {
+    WM_HOKKA_DOC_READY    = WM_APP + 1,
+    WM_HOKKA_CSS_READY    = WM_APP + 2,
+    WM_HOKKA_FONT_READY   = WM_APP + 3,
+    WM_HOKKA_IMG_READY    = WM_APP + 4,
+    WM_HOKKA_SCRIPT_READY = WM_APP + 5,
+};
+
+// Goose core lifecycle state/reason values matching core/lifecycle.goose [M:M4].
+// Prefixed CORE_* to avoid colliding with HOKKA_TAB_ONDISK in windows/hokka_ui.h.
+static constexpr uint8_t CORE_TAB_ACTIVE    = 0;
+static constexpr uint8_t CORE_TAB_KEEPALIVE = 1;
+static constexpr uint8_t CORE_TAB_FROZEN    = 2;
+static constexpr uint8_t CORE_TAB_ONDISK    = 3;
+static constexpr uint8_t CORE_TAB_DISCARDED = 4;
+
+static constexpr uint8_t CORE_REASON_SWITCHED      = 2;
+static constexpr uint8_t CORE_REASON_OPENED_ASLEEP = 5;
+
+static constexpr uint64_t kDefaultBudgetBytes = 1024ULL * 1024ULL * 1024ULL;
+static constexpr float    kWheelScrollStep    = 48.0f;
+
+static const wchar_t kMainWindowClass[]   = L"HokkaMainWindowClass";
+static const wchar_t kCanvasWindowClass[] = L"HokkaCanvasWindowClass";
+static const wchar_t kSemIrWindowClass[]  = L"HokkaSemanticIRClass";
+
+// Per-navigation cancellation token shared with background fetch threads.
+struct CancelToken {
+    volatile int flag = 0;
+};
+
+// Shell-side per-tab navigation history and scroll position.
+struct ShellTab {
+    uint32_t tab_id = 0;
+    std::vector<std::string> history;
+    int history_index = -1;
+    std::string title = "New Tab";
+    float scroll_y = 0.0f;
+    bool loaded_once = false;
+    bool js_disabled = false;
+    uint64_t accounted_bytes = 0;
+};
+
+// Async payloads posted from std::thread workers back to the UI thread.
+struct DocReadyMsg {
+    uint64_t epoch = 0;
+    std::string requested_url;
+    bool push_history = true;
+    HokkaFetchResult doc = {};
+};
+
+struct CssSheetItem {
+    std::vector<uint8_t> bytes;
+    std::string base_url;
+};
+
+struct CssReadyMsg {
+    uint64_t epoch = 0;
+    std::string final_url;
+    std::vector<CssSheetItem> sheets;
+};
+
+struct FontReadyMsg {
+    uint64_t epoch = 0;
+    std::string family;
+    std::string cache_key;
+    std::vector<uint8_t> bytes;
+};
+
+struct ImgReadyMsg {
+    uint64_t epoch = 0;
+    uint8_t *rgba = nullptr;
+    uint32_t w = 0;
+    uint32_t h = 0;
+    std::vector<uint32_t> indices;
+};
+
+struct ScriptItemBytes {
+    uint32_t index = 0;
+    std::vector<uint8_t> bytes;
+};
+
+struct ScriptReadyMsg {
+    uint64_t epoch = 0;
+    std::string final_url;
+    std::vector<ScriptItemBytes> scripts;
+};
+
+// Global single-window shell state (UI thread owned).
+struct AppState {
+    HWND main_hwnd = nullptr;
+    HWND canvas_hwnd = nullptr;
+    HWND ir_hwnd = nullptr;
+    HWND ir_edit_hwnd = nullptr;
+    HFONT ir_font = nullptr;
+
+    HokkaWinUi *ui = nullptr;
+    HokkaWinRenderer *renderer = nullptr;
+    HokkaUiState ui_state = {};
+
+    float dpi_scale = 1.0f;
+    bool headless_mode = false;
+    bool js_enabled = false;
+    bool closing = false;
+    bool mouse_tracking = false;
+    bool was_over_seventy = false;
+
+    uint64_t nav_epoch = 0;
+    std::shared_ptr<CancelToken> active_cancel;
+    std::unordered_set<std::string> loaded_font_keys;
+
+    std::vector<ShellTab> tabs;
+    int active_tab = 0;
+    std::string context_link_url;
+    std::string initial_url;
+};
+
+static AppState g_app;
+
+// Forward declarations for mutually-referencing shell helpers.
+static void navigate_to(const std::string &raw_input, bool push_history);
+static void render_page(void);
+static void refresh_chrome_ui(void);
+static void layout_children(void);
+static void sync_canvas_visibility(void);
+static void apply_theme_and_mica(void);
+static void show_semantic_ir_window(const char *highlight_url);
+
+// ---- String & slice helpers -------------------------------------------------
+
+// Builds a Goose slice over caller-owned UTF-8 bytes.
+static inline sl_u8 make_slice(const uint8_t *ptr, size_t len) {
+    sl_u8 s;
+    s.data = const_cast<uint8_t *>(ptr);
+    s.len = static_cast<int64_t>(len);
+    return s;
+}
+
+// Builds a Goose slice from a std::string.
+static inline sl_u8 str_slice(const std::string &s) {
+    return make_slice(reinterpret_cast<const uint8_t *>(s.data()), s.size());
+}
+
+// Converts UTF-8 bytes of known length to UTF-16.
+static std::wstring utf8_to_wide(const char *s, size_t len) {
+    if (!s || len == 0) return std::wstring();
+    int need = MultiByteToWideChar(CP_UTF8, 0, s, static_cast<int>(len), nullptr, 0);
+    if (need <= 0) return std::wstring();
+    std::wstring out(static_cast<size_t>(need), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s, static_cast<int>(len), &out[0], need);
+    return out;
+}
+
+// Converts a NUL-terminated UTF-8 string to UTF-16.
+static std::wstring utf8_to_wide(const std::string &s) {
+    return utf8_to_wide(s.data(), s.size());
+}
+
+// Converts UTF-16 text to UTF-8.
+static std::string wide_to_utf8(const wchar_t *w, size_t len) {
+    if (!w || len == 0) return std::string();
+    int need = WideCharToMultiByte(CP_UTF8, 0, w, static_cast<int>(len), nullptr, 0, nullptr, nullptr);
+    if (need <= 0) return std::string();
+    std::string out(static_cast<size_t>(need), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w, static_cast<int>(len), &out[0], need, nullptr, nullptr);
+    return out;
+}
+
+// Converts a std::wstring to UTF-8.
+static std::string wide_to_utf8(const std::wstring &w) {
+    return wide_to_utf8(w.data(), w.size());
+}
+
+// Copies UTF-8 text into a fixed-size wchar_t buffer, always NUL-terminating.
+static void copy_utf8_to_wbuf(const std::string &src, wchar_t *dst, size_t cap) {
+    if (!dst || cap == 0) return;
+    std::wstring w = utf8_to_wide(src);
+    size_t n = (std::min)(w.size(), cap - 1);
+    if (n > 0) wmemcpy(dst, w.data(), n);
+    dst[n] = L'\0';
+}
+
+// Case-insensitive ASCII prefix test.
+static bool starts_with_ci(const std::string &s, const char *prefix) {
+    size_t n = strlen(prefix);
+    return s.size() >= n && _strnicmp(s.c_str(), prefix, n) == 0;
+}
+
+// Trims leading and trailing ASCII whitespace.
+static std::string trim_ascii(const std::string &s) {
+    size_t a = 0;
+    while (a < s.size() && std::isspace(static_cast<unsigned char>(s[a]))) a++;
+    size_t b = s.size();
+    while (b > a && std::isspace(static_cast<unsigned char>(s[b - 1]))) b--;
+    return s.substr(a, b - a);
+}
+
+// Percent-encodes a search query for DuckDuckGo.
+static std::string url_encode_query(const std::string &s) {
+    static const char hex[] = "0123456789ABCDEF";
+    std::string out;
+    out.reserve(s.size() * 2);
+    for (unsigned char c : s) {
+        if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+            out.push_back(static_cast<char>(c));
+        } else if (c == ' ') {
+            out.push_back('+');
+        } else {
+            out.push_back('%');
+            out.push_back(hex[(c >> 4) & 0xF]);
+            out.push_back(hex[c & 0xF]);
+        }
+    }
+    return out;
+}
+
+// Converts a Windows filesystem path (e.g. C:\dir\a.html) to file:///C:/dir/a.html.
+static std::string path_to_file_url(const std::string &win_path) {
+    std::string p = win_path;
+    for (char &c : p) {
+        if (c == '\\') c = '/';
+    }
+    if (p.size() >= 2 && std::isalpha(static_cast<unsigned char>(p[0])) && p[1] == ':') {
+        return "file:///" + p;
+    }
+    if (!p.empty() && p[0] == '/') {
+        return "file://" + p;
+    }
+    return "file:///" + p;
+}
+
+// Resolves a relative or absolute Windows file path to a canonical file:/// URL.
+static std::string local_path_to_file_url(const std::wstring &path_w) {
+    wchar_t full[4096] = {};
+    DWORD n = GetFullPathNameW(path_w.c_str(), 4096, full, nullptr);
+    if (n == 0 || n >= 4096) return path_to_file_url(wide_to_utf8(path_w));
+    return path_to_file_url(wide_to_utf8(full, n));
+}
+
+// ---- Console / stdio attachment for GUI subsystem --------------------------
+
+// Binds a CRT FILE* stream to an inherited OS handle if MSVC left it unbound.
+static void bind_crt_stream_to_handle(FILE *stream, int target_fd, HANDLE h) {
+    if (_fileno(stream) >= 0) return;
+    FILE *dummy = nullptr;
+    if (freopen_s(&dummy, "NUL", "w", stream) != 0) return;
+    int fd = _open_osfhandle(reinterpret_cast<intptr_t>(h), _O_TEXT);
+    if (fd < 0) return;
+    _dup2(fd, target_fd);
+    if (fd != target_fd) _close(fd);
+    setvbuf(stream, nullptr, _IONBF, 0);
+}
+
+// Preserves redirected stdout/stderr pipes for CI and attaches parent console only if missing.
+static void init_stdio_handles(void) {
+    HANDLE h_out = GetStdHandle(STD_OUTPUT_HANDLE);
+    HANDLE h_err = GetStdHandle(STD_ERROR_HANDLE);
+    auto is_valid = [](HANDLE h) {
+        return h != nullptr && h != INVALID_HANDLE_VALUE && GetFileType(h) != FILE_TYPE_UNKNOWN;
+    };
+    bool out_ok = is_valid(h_out);
+    bool err_ok = is_valid(h_err);
+
+    if (out_ok) bind_crt_stream_to_handle(stdout, 1, h_out);
+    if (err_ok) bind_crt_stream_to_handle(stderr, 2, h_err);
+
+    if (out_ok && err_ok) return;
+    if (!AttachConsole(ATTACH_PARENT_PROCESS)) return;
+
+    FILE *f = nullptr;
+    if (!out_ok) freopen_s(&f, "CONOUT$", "w", stdout);
+    if (!err_ok) freopen_s(&f, "CONOUT$", "w", stderr);
+}
+
+// ---- V8 network bridge & security gates -------------------------------------
+
+// Bridges V8 ES module and fetch() requests to net_broker [M:M2] [M:M3] [M:Y8].
+static void win_v8_fetch(const char *method, const char *url,
+                         const char *req_headers, const uint8_t *body, size_t body_len,
+                         int32_t redirect_mode, HokkaV8FetchResp *out) {
+    memset(out, 0, sizeof(*out));
+    HokkaFetchRequest req = {};
+    req.url = url;
+    req.method = (method && method[0]) ? method : "GET";
+    req.req_headers = req_headers;
+    req.body = body;
+    req.body_len = body_len;
+    req.policy = HOKKA_NET_PUBLIC;
+    req.redirect = (redirect_mode == 1) ? HOKKA_REDIR_MANUAL
+                 : (redirect_mode == 2) ? HOKKA_REDIR_ERROR
+                 : HOKKA_REDIR_FOLLOW;
+    HokkaFetchResult r = hokka_net_fetch_ex(&req);
+    out->ok = r.ok ? 1 : 0;
+    out->status_code = static_cast<int32_t>(r.status_code);
+    out->body = r.data;
+    out->body_len = r.len;
+    out->final_url = r.final_url;
+    out->content_type = r.content_type;
+    out->resp_headers = r.resp_headers;
+    memcpy(out->error, r.error, sizeof(out->error));
+}
+
+// Releases buffers allocated by win_v8_fetch.
+static void win_v8_fetch_free(HokkaV8FetchResp *resp) {
+    if (!resp) return;
+    free(resp->body);
+    free(resp->final_url);
+    free(resp->content_type);
+    free(resp->resp_headers);
+    memset(resp, 0, sizeof(*resp));
+}
+
+// Security gate: remote http(s) documents may never load or navigate to file://.
+static bool subresource_allowed(const std::string &base_url, const std::string &target_url) {
+    if (target_url.empty()) return false;
+    bool target_is_file = starts_with_ci(target_url, "file://");
+    bool base_is_remote = starts_with_ci(base_url, "http://") || starts_with_ci(base_url, "https://");
+    if (base_is_remote && target_is_file) return false;
+    return starts_with_ci(target_url, "http://") ||
+           starts_with_ci(target_url, "https://") ||
+           target_is_file;
+}
+
+// Resolves `rel` against `base` using Goose's URL resolver (UI thread only).
+static std::string resolve_url(const std::string &rel, const std::string &base) {
+    if (rel.empty()) return std::string();
+    if (starts_with_ci(rel, "http://") || starts_with_ci(rel, "https://") || starts_with_ci(rel, "file://")) {
+        return rel;
+    }
+    int64_t rlen = 0;
+    const uint8_t *res = hokka_url_resolve(str_slice(base), str_slice(rel), &rlen);
+    if (res && rlen > 0) {
+        return std::string(reinterpret_cast<const char *>(res), static_cast<size_t>(rlen));
+    }
+    return rel;
+}
+
+// Normalizes CLI or address-bar input into a navigable URL.
+static std::string normalize_user_url(const std::string &raw) {
+    std::string trimmed = trim_ascii(raw);
+    if (trimmed.empty()) return std::string();
+    if (starts_with_ci(trimmed, "http://") || starts_with_ci(trimmed, "https://") || starts_with_ci(trimmed, "file://")) {
+        return trimmed;
+    }
+    if ((trimmed.size() >= 2 && std::isalpha(static_cast<unsigned char>(trimmed[0])) && trimmed[1] == ':') ||
+        (trimmed.size() >= 2 && trimmed[0] == '\\' && trimmed[1] == '\\')) {
+        return local_path_to_file_url(utf8_to_wide(trimmed));
+    }
+    std::wstring wtry = utf8_to_wide(trimmed);
+    DWORD attr = wtry.empty() ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(wtry.c_str());
+    if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+        return local_path_to_file_url(wtry);
+    }
+    if (trimmed.find('.') != std::string::npos && trimmed.find(' ') == std::string::npos) {
+        return "https://" + trimmed;
+    }
+    return "https://duckduckgo.com/html/?q=" + url_encode_query(trimmed);
+}
+
+// Locates bundled fixtures/welcome.html relative to the executable or CWD.
+static std::string bundled_welcome_url(void) {
+    wchar_t exe[4096] = {};
+    DWORD n = GetModuleFileNameW(nullptr, exe, 4096);
+    if (n > 0 && n < 4096) {
+        std::wstring dir(exe, n);
+        for (int up = 0; up < 3; up++) {
+            size_t slash = dir.find_last_of(L"\\/");
+            if (slash == std::wstring::npos) break;
+            dir.resize(slash);
+            const wchar_t *suffixes[] = { L"\\welcome.html", L"\\fixtures\\welcome.html" };
+            for (const wchar_t *suf : suffixes) {
+                std::wstring cand = dir + suf;
+                if (GetFileAttributesW(cand.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                    return local_path_to_file_url(cand);
+                }
+            }
+        }
+    }
+    return local_path_to_file_url(L"fixtures\\welcome.html");
+}
+
+// ---- Tab & URL metadata helpers ---------------------------------------------
+
+// Returns the currently active tab pointer, or nullptr if none.
+static ShellTab *active_tab_ptr(void) {
+    if (g_app.active_tab >= 0 && static_cast<size_t>(g_app.active_tab) < g_app.tabs.size()) {
+        return &g_app.tabs[static_cast<size_t>(g_app.active_tab)];
+    }
+    return nullptr;
+}
+
+// Returns the active URL for `t`, or an empty string.
+static std::string tab_current_url(const ShellTab &t) {
+    if (t.history_index >= 0 && static_cast<size_t>(t.history_index) < t.history.size()) {
+        return t.history[static_cast<size_t>(t.history_index)];
+    }
+    return std::string();
+}
+
+// Splits a URL into host and path components for the sidebar tab row.
+static void extract_url_host_path(const std::string &url, std::string &host, std::string &path) {
+    host.clear();
+    path.clear();
+    if (url.empty()) return;
+    if (starts_with_ci(url, "file://")) {
+        host = "local";
+        size_t slash = url.find_last_of("/\\");
+        path = (slash != std::string::npos) ? url.substr(slash + 1) : url;
+        return;
+    }
+    size_t sep = url.find("://");
+    size_t start = (sep != std::string::npos) ? (sep + 3) : 0;
+    size_t slash = url.find('/', start);
+    if (slash == std::string::npos) {
+        host = url.substr(start);
+        path = "/";
+    } else {
+        host = url.substr(start, slash - start);
+        path = url.substr(slash);
+    }
+}
+
+// ---- Window chrome, Mica & layout -------------------------------------------
+
+// Applies Windows 11 Mica backdrop, rounded corners, and dark titlebar attribute.
+static void apply_dwm_mica(HWND hwnd, bool dark) {
+    if (!hwnd) return;
+    BOOL use_dark = dark ? TRUE : FALSE;
+    DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &use_dark, sizeof(use_dark));
+    int corner = 2; // DWMWCP_ROUND
+    DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(corner));
+    int backdrop = 2; // DWMSBT_MAINWINDOW (Mica)
+    DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(backdrop));
+    MARGINS m = { -1, -1, -1, -1 };
+    DwmExtendFrameIntoClientArea(hwnd, &m);
+}
+
+// Returns the physical canvas width/height and logical viewport width.
+static void get_canvas_metrics(uint32_t *out_wpx, uint32_t *out_hpx, float *out_vw_dip) {
+    RECT rc = { 0, 0, 960, 720 };
+    if (g_app.ui) {
+        hokka_win_ui_canvas_rect(g_app.ui, &g_app.ui_state, &rc);
+    } else if (g_app.canvas_hwnd) {
+        GetClientRect(g_app.canvas_hwnd, &rc);
+    }
+    uint32_t wpx = static_cast<uint32_t>((std::max)(1L, rc.right - rc.left));
+    uint32_t hpx = static_cast<uint32_t>((std::max)(1L, rc.bottom - rc.top));
+    float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+    if (out_wpx) *out_wpx = wpx;
+    if (out_hpx) *out_hpx = hpx;
+    if (out_vw_dip) *out_vw_dip = (std::max)(320.0f, static_cast<float>(wpx) / scale);
+}
+
+// Returns the maximum valid scroll_y in logical DIPs for the current page.
+static float max_scroll_y(void) {
+    uint32_t hpx = 1;
+    get_canvas_metrics(nullptr, &hpx, nullptr);
+    float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+    float vh = (std::max)(1.0f, static_cast<float>(hpx) / scale);
+    float ms = hokka_content_height() - vh;
+    return (ms > 0.0f) ? ms : 0.0f;
+}
+
+// Clamps `scroll_y` to [0, max_scroll_y()] and updates the active tab record.
+static float clamp_scroll_y(float y) {
+    float ms = max_scroll_y();
+    if (y < 0.0f) y = 0.0f;
+    if (y > ms) y = ms;
+    if (ShellTab *t = active_tab_ptr()) t->scroll_y = y;
+    return y;
+}
+
+// Presents the current Scene IR once on demand via HokkaWinRenderer [M:I9].
+static void render_page(void) {
+    if (!g_app.renderer || !g_app.canvas_hwnd) return;
+    if (!IsWindowVisible(g_app.canvas_hwnd)) return;
+    ShellTab *t = active_tab_ptr();
+    float sy = clamp_scroll_y(t ? t->scroll_y : 0.0f);
+    hokka_win_renderer_draw(g_app.renderer, sy);
+}
+
+// Hides the child WebGPU HWND while modal overlays are open so Direct2D overlays
+// receive input and paint cleanly; shows it again for NONE / PRESSURE.
+static void sync_canvas_visibility(void) {
+    if (!g_app.canvas_hwnd) return;
+    bool modal = (g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND ||
+                  g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY ||
+                  g_app.ui_state.overlay == HOKKA_OVERLAY_CONTEXT ||
+                  g_app.ui_state.overlay == HOKKA_OVERLAY_SETTINGS);
+    BOOL was_visible = IsWindowVisible(g_app.canvas_hwnd);
+    if (modal && was_visible) {
+        ShowWindow(g_app.canvas_hwnd, SW_HIDE);
+        InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+    } else if (!modal && !was_visible) {
+        ShowWindow(g_app.canvas_hwnd, SW_SHOWNA);
+        render_page();
+        InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+    }
+}
+
+// Positions canvas_hwnd to hokka_win_ui_canvas_rect and resizes the GPU surface.
+static void layout_children(void) {
+    if (!g_app.ui || !g_app.canvas_hwnd) return;
+    RECT rc = {};
+    hokka_win_ui_canvas_rect(g_app.ui, &g_app.ui_state, &rc);
+    int w = (std::max)(1, static_cast<int>(rc.right - rc.left));
+    int h = (std::max)(1, static_cast<int>(rc.bottom - rc.top));
+    SetWindowPos(g_app.canvas_hwnd, nullptr, rc.left, rc.top, w, h,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+    if (g_app.renderer) {
+        hokka_win_renderer_resize(g_app.renderer, static_cast<uint32_t>(w),
+                                  static_cast<uint32_t>(h), g_app.dpi_scale);
+    }
+    if (hokka_dom_node_count() > 0) {
+        float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+        float vw = (std::max)(320.0f, static_cast<float>(w) / scale);
+        hokka_recompute_and_layout(vw);
+        render_page();
+    }
+}
+
+// Lightweight theme and process memory helpers (mirroring windows/hokka_theme.h).
+
+// Resolves whether dark mode should be active (-1 follow system, 0 light, 1 dark).
+static bool resolve_dark_mode(int theme_override) {
+    if (theme_override == 1) return true;
+    if (theme_override == 0) return false;
+    DWORD light = 1;
+    DWORD size = sizeof(DWORD);
+    LSTATUS st = RegGetValueW(
+        HKEY_CURRENT_USER,
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
+    return (st == ERROR_SUCCESS) && (light == 0);
+}
+
+// Queries the current process working set in bytes via PROCESS_MEMORY_COUNTERS_EX.
+static uint64_t query_process_working_set(void) {
+    PROCESS_MEMORY_COUNTERS_EX pm = {};
+    pm.cb = sizeof(pm);
+    if (GetProcessMemoryInfo(GetCurrentProcess(),
+                             reinterpret_cast<PPROCESS_MEMORY_COUNTERS>(&pm),
+                             sizeof(pm))) {
+        return static_cast<uint64_t>(pm.WorkingSetSize);
+    }
+    return 0;
+}
+
+// Refreshes theme, DWM dark titlebar, and Goose prefers-color-scheme [M:I9].
+static void apply_theme_and_mica(void) {
+    bool dark = resolve_dark_mode(g_app.ui_state.theme);
+    apply_dwm_mica(g_app.main_hwnd, dark);
+    hokka_set_preferred_dark(dark ? 1 : 0);
+    if (hokka_dom_node_count() > 0) {
+        float vw = 900.0f;
+        get_canvas_metrics(nullptr, nullptr, &vw);
+        hokka_recompute_and_layout(vw);
+        render_page();
+    }
+    if (g_app.main_hwnd) InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+}
+
+// Syncs HokkaUiState from live Goose core tab/ledger state and OS process memory [M:HOKKA_LEDGER].
+static void refresh_chrome_ui(void) {
+    int64_t tlen = 0;
+    const uint8_t *tptr = hokka_doc_title(&tlen);
+    std::string doc_title = (tptr && tlen > 0)
+        ? std::string(reinterpret_cast<const char *>(tptr), static_cast<size_t>(tlen))
+        : "Hokka";
+
+    uint32_t wpx = 1, hpx = 1;
+    get_canvas_metrics(&wpx, &hpx, nullptr);
+    uint64_t surf_bytes = static_cast<uint64_t>(wpx) * static_cast<uint64_t>(hpx) * 4ULL * 2ULL;
+
+    if (ShellTab *act = active_tab_ptr()) {
+        if (act->loaded_once && !doc_title.empty()) act->title = doc_title;
+        hokka_tab_set_gpu_bytes(act->tab_id, surf_bytes);
+        act->accounted_bytes = hokka_ledger_total_bytes();
+    }
+
+    uint64_t ws_bytes = query_process_working_set();
+    uint64_t ledger_bytes = hokka_ledger_total_bytes();
+    uint64_t used_bytes = (ws_bytes > 0) ? ws_bytes : ledger_bytes;
+
+    g_app.ui_state.budget_bytes = kDefaultBudgetBytes;
+    g_app.ui_state.used_bytes = used_bytes;
+    g_app.ui_state.js_enabled = g_app.js_enabled;
+    g_app.ui_state.maximized = (g_app.main_hwnd && IsZoomed(g_app.main_hwnd) != FALSE);
+    g_app.ui_state.active_tab = g_app.active_tab;
+
+    int count = static_cast<int>((std::min)(g_app.tabs.size(), static_cast<size_t>(HOKKA_UI_MAX_TABS)));
+    g_app.ui_state.tab_count = count;
+    for (int i = 0; i < count; i++) {
+        ShellTab &t = g_app.tabs[static_cast<size_t>(i)];
+        HokkaUiTabInfo &dst = g_app.ui_state.tabs[i];
+        memset(&dst, 0, sizeof(dst));
+
+        uint8_t cst = t.tab_id ? hokka_tab_state(t.tab_id) : CORE_TAB_DISCARDED;
+        if (cst == CORE_TAB_ONDISK || cst == CORE_TAB_DISCARDED) {
+            t.accounted_bytes = 0;
+            dst.state = HOKKA_TAB_ONDISK;
+        } else if (cst == CORE_TAB_FROZEN) {
+            t.accounted_bytes = hokka_tab_gpu_bytes(t.tab_id);
+            dst.state = HOKKA_TAB_ASLEEP;
+        } else {
+            if (i == g_app.active_tab) t.accounted_bytes = ledger_bytes;
+            dst.state = HOKKA_TAB_AWAKE;
+            dst.live = (cst == CORE_TAB_KEEPALIVE);
+        }
+
+        uint64_t mb_bytes = (i == g_app.active_tab) ? used_bytes : t.accounted_bytes;
+        dst.mb = static_cast<uint32_t>((mb_bytes + 524288ULL) / (1024ULL * 1024ULL));
+
+        std::string host, path;
+        extract_url_host_path(tab_current_url(t), host, path);
+        copy_utf8_to_wbuf(t.title.empty() ? "New Tab" : t.title, dst.title, 128);
+        copy_utf8_to_wbuf(host, dst.host, 128);
+        copy_utf8_to_wbuf(path, dst.path, 256);
+
+        int64_t rlen = 0;
+        const uint8_t *rptr = t.tab_id ? hokka_tab_reason(t.tab_id, &rlen) : nullptr;
+        if (rptr && rlen > 0) {
+            std::string reason(reinterpret_cast<const char *>(rptr), static_cast<size_t>(rlen));
+            copy_utf8_to_wbuf(reason, dst.reason, 128);
+        }
+    }
+
+    bool over70 = static_cast<double>(used_bytes) >= static_cast<double>(kDefaultBudgetBytes) * 0.70;
+    if (over70 && !g_app.was_over_seventy && g_app.ui_state.overlay == HOKKA_OVERLAY_NONE) {
+        g_app.ui_state.overlay = HOKKA_OVERLAY_PRESSURE;
+        if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Memory usage passed 70 percent of budget");
+    }
+    g_app.was_over_seventy = over70;
+
+    if (g_app.main_hwnd) {
+        ShellTab *act = active_tab_ptr();
+        std::string wtitle = (act && !act->title.empty()) ? (act->title + " - Hokka") : "Hokka";
+        SetWindowTextW(g_app.main_hwnd, utf8_to_wide(wtitle).c_str());
+        InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+    }
+}
+
+// ---- Async resource & document loading --------------------------------------
+
+// Spawns detached worker threads to fetch newly discovered @font-face entries [M:0.5.2§10b].
+static void queue_font_faces(uint32_t start_idx, uint32_t end_idx, const std::string &base_url,
+                             uint64_t epoch, const std::shared_ptr<CancelToken> &cancel) {
+    uint32_t fcount = hokka_font_face_count();
+    if (end_idx > fcount) end_idx = fcount;
+
+    struct FontJob { std::string fam, url, key; };
+    std::vector<FontJob> jobs;
+    for (uint32_t i = start_idx; i < end_idx; i++) {
+        int64_t flen = 0, slen = 0;
+        const uint8_t *fam = hokka_font_face_family(i, &flen);
+        const uint8_t *src = hokka_font_face_src(i, &slen);
+        if (!fam || flen <= 0 || !src || slen <= 0) continue;
+
+        std::string fam_s(reinterpret_cast<const char *>(fam), static_cast<size_t>(flen));
+        std::string src_s(reinterpret_cast<const char *>(src), static_cast<size_t>(slen));
+        std::string resolved = resolve_url(src_s, base_url);
+        if (!subresource_allowed(base_url, resolved)) continue;
+
+        std::string key = fam_s + "|" + resolved;
+        for (char &c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (g_app.loaded_font_keys.count(key)) continue;
+        g_app.loaded_font_keys.insert(key);
+        jobs.push_back({ fam_s, resolved, key });
+    }
+    if (jobs.empty()) return;
+
+    HWND hwnd = g_app.main_hwnd;
+    std::thread([jobs = std::move(jobs), epoch, cancel, hwnd]() {
+        for (const FontJob &job : jobs) {
+            if (cancel->flag || g_app.closing) return;
+            HokkaFetchResult fres = hokka_net_fetch(job.url.c_str(), HOKKA_NET_PUBLIC, &cancel->flag);
+            auto *msg = new FontReadyMsg();
+            msg->epoch = epoch;
+            msg->family = job.fam;
+            msg->cache_key = job.key;
+            if (fres.ok && fres.len > 0 && fres.data) {
+                msg->bytes.assign(fres.data, fres.data + fres.len);
+            }
+            hokka_net_free(&fres);
+            if (!hwnd || g_app.closing || !PostMessageW(hwnd, WM_HOKKA_FONT_READY, 0, reinterpret_cast<LPARAM>(msg))) {
+                delete msg;
+            }
+        }
+    }).detach();
+}
+
+// Loads a local diagnostic HTML page when a network/file fetch fails.
+static void load_error_page(const std::string &title, const std::string &message) {
+    std::string html =
+        "<!doctype html><html lang='en'><head><title>" + title + "</title>"
+        "<style>body{background:#f3f4f5;color:#16191d;font-family:'Segoe UI',sans-serif;margin:56px;max-width:680px;}"
+        ".err{background:#fff;border:1px solid #dc2626;border-radius:10px;padding:24px;}"
+        "h1{color:#991b1b;font-size:24px;margin-top:0;}</style></head>"
+        "<body><div class='err'><h1>" + title + "</h1><p>" + message + "</p>"
+        "<p>Hokka renders directly with its Goose engine.</p></div></body></html>";
+    float vw = 900.0f;
+    get_canvas_metrics(nullptr, nullptr, &vw);
+    hokka_image_clear_all();
+    hokka_win_shaper_reset_fonts();
+    g_app.loaded_font_keys.clear();
+    hokka_load_html(str_slice(html), vw);
+    if (ShellTab *t = active_tab_ptr()) t->scroll_y = 0.0f;
+    render_page();
+    refresh_chrome_ui();
+}
+
+// Starts async subresource fetches (CSS, images, scripts) on background std::threads.
+static void start_subresource_fetches(const std::string &final_url, uint64_t epoch,
+                                      const std::shared_ptr<CancelToken> &cancel, bool run_js) {
+    // 1. Collect all Goose-stored subresource URLs on the UI thread [M:EXPORT_CONTRACT].
+    std::vector<std::string> css_urls;
+    uint32_t css_n = hokka_ext_css_count();
+    for (uint32_t i = 0; i < css_n; i++) {
+        int64_t hlen = 0;
+        const uint8_t *href = hokka_ext_css_href(i, &hlen);
+        if (!href || hlen <= 0) continue;
+        std::string u = resolve_url(std::string(reinterpret_cast<const char *>(href), static_cast<size_t>(hlen)), final_url);
+        if (subresource_allowed(final_url, u)) css_urls.push_back(std::move(u));
+    }
+
+    struct ImgGroup { std::string url; std::vector<uint32_t> indices; };
+    std::vector<ImgGroup> img_groups;
+    std::unordered_map<std::string, size_t> img_map;
+    uint32_t img_n = hokka_image_count();
+    for (uint32_t i = 0; i < img_n; i++) {
+        int64_t ilen = 0;
+        const uint8_t *isrc = hokka_image_src(i, &ilen);
+        if (!isrc || ilen <= 0) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
+        std::string u = resolve_url(std::string(reinterpret_cast<const char *>(isrc), static_cast<size_t>(ilen)), final_url);
+        if (!subresource_allowed(final_url, u)) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
+        auto it = img_map.find(u);
+        if (it == img_map.end()) {
+            img_map[u] = img_groups.size();
+            img_groups.push_back({ std::move(u), { i } });
+        } else {
+            img_groups[it->second].indices.push_back(i);
+        }
+    }
+
+    struct ScriptJob { uint32_t index; std::string url; };
+    std::vector<ScriptJob> script_jobs;
+    uint32_t script_n = hokka_script_count();
+    if (run_js) {
+        for (uint32_t i = 0; i < script_n; i++) {
+            int64_t slen = 0;
+            const uint8_t *ssrc = hokka_script_src(i, &slen);
+            if (!ssrc || slen <= 0) continue;
+            std::string u = resolve_url(std::string(reinterpret_cast<const char *>(ssrc), static_cast<size_t>(slen)), final_url);
+            if (subresource_allowed(final_url, u)) script_jobs.push_back({ i, std::move(u) });
+        }
+    }
+
+    HWND hwnd = g_app.main_hwnd;
+
+    // 2. Bounded concurrent image fetch + WIC decode (max 4 worker threads).
+    if (!img_groups.empty()) {
+        auto shared_imgs = std::make_shared<std::vector<ImgGroup>>(std::move(img_groups));
+        auto next_idx = std::make_shared<std::atomic<size_t>>(0);
+        size_t workers = (std::min)(static_cast<size_t>(4), shared_imgs->size());
+        for (size_t w = 0; w < workers; w++) {
+            std::thread([shared_imgs, next_idx, epoch, cancel, hwnd]() {
+                for (;;) {
+                    if (cancel->flag || g_app.closing) return;
+                    size_t idx = next_idx->fetch_add(1);
+                    if (idx >= shared_imgs->size()) return;
+                    const ImgGroup &grp = (*shared_imgs)[idx];
+                    HokkaFetchResult im = hokka_net_fetch(grp.url.c_str(), HOKKA_NET_PUBLIC, &cancel->flag);
+                    uint32_t dw = 0, dh = 0;
+                    uint8_t *rgba = (im.ok && im.len > 0 && !cancel->flag)
+                        ? hokka_image_decode_rgba(im.data, im.len, &dw, &dh)
+                        : nullptr;
+                    hokka_net_free(&im);
+
+                    auto *msg = new ImgReadyMsg();
+                    msg->epoch = epoch;
+                    msg->rgba = rgba;
+                    msg->w = dw;
+                    msg->h = dh;
+                    msg->indices = grp.indices;
+                    if (!hwnd || g_app.closing || !PostMessageW(hwnd, WM_HOKKA_IMG_READY, 0, reinterpret_cast<LPARAM>(msg))) {
+                        if (msg->rgba) {
+                            hokka_image_release_reservation(static_cast<size_t>(msg->w) * msg->h * 4);
+                            free(msg->rgba);
+                        }
+                        delete msg;
+                    }
+                }
+            }).detach();
+        }
+    }
+
+    // 3. Ordered external CSS followed by external <script src> fetches.
+    std::thread([css_urls = std::move(css_urls), script_jobs = std::move(script_jobs),
+                 final_url, epoch, cancel, hwnd, run_js, script_n]() {
+        if (!css_urls.empty()) {
+            auto *cmsg = new CssReadyMsg();
+            cmsg->epoch = epoch;
+            cmsg->final_url = final_url;
+            for (const std::string &cu : css_urls) {
+                if (cancel->flag || g_app.closing) { delete cmsg; return; }
+                HokkaFetchResult css = hokka_net_fetch(cu.c_str(), HOKKA_NET_PUBLIC, &cancel->flag);
+                if (css.ok && css.len > 0 && css.data) {
+                    CssSheetItem item;
+                    item.bytes.assign(css.data, css.data + css.len);
+                    item.base_url = css.final_url ? css.final_url : cu;
+                    cmsg->sheets.push_back(std::move(item));
+                }
+                hokka_net_free(&css);
+            }
+            if (!hwnd || g_app.closing || !PostMessageW(hwnd, WM_HOKKA_CSS_READY, 0, reinterpret_cast<LPARAM>(cmsg))) {
+                delete cmsg;
+                return;
+            }
+        }
+
+        if (run_js && script_n > 0) {
+            auto *smsg = new ScriptReadyMsg();
+            smsg->epoch = epoch;
+            smsg->final_url = final_url;
+            for (const ScriptJob &sj : script_jobs) {
+                if (cancel->flag || g_app.closing) { delete smsg; return; }
+                HokkaFetchResult js = hokka_net_fetch(sj.url.c_str(), HOKKA_NET_PUBLIC, &cancel->flag);
+                if (js.ok && js.len > 0 && js.data) {
+                    ScriptItemBytes item;
+                    item.index = sj.index;
+                    item.bytes.assign(js.data, js.data + js.len);
+                    smsg->scripts.push_back(std::move(item));
+                }
+                hokka_net_free(&js);
+            }
+            if (!hwnd || g_app.closing || !PostMessageW(hwnd, WM_HOKKA_SCRIPT_READY, 0, reinterpret_cast<LPARAM>(smsg))) {
+                delete smsg;
+            }
+        }
+    }).detach();
+}
+
+// Applies a completed main document fetch on the UI thread [M:EXPORT_CONTRACT].
+static void handle_doc_ready(std::unique_ptr<DocReadyMsg> msg) {
+    if (!msg) return;
+    if (msg->epoch != g_app.nav_epoch) {
+        hokka_net_free(&msg->doc);
+        return;
+    }
+    if (!msg->doc.ok) {
+        std::string err = msg->doc.error[0] ? msg->doc.error : "Network error";
+        hokka_net_free(&msg->doc);
+        load_error_page("Could Not Load Page", err);
+        return;
+    }
+
+    std::string final_url = (msg->doc.final_url && msg->doc.final_url[0])
+        ? msg->doc.final_url
+        : msg->requested_url;
+    if (!starts_with_ci(final_url, "http://") && !starts_with_ci(final_url, "https://") &&
+        !starts_with_ci(final_url, "file://")) {
+        final_url = path_to_file_url(final_url);
+    }
+
+    hokka_v8_bump_doc_epoch();
+    ShellTab *tab = active_tab_ptr();
+    if (tab) {
+        tab->loaded_once = true;
+        if (msg->push_history) {
+            while (static_cast<int>(tab->history.size()) > tab->history_index + 1) {
+                tab->history.pop_back();
+            }
+            tab->history.push_back(final_url);
+            tab->history_index = static_cast<int>(tab->history.size()) - 1;
+        }
+    }
+
+    float vw = 900.0f;
+    get_canvas_metrics(nullptr, nullptr, &vw);
+    hokka_image_clear_all();
+    hokka_win_shaper_reset_fonts();
+    g_app.loaded_font_keys.clear();
+
+    sl_u8 src = make_slice(msg->doc.data, msg->doc.len);
+    hokka_load_html(src, vw);
+    hokka_net_free(&msg->doc);
+
+    if (tab && msg->push_history) tab->scroll_y = 0.0f;
+    render_page();
+    refresh_chrome_ui();
+
+    if (g_app.ui) {
+        ShellTab *act = active_tab_ptr();
+        std::wstring msg_w = L"Loaded " + utf8_to_wide(act ? act->title : "page");
+        hokka_win_ui_announce(g_app.ui, msg_w.c_str());
+    }
+
+    uint32_t inline_fonts = hokka_font_face_count();
+    if (inline_fonts > 0) {
+        queue_font_faces(0, inline_fonts, final_url, msg->epoch, g_app.active_cancel);
+    }
+
+    bool run_js = g_app.js_enabled && !(tab && tab->js_disabled);
+    start_subresource_fetches(final_url, msg->epoch, g_app.active_cancel, run_js);
+}
+
+// Applies fetched external stylesheets and triggers @font-face downloads on UI thread.
+static void handle_css_ready(std::unique_ptr<CssReadyMsg> msg) {
+    if (!msg || msg->epoch != g_app.nav_epoch || msg->sheets.empty()) return;
+    for (const CssSheetItem &sheet : msg->sheets) {
+        uint32_t f_start = hokka_font_face_count();
+        hokka_css_add(make_slice(sheet.bytes.data(), sheet.bytes.size()));
+        queue_font_faces(f_start, hokka_font_face_count(), sheet.base_url, msg->epoch, g_app.active_cancel);
+    }
+    float vw = 900.0f;
+    get_canvas_metrics(nullptr, nullptr, &vw);
+    hokka_recompute_and_layout(vw);
+    render_page();
+}
+
+// Registers a fetched @font-face font on the UI thread and relayouts if current.
+static void handle_font_ready(std::unique_ptr<FontReadyMsg> msg) {
+    if (!msg) return;
+    bool ok = !msg->bytes.empty() &&
+              hokka_register_font_data(msg->bytes.data(), msg->bytes.size(), msg->family.c_str()) != 0;
+    if (!ok) {
+        g_app.loaded_font_keys.erase(msg->cache_key);
+        return;
+    }
+    if (msg->epoch == g_app.nav_epoch) {
+        float vw = 900.0f;
+        get_canvas_metrics(nullptr, nullptr, &vw);
+        hokka_layout(vw);
+        render_page();
+    }
+}
+
+// Adopts a decoded RGBA8 image on the UI thread and updates Scene IR [M:M1c].
+static void handle_img_ready(std::unique_ptr<ImgReadyMsg> msg) {
+    if (!msg) return;
+    if (msg->epoch != g_app.nav_epoch) {
+        if (msg->rgba) {
+            hokka_image_release_reservation(static_cast<size_t>(msg->w) * msg->h * 4);
+            free(msg->rgba);
+        }
+        return;
+    }
+    bool loaded = false;
+    uint32_t iid = msg->rgba ? hokka_image_adopt(msg->rgba, msg->w, msg->h) : 0;
+    for (uint32_t idx : msg->indices) {
+        if (iid > 0) {
+            hokka_image_set_meta(idx, iid, msg->w, msg->h, 0);
+            loaded = true;
+        } else {
+            hokka_image_set_meta(idx, 0, 0, 0, 1);
+        }
+    }
+    if (loaded) {
+        float vw = 900.0f;
+        get_canvas_metrics(nullptr, nullptr, &vw);
+        hokka_layout(vw);
+        render_page();
+    }
+}
+
+// Adopts fetched external <script src> bytes and runs document scripts in V8 [M:M3].
+static void handle_script_ready(std::unique_ptr<ScriptReadyMsg> msg) {
+    if (!msg || msg->epoch != g_app.nav_epoch) return;
+    ShellTab *tab = active_tab_ptr();
+    bool run_js = g_app.js_enabled && !(tab && tab->js_disabled);
+    if (!run_js || hokka_script_count() == 0) return;
+
+    for (const ScriptItemBytes &s : msg->scripts) {
+        if (!s.bytes.empty()) {
+            hokka_script_set_code(s.index, make_slice(s.bytes.data(), s.bytes.size()));
+        }
+    }
+
+    hokka_v8_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
+    hokka_v8_set_document_url(msg->final_url.c_str(), msg->final_url.size());
+    float vw = 900.0f;
+    get_canvas_metrics(nullptr, nullptr, &vw);
+    char err[256] = {};
+    (void)hokka_v8_run_document_scripts(vw, 500, err, sizeof(err));
+    render_page();
+    refresh_chrome_ui();
+}
+
+// Begins an asynchronous navigation to `raw_input`, cancelling any in-flight fetch.
+static void navigate_to(const std::string &raw_input, bool push_history) {
+    std::string url = normalize_user_url(raw_input);
+    if (url.empty()) return;
+
+    if (ShellTab *act = active_tab_ptr()) {
+        std::string cur = tab_current_url(*act);
+        if (!subresource_allowed(cur, url)) return;
+    }
+
+    g_app.nav_epoch += 1;
+    uint64_t epoch = g_app.nav_epoch;
+    if (g_app.active_cancel) g_app.active_cancel->flag = 1;
+    auto cancel = std::make_shared<CancelToken>();
+    g_app.active_cancel = cancel;
+
+    HWND hwnd = g_app.main_hwnd;
+    std::thread([url, push_history, epoch, cancel, hwnd]() {
+        HokkaFetchResult doc = hokka_net_fetch(url.c_str(), HOKKA_NET_PUBLIC, &cancel->flag);
+        auto *msg = new DocReadyMsg();
+        msg->epoch = epoch;
+        msg->requested_url = url;
+        msg->push_history = push_history;
+        msg->doc = doc;
+        if (!hwnd || g_app.closing || !PostMessageW(hwnd, WM_HOKKA_DOC_READY, 0, reinterpret_cast<LPARAM>(msg))) {
+            hokka_net_free(&msg->doc);
+            delete msg;
+        }
+    }).detach();
+}
+
+// ---- Tab lifecycle & actions ------------------------------------------------
+
+// Creates a new tab registered in Goose's lifecycle ledger [M:M4].
+static int create_tab(const std::string &url, bool asleep) {
+    uint32_t wpx = 1, hpx = 1;
+    get_canvas_metrics(&wpx, &hpx, nullptr);
+    uint64_t surf = asleep ? 0 : (static_cast<uint64_t>(wpx) * static_cast<uint64_t>(hpx) * 4ULL * 2ULL);
+
+    ShellTab t;
+    t.tab_id = hokka_tab_register(surf);
+    if (!url.empty()) {
+        t.history.push_back(url);
+        t.history_index = 0;
+        std::string host, path;
+        extract_url_host_path(url, host, path);
+        t.title = !host.empty() ? host : path;
+    }
+    if (asleep) {
+        hokka_tab_transition(t.tab_id, CORE_TAB_FROZEN);
+        hokka_tab_set_reason(t.tab_id, CORE_REASON_OPENED_ASLEEP);
+    }
+    g_app.tabs.push_back(std::move(t));
+    return static_cast<int>(g_app.tabs.size()) - 1;
+}
+
+// Switches to tab `idx`, freezing the previous active tab and waking the target.
+static void select_tab(int idx) {
+    if (idx < 0 || static_cast<size_t>(idx) >= g_app.tabs.size()) return;
+    if (idx == g_app.active_tab) return;
+
+    if (ShellTab *prev = active_tab_ptr()) {
+        if (hokka_tab_state(prev->tab_id) == CORE_TAB_ACTIVE) {
+            hokka_tab_transition(prev->tab_id, CORE_TAB_FROZEN);
+            hokka_tab_set_reason(prev->tab_id, CORE_REASON_SWITCHED);
+        }
+    }
+
+    g_app.active_tab = idx;
+    ShellTab *next = active_tab_ptr();
+    if (!next) return;
+
+    uint32_t wpx = 1, hpx = 1;
+    get_canvas_metrics(&wpx, &hpx, nullptr);
+    hokka_tab_transition(next->tab_id, CORE_TAB_ACTIVE);
+    hokka_tab_set_gpu_bytes(next->tab_id, static_cast<uint64_t>(wpx) * hpx * 4ULL * 2ULL);
+
+    std::string url = tab_current_url(*next);
+    if (!url.empty()) {
+        navigate_to(url, false);
+    } else {
+        navigate_to(bundled_welcome_url(), true);
+    }
+}
+
+// Opens a fresh tab on the bundled welcome page.
+static void new_tab(void) {
+    if (ShellTab *prev = active_tab_ptr()) {
+        if (hokka_tab_state(prev->tab_id) == CORE_TAB_ACTIVE) {
+            hokka_tab_transition(prev->tab_id, CORE_TAB_FROZEN);
+            hokka_tab_set_reason(prev->tab_id, CORE_REASON_SWITCHED);
+        }
+    }
+    g_app.active_tab = create_tab(std::string(), false);
+    if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Opened new tab");
+    navigate_to(bundled_welcome_url(), true);
+}
+
+// Closes the active tab, or closes the window if it is the last tab.
+static void close_tab(void) {
+    if (g_app.tabs.size() <= 1) {
+        PostMessageW(g_app.main_hwnd, WM_CLOSE, 0, 0);
+        return;
+    }
+    if (ShellTab *closing = active_tab_ptr()) {
+        hokka_tab_transition(closing->tab_id, CORE_TAB_ONDISK);
+    }
+    g_app.tabs.erase(g_app.tabs.begin() + g_app.active_tab);
+    if (g_app.active_tab >= static_cast<int>(g_app.tabs.size())) {
+        g_app.active_tab = static_cast<int>(g_app.tabs.size()) - 1;
+    }
+    if (ShellTab *next = active_tab_ptr()) {
+        hokka_tab_transition(next->tab_id, CORE_TAB_ACTIVE);
+        std::string url = tab_current_url(*next);
+        navigate_to(url.empty() ? bundled_welcome_url() : url, false);
+    }
+}
+
+// Navigates backward or forward in the active tab's session history.
+static void navigate_history(int delta) {
+    ShellTab *t = active_tab_ptr();
+    if (!t) return;
+    int next_idx = t->history_index + delta;
+    if (next_idx < 0 || static_cast<size_t>(next_idx) >= t->history.size()) return;
+    t->history_index = next_idx;
+    navigate_to(t->history[static_cast<size_t>(next_idx)], false);
+}
+
+// Reloads the active tab's current URL.
+static void reload_current(void) {
+    ShellTab *t = active_tab_ptr();
+    if (!t) return;
+    std::string url = tab_current_url(*t);
+    if (!url.empty()) navigate_to(url, false);
+}
+
+// Sleeps all background Active tabs via Goose and updates the UI summary [M:I1] [M:M4].
+static void sleep_background_tabs(void) {
+    ShellTab *act = active_tab_ptr();
+    uint32_t active_id = act ? act->tab_id : 0;
+    uint64_t before_bytes = hokka_ledger_total_bytes();
+    uint32_t slept = hokka_tabs_sleep_background(active_id);
+    uint64_t after_bytes = hokka_ledger_total_bytes();
+
+    g_app.ui_state.recovered_tabs = static_cast<int>(slept);
+    g_app.ui_state.recovered_bytes = (before_bytes > after_bytes) ? (before_bytes - after_bytes) : 0;
+    refresh_chrome_ui();
+
+    if (g_app.ui) {
+        wchar_t msg[128];
+        swprintf(msg, 128, L"Put %u background tabs to sleep", slept);
+        hokka_win_ui_announce(g_app.ui, msg);
+    }
+}
+
+// Toggles JavaScript execution and reloads the current tab.
+static void toggle_js(void) {
+    g_app.js_enabled = !g_app.js_enabled;
+    g_app.ui_state.js_enabled = g_app.js_enabled;
+    if (g_app.ui) {
+        hokka_win_ui_announce(g_app.ui, g_app.js_enabled ? L"JavaScript enabled" : L"JavaScript disabled");
+    }
+    refresh_chrome_ui();
+    reload_current();
+}
+
+// Opens a Win32 file picker and navigates to the chosen HTML file.
+static void open_local_file_dialog(void) {
+    wchar_t path[4096] = {};
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = g_app.main_hwnd;
+    ofn.lpstrFilter = L"HTML Files (*.html;*.htm)\0*.html;*.htm\0All Files (*.*)\0*.*\0";
+    ofn.lpstrFile = path;
+    ofn.nMaxFile = 4096;
+    ofn.Flags = OFN_NOCHANGEDIR | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+    if (GetOpenFileNameW(&ofn)) {
+        navigate_to(local_path_to_file_url(path), true);
+    }
+}
+
+// Copies a UTF-8 string to the Windows clipboard as Unicode text.
+static void copy_text_to_clipboard(const std::string &text) {
+    if (text.empty() || !OpenClipboard(g_app.main_hwnd)) return;
+    EmptyClipboard();
+    std::wstring w = utf8_to_wide(text);
+    size_t bytes = (w.size() + 1) * sizeof(wchar_t);
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (mem) {
+        void *ptr = GlobalLock(mem);
+        if (ptr) {
+            memcpy(ptr, w.c_str(), bytes);
+            GlobalUnlock(mem);
+            SetClipboardData(CF_UNICODETEXT, mem);
+        } else {
+            GlobalFree(mem);
+        }
+    }
+    CloseClipboard();
+}
+
+// ---- Semantic IR viewer window ----------------------------------------------
+
+// Window procedure for the scrollable monospace Semantic IR inspector window.
+static LRESULT CALLBACK SemIrWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_SIZE:
+            if (g_app.ir_edit_hwnd) {
+                MoveWindow(g_app.ir_edit_hwnd, 0, 0, LOWORD(lParam), HIWORD(lParam), TRUE);
+            }
+            return 0;
+        case WM_KEYDOWN:
+            if (wParam == VK_ESCAPE) {
+                DestroyWindow(hwnd);
+                return 0;
+            }
+            break;
+        case WM_DESTROY:
+            g_app.ir_hwnd = nullptr;
+            g_app.ir_edit_hwnd = nullptr;
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+// Opens or updates a scrollable monospace window displaying hokka_semantic_json().
+static void show_semantic_ir_window(const char *highlight_url) {
+    int64_t slen = 0;
+    const uint8_t *sjson = hokka_semantic_json(&slen);
+    std::string raw = (sjson && slen > 0)
+        ? std::string(reinterpret_cast<const char *>(sjson), static_cast<size_t>(slen))
+        : "{}";
+    if (highlight_url && highlight_url[0]) {
+        raw = std::string("// Focused link: ") + highlight_url + "\n\n" + raw;
+    }
+
+    // Win32 multiline EDIT controls expect CRLF line endings.
+    std::string crlf;
+    crlf.reserve(raw.size() + 128);
+    for (size_t i = 0; i < raw.size(); i++) {
+        if (raw[i] == '\n' && (i == 0 || raw[i - 1] != '\r')) crlf.push_back('\r');
+        crlf.push_back(raw[i]);
+    }
+
+    if (!g_app.ir_hwnd) {
+        int w = static_cast<int>(640.0f * g_app.dpi_scale);
+        int h = static_cast<int>(480.0f * g_app.dpi_scale);
+        g_app.ir_hwnd = CreateWindowExW(
+            0, kSemIrWindowClass, L"Hokka Semantic IR",
+            WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+            CW_USEDEFAULT, CW_USEDEFAULT, w, h,
+            g_app.main_hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (!g_app.ir_hwnd) return;
+
+        RECT cr = {};
+        GetClientRect(g_app.ir_hwnd, &cr);
+        g_app.ir_edit_hwnd = CreateWindowExW(
+            0, L"EDIT", L"",
+            WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL |
+            ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL,
+            0, 0, cr.right, cr.bottom,
+            g_app.ir_hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (g_app.ir_edit_hwnd) {
+            if (!g_app.ir_font) {
+                int fh = -MulDiv(10, static_cast<int>(96.0f * g_app.dpi_scale), 72);
+                g_app.ir_font = CreateFontW(fh, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                            CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN, L"Consolas");
+            }
+            if (g_app.ir_font) {
+                SendMessageW(g_app.ir_edit_hwnd, WM_SETFONT, reinterpret_cast<WPARAM>(g_app.ir_font), TRUE);
+            }
+            SendMessageW(g_app.ir_edit_hwnd, EM_SETLIMITTEXT, 0, 0);
+        }
+    } else {
+        ShowWindow(g_app.ir_hwnd, SW_SHOWNORMAL);
+        SetForegroundWindow(g_app.ir_hwnd);
+    }
+
+    if (g_app.ir_edit_hwnd) {
+        SetWindowTextW(g_app.ir_edit_hwnd, utf8_to_wide(crlf).c_str());
+    }
+}
+
+// ---- Action dispatch & keyboard / scroll handling ---------------------------
+
+// Executes a HokkaUiAction returned by hokka_win_ui_on_click/on_key/on_char.
+static void execute_ui_action(const HokkaUiAction &act) {
+    switch (act.kind) {
+        case HOKKA_UI_ACTION_NONE:
+            break;
+        case HOKKA_UI_ACTION_SELECT_TAB:
+        case HOKKA_UI_ACTION_WAKE_TAB:
+            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+            select_tab(act.tab_index);
+            break;
+        case HOKKA_UI_ACTION_NEW_TAB:
+            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+            new_tab();
+            break;
+        case HOKKA_UI_ACTION_SETTINGS_TOGGLE:
+            g_app.ui_state.overlay = (g_app.ui_state.overlay == HOKKA_OVERLAY_SETTINGS)
+                ? HOKKA_OVERLAY_NONE : HOKKA_OVERLAY_SETTINGS;
+            break;
+        case HOKKA_UI_ACTION_MINIMIZE:
+            ShowWindow(g_app.main_hwnd, SW_MINIMIZE);
+            break;
+        case HOKKA_UI_ACTION_MAXIMIZE:
+            ShowWindow(g_app.main_hwnd, IsZoomed(g_app.main_hwnd) ? SW_RESTORE : SW_MAXIMIZE);
+            break;
+        case HOKKA_UI_ACTION_CLOSE_WINDOW:
+            PostMessageW(g_app.main_hwnd, WM_CLOSE, 0, 0);
+            break;
+        case HOKKA_UI_ACTION_COMMAND_TOGGLE:
+            if (g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND) {
+                g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+            } else {
+                g_app.ui_state.command_text[0] = L'\0';
+                g_app.ui_state.overlay = HOKKA_OVERLAY_COMMAND;
+            }
+            break;
+        case HOKKA_UI_ACTION_MEMORY_TOGGLE:
+            g_app.ui_state.overlay = (g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY)
+                ? HOKKA_OVERLAY_NONE : HOKKA_OVERLAY_MEMORY;
+            if (g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY) refresh_chrome_ui();
+            break;
+        case HOKKA_UI_ACTION_OVERLAY_CLOSE:
+            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+            break;
+        case HOKKA_UI_ACTION_NAVIGATE:
+            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+            navigate_to(wide_to_utf8(act.text, wcslen(act.text)), true);
+            break;
+        case HOKKA_UI_ACTION_SEARCH: {
+            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+            std::string q = wide_to_utf8(act.text, wcslen(act.text));
+            navigate_to("https://duckduckgo.com/html/?q=" + url_encode_query(q), true);
+            break;
+        }
+        case HOKKA_UI_ACTION_SLEEP_BACKGROUND:
+            sleep_background_tabs();
+            break;
+        case HOKKA_UI_ACTION_AGENT_OPEN:
+        case HOKKA_UI_ACTION_SHOW_IR:
+            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+            show_semantic_ir_window(nullptr);
+            break;
+        case HOKKA_UI_ACTION_JS_TOGGLE:
+            toggle_js();
+            break;
+        case HOKKA_UI_ACTION_CONTEXT_NEW_TAB:
+            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+            if (!g_app.context_link_url.empty()) {
+                if (ShellTab *prev = active_tab_ptr()) {
+                    if (hokka_tab_state(prev->tab_id) == CORE_TAB_ACTIVE) {
+                        hokka_tab_transition(prev->tab_id, CORE_TAB_FROZEN);
+                        hokka_tab_set_reason(prev->tab_id, CORE_REASON_SWITCHED);
+                    }
+                }
+                g_app.active_tab = create_tab(g_app.context_link_url, false);
+                navigate_to(g_app.context_link_url, false);
+            }
+            break;
+        case HOKKA_UI_ACTION_CONTEXT_SLEEPING_TAB:
+            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+            if (!g_app.context_link_url.empty()) {
+                create_tab(g_app.context_link_url, true);
+                refresh_chrome_ui();
+                if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Opened link in sleeping tab");
+            }
+            break;
+        case HOKKA_UI_ACTION_CONTEXT_COPY_LINK:
+        case HOKKA_UI_ACTION_CONTEXT_SHARE: {
+            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+            ShellTab *act_tab = active_tab_ptr();
+            std::string u = !g_app.context_link_url.empty()
+                ? g_app.context_link_url
+                : (act_tab ? tab_current_url(*act_tab) : std::string());
+            copy_text_to_clipboard(u);
+            if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Link copied to clipboard");
+            break;
+        }
+        case HOKKA_UI_ACTION_CONTEXT_ASK_AGENT:
+        case HOKKA_UI_ACTION_CONTEXT_SHOW_IR:
+            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+            show_semantic_ir_window(g_app.context_link_url.empty() ? nullptr : g_app.context_link_url.c_str());
+            break;
+        case HOKKA_UI_ACTION_THEME_SET:
+            g_app.ui_state.theme = act.value;
+            apply_theme_and_mica();
+            break;
+    }
+
+    sync_canvas_visibility();
+    layout_children();
+    if (g_app.main_hwnd) InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+}
+
+// Scrolls the active page by `delta_dip` logical pixels and repaints if moved.
+static void scroll_page_by(float delta_dip) {
+    ShellTab *t = active_tab_ptr();
+    if (!t) return;
+    float prev = t->scroll_y;
+    float next = clamp_scroll_y(prev + delta_dip);
+    if (std::fabs(next - prev) > 0.01f) render_page();
+}
+
+// Handles page-level arrow/page/home/end/space scrolling when no modal overlay is open.
+static bool handle_scroll_key(WPARAM vk, bool shift) {
+    uint32_t hpx = 1;
+    get_canvas_metrics(nullptr, &hpx, nullptr);
+    float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+    float page_step = (std::max)(120.0f, (static_cast<float>(hpx) / scale) * 0.85f);
+
+    ShellTab *t = active_tab_ptr();
+    float cur = t ? t->scroll_y : 0.0f;
+    if (vk == VK_DOWN)      { scroll_page_by(kWheelScrollStep); return true; }
+    if (vk == VK_UP)        { scroll_page_by(-kWheelScrollStep); return true; }
+    if (vk == VK_NEXT)      { scroll_page_by(page_step); return true; }
+    if (vk == VK_PRIOR)     { scroll_page_by(-page_step); return true; }
+    if (vk == VK_SPACE)     { scroll_page_by(shift ? -page_step : page_step); return true; }
+    if (vk == VK_HOME)      { scroll_page_by(-cur); return true; }
+    if (vk == VK_END)       { scroll_page_by(max_scroll_y() - cur); return true; }
+    return false;
+}
+
+// Dispatches browser keyboard shortcuts and UI overlay key handling.
+static bool handle_keydown(WPARAM vk) {
+    bool ctrl  = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+    bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+    bool alt   = (GetKeyState(VK_MENU) & 0x8000) != 0;
+
+    if (alt && vk == VK_LEFT)  { navigate_history(-1); return true; }
+    if (alt && vk == VK_RIGHT) { navigate_history(1); return true; }
+
+    HokkaOverlayKind before_ov = g_app.ui_state.overlay;
+    wchar_t prev_cmd[256] = {};
+    wcscpy_s(prev_cmd, g_app.ui_state.command_text);
+    if (g_app.ui) {
+        HokkaUiAction act = hokka_win_ui_on_key(g_app.ui, &g_app.ui_state, vk, ctrl, shift);
+        bool cmd_changed = wcscmp(prev_cmd, g_app.ui_state.command_text) != 0;
+        if (act.kind != HOKKA_UI_ACTION_NONE || g_app.ui_state.overlay != before_ov || cmd_changed) {
+            execute_ui_action(act);
+            return true;
+        }
+    }
+
+    if (ctrl && shift) {
+        if (vk == 'S') { sleep_background_tabs(); return true; }
+        if (vk == 'M') {
+            g_app.ui_state.overlay = (g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY)
+                ? HOKKA_OVERLAY_NONE : HOKKA_OVERLAY_MEMORY;
+            if (g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY) refresh_chrome_ui();
+            sync_canvas_visibility();
+            InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+            return true;
+        }
+        if (vk == 'I') { show_semantic_ir_window(nullptr); return true; }
+        if (vk == 'J') { toggle_js(); return true; }
+        if (vk == VK_TAB && g_app.tabs.size() > 1) {
+            int n = static_cast<int>(g_app.tabs.size());
+            select_tab((g_app.active_tab + n - 1) % n);
+            return true;
+        }
+    }
+
+    if (ctrl && !shift && !alt) {
+        if (vk == 'T') { new_tab(); return true; }
+        if (vk == 'W') { close_tab(); return true; }
+        if (vk == 'L') {
+            g_app.ui_state.command_text[0] = L'\0';
+            g_app.ui_state.overlay = (g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND)
+                ? HOKKA_OVERLAY_NONE : HOKKA_OVERLAY_COMMAND;
+            sync_canvas_visibility();
+            InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+            return true;
+        }
+        if (vk == 'R') { reload_current(); return true; }
+        if (vk == 'O') { open_local_file_dialog(); return true; }
+        if (vk == '0') { navigate_to(bundled_welcome_url(), true); return true; }
+        if (vk == VK_OEM_5) { // Ctrl+\ toggles sidebar
+            g_app.ui_state.sidebar_visible = !g_app.ui_state.sidebar_visible;
+            layout_children();
+            InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+            return true;
+        }
+        if (vk == VK_OEM_4) { navigate_history(-1); return true; } // Ctrl+[
+        if (vk == VK_OEM_6) { navigate_history(1); return true; }  // Ctrl+]
+        if (vk == VK_TAB && g_app.tabs.size() > 1) {
+            select_tab((g_app.active_tab + 1) % static_cast<int>(g_app.tabs.size()));
+            return true;
+        }
+    }
+
+    if (vk == VK_F5) { reload_current(); return true; }
+    if (vk == VK_ESCAPE && g_app.ui_state.overlay != HOKKA_OVERLAY_NONE) {
+        g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+        sync_canvas_visibility();
+        InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+        return true;
+    }
+
+    if (g_app.ui_state.overlay == HOKKA_OVERLAY_NONE || g_app.ui_state.overlay == HOKKA_OVERLAY_PRESSURE) {
+        return handle_scroll_key(vk, shift);
+    }
+    if (g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND && !ctrl && !alt) {
+        InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+        return true;
+    }
+    return false;
+}
+
+// ---- Canvas & Main window procedures ----------------------------------------
+
+// Handles mouse wheel, link clicks, right-click context menu, and on-demand paint
+// for the child WebGPU page HWND.
+static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(hwnd, &ps);
+            EndPaint(hwnd, &ps);
+            render_page();
+            return 0;
+        }
+        case WM_MOUSEWHEEL: {
+            int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+            scroll_page_by(-static_cast<float>(delta) / static_cast<float>(WHEEL_DELTA) * kWheelScrollStep);
+            return 0;
+        }
+        case WM_LBUTTONUP: {
+            SetFocus(g_app.main_hwnd);
+            float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+            ShellTab *tab = active_tab_ptr();
+            float doc_x = static_cast<float>(GET_X_LPARAM(lParam)) / scale;
+            float doc_y = static_cast<float>(GET_Y_LPARAM(lParam)) / scale + (tab ? tab->scroll_y : 0.0f);
+            int64_t hlen = 0;
+            const uint8_t *href = hokka_hit_test_href(doc_x, doc_y, &hlen);
+            if (!href || hlen <= 0) return 0;
+
+            std::string base = tab ? tab_current_url(*tab) : std::string();
+            std::string resolved = resolve_url(
+                std::string(reinterpret_cast<const char *>(href), static_cast<size_t>(hlen)), base);
+            if (!subresource_allowed(base, resolved)) return 0;
+
+            bool ctrl  = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+            bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+            if (ctrl && shift) {
+                create_tab(resolved, true);
+                refresh_chrome_ui();
+            } else if (ctrl) {
+                if (ShellTab *prev = active_tab_ptr()) {
+                    if (hokka_tab_state(prev->tab_id) == CORE_TAB_ACTIVE) {
+                        hokka_tab_transition(prev->tab_id, CORE_TAB_FROZEN);
+                        hokka_tab_set_reason(prev->tab_id, CORE_REASON_SWITCHED);
+                    }
+                }
+                g_app.active_tab = create_tab(resolved, false);
+                navigate_to(resolved, false);
+            } else {
+                navigate_to(resolved, true);
+            }
+            return 0;
+        }
+        case WM_RBUTTONUP: {
+            SetFocus(g_app.main_hwnd);
+            float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+            ShellTab *tab = active_tab_ptr();
+            int cx = GET_X_LPARAM(lParam);
+            int cy = GET_Y_LPARAM(lParam);
+            float doc_x = static_cast<float>(cx) / scale;
+            float doc_y = static_cast<float>(cy) / scale + (tab ? tab->scroll_y : 0.0f);
+            int64_t hlen = 0;
+            const uint8_t *href = hokka_hit_test_href(doc_x, doc_y, &hlen);
+            if (href && hlen > 0) {
+                std::string base = tab ? tab_current_url(*tab) : std::string();
+                g_app.context_link_url = resolve_url(
+                    std::string(reinterpret_cast<const char *>(href), static_cast<size_t>(hlen)), base);
+            } else {
+                g_app.context_link_url.clear();
+            }
+            POINT pt = { cx, cy };
+            MapWindowPoints(hwnd, g_app.main_hwnd, &pt, 1);
+            g_app.ui_state.context_x = pt.x;
+            g_app.ui_state.context_y = pt.y;
+            g_app.ui_state.overlay = HOKKA_OVERLAY_CONTEXT;
+            sync_canvas_visibility();
+            InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+            return 0;
+        }
+        case WM_KEYDOWN:
+        case WM_SYSKEYDOWN:
+            if (handle_keydown(wParam)) return 0;
+            break;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+// Main frameless window procedure: Mica chrome, hit-testing, input, and worker posts.
+static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_CREATE: {
+            if (g_app.headless_mode) return 0;
+            UINT dpi = GetDpiForWindow(hwnd);
+            g_app.dpi_scale = dpi ? (static_cast<float>(dpi) / 96.0f) : 1.0f;
+            RECT rc = {};
+            GetClientRect(hwnd, &rc);
+            uint32_t wpx = static_cast<uint32_t>((std::max)(1L, rc.right - rc.left));
+            uint32_t hpx = static_cast<uint32_t>((std::max)(1L, rc.bottom - rc.top));
+
+            bool dark = resolve_dark_mode(g_app.ui_state.theme);
+            apply_dwm_mica(hwnd, dark);
+            hokka_set_preferred_dark(dark ? 1 : 0);
+
+            g_app.ui = hokka_win_ui_create(hwnd, wpx, hpx, g_app.dpi_scale);
+            g_app.canvas_hwnd = CreateWindowExW(
+                0, kCanvasWindowClass, nullptr, WS_CHILD | WS_VISIBLE,
+                0, 0, 100, 100, hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);
+
+            RECT crc = {};
+            if (g_app.ui) hokka_win_ui_canvas_rect(g_app.ui, &g_app.ui_state, &crc);
+            uint32_t cw = static_cast<uint32_t>((std::max)(1L, crc.right - crc.left));
+            uint32_t ch = static_cast<uint32_t>((std::max)(1L, crc.bottom - crc.top));
+            if (g_app.canvas_hwnd) {
+                g_app.renderer = hokka_win_renderer_create(g_app.canvas_hwnd, cw, ch, g_app.dpi_scale);
+            }
+            layout_children();
+            return 0;
+        }
+        case WM_NCCALCSIZE:
+            if (wParam == TRUE) {
+                auto *nc = reinterpret_cast<NCCALCSIZE_PARAMS *>(lParam);
+                if (IsZoomed(hwnd)) {
+                    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                    MONITORINFO mi = {};
+                    mi.cbSize = sizeof(mi);
+                    if (GetMonitorInfoW(mon, &mi)) nc->rgrc[0] = mi.rcWork;
+                }
+                return 0;
+            }
+            break;
+        case WM_NCHITTEST: {
+            if (!g_app.ui) break;
+            POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+            ScreenToClient(hwnd, &pt);
+            return hokka_win_ui_nchittest(g_app.ui, &g_app.ui_state, pt.x, pt.y);
+        }
+        case WM_GETMINMAXINFO: {
+            auto *mmi = reinterpret_cast<MINMAXINFO *>(lParam);
+            float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+            mmi->ptMinTrackSize.x = static_cast<LONG>(640.0f * scale);
+            mmi->ptMinTrackSize.y = static_cast<LONG>(420.0f * scale);
+            return 0;
+        }
+        case WM_SIZE: {
+            if (wParam == SIZE_MINIMIZED) return 0;
+            uint32_t w = static_cast<uint32_t>((std::max)(1, static_cast<int>(LOWORD(lParam))));
+            uint32_t h = static_cast<uint32_t>((std::max)(1, static_cast<int>(HIWORD(lParam))));
+            g_app.ui_state.maximized = (wParam == SIZE_MAXIMIZED);
+            if (g_app.ui) hokka_win_ui_resize(g_app.ui, w, h, g_app.dpi_scale);
+            layout_children();
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
+        case WM_DPICHANGED: {
+            g_app.dpi_scale = static_cast<float>(HIWORD(wParam)) / 96.0f;
+            const auto *suggested = reinterpret_cast<const RECT *>(lParam);
+            SetWindowPos(hwnd, nullptr, suggested->left, suggested->top,
+                         suggested->right - suggested->left,
+                         suggested->bottom - suggested->top,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+            return 0;
+        }
+        case WM_SETTINGCHANGE:
+        case WM_THEMECHANGED:
+            apply_theme_and_mica();
+            return 0;
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            BeginPaint(hwnd, &ps);
+            if (g_app.ui) hokka_win_ui_render(g_app.ui, &g_app.ui_state);
+            EndPaint(hwnd, &ps);
+            return 0;
+        }
+        case WM_MOUSEMOVE: {
+            if (!g_app.mouse_tracking) {
+                TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, hwnd, 0 };
+                TrackMouseEvent(&tme);
+                g_app.mouse_tracking = true;
+            }
+            if (g_app.ui && hokka_win_ui_on_mouse_move(g_app.ui, &g_app.ui_state,
+                                                       GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam))) {
+                InvalidateRect(hwnd, nullptr, FALSE);
+            }
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            g_app.mouse_tracking = false;
+            if (g_app.ui && hokka_win_ui_on_mouse_move(g_app.ui, &g_app.ui_state, -1, -1)) {
+                InvalidateRect(hwnd, nullptr, FALSE);
+            }
+            return 0;
+        case WM_LBUTTONUP: {
+            SetFocus(hwnd);
+            if (!g_app.ui) return 0;
+            HokkaUiAction act = hokka_win_ui_on_click(g_app.ui, &g_app.ui_state,
+                                                      GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+            execute_ui_action(act);
+            return 0;
+        }
+        case WM_MOUSEWHEEL: {
+            if (g_app.ui_state.overlay == HOKKA_OVERLAY_NONE ||
+                g_app.ui_state.overlay == HOKKA_OVERLAY_PRESSURE) {
+                int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+                scroll_page_by(-static_cast<float>(delta) / static_cast<float>(WHEEL_DELTA) * kWheelScrollStep);
+            }
+            return 0;
+        }
+        case WM_KEYDOWN:
+        case WM_SYSKEYDOWN:
+            if (handle_keydown(wParam)) return 0;
+            break;
+        case WM_CHAR:
+            if (g_app.ui && g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND &&
+                (GetKeyState(VK_CONTROL) & 0x8000) == 0) {
+                HokkaUiAction act = hokka_win_ui_on_char(g_app.ui, &g_app.ui_state,
+                                                         static_cast<wchar_t>(wParam));
+                execute_ui_action(act);
+                return 0;
+            }
+            break;
+        case WM_HOKKA_DOC_READY:
+            handle_doc_ready(std::unique_ptr<DocReadyMsg>(reinterpret_cast<DocReadyMsg *>(lParam)));
+            return 0;
+        case WM_HOKKA_CSS_READY:
+            handle_css_ready(std::unique_ptr<CssReadyMsg>(reinterpret_cast<CssReadyMsg *>(lParam)));
+            return 0;
+        case WM_HOKKA_FONT_READY:
+            handle_font_ready(std::unique_ptr<FontReadyMsg>(reinterpret_cast<FontReadyMsg *>(lParam)));
+            return 0;
+        case WM_HOKKA_IMG_READY:
+            handle_img_ready(std::unique_ptr<ImgReadyMsg>(reinterpret_cast<ImgReadyMsg *>(lParam)));
+            return 0;
+        case WM_HOKKA_SCRIPT_READY:
+            handle_script_ready(std::unique_ptr<ScriptReadyMsg>(reinterpret_cast<ScriptReadyMsg *>(lParam)));
+            return 0;
+        case WM_DESTROY:
+            g_app.closing = true;
+            if (g_app.active_cancel) g_app.active_cancel->flag = 1;
+            if (g_app.renderer) { hokka_win_renderer_destroy(g_app.renderer); g_app.renderer = nullptr; }
+            if (g_app.ui)       { hokka_win_ui_destroy(g_app.ui); g_app.ui = nullptr; }
+            if (g_app.ir_font)  { DeleteObject(g_app.ir_font); g_app.ir_font = nullptr; }
+            PostQuitMessage(0);
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+// ---- CLI --smoke-check & --screenshot headless modes ------------------------
+
+// Runs headless HTML + Scene + Semantic IR + V8 DOM mutation validation for CI.
+static int run_smoke_check(const std::wstring &html_path_w) {
+    std::string url = starts_with_ci(wide_to_utf8(html_path_w), "file://")
+        ? wide_to_utf8(html_path_w)
+        : local_path_to_file_url(html_path_w);
+
+    HokkaFetchResult doc = hokka_net_fetch(url.c_str(), HOKKA_NET_LOCAL_ONLY, nullptr);
+    if (!doc.ok) {
+        fprintf(stderr, "smoke-check failed: %s\n", doc.error);
+        fflush(stderr);
+        hokka_net_free(&doc);
+        return 1;
+    }
+
+    uint32_t scene_n = hokka_load_html(make_slice(doc.data, doc.len), 900.0f);
+    uint32_t sem_n = hokka_semantic_count();
+    uint32_t nodes = hokka_dom_node_count();
+    int64_t tlen = 0;
+    const uint8_t *title = hokka_doc_title(&tlen);
+    hokka_net_free(&doc);
+
+    if (nodes == 0 || scene_n == 0 || sem_n == 0 || tlen <= 0) {
+        fprintf(stderr, "smoke-check failed: nodes=%u scene=%u sem=%u tlen=%lld\n",
+                nodes, scene_n, sem_n, static_cast<long long>(tlen));
+        fflush(stderr);
+        return 1;
+    }
+    printf("Hokka Win32 smoke-check PASS: title=\"%.*s\" nodes=%u scene=%u semantic=%u content_h=%.1f\n",
+           static_cast<int>(tlen), reinterpret_cast<const char *>(title),
+           nodes, scene_n, sem_n, static_cast<double>(hokka_content_height()));
+
+    const char *js_doc = "<!doctype html><html><body><p id='t'>Before</p>"
+                         "<script>document.getElementById('t').textContent='V8InHokkaApp';</script></body></html>";
+    hokka_load_html(make_slice(reinterpret_cast<const uint8_t *>(js_doc), strlen(js_doc)), 800.0f);
+    hokka_v8_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
+    char jerr[256] = {};
+    if (hokka_v8_run_document_scripts(800.0f, 500, jerr, sizeof(jerr)) != 0) {
+        fprintf(stderr, "Hokka Win32 V8 smoke-check FAILED: %s\n", jerr);
+        fflush(stderr);
+        return 1;
+    }
+    int64_t slen = 0;
+    const uint8_t *sjson = hokka_semantic_json(&slen);
+    if (!sjson || slen <= 0) {
+        fprintf(stderr, "Hokka Win32 V8 DOM mutation missing from Semantic IR\n");
+        fflush(stderr);
+        return 1;
+    }
+    std::string sem_str(reinterpret_cast<const char *>(sjson), static_cast<size_t>(slen));
+    if (sem_str.find("V8InHokkaApp") == std::string::npos) {
+        fprintf(stderr, "Hokka Win32 V8 DOM mutation missing from Semantic IR\n");
+        fflush(stderr);
+        return 1;
+    }
+
+    printf("Hokka Win32 integrated V8 DOM smoke-check PASS\n");
+    fflush(stdout);
+    return 0;
+}
+
+// Synchronously loads a page and its subresources for offscreen --screenshot capture.
+static bool load_page_sync_for_screenshot(const std::string &url, float vw_dip) {
+    HokkaFetchResult doc = hokka_net_fetch(url.c_str(), HOKKA_NET_PUBLIC, nullptr);
+    if (!doc.ok) {
+        fprintf(stderr, "screenshot fetch failed (%s): %s\n", url.c_str(), doc.error);
+        fflush(stderr);
+        hokka_net_free(&doc);
+        return false;
+    }
+
+    std::string final_url = (doc.final_url && doc.final_url[0]) ? doc.final_url : url;
+    if (!starts_with_ci(final_url, "http://") && !starts_with_ci(final_url, "https://") &&
+        !starts_with_ci(final_url, "file://")) {
+        final_url = path_to_file_url(final_url);
+    }
+
+    hokka_load_html(make_slice(doc.data, doc.len), vw_dip);
+    hokka_net_free(&doc);
+
+    // Fetch external CSS synchronously.
+    uint32_t css_n = hokka_ext_css_count();
+    for (uint32_t i = 0; i < css_n; i++) {
+        int64_t hlen = 0;
+        const uint8_t *href = hokka_ext_css_href(i, &hlen);
+        if (!href || hlen <= 0) continue;
+        std::string u = resolve_url(std::string(reinterpret_cast<const char *>(href), static_cast<size_t>(hlen)), final_url);
+        if (!subresource_allowed(final_url, u)) continue;
+        HokkaFetchResult css = hokka_net_fetch(u.c_str(), HOKKA_NET_PUBLIC, nullptr);
+        if (css.ok && css.len > 0 && css.data) hokka_css_add(make_slice(css.data, css.len));
+        hokka_net_free(&css);
+    }
+
+    // Register @font-face declarations.
+    uint32_t f_n = hokka_font_face_count();
+    for (uint32_t i = 0; i < f_n; i++) {
+        int64_t flen = 0, slen = 0;
+        const uint8_t *fam = hokka_font_face_family(i, &flen);
+        const uint8_t *src = hokka_font_face_src(i, &slen);
+        if (!fam || flen <= 0 || !src || slen <= 0) continue;
+        std::string fam_s(reinterpret_cast<const char *>(fam), static_cast<size_t>(flen));
+        std::string u = resolve_url(std::string(reinterpret_cast<const char *>(src), static_cast<size_t>(slen)), final_url);
+        if (!subresource_allowed(final_url, u)) continue;
+        HokkaFetchResult fr = hokka_net_fetch(u.c_str(), HOKKA_NET_PUBLIC, nullptr);
+        if (fr.ok && fr.len > 0 && fr.data) hokka_register_font_data(fr.data, fr.len, fam_s.c_str());
+        hokka_net_free(&fr);
+    }
+
+    // Decode <img> resources synchronously.
+    uint32_t img_n = hokka_image_count();
+    for (uint32_t i = 0; i < img_n; i++) {
+        int64_t ilen = 0;
+        const uint8_t *isrc = hokka_image_src(i, &ilen);
+        if (!isrc || ilen <= 0) continue;
+        std::string u = resolve_url(std::string(reinterpret_cast<const char *>(isrc), static_cast<size_t>(ilen)), final_url);
+        if (!subresource_allowed(final_url, u)) continue;
+        HokkaFetchResult im = hokka_net_fetch(u.c_str(), HOKKA_NET_PUBLIC, nullptr);
+        if (im.ok && im.len > 0 && im.data) {
+            uint32_t dw = 0, dh = 0;
+            uint8_t *rgba = hokka_image_decode_rgba(im.data, im.len, &dw, &dh);
+            if (rgba) {
+                uint32_t iid = hokka_image_adopt(rgba, dw, dh);
+                if (iid > 0) hokka_image_set_meta(i, iid, dw, dh, 0);
+            }
+        }
+        hokka_net_free(&im);
+    }
+
+    hokka_recompute_and_layout(vw_dip);
+
+    if (g_app.js_enabled && hokka_script_count() > 0) {
+        uint32_t sc_n = hokka_script_count();
+        for (uint32_t i = 0; i < sc_n; i++) {
+            int64_t slen = 0;
+            const uint8_t *ssrc = hokka_script_src(i, &slen);
+            if (!ssrc || slen <= 0) continue;
+            std::string u = resolve_url(std::string(reinterpret_cast<const char *>(ssrc), static_cast<size_t>(slen)), final_url);
+            if (!subresource_allowed(final_url, u)) continue;
+            HokkaFetchResult js = hokka_net_fetch(u.c_str(), HOKKA_NET_PUBLIC, nullptr);
+            if (js.ok && js.len > 0 && js.data) hokka_script_set_code(i, make_slice(js.data, js.len));
+            hokka_net_free(&js);
+        }
+        hokka_v8_set_document_url(final_url.c_str(), final_url.size());
+        char err[256] = {};
+        (void)hokka_v8_run_document_scripts(vw_dip, 500, err, sizeof(err));
+    }
+
+    if (ShellTab *t = active_tab_ptr()) {
+        t->loaded_once = true;
+        t->history.push_back(final_url);
+        t->history_index = 0;
+    }
+    return true;
+}
+
+// Captures a full composite PNG (chrome + page card) without showing a window.
+static int run_screenshot(const std::wstring &out_png_w, const std::string &target_url) {
+    const uint32_t win_w = 1280, win_h = 800;
+    const float dpi = 1.0f;
+
+    g_app.headless_mode = true;
+    HWND offscreen_hwnd = CreateWindowExW(
+        0, kMainWindowClass, L"Hokka", WS_POPUP,
+        0, 0, static_cast<int>(win_w), static_cast<int>(win_h),
+        nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!offscreen_hwnd) return 1;
+
+    g_app.ui = hokka_win_ui_create(offscreen_hwnd, win_w, win_h, dpi);
+    if (!g_app.ui) { DestroyWindow(offscreen_hwnd); return 1; }
+
+    g_app.dpi_scale = dpi;
+    g_app.ui_state.sidebar_visible = true;
+    g_app.ui_state.budget_bytes = kDefaultBudgetBytes;
+    if (g_app.ui_state.overlay == HOKKA_OVERLAY_CONTEXT &&
+        g_app.ui_state.context_x == 0 && g_app.ui_state.context_y == 0) {
+        g_app.ui_state.context_x = 480;
+        g_app.ui_state.context_y = 260;
+    }
+    bool dark = resolve_dark_mode(g_app.ui_state.theme);
+    hokka_set_preferred_dark(dark ? 1 : 0);
+
+    std::string url = target_url.empty() ? bundled_welcome_url() : normalize_user_url(target_url);
+    g_app.active_tab = create_tab(url, false);
+
+    RECT crc = {};
+    hokka_win_ui_canvas_rect(g_app.ui, &g_app.ui_state, &crc);
+    uint32_t cw = static_cast<uint32_t>((std::max)(1L, crc.right - crc.left));
+    uint32_t ch = static_cast<uint32_t>((std::max)(1L, crc.bottom - crc.top));
+    if (!load_page_sync_for_screenshot(url, static_cast<float>(cw))) {
+        hokka_win_ui_destroy(g_app.ui);
+        g_app.ui = nullptr;
+        DestroyWindow(offscreen_hwnd);
+        return 1;
+    }
+    refresh_chrome_ui();
+
+    HokkaWinRenderer *hr = hokka_win_renderer_create(nullptr, cw, ch, dpi);
+    if (!hr) {
+        hokka_win_ui_destroy(g_app.ui);
+        g_app.ui = nullptr;
+        DestroyWindow(offscreen_hwnd);
+        return 1;
+    }
+
+    wchar_t temp_dir[MAX_PATH] = {};
+    wchar_t temp_png[MAX_PATH] = {};
+    GetTempPathW(MAX_PATH, temp_dir);
+    swprintf(temp_png, MAX_PATH, L"%shokka_page_%lu.png", temp_dir, GetCurrentProcessId());
+
+    int rc = hokka_win_renderer_save_png(hr, 0.0f, temp_png);
+    if (rc == 0) {
+        rc = hokka_win_ui_save_composite_png(g_app.ui, &g_app.ui_state, out_png_w.c_str(), temp_png);
+    }
+    DeleteFileW(temp_png);
+
+    hokka_win_renderer_destroy(hr);
+    hokka_win_ui_destroy(g_app.ui);
+    g_app.ui = nullptr;
+    DestroyWindow(offscreen_hwnd);
+    return (rc == 0) ? 0 : 1;
+}
+
+// ---- Entry point & class registration ---------------------------------------
+
+// Parses --overlay value into HokkaOverlayKind.
+static HokkaOverlayKind parse_overlay_arg(const std::string &s) {
+    if (s == "command")  return HOKKA_OVERLAY_COMMAND;
+    if (s == "memory")   return HOKKA_OVERLAY_MEMORY;
+    if (s == "context")  return HOKKA_OVERLAY_CONTEXT;
+    if (s == "pressure") return HOKKA_OVERLAY_PRESSURE;
+    if (s == "settings") return HOKKA_OVERLAY_SETTINGS;
+    return HOKKA_OVERLAY_NONE;
+}
+
+// Registers the main, canvas, and Semantic IR window classes.
+static bool register_window_classes(HINSTANCE hinst) {
+    WNDCLASSEXW main_wc = {};
+    main_wc.cbSize = sizeof(main_wc);
+    main_wc.lpfnWndProc = MainWndProc;
+    main_wc.hInstance = hinst;
+    main_wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    main_wc.lpszClassName = kMainWindowClass;
+    if (!RegisterClassExW(&main_wc)) return false;
+
+    WNDCLASSEXW canvas_wc = {};
+    canvas_wc.cbSize = sizeof(canvas_wc);
+    canvas_wc.lpfnWndProc = CanvasWndProc;
+    canvas_wc.hInstance = hinst;
+    canvas_wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    canvas_wc.lpszClassName = kCanvasWindowClass;
+    if (!RegisterClassExW(&canvas_wc)) return false;
+
+    WNDCLASSEXW ir_wc = {};
+    ir_wc.cbSize = sizeof(ir_wc);
+    ir_wc.lpfnWndProc = SemIrWndProc;
+    ir_wc.hInstance = hinst;
+    ir_wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    ir_wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    ir_wc.lpszClassName = kSemIrWindowClass;
+    return RegisterClassExW(&ir_wc) != 0;
+}
+
+// Win32 GUI entry point: initializes Goose, V8, CLI modes, or interactive window.
+int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    init_stdio_handles();
+
+    int wargc = 0;
+    LPWSTR *wargv = CommandLineToArgvW(GetCommandLineW(), &wargc);
+    std::vector<std::string> utf8_args;
+    std::vector<char *> argv_ptrs;
+    if (wargv) {
+        utf8_args.reserve(static_cast<size_t>(wargc));
+        argv_ptrs.reserve(static_cast<size_t>(wargc));
+        for (int i = 0; i < wargc; i++) {
+            utf8_args.push_back(wide_to_utf8(wargv[i], wcslen(wargv[i])));
+            argv_ptrs.push_back(&utf8_args.back()[0]);
+        }
+        LocalFree(wargv);
+    }
+    if (argv_ptrs.empty()) {
+        utf8_args.push_back("hokka");
+        argv_ptrs.push_back(&utf8_args.back()[0]);
+    }
+
+    goose_init(static_cast<int>(argv_ptrs.size()), argv_ptrs.data());
+    hokka_v8_init();
+    hokka_v8_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
+
+    // JavaScript is OFF by default; HOKKA_JS=1 or Ctrl+Shift+J enables it.
+    wchar_t js_env[8] = {};
+    if (GetEnvironmentVariableW(L"HOKKA_JS", js_env, 8) > 0 && js_env[0] == L'1') {
+        g_app.js_enabled = true;
+    }
+
+    g_app.ui_state.theme = -1;
+    g_app.ui_state.sidebar_visible = true;
+    g_app.ui_state.js_enabled = g_app.js_enabled;
+    g_app.ui_state.budget_bytes = kDefaultBudgetBytes;
+
+    std::wstring smoke_path;
+    std::wstring screenshot_path;
+    for (size_t i = 1; i < utf8_args.size(); i++) {
+        const std::string &a = utf8_args[i];
+        if (a == "--smoke-check" && i + 1 < utf8_args.size()) {
+            smoke_path = utf8_to_wide(utf8_args[++i]);
+        } else if (a == "--screenshot" && i + 1 < utf8_args.size()) {
+            screenshot_path = utf8_to_wide(utf8_args[++i]);
+        } else if (a == "--url" && i + 1 < utf8_args.size()) {
+            g_app.initial_url = utf8_args[++i];
+        } else if (a == "--appearance" && i + 1 < utf8_args.size()) {
+            const std::string &ap = utf8_args[++i];
+            if (ap == "light") g_app.ui_state.theme = 0;
+            else if (ap == "dark") g_app.ui_state.theme = 1;
+        } else if (a == "--overlay" && i + 1 < utf8_args.size()) {
+            g_app.ui_state.overlay = parse_overlay_arg(utf8_args[++i]);
+        }
+    }
+
+    if (!smoke_path.empty()) {
+        int rc = run_smoke_check(smoke_path);
+        goose_exit();
+        return rc;
+    }
+
+    if (!register_window_classes(hinst)) {
+        goose_exit();
+        return 1;
+    }
+
+    if (!screenshot_path.empty()) {
+        int rc = run_screenshot(screenshot_path, g_app.initial_url);
+        goose_exit();
+        return rc;
+    }
+
+    UINT sys_dpi = GetDpiForSystem();
+    float init_scale = sys_dpi ? (static_cast<float>(sys_dpi) / 96.0f) : 1.0f;
+    int init_w = static_cast<int>(1280.0f * init_scale);
+    int init_h = static_cast<int>(800.0f * init_scale);
+
+    g_app.main_hwnd = CreateWindowExW(
+        0, kMainWindowClass, L"Hokka",
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        CW_USEDEFAULT, CW_USEDEFAULT, init_w, init_h,
+        nullptr, nullptr, hinst, nullptr);
+    if (!g_app.main_hwnd) {
+        goose_exit();
+        return 1;
+    }
+
+    g_app.active_tab = create_tab(std::string(), false);
+    SetWindowPos(g_app.main_hwnd, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+    ShowWindow(g_app.main_hwnd, nCmdShow);
+    UpdateWindow(g_app.main_hwnd);
+    sync_canvas_visibility();
+
+    std::string start_url = g_app.initial_url.empty() ? bundled_welcome_url() : g_app.initial_url;
+    navigate_to(start_url, true);
+
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+
+    goose_exit();
+    return static_cast<int>(msg.wParam);
+}
