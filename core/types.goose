@@ -371,6 +371,7 @@ root struct Engine {
     canvas_bg_node: u32                = 4294967295, // node whose background propagated to canvas
     preferred_dark: u8                 = 0,          // host dark hint for color-scheme: light dark
     viewport_w:     f32                = 900.0,
+    root_font_size: f32                = 16.0,
     viewport_h:     f32                = 700.0,
     scene_dirty:    bool               = true,
     semantic_dirty: bool               = true,
