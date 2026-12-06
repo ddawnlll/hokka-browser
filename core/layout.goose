@@ -1831,10 +1831,17 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
 
     // 1. Margin collapsing classification (CSS 2.1 §8.3.1) + CSS Overflow §3 body propagation.
     let eff_overflow_hide: u8 = if st.overflow_hide != 0 && !body_propagates_overflow(dense, st) { 1 } else { 0 };
+    let bw_t = st.border_top_w;
+    let bw_r = st.border_right_w;
+    let bw_b = st.border_bottom_w;
+    let bw_l = st.border_left_w;
+    let uniform_b = bw_t == bw_r && bw_r == bw_b && bw_b == bw_l &&
+                    st.border_top_c == st.border_right_c && st.border_right_c == st.border_bottom_c &&
+                    st.border_bottom_c == st.border_left_c;
     let is_bfc = eff_overflow_hide != 0 || st.display == DISPLAY_FLEX ||
                  st.display == DISPLAY_INLINE_BLOCK || tag == TAG_HTML || tag == TAG_TABLE;
-    let has_top_sep = is_bfc || st.border_width > 0.0 || st.pad_top > 0.0;
-    let has_bot_sep = is_bfc || st.border_width > 0.0 || st.pad_bottom > 0.0 || st.height >= 0.0;
+    let has_top_sep = is_bfc || bw_t > 0.0 || st.pad_top > 0.0;
+    let has_bot_sep = is_bfc || bw_b > 0.0 || st.pad_bottom > 0.0 || st.height >= 0.0;
 
     margin_add(pending_m, st.margin_top);
     if has_top_sep {
@@ -1843,7 +1850,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
     }
 
     // 2. Block width: CSS content-box (default) vs border-box [M:H0].
-    let horiz_chrome = 2.0 * st.border_width + st.pad_left + st.pad_right;
+    let horiz_chrome = bw_l + bw_r + st.pad_left + st.pad_right;
     var box_w = avail_w - st.margin_left - st.margin_right;
     if forced_w >= 0.0 {
         box_w = forced_w;
@@ -1870,15 +1877,17 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
     // Skip painting bg_color on the node whose background propagated to the viewport canvas.
     let paint_bg = if dense == eng.canvas_bg_node { 0 as u32 } else { st.bg_color };
     var bg_idx: i64 = -1;
-    if paint_bg != 0 || st.border_width > 0.0 {
+    if paint_bg != 0 || (uniform_b && bw_t > 0.0) {
         // CSS Borders §3.1: initial border-color is currentColor (st.color).
-        let eff_bcol = if st.border_color != 0 { st.border_color } else { st.color };
+        let eff_bcol = if st.border_top_c != 0 { st.border_top_c }
+                       else if st.border_color != 0 { st.border_color }
+                       else { st.color };
         bg_idx = emit_rect(box_x, box_top, box_w, 0.0, paint_bg, eff_bcol,
-                           st.border_width, st.border_radius, dense, clip);
+                           if uniform_b { bw_t } else { 0.0 }, st.border_radius, dense, clip);
     }
 
-    cur_y += st.border_width + st.pad_top;
-    let inner_x = box_x + st.border_width + st.pad_left;
+    cur_y += bw_t + st.pad_top;
+    let inner_x = box_x + bw_l + st.pad_left;
     var inner_w = box_w - horiz_chrome;
     if inner_w < 0.0 { inner_w = 0.0; }
     let inner_h = definite_box_height(st, forced_h);
@@ -2264,13 +2273,13 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             top_anchored = true;
             if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
         }
-        let target_h = if forced_h >= 0.0 || st.box_sizing == 1 { eff_h } else { eff_h + 2.0 * st.border_width + st.pad_top + st.pad_bottom };
+        let target_h = if forced_h >= 0.0 || st.box_sizing == 1 { eff_h } else { eff_h + bw_t + bw_b + st.pad_top + st.pad_bottom };
         margin_clear(pending_m);
         cur_y = box_top + target_h;
     } else if has_bot_sep {
         cur_y += margin_resolve(pending_m);
         margin_clear(pending_m);
-        cur_y += st.pad_bottom + st.border_width;
+        cur_y += st.pad_bottom + bw_b;
     }
 
     var box_h = if top_anchored { cur_y - box_top } else { 0.0 };
@@ -2284,6 +2293,24 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
     }
     if bg_idx >= 0 {
         eng.scene[bg_idx].h = box_h;
+    }
+    if !uniform_b && box_w > 0.0 && box_h > 0.0 {
+        if bw_t > 0.0 {
+            let c = if st.border_top_c != 0 { st.border_top_c } else { st.color };
+            let _ = emit_rect(box_x, box_top, box_w, bw_t, c, 0, 0.0, 0.0, dense, clip);
+        }
+        if bw_r > 0.0 {
+            let c = if st.border_right_c != 0 { st.border_right_c } else { st.color };
+            let _ = emit_rect(box_x + box_w - bw_r, box_top, bw_r, box_h, c, 0, 0.0, 0.0, dense, clip);
+        }
+        if bw_b > 0.0 {
+            let c = if st.border_bottom_c != 0 { st.border_bottom_c } else { st.color };
+            let _ = emit_rect(box_x, box_top + box_h - bw_b, box_w, bw_b, c, 0, 0.0, 0.0, dense, clip);
+        }
+        if bw_l > 0.0 {
+            let c = if st.border_left_c != 0 { st.border_left_c } else { st.color };
+            let _ = emit_rect(box_x, box_top, bw_l, box_h, c, 0, 0.0, 0.0, dense, clip);
+        }
     }
     let final_clip = if eff_overflow_hide != 0 {
         let fc = intersect_clip(clip, ClipRect { x: box_x, y: box_top, w: box_w, h: box_h });
