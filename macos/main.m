@@ -721,17 +721,19 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                     return;
                 }
                 HokkaFetchResult im = hokka_net_fetch(iu.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
-                NSData *imgData = (im.ok && im.len > 0) ? [NSData dataWithBytes:im.data length:(NSUInteger)im.len] : nil;
+                // Decode here so ImageIO work never runs on AppKit's thread; only adoption does.
+                uint32_t dw = 0, dh = 0;
+                uint8_t *rgba = (im.ok && im.len > 0 && !*cancelFlag) ? hokka_image_decode_rgba(im.data, im.len, &dw, &dh) : NULL;
                 hokka_net_free(&im);
                 dispatch_semaphore_signal(sem);
 
                 dispatch_async(dispatch_get_main_queue(), ^{
                     HokkaAppDelegate *strongSelf = weakSelf;
-                    if (!strongSelf || epoch != strongSelf.navEpoch) return;
+                    if (!strongSelf || epoch != strongSelf.navEpoch) { free(rgba); return; }
                     BOOL loaded = NO;
-                    if (imgData && imgData.length > 0) {
-                        uint32_t nw = 0, nh = 0;
-                        uint32_t iid = hokka_image_decode_bytes((const uint8_t *)imgData.bytes, imgData.length, &nw, &nh);
+                    if (rgba) {
+                        uint32_t nw = dw, nh = dh;
+                        uint32_t iid = hokka_image_adopt(rgba, dw, dh);
                         for (NSNumber *idxNum in indices) {
                             uint32_t idx = [idxNum unsignedIntValue];
                             if (iid > 0) { hokka_image_set_meta(idx, iid, nw, nh, 0); loaded = YES; }

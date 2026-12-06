@@ -64,29 +64,29 @@ const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *ou
 #include <CoreGraphics/CoreGraphics.h>
 #include <ImageIO/ImageIO.h>
 
-uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
-                                  uint32_t *out_w, uint32_t *out_h) {
-    if (!data || len == 0 || g_image_count >= HOKKA_MAX_IMAGES) return 0;
+// Decodes to a fresh premultiplied RGBA buffer. Touches no globals, so any thread may call it.
+uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len, uint32_t *out_w, uint32_t *out_h) {
+    if (!data || len == 0) return NULL;
     CFDataRef cfdata = CFDataCreateWithBytesNoCopy(kCFAllocatorDefault, data, (CFIndex)len, kCFAllocatorNull);
-    if (!cfdata) return 0;
+    if (!cfdata) return NULL;
     CGImageSourceRef src = CGImageSourceCreateWithData(cfdata, NULL);
     CFRelease(cfdata);
-    if (!src) return 0;
+    if (!src) return NULL;
     CGImageRef img = CGImageSourceCreateImageAtIndex(src, 0, NULL);
     CFRelease(src);
-    if (!img) return 0;
+    if (!img) return NULL;
 
     size_t w = CGImageGetWidth(img);
     size_t h = CGImageGetHeight(img);
     size_t byte_sz = w * h * 4;
     if (w == 0 || h == 0 || w > HOKKA_MAX_IMG_DIM || h > HOKKA_MAX_IMG_DIM ||
-        g_image_total_bytes + byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
+        byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
         CGImageRelease(img);
-        return 0;
+        return NULL;
     }
 
     uint8_t *rgba = (uint8_t *)calloc(byte_sz, 1);
-    if (!rgba) { CGImageRelease(img); return 0; }
+    if (!rgba) { CGImageRelease(img); return NULL; }
     CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
     CGContextRef ctx = CGBitmapContextCreate(
         rgba, w, h, 8, w * 4, cs,
@@ -97,15 +97,35 @@ uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
         CGContextRelease(ctx);
     }
     CGImageRelease(img);
+    *out_w = (uint32_t)w;
+    *out_h = (uint32_t)h;
+    return rgba;
+}
 
+// Takes ownership of `rgba` on the owner thread, enforcing count and byte budgets. Frees it on refusal.
+uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h) {
+    size_t byte_sz = (size_t)w * h * 4;
+    if (!rgba || g_image_count >= HOKKA_MAX_IMAGES ||
+        g_image_total_bytes + byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
+        free(rgba);
+        return 0;
+    }
     g_images[g_image_count].rgba = rgba;
-    g_images[g_image_count].w = (uint32_t)w;
-    g_images[g_image_count].h = (uint32_t)h;
+    g_images[g_image_count].w = w;
+    g_images[g_image_count].h = h;
     g_image_count += 1;
     g_image_total_bytes += byte_sz;
-    if (out_w) *out_w = (uint32_t)w;
-    if (out_h) *out_h = (uint32_t)h;
     return g_image_count;
+}
+
+uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
+                                  uint32_t *out_w, uint32_t *out_h) {
+    uint32_t w = 0, h = 0;
+    uint8_t *rgba = hokka_image_decode_rgba(data, len, &w, &h);
+    uint32_t id = rgba ? hokka_image_adopt(rgba, w, h) : 0;
+    if (id && out_w) *out_w = w;
+    if (id && out_h) *out_h = h;
+    return id;
 }
 
 #elif defined(HOKKA_USE_LIBPNG)
