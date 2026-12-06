@@ -83,6 +83,10 @@ struct InlineCursor {
     has_content:    bool = false,
     prev_was_space: bool = true,
     owner:          u32  = 4294967295, // block that owns these line boxes
+    cb_x:           f32  = 0.0,        // containing block for positioned descendants
+    cb_y:           f32  = 0.0,
+    cb_w:           f32  = -1.0,       // < 0: use the viewport
+    cb_h:           f32  = -1.0,
 }
 
 // Resolves a computed percentage at the point its axis and reference box are known.
@@ -603,7 +607,9 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
         var ib_y = ic.y;
         var ib_m = MarginState { .. };
         layout_block_ex(dense, ic.x, max_w, ib_y, ib_m, in_pre, 0, clip, ib_w, -1.0,
-                        0.0, 0.0, eng.viewport_w, eng.viewport_h, ic.containing_h);
+                        if ic.cb_w >= 0.0 { ic.cb_x } else { 0.0 }, if ic.cb_w >= 0.0 { ic.cb_y } else { 0.0 },
+                        if ic.cb_w >= 0.0 { ic.cb_w } else { eng.viewport_w },
+                        if ic.cb_w >= 0.0 { ic.cb_h } else { eng.viewport_h }, ic.containing_h);
         let ib_h = (ib_y + margin_resolve(ib_m)) - ic.y;
         ic.x += total_w;
         if ib_h > ic.line_h { ic.line_h = ib_h; }
@@ -1018,6 +1024,9 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
         let abs_h = definite_box_height(st, fixed_h);
         var ic = InlineCursor {
             owner: dense,
+            cb_x: bx + st.border_width, cb_y: by + st.border_width,
+            cb_w: bw - 2.0 * st.border_width,
+            cb_h: if abs_h >= 0.0 { abs_h + st.pad_top + st.pad_bottom } else { -1.0 },
             x: ix, y: dummy_y, start_x: ix, max_x: ix + iw,
             containing_h: abs_h,
             line_h: 0.0, line_ascent: 0.0, line_start_idx: eng.scene.len,
@@ -1189,6 +1198,10 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
             start_x: inner_x,
             max_x: inner_x + inner_w,
             containing_h: inner_h,
+            cb_x: if st.position != POS_STATIC { box_x + st.border_width } else { cb_x },
+            cb_y: if st.position != POS_STATIC { box_top + st.border_width } else { cb_y },
+            cb_w: if st.position != POS_STATIC { inner_w + st.pad_left + st.pad_right } else { cb_w },
+            cb_h: if st.position == POS_STATIC { cb_h } else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 },
             line_h: 0.0,
             line_ascent: 0.0,
             line_start_idx: eng.scene.len,
