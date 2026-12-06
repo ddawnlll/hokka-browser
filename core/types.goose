@@ -343,6 +343,8 @@ root struct Engine {
     slots:          Slot[>..]          = [],
     free_slots:     u32[>..]           = [],
     text_buf:       u8[>..]            = [],
+    layout_text_base: u32              = 0,
+    layout_text_end:  u32              = 0,
     attrs:          Attr[>..]          = [],
     styles:         Style[>..]         = [],
     css_buf:        u8[>..]            = [],
