@@ -63,6 +63,7 @@ bool hokka_image_reserve(size_t bytes) {
 void hokka_image_release_reservation(size_t bytes) {
     if (bytes) atomic_fetch_sub_explicit(&g_image_reserved_bytes, bytes, memory_order_relaxed);
 }
+#endif
 
 void hokka_image_clear_all(void) {
 #ifdef __APPLE__
