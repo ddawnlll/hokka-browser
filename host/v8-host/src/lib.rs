@@ -286,6 +286,12 @@ pub extern "C" fn hokka_v8_doc_epoch() -> u64 {
     DOC_EPOCH.load(Ordering::SeqCst)
 }
 
+// Advances the navigation epoch immediately on navigation/stop [M:0.5.2§6.1].
+#[no_mangle]
+pub extern "C" fn hokka_v8_bump_doc_epoch() -> u64 {
+    DOC_EPOCH.fetch_add(1, Ordering::SeqCst) + 1
+}
+
 #[no_mangle]
 pub extern "C" fn hokka_v8_init() {
     V8_INIT.call_once(|| {

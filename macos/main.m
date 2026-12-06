@@ -560,6 +560,8 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     if ([finalURL hasPrefix:@"/"]) finalURL = [@"file://" stringByAppendingString:finalURL];
 
     HokkaTab *tab = [self activeTab];
+    // Advance document navigation epoch before replacing DOM so stale async work from the prior document is cancelled [M:M2].
+    hokka_v8_bump_doc_epoch();
     if (tab) {
         tab.loadedOnce = YES;
         tab.lastViewedAt = CFAbsoluteTimeGetCurrent();

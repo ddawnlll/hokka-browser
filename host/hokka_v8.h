@@ -44,6 +44,7 @@ void hokka_v8_set_document_url(const char *url, size_t url_len);
 
 // Returns the current monotonic document navigation epoch.
 uint64_t hokka_v8_doc_epoch(void);
+uint64_t hokka_v8_bump_doc_epoch(void);
 
 // Host-provided network fetch response for ES modules and fetch() [M:M2] [M:M3].
 typedef struct {
