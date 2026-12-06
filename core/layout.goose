@@ -1596,7 +1596,9 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
                              forced_w: f32, forced_h: f32,
                              cb_x: f32, cb_y: f32, cb_w: f32, cb_h: f32, parent_h: f32) {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
+    guard eng.tree_depth < MAX_TREE_DEPTH else { return; }
     if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
+    eng.tree_depth += 1;
     let hidden = eng.nodes[dense].kind == NODE_ELEMENT
                  && eng.styles[eng.nodes[dense].style_idx].vis_hidden != 0;
     if hidden {
@@ -1608,6 +1610,7 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
         layout_block_inner(dense, x, avail_w, cur_y, pending_m, in_pre, li_index, clip,
                            forced_w, forced_h, cb_x, cb_y, cb_w, cb_h, parent_h);
     }
+    eng.tree_depth -= 1;
 }
 
 // Inner block layout: all callers route through layout_block_ex.

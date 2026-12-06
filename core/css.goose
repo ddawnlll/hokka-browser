@@ -1180,6 +1180,8 @@ fn media_query_matches(prelude: const u8[:]) -> bool {
 
 // Parses CSS rules within `src[range_start..range_end]`, recursing into matching @media / @supports.
 recursive fn parse_css_range(src: const u8[:], range_start: i64, range_end: i64, order: u32&) {
+    guard eng.tree_depth < 64 else { return; }
+    eng.tree_depth += 1;
     var i: i64 = range_start;
     while i < range_end {
         while i < range_end && is_space(src[i]) { i += 1; }
@@ -1260,6 +1262,7 @@ recursive fn parse_css_range(src: const u8[:], range_start: i64, range_end: i64,
             p = c + 1;
         }
     }
+    eng.tree_depth -= 1;
 }
 
 // Parses eng.css_buf into eng.css_rules (stripping /* comments */ and evaluating @media).

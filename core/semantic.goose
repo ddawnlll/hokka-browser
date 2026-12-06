@@ -50,6 +50,7 @@ fn append_json_str(out: u8[>..]&, s: const u8[:]) {
 // Collects normalized visible text of subtree `dense` into `eng.sem_text`.
 recursive fn collect_subtree_text(dense: u32, started: bool&, prev_ws: bool&) {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
+    guard eng.tree_depth < MAX_TREE_DEPTH else { return; }
     let kind = eng.nodes[dense].kind;
     if kind == NODE_ELEMENT && eng.styles[eng.nodes[dense].style_idx].display == DISPLAY_NONE {
         return;
@@ -72,16 +73,19 @@ recursive fn collect_subtree_text(dense: u32, started: bool&, prev_ws: bool&) {
         }
         return;
     }
+    eng.tree_depth += 1;
     var ch = eng.nodes[dense].first_child;
     while ch != NONE_U32 {
         collect_subtree_text(ch, started, prev_ws);
         ch = eng.nodes[ch].next_sibling;
     }
+    eng.tree_depth -= 1;
 }
 
 // Recursively walks DOM node `dense` and appends meaningful nodes to `eng.semantic`.
 recursive fn build_semantic_walk(dense: u32, sem_parent: u32) {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
+    guard eng.tree_depth < MAX_TREE_DEPTH else { return; }
     if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
     let kind = eng.nodes[dense].kind;
     if kind == NODE_TEXT { return; }
@@ -179,11 +183,13 @@ recursive fn build_semantic_walk(dense: u32, sem_parent: u32) {
         }
     }
 
+    eng.tree_depth += 1;
     var ch = eng.nodes[dense].first_child;
     while ch != NONE_U32 {
         build_semantic_walk(ch, next_parent);
         ch = eng.nodes[ch].next_sibling;
     }
+    eng.tree_depth -= 1;
 }
 
 // Builds Semantic IR on demand and returns the semantic node count [M:0.5.2§10d].
@@ -342,6 +348,7 @@ fn tag_name(tag: u16) -> const u8[:] {
 // Appends a human-readable indented DOM tree into eng.out_buf.
 recursive fn dom_dump_walk(dense: u32, depth: i32) {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
+    guard depth < 256 else { return; }
     for _ in depth { eng.out_buf.append("  "); }
     let n .= eng.nodes[dense];
     if n.kind == NODE_DOCUMENT {

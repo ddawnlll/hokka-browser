@@ -29,6 +29,7 @@ import std;
 import os;
 
 const NONE_U32: u32 = 4294967295;
+const MAX_TREE_DEPTH: u32 = 256; // Cap recursive DOM/layout/semantic depth against stack overflow [M:0.5.2§12.1].
 
 // Node kinds in the Indexed DOM [M:I6].
 const NODE_DOCUMENT: u8 = 0;
@@ -466,6 +467,7 @@ root struct Engine {
     pending_intent: u32                = 0,
     pending_arg:    u64                = 0,
     timings:        StageTimings       = StageTimings { .. },
+    tree_depth:     u32                = 0,
 }
 
 var eng: Engine = Engine { .. };
