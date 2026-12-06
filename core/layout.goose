@@ -1459,109 +1459,126 @@ fn layout_flex_row(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32
         srt += 1;
     }
 
-    // 1. Resolve flex-grow / flex-shrink against free space.
-    let total_gap = st.gap * (n - 1);
-    var sum_base: f32 = 0.0;
-    var sum_grow: f32 = 0.0;
-    var sum_shrink_scaled: f32 = 0.0;
-    for i in n {
-        sum_base += bases[i];
-        sum_grow += grows[i];
-        sum_shrink_scaled += shrinks[i] * bases[i];
-    }
-    let free_space = inner_w - sum_base - total_gap;
-    var widths: f32[64] = [0.0; 64];
-    var used_w: f32 = total_gap;
-    for i in n {
-        var ist = eng.styles[eng.nodes[items[i]].style_idx];
-        resolve_box_style(ist, inner_w, container_h);
-        let chrome = 2.0 * ist.border_width + ist.pad_left + ist.pad_right;
-        let h_margin = ist.margin_left + ist.margin_right;
-        var w = bases[i];
-        if free_space > 0.0 && sum_grow > 0.0 && grows[i] > 0.0 {
-            w += free_space * (grows[i] / sum_grow);
-        } else if free_space < 0.0 && sum_shrink_scaled > 0.0 && shrinks[i] > 0.0 {
-            let dec = (-free_space) * ((shrinks[i] * bases[i]) / sum_shrink_scaled);
-            w = if w > dec { w - dec } else { 0.0 };
-        }
-        // CSS Flexbox §4.5: automatic minimum size is min-content (ignoring author `width`) when overflow is visible.
-        if ist.overflow_hide == 0 && ist.min_width == 0.0 && ist.flex_basis == 0.0 && ist.flex_grow == 0.0 {
-            var content_w: f32 = 0.0;
-            var kch = eng.nodes[items[i]].first_child;
-            while kch != NONE_U32 {
-                content_w += measure_intrinsic_w(kch);
-                kch = eng.nodes[kch].next_sibling;
-            }
-            let min_c = content_w + chrome + h_margin;
-            if w < min_c { w = min_c; }
-        }
-        // Clamp resolved flex item outer width to CSS max-width / min-width [M:M3].
-        if ist.max_width >= 0.0 {
-            let mw = (if ist.box_sizing == 1 { ist.max_width } else { ist.max_width + chrome }) + h_margin;
-            if w > mw { w = mw; }
-        }
-        if ist.min_width > 0.0 {
-            let minw = (if ist.box_sizing == 1 { ist.min_width } else { ist.min_width + chrome }) + h_margin;
-            if w < minw { w = minw; }
-        }
-        widths[i] = w;
-        used_w += w;
-    }
-
-    // 2. Apply justify-content to starting X and inter-item spacing.
-    let rem = if inner_w > used_w { inner_w - used_w } else { 0.0 };
-    var fx = inner_x;
-    var step_gap = st.gap;
-    if st.justify == 1 {
-        fx = inner_x + rem * 0.5;
-    } else if st.justify == 3 {
-        fx = inner_x + rem;
-    } else if st.justify == 2 && n > 1 {
-        step_gap = st.gap + rem / (n - 1);
-    } else if st.justify == 4 && n > 0 {
-        let slot = rem / n;
-        fx = inner_x + slot * 0.5;
-        step_gap = st.gap + slot;
-    }
-
-    // 3. Lay out items with flex-resolved widths and apply cross-axis alignment (stretch/center/end).
-    let row_top = cur_y;
+    // 1. Partition sorted items into flex lines (CSS Flexbox §9.3) and lay out each line.
+    var line_start: i64 = 0;
+    var row_top = cur_y;
     var max_bot = row_top;
-    var scene_starts: i64[64] = [0; 64];
-    var scene_ends: i64[64] = [0; 64];
-    var item_bots: f32[64] = [0.0; 64];
-    for i in n {
-        let s0 = eng.scene.len;
-        var item_y = row_top;
-        var item_m = MarginState { .. };
-        var ist = eng.styles[eng.nodes[items[i]].style_idx];
-        resolve_box_style(ist, inner_w, container_h);
-        let stretch_h = if st.align_items == 0 && ist.height < 0.0 && container_h > 0.0 {
-            let sh = container_h - ist.margin_top - ist.margin_bottom;
-            if sh > 0.0 { sh } else { 0.0 }
-        } else { -1.0 };
-        layout_block_ex(items[i], fx, inner_w, item_y, item_m, in_pre, 0, clip,
-                        widths[i] - ist.margin_left - ist.margin_right, stretch_h,
-                        inner_x, row_top, inner_w, container_h, container_h);
-        item_y += margin_resolve(item_m);
-        if item_y > max_bot { max_bot = item_y; }
-        scene_starts[i] = s0;
-        scene_ends[i] = eng.scene.len;
-        item_bots[i] = item_y;
-        fx += widths[i] + step_gap;
-    }
-    if st.align_items == 2 || st.align_items == 3 {
-        let row_h = if container_h > (max_bot - row_top) { container_h } else { max_bot - row_top };
-        for i in n {
-            let ih = item_bots[i] - row_top;
-            let slack = row_h - ih;
-            if slack > 0.5 {
-                let dy = if st.align_items == 2 { slack * 0.5 } else { slack };
-                for k in scene_starts[i]..scene_ends[i] {
-                    eng.scene[k].y += dy;
+    while line_start < n {
+        var line_end = line_start + 1;
+        if st.flex_wrap != 0 {
+            var acc_w = bases[line_start];
+            while line_end < n {
+                let next_w = acc_w + st.gap + bases[line_end];
+                if next_w > inner_w + 0.5 { break; }
+                acc_w = next_w;
+                line_end += 1;
+            }
+        } else {
+            line_end = n;
+        }
+        let ln = line_end - line_start;
+        let total_gap = st.gap * (ln - 1);
+        var sum_base: f32 = 0.0;
+        var sum_grow: f32 = 0.0;
+        var sum_shrink_scaled: f32 = 0.0;
+        for i in line_start..line_end {
+            sum_base += bases[i];
+            sum_grow += grows[i];
+            sum_shrink_scaled += shrinks[i] * bases[i];
+        }
+        let free_space = inner_w - sum_base - total_gap;
+        var widths: f32[64] = [0.0; 64];
+        var used_w: f32 = total_gap;
+        for i in line_start..line_end {
+            var ist = eng.styles[eng.nodes[items[i]].style_idx];
+            resolve_box_style(ist, inner_w, container_h);
+            let chrome = 2.0 * ist.border_width + ist.pad_left + ist.pad_right;
+            let h_margin = ist.margin_left + ist.margin_right;
+            var w = bases[i];
+            if free_space > 0.0 && sum_grow > 0.0 && grows[i] > 0.0 {
+                w += free_space * (grows[i] / sum_grow);
+            } else if free_space < 0.0 && sum_shrink_scaled > 0.0 && shrinks[i] > 0.0 {
+                let dec = (-free_space) * ((shrinks[i] * bases[i]) / sum_shrink_scaled);
+                w = if w > dec { w - dec } else { 0.0 };
+            }
+            if ist.overflow_hide == 0 && ist.min_width == 0.0 && ist.flex_basis == 0.0 && ist.flex_grow == 0.0 {
+                var content_w: f32 = 0.0;
+                var kch = eng.nodes[items[i]].first_child;
+                while kch != NONE_U32 {
+                    content_w += measure_intrinsic_w(kch);
+                    kch = eng.nodes[kch].next_sibling;
+                }
+                let min_c = content_w + chrome + h_margin;
+                if w < min_c { w = min_c; }
+            }
+            if ist.max_width >= 0.0 {
+                let mw = (if ist.box_sizing == 1 { ist.max_width } else { ist.max_width + chrome }) + h_margin;
+                if w > mw { w = mw; }
+            }
+            if ist.min_width > 0.0 {
+                let minw = (if ist.box_sizing == 1 { ist.min_width } else { ist.min_width + chrome }) + h_margin;
+                if w < minw { w = minw; }
+            }
+            widths[i] = w;
+            used_w += w;
+        }
+
+        let rem = if inner_w > used_w { inner_w - used_w } else { 0.0 };
+        var fx = inner_x;
+        var step_gap = st.gap;
+        if st.justify == 1 {
+            fx = inner_x + rem * 0.5;
+        } else if st.justify == 3 {
+            fx = inner_x + rem;
+        } else if st.justify == 2 && ln > 1 {
+            step_gap = st.gap + rem / (ln - 1);
+        } else if st.justify == 4 && ln > 0 {
+            let slot = rem / ln;
+            fx = inner_x + slot * 0.5;
+            step_gap = st.gap + slot;
+        }
+
+        var line_bot = row_top;
+        var scene_starts: i64[64] = [0; 64];
+        var scene_ends: i64[64] = [0; 64];
+        var item_bots: f32[64] = [0.0; 64];
+        let single_line_h = if st.flex_wrap == 0 { container_h } else { -1.0 };
+        for i in line_start..line_end {
+            let s0 = eng.scene.len;
+            var item_y = row_top;
+            var item_m = MarginState { .. };
+            var ist = eng.styles[eng.nodes[items[i]].style_idx];
+            resolve_box_style(ist, inner_w, container_h);
+            let stretch_h = if st.align_items == 0 && ist.height < 0.0 && single_line_h > 0.0 {
+                let sh = single_line_h - ist.margin_top - ist.margin_bottom;
+                if sh > 0.0 { sh } else { 0.0 }
+            } else { -1.0 };
+            layout_block_ex(items[i], fx, inner_w, item_y, item_m, in_pre, 0, clip,
+                            widths[i] - ist.margin_left - ist.margin_right, stretch_h,
+                            inner_x, row_top, inner_w, container_h, container_h);
+            item_y += margin_resolve(item_m);
+            if item_y > line_bot { line_bot = item_y; }
+            scene_starts[i] = s0;
+            scene_ends[i] = eng.scene.len;
+            item_bots[i] = item_y;
+            fx += widths[i] + step_gap;
+        }
+        if st.align_items == 2 || st.align_items == 3 {
+            let row_h = if single_line_h > (line_bot - row_top) { single_line_h } else { line_bot - row_top };
+            for i in line_start..line_end {
+                let ih = item_bots[i] - row_top;
+                let slack = row_h - ih;
+                if slack > 0.5 {
+                    let dy = if st.align_items == 2 { slack * 0.5 } else { slack };
+                    for k in scene_starts[i]..scene_ends[i] {
+                        eng.scene[k].y += dy;
+                    }
                 }
             }
         }
+        max_bot = line_bot;
+        row_top = line_bot + st.row_gap;
+        line_start = line_end;
     }
     cur_y = max_bot;
 }
@@ -1902,6 +1919,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             srt += 1;
         }
         for i in n {
+            if i > 0 { cur_y += st.row_gap; }
             var item_m = MarginState { .. };
             let child_cb_x = if st.position != POS_STATIC { box_x + st.border_width } else { cb_x };
             let child_cb_y = if st.position != POS_STATIC { box_top + st.border_width } else { cb_y };

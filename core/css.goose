@@ -1022,8 +1022,35 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
                 }
             }
         }
-    } else if ascii_ieq(prop, "gap") || ascii_ieq(prop, "column-gap") {
+    } else if ascii_ieq(prop, "flex-wrap") {
+        if ascii_ieq(val, "wrap") { st.flex_wrap = 1; }
+        else if ascii_ieq(val, "wrap-reverse") { st.flex_wrap = 2; }
+        else { st.flex_wrap = 0; }
+    } else if ascii_ieq(prop, "flex-flow") {
+        var fi: i64 = 0;
+        while fi < val.len {
+            while fi < val.len && is_space(val[fi]) { fi += 1; }
+            if fi >= val.len { break; }
+            let fs = fi;
+            while fi < val.len && !is_space(val[fi]) { fi += 1; }
+            let tok = val[fs..fi];
+            if ascii_ieq(tok, "column") || ascii_ieq(tok, "column-reverse") { st.flex_dir = 1; }
+            else if ascii_ieq(tok, "row") || ascii_ieq(tok, "row-reverse") { st.flex_dir = 0; }
+            else if ascii_ieq(tok, "wrap") { st.flex_wrap = 1; }
+            else if ascii_ieq(tok, "wrap-reverse") { st.flex_wrap = 2; }
+            else if ascii_ieq(tok, "nowrap") { st.flex_wrap = 0; }
+        }
+    } else if ascii_ieq(prop, "row-gap") {
+        st.row_gap = parse_length_px(val, st.font_size);
+    } else if ascii_ieq(prop, "column-gap") {
         st.gap = parse_length_px(val, st.font_size);
+    } else if ascii_ieq(prop, "gap") {
+        var gi: i64 = 0;
+        while gi < val.len && !is_space(val[gi]) { gi += 1; }
+        let g1 = parse_length_px(val[0..gi], st.font_size);
+        st.row_gap = g1;
+        let rest = trim_ws(val[gi..val.len]);
+        st.gap = if rest.len > 0 { parse_length_px(rest, st.font_size) } else { g1 };
     }
 }
 
@@ -1957,8 +1984,8 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.pad_bottom == b.pad_bottom && a.pad_left == b.pad_left &&
     a.width == b.width && a.height == b.height && a.max_width == b.max_width &&
     a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide &&
-    a.flex_dir == b.flex_dir && a.justify == b.justify && a.align_items == b.align_items &&
-    a.gap == b.gap && a.flex_grow == b.flex_grow && a.flex_shrink == b.flex_shrink &&
+    a.flex_dir == b.flex_dir && a.flex_wrap == b.flex_wrap && a.justify == b.justify && a.align_items == b.align_items &&
+    a.gap == b.gap && a.row_gap == b.row_gap && a.flex_grow == b.flex_grow && a.flex_shrink == b.flex_shrink &&
     a.flex_basis == b.flex_basis && a.flex_order == b.flex_order && a.outline_width == b.outline_width && a.outline_color == b.outline_color && a.outline_style == b.outline_style &&
     a.list_none == b.list_none && a.vis_hidden == b.vis_hidden &&
     a.color_scheme == b.color_scheme && a.text_deco == b.text_deco &&
