@@ -105,19 +105,50 @@ fn parse_length_px(s: const u8[:], base_em: f32) -> f32 {
     num
 }
 
-// Parses an explicit pixel/em/rem/vw/vh box width (returns < 0 for auto, %, or keywords).
-fn parse_box_width_px(s: const u8[:], base_em: f32) -> f32 {
-    let t = trim_ws(s);
-    if !starts_numeric(t) { return -1.0; }
-    // Percentage widths (e.g. width: 100%) defer to container width.
-    if t[t.len - 1] == 37 { return -1.0; }
-    if t.len >= 2 {
-        let tail2 = t[(t.len - 2)..t.len];
-        if ascii_ieq(tail2, "ch") { return -1.0; }
+struct BoxLength {
+    value: f32 = 0.0,
+    kind:  u8  = 0, // 0=invalid, 1=px, 2=percentage, 3=auto/none
+}
+
+// Parses a box length, retaining percentages for layout and rejecting unknown units.
+fn parse_box_length(t: const u8[:], base_em: f32, allow_negative: bool) -> BoxLength {
+    guard starts_numeric(t) else { return BoxLength { .. }; }
+    var i: i64 = if t[0] == 43 || t[0] == 45 { 1 } else { 0 };
+    var digits: i64 = 0;
+    while i < t.len && t[i] >= 48 && t[i] <= 57 { i += 1; digits += 1; }
+    if i + 1 < t.len && t[i] == 46 && t[i + 1] >= 48 && t[i + 1] <= 57 {
+        i += 1;
+        while i < t.len && t[i] >= 48 && t[i] <= 57 { i += 1; digits += 1; }
     }
-    let px = parse_length_px(t, base_em);
-    if px < 0.0 { return -1.0; }
-    px
+    guard digits > 0 else { return BoxLength { .. }; }
+    let n = parse_f32_prefix(t[0..i]);
+    guard n >= -10000000.0 && n <= 10000000.0 && (allow_negative || n >= 0.0) else { return BoxLength { .. }; }
+    let unit = t[i..t.len];
+    if ascii_ieq(unit, "%") { return BoxLength { value: n, kind: 2 }; }
+    if ascii_ieq(unit, "px") || (unit.len == 0 && n == 0.0) { return BoxLength { value: n, kind: 1 }; }
+    if ascii_ieq(unit, "em") || ascii_ieq(unit, "rem") || ascii_ieq(unit, "vw") || ascii_ieq(unit, "vh") {
+        return BoxLength { value: parse_length_px(t, base_em), kind: 1 };
+    }
+    BoxLength { .. }
+}
+
+// Commits a valid box length without clearing an earlier declaration on error.
+fn store_box_length(units: u32&, target: f32&, bit: u32, length: BoxLength) {
+    if length.kind == 0 { return; }
+    units = units & ~bit;
+    if length.kind == 2 { units = units | bit; }
+    target = length.value;
+}
+
+// Applies a longhand with its property-specific auto/none value and optional auto-margin bit.
+fn set_box_length(units: u32&, target: f32&, bit: u32, val: const u8[:], base_em: f32,
+                  allow_negative: bool, keyword: const u8[:], fallback: f32, auto_bit: u32) {
+    let len = if keyword.len > 0 && ascii_ieq(val, keyword) { BoxLength { value: fallback, kind: 3 } }
+              else { parse_box_length(val, base_em, allow_negative) };
+    if len.kind == 0 { return; }
+    units = units & ~auto_bit;
+    if len.kind == 3 { units = units | auto_bit; }
+    store_box_length(units, target, bit, len);
 }
 
 // Packs ARGB bytes into a u32 color (0xAARRGGBB).
@@ -204,28 +235,42 @@ fn parse_color(raw: const u8[:]) -> u64 {
     0
 }
 
-// Applies a CSS 1..4-value box shorthand (margin or padding) into (top, right, bottom, left).
-fn parse_box_shorthand(val: const u8[:], base_em: f32, top: f32&, right: f32&, bottom: f32&, left: f32&) {
-    var nums: f32[4] = [0.0, 0.0, 0.0, 0.0];
+// Applies a valid 1..4-value shorthand in top/right/bottom/left order, atomically.
+fn apply_box_shorthand(st: Style&, val: const u8[:], margin: bool) {
+    var lengths: BoxLength[4] = [BoxLength { .. }; 4];
     var cnt: i64 = 0;
     var i: i64 = 0;
-    while i < val.len && cnt < 4 {
+    while i < val.len {
         while i < val.len && is_space(val[i]) { i += 1; }
         let start = i;
         while i < val.len && !is_space(val[i]) { i += 1; }
         if i > start {
-            nums[cnt] = parse_length_px(val[start..i], base_em);
+            if cnt == 4 { return; }
+            let token = val[start..i];
+            let len = if margin && ascii_ieq(token, "auto") { BoxLength { kind: 3, .. } }
+                      else { parse_box_length(token, st.font_size, margin) };
+            if len.kind == 0 { return; }
+            lengths[cnt] = len;
             cnt += 1;
         }
     }
-    if cnt == 1 {
-        top = nums[0]; right = nums[0]; bottom = nums[0]; left = nums[0];
-    } else if cnt == 2 {
-        top = nums[0]; bottom = nums[0]; right = nums[1]; left = nums[1];
-    } else if cnt == 3 {
-        top = nums[0]; right = nums[1]; left = nums[1]; bottom = nums[2];
-    } else if cnt == 4 {
-        top = nums[0]; right = nums[1]; bottom = nums[2]; left = nums[3];
+    guard cnt > 0 else { return; }
+    let r = lengths[if cnt > 1 { 1 } else { 0 }];
+    let b = lengths[if cnt > 2 { 2 } else { 0 }];
+    let l = if cnt == 4 { lengths[3] } else { r };
+    if margin {
+        st.box_units = st.box_units & ~(LEN_AUTO_L | LEN_AUTO_R);
+        if l.kind == 3 { st.box_units = st.box_units | LEN_AUTO_L; }
+        if r.kind == 3 { st.box_units = st.box_units | LEN_AUTO_R; }
+        store_box_length(st.box_units, st.margin_top, LEN_MARGIN_T, lengths[0]);
+        store_box_length(st.box_units, st.margin_right, LEN_MARGIN_R, r);
+        store_box_length(st.box_units, st.margin_bottom, LEN_MARGIN_B, b);
+        store_box_length(st.box_units, st.margin_left, LEN_MARGIN_L, l);
+    } else {
+        store_box_length(st.box_units, st.pad_top, LEN_PAD_T, lengths[0]);
+        store_box_length(st.box_units, st.pad_right, LEN_PAD_R, r);
+        store_box_length(st.box_units, st.pad_bottom, LEN_PAD_B, b);
+        store_box_length(st.box_units, st.pad_left, LEN_PAD_L, l);
     }
 }
 
@@ -308,27 +353,22 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
         else if ascii_ieq(val, "fixed") { st.position = POS_FIXED; }
         else { st.position = POS_STATIC; }
     } else if ascii_ieq(prop, "top") {
-        if ascii_ieq(val, "auto") { st.pos_top = -1e9; }
-        else { st.pos_top = parse_length_px(val, st.font_size); }
+        set_box_length(st.box_units, st.pos_top, LEN_TOP, val, st.font_size, true, "auto", -1e9, 0);
     } else if ascii_ieq(prop, "left") {
-        if ascii_ieq(val, "auto") { st.pos_left = -1e9; }
-        else { st.pos_left = parse_length_px(val, st.font_size); }
+        set_box_length(st.box_units, st.pos_left, LEN_LEFT, val, st.font_size, true, "auto", -1e9, 0);
     } else if ascii_ieq(prop, "right") {
-        if ascii_ieq(val, "auto") { st.pos_right = -1e9; }
-        else { st.pos_right = parse_length_px(val, st.font_size); }
+        set_box_length(st.box_units, st.pos_right, LEN_RIGHT, val, st.font_size, true, "auto", -1e9, 0);
     } else if ascii_ieq(prop, "bottom") {
-        if ascii_ieq(val, "auto") { st.pos_bottom = -1e9; }
-        else { st.pos_bottom = parse_length_px(val, st.font_size); }
+        set_box_length(st.box_units, st.pos_bottom, LEN_BOTTOM, val, st.font_size, true, "auto", -1e9, 0);
     } else if ascii_ieq(prop, "z-index") {
         if ascii_ieq(val, "auto") { st.z_index = 0; }
         else { st.z_index = parse_f32_prefix(val) as i32; }
     } else if ascii_ieq(prop, "min-width") {
-        st.min_width = parse_length_px(val, st.font_size);
+        set_box_length(st.box_units, st.min_width, LEN_MIN_WIDTH, val, st.font_size, false, "auto", 0.0, 0);
     } else if ascii_ieq(prop, "min-height") {
-        st.min_height = parse_length_px(val, st.font_size);
+        set_box_length(st.box_units, st.min_height, LEN_MIN_HEIGHT, val, st.font_size, false, "auto", 0.0, 0);
     } else if ascii_ieq(prop, "max-height") {
-        if ascii_ieq(val, "none") { st.max_height = -1.0; }
-        else { st.max_height = parse_length_px(val, st.font_size); }
+        set_box_length(st.box_units, st.max_height, LEN_MAX_HEIGHT, val, st.font_size, false, "none", -1.0, 0);
     } else if ascii_ieq(prop, "font") {
         // CSS font shorthand (e.g. `font: 16px monospace` or `font: bold 14px/1.4 sans-serif`).
         var fi: i64 = 0;
@@ -426,17 +466,17 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
         else if ascii_ieq(val, "right") { st.text_align = 2; }
         else { st.text_align = 0; }
     } else if ascii_ieq(prop, "margin") {
-        parse_box_shorthand(val, st.font_size, st.margin_top, st.margin_right, st.margin_bottom, st.margin_left);
-    } else if ascii_ieq(prop, "margin-top") { st.margin_top = parse_length_px(val, st.font_size); }
-    else if ascii_ieq(prop, "margin-right") { st.margin_right = parse_length_px(val, st.font_size); }
-    else if ascii_ieq(prop, "margin-bottom") { st.margin_bottom = parse_length_px(val, st.font_size); }
-    else if ascii_ieq(prop, "margin-left") { st.margin_left = parse_length_px(val, st.font_size); }
+        apply_box_shorthand(st, val, true);
+    } else if ascii_ieq(prop, "margin-top") { set_box_length(st.box_units, st.margin_top, LEN_MARGIN_T, val, st.font_size, true, "auto", 0.0, 0); }
+    else if ascii_ieq(prop, "margin-right") { set_box_length(st.box_units, st.margin_right, LEN_MARGIN_R, val, st.font_size, true, "auto", 0.0, LEN_AUTO_R); }
+    else if ascii_ieq(prop, "margin-bottom") { set_box_length(st.box_units, st.margin_bottom, LEN_MARGIN_B, val, st.font_size, true, "auto", 0.0, 0); }
+    else if ascii_ieq(prop, "margin-left") { set_box_length(st.box_units, st.margin_left, LEN_MARGIN_L, val, st.font_size, true, "auto", 0.0, LEN_AUTO_L); }
     else if ascii_ieq(prop, "padding") {
-        parse_box_shorthand(val, st.font_size, st.pad_top, st.pad_right, st.pad_bottom, st.pad_left);
-    } else if ascii_ieq(prop, "padding-top") { st.pad_top = parse_length_px(val, st.font_size); }
-    else if ascii_ieq(prop, "padding-right") { st.pad_right = parse_length_px(val, st.font_size); }
-    else if ascii_ieq(prop, "padding-bottom") { st.pad_bottom = parse_length_px(val, st.font_size); }
-    else if ascii_ieq(prop, "padding-left") { st.pad_left = parse_length_px(val, st.font_size); }
+        apply_box_shorthand(st, val, false);
+    } else if ascii_ieq(prop, "padding-top") { set_box_length(st.box_units, st.pad_top, LEN_PAD_T, val, st.font_size, false, "", 0.0, 0); }
+    else if ascii_ieq(prop, "padding-right") { set_box_length(st.box_units, st.pad_right, LEN_PAD_R, val, st.font_size, false, "", 0.0, 0); }
+    else if ascii_ieq(prop, "padding-bottom") { set_box_length(st.box_units, st.pad_bottom, LEN_PAD_B, val, st.font_size, false, "", 0.0, 0); }
+    else if ascii_ieq(prop, "padding-left") { set_box_length(st.box_units, st.pad_left, LEN_PAD_L, val, st.font_size, false, "", 0.0, 0); }
     else if ascii_ieq(prop, "border-width") { st.border_width = parse_length_px(val, st.font_size); }
     else if ascii_ieq(prop, "border-color") {
         let c = parse_color(val);
@@ -461,14 +501,11 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
             }
         }
     } else if ascii_ieq(prop, "width") {
-        let w = parse_box_width_px(val, st.font_size);
-        if w >= 0.0 { st.width = w; }
+        set_box_length(st.box_units, st.width, LEN_WIDTH, val, st.font_size, false, "auto", -1.0, 0);
     } else if ascii_ieq(prop, "height") {
-        let h = parse_box_width_px(val, st.font_size);
-        if h >= 0.0 { st.height = h; }
+        set_box_length(st.box_units, st.height, LEN_HEIGHT, val, st.font_size, false, "auto", -1.0, 0);
     } else if ascii_ieq(prop, "max-width") {
-        let mw = parse_box_width_px(val, st.font_size);
-        if mw > 0.0 { st.max_width = mw; }
+        set_box_length(st.box_units, st.max_width, LEN_MAX_WIDTH, val, st.font_size, false, "none", -1.0, 0);
     } else if ascii_ieq(prop, "box-sizing") {
         st.box_sizing = if ascii_ieq(val, "border-box") { 1 } else { 0 };
     } else if ascii_ieq(prop, "overflow") || ascii_ieq(prop, "overflow-x") || ascii_ieq(prop, "overflow-y") {
@@ -1182,7 +1219,7 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.position == b.position && a.pos_top == b.pos_top && a.pos_left == b.pos_left &&
     a.pos_right == b.pos_right && a.pos_bottom == b.pos_bottom && a.z_index == b.z_index &&
     a.min_width == b.min_width && a.min_height == b.min_height && a.max_height == b.max_height &&
-    a.width_pct == b.width_pct && a.height_pct == b.height_pct &&
+    a.box_units == b.box_units &&
     a.font_family_len == b.font_family_len &&
     (a.font_family_len == 0 || a.font_family_off == b.font_family_off ||
      bytes_eq(eng.text_buf[(a.font_family_off as i64)..((a.font_family_off + a.font_family_len) as i64)],
@@ -1203,6 +1240,7 @@ fn intern_style(st: Style) -> u32 {
 
 // Computes styles for every node in eng.nodes in pre-order (parents before children) [M:K2].
 fn css_compute_styles() {
+    eng.root_font_size = 16.0; // rem on the root's font-size uses the initial font size.
     parse_stylesheet();
     eng.styles.clear();
     eng.styles.push(Style { .. });

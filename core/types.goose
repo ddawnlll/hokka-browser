@@ -220,9 +220,30 @@ struct Style {
     min_width:       f32 = 0.0,
     min_height:      f32 = 0.0,
     max_height:      f32 = -1.0, // < 0 means none
-    width_pct:       f32 = -1.0, // >= 0 means percentage width (0..100+)
-    height_pct:      f32 = -1.0, // >= 0 means percentage height (0..100+)
+    box_units:       u32 = 0,    // percentage and auto-margin bits for the numeric fields
 }
+
+// Box lengths keep their percentage unit until the containing box is known.
+const LEN_WIDTH:      u32 = 1 << 0;
+const LEN_HEIGHT:     u32 = 1 << 1;
+const LEN_MIN_WIDTH:  u32 = 1 << 2;
+const LEN_MIN_HEIGHT: u32 = 1 << 3;
+const LEN_MAX_WIDTH:  u32 = 1 << 4;
+const LEN_MAX_HEIGHT: u32 = 1 << 5;
+const LEN_TOP:        u32 = 1 << 6;
+const LEN_RIGHT:      u32 = 1 << 7;
+const LEN_BOTTOM:     u32 = 1 << 8;
+const LEN_LEFT:       u32 = 1 << 9;
+const LEN_MARGIN_T:   u32 = 1 << 10;
+const LEN_MARGIN_R:   u32 = 1 << 11;
+const LEN_MARGIN_B:   u32 = 1 << 12;
+const LEN_MARGIN_L:   u32 = 1 << 13;
+const LEN_PAD_T:      u32 = 1 << 14;
+const LEN_PAD_R:      u32 = 1 << 15;
+const LEN_PAD_B:      u32 = 1 << 16;
+const LEN_PAD_L:      u32 = 1 << 17;
+const LEN_AUTO_R:     u32 = 1 << 18;
+const LEN_AUTO_L:     u32 = 1 << 19;
 
 // Parsed CSS selector + declaration range into eng.css_buf.
 struct CssRule {
