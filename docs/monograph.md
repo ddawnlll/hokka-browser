@@ -1622,6 +1622,9 @@ flowchart TB
 - **Start: wgpu-native** [39]. Light, and proven in Firefox and Servo. By the project's own note, it doesn't yet fully implement the stable header; the differences are mostly in initialisation. Those differences are kept in the C bridge.
 - **Fallback: Dawn** [40]. Ahead on features, with more detailed error messages. Its biggest drawback, a heavy build, is lighter now: since Chrome 141, prebuilt binaries are published, including an .XCFramework package for Apple [37].
 - **A finding that could change the decision.** Dawn can import an IOSurface as a zero-copy texture through its `SharedTextureMemory` extension, and its macOS video tests use that path [40]. The wgpu-native equivalent is an `OPEN_QUESTION`. Because YouTube's zero-copy path (§10) is a core feature for Hokka, **E10 decides the default implementation on Mac.** If wgpu-native can't deliver zero-copy video, Dawn becomes the Mac default.
+- **Portable host bridge *(0.6.2)*:** Native shells (macOS, Windows, Linux) share two pure-C modules under `host/` so neither Scene IR traversal nor WebGPU staging/retirement logic is duplicated across OS shells:
+  - `host/scene_painter.{h,c}` translates visible Scene IR items (viewport culling, dead-draw empty-clip elimination, scroll-Y offset) into seven leaf rasterizer callbacks (`clear_canvas`, `push_clip`, `pop_clip`, `draw_rect`, `draw_text`, `draw_image`) with zero duplicate IR storage (Y5).
+  - `host/wgpu_present.{h,c}` owns `WGPUDevice`, `WGPUQueue`, swapchain presentation, a bounded 2-slot `MapWrite | CopySrc` staging ring (`CopyBufferToTexture` instead of unbounded per-frame `wgpuQueueWriteTexture`), and non-blocking `wgpuDevicePoll` retirement (callbacks never call back into Goose, Y8). OS shells only create their native `WGPUSurface` (`CAMetalLayer`, `HWND`, etc.) and implement the 7 leaf rasterizer callbacks.
 
 ### Text, vectors and images
 

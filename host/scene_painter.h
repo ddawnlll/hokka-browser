@@ -1,0 +1,57 @@
+// ============================================================================
+// host/scene_painter.h — Portable Scene IR -> platform rasterizer translator
+// ============================================================================
+//
+// WHY
+//   Avoids duplicating Scene IR iteration, viewport culling, dead-draw clip
+//   elimination, and scroll-offset translation across macOS, Windows, and
+//   Linux native shells without introducing a second display-list [M:Y5].
+//
+// WHAT
+//   Declares HokkaScenePainter (7 leaf draw callbacks) and
+//   hokka_paint_visible_scene(), which walks visible Goose SceneItems directly.
+//
+// WHERE
+//   macos/wgpu_renderer.m (or windows/ / linux/) ──calls──▶ host/scene_painter.c
+//                                                             └──reads──▶ hokka_core.h
+//
+// INVARIANTS
+//   - Zero OS-specific headers; pure C over hokka_core.h + image.h.
+//   - Zero heap allocations and zero duplicate IR storage [M:Y5].
+//
+// MONOGRAPH   [M:Y5] [M:0.5.2§10b]
+// ============================================================================
+
+#pragma once
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+    void *ctx;
+    void (*clear_canvas)(void *ctx, uint32_t argb, float vw, float vh);
+    void (*push_clip)(void *ctx, float x, float y, float w, float h);
+    void (*pop_clip)(void *ctx);
+    void (*draw_rect)(void *ctx, float x, float y, float w, float h,
+                      float radius, uint32_t fill_argb, float border_w, uint32_t border_argb);
+    void (*draw_text)(void *ctx, float x, float y, float w, float h,
+                      const uint8_t *utf8, int64_t len,
+                      const uint8_t *font_family, int64_t ff_len,
+                      float font_size, uint32_t font_weight,
+                      uint8_t is_italic, uint8_t is_mono,
+                      uint32_t color_argb, uint8_t text_deco);
+    void (*draw_image)(void *ctx, uint32_t img_id, const uint8_t *rgba, uint32_t iw, uint32_t ih,
+                       float x, float y, float w, float h,
+                       float src_x, float src_y, float src_w, float src_h);
+} HokkaScenePainter;
+
+// Walks visible Scene IR items in [0, vw] x [0, vh] at `scroll_y` and invokes `painter`.
+void hokka_paint_visible_scene(const HokkaScenePainter *painter,
+                               float vw, float vh, float scroll_y);
+
+#ifdef __cplusplus
+}
+#endif

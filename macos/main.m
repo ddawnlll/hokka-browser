@@ -129,12 +129,16 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 @property (nonatomic, assign) HokkaRenderer *renderer;
 @property (nonatomic, assign) float scrollY;
 @property (nonatomic, assign) NSInteger lastPressureStage;
+@property (nonatomic, assign) BOOL scrollRenderPending;
+@property (nonatomic, assign) BOOL scrollRenderScheduled;
+@property (nonatomic, assign) BOOL scrollIdlePollScheduled;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *benchFrameTimesMs;
 @property (nonatomic, copy) void (^onStatusChange)(void);
 @property (nonatomic, copy) void (^onLinkClick)(NSString *href, NSEventModifierFlags mods);
 @property (nonatomic, copy) NSMenu *(^onBuildContextMenu)(NSString * _Nullable href, NSPoint viewPoint);
 @property (nonatomic, copy) void (^onForceClickLink)(NSString *href, NSPoint viewPoint);
 @property (nonatomic, copy) void (^onCanvasClick)(void);
-- (void)renderNow;
+- (BOOL)renderNow;
 - (void)clampScroll;
 - (uint64_t)estimatedSurfaceBytes;
 @end
@@ -204,9 +208,9 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     if (self.scrollY > maxS) self.scrollY = maxS;
 }
 
-- (void)renderNow {
+- (BOOL)renderNow {
     [self ensureRenderer];
-    if (!self.renderer) return;
+    if (!self.renderer) return NO;
     CGFloat scale = [self backingScale];
     if ([self.layer isKindOfClass:[CAMetalLayer class]]) {
         ((CAMetalLayer *)self.layer).contentsScale = scale;
@@ -224,9 +228,14 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
         self.layer.backgroundColor = bgRef;
         CGColorRelease(bgRef);
     }
-    hokka_renderer_draw(self.renderer, self.scrollY, (float)scale);
+    CFAbsoluteTime t0 = self.benchFrameTimesMs ? CFAbsoluteTimeGetCurrent() : 0.0;
+    int ok = hokka_renderer_draw(self.renderer, self.scrollY, (float)scale);
+    if (ok && self.benchFrameTimesMs) {
+        [self.benchFrameTimesMs addObject:@((CFAbsoluteTimeGetCurrent() - t0) * 1000.0)];
+    }
     // Chrome/sidebar refresh is decoupled from page presentation (#30);
     // navigation, tab switch, and lifecycle events call refreshChromeUI directly.
+    return ok != 0;
 }
 
 - (void)viewDidChangeBackingProperties {
@@ -291,15 +300,68 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     self.lastPressureStage = event.stage;
 }
 
-- (void)scrollWheel:(NSEvent *)event {
-    CGFloat dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : (event.scrollingDeltaY * 18.0);
+// Polls WebGPU/Metal after scroll activity stops so final staging/command buffers retire promptly.
+- (void)scheduleIdleRendererPoll {
+    if (self.scrollIdlePollScheduled) return;
+    self.scrollIdlePollScheduled = YES;
+    __weak HokkaCanvasView *weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(120 * NSEC_PER_MSEC)),
+                   dispatch_get_main_queue(), ^{
+        HokkaCanvasView *s = weakSelf;
+        if (!s) return;
+        s.scrollIdlePollScheduled = NO;
+        if (s.renderer && hokka_renderer_in_flight(s.renderer) > 0) {
+            hokka_renderer_poll(s.renderer);
+            if (hokka_renderer_in_flight(s.renderer) > 0) {
+                [s scheduleIdleRendererPoll];
+            }
+        }
+    });
+}
+
+// Renders pending scroll position; retries after 2 ms if the 2-slot GPU queue is full.
+- (void)flushCoalescedScrollRender {
+    self.scrollRenderScheduled = NO;
+    if (!self.scrollRenderPending) return;
+    if ([self renderNow]) {
+        self.scrollRenderPending = NO;
+        [self scheduleIdleRendererPoll];
+        return;
+    }
+    // Bounded GPU queue is full (2 frames in flight): retry without blocking.
+    self.scrollRenderScheduled = YES;
+    __weak HokkaCanvasView *weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_MSEC)),
+                   dispatch_get_main_queue(), ^{
+        [weakSelf flushCoalescedScrollRender];
+    });
+}
+
+// Coalesces bursts of scroll events into one render per main-loop turn while preserving latest scrollY.
+- (void)scheduleCoalescedScrollRender {
+    self.scrollRenderPending = YES;
+    if (self.scrollRenderScheduled) return;
+    self.scrollRenderScheduled = YES;
+    __weak HokkaCanvasView *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [weakSelf flushCoalescedScrollRender];
+    });
+}
+
+// Applies a vertical scroll delta, clamps to document bounds, and schedules coalesced render.
+- (void)applyScrollDeltaY:(CGFloat)dy {
     float prev = self.scrollY;
     self.scrollY -= (float)dy;
     [self clampScroll];
     if (fabsf(self.scrollY - prev) > 0.01f) {
         [[HokkaMemorySampler sharedSampler] notifyScrollActivity];
-        [self renderNow];
+        [self scheduleCoalescedScrollRender];
     }
+}
+
+- (void)scrollWheel:(NSEvent *)event {
+    CGFloat dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : (event.scrollingDeltaY * 18.0);
+    [self applyScrollDeltaY:dy];
 }
 
 - (void)keyDown:(NSEvent *)event {
@@ -318,7 +380,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     [self clampScroll];
     if (fabsf(self.scrollY - prev) > 0.01f) {
         [[HokkaMemorySampler sharedSampler] notifyScrollActivity];
-        [self renderNow];
+        [self scheduleCoalescedScrollRender];
     }
 }
 
@@ -349,6 +411,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 @property (nonatomic, assign) BOOL sidebarCollapsed;
 @property (nonatomic, assign) BOOL wasOverSeventyPercent;
 @property (nonatomic, copy) NSString *initialURLArg;
+@property (nonatomic, assign) double scrollBenchSeconds;
 @property (nonatomic, copy) NSString *contextLinkURL;
 @property (nonatomic, assign) NSPoint contextViewPoint;
 @property (nonatomic, assign) uint64_t navEpoch;
@@ -652,6 +715,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 
     float vw = (float)fmax(320.0, self.canvasView.bounds.size.width);
     sl_u8 src = { doc.data, (int64_t)doc.len };
+    hokka_renderer_clear_image_cache(self.canvasView.renderer);
     hokka_image_clear_all();
     hokka_load_html(src, vw);
     hokka_net_free(&doc);
@@ -1455,7 +1519,97 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         if (weakSelf.openMemoryPanelOnLaunch && !weakSelf.memoryPanelOpen) {
             [weakSelf toggleMemoryPanelAction:nil];
         }
+        if (weakSelf.scrollBenchSeconds > 0.0) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2000 * NSEC_PER_MSEC)),
+                           dispatch_get_main_queue(), ^{
+                [weakSelf runScrollBench:weakSelf.scrollBenchSeconds];
+            });
+        }
     });
+}
+
+// Deterministic 120 Hz scroll + idle-recovery benchmark for #60/#67/#68.
+- (void)runScrollBench:(double)durationSec {
+    uint64_t baseRSS = 0, baseFP = 0;
+    HKProcessMemoryBytes(&baseRSS, &baseFP);
+    uint64_t baseLedger = hokka_ledger_total_bytes();
+    uint64_t baseFrames = hokka_renderer_frame_count(self.canvasView.renderer);
+    float maxS = [self.canvasView maxScrollY];
+    fprintf(stderr, "[scroll-bench] BASELINE fp=%.2fMB rss=%.2fMB ledger=%.2fMB maxScroll=%.1f frames=%llu\n",
+            baseFP / (1024.0 * 1024.0), baseRSS / (1024.0 * 1024.0),
+            baseLedger / (1024.0 * 1024.0), maxS, (unsigned long long)baseFrames);
+    fflush(stderr);
+
+    __block double tStart = CFAbsoluteTimeGetCurrent();
+    __block double lastSampleT = tStart;
+    __block uint64_t peakFP = baseFP;
+    __block uint64_t peakRSS = baseRSS;
+    __block CGFloat dir = -1.0; // negative dy scrolls down
+    NSUInteger maxTicks = (NSUInteger)fmax(1.0, durationSec * 120.0);
+    NSMutableArray<NSNumber *> *frameTimesMs = [NSMutableArray arrayWithCapacity:maxTicks];
+    self.canvasView.benchFrameTimesMs = frameTimesMs;
+
+    __weak HokkaAppDelegate *weakSelf = self;
+    __block NSTimer *scrollTimer = nil;
+    scrollTimer = [NSTimer scheduledTimerWithTimeInterval:(1.0 / 120.0) repeats:YES block:^(NSTimer *t) {
+        HokkaAppDelegate *s = weakSelf;
+        if (!s) { [t invalidate]; return; }
+        double now = CFAbsoluteTimeGetCurrent();
+        if (now - tStart >= durationSec) {
+            [t invalidate];
+            // Idle recovery phase: sample every 500 ms for 5.0 s, then exit.
+            __block int recStep = 0;
+            __block uint64_t recFP = 0, recRSS = 0;
+            [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *rt) {
+                recStep++;
+                uint64_t rss = 0, fp = 0;
+                HKProcessMemoryBytes(&rss, &fp);
+                recFP = fp; recRSS = rss;
+                uint64_t led = hokka_ledger_total_bytes();
+                uint64_t fr = hokka_renderer_frame_count(s.canvasView.renderer);
+                fprintf(stderr, "[scroll-bench] RECOVERY t=%.2fs fp=%.2fMB rss=%.2fMB ledger=%.2fMB frames=%llu\n",
+                        recStep * 0.5, fp / (1024.0 * 1024.0), rss / (1024.0 * 1024.0),
+                        led / (1024.0 * 1024.0), (unsigned long long)fr);
+                fflush(stderr);
+                if (recStep >= 10) {
+                    [rt invalidate];
+                    NSArray<NSNumber *> *sorted = [frameTimesMs sortedArrayUsingSelector:@selector(compare:)];
+                    double p50 = sorted.count > 0 ? sorted[sorted.count / 2].doubleValue : 0.0;
+                    double p95 = sorted.count > 0 ? sorted[(NSUInteger)((sorted.count - 1) * 0.95)].doubleValue : 0.0;
+                    double pmax = sorted.count > 0 ? sorted.lastObject.doubleValue : 0.0;
+                    fprintf(stderr, "[scroll-bench] SUMMARY base_fp=%.2fMB peak_fp=%.2fMB rec_fp=%.2fMB base_rss=%.2fMB peak_rss=%.2fMB rec_rss=%.2fMB frames_delta=%llu p50=%.2fms p95=%.2fms max=%.2fms\n",
+                            baseFP / (1024.0 * 1024.0), peakFP / (1024.0 * 1024.0), recFP / (1024.0 * 1024.0),
+                            baseRSS / (1024.0 * 1024.0), peakRSS / (1024.0 * 1024.0), recRSS / (1024.0 * 1024.0),
+                            (unsigned long long)(fr - baseFrames), p50, p95, pmax);
+                    fflush(stderr);
+                    [NSApp terminate:nil];
+                }
+            }];
+            return;
+        }
+
+        float curS = s.canvasView.scrollY;
+        float mS = [s.canvasView maxScrollY];
+        if (mS > 0.0f) {
+            if (dir < 0.0 && curS >= mS - 1.0f) dir = 1.0;
+            else if (dir > 0.0 && curS <= 1.0f) dir = -1.0;
+        }
+        [s.canvasView applyScrollDeltaY:(dir * 24.0)];
+
+        uint64_t rss = 0, fp = 0;
+        HKProcessMemoryBytes(&rss, &fp);
+        if (fp > peakFP) peakFP = fp;
+        if (rss > peakRSS) peakRSS = rss;
+        if (now - lastSampleT >= 0.25) {
+            lastSampleT = now;
+            uint64_t fr = hokka_renderer_frame_count(s.canvasView.renderer);
+            fprintf(stderr, "[scroll-bench] SCROLL t=%.2fs scrollY=%.1f fp=%.2fMB peak_fp=%.2fMB rss=%.2fMB frames=%llu\n",
+                    now - tStart, s.canvasView.scrollY, fp / (1024.0 * 1024.0),
+                    peakFP / (1024.0 * 1024.0), rss / (1024.0 * 1024.0), (unsigned long long)fr);
+            fflush(stderr);
+        }
+    }];
+    (void)scrollTimer;
 }
 
 - (void)applicationDidBecomeActive:(NSNotification *)notification {
@@ -1549,6 +1703,8 @@ int main(int argc, char **argv) {
                 }
             } else if (strcmp(argv[i], "--open-memory-panel") == 0) {
                 delegate.openMemoryPanelOnLaunch = YES;
+            } else if (strcmp(argv[i], "--scroll-bench") == 0 && i + 1 < argc) {
+                delegate.scrollBenchSeconds = atof(argv[++i]);
             }
         }
         app.delegate = delegate;

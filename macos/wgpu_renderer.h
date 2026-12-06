@@ -41,5 +41,14 @@ int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale);
 // Returns total WebGPU frames presented by this renderer (proves draw-on-demand).
 uint64_t hokka_renderer_frame_count(const HokkaRenderer *r);
 
+// Polls WebGPU/Metal non-blockingly to retire completed GPU submissions and staging buffers.
+void hokka_renderer_poll(HokkaRenderer *r);
+
+// Returns the number of currently in-flight GPU frame submissions.
+uint32_t hokka_renderer_in_flight(const HokkaRenderer *r);
+
+// Clears cached CGImageRef wrappers (call when Goose image store is cleared on navigation).
+void hokka_renderer_clear_image_cache(HokkaRenderer *r);
+
 // Releases all WebGPU objects and buffers.
 void hokka_renderer_destroy(HokkaRenderer *r);
