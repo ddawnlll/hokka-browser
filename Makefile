@@ -10,6 +10,8 @@ CORE_SRCS := $(wildcard core/*.goose)
 ifeq ($(UNAME_S),Darwin)
   SHAPER_CFLAGS :=
   SHAPER_LIBS   := -framework CoreText -framework CoreGraphics -framework CoreFoundation -framework ImageIO -lz
+  IMAGE_CFLAGS  :=
+  IMAGE_LIBS    :=
 else
   HB_CFLAGS := $(shell pkg-config --cflags harfbuzz freetype2 2>/dev/null)
   HB_LIBS   := $(shell pkg-config --libs harfbuzz freetype2 2>/dev/null)
@@ -19,6 +21,15 @@ else
   else
     SHAPER_CFLAGS :=
     SHAPER_LIBS   :=
+  endif
+  PNG_CFLAGS := $(shell pkg-config --cflags libpng 2>/dev/null)
+  PNG_LIBS   := $(shell pkg-config --libs libpng 2>/dev/null)
+  ifneq ($(PNG_LIBS),)
+    IMAGE_CFLAGS := -DHOKKA_USE_LIBPNG $(PNG_CFLAGS)
+    IMAGE_LIBS   := $(PNG_LIBS)
+  else
+    IMAGE_CFLAGS :=
+    IMAGE_LIBS   :=
   endif
 endif
 
@@ -44,7 +55,7 @@ $(BUILD_DIR)/libhokka_core.a: $(CORE_SRCS) core/shaper.c core/image.c toolchain/
 	 "$$GOOSE" --standalone --header $(BUILD_DIR)/hokka_core.h -o $(BUILD_DIR)/hokka_core.c core/hokka.goose
 	$(CC) -O2 -c $(BUILD_DIR)/hokka_core.c -o $(BUILD_DIR)/hokka_core.o
 	$(CC) -O2 -Wall -Wextra $(SHAPER_CFLAGS) -c core/shaper.c -o $(BUILD_DIR)/shaper.o
-	$(CC) -O2 -Wall -Wextra -c core/image.c -o $(BUILD_DIR)/image.o
+	$(CC) -O2 -Wall -Wextra $(IMAGE_CFLAGS) -c core/image.c -o $(BUILD_DIR)/image.o
 	ar rcs $(BUILD_DIR)/libhokka_core.a $(BUILD_DIR)/hokka_core.o $(BUILD_DIR)/shaper.o $(BUILD_DIR)/image.o
 
 v8-lib: $(V8_LIB)
@@ -57,7 +68,7 @@ $(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/
 cli: $(BUILD_DIR)/hokka
 
 $(BUILD_DIR)/hokka: $(BUILD_DIR)/libhokka_core.a $(V8_LIB) cli/hokka_cli.c host/net_broker.c host/net_broker.h host/hokka_v8.h
-	$(CC) $(CFLAGS) $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 cli/hokka_cli.c host/net_broker.c $(V8_LIB) $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/hokka
+	$(CC) $(CFLAGS) $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 cli/hokka_cli.c host/net_broker.c $(V8_LIB) $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/hokka
 
 citations:
 	python3 scripts/check-citations.py

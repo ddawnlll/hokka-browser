@@ -115,7 +115,7 @@ static HokkaFetchResult fetch_local_file(const char *raw_path) {
     decode_file_url_path(raw_path, path, sizeof(path));
     FILE *f = fopen(path, "rb");
     if (!f) {
-        snprintf(r.error, sizeof(r.error), "cannot open local file: %s (%s)", path, strerror(errno));
+        snprintf(r.error, sizeof(r.error), "cannot open local file: %.180s (%s)", path, strerror(errno));
         return r;
     }
     if (fseek(f, 0, SEEK_END) != 0) { fclose(f); snprintf(r.error, sizeof(r.error), "seek failed"); return r; }

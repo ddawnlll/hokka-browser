@@ -124,6 +124,10 @@ uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
     }
     pi.format = PNG_FORMAT_RGBA;
     size_t sz = PNG_IMAGE_SIZE(pi);
+    if (sz == 0 || g_image_total_bytes + sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
+        png_image_free(&pi);
+        return 0;
+    }
     uint8_t *rgba = (uint8_t *)malloc(sz);
     if (!rgba) { png_image_free(&pi); return 0; }
     if (!png_image_finish_read(&pi, NULL, rgba, 0, NULL)) {
@@ -134,6 +138,7 @@ uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
     g_images[g_image_count].w = pi.width;
     g_images[g_image_count].h = pi.height;
     g_image_count += 1;
+    g_image_total_bytes += sz;
     if (out_w) *out_w = pi.width;
     if (out_h) *out_h = pi.height;
     return g_image_count;
