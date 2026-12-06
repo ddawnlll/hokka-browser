@@ -671,6 +671,26 @@ fn apply_declaration(node_idx: u32, st: Style&, prop_raw: const u8[:], val_raw: 
     apply_declaration_value(st, prop, val, parent);
 }
 
+// True if CSS `color_scheme` (0=normal/light, 1=dark, 2=light dark) resolves to dark mode.
+fn scheme_is_dark(cs: u8) -> bool {
+    cs == 1 || (cs == 2 && eng.preferred_dark != 0)
+}
+
+// Resolves `color` / `background-color` value including CSS Color 4 system colors
+// (`Canvas`, `CanvasText`) against `color_scheme`.
+fn parse_color_with_scheme(raw: const u8[:], cs: u8) -> u64 {
+    let t = trim_ws(raw);
+    if ascii_ieq(t, "canvas") {
+        let c = if scheme_is_dark(cs) { argb(255, 18, 18, 18) } else { argb(255, 255, 255, 255) };
+        return (1 as u64 << 32) | (c as u64);
+    }
+    if ascii_ieq(t, "canvastext") {
+        let c = if scheme_is_dark(cs) { argb(255, 255, 255, 255) } else { argb(255, 0, 0, 0) };
+        return (1 as u64 << 32) | (c as u64);
+    }
+    parse_color(t)
+}
+
 // Applies an already-substituted declaration value.
 fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], parent: Style) {
     if prop.len == 0 || val.len == 0 { return; }
@@ -760,13 +780,19 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         st.contain_paint = if find_ci(val, "paint") >= 0 || find_ci(val, "layout") >= 0 ||
                               find_ci(val, "strict") >= 0 || find_ci(val, "content") >= 0 { 1 } else { 0 };
     } else if ascii_ieq(prop, "color-scheme") {
+        let prev_dark = scheme_is_dark(st.color_scheme);
         let has_dark = find_ci(val, "dark") >= 0;
         let has_light = find_ci(val, "light") >= 0;
         if has_dark && has_light { st.color_scheme = 2; }
         else if has_dark { st.color_scheme = 1; }
         else { st.color_scheme = 0; }
+        let now_dark = scheme_is_dark(st.color_scheme);
+        let prev_ua = if prev_dark { argb(255, 255, 255, 255) } else { argb(255, 0, 0, 0) };
+        if st.color == prev_ua {
+            st.color = if now_dark { argb(255, 255, 255, 255) } else { argb(255, 0, 0, 0) };
+        }
     } else if ascii_ieq(prop, "color") {
-        let c = parse_color(val);
+        let c = parse_color_with_scheme(val, st.color_scheme);
         if (c >> 32) != 0 { st.color = (c & 4294967295) as u32; }
     } else if ascii_ieq(prop, "vertical-align") {
         if ascii_ieq(val, "middle") { st.vertical_align = 1; }
@@ -777,7 +803,7 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         let o = parse_f32_prefix(val);
         if o >= 0.0 && o <= 1.0 { st.opacity = o; }
     } else if ascii_ieq(prop, "background-color") {
-        let c = parse_color(val);
+        let c = parse_color_with_scheme(val, st.color_scheme);
         if (c >> 32) != 0 { st.bg_color = (c & 4294967295) as u32; }
     } else if ascii_ieq(prop, "background-image") {
         set_bg_image_url(st, val);
@@ -2030,7 +2056,25 @@ fn css_compute_styles() {
         eng.css_var_end.push(0);
     }
     eng.styles.clear();
-    eng.styles.push(Style { .. });
+    // Pre-scan <meta name="color-scheme"> so root UA CanvasText inherits coherently (#53).
+    var meta_cs: u8 = 0;
+    for i in eng.nodes.len {
+        if eng.nodes[i].kind == NODE_ELEMENT && eng.nodes[i].tag == TAG_META {
+            let ma = find_attr(i as u32, "name");
+            if ma.val_len > 0 && ascii_ieq(eng.text_buf[(ma.val_off as i64)..((ma.val_off + ma.val_len) as i64)], "color-scheme") {
+                let ca = find_attr(i as u32, "content");
+                if ca.val_len > 0 {
+                    let cv = eng.text_buf[(ca.val_off as i64)..((ca.val_off + ca.val_len) as i64)];
+                    let hd = find_ci(cv, "dark") >= 0;
+                    let hl = find_ci(cv, "light") >= 0;
+                    if hd && hl { meta_cs = 2; }
+                    else if hd { meta_cs = 1; }
+                }
+            }
+        }
+    }
+    let root_fg = if scheme_is_dark(meta_cs) { argb(255, 255, 255, 255) } else { argb(255, 0, 0, 0) };
+    eng.styles.push(Style { color_scheme: meta_cs, color: root_fg, .. });
 
     for i in eng.nodes.len {
         let node .= eng.nodes[i];
