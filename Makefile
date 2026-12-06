@@ -42,7 +42,7 @@ else
   V8_SYS_LIBS := -lstdc++ -lpthread -ldl
 endif
 
-.PHONY: all core v8-lib cli v8-judge h0 test run benchmark citations clean macos-app
+.PHONY: all core v8-lib cli v8-judge memory-history-test h0 test run benchmark citations clean macos-app
 
 all: core v8-lib cli
 
@@ -78,7 +78,14 @@ h0: all
 v8-judge: $(BUILD_DIR)/libhokka_core.a
 	cd host/v8-host && cargo run --release
 
-test: all citations
+memory-history-test: $(BUILD_DIR)/memory_history_test
+	./$(BUILD_DIR)/memory_history_test
+
+$(BUILD_DIR)/memory_history_test: judges/memory_history_test.c macos/HokkaMemoryHistory.c macos/HokkaMemoryHistory.h
+	@mkdir -p $(BUILD_DIR)
+	$(CC) -O2 -Wall -Wextra -Imacos judges/memory_history_test.c macos/HokkaMemoryHistory.c -o $(BUILD_DIR)/memory_history_test
+
+test: all citations memory-history-test
 	python3 judges/run_judges.py
 	python3 judges/h0_runner.py
 	python3 judges/m2_net_judge.py

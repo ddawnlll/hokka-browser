@@ -297,6 +297,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     self.scrollY -= (float)dy;
     [self clampScroll];
     if (fabsf(self.scrollY - prev) > 0.01f) {
+        [[HokkaMemorySampler sharedSampler] notifyScrollActivity];
         [self renderNow];
     }
 }
@@ -316,6 +317,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     else { [super keyDown:event]; return; }
     [self clampScroll];
     if (fabsf(self.scrollY - prev) > 0.01f) {
+        [[HokkaMemorySampler sharedSampler] notifyScrollActivity];
         [self renderNow];
     }
 }
@@ -343,6 +345,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 @property (nonatomic, assign) NSInteger activeTabIndex;
 @property (nonatomic, assign) BOOL jsEnabled;
 @property (nonatomic, assign) BOOL memoryPanelOpen;
+@property (nonatomic, assign) BOOL openMemoryPanelOnLaunch;
 @property (nonatomic, assign) BOOL sidebarCollapsed;
 @property (nonatomic, assign) BOOL wasOverSeventyPercent;
 @property (nonatomic, copy) NSString *initialURLArg;
@@ -369,6 +372,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
         if (epoch != s.navEpoch) return;
         hokka_layout((float)fmax(320.0, s.canvasView.bounds.size.width));
         [s.canvasView renderNow];
+        [s refreshChromeUI];
     });
 }
 
@@ -497,22 +501,28 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         act.scrollY = self.canvasView.scrollY;
         uint64_t surf = [self.canvasView estimatedSurfaceBytes];
         hokka_tab_set_gpu_bytes(act.tabId, surf);
-        act.accountedBytes = hokka_ledger_total_bytes();
     }
 
-    // Update sleeping/background tabs' accounted bytes from core ledger state.
+    // Update sleeping/background tabs' accounted bytes from core ledger state,
+    // and attribute only the active tab's own bytes (core + images + active GPU) to `act`.
+    uint64_t otherTabsGpu = 0;
     for (NSUInteger i = 0; i < self.tabs.count; i++) {
         if ((NSInteger)i == self.activeTabIndex) continue;
         HokkaTab *t = self.tabs[i];
         uint8_t st = [t coreState];
         if (st == HOKKA_TAB_ONDISK || st == HOKKA_TAB_DISCARDED) {
             t.accountedBytes = 0;
-        } else if (st == HOKKA_TAB_FROZEN) {
-            t.accountedBytes = hokka_tab_gpu_bytes(t.tabId);
+        } else {
+            uint64_t tg = hokka_tab_gpu_bytes(t.tabId);
+            t.accountedBytes = tg;
+            otherTabsGpu += tg;
         }
     }
 
     uint64_t totalBytes = hokka_ledger_total_bytes();
+    if (act) {
+        act.accountedBytes = (totalBytes >= otherTabsGpu) ? (totalBytes - otherTabsGpu) : totalBytes;
+    }
     BOOL overSeventy = ((double)totalBytes >= (double)kHokkaBudgetBytes * 0.70);
     // Haptic #2: crossing 70% of memory budget -> .levelChange paired with bar tint change.
     if (overSeventy && !self.wasOverSeventyPercent) {
@@ -540,11 +550,14 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                      tooltip:tooltip];
 
     if (self.memoryPanelOpen) {
+        CGFloat availH = fmax(260.0, self.window.contentView.bounds.size.height - 28.0);
+        self.memoryPanel.maxPanelHeight = availH;
         [self.memoryPanel reloadTabs:self.tabs
                          activeIndex:self.activeTabIndex
                            usedBytes:totalBytes
                          budgetBytes:kHokkaBudgetBytes];
-        self.memoryPanel.frame = NSMakeRect(kSidebarInset + kSidebarWidth + 14.0, 14.0,
+        CGFloat panelX = self.sidebarCollapsed ? 14.0 : (kSidebarInset + kSidebarWidth + 14.0);
+        self.memoryPanel.frame = NSMakeRect(panelX, 14.0,
                                             self.memoryPanel.frame.size.width,
                                             self.memoryPanel.frame.size.height);
     }
@@ -980,6 +993,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     self.memoryPanel.hidden = !self.memoryPanelOpen;
     if (self.memoryPanelOpen) {
         [self.commandLine closePalette];
+        [[HokkaMemorySampler sharedSampler] sampleNow];
         [self refreshChromeUI];
     }
 }
@@ -1251,6 +1265,17 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     self.sidebar.frame = NSMakeRect(kSidebarInset, kSidebarInset, kSidebarWidth, fmax(200.0, H - kSidebarInset * 2.0));
     self.canvasView.frame = NSMakeRect(pageX, 0.0, pageW, H);
     [self.commandLine layoutInPageRect:NSMakeRect(pageX, 0.0, pageW, H)];
+    if (self.memoryPanelOpen && self.memoryPanel) {
+        self.memoryPanel.maxPanelHeight = fmax(260.0, H - 28.0);
+        [self.memoryPanel reloadTabs:self.tabs
+                         activeIndex:self.activeTabIndex
+                           usedBytes:hokka_ledger_total_bytes()
+                         budgetBytes:kHokkaBudgetBytes];
+        CGFloat panelX = self.sidebarCollapsed ? 14.0 : (kSidebarInset + kSidebarWidth + 14.0);
+        self.memoryPanel.frame = NSMakeRect(panelX, 14.0,
+                                            self.memoryPanel.frame.size.width,
+                                            self.memoryPanel.frame.size.height);
+    }
     [self positionTrafficLights];
 }
 
@@ -1396,11 +1421,21 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     [root addSubview:self.commandLine.barView positioned:NSWindowAbove relativeTo:self.canvasView];
     [root addSubview:self.commandLine.paletteView positioned:NSWindowAbove relativeTo:self.commandLine.barView];
 
-    // 4. Floating Memory panel anchored bottom-left over page.
-    self.memoryPanel = [[HokkaMemoryPanelView alloc] initWithFrame:NSMakeRect(kSidebarInset + kSidebarWidth + 14.0, 14.0, 380.0, 240.0)];
+    // 4. Floating Memory panel anchored bottom-left over page + shared live sampler (#61).
+    HokkaMemorySampler *sampler = [HokkaMemorySampler sharedSampler];
+    self.memoryPanel = [[HokkaMemoryPanelView alloc] initWithFrame:NSMakeRect(kSidebarInset + kSidebarWidth + 14.0, 14.0, 380.0, 360.0)];
+    self.memoryPanel.sampler = sampler;
     self.memoryPanel.hidden = YES;
     self.memoryPanel.onSleepBackground = ^{ [weakSelf sleepBackgroundTabsAction:nil]; };
     [root addSubview:self.memoryPanel positioned:NSWindowAbove relativeTo:self.commandLine.paletteView];
+
+    sampler.onSample = ^{
+        HokkaAppDelegate *s = weakSelf;
+        if (s && s.memoryPanelOpen && !s.memoryPanel.hidden) {
+            [s.memoryPanel updateLiveMemory];
+        }
+    };
+    [sampler start];
 
     [self layoutWindowSubviews];
     [self createTabWithURL:nil asleep:NO];
@@ -1417,7 +1452,25 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(150 * NSEC_PER_MSEC)),
                    dispatch_get_main_queue(), ^{
         [weakSelf.canvasView renderNow];
+        if (weakSelf.openMemoryPanelOnLaunch && !weakSelf.memoryPanelOpen) {
+            [weakSelf toggleMemoryPanelAction:nil];
+        }
     });
+}
+
+- (void)applicationDidBecomeActive:(NSNotification *)notification {
+    (void)notification;
+    [[HokkaMemorySampler sharedSampler] setAppActive:YES];
+}
+
+- (void)applicationDidResignActive:(NSNotification *)notification {
+    (void)notification;
+    [[HokkaMemorySampler sharedSampler] setAppActive:NO];
+}
+
+- (void)applicationWillTerminate:(NSNotification *)notification {
+    (void)notification;
+    [[HokkaMemorySampler sharedSampler] stop];
 }
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender {
@@ -1494,6 +1547,8 @@ int main(int argc, char **argv) {
                 } else if (strcmp(ap, "light") == 0) {
                     app.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
                 }
+            } else if (strcmp(argv[i], "--open-memory-panel") == 0) {
+                delegate.openMemoryPanelOnLaunch = YES;
             }
         }
         app.delegate = delegate;

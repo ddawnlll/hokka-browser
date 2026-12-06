@@ -102,8 +102,8 @@ static inline CGColorRef HKCG(NSView *view, NSColor *c) {
 // Formats a byte count compactly for sidebar / memory panel labels.
 static inline NSString *HKFormatBytes(uint64_t bytes) {
     double mb = (double)bytes / (1024.0 * 1024.0);
-    if (mb >= 10.0) return [NSString stringWithFormat:@"%.0f MB", mb];
-    if (mb >= 0.1)  return [NSString stringWithFormat:@"%.1f MB", mb];
+    if (mb >= 100.0) return [NSString stringWithFormat:@"%.0f MB", mb];
+    if (mb >= 0.1)   return [NSString stringWithFormat:@"%.1f MB", mb];
     if (bytes >= 1024) return [NSString stringWithFormat:@"%.0f KB", (double)bytes / 1024.0];
     return @"0 MB";
 }
@@ -138,16 +138,18 @@ static inline NSView *HKMakeGlassView(NSRect frame, CGFloat radius,
 }
 
 // Samples actual macOS process RSS and physical footprint on demand (no daemon) [#15].
-static inline void HKProcessMemoryBytes(uint64_t *outRSS, uint64_t *outFootprint) {
+// Returns YES on KERN_SUCCESS, NO on task_info failure so callers distinguish failure from zero [#61].
+static inline BOOL HKProcessMemoryBytes(uint64_t *outRSS, uint64_t *outFootprint) {
     task_vm_info_data_t vmInfo;
     mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
     if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vmInfo, &count) == KERN_SUCCESS) {
         if (outRSS) *outRSS = (uint64_t)vmInfo.resident_size;
         if (outFootprint) *outFootprint = (uint64_t)vmInfo.phys_footprint;
-    } else {
-        if (outRSS) *outRSS = 0;
-        if (outFootprint) *outFootprint = 0;
+        return YES;
     }
+    if (outRSS) *outRSS = 0;
+    if (outFootprint) *outFootprint = 0;
+    return NO;
 }
 
 // Tab model backed by a real Goose core tab_id in core/lifecycle.goose [M:M4].
