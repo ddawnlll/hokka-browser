@@ -82,6 +82,7 @@ struct InlineCursor {
     text_align:     u8   = 0,
     has_content:    bool = false,
     prev_was_space: bool = true,
+    owner:          u32  = 4294967295, // block that owns these line boxes
 }
 
 // Resolves a computed percentage at the point its axis and reference box are known.
@@ -355,11 +356,7 @@ fn flush_inline(ic: InlineCursor&, cur_y: f32&) {
         for k in ic.line_start_idx..end_idx {
             if eng.scene[k].kind == SCENE_TEXT {
                 // Do not re-baseline text that lives inside an atomic inline-block box.
-                let ds = eng.scene[k].dom_slot;
-                let dn = if ds < eng.slots.len { eng.slots[ds].dense } else { NONE_U32 };
-                let in_ib = dn < eng.nodes.len && eng.nodes[dn].parent != NONE_U32 &&
-                            eng.styles[eng.nodes[eng.nodes[dn].parent].style_idx].display == DISPLAY_INLINE_BLOCK;
-                if in_ib { continue; }
+                if inside_atomic(eng.scene[k].dom_slot, ic.owner) { continue; }
                 let fsz = eng.scene[k].font_size;
                 let lh = eng.scene[k].h;
                 let item_ascent = fsz * 0.85 + (lh - fsz) * 0.5;
@@ -629,6 +626,17 @@ fn is_block_elem(dense: u32) -> bool {
     if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
     let d = eng.styles[eng.nodes[dense].style_idx].display;
     d == DISPLAY_BLOCK || d == DISPLAY_FLEX
+}
+
+// True if the node in `slot` sits inside an inline-block below line owner `stop`.
+fn inside_atomic(slot: u32, stop: u32) -> bool {
+    guard slot < eng.slots.len else { return false; }
+    var n = eng.slots[slot].dense;
+    while n != NONE_U32 && n < eng.nodes.len && n != stop {
+        if eng.nodes[n].kind == NODE_ELEMENT && eng.styles[eng.nodes[n].style_idx].display == DISPLAY_INLINE_BLOCK { return true; }
+        n = eng.nodes[n].parent;
+    }
+    false
 }
 
 // True if the node in `slot` is, or sits inside, a fixed box below ancestor `stop`.
@@ -1009,6 +1017,7 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
         let iw = if bw > horiz_chrome { bw - horiz_chrome } else { 0.0 };
         let abs_h = definite_box_height(st, fixed_h);
         var ic = InlineCursor {
+            owner: dense,
             x: ix, y: dummy_y, start_x: ix, max_x: ix + iw,
             containing_h: abs_h,
             line_h: 0.0, line_ascent: 0.0, line_start_idx: eng.scene.len,
@@ -1174,6 +1183,7 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
         }
     } else {
         var ic = InlineCursor {
+            owner: dense,
             x: inner_x,
             y: cur_y,
             start_x: inner_x,
