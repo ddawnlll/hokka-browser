@@ -356,8 +356,9 @@ fn flush_inline(ic: InlineCursor&, cur_y: f32&) {
             if eng.scene[k].kind == SCENE_TEXT {
                 // Do not re-baseline text that lives inside an atomic inline-block box.
                 let ds = eng.scene[k].dom_slot;
-                let in_ib = ds < eng.nodes.len && eng.nodes[ds].parent != NONE_U32 &&
-                            eng.styles[eng.nodes[eng.nodes[ds].parent].style_idx].display == DISPLAY_INLINE_BLOCK;
+                let dn = if ds < eng.slots.len { eng.slots[ds].dense } else { NONE_U32 };
+                let in_ib = dn < eng.nodes.len && eng.nodes[dn].parent != NONE_U32 &&
+                            eng.styles[eng.nodes[eng.nodes[dn].parent].style_idx].display == DISPLAY_INLINE_BLOCK;
                 if in_ib { continue; }
                 let fsz = eng.scene[k].font_size;
                 let lh = eng.scene[k].h;
