@@ -237,6 +237,8 @@ struct Style {
     bg_repeat:       u8  = 1,    // x-axis: 0=no-repeat, 1=repeat (CSS Backgrounds §3.5)
     bg_repeat_y:     u8  = 1,    // y-axis repeat (repeat-x/repeat-y split it)
     vertical_align:  u8  = 0,    // 0=baseline, 1=middle, 2=top, 3=bottom
+    float:           u8  = 0,    // 0=none, 1=left, 2=right (left-only layout)
+    clear:           u8  = 0,    // 0=none, 1=left, 2=right, 3=both
     opacity:         f32 = 1.0,  // CSS opacity (1 = fully opaque)
     // Custom properties (CSS Variables §2): --name / value slices in text_buf.
     // Resolved from the :root/html rule at compute time; not inherited here.

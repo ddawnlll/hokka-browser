@@ -89,6 +89,7 @@ struct InlineCursor {
     cb_y:           f32  = 0.0,
     cb_w:           f32  = -1.0,       // < 0: use the viewport
     cb_h:           f32  = -1.0,
+    pct_w:          f32  = -1.0,       // percentage widths resolve against owning block width (< 0: use line width)
 }
 
 // Resolves a computed percentage at the point its axis and reference box are known.
@@ -690,6 +691,27 @@ recursive fn measure_intrinsic_w(dense: u32) -> f32 {
     if st.width >= 0.0 {
         return if st.box_sizing == 1 { st.width } else { st.width + chrome };
     }
+    // HTML §4.10.12: a select's max-content is its selected option's text
+    // (options themselves are display:none and measure zero, so measure the
+    // option's text directly with the select's font).
+    if is_select_elem(dense) {
+        let opt = selected_option(dense);
+        if opt != NONE_U32 {
+            var ow: f32 = 0.0;
+            var och = eng.nodes[opt].first_child;
+            while och != NONE_U32 {
+                if eng.nodes[och].kind == NODE_TEXT {
+                    let norm = normalize_inline_text(eng.nodes[och].text_off, eng.nodes[och].text_len, false);
+                    if norm.val_len > 0 {
+                        ow += measure_text(eng.text_buf[(norm.val_off as i64)..((norm.val_off + norm.val_len) as i64)], st);
+                    }
+                }
+                och = eng.nodes[och].next_sibling;
+            }
+            return ow + chrome;
+        }
+        return chrome;
+    }
     var total: f32 = 0.0;
     var ch = eng.nodes[dense].first_child;
     while ch != NONE_U32 {
@@ -727,7 +749,11 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
     if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
     let kind = eng.nodes[dense].kind;
     var st = eng.styles[eng.nodes[dense].style_idx];
-    resolve_box_style(st, ic.max_x - ic.start_x, ic.containing_h);
+    // Percentages resolve against the containing block (CSS 2.1 §10.3.2),
+    // not the shortened line box: a 65% inline-block beside a 35% float
+    // must still be 65% of the block, or its children shrink with the line.
+    let pct_w = if (st.display == DISPLAY_INLINE_BLOCK || is_select_elem(dense)) && ic.pct_w >= 0.0 { ic.pct_w } else { ic.max_x - ic.start_x };
+    resolve_box_style(st, pct_w, ic.containing_h);
     if kind == NODE_ELEMENT && st.display == DISPLAY_NONE { return; }
 
     if kind == NODE_TEXT {
@@ -765,11 +791,14 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
     }
 
     // Inline-block establishes an atomic inline-level BFC box.
+    // HTML replaced controls (<select>) stay atomic even when an author
+    // sets `display:inline` (CSS 2.1 replaced-element rule): their
+    // <option> children are display:none, so recursing would paint nothing.
     // CSS 2.1 §10.8.1: the inline-block's baseline is the baseline of its
     // last in-flow line box, or its bottom margin edge when it has none.
     // vertical-align positions the box on the line; the strut (parent font)
     // always contributes, so line height = max(strut, box + descent).
-    if st.display == DISPLAY_INLINE_BLOCK {
+    if st.display == DISPLAY_INLINE_BLOCK || is_select_elem(dense) {
         let max_w = ic.max_x - ic.start_x;
         let chrome = 2.0 * st.border_width + st.pad_left + st.pad_right;
         var ib_w = if st.width < 0.0 { measure_intrinsic_w(dense) }
@@ -886,6 +915,14 @@ fn is_block_elem(dense: u32) -> bool {
     if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
     let d = eng.styles[eng.nodes[dense].style_idx].display;
     d == DISPLAY_BLOCK || d == DISPLAY_FLEX
+}
+
+// Returns true if `dense` is a left float box taken out of normal flow
+// (CSS 2.1 §9.1). Only left floats are packed into rows; right floats
+// remain in normal block flow because no real page needs both yet.
+fn is_left_float(dense: u32) -> bool {
+    eng.nodes[dense].kind == NODE_ELEMENT
+        && eng.styles[eng.nodes[dense].style_idx].float == 1
 }
 
 // Returns true if `dense` is a <select> element (unknown tag named "select").
@@ -1349,6 +1386,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             cb_x: bx + st.border_width, cb_y: by + st.border_width,
             cb_w: bw - 2.0 * st.border_width,
             cb_h: if abs_h >= 0.0 { abs_h + st.pad_top + st.pad_bottom } else { -1.0 },
+            pct_w: iw,
             x: ix, y: dummy_y, start_x: ix, max_x: ix + iw,
             containing_h: abs_h,
             line_h: 0.0, line_ascent: 0.0, line_start_idx: eng.scene.len,
@@ -1610,6 +1648,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             start_x: inner_x,
             max_x: inner_x + inner_w,
             containing_h: inner_h,
+            pct_w: inner_w,
             cb_x: if st.position != POS_STATIC { box_x + st.border_width } else { cb_x },
             cb_y: if st.position != POS_STATIC { box_top + st.border_width } else { cb_y },
             cb_w: if st.position != POS_STATIC { inner_w + st.pad_left + st.pad_right } else { cb_w },
@@ -1642,6 +1681,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             y: cur_y,
             start_x: inner_x,
             max_x: inner_x + inner_w,
+            pct_w: inner_w,
             clip_x: if st.overflow_hide != 0 { box_x + st.border_width } else { inner_x },
             clip_w: if st.overflow_hide != 0 { inner_w + st.pad_left + st.pad_right } else { -1.0 },
             containing_h: inner_h,
@@ -1658,6 +1698,15 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
         };
 
         var child_li: u32 = 0;
+        // CSS 2.1 §9.1 float rows for this block: floats advance fx on the
+        // current row; a float wider than the remaining width drops below the
+        // deepest float of the row. cur_y does not advance past floats
+        // (no clear on the portal grids), but a following in-flow block must
+        // start below the floats (CSS 2.1 §9.4: floats hang below, they do
+        // not stretch the flow height until cleared).
+        var float_fx: f32 = inner_x;
+        var float_row_bottom: f32 = cur_y;
+        var float_row_top: f32 = cur_y;
         var ch = eng.nodes[dense].first_child;
         while ch != NONE_U32 {
             if is_out_of_flow(ch) {
@@ -1674,6 +1723,58 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
                 layout_block_ex(ch, ic.x, inner_w, dummy_y, dummy_m, child_pre, 0, child_clip,
                                 -1.0, -1.0, child_cb_x, child_cb_y, child_cb_w, child_cb_h, inner_h);
                 if !ic.has_content { ic.line_start_idx = eng.scene.len; }
+            } else if is_block_elem(ch) && is_left_float(ch) {
+                // CSS 2.1 §9: left floats pack left-to-right in max-content
+                // rows; they do not advance cur_y (BFC-lite: floats hang).
+                flush_inline(ic, cur_y);
+                var fst = eng.styles[eng.nodes[ch].style_idx];
+                resolve_box_style(fst, inner_w, inner_h);
+                let f_chrome = 2.0 * fst.border_width + fst.pad_left + fst.pad_right;
+                var f_w = if fst.width >= 0.0 {
+                    if fst.box_sizing == 1 { fst.width } else { fst.width + f_chrome }
+                } else { measure_intrinsic_w(ch) };
+                if fst.min_width > 0.0 {
+                    let mw = if fst.box_sizing == 1 { fst.min_width } else { fst.min_width + f_chrome };
+                    if mw > f_w { f_w = mw; }
+                }
+                if fst.max_width >= 0.0 {
+                    let mw = if fst.box_sizing == 1 { fst.max_width } else { fst.max_width + f_chrome };
+                    if mw < f_w { f_w = mw; }
+                }
+                let f_outer = fst.margin_left + f_w + fst.margin_right;
+                // CSS 2.1 §9.4.2: clear:left/both on a float puts it below
+                // all preceding floats (new row), as the footer sidebars do.
+                if float_fx > inner_x && ((fst.clear == 1 || fst.clear == 3) || (float_fx + f_outer) > (inner_x + inner_w)) {
+                    float_fx = inner_x;
+                    float_row_top = float_row_bottom;
+                }
+                let before_y = cur_y;
+                let child_cb_x = if st.position != POS_STATIC { box_x + st.border_width } else { cb_x };
+                let child_cb_y = if st.position != POS_STATIC { box_top + st.border_width } else { cb_y };
+                let child_cb_w = if st.position != POS_STATIC { inner_w + st.pad_left + st.pad_right } else { cb_w };
+                let child_cb_h = if st.position == POS_STATIC { cb_h }
+                                 else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 };
+                var f_y = float_row_top;
+                var f_m = MarginState { .. };
+                layout_block_ex(ch, float_fx, inner_w, f_y, f_m, child_pre, 0, child_clip,
+                                f_w, -1.0, child_cb_x, child_cb_y, child_cb_w, child_cb_h, inner_h);
+                let f_bot = f_y + margin_resolve(f_m);
+                if f_bot > float_row_bottom { float_row_bottom = f_bot; }
+                float_fx += f_outer;
+                // Floats hang: cur_y stays where it was. The inline cursor
+                // for following content in this block must start to the
+                // right of the floats on the current line (CSS 2.1 §9.4.1:
+                // line boxes are shortened by floats).
+                let _ = before_y;
+                ic.y = cur_y;
+                if cur_y < float_row_bottom {
+                    ic.start_x = float_fx;
+                    ic.x = float_fx;
+                } else {
+                    ic.start_x = inner_x;
+                    ic.x = inner_x;
+                }
+                ic.line_start_idx = eng.scene.len;
             } else if is_block_elem(ch) {
                 flush_inline(ic, cur_y);
                 var next_li: u32 = 0;
@@ -1734,6 +1835,9 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             ch = eng.nodes[ch].next_sibling;
         }
         flush_inline(ic, cur_y);
+        // CSS 2.1 §9.4/§10.6.8 (BFC-lite): a block containing floats must
+        // enclose them, or later siblings overlap the floated rows.
+        if float_row_bottom > cur_y { cur_y = float_row_bottom; }
     }
 
     // 4. Finalize box height (forced flex stretch, explicit CSS height, or content height) and bottom margin collapsing.

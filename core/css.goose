@@ -667,8 +667,17 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
             }
         }
     } else if ascii_ieq(prop, "float") {
-        // Floats are laid out as blocks in Hokka's single-column flow; the
-        // portal's float:none containers are already block-level. Ignore.
+        // CSS 2.1 §9.1: only left floats are packed into rows; right floats
+        // fall back to normal block flow (not used by the portal grids).
+        if ascii_ieq(val, "left") { st.float = 1; }
+        else if ascii_ieq(val, "right") { st.float = 2; }
+        else { st.float = 0; }
+    } else if ascii_ieq(prop, "clear") {
+        // CSS 2.1 §9.4.2: left/both start a new float row below all floats.
+        if ascii_ieq(val, "left") { st.clear = 1; }
+        else if ascii_ieq(val, "right") { st.clear = 2; }
+        else if ascii_ieq(val, "both") { st.clear = 3; }
+        else { st.clear = 0; }
     } else if ascii_ieq(prop, "font-size") {
         let px = read_font_size(val, parent.font_size);
         if px >= 0.0 { st.font_size = px; }
