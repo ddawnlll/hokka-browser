@@ -117,6 +117,7 @@ fn append_child(parent: u32, child: u32) {
         eng.nodes[last as i64].next_sibling = child;
     }
     eng.nodes[parent as i64].last_child = child;
+    eng.style_dirty = true;
     eng.scene_dirty = true;
     eng.semantic_dirty = true;
 }
@@ -144,6 +145,7 @@ fn insert_before_node(parent: u32, child: u32, ref_child: u32) -> bool {
     } else {
         eng.nodes[parent].first_child = child;
     }
+    eng.style_dirty = true;
     eng.scene_dirty = true;
     eng.semantic_dirty = true;
     true
@@ -183,6 +185,7 @@ fn unlink_node(dense: u32) -> bool {
     eng.nodes[dense as i64].prev_sibling = NONE_U32;
     eng.nodes[dense as i64].next_sibling = NONE_U32;
     eng.nodes[dense as i64].flags = eng.nodes[dense as i64].flags | NODE_FLAG_DETACHED;
+    eng.style_dirty = true;
     eng.scene_dirty = true;
     eng.semantic_dirty = true;
     true
@@ -206,6 +209,7 @@ fn destroy_node(dense: u32) -> bool {
             eng.free_slots.push(sid);
         }
     }
+    eng.style_dirty = true;
     eng.scene_dirty = true;
     eng.semantic_dirty = true;
     true
@@ -290,6 +294,7 @@ fn dom_reset() {
     eng.content_height = 0.0;
     eng.canvas_bg = 4294967295;
     eng.canvas_bg_node = NONE_U32;
+    eng.style_dirty = true;
     eng.scene_dirty = true;
     eng.semantic_dirty = true;
     eng.next_lis_id = 1;
@@ -381,6 +386,7 @@ fn remove_attr(dense: u32, name: const u8[:]) -> bool {
     }
     eng.nodes[dense].attr_start = new_start;
     eng.nodes[dense].attr_count = new_count;
+    eng.style_dirty = true;
     eng.scene_dirty = true;
     eng.semantic_dirty = true;
     true
@@ -454,6 +460,7 @@ fn set_attr(dense: u32, name: const u8[:], val: const u8[:]) -> bool {
     });
     eng.nodes[dense].attr_start = new_start;
     eng.nodes[dense].attr_count = (count as u32) + 1;
+    eng.style_dirty = true;
     eng.scene_dirty = true;
     eng.semantic_dirty = true;
     true
@@ -501,6 +508,7 @@ fn set_node_data(dense: u32, data: const u8[:]) -> bool {
         eng.nodes[dense].text_off = append_text_bytes(data);
         eng.nodes[dense].text_len = data.len as u32;
     }
+    eng.style_dirty = true;
     eng.scene_dirty = true;
     eng.semantic_dirty = true;
     true
@@ -552,6 +560,7 @@ fn set_node_text(dense: u32, txt: const u8[:]) -> bool {
         eng.nodes[tn].text_len = txt.len as u32;
         append_child(dense, tn);
     }
+    eng.style_dirty = true;
     eng.scene_dirty = true;
     eng.semantic_dirty = true;
     true

@@ -701,6 +701,7 @@ fn html_parse(raw_src: const u8[:]) -> u32 {
         append_child(html_node, body_node);
     }
 
+    eng.style_dirty = true;
     eng.scene_dirty = true;
     eng.semantic_dirty = true;
     eng.nodes.len as u32

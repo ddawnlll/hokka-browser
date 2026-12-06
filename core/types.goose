@@ -472,6 +472,7 @@ root struct Engine {
     root_font_size: f32                = 16.0,
     viewport_h:     f32                = 700.0,
     scene_dirty:    bool               = true,
+    style_dirty:    bool               = true,
     semantic_dirty: bool               = true,
     next_lis_id:    u32                = 1,
     next_frame_id:  u32                = 1,
