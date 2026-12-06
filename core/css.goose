@@ -13,7 +13,7 @@
 //   - Declaration parser: display, color, background(-color), font-size,
 //     font-weight, font-style, font-family, line-height, text-align,
 //     text-indent, margin, padding, border, border-width, border-color,
-//     border-radius, width, max-width, overflow, max-height
+//     border-radius, outline, z-index, width, max-width, overflow, max-height
 //   - Style inheritance (color, font-size, font-weight, font-style, monospace,
 //     line-height, text-align, text-indent) and shared style table deduplication
 //
@@ -655,20 +655,68 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         else if find_ci(val, "repeat-y") >= 0 { st.bg_repeat = 0; st.bg_repeat_y = 1; }
     } else if ascii_ieq(prop, "outline") {
         // CSS UI §3: `outline: <width> <style> <color>`; `outline: none` clears it.
-        if ascii_ieq(val, "none") { st.outline_width = 0.0; st.outline_color = 0; }
-        else {
-            let c = parse_color(val);
-            if (c >> 32) != 0 { st.outline_color = (c & 4294967295) as u32; }
-            var i: i64 = 0;
-            while i < val.len {
-                while i < val.len && is_space(val[i]) { i += 1; }
-                let s = i;
-                while i < val.len && !is_space(val[i]) { i += 1; }
-                if i > s {
-                    let tok = val[s..i];
-                    if tok[0] >= 48 && tok[0] <= 57 { st.outline_width = parse_length_px(tok, st.font_size); }
+        var i: i64 = 0;
+        var saw_style = false;
+        var saw_width = false;
+        var saw_color = false;
+        while i < val.len {
+            while i < val.len && is_space(val[i]) { i += 1; }
+            let s = i;
+            var depth: i32 = 0;
+            while i < val.len && (!is_space(val[i]) || depth > 0) {
+                if val[i] == 40 { depth += 1; }
+                else if val[i] == 41 && depth > 0 { depth -= 1; }
+                i += 1;
+            }
+            if i > s {
+                let tok = val[s..i];
+                if ascii_ieq(tok, "none") || ascii_ieq(tok, "hidden") {
+                    st.outline_style = 0;
+                    saw_style = true;
+                } else if ascii_ieq(tok, "solid") || ascii_ieq(tok, "dotted") || ascii_ieq(tok, "dashed") ||
+                          ascii_ieq(tok, "double") || ascii_ieq(tok, "groove") || ascii_ieq(tok, "ridge") ||
+                          ascii_ieq(tok, "inset") || ascii_ieq(tok, "outset") || ascii_ieq(tok, "auto") {
+                    st.outline_style = 1;
+                    saw_style = true;
+                } else if ascii_ieq(tok, "thin") {
+                    st.outline_width = 1.0; saw_width = true;
+                } else if ascii_ieq(tok, "medium") {
+                    st.outline_width = 3.0; saw_width = true;
+                } else if ascii_ieq(tok, "thick") {
+                    st.outline_width = 5.0; saw_width = true;
+                } else {
+                    let c = parse_color(tok);
+                    if (c >> 32) != 0 {
+                        st.outline_color = (c & 4294967295) as u32;
+                        saw_color = true;
+                    } else if starts_numeric(tok) {
+                        let ow = parse_length_px(tok, st.font_size);
+                        st.outline_width = if ow > 0.0 { ow } else { 0.0 };
+                        saw_width = true;
+                    }
                 }
             }
+        }
+        if !saw_style { st.outline_style = 0; }
+        if st.outline_style != 0 && !saw_width { st.outline_width = 3.0; }
+        if st.outline_style != 0 && !saw_color { st.outline_color = st.color; }
+    } else if ascii_ieq(prop, "outline-width") {
+        if ascii_ieq(val, "thin") { st.outline_width = 1.0; }
+        else if ascii_ieq(val, "medium") { st.outline_width = 3.0; }
+        else if ascii_ieq(val, "thick") { st.outline_width = 5.0; }
+        else if starts_numeric(val) {
+            let ow = parse_length_px(val, st.font_size);
+            st.outline_width = if ow > 0.0 { ow } else { 0.0 };
+        }
+    } else if ascii_ieq(prop, "outline-color") {
+        let c = parse_color(val);
+        if (c >> 32) != 0 { st.outline_color = (c & 4294967295) as u32; }
+    } else if ascii_ieq(prop, "outline-style") {
+        if ascii_ieq(val, "none") || ascii_ieq(val, "hidden") { st.outline_style = 0; }
+        else {
+            st.outline_style = 1;
+            if st.outline_width == 0.0 { st.outline_width = 3.0; }
+            if st.outline_color == 0 { st.outline_color = st.color; }
         }
     } else if ascii_ieq(prop, "float") {
         // CSS 2.1 §9.1: only left floats are packed into rows; right floats
@@ -1658,7 +1706,7 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide &&
     a.flex_dir == b.flex_dir && a.justify == b.justify && a.align_items == b.align_items &&
     a.gap == b.gap && a.flex_grow == b.flex_grow && a.flex_shrink == b.flex_shrink &&
-    a.flex_basis == b.flex_basis && a.flex_order == b.flex_order && a.outline_width == b.outline_width && a.outline_color == b.outline_color &&
+    a.flex_basis == b.flex_basis && a.flex_order == b.flex_order && a.outline_width == b.outline_width && a.outline_color == b.outline_color && a.outline_style == b.outline_style &&
     a.list_none == b.list_none && a.vis_hidden == b.vis_hidden &&
     a.color_scheme == b.color_scheme && a.text_deco == b.text_deco &&
     a.contain_paint == b.contain_paint &&
@@ -1783,6 +1831,10 @@ fn css_compute_styles() {
         }
         if eng.nodes[i].tag == TAG_HTML {
             eng.root_font_size = st.font_size;
+        }
+        // HTML Rendering §15.5.4: <button> with `display: inline` computes to `inline-block`.
+        if eng.nodes[i].tag == TAG_BUTTON && st.display == DISPLAY_INLINE {
+            st.display = DISPLAY_INLINE_BLOCK;
         }
         eng.nodes[i].style_idx = intern_style(st);
     }

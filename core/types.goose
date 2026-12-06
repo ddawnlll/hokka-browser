@@ -207,6 +207,7 @@ struct Style {
     flex_order:      i32 = 0,    // CSS Flexbox order (sorted before layout)
     outline_width:   f32 = 0.0,  // CSS outline drawn outside the border box
     outline_color:   u32 = 0,
+    outline_style:   u8  = 0,    // 0=none/hidden, 1=solid/visible
     font_family_off: u32 = 0,
     font_family_len: u32 = 0,
     list_none:       u8  = 0,    // 1=list-style:none (inherited)
@@ -417,6 +418,7 @@ root struct Engine {
     scripts:        Attr[>..]          = [],
     script_flags:   u8[>..]            = [],
     scene:          SceneItem[>..]     = [],
+    scene_z:        i32[>..]           = [], // transient stacking-context z-index during layout
     semantic:       SemanticNode[>..]  = [],
     sem_text:       u8[>..]            = [],
     out_buf:        u8[>..]            = [],

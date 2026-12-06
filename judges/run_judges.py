@@ -477,6 +477,65 @@ def test_text_indent_and_overflow_clip():
         p.unlink(missing_ok=True)
 
 
+def test_button_outline_zindex_trim_body():
+    html = """<!doctype html><html><head><style>
+      body { margin: 4px 0 0 0; overflow-x: hidden; }
+      .first { height: 20px; margin-top: 40px; background: #102030; }
+      .wrap { text-align: center; width: 200px; }
+      .ib-trim { display: inline-block; text-align: center; }
+      .ib-top { display: inline-block; width: 80px; height: 20px; background: #203040; }
+      .blk-bot { display: block; width: 60px; height: 12px; }
+      .btn {
+        display: inline;
+        position: relative;
+        z-index: 1;
+        padding: 6px 12px;
+        border: 1px solid #223344;
+        background-color: #ddeeff;
+        outline: 8px solid #ffffff;
+      }
+      .bar {
+        position: relative;
+        margin-top: -10px;
+        height: 2px;
+        background-color: #998877;
+      }
+    </style></head><body>
+      <div class="first"></div>
+      <div class="wrap"><div class="ib-trim"><span class="ib-top"></span>
+      <span class="blk-bot">Sub</span></div></div>
+      <div><button class="btn">Action</button><div class="bar"></div></div>
+    </body></html>"""
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
+        tf.write(html)
+        p = Path(tf.name)
+    try:
+        sc = json.loads(run(["--scene", str(p), "--width", "300"]).stdout)
+        rects = [it for it in sc["items"] if it["kind"] == "rect"]
+        texts = [it for it in sc["items"] if it["kind"] == "text"]
+        # 1. body overflow-x:hidden propagates -> body 4px collapses with .first 40px => y=40.
+        first = [r for r in rects if r["color"] == 0xFF102030][0]
+        assert first["y"] == 40, f"body margin-top should collapse with child 40px: {first}"
+        # 2. Trailing whitespace before block child .blk-bot is trimmed from .ib-trim line 1:
+        #    .ib-top (80px) is centered inside 200px .wrap -> x=(200-80)/2 = 60, and no ' ' text on line 1.
+        top_box = [r for r in rects if r["color"] == 0xFF203040][0]
+        assert top_box["x"] == 60, f"expected centered 80px box at x=60 without trailing space, got {top_box}"
+        ws_items = [t for t in texts if t["text"] == " "]
+        assert not ws_items, f"trailing whitespace before block should be trimmed: {ws_items}"
+        # 3. <button class="btn"> with display:inline behaves as inline-block (bg + border + padding),
+        #    paints 4 solid white outline rects, and z-index:1 paints AFTER .bar (z-index:0).
+        btn_idx = next(i for i, it in enumerate(sc["items"]) if it["kind"] == "rect" and it["color"] == 0xFFDDEEFF)
+        bar_idx = next(i for i, it in enumerate(sc["items"]) if it["kind"] == "rect" and it["color"] == 0xFF998877)
+        outline_idxs = [i for i, it in enumerate(sc["items"]) if it["kind"] == "rect" and it["color"] == 0xFFFFFFFF]
+        assert len(outline_idxs) == 4, f"expected 4 outline rects, got {len(outline_idxs)}"
+        assert bar_idx < outline_idxs[0] < btn_idx, f"expected bar({bar_idx}) < outline({outline_idxs}) < btn({btn_idx})"
+        btn_rect = sc["items"][btn_idx]
+        assert btn_rect["h"] >= 26, f"button padding+border height missing: {btn_rect}"
+        print("[PASS] J15: Atomic <button>, solid CSS outline + z-index stacking, line-end trim, body viewport overflow")
+    finally:
+        p.unlink(missing_ok=True)
+
+
 def main() -> int:
     if not CLI.exists():
         print(f"error: {CLI} not found; run `make` first", file=sys.stderr)
@@ -495,6 +554,7 @@ def main() -> int:
     test_tables_and_flexbox()
     test_security_boundaries_and_hostile_input()
     test_text_indent_and_overflow_clip()
+    test_button_outline_zindex_trim_body()
     print("ALL ENGINE JUDGES PASSED")
     return 0
 
