@@ -41,6 +41,11 @@ static size_t g_image_total_bytes = 0;
 
 size_t hokka_image_total_bytes(void) { return g_image_total_bytes; }
 
+// Bytes still available under the decoded-image budget (owner thread only).
+size_t hokka_image_budget_left(void) {
+    return g_image_total_bytes >= HOKKA_MAX_IMG_TOTAL_BYTES ? 0 : HOKKA_MAX_IMG_TOTAL_BYTES - g_image_total_bytes;
+}
+
 void hokka_image_clear_all(void) {
     for (uint32_t i = 0; i < g_image_count; i++) {
         free(g_images[i].rgba);
@@ -65,7 +70,8 @@ const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *ou
 #include <ImageIO/ImageIO.h>
 
 // Decodes to a fresh premultiplied RGBA buffer. Touches no globals, so any thread may call it.
-uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len, uint32_t *out_w, uint32_t *out_h) {
+uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len, size_t max_bytes,
+                                 uint32_t *out_w, uint32_t *out_h) {
     if (!data || len == 0) return NULL;
     CFDataRef cfdata = CFDataCreateWithBytesNoCopy(kCFAllocatorDefault, data, (CFIndex)len, kCFAllocatorNull);
     if (!cfdata) return NULL;
@@ -80,7 +86,7 @@ uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len, uint32_t *out_
     size_t h = CGImageGetHeight(img);
     size_t byte_sz = w * h * 4;
     if (w == 0 || h == 0 || w > HOKKA_MAX_IMG_DIM || h > HOKKA_MAX_IMG_DIM ||
-        byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
+        byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES || byte_sz > max_bytes) {
         CGImageRelease(img);
         return NULL;
     }
@@ -92,10 +98,9 @@ uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len, uint32_t *out_
         rgba, w, h, 8, w * 4, cs,
         kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
     CGColorSpaceRelease(cs);
-    if (ctx) {
-        CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)w, (CGFloat)h), img);
-        CGContextRelease(ctx);
-    }
+    if (!ctx) { free(rgba); CGImageRelease(img); return NULL; } // never adopt a blank buffer
+    CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)w, (CGFloat)h), img);
+    CGContextRelease(ctx);
     CGImageRelease(img);
     *out_w = (uint32_t)w;
     *out_h = (uint32_t)h;
@@ -121,7 +126,7 @@ uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h) {
 uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
                                   uint32_t *out_w, uint32_t *out_h) {
     uint32_t w = 0, h = 0;
-    uint8_t *rgba = hokka_image_decode_rgba(data, len, &w, &h);
+    uint8_t *rgba = hokka_image_decode_rgba(data, len, hokka_image_budget_left(), &w, &h);
     uint32_t id = rgba ? hokka_image_adopt(rgba, w, h) : 0;
     if (id && out_w) *out_w = w;
     if (id && out_h) *out_h = h;

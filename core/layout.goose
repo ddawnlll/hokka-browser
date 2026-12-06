@@ -605,6 +605,7 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
         }
         if !ic.has_content { ic.line_start_idx = eng.scene.len; }
         var ib_y = ic.y;
+        let scene_before = eng.scene.len;
         var ib_m = MarginState { .. };
         layout_block_ex(dense, ic.x, max_w, ib_y, ib_m, in_pre, 0, clip, ib_w, -1.0,
                         if ic.cb_w >= 0.0 { ic.cb_x } else { 0.0 }, if ic.cb_w >= 0.0 { ic.cb_y } else { 0.0 },
@@ -613,6 +614,20 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
         let ib_h = (ib_y + margin_resolve(ib_m)) - ic.y;
         ic.x += total_w;
         if ib_h > ic.line_h { ic.line_h = ib_h; }
+        // CSS 2.1 §10.8.1: with no in-flow line boxes (or overflow clipped) the baseline is the
+        // bottom margin edge, so the parent strut's descent extends the line below the box.
+        var has_text = false;
+        for k in scene_before..eng.scene.len { if eng.scene[k].kind == SCENE_TEXT { has_text = true; break; } }
+        // shortcut: overflow-clipped boxes keep the old heuristic until vertical-align is parsed.
+        if !has_text && ic.owner < eng.nodes.len && ib_h > 0.0 {
+            let ost = eng.styles[eng.nodes[ic.owner].style_idx];
+            let desc = (used_line_height(ost) - ost.font_size) * 0.5 + ost.font_size * 0.2;
+            if ib_h + desc > ic.line_h { ic.line_h = ib_h + desc; }
+            if ib_h > ic.line_ascent { ic.line_ascent = ib_h; }
+            ic.has_content = true;
+            ic.prev_was_space = false;
+            return;
+        }
         let ib_asc = if ib_h > 0.0 { ib_h * 0.85 } else { 0.0 };
         if ib_asc > ic.line_ascent { ic.line_ascent = ib_asc; }
         ic.has_content = true;

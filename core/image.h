@@ -33,7 +33,10 @@ uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
 
 #ifdef __APPLE__
 // Stateless decode, safe on any thread. Caller owns the result or passes it to adopt().
-uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len, uint32_t *out_w, uint32_t *out_h);
+uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len, size_t max_bytes,
+                                 uint32_t *out_w, uint32_t *out_h);
+// Bytes still available under the decoded-image budget. Owner thread only.
+size_t hokka_image_budget_left(void);
 // Registers a decoded buffer on the engine thread; frees it and returns 0 over budget.
 uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h);
 #endif

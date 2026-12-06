@@ -349,7 +349,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 @property (nonatomic, copy) NSString *contextLinkURL;
 @property (nonatomic, assign) NSPoint contextViewPoint;
 @property (nonatomic, assign) uint64_t navEpoch;
-@property (nonatomic, assign) BOOL resourceLayoutPending;
+@property (nonatomic, assign) uint64_t resourceLayoutEpoch; // epoch with a queued relayout, 0 = none
 @property (nonatomic, assign) volatile int *activeCancelFlag;
 @property (nonatomic, strong) dispatch_queue_t netQueue;
 @end
@@ -358,14 +358,14 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 
 // Runs at most one layout+paint per main-loop turn for any burst of resource arrivals.
 - (void)scheduleResourceLayout {
-    if (self.resourceLayoutPending) return;
-    self.resourceLayoutPending = YES;
     uint64_t epoch = self.navEpoch;
+    if (self.resourceLayoutEpoch == epoch) return; // a stale page's queued block must not suppress this one
+    self.resourceLayoutEpoch = epoch;
     __weak HokkaAppDelegate *weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{
         HokkaAppDelegate *s = weakSelf;
         if (!s) return;
-        s.resourceLayoutPending = NO;
+        if (s.resourceLayoutEpoch == epoch) s.resourceLayoutEpoch = 0;
         if (epoch != s.navEpoch) return;
         hokka_layout((float)fmax(320.0, s.canvasView.bounds.size.width));
         [s.canvasView renderNow];
@@ -428,11 +428,11 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     return [targetURL hasPrefix:@"http://"] || [targetURL hasPrefix:@"https://"] || targetIsFile;
 }
 
-// Fetches and registers any newly parsed @font-face declarations via net_broker + CoreText.
-- (BOOL)loadParsedFontFacesFrom:(uint32_t)startIdx to:(uint32_t)endIdx base:(NSString *)baseURL {
+// Queues newly parsed @font-face downloads off-main; registration and relayout happen back on main.
+- (void)loadParsedFontFacesFrom:(uint32_t)startIdx to:(uint32_t)endIdx base:(NSString *)baseURL {
     uint32_t fcount = hokka_font_face_count();
     if (endIdx > fcount) endIdx = fcount;
-    BOOL anyNew = NO;
+    NSMutableArray<NSArray<NSString *> *> *jobs = [NSMutableArray array];
     for (uint32_t i = startIdx; i < endIdx; i++) {
         int64_t flen = 0, slen = 0;
         const uint8_t *fam = hokka_font_face_family(i, &flen);
@@ -445,17 +445,30 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         if (!HKSubresourceAllowed(baseURL, resolved)) continue;
         NSString *cacheKey = [NSString stringWithFormat:@"%@|%@", famStr.lowercaseString, resolved];
         if ([self.loadedFontURLs containsObject:cacheKey]) continue;
-
-        HokkaFetchResult fres = hokka_net_fetch(resolved.UTF8String, HOKKA_NET_PUBLIC, NULL);
-        if (fres.ok && fres.len > 0) {
-            if (hokka_register_font_data(fres.data, fres.len, famStr.UTF8String)) {
-                [self.loadedFontURLs addObject:cacheKey];
-                anyNew = YES;
-            }
-        }
-        hokka_net_free(&fres);
+        [self.loadedFontURLs addObject:cacheKey]; // claim now so a second stylesheet cannot queue it twice
+        [jobs addObject:@[famStr, resolved, cacheKey]];
     }
-    return anyNew;
+    if (jobs.count == 0) return;
+    uint64_t epoch = self.navEpoch;
+    volatile int *cancelFlag = self.activeCancelFlag;
+    __weak HokkaAppDelegate *weakSelf = self;
+    // Global queue: netQueue is held by the image pipeline's group wait and would delay fonts.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        for (NSArray<NSString *> *job in jobs) {
+            BOOL cancelled = cancelFlag && *cancelFlag;
+            HokkaFetchResult fres = {0};
+            if (!cancelled) fres = hokka_net_fetch(job[1].UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
+            NSData *font = (fres.ok && fres.len > 0) ? [NSData dataWithBytes:fres.data length:fres.len] : nil;
+            hokka_net_free(&fres);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                HokkaAppDelegate *s = weakSelf;
+                if (!s) return;
+                BOOL ok = font && hokka_register_font_data(font.bytes, font.length, job[0].UTF8String);
+                if (!ok) [s.loadedFontURLs removeObject:job[2]]; // allow a later retry
+                if (ok && epoch == s.navEpoch) [s scheduleResourceLayout];
+            });
+        }
+    });
 }
 
 // Positions the system traffic lights neatly inside the floating inset sidebar.
@@ -668,6 +681,8 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         [indices addObject:@(i)];
     }
 
+    // Budget snapshot after clear_all, taken on main; workers refuse to allocate beyond it.
+    size_t budgetLeft = hokka_image_budget_left();
     __weak HokkaAppDelegate *weakSelf = self;
     dispatch_async(self.netQueue, ^{
         NSMutableArray<NSDictionary *> *cssItems = [NSMutableArray array];
@@ -684,7 +699,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         dispatch_async(dispatch_get_main_queue(), ^{
             HokkaAppDelegate *strongSelf = weakSelf;
             if (!strongSelf || epoch != strongSelf.navEpoch) return;
-            BOOL loadedFont = [strongSelf loadParsedFontFacesFrom:0 to:inlineFontCount base:finalURL];
+            [strongSelf loadParsedFontFacesFrom:0 to:inlineFontCount base:finalURL];
             if (cssItems.count > 0) {
                 for (NSDictionary *item in cssItems) {
                     NSData *d = item[@"data"];
@@ -692,17 +707,10 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                     uint32_t fStart = hokka_font_face_count();
                     sl_u8 csl = { (uint8_t *)d.bytes, (int64_t)d.length };
                     hokka_css_add(csl);
-                    uint32_t fEnd = hokka_font_face_count();
-                    if ([strongSelf loadParsedFontFacesFrom:fStart to:fEnd base:cssBase]) {
-                        loadedFont = YES;
-                    }
+                    [strongSelf loadParsedFontFacesFrom:fStart to:hokka_font_face_count() base:cssBase];
                 }
                 float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
                 hokka_recompute_and_layout(curW);
-                [strongSelf.canvasView renderNow];
-            } else if (loadedFont) {
-                float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
-                hokka_layout(curW);
                 [strongSelf.canvasView renderNow];
             }
         });
@@ -723,7 +731,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                 HokkaFetchResult im = hokka_net_fetch(iu.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
                 // Decode here so ImageIO work never runs on AppKit's thread; only adoption does.
                 uint32_t dw = 0, dh = 0;
-                uint8_t *rgba = (im.ok && im.len > 0 && !*cancelFlag) ? hokka_image_decode_rgba(im.data, im.len, &dw, &dh) : NULL;
+                uint8_t *rgba = (im.ok && im.len > 0 && !*cancelFlag) ? hokka_image_decode_rgba(im.data, im.len, budgetLeft, &dw, &dh) : NULL;
                 hokka_net_free(&im);
                 dispatch_semaphore_signal(sem);
 
