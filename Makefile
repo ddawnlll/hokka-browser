@@ -85,6 +85,7 @@ test: all citations
 	python3 judges/m2_net_judge.py
 	python3 judges/m3_live_dom_judge.py
 	python3 judges/m4_lifecycle_judge.py
+	python3 judges/security_sandbox_judge.py
 	$(MAKE) v8-judge
 
 run: all
