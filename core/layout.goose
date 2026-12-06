@@ -494,6 +494,9 @@ fn layout_img_inline(dense: u32, st: Style, ic: InlineCursor&, cur_y: f32&, clip
 
 // Flushes an active inline line, aligning mixed font sizes to a shared baseline,
 // applying text-align (center/right), and advancing cur_y by the line height.
+// Every horizontal/vertical shift of line items also moves their clip with
+// them: an overflow:hidden box shifted by alignment keeps its clip on its
+// own box instead of clipping at the pre-shift origin (CSS Overflow §3).
 fn flush_inline(ic: InlineCursor&, cur_y: f32&) {
     if !ic.has_content { return; }
     // 1. Baseline-align text runs on this line when mixed font sizes are present.
@@ -512,12 +515,15 @@ fn flush_inline(ic: InlineCursor&, cur_y: f32&) {
         }
     }
     // 2. Apply horizontal text-align (1=center, 2=right) to the finished line.
+    // Clip moves with the box: a centered overflow:hidden box must clip at
+    // its shifted origin, not at the pre-shift origin.
     if ic.text_align != 0 && ic.line_start_idx < end_idx {
         let slack = (ic.max_x - ic.start_x) - (ic.x - ic.start_x);
         if slack > 0.5 {
             let dx = if ic.text_align == 1 { slack * 0.5 } else { slack };
             for k in ic.line_start_idx..end_idx {
                 eng.scene[k].x += dx;
+                if eng.scene[k].clip_w >= 0.0 { eng.scene[k].clip_x += dx; }
             }
         }
     }
@@ -884,7 +890,10 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
             let line_center = ic.line_ascent * 0.5;
             let dy = line_center - ib_h * 0.5;
             if dy != 0.0 {
-                for k in scene_before..eng.scene.len { eng.scene[k].y += dy; }
+                for k in scene_before..eng.scene.len {
+                    eng.scene[k].y += dy;
+                    if eng.scene[k].clip_h >= 0.0 { eng.scene[k].clip_y += dy; } // clip moves with the box
+                }
             }
         } else if st.vertical_align == 2 {
             // top: top of box at top of line.
@@ -894,13 +903,19 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
             let line_bottom = ic.line_ascent + (ic.line_h - ic.line_ascent);
             let dy = line_bottom - ib_h;
             if dy != 0.0 {
-                for k in scene_before..eng.scene.len { eng.scene[k].y += dy; }
+                for k in scene_before..eng.scene.len {
+                    eng.scene[k].y += dy;
+                    if eng.scene[k].clip_h >= 0.0 { eng.scene[k].clip_y += dy; } // clip moves with the box
+                }
             }
         } else {
             // baseline: box baseline on the line baseline.
             let dy = ic.line_ascent - box_baseline;
             if dy != 0.0 {
-                for k in scene_before..eng.scene.len { eng.scene[k].y += dy; }
+                for k in scene_before..eng.scene.len {
+                    eng.scene[k].y += dy;
+                    if eng.scene[k].clip_h >= 0.0 { eng.scene[k].clip_y += dy; } // clip moves with the box
+                }
             }
         }
         ic.x += total_w;
@@ -1929,6 +1944,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
         }
     }
     // Apply CSS `position: relative` visual offset to all items emitted by this subtree.
+    // Clip moves with the box for the same reason as alignment shifts above.
     if st.position == POS_RELATIVE {
         let dx = if st.pos_left > -1e8 { st.pos_left } else if st.pos_right > -1e8 { -st.pos_right } else { 0.0 };
         let dy = if st.pos_top > -1e8 { st.pos_top } else if st.pos_bottom > -1e8 { -st.pos_bottom } else { 0.0 };
@@ -1937,6 +1953,8 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
                 if under_fixed(eng.scene[k].dom_slot, dense) { continue; } // fixed boxes ignore ancestor offsets
                 eng.scene[k].x += dx;
                 eng.scene[k].y += dy;
+                if eng.scene[k].clip_w >= 0.0 { eng.scene[k].clip_x += dx; }
+                if eng.scene[k].clip_h >= 0.0 { eng.scene[k].clip_y += dy; }
             }
         }
     }
