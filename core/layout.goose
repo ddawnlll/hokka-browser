@@ -782,7 +782,7 @@ fn layout_flex_row(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32
     while fch != NONE_U32 && n < 64 {
         if eng.nodes[fch].kind == NODE_ELEMENT {
             var ist = eng.styles[eng.nodes[fch].style_idx];
-            if ist.display != DISPLAY_NONE && ist.vis_hidden == 0 {
+            if ist.display != DISPLAY_NONE && ist.vis_hidden == 0 && !is_out_of_flow(fch) {
                 resolve_box_style(ist, inner_w, container_h);
                 let chrome = 2.0 * ist.border_width + ist.pad_left + ist.pad_right;
                 var base: f32 = 0.0;
@@ -1153,7 +1153,24 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
             top_anchored = true;
             if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
         }
+        let flex_top = cur_y;
         layout_flex_row(dense, st, inner_x, inner_w, cur_y, child_pre, child_clip);
+        // Absolutely positioned flex children are not flex items; place them from the content-box start.
+        var ach = eng.nodes[dense].first_child;
+        while ach != NONE_U32 {
+            if is_out_of_flow(ach) {
+                var ay = flex_top;
+                var am = MarginState { .. };
+                let positioned = st.position != POS_STATIC;
+                layout_block_ex(ach, inner_x, inner_w, ay, am, child_pre, 0, child_clip, -1.0, -1.0,
+                                if positioned { box_x + st.border_width } else { cb_x },
+                                if positioned { box_top + st.border_width } else { cb_y },
+                                if positioned { inner_w + st.pad_left + st.pad_right } else { cb_w },
+                                if !positioned { cb_h } else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 },
+                                inner_h);
+            }
+            ach = eng.nodes[ach].next_sibling;
+        }
     } else {
         var ic = InlineCursor {
             x: inner_x,
