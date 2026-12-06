@@ -1144,38 +1144,107 @@ fn parse_font_face_block(decls: const u8[:]) {
     }
 }
 
-// Evaluates a CSS @media prelude against `eng.viewport_w` (handles print, prefers-color-scheme, min-width, max-width).
-fn media_query_matches(prelude: const u8[:]) -> bool {
-    // Reject print-only media rules (e.g. `@media print`).
-    if find_ci(prelude, "print") >= 0 && find_ci(prelude, "screen") < 0 && find_ci(prelude, "all") < 0 {
-        return false;
-    }
-    // Hokka renders in light color scheme; reject dark-scheme-only media blocks.
-    if find_ci(prelude, "prefers-color-scheme") >= 0 && find_ci(prelude, "dark") >= 0 && find_ci(prelude, "light") < 0 {
-        return false;
-    }
+// Evaluates a single media feature expression `(feat)` or `(feat: val)`.
+// Returns 1=true, 0=false, -1=unknown (Kleene 3-valued logic for MQ4 `not`).
+fn eval_media_feature(feat_raw: const u8[:]) -> i32 {
+    let f = trim_ws(feat_raw);
+    if f.len == 0 { return -1; }
+    var colon: i64 = -1;
+    for k in f.len { if f[k] == 58 { colon = k; break; } }
+    if colon < 0 { return -1; } // bare `(unknown)` is unknown in MQ4
+    let name = trim_ws(f[0..colon]);
+    let val = trim_ws(f[(colon + 1)..f.len]);
     let vw = eng.viewport_w;
-    let min_i = find_ci(prelude, "min-width:");
-    if min_i >= 0 {
-        let rest = trim_ws(prelude[(min_i + 10)..prelude.len]);
-        let px = if rest.len > 5 && ascii_ieq(rest[0..5], "calc(") {
-            parse_length_px(rest[5..rest.len], 16.0)
-        } else {
-            parse_length_px(rest, 16.0)
-        };
-        if px > 0.0 && vw < px { return false; }
+    let vh = eng.viewport_h;
+    if ascii_ieq(name, "prefers-color-scheme") {
+        if ascii_ieq(val, "light") { return if eng.preferred_dark == 0 { 1 } else { 0 }; }
+        if ascii_ieq(val, "dark") { return if eng.preferred_dark != 0 { 1 } else { 0 }; }
+        return -1;
     }
-    let max_i = find_ci(prelude, "max-width:");
-    if max_i >= 0 {
-        let rest = trim_ws(prelude[(max_i + 10)..prelude.len]);
-        let px = if rest.len > 5 && ascii_ieq(rest[0..5], "calc(") {
-            parse_length_px(rest[5..rest.len], 16.0)
-        } else {
-            parse_length_px(rest, 16.0)
-        };
-        if px > 0.0 && vw > px { return false; }
+    let px = if val.len > 5 && ascii_ieq(val[0..5], "calc(") {
+        parse_length_px(val[5..val.len], 16.0)
+    } else {
+        parse_length_px(val, 16.0)
+    };
+    if ascii_ieq(name, "min-width") { return if vw >= px { 1 } else { 0 }; }
+    if ascii_ieq(name, "max-width") { return if vw <= px { 1 } else { 0 }; }
+    if ascii_ieq(name, "width") { return if vw == px { 1 } else { 0 }; }
+    if ascii_ieq(name, "min-height") { return if vh >= px { 1 } else { 0 }; }
+    if ascii_ieq(name, "max-height") { return if vh <= px { 1 } else { 0 }; }
+    if ascii_ieq(name, "height") { return if vh == px { 1 } else { 0 }; }
+    -1
+}
+
+// Evaluates one comma-free @media query item per Media Queries Level 4.
+fn single_media_query_matches(q_raw: const u8[:]) -> bool {
+    var q = trim_ws(q_raw);
+    if q.len == 0 { return true; }
+    var negate = false;
+    if q.len >= 4 && ascii_ieq(q[0..3], "not") && q[3] <= 32 {
+        negate = true;
+        q = trim_ws(q[3..q.len]);
+    } else if q.len >= 5 && ascii_ieq(q[0..4], "only") && q[4] <= 32 {
+        q = trim_ws(q[4..q.len]);
     }
-    true
+    var res: i32 = 1; // 1=true, 0=false, -1=unknown
+    var i: i64 = 0;
+    // Optional leading media type before '(' or 'and'.
+    if i < q.len && q[i] != 40 {
+        var t_end = i;
+        while t_end < q.len && q[t_end] > 32 && q[t_end] != 40 { t_end += 1; }
+        let mtype = q[i..t_end];
+        if ascii_ieq(mtype, "all") || ascii_ieq(mtype, "screen") {
+            res = 1;
+        } else if ascii_ieq(mtype, "print") || ascii_ieq(mtype, "speech") {
+            res = 0;
+        } else {
+            return false; // unknown media type is always false, even with `not`
+        }
+        i = t_end;
+    }
+    // Parse zero or more `(...)` feature clauses.
+    while i < q.len {
+        while i < q.len && q[i] <= 32 { i += 1; }
+        if i >= q.len { break; }
+        if i + 3 <= q.len && ascii_ieq(q[i..(i + 3)], "and") && (i + 3 == q.len || q[i + 3] <= 32) {
+            i += 3;
+            continue;
+        }
+        if q[i] == 40 {
+            var d: i32 = 1;
+            let fs = i + 1;
+            i += 1;
+            while i < q.len && d > 0 {
+                if q[i] == 40 { d += 1; }
+                else if q[i] == 41 { d -= 1; }
+                if d > 0 { i += 1; }
+            }
+            let fres = eval_media_feature(q[fs..i]);
+            if i < q.len { i += 1; }
+            if fres == -1 { return false; } // unknown feature -> false even under `not`
+            if fres == 0 { res = 0; }
+        } else {
+            return false;
+        }
+    }
+    if negate { res == 0 } else { res == 1 }
+}
+
+// Evaluates a CSS @media prelude list against `eng.viewport_w` / `eng.viewport_h` (MQ4).
+fn media_query_matches(prelude: const u8[:]) -> bool {
+    let p = trim_ws(prelude);
+    if p.len == 0 { return true; }
+    var s: i64 = 0;
+    var paren: i32 = 0;
+    for i in 0..p.len {
+        if p[i] == 40 { paren += 1; }
+        else if p[i] == 41 { paren -= 1; }
+        else if p[i] == 44 && paren == 0 {
+            if single_media_query_matches(p[s..i]) { return true; }
+            s = i + 1;
+        }
+    }
+    single_media_query_matches(p[s..p.len])
 }
 
 // Parses CSS rules within `src[range_start..range_end]`, recursing into matching @media / @supports.
@@ -1225,6 +1294,25 @@ recursive fn parse_css_range(src: const u8[:], range_start: i64, range_end: i64,
             }
             continue;
         }
+
+        // CSS Selectors §4.1: if any selector in a comma-separated list has an undeclared
+        // namespace prefix (e.g. `foo|div`), the entire rule is invalid and dropped.
+        var has_invalid_ns = false;
+        var brk: i32 = 0;
+        for si in sel_start..sel_end {
+            let ch = src[si];
+            if ch == 91 { brk += 1; }
+            else if ch == 93 && brk > 0 { brk -= 1; }
+            else if ch == 124 && brk == 0 {
+                // Allow `|tag` or `*|tag`, reject `prefix|tag` unless followed by `=` (`[a|=b]`).
+                if si + 1 < sel_end && src[si + 1] != 61 && si > sel_start &&
+                   src[si - 1] != 42 && src[si - 1] > 32 && src[si - 1] != 44 && src[si - 1] != 40 {
+                    has_invalid_ns = true;
+                    break;
+                }
+            }
+        }
+        if has_invalid_ns { continue; }
 
         // Split comma-separated selector list into individual CssRule entries.
         var p = sel_start;
