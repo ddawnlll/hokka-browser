@@ -233,8 +233,7 @@ struct HokkaWinUi {
 
     // Vector Hokka mark geometries in 64x64 viewBox space.
     ID2D1PathGeometry *mark_ring;
-    ID2D1PathGeometry *mark_cap;
-    ID2D1PathGeometry *mark_fill;
+    ID2D1PathGeometry *mark_quill;
 
     // Stroke icons built once from kIconPaths, drawn with round caps/joins.
     ID2D1PathGeometry *icons[IC_COUNT];
@@ -441,60 +440,6 @@ static bool create_text_formats(HokkaWinUi *ui) {
     return true;
 }
 
-// Helper to append a full ellipse as two 180-degree arcs onto an open sink.
-static void sink_add_ellipse(ID2D1GeometrySink *sink, float cx, float cy,
-                             float rx, float ry, D2D1_SWEEP_DIRECTION dir) {
-    sink->BeginFigure(D2D1::Point2F(cx - rx, cy), D2D1_FIGURE_BEGIN_FILLED);
-    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(cx + rx, cy), D2D1::SizeF(rx, ry),
-                                  0.0f, dir, D2D1_ARC_SIZE_SMALL));
-    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(cx - rx, cy), D2D1::SizeF(rx, ry),
-                                  0.0f, dir, D2D1_ARC_SIZE_SMALL));
-    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-}
-
-// Builds the 3 exact vector geometries from hokka-mark.svg in 64x64 viewBox space.
-static bool create_mark_geometries(HokkaWinUi *ui) {
-    ID2D1GeometrySink *sink = nullptr;
-
-    // 1. Outer & inner ellipse ring (even-odd alternate fill rule).
-    if (FAILED(ui->d2d_factory->CreatePathGeometry(&ui->mark_ring))) return false;
-    if (FAILED(ui->mark_ring->Open(&sink))) return false;
-    sink->SetFillMode(D2D1_FILL_MODE_ALTERNATE);
-    sink_add_ellipse(sink, 32.0f, 39.0f, 27.0f, 21.0f, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE);
-    sink_add_ellipse(sink, 32.0f, 39.0f, 21.5f, 15.5f, D2D1_SWEEP_DIRECTION_CLOCKWISE);
-    if (FAILED(sink->Close())) { sink->Release(); return false; }
-    safe_release(&sink);
-
-    // 2. Cap: M24.70 11.50 H39.30 A2.2 2.2 0 0 1 41.50 13.70 V23.50 H22.50 V13.70 A2.2 2.2 0 0 1 24.70 11.50 Z
-    if (FAILED(ui->d2d_factory->CreatePathGeometry(&ui->mark_cap))) return false;
-    if (FAILED(ui->mark_cap->Open(&sink))) return false;
-    sink->BeginFigure(D2D1::Point2F(24.70f, 11.50f), D2D1_FIGURE_BEGIN_FILLED);
-    sink->AddLine(D2D1::Point2F(39.30f, 11.50f));
-    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(41.50f, 13.70f), D2D1::SizeF(2.2f, 2.2f),
-                                  0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->AddLine(D2D1::Point2F(41.50f, 23.50f));
-    sink->AddLine(D2D1::Point2F(22.50f, 23.50f));
-    sink->AddLine(D2D1::Point2F(22.50f, 13.70f));
-    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(24.70f, 11.50f), D2D1::SizeF(2.2f, 2.2f),
-                                  0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    if (FAILED(sink->Close())) { sink->Release(); return false; }
-    safe_release(&sink);
-
-    // 3. Taze ink bowl: M13.51 39.50 H50.49 A18.5 12.5 0 0 1 13.51 39.50 Z
-    if (FAILED(ui->d2d_factory->CreatePathGeometry(&ui->mark_fill))) return false;
-    if (FAILED(ui->mark_fill->Open(&sink))) return false;
-    sink->BeginFigure(D2D1::Point2F(13.51f, 39.50f), D2D1_FIGURE_BEGIN_FILLED);
-    sink->AddLine(D2D1::Point2F(50.49f, 39.50f));
-    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(13.51f, 39.50f), D2D1::SizeF(18.5f, 12.5f),
-                                  0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    if (FAILED(sink->Close())) { sink->Release(); return false; }
-    safe_release(&sink);
-
-    return true;
-}
-
 // Reads the next SVG path number, skipping separators. Sets *ok = false when
 // no number is there, so a malformed path stops instead of looping.
 static float svg_num(const char **p, bool *ok) {
@@ -506,12 +451,13 @@ static float svg_num(const char **p, bool *ok) {
     return v;
 }
 
-// Builds a stroke-only D2D path from an SVG `d` string: M L H V A C S Z, absolute
-// and relative, with implicit repeats. SVG arcs and D2D arcs share the same
-// endpoint form, so A maps 1:1 (sweep 1 = clockwise in y-down space).
+// Builds a D2D path from an SVG `d` string: M L H V A C S Z, absolute and
+// relative, with implicit repeats. `filled` figures can be filled (even-odd,
+// D2D's default); stroke-only icons leave it false. SVG arcs and D2D arcs
+// share the same endpoint form, so A maps 1:1 (sweep 1 = clockwise, y-down).
 // Fails  returns NULL on a D2D error; a malformed tail is dropped, not fatal.
 // Cost   O(len(d)), once per icon at startup.
-static ID2D1PathGeometry *create_svg_path(ID2D1Factory *f, const char *d) {
+static ID2D1PathGeometry *create_svg_path(ID2D1Factory *f, const char *d, bool filled = false) {
     ID2D1PathGeometry *geo = nullptr;
     ID2D1GeometrySink *sink = nullptr;
     if (FAILED(f->CreatePathGeometry(&geo))) return nullptr;
@@ -539,7 +485,7 @@ static ID2D1PathGeometry *create_svg_path(ID2D1Factory *f, const char *d) {
             if (in_fig) sink->EndFigure(D2D1_FIGURE_END_OPEN);
             x = x0 = ox + svg_num(&p, &ok);
             y = y0 = oy + svg_num(&p, &ok);
-            sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_HOLLOW);
+            sink->BeginFigure(D2D1::Point2F(x, y), filled ? D2D1_FIGURE_BEGIN_FILLED : D2D1_FIGURE_BEGIN_HOLLOW);
             in_fig = true;
         } else if (!in_fig) {
             break;  // drawing before a moveto: malformed
@@ -574,6 +520,22 @@ static ID2D1PathGeometry *create_svg_path(ID2D1Factory *f, const char *d) {
     sink->Release();
     if (FAILED(hr)) { geo->Release(); return nullptr; }
     return geo;
+}
+
+// The Hokka mark, path for path from hokka-site/favicon.svg (64x64 viewBox):
+// an open ensō ring (the inkwell seen from above) holding a goose quill.
+// Drawn at 16 DIP, so the quill is the solid one, without the shaft and barb
+// cuts of hokka-mark.svg. Keep both strings in step with favicon.svg.
+static const char kMarkRing[] =
+    "M47.59 13.42A24.25 24.25 0 1 1 27.79 8.12A4.25 4.25 0 0 1 29.27 16.49A15.75 15.75 0 1 0 42.12 19.93A4.25 4.25 0 0 1 47.59 13.42Z";
+static const char kMarkQuill[] =
+    "M40.03 20.53C42.77 27.95 36.46 36.96 29.21 38.59L26.76 36.87C25.82 29.5 32.12 20.49 40.03 20.53ZM26.96 37.02L29.01 38.45L23.97 43.47Z";
+
+// Builds the two mark geometries. Fails  returns false on a D2D error.
+static bool create_mark_geometries(HokkaWinUi *ui) {
+    ui->mark_ring  = create_svg_path(ui->d2d_factory, kMarkRing, true);
+    ui->mark_quill = create_svg_path(ui->d2d_factory, kMarkQuill, true);
+    return ui->mark_ring && ui->mark_quill;
 }
 
 // Builds every icon geometry and the shared round-cap stroke style.
@@ -1125,7 +1087,7 @@ static void draw_drop_shadow(ID2D1RenderTarget *rt, ID2D1SolidColorBrush *br,
     }
 }
 
-// Draws the 16x16 vector Hokka mark from hokka-mark.svg at (x, y).
+// Draws the 16x16 vector Hokka mark (favicon.svg paths) at (x, y).
 static void draw_hokka_mark(HokkaWinUi *ui, ID2D1RenderTarget *rt, ID2D1SolidColorBrush *br,
                             const HokkaTheme &t, float x, float y) {
     D2D1_MATRIX_3X2_F prev;
@@ -1134,9 +1096,8 @@ static void draw_hokka_mark(HokkaWinUi *ui, ID2D1RenderTarget *rt, ID2D1SolidCol
                      D2D1::Matrix3x2F::Translation(x, y) * prev);
     br->SetColor(t.ink);
     if (ui->mark_ring) rt->FillGeometry(ui->mark_ring, br);
-    if (ui->mark_cap)  rt->FillGeometry(ui->mark_cap, br);
     br->SetColor(t.taze);
-    if (ui->mark_fill) rt->FillGeometry(ui->mark_fill, br);
+    if (ui->mark_quill) rt->FillGeometry(ui->mark_quill, br);
     rt->SetTransform(prev);
 }
 
@@ -1949,8 +1910,7 @@ void hokka_win_ui_destroy(HokkaWinUi *ui) {
     if (!ui) return;
     if (ui->uia_mod) FreeLibrary(ui->uia_mod);
     safe_release(&ui->mark_ring);
-    safe_release(&ui->mark_cap);
-    safe_release(&ui->mark_fill);
+    safe_release(&ui->mark_quill);
     for (int i = 0; i < IC_COUNT; ++i) safe_release(&ui->icons[i]);
     safe_release(&ui->round_stroke);
     safe_release(&ui->fmt_12);
