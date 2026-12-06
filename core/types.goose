@@ -92,6 +92,12 @@ const DISPLAY_INLINE:       u8 = 1;
 const DISPLAY_NONE:         u8 = 2;
 const DISPLAY_FLEX:         u8 = 3;
 const DISPLAY_INLINE_BLOCK: u8 = 4;
+const DISPLAY_CONTENTS:     u8 = 5;
+
+const POS_STATIC:   u8 = 0;
+const POS_RELATIVE: u8 = 1;
+const POS_ABSOLUTE: u8 = 2;
+const POS_FIXED:    u8 = 3;
 
 // Scene IR primitive kinds [M:0.5.2§10b].
 const SCENE_RECT:  u8 = 1;
@@ -205,6 +211,17 @@ struct Style {
     color_scheme:    u8  = 0,    // 0=normal/light, 1=dark, 2=light dark (inherited)
     text_deco:       u8  = 0,    // 0=none, 1=underline, 2=line-through
     contain_paint:   u8  = 0,    // 1=contain: paint/layout/content/strict (blocks body bg propagation)
+    position:        u8  = 0,    // 0=static, 1=relative, 2=absolute, 3=fixed
+    pos_top:         f32 = -1e9, // -1e9 means auto
+    pos_left:        f32 = -1e9,
+    pos_right:       f32 = -1e9,
+    pos_bottom:      f32 = -1e9,
+    z_index:         i32 = 0,
+    min_width:       f32 = 0.0,
+    min_height:      f32 = 0.0,
+    max_height:      f32 = -1.0, // < 0 means none
+    width_pct:       f32 = -1.0, // >= 0 means percentage width (0..100+)
+    height_pct:      f32 = -1.0, // >= 0 means percentage height (0..100+)
 }
 
 // Parsed CSS selector + declaration range into eng.css_buf.

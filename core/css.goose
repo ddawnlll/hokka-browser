@@ -163,6 +163,14 @@ fn parse_color(raw: const u8[:]) -> u64 {
     if ascii_ieq(s, "olive") { return (1 as u64 << 32) | (argb(255, 128, 128, 0) as u64); }
     if ascii_ieq(s, "aqua") || ascii_ieq(s, "cyan") { return (1 as u64 << 32) | (argb(255, 0, 255, 255) as u64); }
     if ascii_ieq(s, "fuchsia") || ascii_ieq(s, "magenta") { return (1 as u64 << 32) | (argb(255, 255, 0, 255) as u64); }
+    if ascii_ieq(s, "pink") { return (1 as u64 << 32) | (argb(255, 255, 192, 203) as u64); }
+    if ascii_ieq(s, "lightblue") { return (1 as u64 << 32) | (argb(255, 173, 216, 230) as u64); }
+    if ascii_ieq(s, "lightgreen") { return (1 as u64 << 32) | (argb(255, 144, 238, 144) as u64); }
+    if ascii_ieq(s, "lightgray") || ascii_ieq(s, "lightgrey") { return (1 as u64 << 32) | (argb(255, 211, 211, 211) as u64); }
+    if ascii_ieq(s, "darkgray") || ascii_ieq(s, "darkgrey") { return (1 as u64 << 32) | (argb(255, 169, 169, 169) as u64); }
+    if ascii_ieq(s, "darkred") { return (1 as u64 << 32) | (argb(255, 139, 0, 0) as u64); }
+    if ascii_ieq(s, "darkgreen") { return (1 as u64 << 32) | (argb(255, 0, 100, 0) as u64); }
+    if ascii_ieq(s, "darkblue") { return (1 as u64 << 32) | (argb(255, 0, 0, 139) as u64); }
 
     // rgb(r, g, b)
     if s.len > 5 && (s[0] == 114 || s[0] == 82) && (s[1] == 103 || s[1] == 71) && (s[2] == 98 || s[2] == 66) {
@@ -255,12 +263,87 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
     let val = unwrap_var_fallback(strip_important(val_raw));
     if prop.len == 0 || val.len == 0 { return; }
 
+    if ascii_ieq(prop, "all") {
+        if ascii_ieq(val, "initial") {
+            st = Style { display: DISPLAY_INLINE, .. };
+        } else if ascii_ieq(val, "unset") {
+            let keep_col = st.color;
+            let keep_fs = st.font_size;
+            let keep_fw = st.font_weight;
+            let keep_it = st.is_italic;
+            let keep_mo = st.is_monospace;
+            let keep_lh = st.line_height;
+            let keep_ffo = st.font_family_off;
+            let keep_ffl = st.font_family_len;
+            let keep_cs = st.color_scheme;
+            st = Style {
+                display: DISPLAY_INLINE,
+                color: keep_col, font_size: keep_fs, font_weight: keep_fw,
+                is_italic: keep_it, is_monospace: keep_mo, line_height: keep_lh,
+                font_family_off: keep_ffo, font_family_len: keep_ffl, color_scheme: keep_cs, ..
+            };
+        }
+        return;
+    }
+
     if ascii_ieq(prop, "display") {
         if ascii_ieq(val, "none") { st.display = DISPLAY_NONE; }
+        else if ascii_ieq(val, "contents") { st.display = DISPLAY_CONTENTS; }
         else if ascii_ieq(val, "inline-block") { st.display = DISPLAY_INLINE_BLOCK; }
         else if ascii_ieq(val, "inline") || ascii_ieq(val, "inline-flex") { st.display = DISPLAY_INLINE; }
         else if ascii_ieq(val, "flex") { st.display = DISPLAY_FLEX; }
         else { st.display = DISPLAY_BLOCK; }
+    } else if ascii_ieq(prop, "position") {
+        if ascii_ieq(val, "relative") { st.position = POS_RELATIVE; }
+        else if ascii_ieq(val, "absolute") { st.position = POS_ABSOLUTE; }
+        else if ascii_ieq(val, "fixed") { st.position = POS_FIXED; }
+        else { st.position = POS_STATIC; }
+    } else if ascii_ieq(prop, "top") {
+        if ascii_ieq(val, "auto") { st.pos_top = -1e9; }
+        else { st.pos_top = parse_length_px(val, st.font_size); }
+    } else if ascii_ieq(prop, "left") {
+        if ascii_ieq(val, "auto") { st.pos_left = -1e9; }
+        else { st.pos_left = parse_length_px(val, st.font_size); }
+    } else if ascii_ieq(prop, "right") {
+        if ascii_ieq(val, "auto") { st.pos_right = -1e9; }
+        else { st.pos_right = parse_length_px(val, st.font_size); }
+    } else if ascii_ieq(prop, "bottom") {
+        if ascii_ieq(val, "auto") { st.pos_bottom = -1e9; }
+        else { st.pos_bottom = parse_length_px(val, st.font_size); }
+    } else if ascii_ieq(prop, "z-index") {
+        if ascii_ieq(val, "auto") { st.z_index = 0; }
+        else { st.z_index = parse_f32_prefix(val) as i32; }
+    } else if ascii_ieq(prop, "min-width") {
+        st.min_width = parse_length_px(val, st.font_size);
+    } else if ascii_ieq(prop, "min-height") {
+        st.min_height = parse_length_px(val, st.font_size);
+    } else if ascii_ieq(prop, "max-height") {
+        if ascii_ieq(val, "none") { st.max_height = -1.0; }
+        else { st.max_height = parse_length_px(val, st.font_size); }
+    } else if ascii_ieq(prop, "font") {
+        // CSS font shorthand (e.g. `font: 16px monospace` or `font: bold 14px/1.4 sans-serif`).
+        var fi: i64 = 0;
+        while fi < val.len {
+            while fi < val.len && is_space(val[fi]) { fi += 1; }
+            let fs = fi;
+            while fi < val.len && !is_space(val[fi]) { fi += 1; }
+            if fi > fs {
+                let tok = val[fs..fi];
+                if ascii_ieq(tok, "bold") { st.font_weight = 700; }
+                else if ascii_ieq(tok, "italic") { st.is_italic = 1; }
+                else if starts_numeric(tok) {
+                    let px = parse_length_px(tok, parent_em);
+                    if px >= 6.0 && px <= 96.0 { st.font_size = px; }
+                } else {
+                    if find_ci(tok, "mono") >= 0 { st.is_monospace = 1; }
+                    let off = eng.text_buf.len as u32;
+                    eng.text_buf.append(val[fs..val.len]);
+                    st.font_family_off = off;
+                    st.font_family_len = (val.len - fs) as u32;
+                    break;
+                }
+            }
+        }
     } else if ascii_ieq(prop, "visibility") {
         if ascii_ieq(val, "hidden") || ascii_ieq(val, "collapse") { st.vis_hidden = 1; }
         else if ascii_ieq(val, "visible") { st.vis_hidden = 0; }
@@ -730,6 +813,26 @@ recursive fn match_simple_selector(dense: u32, part: const u8[:]) -> bool {
                     if match_simple_selector(dense, inner) { return false; }
                     continue;
                 }
+                if ascii_ieq(pname, "nth-child") {
+                    // Count 1-based element index among parent's element children.
+                    var idx: i32 = 1;
+                    var psib = eng.nodes[dense].prev_sibling;
+                    while psib != NONE_U32 {
+                        if eng.nodes[psib].kind == NODE_ELEMENT { idx += 1; }
+                        psib = eng.nodes[psib].prev_sibling;
+                    }
+                    if ascii_ieq(inner, "odd") {
+                        if (idx % 2) != 1 { return false; }
+                        continue;
+                    }
+                    if ascii_ieq(inner, "even") {
+                        if (idx % 2) != 0 { return false; }
+                        continue;
+                    }
+                    let want = parse_f32_prefix(inner) as i32;
+                    if want <= 0 || idx != want { return false; }
+                    continue;
+                }
                 return false;
             }
             if ascii_ieq(pname, "root") {
@@ -737,10 +840,22 @@ recursive fn match_simple_selector(dense: u32, part: const u8[:]) -> bool {
                 continue;
             }
             if ascii_ieq(pname, "first-child") {
-                if eng.nodes[dense].prev_sibling != NONE_U32 { return false; }
+                var psib = eng.nodes[dense].prev_sibling;
+                while psib != NONE_U32 {
+                    if eng.nodes[psib].kind == NODE_ELEMENT { return false; }
+                    psib = eng.nodes[psib].prev_sibling;
+                }
                 continue;
             }
-            // Dynamic states (:focus, :hover, :checked, :active, :visited) are false in static render.
+            if ascii_ieq(pname, "visited") {
+                // An <a href=""> targets the current document URL, which is visited per HTML/WPT.
+                if eng.nodes[dense].tag == TAG_A && has_attr(dense, "href") {
+                    let ha = find_attr(dense, "href");
+                    if ha.val_len == 0 { continue; }
+                }
+                return false;
+            }
+            // Dynamic states (:focus, :hover, :checked, :active) are false in static render.
             return false;
         }
         let s = i;
@@ -954,8 +1069,26 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
         st.margin_top = st.font_size; st.margin_bottom = st.font_size;
         st.margin_left = 40.0; st.margin_right = 40.0;
     } else if tag == TAG_HR {
-        st.bg_color = argb(255, 128, 128, 128);
+        st.color = argb(255, 128, 128, 128);
+        st.border_color = st.color;
+        st.border_width = 1.0;
         st.margin_top = st.font_size * 0.5; st.margin_bottom = st.font_size * 0.5;
+        let ca = find_attr(dense, "color");
+        if ca.val_len > 0 {
+            let cval = eng.text_buf[(ca.val_off as i64)..((ca.val_off + ca.val_len) as i64)];
+            let parsed = parse_color(cval);
+            if (parsed >> 32) != 0 {
+                let col = (parsed & 4294967295) as u32;
+                st.color = col;
+                st.border_color = col;
+            }
+        }
+    } else if tag == TAG_TR {
+        let ha = find_attr(dense, "height");
+        if ha.val_len > 0 {
+            let hval = eng.text_buf[(ha.val_off as i64)..((ha.val_off + ha.val_len) as i64)];
+            if starts_numeric(hval) { st.height = parse_length_px(hval, st.font_size); }
+        }
     } else if tag == TAG_SPAN {
         st.display = DISPLAY_INLINE;
     } else if tag == TAG_A {
@@ -999,6 +1132,10 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.list_none == b.list_none && a.vis_hidden == b.vis_hidden &&
     a.color_scheme == b.color_scheme && a.text_deco == b.text_deco &&
     a.contain_paint == b.contain_paint &&
+    a.position == b.position && a.pos_top == b.pos_top && a.pos_left == b.pos_left &&
+    a.pos_right == b.pos_right && a.pos_bottom == b.pos_bottom && a.z_index == b.z_index &&
+    a.min_width == b.min_width && a.min_height == b.min_height && a.max_height == b.max_height &&
+    a.width_pct == b.width_pct && a.height_pct == b.height_pct &&
     a.font_family_len == b.font_family_len &&
     (a.font_family_len == 0 || a.font_family_off == b.font_family_off ||
      bytes_eq(eng.text_buf[(a.font_family_off as i64)..((a.font_family_off + a.font_family_len) as i64)],
@@ -1128,8 +1265,13 @@ fn resolve_canvas_background() {
     let default_bg = if use_dark { argb(255, 18, 18, 18) } else { argb(255, 255, 255, 255) };
 
     // 3. Explicit <html> background wins; else <body> propagates when <html> is transparent.
+    // CSS Backgrounds §2.11.2: neither <html> nor <body> propagates if display is none or contents.
     eng.canvas_bg = default_bg;
     eng.canvas_bg_node = NONE_U32;
+    let html_disp = if html_dense != NONE_U32 { eng.styles[eng.nodes[html_dense].style_idx].display } else { DISPLAY_BLOCK };
+    if html_disp == DISPLAY_NONE || html_disp == DISPLAY_CONTENTS {
+        return;
+    }
     if html_dense != NONE_U32 {
         let hbg = eng.styles[eng.nodes[html_dense].style_idx].bg_color;
         if hbg != 0 {
@@ -1141,7 +1283,8 @@ fn resolve_canvas_background() {
     if body_dense != NONE_U32 {
         let html_contained = html_dense != NONE_U32 && eng.styles[eng.nodes[html_dense].style_idx].contain_paint != 0;
         let body_st = eng.styles[eng.nodes[body_dense].style_idx];
-        if !html_contained && body_st.contain_paint == 0 && body_st.bg_color != 0 {
+        let body_no_box = body_st.display == DISPLAY_NONE || body_st.display == DISPLAY_CONTENTS;
+        if !html_contained && !body_no_box && body_st.contain_paint == 0 && body_st.bg_color != 0 {
             eng.canvas_bg = body_st.bg_color;
             eng.canvas_bg_node = body_dense;
         }

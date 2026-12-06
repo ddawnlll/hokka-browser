@@ -1459,6 +1459,9 @@
       }
       return this._styleProxy;
     }
+    set style(v) {
+      this.setAttribute('style', String(v));
+    }
   }
 
   class HTMLDivElement extends HTMLElement {}
