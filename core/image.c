@@ -40,10 +40,13 @@ typedef struct {
 static DecodedImage g_images[HOKKA_MAX_IMAGES];
 static uint32_t g_image_count = 0;
 static size_t g_image_total_bytes = 0;
+#ifdef __APPLE__
 static _Atomic size_t g_image_reserved_bytes = 0;
+#endif
 
 size_t hokka_image_total_bytes(void) { return g_image_total_bytes; }
 
+#ifdef __APPLE__
 bool hokka_image_reserve(size_t bytes) {
     if (bytes > HOKKA_MAX_IMG_TOTAL_BYTES) return false;
     size_t reserved = atomic_load_explicit(&g_image_reserved_bytes, memory_order_relaxed);
@@ -62,9 +65,11 @@ void hokka_image_release_reservation(size_t bytes) {
 }
 
 void hokka_image_clear_all(void) {
+#ifdef __APPLE__
     // Only release adopted bytes here. In-flight workers from the previous page
     // still own their reservations and return them via release after clear_all.
     atomic_fetch_sub_explicit(&g_image_reserved_bytes, g_image_total_bytes, memory_order_relaxed);
+#endif
     for (uint32_t i = 0; i < g_image_count; i++) {
         free(g_images[i].rgba);
         g_images[i].rgba = NULL;
