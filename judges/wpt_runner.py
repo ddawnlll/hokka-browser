@@ -627,10 +627,11 @@ def render_ppm_bytes(html_path: Path, width: int = 800, height: int = 600) -> tu
     with tempfile.NamedTemporaryFile(suffix=".ppm", delete=False) as tf:
         out_ppm = Path(tf.name)
     try:
-        proc = subprocess.run(
-            [str(CLI), "--render-ppm", str(html_path), str(out_ppm), "--width", str(width), "--height", str(height)],
-            capture_output=True, text=True, timeout=10,
-        )
+        cmd = [str(CLI), "--render-ppm", str(html_path), str(out_ppm), "--width", str(width), "--height", str(height)]
+        # Execute scripts in scripted WPT reftests (e.g. reftest-wait / dynamic style mutations).
+        if "<script" in html_path.read_text("utf-8", "replace").lower():
+            cmd.append("--js")
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
         if proc.returncode != 0 or not out_ppm.exists():
             return "HARNESS_ERROR", None, (proc.stderr or proc.stdout).strip()[:200]
         raw = out_ppm.read_bytes()
