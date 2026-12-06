@@ -57,6 +57,11 @@ typedef struct {
     char    *final_url;
     char    *content_type;
     char    *resp_headers;   // Captured "\n"-separated "name: value" response headers
+    double   namelookup_us;  // libcurl DNS lookup duration (us)
+    double   connect_us;     // libcurl TCP connect duration (us)
+    double   appconnect_us;  // libcurl TLS handshake duration (us)
+    double   starttransfer_us; // libcurl TTFB (us)
+    double   total_us;       // libcurl total transfer duration (us)
     char     error[256];
 } HokkaFetchResult;
 

@@ -66,6 +66,32 @@ static double now_us(void) {
     return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec / 1e3;
 }
 
+// Returns process CPU time in microseconds.
+static double cpu_now_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts);
+    return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec / 1e3;
+}
+
+// Monotonic navigation-to-stable-render critical path trace (#63).
+typedef struct {
+    double dns_us;
+    double connect_us;
+    double tls_us;
+    double ttfb_us;
+    double html_fetch_us;
+    double html_parse_us;
+    double css_fetch_us;
+    double css_compute_us;
+    double layout_us;
+    double img_fetch_us;
+    double img_decode_us;
+    double js_fetch_us;
+    double raster_us;
+} HokkaStageTrace;
+
+static HokkaStageTrace g_trace;
+
 // Reads process resident memory (KiB) on Linux or physical footprint (KiB) on macOS.
 static uint64_t current_mem_kib(void) {
 #ifdef __linux__
@@ -343,7 +369,8 @@ static void print_usage(void) {
         "  hokka --render-ppm <file-or-url> <out.ppm> [--width N --height N]\n"
         "  hokka --hit-test <file-or-url> <x> <y> [--width N]\n"
         "  hokka --resolve <base-url> <rel-url>\n"
-        "  hokka --bench <file-or-url> [--width N]\n");
+        "  hokka --bench <file-or-url> [--width N]\n"
+        "  hokka --bench-full <file-or-url> [--width N --height N --runs N --js]\n");
 }
 
 #ifdef HOKKA_WITH_V8
@@ -407,7 +434,14 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
         fetch_url = url_buf;
     }
 
+    memset(&g_trace, 0, sizeof(g_trace));
+    double tf0 = now_us();
     HokkaFetchResult doc = hokka_net_fetch(fetch_url, policy, NULL);
+    g_trace.html_fetch_us = now_us() - tf0;
+    g_trace.dns_us = doc.namelookup_us;
+    g_trace.connect_us = doc.connect_us;
+    g_trace.tls_us = doc.appconnect_us;
+    g_trace.ttfb_us = doc.starttransfer_us;
     if (!doc.ok) {
         fprintf(stderr, "error: fetch failed for %s: %s\n", target, doc.error);
         hokka_net_free(&doc);
@@ -445,7 +479,9 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
         char css_url[4096];
         memcpy(css_url, res_u, (size_t)rlen);
         css_url[rlen] = 0;
+        double tcf0 = now_us();
         HokkaFetchResult css = hokka_net_fetch(css_url, policy, NULL);
+        g_trace.css_fetch_us += now_us() - tcf0;
         if (css.ok && css.len > 0) {
             sl_u8 csl = { css.data, (int64_t)css.len };
             scene_n = hokka_append_css(csl, width);
@@ -468,10 +504,14 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
         char img_url[4096];
         memcpy(img_url, res_u, (size_t)rlen);
         img_url[rlen] = 0;
+        double tif0 = now_us();
         HokkaFetchResult im = hokka_net_fetch(img_url, policy, NULL);
+        g_trace.img_fetch_us += now_us() - tif0;
         if (im.ok && im.len > 0) {
             uint32_t nw = 0, nh = 0;
+            double tid0 = now_us();
             uint32_t iid = hokka_image_decode_bytes(im.data, im.len, &nw, &nh);
+            g_trace.img_decode_us += now_us() - tid0;
             if (iid > 0) {
                 hokka_image_set_meta(i, iid, nw, nh, 0);
                 loaded_any_img = 1;
@@ -502,7 +542,9 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
             char js_url[4096];
             memcpy(js_url, res_u, (size_t)rlen);
             js_url[rlen] = 0;
+            double tjf0 = now_us();
             HokkaFetchResult js = hokka_net_fetch(js_url, policy, NULL);
+            g_trace.js_fetch_us += now_us() - tjf0;
             if (js.ok && js.len > 0) {
                 sl_u8 jsl = { js.data, (int64_t)js.len };
                 hokka_script_set_code(i, jsl);
@@ -510,6 +552,10 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
             hokka_net_free(&js);
         }
     }
+    StageTimings_g st = hokka_stage_timings();
+    g_trace.html_parse_us = st.html_parse_us_g;
+    g_trace.css_compute_us = st.css_compute_us_g;
+    g_trace.layout_us = st.layout_us_g;
     double t_load_us = now_us() - t0;
 
     if (out_bytes) *out_bytes = doc.len;
@@ -599,6 +645,7 @@ int main(int argc, char **argv) {
 
     int argi = 3;
     int lifecycle_tabs = 0;
+    int bench_runs = 20;
     if (strcmp(mode, "--render-ppm") == 0) {
         if (argc < 4) { print_usage(); return 2; }
         ppm_out = argv[3];
@@ -622,6 +669,11 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[argi], "--height") == 0 && argi + 1 < argc) {
             height = atoi(argv[argi + 1]);
             argi += 2;
+        } else if (strcmp(argv[argi], "--runs") == 0 && argi + 1 < argc) {
+            bench_runs = atoi(argv[argi + 1]);
+            if (bench_runs < 1) bench_runs = 1;
+            if (bench_runs > 200) bench_runs = 200;
+            argi += 2;
         } else if (strcmp(argv[argi], "--public-net") == 0) {
             policy = HOKKA_NET_PUBLIC;
             argi += 1;
@@ -639,6 +691,89 @@ int main(int argc, char **argv) {
 
     uint64_t mem_cold = current_mem_kib();
     goose_init(argc, argv);
+
+    if (strcmp(mode, "--bench-full") == 0) {
+        double *frts = (double *)calloc((size_t)bench_runs, sizeof(double));
+        double *cpus = (double *)calloc((size_t)bench_runs, sizeof(double));
+        uint64_t mem_peak_max = mem_cold;
+        uint32_t last_nodes = 0, last_styles = 0, last_rules = 0, last_scene = 0;
+        double last_ch = 0.0;
+        printf("{\n  \"file\": \"%s\",\n  \"runs\": %d,\n  \"viewport\": [%d, %d],\n  \"js_enabled\": %s,\n  \"observations\": [\n",
+               html_path, bench_runs, width, height, enable_js ? "true" : "false");
+        for (int r = 0; r < bench_runs; r++) {
+            hokka_doc_reset();
+            double w0 = now_us();
+            double c0 = cpu_now_us();
+            char b_url[4096] = {0};
+            size_t b_len = 0;
+            double l_us = 0.0;
+            uint32_t s_n = 0;
+            if (load_target_with_resources(html_path, (float)width, policy, enable_js,
+                                           b_url, sizeof(b_url), &b_len, &l_us, &s_n) != 0) {
+                free(frts); free(cpus); goose_exit(); return 1;
+            }
+            double js_exec_us = 0.0;
+#ifdef HOKKA_WITH_V8
+            if (enable_js) {
+                double tj0 = now_us();
+                g_v8_net_policy = policy;
+                hokka_v8_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
+                hokka_v8_set_document_url(b_url, strlen(b_url));
+                char jerr[256] = {0};
+                if (hokka_v8_run_document_scripts((float)width, 500, jerr, sizeof(jerr)) != 0) {
+                    free(frts); free(cpus); goose_exit(); return 3;
+                }
+                s_n = hokka_scene_count();
+                js_exec_us = now_us() - tj0;
+            }
+#endif
+            double tr0 = now_us();
+            render_scene_ppm("/dev/null", width, height);
+            double raster_us = now_us() - tr0;
+            double frt_us = now_us() - w0;
+            double cpu_us = cpu_now_us() - c0;
+            frts[r] = frt_us;
+            cpus[r] = cpu_us;
+            uint64_t mp = current_mem_kib();
+            if (mp > mem_peak_max) mem_peak_max = mp;
+            last_nodes = hokka_dom_node_count();
+            last_styles = hokka_style_count();
+            last_rules = hokka_css_rule_count();
+            last_scene = s_n;
+            last_ch = (double)hokka_content_height();
+            printf("    {\"run\": %d, \"frt_us\": %.1f, \"cpu_us\": %.1f, \"dns_us\": %.1f, \"connect_us\": %.1f, "
+                   "\"tls_us\": %.1f, \"ttfb_us\": %.1f, \"html_fetch_us\": %.1f, \"html_parse_us\": %.1f, "
+                   "\"css_fetch_us\": %.1f, \"css_compute_us\": %.1f, \"layout_us\": %.1f, \"img_fetch_us\": %.1f, "
+                   "\"img_decode_us\": %.1f, \"js_fetch_us\": %.1f, \"js_exec_us\": %.1f, \"raster_us\": %.1f, \"rss_kib\": %llu}%s\n",
+                   r, frt_us, cpu_us, g_trace.dns_us, g_trace.connect_us, g_trace.tls_us, g_trace.ttfb_us,
+                   g_trace.html_fetch_us, g_trace.html_parse_us, g_trace.css_fetch_us, g_trace.css_compute_us,
+                   g_trace.layout_us, g_trace.img_fetch_us, g_trace.img_decode_us, g_trace.js_fetch_us,
+                   js_exec_us, raster_us, (unsigned long long)mp, (r + 1 < bench_runs) ? "," : "");
+        }
+        // Sort a copy for p50 / p95
+        for (int i = 0; i < bench_runs; i++) {
+            for (int j = i + 1; j < bench_runs; j++) {
+                if (frts[j] < frts[i]) { double t = frts[i]; frts[i] = frts[j]; frts[j] = t; }
+            }
+        }
+        double p50_us = frts[bench_runs / 2];
+        int p95_idx = (int)((bench_runs * 95) / 100);
+        if (p95_idx >= bench_runs) p95_idx = bench_runs - 1;
+        double p95_us = frts[p95_idx];
+        hokka_doc_reset();
+        uint64_t mem_settled = current_mem_kib();
+        printf("  ],\n  \"summary\": {\n"
+               "    \"dom_nodes\": %u, \"shared_styles\": %u, \"css_rules\": %u, \"scene_items\": %u, \"content_height_px\": %.1f,\n"
+               "    \"frt_p50_ms\": %.3f, \"frt_p95_ms\": %.3f,\n"
+               "    \"mem_cold_kib\": %llu, \"mem_peak_kib\": %llu, \"mem_settled_kib\": %llu\n  }\n}\n",
+               last_nodes, last_styles, last_rules, last_scene, last_ch,
+               p50_us / 1000.0, p95_us / 1000.0,
+               (unsigned long long)mem_cold, (unsigned long long)mem_peak_max, (unsigned long long)mem_settled);
+        free(frts);
+        free(cpus);
+        goose_exit();
+        return 0;
+    }
 
     char base_url[4096] = {0};
     size_t html_len = 0;
