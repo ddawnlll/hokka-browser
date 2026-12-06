@@ -1238,12 +1238,11 @@ fn is_block_elem(dense: u32) -> bool {
     d == DISPLAY_BLOCK || d == DISPLAY_FLEX
 }
 
-// Returns true if `dense` is a left float box taken out of normal flow
-// (CSS 2.1 §9.1). Only left floats are packed into rows; right floats
-// remain in normal block flow because no real page needs both yet.
-fn is_left_float(dense: u32) -> bool {
+// Returns true if `dense` is a left or right float box taken out of normal flow (CSS 2.1 §9.1).
+fn is_float_elem(dense: u32) -> bool {
     eng.nodes[dense].kind == NODE_ELEMENT
-        && eng.styles[eng.nodes[dense].style_idx].float == 1
+        && (eng.styles[eng.nodes[dense].style_idx].float == 1
+            || eng.styles[eng.nodes[dense].style_idx].float == 2)
 }
 
 // Returns true if `dense` is a <select> element (unknown tag named "select").
@@ -1716,13 +1715,27 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             if mw > bw { bw = mw; }
         }
         if bw < horiz_chrome { bw = horiz_chrome; }
-        let fixed_h = if st.height >= 0.0 {
+        var fixed_h = if st.height >= 0.0 {
             if st.box_sizing == 1 { st.height } else { st.height + vert_chrome }
         } else if top && bottom && !replaced { ref_h - st.pos_top - st.pos_bottom - st.margin_top - st.margin_bottom }
         else { -1.0 };
-        let bx = if left { base_x + st.pos_left + st.margin_left }
+        if fixed_h >= 0.0 {
+            if st.max_height >= 0.0 {
+                let mh = if st.box_sizing == 1 { st.max_height } else { st.max_height + vert_chrome };
+                if fixed_h > mh { fixed_h = mh; }
+            }
+            if st.min_height > 0.0 {
+                let minh = if st.box_sizing == 1 { st.min_height } else { st.min_height + vert_chrome };
+                if fixed_h < minh { fixed_h = minh; }
+            }
+        }
+        var bx = if left { base_x + st.pos_left + st.margin_left }
                  else if right { base_x + ref_w - st.pos_right - bw - st.margin_right }
                  else { x + st.margin_left };
+        if left && right && st.width >= 0.0 && (st.box_units & LEN_AUTO_L) != 0 && (st.box_units & LEN_AUTO_R) != 0 {
+            let avail_abs = ref_w - st.pos_left - st.pos_right - bw;
+            if avail_abs > 0.0 { bx = base_x + st.pos_left + avail_abs * 0.5; }
+        }
         let by = if top { base_y + st.pos_top + st.margin_top }
                  else if bottom && fixed_h >= 0.0 { base_y + ref_h - st.pos_bottom - fixed_h - st.margin_bottom }
                  else { cur_y + st.margin_top };
@@ -2088,6 +2101,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
         // start below the floats (CSS 2.1 §9.4: floats hang below, they do
         // not stretch the flow height until cleared).
         var float_fx: f32 = inner_x;
+        var float_rx: f32 = inner_x + inner_w;
         var float_row_bottom: f32 = cur_y;
         var float_row_top: f32 = cur_y;
         var ch = eng.nodes[dense].first_child;
@@ -2110,9 +2124,8 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
                 eng.has_line_baseline = prev_has_base;
                 eng.line_baseline_y = prev_base_y;
                 if !ic.has_content { ic.line_start_idx = eng.scene.len; }
-            } else if is_block_elem(ch) && is_left_float(ch) {
-                // CSS 2.1 §9: left floats pack left-to-right in max-content
-                // rows; they do not advance cur_y (BFC-lite: floats hang).
+            } else if is_block_elem(ch) && is_float_elem(ch) {
+                // CSS 2.1 §9: left floats pack left-to-right, right floats pack right-to-left.
                 flush_inline(ic, cur_y);
                 let prev_has_base = eng.has_line_baseline;
                 let prev_base_y = eng.line_baseline_y;
@@ -2131,10 +2144,11 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
                     if mw < f_w { f_w = mw; }
                 }
                 let f_outer = fst.margin_left + f_w + fst.margin_right;
-                // CSS 2.1 §9.4.2: clear:left/both on a float puts it below
-                // all preceding floats (new row), as the footer sidebars do.
-                if float_fx > inner_x && ((fst.clear == 1 || fst.clear == 3) || (float_fx + f_outer) > (inner_x + inner_w)) {
+                let need_clear = (fst.clear == 3) || (fst.clear == 1 && float_fx > inner_x) || (fst.clear == 2 && float_rx < inner_x + inner_w);
+                let fits_row = (float_fx + f_outer) <= (float_rx + 0.5);
+                if (float_fx > inner_x || float_rx < inner_x + inner_w) && (need_clear || !fits_row) {
                     float_fx = inner_x;
+                    float_rx = inner_x + inner_w;
                     float_row_top = float_row_bottom;
                 }
                 let before_y = cur_y;
@@ -2145,30 +2159,38 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
                                  else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 };
                 var f_y = float_row_top;
                 var f_m = MarginState { .. };
-                layout_block_ex(ch, float_fx, inner_w, f_y, f_m, child_pre, 0, child_clip,
+                let place_x = if fst.float == 2 { float_rx - f_outer } else { float_fx };
+                layout_block_ex(ch, place_x, inner_w, f_y, f_m, child_pre, 0, child_clip,
                                 f_w, -1.0, child_cb_x, child_cb_y, child_cb_w, child_cb_h, inner_h);
                 eng.has_line_baseline = prev_has_base;
                 eng.line_baseline_y = prev_base_y;
                 let f_bot = f_y + margin_resolve(f_m);
                 if f_bot > float_row_bottom { float_row_bottom = f_bot; }
-                float_fx += f_outer;
-                // Floats hang: cur_y stays where it was. The inline cursor
-                // for following content in this block must start to the
-                // right of the floats on the current line (CSS 2.1 §9.4.1:
-                // line boxes are shortened by floats).
+                if fst.float == 2 { float_rx -= f_outer; } else { float_fx += f_outer; }
                 let _ = before_y;
                 ic.y = cur_y;
                 if cur_y < float_row_bottom {
                     ic.start_x = float_fx;
                     ic.x = float_fx;
+                    ic.max_x = float_rx;
                 } else {
                     ic.start_x = inner_x;
                     ic.x = inner_x;
+                    ic.max_x = inner_x + inner_w;
                 }
                 ic.line_start_idx = eng.scene.len;
             } else if is_block_elem(ch) {
                 flush_inline(ic, cur_y);
                 ic.pending_indent = 0.0;
+                if eng.styles[eng.nodes[ch].style_idx].clear != 0 && cur_y < float_row_bottom {
+                    cur_y = float_row_bottom;
+                    margin_clear(pending_m);
+                    float_fx = inner_x;
+                    float_rx = inner_x + inner_w;
+                    ic.start_x = inner_x;
+                    ic.x = inner_x;
+                    ic.max_x = inner_x + inner_w;
+                }
                 var next_li: u32 = 0;
                 if tag == TAG_OL && eng.nodes[ch].tag == TAG_LI {
                     child_li += 1;
