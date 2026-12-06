@@ -87,10 +87,11 @@ const TAG_DT:         u16 = 43;
 const TAG_DD:         u16 = 44;
 
 // CSS display values.
-const DISPLAY_BLOCK:  u8 = 0;
-const DISPLAY_INLINE: u8 = 1;
-const DISPLAY_NONE:   u8 = 2;
-const DISPLAY_FLEX:   u8 = 3;
+const DISPLAY_BLOCK:        u8 = 0;
+const DISPLAY_INLINE:       u8 = 1;
+const DISPLAY_NONE:         u8 = 2;
+const DISPLAY_FLEX:         u8 = 3;
+const DISPLAY_INLINE_BLOCK: u8 = 4;
 
 // Scene IR primitive kinds [M:0.5.2§10b].
 const SCENE_RECT:  u8 = 1;
@@ -186,6 +187,7 @@ struct Style {
     pad_bottom:    f32 = 0.0,
     pad_left:      f32 = 0.0,
     width:         f32 = -1.0, // < 0 means auto
+    height:        f32 = -1.0, // < 0 means auto
     max_width:     f32 = -1.0, // < 0 means none
     box_sizing:    u8  = 0,    // 0=content-box (CSS default), 1=border-box
     overflow_hide: u8  = 0,    // 1=overflow:hidden

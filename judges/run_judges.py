@@ -277,6 +277,49 @@ def test_html_tree_construction_and_cern():
         p.unlink(missing_ok=True)
 
 
+def test_normal_flow_layout():
+    html = """<!doctype html><html><head><style>
+      body { margin: 0; }
+      .a { height: 20px; margin-bottom: 20px; background: #112233; }
+      .b { height: 20px; margin-top: 30px; margin-bottom: 30px; background: #223344; }
+      .c { height: 20px; margin-top: -10px; background: #334455; }
+      .empty { margin-top: 25px; margin-bottom: 25px; }
+      .d { height: 20px; margin-top: 10px; background: #445566; }
+      .ib { display: inline-block; width: 60px; height: 20px; background: #556677; }
+    </style></head><body>
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+      <div class="empty"></div>
+      <div class="d"></div>
+      <p><span style="font-size:12px">small</span><span style="font-size:32px">BIG</span></p>
+      <div><span class="ib"></span><span class="ib"></span></div>
+    </body></html>"""
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
+        tf.write(html)
+        p = Path(tf.name)
+    try:
+        sc = json.loads(run(["--scene", str(p)]).stdout)
+        rects = [it for it in sc["items"] if it["kind"] == "rect"]
+        by_col = {r["color"]: r for r in rects}
+        # .a at y=0..20; .b collapses max(20,30)=30 -> y=50..70
+        assert by_col[0xFF112233]["y"] == 0 and by_col[0xFF112233]["h"] == 20
+        assert by_col[0xFF223344]["y"] == 50, f"sibling margin collapse failed: {by_col[0xFF223344]}"
+        # .c collapses 30 + (-10) = 20 -> y = 70 + 20 = 90..110
+        assert by_col[0xFF334455]["y"] == 90, f"negative margin collapse failed: {by_col[0xFF334455]}"
+        # .empty (25/25) + .d (10) collapses to max(25,25,10)=25 -> y = 110 + 25 = 135
+        assert by_col[0xFF445566]["y"] == 135, f"empty block collapse failed: {by_col[0xFF445566]}"
+        # Mixed font sizes on same line: small shifted down to share baseline with BIG.
+        by_text = {it["text"].strip(): it for it in sc["items"] if it["kind"] == "text"}
+        assert by_text["small"]["y"] > by_text["BIG"]["y"], f"baseline alignment failed: {by_text}"
+        # Two inline-blocks sit side-by-side on the same y at x=0 and x=60.
+        ibs = [r for r in rects if r["color"] == 0xFF556677]
+        assert len(ibs) == 2 and ibs[0]["y"] == ibs[1]["y"] and ibs[1]["x"] == 60, f"inline-block failed: {ibs}"
+        print("[PASS] J10: Normal-flow layout (margin collapse, negative/empty collapse, baselines, inline-block)")
+    finally:
+        p.unlink(missing_ok=True)
+
+
 def main() -> int:
     if not CLI.exists():
         print(f"error: {CLI} not found; run `make` first", file=sys.stderr)
@@ -290,6 +333,7 @@ def main() -> int:
     test_canvas_background_propagation()
     test_ua_defaults_and_overrides()
     test_html_tree_construction_and_cern()
+    test_normal_flow_layout()
     print("ALL ENGINE JUDGES PASSED")
     return 0
 

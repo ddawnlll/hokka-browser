@@ -257,9 +257,9 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
 
     if ascii_ieq(prop, "display") {
         if ascii_ieq(val, "none") { st.display = DISPLAY_NONE; }
-        else if ascii_ieq(val, "inline") || ascii_ieq(val, "inline-block") || ascii_ieq(val, "inline-flex") { st.display = DISPLAY_INLINE; }
+        else if ascii_ieq(val, "inline-block") { st.display = DISPLAY_INLINE_BLOCK; }
+        else if ascii_ieq(val, "inline") || ascii_ieq(val, "inline-flex") { st.display = DISPLAY_INLINE; }
         else if ascii_ieq(val, "flex") { st.display = DISPLAY_FLEX; }
-        else if ascii_ieq(val, "grid") { st.display = DISPLAY_FLEX; st.flex_dir = 0; }
         else { st.display = DISPLAY_BLOCK; }
     } else if ascii_ieq(prop, "visibility") {
         if ascii_ieq(val, "hidden") || ascii_ieq(val, "collapse") { st.vis_hidden = 1; }
@@ -367,7 +367,10 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
         }
     } else if ascii_ieq(prop, "width") {
         let w = parse_box_width_px(val, st.font_size);
-        if w > 0.0 { st.width = w; }
+        if w >= 0.0 { st.width = w; }
+    } else if ascii_ieq(prop, "height") {
+        let h = parse_box_width_px(val, st.font_size);
+        if h >= 0.0 { st.height = h; }
     } else if ascii_ieq(prop, "max-width") {
         let mw = parse_box_width_px(val, st.font_size);
         if mw > 0.0 { st.max_width = mw; }
@@ -791,6 +794,7 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
         pad_bottom: 0.0,
         pad_left: 0.0,
         width: -1.0,
+        height: -1.0,
         max_width: -1.0,
         font_family_off: parent_st.font_family_off,
         font_family_len: parent_st.font_family_len,
@@ -934,7 +938,7 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.margin_bottom == b.margin_bottom && a.margin_left == b.margin_left &&
     a.pad_top == b.pad_top && a.pad_right == b.pad_right &&
     a.pad_bottom == b.pad_bottom && a.pad_left == b.pad_left &&
-    a.width == b.width && a.max_width == b.max_width &&
+    a.width == b.width && a.height == b.height && a.max_width == b.max_width &&
     a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide &&
     a.flex_dir == b.flex_dir && a.justify == b.justify && a.gap == b.gap &&
     a.list_none == b.list_none && a.vis_hidden == b.vis_hidden &&
