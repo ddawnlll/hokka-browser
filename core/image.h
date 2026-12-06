@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -32,12 +33,18 @@ uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
                                   uint32_t *out_w, uint32_t *out_h);
 
 #ifdef __APPLE__
-// Stateless decode, safe on any thread. Caller owns the result or passes it to adopt().
-uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len, size_t max_bytes,
+// Stateless ImageIO decode and allocation, safe on any thread. If a decoded buffer
+// would exceed the shared 64 MiB image reservation budget, it frees it and returns NULL.
+// Otherwise the caller owns it and must pass it to hokka_image_adopt() or free it.
+uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
                                  uint32_t *out_w, uint32_t *out_h);
-// Bytes still available under the decoded-image budget. Owner thread only.
-size_t hokka_image_budget_left(void);
-// Registers a decoded buffer on the engine thread; frees it and returns 0 over budget.
+// Atomically reserves a decoded-image allocation against the shared 64 MiB budget.
+// Return false when the reservation would exceed the remaining budget.
+bool hokka_image_reserve(size_t bytes);
+// Returns a decoded buffer's reservation to the shared budget. NULL is a no-op.
+void hokka_image_release_reservation(size_t bytes);
+// Registers a decoded buffer on the engine thread; frees it and returns 0 if
+// the fixed-size table is full or its actual allocation exceeds the budget.
 uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h);
 #endif
 

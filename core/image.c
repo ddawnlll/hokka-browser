@@ -22,6 +22,8 @@
 
 #include "image.h"
 
+#include <stdatomic.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -38,15 +40,29 @@ typedef struct {
 static DecodedImage g_images[HOKKA_MAX_IMAGES];
 static uint32_t g_image_count = 0;
 static size_t g_image_total_bytes = 0;
+static _Atomic size_t g_image_reserved_bytes = 0;
 
 size_t hokka_image_total_bytes(void) { return g_image_total_bytes; }
 
-// Bytes still available under the decoded-image budget (owner thread only).
-size_t hokka_image_budget_left(void) {
-    return g_image_total_bytes >= HOKKA_MAX_IMG_TOTAL_BYTES ? 0 : HOKKA_MAX_IMG_TOTAL_BYTES - g_image_total_bytes;
+bool hokka_image_reserve(size_t bytes) {
+    if (bytes > HOKKA_MAX_IMG_TOTAL_BYTES) return false;
+    size_t reserved = atomic_load_explicit(&g_image_reserved_bytes, memory_order_relaxed);
+    while (reserved <= HOKKA_MAX_IMG_TOTAL_BYTES - bytes) {
+        if (atomic_compare_exchange_weak_explicit(
+                &g_image_reserved_bytes, &reserved, reserved + bytes,
+                memory_order_relaxed, memory_order_relaxed)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void hokka_image_release_reservation(size_t bytes) {
+    if (bytes) atomic_fetch_sub_explicit(&g_image_reserved_bytes, bytes, memory_order_relaxed);
 }
 
 void hokka_image_clear_all(void) {
+    atomic_store_explicit(&g_image_reserved_bytes, 0, memory_order_relaxed);
     for (uint32_t i = 0; i < g_image_count; i++) {
         free(g_images[i].rgba);
         g_images[i].rgba = NULL;
@@ -69,8 +85,8 @@ const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *ou
 #include <CoreGraphics/CoreGraphics.h>
 #include <ImageIO/ImageIO.h>
 
-// Decodes to a fresh premultiplied RGBA buffer. Touches no globals, so any thread may call it.
-uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len, size_t max_bytes,
+// Decodes to a fresh premultiplied RGBA buffer. Touches no engine/table state, so any thread may call it.
+uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
                                  uint32_t *out_w, uint32_t *out_h) {
     if (!data || len == 0) return NULL;
     CFDataRef cfdata = CFDataCreateWithBytesNoCopy(kCFAllocatorDefault, data, (CFIndex)len, kCFAllocatorNull);
@@ -86,19 +102,21 @@ uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len, size_t max_byt
     size_t h = CGImageGetHeight(img);
     size_t byte_sz = w * h * 4;
     if (w == 0 || h == 0 || w > HOKKA_MAX_IMG_DIM || h > HOKKA_MAX_IMG_DIM ||
-        byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES || byte_sz > max_bytes) {
+        byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
         CGImageRelease(img);
         return NULL;
     }
+    // Reserve before allocation so concurrent workers cannot each spend the whole budget.
+    if (!hokka_image_reserve(byte_sz)) { CGImageRelease(img); return NULL; }
 
     uint8_t *rgba = (uint8_t *)calloc(byte_sz, 1);
-    if (!rgba) { CGImageRelease(img); return NULL; }
+    if (!rgba) { hokka_image_release_reservation(byte_sz); CGImageRelease(img); return NULL; }
     CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
     CGContextRef ctx = CGBitmapContextCreate(
         rgba, w, h, 8, w * 4, cs,
         kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
     CGColorSpaceRelease(cs);
-    if (!ctx) { free(rgba); CGImageRelease(img); return NULL; } // never adopt a blank buffer
+    if (!ctx) { free(rgba); hokka_image_release_reservation(byte_sz); CGImageRelease(img); return NULL; } // never adopt a blank buffer
     CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)w, (CGFloat)h), img);
     CGContextRelease(ctx);
     CGImageRelease(img);
@@ -113,6 +131,7 @@ uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h) {
     if (!rgba || g_image_count >= HOKKA_MAX_IMAGES ||
         g_image_total_bytes + byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
         free(rgba);
+        hokka_image_release_reservation(byte_sz);
         return 0;
     }
     g_images[g_image_count].rgba = rgba;
@@ -126,7 +145,7 @@ uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h) {
 uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
                                   uint32_t *out_w, uint32_t *out_h) {
     uint32_t w = 0, h = 0;
-    uint8_t *rgba = hokka_image_decode_rgba(data, len, hokka_image_budget_left(), &w, &h);
+    uint8_t *rgba = hokka_image_decode_rgba(data, len, &w, &h);
     uint32_t id = rgba ? hokka_image_adopt(rgba, w, h) : 0;
     if (id && out_w) *out_w = w;
     if (id && out_h) *out_h = h;

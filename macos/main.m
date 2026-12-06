@@ -681,8 +681,6 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         [indices addObject:@(i)];
     }
 
-    // Budget snapshot after clear_all, taken on main; workers refuse to allocate beyond it.
-    size_t budgetLeft = hokka_image_budget_left();
     __weak HokkaAppDelegate *weakSelf = self;
     dispatch_async(self.netQueue, ^{
         NSMutableArray<NSDictionary *> *cssItems = [NSMutableArray array];
@@ -731,13 +729,17 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                 HokkaFetchResult im = hokka_net_fetch(iu.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
                 // Decode here so ImageIO work never runs on AppKit's thread; only adoption does.
                 uint32_t dw = 0, dh = 0;
-                uint8_t *rgba = (im.ok && im.len > 0 && !*cancelFlag) ? hokka_image_decode_rgba(im.data, im.len, budgetLeft, &dw, &dh) : NULL;
+                uint8_t *rgba = (im.ok && im.len > 0 && !*cancelFlag) ? hokka_image_decode_rgba(im.data, im.len, &dw, &dh) : NULL;
                 hokka_net_free(&im);
                 dispatch_semaphore_signal(sem);
 
                 dispatch_async(dispatch_get_main_queue(), ^{
                     HokkaAppDelegate *strongSelf = weakSelf;
-                    if (!strongSelf || epoch != strongSelf.navEpoch) { free(rgba); return; }
+                    if (!strongSelf || epoch != strongSelf.navEpoch) {
+                        free(rgba);
+                        hokka_image_release_reservation((size_t)dw * dh * 4);
+                        return;
+                    }
                     BOOL loaded = NO;
                     if (rgba) {
                         uint32_t nw = dw, nh = dh;
