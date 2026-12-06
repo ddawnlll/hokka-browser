@@ -1,6 +1,6 @@
 # Hokka Capability Matrix
 
-Honest tracking against `docs/monograph.md` §12 acceptance criteria (`v0.5.0 — Correctness Without Complexity`).
+Honest tracking against `docs/monograph.md` §12 acceptance criteria (`v0.6.0-preview — From Documents to Applications`).
 
 Legend: **Implemented & Tested** | **Partial** | **Unsupported** | **Blocked**
 
@@ -10,11 +10,11 @@ Legend: **Implemented & Tested** | **Partial** | **Unsupported** | **Blocked**
 | **H0** | html5lib tokenizer & tree-construction fixtures | Implemented & Tested | `fixtures/html5lib_cases.json` (12 cases, `HTML5-001..012`) |
 | **H0** | CSS parsing, cascade & selector test suite | Implemented & Tested | `fixtures/css_cases.json` (9 cases, `CSS-001..009`) |
 | **H0** | Chrome computed-style / geometry / semantic oracle | Implemented & Tested | `judges/h0_runner.py` vs Chromium 156 (`CHROME-SEM-WIKI`, `CHROME-GEOM-BOX` 0px delta) |
-| **H0** | Genuine upstream WPT harness (`testharness.js` + static PPM reftests) | Implemented & Tested | `judges/wpt_runner.py` + `judges/wpt_manifest.json` (WPT `7901dcf`, 3,089 API subtests: **98.6%** pass; 25 static CSS/HTML rendering reftests via real PPM pixel compare: **7/25 (28.0%)** honest baseline) |
+| **H0** | Genuine upstream WPT harness (`testharness.js` + PPM reftests) | Implemented & Tested | `judges/wpt_runner.py` + `judges/wpt_manifest.json` (WPT `7901dcf`, 3,089 API subtests: **3,047/3,089 (98.6%)** pass; 25 upstream CSS/HTML rendering reftests via real PPM pixel compare: **19/25 (76.0%)**, all 19 passing with 0px diff; `css-flexbox` 5/5, `css-cascade` 2/2, `css-backgrounds` 9/11) |
 | **H0** | Honest multi-browser & GUI-vs-CLI memory benchmark (RSS, PSS, Physical Footprint) | Implemented & Tested | `judges/bench_browsers.py` separates CLI (`build/hokka`, 3.4 MiB peak) from native GUI (`build/Hokka.app`, 130.4 MiB steady RSS / 89.2 MiB `vmmap` physical footprint); sidebar & Memory panel show real Mach `TASK_VM_INFO` separately from engine ledger |
 | **V0** | Y8 trampoline, JS eval, throw, nested dispatch, `TerminateExecution`, `trim_memory()` | Implemented & Tested | `host/v8-host/` (`v8 =136.0.0`) on Linux + macOS arm64 |
-| **V0** | WebAssembly JS API (`Module`, `Instance`, `compile` `promise_test`, `validate`) | Implemented & Tested | WPT `wasm/jsapi/` **69/75 (92.0%)** + `judges/m3_live_dom_judge.py` |
-| **V0** | Cross-heap GC cycle tracing, ES modules, multi-isolate arbitrary close | Unsupported | Open for M3 hardening |
+| **V0** | WebAssembly JS API (`Module`, `Instance`, `compile` `promise_test`, `validate`) | Implemented & Tested | WPT `wasm/jsapi/` **71/75 (94.7%)** + `V0-9` + `M3-2` |
+| **V0** | `WeakRef` + `FinalizationRegistry` DOM wrapper GC, ES modules, Promise/microtask checkpoint, multi-isolate arbitrary disposal | Implemented & Tested | `host/v8-host/src/main.rs` (`V0-1..V0-10` all passing; `V0-5` macOS RSS reclamation 84.3 MiB → 18.8 MiB) |
 | **M1c** | Indexed DOM + 64-bit generational handles + `unlink`/`destroy` + compaction | Implemented & Tested | `core/dom.goose` (Document, Element, Text, Comment, Doctype, Fragment, PI) |
 | **M1c** | Real font metrics, CSS `font-family` list & `@font-face` (TTF/OTF/WOFF/WOFF2) | Implemented & Tested | Full `font-family` list carried into Scene IR; `@font-face` fetched via `net_broker.c` and registered with `CTFontManagerRegisterGraphicsFont`; shared `CTFontRef` in `core/shaper.c` & `macos/wgpu_renderer.m` with CoreText per-glyph fallback (Linux uses HarfBuzz + FreeType) |
 | **M1c** | CSS `box-sizing` (`content-box`/`border-box`), `overflow: hidden` clipping | Implemented & Tested | Verified 0px delta against Chromium 156 |
@@ -32,9 +32,10 @@ Legend: **Implemented & Tested** | **Partial** | **Unsupported** | **Blocked**
 | **M3** | Complete DOM Event system (`Event`, `CustomEvent`, `UIEvent`, `MouseEvent`, capture/target/bubble, `stopPropagation`, `stopImmediatePropagation`, `preventDefault`, `once`/`passive`/`AbortSignal`) | Implemented & Tested | WPT `dom/events/` **78/79 (98.7%)** |
 | **M3** | WHATWG Encoding (`TextEncoder`, `TextDecoder`, `encodeInto`) | Implemented & Tested | WPT `encoding/` **117/123 (95.1%)** |
 | **M3** | HTML Event Loop (`readyState`, `DOMContentLoaded`, `load`, delay-ordered `setTimeout`/`clearTimeout`, microtasks, `promise_test`) | Implemented & Tested | Verified via upstream `testharness.js` + `wasm/jsapi/constructor/compile.any.html` |
-| **M3** | CSS Flexbox (`flex-basis`/`flex-grow`/`flex-shrink`/`justify-content`/`align-items`) & multi-row `<table>` column alignment | Implemented & Tested | `core/{css,layout}.goose`, `J12`, `M3-4`; CSS Grid is **not** silently mapped to Flexbox |
-| **M3** | `MutationObserver`, Shadow DOM, `<iframe>` sub-documents, JS `fetch()`, ES modules, CSS Grid, floats, HTML forms | Unsupported | Open for future milestones |
-| **M4** | Security boundaries (TLS, scheme blocking, remote→`file://` isolation, 200-deep hostile HTML) | Partial (Experimental) | `host/net_broker.c`, `macos/main.m`, `J13`. Single-process engine (no per-site/GPU process sandboxing yet; JS defaults OFF). Not production-ready for untrusted daily browsing. |
-| **M4** | Tab lifecycle (`Active`/`KeepAlive`/`Frozen`/`OnDisk`/`Discarded`) + `HOKKA_LEDGER` | Implemented & Tested | `core/lifecycle.goose`, `judges/m4_lifecycle_judge.py`; drives live macOS sidebar AWAKE/ASLEEP/on disk grouping, Memory panel reasons, and "Open in a Sleeping Tab" |
-| **M4** | On-disk DOM sleep/restore snapshots & automatic idle memory-pressure daemon | Unsupported | Manual sleep/wake and core `OnDisk` state work; automatic idle-timer serialization to disk remains open for M4 completion |
+| **M3** | CSS Positioning (`relative`/`absolute`/`fixed`), `display: contents`, `all: initial/unset`, `:nth-child`, `min/max-width/height`, Flexbox §4.5, block-in-inline, `<table>` | Implemented & Tested | `core/{css,layout}.goose`, WPT rendering reftests **19/25 (76.0%)** (`css-flexbox` 5/5, `css-cascade` 2/2, `css-backgrounds` 9/11) |
+| **M3** | ES Modules (`<script type="module">`, cyclic graph, MIME check), `fetch()` (`Headers`/`Request`/`Response`/`AbortSignal`/CORS), `MutationObserver`, `classList`, `getBoundingClientRect`, `getComputedStyle`, `requestAnimationFrame`, HTML Forms (`<form>`/`<input>`/`<textarea>`/`<select>`/`<button>`/`<label>`/`FormData`/password scrubbing) | Implemented & Tested | `host/v8-host/src/{lib.rs,dom_api.js}`, `host/net_broker.c`, `judges/m3_live_dom_judge.py` (`M3-1..M3-8` all passing) + Vanilla TodoMVC acceptance |
+| **M3** | Shadow DOM, `<iframe>` sub-documents, CSS Grid, floats, `::before`/`::after` pseudo-elements, `<canvas>` 2D | Unsupported | Open for future milestones |
+| **M4** | Security boundaries & OS-sandboxed worker probe (TLS, scheme blocking, remote→`file://`, CORS, Seatbelt/prctl `--sandbox-probe`) | Partial (Developer Preview) | `host/net_broker.c`, `cli/hokka_cli.c`, `judges/security_sandbox_judge.py` (`SEC-1..SEC-4`). Full per-site/GPU process isolation remains open (#19); JS defaults OFF in `Hokka.app`. |
+| **M4** | Tab lifecycle (`Active`/`KeepAlive`/`Frozen`/`OnDisk`/`Discarded`) + `HOKKA_LEDGER` + `--lifecycle-bench` | Implemented & Tested | `core/lifecycle.goose`, `cli/hokka_cli.c` (1/10/50/100 tabs: ledger 400 MiB → 88 B on disk, `phys_footprint` 3.5 MiB constant, restore ~0.8–1.2 ms), `judges/m4_lifecycle_judge.py` |
+| **M4** | Automatic idle-timer daemon & persistent disk cache across app restarts | Partial | CLI `--lifecycle-bench` exercises real on-disk snapshot/restore; macOS idle daemon remains open |
 | **M5–M7** | Media/MSE, WebRTC, Canvas/WebGL/Page WebGPU, site/GPU isolation, notarization | Unsupported | Future milestones |
