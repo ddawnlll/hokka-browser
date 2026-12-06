@@ -8,66 +8,66 @@
   .axis { font-size: 11px; fill: #64748b; }
 </style>
 <rect width="900" height="490" rx="10" fill="#faf9f5" stroke="#e2dfd7"/>
-<text x="24" y="30" class="title">Peak Process-Tree Memory Across 5 Websites: Hokka v0.2.0 vs v0.3.0 vs Firefox &amp; Chrome</text>
-<text x="24" y="49" class="sub">Lower is better · Avg PSS: Hokka v0.3.0 6.8 MiB (v0.2.0 RSS 12.5 MiB) vs Firefox 750.54 MiB (110.4×) vs Chrome 846.51 MiB (124.5×)</text>
-<rect x="24" y="59" width="11" height="11" rx="2" fill="#93c5fd"/><text x="40" y="68" class="axis">Hokka v0.2.0 (RSS)</text>
-<rect x="165" y="59" width="11" height="11" rx="2" fill="#2563eb"/><text x="181" y="68" class="axis">Hokka v0.3.0 (PSS)</text>
-<rect x="310" y="59" width="11" height="11" rx="2" fill="#f97316"/><text x="326" y="68" class="axis">Firefox 153 (PSS)</text>
-<rect x="445" y="59" width="11" height="11" rx="2" fill="#64748b"/><text x="461" y="68" class="axis">Chromium 156 (PSS)</text>
+<text x="24" y="30" class="title">Peak Process-Tree Memory Across 5 Websites: Hokka v0.2.0 vs v0.5.0 CLI vs Firefox 161 &amp; Chrome 158</text>
+<text x="24" y="49" class="sub">Lower is better · Avg RSS: Hokka v0.5.0 CLI 6.8 MiB (v0.2.0 12.5 MiB) vs Firefox 161 750.54 MiB (110.4×) vs Chrome 158 846.51 MiB (124.5×)</text>
+<rect x="24" y="59" width="11" height="11" rx="2" fill="#93c5fd"/><text x="40" y="68" class="axis">Hokka v0.2.0 CLI</text>
+<rect x="155" y="59" width="11" height="11" rx="2" fill="#2563eb"/><text x="171" y="68" class="axis">Hokka v0.5.0 CLI</text>
+<rect x="290" y="59" width="11" height="11" rx="2" fill="#f97316"/><text x="306" y="68" class="axis">Firefox 161 (RSS)</text>
+<rect x="425" y="59" width="11" height="11" rx="2" fill="#64748b"/><text x="441" y="68" class="axis">Chrome 158 (RSS)</text>
 <line x1="205.0" y1="78" x2="205.0" y2="428" stroke="#e2e8f0" stroke-dasharray="3,3"/>
 <text x="205.0" y="446" text-anchor="middle" class="axis">0 MiB</text>
-<line x1="335.0" y1="78" x2="335.0" y2="428" stroke="#e2e8f0" stroke-dasharray="3,3"/>
-<text x="335.0" y="446" text-anchor="middle" class="axis">100 MiB</text>
-<line x1="465.0" y1="78" x2="465.0" y2="428" stroke="#e2e8f0" stroke-dasharray="3,3"/>
-<text x="465.0" y="446" text-anchor="middle" class="axis">200 MiB</text>
-<line x1="595.0" y1="78" x2="595.0" y2="428" stroke="#e2e8f0" stroke-dasharray="3,3"/>
-<text x="595.0" y="446" text-anchor="middle" class="axis">300 MiB</text>
-<line x1="725.0" y1="78" x2="725.0" y2="428" stroke="#e2e8f0" stroke-dasharray="3,3"/>
-<text x="725.0" y="446" text-anchor="middle" class="axis">400 MiB</text>
+<line x1="350.0" y1="78" x2="350.0" y2="428" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+<text x="350.0" y="446" text-anchor="middle" class="axis">250 MiB</text>
+<line x1="495.0" y1="78" x2="495.0" y2="428" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+<text x="495.0" y="446" text-anchor="middle" class="axis">500 MiB</text>
+<line x1="640.0" y1="78" x2="640.0" y2="428" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+<text x="640.0" y="446" text-anchor="middle" class="axis">750 MiB</text>
+<line x1="785.0" y1="78" x2="785.0" y2="428" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+<text x="785.0" y="446" text-anchor="middle" class="axis">1000 MiB</text>
 <text x="193" y="114.0" text-anchor="end" class="lbl">Welcome Page</text>
-<rect x="205" y="84.0" width="9.0" height="10" rx="2" fill="#93c5fd"/>
-<text x="220.0" y="92.8" class="val">7.0 MiB (v0.2.0 RSS)</text>
-<rect x="205" y="97.0" width="5.2" height="10" rx="2" fill="#2563eb"/>
-<text x="216.2" y="105.8" class="val">4.0 MiB PSS (RSS 4.0)</text>
-<rect x="205" y="110.0" width="952.4" height="10" rx="2" fill="#f97316"/>
-<text x="1163.4" y="118.8" class="val">732.6 MiB</text>
-<rect x="205" y="123.0" width="1079.7" height="10" rx="2" fill="#64748b"/>
-<text x="1290.7" y="131.8" class="val">830.5 MiB</text>
+<rect x="205" y="84.0" width="4.0" height="10" rx="2" fill="#93c5fd"/>
+<text x="215.0" y="92.8" class="val">7.0 MiB (v0.2.0)</text>
+<rect x="205" y="97.0" width="3.0" height="10" rx="2" fill="#2563eb"/>
+<text x="214.0" y="105.8" class="val">4.0 MiB (v0.5.0)</text>
+<rect x="205" y="110.0" width="424.9" height="10" rx="2" fill="#f97316"/>
+<text x="635.9" y="118.8" class="val">732.6 MiB</text>
+<rect x="205" y="123.0" width="481.7" height="10" rx="2" fill="#64748b"/>
+<text x="692.7" y="131.8" class="val">830.5 MiB</text>
 <text x="193" y="184.0" text-anchor="end" class="lbl">Wikipedia: Wu wei</text>
-<rect x="205" y="154.0" width="6.2" height="10" rx="2" fill="#93c5fd"/>
-<text x="217.2" y="162.8" class="val">4.8 MiB (v0.2.0 RSS)</text>
-<rect x="205" y="167.0" width="4.1" height="10" rx="2" fill="#2563eb"/>
-<text x="215.1" y="175.8" class="val">3.2 MiB PSS (RSS 3.2)</text>
-<rect x="205" y="180.0" width="955.4" height="10" rx="2" fill="#f97316"/>
-<text x="1166.4" y="188.8" class="val">734.9 MiB</text>
-<rect x="205" y="193.0" width="1216.5" height="10" rx="2" fill="#64748b"/>
-<text x="1427.5" y="201.8" class="val">935.8 MiB</text>
+<rect x="205" y="154.0" width="3.0" height="10" rx="2" fill="#93c5fd"/>
+<text x="214.0" y="162.8" class="val">4.8 MiB (v0.2.0)</text>
+<rect x="205" y="167.0" width="3.0" height="10" rx="2" fill="#2563eb"/>
+<text x="214.0" y="175.8" class="val">3.2 MiB (v0.5.0)</text>
+<rect x="205" y="180.0" width="426.2" height="10" rx="2" fill="#f97316"/>
+<text x="637.2" y="188.8" class="val">734.9 MiB</text>
+<rect x="205" y="193.0" width="542.7" height="10" rx="2" fill="#64748b"/>
+<text x="753.7" y="201.8" class="val">935.8 MiB</text>
 <text x="193" y="254.0" text-anchor="end" class="lbl">CSS Box Model</text>
-<rect x="205" y="224.0" width="19.7" height="10" rx="2" fill="#93c5fd"/>
-<text x="230.7" y="232.8" class="val">15.1 MiB (v0.2.0 RSS)</text>
-<rect x="205" y="237.0" width="3.8" height="10" rx="2" fill="#2563eb"/>
-<text x="214.8" y="245.8" class="val">2.9 MiB PSS (RSS 2.9)</text>
-<rect x="205" y="250.0" width="918.7" height="10" rx="2" fill="#f97316"/>
-<text x="1129.7" y="258.8" class="val">706.7 MiB</text>
-<rect x="205" y="263.0" width="1071.2" height="10" rx="2" fill="#64748b"/>
-<text x="1282.2" y="271.8" class="val">824.0 MiB</text>
+<rect x="205" y="224.0" width="8.8" height="10" rx="2" fill="#93c5fd"/>
+<text x="219.8" y="232.8" class="val">15.1 MiB (v0.2.0)</text>
+<rect x="205" y="237.0" width="3.0" height="10" rx="2" fill="#2563eb"/>
+<text x="214.0" y="245.8" class="val">2.9 MiB (v0.5.0)</text>
+<rect x="205" y="250.0" width="409.9" height="10" rx="2" fill="#f97316"/>
+<text x="620.9" y="258.8" class="val">706.7 MiB</text>
+<rect x="205" y="263.0" width="477.9" height="10" rx="2" fill="#64748b"/>
+<text x="688.9" y="271.8" class="val">824.0 MiB</text>
 <text x="193" y="324.0" text-anchor="end" class="lbl">Large Docs (40 sections)</text>
-<rect x="205" y="294.0" width="25.9" height="10" rx="2" fill="#93c5fd"/>
-<text x="236.9" y="302.8" class="val">19.9 MiB (v0.2.0 RSS)</text>
-<rect x="205" y="307.0" width="5.2" height="10" rx="2" fill="#2563eb"/>
-<text x="216.2" y="315.8" class="val">4.0 MiB PSS (RSS 4.0)</text>
-<rect x="205" y="320.0" width="952.0" height="10" rx="2" fill="#f97316"/>
-<text x="1163.0" y="328.8" class="val">732.3 MiB</text>
-<rect x="205" y="333.0" width="1089.8" height="10" rx="2" fill="#64748b"/>
-<text x="1300.8" y="341.8" class="val">838.3 MiB</text>
+<rect x="205" y="294.0" width="11.5" height="10" rx="2" fill="#93c5fd"/>
+<text x="222.5" y="302.8" class="val">19.9 MiB (v0.2.0)</text>
+<rect x="205" y="307.0" width="3.0" height="10" rx="2" fill="#2563eb"/>
+<text x="214.0" y="315.8" class="val">4.0 MiB (v0.5.0)</text>
+<rect x="205" y="320.0" width="424.8" height="10" rx="2" fill="#f97316"/>
+<text x="635.8" y="328.8" class="val">732.3 MiB</text>
+<rect x="205" y="333.0" width="486.2" height="10" rx="2" fill="#64748b"/>
+<text x="697.2" y="341.8" class="val">838.3 MiB</text>
 <text x="193" y="394.0" text-anchor="end" class="lbl">Live JS + Flexbox + WASM</text>
-<rect x="205" y="364.0" width="20.8" height="10" rx="2" fill="#93c5fd"/>
-<text x="231.8" y="372.8" class="val">16.0 MiB (v0.2.0 RSS)</text>
-<rect x="205" y="377.0" width="25.9" height="10" rx="2" fill="#2563eb"/>
-<text x="236.9" y="385.8" class="val">19.9 MiB PSS (RSS 19.9)</text>
-<rect x="205" y="390.0" width="1100.0" height="10" rx="2" fill="#f97316"/>
-<text x="1311.0" y="398.8" class="val">846.2 MiB</text>
-<rect x="205" y="403.0" width="1045.2" height="10" rx="2" fill="#64748b"/>
-<text x="1256.2" y="411.8" class="val">804.0 MiB</text>
-<text x="24" y="476" class="axis">v0.3.0 adds full WHATWG URL, DOM, Events &amp; Encoding (98.6% WPT) while holding avg PSS at 6.8 MiB (avg RSS 6.8 vs Chrome 846.51 MiB).</text>
+<rect x="205" y="364.0" width="9.3" height="10" rx="2" fill="#93c5fd"/>
+<text x="220.3" y="372.8" class="val">16.0 MiB (v0.2.0)</text>
+<rect x="205" y="377.0" width="11.5" height="10" rx="2" fill="#2563eb"/>
+<text x="222.5" y="385.8" class="val">19.9 MiB (v0.5.0)</text>
+<rect x="205" y="390.0" width="490.8" height="10" rx="2" fill="#f97316"/>
+<text x="701.8" y="398.8" class="val">846.2 MiB</text>
+<rect x="205" y="403.0" width="466.3" height="10" rx="2" fill="#64748b"/>
+<text x="677.3" y="411.8" class="val">804.0 MiB</text>
+<text x="24" y="476" class="axis">CLI headless single-page RSS (v0.5.0 avg 6.8 MiB) · Native GUI Hokka.app (separate): 105.7 MiB RSS / 61.1 MiB vmmap footprint.</text>
 </svg>

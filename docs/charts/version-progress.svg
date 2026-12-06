@@ -9,19 +9,19 @@
   .axis { font-size: 11px; fill: #64748b; }
 </style>
 <rect width="900" height="320" rx="10" fill="#faf9f5" stroke="#e2dfd7"/>
-<text x="24" y="30" class="title">Hokka Release Progression: v0.1.0 → v0.2.0 → v0.3.0</text>
-<text x="24" y="49" class="sub">Massive web-platform compatibility jump (+82.2 pp WPT) while keeping memory ~22×–29× below Firefox &amp; Chromium</text>
+<text x="24" y="30" class="title">Hokka Release Progression: v0.1.0 → v0.2.0 → v0.5.0</text>
+<text x="24" y="49" class="sub">Web-platform compatibility (+82.2 pp WPT API) + CSS canvas, images, tables &amp; Flexbox while keeping CLI RSS at 6.8 MiB</text>
 <rect x="24" y="66" width="414" height="214" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
 <rect x="462" y="66" width="414" height="214" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
 <text x="40" y="90" class="panel">Upstream WPT Conformance (Higher is Better)</text>
-<text x="478" y="90" class="panel">Average Memory Footprint (Lower is Better)</text>
+<text x="478" y="90" class="panel">Average CLI Memory Footprint (Lower is Better)</text>
 <text x="40" y="132" class="lbl">v0.1.0</text>
 <rect x="96" y="114" width="4.0" height="26" rx="4" fill="#cbd5e1"/>
 <text x="108.0" y="131" class="val">0.0% (no JS/WPT)</text>
 <text x="40" y="182" class="lbl">v0.2.0</text>
 <rect x="96" y="164" width="34.4" height="26" rx="4" fill="#93c5fd"/>
 <text x="138.4" y="181" class="val">16.4% (74/450)</text>
-<text x="40" y="232" class="lbl">v0.3.0</text>
+<text x="40" y="232" class="lbl">v0.5.0</text>
 <rect x="96" y="214" width="207.1" height="26" rx="4" fill="#2563eb"/>
 <text x="311.1" y="231" class="val">98.6% (3,045/3,089)</text>
 <text x="478" y="132" class="lbl">v0.1.0</text>
@@ -30,8 +30,8 @@
 <text x="478" y="182" class="lbl">v0.2.0</text>
 <rect x="534" y="164" width="79.2" height="26" rx="4" fill="#93c5fd"/>
 <text x="621.2" y="181" class="val">12.5 MiB avg RSS (V8)</text>
-<text x="478" y="232" class="lbl">v0.3.0</text>
+<text x="478" y="232" class="lbl">v0.5.0</text>
 <rect x="534" y="214" width="43.1" height="26" rx="4" fill="#2563eb"/>
-<text x="585.1" y="231" class="val">6.8 MiB PSS (6.8 RSS)</text>
-<text x="24" y="306" class="axis">v0.1.0: static HTML viewer (no V8) · v0.2.0: integrated V8 + libcurl + Flexbox · v0.3.0: genuine WPT + WHATWG URL + Web IDL DOM/Events/Encoding.</text>
+<text x="585.1" y="231" class="val">6.8 MiB CLI avg RSS</text>
+<text x="24" y="306" class="axis">v0.1.0: static HTML · v0.2.0: V8 + libcurl · v0.5.0: WPT API + reftests, images, tables/Flexbox, native macOS shell.</text>
 </svg>
