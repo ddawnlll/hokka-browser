@@ -297,6 +297,7 @@ sourceOperationMaskForDraggingContext:(NSDraggingContext)context {
 @end
 
 @interface HokkaSidebarView ()
+@property (nonatomic, copy) NSString *lastTabSignature;
 @property (nonatomic, strong) NSView *glassContainer;
 @property (nonatomic, strong) NSView *content;
 @property (nonatomic, strong) NSView *topHighlight;
@@ -384,6 +385,15 @@ sourceOperationMaskForDraggingContext:(NSDraggingContext)context {
            tooltip:(NSString *)tooltip {
     [self.memoryCard setUsedBytes:usedBytes budgetBytes:budgetBytes overSeventy:overSeventy];
     self.memoryCard.toolTip = tooltip;
+
+    // Skip full sidebar subview reconstruction when tab list metadata is unchanged (#30).
+    NSMutableString *sig = [NSMutableString stringWithFormat:@"%ld|%.0f|", (long)activeIndex, self.listContainer.bounds.size.width];
+    for (NSUInteger i = 0; i < tabs.count; i++) {
+        HokkaTab *t = tabs[i];
+        [sig appendFormat:@"%u:%u:%@;", t.tabId, [t coreState], t.title ?: @""];
+    }
+    if ([sig isEqualToString:self.lastTabSignature]) return;
+    self.lastTabSignature = sig;
 
     for (NSView *v in [self.listContainer.subviews copy]) [v removeFromSuperview];
 
