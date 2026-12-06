@@ -1,0 +1,11 @@
+# Wikipedia portal snapshot inputs for the native visual judge [M:I10]
+# First entry: supplied capture of https://www.wikipedia.org/, preserved verbatim.
+# Remaining paths: fetched from https://www.wikipedia.org/<path> on December 6, 2026.
+7f57ca4053d6c2f3980d49bbc46695bcdf1512f2c88f1eb5212f21bfe3a8560e  wikipedia_portal.html
+7990aaba48727a6b458090128a1ccc1a1529cdee1449600864cfb92336240753  portal/wikipedia.org/assets/img/sprite-e49fbf32.svg
+37502515362b1c080916efd0d3408c105f3ff9b29c17bdd7ea3e3a07b317e308  portal/wikipedia.org/assets/img/Wikinews-logo_sister.png
+5c59903cb6a4d223eb96dd9942738aa11844e39808dbebf16f2987faf257527b  portal/wikipedia.org/assets/img/Wikinews-logo_sister@2x.png
+75038605ff9e35cc393e0ed8200069601c889100607cde67d2af68b9eb88e5d4  portal/wikipedia.org/assets/img/Wikipedia-logo-v2.png
+fcc863f51b6e3372ebaf8aa52da11b9369e66bafcbf171dfc818fbb50f43718b  portal/wikipedia.org/assets/img/Wikipedia-logo-v2@2x.png
+b6095c067391ecb2841c3bdb11534507ed219c958bba2a20720ae876b6f2cb31  portal/wikipedia.org/assets/js/gt-ie9-507b16b6be.js
+da7d8eb7d0e13e41fe813edbd42db881e4ac5f26d0fc4152de5a27372222e0d9  portal/wikipedia.org/assets/js/index-90ec2e9bbd.js

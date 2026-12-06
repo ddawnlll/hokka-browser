@@ -1,0 +1,229 @@
+{
+  "inputs_sha256": {
+    "native_window": "10cd46f3a21766fbace19c21614f9af71ccd3fdc1df4628e636e92f7533d4bba",
+    "chrome_viewport": "d6ca40a1896d241bc9ad2fd69f3289a3ecaf952261aefd960acba21bce720fdf"
+  },
+  "viewport_points": [
+    1020,
+    800
+  ],
+  "backing_scale": 2,
+  "cases": [
+    {
+      "id": "PORTAL-overall",
+      "status": "fail",
+      "box_points": [
+        0,
+        0,
+        1020,
+        740
+      ],
+      "ink_error": 0.9576005197648935,
+      "limit": 0.35
+    },
+    {
+      "id": "PORTAL-wordmark",
+      "status": "fail",
+      "box_points": [
+        416,
+        47,
+        188,
+        42
+      ],
+      "ink_error": 1.0,
+      "limit": 0.45
+    },
+    {
+      "id": "PORTAL-globe",
+      "status": "fail",
+      "box_points": [
+        406,
+        194,
+        208,
+        191
+      ],
+      "ink_error": 0.9167385129490393,
+      "limit": 0.35
+    },
+    {
+      "id": "PORTAL-search",
+      "status": "fail",
+      "box_points": [
+        280,
+        465,
+        460,
+        55
+      ],
+      "ink_error": 1.0,
+      "limit": 0.47
+    },
+    {
+      "id": "PORTAL-language-picker",
+      "status": "fail",
+      "box_points": [
+        350,
+        540,
+        320,
+        47
+      ],
+      "ink_error": 0.9287968026924694,
+      "limit": 0.48
+    },
+    {
+      "id": "PORTAL-commons-logo",
+      "status": "fail",
+      "box_points": [
+        375,
+        670,
+        48,
+        62
+      ],
+      "ink_error": 0.8960056308287876,
+      "limit": 0.53
+    },
+    {
+      "id": "PORTAL-wikivoyage-logo",
+      "status": "fail",
+      "box_points": [
+        585,
+        668,
+        55,
+        53
+      ],
+      "ink_error": 0.9193872814482439,
+      "limit": 0.53
+    },
+    {
+      "id": "PORTAL-wiktionary-logo",
+      "status": "fail",
+      "box_points": [
+        799,
+        668,
+        50,
+        51
+      ],
+      "ink_error": 0.9436132063806109,
+      "limit": 0.53
+    },
+    {
+      "id": "PORTAL-language-left-1",
+      "status": "fail",
+      "box_points": [
+        332,
+        132,
+        90,
+        30
+      ],
+      "ink_error": 1.0,
+      "limit": 0.56
+    },
+    {
+      "id": "PORTAL-language-left-2",
+      "status": "fail",
+      "box_points": [
+        277,
+        197,
+        90,
+        30
+      ],
+      "ink_error": 1.0,
+      "limit": 0.56
+    },
+    {
+      "id": "PORTAL-language-left-3",
+      "status": "fail",
+      "box_points": [
+        267,
+        262,
+        90,
+        30
+      ],
+      "ink_error": 1.0,
+      "limit": 0.56
+    },
+    {
+      "id": "PORTAL-language-left-4",
+      "status": "fail",
+      "box_points": [
+        277,
+        327,
+        90,
+        30
+      ],
+      "ink_error": 1.0,
+      "limit": 0.56
+    },
+    {
+      "id": "PORTAL-language-left-5",
+      "status": "fail",
+      "box_points": [
+        332,
+        392,
+        90,
+        30
+      ],
+      "ink_error": 1.0,
+      "limit": 0.56
+    },
+    {
+      "id": "PORTAL-language-right-1",
+      "status": "fail",
+      "box_points": [
+        598,
+        132,
+        90,
+        30
+      ],
+      "ink_error": 1.0,
+      "limit": 0.56
+    },
+    {
+      "id": "PORTAL-language-right-2",
+      "status": "fail",
+      "box_points": [
+        652,
+        197,
+        90,
+        30
+      ],
+      "ink_error": 1.0,
+      "limit": 0.56
+    },
+    {
+      "id": "PORTAL-language-right-3",
+      "status": "fail",
+      "box_points": [
+        663,
+        262,
+        90,
+        30
+      ],
+      "ink_error": 1.0,
+      "limit": 0.56
+    },
+    {
+      "id": "PORTAL-language-right-4",
+      "status": "fail",
+      "box_points": [
+        652,
+        327,
+        90,
+        30
+      ],
+      "ink_error": 1.0,
+      "limit": 0.56
+    },
+    {
+      "id": "PORTAL-language-right-5",
+      "status": "fail",
+      "box_points": [
+        598,
+        392,
+        90,
+        30
+      ],
+      "ink_error": 1.0,
+      "limit": 0.56
+    }
+  ]
+}
