@@ -244,14 +244,17 @@ fn decode_entities_to_text(raw: const u8[:]) -> u32 {
                 if ascii_ieq(ent, "gt") { eng.text_buf.push(62); i = semi + 1; continue; }
                 if ascii_ieq(ent, "quot") { eng.text_buf.push(34); i = semi + 1; continue; }
                 if ascii_ieq(ent, "apos") || ascii_ieq(ent, "#39") { eng.text_buf.push(39); i = semi + 1; continue; }
-                if ascii_ieq(ent, "nbsp") { eng.text_buf.push(32); i = semi + 1; continue; }
+                if ascii_ieq(ent, "nbsp") { push_utf8(160); i = semi + 1; continue; }
                 if ascii_ieq(ent, "mdash") { eng.text_buf.append("—"); i = semi + 1; continue; }
                 if ascii_ieq(ent, "ndash") { eng.text_buf.append("–"); i = semi + 1; continue; }
-                if ascii_ieq(ent, "hellip") { eng.text_buf.append("..."); i = semi + 1; continue; }
+                if ascii_ieq(ent, "hellip") { eng.text_buf.append("…"); i = semi + 1; continue; }
                 let named = named_entity(ent);
                 if named.len > 0 { eng.text_buf.append(named); i = semi + 1; continue; }
-                if ascii_ieq(ent, "shy") || ascii_ieq(ent, "zwnj") || ascii_ieq(ent, "zwj") ||
-                   ascii_ieq(ent, "lrm") || ascii_ieq(ent, "rlm") { i = semi + 1; continue; }
+                if ascii_ieq(ent, "shy") { push_utf8(0x00AD); i = semi + 1; continue; }
+                if ascii_ieq(ent, "zwnj") { push_utf8(0x200C); i = semi + 1; continue; }
+                if ascii_ieq(ent, "zwj") { push_utf8(0x200D); i = semi + 1; continue; }
+                if ascii_ieq(ent, "lrm") { push_utf8(0x200E); i = semi + 1; continue; }
+                if ascii_ieq(ent, "rlm") { push_utf8(0x200F); i = semi + 1; continue; }
                 if ent.len > 1 && ent[0] == 35 { // numeric &#...;
                     var cp: u32 = 0;
                     var ok = true;
@@ -270,9 +273,13 @@ fn decode_entities_to_text(raw: const u8[:]) -> u32 {
                             else { ok = false; break; }
                         }
                     }
-                    if ok && cp == 160 { eng.text_buf.push(32); i = semi + 1; continue; }
-                    if ok && cp >= 32 && cp != 127 && cp <= 1114111 && !(cp >= 55296 && cp <= 57343) {
-                        push_utf8(cp);
+                    if ok {
+                        // WHATWG §13.2.5.72: NUL, surrogates, and > U+10FFFF map to U+FFFD.
+                        if cp == 0 || cp > 1114111 || (cp >= 55296 && cp <= 57343) {
+                            push_utf8(65533);
+                        } else {
+                            push_utf8(cp);
+                        }
                         i = semi + 1;
                         continue;
                     }

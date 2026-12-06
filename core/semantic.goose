@@ -41,7 +41,12 @@ fn append_json_str(out: u8[>..]&, s: const u8[:]) {
         else if c == 10 { out.append("\\n"); }
         else if c == 13 { out.append("\\r"); }
         else if c == 9 { out.append("\\t"); }
-        else if c < 32 { out.push(32); }
+        else if c < 32 {
+            let hex = "0123456789abcdef";
+            out.append("\\u00");
+            out.push(hex[(c >> 4) as i64]);
+            out.push(hex[(c & 15) as i64]);
+        }
         else { out.push(c); }
     }
     out.push(34); // '"'
