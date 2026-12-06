@@ -1202,8 +1202,15 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
 fn layout_document(viewport_w: f32) -> u32 {
     eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 };
     eng.scene.clear();
+    // Reclaim layout-generated text from the previous pass if no DOM/CSS
+    // strings were appended since then (#28).
+    if eng.layout_text_end > 0 && (eng.text_buf.len as u32) == eng.layout_text_end {
+        eng.text_buf.resize(eng.layout_text_base as i64);
+    }
+    eng.layout_text_base = eng.text_buf.len as u32;
     eng.content_height = 0.0;
     guard eng.doc_root != NONE_U32 else {
+        eng.layout_text_end = eng.text_buf.len as u32;
         eng.scene_dirty = false;
         return 0;
     }
@@ -1211,6 +1218,7 @@ fn layout_document(viewport_w: f32) -> u32 {
     var cur_y: f32 = 0.0;
     var pending_m = MarginState { .. };
     layout_block(eng.doc_root, 0.0, eng.viewport_w, cur_y, pending_m, false, 0, ClipRect { .. });
+    eng.layout_text_end = eng.text_buf.len as u32;
     eng.content_height = cur_y;
     eng.scene_dirty = false;
     eng.scene.len as u32
