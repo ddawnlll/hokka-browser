@@ -606,10 +606,106 @@ def summarize_suite(
     }
 
 
+def parse_reftest_link(html_path: Path) -> tuple[str | None, Path | None]:
+    """Parses upstream <link rel='match'|'mismatch' href='...'> from a WPT reftest."""
+    txt = html_path.read_text(encoding="utf-8", errors="ignore")
+    for rel in ("match", "mismatch"):
+        for pat in (
+            rf"<link[^>]+rel=[\"']?{rel}[\"']?[^>]+href=[\"']([^\"']+)[\"']",
+            rf"<link[^>]+href=[\"']([^\"']+)[\"'][^>]+rel=[\"']?{rel}[\"']?",
+        ):
+            m = re.search(pat, txt, re.I)
+            if m:
+                href = m.group(1)
+                ref = (WPT_DIR / href.lstrip("/")) if href.startswith("/") else (html_path.parent / href)
+                return rel, ref.resolve()
+    return None, None
+
+
+def render_ppm_bytes(html_path: Path, width: int = 800, height: int = 600) -> tuple[str, bytes | None, str | None]:
+    """Renders `html_path` via Hokka's real CLI PPM renderer and returns (status, rgb_bytes, err)."""
+    with tempfile.NamedTemporaryFile(suffix=".ppm", delete=False) as tf:
+        out_ppm = Path(tf.name)
+    try:
+        proc = subprocess.run(
+            [str(CLI), "--render-ppm", str(html_path), str(out_ppm), "--width", str(width), "--height", str(height)],
+            capture_output=True, text=True, timeout=10,
+        )
+        if proc.returncode != 0 or not out_ppm.exists():
+            return "HARNESS_ERROR", None, (proc.stderr or proc.stdout).strip()[:200]
+        raw = out_ppm.read_bytes()
+        idx = raw.find(b"255\n")
+        if idx < 0:
+            return "HARNESS_ERROR", None, "invalid PPM header"
+        return "OK", raw[idx + 4:], None
+    except subprocess.TimeoutExpired:
+        return "TIMEOUT", None, "render timed out"
+    finally:
+        out_ppm.unlink(missing_ok=True)
+
+
+def run_reftest_suite(label: str, files: list[str]) -> dict:
+    """Executes genuine upstream WPT reftests via real PPM pixel comparison in Hokka."""
+    counts = Counter()
+    cases = []
+    for rel_file in files:
+        fpath = WPT_DIR / rel_file
+        if not fpath.is_file():
+            counts["NOT_EXECUTED"] += 1
+            cases.append({"file": rel_file, "status": "NOT_EXECUTED", "detail": "missing from WPT checkout"})
+            continue
+        rel_kind, ref_path = parse_reftest_link(fpath)
+        if not rel_kind or not ref_path or not ref_path.is_file():
+            counts["UNSUPPORTED"] += 1
+            cases.append({"file": rel_file, "status": "UNSUPPORTED", "detail": "no local match/mismatch reference"})
+            continue
+        st_a, pix_a, err_a = render_ppm_bytes(fpath)
+        st_b, pix_b, err_b = render_ppm_bytes(ref_path)
+        if st_a != "OK" or st_b != "OK" or pix_a is None or pix_b is None:
+            st = "TIMEOUT" if "TIMEOUT" in (st_a, st_b) else "HARNESS_ERROR"
+            counts[st] += 1
+            cases.append({"file": rel_file, "status": st, "detail": err_a or err_b})
+            continue
+        total_px = len(pix_a) // 3
+        if pix_a == pix_b:
+            diff_px = 0
+        else:
+            diff_px = sum(
+                1 for i in range(0, min(len(pix_a), len(pix_b)), 3)
+                if pix_a[i:i + 3] != pix_b[i:i + 3]
+            )
+        passed = (diff_px == 0) if rel_kind == "match" else (diff_px > 0)
+        status = "PASS" if passed else "FAIL"
+        counts[status] += 1
+        cases.append({
+            "file": rel_file,
+            "ref": str(ref_path.relative_to(WPT_DIR)),
+            "rel": rel_kind,
+            "status": status,
+            "diff_pixels": diff_px,
+            "diff_pct": round(100.0 * diff_px / max(total_px, 1), 3),
+        })
+    return {
+        "suite": label,
+        "kind": "reftest",
+        "total": len(files),
+        "hokka": counts["PASS"],
+        "chrome": None,
+        "firefox": None,
+        "status_counts": dict(counts),
+        "top_missing_apis": [],
+        "cases": cases,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Hokka genuine upstream WPT runner")
     ap.add_argument("--hokka-only", action="store_true", help="Skip Chromium/Firefox for fast local iteration")
-    ap.add_argument("--suite", choices=["all", "url", "dom_nodes", "dom_events", "encoding", "wasm_jsapi"], default="all")
+    ap.add_argument(
+        "--suite",
+        choices=["all", "url", "dom_nodes", "dom_events", "encoding", "wasm_jsapi", "reftests"],
+        default="all",
+    )
     args = ap.parse_args()
 
     if not WPT_DIR.exists():
@@ -655,20 +751,36 @@ def main() -> int:
 
         suites.append(summarize_suite(spec["label"], files, hokka_res, chrome_res, ff_res))
 
+    reftest_suites = []
+    if args.suite in ("all", "reftests") and "reftests" in manifest:
+        for rkey, rspec in manifest["reftests"].items():
+            print(f"Running {rspec['label']} ({len(rspec['files'])} reftests, real PPM pixel compare)...", flush=True)
+            reftest_suites.append(run_reftest_suite(rspec["label"], rspec["files"]))
+
     tot_all = sum(s["total"] for s in suites)
     tot_h = sum(s["hokka"] for s in suites)
-    tot_c = None if args.hokka_only else sum(s["chrome"] for s in suites)
-    tot_f = None if args.hokka_only else sum(s["firefox"] for s in suites)
-    matched_c = None if args.hokka_only else sum(s["matched_vs_chrome"]["matched"] for s in suites)
-    c_pass_tot = None if args.hokka_only else sum(s["matched_vs_chrome"]["chrome_pass"] for s in suites)
-    matched_f = None if args.hokka_only else sum(s["matched_vs_firefox"]["matched"] for s in suites)
-    f_pass_tot = None if args.hokka_only else sum(s["matched_vs_firefox"]["firefox_pass"] for s in suites)
+    tot_c = None if (args.hokka_only or not suites) else sum(s["chrome"] for s in suites)
+    tot_f = None if (args.hokka_only or not suites) else sum(s["firefox"] for s in suites)
+    matched_c = None if (args.hokka_only or not suites) else sum(s["matched_vs_chrome"]["matched"] for s in suites)
+    c_pass_tot = None if (args.hokka_only or not suites) else sum(s["matched_vs_chrome"]["chrome_pass"] for s in suites)
+    matched_f = None if (args.hokka_only or not suites) else sum(s["matched_vs_firefox"]["matched"] for s in suites)
+    f_pass_tot = None if (args.hokka_only or not suites) else sum(s["matched_vs_firefox"]["firefox_pass"] for s in suites)
+
+    ref_tot = sum(s["total"] for s in reftest_suites)
+    ref_pass = sum(s["hokka"] for s in reftest_suites)
 
     report = {
         "wpt_commit": wpt_rev,
-        "harness": "upstream /resources/testharness.js (unmodified)",
+        "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
+        "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
         "unexpected_404s": sorted(set(all_404s)),
         "suites": suites,
+        "reftest_suites": reftest_suites,
+        "reftest_totals": {
+            "total": ref_tot,
+            "passed": ref_pass,
+            "pass_pct": round(100.0 * ref_pass / max(ref_tot, 1), 1) if ref_tot else 0.0,
+        },
         "totals": {
             "total": tot_all,
             "hokka": tot_h,
@@ -704,6 +816,13 @@ def main() -> int:
     print(summary)
     if t["matched_vs_chrome_pct"] is not None:
         print(f"  Matched-subtest parity: vs Chrome {t['matched_vs_chrome_pct']}% | vs Firefox {t['matched_vs_firefox_pct']}%")
+    if reftest_suites:
+        print("\n=== UPSTREAM WPT RENDERING REFTESTS (REAL PPM PIXEL COMPARE) ===")
+        for rs in reftest_suites:
+            rp = 100.0 * rs["hokka"] / max(rs["total"], 1)
+            print(f"  {rs['suite']:42s} pass={rs['hokka']:2d}/{rs['total']:2d} ({rp:5.1f}%)  statuses={rs['status_counts']}")
+        rt = report["reftest_totals"]
+        print(f"  {'REFTEST TOTAL (selected scope)':42s} pass={rt['passed']:2d}/{rt['total']:2d} ({rt['pass_pct']:5.1f}%)")
     print(f"Saved -> {OUT_JSON.relative_to(ROOT)}")
     return 0
 

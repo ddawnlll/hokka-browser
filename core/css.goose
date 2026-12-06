@@ -276,6 +276,9 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
         if find_ci(val, "none") >= 0 { st.text_deco = 0; }
         else if find_ci(val, "underline") >= 0 { st.text_deco = 1; }
         else if find_ci(val, "line-through") >= 0 { st.text_deco = 2; }
+    } else if ascii_ieq(prop, "contain") {
+        st.contain_paint = if find_ci(val, "paint") >= 0 || find_ci(val, "layout") >= 0 ||
+                              find_ci(val, "strict") >= 0 || find_ci(val, "content") >= 0 { 1 } else { 0 };
     } else if ascii_ieq(prop, "color-scheme") {
         let has_dark = find_ci(val, "dark") >= 0;
         let has_light = find_ci(val, "light") >= 0;
@@ -943,6 +946,7 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.flex_dir == b.flex_dir && a.justify == b.justify && a.gap == b.gap &&
     a.list_none == b.list_none && a.vis_hidden == b.vis_hidden &&
     a.color_scheme == b.color_scheme && a.text_deco == b.text_deco &&
+    a.contain_paint == b.contain_paint &&
     a.font_family_len == b.font_family_len &&
     (a.font_family_len == 0 || a.font_family_off == b.font_family_off ||
      bytes_eq(eng.text_buf[(a.font_family_off as i64)..((a.font_family_off + a.font_family_len) as i64)],
@@ -1083,9 +1087,10 @@ fn resolve_canvas_background() {
         }
     }
     if body_dense != NONE_U32 {
-        let bbg = eng.styles[eng.nodes[body_dense].style_idx].bg_color;
-        if bbg != 0 {
-            eng.canvas_bg = bbg;
+        let html_contained = html_dense != NONE_U32 && eng.styles[eng.nodes[html_dense].style_idx].contain_paint != 0;
+        let body_st = eng.styles[eng.nodes[body_dense].style_idx];
+        if !html_contained && body_st.contain_paint == 0 && body_st.bg_color != 0 {
+            eng.canvas_bg = body_st.bg_color;
             eng.canvas_bg_node = body_dense;
         }
     }

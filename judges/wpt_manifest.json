@@ -71,5 +71,62 @@
         "wasm/jsapi/constructor/toStringTag.any.html"
       ]
     }
+  },
+  "reftests": {
+    "css_backgrounds": {
+      "label": "WPT css/css-backgrounds/ (reftests)",
+      "files": [
+        "css/css-backgrounds/background-color-body-propagation-001.html",
+        "css/css-backgrounds/background-color-body-propagation-002.html",
+        "css/css-backgrounds/background-color-body-propagation-003.html",
+        "css/css-backgrounds/background-color-body-propagation-004.html",
+        "css/css-backgrounds/background-color-body-propagation-005.html",
+        "css/css-backgrounds/background-color-body-propagation-006.html",
+        "css/css-backgrounds/background-color-body-propagation-007.html",
+        "css/css-backgrounds/background-color-body-propagation-008.html",
+        "css/css-backgrounds/background-color-body-propagation-009.html",
+        "css/css-backgrounds/background-color-body-propagation-010.html",
+        "css/css-backgrounds/hidpi/simple-bg-color.html"
+      ]
+    },
+    "css_cascade": {
+      "label": "WPT css/css-cascade/ (reftests)",
+      "files": [
+        "css/css-cascade/all-prop-unset-color.html",
+        "css/css-cascade/all-prop-initial-visited.html"
+      ]
+    },
+    "css_normal_flow": {
+      "label": "WPT css/CSS2/normal-flow/ (reftests)",
+      "files": [
+        "css/CSS2/normal-flow/block-in-inline-baseline-001.html",
+        "css/CSS2/normal-flow/block-in-inline-margins-003.html",
+        "css/CSS2/normal-flow/block-in-inline-margins-004.html"
+      ]
+    },
+    "css_flexbox": {
+      "label": "WPT css/css-flexbox/ (reftests)",
+      "files": [
+        "css/css-flexbox/flexbox_margin.html",
+        "css/css-flexbox/flexbox_flex-0-0-0.html",
+        "css/css-flexbox/flexbox_flex-0-0-auto.html",
+        "css/css-flexbox/flexbox_justifycontent-center.html",
+        "css/css-flexbox/flexbox_justifycontent-flex-end.html"
+      ]
+    },
+    "css_tables": {
+      "label": "WPT css/css-tables/ (reftests)",
+      "files": [
+        "css/css-tables/zero-rowspan-001.html",
+        "css/css-tables/anonymous-table-ws-001.html"
+      ]
+    },
+    "html_rendering": {
+      "label": "WPT html/rendering/ (reftests)",
+      "files": [
+        "html/rendering/non-replaced-elements/the-hr-element-0/color.html",
+        "html/rendering/non-replaced-elements/tables/table-row-height.html"
+      ]
+    }
   }
 }

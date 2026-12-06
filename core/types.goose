@@ -200,6 +200,7 @@ struct Style {
     vis_hidden:      u8  = 0,    // 1=visibility:hidden / clipped (forces display none)
     color_scheme:    u8  = 0,    // 0=normal/light, 1=dark, 2=light dark (inherited)
     text_deco:       u8  = 0,    // 0=none, 1=underline, 2=line-through
+    contain_paint:   u8  = 0,    // 1=contain: paint/layout/content/strict (blocks body bg propagation)
 }
 
 // Parsed CSS selector + declaration range into eng.css_buf.

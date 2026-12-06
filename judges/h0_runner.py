@@ -104,7 +104,16 @@ def run_css_suite(results: list[dict]):
 
 
 def run_chrome_oracle(results: list[dict]):
-    chrome = shutil.which("chromium") or shutil.which("google-chrome") or shutil.which("chromium-browser")
+    chrome = (
+        shutil.which("chromium")
+        or shutil.which("google-chrome")
+        or shutil.which("chromium-browser")
+        or (
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+            if Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome").is_file()
+            else None
+        )
+    )
     if not chrome:
         results.append({
             "id": "CHROME-000",
