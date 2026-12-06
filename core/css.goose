@@ -868,6 +868,8 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         if (c >> 32) != 0 { st.bg_color = (c & 4294967295) as u32; }
     } else if ascii_ieq(prop, "background-image") {
         set_bg_image_url(st, val);
+    } else if ascii_ieq(prop, "mask-image") || ascii_ieq(prop, "-webkit-mask-image") || ascii_ieq(prop, "mask") {
+        if st.bg_img_len == 0 { set_bg_image_url(st, val); }
     } else if ascii_ieq(prop, "background-position") {
         apply_bg_position(st, val);
     } else if ascii_ieq(prop, "background-size") {
@@ -1922,7 +1924,13 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
         let nd .= eng.nodes[dense];
         if nd.text_len > 0 {
             let tn = eng.text_buf[(nd.text_off as i64)..((nd.text_off + nd.text_len) as i64)];
-            if ascii_ieq(tn, "svg") || ascii_ieq(tn, "template") || ascii_ieq(tn, "noscript") ||
+            if ascii_ieq(tn, "svg") {
+                st.display = DISPLAY_INLINE_BLOCK;
+                let sw = parse_html_dim_attr(dense, "width");
+                let sh = parse_html_dim_attr(dense, "height");
+                if sw > 0.0 { st.width = sw; }
+                if sh > 0.0 { st.height = sh; }
+            } else if ascii_ieq(tn, "template") || ascii_ieq(tn, "noscript") ||
                ascii_ieq(tn, "audio") || ascii_ieq(tn, "video") || ascii_ieq(tn, "canvas") ||
                ascii_ieq(tn, "iframe") || ascii_ieq(tn, "option") {
                 st.display = DISPLAY_NONE;

@@ -2258,6 +2258,25 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             ch = eng.nodes[ch].next_sibling;
         }
         flush_inline(ic, cur_y);
+        if tag == TAG_INPUT && eng.nodes[dense].first_child == NONE_U32 {
+            let ta = find_attr(dense, "type");
+            let tval = eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)];
+            let is_cb = ta.val_len > 0 && (ascii_ieq(tval, "checkbox") || ascii_ieq(tval, "radio") || ascii_ieq(tval, "password"));
+            if !is_cb {
+                let va = find_attr(dense, "value");
+                let pa = find_attr(dense, "placeholder");
+                let show_a = if va.val_len > 0 { va } else { pa };
+                if show_a.val_len > 0 {
+                    var tst = st;
+                    if va.val_len == 0 { tst.color = argb(255, 100, 116, 139); }
+                    let sl = eng.text_buf[(show_a.val_off as i64)..((show_a.val_off + show_a.val_len) as i64)];
+                    let tw = measure_text(sl, tst);
+                    let th = tst.font_size * 1.2;
+                    emit_text(inner_x, cur_y, tw, th, tst, show_a.val_off, show_a.val_len, dense, child_clip);
+                    cur_y += th;
+                }
+            }
+        }
         // CSS 2.1 §9.4/§10.6.8 (BFC-lite): a block containing floats must
         // enclose them, or later siblings overlap the floated rows.
         if float_row_bottom > cur_y { cur_y = float_row_bottom; }
