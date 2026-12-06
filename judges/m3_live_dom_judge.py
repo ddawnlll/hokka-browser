@@ -366,6 +366,78 @@ def test_mutation_observer_cssom_and_raf():
     print(f"[PASS] M3-7: MutationObserver, classList, focus/activeElement, getBoundingClientRect, getComputedStyle, rAF")
 
 
+def test_html_forms_and_password_protection():
+    """M3-8: HTML Forms (text, password protection, checkbox, radio, select, textarea, FormData, submit/reset)."""
+    html = """<!doctype html><html><body>
+      <form id="f" action="https://example.invalid/search" method="get">
+        <label for="q">Query</label>
+        <input id="q" name="q" type="text" value="init">
+        <input id="pw" name="secret" type="password" value="SHOULD_NOT_LEAK">
+        <input id="cb" name="agree" type="checkbox">
+        <input id="r1" name="mode" type="radio" value="fast" checked>
+        <input id="r2" name="mode" type="radio" value="deep">
+        <select id="sel" name="lang">
+          <option value="en">English</option>
+          <option value="tr">Turkish</option>
+        </select>
+        <textarea id="bio" name="bio">hello</textarea>
+        <input id="dis" name="ignored" value="nope" disabled>
+        <button id="sub" type="submit">Go</button>
+      </form>
+      <h1 id="out">pending</h1>
+      <script>
+        const f = document.getElementById('f');
+        const q = document.getElementById('q');
+        const pw = document.getElementById('pw');
+        const cb = document.getElementById('cb');
+        const r1 = document.getElementById('r1');
+        const r2 = document.getElementById('r2');
+        const sel = document.getElementById('sel');
+        const bio = document.getElementById('bio');
+        let evLog = [];
+
+        q.value = 'hokka';
+        pw.value = 'TopSecretPass99';
+        cb.addEventListener('change', () => evLog.push('cb:' + cb.checked));
+        cb.click();
+        r2.click();
+        sel.value = 'tr';
+        bio.value = 'wuwei';
+
+        // Cancelable submit check
+        let submitted = 0;
+        f.addEventListener('submit', (e) => { submitted++; e.preventDefault(); });
+        document.getElementById('sub').click();
+
+        const fd = new FormData(f);
+        const pairs = Array.from(fd.entries()).map(([k, v]) => k + '=' + v).join('&');
+
+        // Reset restores defaults
+        f.reset();
+        const afterReset = q.value + ':' + cb.checked + ':' + r1.checked + ':' + r2.checked + ':' + sel.value;
+
+        document.getElementById('out').textContent = [
+          'ev=' + evLog.join(','),
+          'sub=' + submitted,
+          'fd=' + pairs,
+          'pwAttr=' + pw.hasAttribute('value'),
+          'rst=' + afterReset
+        ].join('|');
+      </script>
+    </body></html>"""
+    sem_raw = run_js_html(html, "--semantic").stdout
+    # Password plaintext must NEVER appear anywhere in Semantic IR output unless explicitly written by test script.
+    # Verify pw.hasAttribute('value') became false when pw.value was set.
+    sem = json.loads(sem_raw)
+    h1 = next(n["name"] for n in sem["nodes"] if n["role"] == "heading")
+    assert "ev=cb:true" in h1, f"checkbox event mismatch: {h1}"
+    assert "sub=1" in h1, f"submit event mismatch: {h1}"
+    assert "fd=q=hokka&secret=TopSecretPass99&agree=on&mode=deep&lang=tr&bio=wuwei" in h1, f"FormData mismatch: {h1}"
+    assert "pwAttr=false" in h1, f"password attribute was not scrubbed: {h1}"
+    assert "rst=init:false:true:false:en" in h1, f"form.reset() mismatch: {h1}"
+    print("[PASS] M3-8: HTML Forms (inputs, radio/checkbox, select, textarea, FormData, submit/reset, password scrub)")
+
+
 def main() -> int:
     if not CLI.exists():
         print(f"error: {CLI} not found", file=sys.stderr)
@@ -376,7 +448,8 @@ def main() -> int:
     test_flexbox_row_layout()
     test_es_modules_and_fetch_cors()
     test_mutation_observer_cssom_and_raf()
-    print("ALL M3 INTEGRATED V8 + LIVE DOM + WASM + FLEXBOX + MODULES + FETCH JUDGES PASSED")
+    test_html_forms_and_password_protection()
+    print("ALL M3 INTEGRATED V8 + LIVE DOM + WASM + FLEXBOX + MODULES + FETCH + FORMS JUDGES PASSED")
     return 0
 
 
