@@ -124,35 +124,53 @@ static uint8_t *decode_svg_rgba(const uint8_t *data, size_t len,
     if (!looks_like_svg(data, len)) return NULL;
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    // GCD workers have no autorelease pool; keep NSData/NSImage lifetime explicit.
+    NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+    uint8_t *rgba = NULL;
+    size_t byte_sz = 0;
+    NSImage *nsimg = NULL;
+    BOOL ok = NO;
     // NSImage retains the data via NSData wrapper for the call duration.
     NSData *nsdata = [NSData dataWithBytes:data length:len];
-    if (!nsdata) return NULL;
-    NSImage *nsimg = [[NSImage alloc] initWithData:nsdata];
-    if (!nsimg) return NULL;
-    NSSize css = nsimg.size;
-    if (css.width <= 0 || css.height <= 0) return NULL;
-    size_t w = (size_t)(css.width + 0.5);
-    size_t h = (size_t)(css.height + 0.5);
-    if (w == 0 || h == 0 || w > HOKKA_MAX_IMG_DIM || h > HOKKA_MAX_IMG_DIM) return NULL;
-    size_t byte_sz = w * h * 4;
-    if (byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) return NULL;
-    if (!hokka_image_reserve(byte_sz)) return NULL;
-    NSRect proposed = NSMakeRect(0, 0, css.width, css.height);
-    CGImageRef cg = [nsimg CGImageForProposedRect:&proposed context:nil hints:nil];
-    if (!cg) { hokka_image_release_reservation(byte_sz); return NULL; }
-    uint8_t *rgba = (uint8_t *)calloc(byte_sz, 1);
-    if (!rgba) { hokka_image_release_reservation(byte_sz); CGImageRelease(cg); return NULL; }
-    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
-    CGContextRef ctx = CGBitmapContextCreate(
-        rgba, w, h, 8, w * 4, cs,
-        kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
-    CGColorSpaceRelease(cs);
-    if (!ctx) { free(rgba); hokka_image_release_reservation(byte_sz); CGImageRelease(cg); return NULL; }
-    CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)w, (CGFloat)h), cg);
-    CGContextRelease(ctx);
-    CGImageRelease(cg);
-    *out_w = (uint32_t)w;
-    *out_h = (uint32_t)h;
+    if (nsdata) {
+        nsimg = [[NSImage alloc] initWithData:nsdata];
+        if (nsimg) {
+            NSSize css = nsimg.size;
+            if (css.width > 0 && css.height > 0) {
+                size_t w = (size_t)(css.width + 0.5);
+                size_t h = (size_t)(css.height + 0.5);
+                byte_sz = w * h * 4;
+                if (w > 0 && h > 0 && w <= HOKKA_MAX_IMG_DIM && h <= HOKKA_MAX_IMG_DIM &&
+                    byte_sz <= HOKKA_MAX_IMG_TOTAL_BYTES && hokka_image_reserve(byte_sz)) {
+                    NSRect proposed = NSMakeRect(0, 0, css.width, css.height);
+                    // NSImage owns this CGImage; the caller must not release it.
+                    CGImageRef cg = [nsimg CGImageForProposedRect:&proposed context:nil hints:nil];
+                    rgba = cg ? (uint8_t *)calloc(byte_sz, 1) : NULL;
+                    if (rgba) {
+                        CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+                        CGContextRef ctx = cs ? CGBitmapContextCreate(
+                            rgba, w, h, 8, w * 4, cs,
+                            kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big) : NULL;
+                        if (cs) CGColorSpaceRelease(cs);
+                        if (ctx) {
+                            CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)w, (CGFloat)h), cg);
+                            CGContextRelease(ctx);
+                            *out_w = (uint32_t)w;
+                            *out_h = (uint32_t)h;
+                            ok = YES;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (!ok) {
+        free(rgba);
+        hokka_image_release_reservation(byte_sz);
+        rgba = NULL;
+    }
+    [nsimg release];
+    [pool drain];
     return rgba;
 #pragma clang diagnostic pop
 }

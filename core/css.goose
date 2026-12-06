@@ -417,10 +417,12 @@ fn substitute_vars(raw: const u8[:]) -> const u8[:] {
     if find_ci(raw, "var(") < 0 { return raw; }
     eng.var_sub_buf.clear();
     var i: i64 = 0;
-    var steps: i32 = 0;
-    while i < raw.len && steps < 64 {
-        steps += 1;
+    // Bound substitutions, not bytes: declarations can be long without var().
+    var var_count: i32 = 0;
+    while i < raw.len {
         if i + 4 <= raw.len && ascii_ieq(raw[i..(i + 4)], "var(") {
+            if var_count >= 32 { break; }
+            var_count += 1;
             var depth: i32 = 1;
             var j = i + 4;
             while j < raw.len && depth > 0 {
