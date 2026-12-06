@@ -348,6 +348,8 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 @property (nonatomic, copy) NSString *initialURLArg;
 @property (nonatomic, copy) NSString *contextLinkURL;
 @property (nonatomic, assign) NSPoint contextViewPoint;
+@property (nonatomic, assign) uint64_t navEpoch;
+@property (nonatomic, strong) dispatch_queue_t netQueue;
 @end
 
 @implementation HokkaAppDelegate
@@ -549,7 +551,28 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         }
     }
 
-    HokkaFetchResult doc = hokka_net_fetch(urlStr.UTF8String, HOKKA_NET_PUBLIC, NULL);
+    if (!self.netQueue) {
+        self.netQueue = dispatch_queue_create("com.hokka.net", DISPATCH_QUEUE_SERIAL);
+    }
+    self.navEpoch += 1;
+    uint64_t epoch = self.navEpoch;
+    [self.commandLine setDisplayedURL:urlStr];
+
+    __weak HokkaAppDelegate *weakSelf = self;
+    dispatch_async(self.netQueue, ^{
+        HokkaFetchResult doc = hokka_net_fetch(urlStr.UTF8String, HOKKA_NET_PUBLIC, NULL);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            HokkaAppDelegate *strongSelf = weakSelf;
+            if (!strongSelf || epoch != strongSelf.navEpoch) {
+                hokka_net_free(&doc);
+                return;
+            }
+            [strongSelf finishDocumentFetch:doc requestedURL:urlStr pushHistory:push epoch:epoch];
+        });
+    });
+}
+
+- (void)finishDocumentFetch:(HokkaFetchResult)doc requestedURL:(NSString *)urlStr pushHistory:(BOOL)push epoch:(uint64_t)epoch {
     if (!doc.ok) {
         NSString *errStr = [NSString stringWithUTF8String:(doc.error[0] ? doc.error : "Network error")];
         hokka_net_free(&doc);
@@ -580,42 +603,28 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     sl_u8 src = { doc.data, (int64_t)doc.len };
     hokka_image_clear_all();
     hokka_load_html(src, vw);
+    hokka_net_free(&doc);
 
-    // Fetch external <link rel="stylesheet"> resources via net_broker [M:M2].
-    // Batch all external sheets and recompute styles/layout once for speed on large sites.
+    // Present first paint immediately before fetching subresources (#20).
+    self.canvasView.scrollY = push ? 0.0f : (tab ? tab.scrollY : 0.0f);
+    [self.canvasView renderNow];
+    [self refreshChromeUI];
+
+    // Collect external CSS URLs on main thread, fetch off-thread.
     uint32_t cssCount = hokka_ext_css_count();
-    BOOL addedExtCSS = NO;
-    NSMutableArray<NSString *> *cssBases = [NSMutableArray arrayWithObject:finalURL];
+    NSMutableArray<NSString *> *cssURLs = [NSMutableArray array];
     for (uint32_t i = 0; i < cssCount; i++) {
         int64_t hlen = 0;
         const uint8_t *href = hokka_ext_css_href(i, &hlen);
         if (!href || hlen <= 0) continue;
         NSString *hrefStr = [[NSString alloc] initWithBytes:href length:(NSUInteger)hlen encoding:NSUTF8StringEncoding];
         NSString *cssURL = [self resolveURL:hrefStr againstBase:finalURL];
-        if (!HKSubresourceAllowed(finalURL, cssURL)) continue;
-        HokkaFetchResult css = hokka_net_fetch(cssURL.UTF8String, HOKKA_NET_PUBLIC, NULL);
-        if (css.ok && css.len > 0) {
-            sl_u8 csl = { css.data, (int64_t)css.len };
-            hokka_css_add(csl);
-            [cssBases addObject:cssURL];
-            addedExtCSS = YES;
-        }
-        hokka_net_free(&css);
-    }
-    if (addedExtCSS) {
-        hokka_recompute_and_layout(vw);
+        if (HKSubresourceAllowed(finalURL, cssURL)) [cssURLs addObject:cssURL];
     }
 
-    // Load any @font-face declarations parsed from inline or external CSS.
-    BOOL loadedNewFont = NO;
-    for (NSString *b in cssBases) {
-        if ([self loadParsedFontFacesWithBase:b]) loadedNewFont = YES;
-    }
-    if (loadedNewFont) hokka_layout(vw);
-
-    // Fetch and decode <img> elements via net_broker + core/image.c (bounded 64 MiB) [M:M1c].
+    // Collect <img> URLs on main thread, fetch off-thread.
     uint32_t imgCount = hokka_image_count();
-    BOOL loadedAnyImg = NO;
+    NSMutableArray<NSDictionary *> *imgReqs = [NSMutableArray array];
     for (uint32_t i = 0; i < imgCount && i < 64; i++) {
         int64_t ilen = 0;
         const uint8_t *isrc = hokka_image_src(i, &ilen);
@@ -623,37 +632,88 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         NSString *srcStr = [[NSString alloc] initWithBytes:isrc length:(NSUInteger)ilen encoding:NSUTF8StringEncoding];
         NSString *imgURL = [self resolveURL:srcStr againstBase:finalURL];
         if (!HKSubresourceAllowed(finalURL, imgURL)) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
-        HokkaFetchResult im = hokka_net_fetch(imgURL.UTF8String, HOKKA_NET_PUBLIC, NULL);
-        if (im.ok && im.len > 0) {
-            uint32_t nw = 0, nh = 0;
-            uint32_t iid = hokka_image_decode_bytes(im.data, im.len, &nw, &nh);
-            if (iid > 0) {
-                hokka_image_set_meta(i, iid, nw, nh, 0);
-                loadedAnyImg = YES;
-            } else {
-                hokka_image_set_meta(i, 0, 0, 0, 1);
+        [imgReqs addObject:@{@"idx": @(i), @"url": imgURL}];
+    }
+
+    __weak HokkaAppDelegate *weakSelf = self;
+    dispatch_async(self.netQueue, ^{
+        NSMutableArray<NSData *> *cssDatas = [NSMutableArray array];
+        NSMutableArray<NSString *> *cssBases = [NSMutableArray arrayWithObject:finalURL];
+        for (NSString *cu in cssURLs) {
+            if (epoch != weakSelf.navEpoch) return;
+            HokkaFetchResult css = hokka_net_fetch(cu.UTF8String, HOKKA_NET_PUBLIC, NULL);
+            if (css.ok && css.len > 0) {
+                [cssDatas addObject:[NSData dataWithBytes:css.data length:(NSUInteger)css.len]];
+                [cssBases addObject:cu];
             }
-        } else {
-            hokka_image_set_meta(i, 0, 0, 0, 1);
+            hokka_net_free(&css);
         }
-        hokka_net_free(&im);
-    }
-    if (loadedAnyImg) hokka_layout(vw);
 
-    hokka_net_free(&doc);
+        if (cssDatas.count > 0) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                HokkaAppDelegate *strongSelf = weakSelf;
+                if (!strongSelf || epoch != strongSelf.navEpoch) return;
+                for (NSData *d in cssDatas) {
+                    sl_u8 csl = { (uint8_t *)d.bytes, (int64_t)d.length };
+                    hokka_css_add(csl);
+                }
+                float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
+                hokka_recompute_and_layout(curW);
+                [strongSelf.canvasView renderNow];
+            });
+        }
 
-    BOOL runJS = self.jsEnabled && !(tab && tab.jsDisabled);
-    if (runJS && hokka_script_count() > 0) {
-        hokka_v8_set_fetch_callback(macos_v8_fetch, macos_v8_fetch_free);
-        const char *u8 = [finalURL UTF8String];
-        if (u8) hokka_v8_set_document_url(u8, strlen(u8));
-        char jsErr[256] = {0};
-        (void)hokka_v8_run_document_scripts(vw, 500, jsErr, sizeof(jsErr));
-    }
+        // Fetch images off-thread and apply in batches.
+        NSMutableArray<NSDictionary *> *decodedImgs = [NSMutableArray array];
+        for (NSDictionary *req in imgReqs) {
+            if (epoch != weakSelf.navEpoch) return;
+            NSString *iu = req[@"url"];
+            HokkaFetchResult im = hokka_net_fetch(iu.UTF8String, HOKKA_NET_PUBLIC, NULL);
+            if (im.ok && im.len > 0) {
+                [decodedImgs addObject:@{@"idx": req[@"idx"], @"data": [NSData dataWithBytes:im.data length:(NSUInteger)im.len]}];
+            } else {
+                [decodedImgs addObject:@{@"idx": req[@"idx"]}];
+            }
+            hokka_net_free(&im);
+        }
 
-    self.canvasView.scrollY = push ? 0.0f : (tab ? tab.scrollY : 0.0f);
-    [self.canvasView renderNow];
-    [self refreshChromeUI];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            HokkaAppDelegate *strongSelf = weakSelf;
+            if (!strongSelf || epoch != strongSelf.navEpoch) return;
+            BOOL loadedAnyImg = NO;
+            for (NSDictionary *item in decodedImgs) {
+                uint32_t idx = [item[@"idx"] unsignedIntValue];
+                NSData *d = item[@"data"];
+                if (d && d.length > 0) {
+                    uint32_t nw = 0, nh = 0;
+                    uint32_t iid = hokka_image_decode_bytes((const uint8_t *)d.bytes, d.length, &nw, &nh);
+                    if (iid > 0) {
+                        hokka_image_set_meta(idx, iid, nw, nh, 0);
+                        loadedAnyImg = YES;
+                    } else {
+                        hokka_image_set_meta(idx, 0, 0, 0, 1);
+                    }
+                } else {
+                    hokka_image_set_meta(idx, 0, 0, 0, 1);
+                }
+            }
+            float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
+            if (loadedAnyImg) {
+                hokka_layout(curW);
+                [strongSelf.canvasView renderNow];
+            }
+            BOOL runJS = strongSelf.jsEnabled && !(tab && tab.jsDisabled);
+            if (runJS && hokka_script_count() > 0) {
+                hokka_v8_set_fetch_callback(macos_v8_fetch, macos_v8_fetch_free);
+                const char *u8 = [finalURL UTF8String];
+                if (u8) hokka_v8_set_document_url(u8, strlen(u8));
+                char jsErr[256] = {0};
+                (void)hokka_v8_run_document_scripts(curW, 500, jsErr, sizeof(jsErr));
+                [strongSelf.canvasView renderNow];
+            }
+            [strongSelf refreshChromeUI];
+        });
+    });
 }
 
 // ---- Tab Management (driven by core/lifecycle.goose) ----
