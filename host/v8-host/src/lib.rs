@@ -127,7 +127,7 @@ fn origin_of(url_str: &str) -> Option<String> {
     let u = ada_url::Url::parse(url_str, None).ok()?;
     let proto = u.protocol();
     if proto == "http:" || proto == "https:" {
-        let host = u.host_str().unwrap_or("");
+        let host = u.host();
         let port = u.port();
         if port.is_empty() {
             Some(format!("{proto}//{host}"))
@@ -558,7 +558,7 @@ fn cb_net_fetch(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments
     let resolved = if !doc_url.is_empty() {
         ada_url::Url::parse(&raw_url, Some(&doc_url))
             .map(|u| u.as_str().to_string())
-            .unwrap_or(raw_url)
+            .unwrap_or_else(|_| raw_url.clone())
     } else {
         raw_url
     };
