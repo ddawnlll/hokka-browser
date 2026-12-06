@@ -147,19 +147,36 @@ static const CGFloat  kSidebarInset     = 8.0;
     self.renderer = hokka_renderer_create(ml, wpx, hpx);
 }
 
+// Authoritative viewport coordinate model (#14):
+//   - CSS px == AppKit points in HokkaCanvasView.bounds (top-left origin after Y-flip)
+//   - Device px == round(CSS px * backingScaleFactor) for CAMetalLayer & wgpu texture
+//   - Document Y == (bounds.size.height - appkitPoint.y) + scrollY
+//   - Scroll bounds == [0, max(0, hokka_content_height() - viewportCssHeight)]
+- (CGFloat)backingScale {
+    return self.window ? fmax(1.0, self.window.backingScaleFactor) : 2.0;
+}
+
+- (float)maxScrollY {
+    float vh = (float)fmax(1.0, self.bounds.size.height);
+    float maxS = hokka_content_height() - vh;
+    return maxS > 0.0f ? maxS : 0.0f;
+}
+
 - (void)clampScroll {
-    float maxScroll = hokka_content_height() - (float)self.bounds.size.height + 88.0f;
-    if (maxScroll < 0.0f) maxScroll = 0.0f;
+    float maxS = [self maxScrollY];
     if (self.scrollY < 0.0f) self.scrollY = 0.0f;
-    if (self.scrollY > maxScroll) self.scrollY = maxScroll;
+    if (self.scrollY > maxS) self.scrollY = maxS;
 }
 
 - (void)renderNow {
     [self ensureRenderer];
     if (!self.renderer) return;
-    CGFloat scale = self.window ? self.window.backingScaleFactor : 2.0;
-    uint32_t wpx = (uint32_t)fmax(1.0, self.bounds.size.width * scale);
-    uint32_t hpx = (uint32_t)fmax(1.0, self.bounds.size.height * scale);
+    CGFloat scale = [self backingScale];
+    if ([self.layer isKindOfClass:[CAMetalLayer class]]) {
+        ((CAMetalLayer *)self.layer).contentsScale = scale;
+    }
+    uint32_t wpx = (uint32_t)fmax(1.0, round(self.bounds.size.width * scale));
+    uint32_t hpx = (uint32_t)fmax(1.0, round(self.bounds.size.height * scale));
     hokka_renderer_resize(self.renderer, wpx, hpx);
     [self clampScroll];
     uint32_t cbg = hokka_canvas_bg_color();
@@ -173,6 +190,11 @@ static const CGFloat  kSidebarInset     = 8.0;
     }
     hokka_renderer_draw(self.renderer, self.scrollY, (float)scale);
     if (self.onStatusChange) self.onStatusChange();
+}
+
+- (void)viewDidChangeBackingProperties {
+    [super viewDidChangeBackingProperties];
+    if (hokka_dom_node_count() > 0) [self renderNow];
 }
 
 - (void)viewDidChangeEffectiveAppearance {
@@ -234,8 +256,12 @@ static const CGFloat  kSidebarInset     = 8.0;
 
 - (void)scrollWheel:(NSEvent *)event {
     CGFloat dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : (event.scrollingDeltaY * 18.0);
+    float prev = self.scrollY;
     self.scrollY -= (float)dy;
-    [self renderNow];
+    [self clampScroll];
+    if (fabsf(self.scrollY - prev) > 0.01f) {
+        [self renderNow];
+    }
 }
 
 - (void)keyDown:(NSEvent *)event {
@@ -243,13 +269,18 @@ static const CGFloat  kSidebarInset     = 8.0;
                      ? [event.charactersIgnoringModifiers characterAtIndex:0]
                      : 0;
     float pageStep = fmaxf(120.0f, (float)self.bounds.size.height * 0.85f);
-    if (ch == NSDownArrowFunctionKey)      { self.scrollY += 48.0f; [self renderNow]; }
-    else if (ch == NSUpArrowFunctionKey)   { self.scrollY -= 48.0f; [self renderNow]; }
-    else if (ch == NSPageDownFunctionKey || ch == ' ') { self.scrollY += pageStep; [self renderNow]; }
-    else if (ch == NSPageUpFunctionKey)    { self.scrollY -= pageStep; [self renderNow]; }
-    else if (ch == NSHomeFunctionKey)      { self.scrollY = 0.0f; [self renderNow]; }
-    else if (ch == NSEndFunctionKey)       { self.scrollY = hokka_content_height(); [self renderNow]; }
-    else { [super keyDown:event]; }
+    float prev = self.scrollY;
+    if (ch == NSDownArrowFunctionKey)      { self.scrollY += 48.0f; }
+    else if (ch == NSUpArrowFunctionKey)   { self.scrollY -= 48.0f; }
+    else if (ch == NSPageDownFunctionKey || ch == ' ') { self.scrollY += pageStep; }
+    else if (ch == NSPageUpFunctionKey)    { self.scrollY -= pageStep; }
+    else if (ch == NSHomeFunctionKey)      { self.scrollY = 0.0f; }
+    else if (ch == NSEndFunctionKey)       { self.scrollY = [self maxScrollY]; }
+    else { [super keyDown:event]; return; }
+    [self clampScroll];
+    if (fabsf(self.scrollY - prev) > 0.01f) {
+        [self renderNow];
+    }
 }
 
 - (void)dealloc {

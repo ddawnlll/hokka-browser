@@ -848,7 +848,10 @@ fn hit_test_href(x: f32, y: f32) -> const u8[:] {
     var i = eng.scene.len - 1;
     while i >= 0 {
         let it .= eng.scene[i];
-        if x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h {
+        let in_clip = it.clip_w < 0.0 ||
+                      (x >= it.clip_x && x <= it.clip_x + it.clip_w &&
+                       y >= it.clip_y && y <= it.clip_y + it.clip_h);
+        if in_clip && x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h {
             if it.dom_slot < eng.slots.len && eng.slots[it.dom_slot].alive {
                 var cur = eng.slots[it.dom_slot].dense;
                 var hops: i32 = 0;
