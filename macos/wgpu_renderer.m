@@ -435,11 +435,29 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
                     if (it.clip_w_g >= 0.0f && it.clip_h_g >= 0.0f) {
                         CGContextClipToRect(ctx, CGRectMake(it.clip_x_g, it.clip_y_g - scroll_y, it.clip_w_g, it.clip_h_g));
                     }
-                    // Unflip locally for CGContextDrawImage so image renders right-side up.
-                    CGContextTranslateCTM(ctx, it.x_g, y + it.h_g);
-                    CGContextScaleCTM(ctx, 1.0, -1.0);
-                    CGContextDrawImage(ctx, CGRectMake(0, 0, it.w_g, it.h_g), cgImg);
-                    CGContextRestoreGState(ctx);
+                    if (it.src_w_g > 0.5f && it.src_h_g > 0.5f) {
+                        // Sprite cell: draw only the sub-rect scaled into (x,y,w,h).
+                        CGContextRestoreGState(ctx);
+                        CGImageRef cell = CGImageCreateWithImageInRect(cgImg, CGRectMake(
+                            it.src_x_g, it.src_y_g, it.src_w_g, it.src_h_g));
+                        if (cell) {
+                            CGContextSaveGState(ctx);
+                            if (it.clip_w_g >= 0.0f && it.clip_h_g >= 0.0f) {
+                                CGContextClipToRect(ctx, CGRectMake(it.clip_x_g, it.clip_y_g - scroll_y, it.clip_w_g, it.clip_h_g));
+                            }
+                            CGContextTranslateCTM(ctx, it.x_g, y + it.h_g);
+                            CGContextScaleCTM(ctx, 1.0, -1.0);
+                            CGContextDrawImage(ctx, CGRectMake(0, 0, it.w_g, it.h_g), cell);
+                            CGContextRestoreGState(ctx);
+                            CGImageRelease(cell);
+                        }
+                    } else {
+                        // Unflip locally for CGContextDrawImage so image renders right-side up.
+                        CGContextTranslateCTM(ctx, it.x_g, y + it.h_g);
+                        CGContextScaleCTM(ctx, 1.0, -1.0);
+                        CGContextDrawImage(ctx, CGRectMake(0, 0, it.w_g, it.h_g), cgImg);
+                        CGContextRestoreGState(ctx);
+                    }
                     CGImageRelease(cgImg);
                 }
             }

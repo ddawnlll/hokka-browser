@@ -92,6 +92,70 @@ const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *ou
 #ifdef __APPLE__
 #include <CoreGraphics/CoreGraphics.h>
 #include <ImageIO/ImageIO.h>
+#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
+
+// True if `data` begins (after whitespace/BOM) with an XML/SVG declaration.
+static bool looks_like_svg(const uint8_t *data, size_t len) {
+    size_t i = 0;
+    if (len >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF) i = 3; // UTF-8 BOM
+    while (i < len && (data[i] == ' ' || data[i] == '\t' || data[i] == '\n' || data[i] == '\r')) i += 1;
+    if (i + 5 > len) return false;
+    // Skip an optional <?xml ... ?> prolog.
+    if (data[i] == '<' && i + 5 <= len &&
+        (data[i+1] == '?' || data[i+1] == '!' || data[i+1] == 's' || data[i+1] == 'S')) {
+        // Find end of prolog or the root tag.
+        size_t j = i;
+        while (j + 5 <= len) {
+            if (data[j] == '<' && (data[j+1] == 's' || data[j+1] == 'S') && j + 4 <= len) return true;
+            j += 1;
+        }
+        return false;
+    }
+    return data[i] == '<' && (data[i+1] == 's' || data[i+1] == 'S');
+}
+
+// Rasterizes SVG bytes into a fresh RGBA buffer at the SVG's CSS-px size
+// (which becomes the reported size, so layout geometry stays exact).
+// NSImage is tracked off the main thread via CGImageForProposedRect (no
+// lockFocus), preserving the decode-off-main ownership model [M:Y8].
+static uint8_t *decode_svg_rgba(const uint8_t *data, size_t len,
+                                 uint32_t *out_w, uint32_t *out_h) {
+    if (!looks_like_svg(data, len)) return NULL;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    // NSImage retains the data via NSData wrapper for the call duration.
+    NSData *nsdata = [NSData dataWithBytes:data length:len];
+    if (!nsdata) return NULL;
+    NSImage *nsimg = [[NSImage alloc] initWithData:nsdata];
+    if (!nsimg) return NULL;
+    NSSize css = nsimg.size;
+    if (css.width <= 0 || css.height <= 0) return NULL;
+    size_t w = (size_t)(css.width + 0.5);
+    size_t h = (size_t)(css.height + 0.5);
+    if (w == 0 || h == 0 || w > HOKKA_MAX_IMG_DIM || h > HOKKA_MAX_IMG_DIM) return NULL;
+    size_t byte_sz = w * h * 4;
+    if (byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) return NULL;
+    if (!hokka_image_reserve(byte_sz)) return NULL;
+    NSRect proposed = NSMakeRect(0, 0, css.width, css.height);
+    CGImageRef cg = [nsimg CGImageForProposedRect:&proposed context:nil hints:nil];
+    if (!cg) { hokka_image_release_reservation(byte_sz); return NULL; }
+    uint8_t *rgba = (uint8_t *)calloc(byte_sz, 1);
+    if (!rgba) { hokka_image_release_reservation(byte_sz); CGImageRelease(cg); return NULL; }
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(
+        rgba, w, h, 8, w * 4, cs,
+        kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(cs);
+    if (!ctx) { free(rgba); hokka_image_release_reservation(byte_sz); CGImageRelease(cg); return NULL; }
+    CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)w, (CGFloat)h), cg);
+    CGContextRelease(ctx);
+    CGImageRelease(cg);
+    *out_w = (uint32_t)w;
+    *out_h = (uint32_t)h;
+    return rgba;
+#pragma clang diagnostic pop
+}
 
 // Decodes to a fresh premultiplied RGBA buffer. Touches no engine/table state, so any thread may call it.
 uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
@@ -101,10 +165,10 @@ uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
     if (!cfdata) return NULL;
     CGImageSourceRef src = CGImageSourceCreateWithData(cfdata, NULL);
     CFRelease(cfdata);
-    if (!src) return NULL;
+    if (!src) return decode_svg_rgba(data, len, out_w, out_h);
     CGImageRef img = CGImageSourceCreateImageAtIndex(src, 0, NULL);
     CFRelease(src);
-    if (!img) return NULL;
+    if (!img) return decode_svg_rgba(data, len, out_w, out_h);
 
     size_t w = CGImageGetWidth(img);
     size_t h = CGImageGetHeight(img);

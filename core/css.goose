@@ -393,11 +393,125 @@ fn unwrap_var_fallback(raw: const u8[:]) -> const u8[:] {
     s
 }
 
+// Returns the value of custom property `--name` from the :root table, or empty.
+fn css_var_lookup(name_sl: const u8[:]) -> const u8[:] {
+    let name = trim_ws(name_sl);
+    for i in eng.css_var_names.len {
+        let n .= eng.css_var_names[i];
+        let v .= eng.css_var_vals[i];
+        let ns = eng.text_buf[(n.val_off as i64)..((n.val_off + n.val_len) as i64)];
+        if bytes_eq(ns, name) {
+            return eng.text_buf[(v.val_off as i64)..((v.val_off + v.val_len) as i64)];
+        }
+    }
+    ""
+}
+
+// Substitutes every `var(--name)` / `var(--name, fallback)` in `raw` using the
+// :root custom-property table (CSS Variables §2). Missing names keep `raw` so
+// the caller treats the declaration as invalid and drops it, per spec.
+//
+// The result slice lives in eng.var_sub_buf; the caller must copy it out
+// before calling substitute_vars again.
+fn substitute_vars(raw: const u8[:]) -> const u8[:] {
+    if find_ci(raw, "var(") < 0 { return raw; }
+    eng.var_sub_buf.clear();
+    var i: i64 = 0;
+    var steps: i32 = 0;
+    while i < raw.len && steps < 64 {
+        steps += 1;
+        if i + 4 <= raw.len && ascii_ieq(raw[i..(i + 4)], "var(") {
+            var depth: i32 = 1;
+            var j = i + 4;
+            while j < raw.len && depth > 0 {
+                if raw[j] == 40 { depth += 1; }
+                else if raw[j] == 41 { depth -= 1; }
+                if depth > 0 { j += 1; }
+            }
+            let inner = raw[(i + 4)..j];
+            var comma: i64 = -1;
+            var d2: i32 = 0;
+            for k in inner.len {
+                if inner[k] == 40 { d2 += 1; }
+                else if inner[k] == 41 { d2 -= 1; }
+                else if inner[k] == 44 && d2 == 0 { comma = k; break; }
+            }
+            let name = if comma >= 0 { trim_ws(inner[0..comma]) } else { trim_ws(inner) };
+            let found = css_var_lookup(name);
+            if found.len > 0 {
+                eng.var_sub_buf.append(found);
+            } else if comma >= 0 {
+                let fb = trim_ws(inner[(comma + 1)..inner.len]);
+                eng.var_sub_buf.append(fb);
+            } else {
+                // Invalid at computed-value time: leave the text so the outer
+                // declaration parser rejects it as an unknown token.
+                eng.var_sub_buf.append(raw[i..(j + 1)]);
+            }
+            i = j + 1;
+        } else {
+            eng.var_sub_buf.push(raw[i]);
+            i += 1;
+        }
+    }
+    eng.var_sub_buf[..]
+}
+
+// Collects `--name: value` declarations from a :root/html rule into the table.
+fn collect_css_vars(decls: const u8[:]) {
+    var i: i64 = 0;
+    while i < decls.len {
+        var semi = i;
+        var depth: i32 = 0;
+        while semi < decls.len {
+            if decls[semi] == 40 { depth += 1; }
+            else if decls[semi] == 41 { depth -= 1; }
+            else if decls[semi] == 59 && depth == 0 { break; }
+            semi += 1;
+        }
+        let decl = decls[i..semi];
+        var colon: i64 = 0;
+        while colon < decl.len && decl[colon] != 58 { colon += 1; }
+        if colon < decl.len {
+            let prop = trim_ws(decl[0..colon]);
+            if prop.len >= 2 && prop[0] == 45 && prop[1] == 45 {
+                let val = trim_ws(decl[(colon + 1)..decl.len]);
+                let noff = eng.text_buf.len as u32;
+                eng.text_buf.append(prop);
+                let voff = eng.text_buf.len as u32;
+                eng.text_buf.append(val);
+                eng.css_var_names.push(Attr { name_off: 0, name_len: 0, val_off: noff, val_len: prop.len as u32 });
+                eng.css_var_vals.push(Attr { name_off: 0, name_len: 0, val_off: voff, val_len: val.len as u32 });
+            }
+        }
+        i = semi + 1;
+    }
+}
+
 // Applies one declaration with inherited values provided by the parent's computed style.
 fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], parent: Style, want_important: bool) {
     if has_important(val_raw) != want_important { return; }
     let prop = trim_ws(prop_raw);
-    let val = unwrap_var_fallback(strip_important(val_raw));
+    // Custom properties are collected separately; never applied as styles.
+    if prop.len >= 2 && prop[0] == 45 && prop[1] == 45 { return; }
+    let stripped = strip_important(val_raw);
+    // Substitute var(--x) from the :root table before any other parsing, so
+    // e.g. `top: var(--ss-pos-top)` resolves generically via the :root table.
+    // The substituted value is copied into a local buffer because the
+    // scratch slice aliases eng.var_sub_buf which the next call may shrink.
+    if find_ci(stripped, "var(") >= 0 {
+        let owned = substitute_vars(stripped);
+        var owned_copy: u8[>..] = [];
+        for b in 0..owned.len { owned_copy.push(owned[b]); }
+        apply_declaration_value(st, prop, owned_copy[..], parent);
+        return;
+    }
+    let val = unwrap_var_fallback(stripped);
+    apply_declaration_value(st, prop, val, parent);
+}
+
+// Applies an already-substituted declaration value.
+fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], parent: Style) {
     if prop.len == 0 || val.len == 0 { return; }
     if val.len >= 4 && ascii_ieq(val[0..4], "var(") { return; }
 
@@ -492,9 +606,35 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
     } else if ascii_ieq(prop, "color") {
         let c = parse_color(val);
         if (c >> 32) != 0 { st.color = (c & 4294967295) as u32; }
-    } else if ascii_ieq(prop, "background-color") || ascii_ieq(prop, "background") {
+    } else if ascii_ieq(prop, "vertical-align") {
+        if ascii_ieq(val, "middle") { st.vertical_align = 1; }
+        else if ascii_ieq(val, "top") { st.vertical_align = 2; }
+        else if ascii_ieq(val, "bottom") { st.vertical_align = 3; }
+        else { st.vertical_align = 0; }
+    } else if ascii_ieq(prop, "opacity") {
+        let o = parse_f32_prefix(val);
+        if o >= 0.0 && o <= 1.0 { st.opacity = o; }
+    } else if ascii_ieq(prop, "background-color") {
         let c = parse_color(val);
         if (c >> 32) != 0 { st.bg_color = (c & 4294967295) as u32; }
+    } else if ascii_ieq(prop, "background-image") {
+        set_bg_image_url(st, val);
+    } else if ascii_ieq(prop, "background-position") {
+        apply_bg_position(st, val);
+    } else if ascii_ieq(prop, "background-size") {
+        apply_bg_size(st, val);
+    } else if ascii_ieq(prop, "background-repeat") {
+        st.bg_repeat = if find_ci(val, "no-repeat") >= 0 || find_ci(val, "repeat-x") >= 0 && find_ci(val, "no-repeat") >= 0 { 0 } else { 1 };
+        if ascii_ieq(val, "repeat") { st.bg_repeat = 1; }
+        else if ascii_ieq(val, "no-repeat") { st.bg_repeat = 0; }
+    } else if ascii_ieq(prop, "background") {
+        // Shorthand: extract color and url() when present; ignore gradients.
+        let c = parse_color(val);
+        if (c >> 32) != 0 { st.bg_color = (c & 4294967295) as u32; }
+        if find_ci(val, "url(") >= 0 { set_bg_image_url(st, val); }
+    } else if ascii_ieq(prop, "float") {
+        // Floats are laid out as blocks in Hokka's single-column flow; the
+        // portal's float:none containers are already block-level. Ignore.
     } else if ascii_ieq(prop, "font-size") {
         let px = read_font_size(val, parent.font_size);
         if px >= 0.0 { st.font_size = px; }
@@ -628,11 +768,26 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
 fn apply_decl_block(st: Style&, decls: const u8[:], parent: Style, want_important: bool) {
     var i: i64 = 0;
     while i < decls.len {
+        // Split on top-level ';' only, so data: URLs with ';' inside url()
+        // do not truncate the declaration.
         var semi = i;
-        while semi < decls.len && decls[semi] != 59 { semi += 1; }
+        var depth: i32 = 0;
+        while semi < decls.len {
+            if decls[semi] == 40 { depth += 1; }
+            else if decls[semi] == 41 { depth -= 1; }
+            else if decls[semi] == 59 && depth == 0 { break; }
+            semi += 1;
+        }
         let decl = decls[i..semi];
+        // Split on first top-level ':' so url(data:...) keeps its colon.
         var colon: i64 = 0;
-        while colon < decl.len && decl[colon] != 58 { colon += 1; }
+        var d2: i32 = 0;
+        while colon < decl.len {
+            if decl[colon] == 40 { d2 += 1; }
+            else if decl[colon] == 41 { d2 -= 1; }
+            else if decl[colon] == 58 && d2 == 0 { break; }
+            colon += 1;
+        }
         if colon < decl.len {
             apply_declaration(st, decl[0..colon], decl[(colon + 1)..decl.len], parent, want_important);
         }
@@ -647,6 +802,160 @@ fn unquote_css(raw: const u8[:]) -> const u8[:] {
         return s[1..(s.len - 1)];
     }
     s
+}
+
+// Finds the first `url(...)` token in `val` at or after `from`; returns the
+// byte offset of `url(` or -1. Used only to test presence.
+fn find_url_token(val: const u8[:], from: i64) -> i64 {
+    var p = from;
+    while p + 4 <= val.len {
+        if ascii_ieq(val[p..(p + 4)], "url(") { return p; }
+        p += 1;
+    }
+    -1
+}
+
+// Copies the nth `url(...)` inner text in `val` into text_buf; returns Attr
+// with val_off/val_len set, or val_len 0 when absent. Skips data: URLs whose
+// payload contains ')' (percent-encoded SVGs) by matching quotes first.
+fn nth_url_into_buf(val: const u8[:], nth: i32) -> Attr {
+    var seen: i32 = 0;
+    var p: i64 = 0;
+    while p + 4 <= val.len {
+        if ascii_ieq(val[p..(p + 4)], "url(") {
+            var q = p + 4;
+            while q < val.len && is_space(val[q]) { q += 1; }
+            var inner_start: i64 = q;
+            var inner_end: i64 = q;
+            if q < val.len && (val[q] == 34 || val[q] == 39) {
+                let quote = val[q];
+                let s = q + 1;
+                var e = s;
+                while e < val.len && val[e] != quote { e += 1; }
+                inner_start = s;
+                inner_end = e;
+                q = e + 1;
+                while q < val.len && val[q] != 41 { q += 1; }
+            } else {
+                let s = q;
+                while q < val.len && val[q] != 41 { q += 1; }
+                let trimmed = trim_ws(val[s..q]);
+                // Recompute start/end after trim.
+                inner_start = s;
+                while inner_start < q && is_space(val[inner_start]) { inner_start += 1; }
+                inner_end = q;
+                while inner_end > inner_start && is_space(val[inner_end - 1]) { inner_end -= 1; }
+                let _ = trimmed;
+            }
+            if seen == nth {
+                if inner_end <= inner_start { return Attr { .. }; }
+                let off = eng.text_buf.len as u32;
+                eng.text_buf.append(val[inner_start..inner_end]);
+                return Attr { name_off: 0, name_len: 0, val_off: off, val_len: (inner_end - inner_start) as u32 };
+            }
+            seen += 1;
+            p = q + 1;
+        } else {
+            p += 1;
+        }
+    }
+    Attr { .. }
+}
+
+// Parses `background-image` / `background` url() into the style. The first
+// url() layer wins (last layer is on top in CSS, but Hokka paints one layer
+// and gradient/transparent layers carry no raster). `none` clears the image.
+fn set_bg_image_url(st: Style&, val: const u8[:]) {
+    if ascii_ieq(val, "none") {
+        st.bg_img_len = 0;
+        return;
+    }
+    let u = nth_url_into_buf(val, 0);
+    if u.val_len > 0 {
+        st.bg_img_off = u.val_off;
+        st.bg_img_len = u.val_len;
+    }
+}
+
+// Parses one axis token of background-position: length or keyword.
+fn parse_bg_pos_token(tok: const u8[:], is_x: bool, font_size: f32) -> f32 {
+    if ascii_ieq(tok, "left") || ascii_ieq(tok, "top") { return 0.0; }
+    if ascii_ieq(tok, "right") || ascii_ieq(tok, "bottom") { return -1.0; } // marker: handled below
+    if ascii_ieq(tok, "center") { return -2.0; }
+    if starts_numeric(tok) { return parse_length_px(tok, font_size); }
+    0.0
+}
+
+// Applies `background-position` (px lengths and left/center/right keywords).
+// Percentages resolve against the element box at paint time via bg_size_pct.
+fn apply_bg_position(st: Style&, val: const u8[:]) {
+    var toks: f32[2] = [0.0, 0.0];
+    var ntok: i32 = 0;
+    var pct_x = false;
+    var pct_y = false;
+    var i: i64 = 0;
+    while i < val.len && ntok < 2 {
+        while i < val.len && is_space(val[i]) { i += 1; }
+        let s = i;
+        while i < val.len && !is_space(val[i]) && val[i] != 47 { i += 1; }
+        if i > s {
+            let tok = val[s..i];
+            if tok.len > 0 && tok[tok.len - 1] == 37 {
+                let n = parse_f32_prefix(tok);
+                if ntok == 0 { toks[0] = n; pct_x = true; } else { toks[1] = n; pct_y = true; }
+            } else if ascii_ieq(tok, "right") || ascii_ieq(tok, "bottom") {
+                if ntok == 0 { toks[0] = 100.0; pct_x = true; } else { toks[1] = 100.0; pct_y = true; }
+            } else if ascii_ieq(tok, "center") {
+                if ntok == 0 { toks[0] = 50.0; pct_x = true; } else { toks[1] = 50.0; pct_y = true; }
+            } else if ascii_ieq(tok, "left") || ascii_ieq(tok, "top") {
+                if ntok == 0 { toks[0] = 0.0; pct_x = true; } else { toks[1] = 0.0; pct_y = true; }
+            } else {
+                if ntok == 0 { toks[0] = parse_length_px(tok, st.font_size); }
+                else { toks[1] = parse_length_px(tok, st.font_size); }
+            }
+            ntok += 1;
+        }
+    }
+    // Store percentages as negative markers resolved in layout against box size.
+    // layout.emit_background resolves: value < -1000 means percent / 100.
+    if pct_x { st.bg_pos_x = -1000.0 - toks[0]; } else { st.bg_pos_x = toks[0]; }
+    if pct_y { st.bg_pos_y = -1000.0 - toks[1]; } else if ntok > 1 { st.bg_pos_y = toks[1]; } else { st.bg_pos_y = 0.0; }
+    // bg_size_pct is reused as flag that either axis used % (layout checks markers).
+}
+
+// Applies `background-size`: `auto`, `cover`, `contain`, or W H lengths/%.
+fn apply_bg_size(st: Style&, val: const u8[:]) {
+    if find_ci(val, "cover") >= 0 || find_ci(val, "contain") >= 0 {
+        st.bg_size_w = -2.0; // cover/contain marker
+        st.bg_size_h = -1.0;
+        st.bg_size_pct = 1;
+        return;
+    }
+    var vals: f32[2] = [-1.0, -1.0];
+    var pcts: u8 = 0;
+    var n: i32 = 0;
+    var i: i64 = 0;
+    while i < val.len && n < 2 {
+        while i < val.len && is_space(val[i]) { i += 1; }
+        let s = i;
+        while i < val.len && !is_space(val[i]) { i += 1; }
+        if i > s {
+            let tok = val[s..i];
+            if ascii_ieq(tok, "auto") { vals[n] = -1.0; }
+            else if tok.len > 0 && tok[tok.len - 1] == 37 {
+                vals[n] = parse_f32_prefix(tok);
+                pcts = 1;
+            } else {
+                vals[n] = parse_length_px(tok, st.font_size);
+            }
+            n += 1;
+        }
+    }
+    if n > 0 {
+        st.bg_size_w = vals[0];
+        st.bg_size_h = if n > 1 { vals[1] } else { -1.0 };
+        st.bg_size_pct = pcts;
+    }
 }
 
 // Extracts @font-face family and url(...) entries into eng.font_faces [M:0.5.2§10b].
@@ -1275,6 +1584,9 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.pos_right == b.pos_right && a.pos_bottom == b.pos_bottom && a.z_index == b.z_index &&
     a.min_width == b.min_width && a.min_height == b.min_height && a.max_height == b.max_height &&
     a.box_units == b.box_units &&
+    a.bg_img_len == b.bg_img_len && a.bg_pos_x == b.bg_pos_x && a.bg_pos_y == b.bg_pos_y &&
+    a.bg_size_w == b.bg_size_w && a.bg_size_h == b.bg_size_h && a.bg_size_pct == b.bg_size_pct &&
+    a.bg_repeat == b.bg_repeat && a.vertical_align == b.vertical_align && a.opacity == b.opacity &&
     a.font_family_len == b.font_family_len &&
     (a.font_family_len == 0 || a.font_family_off == b.font_family_off ||
      bytes_eq(eng.text_buf[(a.font_family_off as i64)..((a.font_family_off + a.font_family_len) as i64)],
@@ -1297,6 +1609,19 @@ fn intern_style(st: Style) -> u32 {
 fn css_compute_styles() {
     eng.root_font_size = 16.0; // rem on the root's font-size uses the initial font size.
     parse_stylesheet();
+    // Root custom properties (CSS Variables §2): collect --* from :root/html
+    // rules before the cascade so var(--x) resolves generically.
+    eng.css_var_names.clear();
+    eng.css_var_vals.clear();
+    for r in eng.css_rules.len {
+        let rule .= eng.css_rules[r];
+        let sel = eng.css_buf[(rule.sel_off as i64)..((rule.sel_off + rule.sel_len) as i64)];
+        let s = trim_ws(sel);
+        if ascii_ieq(s, ":root") || ascii_ieq(s, "html") {
+            let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
+            collect_css_vars(decl);
+        }
+    }
     eng.styles.clear();
     eng.styles.push(Style { .. });
 
@@ -1377,6 +1702,31 @@ fn css_compute_styles() {
             eng.root_font_size = st.font_size;
         }
         eng.nodes[i].style_idx = intern_style(st);
+    }
+    // Register background-image URLs as fetchable resources (dom_dense =
+    // NONE_U32) so the host decodes them like <img> src. Deduplicated by URL.
+    for si in eng.styles.len {
+        let st .= eng.styles[si];
+        if st.bg_img_len == 0 { continue; }
+        var known = false;
+        for k in eng.images.len {
+            let im .= eng.images[k];
+            if im.dom_dense == NONE_U32 && im.src_len == st.bg_img_len && im.src_off == st.bg_img_off {
+                known = true;
+                break;
+            }
+        }
+        if !known {
+            eng.images.push(ImageMeta {
+                dom_dense: NONE_U32,
+                src_off: st.bg_img_off,
+                src_len: st.bg_img_len,
+                img_id: 0,
+                nat_w: 0,
+                nat_h: 0,
+                failed: 0,
+            });
+        }
     }
     resolve_canvas_background();
     eng.scene_dirty = true;

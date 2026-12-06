@@ -190,6 +190,10 @@ fn emit_rect(x: f32, y: f32, w: f32, h: f32, bg: u32, bcol: u32, bw: f32, rad: f
         img_id: 0,
         font_family_off: 0,
         font_family_len: 0,
+        src_x: 0.0,
+        src_y: 0.0,
+        src_w: -1.0,
+        src_h: -1.0,
     });
     idx
 }
@@ -230,11 +234,22 @@ fn emit_text(x: f32, y: f32, w: f32, h: f32, st: Style, text_off: u32, text_len:
         img_id: 0,
         font_family_off: st.font_family_off,
         font_family_len: st.font_family_len,
+        src_x: 0.0,
+        src_y: 0.0,
+        src_w: -1.0,
+        src_h: -1.0,
     });
 }
 
 // Emits a SCENE_IMAGE record for decoded image `img_id` [M:M1c].
 fn emit_image(x: f32, y: f32, w: f32, h: f32, img_id: u32, dense: u32, clip: ClipRect) {
+    emit_image_src(x, y, w, h, img_id, 0.0, 0.0, -1.0, -1.0, dense, clip);
+}
+
+// Emits a SCENE_IMAGE record showing sub-rect (sx,sy,sw,sh) of the decoded
+// image scaled into (x,y,w,h). sw/sh <= 0 means the whole image.
+fn emit_image_src(x: f32, y: f32, w: f32, h: f32, img_id: u32,
+                  sx: f32, sy: f32, sw: f32, sh: f32, dense: u32, clip: ClipRect) {
     let sid = eng.nodes[dense].slot_id;
     let gen = if sid < eng.slots.len { eng.slots[sid].gen } else { 1 };
     eng.scene.push(SceneItem {
@@ -264,7 +279,97 @@ fn emit_image(x: f32, y: f32, w: f32, h: f32, img_id: u32, dense: u32, clip: Cli
         img_id: img_id,
         font_family_off: 0,
         font_family_len: 0,
+        src_x: sx,
+        src_y: sy,
+        src_w: sw,
+        src_h: sh,
     });
+}
+
+// Resolves a bg position marker: < -1000 means percent, else px.
+fn resolve_bg_pos(marker: f32, box: f32, img: f32) -> f32 {
+    if marker < -1000.0 {
+        let pct = (-1000.0 - marker) / 100.0;
+        (box - img) * pct
+    } else {
+        marker
+    }
+}
+
+// Emits background-image SCENE_IMAGE items for a laid-out box.
+// The box is the border box (x,y,w,h). Sprite semantics (CSS Backgrounds §3):
+//   - no-repeat: image tile placed at bg_pos, clipped to the box via clip.
+//   - repeat: tiled across the box (sampling is periodic in the renderer).
+// The source rect for no-repeat is the tile itself; for repeat the whole
+// image is the tile. Background colors are already painted as a rect.
+fn emit_background(box_x: f32, box_y: f32, box_w: f32, box_h: f32,
+                    st: Style, dense: u32, clip: ClipRect) {
+    if st.bg_img_len == 0 || box_w <= 0.0 || box_h <= 0.0 { return; }
+    var img_id: u32 = 0;
+    var nat_w: f32 = 0.0;
+    var nat_h: f32 = 0.0;
+    for k in eng.images.len {
+        let im .= eng.images[k];
+        if im.src_len == st.bg_img_len && im.src_off == st.bg_img_off {
+            img_id = im.img_id;
+            nat_w = im.nat_w as f32;
+            nat_h = im.nat_h as f32;
+            break;
+        }
+    }
+    if img_id == 0 {
+        // Fall back to byte-equal match (style interning dedup may differ).
+        var want: u8[>..] = [];
+        want.append(eng.text_buf[(st.bg_img_off as i64)..((st.bg_img_off + st.bg_img_len) as i64)]);
+        for k in eng.images.len {
+            let im .= eng.images[k];
+            if im.src_len != st.bg_img_len { continue; }
+            var eq = true;
+            for b in want.len {
+                if eng.text_buf[(im.src_off as i64) + b] != want[b] { eq = false; break; }
+            }
+            if eq {
+                img_id = im.img_id;
+                nat_w = im.nat_w as f32;
+                nat_h = im.nat_h as f32;
+                break;
+            }
+        }
+    }
+    if img_id == 0 || nat_w <= 0.0 || nat_h <= 0.0 { return; }
+    // background-size (CSS Backgrounds §3.9): pixels, % of box, or auto.
+    var iw = nat_w;
+    var ih = nat_h;
+    if st.bg_size_w == -2.0 {
+        // cover / contain: scale to fill or fit the box.
+        let sx = box_w / nat_w;
+        let sy = box_h / nat_h;
+        let s = if sx > sy { sx } else { sy };
+        iw = nat_w * s;
+        ih = nat_h * s;
+    } else if st.bg_size_w >= 0.0 {
+        if st.bg_size_pct != 0 { iw = box_w * st.bg_size_w / 100.0; }
+        else { iw = st.bg_size_w; }
+        if st.bg_size_h >= 0.0 {
+            if st.bg_size_pct != 0 { ih = box_h * st.bg_size_h / 100.0; }
+            else { ih = st.bg_size_h; }
+        } else if iw > 0.0 {
+            ih = iw * nat_h / nat_w;
+        }
+    }
+    if iw <= 0.0 || ih <= 0.0 { return; }
+    // background-position (CSS Backgrounds §3.6).
+    let px = resolve_bg_pos(st.bg_pos_x, box_w, iw);
+    let py = resolve_bg_pos(st.bg_pos_y, box_h, ih);
+    let bg_clip = intersect_clip(clip, ClipRect { x: box_x, y: box_y, w: box_w, h: box_h });
+    if st.bg_repeat == 0 {
+        // One tile at (px, py); the clip restricts it to the box.
+        emit_image_src(box_x + px, box_y + py, iw, ih, img_id, 0.0, 0.0, -1.0, -1.0, dense, bg_clip);
+    } else {
+        // Tiled cover: one item spanning the box, periodic sampling.
+        // src_x/src_y carry the tile phase in dest px (see emit_image_src).
+        emit_image_src(box_x, box_y, box_w, box_h, img_id, px, py, iw, ih, dense, bg_clip);
+    }
 }
 
 // Parses a non-negative integer HTML attribute (e.g. width="200"), or -1 if absent/invalid.
@@ -593,6 +698,10 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
     }
 
     // Inline-block establishes an atomic inline-level BFC box.
+    // CSS 2.1 §10.8.1: the inline-block's baseline is the baseline of its
+    // last in-flow line box, or its bottom margin edge when it has none.
+    // vertical-align positions the box on the line; the strut (parent font)
+    // always contributes, so line height = max(strut, box + descent).
     if st.display == DISPLAY_INLINE_BLOCK {
         let max_w = ic.max_x - ic.start_x;
         let chrome = 2.0 * st.border_width + st.pad_left + st.pad_right;
@@ -604,6 +713,20 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
             flush_inline(ic, cur_y);
         }
         if !ic.has_content { ic.line_start_idx = eng.scene.len; }
+        // Strut from the line owner: every line box has a zero-width strut
+        // with the owner's font metrics (CSS 2.1 §9.4.2). This is what makes
+        // the 4px descent gap appear when it is missing.
+        var strut_ascent: f32 = 0.0;
+        var strut_descent: f32 = 0.0;
+        if ic.owner < eng.nodes.len {
+            let ost = eng.styles[eng.nodes[ic.owner].style_idx];
+            let lh = used_line_height(ost);
+            strut_ascent = ost.font_size * 0.85 + (lh - ost.font_size) * 0.5;
+            strut_descent = lh - strut_ascent;
+            if strut_descent < 0.0 { strut_descent = 0.0; }
+        }
+        if strut_ascent > ic.line_ascent { ic.line_ascent = strut_ascent; }
+        if (strut_ascent + strut_descent) > ic.line_h { ic.line_h = strut_ascent + strut_descent; }
         var ib_y = ic.y;
         let scene_before = eng.scene.len;
         var ib_m = MarginState { .. };
@@ -612,24 +735,61 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
                         if ic.cb_w >= 0.0 { ic.cb_w } else { eng.viewport_w },
                         if ic.cb_w >= 0.0 { ic.cb_h } else { eng.viewport_h }, ic.containing_h);
         let ib_h = (ib_y + margin_resolve(ib_m)) - ic.y;
-        ic.x += total_w;
-        if ib_h > ic.line_h { ic.line_h = ib_h; }
-        // CSS 2.1 §10.8.1: with no in-flow line boxes (or overflow clipped) the baseline is the
-        // bottom margin edge, so the parent strut's descent extends the line below the box.
+        // Baseline of the inline-block (CSS 2.1 §10.8.1): last line box baseline.
         var has_text = false;
-        for k in scene_before..eng.scene.len { if eng.scene[k].kind == SCENE_TEXT { has_text = true; break; } }
-        // shortcut: overflow-clipped boxes keep the old heuristic until vertical-align is parsed.
-        if !has_text && ic.owner < eng.nodes.len && ib_h > 0.0 {
-            let ost = eng.styles[eng.nodes[ic.owner].style_idx];
-            let desc = (used_line_height(ost) - ost.font_size) * 0.5 + ost.font_size * 0.2;
-            if ib_h + desc > ic.line_h { ic.line_h = ib_h + desc; }
-            if ib_h > ic.line_ascent { ic.line_ascent = ib_h; }
-            ic.has_content = true;
-            ic.prev_was_space = false;
-            return;
+        var last_base: f32 = 0.0;
+        for k in scene_before..eng.scene.len {
+            if eng.scene[k].kind == SCENE_TEXT {
+                has_text = true;
+                let fsz = eng.scene[k].font_size;
+                let lh = eng.scene[k].h;
+                last_base = eng.scene[k].y + fsz * 0.85 + (lh - fsz) * 0.5 - ic.y;
+            }
         }
-        let ib_asc = if ib_h > 0.0 { ib_h * 0.85 } else { 0.0 };
-        if ib_asc > ic.line_ascent { ic.line_ascent = ib_asc; }
+        // Bottom margin edge (no in-flow line boxes) IS the baseline; strut descent
+        // extends below the box, strut ascent above it. This matches the spec and
+        // keeps twin empty boxes aligned instead of shifting only the first one
+        // by the current line's ascent, which is computed only after layout.
+        let box_baseline = if has_text { last_base } else { ib_h };
+        if !has_text {
+            // Without text, bottom edge is the baseline. Ensure the line extends
+            // past the full box plus strut descent; do not shift the box.
+            let min_line_h = ib_h + strut_descent;
+            if min_line_h > ic.line_h { ic.line_h = min_line_h; }
+        } else if st.vertical_align == 1 {
+            // middle: center of box on line center (x-height approx).
+            let line_center = ic.line_ascent * 0.5;
+            let dy = line_center - ib_h * 0.5;
+            if dy != 0.0 {
+                for k in scene_before..eng.scene.len { eng.scene[k].y += dy; }
+            }
+        } else if st.vertical_align == 2 {
+            // top: top of box at top of line.
+            // Top aligns to the strut top; items already at ic.y, no shift.
+        } else if st.vertical_align == 3 {
+            // bottom: bottom of box at bottom of line (descent included).
+            let line_bottom = ic.line_ascent + (ic.line_h - ic.line_ascent);
+            let dy = line_bottom - ib_h;
+            if dy != 0.0 {
+                for k in scene_before..eng.scene.len { eng.scene[k].y += dy; }
+            }
+        } else {
+            // baseline: box baseline on the line baseline.
+            let dy = ic.line_ascent - box_baseline;
+            if dy != 0.0 {
+                for k in scene_before..eng.scene.len { eng.scene[k].y += dy; }
+            }
+        }
+        ic.x += total_w;
+        // Line box must contain the (possibly shifted) box plus the strut.
+        // Recompute extent above/below the baseline.
+        let extent_above = ic.line_ascent;
+        let extent_below = ic.line_h - ic.line_ascent;
+        let box_above = box_baseline;
+        let box_below = ib_h - box_baseline;
+        if box_above > extent_above { ic.line_ascent = box_above; }
+        if box_below > extent_below { ic.line_h = ic.line_ascent + box_below; }
+        if ib_h > ic.line_h && !has_text { ic.line_h = ib_h; }
         ic.has_content = true;
         ic.prev_was_space = false;
         return;
@@ -647,6 +807,32 @@ fn is_block_elem(dense: u32) -> bool {
     if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
     let d = eng.styles[eng.nodes[dense].style_idx].display;
     d == DISPLAY_BLOCK || d == DISPLAY_FLEX
+}
+
+// Returns true if `dense` is a <select> element (unknown tag named "select").
+fn is_select_elem(dense: u32) -> bool {
+    if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
+    let nd .= eng.nodes[dense];
+    if nd.tag != TAG_UNKNOWN || nd.text_len == 0 { return false; }
+    ascii_ieq(eng.text_buf[(nd.text_off as i64)..((nd.text_off + nd.text_len) as i64)], "select")
+}
+
+// Returns the selected <option> of a <select> (HTML §4.10.12), or the first.
+fn selected_option(select_dense: u32) -> u32 {
+    var first: u32 = NONE_U32;
+    var ch = eng.nodes[select_dense].first_child;
+    while ch != NONE_U32 {
+        let nd .= eng.nodes[ch];
+        if nd.kind == NODE_ELEMENT && nd.tag == TAG_UNKNOWN && nd.text_len > 0 {
+            let tn = eng.text_buf[(nd.text_off as i64)..((nd.text_off + nd.text_len) as i64)];
+            if ascii_ieq(tn, "option") {
+                if first == NONE_U32 { first = ch; }
+                if has_attr(ch, "selected") { return ch; }
+            }
+        }
+        ch = eng.nodes[ch].next_sibling;
+    }
+    first
 }
 
 // True if the node in `slot` sits inside an inline-block below line owner `stop`.
@@ -1190,6 +1376,8 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
         let flex_top = cur_y;
         layout_flex_row(dense, st, inner_x, inner_w, cur_y, child_pre, child_clip);
         // Absolutely positioned flex children are not flex items; place them from the content-box start.
+        // They must paint ABOVE in-flow flex items (CSS Painting Order §3), so
+        // they are laid out last: their items land after every flex item.
         var ach = eng.nodes[dense].first_child;
         while ach != NONE_U32 {
             if is_out_of_flow(ach) {
@@ -1205,6 +1393,48 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
             }
             ach = eng.nodes[ach].next_sibling;
         }
+    } else if is_select_elem(dense) {
+        // HTML §4.10.12: a select renders its selected option's text. Options
+        // are display:none, so generic inline layout would paint nothing.
+        if !top_anchored {
+            cur_y += margin_resolve(pending_m);
+            margin_clear(pending_m);
+            box_top = cur_y;
+            top_anchored = true;
+            if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
+        }
+        var ic = InlineCursor {
+            owner: dense,
+            x: inner_x,
+            y: cur_y,
+            start_x: inner_x,
+            max_x: inner_x + inner_w,
+            containing_h: inner_h,
+            cb_x: if st.position != POS_STATIC { box_x + st.border_width } else { cb_x },
+            cb_y: if st.position != POS_STATIC { box_top + st.border_width } else { cb_y },
+            cb_w: if st.position != POS_STATIC { inner_w + st.pad_left + st.pad_right } else { cb_w },
+            cb_h: if st.position == POS_STATIC { cb_h } else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 },
+            line_h: 0.0,
+            line_ascent: 0.0,
+            line_start_idx: eng.scene.len,
+            text_align: st.text_align,
+            has_content: false,
+            prev_was_space: true,
+        };
+        let opt = selected_option(dense);
+        if opt != NONE_U32 {
+            var och = eng.nodes[opt].first_child;
+            while och != NONE_U32 {
+                if eng.nodes[och].kind == NODE_TEXT {
+                    let norm = normalize_inline_text(eng.nodes[och].text_off, eng.nodes[och].text_len, false);
+                    if norm.val_len > 0 {
+                        layout_inline_text(norm.val_off, norm.val_len, st, ic, cur_y, false, dense, child_clip);
+                    }
+                }
+                och = eng.nodes[och].next_sibling;
+            }
+        }
+        flush_inline(ic, cur_y);
     } else {
         var ic = InlineCursor {
             owner: dense,
@@ -1334,6 +1564,33 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
     }
     if bg_idx >= 0 {
         eng.scene[bg_idx].h = box_h;
+    }
+    // Background image paints over the bg color rect but under content: it
+    // must be emitted before children, so emit a placeholder here and the
+    // content is already above it only if we insert at bg_idx+1.
+    // Simplest correct order: emit now with final box, then move the item
+    // to just after the bg rect so later content paints over it.
+    if st.bg_img_len > 0 {
+        let before = eng.scene.len;
+        emit_background(box_x, box_top, box_w, box_h, st, dense,
+                        if st.overflow_hide != 0 { child_clip } else { clip });
+        // Move freshly emitted bg items to just after the bg rect.
+        if eng.scene.len > before {
+            var insert_at: i64 = if bg_idx >= 0 { bg_idx + 1 } else { before };
+            // Children already emitted sit after; shift them right by moving
+            // bg items into place right after the bg rect.
+            var bg_items: SceneItem[>..] = [];
+            for k in before..eng.scene.len { bg_items.push(eng.scene[k]); }
+            // Remove bg items from the tail.
+            eng.scene.resize(before);
+            // Insert bg items at insert_at by shifting the tail.
+            let tail_len = eng.scene.len - insert_at;
+            var tail: SceneItem[>..] = [];
+            for t in 0..tail_len { tail.push(eng.scene[insert_at + t]); }
+            eng.scene.resize(insert_at);
+            for b in bg_items.len { eng.scene.push(bg_items[b]); }
+            for t in tail.len { eng.scene.push(tail[t]); }
+        }
     }
     // Apply CSS `position: relative` visual offset to all items emitted by this subtree.
     if st.position == POS_RELATIVE {

@@ -279,12 +279,22 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
             if (rgba && iw > 0 && ih > 0 && it.w_g > 0.0f && it.h_g > 0.0f) {
                 int dx0 = (int)it.x_g, dy0 = (int)it.y_g;
                 int dw = (int)it.w_g, dh = (int)it.h_g;
+                // Optional source rect (sprite cell): sample only that sub-rect.
+                int sx0 = 0, sy0 = 0;
+                int sw = iw, sh = ih;
+                if (it.src_w_g > 0.5f && it.src_h_g > 0.5f) {
+                    sx0 = (int)it.src_x_g; sy0 = (int)it.src_y_g;
+                    sw = (int)it.src_w_g; sh = (int)it.src_h_g;
+                    if (sx0 < 0) sx0 = 0; if (sy0 < 0) sy0 = 0;
+                    if (sx0 + sw > (int)iw) sw = (int)iw - sx0;
+                    if (sy0 + sh > (int)ih) sh = (int)ih - sy0;
+                }
                 for (int dy = 0; dy < dh; dy++) {
-                    uint32_t sy = (uint32_t)((uint64_t)dy * ih / (uint64_t)dh);
-                    if (sy >= ih) sy = ih - 1;
+                    uint32_t sy = (uint32_t)(sy0 + (uint64_t)dy * sh / (uint64_t)dh);
+                    if (sy >= (uint32_t)(sy0 + sh)) sy = (uint32_t)(sy0 + sh - 1);
                     for (int dx = 0; dx < dw; dx++) {
-                        uint32_t sx = (uint32_t)((uint64_t)dx * iw / (uint64_t)dw);
-                        if (sx >= iw) sx = iw - 1;
+                        uint32_t sx = (uint32_t)(sx0 + (uint64_t)dx * sw / (uint64_t)dw);
+                        if (sx >= (uint32_t)(sx0 + sw)) sx = (uint32_t)(sx0 + sw - 1);
                         const uint8_t *p = rgba + ((size_t)sy * iw + sx) * 4;
                         uint32_t argb = ((uint32_t)p[3] << 24) | ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
                         put_px(rgb, W, H, dx0 + dx, dy0 + dy, argb);

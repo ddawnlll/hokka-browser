@@ -270,7 +270,9 @@ fn scene_to_json() {
                ", \"w\": ", it.w as i32, ", \"h\": ", it.h as i32,
                ", \"color\": ", it.color, ", \"dom_slot\": ", it.dom_slot);
         if it.kind == SCENE_IMAGE {
-            format(eng.out_buf, ", \"img_id\": ", it.img_id);
+            format(eng.out_buf, ", \"img_id\": ", it.img_id,
+                   ", \"src_x\": ", it.src_x as i32, ", \"src_y\": ", it.src_y as i32,
+                   ", \"src_w\": ", it.src_w as i32, ", \"src_h\": ", it.src_h as i32);
         } else if it.kind == SCENE_TEXT {
             format(eng.out_buf, ", \"font_size\": ", it.font_size as i32);
             if it.text_deco != 0 {

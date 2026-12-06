@@ -222,6 +222,21 @@ struct Style {
     min_height:      f32 = 0.0,
     max_height:      f32 = -1.0, // < 0 means none
     box_units:       u32 = 0,    // percentage and auto-margin bits for the numeric fields
+    // Minimal background-image (CSS Backgrounds 3 §3): url() slice in text_buf
+    // plus position/size/repeat for sprite sheets. Not inherited.
+    bg_img_off:      u32 = 0,
+    bg_img_len:      u32 = 0,
+    bg_pos_x:        f32 = 0.0,
+    bg_pos_y:        f32 = 0.0,
+    bg_size_w:       f32 = -1.0, // < 0 means auto (natural size)
+    bg_size_h:       f32 = -1.0,
+    bg_size_pct:     u8  = 0,    // 1 when background-size used % (of element box)
+    bg_repeat:       u8  = 1,    // 0=no-repeat, 1=repeat (default)
+    vertical_align:  u8  = 0,    // 0=baseline, 1=middle, 2=top, 3=bottom
+    opacity:         f32 = 1.0,  // CSS opacity (1 = fully opaque)
+    // Custom properties (CSS Variables §2): --name / value slices in text_buf.
+    // Resolved from the :root/html rule at compute time; not inherited here.
+    // Stored as parallel off/len pairs via css_vars (see Engine).
 }
 
 // Box lengths keep their percentage unit until the containing box is known.
@@ -284,6 +299,13 @@ struct SceneItem {
     img_id:          u32 = 0,
     font_family_off: u32 = 0,
     font_family_len: u32 = 0,
+    // Source rect of a sprite cell inside the decoded image (CSS
+    // Backgrounds §3). w/h <= 0 means the whole image. The renderer
+    // draws only this sub-rect scaled into (x,y,w,h).
+    src_x:           f32 = 0.0,
+    src_y:           f32 = 0.0,
+    src_w:           f32 = -1.0,
+    src_h:           f32 = -1.0,
 }
 
 // On-demand Semantic IR record [M:0.5.2§10d].
@@ -340,6 +362,8 @@ struct DispatchFrame {
 }
 
 // Image metadata entry discovered during HTML parsing and populated by host decoder [M:M1c].
+// dom_dense == NONE_U32 marks a CSS background-image resource (no <img> owner);
+// layout resolves it by matching src bytes against Style.bg_img_*.
 struct ImageMeta {
     dom_dense: u32 = 4294967295,
     src_off:   u32 = 0,
@@ -374,6 +398,14 @@ root struct Engine {
     ext_css:        Attr[>..]          = [],
     font_faces:     Attr[>..]          = [],
     images:         ImageMeta[>..]     = [],
+    // CSS custom-property table (--name -> value slices in text_buf).
+    // Populated from :root/html rules before the cascade so var(--x)
+    // resolves generically without per-property hacks.
+    css_var_names:  Attr[>..]          = [],
+    css_var_vals:   Attr[>..]          = [],
+    // Scratch buffer for var() substitution results. Separate from out_buf
+    // so the compiler can prove substitution does not invalidate `val`.
+    var_sub_buf:    u8[>..]            = [],
     scripts:        Attr[>..]          = [],
     script_flags:   u8[>..]            = [],
     scene:          SceneItem[>..]     = [],
