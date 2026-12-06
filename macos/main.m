@@ -225,7 +225,8 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
         CGColorRelease(bgRef);
     }
     hokka_renderer_draw(self.renderer, self.scrollY, (float)scale);
-    if (self.onStatusChange) self.onStatusChange();
+    // Chrome/sidebar refresh is decoupled from page presentation (#30);
+    // navigation, tab switch, and lifecycle events call refreshChromeUI directly.
 }
 
 - (void)viewDidChangeBackingProperties {
