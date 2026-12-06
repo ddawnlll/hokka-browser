@@ -87,7 +87,7 @@
     CGFloat padX = 18.0;
     CGFloat innerW = W - padX * 2.0;
     CGFloat rowH = 58.0;
-    CGFloat headerH = 44.0;
+    CGFloat headerH = 62.0;
     CGFloat btnH = 36.0;
     CGFloat totalH = 18.0 + headerH + (CGFloat)tabs.count * rowH + 10.0 + btnH + 16.0;
 
@@ -105,16 +105,27 @@
     title.frame = NSMakeRect(padX, y - 18, innerW, 18);
     [self.content addSubview:title];
 
+    uint64_t rss = 0, foot = 0;
+    HKProcessMemoryBytes(&rss, &foot);
     double usedMB = (double)usedBytes / (1024.0 * 1024.0);
     double budgetMB = (double)budgetBytes / (1024.0 * 1024.0);
+    double footMB = (double)foot / (1024.0 * 1024.0);
+    double rssMB = (double)rss / (1024.0 * 1024.0);
     NSString *usedStr = usedMB >= 10.0 ? [NSString stringWithFormat:@"%.0f", usedMB]
                                        : [NSString stringWithFormat:@"%.1f", usedMB];
     NSTextField *sub = [NSTextField labelWithString:
-        [NSString stringWithFormat:@"%@ MB in use · budget %.0f MB", usedStr, budgetMB]];
-    sub.font = [NSFont systemFontOfSize:12.0 weight:NSFontWeightRegular];
+        [NSString stringWithFormat:@"Engine ledger: %@ MB · budget %.0f MB (GPU est.)", usedStr, budgetMB]];
+    sub.font = [NSFont systemFontOfSize:11.5 weight:NSFontWeightRegular];
     sub.textColor = HKSecondary();
-    sub.frame = NSMakeRect(padX, y - 36, innerW, 16);
+    sub.frame = NSMakeRect(padX, y - 35, innerW, 15);
     [self.content addSubview:sub];
+
+    NSTextField *procSub = [NSTextField labelWithString:
+        [NSString stringWithFormat:@"macOS process: %.1f MB footprint · %.1f MB RSS", footMB, rssMB]];
+    procSub.font = [NSFont monospacedDigitSystemFontOfSize:11.5 weight:NSFontWeightRegular];
+    procSub.textColor = HKSecondary();
+    procSub.frame = NSMakeRect(padX, y - 52, innerW, 15);
+    [self.content addSubview:procSub];
     y -= headerH;
 
     // Max bar scale: highest tab byte count (minimum 16 MiB so bars stay proportionate).

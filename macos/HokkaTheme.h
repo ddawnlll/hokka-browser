@@ -29,6 +29,7 @@
 
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
+#include <mach/mach.h>
 #include "hokka_core.h"
 
 // Core lifecycle state constants matching core/lifecycle.goose.
@@ -134,6 +135,19 @@ static inline NSView *HKMakeGlassView(NSRect frame, CGFloat radius,
     vev.layer.masksToBounds = YES;
     if (outContent) *outContent = vev;
     return vev;
+}
+
+// Samples actual macOS process RSS and physical footprint on demand (no daemon) [#15].
+static inline void HKProcessMemoryBytes(uint64_t *outRSS, uint64_t *outFootprint) {
+    task_vm_info_data_t vmInfo;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vmInfo, &count) == KERN_SUCCESS) {
+        if (outRSS) *outRSS = (uint64_t)vmInfo.resident_size;
+        if (outFootprint) *outFootprint = (uint64_t)vmInfo.phys_footprint;
+    } else {
+        if (outRSS) *outRSS = 0;
+        if (outFootprint) *outFootprint = 0;
+    }
 }
 
 // Tab model backed by a real Goose core tab_id in core/lifecycle.goose [M:M4].

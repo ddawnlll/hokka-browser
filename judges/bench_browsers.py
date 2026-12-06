@@ -292,12 +292,49 @@ def main() -> int:
     avg_f = round(sum(r["firefox_mib"] for r in rows) / len(rows), 2)
     avg_f_pss = round(sum(r["firefox_pss_mib"] for r in rows) / len(rows), 2)
 
+    gui_section = None
+    app_bin = ROOT / "build" / "Hokka.app" / "Contents" / "MacOS" / "Hokka"
+    if sys.platform == "darwin" and app_bin.is_file():
+        p = subprocess.Popen(
+            [str(app_bin), "--url", f"file://{ROOT / 'fixtures' / 'welcome.html'}"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        time.sleep(2.5)
+        rss_kib, _, _, nprocs = process_tree_mem_darwin_kib(p.pid)
+        foot_mib = None
+        try:
+            vm = subprocess.check_output(["vmmap", "--summary", str(p.pid)], text=True, stderr=subprocess.DEVNULL, timeout=5)
+            for line in vm.splitlines():
+                if line.strip().startswith("Physical footprint:"):
+                    val = line.split(":")[1].strip()
+                    if val.endswith("M"):
+                        foot_mib = round(float(val[:-1]), 2)
+                    elif val.endswith("K"):
+                        foot_mib = round(float(val[:-1]) / 1024.0, 2)
+        except Exception:
+            pass
+        p.terminate()
+        try:
+            p.wait(timeout=3)
+        except Exception:
+            p.kill()
+        gui_section = {
+            "app": "build/Hokka.app (AppKit + Metal + wgpu-native + V8, JS OFF default)",
+            "fixture": "fixtures/welcome.html",
+            "steady_rss_mib": round(rss_kib / 1024.0, 2),
+            "physical_footprint_mib": foot_mib,
+            "process_count": nprocs,
+            "limitations": "Single-process GUI; GPU driver/Metal allocations outside vmmap physical footprint are estimated separately in the engine ledger. Not comparable to CLI measurements.",
+        }
+
     report = {
         "date": datetime.date.today().isoformat(),
         "machine": f"{platform.system()} {platform.release()} ({platform.machine()})",
         "os_version": platform.mac_ver()[0] if sys.platform == "darwin" else platform.platform(),
         "chrome_version": browser_version(chrome_bin),
         "firefox_version": browser_version(ff_bin),
+        "mode_separation": "CLI (`build/hokka`) measurements are headless single-page runs and are reported separately from native GUI (`build/Hokka.app`).",
+        "native_gui_hokka": gui_section,
         "methodology": (
             "Total process-tree Peak RSS (ps -axo pid,ppid,rss across main + all spawned child processes: renderers, GPU, utility, helpers, and Hokka+V8) sampled every 20 ms on identical local HTTP pages (900x700)."
             if sys.platform == "darwin"

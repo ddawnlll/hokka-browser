@@ -266,17 +266,23 @@ sourceOperationMaskForDraggingContext:(NSDraggingContext)context {
 
 - (void)setUsedBytes:(uint64_t)used budgetBytes:(uint64_t)budget overSeventy:(BOOL)over {
     self.overSeventy = over;
-    double usedMB = (double)used / (1024.0 * 1024.0);
+    uint64_t rss = 0, foot = 0;
+    HKProcessMemoryBytes(&rss, &foot);
+    double appMB = (double)(foot > 0 ? foot : rss) / (1024.0 * 1024.0);
+    double ledgerMB = (double)used / (1024.0 * 1024.0);
     double budgetMB = (double)budget / (1024.0 * 1024.0);
-    NSString *usedStr = usedMB >= 10.0 ? [NSString stringWithFormat:@"%.0f", usedMB]
-                                       : [NSString stringWithFormat:@"%.1f", usedMB];
-    self.label.stringValue = [NSString stringWithFormat:@"Memory · %@ / %.0f MB", usedStr, budgetMB];
-    self.accessibilityLabel = self.label.stringValue;
+    NSString *ledStr = ledgerMB >= 10.0 ? [NSString stringWithFormat:@"%.0f", ledgerMB]
+                                        : [NSString stringWithFormat:@"%.1f", ledgerMB];
+    self.label.stringValue = [NSString stringWithFormat:@"App %.0f MB · Ledger %@ MB", appMB, ledStr];
+    self.accessibilityLabel = [NSString stringWithFormat:
+        @"App physical footprint %.0f MB, engine ledger %@ MB of %.0f MB budget", appMB, ledStr, budgetMB];
 
-    CGFloat frac = budget > 0 ? fmin(1.0, (double)used / (double)budget) : 0.0;
+    uint64_t barBytes = foot > 0 ? foot : used;
+    CGFloat frac = budget > 0 ? fmin(1.0, (double)barBytes / (double)budget) : 0.0;
     CGFloat w = fmax(4.0, self.track.bounds.size.width * frac);
+    BOOL reduceMotion = [[NSWorkspace sharedWorkspace] accessibilityDisplayShouldReduceMotion];
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
-        ctx.duration = 0.45;
+        ctx.duration = reduceMotion ? 0.0 : 0.45;
         ctx.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.22 :1.0 :0.36 :1.0];
         self.fill.animator.frame = NSMakeRect(0, 0, w, 5);
     }];
