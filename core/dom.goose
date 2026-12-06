@@ -275,6 +275,7 @@ fn dom_reset() {
     eng.css_rules.clear();
     eng.ext_css.clear();
     eng.font_faces.clear();
+    eng.images.clear();
     eng.scripts.clear();
     eng.scene.clear();
     eng.semantic.clear();

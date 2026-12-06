@@ -263,13 +263,15 @@ fn scene_to_json() {
     for i in eng.scene.len {
         let it .= eng.scene[i];
         if i > 0 { eng.out_buf.append(",\n"); }
-        let kname = if it.kind == SCENE_RECT { "rect" } else { "text" };
+        let kname = if it.kind == SCENE_RECT { "rect" } else if it.kind == SCENE_IMAGE { "image" } else { "text" };
         eng.out_buf.append("    {\"kind\": ");
         append_json_str(eng.out_buf, kname);
         format(eng.out_buf, ", \"x\": ", it.x as i32, ", \"y\": ", it.y as i32,
                ", \"w\": ", it.w as i32, ", \"h\": ", it.h as i32,
                ", \"color\": ", it.color, ", \"dom_slot\": ", it.dom_slot);
-        if it.kind == SCENE_TEXT {
+        if it.kind == SCENE_IMAGE {
+            format(eng.out_buf, ", \"img_id\": ", it.img_id);
+        } else if it.kind == SCENE_TEXT {
             format(eng.out_buf, ", \"font_size\": ", it.font_size as i32);
             if it.text_deco != 0 {
                 format(eng.out_buf, ", \"text_deco\": ", it.text_deco);

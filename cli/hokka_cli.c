@@ -44,12 +44,14 @@
 
 #include "hokka_core.h"
 #include "net_broker.h"
+#include "../core/image.h"
 #ifdef HOKKA_WITH_V8
 #include "hokka_v8.h"
 #endif
 
-#define SCENE_RECT 1
-#define SCENE_TEXT 2
+#define SCENE_RECT  1
+#define SCENE_TEXT  2
+#define SCENE_IMAGE 3
 
 // Returns monotonic clock time in microseconds.
 static double now_us(void) {
@@ -265,6 +267,24 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
                 int x0 = (int)it.x_g, x1 = (int)(it.x_g + it.w_g);
                 for (int x = x0; x < x1; x++) put_px(rgb, W, H, x, ly, it.color_g);
             }
+        } else if (it.kind_g == SCENE_IMAGE && it.img_id_g > 0) {
+            uint32_t iw = 0, ih = 0;
+            const uint8_t *rgba = hokka_image_pixels(it.img_id_g, &iw, &ih);
+            if (rgba && iw > 0 && ih > 0 && it.w_g > 0.0f && it.h_g > 0.0f) {
+                int dx0 = (int)it.x_g, dy0 = (int)it.y_g;
+                int dw = (int)it.w_g, dh = (int)it.h_g;
+                for (int dy = 0; dy < dh; dy++) {
+                    uint32_t sy = (uint32_t)((uint64_t)dy * ih / (uint64_t)dh);
+                    if (sy >= ih) sy = ih - 1;
+                    for (int dx = 0; dx < dw; dx++) {
+                        uint32_t sx = (uint32_t)((uint64_t)dx * iw / (uint64_t)dw);
+                        if (sx >= iw) sx = iw - 1;
+                        const uint8_t *p = rgba + ((size_t)sy * iw + sx) * 4;
+                        uint32_t argb = ((uint32_t)p[3] << 24) | ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
+                        put_px(rgb, W, H, dx0 + dx, dy0 + dy, argb);
+                    }
+                }
+            }
         }
     }
 
@@ -339,6 +359,7 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
 
     sl_u8 src = { doc.data, (int64_t)doc.len };
     double t0 = now_us();
+    hokka_image_clear_all();
     uint32_t scene_n = hokka_load_html(src, width);
 
     // Fetch and apply external <link rel="stylesheet"> resources.
@@ -361,6 +382,40 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
             scene_n = hokka_append_css(csl, width);
         }
         hokka_net_free(&css);
+    }
+
+    // Fetch and decode <img> resources via core/image.c (bounded table + budget) [M:M1c].
+    uint32_t img_n = hokka_image_count();
+    int loaded_any_img = 0;
+    for (uint32_t i = 0; i < img_n; i++) {
+        int64_t ilen = 0;
+        const uint8_t *isrc = hokka_image_src(i, &ilen);
+        if (!isrc || ilen <= 0) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
+        sl_u8 b_sl = { (uint8_t *)base_url, (int64_t)strlen(base_url) };
+        sl_u8 r_sl = { (uint8_t *)isrc, ilen };
+        int64_t rlen = 0;
+        const uint8_t *res_u = hokka_url_resolve(b_sl, r_sl, &rlen);
+        if (!res_u || rlen <= 0 || rlen >= 4095) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
+        char img_url[4096];
+        memcpy(img_url, res_u, (size_t)rlen);
+        img_url[rlen] = 0;
+        HokkaFetchResult im = hokka_net_fetch(img_url, policy, NULL);
+        if (im.ok && im.len > 0) {
+            uint32_t nw = 0, nh = 0;
+            uint32_t iid = hokka_image_decode_bytes(im.data, im.len, &nw, &nh);
+            if (iid > 0) {
+                hokka_image_set_meta(i, iid, nw, nh, 0);
+                loaded_any_img = 1;
+            } else {
+                hokka_image_set_meta(i, 0, 0, 0, 1);
+            }
+        } else {
+            hokka_image_set_meta(i, 0, 0, 0, 1);
+        }
+        hokka_net_free(&im);
+    }
+    if (loaded_any_img) {
+        scene_n = hokka_layout(width);
     }
 
     // Fetch external <script src="..."> resources in document order when JS is enabled [M:M3].

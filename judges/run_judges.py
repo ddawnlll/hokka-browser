@@ -320,6 +320,50 @@ def test_normal_flow_layout():
         p.unlink(missing_ok=True)
 
 
+def _make_solid_png(w: int, h: int, r: int, g: int, b: int) -> bytes:
+    import struct, zlib
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
+    raw = b"".join(b"\x00" + bytes([r, g, b, 255]) * w for _ in range(h))
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+
+def test_images_pipeline():
+    with tempfile.TemporaryDirectory() as td:
+        tdp = Path(td)
+        (tdp / "red.png").write_bytes(_make_solid_png(40, 20, 220, 30, 40))
+        (tdp / "bad.png").write_bytes(b"not a valid png file")
+        html_path = tdp / "img.html"
+        html_path.write_text(
+            "<!doctype html><html><body style='margin:0'>"
+            "<img src='red.png'>"
+            "<img src='red.png' style='width:80px'>"
+            "<img src='missing.png' alt='MissingAlt'>"
+            "<img src='bad.png' alt='CorruptAlt'>"
+            "</body></html>",
+            encoding="utf-8",
+        )
+        sc = json.loads(run(["--scene", str(html_path)]).stdout)
+        imgs = [it for it in sc["items"] if it["kind"] == "image"]
+        assert len(imgs) == 2, f"expected 2 decoded SCENE_IMAGE items, got {imgs}"
+        # 1st image: intrinsic 40x20; 2nd image: CSS width=80 -> aspect-ratio height=40.
+        assert imgs[0]["w"] == 40 and imgs[0]["h"] == 20, f"intrinsic size wrong: {imgs[0]}"
+        assert imgs[1]["w"] == 80 and imgs[1]["h"] == 40, f"aspect ratio scaling wrong: {imgs[1]}"
+        # Missing & corrupt images fall back to alt text cleanly.
+        texts = " ".join(it["text"] for it in sc["items"] if it["kind"] == "text")
+        assert "MissingAlt" in texts and "CorruptAlt" in texts, f"alt fallback missing: {texts!r}"
+        # Verify real pixels painted in headless PPM at (10, 10).
+        ppm = tdp / "out.ppm"
+        run(["--render-ppm", str(html_path), str(ppm), "--width", "200", "--height", "100"])
+        raw = ppm.read_bytes()
+        pix = raw[raw.index(b"255\n") + 4:]
+        off = (10 * 200 + 10) * 3
+        assert pix[off:off + 3] == bytes([220, 30, 40]), f"expected red PNG pixel, got {list(pix[off:off+3])}"
+        print("[PASS] J11: Image pipeline (PNG decode, intrinsic 40x20, aspect-ratio 80x40, PPM paint, missing/corrupt alt)")
+
+
 def main() -> int:
     if not CLI.exists():
         print(f"error: {CLI} not found; run `make` first", file=sys.stderr)
@@ -334,6 +378,7 @@ def main() -> int:
     test_ua_defaults_and_overrides()
     test_html_tree_construction_and_cern()
     test_normal_flow_layout()
+    test_images_pipeline()
     print("ALL ENGINE JUDGES PASSED")
     return 0
 

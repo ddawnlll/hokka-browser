@@ -324,6 +324,19 @@ fn record_element_meta(dense: u32, tag: u16) {
                 });
             }
         }
+    } else if tag == TAG_IMG {
+        let s = find_attr(dense, "src");
+        if s.val_len > 0 {
+            eng.images.push(ImageMeta {
+                dom_dense: dense,
+                src_off: s.val_off,
+                src_len: s.val_len,
+                img_id: 0,
+                nat_w: 0,
+                nat_h: 0,
+                failed: 0,
+            });
+        }
     }
 }
 

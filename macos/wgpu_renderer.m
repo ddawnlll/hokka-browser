@@ -41,10 +41,12 @@
 #include "webgpu/webgpu.h"
 #include "hokka_core.h"
 #include "shaper.h"
+#include "image.h"
 #include "wgpu_renderer.h"
 
-#define SCENE_RECT 1
-#define SCENE_TEXT 2
+#define SCENE_RECT  1
+#define SCENE_TEXT  2
+#define SCENE_IMAGE 3
 
 static const char *kBlitWGSL =
     "struct VsOut {\n"
@@ -410,6 +412,31 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
             CGContextRestoreGState(ctx);
             CFRelease(line);
             CFRelease(ctFont);
+        } else if (it.kind_g == SCENE_IMAGE && it.img_id_g > 0) {
+            uint32_t iw = 0, ih = 0;
+            const uint8_t *rgba = hokka_image_pixels(it.img_id_g, &iw, &ih);
+            if (rgba && iw > 0 && ih > 0 && it.w_g > 0.0f && it.h_g > 0.0f) {
+                CGColorSpaceRef ics = CGColorSpaceCreateDeviceRGB();
+                CGDataProviderRef dp = CGDataProviderCreateWithData(NULL, rgba, (size_t)iw * ih * 4, NULL);
+                CGImageRef cgImg = CGImageCreate(
+                    iw, ih, 8, 32, (size_t)iw * 4, ics,
+                    kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big,
+                    dp, NULL, true, kCGRenderingIntentDefault);
+                CGDataProviderRelease(dp);
+                CGColorSpaceRelease(ics);
+                if (cgImg) {
+                    CGContextSaveGState(ctx);
+                    if (it.clip_w_g >= 0.0f && it.clip_h_g >= 0.0f) {
+                        CGContextClipToRect(ctx, CGRectMake(it.clip_x_g, it.clip_y_g - scroll_y, it.clip_w_g, it.clip_h_g));
+                    }
+                    // Unflip locally for CGContextDrawImage so image renders right-side up.
+                    CGContextTranslateCTM(ctx, it.x_g, y + it.h_g);
+                    CGContextScaleCTM(ctx, 1.0, -1.0);
+                    CGContextDrawImage(ctx, CGRectMake(0, 0, it.w_g, it.h_g), cgImg);
+                    CGContextRestoreGState(ctx);
+                    CGImageRelease(cgImg);
+                }
+            }
         }
     }
 

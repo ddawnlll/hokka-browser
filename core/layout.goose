@@ -186,6 +186,123 @@ fn emit_text(x: f32, y: f32, w: f32, h: f32, st: Style, text_off: u32, text_len:
     });
 }
 
+// Emits a SCENE_IMAGE record for decoded image `img_id` [M:M1c].
+fn emit_image(x: f32, y: f32, w: f32, h: f32, img_id: u32, dense: u32, clip: ClipRect) {
+    let sid = eng.nodes[dense].slot_id;
+    let gen = if sid < eng.slots.len { eng.slots[sid].gen } else { 1 };
+    eng.scene.push(SceneItem {
+        kind: SCENE_IMAGE,
+        is_monospace: 0,
+        is_italic: 0,
+        text_deco: 0,
+        font_weight: 400,
+        pad1: 0,
+        x: x,
+        y: y,
+        w: w,
+        h: h,
+        color: 0,
+        border_color: 0,
+        border_width: 0.0,
+        radius: 0.0,
+        font_size: 0.0,
+        text_off: 0,
+        text_len: 0,
+        dom_slot: sid,
+        dom_gen: gen,
+        clip_x: clip.x,
+        clip_y: clip.y,
+        clip_w: clip.w,
+        clip_h: clip.h,
+        img_id: img_id,
+        font_family_off: 0,
+        font_family_len: 0,
+    });
+}
+
+// Parses a non-negative integer HTML attribute (e.g. width="200"), or -1 if absent/invalid.
+fn parse_html_dim_attr(dense: u32, attr_name: const u8[:]) -> f32 {
+    let a = find_attr(dense, attr_name);
+    if a.val_len == 0 { return -1.0; }
+    let s = eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)];
+    var v: f32 = 0.0;
+    var any = false;
+    for i in s.len {
+        let c = s[i];
+        if c >= 48 && c <= 57 {
+            v = v * 10.0 + ((c - 48) as f32);
+            any = true;
+        } else if any {
+            break;
+        }
+    }
+    if any { v } else { -1.0 }
+}
+
+// Resolves replaced-element <img> dimensions using CSS width/height, HTML attributes,
+// and intrinsic aspect ratio (CSS 2.1 §10.3.2 & §10.6.2).
+fn layout_img_inline(dense: u32, st: Style, ic: InlineCursor&, cur_y: f32&, clip: ClipRect) {
+    var img_id: u32 = 0;
+    var nat_w: f32 = 0.0;
+    var nat_h: f32 = 0.0;
+    for k in eng.images.len {
+        if eng.images[k].dom_dense == dense {
+            img_id = eng.images[k].img_id;
+            nat_w = eng.images[k].nat_w as f32;
+            nat_h = eng.images[k].nat_h as f32;
+            break;
+        }
+    }
+
+    // Failed or undecoded image: render alt text fallback inline if present.
+    if img_id == 0 {
+        let alt = find_attr(dense, "alt");
+        if alt.val_len > 0 {
+            let norm = normalize_inline_text(alt.val_off, alt.val_len, false);
+            if norm.val_len > 0 {
+                layout_inline_text(norm.val_off, norm.val_len, st, ic, cur_y, false, dense, clip);
+            }
+        }
+        return;
+    }
+
+    var w = if st.width >= 0.0 { st.width } else { parse_html_dim_attr(dense, "width") };
+    var h = if st.height >= 0.0 { st.height } else { parse_html_dim_attr(dense, "height") };
+    if w >= 0.0 && h < 0.0 && nat_w > 0.0 {
+        h = w * nat_h / nat_w;
+    } else if h >= 0.0 && w < 0.0 && nat_h > 0.0 {
+        w = h * nat_w / nat_h;
+    } else if w < 0.0 && h < 0.0 {
+        w = nat_w;
+        h = nat_h;
+    }
+    if st.max_width >= 0.0 && w > st.max_width && w > 0.0 {
+        let ratio = st.max_width / w;
+        w = st.max_width;
+        h = h * ratio;
+    }
+    let max_avail = ic.max_x - ic.start_x;
+    if max_avail > 0.0 && w > max_avail && st.width < 0.0 {
+        let ratio = max_avail / w;
+        w = max_avail;
+        h = h * ratio;
+    }
+    if w <= 0.0 || h <= 0.0 { return; }
+
+    let total_w = st.margin_left + w + st.margin_right;
+    if ic.has_content && (ic.x + total_w) > ic.max_x {
+        flush_inline(ic, cur_y);
+    }
+    if !ic.has_content { ic.line_start_idx = eng.scene.len; }
+    emit_image(ic.x + st.margin_left, ic.y + st.margin_top, w, h, img_id, dense, clip);
+    let total_h = st.margin_top + h + st.margin_bottom;
+    ic.x += total_w;
+    if total_h > ic.line_h { ic.line_h = total_h; }
+    if total_h > ic.line_ascent { ic.line_ascent = total_h; }
+    ic.has_content = true;
+    ic.prev_was_space = false;
+}
+
 // Flushes an active inline line, aligning mixed font sizes to a shared baseline,
 // applying text-align (center/right), and advancing cur_y by the line height.
 fn flush_inline(ic: InlineCursor&, cur_y: f32&) {
@@ -399,6 +516,11 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
             ic.has_content = true;
         }
         flush_inline(ic, cur_y);
+        return;
+    }
+
+    if eng.nodes[dense].tag == TAG_IMG {
+        layout_img_inline(dense, st, ic, cur_y, clip);
         return;
     }
 

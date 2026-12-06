@@ -9,7 +9,7 @@ CORE_SRCS := $(wildcard core/*.goose)
 
 ifeq ($(UNAME_S),Darwin)
   SHAPER_CFLAGS :=
-  SHAPER_LIBS   := -framework CoreText -framework CoreGraphics -framework CoreFoundation -lz
+  SHAPER_LIBS   := -framework CoreText -framework CoreGraphics -framework CoreFoundation -framework ImageIO -lz
 else
   HB_CFLAGS := $(shell pkg-config --cflags harfbuzz freetype2 2>/dev/null)
   HB_LIBS   := $(shell pkg-config --libs harfbuzz freetype2 2>/dev/null)
@@ -38,13 +38,14 @@ all: core v8-lib cli
 
 core: $(BUILD_DIR)/libhokka_core.a
 
-$(BUILD_DIR)/libhokka_core.a: $(CORE_SRCS) core/shaper.c toolchain/goose-version.txt
+$(BUILD_DIR)/libhokka_core.a: $(CORE_SRCS) core/shaper.c core/image.c toolchain/goose-version.txt
 	@mkdir -p $(BUILD_DIR)
 	@GOOSE="$$(./scripts/install-goose.sh)" && \
 	 "$$GOOSE" --standalone --header $(BUILD_DIR)/hokka_core.h -o $(BUILD_DIR)/hokka_core.c core/hokka.goose
 	$(CC) -O2 -c $(BUILD_DIR)/hokka_core.c -o $(BUILD_DIR)/hokka_core.o
 	$(CC) -O2 -Wall -Wextra $(SHAPER_CFLAGS) -c core/shaper.c -o $(BUILD_DIR)/shaper.o
-	ar rcs $(BUILD_DIR)/libhokka_core.a $(BUILD_DIR)/hokka_core.o $(BUILD_DIR)/shaper.o
+	$(CC) -O2 -Wall -Wextra -c core/image.c -o $(BUILD_DIR)/image.o
+	ar rcs $(BUILD_DIR)/libhokka_core.a $(BUILD_DIR)/hokka_core.o $(BUILD_DIR)/shaper.o $(BUILD_DIR)/image.o
 
 v8-lib: $(V8_LIB)
 

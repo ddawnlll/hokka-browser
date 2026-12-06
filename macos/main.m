@@ -43,6 +43,7 @@
 #include "net_broker.h"
 #include "hokka_v8.h"
 #include "shaper.h"
+#include "image.h"
 #include "wgpu_renderer.h"
 
 #import "HokkaTheme.h"
@@ -494,6 +495,7 @@ static const CGFloat  kSidebarInset     = 8.0;
 
     float vw = (float)fmax(320.0, self.canvasView.bounds.size.width);
     sl_u8 src = { doc.data, (int64_t)doc.len };
+    hokka_image_clear_all();
     hokka_load_html(src, vw);
 
     // Fetch external <link rel="stylesheet"> resources via net_broker [M:M2].
@@ -526,6 +528,32 @@ static const CGFloat  kSidebarInset     = 8.0;
         if ([self loadParsedFontFacesWithBase:b]) loadedNewFont = YES;
     }
     if (loadedNewFont) hokka_layout(vw);
+
+    // Fetch and decode <img> elements via net_broker + core/image.c (bounded 64 MiB) [M:M1c].
+    uint32_t imgCount = hokka_image_count();
+    BOOL loadedAnyImg = NO;
+    for (uint32_t i = 0; i < imgCount && i < 64; i++) {
+        int64_t ilen = 0;
+        const uint8_t *isrc = hokka_image_src(i, &ilen);
+        if (!isrc || ilen <= 0) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
+        NSString *srcStr = [[NSString alloc] initWithBytes:isrc length:(NSUInteger)ilen encoding:NSUTF8StringEncoding];
+        NSString *imgURL = [self resolveURL:srcStr againstBase:finalURL];
+        HokkaFetchResult im = hokka_net_fetch(imgURL.UTF8String, HOKKA_NET_PUBLIC, NULL);
+        if (im.ok && im.len > 0) {
+            uint32_t nw = 0, nh = 0;
+            uint32_t iid = hokka_image_decode_bytes(im.data, im.len, &nw, &nh);
+            if (iid > 0) {
+                hokka_image_set_meta(i, iid, nw, nh, 0);
+                loadedAnyImg = YES;
+            } else {
+                hokka_image_set_meta(i, 0, 0, 0, 1);
+            }
+        } else {
+            hokka_image_set_meta(i, 0, 0, 0, 1);
+        }
+        hokka_net_free(&im);
+    }
+    if (loadedAnyImg) hokka_layout(vw);
 
     hokka_net_free(&doc);
 

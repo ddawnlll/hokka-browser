@@ -36,3 +36,6 @@ const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *ou
 
 // Releases all decoded image pixel buffers [M:I1].
 void hokka_image_clear_all(void);
+
+// Returns total decoded RGBA8 bytes currently held in the image table.
+size_t hokka_image_total_bytes(void);

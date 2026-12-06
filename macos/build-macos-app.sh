@@ -81,6 +81,7 @@ xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     -framework Metal \
     -framework CoreText \
     -framework CoreGraphics \
+    -framework ImageIO \
     -framework Foundation \
     -framework IOKit \
     -framework UniformTypeIdentifiers \

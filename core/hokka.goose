@@ -213,6 +213,28 @@ export fn hokka_font_face_src(idx: u32) -> const u8[:] {
     eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)]
 }
 
+// Returns the number of <img> elements with src discovered during HTML parsing [M:M1c].
+export fn hokka_image_count() -> u32 {
+    eng.images.len as u32
+}
+
+// Returns the src URL slice for discovered <img> entry `idx`.
+export fn hokka_image_src(idx: u32) -> const u8[:] {
+    guard idx < eng.images.len else { return ""; }
+    let im .= eng.images[idx];
+    eng.text_buf[(im.src_off as i64)..((im.src_off + im.src_len) as i64)]
+}
+
+// Records decoded image id and intrinsic dimensions (or failed=1) from host decoder [M:Y8] [M:M1c].
+export fn hokka_image_set_meta(idx: u32, img_id: u32, nat_w: u32, nat_h: u32, failed: u8) {
+    guard idx < eng.images.len else { return; }
+    eng.images[idx].img_id = img_id;
+    eng.images[idx].nat_w = nat_w;
+    eng.images[idx].nat_h = nat_h;
+    eng.images[idx].failed = failed;
+    eng.scene_dirty = true;
+}
+
 // --- Semantic IR & diagnostic dumps ---
 
 // Builds Semantic IR on demand and returns the semantic node count [M:0.5.2§10d].

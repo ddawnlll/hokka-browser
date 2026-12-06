@@ -27,6 +27,7 @@
 
 #define HOKKA_MAX_IMAGES 64
 #define HOKKA_MAX_IMG_DIM 4096
+#define HOKKA_MAX_IMG_TOTAL_BYTES (64u * 1024u * 1024u)
 
 typedef struct {
     uint8_t *rgba;
@@ -36,6 +37,9 @@ typedef struct {
 
 static DecodedImage g_images[HOKKA_MAX_IMAGES];
 static uint32_t g_image_count = 0;
+static size_t g_image_total_bytes = 0;
+
+size_t hokka_image_total_bytes(void) { return g_image_total_bytes; }
 
 void hokka_image_clear_all(void) {
     for (uint32_t i = 0; i < g_image_count; i++) {
@@ -45,6 +49,7 @@ void hokka_image_clear_all(void) {
         g_images[i].h = 0;
     }
     g_image_count = 0;
+    g_image_total_bytes = 0;
 }
 
 const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *out_h) {
@@ -73,12 +78,14 @@ uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
 
     size_t w = CGImageGetWidth(img);
     size_t h = CGImageGetHeight(img);
-    if (w == 0 || h == 0 || w > HOKKA_MAX_IMG_DIM || h > HOKKA_MAX_IMG_DIM) {
+    size_t byte_sz = w * h * 4;
+    if (w == 0 || h == 0 || w > HOKKA_MAX_IMG_DIM || h > HOKKA_MAX_IMG_DIM ||
+        g_image_total_bytes + byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
         CGImageRelease(img);
         return 0;
     }
 
-    uint8_t *rgba = (uint8_t *)calloc(w * h * 4, 1);
+    uint8_t *rgba = (uint8_t *)calloc(byte_sz, 1);
     if (!rgba) { CGImageRelease(img); return 0; }
     CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
     CGContextRef ctx = CGBitmapContextCreate(
@@ -95,6 +102,7 @@ uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
     g_images[g_image_count].w = (uint32_t)w;
     g_images[g_image_count].h = (uint32_t)h;
     g_image_count += 1;
+    g_image_total_bytes += byte_sz;
     if (out_w) *out_w = (uint32_t)w;
     if (out_h) *out_h = (uint32_t)h;
     return g_image_count;

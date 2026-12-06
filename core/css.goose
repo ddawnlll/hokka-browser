@@ -813,8 +813,10 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
     }
 
     if tag == TAG_HEAD || tag == TAG_TITLE || tag == TAG_META ||
-       tag == TAG_LINK || tag == TAG_STYLE || tag == TAG_SCRIPT || tag == TAG_IMG {
+       tag == TAG_LINK || tag == TAG_STYLE || tag == TAG_SCRIPT {
         st.display = DISPLAY_NONE;
+    } else if tag == TAG_IMG {
+        st.display = DISPLAY_INLINE;
     } else if tag == TAG_INPUT {
         st.display = DISPLAY_NONE; // form inputs are not interactive widgets yet
     } else if tag == TAG_BUTTON {

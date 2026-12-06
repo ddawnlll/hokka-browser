@@ -296,6 +296,17 @@ struct DispatchFrame {
     canceled:   bool = false,
 }
 
+// Image metadata entry discovered during HTML parsing and populated by host decoder [M:M1c].
+struct ImageMeta {
+    dom_dense: u32 = 4294967295,
+    src_off:   u32 = 0,
+    src_len:   u32 = 0,
+    img_id:    u32 = 0,
+    nat_w:     u32 = 0,
+    nat_h:     u32 = 0,
+    failed:    u8  = 0,
+}
+
 // Tab lifecycle record tracked in Hokka's central resource ledger [M:HOKKA_LEDGER].
 struct TabRecord {
     id:        u32 = 0,
@@ -317,6 +328,7 @@ root struct Engine {
     css_rules:      CssRule[>..]       = [],
     ext_css:        Attr[>..]          = [],
     font_faces:     Attr[>..]          = [],
+    images:         ImageMeta[>..]     = [],
     scripts:        Attr[>..]          = [],
     scene:          SceneItem[>..]     = [],
     semantic:       SemanticNode[>..]  = [],
