@@ -349,11 +349,28 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 @property (nonatomic, copy) NSString *contextLinkURL;
 @property (nonatomic, assign) NSPoint contextViewPoint;
 @property (nonatomic, assign) uint64_t navEpoch;
+@property (nonatomic, assign) BOOL resourceLayoutPending;
 @property (nonatomic, assign) volatile int *activeCancelFlag;
 @property (nonatomic, strong) dispatch_queue_t netQueue;
 @end
 
 @implementation HokkaAppDelegate
+
+// Runs at most one layout+paint per main-loop turn for any burst of resource arrivals.
+- (void)scheduleResourceLayout {
+    if (self.resourceLayoutPending) return;
+    self.resourceLayoutPending = YES;
+    uint64_t epoch = self.navEpoch;
+    __weak HokkaAppDelegate *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        HokkaAppDelegate *s = weakSelf;
+        if (!s) return;
+        s.resourceLayoutPending = NO;
+        if (epoch != s.navEpoch) return;
+        hokka_layout((float)fmax(320.0, s.canvasView.bounds.size.width));
+        [s.canvasView renderNow];
+    });
+}
 
 - (HokkaTab *)activeTab {
     if (self.activeTabIndex >= 0 && (NSUInteger)self.activeTabIndex < self.tabs.count) {
@@ -725,11 +742,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                             hokka_image_set_meta([idxNum unsignedIntValue], 0, 0, 0, 1);
                         }
                     }
-                    if (loaded) {
-                        float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
-                        hokka_layout(curW);
-                        [strongSelf.canvasView renderNow];
-                    }
+                    if (loaded) [strongSelf scheduleResourceLayout];
                 });
             });
         }
