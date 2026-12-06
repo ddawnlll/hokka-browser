@@ -74,6 +74,16 @@ export fn hokka_content_height() -> f32 {
     eng.content_height
 }
 
+// Returns the resolved ARGB viewport canvas background color (CSS Backgrounds §2.11.2) [M:0.5.2§10b].
+export fn hokka_canvas_bg_color() -> u32 {
+    eng.canvas_bg
+}
+
+// Sets host dark-appearance hint used only when a page opts into `color-scheme: light dark`.
+export fn hokka_set_preferred_dark(is_dark: u8) {
+    eng.preferred_dark = if is_dark != 0 { 1 } else { 0 };
+}
+
 // Hit-tests `(x, y)` against Scene IR and returns the enclosing link href, or empty [M:M2].
 export fn hokka_hit_test_href(x: f32, y: f32) -> const u8[:] {
     hit_test_href(x, y)

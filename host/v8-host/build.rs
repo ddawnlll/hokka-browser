@@ -27,7 +27,7 @@ fn main() {
         "build/ directory not found; run `make core` before building host/v8-host",
     );
     println!("cargo:rustc-link-search=native={}", build_dir.display());
-    println!("cargo:rustc-link-lib=static=hokka_core");
+    println!("cargo:rustc-link-lib=static:-bundle=hokka_core");
     #[cfg(target_os = "macos")]
     {
         println!("cargo:rustc-link-lib=framework=CoreText");

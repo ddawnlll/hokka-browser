@@ -193,6 +193,7 @@ struct Style {
     font_family_len: u32 = 0,
     list_none:       u8  = 0,    // 1=list-style:none (inherited)
     vis_hidden:      u8  = 0,    // 1=visibility:hidden / clipped (forces display none)
+    color_scheme:    u8  = 0,    // 0=normal/light, 1=dark, 2=light dark (inherited)
 }
 
 // Parsed CSS selector + declaration range into eng.css_buf.
@@ -323,6 +324,9 @@ root struct Engine {
     doc_meta:       DocMeta            = DocMeta { .. },
     doc_root:       u32                = 4294967295,
     content_height: f32                = 0.0,
+    canvas_bg:      u32                = 4294967295, // 0xFFFFFFFF opaque white CSS canvas default
+    canvas_bg_node: u32                = 4294967295, // node whose background propagated to canvas
+    preferred_dark: u8                 = 0,          // host dark hint for color-scheme: light dark
     viewport_w:     f32                = 900.0,
     viewport_h:     f32                = 700.0,
     scene_dirty:    bool               = true,

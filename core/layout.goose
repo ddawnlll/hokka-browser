@@ -376,9 +376,11 @@ recursive fn layout_block(dense: u32, x: f32, avail_w: f32, cur_y: f32&,
     if box_w < 32.0 { box_w = 32.0; }
 
     let box_top = cur_y;
+    // Skip painting bg_color on the node whose background propagated to the viewport canvas.
+    let paint_bg = if dense == eng.canvas_bg_node { 0 as u32 } else { st.bg_color };
     var bg_idx: i64 = -1;
-    if st.bg_color != 0 || st.border_width > 0.0 {
-        bg_idx = emit_rect(box_x, box_top, box_w, 0.0, st.bg_color, st.border_color,
+    if paint_bg != 0 || st.border_width > 0.0 {
+        bg_idx = emit_rect(box_x, box_top, box_w, 0.0, paint_bg, st.border_color,
                            st.border_width, st.border_radius, dense, clip);
     }
 

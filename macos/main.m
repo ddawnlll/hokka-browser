@@ -121,6 +121,7 @@ static const CGFloat  kSidebarInset     = 8.0;
     CAMetalLayer *ml = [CAMetalLayer layer];
     ml.pixelFormat = MTLPixelFormatBGRA8Unorm;
     ml.contentsScale = self.window ? self.window.backingScaleFactor : 2.0;
+    ml.backgroundColor = CGColorGetConstantColor(kCGColorWhite);
     return ml;
 }
 
@@ -160,12 +161,25 @@ static const CGFloat  kSidebarInset     = 8.0;
     uint32_t hpx = (uint32_t)fmax(1.0, self.bounds.size.height * scale);
     hokka_renderer_resize(self.renderer, wpx, hpx);
     [self clampScroll];
+    uint32_t cbg = hokka_canvas_bg_color();
+    if (self.layer) {
+        CGFloat cr = ((cbg >> 16) & 0xFF) / 255.0;
+        CGFloat cg = ((cbg >> 8) & 0xFF) / 255.0;
+        CGFloat cb = (cbg & 0xFF) / 255.0;
+        CGColorRef bgRef = CGColorCreateSRGB(cr, cg, cb, 1.0);
+        self.layer.backgroundColor = bgRef;
+        CGColorRelease(bgRef);
+    }
     hokka_renderer_draw(self.renderer, self.scrollY, (float)scale);
     if (self.onStatusChange) self.onStatusChange();
 }
 
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
+    NSAppearanceName ap = [NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[
+        NSAppearanceNameAqua, NSAppearanceNameDarkAqua
+    ]];
+    hokka_set_preferred_dark([ap isEqualToString:NSAppearanceNameDarkAqua] ? 1 : 0);
     if (hokka_dom_node_count() > 0) [self renderNow];
 }
 

@@ -286,6 +286,8 @@ fn dom_reset() {
     eng.doc_meta = DocMeta { .. };
     eng.doc_root = NONE_U32;
     eng.content_height = 0.0;
+    eng.canvas_bg = 4294967295;
+    eng.canvas_bg_node = NONE_U32;
     eng.scene_dirty = true;
     eng.semantic_dirty = true;
     eng.next_lis_id = 1;

@@ -171,6 +171,45 @@ def test_bench_and_style_sharing():
     )
 
 
+def test_canvas_background_propagation():
+    # 1. Unstyled short document (CERN home) must fill viewport with opaque white, no floating body rect.
+    sc = json.loads(run(["--scene", str(ROOT / "fixtures" / "cern_home.html")]).stdout)
+    assert sc["canvas_bg"] == 0xFFFFFFFF, f"expected white canvas_bg, got {hex(sc['canvas_bg'])}"
+    body_rects = [it for it in sc["items"] if it["kind"] == "rect"]
+    assert len(body_rects) == 0, f"unstyled body must not emit a floating card rect: {body_rects}"
+
+    with tempfile.NamedTemporaryFile(suffix=".ppm", delete=False) as tf:
+        out_ppm = Path(tf.name)
+    try:
+        run(["--render-ppm", str(ROOT / "fixtures" / "cern_home.html"), str(out_ppm), "--width", "400", "--height", "400"])
+        raw = out_ppm.read_bytes()
+        pixels = raw[raw.index(b"255\n") + 4:]
+        # Bottom-right corner well below content height must be opaque white, not dark shell.
+        br = (390 * 400 + 390) * 3
+        assert pixels[br:br + 3] == bytes([255, 255, 255]), f"bottom-right pixel not white: {list(pixels[br:br+3])}"
+    finally:
+        out_ppm.unlink(missing_ok=True)
+
+    # 2. Body background propagates to canvas when <html> is transparent; explicit <html> wins.
+    cases = [
+        ("<html><head><style>body{background:#112233;}</style></head><body><p>hi</p></body></html>", 0xFF112233, 0),
+        ("<html><head><style>html{background:#224466;} body{background:#112233;}</style></head><body><p>hi</p></body></html>", 0xFF224466, 1),
+        ("<html><head><meta name='color-scheme' content='dark'></head><body><p>hi</p></body></html>", 0xFF121212, 0),
+    ]
+    for html, exp_canvas, exp_rects in cases:
+        with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
+            tf.write(html)
+            p = Path(tf.name)
+        try:
+            sc2 = json.loads(run(["--scene", str(p)]).stdout)
+            assert sc2["canvas_bg"] == exp_canvas, f"expected {hex(exp_canvas)}, got {hex(sc2['canvas_bg'])}"
+            rects = [it for it in sc2["items"] if it["kind"] == "rect"]
+            assert len(rects) == exp_rects, f"expected {exp_rects} rects, got {rects}"
+        finally:
+            p.unlink(missing_ok=True)
+    print("[PASS] J7: CSS canvas background propagation (unstyled white, body->canvas, html wins, color-scheme)")
+
+
 def main() -> int:
     if not CLI.exists():
         print(f"error: {CLI} not found; run `make` first", file=sys.stderr)
@@ -181,6 +220,7 @@ def main() -> int:
     test_malformed_html_and_cli_errors()
     test_headless_ppm_render()
     test_bench_and_style_sharing()
+    test_canvas_background_propagation()
     print("ALL ENGINE JUDGES PASSED")
     return 0
 

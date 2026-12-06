@@ -158,11 +158,15 @@ static void put_px(uint8_t *rgb, int W, int H, int x, int y, uint32_t argb) {
 static int render_scene_ppm(const char *out_path, int W, int H) {
     uint8_t *rgb = (uint8_t *)malloc((size_t)W * (size_t)H * 3);
     if (!rgb) return 1;
-    // Warm paper background.
+    // Clear canvas to the CSS-propagated document canvas color (default opaque white).
+    uint32_t cbg = hokka_canvas_bg_color();
+    uint8_t cr = (uint8_t)((cbg >> 16) & 0xFF);
+    uint8_t cg = (uint8_t)((cbg >> 8) & 0xFF);
+    uint8_t cb = (uint8_t)(cbg & 0xFF);
     for (int i = 0; i < W * H; i++) {
-        rgb[i * 3 + 0] = 250;
-        rgb[i * 3 + 1] = 249;
-        rgb[i * 3 + 2] = 245;
+        rgb[i * 3 + 0] = cr;
+        rgb[i * 3 + 1] = cg;
+        rgb[i * 3 + 2] = cb;
     }
 
 #ifdef HOKKA_USE_HARFBUZZ

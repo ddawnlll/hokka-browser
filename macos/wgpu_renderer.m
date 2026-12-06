@@ -319,15 +319,11 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
     CGContextTranslateCTM(ctx, 0.0, vh);
     CGContextScaleCTM(ctx, 1.0, -1.0);
 
-    // Clear canvas to SPEC.md page surface (#F3F4F5 light / #1E2227 dark).
-    NSAppearanceName ap = [NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[
-        NSAppearanceNameAqua, NSAppearanceNameDarkAqua
-    ]];
-    if ([ap isEqualToString:NSAppearanceNameDarkAqua]) {
-        CGContextSetRGBFillColor(ctx, 30.0 / 255.0, 34.0 / 255.0, 39.0 / 255.0, 1.0);
-    } else {
-        CGContextSetRGBFillColor(ctx, 243.0 / 255.0, 244.0 / 255.0, 245.0 / 255.0, 1.0);
-    }
+    // Clear the full viewport to the CSS-propagated document canvas color
+    // (CSS Backgrounds §2.11.2), independent of macOS shell light/dark mode.
+    uint32_t canvas_bg = hokka_canvas_bg_color();
+    if ((canvas_bg >> 24) == 0) canvas_bg = 0xFFFFFFFFu;
+    set_cg_color(ctx, canvas_bg, 0);
     CGContextFillRect(ctx, CGRectMake(0, 0, vw, vh));
 
     uint32_t count = hokka_scene_count();

@@ -266,6 +266,12 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
         }
     } else if ascii_ieq(prop, "list-style") || ascii_ieq(prop, "list-style-type") {
         st.list_none = if find_ci(val, "none") >= 0 { 1 } else { 0 };
+    } else if ascii_ieq(prop, "color-scheme") {
+        let has_dark = find_ci(val, "dark") >= 0;
+        let has_light = find_ci(val, "light") >= 0;
+        if has_dark && has_light { st.color_scheme = 2; }
+        else if has_dark { st.color_scheme = 1; }
+        else { st.color_scheme = 0; }
     } else if ascii_ieq(prop, "color") {
         let c = parse_color(val);
         if (c >> 32) != 0 { st.color = (c & 4294967295) as u32; }
@@ -780,6 +786,7 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
         font_family_len: parent_st.font_family_len,
         list_none: parent_st.list_none,
         vis_hidden: 0,
+        color_scheme: parent_st.color_scheme,
     };
 
     if has_attr(dense, "hidden") {
@@ -825,7 +832,6 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
     } else if tag == TAG_BODY {
         st.margin_top = 24.0; st.margin_right = 28.0;
         st.margin_bottom = 32.0; st.margin_left = 28.0;
-        st.bg_color = argb(255, 250, 249, 245); // warm paper default
         st.color = argb(255, 26, 26, 35);
     } else if tag == TAG_H1 {
         st.font_size = 30.0; st.font_weight = 700; st.line_height = 1.25;
@@ -899,6 +905,7 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide &&
     a.flex_dir == b.flex_dir && a.justify == b.justify && a.gap == b.gap &&
     a.list_none == b.list_none && a.vis_hidden == b.vis_hidden &&
+    a.color_scheme == b.color_scheme &&
     a.font_family_len == b.font_family_len &&
     (a.font_family_len == 0 || a.font_family_off == b.font_family_off ||
      bytes_eq(eng.text_buf[(a.font_family_off as i64)..((a.font_family_off + a.font_family_len) as i64)],
@@ -983,5 +990,66 @@ fn css_compute_styles() {
 
         eng.nodes[i].style_idx = intern_style(st);
     }
+    resolve_canvas_background();
     eng.scene_dirty = true;
+}
+
+// Propagates root (<html>) or <body> background to the infinite viewport canvas
+// per CSS Backgrounds Level 3 §2.11.2, independent of macOS shell appearance [M:0.5.2§10b].
+fn resolve_canvas_background() {
+    var html_dense: u32 = NONE_U32;
+    var body_dense: u32 = NONE_U32;
+    var meta_scheme: u8 = 0;
+
+    // 1. Locate <html>, its first <body> child, and any <meta name="color-scheme">.
+    for i in eng.nodes.len {
+        let nd .= eng.nodes[i];
+        if (nd.flags & NODE_FLAG_DEAD) != 0 || nd.kind != NODE_ELEMENT { continue; }
+        if nd.tag == TAG_HTML && html_dense == NONE_U32 {
+            html_dense = i as u32;
+        } else if nd.tag == TAG_BODY && body_dense == NONE_U32 && nd.parent == html_dense {
+            body_dense = i as u32;
+        } else if nd.tag == TAG_META {
+            let n = find_attr(i as u32, "name");
+            let c = find_attr(i as u32, "content");
+            if n.val_len > 0 && c.val_len > 0 {
+                let nv = eng.text_buf[(n.val_off as i64)..((n.val_off + n.val_len) as i64)];
+                if ascii_ieq(nv, "color-scheme") {
+                    let cv = eng.text_buf[(c.val_off as i64)..((c.val_off + c.val_len) as i64)];
+                    let hd = find_ci(cv, "dark") >= 0;
+                    let hl = find_ci(cv, "light") >= 0;
+                    if hd && hl { meta_scheme = 2; }
+                    else if hd { meta_scheme = 1; }
+                }
+            }
+        }
+    }
+
+    // 2. Determine default canvas color from color-scheme (never from shell alone).
+    var scheme = meta_scheme;
+    if html_dense != NONE_U32 {
+        let hs = eng.styles[eng.nodes[html_dense].style_idx].color_scheme;
+        if hs != 0 { scheme = hs; }
+    }
+    let use_dark = scheme == 1 || (scheme == 2 && eng.preferred_dark != 0);
+    let default_bg = if use_dark { argb(255, 18, 18, 18) } else { argb(255, 255, 255, 255) };
+
+    // 3. Explicit <html> background wins; else <body> propagates when <html> is transparent.
+    eng.canvas_bg = default_bg;
+    eng.canvas_bg_node = NONE_U32;
+    if html_dense != NONE_U32 {
+        let hbg = eng.styles[eng.nodes[html_dense].style_idx].bg_color;
+        if hbg != 0 {
+            eng.canvas_bg = hbg;
+            eng.canvas_bg_node = html_dense;
+            return;
+        }
+    }
+    if body_dense != NONE_U32 {
+        let bbg = eng.styles[eng.nodes[body_dense].style_idx].bg_color;
+        if bbg != 0 {
+            eng.canvas_bg = bbg;
+            eng.canvas_bg_node = body_dense;
+        }
+    }
 }

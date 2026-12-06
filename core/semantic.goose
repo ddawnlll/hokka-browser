@@ -257,6 +257,7 @@ fn scene_to_json() {
     eng.out_buf.clear();
     format(eng.out_buf, "{\n  \"viewport_w\": ", eng.viewport_w as i32,
            ",\n  \"content_height\": ", eng.content_height as i32,
+           ",\n  \"canvas_bg\": ", eng.canvas_bg,
            ",\n  \"item_count\": ", eng.scene.len,
            ",\n  \"items\": [\n");
     for i in eng.scene.len {
