@@ -311,8 +311,19 @@
     }
   }
 
-  // --- Wrapper Identity Cache (keyed by 64-bit Goose handle [M:HANDLE]) ---
+  // --- Wrapper Identity Cache (WeakRef + FinalizationRegistry keyed by 64-bit Goose handle [M:HANDLE]) ---
   const wrapperCache = new Map();
+  const pinnedWrappers = new Set();
+  const wrapperFinalizer = (typeof FinalizationRegistry === 'function')
+    ? new FinalizationRegistry((h) => {
+        const ref = wrapperCache.get(h);
+        if (ref && ref.deref() === undefined) wrapperCache.delete(h);
+        // Destroy detached non-document Goose nodes once JS drops the last reference [M:I1].
+        if (__hk_is_alive(h) && __hk_node_info(h, 1) === 0n && Number(__hk_node_info(h, 0)) !== K_DOC) {
+          __hk_destroy_node(h);
+        }
+      })
+    : null;
   let mainDoc = null;
 
   function getChildrenHandles(h) {
@@ -327,8 +338,16 @@
 
   function wrapHandle(h, ownerDocOverride) {
     if (!h || h === 0n) return null;
-    const hit = wrapperCache.get(h);
-    if (hit) return hit;
+    if (!__hk_is_alive(h)) {
+      wrapperCache.delete(h);
+      return null;
+    }
+    const hitRef = wrapperCache.get(h);
+    if (hitRef) {
+      const hit = hitRef.deref();
+      if (hit) return hit;
+      wrapperCache.delete(h);
+    }
     const kind = Number(__hk_node_info(h, 0));
     let node;
     if (kind === K_DOC) node = Object.create(Document.prototype);
@@ -362,7 +381,13 @@
       node._isHtml = true;
       node._contentType = 'text/html';
     }
-    wrapperCache.set(h, node);
+    if (typeof WeakRef === 'function') {
+      wrapperCache.set(h, new WeakRef(node));
+      if (wrapperFinalizer) wrapperFinalizer.register(node, h);
+      if (kind === K_DOC) pinnedWrappers.add(node);
+    } else {
+      wrapperCache.set(h, { deref: () => node });
+    }
     return node;
   }
 

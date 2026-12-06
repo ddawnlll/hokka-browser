@@ -31,7 +31,7 @@ mod url_api;
 use std::cell::RefCell;
 use std::ffi::c_int;
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicU64, Ordering},
     Arc, Once,
 };
 use std::thread;
@@ -63,9 +63,18 @@ extern "C" {
     fn hokka_dom_attr_at(op: u32, h: u64, idx: u32, out_len: *mut i64) -> *const u8;
     fn hokka_dom_data_op(op: u32, h: u64, data: SlU8, out_len: *mut i64) -> *const u8;
     fn hokka_dom_tag_name(h: u64, out_len: *mut i64) -> *const u8;
+    fn hokka_dom_is_alive(h: u64) -> u32;
+    fn hokka_dom_destroy(h: u64) -> u32;
 }
 
 static V8_INIT: Once = Once::new();
+static DOC_EPOCH: AtomicU64 = AtomicU64::new(1);
+
+// Returns the current monotonic document navigation epoch [M:0.5.2§6.1].
+#[no_mangle]
+pub extern "C" fn hokka_v8_doc_epoch() -> u64 {
+    DOC_EPOCH.load(Ordering::SeqCst)
+}
 
 #[no_mangle]
 pub extern "C" fn hokka_v8_init() {
@@ -114,6 +123,7 @@ pub extern "C" fn hokka_v8_set_document_url(url: *const u8, url_len: usize) {
         String::from_utf8_lossy(slice).into_owned()
     };
     DOC_URL.with(|u| *u.borrow_mut() = s);
+    DOC_EPOCH.fetch_add(1, Ordering::SeqCst);
 }
 
 #[no_mangle]
@@ -282,6 +292,16 @@ fn cb_data_op(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, 
     rv.set(v8::String::new(scope, &s).unwrap().into());
 }
 
+fn cb_is_alive(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let h = arg_u64(scope, args.get(0));
+    rv.set_uint32(unsafe { hokka_dom_is_alive(h) });
+}
+
+fn cb_destroy_node(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let h = arg_u64(scope, args.get(0));
+    rv.set_uint32(unsafe { hokka_dom_destroy(h) });
+}
+
 fn cb_set_timeout(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
     if let Ok(func) = v8::Local::<v8::Function>::try_from(args.get(0)) {
         let delay_ms = args.get(1).uint32_value(scope).unwrap_or(0);
@@ -354,6 +374,8 @@ fn install_dom_bindings(scope: &mut v8::HandleScope, global: v8::Local<v8::Objec
     bind!("__hk_attr_mut", cb_attr_mut);
     bind!("__hk_attr_at", cb_attr_at);
     bind!("__hk_data_op", cb_data_op);
+    bind!("__hk_is_alive", cb_is_alive);
+    bind!("__hk_destroy_node", cb_destroy_node);
     bind!("__hk_set_timeout", cb_set_timeout);
     bind!("__hk_clear_timeout", cb_clear_timeout);
 

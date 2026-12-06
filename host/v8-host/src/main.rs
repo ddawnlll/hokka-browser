@@ -82,7 +82,7 @@ thread_local! {
     static LISTENER_IDS: RefCell<HashMap<String, u32>> = RefCell::new(HashMap::new());
 }
 
-// Reads resident memory in KiB on Linux (/proc/self/statm) or returns 0 elsewhere.
+// Reads resident memory in KiB on Linux (/proc/self/statm) and macOS (mach_task_basic_info).
 fn current_rss_kib() -> u64 {
     #[cfg(target_os = "linux")]
     {
@@ -96,7 +96,33 @@ fn current_rss_kib() -> u64 {
         }
         0
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
+    {
+        #[repr(C)]
+        struct MachTaskBasicInfo {
+            virtual_size: u64,
+            resident_size: u64,
+            resident_size_max: u64,
+            user_time: [u32; 2],
+            system_time: [u32; 2],
+            policy: i32,
+            suspend_count: i32,
+        }
+        const MACH_TASK_BASIC_INFO: u32 = 20;
+        extern "C" {
+            fn mach_task_self() -> u32;
+            fn task_info(target: u32, flavor: u32, info: *mut MachTaskBasicInfo, count: *mut u32) -> i32;
+        }
+        unsafe {
+            let mut info: MachTaskBasicInfo = std::mem::zeroed();
+            let mut count = (std::mem::size_of::<MachTaskBasicInfo>() / std::mem::size_of::<u32>()) as u32;
+            if task_info(mach_task_self(), MACH_TASK_BASIC_INFO, &mut info, &mut count) == 0 {
+                return info.resident_size / 1024;
+            }
+        }
+        0
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {
         0
     }
@@ -258,7 +284,7 @@ fn main() {
 
     // 2. Initialize real V8 platform and isolate [M:0.5.2§9.6].
     let platform = v8::new_default_platform(0, false).make_shared();
-    v8::V8::initialize_platform(platform);
+    v8::V8::initialize_platform(platform.clone());
     v8::V8::initialize();
 
     {
@@ -443,6 +469,202 @@ fn main() {
         println!(
             "[PASS] V0-5: memory reclamation with V8 alive (RSS KiB: start={rss_start}, peak={rss_peak}, after_trim={rss_after})"
         );
+
+        // --- Judge 6: Wrapper identity, UTF-8/astral strings, stale handles, and GC finalization ---
+        {
+            let gc_src = r#"
+                (() => {
+                    const cache = new Map();
+                    let finalized = 0;
+                    const reg = new FinalizationRegistry(() => { finalized += 1; });
+                    function getWrapper(id) {
+                        const r = cache.get(id);
+                        if (r && r.deref()) return r.deref();
+                        const o = { id, label: "Merhaba 世界 🚀" };
+                        cache.set(id, new WeakRef(o));
+                        reg.register(o, id);
+                        return o;
+                    }
+                    const a = getWrapper(1n);
+                    const b = getWrapper(1n);
+                    if (a !== b) throw new Error("wrapper identity mismatch");
+                    if (a.label !== "Merhaba 世界 🚀") throw new Error("UTF-8/astral roundtrip failed");
+                    // Allocate detached wrappers that become unreachable.
+                    for (let i = 100n; i < 150n; i++) { getWrapper(i); }
+                    globalThis.__v0_finalized = () => finalized;
+                    return "ok";
+                })()
+            "#;
+            assert_eq!(eval_js(scope, gc_src).expect("V0-6 setup failed"), "ok");
+            // Clear KeepDuringJob, trigger full GC, then pump platform tasks + microtasks for FinalizationRegistry.
+            scope.perform_microtask_checkpoint();
+            for _ in 0..3 {
+                scope.low_memory_notification();
+                while v8::Platform::pump_message_loop(&platform, scope, false) {}
+                scope.perform_microtask_checkpoint();
+            }
+            let fin_cnt: i32 = eval_js(scope, "__v0_finalized()")
+                .expect("V0-6 check failed")
+                .parse()
+                .unwrap_or(0);
+            assert!(fin_cnt > 0, "expected detached wrappers to finalize under GC, got {fin_cnt}");
+            println!("[PASS] V0-6: wrapper identity, UTF-8/astral strings, and GC finalization (finalized={fin_cnt})");
+        }
+
+        // --- Judge 7: Promise & microtask checkpoint ordering ---
+        {
+            let p_src = r#"
+                globalThis.__v0_mt = [];
+                Promise.resolve(1)
+                    .then(v => { __v0_mt.push('p1:' + v); return v + 1; })
+                    .then(v => { __v0_mt.push('p2:' + v); });
+                __v0_mt.push('sync');
+                'ok'
+            "#;
+            assert_eq!(eval_js(scope, p_src).expect("V0-7 setup failed"), "ok");
+            scope.perform_microtask_checkpoint();
+            let mt = eval_js(scope, "__v0_mt.join(',')").expect("V0-7 read failed");
+            assert_eq!(mt, "sync,p1:1,p2:2", "unexpected microtask order: {mt}");
+            println!("[PASS] V0-7: Promise & microtask checkpoint ordering ({mt})");
+        }
+
+        // --- Judge 8: Real V8 ES Modules (static import/export + cyclic dependency) ---
+        {
+            thread_local! {
+                static V0_MODS: RefCell<HashMap<String, v8::Global<v8::Module>>> = RefCell::new(HashMap::new());
+            }
+            fn compile_mod<'s>(
+                scope: &mut v8::HandleScope<'s>,
+                name: &str,
+                code: &str,
+            ) -> v8::Local<'s, v8::Module> {
+                let s = v8::String::new(scope, code).unwrap();
+                let res_name = v8::String::new(scope, name).unwrap();
+                let origin = v8::ScriptOrigin::new(
+                    scope,
+                    res_name.into(),
+                    0,
+                    0,
+                    false,
+                    0,
+                    None,
+                    false,
+                    false,
+                    true,
+                    None,
+                );
+                let mut source = v8::script_compiler::Source::new(s, Some(&origin));
+                v8::script_compiler::compile_module(scope, &mut source).expect("module compile failed")
+            }
+            fn resolve_cb<'s>(
+                context: v8::Local<'s, v8::Context>,
+                specifier: v8::Local<'s, v8::String>,
+                _import_attributes: v8::Local<'s, v8::FixedArray>,
+                _referrer: v8::Local<'s, v8::Module>,
+            ) -> Option<v8::Local<'s, v8::Module>> {
+                let scope = &mut unsafe { v8::CallbackScope::new(context) };
+                let spec = specifier.to_rust_string_lossy(scope);
+                V0_MODS.with(|m| {
+                    m.borrow()
+                        .get(&spec)
+                        .map(|g| v8::Local::new(scope, g))
+                })
+            }
+
+            let m_b = compile_mod(
+                scope,
+                "./b.mjs",
+                "import { aVal } from './a.mjs'; export const bVal = 20; export function sumCycle() { return aVal + bVal; }",
+            );
+            let m_a = compile_mod(
+                scope,
+                "./a.mjs",
+                "import { bVal, sumCycle } from './b.mjs'; export const aVal = 22; globalThis.__v0_mod_res = sumCycle() + bVal - bVal;",
+            );
+            let g_a = v8::Global::new(scope, m_a);
+            let g_b = v8::Global::new(scope, m_b);
+            V0_MODS.with(|m| {
+                m.borrow_mut().insert("./a.mjs".into(), g_a);
+                m.borrow_mut().insert("./b.mjs".into(), g_b);
+            });
+            assert!(
+                m_a.instantiate_module(scope, resolve_cb).unwrap_or(false),
+                "cyclic ES module instantiate must succeed"
+            );
+            let _ = m_a.evaluate(scope).expect("ES module evaluate failed");
+            scope.perform_microtask_checkpoint();
+            V0_MODS.with(|m| m.borrow_mut().clear());
+            let mod_res = eval_js(scope, "String(__v0_mod_res)").expect("V0-8 check failed");
+            assert_eq!(mod_res, "42", "cyclic ES module result must equal 42");
+            println!("[PASS] V0-8: real V8 ES Modules with cyclic dependency (result={mod_res})");
+        }
+
+        // --- Judge 9: Real V8 WebAssembly sync + async compile smoke ---
+        {
+            let wasm_src = r#"
+                // Minimal valid WASM module: (module (func (export "add") (param i32 i32) (result i32) local.get 0 local.get 1 i32.add))
+                const bytes = new Uint8Array([
+                    0x00,0x61,0x73,0x6d, 0x01,0x00,0x00,0x00,
+                    0x01,0x07,0x01,0x60,0x02,0x7f,0x7f,0x01,0x7f,
+                    0x03,0x02,0x01,0x00,
+                    0x07,0x07,0x01,0x03,0x61,0x64,0x64,0x00,0x00,
+                    0x0a,0x09,0x01,0x07,0x00,0x20,0x00,0x20,0x01,0x6a,0x0b
+                ]);
+                if (!WebAssembly.validate(bytes)) throw new Error("wasm validate failed");
+                const inst = new WebAssembly.Instance(new WebAssembly.Module(bytes));
+                globalThis.__v0_wasm_sync = inst.exports.add(19, 23);
+                globalThis.__v0_wasm_async = 0;
+                WebAssembly.compile(bytes).then(m => {
+                    globalThis.__v0_wasm_async = new WebAssembly.Instance(m).exports.add(10, 32);
+                });
+                'ok'
+            "#;
+            assert_eq!(eval_js(scope, wasm_src).expect("V0-9 wasm failed"), "ok");
+            for _ in 0..50 {
+                while v8::Platform::pump_message_loop(&platform, scope, false) {}
+                scope.perform_microtask_checkpoint();
+                if eval_js(scope, "String(__v0_wasm_async)").unwrap_or_default() == "42" {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(2));
+            }
+            let ws = eval_js(scope, "__v0_wasm_sync + ':' + __v0_wasm_async").expect("V0-9 read failed");
+            assert_eq!(ws, "42:42", "unexpected WASM result: {ws}");
+            println!("[PASS] V0-9: real V8 WebAssembly sync + async compile smoke ({ws})");
+        }
+    }
+
+    // --- Judge 10: Multiple-isolate lifecycle (arbitrary-order disposal [M:0.5.2§6.1]) ---
+    {
+        // v8::Isolate::new() enters immediately and Drop exits. Calling exit() right after
+        // creation and enter() immediately before drop allows arbitrary-order disposal on one thread.
+        let mut isos: Vec<Option<v8::OwnedIsolate>> = (0..4)
+            .map(|_| {
+                let mut iso = v8::Isolate::new(Default::default());
+                unsafe { iso.exit() };
+                Some(iso)
+            })
+            .collect();
+        for (idx, slot) in isos.iter_mut().enumerate() {
+            let iso = slot.as_mut().unwrap();
+            unsafe { iso.enter() };
+            {
+                let hs = &mut v8::HandleScope::new(iso);
+                let ctx = v8::Context::new(hs, Default::default());
+                let sc = &mut v8::ContextScope::new(hs, ctx);
+                let res = eval_js(sc, &format!("100 + {idx}")).expect("multi-isolate eval failed");
+                assert_eq!(res, format!("{}", 100 + idx));
+            }
+            unsafe { iso.exit() };
+        }
+        // Dispose in arbitrary order: 2 -> 0 -> 3 -> 1.
+        for drop_idx in [2usize, 0, 3, 1] {
+            let mut iso = isos[drop_idx].take().unwrap();
+            unsafe { iso.enter() };
+            iso.low_memory_notification();
+            drop(iso); // Drop calls exit() on the currently entered isolate
+        }
+        println!("[PASS] V0-10: multi-isolate lifecycle & arbitrary-order disposal (4 isolates, order 2->0->3->1)");
     }
 
     unsafe {

@@ -38,8 +38,12 @@ extern "C" {
 // Initializes the global V8 platform once (idempotent).
 void hokka_v8_init(void);
 
-// Sets the current document URL (UTF-8) for window.location and document.URL.
+// Sets the current document URL (UTF-8) for window.location and document.URL,
+// and advances the monotonic document navigation epoch [M:0.5.2§6.1].
 void hokka_v8_set_document_url(const char *url, size_t url_len);
+
+// Returns the current monotonic document navigation epoch.
+uint64_t hokka_v8_doc_epoch(void);
 
 // Executes all inline and fetched external <script> tags captured in the currently
 // loaded Goose document inside a fresh isolated V8 realm, drains microtasks and
