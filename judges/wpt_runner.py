@@ -664,9 +664,12 @@ def parse_reftest_fuzzy(html_path: Path) -> tuple[int, int]:
     if tp:
         max_px = int(tp.group(1))
     if not md and not tp:
-        nums = re.findall(r"(\d+)", content)
-        if len(nums) >= 2:
-            max_diff, max_px = int(nums[-2]), int(nums[-1])
+        parts = [p.strip() for p in content.split(";") if p.strip()]
+        if len(parts) >= 2:
+            n1 = re.findall(r"(\d+)", parts[0])
+            n2 = re.findall(r"(\d+)", parts[1])
+            if n1 and n2:
+                max_diff, max_px = int(n1[-1]), int(n2[-1])
     return max_diff, max_px
 
 
