@@ -91,6 +91,9 @@ struct HokkaRenderer {
     uint32_t width_px;
     uint32_t height_px;
     uint8_t *pixel_buf;
+    CGColorSpaceRef color_space;
+    CGContextRef bitmap_ctx;
+    int profile_render;
     uint64_t frames_presented;
 };
 
@@ -173,8 +176,14 @@ static void rebuild_viewport_resources(HokkaRenderer *r, uint32_t w, uint32_t h)
     bgd.entries = entries;
     r->bind_group = wgpuDeviceCreateBindGroup(r->device, &bgd);
 
+    if (r->bitmap_ctx) { CGContextRelease(r->bitmap_ctx); r->bitmap_ctx = NULL; }
     free(r->pixel_buf);
     r->pixel_buf = (uint8_t *)calloc((size_t)w * (size_t)h * 4, 1);
+    if (!r->color_space) r->color_space = CGColorSpaceCreateDeviceRGB();
+    if (r->pixel_buf && r->color_space) {
+        CGBitmapInfo bi = kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst; // BGRA8
+        r->bitmap_ctx = CGBitmapContextCreate(r->pixel_buf, w, h, 8, w * 4, r->color_space, bi);
+    }
 }
 
 HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px, uint32_t height_px) {
@@ -278,6 +287,7 @@ HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px
     smp.maxAnisotropy = 1;
     r->sampler = wgpuDeviceCreateSampler(r->device, &smp);
 
+    r->profile_render = (getenv("HOKKA_PROFILE_RENDER") != NULL) ? 1 : 0;
     rebuild_viewport_resources(r, width_px, height_px);
     return r;
 }
@@ -302,16 +312,14 @@ static void set_cg_color(CGContextRef ctx, uint32_t argb, int stroke) {
 }
 
 // Rasterizes visible Goose Scene IR records into `r->pixel_buf` using CoreGraphics/CoreText.
+// Reuses the cached CGContextRef and CGColorSpaceRef from rebuild_viewport_resources (#18).
 static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float scale) {
-    if (!r->pixel_buf || r->width_px == 0 || r->height_px == 0) return;
+    if (!r->bitmap_ctx || !r->pixel_buf || r->width_px == 0 || r->height_px == 0) return;
     if (scale < 1.0f) scale = 1.0f;
 
-    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
-    CGBitmapInfo bi = kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst; // BGRA8
-    CGContextRef ctx = CGBitmapContextCreate(
-        r->pixel_buf, r->width_px, r->height_px, 8, r->width_px * 4, cs, bi);
-    CGColorSpaceRelease(cs);
-    if (!ctx) return;
+    CGContextRef ctx = r->bitmap_ctx;
+    CGContextSaveGState(ctx);
+    @autoreleasepool {
 
     float vw = (float)r->width_px / scale;
     float vh = (float)r->height_px / scale;
@@ -416,14 +424,12 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
             uint32_t iw = 0, ih = 0;
             const uint8_t *rgba = hokka_image_pixels(it.img_id_g, &iw, &ih);
             if (rgba && iw > 0 && ih > 0 && it.w_g > 0.0f && it.h_g > 0.0f) {
-                CGColorSpaceRef ics = CGColorSpaceCreateDeviceRGB();
                 CGDataProviderRef dp = CGDataProviderCreateWithData(NULL, rgba, (size_t)iw * ih * 4, NULL);
                 CGImageRef cgImg = CGImageCreate(
-                    iw, ih, 8, 32, (size_t)iw * 4, ics,
+                    iw, ih, 8, 32, (size_t)iw * 4, r->color_space,
                     kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big,
                     dp, NULL, true, kCGRenderingIntentDefault);
                 CGDataProviderRelease(dp);
-                CGColorSpaceRelease(ics);
                 if (cgImg) {
                     CGContextSaveGState(ctx);
                     if (it.clip_w_g >= 0.0f && it.clip_h_g >= 0.0f) {
@@ -440,13 +446,16 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
         }
     }
 
-    CGContextRelease(ctx);
+    } // @autoreleasepool
+    CGContextRestoreGState(ctx);
 }
 
 int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale) {
     if (!r || !r->surface || !r->device || !r->page_tex) return 0;
 
+    CFAbsoluteTime t0 = r->profile_render ? CFAbsoluteTimeGetCurrent() : 0.0;
     rasterize_scene_to_buffer(r, scroll_y, scale);
+    CFAbsoluteTime t1 = r->profile_render ? CFAbsoluteTimeGetCurrent() : 0.0;
 
     // Upload updated viewport texture to the GPU via webgpu.h.
     WGPUTexelCopyTextureInfo dst = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
@@ -504,6 +513,12 @@ int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale) {
     wgpuTextureRelease(stex.texture);
 
     r->frames_presented += 1;
+    if (r->profile_render) {
+        CFAbsoluteTime t2 = CFAbsoluteTimeGetCurrent();
+        fprintf(stderr, "[hokka-render] frame=%llu %ux%u@%.1fx raster=%.2fms upload+present=%.2fms total=%.2fms\n",
+                (unsigned long long)r->frames_presented, r->width_px, r->height_px, scale,
+                (t1 - t0) * 1000.0, (t2 - t1) * 1000.0, (t2 - t0) * 1000.0);
+    }
     return 1;
 }
 
@@ -513,6 +528,8 @@ uint64_t hokka_renderer_frame_count(const HokkaRenderer *r) {
 
 void hokka_renderer_destroy(HokkaRenderer *r) {
     if (!r) return;
+    if (r->bitmap_ctx) CGContextRelease(r->bitmap_ctx);
+    if (r->color_space) CGColorSpaceRelease(r->color_space);
     free(r->pixel_buf);
     if (r->bind_group) wgpuBindGroupRelease(r->bind_group);
     if (r->page_view)  wgpuTextureViewRelease(r->page_view);
