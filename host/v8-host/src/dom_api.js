@@ -2261,10 +2261,19 @@
   class TextDecoder {
     constructor(label = 'utf-8', options = {}) {
       const norm = String(label).trim().toLowerCase();
-      if (norm !== 'utf-8' && norm !== 'utf8' && norm !== 'unicode-1-1-utf-8') {
+      if (norm === 'utf-8' || norm === 'utf8' || norm === 'unicode-1-1-utf-8') {
+        this._encoding = 'utf-8';
+      } else if (norm === 'utf-16le' || norm === 'utf-16') {
+        this._encoding = 'utf-16le';
+      } else if (norm === 'utf-16be') {
+        this._encoding = 'utf-16be';
+      } else if (norm === 'windows-1252' || norm === 'iso-8859-1' || norm === 'latin1' || norm === 'ascii' || norm === 'us-ascii') {
+        this._encoding = 'windows-1252';
+      } else if (norm === 'windows-1254' || norm === 'iso-8859-9' || norm === 'latin5') {
+        this._encoding = norm.includes('8859') || norm === 'latin5' ? 'iso-8859-9' : 'windows-1254';
+      } else {
         throw new RangeError(`The encoding label provided ('${label}') is invalid.`);
       }
-      this._encoding = 'utf-8';
       this._fatal = !!(options && options.fatal);
       this._ignoreBOM = !!(options && options.ignoreBOM);
     }
@@ -2279,6 +2288,48 @@
       else if (input instanceof ArrayBuffer) bytes = new Uint8Array(input);
       else throw new TypeError("Failed to execute 'decode': parameter 1 is not an ArrayBufferView or ArrayBuffer");
       let i = 0;
+      if (this._encoding === 'utf-16le' || this._encoding === 'utf-16be') {
+        const le = this._encoding === 'utf-16le';
+        if (!this._ignoreBOM && bytes.length >= 2) {
+          if ((le && bytes[0] === 0xFF && bytes[1] === 0xFE) || (!le && bytes[0] === 0xFE && bytes[1] === 0xFF)) i = 2;
+        }
+        let out = '';
+        while (i + 1 < bytes.length) {
+          const u1 = le ? (bytes[i] | (bytes[i + 1] << 8)) : ((bytes[i] << 8) | bytes[i + 1]);
+          i += 2;
+          if (u1 >= 0xD800 && u1 <= 0xDBFF) {
+            if (i + 1 < bytes.length) {
+              const u2 = le ? (bytes[i] | (bytes[i + 1] << 8)) : ((bytes[i] << 8) | bytes[i + 1]);
+              if (u2 >= 0xDC00 && u2 <= 0xDFFF) { i += 2; out += String.fromCharCode(u1, u2); continue; }
+            }
+            if (this._fatal) throw new TypeError('The encoded data was not valid for encoding ' + this._encoding);
+            out += '\uFFFD';
+          } else if (u1 >= 0xDC00 && u1 <= 0xDFFF) {
+            if (this._fatal) throw new TypeError('The encoded data was not valid for encoding ' + this._encoding);
+            out += '\uFFFD';
+          } else {
+            out += String.fromCharCode(u1);
+          }
+        }
+        if (i < bytes.length) {
+          if (this._fatal) throw new TypeError('The encoded data was not valid for encoding ' + this._encoding);
+          out += '\uFFFD';
+        }
+        return out;
+      }
+      if (this._encoding === 'windows-1252' || this._encoding === 'windows-1254' || this._encoding === 'iso-8859-9') {
+        const c1 = {0x80:0x20AC,0x82:0x201A,0x83:0x0192,0x84:0x201E,0x85:0x2026,0x86:0x2020,0x87:0x2021,0x88:0x02C6,0x89:0x2030,0x8A:0x0160,0x8B:0x2039,0x8C:0x0152,0x8E:0x017D,0x91:0x2018,0x92:0x2019,0x93:0x201C,0x94:0x201D,0x95:0x2022,0x96:0x2013,0x97:0x2014,0x98:0x02DC,0x99:0x2122,0x9A:0x0161,0x9B:0x203A,0x9C:0x0153,0x9E:0x017E,0x9F:0x0178};
+        const tr = {0xD0:0x011E,0xDD:0x0130,0xDE:0x015E,0xF0:0x011F,0xFD:0x0131,0xFE:0x015F};
+        let out = '';
+        for (let k = 0; k < bytes.length; k++) {
+          const b = bytes[k];
+          if (b < 0x80) out += String.fromCharCode(b);
+          else if (this._encoding !== 'iso-8859-9' && b < 0xA0 && c1[b]) out += String.fromCharCode(c1[b]);
+          else if ((this._encoding === 'windows-1254' || this._encoding === 'iso-8859-9') && tr[b]) out += String.fromCharCode(tr[b]);
+          else out += String.fromCharCode(b);
+        }
+        return out;
+      }
       if (!this._ignoreBOM && bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
         i = 3;
       }

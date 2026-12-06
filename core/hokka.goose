@@ -52,6 +52,14 @@ export fn hokka_doc_reset() {
     dom_reset();
 }
 
+// Sets transport Content-Type / charset hint for the next hokka_load_html() call [M:0.5.2§10d].
+export fn hokka_set_doc_charset(charset: const u8[:]) {
+    eng.doc_charset.clear();
+    if charset.len > 0 {
+        eng.doc_charset.append(charset);
+    }
+}
+
 // Parses HTML bytes, computes styles, and lays out the document for `viewport_w`.
 // Returns the number of Scene IR items emitted [M:M1c].
 export fn hokka_load_html(src: const u8[:], viewport_w: f32) -> u32 {
