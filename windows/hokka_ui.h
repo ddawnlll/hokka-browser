@@ -142,6 +142,11 @@ void hokka_win_ui_canvas_rect(const HokkaWinUi *ui, const HokkaUiState *st, RECT
 // beneath shows through and gets the input. Returns the count written (<= cap).
 int hokka_win_ui_page_holes(const HokkaWinUi *ui, const HokkaUiState *st, RECT *out, int cap);
 
+// True while the last rendered frame was mid-animation (hover fade, flyout
+// pop, sidebar row move). The shell then requests one more frame; vsync paces
+// the loop and it stops by itself when motion ends [M:I9].
+bool hokka_win_ui_animating(const HokkaWinUi *ui);
+
 // Draws the whole chrome in one on-demand pass. Non-high-contrast frames
 // clear to transparent alpha so DWM Mica shows through [SPEC.md].
 void hokka_win_ui_render(HokkaWinUi *ui, const HokkaUiState *st);

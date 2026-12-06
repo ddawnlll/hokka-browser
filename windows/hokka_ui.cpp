@@ -15,6 +15,10 @@
 //     WM_NCHITTEST, canvas_rect and page_holes never drift.
 //   - Vector Hokka mark from hokka-mark.svg; stroke icons parsed once from
 //     the exact SVG paths of WinMain.dc.html (create_svg_path).
+//   - WinUI motion: 83 ms hover fade, 167 ms flyout pop (fade + 8 px slide),
+//     250 ms sidebar row moves, all cubic-decelerate. Frames run only while
+//     something moves (hokka_win_ui_animating); off when Windows animation
+//     effects are off, and in PNG export.
 //   - UI Automation Narrator announcements (UiaRaiseNotificationEvent).
 //   - Headless/windowed WIC PNG composite export.
 //
@@ -248,6 +252,16 @@ struct HokkaWinUi {
     int         hover_idx;
     int         cmd_sel;
     int         ctx_sel;
+
+    // Motion state. Times are now_ms(); a frame samples frame_ms once.
+    double           frame_ms;
+    bool             animating;     // set by this frame: something still moves
+    bool             motion_off;    // Windows animation effects off, or force_still
+    bool             force_still;   // PNG export: draw every animation at rest
+    double           hover_start;   // when the hover target last changed
+    double           pop_start;     // when pop_overlay last changed
+    HokkaOverlayKind pop_overlay;
+    struct { bool init; float from, to; double start; } rows[HOKKA_UI_MAX_TABS];
 };
 
 // Safely releases a COM interface pointer and nulls it out.
@@ -262,6 +276,41 @@ static inline void safe_release(T **pp) {
 // Clamps a float into [lo, hi].
 static inline float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
+}
+
+// WinUI motion durations [ms]: control hover, flyout open, list reposition.
+static const double kHoverMs = 83.0, kPopMs = 167.0, kMoveMs = 250.0;
+
+// Milliseconds on the monotonic performance counter.
+static double now_ms() {
+    static double per_ms = 0.0;
+    LARGE_INTEGER c;
+    if (per_ms == 0.0) {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        per_ms = (double)f.QuadPart / 1000.0;
+    }
+    QueryPerformanceCounter(&c);
+    return (double)c.QuadPart / per_ms;
+}
+
+// Eased 0..1 progress of a `dur_ms` animation that began at `start`
+// (cubic decelerate, WinUI's "fast out"). Marks the frame as animating
+// while below 1 so the shell asks for another frame [M:I9].
+static float anim_progress(HokkaWinUi *ui, double start, double dur_ms) {
+    if (ui->motion_off) return 1.0f;
+    double t = (ui->frame_ms - start) / dur_ms;
+    if (t >= 1.0) return 1.0f;
+    ui->animating = true;
+    if (t <= 0.0) return 0.0f;
+    float u = 1.0f - (float)t;
+    return 1.0f - u * u * u;
+}
+
+// Hover fill `c` faded in over kHoverMs since the hover target changed.
+static D2D1_COLOR_F hover_col(HokkaWinUi *ui, D2D1_COLOR_F c) {
+    c.a *= anim_progress(ui, ui->hover_start, kHoverMs);
+    return c;
 }
 
 // Returns true if (px, py) lies inside `r`.
@@ -1195,6 +1244,51 @@ static void draw_titlebar(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTar
     }
 }
 
+// Opens a flyout's pop: everything drawn until pop_end() fades in and slides
+// from `dy` DIPs away. Returns the layer to pass to pop_end (NULL = at rest).
+static ID2D1Layer *pop_begin(HokkaWinUi *ui, ID2D1RenderTarget *rt, float dy,
+                             D2D1_MATRIX_3X2_F *saved) {
+    float p = anim_progress(ui, ui->pop_start, kPopMs);
+    ID2D1Layer *layer = nullptr;
+    if (p >= 1.0f || FAILED(rt->CreateLayer(&layer)) || !layer) return nullptr;
+    rt->GetTransform(saved);
+    rt->SetTransform(D2D1::Matrix3x2F::Translation(0.0f, dy * (1.0f - p)) *
+                     *D2D1::Matrix3x2F::ReinterpretBaseType(saved));
+    rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr,
+                                        D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                        D2D1::IdentityMatrix(), p),
+                  layer);
+    return layer;
+}
+
+// Closes a pop_begin(): restores the transform and composites the layer.
+static void pop_end(ID2D1RenderTarget *rt, ID2D1Layer *layer, const D2D1_MATRIX_3X2_F *saved) {
+    if (!layer) return;
+    rt->PopLayer();
+    rt->SetTransform(saved);
+    layer->Release();
+}
+
+// Vertical DIP offset at which tab `idx` is drawn now while its row eases
+// toward `target_top` (wake / sleep reorders). Hit-testing keeps the final
+// rects; only the picture glides. First sight of a row does not animate.
+static float row_offset(HokkaWinUi *ui, int idx, float target_top) {
+    auto &r = ui->rows[idx];
+    if (!r.init || ui->motion_off) {
+        r.init = true;
+        r.from = r.to = target_top;
+        return 0.0f;
+    }
+    float cur = r.from + (r.to - r.from) * anim_progress(ui, r.start, kMoveMs);
+    if (target_top != r.to) {   // retarget from where the row is right now
+        r.from = cur;
+        r.to = target_top;
+        r.start = ui->frame_ms;
+        ui->animating = true;
+    }
+    return cur - target_top;
+}
+
 // Draws the 272px sidebar ("Uyanık", "Uykuda", tab rows, "+ Yeni sekme", "Ayarlar").
 static void draw_sidebar(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTarget *rt,
                          ID2D1SolidColorBrush *br, const HokkaTheme &t) {
@@ -1227,11 +1321,15 @@ static void draw_sidebar(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTarg
                            D2D1::RectF(20.0f, r.top - 26.0f, kSidebarW - 12.0f, r.top - 6.0f),
                            L"Uykuda");
         }
+        // The group header sits still; the row glides to its new place.
+        float off = row_offset(ui, idx, r.top);
+        r.top += off;
+        r.bottom += off;
 
         bool active  = (idx == st->active_tab);
         bool hovered = (ui->hover_kind == HOV_TAB && ui->hover_idx == idx);
         if (active || hovered) {
-            br->SetColor(active ? t.row_on : t.row_hover);
+            br->SetColor(active ? t.row_on : hover_col(ui, t.row_hover));
             rt->FillRoundedRectangle(D2D1::RoundedRect(r, 4.0f, 4.0f), br);
         }
         if (active) {
@@ -1267,7 +1365,7 @@ static void draw_sidebar(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTarg
 
     // Bottom "+ Yeni sekme" and "Ayarlar" buttons.
     if (ui->hover_kind == HOV_NEW_TAB) {
-        br->SetColor(t.row_hover);
+        br->SetColor(hover_col(ui, t.row_hover));
         rt->FillRoundedRectangle(D2D1::RoundedRect(new_btn, 4.0f, 4.0f), br);
     }
     draw_icon(ui, rt, br, t.ink, new_btn.left + 16.0f, new_btn.top + 10.0f, IC_PLUS);
@@ -1276,7 +1374,7 @@ static void draw_sidebar(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTarg
                    L"Yeni sekme");
 
     if (ui->hover_kind == HOV_SETTINGS || st->overlay == HOKKA_OVERLAY_SETTINGS) {
-        br->SetColor(st->overlay == HOKKA_OVERLAY_SETTINGS ? t.row_on : t.row_hover);
+        br->SetColor(st->overlay == HOKKA_OVERLAY_SETTINGS ? t.row_on : hover_col(ui, t.row_hover));
         rt->FillRoundedRectangle(D2D1::RoundedRect(set_btn, 4.0f, 4.0f), br);
     }
     draw_icon(ui, rt, br, t.ink, set_btn.left + 16.0f, set_btn.top + 10.0f, IC_GEAR);
@@ -1361,7 +1459,7 @@ static void draw_pressure_infobar(HokkaWinUi *ui, const HokkaUiState *st, ID2D1R
                    L"Bellek paneli", DWRITE_TEXT_ALIGNMENT_CENTER);
 
     if (ui->hover_kind == HOV_INFO_CLOSE) {
-        br->SetColor(t.row_hover);
+        br->SetColor(hover_col(ui, t.row_hover));
         rt->FillRoundedRectangle(D2D1::RoundedRect(close_btn, 4.0f, 4.0f), br);
     }
     draw_caption_glyph(ui, rt, br, t.ink, close_btn, 2, false);
@@ -1378,6 +1476,8 @@ static void draw_command_overlay(HokkaWinUi *ui, const HokkaUiState *st, ID2D1Re
         D2D1_RECT_F panel, rrects[16];
         layout_command_flyout(ui, st, rows, rcount, &panel, rrects);
 
+        D2D1_MATRIX_3X2_F saved;
+        ID2D1Layer *pop = pop_begin(ui, rt, 8.0f, &saved);   // rises from the bar
         draw_drop_shadow(rt, br, panel, 8.0f, t.dark);
         br->SetColor(t.acrylic);
         rt->FillRoundedRectangle(D2D1::RoundedRect(panel, 8.0f, 8.0f), br);
@@ -1427,6 +1527,7 @@ static void draw_command_overlay(HokkaWinUi *ui, const HokkaUiState *st, ID2D1Re
                                rows[i].kbd, DWRITE_TEXT_ALIGNMENT_TRAILING);
             }
         }
+        pop_end(rt, pop, &saved);
     }
 
     // Bottom command bar itself.
@@ -1632,7 +1733,7 @@ static void draw_settings_popover(HokkaWinUi *ui, const HokkaUiState *st, ID2D1R
     for (int i = 0; i < 3; ++i) {
         bool on = (st->theme == vals[i]);
         bool hov = (ui->hover_kind == HOV_SET_THEME && ui->hover_idx == i);
-        br->SetColor(on ? t.taze : (hov ? t.row_hover : t.btn));
+        br->SetColor(on ? t.taze : (hov ? hover_col(ui, t.row_hover) : t.btn));
         rt->FillRoundedRectangle(D2D1::RoundedRect(th[i], 4.0f, 4.0f), br);
         br->SetColor(t.line);
         rt->DrawRoundedRectangle(D2D1::RoundedRect(th[i], 4.0f, 4.0f), br, 1.0f);
@@ -1645,7 +1746,7 @@ static void draw_settings_popover(HokkaWinUi *ui, const HokkaUiState *st, ID2D1R
                  D2D1::Point2F(panel.right - 12.0f, panel.top + 91.0f), br, 1.0f);
 
     if (ui->hover_kind == HOV_SET_IR) {
-        br->SetColor(t.row_hover);
+        br->SetColor(hover_col(ui, t.row_hover));
         rt->FillRoundedRectangle(D2D1::RoundedRect(ir, 4.0f, 4.0f), br);
     }
     draw_text_rect(rt, ui->dw_factory, br, ui->fmt_14, t.ink,
@@ -1653,7 +1754,7 @@ static void draw_settings_popover(HokkaWinUi *ui, const HokkaUiState *st, ID2D1R
                    L"Anlam IR\u2019\u0131 g\u00f6ster");
 
     if (ui->hover_kind == HOV_SET_JS) {
-        br->SetColor(t.row_hover);
+        br->SetColor(hover_col(ui, t.row_hover));
         rt->FillRoundedRectangle(D2D1::RoundedRect(js, 4.0f, 4.0f), br);
     }
     draw_text_rect(rt, ui->dw_factory, br, ui->fmt_14, t.ink,
@@ -1675,6 +1776,17 @@ static void render_chrome(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTar
     // The card shows the page's own canvas color, not the theme's: a light page in
     // dark mode must not get a dark rim or dark rectangles under floating chrome.
     uint32_t bg = st->page_bg_argb;
+
+    // Motion clock: one timestamp per frame; restart the pop on overlay change.
+    BOOL anim_on = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &anim_on, 0);
+    ui->frame_ms = now_ms();
+    ui->animating = false;
+    ui->motion_off = !anim_on || ui->force_still;
+    if (st->overlay != ui->pop_overlay) {
+        ui->pop_overlay = st->overlay;
+        ui->pop_start = ui->frame_ms;
+    }
     D2D1_COLOR_F page_col = (bg >> 24) ? hokka_rgbaf(bg & 0xFFFFFFu, (float)(bg >> 24) / 255.0f) : t.page;
 
     rt->BeginDraw();
@@ -1727,16 +1839,25 @@ static void render_chrome(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTar
     draw_titlebar(ui, st, rt, br, t);
     draw_sidebar(ui, st, rt, br, t);
 
+    D2D1_MATRIX_3X2_F saved;
     if (st->overlay == HOKKA_OVERLAY_PRESSURE) {
+        ID2D1Layer *pop = pop_begin(ui, rt, -8.0f, &saved);
         draw_pressure_infobar(ui, st, rt, br, t);
+        pop_end(rt, pop, &saved);
     }
 
     draw_command_overlay(ui, st, rt, br, t);
 
-    // 4. Floating acrylic overlays on top.
-    if (st->overlay == HOKKA_OVERLAY_MEMORY)        draw_memory_flyout(ui, st, rt, br, t);
-    else if (st->overlay == HOKKA_OVERLAY_CONTEXT)  draw_context_menu(ui, st, rt, br, t);
-    else if (st->overlay == HOKKA_OVERLAY_SETTINGS) draw_settings_popover(ui, st, rt, br, t);
+    // 4. Floating acrylic overlays on top; each pops away from its anchor
+    //    (down from the titlebar chip / cursor, up from the settings button).
+    if (st->overlay == HOKKA_OVERLAY_MEMORY || st->overlay == HOKKA_OVERLAY_CONTEXT ||
+        st->overlay == HOKKA_OVERLAY_SETTINGS) {
+        ID2D1Layer *pop = pop_begin(ui, rt, st->overlay == HOKKA_OVERLAY_SETTINGS ? 8.0f : -8.0f, &saved);
+        if (st->overlay == HOKKA_OVERLAY_MEMORY)       draw_memory_flyout(ui, st, rt, br, t);
+        else if (st->overlay == HOKKA_OVERLAY_CONTEXT) draw_context_menu(ui, st, rt, br, t);
+        else                                           draw_settings_popover(ui, st, rt, br, t);
+        pop_end(rt, pop, &saved);
+    }
 
     HRESULT hr = rt->EndDraw();
     br->Release();
@@ -1901,6 +2022,12 @@ int hokka_win_ui_page_holes(const HokkaWinUi *ui, const HokkaUiState *st, RECT *
 
 // Draws the whole chrome in one on-demand pass. Non-high-contrast frames
 // clear to transparent alpha so DWM Mica shows through [SPEC.md].
+// True while the last rendered frame was mid-animation: the shell should
+// request another frame. False when idle, so no frame is drawn [M:I9].
+bool hokka_win_ui_animating(const HokkaWinUi *ui) {
+    return ui && ui->animating;
+}
+
 void hokka_win_ui_render(HokkaWinUi *ui, const HokkaUiState *st) {
     if (!ui || !st || !ui->hwnd_rt) return;
     apply_dwm_backdrop(ui, st->theme);
@@ -2011,6 +2138,7 @@ bool hokka_win_ui_on_mouse_move(HokkaWinUi *ui, const HokkaUiState *st, int x, i
     if (new_kind == ui->hover_kind && new_idx == ui->hover_idx) return false;
     ui->hover_kind = new_kind;
     ui->hover_idx = new_idx;
+    ui->hover_start = now_ms();   // restart the hover fade
     return true;
 }
 
@@ -2219,7 +2347,9 @@ int hokka_win_ui_save_composite_png(HokkaWinUi *ui, const HokkaUiState *st,
     }
 
     if (page_png_path) page_bmp = load_png_to_d2d(ui->wic_factory, wic_rt, page_png_path);
+    ui->force_still = true;   // a capture shows every animation at rest
     render_chrome(ui, st, wic_rt, true, page_bmp);
+    ui->force_still = false;
 
     if (FAILED(ui->wic_factory->CreateStream(&stream))) goto done;
     if (FAILED(stream->InitializeFromFilename(png_path, GENERIC_WRITE))) goto done;

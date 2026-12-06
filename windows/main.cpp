@@ -1855,6 +1855,8 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             BeginPaint(hwnd, &ps);
             if (g_app.ui) hokka_win_ui_render(g_app.ui, &g_app.ui_state);
             EndPaint(hwnd, &ps);
+            // Mid-animation: ask for the next frame (vsync-paced present).
+            if (g_app.ui && hokka_win_ui_animating(g_app.ui)) InvalidateRect(hwnd, nullptr, FALSE);
             return 0;
         }
         case WM_MOUSEMOVE: {
