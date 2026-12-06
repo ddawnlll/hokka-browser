@@ -1467,6 +1467,17 @@
   class HTMLDivElement extends HTMLElement {}
   class HTMLSpanElement extends HTMLElement {}
   class HTMLParagraphElement extends HTMLElement {}
+  class HTMLDialogElement extends HTMLElement {
+    get open() { return this.hasAttribute('open'); }
+    set open(v) { if (v) this.setAttribute('open', ''); else this.removeAttribute('open'); }
+    showModal() {
+      // Top-layer semantics: paint as a fixed modal, not in-flow content.
+      this.setAttribute('open', '');
+      this.setAttribute('style', (this.getAttribute('style') || '') + ';position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9999');
+    }
+    show() { this.setAttribute('open', ''); }
+    close() { this.removeAttribute('open'); }
+  }
   class HTMLAnchorElement extends HTMLElement {}
   class HTMLHeadElement extends HTMLElement {}
   class HTMLBodyElement extends HTMLElement {}
@@ -1778,7 +1789,7 @@
     html: HTMLHtmlElement, script: HTMLScriptElement, title: HTMLTitleElement,
     form: HTMLFormElement, input: HTMLInputElement, textarea: HTMLTextAreaElement,
     select: HTMLSelectElement, option: HTMLOptionElement, button: HTMLButtonElement,
-    label: HTMLLabelElement, iframe: HTMLIFrameElement
+    label: HTMLLabelElement, iframe: HTMLIFrameElement, dialog: HTMLDialogElement
   };
 
   // --- DOMImplementation & Document ---
@@ -1834,6 +1845,8 @@
 
   let _readyState = 'loading';
   const _docUrl = __hk_doc_url() || 'about:blank';
+  // WHATWG CookieStore stub: first-party cookie read ('' for file/local).
+  let _cookieJar = '';
 
   class Document extends Node {
     constructor() {
@@ -1863,6 +1876,8 @@
     get contentType() { return this._contentType || 'text/html'; }
     get doctype() { return this._childNodesArray().find(n => n.nodeType === 10) || null; }
     get documentElement() { return this._childNodesArray().find(n => n.nodeType === 1) || null; }
+    get cookie() { return _cookieJar; }
+    set cookie(v) { _cookieJar = String(v); }
     get head() {
       const de = this.documentElement;
       return de ? (de._childNodesArray().find(n => n.nodeType === 1 && n._localName === 'head') || null) : null;
@@ -2039,6 +2054,7 @@
   g.HTMLOptionElement = HTMLOptionElement;
   g.HTMLButtonElement = HTMLButtonElement;
   g.HTMLLabelElement = HTMLLabelElement;
+  g.HTMLDialogElement = HTMLDialogElement;
   g.FormData = FormData;
   g.HTMLButtonElement = HTMLButtonElement;
   g.HTMLIFrameElement = HTMLIFrameElement;
@@ -2056,6 +2072,20 @@
   g.parent = g;
   g.opener = null;
   g.frames = [];
+
+  // WHATWG Navigator: stable UA strings read by feature probes; read-only
+  // per spec (assignment to JSDOM-like hosts must not throw).
+  g.navigator = Object.freeze({
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+    language: 'en-US',
+    languages: Object.freeze(['en-US', 'en']),
+    doNotTrack: null,
+    onLine: true,
+    browserLanguage: 'en-US',
+    systemLanguage: 'en-US',
+    userLanguage: 'en-US',
+    sendBeacon: function() { return false; },
+  });
 
   // EventTarget methods on window/globalThis
   g._listeners = Object.create(null);
@@ -2101,6 +2131,26 @@
   };
   g.setTimeout = function(fn, ms, ...args) { return __hk_set_timeout(fn, Number(ms) || 0, ...args); };
   g.clearTimeout = function(id) { __hk_clear_timeout(id); };
+  // WHATWG Storage (per-realm memory store; no disk persistence).
+  const _mkStorage = function() {
+    const m = new Map();
+    return {
+      get length() { return m.size; },
+      getItem(k) { return m.has(String(k)) ? m.get(String(k)) : null; },
+      setItem(k, v) { m.set(String(k), String(v)); },
+      removeItem(k) { m.delete(String(k)); },
+      clear() { m.clear(); },
+      key(i) { return Array.from(m.keys())[i] ?? null; },
+    };
+  };
+  g.localStorage = _mkStorage();
+  g.sessionStorage = _mkStorage();
+  g.setInterval = function(fn, ms, ...args) {
+    const once = g.setTimeout;
+    const id = once(function tick() { fn(...args); g.setInterval(fn, ms, ...args); }, Number(ms) || 0);
+    return id;
+  };
+  g.clearInterval = function(id) { __hk_clear_timeout(id); };
   g.queueMicrotask = function(fn) { Promise.resolve().then(fn); };
   g.console = { log() {}, warn() {}, error() {} };
 

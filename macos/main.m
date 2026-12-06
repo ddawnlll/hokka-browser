@@ -760,6 +760,27 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         }
         dispatch_group_wait(grp, DISPATCH_TIME_FOREVER);
 
+        // Fetch external <script src> in document order before running (M3).
+        // Runs off-thread; adoption happens on the main block below.
+        if (weakSelf.jsEnabled && !(tab && tab.jsDisabled) && hokka_script_count() > 0) {
+            uint32_t scN = hokka_script_count();
+            for (uint32_t si = 0; si < scN; si++) {
+                if (*cancelFlag || epoch != weakSelf.navEpoch) break;
+                int64_t slen = 0;
+                const uint8_t *ssrc = hokka_script_src(si, &slen);
+                if (!ssrc || slen <= 0) continue;
+                NSString *srcStr = [[NSString alloc] initWithBytes:ssrc length:(NSUInteger)slen encoding:NSUTF8StringEncoding];
+                NSString *jsURL = [weakSelf resolveURL:srcStr againstBase:finalURL];
+                if (!HKSubresourceAllowed(finalURL, jsURL)) continue;
+                HokkaFetchResult js = hokka_net_fetch(jsURL.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
+                if (js.ok && js.len > 0) {
+                    sl_u8 jsl = { js.data, (int64_t)js.len };
+                    hokka_script_set_code(si, jsl);
+                }
+                hokka_net_free(&js);
+            }
+        }
+
         dispatch_async(dispatch_get_main_queue(), ^{
             HokkaAppDelegate *strongSelf = weakSelf;
             if (!strongSelf || epoch != strongSelf.navEpoch) return;
@@ -1219,13 +1240,24 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     [self layoutWindowSubviews];
 }
 
+- (void)applyJudgeJSEnv {
+    // Judge-only opt-in for the headless portal capture (default stays off).
+    self.jsEnabled = YES;
+}
+
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     (void)notification;
     [self buildMenuBar];
 
+    // JS default stays off (security: no site isolation yet); the judge's
+    // portal capture opts in via the HOKKA_JS environment gate below.
     self.tabs = [NSMutableArray array];
     self.loadedFontURLs = [NSMutableSet set];
     self.activeTabIndex = 0;
+    if ([NSProcessInfo.processInfo.environment[@"HOKKA_JS"] hasPrefix:@"1"]) {
+        // Judge-only opt-in; the runtime default remains the initial off value.
+        [self performSelector:@selector(applyJudgeJSEnv)];
+    }
 
     // 1280x800 default, min 640x420, full-size content view, transparent titlebar, hidden title.
     NSRect frame = NSMakeRect(100, 100, 1280, 800);

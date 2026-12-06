@@ -204,10 +204,13 @@ struct Style {
     flex_grow:       f32 = 0.0,
     flex_shrink:     f32 = 1.0,
     flex_basis:      f32 = -1.0, // < 0 means auto
+    flex_order:      i32 = 0,    // CSS Flexbox order (sorted before layout)
+    outline_width:   f32 = 0.0,  // CSS outline drawn outside the border box
+    outline_color:   u32 = 0,
     font_family_off: u32 = 0,
     font_family_len: u32 = 0,
     list_none:       u8  = 0,    // 1=list-style:none (inherited)
-    vis_hidden:      u8  = 0,    // 1=visibility:hidden / clipped (forces display none)
+    vis_hidden:      u8  = 0,    // 1=visibility:hidden / clipped (in-flow box, paint suppressed)
     color_scheme:    u8  = 0,    // 0=normal/light, 1=dark, 2=light dark (inherited)
     text_deco:       u8  = 0,    // 0=none, 1=underline, 2=line-through
     contain_paint:   u8  = 0,    // 1=contain: paint/layout/content/strict (blocks body bg propagation)

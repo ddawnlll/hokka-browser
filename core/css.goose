@@ -584,8 +584,6 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
     } else if ascii_ieq(prop, "visibility") {
         if ascii_ieq(val, "hidden") || ascii_ieq(val, "collapse") { st.vis_hidden = 1; }
         else if ascii_ieq(val, "visible") { st.vis_hidden = 0; }
-    } else if ascii_ieq(prop, "opacity") {
-        if parse_f32_prefix(val) <= 0.01 { st.vis_hidden = 1; } else { st.vis_hidden = 0; }
     } else if ascii_ieq(prop, "clip") || ascii_ieq(prop, "clip-path") {
         if find_ci(val, "rect(1px") >= 0 || find_ci(val, "rect(0") >= 0 || find_ci(val, "inset(50%") >= 0 {
             st.vis_hidden = 1;
@@ -644,10 +642,30 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
             st.bg_repeat_y = 1;
         }
     } else if ascii_ieq(prop, "background") {
-        // Shorthand: extract color and url() when present; ignore gradients.
+        // Shorthand: extract color, url(), and repeat position/size layers.
         let c = parse_color(val);
         if (c >> 32) != 0 { st.bg_color = (c & 4294967295) as u32; }
         if find_ci(val, "url(") >= 0 { set_bg_image_url(st, val); }
+        if find_ci(val, "no-repeat") >= 0 { st.bg_repeat = 0; st.bg_repeat_y = 0; }
+        else if find_ci(val, "repeat-x") >= 0 { st.bg_repeat = 1; st.bg_repeat_y = 0; }
+        else if find_ci(val, "repeat-y") >= 0 { st.bg_repeat = 0; st.bg_repeat_y = 1; }
+    } else if ascii_ieq(prop, "outline") {
+        // CSS UI §3: `outline: <width> <style> <color>`; `outline: none` clears it.
+        if ascii_ieq(val, "none") { st.outline_width = 0.0; st.outline_color = 0; }
+        else {
+            let c = parse_color(val);
+            if (c >> 32) != 0 { st.outline_color = (c & 4294967295) as u32; }
+            var i: i64 = 0;
+            while i < val.len {
+                while i < val.len && is_space(val[i]) { i += 1; }
+                let s = i;
+                while i < val.len && !is_space(val[i]) { i += 1; }
+                if i > s {
+                    let tok = val[s..i];
+                    if tok[0] >= 48 && tok[0] <= 57 { st.outline_width = parse_length_px(tok, st.font_size); }
+                }
+            }
+        }
     } else if ascii_ieq(prop, "float") {
         // Floats are laid out as blocks in Hokka's single-column flow; the
         // portal's float:none containers are already block-level. Ignore.
@@ -720,6 +738,8 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         st.box_sizing = if ascii_ieq(val, "border-box") { 1 } else { 0 };
     } else if ascii_ieq(prop, "overflow") || ascii_ieq(prop, "overflow-x") || ascii_ieq(prop, "overflow-y") {
         st.overflow_hide = if ascii_ieq(val, "hidden") || ascii_ieq(val, "clip") { 1 } else { 0 };
+    } else if ascii_ieq(prop, "order") {
+        st.flex_order = parse_f32_prefix(val) as i32;
     } else if ascii_ieq(prop, "flex-direction") {
         st.flex_dir = if ascii_ieq(val, "column") { 1 } else { 0 };
     } else if ascii_ieq(prop, "justify-content") {
@@ -1401,6 +1421,20 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
         return st;
     }
 
+    // WHATWG HTML §4.14.2: a <dialog> without `open` is either closed
+    // (never rendered) or shown as a top-layer modal. Both leave normal
+    // flow; showModal() adds `open`, so the closed case must not generate
+    // a box or shift the page (unlike a generic block).
+    if tag == TAG_UNKNOWN {
+        let nd .= eng.nodes[dense];
+        if nd.text_len > 0
+           && ascii_ieq(eng.text_buf[(nd.text_off as i64)..((nd.text_off + nd.text_len) as i64)], "dialog")
+           && !has_attr(dense, "open") {
+            st.display = DISPLAY_NONE;
+            return st;
+        }
+    }
+
     if tag == TAG_HEAD || tag == TAG_TITLE || tag == TAG_META ||
        tag == TAG_LINK || tag == TAG_STYLE || tag == TAG_SCRIPT {
         st.display = DISPLAY_NONE;
@@ -1592,7 +1626,7 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide &&
     a.flex_dir == b.flex_dir && a.justify == b.justify && a.align_items == b.align_items &&
     a.gap == b.gap && a.flex_grow == b.flex_grow && a.flex_shrink == b.flex_shrink &&
-    a.flex_basis == b.flex_basis &&
+    a.flex_basis == b.flex_basis && a.flex_order == b.flex_order && a.outline_width == b.outline_width && a.outline_color == b.outline_color &&
     a.list_none == b.list_none && a.vis_hidden == b.vis_hidden &&
     a.color_scheme == b.color_scheme && a.text_deco == b.text_deco &&
     a.contain_paint == b.contain_paint &&

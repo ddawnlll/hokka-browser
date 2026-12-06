@@ -75,6 +75,8 @@ struct InlineCursor {
     y:              f32  = 0.0,
     start_x:        f32  = 0.0,
     max_x:          f32  = 0.0,
+    clip_x:         f32  = 0.0,        // overflow:hidden ancestor box for line clipping
+    clip_w:         f32  = -1.0,       // < 0: unclipped
     containing_h:   f32  = -1.0,
     line_h:         f32  = 0.0,
     line_ascent:    f32  = 0.0,
@@ -298,11 +300,13 @@ fn resolve_bg_pos(marker: f32, box: f32, img: f32) -> f32 {
 
 // Emits background-image SCENE_IMAGE items for a laid-out box.
 // The box is the border box (x,y,w,h). Sprite semantics (CSS Backgrounds §3):
-//   - no-repeat on an axis: one tile at bg_pos on that axis; tile geometry
-//     beyond the box is clipped to the box via clip.
+//   - no-repeat on an axis: one tile at bg_pos on that axis; the visible
+//     slice of the tile inside the box becomes the source rect, so the
+//     renderer draws exactly that slice into the box (no clip needed for
+//     the tile itself, only for ancestor overflow clips).
 //   - repeat on an axis: the tile repeats to cover the box on that axis;
-//     tiles partially outside are clipped, edge tiles may be partial.
-// The source rect for no-repeat is the tile itself; for repeat the whole
+//     tiles partially outside are clipped to the box via clip.
+// The source rect for no-repeat is the in-box slice; for repeat the whole
 // image is the tile. Background colors are already painted as a rect.
 fn emit_background(box_x: f32, box_y: f32, box_w: f32, box_h: f32,
                     st: Style, dense: u32, clip: ClipRect) {
@@ -374,11 +378,28 @@ fn emit_background(box_x: f32, box_y: f32, box_w: f32, box_h: f32,
     if st.bg_repeat_y != 0 {
         first_y = py - ((py / ih) as i64) as f32 * ih;
     }
+    let xs = iw / nat_w;
+    let ys = ih / nat_h;
     var tx: f32 = first_x;
     while tx < box_w + 0.001 {
         var ty: f32 = first_y;
         while ty < box_h + 0.001 {
-            emit_image_src(box_x + tx, box_y + ty, iw, ih, img_id, 0.0, 0.0, -1.0, -1.0, dense, bg_clip);
+            // Clip the tile to the box; the clipped slice is the source rect
+            // (in image pixels) drawn into the clipped dest rect. Tiles fully
+            // outside the box are skipped.
+            let cx0 = if tx > 0.0 { tx } else { 0.0 };
+            let cy0 = if ty > 0.0 { ty } else { 0.0 };
+            let cx1 = if tx + iw < box_w { tx + iw } else { box_w };
+            let cy1 = if ty + ih < box_h { ty + ih } else { box_h };
+            if cx1 > cx0 && cy1 > cy0 {
+                let dw = cx1 - cx0;
+                let dh = cy1 - cy0;
+                let sx = (cx0 - tx) / xs;
+                let sy = (cy0 - ty) / ys;
+                let sw = dw / xs;
+                let sh = dh / ys;
+                emit_image_src(box_x + cx0, box_y + cy0, dw, dh, img_id, sx, sy, sw, sh, dense, bg_clip);
+            }
             if st.bg_repeat_y == 0 { break; }
             ty += ih;
         }
@@ -496,6 +517,16 @@ fn flush_inline(ic: InlineCursor&, cur_y: f32&) {
             let dx = if ic.text_align == 1 { slack * 0.5 } else { slack };
             for k in ic.line_start_idx..end_idx {
                 eng.scene[k].x += dx;
+            }
+        }
+    }
+    // 3. CSS Overflow §3: `overflow:hidden` clips the line horizontally to
+    // the padding box (text-align already ran). Only the immediate owner
+    // box clips; unbounded accumulators keep whole-line semantics.
+    if ic.clip_w >= 0.0 && ic.line_start_idx < end_idx {
+        for k in ic.line_start_idx..end_idx {
+            if eng.scene[k].x + eng.scene[k].w > ic.clip_x + ic.clip_w {
+                eng.scene[k].x = ic.clip_x + ic.clip_w - eng.scene[k].w;
             }
         }
     }
@@ -649,7 +680,7 @@ recursive fn measure_intrinsic_w(dense: u32) -> f32 {
     let kind = eng.nodes[dense].kind;
     var st = eng.styles[eng.nodes[dense].style_idx];
     resolve_box_style(st, -1.0, -1.0);
-    if kind == NODE_ELEMENT && (st.display == DISPLAY_NONE || st.vis_hidden != 0) { return 0.0; }
+    if kind == NODE_ELEMENT && st.display == DISPLAY_NONE { return 0.0; }
     if kind == NODE_TEXT {
         let norm = normalize_inline_text(eng.nodes[dense].text_off, eng.nodes[dense].text_len, false);
         if norm.val_len == 0 { return 0.0; }
@@ -668,15 +699,36 @@ recursive fn measure_intrinsic_w(dense: u32) -> f32 {
     total + chrome
 }
 
-// Lays out an inline element subtree into the active InlineCursor.
+// CSS Visibility §2: visibility:hidden elements lay out normally (they hold
+// their box) but paint nothing. The wrapper snapshots the scene length and
+// truncates after layout, so cursor/flow state advances while no Scene IR
+// survives. display:none still returns immediately (no box at all).
+// SKIP: a visibility:visible descendant inside a hidden ancestor still does
+// not paint (snapshot discards it) — CSS re-show is not yet modeled.
 recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
+                                   in_pre: bool, clip: ClipRect) {
+    guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
+    if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
+    let hidden = eng.nodes[dense].kind == NODE_ELEMENT
+                 && eng.styles[eng.nodes[dense].style_idx].vis_hidden != 0;
+    if hidden {
+        let snap = eng.scene.len;
+        layout_inline_subtree_inner(dense, ic, cur_y, in_pre, clip);
+        if eng.scene.len > snap { eng.scene.resize(snap); }
+    } else {
+        layout_inline_subtree_inner(dense, ic, cur_y, in_pre, clip);
+    }
+}
+
+// Inner inline layout: all callers route through layout_inline_subtree.
+recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f32&,
                                    in_pre: bool, clip: ClipRect) {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
     if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
     let kind = eng.nodes[dense].kind;
     var st = eng.styles[eng.nodes[dense].style_idx];
     resolve_box_style(st, ic.max_x - ic.start_x, ic.containing_h);
-    if kind == NODE_ELEMENT && (st.display == DISPLAY_NONE || st.vis_hidden != 0) { return; }
+    if kind == NODE_ELEMENT && st.display == DISPLAY_NONE { return; }
 
     if kind == NODE_TEXT {
         let norm = normalize_inline_text(eng.nodes[dense].text_off, eng.nodes[dense].text_len, in_pre);
@@ -766,6 +818,18 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
         // keeps twin empty boxes aligned instead of shifting only the first one
         // by the current line's ascent, which is computed only after layout.
         let box_baseline = if has_text { last_base } else { ib_h };
+        // Grow the line ascent to contain this box before vertical alignment:
+        // the line box must include the box (CSS 2.1 §9.4.2), so alignment is
+        // against an ascent that already fits the box. Otherwise a tall box
+        // is pulled up to the small strut ascent and overlaps earlier lines
+        // (the portal's stacked sister list surfaced this).
+        if box_baseline > ic.line_ascent { ic.line_ascent = box_baseline; }
+        // The line box must also contain the box below its baseline
+        // (CSS 2.1 §9.4.2), so middle/bottom alignment below is computed
+        // against a line height that already fits the box. Otherwise
+        // vertical-align:bottom pulls a tall box up (wordmark surfaced this).
+        let box_below_pre = ib_h - box_baseline;
+        if ic.line_ascent + box_below_pre > ic.line_h { ic.line_h = ic.line_ascent + box_below_pre; }
         if !has_text {
             // Without text, bottom edge is the baseline. Ensure the line extends
             // past the full box plus strut descent; do not shift the box.
@@ -872,11 +936,13 @@ fn under_fixed(slot: u32, stop: u32) -> bool {
     false
 }
 
-// True for a visible box removed from the current normal flow by positioning.
+// True for a box removed from the current normal flow by positioning.
+// visibility:hidden only suppresses paint, not positioning, so it is not
+// consulted here.
 fn is_out_of_flow(dense: u32) -> bool {
     if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
     let st = eng.styles[eng.nodes[dense].style_idx];
-    st.display != DISPLAY_NONE && st.vis_hidden == 0 &&
+    st.display != DISPLAY_NONE &&
         (st.position == POS_ABSOLUTE || st.position == POS_FIXED)
 }
 
@@ -887,7 +953,7 @@ fn measure_table_row(tr_dense: u32, col_max: f32[32]&) -> i64 {
     while cell != NONE_U32 && c < 32 {
         if eng.nodes[cell].kind == NODE_ELEMENT {
             let cst = eng.styles[eng.nodes[cell].style_idx];
-            if cst.display != DISPLAY_NONE && cst.vis_hidden == 0 {
+            if cst.display != DISPLAY_NONE {
                 let cw = measure_intrinsic_w(cell);
                 if cw > col_max[c] { col_max[c] = cw; }
                 c += 1;
@@ -909,7 +975,7 @@ fn layout_one_table_row(tr_dense: u32, inner_x: f32, col_max: f32[32], ncols: i6
     while cell != NONE_U32 && c < ncols {
         if eng.nodes[cell].kind == NODE_ELEMENT {
             let cst = eng.styles[eng.nodes[cell].style_idx];
-            if cst.display != DISPLAY_NONE && cst.vis_hidden == 0 {
+            if cst.display != DISPLAY_NONE {
                 var cell_y = row_top;
                 var cell_m = MarginState { .. };
                 layout_block(cell, fx, col_max[c], cell_y, cell_m, in_pre, 0, clip);
@@ -939,7 +1005,7 @@ fn layout_table_contents(table_dense: u32, inner_x: f32, inner_w: f32, cur_y: f3
     while ch != NONE_U32 {
         if eng.nodes[ch].kind == NODE_ELEMENT {
             let st = eng.styles[eng.nodes[ch].style_idx];
-            if st.display != DISPLAY_NONE && st.vis_hidden == 0 {
+            if st.display != DISPLAY_NONE {
                 if eng.nodes[ch].tag == TAG_TR {
                     let c = measure_table_row(ch, col_max);
                     if c > ncols { ncols = c; }
@@ -948,7 +1014,7 @@ fn layout_table_contents(table_dense: u32, inner_x: f32, inner_w: f32, cur_y: f3
                     while gch != NONE_U32 {
                         if eng.nodes[gch].kind == NODE_ELEMENT && eng.nodes[gch].tag == TAG_TR {
                             let gst = eng.styles[eng.nodes[gch].style_idx];
-                            if gst.display != DISPLAY_NONE && gst.vis_hidden == 0 {
+                            if gst.display != DISPLAY_NONE {
                                 let c = measure_table_row(gch, col_max);
                                 if c > ncols { ncols = c; }
                             }
@@ -978,7 +1044,7 @@ fn layout_table_contents(table_dense: u32, inner_x: f32, inner_w: f32, cur_y: f3
     while ch != NONE_U32 {
         if eng.nodes[ch].kind == NODE_ELEMENT {
             let st = eng.styles[eng.nodes[ch].style_idx];
-            if st.display != DISPLAY_NONE && st.vis_hidden == 0 {
+            if st.display != DISPLAY_NONE {
                 if eng.nodes[ch].tag == TAG_TR {
                     layout_one_table_row(ch, inner_x, col_max, ncols, cur_y, in_pre, clip);
                 } else {
@@ -986,7 +1052,7 @@ fn layout_table_contents(table_dense: u32, inner_x: f32, inner_w: f32, cur_y: f3
                     while gch != NONE_U32 {
                         if eng.nodes[gch].kind == NODE_ELEMENT && eng.nodes[gch].tag == TAG_TR {
                             let gst = eng.styles[eng.nodes[gch].style_idx];
-                            if gst.display != DISPLAY_NONE && gst.vis_hidden == 0 {
+                            if gst.display != DISPLAY_NONE {
                                 layout_one_table_row(gch, inner_x, col_max, ncols, cur_y, in_pre, clip);
                             }
                         }
@@ -1008,12 +1074,13 @@ fn layout_flex_row(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32
     var bases: f32[64] = [0.0; 64];
     var grows: f32[64] = [0.0; 64];
     var shrinks: f32[64] = [1.0; 64];
+    var orders: i32[64] = [0; 64];
     var n: i64 = 0;
     var fch = eng.nodes[dense].first_child;
     while fch != NONE_U32 && n < 64 {
         if eng.nodes[fch].kind == NODE_ELEMENT {
             var ist = eng.styles[eng.nodes[fch].style_idx];
-            if ist.display != DISPLAY_NONE && ist.vis_hidden == 0 && !is_out_of_flow(fch) {
+            if ist.display != DISPLAY_NONE && !is_out_of_flow(fch) {
                 resolve_box_style(ist, inner_w, container_h);
                 let chrome = 2.0 * ist.border_width + ist.pad_left + ist.pad_right;
                 var base: f32 = 0.0;
@@ -1029,12 +1096,29 @@ fn layout_flex_row(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32
                 bases[n] = base;
                 grows[n] = ist.flex_grow;
                 shrinks[n] = ist.flex_shrink;
+                orders[n] = ist.flex_order;
                 n += 1;
             }
         }
         fch = eng.nodes[fch].next_sibling;
     }
     if n == 0 { return; }
+    // CSS Flexbox §4.2: `order` sorts items before layout (stable, by (order, dom)).
+    var srt: i64 = 0;
+    while srt < n - 1 {
+        var s2 = srt + 1;
+        while s2 < n {
+            if orders[s2] < orders[srt] {
+                let ti = items[srt]; items[srt] = items[s2]; items[s2] = ti;
+                let tb = bases[srt]; bases[srt] = bases[s2]; bases[s2] = tb;
+                let tg = grows[srt]; grows[srt] = grows[s2]; grows[s2] = tg;
+                let ts = shrinks[srt]; shrinks[srt] = shrinks[s2]; shrinks[s2] = ts;
+                let to = orders[srt]; orders[srt] = orders[s2]; orders[s2] = to;
+            }
+            s2 += 1;
+        }
+        srt += 1;
+    }
 
     // 1. Resolve flex-grow / flex-shrink against free space.
     let total_gap = st.gap * (n - 1);
@@ -1152,7 +1236,29 @@ recursive fn layout_block(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pending
 
 // Lays out a block subtree rooted at `dense` inside `(x, avail_w)` at `cur_y`,
 // applying CSS 2.1 §8.3.1 vertical margin collapsing and CSS positioning.
+// CSS Visibility §2: visibility:hidden boxes lay out normally but paint
+// nothing; the wrapper snapshots and truncates so flow state advances.
 recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pending_m: MarginState&,
+                             in_pre: bool, li_index: u32, clip: ClipRect,
+                             forced_w: f32, forced_h: f32,
+                             cb_x: f32, cb_y: f32, cb_w: f32, cb_h: f32, parent_h: f32) {
+    guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
+    if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
+    let hidden = eng.nodes[dense].kind == NODE_ELEMENT
+                 && eng.styles[eng.nodes[dense].style_idx].vis_hidden != 0;
+    if hidden {
+        let snap = eng.scene.len;
+        layout_block_inner(dense, x, avail_w, cur_y, pending_m, in_pre, li_index, clip,
+                           forced_w, forced_h, cb_x, cb_y, cb_w, cb_h, parent_h);
+        if eng.scene.len > snap { eng.scene.resize(snap); }
+    } else {
+        layout_block_inner(dense, x, avail_w, cur_y, pending_m, in_pre, li_index, clip,
+                           forced_w, forced_h, cb_x, cb_y, cb_w, cb_h, parent_h);
+    }
+}
+
+// Inner block layout: all callers route through layout_block_ex.
+recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pending_m: MarginState&,
                              in_pre: bool, li_index: u32, clip: ClipRect,
                              forced_w: f32, forced_h: f32,
                              cb_x: f32, cb_y: f32, cb_w: f32, cb_h: f32, parent_h: f32) {
@@ -1160,7 +1266,7 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
     if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return; }
     let kind = eng.nodes[dense].kind;
     var st = eng.styles[eng.nodes[dense].style_idx];
-    if kind == NODE_ELEMENT && (st.display == DISPLAY_NONE || st.vis_hidden != 0) { return; }
+    if kind == NODE_ELEMENT && st.display == DISPLAY_NONE { return; }
 
     if kind == NODE_DOCUMENT {
         var ch = eng.nodes[dense].first_child;
@@ -1331,6 +1437,20 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
     // Skip painting bg_color on the node whose background propagated to the viewport canvas.
     let paint_bg = if dense == eng.canvas_bg_node { 0 as u32 } else { st.bg_color };
     var bg_idx: i64 = -1;
+    // CSS UI §3: outline paints outside the border box; emit it under the
+    // background rect so the fill covers any inner edge. Height is patched
+    // after layout since the box height is not yet final here.
+    if st.outline_width > 0.0 && st.outline_color != 0 {
+        let _ = emit_rect(box_x - st.outline_width, box_top - st.outline_width,
+                          box_w + 2.0 * st.outline_width, 2.0 * st.outline_width,
+                          st.outline_color, 0, 0.0, 0.0, dense, clip);
+        let _ = emit_rect(box_x - st.outline_width, box_top - st.outline_width,
+                          st.outline_width, 0.0,
+                          st.outline_color, 0, 0.0, 0.0, dense, clip);
+        let _ = emit_rect(box_x + box_w, box_top - st.outline_width,
+                          st.outline_width, 0.0,
+                          st.outline_color, 0, 0.0, 0.0, dense, clip);
+    }
     if paint_bg != 0 || st.border_width > 0.0 {
         // CSS Borders §3.1: initial border-color is currentColor (st.color).
         let eff_bcol = if st.border_color != 0 { st.border_color } else { st.color };
@@ -1370,8 +1490,73 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
 
     let child_pre = in_pre || tag == TAG_PRE;
 
-    // 3. Table layout (shared column widths across rows) and CSS Flexbox row layout (#16).
-    if tag == TAG_TABLE {
+    // CSS Flexbox §4.5: column containers stack items in `order` sequence.
+    // SKIP: flex-column stretch sizing (align-items) not yet applied — children
+    // use normal block width; the portal footer only needs vertical order.
+    if st.display == DISPLAY_FLEX && st.flex_dir == 1 {
+        if !top_anchored {
+            cur_y += margin_resolve(pending_m);
+            margin_clear(pending_m);
+            box_top = cur_y;
+            top_anchored = true;
+            if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
+        }
+        var items: u32[64] = [0; 64];
+        var orders: i32[64] = [0; 64];
+        var n: i64 = 0;
+        var fch = eng.nodes[dense].first_child;
+        while fch != NONE_U32 && n < 64 {
+            if eng.nodes[fch].kind == NODE_ELEMENT {
+                var ist = eng.styles[eng.nodes[fch].style_idx];
+                if ist.display != DISPLAY_NONE && !is_out_of_flow(fch) {
+                    items[n] = fch;
+                    orders[n] = ist.flex_order;
+                    n += 1;
+                }
+            }
+            fch = eng.nodes[fch].next_sibling;
+        }
+        // Stable sort by (order, DOM index).
+        var srt: i64 = 0;
+        while srt < n - 1 {
+            var s2 = srt + 1;
+            while s2 < n {
+                if orders[s2] < orders[srt] {
+                    let ti = items[srt]; items[srt] = items[s2]; items[s2] = ti;
+                    let to = orders[srt]; orders[srt] = orders[s2]; orders[s2] = to;
+                }
+                s2 += 1;
+            }
+            srt += 1;
+        }
+        for i in n {
+            var item_m = MarginState { .. };
+            let child_cb_x = if st.position != POS_STATIC { box_x + st.border_width } else { cb_x };
+            let child_cb_y = if st.position != POS_STATIC { box_top + st.border_width } else { cb_y };
+            let child_cb_w = if st.position != POS_STATIC { inner_w + st.pad_left + st.pad_right } else { cb_w };
+            let child_cb_h = if st.position == POS_STATIC { cb_h }
+                             else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 };
+            layout_block_ex(items[i], inner_x, inner_w, cur_y, item_m, child_pre, 0, child_clip,
+                            -1.0, -1.0, child_cb_x, child_cb_y, child_cb_w, child_cb_h, inner_h);
+            cur_y += margin_resolve(item_m);
+        }
+        // Out-of-flow flex children: place from the content-box start (paint order).
+        var ach = eng.nodes[dense].first_child;
+        while ach != NONE_U32 {
+            if is_out_of_flow(ach) {
+                var ay = box_top + st.pad_top;
+                var am = MarginState { .. };
+                let positioned = st.position != POS_STATIC;
+                layout_block_ex(ach, inner_x, inner_w, ay, am, child_pre, 0, child_clip, -1.0, -1.0,
+                                if positioned { box_x + st.border_width } else { cb_x },
+                                if positioned { box_top + st.border_width } else { cb_y },
+                                if positioned { inner_w + st.pad_left + st.pad_right } else { cb_w },
+                                if !positioned { cb_h } else if inner_h >= 0.0 { inner_h + st.pad_top + st.pad_bottom } else { -1.0 },
+                                inner_h);
+            }
+            ach = eng.nodes[ach].next_sibling;
+        }
+    } else if tag == TAG_TABLE {
         if !top_anchored {
             cur_y += margin_resolve(pending_m);
             margin_clear(pending_m);
@@ -1457,6 +1642,8 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
             y: cur_y,
             start_x: inner_x,
             max_x: inner_x + inner_w,
+            clip_x: if st.overflow_hide != 0 { box_x + st.border_width } else { inner_x },
+            clip_w: if st.overflow_hide != 0 { inner_w + st.pad_left + st.pad_right } else { -1.0 },
             containing_h: inner_h,
             cb_x: if st.position != POS_STATIC { box_x + st.border_width } else { cb_x },
             cb_y: if st.position != POS_STATIC { box_top + st.border_width } else { cb_y },
@@ -1579,6 +1766,21 @@ recursive fn layout_block_ex(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pend
     }
     if bg_idx >= 0 {
         eng.scene[bg_idx].h = box_h;
+    }
+    // CSS UI §3: outline side strips were emitted with zero height (the box
+    // height was not final at emit time); patch them now, and add the
+    // bottom strip under the box.
+    if st.outline_width > 0.0 && st.outline_color != 0 {
+        let oh = box_h + 2.0 * st.outline_width;
+        for k in scene_start_for_rel..eng.scene.len {
+            if eng.scene[k].kind == SCENE_RECT && eng.scene[k].dom_slot == eng.nodes[dense].slot_id
+               && eng.scene[k].h == 0.0 {
+                eng.scene[k].h = oh;
+            }
+        }
+        let _ = emit_rect(box_x - st.outline_width, box_top + box_h,
+                          box_w + 2.0 * st.outline_width, 2.0 * st.outline_width,
+                          st.outline_color, 0, 0.0, 0.0, dense, clip);
     }
     // Background image paints over the bg color rect but under content: it
     // must be emitted before children, so emit a placeholder here and the
