@@ -77,8 +77,12 @@ export fn hokka_load_html(src: const u8[:], viewport_w: f32) -> u32 {
     n
 }
 
-// Re-runs layout for a new viewport width without re-parsing HTML or CSS.
+// Re-runs layout for a new viewport width without re-parsing HTML or CSS [M:0.5.2§9.2].
 export fn hokka_layout(viewport_w: f32) -> u32 {
+    let vw = if viewport_w > 64.0 { viewport_w } else { 900.0 };
+    if !eng.scene_dirty && vw == eng.viewport_w && eng.styles.len > 0 {
+        return eng.scene.len as u32;
+    }
     let t0 = hokka_monotonic_us();
     let n = layout_document(viewport_w);
     eng.timings.layout_us += hokka_monotonic_us() - t0;
@@ -107,7 +111,12 @@ export fn hokka_canvas_bg_color() -> u32 {
 
 // Sets host dark-appearance hint used only when a page opts into `color-scheme: light dark`.
 export fn hokka_set_preferred_dark(is_dark: u8) {
-    eng.preferred_dark = if is_dark != 0 { 1 } else { 0 };
+    let next: u8 = if is_dark != 0 { 1 } else { 0 };
+    if eng.preferred_dark != next {
+        eng.preferred_dark = next;
+        eng.style_dirty = true;
+        eng.scene_dirty = true;
+    }
 }
 
 // Hit-tests `(x, y)` against Scene IR and returns the enclosing link href, or empty [M:M2].
@@ -157,6 +166,8 @@ export fn hokka_css_add(css: const u8[:]) {
     if css.len > 0 {
         eng.css_buf.append(css);
         eng.css_buf.push(10);
+        eng.style_dirty = true;
+        eng.scene_dirty = true;
     }
 }
 
@@ -266,6 +277,10 @@ export fn hokka_image_src(idx: u32) -> const u8[:] {
 // Records decoded image id and intrinsic dimensions (or failed=1) from host decoder [M:Y8] [M:M1c].
 export fn hokka_image_set_meta(idx: u32, img_id: u32, nat_w: u32, nat_h: u32, failed: u8) {
     guard idx < eng.images.len else { return; }
+    let im .= eng.images[idx];
+    if im.img_id == img_id && im.nat_w == nat_w && im.nat_h == nat_h && im.failed == failed {
+        return;
+    }
     eng.images[idx].img_id = img_id;
     eng.images[idx].nat_w = nat_w;
     eng.images[idx].nat_h = nat_h;
@@ -595,10 +610,18 @@ export fn hokka_dom_data_op(op: u32, h: u64, data: const u8[:]) -> const u8[:] {
 }
 
 // Recomputes CSS styles and re-runs layout for `viewport_w` after JS DOM mutations [M:M3].
+// Coalesces redundant calls when neither DOM/CSS styles nor viewport changed.
 export fn hokka_recompute_and_layout(viewport_w: f32) -> u32 {
-    eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 };
-    css_compute_styles();
-    layout_document(viewport_w)
+    let vw = if viewport_w > 64.0 { viewport_w } else { 900.0 };
+    let vp_changed = vw != eng.viewport_w;
+    eng.viewport_w = vw;
+    if eng.style_dirty || vp_changed || eng.styles.len == 0 {
+        css_compute_styles();
+    }
+    if eng.scene_dirty || vp_changed {
+        return layout_document(viewport_w);
+    }
+    eng.scene.len as u32
 }
 
 // Compacts dead holes out of eng.nodes and returns the number of removed slots.

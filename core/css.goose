@@ -2110,10 +2110,157 @@ fn intern_style(st: Style) -> u32 {
     idx
 }
 
+// Rule subject bucket kinds for selector candidate indexing (#26).
+const KEY_UNIV:  u8 = 0;
+const KEY_ID:    u8 = 1;
+const KEY_CLASS: u8 = 2;
+const KEY_TAG:   u8 = 3;
+
+struct RuleKey {
+    kind:   u8  = 0,
+    bucket: u32 = 0,
+}
+
+// Computes an ASCII case-insensitive FNV-1a hash for selector candidate bucketing.
+fn hash_ci(s: const u8[:]) -> u32 {
+    var h: u32 = 2166136261;
+    for i in s.len {
+        var c = s[i];
+        if c >= 65 && c <= 90 { c += 32; }
+        h = (h ^ (c as u32)) * 16777619;
+    }
+    h
+}
+
+// Extracts the rightmost compound selector slice from `sel` outside (...) and [...].
+fn subject_compound_slice(sel: const u8[:]) -> const u8[:] {
+    let s = trim_ws(sel);
+    if s.len == 0 { return s; }
+    var start = s.len;
+    var paren: i32 = 0;
+    var brack: i32 = 0;
+    while start > 0 {
+        let c = s[start - 1];
+        if c == 41 { paren += 1; }
+        else if c == 40 { paren -= 1; }
+        else if c == 93 { brack += 1; }
+        else if c == 91 { brack -= 1; }
+        else if paren == 0 && brack == 0 && (is_space(c) || c == 62 || c == 126 || c == 43) {
+            break;
+        }
+        start -= 1;
+    }
+    s[start..s.len]
+}
+
+// Classifies a rightmost compound selector into ID, class, known tag, or universal bucket.
+fn classify_subject_key(part: const u8[:]) -> RuleKey {
+    if part.len == 0 { return RuleKey { kind: KEY_UNIV, bucket: 0 }; }
+    var i: i64 = 0;
+    var has_cls = false;
+    var cls_hash: u32 = 0;
+    var tag_bucket: u32 = 0;
+    var has_tag = false;
+    if part[0] != 46 && part[0] != 35 && part[0] != 58 && part[0] != 91 {
+        while i < part.len && part[i] != 46 && part[i] != 35 && part[i] != 58 && part[i] != 91 { i += 1; }
+        let tslice = part[0..i];
+        if !(tslice.len == 1 && tslice[0] == 42) {
+            let wt = lookup_tag(tslice);
+            if wt != TAG_UNKNOWN {
+                has_tag = true;
+                tag_bucket = (wt as u32) & 255;
+            }
+        }
+    }
+    while i < part.len {
+        let k = part[i];
+        i += 1;
+        if k == 91 {
+            while i < part.len && part[i] != 93 { i += 1; }
+            if i < part.len { i += 1; }
+            continue;
+        }
+        if k == 58 {
+            if i < part.len && part[i] == 58 { i += 1; }
+            while i < part.len && part[i] != 46 && part[i] != 35 && part[i] != 58 && part[i] != 91 && part[i] != 40 { i += 1; }
+            if i < part.len && part[i] == 40 {
+                var d: i32 = 1;
+                i += 1;
+                while i < part.len && d > 0 {
+                    if part[i] == 40 { d += 1; }
+                    else if part[i] == 41 { d -= 1; }
+                    i += 1;
+                }
+            }
+            continue;
+        }
+        let s = i;
+        while i < part.len && part[i] != 46 && part[i] != 35 && part[i] != 58 && part[i] != 91 { i += 1; }
+        if i > s {
+            if k == 35 { return RuleKey { kind: KEY_ID, bucket: hash_ci(part[s..i]) & 255 }; }
+            if k == 46 && !has_cls {
+                has_cls = true;
+                cls_hash = hash_ci(part[s..i]) & 255;
+            }
+        }
+    }
+    if has_cls { return RuleKey { kind: KEY_CLASS, bucket: cls_hash }; }
+    if has_tag { return RuleKey { kind: KEY_TAG, bucket: tag_bucket }; }
+    RuleKey { kind: KEY_UNIV, bucket: 0 }
+}
+
+// Appends matching rules from intrusive bucket `head` to `matched`, deduplicated by `seen_stamp`.
+fn collect_bucket_rules(dense: u32, head: u32, rule_next: const u32[:], stamp: u32, seen_stamp: u32[:], matched: u32[>..]& ) {
+    var cur = head;
+    while cur != NONE_U32 {
+        if seen_stamp[cur] != stamp {
+            seen_stamp[cur] = stamp;
+            let rule .= eng.css_rules[cur];
+            let sel = eng.css_buf[(rule.sel_off as i64)..((rule.sel_off + rule.sel_len) as i64)];
+            if match_selector(dense, sel) {
+                matched.push(cur);
+            }
+        }
+        cur = rule_next[cur];
+    }
+}
+
 // Computes styles for every node in eng.nodes in pre-order (parents before children) [M:K2].
 fn css_compute_styles() {
     eng.root_font_size = 16.0; // rem on the root's font-size uses the initial font size.
     parse_stylesheet();
+    // Build subject-keyed selector candidate buckets (#26) to avoid O(N*R) exhaustive matching.
+    var id_head:   u32[>..] = [];
+    var cls_head:  u32[>..] = [];
+    var tag_head:  u32[>..] = [];
+    for _ in 0..256 {
+        id_head.push(NONE_U32);
+        cls_head.push(NONE_U32);
+        tag_head.push(NONE_U32);
+    }
+    var rule_next:  u32[>..] = [];
+    var seen_stamp: u32[>..] = [];
+    var univ_rules: u32[>..] = [];
+    for r in eng.css_rules.len {
+        rule_next.push(NONE_U32);
+        seen_stamp.push(0);
+        let rule .= eng.css_rules[r];
+        let sel = eng.css_buf[(rule.sel_off as i64)..((rule.sel_off + rule.sel_len) as i64)];
+        let rk = classify_subject_key(subject_compound_slice(sel));
+        let ri = r as u32;
+        if rk.kind == KEY_ID {
+            rule_next[r] = id_head[rk.bucket];
+            id_head[rk.bucket] = ri;
+        } else if rk.kind == KEY_CLASS {
+            rule_next[r] = cls_head[rk.bucket];
+            cls_head[rk.bucket] = ri;
+        } else if rk.kind == KEY_TAG {
+            rule_next[r] = tag_head[rk.bucket];
+            tag_head[rk.bucket] = ri;
+        } else {
+            univ_rules.push(ri);
+        }
+    }
     // Custom properties (CSS Variables §2) cascade and inherit per element.
     eng.css_var_names.clear();
     eng.css_var_vals.clear();
@@ -2161,13 +2308,39 @@ fn css_compute_styles() {
         var st = ua_default_style(i as u32, node.tag, parent_st);
 
         // Apply matching stylesheet rules sorted by (specificity, source order).
-        // Collect matching rule indices into a small local array.
+        // Query indexed candidate buckets (universal, tag, #id, .class) instead of all rules (#26).
         var matched: u32[>..] = [];
-        for r in eng.css_rules.len {
-            let rule .= eng.css_rules[r];
-            let sel = eng.css_buf[(rule.sel_off as i64)..((rule.sel_off + rule.sel_len) as i64)];
-            if match_selector(i as u32, sel) {
-                matched.push(r as u32);
+        let stamp = (i as u32) + 1;
+        for u in univ_rules.len {
+            let r = univ_rules[u];
+            if seen_stamp[r] != stamp {
+                seen_stamp[r] = stamp;
+                let rule .= eng.css_rules[r];
+                let sel = eng.css_buf[(rule.sel_off as i64)..((rule.sel_off + rule.sel_len) as i64)];
+                if match_selector(i as u32, sel) { matched.push(r); }
+            }
+        }
+        if node.tag != TAG_UNKNOWN {
+            let tb = (node.tag as u32) & 255;
+            collect_bucket_rules(i as u32, tag_head[tb], rule_next, stamp, seen_stamp, matched);
+        }
+        let id_a = find_attr(i as u32, "id");
+        if id_a.val_len > 0 {
+            let id_v = eng.text_buf[(id_a.val_off as i64)..((id_a.val_off + id_a.val_len) as i64)];
+            collect_bucket_rules(i as u32, id_head[hash_ci(id_v) & 255], rule_next, stamp, seen_stamp, matched);
+        }
+        let cls_a = find_attr(i as u32, "class");
+        if cls_a.val_len > 0 {
+            let cls_v = eng.text_buf[(cls_a.val_off as i64)..((cls_a.val_off + cls_a.val_len) as i64)];
+            var ci: i64 = 0;
+            while ci < cls_v.len {
+                while ci < cls_v.len && is_space(cls_v[ci]) { ci += 1; }
+                let cs = ci;
+                while ci < cls_v.len && !is_space(cls_v[ci]) { ci += 1; }
+                if ci > cs {
+                    let hb = hash_ci(cls_v[cs..ci]) & 255;
+                    collect_bucket_rules(i as u32, cls_head[hb], rule_next, stamp, seen_stamp, matched);
+                }
             }
         }
         // Insertion sort by (spec, order).
@@ -2276,6 +2449,7 @@ fn css_compute_styles() {
         }
     }
     resolve_canvas_background();
+    eng.style_dirty = false;
     eng.scene_dirty = true;
 }
 
