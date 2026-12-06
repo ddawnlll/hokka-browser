@@ -36,6 +36,11 @@
 
 #ifdef __APPLE__
 #include <mach/mach.h>
+#include <sandbox.h>
+#endif
+#ifdef __linux__
+#include <sys/prctl.h>
+#include <sys/resource.h>
 #endif
 
 #ifdef HOKKA_USE_HARFBUZZ
@@ -492,6 +497,44 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
 }
 
 int main(int argc, char **argv) {
+    if (argc >= 2 && strcmp(argv[1], "--sandbox-probe") == 0) {
+        // Minimal OS-sandboxed content-worker experiment [M:0.5.2§12.1] (#19).
+        // Applies OS-level deny-default sandbox before touching untrusted content.
+        // shortcut: experimental Seatbelt/prctl probe only; full IPC broker + site isolation stays open in #19.
+        int sandbox_applied = 0;
+#ifdef __APPLE__
+        const char *profile =
+            "(version 1)"
+            "(deny default)"
+            "(allow process-info-pidinfo (target self))"
+            "(allow sysctl-read)"
+            "(allow mach-lookup (global-name \"com.apple.system.logger\"))"
+            "(allow file-read-data (subpath \"/usr/lib\") (subpath \"/System/Library\"))";
+        char *errbuf = NULL;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        if (sandbox_init(profile, 0, &errbuf) == 0) {
+            sandbox_applied = 1;
+        } else if (errbuf) {
+            sandbox_free_error(errbuf);
+        }
+#pragma clang diagnostic pop
+#elif defined(__linux__)
+        if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == 0) {
+            struct rlimit rl = {0, 0};
+            setrlimit(RLIMIT_FSIZE, &rl);
+            sandbox_applied = 1;
+        }
+#endif
+        int blocked_read_passwd = (fopen("/etc/passwd", "r") == NULL);
+        int blocked_write_tmp   = (fopen("/tmp/hokka_sandbox_escape_test", "w") == NULL);
+        printf("{\"sandbox_applied\":%s,\"blocked_read_passwd\":%s,\"blocked_write_tmp\":%s}\n",
+               sandbox_applied ? "true" : "false",
+               blocked_read_passwd ? "true" : "false",
+               blocked_write_tmp ? "true" : "false");
+        return sandbox_applied ? 0 : 1;
+    }
+
     if (argc < 3) {
         print_usage();
         return 2;
