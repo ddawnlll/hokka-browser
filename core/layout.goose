@@ -922,10 +922,29 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
 
         var p = pos;
         while p < end {
-            // Find end of next word (including any leading space before it).
+            // Find end of next Unicode line-break segment (space, hyphen, or CJK/Kana/Hangul boundary,
+            // never splitting inside UTF-8 codepoints or combining/ZWJ clusters) [UAX #14].
             var wend = p;
             while wend < end && eng.text_buf[wend] == 32 { wend += 1; }
-            while wend < end && eng.text_buf[wend] != 32 { wend += 1; }
+            while wend < end && eng.text_buf[wend] != 32 {
+                let b0 = eng.text_buf[wend];
+                var step: i64 = 1;
+                var cp: u32 = b0 as u32;
+                if (b0 & 0xE0) == 0xC0 && wend + 1 < end {
+                    cp = ((b0 & 0x1F) as u32 << 6) | ((eng.text_buf[wend + 1] & 0x3F) as u32);
+                    step = 2;
+                } else if (b0 & 0xF0) == 0xE0 && wend + 2 < end {
+                    cp = ((b0 & 0x0F) as u32 << 12) | ((eng.text_buf[wend + 1] & 0x3F) as u32 << 6) | ((eng.text_buf[wend + 2] & 0x3F) as u32);
+                    step = 3;
+                } else if (b0 & 0xF8) == 0xF0 && wend + 3 < end {
+                    cp = ((b0 & 0x07) as u32 << 18) | ((eng.text_buf[wend + 1] & 0x3F) as u32 << 12) | ((eng.text_buf[wend + 2] & 0x3F) as u32 << 6) | ((eng.text_buf[wend + 3] & 0x3F) as u32);
+                    step = 4;
+                }
+                let is_cjk = (cp >= 0x3040 && cp <= 0x30FF) || (cp >= 0x4E00 && cp <= 0x9FFF) || (cp >= 0xAC00 && cp <= 0xD7AF);
+                if is_cjk && wend > p { break; }
+                wend += step;
+                if is_cjk || cp == 45 || cp == 0x200B { break; } // break after CJK, '-', or ZWSP
+            }
             let cand_w = measure_text(eng.text_buf[run_start..wend], st);
             if cand_w <= avail || (!ic.has_content && run_end == run_start) {
                 run_end = wend;

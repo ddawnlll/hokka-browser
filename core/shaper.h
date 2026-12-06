@@ -34,6 +34,13 @@ float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
                             const uint8_t *font_family, int64_t ff_len);
 double hokka_monotonic_us(void);
 
+// Unified HarfBuzz+FreeType text painter for headless PPM output (#47, #48, #52).
+void hokka_paint_text_rgb(uint8_t *rgb, int W, int H, int x, int y,
+                          int clip_x, int clip_y, int clip_w, int clip_h,
+                          uint32_t argb_color, const uint8_t *utf8, int64_t len,
+                          float font_size, uint32_t font_weight, uint8_t is_mono,
+                          uint8_t is_italic, const uint8_t *font_family, int64_t ff_len);
+
 #ifdef __APPLE__
 #include <CoreText/CoreText.h>
 

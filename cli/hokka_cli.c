@@ -51,6 +51,7 @@
 #include "hokka_core.h"
 #include "net_broker.h"
 #include "../core/image.h"
+#include "../core/shaper.h"
 #ifdef HOKKA_WITH_V8
 #include "hokka_v8.h"
 #endif
@@ -214,16 +215,6 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
         rgb[i * 3 + 2] = cb;
     }
 
-#ifdef HOKKA_USE_HARFBUZZ
-    FT_Library ft = NULL;
-    FT_Face f_reg = NULL, f_bold = NULL, f_mono = NULL;
-    if (FT_Init_FreeType(&ft) == 0) {
-        FT_New_Face(ft, "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0, &f_reg);
-        FT_New_Face(ft, "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0, &f_bold);
-        FT_New_Face(ft, "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0, &f_mono);
-    }
-#endif
-
     uint32_t count = hokka_scene_count();
     for (uint32_t i = 0; i < count; i++) {
         SceneItem_g it = hokka_scene_item(i);
@@ -252,41 +243,20 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
             int64_t tlen = 0;
             const uint8_t *txt = hokka_scene_text(i, &tlen);
 #ifdef HOKKA_USE_HARFBUZZ
-            FT_Face face = it.is_monospace_g ? f_mono : (it.font_weight_g >= 600 ? f_bold : f_reg);
-            if (face) {
-                float fsz = (it.font_size_g > 4.0f) ? it.font_size_g : 16.0f;
-                FT_Set_Char_Size(face, 0, (FT_F26Dot6)(fsz * 64.0f), 72, 72);
-                int pen_x = (int)it.x_g;
-                int base_y = (int)(it.y_g + fsz * 0.95f);
-                int64_t k = 0;
-                while (k < tlen) {
-                    uint32_t cp = txt[k];
-                    if ((cp & 0x80) == 0) { k += 1; }
-                    else if ((cp & 0xE0) == 0xC0 && k + 1 < tlen) {
-                        cp = ((cp & 0x1F) << 6) | (txt[k + 1] & 0x3F); k += 2;
-                    } else if ((cp & 0xF0) == 0xE0 && k + 2 < tlen) {
-                        cp = ((cp & 0x0F) << 12) | ((txt[k + 1] & 0x3F) << 6) | (txt[k + 2] & 0x3F); k += 3;
-                    } else if ((cp & 0xF8) == 0xF0 && k + 3 < tlen) {
-                        cp = ((cp & 0x07) << 18) | ((txt[k + 1] & 0x3F) << 12) | ((txt[k + 2] & 0x3F) << 6) | (txt[k + 3] & 0x3F); k += 4;
-                    } else { k += 1; }
-                    if (FT_Load_Char(face, cp, FT_LOAD_RENDER) == 0) {
-                        FT_GlyphSlot g = face->glyph;
-                        uint32_t base_rgb = it.color_g & 0x00FFFFFFu;
-                        uint32_t base_a = (it.color_g >> 24) & 0xFFu;
-                        for (unsigned int row = 0; row < g->bitmap.rows; row++) {
-                            for (unsigned int col = 0; col < g->bitmap.width; col++) {
-                                uint8_t cov = g->bitmap.buffer[row * (unsigned int)g->bitmap.pitch + col];
-                                if (cov == 0) continue;
-                                uint32_t a = (cov * base_a) / 255u;
-                                put_px_clipped(rgb, W, H, pen_x + g->bitmap_left + (int)col,
-                                       base_y - g->bitmap_top + (int)row, (a << 24) | base_rgb, &it);
-                            }
-                        }
-                        pen_x += (int)(g->advance.x >> 6);
-                    }
-                }
-                continue;
+            int64_t fflen = 0;
+            const uint8_t *ff = hokka_scene_font_family(i, &fflen);
+            hokka_paint_text_rgb(rgb, W, H, (int)it.x_g, (int)it.y_g,
+                                 (int)it.clip_x_g, (int)it.clip_y_g,
+                                 (int)it.clip_w_g, (int)it.clip_h_g,
+                                 it.color_g, txt, tlen, it.font_size_g,
+                                 it.font_weight_g, it.is_monospace_g, it.is_italic_g,
+                                 ff, fflen);
+            if (it.text_deco_g == 1 || it.text_deco_g == 2) {
+                int ly = (it.text_deco_g == 1) ? ((int)(it.y_g + it.font_size_g * 0.95f) + 1) : ((int)(it.y_g + it.font_size_g * 0.55f));
+                int x0 = (int)it.x_g, x1 = (int)(it.x_g + it.w_g);
+                for (int x = x0; x < x1; x++) put_px_clipped(rgb, W, H, x, ly, it.color_g, &it);
             }
+            continue;
 #endif
             int scale = (it.font_size_g >= 22.0f) ? 2 : 1;
             int cx = (int)it.x_g;
@@ -342,13 +312,6 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
             }
         }
     }
-
-#ifdef HOKKA_USE_HARFBUZZ
-    if (f_reg) FT_Done_Face(f_reg);
-    if (f_bold) FT_Done_Face(f_bold);
-    if (f_mono) FT_Done_Face(f_mono);
-    if (ft) FT_Done_FreeType(ft);
-#endif
 
     FILE *f = fopen(out_path, "wb");
     if (!f) { free(rgb); return 1; }

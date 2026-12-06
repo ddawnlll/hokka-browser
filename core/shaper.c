@@ -440,7 +440,12 @@ float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
 static FT_Library g_ft = NULL;
 static FT_Face    g_face_regular = NULL;
 static FT_Face    g_face_bold = NULL;
+static FT_Face    g_face_italic = NULL;
+static FT_Face    g_face_serif = NULL;
+static FT_Face    g_face_serif_bold = NULL;
+static FT_Face    g_face_serif_italic = NULL;
 static FT_Face    g_face_mono = NULL;
+static FT_Face    g_face_mono_bold = NULL;
 static hb_buffer_t *g_hb_buf = NULL;
 static int        g_ft_init_done = 0;
 
@@ -469,29 +474,94 @@ static void init_harfbuzz_once(void) {
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         NULL
     };
+    static const char *const kItalic[] = {
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        NULL
+    };
+    static const char *const kSerif[] = {
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        NULL
+    };
+    static const char *const kSerifBold[] = {
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+        NULL
+    };
+    static const char *const kSerifItalic[] = {
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+        NULL
+    };
     static const char *const kMono[] = {
         "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         NULL
     };
+    static const char *const kMonoBold[] = {
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        NULL
+    };
 
-    g_face_regular = load_first_face(kRegular);
-    g_face_bold    = load_first_face(kBold);
-    g_face_mono    = load_first_face(kMono);
-    g_hb_buf       = hb_buffer_create();
+    g_face_regular      = load_first_face(kRegular);
+    g_face_bold         = load_first_face(kBold);
+    g_face_italic       = load_first_face(kItalic);
+    g_face_serif        = load_first_face(kSerif);
+    g_face_serif_bold   = load_first_face(kSerifBold);
+    g_face_serif_italic = load_first_face(kSerifItalic);
+    g_face_mono         = load_first_face(kMono);
+    g_face_mono_bold    = load_first_face(kMonoBold);
+    g_hb_buf            = hb_buffer_create();
+}
+
+// Resolves CSS font-family list + weight/italic/mono to a FreeType face (#48).
+static FT_Face resolve_linux_ft_face(const uint8_t *font_family, int64_t ff_len,
+                                       uint32_t font_weight, uint8_t is_mono, uint8_t is_italic) {
+    init_harfbuzz_once();
+    int want_serif = 0;
+    int want_mono = is_mono ? 1 : 0;
+    if (font_family && ff_len > 0 && !want_mono) {
+        for (int64_t i = 0; i < ff_len; i++) {
+            if (i + 9 <= ff_len && strncasecmp((const char *)font_family + i, "monospace", 9) == 0) {
+                want_mono = 1; break;
+            }
+            if (i + 4 <= ff_len && strncasecmp((const char *)font_family + i, "mono", 4) == 0) {
+                want_mono = 1; break;
+            }
+            if (i + 10 <= ff_len && strncasecmp((const char *)font_family + i, "sans-serif", 10) == 0) {
+                want_serif = 0; break;
+            }
+            if (i + 5 <= ff_len && (strncasecmp((const char *)font_family + i, "serif", 5) == 0 ||
+                strncasecmp((const char *)font_family + i, "times", 5) == 0 ||
+                strncasecmp((const char *)font_family + i, "georgia", 7) == 0)) {
+                want_serif = 1; break;
+            }
+        }
+    }
+    if (want_mono) {
+        return (font_weight >= 600 && g_face_mono_bold) ? g_face_mono_bold : g_face_mono;
+    }
+    if (want_serif) {
+        if (font_weight >= 600 && g_face_serif_bold) return g_face_serif_bold;
+        if (is_italic && g_face_serif_italic) return g_face_serif_italic;
+        return g_face_serif;
+    }
+    if (font_weight >= 600 && g_face_bold) return g_face_bold;
+    if (is_italic && g_face_italic) return g_face_italic;
+    return g_face_regular;
 }
 
 // Measures UTF-8 text advance width in pixels using HarfBuzz + FreeType on Linux [M:0.5.2§10b].
 float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
                             uint32_t font_weight, uint8_t is_mono, uint8_t is_italic,
                             const uint8_t *font_family, int64_t ff_len) {
-    (void)is_italic; (void)font_family; (void)ff_len;
     if (!utf8 || len <= 0) return 0.0f;
     if (font_size <= 0.0f) font_size = 16.0f;
 
-    init_harfbuzz_once();
-    FT_Face face = is_mono ? g_face_mono : (font_weight >= 600 ? g_face_bold : g_face_regular);
+    FT_Face face = resolve_linux_ft_face(font_family, ff_len, font_weight, is_mono, is_italic);
     if (!face || !g_hb_buf) {
         fprintf(stderr, "fatal: HarfBuzz/FreeType font backend failed to initialize (#46)\n");
         abort();
@@ -512,6 +582,61 @@ float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
     }
     hb_font_destroy(hb_font);
     return (float)total_26_6 / 64.0f;
+}
+
+// Shapes and paints UTF-8 text into `rgb` using the exact same FreeType + HarfBuzz pipeline (#47, #52).
+void hokka_paint_text_rgb(uint8_t *rgb, int W, int H, int x, int y,
+                          int clip_x, int clip_y, int clip_w, int clip_h,
+                          uint32_t argb_color, const uint8_t *utf8, int64_t len,
+                          float font_size, uint32_t font_weight, uint8_t is_mono,
+                          uint8_t is_italic, const uint8_t *font_family, int64_t ff_len) {
+    if (!rgb || !utf8 || len <= 0) return;
+    if (font_size <= 0.0f) font_size = 16.0f;
+    FT_Face face = resolve_linux_ft_face(font_family, ff_len, font_weight, is_mono, is_italic);
+    if (!face || !g_hb_buf) return;
+
+    FT_Set_Char_Size(face, 0, (FT_F26Dot6)(font_size * 64.0f), 72, 72);
+    hb_font_t *hb_font = hb_ft_font_create_referenced(face);
+    hb_buffer_reset(g_hb_buf);
+    hb_buffer_add_utf8(g_hb_buf, (const char *)utf8, (int)len, 0, (int)len);
+    hb_buffer_guess_segment_properties(g_hb_buf);
+    hb_shape(hb_font, g_hb_buf, NULL, 0);
+
+    unsigned int count = 0;
+    hb_glyph_info_t *info = hb_buffer_get_glyph_infos(g_hb_buf, &count);
+    hb_glyph_position_t *pos = hb_buffer_get_glyph_positions(g_hb_buf, &count);
+
+    double pen_x = (double)x;
+    double base_y = (double)y + (double)(face->size->metrics.ascender) / 64.0;
+    uint8_t sr = (uint8_t)((argb_color >> 16) & 0xFF);
+    uint8_t sg = (uint8_t)((argb_color >> 8) & 0xFF);
+    uint8_t sb = (uint8_t)(argb_color & 0xFF);
+    uint8_t sa = (uint8_t)((argb_color >> 24) & 0xFF);
+
+    for (unsigned int i = 0; i < count; i++) {
+        if (FT_Load_Glyph(face, info[i].codepoint, FT_LOAD_RENDER) == 0) {
+            FT_GlyphSlot g = face->glyph;
+            int gx = (int)(pen_x + (double)pos[i].x_offset / 64.0) + g->bitmap_left;
+            int gy = (int)(base_y - (double)pos[i].y_offset / 64.0) - g->bitmap_top;
+            for (unsigned int row = 0; row < g->bitmap.rows; row++) {
+                for (unsigned int col = 0; col < g->bitmap.width; col++) {
+                    uint8_t cov = g->bitmap.buffer[row * (unsigned int)g->bitmap.pitch + col];
+                    if (cov == 0) continue;
+                    int px = gx + (int)col, py = gy + (int)row;
+                    if (px < 0 || px >= W || py < 0 || py >= H) continue;
+                    if (clip_w >= 0 && (px < clip_x || px >= clip_x + clip_w)) continue;
+                    if (clip_h >= 0 && (py < clip_y || py >= clip_y + clip_h)) continue;
+                    uint8_t *dst = rgb + (py * W + px) * 3;
+                    uint32_t alpha = ((uint32_t)cov * (uint32_t)sa) / 255U;
+                    dst[0] = (uint8_t)((dst[0] * (255U - alpha) + sr * alpha) / 255U);
+                    dst[1] = (uint8_t)((dst[1] * (255U - alpha) + sg * alpha) / 255U);
+                    dst[2] = (uint8_t)((dst[2] * (255U - alpha) + sb * alpha) / 255U);
+                }
+            }
+        }
+        pen_x += (double)pos[i].x_advance / 64.0;
+    }
+    hb_font_destroy(hb_font);
 }
 
 #elif defined(HOKKA_ALLOW_APPROX_METRICS)
