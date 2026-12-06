@@ -19,7 +19,9 @@
 #
 # MONOGRAPH   [M:I8] [M:E1] [M:0.5.2§11]
 # ============================================================================
+import argparse
 import datetime
+import hashlib
 import http.server
 import json
 import os
@@ -195,7 +197,101 @@ def measure_cmd(cmd: list[str], timeout_s: float = 35.0) -> dict:
     }
 
 
+def run_corpus_bench(runs: int = 20, out_path: Path | None = None) -> int:
+    """Runs deterministic 20-run FRT + memory + lifecycle corpus over local HTTP (#67)."""
+    corpus = list(SITES) + [("Wikipedia Portal (JS)", "fixtures/wikipedia_portal.html", True)]
+    git_sha = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], text=True).strip()
+
+    class CorpusHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+        def do_GET(self):
+            rel = self.path.split("?", 1)[0].lstrip("/")
+            p = (ROOT / rel).resolve()
+            if p.is_file() and str(p).startswith(str(ROOT.resolve())):
+                b = p.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+            else:
+                self.send_response(404)
+                self.end_headers()
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), CorpusHandler)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    results = []
+    try:
+        for name, rel, use_js in corpus:
+            fpath = ROOT / rel
+            sha256 = hashlib.sha256(fpath.read_bytes()).hexdigest()
+            url = f"http://127.0.0.1:{port}/{rel}"
+            cmd = [str(CLI), "--bench-full", url, "--width", "900", "--height", "700", "--runs", str(runs)]
+            if use_js:
+                cmd.append("--js")
+            raw = json.loads(subprocess.check_output(cmd, text=True, timeout=120))
+            obs = raw["observations"]
+            cold_ms = round(obs[0]["frt_us"] / 1000.0, 3) if obs else 0.0
+            warm_frts = sorted(o["frt_us"] / 1000.0 for o in obs[1:]) if len(obs) > 1 else [cold_ms]
+            warm_p50 = round(warm_frts[len(warm_frts) // 2], 3)
+            warm_p95 = round(warm_frts[min(len(warm_frts) - 1, int(len(warm_frts) * 0.95))], 3)
+            s = raw["summary"]
+            results.append({
+                "name": name,
+                "fixture": rel,
+                "fixture_sha256": sha256,
+                "js_enabled": use_js,
+                "runs": runs,
+                "cold_frt_ms": cold_ms,
+                "warm_frt_p50_ms": warm_p50,
+                "warm_frt_p95_ms": warm_p95,
+                "frt_p50_ms": s["frt_p50_ms"],
+                "frt_p95_ms": s["frt_p95_ms"],
+                "mem_cold_kib": s["mem_cold_kib"],
+                "mem_peak_kib": s["mem_peak_kib"],
+                "mem_settled_kib": s["mem_settled_kib"],
+                "dom_nodes": s["dom_nodes"],
+                "shared_styles": s["shared_styles"],
+                "scene_items": s["scene_items"],
+            })
+            print(
+                f"  {name:26s} cold={cold_ms:6.2f}ms  warm_p50={warm_p50:6.2f}ms  "
+                f"warm_p95={warm_p95:6.2f}ms  peak={s['mem_peak_kib']/1024.0:5.1f}MiB",
+                flush=True,
+            )
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+    lcmd = [str(CLI), "--lifecycle-bench", str(ROOT / "fixtures" / "welcome.html"), "50"]
+    lifecycle = json.loads(subprocess.check_output(lcmd, text=True, timeout=60))
+
+    out = out_path or (ROOT / "build" / "corpus-bench.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    report = {
+        "date": datetime.date.today().isoformat(),
+        "git_sha": git_sha,
+        "environment": f"headless-{platform.system().lower()}",
+        "machine": f"{platform.system()} {platform.release()} ({platform.machine()})",
+        "runs_per_workload": runs,
+        "workloads": results,
+        "lifecycle_50_tabs": lifecycle,
+    }
+    out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(f"Saved -> {out}")
+    return 0
+
+
 def main() -> int:
+    ap = argparse.ArgumentParser(description="Hokka browser memory & FRT benchmark")
+    ap.add_argument("--corpus", action="store_true", help="Run 20-run deterministic FRT + memory + lifecycle corpus (#67)")
+    ap.add_argument("--runs", type=int, default=20, help="Runs per corpus workload (default 20)")
+    ap.add_argument("--out", default="", help="Output JSON path")
+    args = ap.parse_args()
+    if args.corpus:
+        return run_corpus_bench(runs=args.runs, out_path=Path(args.out) if args.out else None)
     class SiteHandler(http.server.BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
