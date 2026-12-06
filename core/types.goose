@@ -192,8 +192,12 @@ struct Style {
     box_sizing:    u8  = 0,    // 0=content-box (CSS default), 1=border-box
     overflow_hide: u8  = 0,    // 1=overflow:hidden
     flex_dir:        u8  = 0,    // 0=row, 1=column
-    justify:         u8  = 0,    // 0=flex-start, 1=center, 2=space-between, 3=flex-end
+    justify:         u8  = 0,    // 0=flex-start, 1=center, 2=space-between, 3=flex-end, 4=space-around
+    align_items:     u8  = 0,    // 0=stretch, 1=flex-start, 2=center, 3=flex-end
     gap:             f32 = 0.0,
+    flex_grow:       f32 = 0.0,
+    flex_shrink:     f32 = 1.0,
+    flex_basis:      f32 = -1.0, // < 0 means auto
     font_family_off: u32 = 0,
     font_family_len: u32 = 0,
     list_none:       u8  = 0,    // 1=list-style:none (inherited)

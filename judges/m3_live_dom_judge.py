@@ -123,7 +123,7 @@ def test_watchdog_termination():
 def test_flexbox_row_layout():
     html = """<!doctype html><html><head><style>
       .row { display: flex; gap: 20px; width: 620px; }
-      .col { background-color: #dbeafe; padding: 10px; }
+      .col { flex: 1; background-color: #dbeafe; padding: 10px; }
     </style></head><body>
       <div class="row">
         <div class="col"><p>ColLeft</p></div>

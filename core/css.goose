@@ -387,8 +387,56 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
         if ascii_ieq(val, "center") { st.justify = 1; }
         else if ascii_ieq(val, "space-between") { st.justify = 2; }
         else if ascii_ieq(val, "flex-end") || ascii_ieq(val, "end") { st.justify = 3; }
+        else if ascii_ieq(val, "space-around") { st.justify = 4; }
         else { st.justify = 0; }
-    } else if ascii_ieq(prop, "gap") {
+    } else if ascii_ieq(prop, "align-items") {
+        if ascii_ieq(val, "flex-start") || ascii_ieq(val, "start") { st.align_items = 1; }
+        else if ascii_ieq(val, "center") { st.align_items = 2; }
+        else if ascii_ieq(val, "flex-end") || ascii_ieq(val, "end") { st.align_items = 3; }
+        else { st.align_items = 0; }
+    } else if ascii_ieq(prop, "flex-grow") {
+        let g = parse_f32_prefix(val);
+        if g >= 0.0 { st.flex_grow = g; }
+    } else if ascii_ieq(prop, "flex-shrink") {
+        let s = parse_f32_prefix(val);
+        if s >= 0.0 { st.flex_shrink = s; }
+    } else if ascii_ieq(prop, "flex-basis") {
+        if ascii_ieq(val, "auto") || ascii_ieq(val, "content") { st.flex_basis = -1.0; }
+        else if starts_numeric(val) { st.flex_basis = parse_length_px(val, st.font_size); }
+    } else if ascii_ieq(prop, "flex") {
+        if ascii_ieq(val, "none") {
+            st.flex_grow = 0.0; st.flex_shrink = 0.0; st.flex_basis = -1.0;
+        } else if ascii_ieq(val, "auto") {
+            st.flex_grow = 1.0; st.flex_shrink = 1.0; st.flex_basis = -1.0;
+        } else {
+            var tok_idx: i32 = 0;
+            var pi: i64 = 0;
+            while pi < val.len && tok_idx < 3 {
+                while pi < val.len && is_space(val[pi]) { pi += 1; }
+                let ps = pi;
+                while pi < val.len && !is_space(val[pi]) { pi += 1; }
+                if pi > ps {
+                    let tok = val[ps..pi];
+                    if tok_idx == 0 {
+                        st.flex_grow = parse_f32_prefix(tok);
+                        st.flex_shrink = 1.0;
+                        st.flex_basis = 0.0;
+                    } else if tok_idx == 1 {
+                        if ascii_ieq(tok, "auto") { st.flex_basis = -1.0; }
+                        else if tok.len >= 2 && (tok[tok.len - 1] == 120 || tok[tok.len - 1] == 109 || tok[tok.len - 1] == 37) {
+                            st.flex_basis = parse_length_px(tok, st.font_size);
+                        } else {
+                            st.flex_shrink = parse_f32_prefix(tok);
+                        }
+                    } else {
+                        if ascii_ieq(tok, "auto") { st.flex_basis = -1.0; }
+                        else { st.flex_basis = parse_length_px(tok, st.font_size); }
+                    }
+                    tok_idx += 1;
+                }
+            }
+        }
+    } else if ascii_ieq(prop, "gap") || ascii_ieq(prop, "column-gap") {
         st.gap = parse_length_px(val, st.font_size);
     }
 }
@@ -945,7 +993,9 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.pad_bottom == b.pad_bottom && a.pad_left == b.pad_left &&
     a.width == b.width && a.height == b.height && a.max_width == b.max_width &&
     a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide &&
-    a.flex_dir == b.flex_dir && a.justify == b.justify && a.gap == b.gap &&
+    a.flex_dir == b.flex_dir && a.justify == b.justify && a.align_items == b.align_items &&
+    a.gap == b.gap && a.flex_grow == b.flex_grow && a.flex_shrink == b.flex_shrink &&
+    a.flex_basis == b.flex_basis &&
     a.list_none == b.list_none && a.vis_hidden == b.vis_hidden &&
     a.color_scheme == b.color_scheme && a.text_deco == b.text_deco &&
     a.contain_paint == b.contain_paint &&

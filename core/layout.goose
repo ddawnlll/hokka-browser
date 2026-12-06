@@ -561,6 +561,235 @@ fn is_block_elem(dense: u32) -> bool {
     d == DISPLAY_BLOCK || d == DISPLAY_FLEX
 }
 
+// Helper: measures all cells in one <tr> row into col_max[0..32] and returns cell count.
+fn measure_table_row(tr_dense: u32, col_max: f32[32]&) -> i64 {
+    var c: i64 = 0;
+    var cell = eng.nodes[tr_dense].first_child;
+    while cell != NONE_U32 && c < 32 {
+        if eng.nodes[cell].kind == NODE_ELEMENT {
+            let cst = eng.styles[eng.nodes[cell].style_idx];
+            if cst.display != DISPLAY_NONE && cst.vis_hidden == 0 {
+                let cw = measure_intrinsic_w(cell);
+                if cw > col_max[c] { col_max[c] = cw; }
+                c += 1;
+            }
+        }
+        cell = eng.nodes[cell].next_sibling;
+    }
+    c
+}
+
+// Helper: lays out one <tr> row using unified col_max[0..ncols] widths.
+fn layout_one_table_row(tr_dense: u32, inner_x: f32, col_max: f32[32], ncols: i64,
+                        cur_y: f32&, in_pre: bool, clip: ClipRect) {
+    let row_top = cur_y;
+    var max_bot = row_top;
+    var fx = inner_x;
+    var c: i64 = 0;
+    var cell = eng.nodes[tr_dense].first_child;
+    while cell != NONE_U32 && c < ncols {
+        if eng.nodes[cell].kind == NODE_ELEMENT {
+            let cst = eng.styles[eng.nodes[cell].style_idx];
+            if cst.display != DISPLAY_NONE && cst.vis_hidden == 0 {
+                var cell_y = row_top;
+                var cell_m = MarginState { .. };
+                layout_block(cell, fx, col_max[c], cell_y, cell_m, in_pre, 0, clip);
+                cell_y += margin_resolve(cell_m);
+                if cell_y > max_bot { max_bot = cell_y; }
+                fx += col_max[c];
+                c += 1;
+            }
+        }
+        cell = eng.nodes[cell].next_sibling;
+    }
+    cur_y = max_bot;
+}
+
+// Lays out a <table> with consistent column widths shared across all rows (#16).
+// Uses fixed-size arrays only (no growable locals across recursive layout_block).
+fn layout_table_contents(table_dense: u32, inner_x: f32, inner_w: f32, cur_y: f32&,
+                         in_pre: bool, clip: ClipRect) {
+    var col_max: f32[32] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    var ncols: i64 = 0;
+
+    // 1. Pass 1: measure max intrinsic/explicit width per column across every <tr>.
+    var ch = eng.nodes[table_dense].first_child;
+    while ch != NONE_U32 {
+        if eng.nodes[ch].kind == NODE_ELEMENT {
+            let st = eng.styles[eng.nodes[ch].style_idx];
+            if st.display != DISPLAY_NONE && st.vis_hidden == 0 {
+                if eng.nodes[ch].tag == TAG_TR {
+                    let c = measure_table_row(ch, col_max);
+                    if c > ncols { ncols = c; }
+                } else {
+                    var gch = eng.nodes[ch].first_child;
+                    while gch != NONE_U32 {
+                        if eng.nodes[gch].kind == NODE_ELEMENT && eng.nodes[gch].tag == TAG_TR {
+                            let gst = eng.styles[eng.nodes[gch].style_idx];
+                            if gst.display != DISPLAY_NONE && gst.vis_hidden == 0 {
+                                let c = measure_table_row(gch, col_max);
+                                if c > ncols { ncols = c; }
+                            }
+                        }
+                        gch = eng.nodes[gch].next_sibling;
+                    }
+                }
+            }
+        }
+        ch = eng.nodes[ch].next_sibling;
+    }
+    if ncols == 0 { return; }
+
+    // 2. Fit column widths into inner_w proportionally if they exceed available width.
+    var sum_w: f32 = 0.0;
+    for c in ncols {
+        if col_max[c] < 16.0 { col_max[c] = 16.0; }
+        sum_w += col_max[c];
+    }
+    if sum_w > inner_w && sum_w > 0.0 {
+        let scale = inner_w / sum_w;
+        for c in ncols { col_max[c] *= scale; }
+    }
+
+    // 3. Pass 2: lay out every <tr> using the unified column widths.
+    ch = eng.nodes[table_dense].first_child;
+    while ch != NONE_U32 {
+        if eng.nodes[ch].kind == NODE_ELEMENT {
+            let st = eng.styles[eng.nodes[ch].style_idx];
+            if st.display != DISPLAY_NONE && st.vis_hidden == 0 {
+                if eng.nodes[ch].tag == TAG_TR {
+                    layout_one_table_row(ch, inner_x, col_max, ncols, cur_y, in_pre, clip);
+                } else {
+                    var gch = eng.nodes[ch].first_child;
+                    while gch != NONE_U32 {
+                        if eng.nodes[gch].kind == NODE_ELEMENT && eng.nodes[gch].tag == TAG_TR {
+                            let gst = eng.styles[eng.nodes[gch].style_idx];
+                            if gst.display != DISPLAY_NONE && gst.vis_hidden == 0 {
+                                layout_one_table_row(gch, inner_x, col_max, ncols, cur_y, in_pre, clip);
+                            }
+                        }
+                        gch = eng.nodes[gch].next_sibling;
+                    }
+                }
+            }
+        }
+        ch = eng.nodes[ch].next_sibling;
+    }
+}
+
+// Lays out a CSS Flexbox row container with flex-basis, flex-grow, flex-shrink,
+// justify-content, and align-items (#16). Fixed-size buffers (up to 64 items/row).
+fn layout_flex_row(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32&,
+                   in_pre: bool, clip: ClipRect) {
+    var items: u32[64] = [0; 64];
+    var bases: f32[64] = [0.0; 64];
+    var grows: f32[64] = [0.0; 64];
+    var shrinks: f32[64] = [1.0; 64];
+    var n: i64 = 0;
+    var fch = eng.nodes[dense].first_child;
+    while fch != NONE_U32 && n < 64 {
+        if eng.nodes[fch].kind == NODE_ELEMENT {
+            let ist = eng.styles[eng.nodes[fch].style_idx];
+            if ist.display != DISPLAY_NONE && ist.vis_hidden == 0 {
+                let chrome = 2.0 * ist.border_width + ist.pad_left + ist.pad_right;
+                var base: f32 = 0.0;
+                if ist.flex_basis >= 0.0 {
+                    base = if ist.box_sizing == 1 { ist.flex_basis } else { ist.flex_basis + chrome };
+                } else if ist.width >= 0.0 {
+                    base = if ist.box_sizing == 1 { ist.width } else { ist.width + chrome };
+                } else {
+                    base = measure_intrinsic_w(fch);
+                }
+                base += ist.margin_left + ist.margin_right;
+                items[n] = fch;
+                bases[n] = base;
+                grows[n] = ist.flex_grow;
+                shrinks[n] = ist.flex_shrink;
+                n += 1;
+            }
+        }
+        fch = eng.nodes[fch].next_sibling;
+    }
+    if n == 0 { return; }
+
+    // 1. Resolve flex-grow / flex-shrink against free space.
+    let total_gap = st.gap * (n - 1);
+    var sum_base: f32 = 0.0;
+    var sum_grow: f32 = 0.0;
+    var sum_shrink_scaled: f32 = 0.0;
+    for i in n {
+        sum_base += bases[i];
+        sum_grow += grows[i];
+        sum_shrink_scaled += shrinks[i] * bases[i];
+    }
+    let free_space = inner_w - sum_base - total_gap;
+    var widths: f32[64] = [0.0; 64];
+    var used_w: f32 = total_gap;
+    for i in n {
+        var w = bases[i];
+        if free_space > 0.0 && sum_grow > 0.0 && grows[i] > 0.0 {
+            w += free_space * (grows[i] / sum_grow);
+        } else if free_space < 0.0 && sum_shrink_scaled > 0.0 && shrinks[i] > 0.0 {
+            let dec = (-free_space) * ((shrinks[i] * bases[i]) / sum_shrink_scaled);
+            w = if w > dec { w - dec } else { 0.0 };
+        }
+        widths[i] = w;
+        used_w += w;
+    }
+
+    // 2. Apply justify-content to starting X and inter-item spacing.
+    let rem = if inner_w > used_w { inner_w - used_w } else { 0.0 };
+    var fx = inner_x;
+    var step_gap = st.gap;
+    if st.justify == 1 {
+        fx = inner_x + rem * 0.5;
+    } else if st.justify == 3 {
+        fx = inner_x + rem;
+    } else if st.justify == 2 && n > 1 {
+        step_gap = st.gap + rem / (n - 1);
+    } else if st.justify == 4 && n > 0 {
+        let slot = rem / n;
+        fx = inner_x + slot * 0.5;
+        step_gap = st.gap + slot;
+    }
+
+    // 3. Lay out items and apply cross-axis align-items (center / flex-end).
+    let row_top = cur_y;
+    var max_bot = row_top;
+    var scene_starts: i64[64] = [0; 64];
+    var scene_ends: i64[64] = [0; 64];
+    var item_bots: f32[64] = [0.0; 64];
+    for i in n {
+        let s0 = eng.scene.len;
+        var item_y = row_top;
+        var item_m = MarginState { .. };
+        layout_block(items[i], fx, widths[i], item_y, item_m, in_pre, 0, clip);
+        item_y += margin_resolve(item_m);
+        if item_y > max_bot { max_bot = item_y; }
+        scene_starts[i] = s0;
+        scene_ends[i] = eng.scene.len;
+        item_bots[i] = item_y;
+        fx += widths[i] + step_gap;
+    }
+    if st.align_items == 2 || st.align_items == 3 {
+        let row_h = max_bot - row_top;
+        for i in n {
+            let ih = item_bots[i] - row_top;
+            let slack = row_h - ih;
+            if slack > 0.5 {
+                let dy = if st.align_items == 2 { slack * 0.5 } else { slack };
+                for k in scene_starts[i]..scene_ends[i] {
+                    eng.scene[k].y += dy;
+                }
+            }
+        }
+    }
+    cur_y = max_bot;
+}
+
 // Lays out a block subtree rooted at `dense` inside `(x, avail_w)` at `cur_y`,
 // applying CSS 2.1 §8.3.1 vertical margin collapsing via `pending_m`.
 recursive fn layout_block(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pending_m: MarginState&,
@@ -659,8 +888,8 @@ recursive fn layout_block(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pending
 
     let child_pre = in_pre || tag == TAG_PRE;
 
-    // 3. CSS Flexbox row layout [M:M3] & HTML table rows (<tr>): lay out visible children side-by-side.
-    if (st.display == DISPLAY_FLEX && st.flex_dir == 0) || tag == TAG_TR {
+    // 3. Table layout (shared column widths across rows) and CSS Flexbox row layout (#16).
+    if tag == TAG_TABLE {
         if !top_anchored {
             cur_y += margin_resolve(pending_m);
             margin_clear(pending_m);
@@ -668,55 +897,16 @@ recursive fn layout_block(dense: u32, x: f32, avail_w: f32, cur_y: f32&, pending
             top_anchored = true;
             if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
         }
-        var n_items: i64 = 0;
-        var n_auto: i64 = 0;
-        var fixed_w: f32 = 0.0;
-        var fch = eng.nodes[dense].first_child;
-        while fch != NONE_U32 {
-            if eng.nodes[fch].kind == NODE_ELEMENT &&
-               eng.styles[eng.nodes[fch].style_idx].display != DISPLAY_NONE &&
-               eng.styles[eng.nodes[fch].style_idx].vis_hidden == 0 {
-                let ist = eng.styles[eng.nodes[fch].style_idx];
-                n_items += 1;
-                if ist.width >= 0.0 {
-                    let iw = if ist.box_sizing == 1 { ist.width }
-                             else { ist.width + 2.0 * ist.border_width + ist.pad_left + ist.pad_right };
-                    fixed_w += iw;
-                } else {
-                    n_auto += 1;
-                }
-            }
-            fch = eng.nodes[fch].next_sibling;
+        layout_table_contents(dense, inner_x, inner_w, cur_y, child_pre, child_clip);
+    } else if st.display == DISPLAY_FLEX && st.flex_dir == 0 {
+        if !top_anchored {
+            cur_y += margin_resolve(pending_m);
+            margin_clear(pending_m);
+            box_top = cur_y;
+            top_anchored = true;
+            if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
         }
-        if n_items > 0 {
-            let total_gap = st.gap * (n_items - 1);
-            let rem_w = inner_w - fixed_w - total_gap;
-            var col_w = if n_auto > 0 && rem_w > 0.0 { rem_w / n_auto } else { (inner_w - total_gap) / n_items };
-            if col_w < 0.0 { col_w = 0.0; }
-            var fx = inner_x;
-            let row_top = cur_y;
-            var max_bot = row_top;
-            fch = eng.nodes[dense].first_child;
-            while fch != NONE_U32 {
-                if eng.nodes[fch].kind == NODE_ELEMENT &&
-                   eng.styles[eng.nodes[fch].style_idx].display != DISPLAY_NONE &&
-                   eng.styles[eng.nodes[fch].style_idx].vis_hidden == 0 {
-                    var item_y = row_top;
-                    var item_m = MarginState { .. };
-                    let item_st = eng.styles[eng.nodes[fch].style_idx];
-                    let item_w = if item_st.width >= 0.0 {
-                        if item_st.box_sizing == 1 { item_st.width }
-                        else { item_st.width + 2.0 * item_st.border_width + item_st.pad_left + item_st.pad_right }
-                    } else { col_w };
-                    layout_block(fch, fx, item_w, item_y, item_m, child_pre, 0, child_clip);
-                    item_y += margin_resolve(item_m);
-                    if item_y > max_bot { max_bot = item_y; }
-                    fx += item_w + st.gap;
-                }
-                fch = eng.nodes[fch].next_sibling;
-            }
-            cur_y = max_bot;
-        }
+        layout_flex_row(dense, st, inner_x, inner_w, cur_y, child_pre, child_clip);
     } else {
         var ic = InlineCursor {
             x: inner_x,

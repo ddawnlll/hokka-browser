@@ -364,6 +364,49 @@ def test_images_pipeline():
         print("[PASS] J11: Image pipeline (PNG decode, intrinsic 40x20, aspect-ratio 80x40, PPM paint, missing/corrupt alt)")
 
 
+def test_tables_and_flexbox():
+    html = """<!doctype html><html><head><style>
+      body { margin: 0; }
+      .flex-grow { display: flex; width: 300px; }
+      .g1 { flex: 1 0 0px; height: 20px; background: #112233; }
+      .g2 { flex: 2 0 0px; height: 20px; background: #223344; }
+      .flex-center { display: flex; width: 300px; justify-content: center; }
+      .fc { width: 100px; height: 20px; background: #334455; }
+      .flex-shrink { display: flex; width: 100px; }
+      .fs { flex: 0 1 100px; height: 20px; background: #445566; }
+    </style></head><body>
+      <div class="flex-grow"><div class="g1"></div><div class="g2"></div></div>
+      <div class="flex-center"><div class="fc"></div></div>
+      <div class="flex-shrink"><div class="fs"></div><div class="fs"></div></div>
+      <table>
+        <tr><td>A</td><td>LongSecondCol</td></tr>
+        <tr><td>VeryLongFirstColumn</td><td>B</td></tr>
+      </table>
+    </body></html>"""
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
+        tf.write(html)
+        p = Path(tf.name)
+    try:
+        sc = json.loads(run(["--scene", str(p)]).stdout)
+        rects = [it for it in sc["items"] if it["kind"] == "rect"]
+        by_col = {r["color"]: r for r in rects}
+        # flex-grow 1:2 across 300px -> 100px and 200px.
+        assert by_col[0xFF112233]["w"] == 100 and by_col[0xFF223344]["w"] == 200 and by_col[0xFF223344]["x"] == 100
+        # justify-content: center of 100px in 300px -> x=100.
+        assert by_col[0xFF334455]["x"] == 100
+        # flex-shrink: two 100px items in 100px container -> each 50px.
+        sh = [r for r in rects if r["color"] == 0xFF445566]
+        assert len(sh) == 2 and sh[0]["w"] == 50 and sh[1]["w"] == 50 and sh[1]["x"] == 50
+        # Table column 2 aligns vertically across both rows!
+        by_text = {it["text"].strip(): it for it in sc["items"] if it["kind"] == "text"}
+        assert by_text["LongSecondCol"]["x"] == by_text["B"]["x"], (
+            f"table column 2 misaligned: row1={by_text['LongSecondCol']} row2={by_text['B']}"
+        )
+        print("[PASS] J12: Intrinsic sizing, multi-row table column alignment, Flexbox grow/shrink/basis/justify")
+    finally:
+        p.unlink(missing_ok=True)
+
+
 def main() -> int:
     if not CLI.exists():
         print(f"error: {CLI} not found; run `make` first", file=sys.stderr)
@@ -379,6 +422,7 @@ def main() -> int:
     test_html_tree_construction_and_cern()
     test_normal_flow_layout()
     test_images_pipeline()
+    test_tables_and_flexbox()
     print("ALL ENGINE JUDGES PASSED")
     return 0
 
