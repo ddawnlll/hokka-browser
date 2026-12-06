@@ -682,6 +682,22 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     }
 
     __weak HokkaAppDelegate *weakSelf = self;
+    // Collect script descriptors on the goose_init/main thread; the netQueue
+    // block below fetches bytes only (hokka_script_* are Goose exports [M:Y8]).
+    NSMutableArray<NSDictionary *> *scriptJobs = [NSMutableArray array];
+    if (self.jsEnabled && !(tab && tab.jsDisabled)) {
+        uint32_t scN = hokka_script_count();
+        for (uint32_t si = 0; si < scN; si++) {
+            int64_t slen = 0;
+            const uint8_t *ssrc = hokka_script_src(si, &slen);
+            if (!ssrc || slen <= 0) continue;
+            NSString *srcStr = [[NSString alloc] initWithBytes:ssrc length:(NSUInteger)slen encoding:NSUTF8StringEncoding];
+            if (!srcStr) continue;
+            NSString *jsURL = [self resolveURL:srcStr againstBase:finalURL];
+            if (!HKSubresourceAllowed(finalURL, jsURL)) continue;
+            [scriptJobs addObject:@{@"idx": @(si), @"url": jsURL}];
+        }
+    }
     dispatch_async(self.netQueue, ^{
         NSMutableArray<NSDictionary *> *cssItems = [NSMutableArray array];
         for (NSString *cu in cssURLs) {
@@ -760,25 +776,18 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         }
         dispatch_group_wait(grp, DISPATCH_TIME_FOREVER);
 
-        // Fetch external <script src> in document order before running (M3).
-        // Runs off-thread; adoption happens on the main block below.
-        if (weakSelf.jsEnabled && !(tab && tab.jsDisabled) && hokka_script_count() > 0) {
-            uint32_t scN = hokka_script_count();
-            for (uint32_t si = 0; si < scN; si++) {
-                if (*cancelFlag || epoch != weakSelf.navEpoch) break;
-                int64_t slen = 0;
-                const uint8_t *ssrc = hokka_script_src(si, &slen);
-                if (!ssrc || slen <= 0) continue;
-                NSString *srcStr = [[NSString alloc] initWithBytes:ssrc length:(NSUInteger)slen encoding:NSUTF8StringEncoding];
-                NSString *jsURL = [weakSelf resolveURL:srcStr againstBase:finalURL];
-                if (!HKSubresourceAllowed(finalURL, jsURL)) continue;
-                HokkaFetchResult js = hokka_net_fetch(jsURL.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
-                if (js.ok && js.len > 0) {
-                    sl_u8 jsl = { js.data, (int64_t)js.len };
-                    hokka_script_set_code(si, jsl);
-                }
-                hokka_net_free(&js);
+        // Fetch external <script src> bytes off-thread in document order (M3).
+        // No Goose exports here: adoption (hokka_script_set_code) is on main below.
+        NSMutableArray<NSDictionary *> *jsItems = [NSMutableArray array];
+        for (NSDictionary *job in scriptJobs) {
+            if (*cancelFlag || epoch != weakSelf.navEpoch) break;
+            NSString *jsURL = job[@"url"];
+            if (!jsURL) continue;
+            HokkaFetchResult js = hokka_net_fetch(jsURL.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
+            if (js.ok && js.len > 0) {
+                [jsItems addObject:@{@"idx": job[@"idx"], @"data": [NSData dataWithBytes:js.data length:(NSUInteger)js.len]}];
             }
+            hokka_net_free(&js);
         }
 
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -786,6 +795,16 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
             if (!strongSelf || epoch != strongSelf.navEpoch) return;
             float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
             BOOL runJS = strongSelf.jsEnabled && !(tab && tab.jsDisabled);
+            if (runJS) {
+                // Adopt fetched bytes on this goose_init/main thread (M3/Y8).
+                for (NSDictionary *item in jsItems) {
+                    NSData *d = item[@"data"];
+                    if (!d || d.length == 0) continue;
+                    uint32_t idx = [item[@"idx"] unsignedIntValue];
+                    sl_u8 jsl = { (uint8_t *)d.bytes, (int64_t)d.length };
+                    hokka_script_set_code(idx, jsl);
+                }
+            }
             if (runJS && hokka_script_count() > 0) {
                 hokka_v8_set_fetch_callback(macos_v8_fetch, macos_v8_fetch_free);
                 const char *u8 = [finalURL UTF8String];
