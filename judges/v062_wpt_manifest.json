@@ -1,0 +1,1303 @@
+{
+  "wpt_commit": "7901dcf61875fb2ace4a3cd4e3729c66fc9df06f",
+  "version": "v0.6.2-frozen",
+  "description": "Frozen v0.6.2 standards-first WPT manifest derived from pinned WPT 7901dcf61875fb2ace4a3cd4e3729c66fc9df06f.",
+  "url": {
+    "source": "url/resources/urltestdata.json",
+    "include_failures": true
+  },
+  "suites": {
+    "dom_nodes": {
+      "label": "WPT dom/nodes/",
+      "files": [
+        "dom/nodes/Document-getElementById.html",
+        "dom/nodes/Element-tagName.html",
+        "dom/nodes/Node-textContent.html",
+        "dom/nodes/Node-appendChild.html",
+        "dom/nodes/Element-setAttribute.html",
+        "dom/nodes/Element-hasAttribute.html",
+        "dom/nodes/Element-removeAttribute.html",
+        "dom/nodes/Node-insertBefore.html",
+        "dom/nodes/Node-removeChild.html",
+        "dom/nodes/Node-replaceChild.html",
+        "dom/nodes/Node-contains.html",
+        "dom/nodes/Node-childNodes.html",
+        "dom/nodes/Node-nodeName.html",
+        "dom/nodes/Node-parentNode.html",
+        "dom/nodes/Comment-constructor.html",
+        "dom/nodes/DocumentFragment-constructor.html",
+        "dom/nodes/CharacterData-appendData.html",
+        "dom/nodes/CharacterData-deleteData.html",
+        "dom/nodes/CharacterData-insertData.html",
+        "dom/nodes/CharacterData-replaceData.html",
+        "dom/nodes/CharacterData-substringData.html",
+        "dom/nodes/CharacterData-remove.html",
+        "dom/nodes/DocumentFragment-getElementById.html",
+        "dom/nodes/ParentNode-replaceChildren.html"
+      ]
+    },
+    "dom_events": {
+      "label": "WPT dom/events/",
+      "files": [
+        "dom/events/EventTarget-dispatchEvent.html",
+        "dom/events/EventTarget-dispatchEvent-returnvalue.html",
+        "dom/events/Event-defaultPrevented.html",
+        "dom/events/Event-defaultPrevented-after-dispatch.html",
+        "dom/events/Event-stopPropagation-cancel-bubbling.html",
+        "dom/events/Event-stopImmediatePropagation.html",
+        "dom/events/Event-initEvent.html",
+        "dom/events/CustomEvent.html",
+        "dom/events/Event-cancelBubble.html",
+        "dom/events/Event-constants.html",
+        "dom/events/Event-dispatch-bubble-canceled.html",
+        "dom/events/Event-dispatch-bubbles-false.html",
+        "dom/events/Event-dispatch-bubbles-true.html",
+        "dom/events/Event-dispatch-handlers-changed.html",
+        "dom/events/Event-dispatch-order.html"
+      ]
+    },
+    "encoding": {
+      "label": "WPT encoding/",
+      "files": [
+        "encoding/api-basics.any.html",
+        "encoding/api-surrogates-utf8.any.html",
+        "encoding/encodeInto.any.html"
+      ]
+    },
+    "wasm_jsapi": {
+      "label": "WPT wasm/jsapi/",
+      "files": [
+        "wasm/jsapi/constructor/compile.any.html",
+        "wasm/jsapi/constructor/validate.any.html",
+        "wasm/jsapi/constructor/toStringTag.any.html"
+      ]
+    },
+    "html_parsing": {
+      "label": "WPT html/syntax/parsing/",
+      "files": [
+        "html/syntax/parsing/DOMContentLoaded-defer-task-order.tentative.html",
+        "html/syntax/parsing/DOMContentLoaded-defer.html",
+        "html/syntax/parsing/Document.getElementsByTagName-foreign-01.html",
+        "html/syntax/parsing/Document.getElementsByTagName-foreign-02.html",
+        "html/syntax/parsing/Element.getElementsByTagName-foreign-01.html",
+        "html/syntax/parsing/Element.getElementsByTagName-foreign-02.html",
+        "html/syntax/parsing/Object-prototype-names.html",
+        "html/syntax/parsing/adoption-agency-remove-steps.html",
+        "html/syntax/parsing/adoption-agency-reparenting-cycle.html",
+        "html/syntax/parsing/adoption-agency-reparenting-document-target.html",
+        "html/syntax/parsing/adoption-agency-reparenting-inner-loop-cycle.html",
+        "html/syntax/parsing/adoption-agency-reparenting-pagehide.tentative.html"
+      ]
+    },
+    "html_rendering": {
+      "label": "WPT html/rendering/",
+      "files": [
+        "html/rendering/bidi-rendering/unicode-bidi-ua-rules-iso-8859-8.html",
+        "html/rendering/bidi-rendering/unicode-bidi-ua-rules.html",
+        "html/rendering/non-replaced-elements/flow-content-0/dialog-display.html",
+        "html/rendering/non-replaced-elements/flow-content-0/dialog.html",
+        "html/rendering/non-replaced-elements/flow-content-0/form-margin-quirk.html",
+        "html/rendering/non-replaced-elements/flow-content-0/search-styles-iso-8859-8.html",
+        "html/rendering/non-replaced-elements/flow-content-0/slot-element-default-display.html",
+        "html/rendering/non-replaced-elements/flow-content-0/slot-element-focusable.tentative.html",
+        "html/rendering/non-replaced-elements/flow-content-0/slot-element-tabbable.tentative.html",
+        "html/rendering/non-replaced-elements/form-controls/input-line-height-computed.html",
+        "html/rendering/non-replaced-elements/form-controls/placeholder-opacity-default.tentative.html",
+        "html/rendering/non-replaced-elements/hidden-elements.html"
+      ]
+    },
+    "html_forms": {
+      "label": "WPT html/semantics/forms/",
+      "files": [
+        "html/semantics/forms/attributes-common-to-form-controls/dirname-ltr.html",
+        "html/semantics/forms/attributes-common-to-form-controls/dirname-only-if-applies.html",
+        "html/semantics/forms/attributes-common-to-form-controls/dirname-rtl-auto.html",
+        "html/semantics/forms/attributes-common-to-form-controls/dirname-rtl-inherited.html",
+        "html/semantics/forms/attributes-common-to-form-controls/disabled-elements-01.html",
+        "html/semantics/forms/attributes-common-to-form-controls/formAction_document_address.html",
+        "html/semantics/forms/attributes-common-to-form-controls/formaction.html",
+        "html/semantics/forms/beforeinput.tentative.html",
+        "html/semantics/forms/constraints/form-validation-validate.html",
+        "html/semantics/forms/constraints/form-validation-validity-customError.html",
+        "html/semantics/forms/constraints/form-validation-validity-rangeOverflow-weekmonth.html",
+        "html/semantics/forms/constraints/form-validation-validity-rangeUnderflow-weekmonth.html"
+      ]
+    },
+    "css_syntax": {
+      "label": "WPT css/css-syntax/",
+      "files": [
+        "css/css-syntax/anb-parsing.html",
+        "css/css-syntax/anb-serialization.html",
+        "css/css-syntax/at-rule-in-declaration-list.html",
+        "css/css-syntax/cdc-vs-ident-tokens.html",
+        "css/css-syntax/charset/page-windows-1251-charset-attribute-bogus.html",
+        "css/css-syntax/charset/page-windows-1251-charset-attribute-empty.html",
+        "css/css-syntax/charset/page-windows-1251-css-at-charset-1250-charset-attribute-windows-1253.html",
+        "css/css-syntax/charset/page-windows-1251-css-at-charset-bogus-charset-attribute-windows-1250.html",
+        "css/css-syntax/charset/page-windows-1251-css-at-charset-bogus.html",
+        "css/css-syntax/charset/page-windows-1251-css-at-charset-utf16-ascii-only.html",
+        "css/css-syntax/charset/page-windows-1251-css-at-charset-utf16.html",
+        "css/css-syntax/charset/page-windows-1251-css-at-charset-utf16be.html"
+      ]
+    },
+    "css_selectors": {
+      "label": "WPT css/selectors/",
+      "files": [
+        "css/selectors/active-after-relayouts.html",
+        "css/selectors/active-display-none-001.html",
+        "css/selectors/active-inside-link.html",
+        "css/selectors/active-observable.html",
+        "css/selectors/active-shadow-host.html",
+        "css/selectors/active-toplayer-001.html",
+        "css/selectors/attribute-selector-escape.html",
+        "css/selectors/attribute-selectors/attribute-case/cssom.html",
+        "css/selectors/attribute-selectors/attribute-case/syntax.html",
+        "css/selectors/attribute-selectors/attribute-case/value-case-sensitivity-svg.html",
+        "css/selectors/attribute-selectors/style-attribute-selector.html",
+        "css/selectors/child-indexed-during-parse.html"
+      ]
+    },
+    "css_cascade": {
+      "label": "WPT css/css-cascade/",
+      "files": [
+        "css/css-cascade/all-prop-initial-xml.html",
+        "css/css-cascade/at-scope-parsing.html",
+        "css/css-cascade/at-scope-relative-syntax.html",
+        "css/css-cascade/declaration-context.html",
+        "css/css-cascade/duplicate-stylesheets.html",
+        "css/css-cascade/idlharness.html",
+        "css/css-cascade/import-conditions.html",
+        "css/css-cascade/import-mime-type-quirks.html",
+        "css/css-cascade/important-vs-inline-001.html",
+        "css/css-cascade/important-vs-inline-002.html",
+        "css/css-cascade/important-vs-inline-003.html",
+        "css/css-cascade/inherit-initial.html"
+      ]
+    },
+    "css_variables": {
+      "label": "WPT css/css-variables/",
+      "files": [
+        "css/css-variables/css-variable-change-style-001.html",
+        "css/css-variables/css-variable-change-style-002.html",
+        "css/css-variables/custom-properties-inherit.html",
+        "css/css-variables/empty-custom-property-serialization.html",
+        "css/css-variables/missing-closing-nested-fallback.html",
+        "css/css-variables/revert-in-fallback.html",
+        "css/css-variables/revert-layer-in-fallback.html",
+        "css/css-variables/revert-rule-in-fallback.html",
+        "css/css-variables/revert-rule-to-var.html",
+        "css/css-variables/test_variable_legal_values.html",
+        "css/css-variables/transition-with-attribute-taint.html",
+        "css/css-variables/url-token-serialization.html"
+      ]
+    },
+    "css_conditional": {
+      "label": "WPT css/css-conditional/",
+      "files": [
+        "css/css-conditional/at-media-matches-001.html",
+        "css/css-conditional/at-media-matches-002.html",
+        "css/css-conditional/at-supports-at-rule-serialization.html",
+        "css/css-conditional/at-supports-matches.html",
+        "css/css-conditional/at-supports-named-feature-001.html",
+        "css/css-conditional/at-supports-whitespace.html",
+        "css/css-conditional/container-queries/animation-container-size.html",
+        "css/css-conditional/container-queries/animation-container-type-dynamic.html",
+        "css/css-conditional/container-queries/animation-custom-property-style-query.html",
+        "css/css-conditional/container-queries/animation-nested-animation.html",
+        "css/css-conditional/container-queries/animation-nested-transition.html",
+        "css/css-conditional/container-queries/aspect-ratio-feature-evaluation.html"
+      ]
+    },
+    "css_values": {
+      "label": "WPT css/css-values/",
+      "files": [
+        "css/css-values/absolute-length-units-001.html",
+        "css/css-values/animations/line-height-lh-transition.html",
+        "css/css-values/attr-IACVT.html",
+        "css/css-values/attr-all-types.html",
+        "css/css-values/attr-argument-grammar.html",
+        "css/css-values/attr-container-style-query.html",
+        "css/css-values/attr-css-wide-keywords.html",
+        "css/css-values/attr-cycle.html",
+        "css/css-values/attr-invalidation-after-stylesheet-change.html",
+        "css/css-values/attr-invalidation-after-view-transition.html",
+        "css/css-values/attr-length-specified.html",
+        "css/css-values/attr-parse-url.html"
+      ]
+    },
+    "css_sizing": {
+      "label": "WPT css/css-sizing/",
+      "files": [
+        "css/css-sizing/abspos-intrinsic-height-inset-percentage-child.html",
+        "css/css-sizing/animation/aspect-ratio-interpolation-degenerate.html",
+        "css/css-sizing/aspect-ratio/abspos-aspect-ratio-border.html",
+        "css/css-sizing/aspect-ratio/abspos-intrinsic-block-size.html",
+        "css/css-sizing/aspect-ratio/aspect-ratio-automatic-minimum.html",
+        "css/css-sizing/aspect-ratio/box-sizing-aspect-ratio-positioned.html",
+        "css/css-sizing/aspect-ratio/button-display-table-cell.html",
+        "css/css-sizing/aspect-ratio/flex-aspect-ratio-orthogonal-percentage-child.html",
+        "css/css-sizing/aspect-ratio/flex-aspect-ratio-row-percentage-height-child.html",
+        "css/css-sizing/aspect-ratio/flex-aspect-ratio-shrink-to-fit-ancestor-relayout.html",
+        "css/css-sizing/aspect-ratio/parsing/aspect-ratio.html",
+        "css/css-sizing/aspect-ratio/quirks-mode-001.html"
+      ]
+    },
+    "css_box": {
+      "label": "WPT css/css-box/",
+      "files": [
+        "css/css-box/box-chrome-crash-001.html",
+        "css/css-box/margin-trim/block-container-block-end-propagation-boundaries.html",
+        "css/css-box/margin-trim/computed-margin-values/block-container-style-change-triggers-layout-block.html",
+        "css/css-box/margin-trim/margin-trim-computed-value.html",
+        "css/css-box/negative-margin.html"
+      ]
+    },
+    "css_display": {
+      "label": "WPT css/css-display/",
+      "files": [
+        "css/css-display/display-contents-blockify-dynamic.html",
+        "css/css-display/display-contents-computed-style.html",
+        "css/css-display/display-contents-focusable-001.html",
+        "css/css-display/display-contents-parsing-001.html",
+        "css/css-display/display-contents-pseudo-click-target.html",
+        "css/css-display/display-contents-svg-anchor-child.html",
+        "css/css-display/display-contents-svg-switch-child.html",
+        "css/css-display/display-contents-svg-tspan-child-character-positions.html",
+        "css/css-display/display-contents-svg-tspan-child-display-changed.html",
+        "css/css-display/display-contents-svg-tspan-child-removed.html",
+        "css/css-display/display-contents-svg-tspan-child-text-inserted.html",
+        "css/css-display/display-contents-text-line-height-quirks.html"
+      ]
+    },
+    "css2_positioning": {
+      "label": "WPT css/CSS2/positioning/",
+      "files": [
+        "css/CSS2/positioning/abspos-change-in-inline-block.html",
+        "css/CSS2/positioning/abspos-inline-container-in-inline-block.html",
+        "css/CSS2/positioning/detach-abspos-before-layout.html",
+        "css/CSS2/positioning/line-break-after-leading-float.html",
+        "css/CSS2/positioning/relpos-percentage-left-in-scrollable-2.html",
+        "css/CSS2/positioning/relpos-percentage-left-in-scrollable.html",
+        "css/CSS2/positioning/relpos-percentage-offset-anonymous-block.html",
+        "css/CSS2/positioning/relpos-percentage-top-in-scrollable.html"
+      ]
+    },
+    "css2_floats": {
+      "label": "WPT css/CSS2/floats/",
+      "files": [
+        "css/CSS2/floats/computed-float-position-absolute.html",
+        "css/CSS2/floats/float-dynamic-formatting-context.html",
+        "css/CSS2/floats/float-in-block-in-inline-position-001.html",
+        "css/CSS2/floats/float-in-self-painting-inline.html",
+        "css/CSS2/floats/floats-in-inline-content-intrinsic-size-001.html",
+        "css/CSS2/floats/hit-test-floats-001.html",
+        "css/CSS2/floats/hit-test-floats-002.html",
+        "css/CSS2/floats/hit-test-floats-003.html",
+        "css/CSS2/floats/hit-test-floats-004.html",
+        "css/CSS2/floats/hit-test-floats-005.html",
+        "css/CSS2/floats/list-item-taller-than-opportunity-001.html",
+        "css/CSS2/floats/remove-float-in-first-line.html"
+      ]
+    },
+    "css2_linebox": {
+      "label": "WPT css/CSS2/linebox/",
+      "files": [
+        "css/CSS2/linebox/inline-children-root-linebox-crash-001.html",
+        "css/CSS2/linebox/inline-negative-margin-minmax-crash-001.html",
+        "css/CSS2/linebox/needs-layout-transform.html",
+        "css/CSS2/linebox/vertical-align-top-bottom-001.html"
+      ]
+    },
+    "css_position": {
+      "label": "WPT css/css-position/",
+      "files": [
+        "css/css-position/backdrop-inherit-computed.html",
+        "css/css-position/backdrop-tree-abiding-slotted.html",
+        "css/css-position/backdrop-ua-style.html",
+        "css/css-position/box-insets-top-right-bottom-left.html",
+        "css/css-position/out-of-flow-in-inline-content-intrinsic-size-001.html",
+        "css/css-position/overlay/overlay-transition.html",
+        "css/css-position/overlay/overlay-user-agent-rules.html",
+        "css/css-position/position-absolute-abspos-table-dynamic.html",
+        "css/css-position/position-absolute-chrome-bug-001.html",
+        "css/css-position/position-absolute-chrome-bug-002.html",
+        "css/css-position/position-absolute-container-dynamic-002.html",
+        "css/css-position/position-absolute-container-dynamic.html"
+      ]
+    },
+    "css_overflow": {
+      "label": "WPT css/css-overflow/",
+      "files": [
+        "css/css-overflow/abspos-relayout-with-scrollable-descendant-vertical-lr.html",
+        "css/css-overflow/abspos-relayout-with-scrollable-descendant.html",
+        "css/css-overflow/auto-scrollbar-inline-children.html",
+        "css/css-overflow/column-creates-computed-style.html",
+        "css/css-overflow/column-updates-computed-style.html",
+        "css/css-overflow/hit-test-border-radius-and-perspective-projection.html",
+        "css/css-overflow/hit-test-border-radius-and-perspective.html",
+        "css/css-overflow/hit-test-stacking-context-parent-border-radius.html",
+        "css/css-overflow/keyboard-scroll.html",
+        "css/css-overflow/line-clamp/line-clamp-preserves-dom-content.html",
+        "css/css-overflow/line-clamp/line-clamp-preserves-tabbing.html",
+        "css/css-overflow/line-clamp/webkit-line-clamp-abspos-scrollbar-change.html"
+      ]
+    },
+    "css_text": {
+      "label": "WPT css/css-text/",
+      "files": [
+        "css/css-text/hyphens/hyphenate-limit-lines-dynamic-001.html",
+        "css/css-text/i18n/css3-text-line-break-baspglwj-001.html",
+        "css/css-text/i18n/css3-text-line-break-baspglwj-002.html",
+        "css/css-text/i18n/css3-text-line-break-baspglwj-003.html",
+        "css/css-text/i18n/css3-text-line-break-baspglwj-004.html",
+        "css/css-text/i18n/css3-text-line-break-baspglwj-005.html",
+        "css/css-text/i18n/css3-text-line-break-baspglwj-006.html",
+        "css/css-text/i18n/css3-text-line-break-baspglwj-007.html",
+        "css/css-text/i18n/css3-text-line-break-baspglwj-008.html",
+        "css/css-text/i18n/css3-text-line-break-baspglwj-009.html",
+        "css/css-text/i18n/css3-text-line-break-baspglwj-010.html",
+        "css/css-text/i18n/css3-text-line-break-baspglwj-011.html"
+      ]
+    },
+    "css_fonts": {
+      "label": "WPT css/css-fonts/",
+      "files": [
+        "css/css-fonts/animations/font-palette-animation-not-specified-endpoints.html",
+        "css/css-fonts/animations/font-palette-interpolation.html",
+        "css/css-fonts/animations/font-stretch-interpolation.html",
+        "css/css-fonts/animations/font-style-interpolation.html",
+        "css/css-fonts/animations/multiple-elements-font-palette-animation.html",
+        "css/css-fonts/calc-in-font-variation-settings.html",
+        "css/css-fonts/cjk-kerning.html",
+        "css/css-fonts/crash-font-face-invalid-descriptor.html",
+        "css/css-fonts/crash-large-grapheme-cluster.html",
+        "css/css-fonts/fallback-remote-to-data-url.html",
+        "css/css-fonts/fallback-url-to-local.html",
+        "css/css-fonts/font-display/font-display-failure-fallback.html"
+      ]
+    },
+    "css_writing_modes": {
+      "label": "WPT css/css-writing-modes/",
+      "files": [
+        "css/css-writing-modes/bidi-line-break-001.html",
+        "css/css-writing-modes/forms/button-appearance-native-computed-style.html",
+        "css/css-writing-modes/forms/checkbox-switch-input-computed-style.tentative.html",
+        "css/css-writing-modes/forms/color-input-appearance-native-computed-style.html",
+        "css/css-writing-modes/forms/date-input-appearance-native-computed-style.html",
+        "css/css-writing-modes/forms/file-input-computed-style.html",
+        "css/css-writing-modes/forms/input-range-block-size.html",
+        "css/css-writing-modes/forms/input-range-inline-size.html",
+        "css/css-writing-modes/forms/meter-appearance-native-computed-style.optional.html",
+        "css/css-writing-modes/forms/progress-appearance-native-computed-style.optional.html",
+        "css/css-writing-modes/forms/select-appearance-native-computed-style.html",
+        "css/css-writing-modes/forms/select-multiple-keyboard-selection.optional.html"
+      ]
+    },
+    "css_backgrounds": {
+      "label": "WPT css/css-backgrounds/",
+      "files": [
+        "css/css-backgrounds/animations/background-color-transition-colormix.html",
+        "css/css-backgrounds/background-331.html",
+        "css/css-backgrounds/background-332.html",
+        "css/css-backgrounds/background-333.html",
+        "css/css-backgrounds/background-335.html",
+        "css/css-backgrounds/background-336.html",
+        "css/css-backgrounds/background-border-cssText.html",
+        "css/css-backgrounds/background-clip-001.html",
+        "css/css-backgrounds/background-image-cors-no-reload.html",
+        "css/css-backgrounds/background-origin-001.html",
+        "css/css-backgrounds/background-shorthand-clip.html",
+        "css/css-backgrounds/background-shorthand-keyword.html"
+      ]
+    },
+    "css_borders": {
+      "label": "WPT css/css-borders/",
+      "files": [
+        "css/css-borders/animations/border-image-slice-interpolation-stability.html",
+        "css/css-borders/animations/border-width-transition-with-style-change.html",
+        "css/css-borders/border-color-currentcolor.html",
+        "css/css-borders/border-color.html",
+        "css/css-borders/border-image-repeat_repeatnegx_none_50px.html",
+        "css/css-borders/border-image-slice-shorthand-reset.html",
+        "css/css-borders/border-radius-css-text.html",
+        "css/css-borders/border-radius-shorthand.html",
+        "css/css-borders/border-shape/border-shape-circle-hit-test-overflow-clip-margin.html",
+        "css/css-borders/border-shape/border-shape-circle-hit-test-overflow-clip.html",
+        "css/css-borders/border-shape/border-shape-circle-hit-test-siblings.html",
+        "css/css-borders/border-shape/border-shape-circle-hit-test.html"
+      ]
+    },
+    "css_color": {
+      "label": "WPT css/css-color/",
+      "files": [
+        "css/css-color/animation/opacity-auto-keyframe.tentative.html",
+        "css/css-color/canvas-display-p3-gamut-mapping.html",
+        "css/css-color/canvas-srgb-gamut-mapping.html",
+        "css/css-color/color-initial-canvastext.html",
+        "css/css-color/color-mix-currentcolor-parent-change.html",
+        "css/css-color/color-mix-variadic-computed-integration.html",
+        "css/css-color/color-mix-variadic-invalidation.html",
+        "css/css-color/computed-color.html",
+        "css/css-color/contrast-color-currentcolor-inherited.html",
+        "css/css-color/light-dark-basic.html",
+        "css/css-color/light-dark-currentcolor-in-color.html",
+        "css/css-color/light-dark-image.html"
+      ]
+    },
+    "css_color_adjust": {
+      "label": "WPT css/css-color-adjust/",
+      "files": [
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-animation-light-dark.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-color-initial-affected-by-color-scheme-property.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-color-initial-affected-by-meta-color-scheme-dynamic.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-iframe-dynamic.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-iframe-preferred-change-same-origin.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-iframe-preferred-nested.sub.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-root-background.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-system-colors.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/prefers-color-scheme-meta-dynamic.html"
+      ]
+    },
+    "css_images": {
+      "label": "WPT css/css-images/",
+      "files": [
+        "css/css-images/empty-background-image.html",
+        "css/css-images/gradient/color-stops-parsing.html",
+        "css/css-images/gradient-specified-values.html",
+        "css/css-images/idlharness.html",
+        "css/css-images/image-orientation/image-orientation-from-image-computed-style.html",
+        "css/css-images/image-orientation/image-orientation-none-computed-style.html",
+        "css/css-images/object-fit-svg-cross-origin-intersection-observer.sub.html",
+        "css/css-images/object-fit-svg-intersection-observer.sub.html",
+        "css/css-images/object-fit-svg-pointer-events.html",
+        "css/css-images/object-fit-svg-scroll-into-view.html",
+        "css/css-images/object-view-box-transition-mutation.html",
+        "css/css-images/parsing/gradient-color-mix-variadic-computed.html"
+      ]
+    },
+    "css_masking": {
+      "label": "WPT css/css-masking/",
+      "files": [
+        "css/css-masking/animations/mask-border-slice-interpolation-stability.html",
+        "css/css-masking/clip-path/animations/clip-path-shape-hittest.html",
+        "css/css-masking/clip-path/clip-path-path-with-zoom-hittest-001.html",
+        "css/css-masking/clip-path/clip-path-path-with-zoom-hittest-002.html",
+        "css/css-masking/clip-path/clip-path-with-transform-and-zoom-hittest.html",
+        "css/css-masking/clip-path/interpolation.html",
+        "css/css-masking/clip.html",
+        "css/css-masking/hit-test/clip-path-element-objectboundingbox-001.html",
+        "css/css-masking/hit-test/clip-path-element-objectboundingbox-002.html",
+        "css/css-masking/hit-test/clip-path-element-pointer-events-bounding-box-text.html",
+        "css/css-masking/hit-test/clip-path-element-pointer-events-bounding-box.html",
+        "css/css-masking/hit-test/clip-path-element-userspaceonuse-001.html"
+      ]
+    },
+    "css_flexbox": {
+      "label": "WPT css/css-flexbox/",
+      "files": [
+        "css/css-flexbox/abspos/position-absolute-002.html",
+        "css/css-flexbox/abspos/position-absolute-014.html",
+        "css/css-flexbox/align-content-rounding.html",
+        "css/css-flexbox/align-content-stretch-rounding.html",
+        "css/css-flexbox/checkbox-percentage-width-in-flex.html",
+        "css/css-flexbox/flex-baseline-overflow-hidden.html",
+        "css/css-flexbox/flex-basis-content-percentage-height.html",
+        "css/css-flexbox/flex-rounding.html",
+        "css/css-flexbox/flex-wrap-column-grow.html",
+        "css/css-flexbox/flexbox-baseline-and-last-baseline-groups-line-size.html",
+        "css/css-flexbox/flexbox-baseline-wrap-reverse-unequal-lines.html",
+        "css/css-flexbox/flexbox-min-height-auto-003.html"
+      ]
+    },
+    "css_align": {
+      "label": "WPT css/css-align/",
+      "files": [
+        "css/css-align/baseline-of-single-axis-scroll-container.html",
+        "css/css-align/baseline-rules/first-baseline-block-in-inline-001.html",
+        "css/css-align/blocks/align-content-block-display-coverage.html",
+        "css/css-align/blocks/align-content-block-dynamic-change.html",
+        "css/css-align/blocks/align-content-block-simple-height-change.html",
+        "css/css-align/blocks/align-content-table-cell.html",
+        "css/css-align/content-distribution/parse-align-content-001.html",
+        "css/css-align/content-distribution/parse-align-content-002.html",
+        "css/css-align/content-distribution/parse-align-content-003.html",
+        "css/css-align/content-distribution/parse-align-content-004.html",
+        "css/css-align/content-distribution/parse-align-content-005.html",
+        "css/css-align/content-distribution/parse-justify-content-001.html"
+      ]
+    },
+    "css_tables": {
+      "label": "WPT css/css-tables/",
+      "files": [
+        "css/css-tables/border-writing-mode-dynamic-001.html",
+        "css/css-tables/caption-cyclic-percentage.html",
+        "css/css-tables/caption-orthogonal-block-start-margin.html",
+        "css/css-tables/caption-orthogonal-margin-in-table-block-axis.html",
+        "css/css-tables/caption-writing-mode-001.html",
+        "css/css-tables/caption-writing-mode-002.html",
+        "css/css-tables/chrome-rowspan-bug.html",
+        "css/css-tables/col-offsetwidth-span-starting-inside-spanning-cell.html",
+        "css/css-tables/col-offsetwidth-spanning-cell.html",
+        "css/css-tables/col_removal.html",
+        "css/css-tables/collapsed-border-writing-mode-color.html",
+        "css/css-tables/collapsed-scroll-overflow.html"
+      ]
+    },
+    "css_ui": {
+      "label": "WPT css/css-ui/",
+      "files": [
+        "css/css-ui/accent-color-accentcolor-is-parent-accent-color.html",
+        "css/css-ui/accent-color-accentcolortext-is-parent-accentcolortext.html",
+        "css/css-ui/accent-color-current-color.html",
+        "css/css-ui/accent-color-currentcolor-color-accentcolor.html",
+        "css/css-ui/accent-color-keyword-animation.html",
+        "css/css-ui/accent-color-keyword-cyclic.html",
+        "css/css-ui/accent-color-keyword-resolution.html",
+        "css/css-ui/accent-color-keyword-resolves-at-computed-time.html",
+        "css/css-ui/accent-color-text-keyword-resolution.html",
+        "css/css-ui/accentcolor-comes-from-accent-color.html",
+        "css/css-ui/accentcolor-in-relative-colors.html",
+        "css/css-ui/animation/outline-offset-interpolation-rounding.tentative.html"
+      ]
+    },
+    "svg_render": {
+      "label": "WPT svg/render/",
+      "files": [
+        "svg/render/foreignObject-in-non-rendered-getComputedStyle.html",
+        "svg/render/never-rendered-element-computed-display.html",
+        "svg/render/never-rendered-element-descendants.html"
+      ]
+    },
+    "accname": {
+      "label": "WPT accname/",
+      "files": [
+        "accname/basic.html"
+      ]
+    },
+    "navigation_timing": {
+      "label": "WPT navigation-timing/",
+      "files": [
+        "navigation-timing/content-encoding.https.html",
+        "navigation-timing/dom-interactive-image-document.html",
+        "navigation-timing/dom-interactive-media-document.html",
+        "navigation-timing/nav2-test-attributes-exist.html",
+        "navigation-timing/nav2-test-attributes-values.html",
+        "navigation-timing/nav2-test-document-open.html",
+        "navigation-timing/nav2-test-document-replaced.html",
+        "navigation-timing/nav2-test-frame-removed.html",
+        "navigation-timing/nav2-test-instance-accessible-from-the-start.html",
+        "navigation-timing/nav2-test-instance-accessors.html",
+        "navigation-timing/nav2-test-navigate-iframe.html",
+        "navigation-timing/nav2-test-navigation-type-backforward.html"
+      ]
+    },
+    "performance_timeline": {
+      "label": "WPT performance-timeline/",
+      "files": [
+        "performance-timeline/back-forward-cache-restoration.tentative.html",
+        "performance-timeline/buffered-does-not-sync-invoke.html",
+        "performance-timeline/get-invalid-entries.html",
+        "performance-timeline/getEntriesByName-sort.html",
+        "performance-timeline/getEntriesByName-type.html",
+        "performance-timeline/navigation-id-detached-frame.tentative.html",
+        "performance-timeline/navigation-id-initial-load.tentative.html",
+        "performance-timeline/navigation-id-reset.tentative.html",
+        "performance-timeline/navigation-id-worker-created-entries.html",
+        "performance-timeline/not-clonable.html",
+        "performance-timeline/po-observe.html",
+        "performance-timeline/po-resource.html"
+      ]
+    }
+  },
+  "reftests": {
+    "css_backgrounds": {
+      "label": "WPT css/css-backgrounds/ (reftests)",
+      "files": [
+        "css/css-backgrounds/background-color-body-propagation-001.html",
+        "css/css-backgrounds/background-color-body-propagation-002.html",
+        "css/css-backgrounds/background-color-body-propagation-003.html",
+        "css/css-backgrounds/background-color-body-propagation-004.html",
+        "css/css-backgrounds/background-color-body-propagation-005.html",
+        "css/css-backgrounds/background-color-body-propagation-006.html",
+        "css/css-backgrounds/background-color-body-propagation-007.html",
+        "css/css-backgrounds/background-color-body-propagation-008.html",
+        "css/css-backgrounds/background-color-body-propagation-009.html",
+        "css/css-backgrounds/background-color-body-propagation-010.html",
+        "css/css-backgrounds/hidpi/simple-bg-color.html",
+        "css/css-backgrounds/animations/background-color-animation-custom-property.html",
+        "css/css-backgrounds/animations/background-color-animation-custom-timing-function-reverse.html",
+        "css/css-backgrounds/animations/background-color-animation-custom-timing-function.html",
+        "css/css-backgrounds/animations/background-color-animation-element-not-visible-at-current-viewport.html",
+        "css/css-backgrounds/animations/background-color-animation-fallback-additive-keyframe.html",
+        "css/css-backgrounds/animations/background-color-animation-fallback-missing-0-percent.html"
+      ]
+    },
+    "css_cascade": {
+      "label": "WPT css/css-cascade/ (reftests)",
+      "files": [
+        "css/css-cascade/all-prop-unset-color.html",
+        "css/css-cascade/all-prop-initial-visited.html",
+        "css/css-cascade/all-prop-001.html",
+        "css/css-cascade/all-prop-002.html",
+        "css/css-cascade/all-prop-inherit-color.html",
+        "css/css-cascade/all-prop-initial-color.html",
+        "css/css-cascade/all-prop-revert-color.html",
+        "css/css-cascade/all-prop-revert-visited.html"
+      ]
+    },
+    "css_normal_flow": {
+      "label": "WPT css/CSS2/normal-flow/ (reftests)",
+      "files": [
+        "css/CSS2/normal-flow/block-in-inline-baseline-001.html",
+        "css/CSS2/normal-flow/block-in-inline-margins-003.html",
+        "css/CSS2/normal-flow/block-in-inline-margins-004.html"
+      ]
+    },
+    "css_flexbox": {
+      "label": "WPT css/css-flexbox/ (reftests)",
+      "files": [
+        "css/css-flexbox/flexbox_margin.html",
+        "css/css-flexbox/flexbox_flex-0-0-0.html",
+        "css/css-flexbox/flexbox_flex-0-0-auto.html",
+        "css/css-flexbox/flexbox_justifycontent-center.html",
+        "css/css-flexbox/flexbox_justifycontent-flex-end.html",
+        "css/css-flexbox/abspos/abspos-autopos-htb-ltr.html",
+        "css/css-flexbox/abspos/abspos-autopos-htb-rtl.html",
+        "css/css-flexbox/abspos/abspos-autopos-vlr-ltr.html",
+        "css/css-flexbox/abspos/abspos-autopos-vlr-rtl.html",
+        "css/css-flexbox/abspos/abspos-autopos-vrl-ltr.html",
+        "css/css-flexbox/abspos/abspos-autopos-vrl-rtl.html"
+      ]
+    },
+    "css_tables": {
+      "label": "WPT css/css-tables/ (reftests)",
+      "files": [
+        "css/css-tables/zero-rowspan-001.html",
+        "css/css-tables/anonymous-table-ws-001.html",
+        "css/css-tables/absolute-tables-006.html",
+        "css/css-tables/absolute-tables-007.html",
+        "css/css-tables/absolute-tables-008.tentative.html",
+        "css/css-tables/absolute-tables-009.tentative.html",
+        "css/css-tables/absolute-tables-010.tentative.html",
+        "css/css-tables/absolute-tables-011.tentative.html"
+      ]
+    },
+    "html_rendering": {
+      "label": "WPT html/rendering/ (reftests)",
+      "files": [
+        "html/rendering/non-replaced-elements/the-hr-element-0/color.html",
+        "html/rendering/non-replaced-elements/tables/table-row-height.html",
+        "html/rendering/bidi-rendering/slot-no-isolate-001.html",
+        "html/rendering/bindings/the-button-element/button-type-menu-historical.html",
+        "html/rendering/bindings/the-input-element-as-a-text-entry-widget/unrecognized-type-should-fallback-as-text-type.html",
+        "html/rendering/bindings/the-select-element-0/listbox-abspos-descendant.html",
+        "html/rendering/bindings/the-select-element-0/listbox-option-display-contents.html",
+        "html/rendering/bindings/the-select-element-0/listbox-option-in-div.html"
+      ]
+    },
+    "html_forms": {
+      "label": "WPT html/semantics/forms/ (reftests)",
+      "files": [
+        "html/semantics/forms/customizable-combobox/customizable-combobox-appearance.html",
+        "html/semantics/forms/textfieldselection/setRangeText-repaint-input.html",
+        "html/semantics/forms/textfieldselection/setRangeText-repaint-textarea.html",
+        "html/semantics/forms/the-datalist-element/input-text-datalist-appearance.html",
+        "html/semantics/forms/the-datalist-element/input-text-datalist-removal.html",
+        "html/semantics/forms/the-input-element/auto-direction-dynamic.html",
+        "html/semantics/forms/the-input-element/date-time-with-trusted-types.html",
+        "html/semantics/forms/the-input-element/dynamic-value-update.html"
+      ]
+    },
+    "css_syntax": {
+      "label": "WPT css/css-syntax/ (reftests)",
+      "files": [
+        "css/css-syntax/missing-semicolon.html"
+      ]
+    },
+    "css_selectors": {
+      "label": "WPT css/selectors/ (reftests)",
+      "files": [
+        "css/selectors/caret-color-visited-inheritance.html",
+        "css/selectors/child-indexed-no-parent.html",
+        "css/selectors/dir-pseudo-in-has.html",
+        "css/selectors/dir-pseudo-update-document-element.html",
+        "css/selectors/dir-selector-auto-direction-change-001.html",
+        "css/selectors/dir-selector-change-001.html",
+        "css/selectors/dir-selector-change-002.html",
+        "css/selectors/dir-selector-change-003.html"
+      ]
+    },
+    "css_variables": {
+      "label": "WPT css/css-variables/ (reftests)",
+      "files": [
+        "css/css-variables/css-vars-custom-property-case-sensitive-001.html",
+        "css/css-variables/css-vars-custom-property-inheritance.html",
+        "css/css-variables/registered-property-light-dark.html",
+        "css/css-variables/variable-animation-visited-link.html",
+        "css/css-variables/variable-declaration-01.html",
+        "css/css-variables/variable-declaration-02.html",
+        "css/css-variables/variable-declaration-03.html",
+        "css/css-variables/variable-declaration-04.html"
+      ]
+    },
+    "css_conditional": {
+      "label": "WPT css/css-conditional/ (reftests)",
+      "files": [
+        "css/css-conditional/at-media-001.html",
+        "css/css-conditional/at-media-002.html",
+        "css/css-conditional/at-media-003.html",
+        "css/css-conditional/at-media-content-001.html",
+        "css/css-conditional/at-media-content-002.html",
+        "css/css-conditional/at-media-content-003.html",
+        "css/css-conditional/at-media-content-004.html",
+        "css/css-conditional/at-media-dynamic-001.html"
+      ]
+    },
+    "css_values": {
+      "label": "WPT css/css-values/ (reftests)",
+      "files": [
+        "css/css-values/angle-units-001.html",
+        "css/css-values/angle-units-002.html",
+        "css/css-values/angle-units-003.html",
+        "css/css-values/angle-units-004.html",
+        "css/css-values/angle-units-005.html",
+        "css/css-values/attr-color-invalid-cast.html",
+        "css/css-values/attr-color-valid.html",
+        "css/css-values/attr-dynamic-marker-content.html"
+      ]
+    },
+    "css_sizing": {
+      "label": "WPT css/css-sizing/ (reftests)",
+      "files": [
+        "css/css-sizing/abspos-auto-sizing-fit-content-percentage-001.html",
+        "css/css-sizing/abspos-auto-sizing-fit-content-percentage-002.html",
+        "css/css-sizing/abspos-auto-sizing-fit-content-percentage-003.html",
+        "css/css-sizing/abspos-auto-sizing-fit-content-percentage-004.html",
+        "css/css-sizing/abspos-auto-sizing-fit-content-percentage-005.html",
+        "css/css-sizing/abspos-auto-sizing-fit-content-percentage-006.html",
+        "css/css-sizing/abspos-auto-sizing-fit-content-percentage-007.html",
+        "css/css-sizing/abspos-auto-sizing-fit-content-percentage-008.html"
+      ]
+    },
+    "css_box": {
+      "label": "WPT css/css-box/ (reftests)",
+      "files": [
+        "css/css-box/margin-trim/block-container-block-001.html",
+        "css/css-box/margin-trim/block-container-block-002.html",
+        "css/css-box/margin-trim/block-container-block-end-001.html",
+        "css/css-box/margin-trim/block-container-block-end-002.html",
+        "css/css-box/margin-trim/block-container-block-end-collapsed-margins.html",
+        "css/css-box/margin-trim/block-container-block-end-self-collapsing-and-border.html",
+        "css/css-box/margin-trim/block-container-block-end-self-collapsing-block-start-margin-nested.html",
+        "css/css-box/margin-trim/block-container-block-end-self-collapsing-block-start-margin.html"
+      ]
+    },
+    "css_display": {
+      "label": "WPT css/css-display/ (reftests)",
+      "files": [
+        "css/css-display/display-change-iframe.html",
+        "css/css-display/display-change-object-iframe.html",
+        "css/css-display/display-contents-alignment-001.html",
+        "css/css-display/display-contents-alignment-002.html",
+        "css/css-display/display-contents-before-after-001.html",
+        "css/css-display/display-contents-before-after-002.html",
+        "css/css-display/display-contents-before-after-003.html",
+        "css/css-display/display-contents-block-001.html"
+      ]
+    },
+    "css2_positioning": {
+      "label": "WPT css/CSS2/positioning/ (reftests)",
+      "files": [
+        "css/CSS2/positioning/absolute-non-replaced-height-013.html",
+        "css/CSS2/positioning/absolute-non-replaced-max-001.html",
+        "css/CSS2/positioning/absolute-non-replaced-min-001.html",
+        "css/CSS2/positioning/absolute-non-replaced-min-max-001.html",
+        "css/CSS2/positioning/abspos-029.html",
+        "css/CSS2/positioning/abspos-block-level-001.html",
+        "css/CSS2/positioning/abspos-float-with-inline-container.html",
+        "css/CSS2/positioning/abspos-negative-margin-001.html"
+      ]
+    },
+    "css2_floats": {
+      "label": "WPT css/CSS2/floats/ (reftests)",
+      "files": [
+        "css/CSS2/floats/adjoining-floats-dynamic.html",
+        "css/CSS2/floats/block-in-inline-become-float.html",
+        "css/CSS2/floats/float-after-block-with-collapsed-margin-inside-inline.html",
+        "css/CSS2/floats/float-after-float-with-negative-margin-avoids-earlier-float.html",
+        "css/CSS2/floats/float-after-wrapped-out-of-flow-box.html",
+        "css/CSS2/floats/float-avoider-next-to-float-with-empty-margin-box.html",
+        "css/CSS2/floats/float-avoider-next-to-float-with-fractional-height.html",
+        "css/CSS2/floats/float-avoids-float-with-margin-001.html"
+      ]
+    },
+    "css2_linebox": {
+      "label": "WPT css/CSS2/linebox/ (reftests)",
+      "files": [
+        "css/CSS2/linebox/anonymous-inline-inherit-001.html",
+        "css/CSS2/linebox/baseline-block-with-overflow-001.html",
+        "css/CSS2/linebox/fractional-line-height.html",
+        "css/CSS2/linebox/iframe-in-block-in-inline.html",
+        "css/CSS2/linebox/iframe-in-wrapped-span.html",
+        "css/CSS2/linebox/line-breaking-font-size-zero-001.html",
+        "css/CSS2/linebox/line-height-oof-descendants-001.html",
+        "css/CSS2/linebox/split-inline-borders.html"
+      ]
+    },
+    "css_position": {
+      "label": "WPT css/css-position/ (reftests)",
+      "files": [
+        "css/css-position/absolute-pos-box-inside-fixed-pos-box-with-changing-height.html",
+        "css/css-position/backdrop-inherit-rendered.html",
+        "css/css-position/block-axis-constraint-changes-for-out-of-flow-box.html",
+        "css/css-position/change-insets-inside-strict-containment-nested.html",
+        "css/css-position/containing-block-change-button.html",
+        "css/css-position/containing-block-change-scrollframe.html",
+        "css/css-position/fixed-z-index-blend.html",
+        "css/css-position/hypothetical-dynamic-change-001.html"
+      ]
+    },
+    "css_overflow": {
+      "label": "WPT css/css-overflow/ (reftests)",
+      "files": [
+        "css/css-overflow/abspos-shrink-to-fit-with-scrollable-descendant.html",
+        "css/css-overflow/add-scroller-then-scroll-content-into-view.html",
+        "css/css-overflow/before-after-pseudo-element-scrolling.html",
+        "css/css-overflow/button-with-scrollable-descendant.html",
+        "css/css-overflow/clip-001.html",
+        "css/css-overflow/clip-002.html",
+        "css/css-overflow/clip-003.html",
+        "css/css-overflow/clip-004.html"
+      ]
+    },
+    "css_text": {
+      "label": "WPT css/css-text/ (reftests)",
+      "files": [
+        "css/css-text/bidi/bidi-lines-001.html",
+        "css/css-text/bidi/bidi-lines-002.html",
+        "css/css-text/bidi/bidi-plaintext-001.html",
+        "css/css-text/bidi/bidi-plaintext-002.html",
+        "css/css-text/bidi/bidi-plaintext-003.html",
+        "css/css-text/bidi/bidi-plaintext-004.html",
+        "css/css-text/bidi/bidi-tab-001.html",
+        "css/css-text/bidi/empty-span-001.html"
+      ]
+    },
+    "css_fonts": {
+      "label": "WPT css/css-fonts/ (reftests)",
+      "files": [
+        "css/css-fonts/alternates-order.html",
+        "css/css-fonts/ascent-descent-override.html",
+        "css/css-fonts/cluster-matching-canonical-equivalence-001.html",
+        "css/css-fonts/cluster-matching-canonical-equivalence-002.html",
+        "css/css-fonts/cluster-matching-canonical-equivalence-003.html",
+        "css/css-fonts/colr-foreground-color-alpha-001.html",
+        "css/css-fonts/colr-foreground-color-alpha-002.html",
+        "css/css-fonts/downloadable-font-in-iframe-print.html"
+      ]
+    },
+    "css_writing_modes": {
+      "label": "WPT css/css-writing-modes/ (reftests)",
+      "files": [
+        "css/css-writing-modes/abs-pos-border-offset-001.html",
+        "css/css-writing-modes/abs-pos-border-offset-002.html",
+        "css/css-writing-modes/abs-pos-border-offset-003.html",
+        "css/css-writing-modes/abs-pos-replaced-vrl-001.html",
+        "css/css-writing-modes/abs-pos-vlr-border-001.html",
+        "css/css-writing-modes/abs-pos-vlr-padding-001.html",
+        "css/css-writing-modes/abs-pos-with-replaced-child.html",
+        "css/css-writing-modes/astral-bidi/adlam.html"
+      ]
+    },
+    "css_borders": {
+      "label": "WPT css/css-borders/ (reftests)",
+      "files": [
+        "css/css-borders/border-bottom-width-medium.html",
+        "css/css-borders/border-bottom-width-thick.html",
+        "css/css-borders/border-bottom-width-thin.html",
+        "css/css-borders/border-image-002.html",
+        "css/css-borders/border-image-003.html",
+        "css/css-borders/border-image-004.html",
+        "css/css-borders/border-image-006.html",
+        "css/css-borders/border-image-007.html"
+      ]
+    },
+    "css_color": {
+      "label": "WPT css/css-color/ (reftests)",
+      "files": [
+        "css/css-color/a98rgb-001.html",
+        "css/css-color/a98rgb-002.html",
+        "css/css-color/a98rgb-003.html",
+        "css/css-color/a98rgb-004.html",
+        "css/css-color/animation/contrast-color-interpolation.html",
+        "css/css-color/animation/opacity-animation-ending-correctly-001.html",
+        "css/css-color/animation/opacity-animation-ending-correctly-002.html",
+        "css/css-color/at-color-profile-001.html"
+      ]
+    },
+    "css_color_adjust": {
+      "label": "WPT css/css-color-adjust/ (reftests)",
+      "files": [
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-change-checkbox.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-iframe-background-about-blank.tentative.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-iframe-background-mismatch-alpha.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-iframe-background-mismatch-dynamic-cross-origin.sub.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-iframe-background-mismatch-dynamic.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-iframe-background-mismatch-opaque-cross-origin-001.sub.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-iframe-background-mismatch-opaque-cross-origin-002.sub.html",
+        "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-iframe-background-mismatch-opaque-cross-origin-003.sub.html"
+      ]
+    },
+    "css_images": {
+      "label": "WPT css/css-images/ (reftests)",
+      "files": [
+        "css/css-images/color-stop-color-mix-currentcolor-invalidation.html",
+        "css/css-images/color-stop-color-mix-variadic-currentcolor-invalidation.html",
+        "css/css-images/color-stop-color-mix-variadic.html",
+        "css/css-images/color-stop-contrast-color-currentcolor-invalidation.html",
+        "css/css-images/color-stop-currentcolor-invalidation.html",
+        "css/css-images/color-stop-currentcolor.html",
+        "css/css-images/color-stop-light-dark-currentcolor-invalidation.html",
+        "css/css-images/color-stop-relative-color-currentcolor-invalidation.html"
+      ]
+    },
+    "css_masking": {
+      "label": "WPT css/css-masking/ (reftests)",
+      "files": [
+        "css/css-masking/animations/clip-path-interpolation-shape-arc-direction-agnostic-radius.html",
+        "css/css-masking/clip/clip-absolute-positioned-001.html",
+        "css/css-masking/clip/clip-absolute-positioned-002.html",
+        "css/css-masking/clip/clip-filter-order.html",
+        "css/css-masking/clip/clip-fixed-pos-transform-descendant-001.html",
+        "css/css-masking/clip/clip-negative-values-001.html",
+        "css/css-masking/clip/clip-negative-values-002.html",
+        "css/css-masking/clip/clip-negative-values-003.html"
+      ]
+    },
+    "css_align": {
+      "label": "WPT css/css-align/ (reftests)",
+      "files": [
+        "css/css-align/abspos/align-items-static-position-001.tentative.html",
+        "css/css-align/abspos/align-items-static-position-002.tentative.html",
+        "css/css-align/abspos/align-items-static-position.html",
+        "css/css-align/abspos/align-out-of-flow-only-content.html",
+        "css/css-align/abspos/align-self-static-position-001.html",
+        "css/css-align/abspos/align-self-static-position-002.html",
+        "css/css-align/abspos/align-self-static-position-003.html",
+        "css/css-align/abspos/align-self-static-position-004.html"
+      ]
+    },
+    "css_ui": {
+      "label": "WPT css/css-ui/ (reftests)",
+      "files": [
+        "css/css-ui/accent-color-checkbox-checked-001.html",
+        "css/css-ui/accent-color-currentcolor-color-accentcolor-rendering-dynamic.html",
+        "css/css-ui/accent-color-invalidation-currentcolor.html",
+        "css/css-ui/accent-color-parent-currentcolor.html",
+        "css/css-ui/accent-color-radio-checked-001.html",
+        "css/css-ui/accent-color-visited.html",
+        "css/css-ui/accentcolor-dynamic.html",
+        "css/css-ui/appearance-auto-001.html"
+      ]
+    },
+    "svg_render": {
+      "label": "WPT svg/render/ (reftests)",
+      "files": [
+        "svg/render/reftests/blending-svg-2d-transform.html",
+        "svg/render/reftests/blending-svg-3d-to-2d-transform-dynamic.html",
+        "svg/render/reftests/blending-svg-foreign-object.html",
+        "svg/render/reftests/blending-svg-root-contain-paint.html",
+        "svg/render/reftests/blending-svg-root-flex-item-z-index.html",
+        "svg/render/reftests/blending-svg-root-position-sticky.html",
+        "svg/render/reftests/blending-svg-root.html",
+        "svg/render/reftests/blending-svg-stacking-context.html"
+      ]
+    }
+  },
+  "crashtests": {
+    "all_crashtests": {
+      "label": "WPT crashtests (selected)",
+      "files": [
+        "html/rendering/non-replaced-elements/form-controls/select-fixedpos-crash.html",
+        "html/rendering/non-replaced-elements/the-fieldset-and-legend-elements/fieldset-crash.html",
+        "html/semantics/forms/constraints/number-input-lang-validationMessage-crash.html",
+        "html/semantics/forms/constraints/reportValidity-crash.html",
+        "css/selectors/backdrop-input-crash.html",
+        "css/selectors/chrome-40257746-crash.html",
+        "css/css-cascade/inline-style-revert-layer-crash.html",
+        "css/css-cascade/layer-namespace-sandwich-crash.html",
+        "css/css-variables/long-variable-reference-crash.html",
+        "css/css-variables/missing-closing-nested-fallback-crash.html",
+        "css/css-conditional/container-queries/crashtests/br-crash.html",
+        "css/css-conditional/container-queries/crashtests/canvas-as-container-crash.html",
+        "css/css-values/animations/scale-interpolation-crash.html",
+        "css/css-values/attr-crash.html",
+        "css/css-sizing/aspect-ratio/block-aspect-ratio-029-crash.html",
+        "css/css-sizing/aspect-ratio/block-aspect-ratio-051-crash.html",
+        "css/css-display/display-contents-001-crash.html",
+        "css/css-display/display-contents-svg-pseudo-crash.html",
+        "css/CSS2/floats/crashtests/float-rewind-parallel-flow-1-crash.html",
+        "css/CSS2/floats/crashtests/float-rewind-parallel-flow-2-crash.html",
+        "css/CSS2/linebox/crashtests/dir-change-simplifed-crash.html",
+        "css/CSS2/linebox/crashtests/inline-block-baseline-crash.html",
+        "css/css-position/crashtests/content-visibility-abspos-continuations-crash.html",
+        "css/css-position/crashtests/dynamic-fixed-in-nested-absolutes-crash.html",
+        "css/css-overflow/chrome-480554290-crash.html",
+        "css/css-overflow/chrome-body-overflow-propagation-crash.html",
+        "css/css-text/altering-dom-crash.html",
+        "css/css-text/crashtests/eol-spaces-bidi-min-content-crash.html",
+        "css/css-fonts/crashtests/font-face-weight-calc-ch-crash.html",
+        "css/css-fonts/font-face-array-buffer-parsing-failure-crash.html"
+      ]
+    }
+  },
+  "inventory": {
+    "html_parsing": {
+      "dir": "html/syntax/parsing",
+      "discovered_html": 86,
+      "discovered_th": 59,
+      "discovered_ref": 0,
+      "discovered_crash": 0
+    },
+    "html_rendering": {
+      "dir": "html/rendering",
+      "discovered_html": 553,
+      "discovered_th": 136,
+      "discovered_ref": 277,
+      "discovered_crash": 24
+    },
+    "html_forms": {
+      "dir": "html/semantics/forms",
+      "discovered_html": 805,
+      "discovered_th": 509,
+      "discovered_ref": 145,
+      "discovered_crash": 51
+    },
+    "css_syntax": {
+      "dir": "css/css-syntax",
+      "discovered_html": 53,
+      "discovered_th": 45,
+      "discovered_ref": 1,
+      "discovered_crash": 0
+    },
+    "css_selectors": {
+      "dir": "css/selectors",
+      "discovered_html": 556,
+      "discovered_th": 276,
+      "discovered_ref": 221,
+      "discovered_crash": 18
+    },
+    "css_cascade": {
+      "dir": "css/css-cascade",
+      "discovered_html": 155,
+      "discovered_th": 86,
+      "discovered_ref": 51,
+      "discovered_crash": 8
+    },
+    "css_variables": {
+      "dir": "css/css-variables",
+      "discovered_html": 253,
+      "discovered_th": 59,
+      "discovered_ref": 182,
+      "discovered_crash": 4
+    },
+    "css_conditional": {
+      "dir": "css/css-conditional",
+      "discovered_html": 436,
+      "discovered_th": 223,
+      "discovered_ref": 129,
+      "discovered_crash": 63
+    },
+    "css_values": {
+      "dir": "css/css-values",
+      "discovered_html": 549,
+      "discovered_th": 169,
+      "discovered_ref": 221,
+      "discovered_crash": 18
+    },
+    "css_sizing": {
+      "dir": "css/css-sizing",
+      "discovered_html": 858,
+      "discovered_th": 63,
+      "discovered_ref": 605,
+      "discovered_crash": 8
+    },
+    "css_box": {
+      "dir": "css/css-box",
+      "discovered_html": 95,
+      "discovered_th": 5,
+      "discovered_ref": 42,
+      "discovered_crash": 0
+    },
+    "css_display": {
+      "dir": "css/css-display",
+      "discovered_html": 137,
+      "discovered_th": 25,
+      "discovered_ref": 92,
+      "discovered_crash": 3
+    },
+    "css2_positioning": {
+      "dir": "css/CSS2/positioning",
+      "discovered_html": 22,
+      "discovered_th": 8,
+      "discovered_ref": 11,
+      "discovered_crash": 0
+    },
+    "css2_floats": {
+      "dir": "css/CSS2/floats",
+      "discovered_html": 130,
+      "discovered_th": 13,
+      "discovered_ref": 80,
+      "discovered_crash": 5
+    },
+    "css2_linebox": {
+      "dir": "css/CSS2/linebox",
+      "discovered_html": 21,
+      "discovered_th": 4,
+      "discovered_ref": 11,
+      "discovered_crash": 4
+    },
+    "css_position": {
+      "dir": "css/css-position",
+      "discovered_html": 413,
+      "discovered_th": 80,
+      "discovered_ref": 255,
+      "discovered_crash": 17
+    },
+    "css_overflow": {
+      "dir": "css/css-overflow",
+      "discovered_html": 1067,
+      "discovered_th": 174,
+      "discovered_ref": 747,
+      "discovered_crash": 55
+    },
+    "css_text": {
+      "dir": "css/css-text",
+      "discovered_html": 1977,
+      "discovered_th": 261,
+      "discovered_ref": 1525,
+      "discovered_crash": 41
+    },
+    "css_fonts": {
+      "dir": "css/css-fonts",
+      "discovered_html": 601,
+      "discovered_th": 88,
+      "discovered_ref": 357,
+      "discovered_crash": 12
+    },
+    "css_writing_modes": {
+      "dir": "css/css-writing-modes",
+      "discovered_html": 563,
+      "discovered_th": 71,
+      "discovered_ref": 413,
+      "discovered_crash": 11
+    },
+    "css_backgrounds": {
+      "dir": "css/css-backgrounds",
+      "discovered_html": 675,
+      "discovered_th": 17,
+      "discovered_ref": 571,
+      "discovered_crash": 8
+    },
+    "css_borders": {
+      "dir": "css/css-borders",
+      "discovered_html": 379,
+      "discovered_th": 39,
+      "discovered_ref": 210,
+      "discovered_crash": 4
+    },
+    "css_color": {
+      "dir": "css/css-color",
+      "discovered_html": 347,
+      "discovered_th": 18,
+      "discovered_ref": 270,
+      "discovered_crash": 1
+    },
+    "css_color_adjust": {
+      "dir": "css/css-color-adjust",
+      "discovered_html": 45,
+      "discovered_th": 9,
+      "discovered_ref": 25,
+      "discovered_crash": 1
+    },
+    "css_images": {
+      "dir": "css/css-images",
+      "discovered_html": 567,
+      "discovered_th": 12,
+      "discovered_ref": 491,
+      "discovered_crash": 10
+    },
+    "css_masking": {
+      "dir": "css/css-masking",
+      "discovered_html": 482,
+      "discovered_th": 18,
+      "discovered_ref": 398,
+      "discovered_crash": 6
+    },
+    "css_flexbox": {
+      "dir": "css/css-flexbox",
+      "discovered_html": 1356,
+      "discovered_th": 113,
+      "discovered_ref": 899,
+      "discovered_crash": 26
+    },
+    "css_align": {
+      "dir": "css/css-align",
+      "discovered_html": 319,
+      "discovered_th": 80,
+      "discovered_ref": 70,
+      "discovered_crash": 0
+    },
+    "css_tables": {
+      "dir": "css/css-tables",
+      "discovered_html": 366,
+      "discovered_th": 55,
+      "discovered_ref": 178,
+      "discovered_crash": 31
+    },
+    "css_ui": {
+      "dir": "css/css-ui",
+      "discovered_html": 1329,
+      "discovered_th": 69,
+      "discovered_ref": 960,
+      "discovered_crash": 4
+    },
+    "svg_render": {
+      "dir": "svg/render",
+      "discovered_html": 24,
+      "discovered_th": 3,
+      "discovered_ref": 21,
+      "discovered_crash": 0
+    },
+    "accname": {
+      "dir": "accname",
+      "discovered_html": 181,
+      "discovered_th": 1,
+      "discovered_ref": 0,
+      "discovered_crash": 0
+    },
+    "navigation_timing": {
+      "dir": "navigation-timing",
+      "discovered_html": 74,
+      "discovered_th": 49,
+      "discovered_ref": 0,
+      "discovered_crash": 0
+    },
+    "performance_timeline": {
+      "dir": "performance-timeline",
+      "discovered_html": 25,
+      "discovered_th": 15,
+      "discovered_ref": 0,
+      "discovered_crash": 0
+    }
+  },
+  "out_of_scope": {
+    "css_grid": {
+      "reason": "Deferred to v0.7.0 (#56); inventoried only, no false support.",
+      "discovered_html": 2662,
+      "discovered_th": 105,
+      "discovered_ref": 1822,
+      "discovered_crash": 42
+    }
+  }
+}

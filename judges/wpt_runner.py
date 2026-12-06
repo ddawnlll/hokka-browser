@@ -622,12 +622,16 @@ def parse_reftest_link(html_path: Path) -> tuple[str | None, Path | None]:
     return None, None
 
 
-def render_ppm_bytes(html_path: Path, width: int = 800, height: int = 600) -> tuple[str, bytes | None, str | None]:
+def render_ppm_bytes(html_path: Path, port: int | None = None, width: int = 800, height: int = 600) -> tuple[str, bytes | None, str | None]:
     """Renders `html_path` via Hokka's real CLI PPM renderer and returns (status, rgb_bytes, err)."""
     with tempfile.NamedTemporaryFile(suffix=".ppm", delete=False) as tf:
         out_ppm = Path(tf.name)
     try:
-        cmd = [str(CLI), "--render-ppm", str(html_path), str(out_ppm), "--width", str(width), "--height", str(height)]
+        target = str(html_path)
+        if port is not None:
+            rel = html_path.resolve().relative_to(WPT_DIR.resolve())
+            target = f"http://127.0.0.1:{port}/{rel.as_posix()}"
+        cmd = [str(CLI), "--render-ppm", target, str(out_ppm), "--width", str(width), "--height", str(height)]
         # Execute scripts in scripted WPT reftests (e.g. reftest-wait / dynamic style mutations).
         if "<script" in html_path.read_text("utf-8", "replace").lower():
             cmd.append("--js")
@@ -645,37 +649,92 @@ def render_ppm_bytes(html_path: Path, width: int = 800, height: int = 600) -> tu
         out_ppm.unlink(missing_ok=True)
 
 
-def run_reftest_suite(label: str, files: list[str]) -> dict:
+def parse_reftest_fuzzy(html_path: Path) -> tuple[int, int]:
+    """Parses upstream <meta name='fuzzy' content='...'> -> (max_diff_channel, max_diff_pixels)."""
+    txt = html_path.read_text(encoding="utf-8", errors="ignore")
+    m = re.search(r'<meta[^>]+name=["\']?fuzzy["\']?[^>]+content=["\']([^"\']+)["\']', txt, re.I)
+    if not m:
+        return 0, 0
+    content = m.group(1)
+    max_diff, max_px = 0, 0
+    md = re.search(r"maxDifference\s*=\s*(?:\d+-)?(\d+)", content, re.I)
+    tp = re.search(r"totalPixels\s*=\s*(?:\d+-)?(\d+)", content, re.I)
+    if md:
+        max_diff = int(md.group(1))
+    if tp:
+        max_px = int(tp.group(1))
+    if not md and not tp:
+        parts = [p.strip() for p in content.split(";") if p.strip()]
+        if len(parts) >= 2:
+            n1 = re.findall(r"(\d+)", parts[0])
+            n2 = re.findall(r"(\d+)", parts[1])
+            if n1 and n2:
+                max_diff, max_px = int(n1[-1]), int(n2[-1])
+    return max_diff, max_px
+
+
+def has_visible_body_text(html_path: Path) -> bool:
+    """Heuristic check for non-empty visible text in <body> to catch blank-page false-positive match reftests."""
+    txt = html_path.read_text(encoding="utf-8", errors="ignore")
+    txt = re.sub(r"<(script|style|head|title)\b[^>]*>.*?</\1>", " ", txt, flags=re.I | re.S)
+    txt = re.sub(r"<[^>]+>", " ", txt)
+    return bool(re.sub(r"\s+", "", txt))
+
+
+def is_uniform_rgb(pix: bytes) -> bool:
+    """True if every 3-byte RGB pixel in `pix` is identical (e.g. blank white/solid canvas)."""
+    if len(pix) < 3:
+        return True
+    first = pix[:3]
+    return pix == first * (len(pix) // 3)
+
+
+def run_reftest_suite(label: str, files: list[str], port: int | None = None) -> dict:
     """Executes genuine upstream WPT reftests via real PPM pixel comparison in Hokka."""
     counts = Counter()
     cases = []
     for rel_file in files:
         fpath = WPT_DIR / rel_file
         if not fpath.is_file():
-            counts["NOT_EXECUTED"] += 1
-            cases.append({"file": rel_file, "status": "NOT_EXECUTED", "detail": "missing from WPT checkout"})
+            counts["NOT_RUN"] += 1
+            cases.append({"file": rel_file, "status": "NOT_RUN", "detail": "missing from WPT checkout"})
             continue
         rel_kind, ref_path = parse_reftest_link(fpath)
         if not rel_kind or not ref_path or not ref_path.is_file():
             counts["UNSUPPORTED"] += 1
             cases.append({"file": rel_file, "status": "UNSUPPORTED", "detail": "no local match/mismatch reference"})
             continue
-        st_a, pix_a, err_a = render_ppm_bytes(fpath)
-        st_b, pix_b, err_b = render_ppm_bytes(ref_path)
+        max_ch_tol, max_px_tol = parse_reftest_fuzzy(fpath)
+        st_a, pix_a, err_a = render_ppm_bytes(fpath, port=port)
+        st_b, pix_b, err_b = render_ppm_bytes(ref_path, port=port)
         if st_a != "OK" or st_b != "OK" or pix_a is None or pix_b is None:
-            st = "TIMEOUT" if "TIMEOUT" in (st_a, st_b) else "HARNESS_ERROR"
+            st = "TIMEOUT" if "TIMEOUT" in (st_a, st_b) else "INFRA_ERROR"
             counts[st] += 1
             cases.append({"file": rel_file, "status": st, "detail": err_a or err_b})
             continue
         total_px = len(pix_a) // 3
-        if pix_a == pix_b:
-            diff_px = 0
+        diff_px = 0
+        max_ch_diff = 0
+        if pix_a != pix_b:
+            for i in range(0, min(len(pix_a), len(pix_b)), 3):
+                dr = abs(pix_a[i] - pix_b[i])
+                dg = abs(pix_a[i + 1] - pix_b[i + 1])
+                db = abs(pix_a[i + 2] - pix_b[i + 2])
+                ch = max(dr, dg, db)
+                if ch > max_ch_tol:
+                    diff_px += 1
+                    if ch > max_ch_diff:
+                        max_ch_diff = ch
+        blank_fp = (
+            rel_kind == "match"
+            and is_uniform_rgb(pix_a)
+            and is_uniform_rgb(pix_b)
+            and has_visible_body_text(fpath)
+        )
+        if rel_kind == "match":
+            passed = (diff_px <= max_px_tol) and not blank_fp
         else:
-            diff_px = sum(
-                1 for i in range(0, min(len(pix_a), len(pix_b)), 3)
-                if pix_a[i:i + 3] != pix_b[i:i + 3]
-            )
-        passed = (diff_px == 0) if rel_kind == "match" else (diff_px > 0)
+            passed = diff_px > max_px_tol
         status = "PASS" if passed else "FAIL"
         counts[status] += 1
         cases.append({
@@ -684,6 +743,9 @@ def run_reftest_suite(label: str, files: list[str]) -> dict:
             "rel": rel_kind,
             "status": status,
             "diff_pixels": diff_px,
+            "max_ch_diff": max_ch_diff,
+            "fuzzy": [max_ch_tol, max_px_tol],
+            "blank_false_positive": blank_fp,
             "diff_pct": round(100.0 * diff_px / max(total_px, 1), 3),
         })
     return {
@@ -699,33 +761,115 @@ def run_reftest_suite(label: str, files: list[str]) -> dict:
     }
 
 
+def run_crashtest_suite(label: str, files: list[str]) -> dict:
+    """Executes genuine upstream WPT crashtests via Hokka CLI without crashing or timing out."""
+    counts = Counter()
+    cases = []
+    for rel_file in files:
+        fpath = WPT_DIR / rel_file
+        if not fpath.is_file():
+            counts["NOT_RUN"] += 1
+            cases.append({"file": rel_file, "status": "NOT_RUN", "detail": "missing from WPT checkout"})
+            continue
+        with tempfile.NamedTemporaryFile(suffix=".ppm", delete=False) as tf:
+            out_ppm = Path(tf.name)
+        try:
+            cmd = [str(CLI), "--render-ppm", str(fpath), str(out_ppm), "--width", "800", "--height", "600"]
+            if "<script" in fpath.read_text("utf-8", "replace").lower():
+                cmd.append("--js")
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+            if proc.returncode < 0:
+                status = "CRASH"
+            elif proc.returncode != 0:
+                status = "FAIL"
+            else:
+                status = "PASS"
+            counts[status] += 1
+            cases.append({"file": rel_file, "status": status, "rc": proc.returncode})
+        except subprocess.TimeoutExpired:
+            counts["TIMEOUT"] += 1
+            cases.append({"file": rel_file, "status": "TIMEOUT"})
+        finally:
+            out_ppm.unlink(missing_ok=True)
+    return {
+        "suite": label,
+        "kind": "crashtest",
+        "total": len(files),
+        "hokka": counts["PASS"],
+        "status_counts": dict(counts),
+        "cases": cases,
+    }
+
+
+def render_static_html_report(report: dict, out_html: Path) -> None:
+    """Writes a self-contained static HTML conformance report (no dashboard server)."""
+    rows = []
+    for s in report.get("suites", []):
+        tot = max(s["total"], 1)
+        rows.append(
+            f"<tr><td>{s['suite']}</td><td>testharness</td><td>{s['total']}</td>"
+            f"<td>{s['hokka']} ({100.0*s['hokka']/tot:.1f}%)</td>"
+            f"<td>{s.get('chrome') if s.get('chrome') is not None else '-'}</td>"
+            f"<td>{s.get('firefox') if s.get('firefox') is not None else '-'}</td></tr>"
+        )
+    for rs in report.get("reftest_suites", []):
+        tot = max(rs["total"], 1)
+        rows.append(
+            f"<tr><td>{rs['suite']}</td><td>reftest</td><td>{rs['total']}</td>"
+            f"<td>{rs['hokka']} ({100.0*rs['hokka']/tot:.1f}%)</td>"
+            f"<td>-</td><td>-</td></tr>"
+        )
+    for cs in report.get("crashtest_suites", []):
+        tot = max(cs["total"], 1)
+        rows.append(
+            f"<tr><td>{cs['suite']}</td><td>crashtest</td><td>{cs['total']}</td>"
+            f"<td>{cs['hokka']} ({100.0*cs['hokka']/tot:.1f}%)</td>"
+            f"<td>-</td><td>-</td></tr>"
+        )
+    html = (
+        "<!doctype html><html><head><meta charset='utf-8'>"
+        "<title>Hokka WPT Conformance Report</title>"
+        "<style>body{font-family:system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem}"
+        "table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:6px 10px;text-align:left}"
+        "th{background:#f5f5f5}</style></head><body>"
+        f"<h1>Hokka WPT Report ({report.get('environment')})</h1>"
+        f"<p><b>WPT Commit:</b> <code>{report.get('wpt_commit')}</code> | "
+        f"<b>Manifest:</b> <code>{report.get('manifest_path')}</code></p>"
+        f"<p><b>Disclaimer:</b> {report.get('scope_disclaimer')}</p>"
+        f"<pre>{json.dumps(report.get('execution_summary', {}), indent=2)}</pre>"
+        "<table><thead><tr><th>Suite</th><th>Kind</th><th>Selected</th><th>Hokka Pass</th><th>Chrome</th><th>Firefox</th></tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody></table></body></html>"
+    )
+    out_html.write_text(html, encoding="utf-8")
+
+
 def main() -> int:
+    import platform
     ap = argparse.ArgumentParser(description="Hokka genuine upstream WPT runner")
     ap.add_argument("--hokka-only", action="store_true", help="Skip Chromium/Firefox for fast local iteration")
-    ap.add_argument(
-        "--suite",
-        choices=["all", "url", "dom_nodes", "dom_events", "encoding", "wasm_jsapi", "reftests"],
-        default="all",
-    )
+    ap.add_argument("--manifest", default=str(MANIFEST_PATH), help="Path to WPT manifest JSON")
+    ap.add_argument("--out", default=str(OUT_JSON), help="Path to output JSON report")
+    ap.add_argument("--suite", default="all", help="Suite key or all|url|testharness|reftests|crashtests")
     args = ap.parse_args()
 
     if not WPT_DIR.exists():
         print(f"error: upstream WPT not found at {WPT_DIR}", file=sys.stderr)
         return 1
 
-    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    manifest_path = Path(args.manifest)
+    out_json = Path(args.out)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     wpt_rev = subprocess.check_output(["git", "-C", str(WPT_DIR), "rev-parse", "--short", "HEAD"], text=True).strip()
     suites = []
     all_404s = []
 
-    if args.suite in ("all", "url"):
+    if args.suite in ("all", "url", "testharness"):
         print("Running WPT url/resources/urltestdata.json (915 vectors)...", flush=True)
         suites.append(run_url_suite(args.hokka_only))
 
-    for key in ("dom_nodes", "dom_events", "encoding", "wasm_jsapi"):
-        if args.suite not in ("all", key):
+    for key, spec in manifest.get("suites", {}).items():
+        if args.suite not in ("all", "testharness", key):
             continue
-        spec = manifest["suites"][key]
         files = spec["files"]
         missing_local = [
             f for f in files
@@ -754,9 +898,22 @@ def main() -> int:
 
     reftest_suites = []
     if args.suite in ("all", "reftests") and "reftests" in manifest:
-        for rkey, rspec in manifest["reftests"].items():
-            print(f"Running {rspec['label']} ({len(rspec['files'])} reftests, real PPM pixel compare)...", flush=True)
-            reftest_suites.append(run_reftest_suite(rspec["label"], rspec["files"]))
+        with WptServer() as rsrv:
+            for rkey, rspec in manifest["reftests"].items():
+                print(f"Running {rspec['label']} ({len(rspec['files'])} reftests, real PPM pixel compare)...", flush=True)
+                reftest_suites.append(run_reftest_suite(rspec["label"], rspec["files"], port=rsrv.port))
+            all_404s.extend(rsrv.missing_paths)
+    elif args.suite in manifest.get("reftests", {}):
+        with WptServer() as rsrv:
+            rspec = manifest["reftests"][args.suite]
+            reftest_suites.append(run_reftest_suite(rspec["label"], rspec["files"], port=rsrv.port))
+            all_404s.extend(rsrv.missing_paths)
+
+    crashtest_suites = []
+    if args.suite in ("all", "crashtests") and "crashtests" in manifest:
+        for ckey, cspec in manifest["crashtests"].items():
+            print(f"Running {cspec['label']} ({len(cspec['files'])} crashtests)...", flush=True)
+            crashtest_suites.append(run_crashtest_suite(cspec["label"], cspec["files"]))
 
     tot_all = sum(s["total"] for s in suites)
     tot_h = sum(s["hokka"] for s in suites)
@@ -769,18 +926,54 @@ def main() -> int:
 
     ref_tot = sum(s["total"] for s in reftest_suites)
     ref_pass = sum(s["hokka"] for s in reftest_suites)
+    crash_tot = sum(s["total"] for s in crashtest_suites)
+    crash_pass = sum(s["hokka"] for s in crashtest_suites)
+
+    discovered_total = sum(
+        v.get("discovered_html", 0) for v in manifest.get("inventory", {}).values()
+    )
+    exec_counts = Counter()
+    for s in suites:
+        for st, cnt in s.get("hokka_statuses", {}).items():
+            exec_counts[st] += cnt
+    for rs in reftest_suites:
+        for st, cnt in rs.get("status_counts", {}).items():
+            exec_counts[st] += cnt
+    for cs in crashtest_suites:
+        for st, cnt in cs.get("status_counts", {}).items():
+            exec_counts[st] += cnt
 
     report = {
         "wpt_commit": wpt_rev,
+        "environment": f"headless-{platform.system().lower()}",
+        "manifest_path": str(manifest_path.relative_to(ROOT)) if manifest_path.is_relative_to(ROOT) else str(manifest_path),
         "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
         "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
+        "execution_summary": {
+            "discovered_html": discovered_total,
+            "selected_subtests_and_tests": tot_all + ref_tot + crash_tot,
+            "executed": tot_all + ref_tot + crash_tot - exec_counts["NOT_RUN"] - exec_counts["UNSUPPORTED"],
+            "passed": exec_counts["PASS"],
+            "failed": exec_counts["FAIL"],
+            "crashed": exec_counts["CRASH"],
+            "timed_out": exec_counts["TIMEOUT"],
+            "unsupported": exec_counts["UNSUPPORTED"],
+            "infra_error": exec_counts["INFRA_ERROR"],
+            "not_run": exec_counts["NOT_RUN"] + exec_counts["NOTRUN"],
+        },
         "unexpected_404s": sorted(set(all_404s)),
         "suites": suites,
         "reftest_suites": reftest_suites,
+        "crashtest_suites": crashtest_suites,
         "reftest_totals": {
             "total": ref_tot,
             "passed": ref_pass,
             "pass_pct": round(100.0 * ref_pass / max(ref_tot, 1), 1) if ref_tot else 0.0,
+        },
+        "crashtest_totals": {
+            "total": crash_tot,
+            "passed": crash_pass,
+            "pass_pct": round(100.0 * crash_pass / max(crash_tot, 1), 1) if crash_tot else 0.0,
         },
         "totals": {
             "total": tot_all,
@@ -794,8 +987,9 @@ def main() -> int:
             "matched_vs_firefox_pct": None if matched_f is None else round(100.0 * matched_f / max(f_pass_tot, 1), 1),
         },
     }
-    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
-    OUT_JSON.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_json.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    render_static_html_report(report, out_json.with_suffix(".html"))
 
     print("\n=== GENUINE UPSTREAM WPT RESULTS ===")
     if report["unexpected_404s"]:
@@ -824,7 +1018,13 @@ def main() -> int:
             print(f"  {rs['suite']:42s} pass={rs['hokka']:2d}/{rs['total']:2d} ({rp:5.1f}%)  statuses={rs['status_counts']}")
         rt = report["reftest_totals"]
         print(f"  {'REFTEST TOTAL (selected scope)':42s} pass={rt['passed']:2d}/{rt['total']:2d} ({rt['pass_pct']:5.1f}%)")
-    print(f"Saved -> {OUT_JSON.relative_to(ROOT)}")
+    if crashtest_suites:
+        print("\n=== UPSTREAM WPT CRASHTESTS ===")
+        for cs in crashtest_suites:
+            cp = 100.0 * cs["hokka"] / max(cs["total"], 1)
+            print(f"  {cs['suite']:42s} pass={cs['hokka']:2d}/{cs['total']:2d} ({cp:5.1f}%)  statuses={cs['status_counts']}")
+    print(f"Execution summary: {report['execution_summary']}")
+    print(f"Saved -> {out_json} and {out_json.with_suffix('.html')}")
     return 0
 
 
