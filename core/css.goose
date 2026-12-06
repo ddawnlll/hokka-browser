@@ -229,6 +229,12 @@ fn parse_box_shorthand(val: const u8[:], base_em: f32, top: f32&, right: f32&, b
     }
 }
 
+// True if `raw` contains `!important`.
+fn has_important(raw: const u8[:]) -> bool {
+    let s = trim_ws(raw);
+    s.len >= 10 && find_ci(s, "!important") >= 0
+}
+
 // Strips trailing `!important` and whitespace from a CSS declaration value.
 fn strip_important(raw: const u8[:]) -> const u8[:] {
     let s = trim_ws(raw);
@@ -260,7 +266,8 @@ fn unwrap_var_fallback(raw: const u8[:]) -> const u8[:] {
 }
 
 // Applies a single CSS `prop: val` declaration onto `st` (`parent_em` is parent's font-size for em/%).
-fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], parent_em: f32) {
+fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], parent_em: f32, want_important: bool) {
+    if has_important(val_raw) != want_important { return; }
     let prop = trim_ws(prop_raw);
     let val = unwrap_var_fallback(strip_important(val_raw));
     if prop.len == 0 || val.len == 0 { return; }
@@ -527,7 +534,7 @@ fn apply_declaration(st: Style&, prop_raw: const u8[:], val_raw: const u8[:], pa
 }
 
 // Applies a semicolon-separated CSS declaration block onto `st`.
-fn apply_decl_block(st: Style&, decls: const u8[:], parent_em: f32) {
+fn apply_decl_block(st: Style&, decls: const u8[:], parent_em: f32, want_important: bool) {
     var i: i64 = 0;
     while i < decls.len {
         var semi = i;
@@ -536,7 +543,7 @@ fn apply_decl_block(st: Style&, decls: const u8[:], parent_em: f32) {
         var colon: i64 = 0;
         while colon < decl.len && decl[colon] != 58 { colon += 1; }
         if colon < decl.len {
-            apply_declaration(st, decl[0..colon], decl[(colon + 1)..decl.len], parent_em);
+            apply_declaration(st, decl[0..colon], decl[(colon + 1)..decl.len], parent_em, want_important);
         }
         i = semi + 1;
     }
@@ -1248,16 +1255,30 @@ fn css_compute_styles() {
         for m in matched.len {
             let rule .= eng.css_rules[matched[m]];
             let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
-            apply_decl_block(st, decl, parent_st.font_size);
+            apply_decl_block(st, decl, parent_st.font_size, false);
         }
 
-        // Inline style="..." overrides stylesheet rules.
+        // Inline style="..." overrides normal stylesheet rules.
         let inline_a = find_attr(i as u32, "style");
         if inline_a.val_len > 0 {
             let iblk = eng.text_buf[(inline_a.val_off as i64)..((inline_a.val_off + inline_a.val_len) as i64)];
-            apply_decl_block(st, iblk, parent_st.font_size);
+            apply_decl_block(st, iblk, parent_st.font_size, false);
         }
 
+        // !important declarations override normal inline styles (#24).
+        for m in matched.len {
+            let rule .= eng.css_rules[matched[m]];
+            let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
+            apply_decl_block(st, decl, parent_st.font_size, true);
+        }
+        if inline_a.val_len > 0 {
+            let iblk = eng.text_buf[(inline_a.val_off as i64)..((inline_a.val_off + inline_a.val_len) as i64)];
+            apply_decl_block(st, iblk, parent_st.font_size, true);
+        }
+
+        if eng.nodes[i].tag == TAG_HTML {
+            eng.root_font_size = st.font_size;
+        }
         eng.nodes[i].style_idx = intern_style(st);
     }
     resolve_canvas_background();
