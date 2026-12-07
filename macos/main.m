@@ -991,6 +991,29 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         [indices addObject:@(i)];
     }
 
+    // #127: freeze each URL's largest physical display box before leaving the
+    // Goose thread. Explicit CSS/HTML sizes need no intrinsic probe; auto-sized
+    // images keep intrinsic decode until a later layout-driven pass.
+    float decodeScale = 1.0f;
+    float layoutVW = 900.0f;
+    if (self.canvasView) {
+        decodeScale = (float)([self.canvasView backingScale] * [self.canvasView effectiveZoom]);
+        layoutVW = [self.canvasView layoutViewportWidth];
+    }
+    NSMutableDictionary<NSString *, NSArray<NSNumber *> *> *imgTargets = [NSMutableDictionary dictionary];
+    for (NSString *iu in imgUniqueURLs) {
+        uint32_t tw = 0, th = 0;
+        for (NSNumber *idxNum in imgGroups[iu]) {
+            uint64_t box = hokka_image_target_size([idxNum unsignedIntValue], 0, 0,
+                                                   layoutVW, decodeScale);
+            uint32_t bw = (uint32_t)(box >> 32);
+            uint32_t bh = (uint32_t)(box & 0xffffffffu);
+            if (bw > tw) tw = bw;
+            if (bh > th) th = bh;
+        }
+        imgTargets[iu] = @[ @(tw), @(th) ];
+    }
+
     __weak HokkaAppDelegate *weakSelf = self;
     // Collect script descriptors on the goose_init/main thread; the netQueue
     // block below fetches bytes only (hokka_script_* are Goose exports [M:Y8]).
@@ -1054,26 +1077,38 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                 }
                 HokkaFetchResult im = hokka_net_fetch(iu.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
                 // Decode here so ImageIO work never runs on AppKit's thread; only adoption does.
-                uint32_t dw = 0, dh = 0;
-                uint8_t *rgba = (im.ok && im.len > 0 && !*cancelFlag) ? hokka_image_decode_rgba(im.data, im.len, &dw, &dh) : NULL;
+                uint32_t dw = 0, dh = 0, iw = 0, ih = 0;
+                uint32_t tw = [imgTargets[iu][0] unsignedIntValue];
+                uint32_t th = [imgTargets[iu][1] unsignedIntValue];
+                BOOL probed = (im.ok && im.len > 0 && !*cancelFlag) &&
+                              hokka_image_probe(im.data, im.len, &iw, &ih);
+                uint8_t *rgba = (im.ok && im.len > 0 && !*cancelFlag)
+                    ? hokka_image_decode_rgba_sized(im.data, im.len, tw, th, &dw, &dh)
+                    : NULL;
+                if (!probed) { iw = dw; ih = dh; }
                 hokka_net_free(&im);
                 dispatch_semaphore_signal(sem);
 
                 dispatch_async(dispatch_get_main_queue(), ^{
                     HokkaAppDelegate *strongSelf = weakSelf;
                     if (!strongSelf || epoch != strongSelf.navEpoch) {
-                        if (rgba) hokka_image_release_reservation((size_t)dw * dh * 4);
-                        free(rgba);
+                        if (rgba) {
+                            hokka_image_release_reservation((size_t)dw * dh * 4);
+                            hokka_image_discard(rgba, dw, dh);
+                        }
                         return;
                     }
                     BOOL loaded = NO;
                     if (rgba) {
-                        uint32_t nw = dw, nh = dh;
                         uint32_t iid = hokka_image_adopt(rgba, dw, dh);
                         for (NSNumber *idxNum in indices) {
                             uint32_t idx = [idxNum unsignedIntValue];
-                            if (iid > 0) { hokka_image_set_meta(idx, iid, nw, nh, 0); loaded = YES; }
-                            else { hokka_image_set_meta(idx, 0, 0, 0, 1); }
+                            if (iid > 0) {
+                                hokka_image_set_meta_decoded(idx, iid, iw, ih, dw, dh, 0);
+                                loaded = YES;
+                            } else {
+                                hokka_image_set_meta(idx, 0, 0, 0, 1);
+                            }
                         }
                     } else {
                         for (NSNumber *idxNum in indices) {

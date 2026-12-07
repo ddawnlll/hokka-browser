@@ -1,7 +1,7 @@
 # AGENTS.md — How we write Hokka
 
-> Read this once, top to bottom. It takes ten minutes.
-> It applies to every agent and every human working in this repo.
+> Read once per session. This is the shared engineering contract.
+> Local-first execution policy below supersedes older workflow instructions and the previous master prompt; technical acceptance and architectural rules remain intact.
 
 Hokka is a low-RAM web browser written in **Goose** (pinned to **Goose `v2026.5`** in `toolchain/goose-version.txt`, verified via `scripts/install-goose.sh`). It uses V8 for
 JavaScript and owns everything else: DOM, style, layout, Scene IR,
@@ -14,11 +14,28 @@ and nothing more. Simplicity is a result, not a lack.
 
 ---
 
+## Execution policy — local-first, maximum throughput
+
+**Goal:** finish the complete #134 release train and make real Google Search work. Do not stop after a PR or a prerelease. The local repository, compiler and judges are the development environment. GitHub is for source control, concise issue evidence and integration — not a compute or waiting queue.
+
+- **No CI in the development loop.** Do not trigger, poll, retry or wait for GitHub Actions. The cross-platform workflow is manual-only for an explicitly requested owner run. Do not wait for a remote check to start another task. Do not bypass branch protections if any remain; use a local integration branch and report the blocker.
+- Read #134 and the open issue inventory once at startup, then cache the dependency order locally. Refresh only after integration or a meaningful change. Resume from existing work, not another planning pass.
+- Use the current checkout and warm incremental builds. Never clean/reinstall the toolchain, rebuild an unchanged V8 dependency from scratch, or recreate existing fixtures without a demonstrated need. Select existing Makefile targets with grep; do not invent new infrastructure just for this policy.
+- **Inner loop:** reproduce → smallest fix → incremental build if needed → targeted test → repeat only on failure or a relevant input change. No full suite, repeated benchmarking, charts, screenshot reports, PR polling or separate reviewer session on every edit.
+- **Integration loop:** group compatible fixes by root cause or subsystem, retain issue IDs in commits, run affected regression/WPT tests and a concise independent diff review for the batch, then locally integrate. Reuse evidence for identical relevant source/build/fixture inputs; invalidate it when dependencies change. Do not re-run a passing test just to obtain another PASS. Separate independent worktrees for concurrent writers; one integration owner.
+- **Acceptance/release loop:** run the mandatory full regression gate once on the integrated candidate per release wave, plus issue-specific benchmarks/visual/native tests where required. A 20-run benchmark is required only for issues whose acceptance explicitly requires it, not every commit or unrelated issue. Run it once per relevant baseline/candidate configuration, serialize physical-memory measurements, preserve raw results, and rerun only when relevant changes invalidate evidence. Generate existing charts once if required. Do not relax acceptance or claim PASS from a smoke test.
+- Bundle related issues into a small number of PRs instead of one PR per micro-fix. Keep PR notes short: issue IDs, exact SHA, tests/results, evidence path, genuine gaps. Attach required before/after/reference evidence for visual changes; no redundant prose or artifacts. No waiting on GitHub CI.
+- A missing macOS/Windows runtime is BLOCKED for that platform, not PASS. Continue local implementation and independent later waves whenever their technical dependencies are ready. Native acceptance may be reconciled later on authorized native machines; blocked validation cannot be silently converted into closure or full release approval.
+- Start with one persistent implementation worker for sequential core changes and one independent worker if there is disjoint work. Increase to at most four active worker/reviewer slots only when useful and RAM permits; retain at least 3 GiB MemAvailable before dispatch. Avoid agents that only relay messages or write reports. No recursive swarms. Keep independent review risk-proportionate; batch it rather than spawning one agent per trivial commit.
+- Read relevant AvenoxBeyin notes from ~/Beyin once per subsystem using the installed skill or documented CLI. Coordinator writes one short checkpoint per completed batch or blocker, with issue IDs, SHA, evidence and next action; no redundant memory writes. Use Ponytail continuously, not a long ritual.
+- Prefer execution over status reports. On two failed attempts, inspect new evidence or escalate; continue other ready work rather than looping or ending the mission. Keep all original security, constitutional, provenance, and issue acceptance requirements, including #19 and #41.
+
+---
+
 ## 0 · Before you write anything
 
-**Load the Ponytail skill at the start of every task, in `full` mode.**
-You do not need to be asked. If it is not installed, follow its ladder
-by hand. Stop at the first rung that answers the question:
+**Load the Ponytail skill in `full` mode once per session, and apply its ladder to every task.**
+Do not reload or repeat it unless the session changes. If it is not installed, follow its ladder by hand. Stop at the first rung that answers the question:
 
 ```
 1. Does this need to exist at all?
@@ -34,7 +51,7 @@ Ponytail commands we use:
 
 | When                         | Command            |
 |------------------------------|--------------------|
-| Before every commit          | `/ponytail-review` |
+| Before integrating a batch   | `/ponytail-review` (review changed code, not the whole tree) |
 | You skipped something on purpose | add it to the debt ledger (`/ponytail-debt`) |
 | Once a week, on the whole tree | `/ponytail-audit` |
 
@@ -228,8 +245,8 @@ Code links to the monograph so you can always find *why*.
   They survive renumbering.
 - **Section numbers** must carry the version: `[M:0.5.1§9.2]`.
   A bare `§9.2` is not allowed; sections move.
-- CI checks that every `[M:…]` tag exists in `docs/monograph.md`.
-  A broken citation breaks the build.
+- Run `make citations` locally when citations change and at the integration gate.
+  A broken citation blocks integration.
 - If the code needs a rule the monograph doesn't have, the monograph is
   missing something. Propose the addition; don't invent the rule in a
   comment.
@@ -260,17 +277,18 @@ fn test_added_listener_is_not_invoked() { … assert(ran == 1); }
 
 ```
 1. Read the file header, then the monograph tags it cites.
-2. Load Ponytail. Walk the ladder.
+2. Apply the already-loaded Ponytail ladder.
 3. Change the least code that works.
 4. Update the function and file comments you made untrue.
-5. Build and test:   make && make test        (one command each)
-6. /ponytail-review
-7. Commit. Say what you skipped and why.
+5. Incrementally build and run the smallest relevant local test.
+6. Commit with issue IDs; continue ready work without waiting on GitHub.
+7. At batch integration: affected regression, Ponytail review, independent review.
+8. At release boundary: full local gate and required outstanding evidence.
 ```
 
 ## 9 · Done means
 
-- [ ] It builds, and the tests pass.
+- [ ] It builds, and applicable local acceptance tests pass; unresolved required evidence stays BLOCKED.
 - [ ] Every new file has a header; every new function has a comment.
 - [ ] No comment is now false.
 - [ ] Every `[M:…]` citation resolves.

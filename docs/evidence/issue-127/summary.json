@@ -1,0 +1,806 @@
+{
+  "issue": 127,
+  "title": "Decode at actual display resolution before allocating RGBA",
+  "candidate": "fb9d889f365da997e7bf401b01e83b35565ca74b",
+  "metadata": {
+    "git_sha": "fb9d889f365da997e7bf401b01e83b35565ca74b",
+    "git_short": "fb9d889",
+    "git_branch": "perf/127-display-resolution-decode",
+    "goose_pin": "v2026.5",
+    "date_utc": "2026-12-07T05:26:23Z",
+    "host_platform": "Linux",
+    "host_machine": "x86_64",
+    "host_release": "6.12.115+deb13.1-amd64",
+    "cpu": "Intel(R) Xeon(R) CPU E5-2680 v2 @ 2.80GHz",
+    "mem_total_kib": 12227160,
+    "python": "3.13.5",
+    "cc": "cc (Debian 14.2.0-19) 14.2.0"
+  },
+  "runs_per_fixture": 20,
+  "overall_pass": true,
+  "errors": [],
+  "resident_reduction_pct_at_hero_dpr2": 96.0,
+  "fixtures": {
+    "hero_png_1x": {
+      "resident_bytes": 480000.0,
+      "inflight_peak_bytes": 48480000.0,
+      "rss_steady_kib": 18482.0,
+      "decode_us_p50": 125294.1
+    },
+    "hero_png_2x": {
+      "resident_bytes": 1920000.0,
+      "inflight_peak_bytes": 49920000.0,
+      "rss_steady_kib": 19812.0,
+      "decode_us_p50": 147477.8
+    },
+    "hero_jpeg_1x": {
+      "resident_bytes": 480000.0,
+      "inflight_peak_bytes": 3480000.0,
+      "rss_steady_kib": 18754.0,
+      "decode_us_p50": 56566.8
+    },
+    "hero_jpeg_2x": {
+      "resident_bytes": 1920000.0,
+      "inflight_peak_bytes": 4920000.0,
+      "rss_steady_kib": 20046.0,
+      "decode_us_p50": 84745.85
+    },
+    "alpha": {
+      "resident_bytes": 480000.0,
+      "inflight_peak_bytes": 2400000.0,
+      "rss_steady_kib": 18590.0,
+      "decode_us_p50": 27869.35
+    },
+    "repeated": {
+      "resident_bytes": 12014336.0,
+      "inflight_peak_bytes": 48480000.0,
+      "rss_steady_kib": 29802.0,
+      "decode_us_p50": 165013.65
+    },
+    "offscreen_many": {
+      "resident_bytes": 12284336.0,
+      "inflight_peak_bytes": 48480000.0,
+      "rss_steady_kib": 30002.0,
+      "decode_us_p50": 191231.25
+    },
+    "scroll": {
+      "resident_bytes": 10485760.0,
+      "inflight_peak_bytes": 1048576.0,
+      "rss_steady_kib": 28206.0,
+      "decode_us_p50": 33569.350000000006
+    },
+    "sprite": {
+      "resident_bytes": 16777216.0,
+      "inflight_peak_bytes": 4194304.0,
+      "rss_steady_kib": 31612.0,
+      "decode_us_p50": 38174.5
+    },
+    "text_only": {
+      "resident_bytes": 0.0,
+      "inflight_peak_bytes": 0.0,
+      "rss_steady_kib": 17774.0,
+      "decode_us_p50": 0.0
+    },
+    "exif_rot": {
+      "resident_bytes": 480000.0,
+      "inflight_peak_bytes": 3480000.0,
+      "rss_steady_kib": 18602.0,
+      "decode_us_p50": 51469.1
+    },
+    "width_only": {
+      "resident_bytes": 480000.0,
+      "inflight_peak_bytes": 3480000.0,
+      "rss_steady_kib": 18732.0,
+      "decode_us_p50": 52241.8
+    }
+  },
+  "baseline": {
+    "runs": 20,
+    "resident_bytes": {
+      "p50": 48000000.0,
+      "p95": 48000000.0,
+      "peak": 48000000.0,
+      "min": 48000000.0
+    },
+    "resident_peak_bytes": null,
+    "inflight_peak_bytes": {
+      "p50": 48000000.0,
+      "p95": 48000000.0,
+      "peak": 48000000.0,
+      "min": 48000000.0
+    },
+    "owned_peak_bytes": null,
+    "rss_steady_kib": {
+      "p50": 65178.0,
+      "p95": 65420.0,
+      "peak": 65516.0,
+      "min": 65076.0
+    },
+    "decode_us": {
+      "p50": 129723.95000000001,
+      "p95": 161200.9,
+      "peak": 170783.7,
+      "min": 104464.8
+    },
+    "load_us": null,
+    "visual_mean": null,
+    "visual_p99": null,
+    "visual_max": null
+  },
+  "aggregates": {
+    "hero_png_1x": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 480000.0,
+        "p95": 480000.0,
+        "peak": 480000.0,
+        "min": 480000.0
+      },
+      "resident_peak_bytes": {
+        "p50": 480000.0,
+        "p95": 480000.0,
+        "peak": 480000.0,
+        "min": 480000.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 48480000.0,
+        "p95": 48480000.0,
+        "peak": 48480000.0,
+        "min": 48480000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 48480000.0,
+        "p95": 48480000.0,
+        "peak": 48480000.0,
+        "min": 48480000.0
+      },
+      "rss_steady_kib": {
+        "p50": 18482.0,
+        "p95": 18596.0,
+        "peak": 18700.0,
+        "min": 18256.0
+      },
+      "decode_us": {
+        "p50": 125294.1,
+        "p95": 148305.5,
+        "peak": 169018.0,
+        "min": 95047.2
+      },
+      "load_us": {
+        "p50": 129267.25,
+        "p95": 153014.4,
+        "peak": 173133.7,
+        "min": 97642.7
+      },
+      "visual_mean": {
+        "p50": 0.14062777777777777,
+        "p95": 0.14062777777777777,
+        "peak": 0.14062777777777777,
+        "min": 0.14062777777777777
+      },
+      "visual_p99": {
+        "p50": 1.0,
+        "p95": 1.0,
+        "peak": 1.0,
+        "min": 1.0
+      },
+      "visual_max": {
+        "p50": 1.0,
+        "p95": 1.0,
+        "peak": 1.0,
+        "min": 1.0
+      }
+    },
+    "hero_png_2x": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 1920000.0,
+        "p95": 1920000.0,
+        "peak": 1920000.0,
+        "min": 1920000.0
+      },
+      "resident_peak_bytes": {
+        "p50": 1920000.0,
+        "p95": 1920000.0,
+        "peak": 1920000.0,
+        "min": 1920000.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 49920000.0,
+        "p95": 49920000.0,
+        "peak": 49920000.0,
+        "min": 49920000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 49920000.0,
+        "p95": 49920000.0,
+        "peak": 49920000.0,
+        "min": 49920000.0
+      },
+      "rss_steady_kib": {
+        "p50": 19812.0,
+        "p95": 20012.0,
+        "peak": 20040.0,
+        "min": 19688.0
+      },
+      "decode_us": {
+        "p50": 147477.8,
+        "p95": 179943.6,
+        "peak": 185718.3,
+        "min": 125517.5
+      },
+      "load_us": {
+        "p50": 153434.59999999998,
+        "p95": 185554.7,
+        "peak": 191208.3,
+        "min": 128395.4
+      },
+      "visual_mean": {
+        "p50": 0.06675347222222222,
+        "p95": 0.06675347222222222,
+        "peak": 0.06675347222222222,
+        "min": 0.06675347222222222
+      },
+      "visual_p99": {
+        "p50": 1.0,
+        "p95": 1.0,
+        "peak": 1.0,
+        "min": 1.0
+      },
+      "visual_max": {
+        "p50": 1.0,
+        "p95": 1.0,
+        "peak": 1.0,
+        "min": 1.0
+      }
+    },
+    "hero_jpeg_1x": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 480000.0,
+        "p95": 480000.0,
+        "peak": 480000.0,
+        "min": 480000.0
+      },
+      "resident_peak_bytes": {
+        "p50": 480000.0,
+        "p95": 480000.0,
+        "peak": 480000.0,
+        "min": 480000.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 3480000.0,
+        "p95": 3480000.0,
+        "peak": 3480000.0,
+        "min": 3480000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 3480000.0,
+        "p95": 3480000.0,
+        "peak": 3480000.0,
+        "min": 3480000.0
+      },
+      "rss_steady_kib": {
+        "p50": 18754.0,
+        "p95": 18892.0,
+        "peak": 18912.0,
+        "min": 18556.0
+      },
+      "decode_us": {
+        "p50": 56566.8,
+        "p95": 95749.1,
+        "peak": 119013.5,
+        "min": 43673.5
+      },
+      "load_us": {
+        "p50": 60113.45,
+        "p95": 99921.1,
+        "peak": 123107.5,
+        "min": 46927.8
+      },
+      "visual_mean": {
+        "p50": 0.5537333333333333,
+        "p95": 0.5537333333333333,
+        "peak": 0.5537333333333333,
+        "min": 0.5537333333333333
+      },
+      "visual_p99": {
+        "p50": 6.0,
+        "p95": 6.0,
+        "peak": 6.0,
+        "min": 6.0
+      },
+      "visual_max": {
+        "p50": 49.0,
+        "p95": 49.0,
+        "peak": 49.0,
+        "min": 49.0
+      }
+    },
+    "hero_jpeg_2x": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 1920000.0,
+        "p95": 1920000.0,
+        "peak": 1920000.0,
+        "min": 1920000.0
+      },
+      "resident_peak_bytes": {
+        "p50": 1920000.0,
+        "p95": 1920000.0,
+        "peak": 1920000.0,
+        "min": 1920000.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 4920000.0,
+        "p95": 4920000.0,
+        "peak": 4920000.0,
+        "min": 4920000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 4920000.0,
+        "p95": 4920000.0,
+        "peak": 4920000.0,
+        "min": 4920000.0
+      },
+      "rss_steady_kib": {
+        "p50": 20046.0,
+        "p95": 20264.0,
+        "peak": 20280.0,
+        "min": 19900.0
+      },
+      "decode_us": {
+        "p50": 84745.85,
+        "p95": 108933.6,
+        "peak": 135756.9,
+        "min": 73795.3
+      },
+      "load_us": {
+        "p50": 89168.15,
+        "p95": 112203.2,
+        "peak": 138366.2,
+        "min": 76610.0
+      },
+      "visual_mean": {
+        "p50": 0.7108555555555556,
+        "p95": 0.7108555555555556,
+        "peak": 0.7108555555555556,
+        "min": 0.7108555555555556
+      },
+      "visual_p99": {
+        "p50": 12.0,
+        "p95": 12.0,
+        "peak": 12.0,
+        "min": 12.0
+      },
+      "visual_max": {
+        "p50": 147.0,
+        "p95": 147.0,
+        "peak": 147.0,
+        "min": 147.0
+      }
+    },
+    "alpha": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 480000.0,
+        "p95": 480000.0,
+        "peak": 480000.0,
+        "min": 480000.0
+      },
+      "resident_peak_bytes": {
+        "p50": 480000.0,
+        "p95": 480000.0,
+        "peak": 480000.0,
+        "min": 480000.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 2400000.0,
+        "p95": 2400000.0,
+        "peak": 2400000.0,
+        "min": 2400000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 2400000.0,
+        "p95": 2400000.0,
+        "peak": 2400000.0,
+        "min": 2400000.0
+      },
+      "rss_steady_kib": {
+        "p50": 18590.0,
+        "p95": 18744.0,
+        "peak": 18780.0,
+        "min": 18400.0
+      },
+      "decode_us": {
+        "p50": 27869.35,
+        "p95": 46177.9,
+        "peak": 58129.6,
+        "min": 21026.2
+      },
+      "load_us": {
+        "p50": 31665.949999999997,
+        "p95": 48804.1,
+        "peak": 61161.6,
+        "min": 23961.2
+      },
+      "visual_mean": null,
+      "visual_p99": null,
+      "visual_max": null
+    },
+    "repeated": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 12014336.0,
+        "p95": 12014336.0,
+        "peak": 12014336.0,
+        "min": 12014336.0
+      },
+      "resident_peak_bytes": {
+        "p50": 12014336.0,
+        "p95": 12014336.0,
+        "peak": 12014336.0,
+        "min": 12014336.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 48480000.0,
+        "p95": 48480000.0,
+        "peak": 48480000.0,
+        "min": 48480000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 48480000.0,
+        "p95": 48480000.0,
+        "peak": 48480000.0,
+        "min": 48480000.0
+      },
+      "rss_steady_kib": {
+        "p50": 29802.0,
+        "p95": 29940.0,
+        "peak": 30028.0,
+        "min": 29552.0
+      },
+      "decode_us": {
+        "p50": 165013.65,
+        "p95": 222302.2,
+        "peak": 287031.4,
+        "min": 121680.5
+      },
+      "load_us": {
+        "p50": 169818.35,
+        "p95": 226714.0,
+        "peak": 291967.5,
+        "min": 125427.9
+      },
+      "visual_mean": null,
+      "visual_p99": null,
+      "visual_max": null
+    },
+    "offscreen_many": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 12284336.0,
+        "p95": 12284336.0,
+        "peak": 12284336.0,
+        "min": 12284336.0
+      },
+      "resident_peak_bytes": {
+        "p50": 12284336.0,
+        "p95": 12284336.0,
+        "peak": 12284336.0,
+        "min": 12284336.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 48480000.0,
+        "p95": 48480000.0,
+        "peak": 48480000.0,
+        "min": 48480000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 48480000.0,
+        "p95": 48480000.0,
+        "peak": 48480000.0,
+        "min": 48480000.0
+      },
+      "rss_steady_kib": {
+        "p50": 30002.0,
+        "p95": 30192.0,
+        "peak": 30260.0,
+        "min": 29784.0
+      },
+      "decode_us": {
+        "p50": 191231.25,
+        "p95": 261085.1,
+        "peak": 302413.9,
+        "min": 157863.8
+      },
+      "load_us": {
+        "p50": 195351.45,
+        "p95": 271167.4,
+        "peak": 307620.6,
+        "min": 162760.5
+      },
+      "visual_mean": null,
+      "visual_p99": null,
+      "visual_max": null
+    },
+    "scroll": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 10485760.0,
+        "p95": 10485760.0,
+        "peak": 10485760.0,
+        "min": 10485760.0
+      },
+      "resident_peak_bytes": {
+        "p50": 10485760.0,
+        "p95": 10485760.0,
+        "peak": 10485760.0,
+        "min": 10485760.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 1048576.0,
+        "p95": 1048576.0,
+        "peak": 1048576.0,
+        "min": 1048576.0
+      },
+      "owned_peak_bytes": {
+        "p50": 10485760.0,
+        "p95": 10485760.0,
+        "peak": 10485760.0,
+        "min": 10485760.0
+      },
+      "rss_steady_kib": {
+        "p50": 28206.0,
+        "p95": 28368.0,
+        "peak": 28496.0,
+        "min": 28064.0
+      },
+      "decode_us": {
+        "p50": 33569.350000000006,
+        "p95": 48624.4,
+        "peak": 89458.5,
+        "min": 23896.4
+      },
+      "load_us": {
+        "p50": 37805.4,
+        "p95": 53006.0,
+        "peak": 93152.7,
+        "min": 26854.0
+      },
+      "visual_mean": null,
+      "visual_p99": null,
+      "visual_max": null
+    },
+    "sprite": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 16777216.0,
+        "p95": 16777216.0,
+        "peak": 16777216.0,
+        "min": 16777216.0
+      },
+      "resident_peak_bytes": {
+        "p50": 16777216.0,
+        "p95": 16777216.0,
+        "peak": 16777216.0,
+        "min": 16777216.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 4194304.0,
+        "p95": 4194304.0,
+        "peak": 4194304.0,
+        "min": 4194304.0
+      },
+      "owned_peak_bytes": {
+        "p50": 16777216.0,
+        "p95": 16777216.0,
+        "peak": 16777216.0,
+        "min": 16777216.0
+      },
+      "rss_steady_kib": {
+        "p50": 31612.0,
+        "p95": 31660.0,
+        "peak": 31756.0,
+        "min": 31468.0
+      },
+      "decode_us": {
+        "p50": 38174.5,
+        "p95": 58571.7,
+        "peak": 61412.5,
+        "min": 29836.8
+      },
+      "load_us": {
+        "p50": 39994.5,
+        "p95": 60463.1,
+        "peak": 63588.6,
+        "min": 31090.9
+      },
+      "visual_mean": null,
+      "visual_p99": null,
+      "visual_max": null
+    },
+    "text_only": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "peak": 0.0,
+        "min": 0.0
+      },
+      "resident_peak_bytes": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "peak": 0.0,
+        "min": 0.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "peak": 0.0,
+        "min": 0.0
+      },
+      "owned_peak_bytes": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "peak": 0.0,
+        "min": 0.0
+      },
+      "rss_steady_kib": {
+        "p50": 17774.0,
+        "p95": 17900.0,
+        "peak": 17932.0,
+        "min": 17560.0
+      },
+      "decode_us": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "peak": 0.0,
+        "min": 0.0
+      },
+      "load_us": {
+        "p50": 19078.3,
+        "p95": 25557.7,
+        "peak": 36155.7,
+        "min": 12195.9
+      },
+      "visual_mean": null,
+      "visual_p99": null,
+      "visual_max": null
+    },
+    "exif_rot": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 480000.0,
+        "p95": 480000.0,
+        "peak": 480000.0,
+        "min": 480000.0
+      },
+      "resident_peak_bytes": {
+        "p50": 480000.0,
+        "p95": 480000.0,
+        "peak": 480000.0,
+        "min": 480000.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 3480000.0,
+        "p95": 3480000.0,
+        "peak": 3480000.0,
+        "min": 3480000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 3480000.0,
+        "p95": 3480000.0,
+        "peak": 3480000.0,
+        "min": 3480000.0
+      },
+      "rss_steady_kib": {
+        "p50": 18602.0,
+        "p95": 18764.0,
+        "peak": 18764.0,
+        "min": 18448.0
+      },
+      "decode_us": {
+        "p50": 51469.1,
+        "p95": 63653.0,
+        "peak": 77660.3,
+        "min": 41371.9
+      },
+      "load_us": {
+        "p50": 55733.8,
+        "p95": 66814.3,
+        "peak": 80345.1,
+        "min": 45143.3
+      },
+      "visual_mean": {
+        "p50": 0.8658583333333333,
+        "p95": 0.8658583333333333,
+        "peak": 0.8658583333333333,
+        "min": 0.8658583333333333
+      },
+      "visual_p99": {
+        "p50": 13.0,
+        "p95": 13.0,
+        "peak": 13.0,
+        "min": 13.0
+      },
+      "visual_max": {
+        "p50": 108.0,
+        "p95": 108.0,
+        "peak": 108.0,
+        "min": 108.0
+      }
+    },
+    "width_only": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 480000.0,
+        "p95": 480000.0,
+        "peak": 480000.0,
+        "min": 480000.0
+      },
+      "resident_peak_bytes": {
+        "p50": 480000.0,
+        "p95": 480000.0,
+        "peak": 480000.0,
+        "min": 480000.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 3480000.0,
+        "p95": 3480000.0,
+        "peak": 3480000.0,
+        "min": 3480000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 3480000.0,
+        "p95": 3480000.0,
+        "peak": 3480000.0,
+        "min": 3480000.0
+      },
+      "rss_steady_kib": {
+        "p50": 18732.0,
+        "p95": 18836.0,
+        "peak": 18840.0,
+        "min": 18528.0
+      },
+      "decode_us": {
+        "p50": 52241.8,
+        "p95": 71822.7,
+        "peak": 89324.2,
+        "min": 40632.5
+      },
+      "load_us": {
+        "p50": 56676.100000000006,
+        "p95": 92586.7,
+        "peak": 97904.8,
+        "min": 44221.2
+      },
+      "visual_mean": {
+        "p50": 0.5537333333333333,
+        "p95": 0.5537333333333333,
+        "peak": 0.5537333333333333,
+        "min": 0.5537333333333333
+      },
+      "visual_p99": {
+        "p50": 6.0,
+        "p95": 6.0,
+        "peak": 6.0,
+        "min": 6.0
+      },
+      "visual_max": {
+        "p50": 49.0,
+        "p95": 49.0,
+        "peak": 49.0,
+        "min": 49.0
+      }
+    }
+  },
+  "ppm_sha256": {
+    "hero_png_1x": "e862dfdba6b9c38b43ec468a94bf6d2aade72e43cb55061f413223b6d93f254d",
+    "hero_png_2x": "1c8eee18bec34240e4e19d7ed7919c701ee93f97b9b94206369601ea9c7a22ab",
+    "hero_jpeg_1x": "42a0d648f5b92b6db36cbab2a3d5b152273f7603189dae8c0f6e7ac15bd99d44",
+    "hero_jpeg_2x": "32f4511456cb64e166852acdeecdc8f0614e2631e41436021332b87bbb540ae7",
+    "exif_rot": "ddf35ff318aba78e8b44be03cf36c1f056630e7f2b2e18ce5c3a511d3f25c402",
+    "width_only": "42a0d648f5b92b6db36cbab2a3d5b152273f7603189dae8c0f6e7ac15bd99d44"
+  }
+}

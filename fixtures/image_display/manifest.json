@@ -1,0 +1,24 @@
+{
+  "files": {
+    "exif_rot_400x300.ppm": {
+      "bytes": 360015,
+      "sha256": "9afa6a768c64cc1cbb9e2271fcf942d2a8a7a86128c6bebaf7f0fdbe55d2a756"
+    },
+    "hero_jpeg.ppm": {
+      "bytes": 360015,
+      "sha256": "4fbeadabe47bd22aedfa5d04e9a21a7d3ecaceb47ef032a5901aa3ddd5cf6ae0"
+    },
+    "hero_jpeg_2x.ppm": {
+      "bytes": 1440015,
+      "sha256": "511c245c1e4ae7a386e7e62f33fd331ebeeb8632bc497c9eeb4d383a4d184d4e"
+    },
+    "hero_png.ppm": {
+      "bytes": 360015,
+      "sha256": "5a580be7b167e5ad4e983818fdb04e46fb2e423b7056cc3b74787edfdbd161b2"
+    },
+    "hero_png_2x.ppm": {
+      "bytes": 1440015,
+      "sha256": "638799e51c104929c9557fdc2a24c82f53a378cba07aa20c42652b979f6d94c5"
+    }
+  }
+}

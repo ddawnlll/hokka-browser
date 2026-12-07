@@ -189,6 +189,8 @@ struct ImgReadyMsg {
     uint8_t *rgba = nullptr;
     uint32_t w = 0;
     uint32_t h = 0;
+    uint32_t nat_w = 0;
+    uint32_t nat_h = 0;
     std::vector<uint32_t> indices;
 };
 
@@ -1024,7 +1026,7 @@ static void start_subresource_fetches(const std::string &final_url, uint64_t epo
         if (subresource_allowed(final_url, u)) css_urls.push_back(std::move(u));
     }
 
-    struct ImgGroup { std::string url; std::vector<uint32_t> indices; };
+    struct ImgGroup { std::string url; std::vector<uint32_t> indices; uint32_t target_w = 0; uint32_t target_h = 0; };
     std::vector<ImgGroup> img_groups;
     std::unordered_map<std::string, size_t> img_map;
     uint32_t img_n = hokka_image_count();
@@ -1040,6 +1042,22 @@ static void start_subresource_fetches(const std::string &final_url, uint64_t epo
             img_groups.push_back({ std::move(u), { i } });
         } else {
             img_groups[it->second].indices.push_back(i);
+        }
+    }
+
+    // #127: freeze each URL's largest physical display box on the Goose thread.
+    // Explicit CSS/HTML sizes need no intrinsic probe; auto-sized images keep
+    // intrinsic decode until a later layout-driven pass.
+    float layout_vw = 900.0f;
+    get_canvas_metrics(nullptr, nullptr, &layout_vw);
+    float decode_scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+    for (auto &grp : img_groups) {
+        for (uint32_t idx : grp.indices) {
+            uint64_t box = hokka_image_target_size(idx, 0, 0, layout_vw, decode_scale);
+            uint32_t bw = static_cast<uint32_t>(box >> 32);
+            uint32_t bh = static_cast<uint32_t>(box & 0xffffffffu);
+            if (bw > grp.target_w) grp.target_w = bw;
+            if (bh > grp.target_h) grp.target_h = bh;
         }
     }
 
@@ -1071,10 +1089,14 @@ static void start_subresource_fetches(const std::string &final_url, uint64_t epo
                     if (idx >= shared_imgs->size()) return;
                     const ImgGroup &grp = (*shared_imgs)[idx];
                     HokkaFetchResult im = hokka_net_fetch(grp.url.c_str(), HOKKA_NET_PUBLIC, &cancel->flag);
-                    uint32_t dw = 0, dh = 0;
+                    uint32_t dw = 0, dh = 0, iw = 0, ih = 0;
+                    bool probed = im.ok && im.len > 0 && !cancel->flag &&
+                                  hokka_image_probe(im.data, im.len, &iw, &ih);
                     uint8_t *rgba = (im.ok && im.len > 0 && !cancel->flag)
-                        ? hokka_image_decode_rgba(im.data, im.len, &dw, &dh)
+                        ? hokka_image_decode_rgba_sized(im.data, im.len,
+                                                        grp.target_w, grp.target_h, &dw, &dh)
                         : nullptr;
+                    if (!probed) { iw = dw; ih = dh; }
                     hokka_net_free(&im);
 
                     auto *msg = new ImgReadyMsg();
@@ -1082,11 +1104,13 @@ static void start_subresource_fetches(const std::string &final_url, uint64_t epo
                     msg->rgba = rgba;
                     msg->w = dw;
                     msg->h = dh;
+                    msg->nat_w = iw;
+                    msg->nat_h = ih;
                     msg->indices = grp.indices;
                     if (!hwnd || g_app.closing || !PostMessageW(hwnd, WM_HOKKA_IMG_READY, 0, reinterpret_cast<LPARAM>(msg))) {
                         if (msg->rgba) {
                             hokka_image_release_reservation(static_cast<size_t>(msg->w) * msg->h * 4);
-                            free(msg->rgba);
+                            hokka_image_discard(msg->rgba, msg->w, msg->h);
                         }
                         delete msg;
                     }
@@ -1254,7 +1278,7 @@ static void handle_img_ready(std::unique_ptr<ImgReadyMsg> msg) {
     if (msg->epoch != g_app.nav_epoch) {
         if (msg->rgba) {
             hokka_image_release_reservation(static_cast<size_t>(msg->w) * msg->h * 4);
-            free(msg->rgba);
+            hokka_image_discard(msg->rgba, msg->w, msg->h);
         }
         return;
     }
@@ -1262,7 +1286,8 @@ static void handle_img_ready(std::unique_ptr<ImgReadyMsg> msg) {
     uint32_t iid = msg->rgba ? hokka_image_adopt(msg->rgba, msg->w, msg->h) : 0;
     for (uint32_t idx : msg->indices) {
         if (iid > 0) {
-            hokka_image_set_meta(idx, iid, msg->w, msg->h, 0);
+            hokka_image_set_meta_decoded(idx, iid, msg->nat_w, msg->nat_h,
+                                         msg->w, msg->h, 0);
             loaded = true;
         } else {
             hokka_image_set_meta(idx, 0, 0, 0, 1);
