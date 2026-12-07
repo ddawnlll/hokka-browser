@@ -308,12 +308,14 @@ const LEN_TEXT_INDENT: u32 = 1 << 20;
 
 // Parsed CSS selector + declaration range into eng.css_buf.
 struct CssRule {
-    sel_off:  u32 = 0,
-    sel_len:  u32 = 0,
-    decl_off: u32 = 0,
-    decl_len: u32 = 0,
-    spec:     u32 = 0,
-    order:    u32 = 0,
+    sel_off:     u32 = 0,
+    sel_len:     u32 = 0,
+    decl_off:    u32 = 0,
+    decl_len:    u32 = 0,
+    spec:        u32 = 0,
+    order:       u32 = 0,
+    layer_order: u32 = 4294967295, // 0xFFFFFFFF = unlayered
+    pseudo:      u8  = 0,          // 0=none, 1=::before, 2=::after
 }
 
 // Persistent Scene IR record written directly by layout [M:Y5] [M:I9] [M:0.5.2§10b].
@@ -466,6 +468,7 @@ root struct Engine {
     styles:         Style[>..]         = [],
     css_buf:        u8[>..]            = [],
     css_rules:      CssRule[>..]       = [],
+    css_layers:     Attr[>..]          = [],
     ext_css:        Attr[>..]          = [],
     font_faces:     Attr[>..]          = [],
     images:         ImageMeta[>..]     = [],

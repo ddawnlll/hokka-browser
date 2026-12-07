@@ -1506,8 +1506,26 @@ fn media_query_matches(prelude: const u8[:]) -> bool {
     single_media_query_matches(p[s..p.len])
 }
 
-// Parses CSS rules within `src[range_start..range_end]`, recursing into matching @media / @supports.
-recursive fn parse_css_range(src: const u8[:], range_start: i64, range_end: i64, order: u32&) {
+// Interns a CSS @layer name in declaration order, returning its 0-based priority (#103).
+fn intern_css_layer(name: const u8[:]) -> u32 {
+    let t = trim_ws(name);
+    if t.len > 0 {
+        for idx in 0..eng.css_layers.len {
+            let l .= eng.css_layers[idx];
+            if l.name_len > 0 {
+                let existing = eng.text_buf[(l.name_off as i64)..((l.name_off + l.name_len) as i64)];
+                if existing == t { return idx as u32; }
+            }
+        }
+    }
+    let off = append_text_bytes(t);
+    let id = eng.css_layers.len as u32;
+    eng.css_layers.push(Attr { name_off: off, name_len: t.len as u32, .. });
+    id
+}
+
+// Parses CSS rules within `src[range_start..range_end]`, recursing into @media / @supports / @layer.
+recursive fn parse_css_range(src: const u8[:], range_start: i64, range_end: i64, order: u32&, cur_layer: u32) {
     guard eng.tree_depth < 64 else { return; }
     eng.tree_depth += 1;
     var i: i64 = range_start;
@@ -1524,7 +1542,21 @@ recursive fn parse_css_range(src: const u8[:], range_start: i64, range_end: i64,
         let sel_start = i;
         while i < range_end && src[i] != 123 && src[i] != 59 { i += 1; } // '{' or ';'
         if i >= range_end { break; }
-        if src[i] == 59 { i += 1; continue; } // statement @-rule like @charset / @import
+        if src[i] == 59 {
+            let stmt = trim_ws(src[sel_start..i]);
+            if stmt.len >= 6 && ascii_ieq(stmt[0..6], "@layer") {
+                var p: i64 = 6;
+                while p < stmt.len {
+                    var q = p;
+                    while q < stmt.len && stmt[q] != 44 { q += 1; }
+                    let lname = trim_ws(stmt[p..q]);
+                    if lname.len > 0 { let _ = intern_css_layer(lname); }
+                    p = q + 1;
+                }
+            }
+            i += 1;
+            continue;
+        }
         let sel_end = i;
         i += 1;
         let decl_start = i;
@@ -1544,12 +1576,16 @@ recursive fn parse_css_range(src: const u8[:], range_start: i64, range_end: i64,
                 parse_font_face_block(src[decl_start..decl_end]);
             } else if full_sel.len >= 6 && ascii_ieq(full_sel[0..6], "@media") {
                 if media_query_matches(full_sel[6..full_sel.len]) {
-                    parse_css_range(src, decl_start, decl_end, order);
+                    parse_css_range(src, decl_start, decl_end, order, cur_layer);
                 }
             } else if full_sel.len >= 9 && ascii_ieq(full_sel[0..9], "@supports") {
                 if find_ci(full_sel, "not") < 0 {
-                    parse_css_range(src, decl_start, decl_end, order);
+                    parse_css_range(src, decl_start, decl_end, order, cur_layer);
                 }
+            } else if full_sel.len >= 6 && ascii_ieq(full_sel[0..6], "@layer") {
+                let lname = trim_ws(full_sel[6..full_sel.len]);
+                let sub_layer = if cur_layer == 4294967295 { intern_css_layer(lname) } else { cur_layer };
+                parse_css_range(src, decl_start, decl_end, order, sub_layer);
             }
             continue;
         }
@@ -1603,6 +1639,8 @@ recursive fn parse_css_range(src: const u8[:], range_start: i64, range_end: i64,
                     decl_len: (decl_end - decl_start) as u32,
                     spec: spec,
                     order: order,
+                    layer_order: cur_layer,
+                    pseudo: 0,
                 });
                 order += 1;
             }
@@ -1615,10 +1653,11 @@ recursive fn parse_css_range(src: const u8[:], range_start: i64, range_end: i64,
 // Parses eng.css_buf into eng.css_rules (stripping /* comments */ and evaluating @media).
 fn parse_stylesheet() {
     eng.css_rules.clear();
+    eng.css_layers.clear();
     eng.font_faces.clear();
     let src = eng.css_buf[..];
     var order: u32 = 0;
-    parse_css_range(src, 0, src.len, order);
+    parse_css_range(src, 0, src.len, order, 4294967295);
 }
 
 // Returns true if space-separated class attribute of `dense` contains `cls`.
@@ -2366,17 +2405,19 @@ fn css_compute_styles() {
                 }
             }
         }
-        // Insertion sort by (spec, order).
+        // Insertion sort by (layer_order, spec, order) per CSS Cascade Level 5.
         for a in 1..matched.len {
             let key = matched[a];
+            let klay = eng.css_rules[key].layer_order;
             let kspec = eng.css_rules[key].spec;
             let kord = eng.css_rules[key].order;
             var j = a - 1;
             while j >= 0 {
                 let rj = matched[j];
+                let l = eng.css_rules[rj].layer_order;
                 let s = eng.css_rules[rj].spec;
                 let o = eng.css_rules[rj].order;
-                if s > kspec || (s == kspec && o > kord) {
+                if l > klay || (l == klay && (s > kspec || (s == kspec && o > kord))) {
                     matched[j + 1] = rj;
                     j -= 1;
                 } else {
@@ -2422,11 +2463,26 @@ fn css_compute_styles() {
             apply_decl_block(i as u32, st, iblk, parent_st, false);
         }
 
-        // !important declarations override normal inline styles (#24).
+        // !important declarations override normal inline styles (#24) and invert @layer priority (#103).
+        // Unlayered !important applies first, then layered !important from highest layer_order down to 0.
         for m in matched.len {
             let rule .= eng.css_rules[matched[m]];
+            if rule.layer_order != 4294967295 { continue; }
             let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
             apply_decl_block(i as u32, st, decl, parent_st, true);
+        }
+        if eng.css_layers.len > 0 {
+            // Apply layered !important in reverse layer order (earlier layers win over later layers).
+            var rev_l = (eng.css_layers.len as i64) - 1;
+            while rev_l >= 0 {
+                for m in matched.len {
+                    let rule .= eng.css_rules[matched[m]];
+                    if (rule.layer_order as i64) != rev_l { continue; }
+                    let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
+                    apply_decl_block(i as u32, st, decl, parent_st, true);
+                }
+                rev_l -= 1;
+            }
         }
         if inline_a.val_len > 0 {
             let iblk = eng.text_buf[(inline_a.val_off as i64)..((inline_a.val_off + inline_a.val_len) as i64)];
