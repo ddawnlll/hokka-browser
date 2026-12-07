@@ -1778,6 +1778,12 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     __block uint64_t peakFP = baseFP;
     __block uint64_t peakRSS = baseRSS;
     __block CGFloat dir = -1.0; // negative dy scrolls down
+    __block double totalScrollDist = 0.0;
+    __block uint64_t tickCount = 0;
+    const char *deltaEnv = getenv("HOKKA_SCROLL_DELTA");
+    const CGFloat scrollDelta = (deltaEnv && atof(deltaEnv) > 0.0) ? (CGFloat)atof(deltaEnv) : 24.0;
+    const char *patEnv = getenv("HOKKA_SCROLL_PATTERN");
+    const int isAlternating = (patEnv && strcmp(patEnv, "alternating") == 0) ? 1 : 0;
     NSUInteger maxTicks = (NSUInteger)fmax(1.0, durationSec * 120.0);
     NSMutableArray<NSNumber *> *frameTimesMs = [NSMutableArray arrayWithCapacity:maxTicks];
     self.canvasView.benchFrameTimesMs = frameTimesMs;
@@ -1804,16 +1810,20 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                         recStep * 0.5, fp / (1024.0 * 1024.0), rss / (1024.0 * 1024.0),
                         led / (1024.0 * 1024.0), (unsigned long long)fr);
                 fflush(stderr);
-                if (recStep >= 10) {
+                const char *recEnv = getenv("HOKKA_RECOVERY_STEPS");
+                int maxRecSteps = (recEnv && atoi(recEnv) >= 1) ? atoi(recEnv) : 10;
+                if (recStep >= maxRecSteps) {
                     [rt invalidate];
                     NSArray<NSNumber *> *sorted = [frameTimesMs sortedArrayUsingSelector:@selector(compare:)];
                     double p50 = sorted.count > 0 ? sorted[sorted.count / 2].doubleValue : 0.0;
                     double p95 = sorted.count > 0 ? sorted[(NSUInteger)((sorted.count - 1) * 0.95)].doubleValue : 0.0;
+                    double p99 = sorted.count > 0 ? sorted[(NSUInteger)((sorted.count - 1) * 0.99)].doubleValue : 0.0;
                     double pmax = sorted.count > 0 ? sorted.lastObject.doubleValue : 0.0;
-                    fprintf(stderr, "[scroll-bench] SUMMARY base_fp=%.2fMB peak_fp=%.2fMB rec_fp=%.2fMB base_rss=%.2fMB peak_rss=%.2fMB rec_rss=%.2fMB frames_delta=%llu p50=%.2fms p95=%.2fms max=%.2fms\n",
+                    fprintf(stderr, "[scroll-bench] SUMMARY base_fp=%.2fMB peak_fp=%.2fMB rec_fp=%.2fMB base_rss=%.2fMB peak_rss=%.2fMB rec_rss=%.2fMB frames_delta=%llu p50=%.2fms p95=%.2fms p99=%.2fms max=%.2fms scroll_dist=%.1f\n",
                             baseFP / (1024.0 * 1024.0), peakFP / (1024.0 * 1024.0), recFP / (1024.0 * 1024.0),
                             baseRSS / (1024.0 * 1024.0), peakRSS / (1024.0 * 1024.0), recRSS / (1024.0 * 1024.0),
-                            (unsigned long long)(fr - baseFrames), p50, p95, pmax);
+                            (unsigned long long)(fr - baseFrames), p50, p95, p99, pmax, totalScrollDist);
+                    hokka_renderer_print_summary(s.canvasView.renderer);
                     fflush(stderr);
                     [NSApp terminate:nil];
                 }
@@ -1827,7 +1837,10 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
             if (dir < 0.0 && curS >= mS - 1.0f) dir = 1.0;
             else if (dir > 0.0 && curS <= 1.0f) dir = -1.0;
         }
-        [s.canvasView applyScrollDeltaY:(dir * 24.0)];
+        tickCount++;
+        if (isAlternating && (tickCount % 30 == 0)) dir = -dir;
+        [s.canvasView applyScrollDeltaY:(dir * scrollDelta)];
+        totalScrollDist += fabs((double)(s.canvasView.scrollY - curS));
 
         uint64_t rss = 0, fp = 0;
         HKProcessMemoryBytes(&rss, &fp);

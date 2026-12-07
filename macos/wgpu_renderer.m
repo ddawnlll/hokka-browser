@@ -33,6 +33,8 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <time.h>
 
 #include "webgpu/webgpu.h"
 #include "shaper.h"
@@ -43,6 +45,39 @@
 #include "../core/image.h"
 
 #define IMG_CACHE_CAP 128
+
+typedef enum {
+    HOKKA_RMODE_CG              = 0, // Baseline CoreGraphics + wgpu_present_pixels
+    HOKKA_RMODE_CG_ARSCC        = 1, // Legacy Exp 003: AR-SCC plan -> CoreGraphics
+    HOKKA_RMODE_GPU_RAW         = 2, // Config A: unreduced GPU shader
+    HOKKA_RMODE_GPU_SCC         = 3, // Config B: Exp 002 SCC flags -> GPU shader
+    HOKKA_RMODE_GPU_ARSCC       = 4, // Config C: AR-SCC (no cache) -> GPU shader
+    HOKKA_RMODE_GPU_ARSCC_CACHE = 5, // Config D: AR-SCC + bounded spatial band cache -> GPU shader
+} HokkaRenderMode;
+
+static const char *render_mode_name(HokkaRenderMode m) {
+    switch (m) {
+        case HOKKA_RMODE_CG:              return "cg";
+        case HOKKA_RMODE_CG_ARSCC:        return "cg_arscc";
+        case HOKKA_RMODE_GPU_RAW:         return "gpu_raw";
+        case HOKKA_RMODE_GPU_SCC:         return "gpu_scc";
+        case HOKKA_RMODE_GPU_ARSCC:       return "gpu_arscc";
+        case HOKKA_RMODE_GPU_ARSCC_CACHE: return "gpu_arscc_cached";
+    }
+    return "unknown";
+}
+
+static double renderer_wall_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec * 1e-3;
+}
+
+static double renderer_cpu_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+    return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec * 1e-3;
+}
 
 typedef struct {
     uint32_t img_id;
@@ -62,7 +97,16 @@ struct HokkaRenderer {
     ImgCacheEntry img_cache[IMG_CACHE_CAP];
     uint32_t img_cache_next;
     int profile_render;
+    int trace_render;
     int use_ar_scc;
+    HokkaRenderMode render_mode;
+    ArSccBandCache band_cache;
+    uint64_t gpu_ar_scc_frames;
+    uint64_t cg_fallback_frames;
+    uint64_t fb_reason_counts[6]; // 0=none,1=disabled,2=unsupported,3=depth,4=ops,5=scroll_x
+    uint64_t total_cache_hits;
+    uint64_t total_cache_misses;
+    uint64_t total_cache_evictions;
 };
 
 // Rebuilds the CPU CGBitmapContext matching `r->wgpu`'s aligned row stride.
@@ -107,7 +151,22 @@ HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px
     if (!r->wgpu) { free(r); return NULL; }
 
     r->profile_render = (getenv("HOKKA_PROFILE_RENDER") != NULL) ? 1 : 0;
-    r->use_ar_scc = (getenv("HOKKA_AR_SCC") != NULL && getenv("HOKKA_AR_SCC")[0] == '1') ? 1 : 0;
+    r->trace_render   = (getenv("HOKKA_TRACE_RENDER") != NULL && getenv("HOKKA_TRACE_RENDER")[0] == '1') ? 1 : 0;
+    r->use_ar_scc     = (getenv("HOKKA_AR_SCC") != NULL && getenv("HOKKA_AR_SCC")[0] == '1') ? 1 : 0;
+    r->render_mode    = r->use_ar_scc ? HOKKA_RMODE_CG_ARSCC : HOKKA_RMODE_CG;
+    const char *rm = getenv("HOKKA_RENDER_MODE");
+    if (rm) {
+        if (strcmp(rm, "cg") == 0)                    r->render_mode = HOKKA_RMODE_CG;
+        else if (strcmp(rm, "cg_arscc") == 0)         r->render_mode = HOKKA_RMODE_CG_ARSCC;
+        else if (strcmp(rm, "gpu_raw") == 0)          r->render_mode = HOKKA_RMODE_GPU_RAW;
+        else if (strcmp(rm, "gpu_scc") == 0)          r->render_mode = HOKKA_RMODE_GPU_SCC;
+        else if (strcmp(rm, "gpu_arscc") == 0)        r->render_mode = HOKKA_RMODE_GPU_ARSCC;
+        else if (strcmp(rm, "gpu_arscc_cached") == 0) r->render_mode = HOKKA_RMODE_GPU_ARSCC_CACHE;
+    }
+    uint64_t budget_kb = 64;
+    const char *benv = getenv("HOKKA_AR_SCC_CACHE_KB");
+    if (benv && atoi(benv) >= 0) budget_kb = (uint64_t)atoi(benv);
+    ar_scc_cache_init(&r->band_cache, budget_kb * 1024ULL);
     rebuild_cpu_bitmap(r, width_px, height_px);
     return r;
 }
@@ -394,18 +453,131 @@ uint32_t hokka_renderer_in_flight(const HokkaRenderer *r) {
 
 int hokka_renderer_draw_at(HokkaRenderer *r, float scroll_x, float scroll_y, float scale) {
     if (!r || !r->wgpu || !r->pixel_buf) return 0;
+    if (scale < 0.25f) scale = 0.25f;
+
+    double wall0 = renderer_wall_us();
+    double cpu0  = renderer_cpu_us();
+
+    // Live GPU AR-SCC vertical slice (Configs A/B/C/D).
+    if (r->render_mode >= HOKKA_RMODE_GPU_RAW) {
+        float vw = (float)r->width_px / scale;
+        float vh = (float)r->height_px / scale;
+        uint32_t flags = AR_SCC_FUSION;
+        if (r->render_mode == HOKKA_RMODE_GPU_SCC) {
+            flags |= AR_SCC_SPATIAL_PRUNE | AR_SCC_LEGAL_FLATTEN;
+        } else if (r->render_mode == HOKKA_RMODE_GPU_ARSCC) {
+            flags |= AR_SCC_SPATIAL_PRUNE | AR_SCC_IDENTITY_ELIM |
+                     AR_SCC_EXACT_OCCLUSION | AR_SCC_LEGAL_FLATTEN |
+                     AR_SCC_CONST_FOLD | AR_SCC_ADAPTIVE_PLANNER;
+        } else if (r->render_mode == HOKKA_RMODE_GPU_ARSCC_CACHE) {
+            flags |= AR_SCC_SPATIAL_PRUNE | AR_SCC_IDENTITY_ELIM |
+                     AR_SCC_EXACT_OCCLUSION | AR_SCC_LEGAL_FLATTEN |
+                     AR_SCC_CONST_FOLD | AR_SCC_ADAPTIVE_PLANNER |
+                     AR_SCC_RETAINED_CACHE;
+        }
+
+        ArSccPlan plan;
+        int compiled = 0;
+        if (r->render_mode == HOKKA_RMODE_GPU_ARSCC_CACHE) {
+            compiled = ar_scc_compile_scene_cached(&r->band_cache, &plan, vw, vh, scroll_y, flags, AR_SCC_FMT_RGBA8);
+        } else {
+            compiled = ar_scc_compile_scene(&plan, vw, vh, scroll_y, flags, AR_SCC_FMT_RGBA8);
+        }
+
+        if (compiled && !plan.has_unsupported && scroll_x == 0.0f) {
+            HokkaWgpuFrameTiming wt;
+            memset(&wt, 0, sizeof(wt));
+            int ok = hokka_wgpu_present_ar_scc(r->wgpu, &plan, scale, &wt);
+            if (ok) {
+                r->gpu_ar_scc_frames++;
+                r->total_cache_hits += plan.cache_hits;
+                r->total_cache_misses += plan.cache_misses;
+                r->total_cache_evictions += plan.cache_evictions;
+                if (r->trace_render) {
+                    double wall_tot = renderer_wall_us() - wall0;
+                    double cpu_tot  = renderer_cpu_us() - cpu0;
+                    fprintf(stderr,
+                            "[hokka-trace] frame=%llu mode=%s backend=wgpu_ar_scc fallback=0 reason=none "
+                            "scroll_y=%.2f in_ops=%u out_ops=%u pruned=%u id=%u occ=%u flat=%u fold=%u "
+                            "compile_wall_us=%.1f compile_cpu_us=%.1f idx_us=%.1f lk_us=%.1f "
+                            "upload_us=%.1f acquire_us=%.1f encode_us=%.1f submit_us=%.1f present_us=%.1f gpu_exec_us=%.1f "
+                            "wall_us=%.1f cpu_us=%.1f hit=%u miss=%u evict=%u recomp=%u new_px=%llu cache_b=%llu\n",
+                            (unsigned long long)hokka_wgpu_frame_count(r->wgpu),
+                            render_mode_name(r->render_mode), scroll_y,
+                            plan.input_items, plan.op_count, plan.pruned_count, plan.identity_elim_count,
+                            plan.occluded_count, plan.flattened_count, plan.folded_count,
+                            plan.compile_wall_us, plan.compile_cpu_us, plan.spatial_index_us, plan.cache_lookup_us,
+                            wt.upload_us, wt.acquire_us, wt.encode_us, wt.submit_us, wt.present_us, wt.last_gpu_exec_us,
+                            wall_tot, cpu_tot, plan.cache_hits, plan.cache_misses, plan.cache_evictions,
+                            plan.recomputed_regions, (unsigned long long)plan.newly_visible_px,
+                            (unsigned long long)plan.cache_bytes);
+                }
+            }
+            return ok;
+        }
+
+        // Fail closed to CoreGraphics for unsupported ops (text/image/limits/scroll_x).
+        uint32_t fb_code = (scroll_x != 0.0f) ? 5u : (plan.fallback_reason ? plan.fallback_reason : 2u);
+        if (fb_code > 5u) fb_code = 2u;
+        if (!hokka_wgpu_can_present(r->wgpu)) return 0;
+        double cg0 = renderer_wall_us();
+        rasterize_scene_to_buffer(r, scroll_x, scroll_y, scale);
+        double cg1 = renderer_wall_us();
+        int ok = hokka_wgpu_present_pixels(r->wgpu, r->pixel_buf);
+        if (ok) {
+            r->cg_fallback_frames++;
+            r->fb_reason_counts[fb_code]++;
+            if (r->trace_render) {
+                const char *rstr = (fb_code == 5u) ? "scroll_x"
+                                 : (fb_code == 3u) ? "depth_limit"
+                                 : (fb_code == 4u) ? "op_limit"
+                                 : (plan.unsupported_text_count > 0 && plan.unsupported_image_count > 0) ? "text_and_image"
+                                 : (plan.unsupported_text_count > 0) ? "unsupported_text"
+                                 : (plan.unsupported_image_count > 0) ? "unsupported_image"
+                                 : "unsupported";
+                double wall_tot = renderer_wall_us() - wall0;
+                double cpu_tot  = renderer_cpu_us() - cpu0;
+                fprintf(stderr,
+                        "[hokka-trace] frame=%llu mode=%s backend=cg_fallback fallback=1 reason=%s "
+                        "scroll_y=%.2f in_ops=%u out_ops=%u txt=%u img=%u compile_wall_us=%.1f "
+                        "cg_raster_us=%.1f present_us=%.1f gpu_exec_us=%.1f wall_us=%.1f cpu_us=%.1f\n",
+                        (unsigned long long)hokka_wgpu_frame_count(r->wgpu),
+                        render_mode_name(r->render_mode), rstr, scroll_y,
+                        plan.input_items, plan.op_count,
+                        plan.unsupported_text_count, plan.unsupported_image_count,
+                        plan.compile_wall_us, (cg1 - cg0), (wall0 + wall_tot - cg1),
+                        hokka_wgpu_last_gpu_exec_us(r->wgpu), wall_tot, cpu_tot);
+            }
+        }
+        return ok;
+    }
+
     if (!hokka_wgpu_can_present(r->wgpu)) return 0;
 
-    CFAbsoluteTime t0 = r->profile_render ? CFAbsoluteTimeGetCurrent() : 0.0;
+    double t0 = renderer_wall_us();
     rasterize_scene_to_buffer(r, scroll_x, scroll_y, scale);
-    CFAbsoluteTime t1 = r->profile_render ? CFAbsoluteTimeGetCurrent() : 0.0;
+    double t1 = renderer_wall_us();
 
     int ok = hokka_wgpu_present_pixels(r->wgpu, r->pixel_buf);
-    if (ok && r->profile_render) {
-        CFAbsoluteTime t2 = CFAbsoluteTimeGetCurrent();
-        fprintf(stderr, "[hokka-render] frame=%llu %ux%u@%.1fx raster=%.2fms upload+present=%.2fms total=%.2fms\n",
-                (unsigned long long)hokka_wgpu_frame_count(r->wgpu), r->width_px, r->height_px, scale,
-                (t1 - t0) * 1000.0, (t2 - t1) * 1000.0, (t2 - t0) * 1000.0);
+    if (ok) {
+        r->cg_fallback_frames++;
+        r->fb_reason_counts[1]++;
+        if (r->trace_render) {
+            double wall_tot = renderer_wall_us() - wall0;
+            double cpu_tot  = renderer_cpu_us() - cpu0;
+            fprintf(stderr,
+                    "[hokka-trace] frame=%llu mode=%s backend=cg_baseline fallback=0 reason=cg_mode "
+                    "scroll_y=%.2f cg_raster_us=%.1f upload_present_us=%.1f gpu_exec_us=%.1f wall_us=%.1f cpu_us=%.1f\n",
+                    (unsigned long long)hokka_wgpu_frame_count(r->wgpu),
+                    render_mode_name(r->render_mode), scroll_y,
+                    (t1 - t0), (wall0 + wall_tot - t1),
+                    hokka_wgpu_last_gpu_exec_us(r->wgpu), wall_tot, cpu_tot);
+        } else if (r->profile_render) {
+            double t2 = renderer_wall_us();
+            fprintf(stderr, "[hokka-render] frame=%llu %ux%u@%.1fx raster=%.2fms upload+present=%.2fms total=%.2fms\n",
+                    (unsigned long long)hokka_wgpu_frame_count(r->wgpu), r->width_px, r->height_px, scale,
+                    (t1 - t0) / 1000.0, (t2 - t1) / 1000.0, (t2 - t0) / 1000.0);
+        }
     }
     return ok;
 }
@@ -418,9 +590,40 @@ uint64_t hokka_renderer_frame_count(const HokkaRenderer *r) {
     return (r && r->wgpu) ? hokka_wgpu_frame_count(r->wgpu) : 0;
 }
 
+uint64_t hokka_renderer_gpu_ar_scc_frames(const HokkaRenderer *r) {
+    return r ? r->gpu_ar_scc_frames : 0;
+}
+
+uint64_t hokka_renderer_fallback_frames(const HokkaRenderer *r) {
+    return r ? r->cg_fallback_frames : 0;
+}
+
+void hokka_renderer_print_summary(const HokkaRenderer *r) {
+    if (!r) return;
+    fprintf(stderr,
+            "[hokka-backend-summary] mode=%s total_frames=%llu gpu_ar_scc_frames=%llu cg_frames=%llu "
+            "fb_disabled=%llu fb_unsupported=%llu fb_depth=%llu fb_ops=%llu fb_scroll_x=%llu "
+            "cache_hits=%llu cache_misses=%llu cache_evictions=%llu cache_bytes=%llu\n",
+            render_mode_name(r->render_mode),
+            (unsigned long long)hokka_renderer_frame_count(r),
+            (unsigned long long)r->gpu_ar_scc_frames,
+            (unsigned long long)r->cg_fallback_frames,
+            (unsigned long long)r->fb_reason_counts[1],
+            (unsigned long long)r->fb_reason_counts[2],
+            (unsigned long long)r->fb_reason_counts[3],
+            (unsigned long long)r->fb_reason_counts[4],
+            (unsigned long long)r->fb_reason_counts[5],
+            (unsigned long long)r->total_cache_hits,
+            (unsigned long long)r->total_cache_misses,
+            (unsigned long long)r->total_cache_evictions,
+            (unsigned long long)r->band_cache.used_bytes);
+    fflush(stderr);
+}
+
 void hokka_renderer_destroy(HokkaRenderer *r) {
     if (!r) return;
     hokka_renderer_clear_image_cache(r);
+    ar_scc_cache_free(&r->band_cache);
     if (r->bitmap_ctx) CGContextRelease(r->bitmap_ctx);
     if (r->color_space) CGColorSpaceRelease(r->color_space);
     free(r->pixel_buf);

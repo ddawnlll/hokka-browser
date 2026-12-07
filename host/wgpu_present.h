@@ -29,12 +29,23 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "webgpu/webgpu.h"
+#include "ar_scc.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 typedef struct HokkaWgpuSurface HokkaWgpuSurface;
+
+typedef struct {
+    double upload_us;
+    double acquire_us;
+    double encode_us;
+    double submit_us;
+    double present_us;
+    double last_gpu_exec_us; // Measured submit->workDone completion time of previous retired frame
+    uint32_t gpu_ops_uploaded;
+} HokkaWgpuFrameTiming;
 
 // Creates a presenter taking ownership of `instance` and `surface`. Returns NULL on failure.
 HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
@@ -55,6 +66,18 @@ int hokka_wgpu_can_present(HokkaWgpuSurface *s);
 // Copies `bgra_pixels` into the next mapped staging slot, blits, and presents.
 // Returns 1 on success, 0 if skipped (queue full / surface unavailable).
 int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels);
+
+// Executes `plan` directly on the GPU via the WGSL AR-SCC fragment pipeline and presents
+// to the swapchain without CPU pixel rasterization or staging-bitmap upload.
+// Returns 1 on success, 0 on skip/error.
+int hokka_wgpu_present_ar_scc(HokkaWgpuSurface *s, const ArSccPlan *plan, float scale,
+                              HokkaWgpuFrameTiming *timing_out);
+
+// Returns total frames presented via the native GPU AR-SCC shader path.
+uint64_t hokka_wgpu_ar_scc_frame_count(const HokkaWgpuSurface *s);
+
+// Returns measured GPU queue submit->workDone duration (us) of the most recently retired frame.
+double hokka_wgpu_last_gpu_exec_us(const HokkaWgpuSurface *s);
 
 // Polls WebGPU non-blockingly to retire completed GPU submissions and staging maps.
 void hokka_wgpu_poll(HokkaWgpuSurface *s);

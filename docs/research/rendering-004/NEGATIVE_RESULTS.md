@@ -1,0 +1,10 @@
+# Negative Results & Falsifications (`rendering-004`)
+
+All negative findings are reported prominently without omission:
+
+1. **Zero algebraic reduction on realistic web pages (`H5` Rejected):** `W01` (960 items), `W12` (212 items), `W13` Wikipedia TR (1,417 items), and `welcome.html` (59 items) all recorded **0 occluded, 0 flattened, 0 folded, 0 identity-eliminated** operations. Because `71%–97%` of their Scene IR items are `SCENE_TEXT`, **`100%` of frames fell back to CoreGraphics**.
+2. **Band caching (`Config D`) underperformed stateless compilation (`Config C`) on every workload:** Splitting ops across 256 px horizontal bands doubled visible op counts (`3 → 7` on `W05`, `16 → 32` on `W03`, `98 → 160` on `W10`), cutting presented FPS by `6%–25%` while stateless compilation only took `6.7–34.0 µs`. At `4 KiB` budget on `W10`, the cache thrashed (`0` hits, `337` evictions, `p95 = 12.15 ms` vs `8.73 ms` stateless).
+3. **Full-screen WGSL fragment loop trails CoreGraphics on flat/translucent rect scenes:** On `W05`, `W10`, and `W11`, `Hokka.app`'s CoreGraphics baseline achieved `119 FPS` (`4.35–8.05 ms` p95), whereas `gpu_arscc` achieved only `28.7–80.3 FPS` because evaluating a fragment shader loop over every Retina `2×` pixel without tile-binning / hardware scissor-rect culling is ALU/bandwidth-heavy.
+4. **Hokka (`wgpu_ar_scc`) trailed Safari, Chrome, and Firefox in presented scroll FPS on `W03`:** `Hokka.app` presented `257` frames/5s (`51.4 FPS`) on `W03` vs Safari `300` (`60 FPS`), Chrome `600` (`120 FPS`), and Firefox `600` (`120 FPS`).
+5. **High memory spike under continuous JS `rAF` DOM opacity mutation (`W08`):** Enabling `HOKKA_JS=1` with 32 elements mutating `style.opacity` every animation frame drove `Hokka.app` peak `phys_footprint` to `1,170–1,234 MiB` (both CG and AR-SCC) due to V8 + repeated layout/scene churn.
+6. **Lean proofs do not establish GPU speed or IEEE-754 identity:** `ARSC/Scroll.lean` proves exact-real semantic equivalence within the modeled fragment only; real CSS sticky/fixed/subpixel/backdrop cases break pure translation equivariance (proved by 6 formal counterexamples).

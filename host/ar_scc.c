@@ -21,9 +21,22 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "ar_scc.h"
 #include "hokka_core.h"
+
+static double now_wall_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec * 1e-3;
+}
+
+static double now_cpu_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+    return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec * 1e-3;
+}
 
 #define SCENE_RECT        1
 #define SCENE_TEXT        2
@@ -116,6 +129,8 @@ static ArSccExecMode select_exec_mode(const ArSccPlan *plan, float vw, float vh,
 int ar_scc_compile_scene(ArSccPlan *plan, float vw, float vh, float scroll_y,
                          uint32_t flags, ArSccPixelFormat target_fmt) {
     if (!plan) return 0;
+    double t_wall0 = now_wall_us();
+    double t_cpu0  = now_cpu_us();
     memset(plan, 0, sizeof(*plan));
     plan->target_fmt = target_fmt;
     plan->enable_safe_early_exit = (flags & AR_SCC_SAFE_EARLY_EXIT) ? 1u : 0u;
@@ -141,6 +156,7 @@ int ar_scc_compile_scene(ArSccPlan *plan, float vw, float vh, float scroll_y,
                 plan->pruned_count++;
                 continue;
             }
+            plan->eligible_group_count++;
             // R2: G_0(X) = I
             if ((flags & AR_SCC_IDENTITY_ELIM) && g.opacity_g <= 0.0f) {
                 skip_depth = 1;
@@ -190,6 +206,11 @@ int ar_scc_compile_scene(ArSccPlan *plan, float vw, float vh, float scroll_y,
             if ((flags & AR_SCC_IDENTITY_ELIM) && f.opacity >= 1.0f) {
                 for (uint32_t k = f.begin_op_idx; k + 1 < plan->op_count; k++) {
                     plan->ops[k] = plan->ops[k + 1];
+                    if ((plan->ops[k].kind == AR_SCC_OP_GROUP_BEGIN ||
+                         plan->ops[k].kind == AR_SCC_OP_GROUP_END) &&
+                        plan->ops[k].match_idx > f.begin_op_idx) {
+                        plan->ops[k].match_idx--;
+                    }
                 }
                 plan->op_count--;
                 plan->identity_elim_count++;
@@ -204,6 +225,11 @@ int ar_scc_compile_scene(ArSccPlan *plan, float vw, float vh, float scroll_y,
                 plan->ops[f.begin_op_idx + 1].opacity *= f.opacity;
                 for (uint32_t k = f.begin_op_idx; k + 1 < plan->op_count; k++) {
                     plan->ops[k] = plan->ops[k + 1];
+                    if ((plan->ops[k].kind == AR_SCC_OP_GROUP_BEGIN ||
+                         plan->ops[k].kind == AR_SCC_OP_GROUP_END) &&
+                        plan->ops[k].match_idx > f.begin_op_idx) {
+                        plan->ops[k].match_idx--;
+                    }
                 }
                 plan->op_count--;
                 // Fix match_idx of inner group
@@ -263,6 +289,8 @@ int ar_scc_compile_scene(ArSccPlan *plan, float vw, float vh, float scroll_y,
 
         if (g.kind_g != SCENE_RECT) {
             plan->has_unsupported = 1;
+            if (g.kind_g == SCENE_TEXT) plan->unsupported_text_count++;
+            else if (g.kind_g == SCENE_IMAGE) plan->unsupported_image_count++;
             if (plan->fallback_reason == 0) plan->fallback_reason = 2;
             continue;
         }
@@ -356,6 +384,286 @@ int ar_scc_compile_scene(ArSccPlan *plan, float vw, float vh, float scroll_y,
     if (plan->mode == AR_SCC_EXEC_MATERIALIZED && !(flags & AR_SCC_FUSION) && plan->fallback_reason == 0) {
         plan->fallback_reason = 1;
     }
+    plan->compile_wall_us = now_wall_us() - t_wall0;
+    plan->compile_cpu_us  = now_cpu_us() - t_cpu0;
+    return 1;
+}
+
+// ============================================================================
+// Bounded Retained Spatial Band Cache (Config D, I1/I3/I5/I9)
+// ============================================================================
+
+static uint64_t compute_scene_signature(uint32_t count) {
+    uint64_t h = 14695981039346656037ULL;
+    h ^= (uint64_t)count;
+    h *= 1099511628211ULL;
+    h ^= (uint64_t)hokka_canvas_bg_color();
+    h *= 1099511628211ULL;
+    for (uint32_t i = 0; i < count; i++) {
+        SceneItem_g g = hokka_scene_item(i);
+        uint32_t bits[12];
+        bits[0] = g.kind_g;
+        bits[1] = g.color_g;
+        memcpy(&bits[2], &g.x_g, 4);
+        memcpy(&bits[3], &g.y_g, 4);
+        memcpy(&bits[4], &g.w_g, 4);
+        memcpy(&bits[5], &g.h_g, 4);
+        memcpy(&bits[6], &g.opacity_g, 4);
+        memcpy(&bits[7], &g.radius_g, 4);
+        memcpy(&bits[8], &g.clip_x_g, 4);
+        memcpy(&bits[9], &g.clip_y_g, 4);
+        memcpy(&bits[10], &g.clip_w_g, 4);
+        memcpy(&bits[11], &g.clip_h_g, 4);
+        for (int k = 0; k < 12; k++) {
+            h ^= (uint64_t)bits[k];
+            h *= 1099511628211ULL;
+        }
+    }
+    return h;
+}
+
+void ar_scc_cache_init(ArSccBandCache *c, uint64_t budget_bytes) {
+    if (!c) return;
+    memset(c, 0, sizeof(*c));
+    c->budget_bytes = budget_bytes;
+}
+
+void ar_scc_cache_clear(ArSccBandCache *c) {
+    if (!c) return;
+    for (uint32_t i = 0; i < c->entry_count; i++) {
+        free(c->entries[i].ops);
+        c->entries[i].ops = NULL;
+    }
+    c->entry_count = 0;
+    c->used_bytes = 0;
+    c->has_last_viewport = 0;
+}
+
+void ar_scc_cache_free(ArSccBandCache *c) {
+    ar_scc_cache_clear(c);
+}
+
+static void evict_lru_band(ArSccBandCache *c, uint32_t *evictions) {
+    if (c->entry_count == 0) return;
+    uint32_t victim = 0;
+    for (uint32_t i = 1; i < c->entry_count; i++) {
+        if (c->entries[i].lru_tick < c->entries[victim].lru_tick) {
+            victim = i;
+        }
+    }
+    uint64_t sz = (uint64_t)c->entries[victim].op_count * sizeof(ArSccOp);
+    free(c->entries[victim].ops);
+    if (c->used_bytes >= sz) c->used_bytes -= sz;
+    else c->used_bytes = 0;
+    c->entries[victim] = c->entries[c->entry_count - 1];
+    c->entry_count--;
+    if (evictions) (*evictions)++;
+}
+
+int ar_scc_compile_scene_cached(ArSccBandCache *c, ArSccPlan *plan,
+                                float vw, float vh, float scroll_y,
+                                uint32_t flags, ArSccPixelFormat target_fmt) {
+    if (!plan) return 0;
+    if (!c || c->budget_bytes == 0 || !(flags & AR_SCC_RETAINED_CACHE)) {
+        return ar_scc_compile_scene(plan, vw, vh, scroll_y, flags, target_fmt);
+    }
+
+    double t_wall0 = now_wall_us();
+    double t_cpu0  = now_cpu_us();
+    memset(plan, 0, sizeof(*plan));
+    plan->target_fmt = target_fmt;
+    plan->enable_safe_early_exit = (flags & AR_SCC_SAFE_EARLY_EXIT) ? 1u : 0u;
+    uint32_t bg = hokka_canvas_bg_color();
+    plan->canvas_bg_argb = ((bg >> 24) == 0) ? 0xFFFFFFFFu : bg;
+
+    uint32_t count = hokka_scene_count();
+    plan->input_items = count;
+
+    // 1. Dependency validation: invalidate entire band cache if scene, flags, or width changed.
+    double t_idx0 = now_wall_us();
+    uint64_t sig = compute_scene_signature(count);
+    if (sig != c->dep_scene_sig || count != c->dep_scene_count ||
+        flags != c->dep_flags || vw != c->dep_vw) {
+        ar_scc_cache_clear(c);
+        c->dep_scene_sig = sig;
+        c->dep_scene_count = count;
+        c->dep_flags = flags;
+        c->dep_vw = vw;
+    }
+    double t_idx1 = now_wall_us();
+    plan->spatial_index_us = t_idx1 - t_idx0;
+
+    int32_t first_band = (int32_t)floorf(fmaxf(0.0f, scroll_y) / AR_SCC_BAND_HEIGHT);
+    int32_t last_band  = (int32_t)floorf(fmaxf(0.0f, scroll_y + vh) / AR_SCC_BAND_HEIGHT);
+
+    // Track newly exposed pixels compared to previous viewport band range.
+    if (c->has_last_viewport) {
+        int32_t new_bands = 0;
+        for (int32_t b = first_band; b <= last_band; b++) {
+            if (b < c->last_first_band || b > c->last_last_band) new_bands++;
+        }
+        plan->newly_visible_px = (uint64_t)((double)new_bands * AR_SCC_BAND_HEIGHT * (double)vw);
+    } else {
+        plan->newly_visible_px = (uint64_t)((double)vw * (double)vh);
+    }
+    c->last_first_band = first_band;
+    c->last_last_band = last_band;
+    c->has_last_viewport = 1;
+
+    ArSccPlan band_plan;
+    double lookup_us_acc = 0.0;
+
+    for (int32_t b = first_band; b <= last_band; b++) {
+        float band_y0 = (float)b * AR_SCC_BAND_HEIGHT;
+        float band_h  = AR_SCC_BAND_HEIGHT;
+
+        double t_lk0 = now_wall_us();
+        int found = -1;
+        for (uint32_t i = 0; i < c->entry_count; i++) {
+            if (c->entries[i].band_id == b) {
+                found = (int)i;
+                c->entries[i].lru_tick = ++c->lru_clock;
+                break;
+            }
+        }
+        lookup_us_acc += (now_wall_us() - t_lk0);
+
+        const ArSccBandEntry *be = NULL;
+        ArSccBandEntry temp_entry;
+        memset(&temp_entry, 0, sizeof(temp_entry));
+
+        if (found >= 0) {
+            plan->cache_hits++;
+            be = &c->entries[found];
+        } else {
+            plan->cache_misses++;
+            plan->recomputed_regions++;
+            // Compile band in band-local coordinates (scroll_y = band_y0, vh = band_h).
+            ar_scc_compile_scene(&band_plan, vw, band_h, band_y0, flags, target_fmt);
+
+            // Convert ops to document-space and intersect clip with [band_y0, band_y0 + band_h]
+            // so adjacent bands never double-blend crossing semi-transparent ops.
+            for (uint32_t k = 0; k < band_plan.op_count; k++) {
+                ArSccOp *op = &band_plan.ops[k];
+                op->y += band_y0;
+                if (op->kind == AR_SCC_OP_RECT) {
+                    float cy0 = band_y0;
+                    float cy1 = band_y0 + band_h;
+                    float cx0 = 0.0f;
+                    float cx1 = vw;
+                    if (op->flags & 1u) {
+                        op->clip_y += band_y0;
+                        if (op->clip_x > cx0) cx0 = op->clip_x;
+                        if (op->clip_y > cy0) cy0 = op->clip_y;
+                        if (op->clip_x + op->clip_w < cx1) cx1 = op->clip_x + op->clip_w;
+                        if (op->clip_y + op->clip_h < cy1) cy1 = op->clip_y + op->clip_h;
+                    }
+                    op->flags |= 1u;
+                    op->clip_x = cx0;
+                    op->clip_y = cy0;
+                    op->clip_w = fmaxf(0.0f, cx1 - cx0);
+                    op->clip_h = fmaxf(0.0f, cy1 - cy0);
+                } else if (op->kind == AR_SCC_OP_GROUP_BEGIN) {
+                    float gy0 = fmaxf(op->y, band_y0);
+                    float gy1 = fminf(op->y + op->h, band_y0 + band_h);
+                    op->y = gy0;
+                    op->h = fmaxf(0.0f, gy1 - gy0);
+                }
+            }
+
+            uint64_t need_bytes = (uint64_t)band_plan.op_count * sizeof(ArSccOp);
+            if (need_bytes <= c->budget_bytes && !band_plan.has_unsupported) {
+                while ((c->used_bytes + need_bytes > c->budget_bytes ||
+                        c->entry_count >= AR_SCC_CACHE_MAX_BANDS) &&
+                       c->entry_count > 0) {
+                    evict_lru_band(c, &plan->cache_evictions);
+                }
+                ArSccBandEntry *slot = &c->entries[c->entry_count];
+                memset(slot, 0, sizeof(*slot));
+                slot->band_id = b;
+                slot->lru_tick = ++c->lru_clock;
+                slot->op_count = band_plan.op_count;
+                slot->group_count = band_plan.group_count;
+                slot->max_depth = band_plan.max_depth;
+                slot->pruned_count = band_plan.pruned_count;
+                slot->identity_elim_count = band_plan.identity_elim_count;
+                slot->occluded_count = band_plan.occluded_count;
+                slot->flattened_count = band_plan.flattened_count;
+                slot->folded_count = band_plan.folded_count;
+                slot->has_unsupported = band_plan.has_unsupported;
+                slot->fallback_reason = band_plan.fallback_reason;
+                slot->unsupported_text_count = band_plan.unsupported_text_count;
+                slot->unsupported_image_count = band_plan.unsupported_image_count;
+                slot->eligible_group_count = band_plan.eligible_group_count;
+                if (band_plan.op_count > 0) {
+                    slot->ops = (ArSccOp *)malloc(need_bytes);
+                    if (slot->ops) {
+                        memcpy(slot->ops, band_plan.ops, need_bytes);
+                        c->used_bytes += need_bytes;
+                    } else {
+                        slot->op_count = 0;
+                    }
+                }
+                c->entry_count++;
+                be = slot;
+            } else {
+                temp_entry.band_id = b;
+                temp_entry.op_count = band_plan.op_count;
+                temp_entry.group_count = band_plan.group_count;
+                temp_entry.max_depth = band_plan.max_depth;
+                temp_entry.pruned_count = band_plan.pruned_count;
+                temp_entry.identity_elim_count = band_plan.identity_elim_count;
+                temp_entry.occluded_count = band_plan.occluded_count;
+                temp_entry.flattened_count = band_plan.flattened_count;
+                temp_entry.folded_count = band_plan.folded_count;
+                temp_entry.has_unsupported = band_plan.has_unsupported;
+                temp_entry.fallback_reason = band_plan.fallback_reason;
+                temp_entry.unsupported_text_count = band_plan.unsupported_text_count;
+                temp_entry.unsupported_image_count = band_plan.unsupported_image_count;
+                temp_entry.eligible_group_count = band_plan.eligible_group_count;
+                temp_entry.ops = band_plan.ops;
+                be = &temp_entry;
+            }
+        }
+
+        if (be->has_unsupported) {
+            plan->has_unsupported = 1;
+            if (plan->fallback_reason == 0) plan->fallback_reason = be->fallback_reason;
+        }
+        plan->unsupported_text_count += be->unsupported_text_count;
+        plan->unsupported_image_count += be->unsupported_image_count;
+        plan->eligible_group_count += be->eligible_group_count;
+        plan->group_count += be->group_count;
+        if (be->max_depth > plan->max_depth) plan->max_depth = be->max_depth;
+        plan->pruned_count += be->pruned_count;
+        plan->identity_elim_count += be->identity_elim_count;
+        plan->occluded_count += be->occluded_count;
+        plan->flattened_count += be->flattened_count;
+        plan->folded_count += be->folded_count;
+
+        if (plan->op_count + be->op_count > AR_SCC_MAX_OPS) {
+            plan->has_unsupported = 1;
+            if (plan->fallback_reason == 0) plan->fallback_reason = 4;
+            continue;
+        }
+        uint32_t base = plan->op_count;
+        for (uint32_t k = 0; k < be->op_count; k++) {
+            ArSccOp op = be->ops[k];
+            op.y -= scroll_y;
+            if (op.flags & 1u) op.clip_y -= scroll_y;
+            if (op.kind == AR_SCC_OP_GROUP_BEGIN || op.kind == AR_SCC_OP_GROUP_END) {
+                op.match_idx += base;
+            }
+            plan->ops[base + k] = op;
+        }
+        plan->op_count += be->op_count;
+    }
+
+    plan->cache_lookup_us = lookup_us_acc;
+    plan->cache_bytes = c->used_bytes;
+    plan->mode = select_exec_mode(plan, vw, vh, flags);
+    plan->compile_wall_us = now_wall_us() - t_wall0;
+    plan->compile_cpu_us  = now_cpu_us() - t_cpu0;
     return 1;
 }
 
