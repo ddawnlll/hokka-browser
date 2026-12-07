@@ -172,6 +172,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 }
 
 - (BOOL)acceptsFirstResponder { return YES; }
+- (BOOL)mouseDownCanMoveWindow { return NO; }
 
 - (uint64_t)estimatedSurfaceBytes {
     CGFloat scale = self.window ? self.window.backingScaleFactor : 2.0;
