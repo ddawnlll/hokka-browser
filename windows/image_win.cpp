@@ -10,7 +10,7 @@
 //
 // WHAT
 //   Probes intrinsic dimensions, decodes through a WIC scaler at the display
-//   target, and stores tightly packed RGBA8 buffers in a fixed 64-slot table,
+//   target, and stores tightly packed RGBA8 buffers in a fixed 128-slot table,
 //   with a shared atomic 64 MiB reservation budget and explicit release via
 //   hokka_image_clear_all() [M:I1] [M:I6].
 //
@@ -39,7 +39,7 @@
 
 using Microsoft::WRL::ComPtr;
 
-#define HOKKA_MAX_IMAGES 64
+#define HOKKA_MAX_IMAGES 128
 #define HOKKA_MAX_IMG_DIM 4096
 #define HOKKA_MAX_IMG_TOTAL_BYTES (size_t(64) * 1024u * 1024u)
 
@@ -58,6 +58,7 @@ size_t g_image_total_bytes = 0;
 std::atomic<size_t> g_image_reserved_bytes{0};
 std::atomic<uint64_t> g_image_resident_bytes{0};
 std::atomic<uint64_t> g_image_resident_peak_bytes{0};
+std::atomic<uint32_t> g_image_resident_count{0};
 std::atomic<uint32_t> g_image_count_published{0};
 std::atomic<uint64_t> g_image_inflight_bytes{0};
 std::atomic<uint64_t> g_image_inflight_peak_bytes{0};
@@ -134,7 +135,7 @@ size_t hokka_image_total_bytes(void) {
 // Copies the single image ledger snapshot.
 void hokka_image_stats(HokkaImageStats *out) {
     if (!out) return;
-    out->table_count = g_image_count_published.load(std::memory_order_relaxed);
+    out->table_count = g_image_resident_count.load(std::memory_order_relaxed);
     out->table_capacity = HOKKA_MAX_IMAGES;
     out->max_dimension = HOKKA_MAX_IMG_DIM;
     out->decode_count = g_image_decode_count.load();
@@ -199,6 +200,7 @@ void hokka_image_clear_all(void) {
     g_image_total_bytes = 0;
     g_image_count_published.store(0);
     g_image_resident_bytes.store(0);
+    g_image_resident_count.store(0);
 }
 
 // Returns a read-only pointer to RGBA8 pixels for a 1-based img_id, or NULL.
@@ -208,6 +210,55 @@ const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *ou
     if (out_w) *out_w = im->w;
     if (out_h) *out_h = im->h;
     return im->rgba;
+}
+
+// Frees one decoded buffer but keeps the slot and its id valid for refill.
+bool hokka_image_evict(uint32_t img_id) {
+    if (img_id == 0 || img_id > g_image_count) return false;
+    DecodedImage *im = &g_images[img_id - 1];
+    if (!im->rgba) return false;
+    size_t bytes = size_t(im->w) * im->h * 4;
+    free(im->rgba);
+    im->rgba = NULL;
+    im->w = 0;
+    im->h = 0;
+    g_image_total_bytes -= bytes;
+    g_image_resident_bytes.fetch_sub(bytes, std::memory_order_relaxed);
+    g_image_resident_count.fetch_sub(1u, std::memory_order_relaxed);
+    hokka_image_release_reservation(bytes);
+    return true;
+}
+
+// Replaces an evicted/empty slot with a freshly decoded buffer. On success the
+// table owns the new buffer and its platform reservation.
+bool hokka_image_replace_rgba(uint32_t img_id, uint8_t *rgba, uint32_t w, uint32_t h) {
+    if (img_id == 0 || img_id > g_image_count || !rgba) return false;
+    DecodedImage *im = &g_images[img_id - 1];
+    size_t old_bytes = size_t(im->w) * im->h * 4;
+    size_t new_bytes = size_t(w) * h * 4;
+    if (new_bytes == 0 ||
+        g_image_total_bytes - old_bytes + new_bytes > HOKKA_MAX_IMG_TOTAL_BYTES) {
+        return false;
+    }
+    if (old_bytes) hokka_image_release_reservation(old_bytes);
+    free(im->rgba);
+    im->rgba = rgba;
+    im->w = w;
+    im->h = h;
+    g_image_total_bytes = g_image_total_bytes - old_bytes + new_bytes;
+    if (old_bytes) {
+        g_image_resident_bytes.fetch_sub(old_bytes, std::memory_order_relaxed);
+    } else {
+        g_image_resident_count.fetch_add(1u, std::memory_order_relaxed);
+    }
+    uint64_t resident = g_image_resident_bytes.fetch_add(new_bytes, std::memory_order_relaxed) + new_bytes;
+    uint64_t peak = g_image_resident_peak_bytes.load(std::memory_order_relaxed);
+    while (resident > peak &&
+           !g_image_resident_peak_bytes.compare_exchange_weak(peak, resident,
+               std::memory_order_relaxed, std::memory_order_relaxed)) {
+    }
+    stats_pending_sub(new_bytes);
+    return true;
 }
 
 // WIC decode implementation; the public wrapper records ledger outcomes.
@@ -357,6 +408,7 @@ uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h) {
     g_images[g_image_count].h = h;
     g_image_count += 1;
     g_image_count_published.fetch_add(1u);
+    g_image_resident_count.fetch_add(1u);
     stats_adopted(byte_sz);
     return g_image_count;
 }

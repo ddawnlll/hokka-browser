@@ -18,7 +18,7 @@
 //
 // INVARIANTS
 //   - Never calls back into Goose [M:Y8].
-//   - Bounded image table (max 64 decoded images per document) and explicit
+//   - Bounded image table (max 128 decoded images per document) and explicit
 //     hokka_image_clear_all() on navigation/discard [M:I1].
 //
 // MONOGRAPH   [M:I1] [M:I6] [M:Y8] [M:M1c]
@@ -73,6 +73,14 @@ uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h);
 
 // Returns a read-only pointer to RGBA8 pixels for `img_id`, or NULL if invalid.
 const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *out_h);
+
+// Frees one decoded buffer but keeps its table slot and metadata valid.
+// The host must re-decode and hokka_image_replace_rgba() before painting it.
+bool hokka_image_evict(uint32_t img_id);
+
+// Replaces an evicted/empty slot with a freshly decoded buffer. The caller
+// owns the buffer's reservation; on success the table owns both.
+bool hokka_image_replace_rgba(uint32_t img_id, uint8_t *rgba, uint32_t w, uint32_t h);
 
 // Releases all decoded image pixel buffers [M:I1].
 void hokka_image_clear_all(void);

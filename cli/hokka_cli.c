@@ -226,6 +226,36 @@ typedef struct {
 #define HOKKA_IMAGE_ROWS 256
 static HokkaImageRow g_img_rows[HOKKA_IMAGE_ROWS];
 static uint32_t g_img_row_count = 0;
+
+// Encoded bytes retained for eviction/re-decode; bounded by the corpus size.
+typedef struct {
+    uint8_t *data;
+    size_t len;
+} HokkaImageSource;
+static HokkaImageSource g_img_sources[HOKKA_IMAGE_ROWS];
+static size_t g_img_source_bytes = 0;
+
+// Residency sweep counters for #128 evidence.
+typedef struct {
+    uint32_t cycles;
+    uint32_t steps;
+    uint32_t evictions;
+    uint32_t redecodes;
+    uint32_t missing_visible;
+    uint64_t resident_min;
+    uint64_t resident_max;
+} HokkaResidencySummary;
+static HokkaResidencySummary g_residency;
+
+// Releases the retained encoded sources from a previous load.
+static void free_image_sources(void) {
+    for (uint32_t i = 0; i < HOKKA_IMAGE_ROWS; i++) {
+        free(g_img_sources[i].data);
+        g_img_sources[i].data = NULL;
+        g_img_sources[i].len = 0;
+    }
+    g_img_source_bytes = 0;
+}
 static int g_capture_images = 0;
 static uint32_t g_jobs_total = 0;
 static uint32_t g_jobs_pending_peak = 0;
@@ -272,6 +302,78 @@ static void capture_image_geometry(int viewport_w, int viewport_h) {
             break;
         }
     }
+}
+
+// True when any Scene IR image item for `img_id` intersects the viewport band.
+static int image_is_visible(uint32_t img_id, float view_top, float view_bottom) {
+    uint32_t n = hokka_scene_count();
+    for (uint32_t i = 0; i < n; i++) {
+        SceneItem_g it = hokka_scene_item(i);
+        if (it.kind_g != SCENE_IMAGE || it.img_id_g != img_id) continue;
+        float top = it.y_g;
+        float bottom = it.y_g + it.h_g;
+        if (bottom >= view_top && top <= view_bottom) return 1;
+    }
+    return 0;
+}
+
+// Evicts offscreen residents and refills visible evicted slots from the
+// retained encoded source. #128 policy: visible + margin stays resident.
+static void residency_apply(float scroll_y, float view_h, float margin) {
+    float top = scroll_y - margin;
+    float bottom = scroll_y + view_h + margin;
+    if (top < 0.0f) top = 0.0f;
+    for (uint32_t r = 0; r < g_img_row_count; r++) {
+        HokkaImageRow *row = &g_img_rows[r];
+        if (row->img_id == 0 || row->failed) continue;
+        uint32_t dw = 0, dh = 0;
+        int resident = hokka_image_pixels(row->img_id, &dw, &dh) != NULL;
+        if (image_is_visible(row->img_id, top, bottom)) {
+            if (resident) continue;
+            HokkaImageSource *src = &g_img_sources[r];
+            if (!src->data || src->len == 0) { g_residency.missing_visible += 1; continue; }
+            uint32_t tw = row->decoded_w ? row->decoded_w : row->nat_w;
+            uint32_t th = row->decoded_h ? row->decoded_h : row->nat_h;
+            uint32_t nw = 0, nh = 0;
+            uint8_t *rgba = hokka_image_decode_rgba_sized(src->data, src->len, tw, th, &nw, &nh);
+            if (!rgba) { g_residency.missing_visible += 1; continue; }
+            if (hokka_image_replace_rgba(row->img_id, rgba, nw, nh)) {
+                row->decoded_w = nw;
+                row->decoded_h = nh;
+                g_residency.redecodes += 1;
+            } else {
+#if defined(__APPLE__) || defined(_WIN32)
+                hokka_image_release_reservation((size_t)nw * nh * 4);
+#endif
+                hokka_image_discard(rgba, nw, nh);
+                g_residency.missing_visible += 1;
+            }
+        } else if (resident && hokka_image_evict(row->img_id)) {
+            g_residency.evictions += 1;
+        }
+    }
+    HokkaImageStats st;
+    hokka_image_stats(&st);
+    if (st.resident_bytes < g_residency.resident_min) g_residency.resident_min = st.resident_bytes;
+    if (st.resident_bytes > g_residency.resident_max) g_residency.resident_max = st.resident_bytes;
+    g_residency.steps += 1;
+}
+
+// Scrolls down and back up for `cycles`, applying the residency policy each step.
+static void run_scroll_simulation(int cycles, float margin, float view_h) {
+    float page_h = hokka_content_height();
+    float max_y = page_h > view_h ? page_h - view_h : 0.0f;
+    float step = view_h * 0.5f;
+    if (step < 64.0f) step = 64.0f;
+    g_residency.cycles = (uint32_t)cycles;
+    g_residency.resident_min = UINT64_MAX;
+    for (int c = 0; c < cycles; c++) {
+        for (float y = 0.0f; y < max_y; y += step) residency_apply(y, view_h, margin);
+        residency_apply(max_y, view_h, margin);
+        for (float y = max_y; y > 0.0f; y -= step) residency_apply(y, view_h, margin);
+        residency_apply(0.0f, view_h, margin);
+    }
+    if (g_residency.resident_min == UINT64_MAX) g_residency.resident_min = 0;
 }
 
 // Writes a JSON string with escaped control characters.
@@ -617,7 +719,8 @@ static void print_usage(void) {
         "  hokka --hit-test <file-or-url> <x> <y> [--width N]\n"
         "  hokka --resolve <base-url> <rel-url>\n"
         "  hokka --bench <file-or-url> [--width N]\n"
-        "  hokka --image-mem <file-or-url> [--width N --height N --dpr N --ppm-out out.ppm] [--no-sized-decode]\n"
+        "  hokka --image-mem <file-or-url> [--width N --height N --dpr N --ppm-out out.ppm]\n"
+        "        [--no-sized-decode] [--scroll-sim N] [--scroll-margin PX]\n"
         "  hokka --bench-full <file-or-url> [--width N --height N --runs N --js]\n");
 }
 
@@ -710,6 +813,7 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
 
     sl_u8 src = { doc.data, (int64_t)doc.len };
     double t0 = now_us();
+    free_image_sources();
     hokka_image_clear_all();
     if (doc.content_type && doc.content_type[0]) {
         sl_u8 ct = { (uint8_t *)doc.content_type, (int64_t)strlen(doc.content_type) };
@@ -788,6 +892,19 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
         HokkaFetchResult im = hokka_net_fetch(img_url, policy, NULL);
         g_trace.img_fetch_us += now_us() - tif0;
         if (im.ok && im.len > 0) {
+            // Retain a bounded encoded copy so an evicted image can be refilled
+            // without a network round trip (#128).
+            if (g_capture_images && i < g_img_row_count &&
+                g_img_source_bytes + im.len <= 32u * 1024u * 1024u) {
+                uint8_t *copy = (uint8_t *)malloc(im.len);
+                if (copy) {
+                    memcpy(copy, im.data, im.len);
+                    free(g_img_sources[i].data);
+                    g_img_sources[i].data = copy;
+                    g_img_sources[i].len = im.len;
+                    g_img_source_bytes += im.len;
+                }
+            }
             uint32_t iw = 0, ih = 0, nw = 0, nh = 0;
             uint32_t tw = 0, th = 0;
             double tid0 = now_us();
@@ -953,6 +1070,8 @@ int main(int argc, char **argv) {
     const char *ppm_out = NULL;
     const char *image_ppm_out = NULL;
     const char *dump_decoded_out = NULL;
+    int scroll_cycles = 0;
+    float scroll_margin = 128.0f;
     double dpr = 1.0;
     float hit_x = 0.0f, hit_y = 0.0f;
     int width = 900;
@@ -998,6 +1117,14 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[argi], "--no-sized-decode") == 0) {
             g_sized_decode = 0;
             argi += 1;
+        } else if (strcmp(argv[argi], "--scroll-sim") == 0 && argi + 1 < argc) {
+            scroll_cycles = atoi(argv[argi + 1]);
+            if (scroll_cycles < 0) scroll_cycles = 0;
+            argi += 2;
+        } else if (strcmp(argv[argi], "--scroll-margin") == 0 && argi + 1 < argc) {
+            scroll_margin = (float)atof(argv[argi + 1]);
+            if (scroll_margin < 0.0f) scroll_margin = 0.0f;
+            argi += 2;
         } else if (strcmp(argv[argi], "--ppm-out") == 0 && argi + 1 < argc) {
             image_ppm_out = argv[argi + 1];
             argi += 2;
@@ -1046,6 +1173,13 @@ int main(int argc, char **argv) {
 
         sampler_mark(&sampler, "geometry");
         capture_image_geometry(width, height);
+        if (scroll_cycles > 0) {
+            sampler_mark(&sampler, "scroll");
+            run_scroll_simulation(scroll_cycles, scroll_margin, (float)height);
+            // Leave the page at the top so a PPM dump shows the first viewport.
+            residency_apply(0.0f, (float)height, scroll_margin);
+            capture_image_geometry(width, height);
+        }
         double draw_us = 0.0;
         if (image_ppm_out) {
             sampler_mark(&sampler, "draw");
@@ -1067,7 +1201,7 @@ int main(int argc, char **argv) {
         if (dump_decoded_out) {
             uint32_t best_id = 0, best_w = 0, best_h = 0;
             uint64_t best_bytes = 0;
-            for (uint32_t id = 1; id <= stats.table_count; id++) {
+            for (uint32_t id = 1; id <= stats.table_capacity; id++) {
                 uint32_t iw = 0, ih = 0;
                 if (!hokka_image_pixels(id, &iw, &ih)) continue;
                 uint64_t bytes = (uint64_t)iw * ih * 4;
@@ -1090,6 +1224,15 @@ int main(int argc, char **argv) {
         printf("  \"jobs\": {\"total\": %u, \"attempted\": %u, \"pending_peak\": %u, "
                "\"failed\": %u},\n",
                g_jobs_total, g_jobs_total, g_jobs_pending_peak, g_jobs_failed);
+        if (scroll_cycles > 0) {
+            printf("  \"residency\": {\"cycles\": %u, \"steps\": %u, \"evictions\": %u, "
+                   "\"redecodes\": %u, \"missing_visible\": %u, "
+                   "\"resident_min\": %llu, \"resident_max\": %llu},\n",
+                   g_residency.cycles, g_residency.steps, g_residency.evictions,
+                   g_residency.redecodes, g_residency.missing_visible,
+                   (unsigned long long)g_residency.resident_min,
+                   (unsigned long long)g_residency.resident_max);
+        }
         printf("  \"content_height_px\": %.1f,\n", (double)hokka_content_height());
         printf("  \"load_us\": %.1f,\n", t_load_us);
         printf("  \"fetch_us\": %.1f,\n", g_trace.html_fetch_us);
