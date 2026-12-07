@@ -253,6 +253,11 @@ struct AppState {
     bool js_enabled = false;
     bool closing = false;
     bool mouse_tracking = false;
+    bool canvas_mouse_tracking = false;   // TME_LEAVE armed for the page child window
+    uint32_t page_cursor = 0;             // CURSOR_* from hokka_pointer_move
+    bool sel_dragging = false;            // left button went down on the page
+    bool sel_moved = false;               // the press became a drag (no link click)
+    POINT sel_press = {0, 0};
     LRESULT caption_pressed = HTNOWHERE;  // caption button under a pending left press
     bool was_over_seventy = false;
 
@@ -670,6 +675,22 @@ static HokkaDtFrameSample make_dt_frame_sample(const HokkaFramePlanStats &pstats
     return s;
 }
 
+// Converts canvas client pixels to document coordinates (CSS px + scroll).
+static void canvas_doc_point(int cx, int cy, float *dx, float *dy) {
+    float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+    ShellTab *tab = active_tab_ptr();
+    *dx = static_cast<float>(cx) / scale;
+    *dy = static_cast<float>(cy) / scale + (tab ? tab->scroll_y : 0.0f);
+}
+
+// Copies the core's selected text as UTF-8 (empty when nothing is selected).
+static std::string selection_text_utf8(void) {
+    int64_t len = 0;
+    const uint8_t *p = hokka_selection_text(&len);
+    if (!p || len <= 0) return std::string();
+    return std::string(reinterpret_cast<const char *>(p), static_cast<size_t>(len));
+}
+
 // Presents the current Scene IR once on demand via HokkaWinRenderer [M:I9].
 static void render_page(void) {
     if (!g_app.renderer || !g_app.canvas_hwnd) return;
@@ -754,6 +775,16 @@ static void run_layout_only(float canvas_vw) {
     g_app.last_layout_ms += static_cast<float>((hokka_monotonic_us() - t0) / 1000.0);
 }
 
+// Relayouts and repaints only when the core reports a pointer-driven restyle;
+// a plain move changes nothing on screen, so it costs no frame.
+static void pointer_refresh_page(void) {
+    if (!hokka_pointer_needs_layout()) return;
+    float vw = 900.0f;
+    get_canvas_metrics(nullptr, nullptr, &vw);
+    run_recompute_and_layout(vw);
+    if (g_app.canvas_hwnd) InvalidateRect(g_app.canvas_hwnd, nullptr, FALSE);
+}
+
 // Positions canvas_hwnd to hokka_win_ui_canvas_rect and resizes the GPU surface.
 static void layout_children(void) {
     if (!g_app.ui || !g_app.canvas_hwnd) return;
@@ -775,6 +806,7 @@ static void layout_children(void) {
     if (hokka_dom_node_count() > 0 && !cover_page) {
         float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
         float vw = (std::max)(320.0f, static_cast<float>(w) / scale);
+        hokka_selection_clear();
         run_recompute_and_layout(vw);
         render_page();
     }
@@ -816,6 +848,7 @@ static void apply_theme_and_mica(void) {
     if (hokka_dom_node_count() > 0) {
         float vw = 900.0f;
         get_canvas_metrics(nullptr, nullptr, &vw);
+        hokka_selection_clear();
         run_recompute_and_layout(vw);
         render_page();
     }
@@ -966,6 +999,7 @@ static void load_error_page(const std::string &title, const std::string &message
     hokka_image_clear_all();
     hokka_win_shaper_reset_fonts();
     g_app.loaded_font_keys.clear();
+    hokka_selection_clear();
     hokka_load_html(str_slice(html), vw);
     if (g_app.dt) {
         hokka_devtools_set_document_source(g_app.dt, "error.html", "about:error",
@@ -1150,6 +1184,7 @@ static void handle_doc_ready(std::unique_ptr<DocReadyMsg> msg) {
 
     sl_u8 src = make_slice(msg->doc.data, msg->doc.len);
     set_transport_charset(msg->doc.content_type);
+    hokka_selection_clear();
     hokka_load_html(src, effective_layout_vw(vw));
     if (g_app.dt) {
         hokka_devtools_set_document_source(
@@ -1188,6 +1223,7 @@ static void handle_css_ready(std::unique_ptr<CssReadyMsg> msg) {
     }
     float vw = 900.0f;
     get_canvas_metrics(nullptr, nullptr, &vw);
+    hokka_selection_clear();
     run_recompute_and_layout(vw);
     render_page();
     if (ShellTab *t = active_tab_ptr()) refresh_devtools_data(tab_current_url(*t));
@@ -1205,6 +1241,7 @@ static void handle_font_ready(std::unique_ptr<FontReadyMsg> msg) {
     if (msg->epoch == g_app.nav_epoch) {
         float vw = 900.0f;
         get_canvas_metrics(nullptr, nullptr, &vw);
+        hokka_selection_clear();
         run_layout_only(vw);
         render_page();
         if (ShellTab *t = active_tab_ptr()) refresh_devtools_data(tab_current_url(*t));
@@ -1234,6 +1271,7 @@ static void handle_img_ready(std::unique_ptr<ImgReadyMsg> msg) {
     if (loaded) {
         float vw = 900.0f;
         get_canvas_metrics(nullptr, nullptr, &vw);
+        hokka_selection_clear();
         run_layout_only(vw);
         render_page();
         if (ShellTab *t = active_tab_ptr()) refresh_devtools_data(tab_current_url(*t));
@@ -1686,11 +1724,115 @@ static void inspect_element_at(float doc_x, float doc_y) {
     open_devtools();
 }
 
+// True while a DevTools text field or the Kod editor has the keyboard: keys
+// then belong to DevTools even when it does not use them (Space must not
+// scroll the page, Backspace must not go back).
+static bool devtools_text_focus(void) {
+    return g_app.dt_ui.code_focused || g_app.dt_ui.query_focused || g_app.dt_ui.repl_focused;
+}
+
+// True for a WM_CHAR that DevTools should take: Ctrl-only chords are
+// shortcuts, but Ctrl+Alt is AltGr and types characters.
+static bool devtools_char_allowed(void) {
+    bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+    bool alt  = (GetKeyState(VK_MENU) & 0x8000) != 0;
+    return !ctrl || alt;
+}
+
+// Reads the clipboard as UTF-8 (empty when it holds no text).
+static std::string clipboard_text_utf8(void) {
+    std::string out;
+    if (!OpenClipboard(g_app.main_hwnd)) return out;
+    HANDLE h = GetClipboardData(CF_UNICODETEXT);
+    const wchar_t *w = h ? static_cast<const wchar_t *>(GlobalLock(h)) : nullptr;
+    if (w) {
+        out = wide_to_utf8(std::wstring(w));
+        GlobalUnlock(h);
+    }
+    CloseClipboard();
+    return out;
+}
+
+// "file:///C:/a%20b/x.html" → L"C:\\a b\\x.html"; empty if `url` is not a file URL.
+static std::wstring file_url_to_path(const std::string &url) {
+    if (_strnicmp(url.c_str(), "file://", 7) != 0) return std::wstring();
+    std::string raw = url.substr(7);
+    if (_strnicmp(raw.c_str(), "localhost/", 10) == 0) raw = raw.substr(9);
+    std::string p;
+    for (size_t i = 0; i < raw.size() && raw[i] != '?' && raw[i] != '#'; i++) {
+        if (raw[i] == '%' && i + 2 < raw.size() && std::isxdigit((unsigned char)raw[i + 1]) &&
+            std::isxdigit((unsigned char)raw[i + 2])) {
+            p += static_cast<char>(std::stoi(raw.substr(i + 1, 2), nullptr, 16));
+            i += 2;
+        } else {
+            p += raw[i] == '/' ? '\\' : raw[i];
+        }
+    }
+    if (p.size() >= 3 && p[0] == '\\' && std::isalpha((unsigned char)p[1]) && p[2] == ':') p.erase(0, 1);
+    return utf8_to_wide(p);
+}
+
+// Writes `data` to `path` through a temp file, so a failed write never leaves
+// half a page on disk. Returns false on any error.
+static bool write_file_atomic(const std::wstring &path, const char *data, size_t len) {
+    std::wstring tmp = path + L".hokka-tmp";
+    HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    DWORD wrote = 0;
+    bool ok = len <= MAXDWORD && WriteFile(f, data, static_cast<DWORD>(len), &wrote, nullptr) && wrote == len;
+    ok = CloseHandle(f) && ok;
+    if (ok) ok = MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    if (!ok) DeleteFileW(tmp.c_str());
+    return ok;
+}
+
+// Kod Ctrl+S: rebuilds the edited document and reloads the page from it. A
+// local file is saved to disk; a remote page is served from a net override
+// for the rest of the session.
+static void apply_devtools_edits(void) {
+    ShellTab *t = active_tab_ptr();
+    std::string url = t ? tab_current_url(*t) : std::string();
+    char *doc = nullptr;
+    size_t len = 0;
+    int missed = hokka_devtools_build_document(g_app.dt, &doc, &len);
+    if (missed < 0 || url.empty()) {
+        snprintf(g_app.dt->edit_status, sizeof(g_app.dt->edit_status), "Uygulanamadı: belge yok");
+        free(doc);
+        invalidate_devtools();
+        return;
+    }
+    std::wstring path = file_url_to_path(url);
+    char status[160];
+    if (!path.empty()) {
+        if (!write_file_atomic(path, doc, len)) {
+            snprintf(g_app.dt->edit_status, sizeof(g_app.dt->edit_status), "Kaydedilemedi: dosya yazılamadı");
+            free(doc);
+            invalidate_devtools();
+            return;
+        }
+        snprintf(status, sizeof(status), "Kaydedildi · dosyaya yazıldı ve sayfa yenilendi");
+    } else {
+        if (!hokka_net_set_override(url.c_str(), doc, len)) {
+            snprintf(g_app.dt->edit_status, sizeof(g_app.dt->edit_status), "Uygulanamadı: bellek yetmedi");
+            free(doc);
+            invalidate_devtools();
+            return;
+        }
+        snprintf(status, sizeof(status), "Uygulandı · uzak sayfa, bu oturumda geçerli");
+    }
+    if (missed > 0) snprintf(status, sizeof(status), "%d satır içi düzenleme belgede bulunamadı", missed);
+    free(doc);
+    hokka_devtools_edits_applied(g_app.dt, status);
+    if (g_app.ui) hokka_win_ui_announce(g_app.ui, utf8_to_wide(std::string(status)).c_str());
+    reload_current();
+}
+
 // Maps Win32 virtual-key code into HokkaDevToolsUI key code and invokes on_key.
 static HokkaDevToolsAction dispatch_devtools_key(WPARAM vk) {
     bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
     bool ctrl  = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     bool alt   = (GetKeyState(VK_MENU) & 0x8000) != 0;
+    if (ctrl && alt) ctrl = alt = false;   // AltGr ({ } [ ] @ on TR/DE layouts): a character, not a shortcut
     int mods = (shift ? HOKKA_DT_MOD_SHIFT : 0) |
                (ctrl  ? HOKKA_DT_MOD_CTRL  : 0) |
                (alt   ? HOKKA_DT_MOD_ALT   : 0);
@@ -1701,6 +1843,13 @@ static HokkaDevToolsAction dispatch_devtools_key(WPARAM vk) {
     else if (vk == VK_TAB) kc = HOKKA_DT_KEY_TAB;
     else if (vk == VK_UP) kc = HOKKA_DT_KEY_UP;
     else if (vk == VK_DOWN) kc = HOKKA_DT_KEY_DOWN;
+    else if (vk == VK_LEFT) kc = HOKKA_DT_KEY_LEFT;
+    else if (vk == VK_RIGHT) kc = HOKKA_DT_KEY_RIGHT;
+    else if (vk == VK_HOME) kc = HOKKA_DT_KEY_HOME;
+    else if (vk == VK_END) kc = HOKKA_DT_KEY_END;
+    else if (vk == VK_PRIOR) kc = HOKKA_DT_KEY_PGUP;
+    else if (vk == VK_NEXT) kc = HOKKA_DT_KEY_PGDN;
+    else if (vk == VK_DELETE) kc = HOKKA_DT_KEY_DELETE;
     return hokka_devtools_ui_on_key(&g_app.dt_ui, g_app.dt, kc, mods);
 }
 
@@ -1849,6 +1998,25 @@ static void execute_devtools_action(const HokkaDevToolsAction &act) {
         case HOKKA_DT_ACT_CLOSE:
             close_devtools();
             break;
+        case HOKKA_DT_ACT_APPLY_EDITS:
+            apply_devtools_edits();
+            break;
+        case HOKKA_DT_ACT_COPY_SELECTION: {
+            size_t n = 0;
+            const char *sel = hokka_devtools_edit_selection(g_app.dt, &n);
+            if (sel && n) {
+                copy_text_to_clipboard(std::string(sel, n));
+                if (act.int_arg == 1) hokka_devtools_ui_on_paste(&g_app.dt_ui, g_app.dt, "", 0);   // cut
+            }
+            invalidate_devtools();
+            break;
+        }
+        case HOKKA_DT_ACT_PASTE: {
+            std::string clip = clipboard_text_utf8();
+            if (!clip.empty()) hokka_devtools_ui_on_paste(&g_app.dt_ui, g_app.dt, clip.data(), clip.size());
+            invalidate_devtools();
+            break;
+        }
     }
 }
 
@@ -1970,15 +2138,17 @@ static LRESULT CALLBACK DevToolsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                 close_devtools();
                 return 0;
             }
+            bool typing = devtools_text_focus();
             HokkaDevToolsAction act = dispatch_devtools_key(wParam);
             if (act.kind != HOKKA_DT_ACT_NONE) {
                 execute_devtools_action(act);
                 return 0;
             }
+            if (typing && !(wParam >= VK_F1 && wParam <= VK_F24)) return 0;
             break;
         }
         case WM_CHAR:
-            if ((GetKeyState(VK_CONTROL) & 0x8000) == 0) {
+            if (devtools_char_allowed()) {
                 HokkaDevToolsAction act = hokka_devtools_ui_on_char(
                     &g_app.dt_ui, g_app.dt, static_cast<uint32_t>(wParam));
                 if (act.kind != HOKKA_DT_ACT_NONE) {
@@ -2244,8 +2414,29 @@ static bool handle_keydown(WPARAM vk) {
     bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
     bool alt   = (GetKeyState(VK_MENU) & 0x8000) != 0;
 
+    // DevTools text focus (Kod editor, search, REPL) gets every key first,
+    // before page selection copy, chrome shortcuts and page scrolling.
+    bool dt_docked = g_app.ui_state.devtools_open && g_app.dt && g_app.dt_has_focus &&
+                     g_app.ui_state.overlay == HOKKA_OVERLAY_NONE &&
+                     (g_app.ui_state.devtools_mode == HOKKA_DT_WIN_SIDE ||
+                      g_app.ui_state.devtools_mode == HOKKA_DT_WIN_MAX);
+    if (dt_docked && devtools_text_focus() && vk != VK_F12 && !(ctrl && shift && vk == 'I')) {
+        HokkaDevToolsAction dact = dispatch_devtools_key(vk);
+        if (dact.kind != HOKKA_DT_ACT_NONE) { execute_devtools_action(dact); return true; }
+        if (!(vk >= VK_F1 && vk <= VK_F24) && !(ctrl && !alt)) return true;   // typed keys stay in DevTools
+    }
+
     if (alt && vk == VK_LEFT)  { navigate_history(-1); return true; }
     if (alt && vk == VK_RIGHT) { navigate_history(1); return true; }
+
+    // Ctrl+C copies the page selection when no overlay or command bar is open.
+    if (ctrl && !shift && vk == 'C' && g_app.ui_state.overlay == HOKKA_OVERLAY_NONE) {
+        std::string sel = selection_text_utf8();
+        if (!sel.empty()) {
+            copy_text_to_clipboard(sel);
+            return true;
+        }
+    }
 
     HokkaOverlayKind before_ov = g_app.ui_state.overlay;
     wchar_t prev_cmd[256] = {};
@@ -2357,9 +2548,61 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             scroll_page_by(-static_cast<float>(delta) / static_cast<float>(WHEEL_DELTA) * kWheelScrollStep);
             return 0;
         }
+        case WM_MOUSEMOVE: {
+            if (!g_app.canvas_mouse_tracking) {
+                TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, hwnd, 0 };
+                TrackMouseEvent(&tme);
+                g_app.canvas_mouse_tracking = true;
+            }
+            float dx = 0.0f, dy = 0.0f;
+            canvas_doc_point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), &dx, &dy);
+            if (g_app.sel_dragging) {
+                int px = GET_X_LPARAM(lParam) - g_app.sel_press.x;
+                int py = GET_Y_LPARAM(lParam) - g_app.sel_press.y;
+                if (px * px + py * py >= 16) g_app.sel_moved = true;
+                if (g_app.sel_moved && hokka_pointer_extend_select(dx, dy)) {
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                }
+                return 0;
+            }
+            g_app.page_cursor = hokka_pointer_move(dx, dy);
+            pointer_refresh_page();
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            g_app.canvas_mouse_tracking = false;
+            g_app.page_cursor = 0;
+            hokka_pointer_leave();
+            pointer_refresh_page();
+            return 0;
+        case WM_SETCURSOR: {
+            if (LOWORD(lParam) != HTCLIENT) break;
+            LPCWSTR id = IDC_ARROW;
+            if (g_app.page_cursor == 1) id = IDC_HAND;
+            else if (g_app.page_cursor == 2) id = IDC_IBEAM;
+            SetCursor(LoadCursorW(nullptr, id));
+            return TRUE;
+        }
+        case WM_LBUTTONDOWN: {
+            SetFocus(g_app.main_hwnd);
+            float dx = 0.0f, dy = 0.0f;
+            canvas_doc_point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), &dx, &dy);
+            g_app.sel_press.x = GET_X_LPARAM(lParam);
+            g_app.sel_press.y = GET_Y_LPARAM(lParam);
+            g_app.sel_moved = false;
+            g_app.sel_dragging = true;
+            hokka_pointer_begin_select(dx, dy);
+            SetCapture(hwnd);
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
         case WM_LBUTTONUP: {
             SetFocus(g_app.main_hwnd);
             g_app.dt_has_focus = false;
+            ReleaseCapture();
+            bool was_drag = g_app.sel_dragging && g_app.sel_moved;
+            g_app.sel_dragging = false;
+            if (was_drag) return 0;   // a drag selects text; it does not follow a link
             if (dismiss_open_overlay()) return 0;
             float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
             ShellTab *tab = active_tab_ptr();
@@ -2682,7 +2925,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 g_app.ui_state.overlay == HOKKA_OVERLAY_NONE &&
                 (g_app.ui_state.devtools_mode == HOKKA_DT_WIN_SIDE ||
                  g_app.ui_state.devtools_mode == HOKKA_DT_WIN_MAX) &&
-                (GetKeyState(VK_CONTROL) & 0x8000) == 0) {
+                devtools_char_allowed()) {
                 HokkaDevToolsAction dact = hokka_devtools_ui_on_char(
                     &g_app.dt_ui, g_app.dt, static_cast<uint32_t>(wParam));
                 if (dact.kind != HOKKA_DT_ACT_NONE) {
@@ -2761,6 +3004,7 @@ static int run_smoke_check(const std::wstring &html_path_w) {
     }
 
     set_transport_charset(doc.content_type);
+    hokka_selection_clear();
     uint32_t scene_n = hokka_load_html(make_slice(doc.data, doc.len), 900.0f);
     uint32_t sem_n = hokka_semantic_count();
     uint32_t nodes = hokka_dom_node_count();
@@ -2780,6 +3024,7 @@ static int run_smoke_check(const std::wstring &html_path_w) {
 
     const char *js_doc = "<!doctype html><html><body><p id='t'>Before</p>"
                          "<script>document.getElementById('t').textContent='V8InHokkaApp';</script></body></html>";
+    hokka_selection_clear();
     hokka_load_html(make_slice(reinterpret_cast<const uint8_t *>(js_doc), strlen(js_doc)), 800.0f);
     hokka_v8_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
     char jerr[256] = {};
@@ -2824,6 +3069,7 @@ static bool load_page_sync_for_screenshot(const std::string &url, float vw_dip) 
     }
 
     set_transport_charset(doc.content_type);
+    hokka_selection_clear();
     hokka_load_html(make_slice(doc.data, doc.len), vw_dip);
     if (g_app.dt) {
         hokka_devtools_set_document_source(
@@ -2880,6 +3126,7 @@ static bool load_page_sync_for_screenshot(const std::string &url, float vw_dip) 
         hokka_net_free(&im);
     }
 
+    hokka_selection_clear();
     run_recompute_and_layout(vw_dip);
 
     if (g_app.js_enabled && hokka_script_count() > 0) {

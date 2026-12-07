@@ -968,6 +968,56 @@ static void lx_handle_selection_request(LxApp *app, const XSelectionRequestEvent
 // DevTools action dispatcher & event handling
 // ----------------------------------------------------------------------------
 
+// Kod Ctrl+S: saves the edited document to its file:// path (temp file +
+// rename) or overrides a remote URL for this session, then reloads.
+static void lx_apply_dt_edits(LxApp *app) {
+    char *doc = NULL;
+    size_t len = 0;
+    int missed = hokka_devtools_build_document(app->dt, &doc, &len);
+    if (missed < 0 || !app->current_url[0]) {
+        snprintf(app->dt->edit_status, sizeof(app->dt->edit_status), "Uygulanamadı: belge yok");
+        free(doc);
+        return;
+    }
+    char url[4096];
+    snprintf(url, sizeof(url), "%s", app->current_url);
+    const char *status = "Uygulandı · uzak sayfa, bu oturumda geçerli";
+    if (strncmp(url, "file://", 7) == 0) {
+        char path[4096], tmp[4200];
+        size_t j = 0;
+        const char *r = url + 7;
+        if (strncmp(r, "localhost/", 10) == 0) r += 9;
+        for (size_t i = 0; r[i] && r[i] != '?' && r[i] != '#' && j + 1 < sizeof(path); i++) {
+            unsigned int hx = 0;
+            if (r[i] == '%' && r[i + 1] && r[i + 2] && sscanf(r + i + 1, "%2x", &hx) == 1) { path[j++] = (char)hx; i += 2; }
+            else path[j++] = r[i];
+        }
+        path[j] = '\0';
+        snprintf(tmp, sizeof(tmp), "%s.hokka-tmp", path);
+        FILE *f = fopen(tmp, "wb");
+        int ok = f && fwrite(doc, 1, len, f) == len;
+        if (f) ok = (fclose(f) == 0) && ok;
+        if (ok) ok = rename(tmp, path) == 0;
+        if (!ok) {
+            remove(tmp);
+            snprintf(app->dt->edit_status, sizeof(app->dt->edit_status), "Kaydedilemedi: dosya yazılamadı");
+            free(doc);
+            return;
+        }
+        status = "Kaydedildi · dosyaya yazıldı ve sayfa yenilendi";
+    } else if (!hokka_net_set_override(url, doc, len)) {
+        snprintf(app->dt->edit_status, sizeof(app->dt->edit_status), "Uygulanamadı: bellek yetmedi");
+        free(doc);
+        return;
+    }
+    free(doc);
+    char msg[160];
+    if (missed > 0) snprintf(msg, sizeof(msg), "%d satır içi düzenleme belgede bulunamadı", missed);
+    else snprintf(msg, sizeof(msg), "%s", status);
+    hokka_devtools_edits_applied(app->dt, msg);
+    lx_load_target(app, url, lx_page_viewport_w(app));
+}
+
 // Executes a HokkaDevToolsAction emitted by devtools_ui on the main X11 thread.
 static void lx_handle_dt_action(LxApp *app, HokkaDevToolsAction act) {
     switch (act.kind) {
@@ -1072,6 +1122,26 @@ static void lx_handle_dt_action(LxApp *app, HokkaDevToolsAction act) {
         hokka_recompute_and_layout(lx_page_viewport_w(app));
         lx_sync_detached_window(app);
         break;
+    case HOKKA_DT_ACT_APPLY_EDITS:
+        lx_apply_dt_edits(app);
+        break;
+    case HOKKA_DT_ACT_COPY_SELECTION: {
+        size_t n = 0;
+        const char *sel = hokka_devtools_edit_selection(app->dt, &n);
+        char *z = (sel && n) ? (char *)malloc(n + 1) : NULL;
+        if (z) {
+            memcpy(z, sel, n);
+            z[n] = '\0';
+            lx_copy_to_clipboard(app, z);
+            free(z);
+            if (act.int_arg == 1) hokka_devtools_ui_on_paste(&app->dt_ui, app->dt, "", 0);   // cut
+        }
+        break;
+    }
+    case HOKKA_DT_ACT_PASTE:
+        // SKIP: X11 paste needs an async SelectionNotify round trip; add with
+        // the selection-request plumbing. Typing still works.
+        break;
     default:
         break;
     }
@@ -1100,7 +1170,7 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
     }
 
     int route_dt = in_dt_win || (app->devtools_open && app->dt_ui.window_mode != HOKKA_DT_WIN_WINDOW &&
-                                 (app->dt_ui.query_focused || app->dt_ui.repl_focused ||
+                                 (app->dt_ui.query_focused || app->dt_ui.repl_focused || app->dt_ui.code_focused ||
                                   app->dt_ui.window_mode == HOKKA_DT_WIN_MAX));
     if (route_dt && app->devtools_open) {
         int mods = 0;
@@ -1116,6 +1186,13 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
         else if (ks == XK_Tab) kc = HOKKA_DT_KEY_TAB;
         else if (ks == XK_Up) kc = HOKKA_DT_KEY_UP;
         else if (ks == XK_Down) kc = HOKKA_DT_KEY_DOWN;
+        else if (ks == XK_Left) kc = HOKKA_DT_KEY_LEFT;
+        else if (ks == XK_Right) kc = HOKKA_DT_KEY_RIGHT;
+        else if (ks == XK_Home) kc = HOKKA_DT_KEY_HOME;
+        else if (ks == XK_End) kc = HOKKA_DT_KEY_END;
+        else if (ks == XK_Prior) kc = HOKKA_DT_KEY_PGUP;
+        else if (ks == XK_Next) kc = HOKKA_DT_KEY_PGDN;
+        else if (ks == XK_Delete) kc = HOKKA_DT_KEY_DELETE;
         else if (ks >= XK_a && ks <= XK_z) kc = (int)('a' + (ks - XK_a));
         else if (ks >= XK_A && ks <= XK_Z) kc = (int)('A' + (ks - XK_A));
         else if (ks >= XK_0 && ks <= XK_9) kc = (int)('0' + (ks - XK_0));

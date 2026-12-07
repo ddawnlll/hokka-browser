@@ -1286,6 +1286,42 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     }];
 }
 
+// Kod Cmd+S: saves the edited document to its file:// path (atomic write) or
+// overrides a remote URL for this session, then reloads the tab.
+- (void)applyDevToolsEdits {
+    HokkaTab *tab = [self activeTab];
+    NSString *urlStr = tab ? [tab currentURL] : nil;
+    char *doc = NULL;
+    size_t len = 0;
+    int missed = hokka_devtools_build_document(self.devTools, &doc, &len);
+    if (missed < 0 || urlStr.length == 0) {
+        snprintf(self.devTools->edit_status, sizeof(self.devTools->edit_status), "Uygulanamadı: belge yok");
+        free(doc);
+        return;
+    }
+    NSURL *url = [NSURL URLWithString:urlStr];
+    const char *status = "Uygulandı · uzak sayfa, bu oturumda geçerli";
+    if (url.isFileURL) {
+        NSData *data = [NSData dataWithBytes:doc length:len];
+        if (![data writeToFile:url.path atomically:YES]) {
+            snprintf(self.devTools->edit_status, sizeof(self.devTools->edit_status), "Kaydedilemedi: dosya yazılamadı");
+            free(doc);
+            return;
+        }
+        status = "Kaydedildi · dosyaya yazıldı ve sayfa yenilendi";
+    } else if (!hokka_net_set_override(urlStr.UTF8String, doc, len)) {
+        snprintf(self.devTools->edit_status, sizeof(self.devTools->edit_status), "Uygulanamadı: bellek yetmedi");
+        free(doc);
+        return;
+    }
+    free(doc);
+    char msg[160];
+    if (missed > 0) snprintf(msg, sizeof(msg), "%d satır içi düzenleme belgede bulunamadı", missed);
+    else snprintf(msg, sizeof(msg), "%s", status);
+    hokka_devtools_edits_applied(self.devTools, msg);
+    [self navigateTo:urlStr pushHistory:NO];
+}
+
 // Executes a HokkaDevToolsAction emitted by devtools_ui on the main thread.
 - (void)handleDevToolsAction:(HokkaDevToolsAction)act {
     if (!self.devTools) return;
@@ -1433,6 +1469,27 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         [self layoutWindowSubviews];
         [self.window makeFirstResponder:self.canvasView];
         break;
+    case HOKKA_DT_ACT_APPLY_EDITS:
+        [self applyDevToolsEdits];
+        break;
+    case HOKKA_DT_ACT_COPY_SELECTION: {
+        size_t n = 0;
+        const char *sel = hokka_devtools_edit_selection(self.devTools, &n);
+        NSString *str = (sel && n) ? [[NSString alloc] initWithBytes:sel length:n encoding:NSUTF8StringEncoding] : nil;
+        if (str) {
+            NSPasteboard *pb = [NSPasteboard generalPasteboard];
+            [pb clearContents];
+            [pb setString:str forType:NSPasteboardTypeString];
+            if (act.int_arg == 1) hokka_devtools_ui_on_paste(&_devToolsUI, self.devTools, "", 0);   // cut
+        }
+        break;
+    }
+    case HOKKA_DT_ACT_PASTE: {
+        NSString *clip = [[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeString];
+        const char *u = clip.UTF8String;
+        if (u) hokka_devtools_ui_on_paste(&_devToolsUI, self.devTools, u, strlen(u));
+        break;
+    }
     default:
         break;
     }

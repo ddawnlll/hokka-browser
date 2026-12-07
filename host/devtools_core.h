@@ -106,7 +106,9 @@ typedef enum {
 enum {
     HOKKA_DT_FRAME_RING_CAP = 72,
     HOKKA_DT_LEDGER_COUNT   = 8,
-    HOKKA_DT_REPL_CAP       = 32
+    HOKKA_DT_REPL_CAP       = 32,
+    HOKKA_DT_EDIT_CAP       = 8,     // open edit buffers (dirty ones are kept)
+    HOKKA_DT_UNDO_CAP       = 512    // undo records per buffer
 };
 
 // Sayfa DOM node record (@n<slot_id>).
@@ -202,6 +204,35 @@ typedef struct {
     uint32_t break_line;
     uint32_t stop_line;
 } HokkaDtSourceFile;
+
+// One undo record: [pos, pos + ins_len) replaced `del` with `ins`.
+typedef struct {
+    size_t pos;
+    char  *del;
+    size_t del_len;
+    char  *ins;
+    size_t ins_len;
+    size_t caret_before;
+} HokkaDtEditOp;
+
+// Kod edit buffer: a private, editable copy of one source. Survives source
+// recollection (matched by name) until the document URL changes.
+typedef struct {
+    char           name[160];
+    int            is_doc;      // the HTML document itself (else inline block)
+    char          *orig;        // text the page currently holds
+    size_t         orig_len;
+    char          *text;        // edited text, NUL-terminated
+    size_t         len;
+    size_t         cap;
+    size_t         caret;       // byte offsets into text
+    size_t         anchor;      // selection is [min(caret,anchor), max)
+    int            dirty;       // text differs from orig
+    HokkaDtEditOp *ops;
+    uint32_t       op_count;
+    uint32_t       op_cap;
+    uint32_t       op_pos;      // ops[0..op_pos) are applied; the rest redo
+} HokkaDtEditBuf;
 
 // Zaman frame timing sample (8.3ms = 120 Hz budget).
 typedef struct {
@@ -349,6 +380,10 @@ typedef struct {
     uint32_t           selected_source_line;
     int                kod_paused;
     char               kod_pause_reason[128];
+    HokkaDtEditBuf     edits[HOKKA_DT_EDIT_CAP];
+    uint32_t           edit_count;
+    char               edit_active[160];   // name of the source being edited
+    char               edit_status[160];   // last apply result, shown in Kod
 
     // Zaman
     HokkaDtFrameSample frames[HOKKA_DT_FRAME_RING_CAP];
@@ -438,6 +473,18 @@ void hokka_devtools_ingest_v8_heap_stats(HokkaDevTools *dt,
                                          uint64_t malloced_bytes,
                                          uint64_t peak_malloced_bytes);
 void hokka_devtools_ingest_v8_storage_json(HokkaDevTools *dt, const char *json, size_t len);
+
+// Kod editor. Edit buffers belong to dt; the host only applies the result.
+HokkaDtEditBuf *hokka_devtools_edit_open(HokkaDevTools *dt, int source_idx);
+const char     *hokka_devtools_source_text(const HokkaDevTools *dt, int source_idx, size_t *len,
+                                           const HokkaDtEditBuf **out_eb);
+int             hokka_devtools_edit_replace(HokkaDtEditBuf *eb, size_t pos, size_t del,
+                                            const char *ins, size_t ins_len);
+int             hokka_devtools_edit_undo(HokkaDtEditBuf *eb, int dir);
+uint32_t        hokka_devtools_dirty_count(const HokkaDevTools *dt);
+int             hokka_devtools_build_document(const HokkaDevTools *dt, char **out, size_t *out_len);
+void            hokka_devtools_edits_applied(HokkaDevTools *dt, const char *status);
+const char     *hokka_devtools_edit_selection(const HokkaDevTools *dt, size_t *len);
 
 // Console & REPL helpers.
 void hokka_devtools_add_log(HokkaDevTools *dt, HokkaDevToolsLogLevel level,

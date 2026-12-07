@@ -10,7 +10,9 @@
 // WHAT
 //   Consumes Goose exports (hokka_core.h), decoded image stats (image.h),
 //   scene_painter frame-plan metrics, net_broker leaf events, and V8 JSON
-//   ingest setters to populate all 9 DevTools panels.
+//   ingest setters to populate all 9 DevTools panels. Also owns the Kod
+//   editor's buffers (edit, undo/redo) and rebuilds the edited document; the
+//   host writes or overrides it and reloads.
 //
 // WHERE
 //   host/devtools_ui.c, cli/hokka_cli.c, windows/, macos/ ──▶ devtools_core.c
@@ -20,6 +22,8 @@
 //   - Zero link dependency on host/v8-host; V8 telemetry arrives via setters.
 //   - hokka_devtools_record_net_event() never calls Goose [M:Y8].
 //   - Denetim produces actionable fixes with zero vanity scores.
+//   - Edit buffers outlive source recollection; a dirty buffer is never dropped
+//     except when the document URL changes.
 //
 // MONOGRAPH   [M:Y8] [M:I1] [M:I3] [M:I6] [M:I9] [M:HOKKA_LEDGER] [M:0.5.2§10b] [M:0.5.2§10d]
 // ============================================================================
@@ -314,6 +318,326 @@ static void free_sources(HokkaDevTools *dt) {
 }
 
 // ----------------------------------------------------------------------------
+// Kod editor: edit buffers, undo, and rebuilding the edited document
+// ----------------------------------------------------------------------------
+//
+// An edit buffer is a private copy of one Kod source (the document, an inline
+// <style>, an inline <script>). It lives outside dt->sources, which are
+// recollected on every refresh, and is matched back to its source by name.
+// Applying edits rebuilds the whole document: the document buffer (or the
+// loaded bytes) with each edited inline block spliced back where its original
+// text was. The host then reloads from those bytes, so scripts, CSS and
+// images all go through the normal load path.
+
+// Frees one undo record's strings.
+static void edit_op_free(HokkaDtEditOp *op) {
+    free(op->del);
+    free(op->ins);
+    memset(op, 0, sizeof(*op));
+}
+
+// Frees everything one edit buffer owns.
+static void edit_buf_free(HokkaDtEditBuf *eb) {
+    for (uint32_t i = 0; i < eb->op_count; i++) edit_op_free(&eb->ops[i]);
+    free(eb->ops);
+    free(eb->text);
+    free(eb->orig);
+    memset(eb, 0, sizeof(*eb));
+}
+
+// Drops every edit buffer (navigation to another document).
+static void free_edits(HokkaDevTools *dt) {
+    for (uint32_t i = 0; i < dt->edit_count; i++) edit_buf_free(&dt->edits[i]);
+    dt->edit_count = 0;
+    dt->edit_status[0] = '\0';
+}
+
+// Heap copy of [s, s + n) with a NUL; NULL on allocation failure.
+static char *dup_n(const char *s, size_t n) {
+    char *p = (char *)malloc(n + 1);
+    if (!p) return NULL;
+    if (n) memcpy(p, s, n);
+    p[n] = '\0';
+    return p;
+}
+
+// Makes room for `need` bytes of text (+NUL) in `eb`. Returns 0 on failure.
+static int edit_reserve(HokkaDtEditBuf *eb, size_t need) {
+    if (need + 1 <= eb->cap) return 1;
+    size_t ncap = eb->cap ? eb->cap : 256;
+    while (ncap < need + 1) ncap *= 2;
+    char *nb = (char *)realloc(eb->text, ncap);
+    if (!nb) return 0;
+    eb->text = nb;
+    eb->cap = ncap;
+    return 1;
+}
+
+// Replaces [pos, pos + del) with `ins` in the text, without touching undo.
+static int edit_splice(HokkaDtEditBuf *eb, size_t pos, size_t del, const char *ins, size_t ins_len) {
+    if (pos > eb->len) pos = eb->len;
+    if (del > eb->len - pos) del = eb->len - pos;
+    if (!edit_reserve(eb, eb->len - del + ins_len)) return 0;
+    memmove(eb->text + pos + ins_len, eb->text + pos + del, eb->len - pos - del);
+    if (ins_len) memcpy(eb->text + pos, ins, ins_len);
+    eb->len = eb->len - del + ins_len;
+    eb->text[eb->len] = '\0';
+    return 1;
+}
+
+// Finds the edit buffer for source `name`, or NULL.
+static HokkaDtEditBuf *find_edit(HokkaDevTools *dt, const char *name) {
+    for (uint32_t i = 0; i < dt->edit_count; i++) {
+        if (strcmp(dt->edits[i].name, name) == 0) return &dt->edits[i];
+    }
+    return NULL;
+}
+
+// Returns the edit buffer of source `idx`, creating it from the source text.
+//
+// Fails  NULL when idx is out of range, the source is an external file, or
+//        all HOKKA_DT_EDIT_CAP buffers are dirty.
+HokkaDtEditBuf *hokka_devtools_edit_open(HokkaDevTools *dt, int idx) {
+    if (!dt || idx < 0 || (uint32_t)idx >= dt->source_count) return NULL;
+    const HokkaDtSourceFile *sf = &dt->sources[idx];
+    // SKIP: external .js/.css files are read-only; they would need their own
+    // write-back target. Only the document and its inline blocks are edited.
+    if (!sf->code || !(sf->is_inline || sf->is_html)) return NULL;
+    HokkaDtEditBuf *eb = find_edit(dt, sf->name);
+    if (eb) return eb;
+    if (dt->edit_count >= HOKKA_DT_EDIT_CAP) {
+        // Reuse the oldest clean buffer; dirty ones are never dropped.
+        uint32_t k = 0;
+        while (k < dt->edit_count && dt->edits[k].dirty) k++;
+        if (k == dt->edit_count) return NULL;
+        edit_buf_free(&dt->edits[k]);
+        memmove(&dt->edits[k], &dt->edits[k + 1], (dt->edit_count - k - 1) * sizeof(HokkaDtEditBuf));
+        dt->edit_count--;
+        memset(&dt->edits[dt->edit_count], 0, sizeof(HokkaDtEditBuf));
+    }
+    eb = &dt->edits[dt->edit_count];
+    memset(eb, 0, sizeof(*eb));
+    copy_cstr(eb->name, sizeof(eb->name), sf->name);
+    eb->is_doc = sf->is_html && !sf->is_inline;
+    eb->orig = dup_n(sf->code, sf->code_len);
+    eb->orig_len = sf->code_len;
+    if (!eb->orig || !edit_reserve(eb, sf->code_len)) { edit_buf_free(eb); return NULL; }
+    memcpy(eb->text, sf->code, sf->code_len);
+    eb->len = sf->code_len;
+    eb->text[eb->len] = '\0';
+    dt->edit_count++;
+    return eb;
+}
+
+// Text Kod should show for source `idx`: its edit buffer when one exists,
+// else the collected source. `out_eb` (may be NULL) receives the buffer.
+const char *hokka_devtools_source_text(const HokkaDevTools *dt, int idx, size_t *len,
+                                       const HokkaDtEditBuf **out_eb) {
+    if (out_eb) *out_eb = NULL;
+    if (len) *len = 0;
+    if (!dt || idx < 0 || (uint32_t)idx >= dt->source_count) return NULL;
+    const HokkaDtSourceFile *sf = &dt->sources[idx];
+    for (uint32_t i = 0; i < dt->edit_count; i++) {
+        if (strcmp(dt->edits[i].name, sf->name) == 0) {
+            if (out_eb) *out_eb = &dt->edits[i];
+            if (len) *len = dt->edits[i].len;
+            return dt->edits[i].text;
+        }
+    }
+    if (len) *len = sf->code_len;
+    return sf->code;
+}
+
+// Appends an undo record, dropping redo history and the oldest record when full.
+static HokkaDtEditOp *push_op(HokkaDtEditBuf *eb) {
+    for (uint32_t i = eb->op_pos; i < eb->op_count; i++) edit_op_free(&eb->ops[i]);
+    eb->op_count = eb->op_pos;
+    if (eb->op_count >= HOKKA_DT_UNDO_CAP) {
+        edit_op_free(&eb->ops[0]);
+        memmove(&eb->ops[0], &eb->ops[1], (eb->op_count - 1) * sizeof(HokkaDtEditOp));
+        eb->op_count--;
+    }
+    if (eb->op_count >= eb->op_cap) {
+        uint32_t nc = eb->op_cap ? eb->op_cap * 2 : 16;
+        HokkaDtEditOp *no = (HokkaDtEditOp *)realloc(eb->ops, nc * sizeof(HokkaDtEditOp));
+        if (!no) return NULL;
+        eb->ops = no;
+        eb->op_cap = nc;
+    }
+    HokkaDtEditOp *op = &eb->ops[eb->op_count++];
+    memset(op, 0, sizeof(*op));
+    eb->op_pos = eb->op_count;
+    return op;
+}
+
+// True if `ins` extends the last undo record as continued typing (no
+// newline, contiguous, nothing deleted), so a word undoes in one step.
+static int coalesce_typing(HokkaDtEditBuf *eb, size_t pos, size_t del, const char *ins, size_t ins_len) {
+    if (del || ins_len != 1 || ins[0] == '\n' || eb->op_pos == 0 || eb->op_pos != eb->op_count) return 0;
+    HokkaDtEditOp *op = &eb->ops[eb->op_pos - 1];
+    if (op->del_len || !op->ins || op->pos + op->ins_len != pos || op->ins_len >= 64) return 0;
+    if (op->ins[op->ins_len - 1] == ' ' && ins[0] != ' ') return 0;   // word boundary
+    char *ni = (char *)realloc(op->ins, op->ins_len + 2);
+    if (!ni) return 0;
+    ni[op->ins_len] = ins[0];
+    ni[op->ins_len + 1] = '\0';
+    op->ins = ni;
+    op->ins_len++;
+    return 1;
+}
+
+// Replaces [pos, pos + del) with `ins`, records it for undo, puts the caret
+// after the insertion and marks the buffer dirty.
+//
+// Fails  returns 0 (text unchanged) when memory runs out.
+int hokka_devtools_edit_replace(HokkaDtEditBuf *eb, size_t pos, size_t del,
+                                const char *ins, size_t ins_len) {
+    if (!eb) return 0;
+    if (pos > eb->len) pos = eb->len;
+    if (del > eb->len - pos) del = eb->len - pos;
+    if (!del && !ins_len) return 1;
+    if (!coalesce_typing(eb, pos, del, ins, ins_len)) {
+        HokkaDtEditOp *op = push_op(eb);
+        if (!op) return 0;
+        op->pos = pos;
+        op->caret_before = eb->caret;
+        op->del = dup_n(eb->text + pos, del);
+        op->del_len = del;
+        op->ins = dup_n(ins ? ins : "", ins_len);
+        op->ins_len = ins_len;
+        if (!op->del || !op->ins) { edit_op_free(op); eb->op_count--; eb->op_pos--; return 0; }
+    }
+    if (!edit_splice(eb, pos, del, ins, ins_len)) return 0;
+    eb->caret = eb->anchor = pos + ins_len;
+    eb->dirty = 1;
+    return 1;
+}
+
+// Undoes (dir < 0) or redoes (dir > 0) one record. Returns 1 if it changed text.
+int hokka_devtools_edit_undo(HokkaDtEditBuf *eb, int dir) {
+    if (!eb) return 0;
+    if (dir < 0) {
+        if (eb->op_pos == 0) return 0;
+        HokkaDtEditOp *op = &eb->ops[--eb->op_pos];
+        if (!edit_splice(eb, op->pos, op->ins_len, op->del, op->del_len)) { eb->op_pos++; return 0; }
+        eb->caret = eb->anchor = op->caret_before;
+    } else {
+        if (eb->op_pos >= eb->op_count) return 0;
+        HokkaDtEditOp *op = &eb->ops[eb->op_pos++];
+        if (!edit_splice(eb, op->pos, op->del_len, op->ins, op->ins_len)) { eb->op_pos--; return 0; }
+        eb->caret = eb->anchor = op->pos + op->ins_len;
+    }
+    eb->dirty = (eb->len != eb->orig_len || memcmp(eb->text, eb->orig, eb->len) != 0);
+    return 1;
+}
+
+// Number of edit buffers with unapplied changes.
+uint32_t hokka_devtools_dirty_count(const HokkaDevTools *dt) {
+    uint32_t n = 0;
+    for (uint32_t i = 0; dt && i < dt->edit_count; i++) n += dt->edits[i].dirty ? 1u : 0u;
+    return n;
+}
+
+// Builds the edited document into a fresh heap buffer (`*out`, free() it).
+// Base: the document's edit buffer, else the loaded bytes. Each dirty inline
+// block replaces the first occurrence of its original text.
+//
+// Returns  number of inline edits that could not be placed (0 = all applied),
+//          or -1 when there is no document or memory ran out.
+int hokka_devtools_build_document(const HokkaDevTools *dt, char **out, size_t *out_len) {
+    if (!dt || !out || !out_len) return -1;
+    *out = NULL;
+    *out_len = 0;
+    const char *base = dt->doc_source_code;
+    size_t blen = dt->doc_source_len;
+    for (uint32_t i = 0; i < dt->edit_count; i++) {
+        if (dt->edits[i].is_doc) { base = dt->edits[i].text; blen = dt->edits[i].len; }
+    }
+    if (!base) return -1;
+    char *doc = dup_n(base, blen);
+    if (!doc) return -1;
+    size_t dlen = blen;
+    int missed = 0;
+    for (uint32_t i = 0; i < dt->edit_count; i++) {
+        const HokkaDtEditBuf *eb = &dt->edits[i];
+        if (eb->is_doc || !eb->dirty) continue;
+        const char *at = NULL;
+        for (size_t k = 0; eb->orig_len && k + eb->orig_len <= dlen; k++) {
+            if (doc[k] == eb->orig[0] && memcmp(doc + k, eb->orig, eb->orig_len) == 0) { at = doc + k; break; }
+        }
+        if (!at) { missed++; continue; }
+        size_t off = (size_t)(at - doc);
+        char *nd = (char *)malloc(dlen - eb->orig_len + eb->len + 1);
+        if (!nd) { free(doc); return -1; }
+        memcpy(nd, doc, off);
+        memcpy(nd + off, eb->text, eb->len);
+        memcpy(nd + off + eb->len, doc + off + eb->orig_len, dlen - off - eb->orig_len);
+        dlen = dlen - eb->orig_len + eb->len;
+        nd[dlen] = '\0';
+        free(doc);
+        doc = nd;
+    }
+    *out = doc;
+    *out_len = dlen;
+    return missed;
+}
+
+// After the host applied the edits: each buffer's text becomes its new
+// original (what the reloaded page now contains) and `status` is shown in Kod.
+void hokka_devtools_edits_applied(HokkaDevTools *dt, const char *status) {
+    if (!dt) return;
+    for (uint32_t i = 0; i < dt->edit_count; i++) {
+        HokkaDtEditBuf *eb = &dt->edits[i];
+        char *no = dup_n(eb->text, eb->len);
+        if (!no) continue;
+        free(eb->orig);
+        eb->orig = no;
+        eb->orig_len = eb->len;
+        eb->dirty = 0;
+    }
+    copy_cstr(dt->edit_status, sizeof(dt->edit_status), status ? status : "");
+}
+
+// Selected text of the buffer being edited (not NUL-terminated), or NULL
+// when nothing is selected.
+const char *hokka_devtools_edit_selection(const HokkaDevTools *dt, size_t *len) {
+    if (len) *len = 0;
+    if (!dt || !dt->edit_active[0]) return NULL;
+    for (uint32_t i = 0; i < dt->edit_count; i++) {
+        const HokkaDtEditBuf *eb = &dt->edits[i];
+        if (strcmp(eb->name, dt->edit_active) != 0) continue;
+        size_t a = eb->caret < eb->anchor ? eb->caret : eb->anchor;
+        size_t b = eb->caret < eb->anchor ? eb->anchor : eb->caret;
+        if (a == b) return NULL;
+        if (len) *len = b - a;
+        return eb->text + a;
+    }
+    return NULL;
+}
+
+// After sources were recollected: re-select the file being edited, and bring
+// clean buffers up to date with what the page now holds.
+static void sync_edits_with_sources(HokkaDevTools *dt) {
+    for (uint32_t s = 0; s < dt->source_count; s++) {
+        const HokkaDtSourceFile *sf = &dt->sources[s];
+        if (dt->edit_active[0] && strcmp(sf->name, dt->edit_active) == 0) dt->selected_source_idx = (int)s;
+        HokkaDtEditBuf *eb = find_edit(dt, sf->name);
+        if (!eb || eb->dirty || !sf->code) continue;
+        if (eb->len == sf->code_len && memcmp(eb->text, sf->code, eb->len) == 0) continue;
+        char *no = dup_n(sf->code, sf->code_len);
+        if (!no || !edit_reserve(eb, sf->code_len)) { free(no); continue; }
+        memcpy(eb->text, sf->code, sf->code_len);
+        eb->len = sf->code_len;
+        eb->text[eb->len] = '\0';
+        free(eb->orig);
+        eb->orig = no;
+        eb->orig_len = sf->code_len;
+        if (eb->caret > eb->len) eb->caret = eb->len;
+        if (eb->anchor > eb->len) eb->anchor = eb->len;
+    }
+}
+
+// ----------------------------------------------------------------------------
 // Lifecycle
 // ----------------------------------------------------------------------------
 
@@ -367,6 +691,7 @@ void hokka_devtools_destroy(HokkaDevTools *dt) {
     free(dt->doc_source_code);
     free_sources(dt);
     free(dt->sources);
+    free_edits(dt);
     free(dt->scene_prims);
     free(dt->issues);
     free(dt->storage);
@@ -377,6 +702,11 @@ void hokka_devtools_destroy(HokkaDevTools *dt) {
 void hokka_devtools_reset_document(HokkaDevTools *dt, const char *doc_url, uint32_t tab_idx) {
     if (!dt) return;
     dt->tab_idx = tab_idx ? tab_idx : 1;
+    // Edits survive a reload of the same URL (that is how they are applied).
+    if (strcmp(dt->doc_url, doc_url ? doc_url : "") != 0) {
+        free_edits(dt);
+        dt->edit_active[0] = '\0';
+    }
     copy_cstr(dt->doc_url, sizeof(dt->doc_url), doc_url ? doc_url : "");
     extract_origin(dt->doc_url, dt->doc_origin, sizeof(dt->doc_origin));
     dt->dom_count = 0;
@@ -1335,6 +1665,7 @@ static void collect_sources(HokkaDevTools *dt) {
             }
         }
     }
+    sync_edits_with_sources(dt);
     if (dt->source_count > 0 && dt->selected_source_idx < 0) {
         dt->selected_source_idx = 0;
         dt->selected_source_line = 1;

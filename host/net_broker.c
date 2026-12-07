@@ -12,7 +12,8 @@
 // WHAT
 //   Implements hokka_net_fetch(), hokka_net_fetch_ex(), hokka_net_free(), and
 //   DevTools observer/blocking/throttling hooks for http://, https://, and
-//   file:// URLs under HOKKA_NET_LOCAL_ONLY or HOKKA_NET_PUBLIC policy.
+//   file:// URLs under HOKKA_NET_LOCAL_ONLY or HOKKA_NET_PUBLIC policy, plus
+//   one URL override that serves DevTools-edited bytes for a page (GET only).
 //
 // WHERE
 //   cli/hokka_cli.c, macos/main.m, windows/main.cpp, host/v8-host ──▶ net_broker.c
@@ -32,6 +33,21 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+static SRWLOCK g_override_lock = SRWLOCK_INIT;
+#define OVERRIDE_LOCK()   AcquireSRWLockExclusive(&g_override_lock)
+#define OVERRIDE_UNLOCK() ReleaseSRWLockExclusive(&g_override_lock)
+#else
+#include <pthread.h>
+static pthread_mutex_t g_override_lock = PTHREAD_MUTEX_INITIALIZER;
+#define OVERRIDE_LOCK()   pthread_mutex_lock(&g_override_lock)
+#define OVERRIDE_UNLOCK() pthread_mutex_unlock(&g_override_lock)
+#endif
 
 static HokkaNetObserverFn g_net_observer = NULL;
 static void              *g_net_observer_ctx = NULL;
@@ -58,6 +74,62 @@ void hokka_net_set_block_pattern(const char *substr_or_null) {
 void hokka_net_set_throttle_ms(uint32_t added_latency_ms, int offline) {
     g_added_latency_ms = added_latency_ms;
     g_net_offline = offline ? 1 : 0;
+}
+
+// DevTools edit override: GET of exactly this URL returns these bytes. Set on
+// the UI thread, read on fetch workers, hence the lock.
+static char   *g_override_url = NULL;
+static uint8_t *g_override_data = NULL;
+static size_t  g_override_len = 0;
+
+// Serves `url` from `data` (copied) until replaced or cleared (url == NULL).
+// Returns 0 if memory ran out (the previous override is then cleared too).
+int hokka_net_set_override(const char *url, const void *data, size_t len) {
+    char *u = NULL;
+    uint8_t *d = NULL;
+    int ok = 1;
+    if (url && url[0]) {
+        size_t ul = strlen(url);
+        u = (char *)malloc(ul + 1);
+        d = (uint8_t *)malloc(len + 1);
+        if (!u || !d) { free(u); free(d); u = NULL; d = NULL; ok = 0; }
+        else { memcpy(u, url, ul + 1); if (len) memcpy(d, data, len); d[len] = 0; }
+    }
+    OVERRIDE_LOCK();
+    free(g_override_url);
+    free(g_override_data);
+    g_override_url = u;
+    g_override_data = d;
+    g_override_len = d ? len : 0;
+    OVERRIDE_UNLOCK();
+    return ok;
+}
+
+// Fills `r` from the edit override when `req` is a GET of its URL. Returns 1 if served.
+static int net_serve_override(const HokkaFetchRequest *req, HokkaFetchResult *r) {
+    if (!req || !req->url || (req->method && req->method[0] && strcmp(req->method, "GET") != 0)) return 0;
+    int hit = 0;
+    OVERRIDE_LOCK();
+    if (g_override_url && strcmp(g_override_url, req->url) == 0) {
+        memset(r, 0, sizeof(*r));
+        r->data = (uint8_t *)malloc(g_override_len + 1);
+        r->final_url = (char *)malloc(strlen(req->url) + 1);
+        r->content_type = (char *)malloc(sizeof("text/html; charset=utf-8"));
+        if (r->data && r->final_url && r->content_type) {
+            memcpy(r->data, g_override_data, g_override_len + 1);
+            r->len = g_override_len;
+            memcpy(r->final_url, req->url, strlen(req->url) + 1);
+            memcpy(r->content_type, "text/html; charset=utf-8", sizeof("text/html; charset=utf-8"));
+            r->ok = 1;
+            r->status_code = 200;
+            hit = 1;
+        } else {
+            free(r->data); free(r->final_url); free(r->content_type);
+            memset(r, 0, sizeof(*r));
+        }
+    }
+    OVERRIDE_UNLOCK();
+    return hit;
 }
 
 // Returns 1 if `url` matches the active DevTools block substring.
@@ -417,7 +489,12 @@ static HokkaFetchResult net_fetch_ex_unix(const HokkaFetchRequest *req,
 HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
     size_t xfer = 0;
     int blocked = 0;
-    HokkaFetchResult r = net_fetch_ex_unix(req, &xfer, &blocked);
+    HokkaFetchResult r;
+    if (net_serve_override(req, &r)) {           // DevTools edit, served as if fetched
+        emit_net_event(req, &r, r.len, 0);
+        return r;
+    }
+    r = net_fetch_ex_unix(req, &xfer, &blocked);
     emit_net_event(req, &r, xfer, blocked);
     return r;
 }
@@ -916,7 +993,12 @@ static HokkaFetchResult net_fetch_ex_win(const HokkaFetchRequest *req,
 HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
     size_t xfer = 0;
     int blocked = 0;
-    HokkaFetchResult r = net_fetch_ex_win(req, &xfer, &blocked);
+    HokkaFetchResult r;
+    if (net_serve_override(req, &r)) {           // DevTools edit, served as if fetched
+        emit_net_event(req, &r, r.len, 0);
+        return r;
+    }
+    r = net_fetch_ex_win(req, &xfer, &blocked);
     emit_net_event(req, &r, xfer, blocked);
     return r;
 }

@@ -57,7 +57,10 @@ typedef enum {
     HOKKA_DT_ACT_REPLAY_NET_REQ,
     HOKKA_DT_ACT_CLEAR_CONSOLE,
     HOKKA_DT_ACT_CLEAR_STORAGE,
-    HOKKA_DT_ACT_CLOSE
+    HOKKA_DT_ACT_CLOSE,
+    HOKKA_DT_ACT_APPLY_EDITS,     // Kod Ctrl+S: build the edited document, save or override, reload
+    HOKKA_DT_ACT_COPY_SELECTION,  // copy hokka_devtools_edit_selection(); int_arg 1 = cut (then on_paste "")
+    HOKKA_DT_ACT_PASTE            // read the clipboard and pass it to hokka_devtools_ui_on_paste()
 } HokkaDevToolsActionKind;
 
 // Action returned by input handlers for the native shell to execute.
@@ -108,7 +111,8 @@ typedef struct {
 } HokkaDevToolsPainter;
 
 enum {
-    HOKKA_DT_UI_MAX_HITS = 256
+    HOKKA_DT_UI_MAX_HITS = 256,
+    HOKKA_DT_UI_MAX_FOLD = 8192
 };
 
 // Internal hit-target recorded during render so clicks and hovers match exact layout.
@@ -139,8 +143,24 @@ typedef struct {
     int                     hover_idx;
     float                   last_w;
     float                   last_h;
+    float                   split_x;       // list | detail boundary of the last frame (wheel target)
+    float                   origin_x;      // x of the region being drawn (activity bar offset); render-only
+    int                     code_focused;  // Kod editor has the keyboard
+    int                     ws_hidden;     // Gezgin explorer hidden (Ctrl+B / its activity button)
+    int                     ws_folded;     // folded explorer sections, one bit each
+    HokkaDevToolsPanel      ws_last;       // workspace panel (Sayfa/Kod/Depo) to return to
+    float                   code_text_x;   // Kod code geometry of the last frame (window coords),
+    float                   code_view_y;   //   used to turn clicks into caret positions and to
+    float                   code_view_h;   //   keep the caret in view
+    float                   code_lh;
+    float                   code_cw;       // width of one mono character
     HokkaDtUiHitBox         hits[HOKKA_DT_UI_MAX_HITS];
     uint32_t                hit_count;
+    // Folded element rows in the Sayfa tree, one bit per dom_nodes index
+    // (first HOKKA_DT_UI_MAX_FOLD nodes). Cleared when the DOM snapshot's
+    // node count changes, since indices then name other nodes.
+    uint8_t                 dom_folded[HOKKA_DT_UI_MAX_FOLD / 8];
+    uint32_t                dom_fold_count;
 } HokkaDevToolsUI;
 
 // Key modifier flags for hokka_devtools_ui_on_key().
@@ -157,8 +177,15 @@ enum {
     HOKKA_DT_KEY_RETURN    = 13,
     HOKKA_DT_KEY_BACKSPACE = 8,
     HOKKA_DT_KEY_TAB       = 9,
+    HOKKA_DT_KEY_PGUP      = 0x21,
+    HOKKA_DT_KEY_PGDN      = 0x22,
+    HOKKA_DT_KEY_END       = 0x23,
+    HOKKA_DT_KEY_HOME      = 0x24,
+    HOKKA_DT_KEY_LEFT      = 0x25,
     HOKKA_DT_KEY_UP        = 0x26,
-    HOKKA_DT_KEY_DOWN      = 0x28
+    HOKKA_DT_KEY_RIGHT     = 0x27,
+    HOKKA_DT_KEY_DOWN      = 0x28,
+    HOKKA_DT_KEY_DELETE    = 0x2E
 };
 
 // Returns the exact Light or Dark palette matching devtools.py.
@@ -182,11 +209,17 @@ int hokka_devtools_ui_on_mouse_move(HokkaDevToolsUI *ui, float x, float y);
 // Scrolls the pane under (x, y); returns 1 if scroll changed, 0 otherwise.
 int hokka_devtools_ui_on_wheel(HokkaDevToolsUI *ui, float x, float y, float delta_y);
 
-// Handles navigation/editing keys (Esc, Enter, Backspace, Ctrl/Cmd+K, Ctrl+1..9).
+// Handles navigation/editing keys (Esc, Enter, Backspace, Ctrl/Cmd+K or
+// Ctrl+Shift+P, Ctrl+1..9, Ctrl+J / Ctrl+` for the bottom panel). With the
+// Kod editor focused: arrows, Home/End, PgUp/PgDn (Shift selects), Delete,
+// Tab, Enter (keeps indent), Ctrl+Z/Y/A/C/X/V; Ctrl+S applies edits.
 HokkaDevToolsAction hokka_devtools_ui_on_key(HokkaDevToolsUI *ui, HokkaDevTools *dt,
                                              int key_code, int mods);
 
-// Appends a typed UTF-32 codepoint into the focused query or REPL field.
+// Inserts clipboard text at the Kod editor caret (replacing the selection;
+// empty text just deletes it, which is how the host finishes a cut).
+void hokka_devtools_ui_on_paste(HokkaDevToolsUI *ui, HokkaDevTools *dt, const char *utf8, size_t len);
+// Appends a typed UTF-32 codepoint into the focused query, REPL or Kod editor.
 HokkaDevToolsAction hokka_devtools_ui_on_char(HokkaDevToolsUI *ui, HokkaDevTools *dt,
                                               uint32_t codepoint);
 

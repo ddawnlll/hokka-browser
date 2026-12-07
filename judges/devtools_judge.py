@@ -321,6 +321,7 @@ def _run_c11_unit_test_fallback() -> None:
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "hokka_core.h"
 #include "devtools_core.h"
@@ -440,7 +441,7 @@ static void st_icon(void *c, HokkaDevToolsPanel p, float x, float y, float s, ui
 int main(void) {
     HokkaDevTools *dt = hokka_devtools_create();
     assert(dt != NULL);
-    assert(dt->ortam_override_count == 0);
+    assert(dt->ortam.ortam_override_count == 0);
 
     const char *doc_html = "<!doctype html><html><head><style>h1{color:#111}</style></head><body><h1>Hi</h1></body></html>";
     hokka_devtools_set_document_source(dt, "index.html", "https://example.com/", doc_html, strlen(doc_html));
@@ -485,8 +486,59 @@ int main(void) {
     }
     assert(pctx.draw_calls > 100 && pctx.text_calls > 50 && pctx.icon_calls >= 9);
 
-    HokkaDevToolsAction act = hokka_devtools_ui_on_key(&ui, dt, '1', HOKKA_DT_MOD_CTRL);
-    assert(act.kind == HOKKA_DT_ACT_REDRAW && ui.panel == HOKKA_DT_PANEL_SAYFA);
+    // Activity slots: Ctrl+2 is Konsol; Ctrl+1 (Gezgin) returns to the workspace panel used last.
+    HokkaDevToolsAction act = hokka_devtools_ui_on_key(&ui, dt, '2', HOKKA_DT_MOD_CTRL);
+    assert(act.kind == HOKKA_DT_ACT_REDRAW && ui.panel == HOKKA_DT_PANEL_KONSOL);
+    act = hokka_devtools_ui_on_key(&ui, dt, '1', HOKKA_DT_MOD_CTRL);
+    assert(act.kind == HOKKA_DT_ACT_REDRAW && ui.panel == HOKKA_DT_PANEL_DEPO);
+
+    // Kod editor: typing into an inline <style> marks it dirty; undo/redo walk it back and forth.
+    int css = -1;
+    for (uint32_t i = 0; i < dt->source_count; i++) if (strcmp(dt->sources[i].name, "inline-style.css") == 0) css = (int)i;
+    assert(css >= 0);
+    dt->selected_source_idx = css;
+    ui.panel = HOKKA_DT_PANEL_KOD;
+    ui.code_focused = 1;
+    HokkaDtEditBuf *eb = hokka_devtools_edit_open(dt, css);
+    assert(eb && !eb->dirty);
+    eb->caret = eb->anchor = 2;                                     // after "h1"
+    hokka_devtools_ui_on_char(&ui, dt, 'p');
+    hokka_devtools_ui_on_char(&ui, dt, 'x');
+    assert(eb->dirty && strcmp(eb->text, "h1px{color:#111}") == 0);
+    hokka_devtools_ui_on_key(&ui, dt, 'Z', HOKKA_DT_MOD_CTRL);      // one word undoes in one step
+    assert(!eb->dirty && strcmp(eb->text, "h1{color:#111}") == 0);
+    hokka_devtools_ui_on_key(&ui, dt, 'Y', HOKKA_DT_MOD_CTRL);
+    assert(strcmp(eb->text, "h1px{color:#111}") == 0);
+
+    // Selection + Backspace deletes it; Enter after '{' keeps indent and adds two spaces.
+    eb->anchor = 2; eb->caret = 4;
+    hokka_devtools_ui_on_key(&ui, dt, HOKKA_DT_KEY_BACKSPACE, 0);
+    assert(strcmp(eb->text, "h1{color:#111}") == 0);
+    eb->caret = eb->anchor = 3;
+    hokka_devtools_ui_on_key(&ui, dt, HOKKA_DT_KEY_RETURN, 0);
+    assert(strcmp(eb->text, "h1{\n  color:#111}") == 0 && eb->caret == 6);
+    hokka_devtools_ui_on_key(&ui, dt, HOKKA_DT_KEY_HOME, HOKKA_DT_MOD_SHIFT);   // at the indent, Home goes to column 0
+    assert(eb->caret == 4 && eb->anchor == 6);
+    hokka_devtools_ui_on_key(&ui, dt, HOKKA_DT_KEY_END, 0);                      // End collapses to the line end
+    hokka_devtools_ui_on_key(&ui, dt, HOKKA_DT_KEY_UP, 0);                       // Up clamps to the shorter line
+    assert(eb->caret == 3 && eb->anchor == 3);
+
+    // The edited block is spliced into the document where its original text was.
+    char *built = NULL;
+    size_t built_len = 0;
+    assert(hokka_devtools_build_document(dt, &built, &built_len) == 0);
+    assert(strstr(built, "<style>h1{\n  color:#111}</style>") != NULL && built_len == strlen(built));
+    free(built);
+
+    // Edits survive a refresh of the same page; applying makes them the new original.
+    hokka_devtools_refresh_from_core(dt, "https://example.com/", 1, 0);
+    assert(hokka_devtools_dirty_count(dt) == 1 && dt->selected_source_idx == css);
+    hokka_devtools_edits_applied(dt, "ok");
+    assert(hokka_devtools_dirty_count(dt) == 0 && strcmp(dt->edit_status, "ok") == 0);
+
+    // Navigating to another URL drops every buffer.
+    hokka_devtools_reset_document(dt, "https://other.example/", 1);
+    assert(dt->edit_count == 0);
 
     hokka_devtools_destroy(dt);
     printf("dt_unit_test PASS (draws=%d texts=%d icons=%d net=%u issues=%u)\n",
@@ -557,7 +609,7 @@ int main(void) {
                 f'"{exe}" || exit /b 1\r\n',
                 encoding="utf-8",
             )
-            res = subprocess.run(["cmd.exe", "/c", str(bat)], capture_output=True, text=True)
+            res = subprocess.run(["cmd.exe", "/c", str(bat)], capture_output=True, text=True, errors="replace")
             assert res.returncode == 0, f"MSVC C11 fallback test failed:\n{res.stdout}\n{res.stderr}"
             print(f"[PASS] D5 (Windows C11 fallback): {res.stdout.strip().splitlines()[-1]}")
         else:
@@ -661,8 +713,9 @@ def run_live_functional_checks() -> None:
                 )
         print("[PASS] D5c: build/Hokka.exe --smoke-check and --capture-devtools (1280x800 + kod/zaman/window) PNGs verified")
 
-    if not ran_binary:
-        _run_c11_unit_test_fallback()
+    # The C11 harness also holds the state-machine tests (Kod editor, undo),
+    # so it runs even when app binaries were exercised above.
+    _run_c11_unit_test_fallback()
 
 
 def main() -> int:

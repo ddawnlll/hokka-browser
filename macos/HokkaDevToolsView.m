@@ -431,6 +431,14 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
         }
         if (chars.length == 1) {
             unichar ch = [chars characterAtIndex:0];
+            if (ch >= 'a' && ch <= 'z') {   // Kod editor: Cmd+Z/Y/A/C/X/V/S (NONE falls through to menus)
+                HokkaDevToolsAction act = hokka_devtools_ui_on_key(own.uiState, own.devTools, (int)(ch - 32),
+                                                                   [self dtModsFromEvent:event]);
+                if (act.kind != HOKKA_DT_ACT_NONE) {
+                    [self dispatchAction:act];
+                    return YES;
+                }
+            }
             if (ch >= '1' && ch <= '9') {
                 HokkaDevToolsAction act = hokka_devtools_ui_on_key(own.uiState, own.devTools, (int)ch,
                                                                    [self dtModsFromEvent:event]);
@@ -460,6 +468,13 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     else if (ch == '\t')                              keyCode = HOKKA_DT_KEY_TAB;
     else if (ch == NSUpArrowFunctionKey)              keyCode = HOKKA_DT_KEY_UP;
     else if (ch == NSDownArrowFunctionKey)            keyCode = HOKKA_DT_KEY_DOWN;
+    else if (ch == NSLeftArrowFunctionKey)            keyCode = HOKKA_DT_KEY_LEFT;
+    else if (ch == NSRightArrowFunctionKey)           keyCode = HOKKA_DT_KEY_RIGHT;
+    else if (ch == NSHomeFunctionKey)                 keyCode = HOKKA_DT_KEY_HOME;
+    else if (ch == NSEndFunctionKey)                  keyCode = HOKKA_DT_KEY_END;
+    else if (ch == NSPageUpFunctionKey)               keyCode = HOKKA_DT_KEY_PGUP;
+    else if (ch == NSPageDownFunctionKey)             keyCode = HOKKA_DT_KEY_PGDN;
+    else if (ch == NSDeleteFunctionKey)               keyCode = HOKKA_DT_KEY_DELETE;
     else if (ch < 128)                                keyCode = (int)ch;
 
     if (keyCode != 0) {

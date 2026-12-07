@@ -322,7 +322,9 @@ static void dt_draw_text(void *ctx, float x, float y, float w, float h,
     if (wlen <= 0) { free(heap_buf); return; }
     const wchar_t *wstr = heap_buf ? heap_buf : stack_buf;
 
-    int wrap = (h >= 48.0f) ? 1 : 0;
+    // One vertically centred line, like the macOS and Linux painters: the
+    // portable UI does its own wrapping (text_wrap) and ellipsis (p_text).
+    int wrap = 0;
     IDWriteTextFormat *fmt = get_dt_text_format(c->owner, size, weight, mono, wrap);
     if (fmt) {
         IDWriteTextLayout *layout = nullptr;
