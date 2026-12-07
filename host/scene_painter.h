@@ -50,6 +50,11 @@ typedef struct {
     void (*end_group)(void *ctx);
 } HokkaScenePainter;
 
+// Walks visible Scene IR items in [0, vw] x [0, vh] at `(scroll_x, scroll_y)` and invokes `painter`.
+void hokka_paint_visible_scene_offset(const HokkaScenePainter *painter,
+                                      float vw, float vh,
+                                      float scroll_x, float scroll_y);
+
 // Walks visible Scene IR items in [0, vw] x [0, vh] at `scroll_y` and invokes `painter`.
 void hokka_paint_visible_scene(const HokkaScenePainter *painter,
                                float vw, float vh, float scroll_y);

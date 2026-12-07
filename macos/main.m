@@ -131,6 +131,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     NSTrackingArea *_hoverTrackingArea;
 }
 @property (nonatomic, assign) HokkaRenderer *renderer;
+@property (nonatomic, assign) float scrollX;
 @property (nonatomic, assign) float scrollY;
 @property (nonatomic, assign) float zoomFactor;
 @property (nonatomic, assign) NSInteger lastPressureStage;
@@ -147,7 +148,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 - (void)clampScroll;
 - (void)resetPointerState;
 - (float)layoutViewportWidth;
-- (void)applyZoomFactor:(float)targetZoom snapOne:(BOOL)snapOne hapticOnStep:(BOOL)hapticOnStep;
+- (void)applyZoomFactor:(float)targetZoom anchorViewPoint:(NSPoint)anchor hapticOnStep:(BOOL)hapticOnStep;
 - (uint64_t)estimatedSurfaceBytes;
 @end
 
@@ -207,11 +208,19 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 }
 
 - (float)effectiveZoom {
-    return (self.zoomFactor > 0.0f) ? self.zoomFactor : 1.0f;
+    return (self.zoomFactor >= 1.0f) ? self.zoomFactor : 1.0f;
 }
 
 - (float)layoutViewportWidth {
-    return (float)fmax(320.0, self.bounds.size.width / [self effectiveZoom]);
+    // Visual viewport zoom never reflows page layout [Chrome-style pinch zoom].
+    return (float)fmax(320.0, self.bounds.size.width);
+}
+
+- (float)maxScrollX {
+    float z = [self effectiveZoom];
+    float vw = (float)self.bounds.size.width;
+    float maxX = vw - (vw / z);
+    return maxX > 0.0f ? maxX : 0.0f;
 }
 
 - (float)maxScrollY {
@@ -221,6 +230,9 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 }
 
 - (void)clampScroll {
+    float maxX = [self maxScrollX];
+    if (self.scrollX < 0.0f) self.scrollX = 0.0f;
+    if (self.scrollX > maxX) self.scrollX = maxX;
     float maxS = [self maxScrollY];
     if (self.scrollY < 0.0f) self.scrollY = 0.0f;
     if (self.scrollY > maxS) self.scrollY = maxS;
@@ -247,7 +259,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
         CGColorRelease(bgRef);
     }
     CFAbsoluteTime t0 = self.benchFrameTimesMs ? CFAbsoluteTimeGetCurrent() : 0.0;
-    int ok = hokka_renderer_draw(self.renderer, self.scrollY, (float)(scale * [self effectiveZoom]));
+    int ok = hokka_renderer_draw_at(self.renderer, self.scrollX, self.scrollY, (float)(scale * [self effectiveZoom]));
     if (ok && self.benchFrameTimesMs) {
         [self.benchFrameTimesMs addObject:@((CFAbsoluteTimeGetCurrent() - t0) * 1000.0)];
     }
@@ -279,38 +291,39 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     }
 }
 
-- (void)applyZoomFactor:(float)targetZoom snapOne:(BOOL)snapOne hapticOnStep:(BOOL)hapticOnStep {
+- (void)applyZoomFactor:(float)targetZoom anchorViewPoint:(NSPoint)anchor hapticOnStep:(BOOL)hapticOnStep {
     float prev = [self effectiveZoom];
-    float next = fminf(3.0f, fmaxf(0.5f, targetZoom));
-    BOOL crossedOne = (prev < 1.0f && next >= 1.0f) || (prev > 1.0f && next <= 1.0f);
-    if (snapOne && (crossedOne || fabsf(next - 1.0f) < 0.025f)) {
-        next = 1.0f;
-    }
-    if (fabsf(next - prev) < 0.002f) return;
+    float next = fminf(4.0f, fmaxf(1.0f, targetZoom));
+    if (next < 1.02f) next = 1.0f;
 
-    BOOL hitLimit = (next <= 0.5f && prev > 0.5f) || (next >= 3.0f && prev < 3.0f);
-    if ((next == 1.0f && prev != 1.0f) || hitLimit) {
+    BOOL hitMin = (next == 1.0f && prev > 1.0f);
+    BOOL hitMax = (next >= 4.0f && prev < 4.0f);
+    if (hitMin || hitMax) {
         [[NSHapticFeedbackManager defaultPerformer]
             performFeedbackPattern:NSHapticFeedbackPatternAlignment
                    performanceTime:NSHapticFeedbackPerformanceTimeNow];
-    } else if (hapticOnStep) {
+    } else if (hapticOnStep && fabsf(next - prev) >= 0.002f) {
         [[NSHapticFeedbackManager defaultPerformer]
             performFeedbackPattern:NSHapticFeedbackPatternGeneric
                    performanceTime:NSHapticFeedbackPerformanceTimeNow];
     }
 
+    if (fabsf(next - prev) < 0.002f) return;
+
+    float docX = self.scrollX + (float)anchor.x / prev;
+    float docY = self.scrollY + (float)(self.bounds.size.height - anchor.y) / prev;
     self.zoomFactor = next;
-    if (hokka_dom_node_count() > 0) {
-        hokka_selection_clear();
-        hokka_recompute_and_layout([self layoutViewportWidth]);
-        [self renderNow];
-    }
+    self.scrollX = docX - (float)anchor.x / next;
+    self.scrollY = docY - (float)(self.bounds.size.height - anchor.y) / next;
+    [self clampScroll];
+    if (hokka_dom_node_count() > 0) [self renderNow];
 }
 
 - (void)magnifyWithEvent:(NSEvent *)event {
     float prev = [self effectiveZoom];
     float target = prev * (1.0f + (float)event.magnification);
-    [self applyZoomFactor:target snapOne:YES hapticOnStep:NO];
+    NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
+    [self applyZoomFactor:target anchorViewPoint:loc hapticOnStep:NO];
 }
 
 - (void)resetPointerState {
@@ -356,7 +369,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 
 - (nullable NSString *)hrefAtViewPoint:(NSPoint)loc {
     float z = [self effectiveZoom];
-    float docX = (float)loc.x / z;
+    float docX = self.scrollX + (float)loc.x / z;
     float docY = (float)(self.bounds.size.height - loc.y) / z + self.scrollY;
     int64_t hlen = 0;
     const uint8_t *href = hokka_hit_test_href(docX, docY, &hlen);
@@ -368,7 +381,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     [self.window makeFirstResponder:self];
     NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
     float z = [self effectiveZoom];
-    float docX = (float)loc.x / z;
+    float docX = self.scrollX + (float)loc.x / z;
     float docY = (float)(self.bounds.size.height - loc.y) / z + self.scrollY;
     uint32_t clicks = (event.clickCount > 0) ? (uint32_t)event.clickCount : 1u;
     HokkaPointerResult res = hokka_page_pointer_down_click(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y, clicks);
@@ -378,7 +391,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 - (void)mouseDragged:(NSEvent *)event {
     NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
     float z = [self effectiveZoom];
-    float docX = (float)loc.x / z;
+    float docX = self.scrollX + (float)loc.x / z;
     float docY = (float)(self.bounds.size.height - loc.y) / z + self.scrollY;
     HokkaPointerResult res = hokka_page_pointer_move(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y);
     [self applyPointerResult:res];
@@ -387,7 +400,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 - (void)mouseMoved:(NSEvent *)event {
     NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
     float z = [self effectiveZoom];
-    float docX = (float)loc.x / z;
+    float docX = self.scrollX + (float)loc.x / z;
     float docY = (float)(self.bounds.size.height - loc.y) / z + self.scrollY;
     HokkaPointerResult res = hokka_page_pointer_move(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y);
     [self applyPointerResult:res];
@@ -491,20 +504,27 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     });
 }
 
-// Applies a vertical scroll delta, clamps to document bounds, and schedules coalesced render.
-- (void)applyScrollDeltaY:(CGFloat)dy {
-    float prev = self.scrollY;
-    self.scrollY -= (float)dy;
+- (void)applyScrollDeltaX:(CGFloat)dx deltaY:(CGFloat)dy {
+    float z = [self effectiveZoom];
+    float prevX = self.scrollX;
+    float prevY = self.scrollY;
+    self.scrollX -= (float)dx / z;
+    self.scrollY -= (float)dy / z;
     [self clampScroll];
-    if (fabsf(self.scrollY - prev) > 0.01f) {
+    if (fabsf(self.scrollX - prevX) > 0.01f || fabsf(self.scrollY - prevY) > 0.01f) {
         [[HokkaMemorySampler sharedSampler] notifyScrollActivity];
         [self scheduleCoalescedScrollRender];
     }
 }
 
+- (void)applyScrollDeltaY:(CGFloat)dy {
+    [self applyScrollDeltaX:0.0 deltaY:dy];
+}
+
 - (void)scrollWheel:(NSEvent *)event {
+    CGFloat dx = event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : (event.scrollingDeltaX * 18.0);
     CGFloat dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : (event.scrollingDeltaY * 18.0);
-    [self applyScrollDeltaY:dy];
+    [self applyScrollDeltaX:dx deltaY:dy];
 }
 
 - (void)keyDown:(NSEvent *)event {
@@ -1135,19 +1155,22 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 
 - (void)zoomInAction:(id)sender {
     (void)sender;
-    float cur = self.canvasView.zoomFactor > 0.0f ? self.canvasView.zoomFactor : 1.0f;
-    [self.canvasView applyZoomFactor:(cur * 1.15f) snapOne:YES hapticOnStep:YES];
+    float cur = self.canvasView.zoomFactor >= 1.0f ? self.canvasView.zoomFactor : 1.0f;
+    NSPoint center = NSMakePoint(self.canvasView.bounds.size.width * 0.5, self.canvasView.bounds.size.height * 0.5);
+    [self.canvasView applyZoomFactor:(cur * 1.25f) anchorViewPoint:center hapticOnStep:YES];
 }
 
 - (void)zoomOutAction:(id)sender {
     (void)sender;
-    float cur = self.canvasView.zoomFactor > 0.0f ? self.canvasView.zoomFactor : 1.0f;
-    [self.canvasView applyZoomFactor:(cur / 1.15f) snapOne:YES hapticOnStep:YES];
+    float cur = self.canvasView.zoomFactor >= 1.0f ? self.canvasView.zoomFactor : 1.0f;
+    NSPoint center = NSMakePoint(self.canvasView.bounds.size.width * 0.5, self.canvasView.bounds.size.height * 0.5);
+    [self.canvasView applyZoomFactor:(cur / 1.25f) anchorViewPoint:center hapticOnStep:YES];
 }
 
 - (void)actualSizeAction:(id)sender {
     (void)sender;
-    [self.canvasView applyZoomFactor:1.0f snapOne:NO hapticOnStep:YES];
+    NSPoint center = NSMakePoint(self.canvasView.bounds.size.width * 0.5, self.canvasView.bounds.size.height * 0.5);
+    [self.canvasView applyZoomFactor:1.0f anchorViewPoint:center hapticOnStep:YES];
 }
 
 - (void)openWelcomeAction:(id)sender {

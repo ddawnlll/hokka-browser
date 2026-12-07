@@ -305,7 +305,7 @@ static void cg_end_group(void *ctx_ptr) {
 }
 
 // Rasterizes visible Goose Scene IR records into `r->pixel_buf` via HokkaScenePainter.
-static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float scale) {
+static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_x, float scroll_y, float scale) {
     if (!r->bitmap_ctx || !r->pixel_buf || r->width_px == 0 || r->height_px == 0) return;
     if (scale < 0.25f) scale = 0.25f;
 
@@ -329,7 +329,7 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
             .begin_group = cg_begin_group,
             .end_group = cg_end_group,
         };
-        hokka_paint_visible_scene(&painter, vw, vh, scroll_y);
+        hokka_paint_visible_scene_offset(&painter, vw, vh, scroll_x, scroll_y);
     }
     CGContextRestoreGState(ctx);
 }
@@ -342,12 +342,12 @@ uint32_t hokka_renderer_in_flight(const HokkaRenderer *r) {
     return (r && r->wgpu) ? hokka_wgpu_in_flight(r->wgpu) : 0;
 }
 
-int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale) {
+int hokka_renderer_draw_at(HokkaRenderer *r, float scroll_x, float scroll_y, float scale) {
     if (!r || !r->wgpu || !r->pixel_buf) return 0;
     if (!hokka_wgpu_can_present(r->wgpu)) return 0;
 
     CFAbsoluteTime t0 = r->profile_render ? CFAbsoluteTimeGetCurrent() : 0.0;
-    rasterize_scene_to_buffer(r, scroll_y, scale);
+    rasterize_scene_to_buffer(r, scroll_x, scroll_y, scale);
     CFAbsoluteTime t1 = r->profile_render ? CFAbsoluteTimeGetCurrent() : 0.0;
 
     int ok = hokka_wgpu_present_pixels(r->wgpu, r->pixel_buf);
@@ -358,6 +358,10 @@ int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale) {
                 (t1 - t0) * 1000.0, (t2 - t1) * 1000.0, (t2 - t0) * 1000.0);
     }
     return ok;
+}
+
+int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale) {
+    return hokka_renderer_draw_at(r, 0.0f, scroll_y, scale);
 }
 
 uint64_t hokka_renderer_frame_count(const HokkaRenderer *r) {
