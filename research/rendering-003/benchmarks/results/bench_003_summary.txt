@@ -1,0 +1,29 @@
+=== Experiment 003 Track A/B Benchmark Summary (AC Power, N=7x30) ===
+
+W02_deep_d8_2560x1600 (2560x1600):
+  orig_scc     (rgba32f): gpu=5.6211ms (IQR=0.3632) p95=9.3120ms ops=48->48 occ=0 flat=0 compile=7.3us prepass=0.000ms coeff=0.0MiB fp_delta=305.1MiB
+  ar_scc       (rgba32f): gpu=2.8785ms (IQR=0.0809) p95=6.6310ms ops=48->32 occ=0 flat=8 compile=8.0us prepass=0.000ms coeff=0.0MiB fp_delta=305.1MiB
+  tile_local   (rgba32f): gpu=2.8673ms (IQR=0.2399) p95=4.5030ms ops=48->32 occ=0 flat=8 compile=8.5us prepass=0.000ms coeff=0.0MiB fp_delta=412.9MiB
+
+W02_deep_d16_2560x1600 (2560x1600):
+  orig_scc     (rgba32f): gpu=11.3226ms (IQR=0.4398) p95=13.9984ms ops=96->96 occ=0 flat=0 compile=9.6us prepass=0.000ms coeff=0.0MiB fp_delta=305.1MiB
+  ar_scc       (rgba32f): gpu=4.9148ms (IQR=0.4010) p95=8.4687ms ops=96->64 occ=0 flat=16 compile=11.2us prepass=0.000ms coeff=0.0MiB fp_delta=305.1MiB
+  tile_local   (rgba32f): gpu=5.0528ms (IQR=0.1848) p95=6.2493ms ops=96->64 occ=0 flat=16 compile=9.4us prepass=0.000ms coeff=0.0MiB fp_delta=412.9MiB
+
+W02_deep_d32_2560x1600 (2560x1600):
+  orig_scc     (rgba32f): gpu=7.0797ms (IQR=0.1448) p95=10.0886ms ops=128->128 occ=0 flat=0 compile=8.2us prepass=0.000ms coeff=0.0MiB fp_delta=305.1MiB
+  ar_scc       (rgba32f): gpu=7.1804ms (IQR=0.3099) p95=10.0022ms ops=128->108 occ=0 flat=2 compile=8.9us prepass=0.000ms coeff=0.0MiB fp_delta=305.1MiB
+  tile_local   (rgba32f): gpu=6.9566ms (IQR=0.2270) p95=8.8068ms ops=128->108 occ=0 flat=2 compile=9.5us prepass=0.000ms coeff=0.0MiB fp_delta=412.9MiB
+
+W03_param_d32_2560x1600 (2560x1600):
+  ar_scc       (rgba32f): gpu=7.0453ms (IQR=0.5505) p95=10.2107ms ops=128->108 occ=0 flat=2 compile=8.1us prepass=0.000ms coeff=0.0MiB fp_delta=305.1MiB
+  parametric   (rgba32f): gpu=2.1654ms (IQR=0.2287) p95=4.3618ms ops=128->108 occ=0 flat=2 compile=8.6us prepass=16.553ms coeff=125.0MiB fp_delta=434.2MiB
+
+W07_occlusion_100_1280x800 (1280x800):
+  orig_scc     (rgba32f): gpu=5.0000ms (IQR=0.6242) p95=6.6999ms ops=101->101 occ=0 flat=0 compile=10.5us prepass=0.000ms coeff=0.0MiB fp_delta=164.2MiB
+  ar_scc       (rgba32f): gpu=0.1341ms (IQR=0.0077) p95=0.2739ms ops=101->1 occ=1 flat=0 compile=8.9us prepass=0.000ms coeff=0.0MiB fp_delta=164.2MiB
+
+W12_adversarial_100_1280x800 (1280x800):
+  orig_scc     (rgba32f): gpu=4.1416ms (IQR=0.5945) p95=5.7538ms ops=102->102 occ=0 flat=0 compile=11.5us prepass=0.000ms coeff=0.0MiB fp_delta=164.2MiB
+  ar_scc       (rgba32f): gpu=2.7366ms (IQR=0.1030) p95=4.9417ms ops=102->74 occ=28 flat=0 compile=30.6us prepass=0.000ms coeff=0.0MiB fp_delta=164.2MiB
+  tile_local   (rgba32f): gpu=2.5265ms (IQR=0.0965) p95=4.1232ms ops=102->74 occ=28 flat=0 compile=29.3us prepass=0.000ms coeff=0.0MiB fp_delta=269.6MiB

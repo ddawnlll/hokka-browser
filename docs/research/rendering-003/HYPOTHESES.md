@@ -1,0 +1,14 @@
+# Preregistered Hypotheses & Verdicts (`rendering-003`)
+
+| ID | Hypothesis | Verdict | Evidence |
+|---|---|---|---|
+| **H1** | Algebraic reduction preserves modeled rendering semantics. | **Supported** | Lean 4 kernel proofs (`Core`, `Compiler`, `Quantization`, `VectorAndTree`) + `10/10` WPT-style + `20/20` differential tests (`err = 0.0000000`). |
+| **H2** | AR-SCC reduces redundant compositing operations relative to original SCC. | **Supported** | `W02_deep_d16`: `96→64` ops (`2.30×` faster); `W07_occlusion_100`: `101→1` op (`37.3×` faster); `W12_adversarial_100`: `102→74` ops (`1.51×` faster). |
+| **H3** | Parametric rendering (`K + a*V`) reduces per-frame cost on eligible animated scenes. | **Supported (with memory trade-off)** | `W03_param_d32_2560x1600`: `7.0453 ms → 2.1654 ms` (`3.25×` faster), break-even `4` frames (`16.553 ms` prepass), at cost of `+125 MiB` K/V textures (`+129.1 MiB` `phys_footprint`). |
+| **H4** | Compact spatial coefficients beat naive per-pixel coefficients on suitable scenes. | **Partially Supported / Limited** | Evaluated `K+aV` as dense textures (`125 MiB` at 2K); sparse/tile-indexed coefficients remain future work when multi-parameter scenes exceed memory budget. |
+| **H5** | Incremental reduction trees provide a measurable advantage on sparse changes. | **Supported (CPU reduction)** | `ar_scc_tree_update` (`N=512`): `9` recombinations (`log2(512)`) vs `512` sequential ops, `< 1e-5` error. Does not eliminate GPU rasterization of changed region. |
+| **H6** | Safe early termination eliminates work without changing specified output values. | **Supported** | `certified_early_exit` proven in Lean; `half_step_counterexample` proves `tau < 1/512` is unsafe; `early_exit` kernel passes `rgba8` CPU parity (`0.0000000` diff). |
+| **H7** | Adaptive execution reduces Exp 002's performance penalties. | **Supported** | Planner avoids `rgba8` `compute_fused` penalty (`0.9867 ms → 0.4151 ms`, `2.38×` faster); `3/4` (`75%`) oracle accuracy, `8.3%` max regret on `100-rect`. |
+| **H8** | Hybrid architecture improves end-to-end rendering without regressions. | **Supported** | `Hokka.app` `HOKKA_AR_SCC=1` integrates `ar_scc_compile_scene` with fail-closed fallback; `17/17` engine judges + `V0-1..10` + `make macos-app` PASS. |
+| **H9** | Valid equivalent-work cross-browser workloads show resource advantage. | **Supported (strictly scoped)** | On supported common subset (`N=7` rotated launches, `HOKKA_JS=1`), `Hokka.app` uses ~`90–103 MiB` (1 proc) vs Safari `185–244 MiB` (9 procs), Chrome `257–276 MiB` (10 procs), Firefox `955–1,085 MiB` (10 procs) — **reflecting single-process scope without site/GPU isolation (#19)**. |
+| **H10** | Formal verification provides practical safeguards against incorrect optimizations. | **Supported** | `flatten_overlap_counterexample` and `half_step_counterexample` formally block two common unsafe optimizations; conservative preconditions enforced in `ar_scc.c`. |
