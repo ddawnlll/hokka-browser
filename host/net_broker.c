@@ -99,6 +99,7 @@ static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult 
 #include <strings.h>
 #include <sys/select.h>
 
+// Sleeps `ms` milliseconds on POSIX to emulate synthetic DevTools network latency.
 static void net_sleep_ms(uint32_t ms) {
     if (ms == 0) return;
     struct timeval tv;
@@ -233,6 +234,7 @@ static size_t header_cb(char *ptr, size_t size, size_t nmemb, void *userdata) {
     return n;
 }
 
+// Executes one HTTP/HTTPS/file fetch on Unix via libcurl and returns transfer size/block flag.
 static HokkaFetchResult net_fetch_ex_unix(const HokkaFetchRequest *req,
                                           size_t *out_transfer_bytes,
                                           int *out_blocked) {
@@ -411,6 +413,7 @@ static HokkaFetchResult net_fetch_ex_unix(const HokkaFetchRequest *req,
     return r;
 }
 
+// Public extended fetch entry point; delegates to Unix impl and notifies leaf observer [M:Y8].
 HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
     size_t xfer = 0;
     int blocked = 0;
@@ -693,10 +696,12 @@ static int win_read_body(HINTERNET hreq, MemSink *sink, const volatile int *canc
     }
 }
 
+// Sleeps `ms` milliseconds on Windows to emulate synthetic DevTools network latency.
 static void net_sleep_ms(uint32_t ms) {
     if (ms > 0) Sleep((DWORD)ms);
 }
 
+// Executes one HTTP/HTTPS/file fetch on Windows via WinHTTP and returns transfer size/block flag.
 static HokkaFetchResult net_fetch_ex_win(const HokkaFetchRequest *req,
                                          size_t *out_transfer_bytes,
                                          int *out_blocked) {
@@ -907,6 +912,7 @@ static HokkaFetchResult net_fetch_ex_win(const HokkaFetchRequest *req,
     return r;
 }
 
+// Public extended fetch entry point; delegates to WinHTTP impl and notifies leaf observer [M:Y8].
 HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
     size_t xfer = 0;
     int blocked = 0;

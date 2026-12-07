@@ -31,6 +31,7 @@
 #define SCENE_TEXT  2
 #define SCENE_IMAGE 3
 
+// Walks visible Scene IR items, optionally invokes `painter`, and records frame-plan metrics [M:Y5].
 void hokka_paint_visible_scene_ex(const HokkaScenePainter *p,
                                   float vw, float vh, float scroll_y,
                                   HokkaFramePlanStats *out_stats) {
@@ -124,6 +125,7 @@ void hokka_paint_visible_scene_ex(const HokkaScenePainter *p,
     if (out_stats) *out_stats = stats;
 }
 
+// Walks visible Scene IR items and invokes `painter` without collecting metrics.
 void hokka_paint_visible_scene(const HokkaScenePainter *p,
                                float vw, float vh, float scroll_y) {
     hokka_paint_visible_scene_ex(p, vw, vh, scroll_y, NULL);

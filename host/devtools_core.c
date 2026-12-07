@@ -48,6 +48,7 @@ typedef struct {
     size_t cap;
 } DtStrBuf;
 
+// Appends formatted text into `sb` without overflowing `sb->cap`.
 static void sb_appendf(DtStrBuf *sb, const char *fmt, ...) {
     if (!sb || !sb->buf || sb->cap == 0 || sb->len >= sb->cap) return;
     va_list ap;
@@ -61,6 +62,7 @@ static void sb_appendf(DtStrBuf *sb, const char *fmt, ...) {
     }
 }
 
+// Appends `s` as a JSON-escaped quoted string into `sb`.
 static void sb_append_json_esc(DtStrBuf *sb, const char *s) {
     if (!s) s = "";
     sb_appendf(sb, "\"");
@@ -75,6 +77,7 @@ static void sb_append_json_esc(DtStrBuf *sb, const char *s) {
     sb_appendf(sb, "\"");
 }
 
+// Copies at most `src_len` bytes into `dst` and always NUL-terminates.
 static void copy_str(char *dst, size_t cap, const char *src, size_t src_len) {
     if (!dst || cap == 0) return;
     if (!src) { dst[0] = '\0'; return; }
@@ -84,16 +87,19 @@ static void copy_str(char *dst, size_t cap, const char *src, size_t src_len) {
     dst[n] = '\0';
 }
 
+// Copies a NUL-terminated string `src` into `dst` safely.
 static void copy_cstr(char *dst, size_t cap, const char *src) {
     if (!dst || cap == 0) return;
     if (!src) { dst[0] = '\0'; return; }
     snprintf(dst, cap, "%s", src);
 }
 
+// Lowercases an ASCII character without locale dependence.
 static int ascii_tolower(int c) {
     return (c >= 'A' && c <= 'Z') ? (c + 32) : c;
 }
 
+// Returns 1 if ASCII case-insensitive `needle` occurs in `hay` (or `needle` is empty).
 static int ascii_istr(const char *hay, const char *needle) {
     if (!hay || !needle || !needle[0]) return 1;
     size_t nlen = strlen(needle);
@@ -107,6 +113,7 @@ static int ascii_istr(const char *hay, const char *needle) {
     return 0;
 }
 
+// Returns 1 if `a` and `b` match case-insensitively up to `n` bytes.
 static int ascii_ieq_n(const char *a, const char *b, size_t n) {
     for (size_t i = 0; i < n; i++) {
         if (!a[i] || !b[i]) return a[i] == b[i];
@@ -115,6 +122,7 @@ static int ascii_ieq_n(const char *a, const char *b, size_t n) {
     return 1;
 }
 
+// Formats a byte count into B, KB, or MB for display.
 static void format_bytes(uint64_t bytes, char *out, size_t cap) {
     if (bytes >= 1024ULL * 1024ULL) {
         snprintf(out, cap, "%.1f MB", (double)bytes / (1024.0 * 1024.0));
@@ -127,6 +135,7 @@ static void format_bytes(uint64_t bytes, char *out, size_t cap) {
     }
 }
 
+// Extracts the last path/query segment from `url` for compact table rows.
 static void extract_short_name(const char *url, char *out, size_t cap) {
     if (!url || !url[0]) { copy_cstr(out, cap, "(yok)"); return; }
     const char *q = strchr(url, '?');
@@ -145,6 +154,7 @@ static void extract_short_name(const char *url, char *out, size_t cap) {
     copy_cstr(out, cap, scheme ? scheme + 3 : url);
 }
 
+// Extracts the host/origin label from `url` (or "yerel dosya" for file://).
 static void extract_origin(const char *url, char *out, size_t cap) {
     if (!url || !url[0]) { copy_cstr(out, cap, "about:blank"); return; }
     if (strncmp(url, "file://", 7) == 0) { copy_cstr(out, cap, "yerel dosya"); return; }
@@ -161,6 +171,7 @@ static double srgb_channel_lin(uint8_t v) {
     return (c <= 0.03928) ? (c / 12.92) : pow((c + 0.055) / 1.055, 2.4);
 }
 
+// Computes WCAG 2.1 relative luminance for an 0xAARRGGBB color.
 static double relative_luminance(uint32_t argb) {
     double r = srgb_channel_lin((uint8_t)((argb >> 16) & 0xFF));
     double g = srgb_channel_lin((uint8_t)((argb >> 8) & 0xFF));
@@ -168,6 +179,7 @@ static double relative_luminance(uint32_t argb) {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+// Returns the WCAG 2.1 contrast ratio between `fg` and `bg` (0 if transparent).
 static double compute_contrast(uint32_t fg, uint32_t bg) {
     if (((fg >> 24) & 0xFF) == 0 || ((bg >> 24) & 0xFF) == 0) return 0.0;
     double l1 = relative_luminance(fg);
@@ -185,18 +197,21 @@ typedef struct {
     const char *end;
 } JsonCur;
 
+// Advances JSON cursor past ASCII whitespace.
 static void j_skip_ws(JsonCur *c) {
     while (c->p < c->end && (*c->p == ' ' || *c->p == '\t' || *c->p == '\n' || *c->p == '\r')) {
         c->p++;
     }
 }
 
+// Consumes expected token `ch` if present; returns 1 on match.
 static int j_consume(JsonCur *c, char ch) {
     j_skip_ws(c);
     if (c->p < c->end && *c->p == ch) { c->p++; return 1; }
     return 0;
 }
 
+// Reads a JSON string token into `out` (unescaping basic escapes).
 static int j_read_str(JsonCur *c, char *out, size_t cap) {
     j_skip_ws(c);
     if (c->p >= c->end || *c->p != '"') return 0;
@@ -218,6 +233,7 @@ static int j_read_str(JsonCur *c, char *out, size_t cap) {
     return 1;
 }
 
+// Reads a non-negative integer JSON number into `out`.
 static int j_read_u64(JsonCur *c, uint64_t *out) {
     j_skip_ws(c);
     if (c->p >= c->end) return 0;
@@ -239,6 +255,7 @@ static int j_read_u64(JsonCur *c, uint64_t *out) {
     return 1;
 }
 
+// Skips one arbitrary JSON value (string, object, array, or primitive).
 static void j_skip_val(JsonCur *c) {
     j_skip_ws(c);
     if (c->p >= c->end) return;
@@ -287,6 +304,7 @@ static void j_skip_val(JsonCur *c) {
     }                                                                       \
 } while (0)
 
+// Releases heap-allocated source buffers owned by `dt->sources`.
 static void free_sources(HokkaDevTools *dt) {
     for (uint32_t i = 0; i < dt->source_count; i++) {
         free(dt->sources[i].code);
@@ -299,6 +317,7 @@ static void free_sources(HokkaDevTools *dt) {
 // Lifecycle
 // ----------------------------------------------------------------------------
 
+// Initializes Ortam emulation settings to desktop defaults.
 static void init_default_ortam(HokkaDevToolsOrtam *o) {
     memset(o, 0, sizeof(*o));
     o->device = HOKKA_DT_DEV_DESKTOP;
@@ -317,6 +336,7 @@ static void init_default_ortam(HokkaDevToolsOrtam *o) {
     o->ortam_override_count = 0;
 }
 
+// Allocates and initializes a new HokkaDevTools collector instance.
 HokkaDevTools *hokka_devtools_create(void) {
     HokkaDevTools *dt = (HokkaDevTools *)calloc(1, sizeof(HokkaDevTools));
     if (!dt) return NULL;
@@ -336,6 +356,7 @@ HokkaDevTools *hokka_devtools_create(void) {
     return dt;
 }
 
+// Frees all arrays and buffers owned by `dt`.
 void hokka_devtools_destroy(HokkaDevTools *dt) {
     if (!dt) return;
     free(dt->dom_nodes);
@@ -349,6 +370,7 @@ void hokka_devtools_destroy(HokkaDevTools *dt) {
     free(dt);
 }
 
+// Clears per-document collections on navigation while keeping Ortam & frame ring.
 void hokka_devtools_reset_document(HokkaDevTools *dt, const char *doc_url, uint32_t tab_idx) {
     if (!dt) return;
     dt->tab_idx = tab_idx ? tab_idx : 1;
@@ -376,6 +398,7 @@ void hokka_devtools_reset_document(HokkaDevTools *dt, const char *doc_url, uint3
 // Network observer (strictly leaf C — never calls Goose [M:Y8])
 // ----------------------------------------------------------------------------
 
+// Classifies a network request into doc/css/js/img/font based on MIME or URL.
 static HokkaDevToolsNetKind classify_net_kind(const char *url, const char *ctype) {
     if (ctype && ctype[0]) {
         if (ascii_istr(ctype, "text/html")) return HOKKA_DT_NET_DOC;
@@ -399,6 +422,7 @@ static HokkaDevToolsNetKind classify_net_kind(const char *url, const char *ctype
     return HOKKA_DT_NET_DOC;
 }
 
+// Returns Turkish display label for a network resource kind.
 static const char *net_kind_label(HokkaDevToolsNetKind k) {
     switch (k) {
     case HOKKA_DT_NET_DOC:  return "belge";
@@ -411,6 +435,7 @@ static const char *net_kind_label(HokkaDevToolsNetKind k) {
     }
 }
 
+// HokkaNetObserverFn callback: appends #r1..#rN network telemetry [M:Y8].
 void hokka_devtools_record_net_event(const HokkaNetEvent *ev, void *ctx) {
     HokkaDevTools *dt = (HokkaDevTools *)ctx;
     if (!dt || !ev || !dt->net_recording) return;
@@ -458,6 +483,7 @@ void hokka_devtools_record_net_event(const HokkaNetEvent *ev, void *ctx) {
 // Console & V8 JSON ingest
 // ----------------------------------------------------------------------------
 
+// Populates "null nereden geldi?" origin and nearest DOM id hint on console errors.
 static void detect_null_origin_hint(HokkaDevTools *dt, HokkaDtLogEntry *le) {
     if (le->null_origin_expr[0]) {
         // Check DOM for closest id match if selector mentions '#...'
@@ -483,6 +509,7 @@ static void detect_null_origin_hint(HokkaDevTools *dt, HokkaDtLogEntry *le) {
     }
 }
 
+// Appends a console log or error entry and derives any null-origin hint.
 void hokka_devtools_add_log(HokkaDevTools *dt, HokkaDevToolsLogLevel level,
                             const char *message, const char *source,
                             uint32_t line, const char *null_origin_expr) {
@@ -502,12 +529,14 @@ void hokka_devtools_add_log(HokkaDevTools *dt, HokkaDevToolsLogLevel level,
     dt->log_count++;
 }
 
+// Clears all recorded console logs and REPL history rows.
 void hokka_devtools_clear_console(HokkaDevTools *dt) {
     if (!dt) return;
     dt->log_count = 0;
     dt->repl_count = 0;
 }
 
+// Appends a REPL expression/result entry (rotating oldest when full).
 void hokka_devtools_add_repl(HokkaDevTools *dt, const char *expr, const char *result, int is_error) {
     if (!dt || !expr) return;
     if (dt->repl_count >= HOKKA_DT_REPL_CAP) {
@@ -520,6 +549,7 @@ void hokka_devtools_add_repl(HokkaDevTools *dt, const char *expr, const char *re
     re->is_error = is_error ? 1 : 0;
 }
 
+// Ingests JSON array emitted by hokka_v8_console_json() into Konsol logs.
 void hokka_devtools_ingest_v8_console_json(HokkaDevTools *dt, const char *json, size_t len) {
     if (!dt || !json || len == 0) return;
     JsonCur c = { json, json + len };
@@ -561,6 +591,7 @@ void hokka_devtools_ingest_v8_console_json(HokkaDevTools *dt, const char *json, 
     }
 }
 
+// Ingests V8 isolate heap statistics from hokka_v8_heap_stats().
 void hokka_devtools_ingest_v8_heap_stats(HokkaDevTools *dt,
                                          uint64_t total_heap_bytes,
                                          uint64_t used_heap_bytes,
@@ -582,6 +613,7 @@ void hokka_devtools_ingest_v8_heap_stats(HokkaDevTools *dt,
     dt->v8_heap.valid = 1;
 }
 
+// Parses one storage category array (cookies, localStorage, or sessionStorage).
 static void parse_storage_array(HokkaDevTools *dt, JsonCur *c, uint8_t kind) {
     if (!j_consume(c, '[')) { j_skip_val(c); return; }
     while (c->p < c->end) {
@@ -612,6 +644,7 @@ static void parse_storage_array(HokkaDevTools *dt, JsonCur *c, uint8_t kind) {
     }
 }
 
+// Ingests storage JSON emitted by hokka_v8_storage_json() into Depo records.
 void hokka_devtools_ingest_v8_storage_json(HokkaDevTools *dt, const char *json, size_t len) {
     if (!dt || !json || len == 0) return;
     dt->storage_count = 0;
@@ -634,6 +667,7 @@ void hokka_devtools_ingest_v8_storage_json(HokkaDevTools *dt, const char *json, 
 // Frame timing & Web Vitals
 // ----------------------------------------------------------------------------
 
+// Recomputes p50, p95, and worst frame times across the Zaman ring buffer.
 static void recompute_frame_percentiles(HokkaDevTools *dt) {
     if (dt->frame_count == 0) {
         dt->p50_ms = 0.0f;
@@ -659,6 +693,7 @@ static void recompute_frame_percentiles(HokkaDevTools *dt) {
     dt->worst_ms = sorted[n - 1];
 }
 
+// Records one frame sample into the Zaman ring buffer and updates percentiles.
 void hokka_devtools_record_frame(HokkaDevTools *dt, const HokkaDtFrameSample *sample) {
     if (!dt || !sample) return;
     dt->total_frames_recorded++;
@@ -672,6 +707,7 @@ void hokka_devtools_record_frame(HokkaDevTools *dt, const HokkaDtFrameSample *sa
     recompute_frame_percentiles(dt);
 }
 
+// Stores measured LCP, CLS, and INP Web Vitals metrics.
 void hokka_devtools_set_web_vitals(HokkaDevTools *dt, float lcp_ms, float cls, float inp_ms) {
     if (!dt) return;
     dt->lcp_ms = lcp_ms;
@@ -932,6 +968,7 @@ static void collect_scene_ir(HokkaDevTools *dt) {
     }
 }
 
+// Counts newline-delimited lines in a source buffer.
 static uint32_t count_lines(const char *s, size_t len) {
     if (!s || len == 0) return 0;
     uint32_t lines = 1;
@@ -941,6 +978,7 @@ static uint32_t count_lines(const char *s, size_t len) {
     return lines;
 }
 
+// Appends a JS or CSS source entry into `dt->sources` for the Kod panel.
 static void add_source_file(HokkaDevTools *dt, int is_css, int is_inline,
                             const char *name, const char *url,
                             const char *code, size_t code_len) {
@@ -1115,6 +1153,7 @@ static void collect_memory_ledger(HokkaDevTools *dt) {
 // Denetim actionable issue generator (NO vanity score!)
 // ----------------------------------------------------------------------------
 
+// Appends one actionable issue (`!s<id>`) into `dt->issues`.
 static void push_issue(HokkaDevTools *dt, HokkaDevToolsIssueKind kind,
                        const char *title, const char *source_ref,
                        const char *detail, HokkaDevToolsPanel target_panel) {
@@ -1131,6 +1170,7 @@ static void push_issue(HokkaDevTools *dt, HokkaDevToolsIssueKind kind,
     dt->issue_count++;
 }
 
+// Rebuilds actionable Denetim issues (!s1..N) from logs, network, images, and DOM.
 void hokka_devtools_rebuild_issues(HokkaDevTools *dt) {
     if (!dt) return;
     dt->issue_count = 0;
@@ -1222,6 +1262,7 @@ void hokka_devtools_rebuild_issues(HokkaDevTools *dt) {
     }
 }
 
+// Refreshes DOM, Semantic IR, Scene IR, Kod sources, Bellek ledger, and Denetim issues [M:EXPORT_CONTRACT].
 void hokka_devtools_refresh_from_core(HokkaDevTools *dt, const char *doc_url,
                                       uint32_t tab_idx, uint64_t rss_bytes) {
     if (!dt) return;
@@ -1261,6 +1302,7 @@ void hokka_devtools_refresh_from_core(HokkaDevTools *dt, const char *doc_url,
 // Ortam & Cross-panel persistent reference selection
 // ----------------------------------------------------------------------------
 
+// Counts active non-default Ortam overrides so top bar shows active badge.
 int hokka_devtools_recompute_ortam_overrides(HokkaDevTools *dt) {
     if (!dt) return 0;
     const HokkaDevToolsOrtam *o = &dt->ortam;
@@ -1275,6 +1317,7 @@ int hokka_devtools_recompute_ortam_overrides(HokkaDevTools *dt) {
     return cnt;
 }
 
+// Applies `ortam` emulation settings and updates net_broker throttle/offline state.
 void hokka_devtools_apply_ortam(HokkaDevTools *dt, const HokkaDevToolsOrtam *ortam) {
     if (!dt || !ortam) return;
     dt->ortam = *ortam;
@@ -1282,6 +1325,7 @@ void hokka_devtools_apply_ortam(HokkaDevTools *dt, const HokkaDevToolsOrtam *ort
     hokka_net_set_throttle_ms(dt->ortam.added_latency_ms, dt->ortam.offline);
 }
 
+// Selects a persistent ref (@n, #r, :file:line, &m, !s, @p) and returns its panel.
 HokkaDevToolsPanel hokka_devtools_select_ref(HokkaDevTools *dt, const char *ref_str) {
     if (!dt || !ref_str || !ref_str[0]) return HOKKA_DT_PANEL_SAYFA;
     if (strncmp(ref_str, "@n", 2) == 0) {
@@ -1342,6 +1386,7 @@ HokkaDevToolsPanel hokka_devtools_select_ref(HokkaDevTools *dt, const char *ref_
 // Panel metadata & status formatters
 // ----------------------------------------------------------------------------
 
+// Returns the Turkish display name of `panel`.
 const char *hokka_devtools_panel_name(HokkaDevToolsPanel panel) {
     static const char *names[HOKKA_DT_PANEL_COUNT] = {
         "Sayfa", "Konsol", "Ağ", "Kod", "Zaman", "Bellek", "Sahne", "Denetim", "Depo"
@@ -1349,6 +1394,7 @@ const char *hokka_devtools_panel_name(HokkaDevToolsPanel panel) {
     return ((unsigned)panel < HOKKA_DT_PANEL_COUNT) ? names[panel] : "Sayfa";
 }
 
+// Returns the English subtitle string of `panel`.
 const char *hokka_devtools_panel_en(HokkaDevToolsPanel panel) {
     static const char *subs[HOKKA_DT_PANEL_COUNT] = {
         "Elements · Styles · Layout · Accessibility",
@@ -1364,18 +1410,21 @@ const char *hokka_devtools_panel_en(HokkaDevToolsPanel panel) {
     return ((unsigned)panel < HOKKA_DT_PANEL_COUNT) ? subs[panel] : "";
 }
 
+// Returns the group (Gözlem, Performans, Sorunlar) owning `panel`.
 HokkaDevToolsGroup hokka_devtools_panel_group(HokkaDevToolsPanel panel) {
     if (panel <= HOKKA_DT_PANEL_KOD) return HOKKA_DT_GROUP_GOZLEM;
     if (panel <= HOKKA_DT_PANEL_SAHNE) return HOKKA_DT_GROUP_PERFORMANS;
     return HOKKA_DT_GROUP_SORUNLAR;
 }
 
+// Returns the Turkish display name of `group`.
 const char *hokka_devtools_group_name(HokkaDevToolsGroup group) {
     if (group == HOKKA_DT_GROUP_GOZLEM) return "Gözlem";
     if (group == HOKKA_DT_GROUP_PERFORMANS) return "Performans";
     return "Sorunlar";
 }
 
+// Formats the "Şimdi" next-action guidance line for `panel`.
 size_t hokka_devtools_next_hint(const HokkaDevTools *dt, HokkaDevToolsPanel panel, char *out, size_t cap) {
     if (!dt || !out || cap == 0) return 0;
     DtStrBuf sb = { out, 0, cap };
@@ -1473,6 +1522,7 @@ size_t hokka_devtools_next_hint(const HokkaDevTools *dt, HokkaDevToolsPanel pane
     return sb.len;
 }
 
+// Formats the left status-bar selection summary for `panel`.
 size_t hokka_devtools_status_sel(const HokkaDevTools *dt, HokkaDevToolsPanel panel, char *out, size_t cap) {
     if (!dt || !out || cap == 0) return 0;
     DtStrBuf sb = { out, 0, cap };
@@ -1547,6 +1597,7 @@ size_t hokka_devtools_status_sel(const HokkaDevTools *dt, HokkaDevToolsPanel pan
     return sb.len;
 }
 
+// Formats the equivalent `hokka inspect ...` CLI command for `panel`.
 size_t hokka_devtools_status_cmd(const HokkaDevTools *dt, HokkaDevToolsPanel panel, char *out, size_t cap) {
     if (!dt || !out || cap == 0) return 0;
     const char *target = dt->doc_url[0] ? dt->doc_url : "<url>";
@@ -1597,6 +1648,7 @@ size_t hokka_devtools_status_cmd(const HokkaDevTools *dt, HokkaDevToolsPanel pan
 // Plain-text panel formatter (matches devtools.py *_txt layouts)
 // ----------------------------------------------------------------------------
 
+// Formats plain-text IR for the Sayfa panel.
 static void format_sayfa_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     sb_appendf(sb, "sayfa · sekme %u \"%s\" · %u düğüm\n",
                dt->tab_idx, dt->doc_title[0] ? dt->doc_title : dt->doc_url, dt->dom_count);
@@ -1642,6 +1694,7 @@ static void format_sayfa_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     }
 }
 
+// Formats plain-text IR for the Konsol panel.
 static void format_konsol_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     uint32_t errs = 0, warns = 0, infos = 0;
     for (uint32_t i = 0; i < dt->log_count; i++) {
@@ -1673,6 +1726,7 @@ static void format_konsol_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     if (dt->repl_count > 0) sb_appendf(sb, "\n");
 }
 
+// Formats plain-text IR for the Ağ panel.
 static void format_ag_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     uint64_t tot_xfer = 0, tot_dec = 0;
     for (uint32_t i = 0; i < dt->net_count; i++) {
@@ -1715,6 +1769,7 @@ static void format_ag_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     }
 }
 
+// Formats plain-text IR for the Kod panel.
 static void format_kod_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     sb_appendf(sb, "kod · %s · %u dosya\n",
                dt->kod_paused ? dt->kod_pause_reason : "hazır", dt->source_count);
@@ -1741,6 +1796,7 @@ static void format_kod_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     }
 }
 
+// Formats plain-text IR for the Zaman panel.
 static void format_zaman_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     sb_appendf(sb, "zaman · %u kare · p50 %.1f ms · p95 %.1f ms · en kötü %.1f ms · bütçe 8.3 ms (120 Hz)\n",
                dt->frame_count, dt->p50_ms, dt->p95_ms, dt->worst_ms);
@@ -1764,6 +1820,7 @@ static void format_zaman_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     }
 }
 
+// Formats plain-text IR for the Bellek panel.
 static void format_bellek_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     char tot[32], rec[32];
     format_bytes(dt->total_mem_bytes, tot, sizeof(tot));
@@ -1782,6 +1839,7 @@ static void format_bellek_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     sb_appendf(sb, "toplam bırakılabilir %s\n", rec);
 }
 
+// Formats plain-text IR for the Sahne panel.
 static void format_sahne_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     sb_appendf(sb, "sahne · sekme %u · %u ilkel · %u görünür, %u atlandı\n",
                dt->tab_idx, dt->scene_count, dt->scene_visible_count, dt->scene_culled_count);
@@ -1799,6 +1857,7 @@ static void format_sahne_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     }
 }
 
+// Formats plain-text IR for the Denetim panel.
 static void format_denetim_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     uint32_t err = 0, warn = 0, sug = 0;
     for (uint32_t i = 0; i < dt->issue_count; i++) {
@@ -1821,6 +1880,7 @@ static void format_denetim_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
                dt->mixed_content ? "var" : "yok");
 }
 
+// Formats plain-text IR for the Depo panel.
 static void format_depo_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     uint32_t ck = 0, ls = 0, ss = 0;
     for (uint32_t i = 0; i < dt->storage_count; i++) {
@@ -1839,6 +1899,7 @@ static void format_depo_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
     }
 }
 
+// Formats the plain-text Metin representation for `panel` into `out`.
 size_t hokka_devtools_format_panel_text(const HokkaDevTools *dt, HokkaDevToolsPanel panel,
                                         char *out, size_t cap) {
     if (!dt || !out || cap == 0) return 0;
@@ -1859,6 +1920,7 @@ size_t hokka_devtools_format_panel_text(const HokkaDevTools *dt, HokkaDevToolsPa
     return sb.len;
 }
 
+// Formats the "Ajan için kopyala" bundle (command, next hint, and panel text).
 size_t hokka_devtools_format_agent_bundle(const HokkaDevTools *dt, HokkaDevToolsPanel panel,
                                           char *out, size_t cap) {
     if (!dt || !out || cap == 0) return 0;
@@ -1876,6 +1938,7 @@ size_t hokka_devtools_format_agent_bundle(const HokkaDevTools *dt, HokkaDevTools
     return sb.len;
 }
 
+// Formats structured JSON output for `hokka inspect ... --json`.
 size_t hokka_devtools_format_panel_json(const HokkaDevTools *dt, HokkaDevToolsPanel panel,
                                         char *out, size_t cap) {
     if (!dt || !out || cap == 0) return 0;

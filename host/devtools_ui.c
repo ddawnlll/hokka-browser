@@ -80,10 +80,12 @@ enum {
     ACT_TOGGLE_NET_REC = 9
 };
 
+// Clamps `v` into `[lo, hi]`.
 static float clampf(float v, float lo, float hi) {
     return (v < lo) ? lo : (v > hi) ? hi : v;
 }
 
+// Case-insensitive ASCII substring search (returns 1 if needle is empty or found).
 static int ui_ascii_istr(const char *hay, const char *needle) {
     if (!hay || !needle || !needle[0]) return 1;
     size_t nlen = strlen(needle);
@@ -102,6 +104,7 @@ static int ui_ascii_istr(const char *hay, const char *needle) {
     return 0;
 }
 
+// Formats a byte count as B, KB, or MB into `out`.
 static void format_kb_mb(uint64_t bytes, char *out, size_t cap) {
     if (bytes >= 1024ULL * 1024ULL) {
         snprintf(out, cap, "%.1f MB", (double)bytes / (1024.0 * 1024.0));
@@ -118,6 +121,7 @@ static void format_kb_mb(uint64_t bytes, char *out, size_t cap) {
 // Palettes (exact values from devtools.py)
 // ----------------------------------------------------------------------------
 
+// Returns the Light or Dark DevTools palette matching devtools.py.
 HokkaDevToolsPalette hokka_devtools_palette(int dark) {
     HokkaDevToolsPalette p;
     if (dark) {
@@ -170,16 +174,19 @@ HokkaDevToolsPalette hokka_devtools_palette(int dark) {
 // Drawing wrappers & fallback icons
 // ----------------------------------------------------------------------------
 
+// Fills an axis-aligned rectangle via the leaf painter.
 static void p_rect(const HokkaDevToolsPainter *pt, float x, float y, float w, float h, uint32_t col) {
     if (pt && pt->fill_rect && w > 0.0f && h > 0.0f) pt->fill_rect(pt->ctx, x, y, w, h, col);
 }
 
+// Fills a rounded rectangle (falling back to fill_rect when rounded callback is absent).
 static void p_rrect(const HokkaDevToolsPainter *pt, float x, float y, float w, float h, float r, uint32_t col) {
     if (!pt || w <= 0.0f || h <= 0.0f) return;
     if (pt->fill_rounded_rect) pt->fill_rounded_rect(pt->ctx, x, y, w, h, r, col);
     else if (pt->fill_rect) pt->fill_rect(pt->ctx, x, y, w, h, col);
 }
 
+// Strokes a rounded rectangle border (falling back to 4 lines when absent).
 static void p_stroke_rrect(const HokkaDevToolsPainter *pt, float x, float y, float w, float h,
                            float r, float sw, uint32_t col) {
     if (!pt || w <= 0.0f || h <= 0.0f) return;
@@ -193,27 +200,32 @@ static void p_stroke_rrect(const HokkaDevToolsPainter *pt, float x, float y, flo
     }
 }
 
+// Draws a 2D line segment via the leaf painter.
 static void p_line(const HokkaDevToolsPainter *pt, float x1, float y1, float x2, float y2,
                    float sw, uint32_t col) {
     if (pt && pt->draw_line) pt->draw_line(pt->ctx, x1, y1, x2, y2, sw, col);
 }
 
+// Draws UTF-8 text into the given layout box via the leaf painter.
 static void p_text(const HokkaDevToolsPainter *pt, float x, float y, float w, float h,
                    const char *txt, float sz, int weight, int mono, uint32_t col) {
     if (!pt || !pt->draw_text || !txt || !txt[0] || w <= 1.0f || h <= 1.0f) return;
     pt->draw_text(pt->ctx, x, y, w, h, txt, strlen(txt), sz, weight, mono, col);
 }
 
+// Measures UTF-8 text advance width (or approximates when measure_text is NULL).
 static float p_measure(const HokkaDevToolsPainter *pt, const char *txt, float sz, int weight, int mono) {
     if (!txt || !txt[0]) return 0.0f;
     if (pt && pt->measure_text) return pt->measure_text(pt->ctx, txt, strlen(txt), sz, weight, mono);
     return (float)strlen(txt) * sz * (mono ? 0.60f : 0.54f);
 }
 
+// Pushes a clip rectangle onto the painter stack.
 static void p_clip(const HokkaDevToolsPainter *pt, float x, float y, float w, float h) {
     if (pt && pt->push_clip) pt->push_clip(pt->ctx, x, y, w, h);
 }
 
+// Pops the active clip rectangle from the painter stack.
 static void p_unclip(const HokkaDevToolsPainter *pt) {
     if (pt && pt->pop_clip) pt->pop_clip(pt->ctx);
 }
@@ -275,6 +287,7 @@ static void p_icon(const HokkaDevToolsPainter *pt, HokkaDevToolsPanel id,
     }
 }
 
+// Records a clickable hit rectangle into `ui->hits` for input dispatch.
 static void add_hit(HokkaDevToolsUI *ui, float x, float y, float w, float h,
                     int kind, int arg, const char *ref) {
     if (!ui || ui->hit_count >= HOKKA_DT_UI_MAX_HITS || w <= 0.0f || h <= 0.0f) return;
@@ -289,6 +302,7 @@ static void add_hit(HokkaDevToolsUI *ui, float x, float y, float w, float h,
 // UI lifecycle
 // ----------------------------------------------------------------------------
 
+// Initializes UI state to defaults (Sayfa, Görsel, Yan mode).
 void hokka_devtools_ui_init(HokkaDevToolsUI *ui) {
     if (!ui) return;
     memset(ui, 0, sizeof(*ui));
@@ -301,6 +315,7 @@ void hokka_devtools_ui_init(HokkaDevToolsUI *ui) {
 // Top bar (44px) & Status bar (28px)
 // ----------------------------------------------------------------------------
 
+// Formats the badge text and severity flag for panel tab `p`.
 static void panel_badge(const HokkaDevTools *dt, HokkaDevToolsPanel p,
                         char *out, size_t cap, int *out_bad) {
     out[0] = '\0';
@@ -318,7 +333,7 @@ static void panel_badge(const HokkaDevTools *dt, HokkaDevToolsPanel p,
         break;
     case HOKKA_DT_PANEL_BELLEK:
         if (dt->total_mem_bytes > 0) {
-            snprintf(out, cap, "%.0f MB", (double)dt->total_mem_bytes / (1024.0 * 1024.0));
+            snprintf(out, cap, "%.0fM", (double)dt->total_mem_bytes / (1024.0 * 1024.0));
         }
         break;
     case HOKKA_DT_PANEL_SAHNE:
@@ -336,45 +351,84 @@ static void panel_badge(const HokkaDevTools *dt, HokkaDevToolsPanel p,
     }
 }
 
+// Measures total width required by all 9 panel tabs under a given density mode.
+static float measure_tabs_width(const HokkaDevTools *dt, const HokkaDevToolsPainter *pt,
+                                float font_sz, float icon_sz, float pad_x, float gap,
+                                int show_groups, float div_w, int show_badges, int bad_only) {
+    float tx = 4.0f;
+    HokkaDevToolsGroup prev_g = (HokkaDevToolsGroup)-1;
+    for (int i = 0; i < HOKKA_DT_PANEL_COUNT; i++) {
+        HokkaDevToolsPanel pid = (HokkaDevToolsPanel)i;
+        HokkaDevToolsGroup g = hokka_devtools_panel_group(pid);
+        if (g != prev_g) {
+            if (prev_g != (HokkaDevToolsGroup)-1) tx += div_w;
+            if (show_groups) {
+                const char *gn = hokka_devtools_group_name(g);
+                tx += p_measure(pt, gn, 10.0f, 700, 0) + 8.0f;
+            }
+            prev_g = g;
+        }
+        const char *pname = hokka_devtools_panel_name(pid);
+        char badge[24];
+        int is_bad = 0;
+        panel_badge(dt, pid, badge, sizeof(badge), &is_bad);
+        if (!show_badges || (bad_only && !is_bad)) badge[0] = '\0';
+        float nw = p_measure(pt, pname, font_sz, 600, 0);
+        float bw = badge[0] ? (p_measure(pt, badge, 10.0f, 600, 0) + 4.0f) : 0.0f;
+        float iw = (icon_sz > 0.0f) ? (icon_sz + gap) : 0.0f;
+        tx += pad_x + iw + nw + bw + pad_x;
+    }
+    return tx;
+}
+
+// Renders the 44px top navigation bar with adaptive density so all 9 tabs fit in 880px Yan mode.
 static void render_top_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                            const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c, float w) {
     const float h = 44.0f;
     p_rect(pt, 0, 0, w, h, c->side);
     p_line(pt, 0, h - 0.5f, w, h - 0.5f, 1.0f, c->line);
 
-    // Right tools first so we know max x for panel tabs.
-    float rx = w - 8.0f;
+    int compact_tools = (w < 1060.0f);
+    float tool_font = compact_tools ? 11.0f : 11.5f;
+    float tool_pad = compact_tools ? 10.0f : 16.0f;
+    float tool_gap = compact_tools ? 4.0f : 6.0f;
+
+    // Lay out right-side tools first so left tabs get the exact remaining span [0, rx].
+    float rx = w - 6.0f;
 
     // Ortam button
     char ortam_lbl[32];
     if (dt->ortam.ortam_override_count > 0) snprintf(ortam_lbl, sizeof(ortam_lbl), "Ortam (%d)", dt->ortam.ortam_override_count);
     else snprintf(ortam_lbl, sizeof(ortam_lbl), "Ortam");
-    float ow = p_measure(pt, ortam_lbl, 12.0f, 500, 0) + 18.0f;
+    float ow = p_measure(pt, ortam_lbl, tool_font, 500, 0) + tool_pad;
     rx -= ow;
     if (ui->ortam_open || dt->ortam.ortam_override_count > 0) {
         p_rrect(pt, rx, 9.0f, ow, 26.0f, 6.0f, c->row_on);
     }
-    p_text(pt, rx + 9.0f, 9.0f, ow - 18.0f, 26.0f, ortam_lbl, 12.0f, 500, 0,
+    p_text(pt, rx + tool_pad * 0.5f, 9.0f, ow - tool_pad, 26.0f, ortam_lbl, tool_font, 500, 0,
            (ui->ortam_open || dt->ortam.ortam_override_count > 0) ? c->taze : c->ink);
     add_hit(ui, rx, 9.0f, ow, 26.0f, HIT_TOGGLE_ORTAM, 0, NULL);
-    rx -= 6.0f;
+    rx -= tool_gap;
 
     // Konsol dock toggle
-    float kw = p_measure(pt, "Konsol", 12.0f, 500, 0) + 18.0f;
+    float kw = p_measure(pt, "Konsol", tool_font, 500, 0) + tool_pad;
     rx -= kw;
     if (ui->dock_open) p_rrect(pt, rx, 9.0f, kw, 26.0f, 6.0f, c->row_on);
-    p_text(pt, rx + 9.0f, 9.0f, kw - 18.0f, 26.0f, "Konsol", 12.0f, 500, 0,
+    p_text(pt, rx + tool_pad * 0.5f, 9.0f, kw - tool_pad, 26.0f, "Konsol", tool_font, 500, 0,
            ui->dock_open ? c->taze : c->ink);
     add_hit(ui, rx, 9.0f, kw, 26.0f, HIT_TOGGLE_DOCK, 0, NULL);
-    rx -= 8.0f;
+    rx -= tool_gap;
 
-    // Window mode segment: Yan | Pencere | Tam ekran
-    if (w > 860.0f) {
-        const char *mnames[3] = { "Yan", "Pencere", "Tam ekran" };
+    // Window mode segment: Yan | Pencere | Tam ekran (compact labels when < 1060px)
+    if (w >= 820.0f) {
+        const char *mnames_full[3] = { "Yan", "Pencere", "Tam ekran" };
+        const char *mnames_cmp[3]  = { "Yan", "Pen", "Tam" };
+        const char **mnames = compact_tools ? mnames_cmp : mnames_full;
+        float seg_pad = compact_tools ? 9.0f : 14.0f;
         float mw[3];
         float m_tot = 4.0f;
         for (int i = 0; i < 3; i++) {
-            mw[i] = p_measure(pt, mnames[i], 11.5f, 500, 0) + 14.0f;
+            mw[i] = p_measure(pt, mnames[i], tool_font, 500, 0) + seg_pad;
             m_tot += mw[i];
         }
         rx -= m_tot;
@@ -383,32 +437,33 @@ static void render_top_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         for (int i = 0; i < 3; i++) {
             int on = ((int)ui->window_mode == i);
             if (on) p_rrect(pt, sx, 12.0f, mw[i], 20.0f, 5.0f, c->pane);
-            p_text(pt, sx + 7.0f, 12.0f, mw[i] - 14.0f, 20.0f, mnames[i], 11.5f, 500, 0,
+            p_text(pt, sx + seg_pad * 0.5f, 12.0f, mw[i] - seg_pad, 20.0f, mnames[i], tool_font, 500, 0,
                    on ? c->ink : c->soft);
             add_hit(ui, sx, 10.0f, mw[i], 24.0f, HIT_WIN_MODE, i, NULL);
             sx += mw[i];
         }
-        rx -= 8.0f;
+        rx -= tool_gap;
     }
 
     // View mode segment: Görsel | Metin
-    float vw0 = p_measure(pt, "Görsel", 11.5f, 500, 0) + 14.0f;
-    float vw1 = p_measure(pt, "Metin", 11.5f, 500, 0) + 14.0f;
+    float vseg_pad = compact_tools ? 9.0f : 14.0f;
+    float vw0 = p_measure(pt, "Görsel", tool_font, 500, 0) + vseg_pad;
+    float vw1 = p_measure(pt, "Metin", tool_font, 500, 0) + vseg_pad;
     float vtot = vw0 + vw1 + 4.0f;
     rx -= vtot;
     p_rrect(pt, rx, 10.0f, vtot, 24.0f, 7.0f, c->field);
     if (!ui->text_mode) p_rrect(pt, rx + 2.0f, 12.0f, vw0, 20.0f, 5.0f, c->pane);
     else p_rrect(pt, rx + 2.0f + vw0, 12.0f, vw1, 20.0f, 5.0f, c->pane);
-    p_text(pt, rx + 9.0f, 12.0f, vw0 - 14.0f, 20.0f, "Görsel", 11.5f, 500, 0,
+    p_text(pt, rx + 2.0f + vseg_pad * 0.5f, 12.0f, vw0 - vseg_pad, 20.0f, "Görsel", tool_font, 500, 0,
            !ui->text_mode ? c->ink : c->soft);
-    p_text(pt, rx + 2.0f + vw0 + 7.0f, 12.0f, vw1 - 14.0f, 20.0f, "Metin", 11.5f, 500, 0,
+    p_text(pt, rx + 2.0f + vw0 + vseg_pad * 0.5f, 12.0f, vw1 - vseg_pad, 20.0f, "Metin", tool_font, 500, 0,
            ui->text_mode ? c->ink : c->soft);
     add_hit(ui, rx + 2.0f, 10.0f, vw0, 24.0f, HIT_SEG_VIS, 0, NULL);
     add_hit(ui, rx + 2.0f + vw0, 10.0f, vw1, 24.0f, HIT_SEG_TXT, 0, NULL);
-    rx -= 8.0f;
+    rx -= tool_gap;
 
-    // Query pill (Ctrl+K / ⌘K) when space allows
-    if (rx > 720.0f) {
+    // Query pill (Ctrl+K / ⌘K) when ample horizontal width exists
+    if (rx > 820.0f) {
         float qw = 148.0f;
         rx -= qw;
         p_rrect(pt, rx, 10.0f, qw, 24.0f, 7.0f, c->field);
@@ -418,22 +473,40 @@ static void render_top_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                dt->query[0] ? c->ink : c->soft);
         p_text(pt, rx + qw - 34.0f, 10.0f, 28.0f, 24.0f, "⌘K", 10.5f, 500, 0, c->soft);
         add_hit(ui, rx, 10.0f, qw, 24.0f, HIT_QUERY_PILL, 0, NULL);
-        rx -= 8.0f;
+        rx -= tool_gap;
     }
 
-    // Grouped panel tabs on left
+    // Choose tab density so all 9 tabs always fit inside [0, rx - 4].
+    float avail = rx - 4.0f;
+    float font_sz = 12.0f, icon_sz = 14.0f, pad_x = 7.0f, gap = 4.0f, div_w = 8.0f;
+    int show_groups = (w > 1140.0f), show_badges = 1, bad_only = 0;
+
+    if (measure_tabs_width(dt, pt, font_sz, icon_sz, pad_x, gap, show_groups, div_w, show_badges, bad_only) > avail) {
+        show_groups = 0;
+        font_sz = 11.0f; icon_sz = 12.0f; pad_x = 4.0f; gap = 3.0f; div_w = 5.0f;
+    }
+    if (measure_tabs_width(dt, pt, font_sz, icon_sz, pad_x, gap, show_groups, div_w, show_badges, bad_only) > avail) {
+        bad_only = 1; pad_x = 3.5f; gap = 2.5f; div_w = 4.0f;
+    }
+    if (measure_tabs_width(dt, pt, font_sz, icon_sz, pad_x, gap, show_groups, div_w, show_badges, bad_only) > avail) {
+        icon_sz = 0.0f; pad_x = 3.5f; div_w = 3.0f;
+    }
+    if (measure_tabs_width(dt, pt, font_sz, icon_sz, pad_x, gap, show_groups, div_w, show_badges, bad_only) > avail) {
+        show_badges = 0; font_sz = 10.5f; pad_x = 3.0f;
+    }
+
     p_clip(pt, 0, 0, rx, h);
-    float tx = 8.0f;
+    float tx = 4.0f;
     HokkaDevToolsGroup prev_g = (HokkaDevToolsGroup)-1;
     for (int i = 0; i < HOKKA_DT_PANEL_COUNT; i++) {
         HokkaDevToolsPanel pid = (HokkaDevToolsPanel)i;
         HokkaDevToolsGroup g = hokka_devtools_panel_group(pid);
         if (g != prev_g) {
             if (prev_g != (HokkaDevToolsGroup)-1) {
-                p_line(pt, tx + 4.0f, 12.0f, tx + 4.0f, h - 12.0f, 1.0f, c->line);
-                tx += 10.0f;
+                p_line(pt, tx + div_w * 0.5f, 12.0f, tx + div_w * 0.5f, h - 12.0f, 1.0f, c->line);
+                tx += div_w;
             }
-            if (w > 1100.0f) {
+            if (show_groups) {
                 const char *gn = hokka_devtools_group_name(g);
                 float gw = p_measure(pt, gn, 10.0f, 700, 0) + 6.0f;
                 p_text(pt, tx, 0.0f, gw, h, gn, 10.0f, 700, 0, c->soft);
@@ -445,19 +518,26 @@ static void render_top_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         char badge[24];
         int is_bad = 0;
         panel_badge(dt, pid, badge, sizeof(badge), &is_bad);
-        float nw = p_measure(pt, pname, 12.0f, 600, 0);
-        float bw = badge[0] ? (p_measure(pt, badge, 10.5f, 600, 0) + 6.0f) : 0.0f;
-        float tw = 8.0f + 14.0f + 5.0f + nw + bw + 8.0f;
+        if (!show_badges || (bad_only && !is_bad)) badge[0] = '\0';
+
+        float nw = p_measure(pt, pname, font_sz, 600, 0);
+        float bw = badge[0] ? (p_measure(pt, badge, 10.0f, 600, 0) + 4.0f) : 0.0f;
+        float iw = (icon_sz > 0.0f) ? (icon_sz + gap) : 0.0f;
+        float tw = pad_x + iw + nw + bw + pad_x;
         int active = (ui->panel == pid);
         if (active) {
             p_rect(pt, tx, 0, tw, h - 1.0f, c->row_on);
             p_rect(pt, tx, h - 2.5f, tw, 2.5f, c->taze);
         }
         uint32_t fg = active ? c->taze : c->ink;
-        p_icon(pt, pid, tx + 8.0f, (h - 14.0f) * 0.5f, 14.0f, fg);
-        p_text(pt, tx + 27.0f, 0.0f, nw + 4.0f, h, pname, 12.0f, 600, 0, fg);
+        float cx = tx + pad_x;
+        if (icon_sz > 0.0f) {
+            p_icon(pt, pid, cx, (h - icon_sz) * 0.5f, icon_sz, fg);
+            cx += icon_sz + gap;
+        }
+        p_text(pt, cx, 0.0f, nw + 2.0f, h, pname, font_sz, 600, 0, fg);
         if (badge[0]) {
-            p_text(pt, tx + 27.0f + nw + 4.0f, 0.0f, bw, h, badge, 10.5f, 600, 0,
+            p_text(pt, cx + nw + 3.0f, 0.0f, bw, h, badge, 10.0f, 600, 0,
                    is_bad ? c->bad : c->soft);
         }
         add_hit(ui, tx, 0.0f, tw, h, HIT_PANEL_TAB, i, NULL);
@@ -466,6 +546,7 @@ static void render_top_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     p_unclip(pt);
 }
 
+// Renders the 28px bottom status bar with selection summary, ref legend, CLI command, and copy button.
 static void render_status_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                               const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                               float w, float y) {
@@ -477,26 +558,37 @@ static void render_status_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     hokka_devtools_status_sel(dt, ui->panel, sel, sizeof(sel));
     hokka_devtools_status_cmd(dt, ui->panel, cmd, sizeof(cmd));
 
-    float sw = p_measure(pt, sel, 11.5f, 500, 0);
-    p_text(pt, 12.0f, y, sw + 4.0f, h, sel, 11.5f, 500, 0, c->soft);
+    float sw = p_measure(pt, sel, 11.0f, 500, 0);
+    p_text(pt, 10.0f, y, sw + 4.0f, h, sel, 11.0f, 500, 0, c->soft);
 
-    if (w > 900.0f) {
-        const char *leg = "@n öğe · #r istek · :dosya:satır · &m bellek · !s sorun · @p sahne";
-        p_text(pt, 24.0f + sw, y, 420.0f, h, leg, 11.0f, 400, 0, c->soft);
-    }
-
-    float bw = p_measure(pt, "Ajan için kopyala", 11.0f, 500, 0) + 18.0f;
-    float bx = w - 10.0f - bw;
+    float bw = p_measure(pt, "Ajan için kopyala", 11.0f, 500, 0) + 16.0f;
+    float bx = w - 8.0f - bw;
     p_rrect(pt, bx, y + 4.0f, bw, 20.0f, 4.0f, c->card);
     p_stroke_rrect(pt, bx, y + 4.0f, bw, 20.0f, 4.0f, 0.7f, c->line);
-    p_text(pt, bx + 9.0f, y + 4.0f, bw - 18.0f, 20.0f, "Ajan için kopyala", 11.0f, 500, 0, c->ink);
+    p_text(pt, bx + 8.0f, y + 4.0f, bw - 16.0f, 20.0f, "Ajan için kopyala", 11.0f, 500, 0, c->ink);
     add_hit(ui, bx, y + 4.0f, bw, 20.0f, HIT_COPY_AGENT, 0, NULL);
 
-    float cw = p_measure(pt, cmd, 11.0f, 400, 1);
-    float max_cw = bx - 24.0f - (sw + 36.0f);
-    if (max_cw > 120.0f) {
-        float draw_cw = cw < max_cw ? cw : max_cw;
-        p_text(pt, bx - 12.0f - draw_cw, y, draw_cw, h, cmd, 11.0f, 400, 1, c->ink);
+    float cmd_max = clampf(w * 0.30f, 120.0f, 280.0f);
+    float cw = p_measure(pt, cmd, 10.5f, 400, 1);
+    float draw_cw = cw < cmd_max ? cw : cmd_max;
+    float cmd_x = bx - 10.0f - draw_cw;
+    if (cmd_x > 10.0f + sw + 24.0f) {
+        p_text(pt, cmd_x, y, draw_cw, h, cmd, 10.5f, 400, 1, c->ink);
+    } else {
+        cmd_x = bx - 8.0f;
+    }
+
+    // Fit full or compact reference legend into the gap between `sel` and `cmd`.
+    float leg_x = 10.0f + sw + 12.0f;
+    float gap_w = (cmd_x - 10.0f) - leg_x;
+    const char *full_leg  = "@n öğe · #r istek · :dosya:satır · &m bellek · !s sorun · @p sahne";
+    const char *short_leg = "@n · #r · :dosya:satır · &m · !s · @p";
+    float full_w  = p_measure(pt, full_leg, 10.5f, 400, 0);
+    float short_w = p_measure(pt, short_leg, 10.5f, 400, 0);
+    if (gap_w >= full_w) {
+        p_text(pt, leg_x, y, gap_w, h, full_leg, 10.5f, 400, 0, c->soft);
+    } else if (gap_w >= short_w) {
+        p_text(pt, leg_x, y, gap_w, h, short_leg, 10.5f, 400, 0, c->soft);
     }
 }
 
@@ -504,6 +596,7 @@ static void render_status_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 // Panel toolbar (40px) + "Şimdi" next card
 // ----------------------------------------------------------------------------
 
+// Draws a toolbar filter chip and registers its click target.
 static void draw_chip(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                       float *x, float y, const char *label, int on, int hit_kind, int arg) {
     float cw = p_measure(pt, label, 12.0f, 500, 0) + 18.0f;
@@ -514,6 +607,7 @@ static void draw_chip(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, const
     *x += cw + 4.0f;
 }
 
+// Draws a right-aligned toolbar action button and registers its click target.
 static void draw_act_btn(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                          float *rx, float y, const char *label, int act_arg) {
     float bw = p_measure(pt, label, 12.0f, 500, 0) + 18.0f;
@@ -525,6 +619,7 @@ static void draw_act_btn(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, co
     *rx -= 6.0f;
 }
 
+// Renders the 40px panel toolbar (title, chips, actions) and "Şimdi" next-action card.
 static float render_toolbar_and_next(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                      const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                      float y, float w) {
@@ -600,6 +695,7 @@ static float render_toolbar_and_next(HokkaDevToolsUI *ui, const HokkaDevTools *d
 // Individual panel visual renderers
 // ----------------------------------------------------------------------------
 
+// Draws a key-value row in an inspector detail sidebar.
 static void draw_kv_row(const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                         float x, float *y, float w, const char *k, const char *v, int mono_v, uint32_t vcol) {
     p_text(pt, x, *y, 108.0f, 20.0f, k, 12.0f, 400, 0, c->soft);
@@ -607,6 +703,7 @@ static void draw_kv_row(const HokkaDevToolsPainter *pt, const HokkaDevToolsPalet
     *y += 22.0f;
 }
 
+// Renders the Sayfa panel (DOM/a11y tree + Styles/Box/A11y/Scene inspector).
 static void render_sayfa_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                float y, float w, float h) {
@@ -731,6 +828,7 @@ static void render_sayfa_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     p_unclip(pt);
 }
 
+// Renders the Konsol panel (logs, "null nereden geldi?" hint, REPL history & prompt).
 static void render_konsol_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                 const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                 float y, float w, float h) {
@@ -795,6 +893,7 @@ static void render_konsol_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     p_unclip(pt);
 }
 
+// Renders the Ağ panel (transfer/decoded summary, request table, waterfall, timing inspector).
 static void render_ag_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                             const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                             float y, float w, float h) {
@@ -934,6 +1033,7 @@ static void render_ag_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     p_unclip(pt);
 }
 
+// Renders the Kod panel (source file list, syntax-colored code view, debugger sidebar).
 static void render_kod_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                              const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                              float y, float w, float h) {
@@ -1025,6 +1125,7 @@ static void render_kod_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     }
 }
 
+// Renders the Zaman panel (frame bar chart + 8.3ms budget line, flame bars, Web Vitals, detail).
 static void render_zaman_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                float y, float w, float h) {
@@ -1139,6 +1240,7 @@ static void render_zaman_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     }
 }
 
+// Renders the Bellek panel (total/reclaimable header, 8-segment stacked bar, &m1..&m8 ledger).
 static void render_bellek_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                 const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                 float y, float w, float h) {
@@ -1214,6 +1316,7 @@ static void render_bellek_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     p_unclip(pt);
 }
 
+// Renders the Sahne panel (primitive counts, Scene IR wireframe, selected @p inspector).
 static void render_sahne_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                float y, float w, float h) {
@@ -1300,10 +1403,11 @@ static void render_sahne_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     }
 }
 
+// Renders the Denetim panel (actionable !s issues + TLS/connection summary; no vanity score).
 static void render_denetim_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                  const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                  float y, float w, float h) {
-    float det_w = clampf(w * 0.28f, 240.0f, 300.0f);
+    float det_w = clampf(w * 0.30f, 250.0f, 300.0f);
     float list_w = w - det_w;
     p_line(pt, list_w, y, list_w, y + h, 1.0f, c->line);
 
@@ -1348,13 +1452,15 @@ static void render_denetim_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     float dw = det_w - 32.0f;
     p_text(pt, dx, dy, dw, 16.0f, "ÖZET", 10.5f, 700, 0, c->soft);
     dy += 22.0f;
-    char s0[16], s1[16], s2[48];
+    char s0[16], s1[16], s2[32], s3[32];
     snprintf(s0, sizeof(s0), "%u", err);
     snprintf(s1, sizeof(s1), "%u", warn);
-    snprintf(s2, sizeof(s2), "%u · bellek %u, erişim %u", mem + acc, mem, acc);
+    snprintf(s2, sizeof(s2), "%u", mem);
+    snprintf(s3, sizeof(s3), "%u", acc);
     draw_kv_row(pt, c, dx, &dy, dw, "hata", s0, 1, err ? c->bad : c->ink);
     draw_kv_row(pt, c, dx, &dy, dw, "uyarı", s1, 1, c->ink);
-    draw_kv_row(pt, c, dx, &dy, dw, "öneri", s2, 0, c->ink);
+    draw_kv_row(pt, c, dx, &dy, dw, "bellek önerisi", s2, 1, c->ink);
+    draw_kv_row(pt, c, dx, &dy, dw, "erişim önerisi", s3, 1, c->ink);
 
     dy += 12.0f;
     p_text(pt, dx, dy, dw, 16.0f, "BAĞLANTI", 10.5f, 700, 0, c->soft);
@@ -1365,6 +1471,7 @@ static void render_denetim_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     draw_kv_row(pt, c, dx, &dy, dw, "karışık içerik", dt->mixed_content ? "var" : "yok", 0, c->ink);
 }
 
+// Renders the Depo panel (storage categories and cookie/localStorage/sessionStorage table).
 static void render_depo_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                               const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                               float y, float w, float h) {
@@ -1404,6 +1511,7 @@ static void render_depo_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     }
 }
 
+// Renders the Metin plain-text view using hokka_devtools_format_panel_text().
 static void render_text_view(const HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                              const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                              float y, float w, float h) {
@@ -1434,6 +1542,7 @@ static void render_text_view(const HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 // Console dock (170px) & Floating Ortam popover
 // ----------------------------------------------------------------------------
 
+// Renders the optional bottom 170px Console dock drawer.
 static void render_dock(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                         const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                         float y, float w, float h) {
@@ -1470,6 +1579,7 @@ static void render_dock(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     add_hit(ui, 10.0f, y + h - 28.0f, w - 20.0f, 24.0f, HIT_REPL_INPUT, 0, NULL);
 }
 
+// Renders the floating Ortam environment-emulation popover.
 static void render_ortam_popover(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                  const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                  float top_y, float w) {
@@ -1570,6 +1680,7 @@ static void render_ortam_popover(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 // Main render entry point
 // ----------------------------------------------------------------------------
 
+// Renders the complete DevTools interface into [0, width] x [0, height].
 void hokka_devtools_ui_render(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                               const HokkaDevToolsPainter *painter,
                               float width, float height, int dark) {
@@ -1620,6 +1731,7 @@ void hokka_devtools_ui_render(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 // Input handling (click, hover, wheel, key, char)
 // ----------------------------------------------------------------------------
 
+// Maps an Ortam network profile preset to latency and offline settings.
 static void apply_ortam_net_profile(HokkaDevToolsOrtam *o, HokkaDevToolsNetProfile prof) {
     o->net_profile = prof;
     if (prof == HOKKA_DT_NET_UNLIMITED) { o->added_latency_ms = 0; o->offline = 0; }
@@ -1628,6 +1740,7 @@ static void apply_ortam_net_profile(HokkaDevToolsOrtam *o, HokkaDevToolsNetProfi
     else { o->added_latency_ms = 0; o->offline = 1; }
 }
 
+// Dispatches a left mouse click at (x, y) against recorded hit rectangles.
 HokkaDevToolsAction hokka_devtools_ui_on_click(HokkaDevToolsUI *ui, HokkaDevTools *dt,
                                                float x, float y) {
     HokkaDevToolsAction act = { HOKKA_DT_ACT_NONE, 0, {0} };
@@ -1807,6 +1920,7 @@ HokkaDevToolsAction hokka_devtools_ui_on_click(HokkaDevToolsUI *ui, HokkaDevTool
     return act;
 }
 
+// Tracks pointer hover state and returns 1 when hover target changed.
 int hokka_devtools_ui_on_mouse_move(HokkaDevToolsUI *ui, float x, float y) {
     if (!ui) return 0;
     ui->mouse_x = x;
@@ -1826,6 +1940,7 @@ int hokka_devtools_ui_on_mouse_move(HokkaDevToolsUI *ui, float x, float y) {
     return 0;
 }
 
+// Scrolls the list or detail pane under (x, y) by `delta_y`.
 int hokka_devtools_ui_on_wheel(HokkaDevToolsUI *ui, float x, float y, float delta_y) {
     if (!ui) return 0;
     (void)y;
@@ -1838,6 +1953,7 @@ int hokka_devtools_ui_on_wheel(HokkaDevToolsUI *ui, float x, float y, float delt
     return 1;
 }
 
+// Handles navigation, shortcut, and editing keys; returns host action.
 HokkaDevToolsAction hokka_devtools_ui_on_key(HokkaDevToolsUI *ui, HokkaDevTools *dt,
                                              int key_code, int mods) {
     HokkaDevToolsAction act = { HOKKA_DT_ACT_NONE, 0, {0} };
@@ -1895,6 +2011,7 @@ HokkaDevToolsAction hokka_devtools_ui_on_key(HokkaDevToolsUI *ui, HokkaDevTools 
     return act;
 }
 
+// Appends a typed UTF-32 codepoint into the focused query or REPL field.
 HokkaDevToolsAction hokka_devtools_ui_on_char(HokkaDevToolsUI *ui, HokkaDevTools *dt,
                                               uint32_t codepoint) {
     HokkaDevToolsAction act = { HOKKA_DT_ACT_NONE, 0, {0} };
