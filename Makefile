@@ -30,6 +30,12 @@ else
     IMAGE_CFLAGS :=
     IMAGE_LIBS   :=
   endif
+  JPEG_CFLAGS := $(shell pkg-config --cflags libjpeg 2>/dev/null)
+  JPEG_LIBS   := $(shell pkg-config --libs libjpeg 2>/dev/null)
+  ifneq ($(JPEG_LIBS),)
+    IMAGE_CFLAGS += -DHOKKA_USE_LIBJPEG $(JPEG_CFLAGS)
+    IMAGE_LIBS   += $(JPEG_LIBS)
+  endif
 endif
 
 CFLAGS ?= -O2 -Wall -Wextra -I$(BUILD_DIR) -Ihost
@@ -42,7 +48,7 @@ else
   V8_SYS_LIBS := -lstdc++ -lpthread -ldl
 endif
 
-.PHONY: all core v8-lib cli v8-judge memory-history-test pointer-selection-test h0 test run benchmark citations clean macos-app
+.PHONY: all core v8-lib cli v8-judge memory-history-test pointer-selection-test h0 test run benchmark citations image-mem-judge image-mem-charts clean macos-app
 
 all: core v8-lib cli
 
@@ -106,6 +112,12 @@ run: all
 
 benchmark: all
 	./$(BUILD_DIR)/hokka --bench fixtures/welcome.html
+
+image-mem-judge: cli
+	python3 judges/image_memory_judge.py
+
+image-mem-charts:
+	python3 scripts/gen-image-mem-charts.py
 
 macos-app: core v8-lib
 	./macos/build-macos-app.sh

@@ -15,6 +15,8 @@
 //     --render-ppm <file> <out.ppm> [--width N --height N]
 //                                        Rasterize Scene IR to P6 PPM
 //     --bench <file> [--width N]         Measure parse/layout/semantic & RSS
+//     --image-mem <file> [--dpr N --ppm-out out.ppm]
+//                                        Attribute image residency and transient peaks
 //
 // WHERE
 //   hokka CLI (this file) ──calls──▶ hokka_* exports (build/libhokka_core.a)
@@ -28,11 +30,13 @@
 // ============================================================================
 
 #include <stdint.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <pthread.h>
 
 #ifdef __APPLE__
 #include <mach/mach.h>
@@ -92,6 +96,265 @@ typedef struct {
 } HokkaStageTrace;
 
 static HokkaStageTrace g_trace;
+
+static uint64_t current_mem_kib(void);
+
+// OS memory detail: RSS plus PSS/private where the platform exposes them.
+typedef struct {
+    uint64_t rss_kib;
+    uint64_t pss_kib;
+    uint64_t private_kib;
+} HokkaMemDetail;
+
+// Reads RSS/PSS/private for the current process. Linux uses statm + smaps_rollup;
+// macOS uses phys_footprint (PSS is not exposed without root).
+static void read_mem_detail(HokkaMemDetail *out) {
+    memset(out, 0, sizeof(*out));
+    out->rss_kib = current_mem_kib();
+    out->pss_kib = out->rss_kib;
+    out->private_kib = out->rss_kib;
+#ifdef __linux__
+    FILE *f = fopen("/proc/self/smaps_rollup", "r");
+    if (!f) return;
+    char line[256];
+    while (fgets(line, sizeof(line), f)) {
+        if (strncmp(line, "Rss:", 4) == 0) {
+            out->rss_kib = strtoull(line + 4, NULL, 10);
+        } else if (strncmp(line, "Pss:", 4) == 0) {
+            out->pss_kib = strtoull(line + 4, NULL, 10);
+        } else if (strncmp(line, "Private_Clean:", 14) == 0 ||
+                   strncmp(line, "Private_Dirty:", 14) == 0) {
+            out->private_kib += strtoull(line + 14, NULL, 10);
+        }
+    }
+    fclose(f);
+#endif
+}
+
+#define HOKKA_MEM_SAMPLES 2048
+
+// High-frequency sampler used by --image-mem to capture transient decode peaks,
+// not only the post-load steady state.
+typedef struct {
+    double t0_us;
+    double at_us[HOKKA_MEM_SAMPLES];
+    HokkaMemDetail mem[HOKKA_MEM_SAMPLES];
+    HokkaImageStats img[HOKKA_MEM_SAMPLES];
+    const char *phase[HOKKA_MEM_SAMPLES];
+    uint32_t sample_jobs_total[HOKKA_MEM_SAMPLES];
+    uint32_t sample_jobs_done[HOKKA_MEM_SAMPLES];
+    int count;
+    volatile int stop;
+    _Atomic(const char *) current_phase;
+    _Atomic uint32_t jobs_total;
+    _Atomic uint32_t jobs_done;
+    pthread_t thread;
+    int running;
+} HokkaMemSampler;
+
+static HokkaMemSampler *g_active_sampler = NULL;
+
+// Sets the phase label attached to subsequent samples. Static literals only.
+static void sampler_mark(HokkaMemSampler *s, const char *phase) {
+    if (s) atomic_store_explicit(&s->current_phase, phase, memory_order_relaxed);
+}
+
+// Samples RSS/PSS/private and the image ledger until stopped.
+static void *mem_sampler_main(void *arg) {
+    HokkaMemSampler *s = (HokkaMemSampler *)arg;
+    while (!s->stop && s->count < HOKKA_MEM_SAMPLES) {
+        int i = s->count;
+        s->at_us[i] = now_us() - s->t0_us;
+        read_mem_detail(&s->mem[i]);
+        hokka_image_stats(&s->img[i]);
+        s->phase[i] = atomic_load_explicit(&s->current_phase, memory_order_relaxed);
+        s->sample_jobs_total[i] =
+            atomic_load_explicit(&s->jobs_total, memory_order_relaxed);
+        s->sample_jobs_done[i] =
+            atomic_load_explicit(&s->jobs_done, memory_order_relaxed);
+        s->count = i + 1;
+        struct timespec ts = {0, 2 * 1000 * 1000};  // 2 ms
+        nanosleep(&ts, NULL);
+    }
+    return NULL;
+}
+
+// Starts the sampler thread; falls back to a single synchronous sample.
+static void sampler_start(HokkaMemSampler *s) {
+    memset(s, 0, sizeof(*s));
+    s->t0_us = now_us();
+    atomic_store_explicit(&s->current_phase, "start", memory_order_relaxed);
+    if (pthread_create(&s->thread, NULL, mem_sampler_main, s) == 0) {
+        s->running = 1;
+    } else {
+        s->at_us[0] = 0.0;
+        read_mem_detail(&s->mem[0]);
+        hokka_image_stats(&s->img[0]);
+        s->phase[0] = "start";
+        s->count = 1;
+    }
+}
+
+// Stops the sampler thread and joins it.
+static void sampler_stop(HokkaMemSampler *s) {
+    s->stop = 1;
+    if (s->running) pthread_join(s->thread, NULL);
+    s->running = 0;
+}
+
+// Per-image attribution captured during the single image fetch/decode loop.
+typedef struct {
+    int64_t encoded_bytes;
+    double decode_us;
+    uint32_t img_id;
+    uint32_t nat_w;
+    uint32_t nat_h;
+    uint32_t decoded_w;
+    uint32_t decoded_h;
+    uint64_t decoded_bytes;
+    int failed;
+    int scene_items;
+    float x;
+    float y;
+    float w;
+    float h;
+    int onscreen;
+} HokkaImageRow;
+
+#define HOKKA_IMAGE_ROWS 256
+static HokkaImageRow g_img_rows[HOKKA_IMAGE_ROWS];
+static uint32_t g_img_row_count = 0;
+static int g_capture_images = 0;
+static uint32_t g_jobs_total = 0;
+static uint32_t g_jobs_pending_peak = 0;
+static uint32_t g_jobs_failed = 0;
+
+// Joins adopted image ids to their Scene IR boxes and initial-viewport visibility.
+static void capture_image_geometry(int viewport_w, int viewport_h) {
+    uint32_t n = hokka_scene_count();
+    for (uint32_t i = 0; i < n; i++) {
+        SceneItem_g it = hokka_scene_item(i);
+        if (it.kind_g != SCENE_IMAGE || it.img_id_g == 0) continue;
+        for (uint32_t r = 0; r < g_img_row_count; r++) {
+            HokkaImageRow *row = &g_img_rows[r];
+            if (row->img_id != it.img_id_g) continue;
+            if (row->scene_items == 0) {
+                row->x = it.x_g;
+                row->y = it.y_g;
+                row->w = it.w_g;
+                row->h = it.h_g;
+            }
+            row->scene_items += 1;
+            if (it.x_g < (float)viewport_w && it.y_g < (float)viewport_h &&
+                it.x_g + it.w_g > 0.0f && it.y_g + it.h_g > 0.0f) {
+                row->onscreen = 1;
+            }
+            break;
+        }
+    }
+}
+
+// Writes a JSON string with escaped control characters.
+static void print_json_string(FILE *f, const char *s) {
+    fputc('"', f);
+    for (; *s; s++) {
+        unsigned char c = (unsigned char)*s;
+        if (c == '"' || c == '\\') {
+            fputc('\\', f);
+            fputc(c, f);
+        } else if (c == '\n') {
+            fputs("\\n", f);
+        } else if (c == '\r') {
+            fputs("\\r", f);
+        } else if (c == '\t') {
+            fputs("\\t", f);
+        } else if (c < 0x20) {
+            fprintf(f, "\\u%04x", c);
+        } else {
+            fputc(c, f);
+        }
+    }
+    fputc('"', f);
+}
+
+// Emits the single image-memory ledger snapshot as JSON fields.
+static void print_image_stats_json(const HokkaImageStats *s) {
+    printf("{\"table_count\": %u, \"table_capacity\": %u, \"max_dimension\": %u, "
+           "\"decode_count\": %u, \"decode_failures\": %u, \"budget_rejections\": %u, "
+           "\"resident_bytes\": %llu, \"resident_peak_bytes\": %llu, "
+           "\"inflight_bytes\": %llu, \"inflight_peak_bytes\": %llu, "
+           "\"owned_peak_bytes\": %llu, \"total_decoded_bytes\": %llu, "
+           "\"total_encoded_bytes\": %llu, \"reserved_bytes\": %llu, "
+           "\"budget_bytes\": %llu}",
+           s->table_count, s->table_capacity, s->max_dimension,
+           s->decode_count, s->decode_failures, s->budget_rejections,
+           (unsigned long long)s->resident_bytes,
+           (unsigned long long)s->resident_peak_bytes,
+           (unsigned long long)s->inflight_bytes,
+           (unsigned long long)s->inflight_peak_bytes,
+           (unsigned long long)s->owned_peak_bytes,
+           (unsigned long long)s->total_decoded_bytes,
+           (unsigned long long)s->total_encoded_bytes,
+           (unsigned long long)s->reserved_bytes,
+           (unsigned long long)s->budget_bytes);
+}
+
+// Emits per-image attribution collected during the load.
+static void print_images_json(void) {
+    printf("[");
+    for (uint32_t i = 0; i < g_img_row_count; i++) {
+        const HokkaImageRow *row = &g_img_rows[i];
+        int64_t slen = 0;
+        const uint8_t *src = hokka_image_src(i, &slen);
+        char src_buf[512];
+        size_t n = (src && slen > 0) ? (size_t)slen : 0;
+        if (n >= sizeof(src_buf)) n = sizeof(src_buf) - 1;
+        if (n) memcpy(src_buf, src, n);
+        src_buf[n] = 0;
+        if (i) printf(",");
+        printf("\n    {\"index\": %u, \"src\": ", i);
+        print_json_string(stdout, src_buf);
+        printf(", \"encoded_bytes\": %lld, \"decode_us\": %.1f, \"img_id\": %u, "
+               "\"nat_w\": %u, \"nat_h\": %u, \"decoded_w\": %u, \"decoded_h\": %u, "
+               "\"decoded_bytes\": %llu, \"failed\": %s, \"scene_items\": %d, "
+               "\"display\": {\"x\": %.1f, \"y\": %.1f, \"w\": %.1f, \"h\": %.1f}, "
+               "\"onscreen\": %s}",
+               (long long)row->encoded_bytes, row->decode_us, row->img_id,
+               row->nat_w, row->nat_h, row->decoded_w, row->decoded_h,
+               (unsigned long long)row->decoded_bytes,
+               row->failed ? "true" : "false", row->scene_items,
+               row->x, row->y, row->w, row->h,
+               row->onscreen ? "true" : "false");
+    }
+    printf("\n  ]");
+}
+
+// Emits the sampled RSS/PSS/private and ledger time series.
+static void print_samples_json(const HokkaMemSampler *s) {
+    printf("[");
+    for (int i = 0; i < s->count; i++) {
+        const HokkaMemDetail *m = &s->mem[i];
+        const HokkaImageStats *im = &s->img[i];
+        if (i) printf(",");
+        printf("\n    {\"t_ms\": %.3f, \"phase\": ", s->at_us[i] / 1000.0);
+        print_json_string(stdout, s->phase[i] ? s->phase[i] : "unknown");
+        uint32_t jobs_total = s->sample_jobs_total[i];
+        uint32_t jobs_done = s->sample_jobs_done[i];
+        printf(", \"rss_kib\": %llu, \"pss_kib\": %llu, \"private_kib\": %llu, "
+               "\"resident_bytes\": %llu, \"inflight_bytes\": %llu, "
+               "\"owned_bytes\": %llu, \"table_count\": %u, \"decode_count\": %u, "
+               "\"budget_rejections\": %u, \"jobs_total\": %u, \"jobs_pending\": %u}",
+               (unsigned long long)m->rss_kib,
+               (unsigned long long)m->pss_kib,
+               (unsigned long long)m->private_kib,
+               (unsigned long long)im->resident_bytes,
+               (unsigned long long)im->inflight_bytes,
+               (unsigned long long)(im->resident_bytes + im->inflight_bytes),
+               im->table_count, im->decode_count, im->budget_rejections,
+               jobs_total, jobs_total > jobs_done ? jobs_total - jobs_done : 0);
+    }
+    printf("\n  ]");
+}
 
 // Reads process resident memory (KiB) on Linux or physical footprint (KiB) on macOS.
 static uint64_t current_mem_kib(void) {
@@ -333,6 +596,7 @@ static void print_usage(void) {
         "  hokka --hit-test <file-or-url> <x> <y> [--width N]\n"
         "  hokka --resolve <base-url> <rel-url>\n"
         "  hokka --bench <file-or-url> [--width N]\n"
+        "  hokka --image-mem <file-or-url> [--width N --height N --dpr N --ppm-out out.ppm]\n"
         "  hokka --bench-full <file-or-url> [--width N --height N --runs N --js]\n");
 }
 
@@ -458,16 +722,44 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
 
     // Fetch and decode <img> resources via core/image.c (bounded table + budget) [M:M1c].
     uint32_t img_n = hokka_image_count();
+    if (g_capture_images) {
+        memset(g_img_rows, 0, sizeof(g_img_rows));
+        g_img_row_count = img_n < HOKKA_IMAGE_ROWS ? img_n : HOKKA_IMAGE_ROWS;
+        g_jobs_total = img_n;
+        g_jobs_pending_peak = img_n;
+        g_jobs_failed = 0;
+        if (g_active_sampler) {
+            atomic_store_explicit(&g_active_sampler->jobs_total, img_n, memory_order_relaxed);
+        }
+    }
+    sampler_mark(g_active_sampler, "decode");
     int loaded_any_img = 0;
     for (uint32_t i = 0; i < img_n; i++) {
+        if (g_active_sampler) {
+            atomic_store_explicit(&g_active_sampler->jobs_done, i, memory_order_relaxed);
+        }
         int64_t ilen = 0;
         const uint8_t *isrc = hokka_image_src(i, &ilen);
-        if (!isrc || ilen <= 0) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
+        if (!isrc || ilen <= 0) {
+            hokka_image_set_meta(i, 0, 0, 0, 1);
+            if (g_capture_images) {
+                if (i < g_img_row_count) g_img_rows[i].failed = 1;
+                g_jobs_failed += 1;
+            }
+            continue;
+        }
         sl_u8 b_sl = { (uint8_t *)base_url, (int64_t)strlen(base_url) };
         sl_u8 r_sl = { (uint8_t *)isrc, ilen };
         int64_t rlen = 0;
         const uint8_t *res_u = hokka_url_resolve(b_sl, r_sl, &rlen);
-        if (!res_u || rlen <= 0 || rlen >= 4095) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
+        if (!res_u || rlen <= 0 || rlen >= 4095) {
+            hokka_image_set_meta(i, 0, 0, 0, 1);
+            if (g_capture_images) {
+                if (i < g_img_row_count) g_img_rows[i].failed = 1;
+                g_jobs_failed += 1;
+            }
+            continue;
+        }
         char img_url[4096];
         memcpy(img_url, res_u, (size_t)rlen);
         img_url[rlen] = 0;
@@ -479,20 +771,45 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
             double tid0 = now_us();
             uint32_t iid = hokka_image_decode_bytes(im.data, im.len, &nw, &nh);
             g_trace.img_decode_us += now_us() - tid0;
+            if (g_capture_images && i < g_img_row_count) {
+                HokkaImageRow *row = &g_img_rows[i];
+                row->encoded_bytes = (int64_t)im.len;
+                row->decode_us = now_us() - tid0;
+                row->img_id = iid;
+                row->nat_w = nw;
+                row->nat_h = nh;
+                row->decoded_w = nw;
+                row->decoded_h = nh;
+                row->decoded_bytes = iid ? (uint64_t)nw * nh * 4 : 0;
+                row->failed = iid ? 0 : 1;
+            }
             if (iid > 0) {
                 hokka_image_set_meta(i, iid, nw, nh, 0);
                 loaded_any_img = 1;
             } else {
                 hokka_image_set_meta(i, 0, 0, 0, 1);
+                if (g_capture_images) {
+                    if (i < g_img_row_count) g_img_rows[i].failed = 1;
+                    g_jobs_failed += 1;
+                }
             }
         } else {
             hokka_image_set_meta(i, 0, 0, 0, 1);
+            if (g_capture_images && i < g_img_row_count) {
+                g_img_rows[i].failed = 1;
+            }
+            if (g_capture_images) g_jobs_failed += 1;
         }
         hokka_net_free(&im);
     }
+    if (g_active_sampler) {
+        atomic_store_explicit(&g_active_sampler->jobs_done, img_n, memory_order_relaxed);
+    }
+    sampler_mark(g_active_sampler, "layout");
     if (loaded_any_img) {
         scene_n = hokka_layout(width);
     }
+    sampler_mark(g_active_sampler, "load_done");
 
     // Fetch external <script src="..."> resources in document order when JS is enabled [M:M3].
     if (fetch_scripts) {
@@ -604,6 +921,8 @@ int main(int argc, char **argv) {
 
     const char *html_path = argv[2];
     const char *ppm_out = NULL;
+    const char *image_ppm_out = NULL;
+    double dpr = 1.0;
     float hit_x = 0.0f, hit_y = 0.0f;
     int width = 900;
     int height = 700;
@@ -641,6 +960,13 @@ int main(int argc, char **argv) {
             if (bench_runs < 1) bench_runs = 1;
             if (bench_runs > 200) bench_runs = 200;
             argi += 2;
+        } else if (strcmp(argv[argi], "--dpr") == 0 && argi + 1 < argc) {
+            dpr = atof(argv[argi + 1]);
+            if (dpr <= 0.0) dpr = 1.0;
+            argi += 2;
+        } else if (strcmp(argv[argi], "--ppm-out") == 0 && argi + 1 < argc) {
+            image_ppm_out = argv[argi + 1];
+            argi += 2;
         } else if (strcmp(argv[argi], "--public-net") == 0) {
             policy = HOKKA_NET_PUBLIC;
             argi += 1;
@@ -658,6 +984,103 @@ int main(int argc, char **argv) {
 
     uint64_t mem_cold = current_mem_kib();
     goose_init(argc, argv);
+
+    if (strcmp(mode, "--image-mem") == 0) {
+        HokkaMemSampler sampler;
+        g_capture_images = 1;
+        g_active_sampler = &sampler;
+        sampler_start(&sampler);
+        sampler_mark(&sampler, "fetch");
+
+        char base_url[4096] = {0};
+        size_t html_len = 0;
+        double t_load_us = 0.0;
+        uint32_t scene_n = 0;
+        int load_rc = load_target_with_resources(
+            html_path, (float)width, policy, 0, base_url, sizeof(base_url),
+            &html_len, &t_load_us, &scene_n);
+        if (load_rc != 0) {
+            sampler_stop(&sampler);
+            g_active_sampler = NULL;
+            g_capture_images = 0;
+            goose_exit();
+            return 1;
+        }
+
+        sampler_mark(&sampler, "geometry");
+        capture_image_geometry(width, height);
+        double draw_us = 0.0;
+        if (image_ppm_out) {
+            sampler_mark(&sampler, "draw");
+            double d0 = now_us();
+            render_scene_ppm(image_ppm_out, width, height);
+            draw_us = now_us() - d0;
+        }
+        sampler_mark(&sampler, "steady");
+        struct timespec settle = {0, 20 * 1000 * 1000};
+        nanosleep(&settle, NULL);
+        sampler_stop(&sampler);
+
+        HokkaImageStats stats;
+        hokka_image_stats(&stats);
+        HokkaMemDetail steady;
+        read_mem_detail(&steady);
+
+        printf("{\n  \"mode\": \"image-mem\",\n  \"fixture\": ");
+        print_json_string(stdout, html_path);
+        printf(",\n  \"base_url\": ");
+        print_json_string(stdout, base_url);
+        printf(",\n  \"viewport\": [%d, %d],\n", width, height);
+        printf("  \"device_pixel_ratio\": %.2f,\n", dpr);
+        printf("  \"html_bytes\": %zu,\n", html_len);
+        printf("  \"scene_items\": %u,\n", scene_n);
+        printf("  \"jobs\": {\"total\": %u, \"attempted\": %u, \"pending_peak\": %u, "
+               "\"failed\": %u},\n",
+               g_jobs_total, g_jobs_total, g_jobs_pending_peak, g_jobs_failed);
+        printf("  \"content_height_px\": %.1f,\n", (double)hokka_content_height());
+        printf("  \"load_us\": %.1f,\n", t_load_us);
+        printf("  \"fetch_us\": %.1f,\n", g_trace.html_fetch_us);
+        printf("  \"decode_us\": %.1f,\n", g_trace.img_decode_us);
+        printf("  \"layout_us\": %.1f,\n", g_trace.layout_us);
+        printf("  \"draw_us\": %.1f,\n", draw_us);
+        printf("  \"ppm_out\": ");
+        if (image_ppm_out) print_json_string(stdout, image_ppm_out);
+        else printf("null");
+        printf(",\n  \"steady\": {\"rss_kib\": %llu, \"pss_kib\": %llu, \"private_kib\": %llu},\n",
+               (unsigned long long)steady.rss_kib,
+               (unsigned long long)steady.pss_kib,
+               (unsigned long long)steady.private_kib);
+        printf("  \"image_stats\": ");
+        print_image_stats_json(&stats);
+        printf(",\n  \"images\": ");
+        print_images_json();
+        printf(",\n  \"samples\": ");
+        print_samples_json(&sampler);
+
+        // Release document and image state, then measure recovery.
+        hokka_doc_reset();
+        hokka_image_clear_all();
+        hokka_trim();
+        nanosleep(&settle, NULL);
+        HokkaMemDetail recovery;
+        read_mem_detail(&recovery);
+        HokkaImageStats after;
+        hokka_image_stats(&after);
+        printf(",\n  \"recovery\": {\"rss_kib\": %llu, \"pss_kib\": %llu, "
+               "\"private_kib\": %llu, \"resident_bytes\": %llu,\n",
+               (unsigned long long)recovery.rss_kib,
+               (unsigned long long)recovery.pss_kib,
+               (unsigned long long)recovery.private_kib,
+               (unsigned long long)after.resident_bytes);
+        printf("    \"image_stats\": ");
+        print_image_stats_json(&after);
+        printf("}\n}\n");
+
+        g_active_sampler = NULL;
+        g_capture_images = 0;
+        goose_exit();
+        return 0;
+    }
 
     if (strcmp(mode, "--bench-full") == 0) {
         double *frts = (double *)calloc((size_t)bench_runs, sizeof(double));

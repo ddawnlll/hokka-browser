@@ -53,8 +53,64 @@ struct DecodedImage {
 DecodedImage g_images[HOKKA_MAX_IMAGES];
 uint32_t g_image_count = 0;
 size_t g_image_total_bytes = 0;
-// Shared across decode workers; the only cross-thread state in this file.
+// Shared across decode workers: reservations plus atomic ledger counters.
 std::atomic<size_t> g_image_reserved_bytes{0};
+std::atomic<uint64_t> g_image_resident_bytes{0};
+std::atomic<uint64_t> g_image_resident_peak_bytes{0};
+std::atomic<uint32_t> g_image_count_published{0};
+std::atomic<uint64_t> g_image_inflight_bytes{0};
+std::atomic<uint64_t> g_image_inflight_peak_bytes{0};
+std::atomic<uint64_t> g_image_owned_peak_bytes{0};
+std::atomic<uint64_t> g_image_total_decoded_bytes{0};
+std::atomic<uint64_t> g_image_total_encoded_bytes{0};
+std::atomic<uint32_t> g_image_decode_count{0};
+std::atomic<uint32_t> g_image_decode_failures{0};
+std::atomic<uint32_t> g_image_budget_rejections{0};
+// Per-worker budget outcome, so one worker's refusal cannot mask another's failure.
+thread_local bool tls_budget_rejected = false;
+
+// Raises `peak` to `value` without lowering it.
+void raise_peak(std::atomic<uint64_t> &peak, uint64_t value) {
+    uint64_t cur = peak.load(std::memory_order_relaxed);
+    while (value > cur &&
+           !peak.compare_exchange_weak(cur, value, std::memory_order_relaxed)) {
+    }
+}
+
+// Records one decoded buffer entering the transient (not-yet-adopted) set.
+void stats_pending_add(size_t bytes) {
+    uint64_t inflight = g_image_inflight_bytes.fetch_add(bytes) + bytes;
+    raise_peak(g_image_inflight_peak_bytes, inflight);
+    raise_peak(g_image_owned_peak_bytes,
+               g_image_resident_bytes.load(std::memory_order_relaxed) + inflight);
+}
+
+// Removes one decoded buffer from the transient set.
+void stats_pending_sub(size_t bytes) {
+    g_image_inflight_bytes.fetch_sub(bytes);
+}
+
+// Records a decoded RGBA buffer becoming resident in the image table.
+void stats_adopted(size_t bytes) {
+    stats_pending_sub(bytes);
+    g_image_total_bytes += bytes;
+    uint64_t resident = g_image_resident_bytes.fetch_add(bytes) + bytes;
+    raise_peak(g_image_resident_peak_bytes, resident);
+    raise_peak(g_image_owned_peak_bytes,
+               resident +
+               g_image_inflight_bytes.load(std::memory_order_relaxed));
+}
+
+// Records a decoder attempt and its outcome.
+void stats_encoded(size_t bytes) {
+    g_image_total_encoded_bytes.fetch_add(bytes);
+}
+void stats_decoded(size_t bytes) {
+    g_image_total_decoded_bytes.fetch_add(bytes);
+    g_image_decode_count.fetch_add(1u);
+}
+void stats_failed() { g_image_decode_failures.fetch_add(1u); }
+void stats_budget_rejected() { g_image_budget_rejections.fetch_add(1u); }
 
 // RAII for CoInitializeEx: only uninitialize when this call initialized COM
 // (S_OK/S_FALSE). RPC_E_CHANGED_MODE means the thread is already MTA — WIC
@@ -70,7 +126,36 @@ struct ComApartment {
 extern "C" {
 
 // Returns total decoded RGBA8 bytes currently held in the image table.
-size_t hokka_image_total_bytes(void) { return g_image_total_bytes; }
+size_t hokka_image_total_bytes(void) {
+    return size_t(g_image_resident_bytes.load(std::memory_order_relaxed));
+}
+
+// Copies the single image ledger snapshot.
+void hokka_image_stats(HokkaImageStats *out) {
+    if (!out) return;
+    out->table_count = g_image_count_published.load(std::memory_order_relaxed);
+    out->table_capacity = HOKKA_MAX_IMAGES;
+    out->max_dimension = HOKKA_MAX_IMG_DIM;
+    out->decode_count = g_image_decode_count.load();
+    out->decode_failures = g_image_decode_failures.load();
+    out->budget_rejections = g_image_budget_rejections.load();
+    out->resident_bytes = g_image_resident_bytes.load(std::memory_order_relaxed);
+    out->resident_peak_bytes = g_image_resident_peak_bytes.load();
+    out->inflight_bytes = g_image_inflight_bytes.load();
+    out->inflight_peak_bytes = g_image_inflight_peak_bytes.load();
+    out->owned_peak_bytes = g_image_owned_peak_bytes.load();
+    out->total_decoded_bytes = g_image_total_decoded_bytes.load();
+    out->total_encoded_bytes = g_image_total_encoded_bytes.load();
+    out->reserved_bytes = g_image_reserved_bytes.load();
+    out->budget_bytes = HOKKA_MAX_IMG_TOTAL_BYTES;
+}
+
+// Frees a decoded buffer that will never be adopted (navigation cancellation).
+void hokka_image_discard(uint8_t *rgba, uint32_t w, uint32_t h) {
+    if (!rgba) return;
+    stats_pending_sub(size_t(w) * h * 4);
+    free(rgba);
+}
 
 // Atomically reserves a decoded-image allocation against the shared 64 MiB budget.
 bool hokka_image_reserve(size_t bytes) {
@@ -111,6 +196,8 @@ void hokka_image_clear_all(void) {
     }
     g_image_count = 0;
     g_image_total_bytes = 0;
+    g_image_count_published.store(0);
+    g_image_resident_bytes.store(0);
 }
 
 // Returns a read-only pointer to RGBA8 pixels for a 1-based img_id, or NULL.
@@ -122,10 +209,9 @@ const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *ou
     return im->rgba;
 }
 
-// Decodes to a fresh straight-alpha RGBA8 buffer via WIC. Touches no
-// engine/table state, so any thread may call it. NULL on any failure.
-uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
-                                 uint32_t *out_w, uint32_t *out_h) {
+// WIC decode implementation; the public wrapper records ledger outcomes.
+static uint8_t *decode_rgba_wic(const uint8_t *data, size_t len,
+                                uint32_t *out_w, uint32_t *out_h) {
     if (!data || len == 0 || len > UINT32_MAX) return NULL;
     ComApartment com;
 
@@ -150,11 +236,16 @@ uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
     if (w == 0 || h == 0 || w > HOKKA_MAX_IMG_DIM || h > HOKKA_MAX_IMG_DIM) return NULL;
     size_t byte_sz = size_t(w) * h * 4;
     // Reserve before allocation so concurrent workers cannot each spend the whole budget.
-    if (!hokka_image_reserve(byte_sz)) return NULL;
+    if (!hokka_image_reserve(byte_sz)) {
+        stats_budget_rejected();
+        tls_budget_rejected = true;
+        return NULL;
+    }
 
     // 3. Convert whatever native format to 32bpp RGBA and copy into our buffer.
     uint8_t *rgba = static_cast<uint8_t *>(calloc(byte_sz, 1));
     if (!rgba) { hokka_image_release_reservation(byte_sz); return NULL; }
+    stats_pending_add(byte_sz);
     ComPtr<IWICFormatConverter> conv;
     HRESULT hr = factory->CreateFormatConverter(&conv);
     if (SUCCEEDED(hr)) {
@@ -166,6 +257,7 @@ uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
         hr = conv->CopyPixels(NULL, w * 4, static_cast<UINT>(byte_sz), rgba);
     }
     if (FAILED(hr)) {  // never adopt a blank/partial buffer
+        stats_pending_sub(byte_sz);
         free(rgba);
         hokka_image_release_reservation(byte_sz);
         return NULL;
@@ -175,20 +267,41 @@ uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
     return rgba;
 }
 
+// Public decode entry: records one encoded submission and its outcome.
+uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
+                                 uint32_t *out_w, uint32_t *out_h) {
+    if (!data || len == 0) { stats_failed(); return NULL; }
+    stats_encoded(len);
+    tls_budget_rejected = false;
+    uint8_t *rgba = decode_rgba_wic(data, len, out_w, out_h);
+    if (!rgba) {
+        // A reservation refusal is a budget outcome, not a decoder failure.
+        if (!tls_budget_rejected) stats_failed();
+        return NULL;
+    }
+    stats_decoded(size_t(*out_w) * (*out_h) * 4);
+    return rgba;
+}
+
 // Takes ownership of `rgba` on the engine thread, enforcing count and byte budgets. Frees it on refusal.
 uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h) {
     size_t byte_sz = size_t(w) * h * 4;
     if (!rgba || g_image_count >= HOKKA_MAX_IMAGES ||
         g_image_total_bytes + byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
-        if (rgba) hokka_image_release_reservation(byte_sz);
-        free(rgba);
+        if (rgba) {
+            stats_budget_rejected();
+            stats_pending_sub(byte_sz);
+            hokka_image_release_reservation(byte_sz);
+            free(rgba);
+        }
         return 0;
     }
     g_images[g_image_count].rgba = rgba;
     g_images[g_image_count].w = w;
     g_images[g_image_count].h = h;
     g_image_count += 1;
-    g_image_total_bytes += byte_sz;
+    g_image_count_published.fetch_add(1u);
+    stats_adopted(byte_sz);
     return g_image_count;
 }
 
