@@ -80,4 +80,17 @@ void hokka_paint_visible_scene(const HokkaScenePainter *p,
             if (has_clip) p->pop_clip(p->ctx);
         }
     }
+
+    // Selection highlight rectangles in document coordinates [M:0.5.2§9.2].
+    if (p->draw_rect) {
+        uint32_t sel_n = hokka_selection_rect_count();
+        for (uint32_t s = 0; s < sel_n; s++) {
+            SelRect_g sr = hokka_selection_rect(s);
+            float sy = sr.y_g - scroll_y;
+            if (sy + sr.h_g < -4.0f || sy > vh + 4.0f) continue;
+            if (sr.w_g <= 0.0f || sr.h_g <= 0.0f) continue;
+            p->draw_rect(p->ctx, sr.x_g, sy, sr.w_g, sr.h_g,
+                         0.0f, 0x593373F2u, 0.0f, 0u);
+        }
+    }
 }

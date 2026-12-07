@@ -42,6 +42,7 @@
 #include "hokka_core.h"
 #include "net_broker.h"
 #include "hokka_v8.h"
+#include "page_pointer.h"
 #include "shaper.h"
 #include "image.h"
 #include "wgpu_renderer.h"
@@ -125,7 +126,10 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 
 // ---- HokkaCanvasView: webgpu.h Metal surface + hit-testing + context menu + Force Click ----
 
-@interface HokkaCanvasView : NSView
+@interface HokkaCanvasView : NSView {
+    HokkaPagePointer _pagePointer;
+    NSTrackingArea *_hoverTrackingArea;
+}
 @property (nonatomic, assign) HokkaRenderer *renderer;
 @property (nonatomic, assign) float scrollY;
 @property (nonatomic, assign) NSInteger lastPressureStage;
@@ -140,6 +144,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 @property (nonatomic, copy) void (^onCanvasClick)(void);
 - (BOOL)renderNow;
 - (void)clampScroll;
+- (void)resetPointerState;
 - (uint64_t)estimatedSurfaceBytes;
 @end
 
@@ -255,7 +260,49 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 - (void)setFrameSize:(NSSize)newSize {
     [super setFrameSize:newSize];
     if (newSize.width > 64.0 && hokka_dom_node_count() > 0) {
+        hokka_selection_clear();
         hokka_recompute_and_layout((float)newSize.width);
+        [self renderNow];
+    }
+}
+
+- (void)resetPointerState {
+    hokka_selection_clear();
+    hokka_page_pointer_reset(&_pagePointer);
+    if (self.window) [self.window invalidateCursorRectsForView:self];
+}
+
+- (NSCursor *)cursorForKind:(uint32_t)kind {
+    if (kind == HOKKA_CURSOR_POINTER) return [NSCursor pointingHandCursor];
+    if (kind == HOKKA_CURSOR_TEXT) return [NSCursor IBeamCursor];
+    return [NSCursor arrowCursor];
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (_hoverTrackingArea) {
+        [self removeTrackingArea:_hoverTrackingArea];
+    }
+    NSTrackingAreaOptions opts = NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited |
+                                 NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect;
+    _hoverTrackingArea = [[NSTrackingArea alloc] initWithRect:NSZeroRect options:opts owner:self userInfo:nil];
+    [self addTrackingArea:_hoverTrackingArea];
+}
+
+- (void)resetCursorRects {
+    [self addCursorRect:self.bounds cursor:[self cursorForKind:_pagePointer.cursor]];
+}
+
+- (void)applyPointerResult:(HokkaPointerResult)res {
+    if (res.cursor_changed) {
+        if (self.window) [self.window invalidateCursorRectsForView:self];
+        [[self cursorForKind:res.cursor] set];
+    }
+    if (res.needs_layout && hokka_dom_node_count() > 0) {
+        hokka_selection_clear();
+        hokka_recompute_and_layout((float)fmax(320.0, self.bounds.size.width));
+    }
+    if (res.needs_redraw) {
         [self renderNow];
     }
 }
@@ -269,13 +316,57 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     return [[NSString alloc] initWithBytes:href length:(NSUInteger)hlen encoding:NSUTF8StringEncoding];
 }
 
+- (void)mouseDown:(NSEvent *)event {
+    [self.window makeFirstResponder:self];
+    NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
+    float docX = (float)loc.x;
+    float docY = (float)(self.bounds.size.height - loc.y) + self.scrollY;
+    HokkaPointerResult res = hokka_page_pointer_down(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y);
+    [self applyPointerResult:res];
+}
+
+- (void)mouseDragged:(NSEvent *)event {
+    NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
+    float docX = (float)loc.x;
+    float docY = (float)(self.bounds.size.height - loc.y) + self.scrollY;
+    HokkaPointerResult res = hokka_page_pointer_move(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y);
+    [self applyPointerResult:res];
+}
+
+- (void)mouseMoved:(NSEvent *)event {
+    NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
+    float docX = (float)loc.x;
+    float docY = (float)(self.bounds.size.height - loc.y) + self.scrollY;
+    HokkaPointerResult res = hokka_page_pointer_move(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y);
+    [self applyPointerResult:res];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    (void)event;
+    HokkaPointerResult res = hokka_page_pointer_leave(&_pagePointer);
+    [self applyPointerResult:res];
+}
+
 - (void)mouseUp:(NSEvent *)event {
+    if (hokka_page_pointer_up(&_pagePointer)) return; // Drag selection must not activate a link.
     if (self.onCanvasClick) self.onCanvasClick();
     NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
     NSString *href = [self hrefAtViewPoint:loc];
     if (href.length > 0 && self.onLinkClick) {
         self.onLinkClick(href, event.modifierFlags);
     }
+}
+
+- (void)copy:(id)sender {
+    (void)sender;
+    int64_t len = 0;
+    const uint8_t *utf8 = hokka_selection_text(&len);
+    if (!utf8 || len <= 0) return;
+    NSString *str = [[NSString alloc] initWithBytes:utf8 length:(NSUInteger)len encoding:NSUTF8StringEncoding];
+    if (!str) return;
+    NSPasteboard *pb = [NSPasteboard generalPasteboard];
+    [pb clearContents];
+    [pb setString:str forType:NSPasteboardTypeString];
 }
 
 // Native NSMenu on right-click (macOS 26 renders it with glass automatically).
@@ -433,6 +524,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
         if (!s) return;
         if (s.resourceLayoutEpoch == epoch) s.resourceLayoutEpoch = 0;
         if (epoch != s.navEpoch) return;
+        hokka_selection_clear();
         hokka_layout((float)fmax(320.0, s.canvasView.bounds.size.width));
         [s.canvasView renderNow];
         [s refreshChromeUI];
@@ -637,6 +729,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
          "</div></body></html>", title, title, message];
     NSData *data = [html dataUsingEncoding:NSUTF8StringEncoding];
     sl_u8 src = { (uint8_t *)data.bytes, (int64_t)data.length };
+    [self.canvasView resetPointerState];
     hokka_load_html(src, (float)fmax(320.0, self.canvasView.bounds.size.width));
     self.canvasView.scrollY = 0.0f;
     [self.canvasView renderNow];
@@ -717,6 +810,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     sl_u8 src = { doc.data, (int64_t)doc.len };
     hokka_renderer_clear_image_cache(self.canvasView.renderer);
     hokka_image_clear_all();
+    [self.canvasView resetPointerState];
     hokka_load_html(src, vw);
     hokka_net_free(&doc);
 
@@ -801,6 +895,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                     [strongSelf loadParsedFontFacesFrom:fStart to:hokka_font_face_count() base:cssBase];
                 }
                 float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
+                hokka_selection_clear();
                 hokka_recompute_and_layout(curW);
                 [strongSelf.canvasView renderNow];
             }
