@@ -35,6 +35,8 @@ import types;
 import dom;
 import css_values;
 import css_color;
+import selector_parser;
+import selector_matcher;
 import html;
 
 // Trims leading and trailing ASCII whitespace from a byte slice.
@@ -1783,6 +1785,10 @@ recursive fn match_simple_selector(dense: u32, part: const u8[:]) -> bool {
 fn match_selector(dense: u32, sel: const u8[:]) -> bool {
     let s = trim_ws(sel);
     if s.len == 0 { return false; }
+    if eng.atom_spans.len > 0 && (eng.nodes[dense].html_tag != HtmlTag.Unknown || eng.nodes[dense].tag_atom != ATOM_NONE) {
+        let matched, err = matches_selector_str(eng, dense, s, InteractionState { hovered_node: eng.hover_dense });
+        if err == AnserError.Ok { return matched; }
+    }
     // Walk right-to-left over simple selector parts separated by whitespace or '>'.
     var end = s.len;
     var cur = dense;
