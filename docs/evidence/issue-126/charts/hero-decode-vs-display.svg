@@ -9,7 +9,7 @@
 </style>
 <rect width="860" height="320" fill="#ffffff"/>
 <text x="24" y="30" class="title">Hero decode waste: original-size RGBA vs display-size</text>
-<text x="24" y="50" class="sub">SHA 29a2ff6; p50 retained bytes. 100x the DPR 1 display buffer, 25x DPR 2.</text>
+<text x="24" y="50" class="sub">SHA 2e6dec9; p50 retained bytes. 100x the DPR 1 display buffer, 25x DPR 2.</text>
 <text x="238" y="104" text-anchor="end" class="lbl">Decoded RGBA (baseline)</text>
 <rect x="250" y="86" width="540.0" height="26" fill="#dc2626" rx="3"/>
 <text x="798.0" y="105" class="val">45.78 MiB</text>

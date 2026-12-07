@@ -8,8 +8,8 @@ policy. The candidate adds one ledger, one deterministic corpus, one 20-run
 judge, and a headless `--image-mem` mode.
 
 - Base SHA: `72715d57f289497a3b97f6e1864a0df3f6cb3226`
-- Candidate SHA: `29a2ff6`
-- macOS CI artifact merge SHA: `74209df` (PR head `f633f54`)
+- Candidate SHA: `2e6dec9`
+- macOS CI artifact merge SHA: `58801fa` (PR head `2e6dec9`)
 - Evidence date: 2026-12-07 (UTC)
 - Platform: Linux x86_64, Intel Xeon E5-2680 v2, 11.7 GiB RAM
 - Toolchain: Goose `v2026.5`, `cc` 14.2.0, Python 3.13.5
@@ -26,7 +26,8 @@ python3 scripts/gen-image-mem-charts.py
 
 The judge verifies `fixtures/image_memory/manifest.json` before every run and
 rejects corpus drift, ledger inconsistency, changed PPM output, or a missing
-native platform claim.
+native platform claim. A PPM must be `P6` and contain pixel variance, so an
+all-black frame cannot pass as "stable".
 
 ## Corpus
 
@@ -105,11 +106,12 @@ is refused. Every other fixture has zero rejections and zero decode failures.
    runs of each fixture; the judge fails on any change. Intrinsic and display
    geometry are recorded per image, e.g. hero intrinsic 4000×3000 displayed
    400×300.
-10. **Pending jobs are attributed exactly.** The load loop records the pending
-    peak (`total − completed`), so short decodes cannot hide work between 2 ms
-    samples: hero/alpha 1, sprite 4, scroll 10, repeated 12, offscreen 13,
-    text-only 0. The CLI decodes sequentially; the macOS shell's four-worker
-    pipeline is the concurrent case and is measured only by native CI.
+10. **Pending jobs are attributed exactly.** The `jobs` object records
+    `total`, `attempted`, `pending_peak` and `failed` from the load loop, so
+    short decodes cannot hide work between 2 ms samples: hero/alpha 1, sprite 4,
+    scroll 10, repeated 12, offscreen 13 total with 1 budget failure, text-only
+    0. The CLI decodes sequentially; the macOS shell's four-worker pipeline is
+    the concurrent case and is measured only by native CI.
 
 ## Platform evidence
 

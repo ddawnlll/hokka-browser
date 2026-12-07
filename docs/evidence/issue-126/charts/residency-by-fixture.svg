@@ -9,7 +9,7 @@
 </style>
 <rect width="1120" height="560" fill="#ffffff"/>
 <text x="24" y="30" class="title">Image memory by corpus fixture (p50 of 20 runs)</text>
-<text x="24" y="50" class="sub">Retained RGBA vs peak transient decode buffer vs process RSS, MiB. Linux x86_64, SHA 29a2ff6.</text>
+<text x="24" y="50" class="sub">Retained RGBA vs peak transient decode buffer vs process RSS, MiB. Linux x86_64, SHA 2e6dec9.</text>
 <line x1="64" y1="442.0" x2="1044" y2="442.0" stroke="#e2e8f0"/>
 <text x="56" y="446.0" text-anchor="end" class="axis">0 MiB</text>
 <line x1="64" y1="370.0" x2="1044" y2="370.0" stroke="#e2e8f0"/>
@@ -33,55 +33,55 @@
 <text x="194.0" y="232.0" text-anchor="middle" class="val">45.8</text>
 <rect x="210.3" y="236.0" width="24.7" height="206.0" fill="#f59e0b" rx="2"/>
 <text x="222.7" y="232.0" text-anchor="middle" class="val">45.8</text>
-<rect x="239.1" y="156.5" width="24.7" height="285.5" fill="#10b981" rx="2"/>
-<text x="251.5" y="152.5" text-anchor="middle" class="val">63.5</text>
+<rect x="239.1" y="156.8" width="24.7" height="285.2" fill="#10b981" rx="2"/>
+<text x="251.5" y="152.8" text-anchor="middle" class="val">63.4</text>
 <text x="223.0" y="460" text-anchor="middle" class="lbl">hero_png_dpr2</text>
 <rect x="290.5" y="236.0" width="24.7" height="206.0" fill="#2563eb" rx="2"/>
 <text x="302.9" y="232.0" text-anchor="middle" class="val">45.8</text>
 <rect x="319.2" y="236.0" width="24.7" height="206.0" fill="#f59e0b" rx="2"/>
 <text x="331.6" y="232.0" text-anchor="middle" class="val">45.8</text>
-<rect x="348.0" y="155.2" width="24.7" height="286.8" fill="#10b981" rx="2"/>
-<text x="360.4" y="151.2" text-anchor="middle" class="val">63.7</text>
+<rect x="348.0" y="155.4" width="24.7" height="286.6" fill="#10b981" rx="2"/>
+<text x="360.4" y="151.4" text-anchor="middle" class="val">63.7</text>
 <text x="331.9" y="460" text-anchor="middle" class="lbl">hero_jpeg</text>
 <rect x="399.4" y="433.8" width="24.7" height="8.2" fill="#2563eb" rx="2"/>
 <text x="411.8" y="429.8" text-anchor="middle" class="val">1.8</text>
 <rect x="428.1" y="433.8" width="24.7" height="8.2" fill="#f59e0b" rx="2"/>
 <text x="440.5" y="429.8" text-anchor="middle" class="val">1.8</text>
-<rect x="456.9" y="354.2" width="24.7" height="87.8" fill="#10b981" rx="2"/>
-<text x="469.2" y="350.2" text-anchor="middle" class="val">19.5</text>
+<rect x="456.9" y="354.1" width="24.7" height="87.9" fill="#10b981" rx="2"/>
+<text x="469.2" y="350.1" text-anchor="middle" class="val">19.5</text>
 <text x="440.8" y="460" text-anchor="middle" class="lbl">alpha</text>
 <rect x="508.3" y="370.0" width="24.7" height="72.0" fill="#2563eb" rx="2"/>
 <text x="520.6" y="366.0" text-anchor="middle" class="val">16.0</text>
 <rect x="537.0" y="424.0" width="24.7" height="18.0" fill="#f59e0b" rx="2"/>
 <text x="549.4" y="420.0" text-anchor="middle" class="val">4.0</text>
-<rect x="565.8" y="302.8" width="24.7" height="139.2" fill="#10b981" rx="2"/>
-<text x="578.1" y="298.8" text-anchor="middle" class="val">30.9</text>
+<rect x="565.8" y="303.0" width="24.7" height="139.0" fill="#10b981" rx="2"/>
+<text x="578.1" y="299.0" text-anchor="middle" class="val">30.9</text>
 <text x="549.6" y="460" text-anchor="middle" class="lbl">sprite</text>
 <rect x="617.2" y="186.5" width="24.7" height="255.5" fill="#2563eb" rx="2"/>
 <text x="629.5" y="182.5" text-anchor="middle" class="val">56.8</text>
 <rect x="645.9" y="236.0" width="24.7" height="206.0" fill="#f59e0b" rx="2"/>
 <text x="658.3" y="232.0" text-anchor="middle" class="val">45.8</text>
-<rect x="674.7" y="106.8" width="24.7" height="335.2" fill="#10b981" rx="2"/>
-<text x="687.0" y="102.8" text-anchor="middle" class="val">74.5</text>
+<rect x="674.7" y="106.6" width="24.7" height="335.4" fill="#10b981" rx="2"/>
+<text x="687.0" y="102.6" text-anchor="middle" class="val">74.5</text>
 <text x="658.5" y="460" text-anchor="middle" class="lbl">repeated</text>
 <rect x="726.0" y="186.5" width="24.7" height="255.5" fill="#2563eb" rx="2"/>
 <text x="738.4" y="182.5" text-anchor="middle" class="val">56.8</text>
 <rect x="754.8" y="236.0" width="24.7" height="206.0" fill="#f59e0b" rx="2"/>
 <text x="767.2" y="232.0" text-anchor="middle" class="val">45.8</text>
-<rect x="783.5" y="106.8" width="24.7" height="335.2" fill="#10b981" rx="2"/>
-<text x="795.9" y="102.8" text-anchor="middle" class="val">74.5</text>
+<rect x="783.5" y="106.7" width="24.7" height="335.3" fill="#10b981" rx="2"/>
+<text x="795.9" y="102.7" text-anchor="middle" class="val">74.5</text>
 <text x="767.4" y="460" text-anchor="middle" class="lbl">offscreen_many</text>
 <rect x="834.9" y="397.0" width="24.7" height="45.0" fill="#2563eb" rx="2"/>
 <text x="847.3" y="393.0" text-anchor="middle" class="val">10.0</text>
 <rect x="863.7" y="437.5" width="24.7" height="4.5" fill="#f59e0b" rx="2"/>
 <text x="876.1" y="433.5" text-anchor="middle" class="val">1.0</text>
 <rect x="892.4" y="317.6" width="24.7" height="124.4" fill="#10b981" rx="2"/>
-<text x="904.8" y="313.6" text-anchor="middle" class="val">27.7</text>
+<text x="904.8" y="313.6" text-anchor="middle" class="val">27.6</text>
 <text x="876.3" y="460" text-anchor="middle" class="lbl">scroll</text>
 <rect x="943.8" y="442.0" width="24.7" height="0.0" fill="#2563eb" rx="2"/>
 <rect x="972.6" y="442.0" width="24.7" height="0.0" fill="#f59e0b" rx="2"/>
-<rect x="1001.3" y="363.2" width="24.7" height="78.8" fill="#10b981" rx="2"/>
-<text x="1013.7" y="359.2" text-anchor="middle" class="val">17.5</text>
+<rect x="1001.3" y="363.0" width="24.7" height="79.0" fill="#10b981" rx="2"/>
+<text x="1013.7" y="359.0" text-anchor="middle" class="val">17.6</text>
 <text x="985.2" y="460" text-anchor="middle" class="lbl">text_only</text>
 <line x1="64" y1="442" x2="1044" y2="442" stroke="#94a3b8"/>
 <rect x="64" y="508" width="12" height="12" fill="#2563eb" rx="2"/>
