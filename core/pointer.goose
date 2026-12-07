@@ -290,6 +290,53 @@ export fn hokka_pointer_extend_select(x: f32, y: f32) -> u32 {
     1
 }
 
+// Selects every text run on the page ("select all"). Returns 0 if it has none.
+export fn hokka_selection_all() -> u32 {
+    var first: i64 = -1;
+    var last: i64 = -1;
+    var i: i64 = 0;
+    while i < eng.scene.len {
+        if eng.scene[i].kind == SCENE_TEXT && eng.scene[i].text_len > 0 {
+            if first < 0 { first = i; }
+            last = i;
+        }
+        i += 1;
+    }
+    guard first >= 0 else {
+        selection_clear();
+        return 0;
+    }
+    eng.sel_active = true;
+    eng.sel_anchor_item = first as u32;
+    eng.sel_anchor_off = 0;
+    eng.sel_focus_item = last as u32;
+    eng.sel_focus_off = eng.scene[last].text_len;
+    rebuild_sel_rects();
+    1
+}
+
+// Source of the <img> painted at document (x, y), or empty. CSS backgrounds are
+// not images here, as in other browsers.
+export fn hokka_hit_test_image(x: f32, y: f32) -> const u8[:] {
+    var i = eng.scene.len - 1;
+    while i >= 0 {
+        let it = eng.scene[i];
+        i -= 1;
+        if it.kind != SCENE_IMAGE || x < it.x || x > it.x + it.w || y < it.y || y > it.y + it.h {
+            continue;
+        }
+        var k: i64 = 0;
+        while k < eng.images.len {
+            let im = eng.images[k];
+            if im.img_id == it.img_id && im.dom_dense != NONE_U32 {
+                return eng.text_buf[(im.src_off as i64)..((im.src_off + im.src_len) as i64)];
+            }
+            k += 1;
+        }
+    }
+    ""
+}
+
 // Clears the selection. Hosts call this on reflow and on a plain click elsewhere.
 export fn hokka_selection_clear() {
     selection_clear();

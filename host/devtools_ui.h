@@ -320,6 +320,10 @@ int hokka_devtools_ui_pick_move(HokkaDevToolsUI *ui, HokkaDevTools *dt, float do
 HokkaDevToolsAction hokka_devtools_ui_pick_click(HokkaDevToolsUI *ui, HokkaDevTools *dt,
                                                  float doc_x, float doc_y);
 
+// "Sayfa kaynağını görüntüle": opens the document's HTML in the code editor.
+// Returns 0 when there is no source (open the panel first).
+int hokka_devtools_ui_view_source(HokkaDevToolsUI *ui, HokkaDevTools *dt);
+
 // "Öğeyi incele": shows the element at a page point in the tree. Open the
 // panel (and refresh its data) first.
 void hokka_devtools_ui_inspect(HokkaDevToolsUI *ui, HokkaDevTools *dt, float doc_x, float doc_y);

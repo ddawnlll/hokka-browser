@@ -289,6 +289,7 @@ $PointerObj  = Join-Path $BuildDir 'page_pointer.obj'
 $DtCoreObj   = Join-Path $BuildDir 'devtools_core.obj'
 $DtUiObj     = Join-Path $BuildDir 'devtools_ui.obj'
 $DtHostObj   = Join-Path $BuildDir 'devtools_host.obj'
+$PageMenuObj = Join-Path $BuildDir 'page_menu.obj'
 $DtWinObj    = Join-Path $BuildDir 'devtools_win.obj'
 $RendererObj = Join-Path $BuildDir 'wgpu_renderer.obj'
 $UiObj       = Join-Path $BuildDir 'hokka_ui.obj'
@@ -301,6 +302,7 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_core.c'), "/Fo$DtCoreObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_ui.c'), "/Fo$DtUiObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_host.c'), "/Fo$DtHostObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'page_menu.c'), "/Fo$PageMenuObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'devtools_win.cpp'), "/Fo$DtWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'wgpu_renderer.cpp'), "/Fo$RendererObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'hokka_ui.cpp'), "/Fo$UiObj"))
@@ -350,7 +352,7 @@ $LinkArgs = @(
     $PainterObj, $PointerObj,
     $DtCoreObj,
     $DtUiObj,
-    $DtHostObj,
+    $DtHostObj, $PageMenuObj,
     $DtWinObj,
     $RendererObj,
     $UiObj,
