@@ -425,6 +425,8 @@ The historical Edge and Apple Lockdown Mode data [5–10] are separate evidence 
 
 ## 4. Architecture
 
+![Hokka v0.7.0 — Single-Binary Adaptive Architecture](charts/architecture-0.7.0.jpg)
+
 ```mermaid
 flowchart TB
     subgraph MOD["Mods · Goose source"]
