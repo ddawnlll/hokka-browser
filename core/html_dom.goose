@@ -51,6 +51,8 @@ fn html_tag_to_hokka(t: HtmlTag) -> u16 {
     if t == HtmlTag.Img { return TAG_IMG; }
     if t == HtmlTag.Button { return TAG_BUTTON; }
     if t == HtmlTag.Input { return TAG_INPUT; }
+    if t == HtmlTag.Form { return TAG_FORM; }
+    if t == HtmlTag.Textarea { return TAG_TEXTAREA; }
     if t == HtmlTag.Table { return TAG_TABLE; }
     if t == HtmlTag.Tr { return TAG_TR; }
     if t == HtmlTag.Td { return TAG_TD; }
