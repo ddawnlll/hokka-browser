@@ -290,6 +290,11 @@ fn dom_reset() {
     eng.dispatch_path.clear();
     eng.frames.clear();
     eng.doc_meta = DocMeta { .. };
+    eng.atom_bytes.clear();
+    eng.atom_spans.clear();
+    eng.atom_buckets.clear();
+    eng.doctypes.clear();
+    eng.quirks = QuirksMode.NoQuirks;
     eng.doc_root = NONE_U32;
     eng.content_height = 0.0;
     eng.canvas_bg = 4294967295;

@@ -292,6 +292,58 @@ fn decode_entities_to_text(raw: const u8[:]) -> u32 {
     (eng.text_buf.len - start) as u32
 }
 
+// Collects metadata, <style>, <link>, <script>, and <img> from a parsed DOM (#99).
+fn collect_html_resources() {
+    let ncount = eng.nodes.len;
+    for idx in 0..ncount {
+        let n .= eng.nodes[idx];
+        if n.kind != NODE_ELEMENT { continue; }
+        let dense = idx as u32;
+        record_element_meta(dense, n.tag);
+        if n.tag == TAG_TITLE && eng.doc_meta.title_len == 0 {
+            let ch = n.first_child;
+            if ch != NONE_U32 && eng.nodes[ch].kind == NODE_TEXT {
+                eng.doc_meta.title_off = eng.nodes[ch].text_off;
+                eng.doc_meta.title_len = eng.nodes[ch].text_len;
+            }
+        } else if n.tag == TAG_STYLE {
+            var ch = n.first_child;
+            while ch != NONE_U32 {
+                let cn .= eng.nodes[ch];
+                if cn.kind == NODE_TEXT && cn.text_len > 0 {
+                    eng.css_buf.append(eng.text_buf[(cn.text_off as i64)..((cn.text_off + cn.text_len) as i64)]);
+                }
+                ch = cn.next_sibling;
+            }
+            eng.css_buf.push(10);
+        } else if n.tag == TAG_SCRIPT {
+            let sa = find_attr(dense, "src");
+            var code_off: u32 = 0;
+            var code_len: u32 = 0;
+            let ch = n.first_child;
+            if ch != NONE_U32 && eng.nodes[ch].kind == NODE_TEXT {
+                code_off = eng.nodes[ch].text_off;
+                code_len = eng.nodes[ch].text_len;
+            }
+            if sa.val_len > 0 || code_len > 0 {
+                let ta = find_attr(dense, "type");
+                var sflag: u8 = 0;
+                if ta.val_len > 0 {
+                    let tslice = eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)];
+                    if ascii_ieq(tslice, "module") { sflag = 1; }
+                }
+                eng.scripts.push(Attr {
+                    name_off: sa.val_off,
+                    name_len: sa.val_len,
+                    val_off: code_off,
+                    val_len: code_len,
+                });
+                eng.script_flags.push(sflag);
+            }
+        }
+    }
+}
+
 // Extracts document metadata from <html lang>, <meta>, and <link rel="canonical"> [M:0.5.2§10d].
 fn record_element_meta(dense: u32, tag: u16) {
     if tag == TAG_HTML {

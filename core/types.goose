@@ -27,6 +27,9 @@
 
 import std;
 import os;
+import limits;
+import tags;
+import atoms;
 
 const NONE_U32: u32 = 4294967295;
 const MAX_TREE_DEPTH: u32 = 256; // Cap recursive DOM/layout/semantic depth against stack overflow [M:0.5.2§12.1].
@@ -155,6 +158,11 @@ struct Node {
     tag:          u16 = 0,
     kind:         u8  = 0,
     flags:        u8  = 0,
+    ns:           Namespace = Namespace.Html,
+    html_tag:     HtmlTag = HtmlTag.Unknown,
+    tag_atom:     u32 = 4294967295,
+    template_contents: u32 = 4294967295,
+    doctype_idx:  u32 = 4294967295,
 }
 
 // Node flag bits.
@@ -170,10 +178,22 @@ struct Slot {
 
 // Element attribute stored as offsets into eng.text_buf [M:I6].
 struct Attr {
-    name_off: u32 = 0,
-    name_len: u32 = 0,
-    val_off:  u32 = 0,
-    val_len:  u32 = 0,
+    name_off:  u32 = 0,
+    name_len:  u32 = 0,
+    val_off:   u32 = 0,
+    val_len:   u32 = 0,
+    ns:        AttrNamespace = AttrNamespace.None,
+    name_atom: u32 = 4294967295,
+}
+
+// DOCTYPE metadata for NODE_DOCTYPE nodes (#99).
+struct DoctypeData {
+    name_start: u32 = 0,
+    name_len:   u32 = 0,
+    pub_start:  u32 = 0,
+    pub_len:    u32 = 0,
+    sys_start:  u32 = 0,
+    sys_len:    u32 = 0,
 }
 
 // Shared computed style record [M:I6] [M:0.5.2§5].
@@ -507,6 +527,14 @@ root struct Engine {
     tree_depth:     u32                = 0,
     doc_charset:    u8[>..]            = [],
     decoded_html:   u8[>..]            = [],
+    atom_bytes:     u8[>..]            = [],
+    atom_spans:     StrSpan[>..]       = [],
+    atom_buckets:   u32[>..]           = [],
+    base_atom_bytes: i64               = 0,
+    doctypes:       DoctypeData[>..]   = [],
+    quirks:         QuirksMode         = QuirksMode.NoQuirks,
+    scripting:      ScriptingMode      = ScriptingMode.Disabled,
+    limits:         SandboxLimits      = SandboxLimits { .. },
 }
 
 var eng: Engine = Engine { .. };

@@ -38,6 +38,10 @@ import lifecycle;
 import pointer;
 import limits;
 import tokenizer;
+import encoding;
+import html_dom;
+import html_dump;
+import tree_builder;
 
 extern fn hokka_monotonic_us() -> f64;
 
@@ -63,9 +67,22 @@ export fn hokka_set_doc_charset(charset: const u8[:]) {
     }
 }
 
-// Parses HTML bytes only (no CSS or layout) for parser conformance (#96).
+fn parse_html_into_eng(src: const u8[:]) -> u32 {
+    decode_html_to_utf8(src, eng.doc_charset[..], eng.decoded_html);
+    eng.doc_charset.clear();
+    var utf8_in: u8[>..] = [];
+    for i in 0..eng.decoded_html.len {
+        utf8_in.push(eng.decoded_html[i]);
+    }
+    let _ = init_document(eng, SandboxLimits { .. });
+    let _ = parse_html(eng, utf8_in[..], ScriptingMode.Disabled);
+    collect_html_resources();
+    eng.nodes.len as u32
+}
+
+// Parses HTML bytes only (no CSS or layout) using WHATWG HTML5 parser (#96, #99).
 export fn hokka_parse_html_only(src: const u8[:]) -> u32 {
-    html_parse(src)
+    parse_html_into_eng(src)
 }
 
 // Parses HTML bytes, computes styles, and lays out the document for `viewport_w`.
@@ -73,7 +90,7 @@ export fn hokka_parse_html_only(src: const u8[:]) -> u32 {
 export fn hokka_load_html(src: const u8[:], viewport_w: f32) -> u32 {
     eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 }; // @media needs the width before styling
     let t0 = hokka_monotonic_us();
-    let _ = html_parse(src);
+    let _ = parse_html_into_eng(src);
     let t1 = hokka_monotonic_us();
     css_compute_styles();
     let t2 = hokka_monotonic_us();
@@ -332,9 +349,10 @@ export fn hokka_dom_dump() -> const u8[:] {
     eng.out_buf[..]
 }
 
-// Returns Indexed DOM in html5lib tree-construction format (#96).
+// Returns Indexed DOM in html5lib tree-construction format (#96, #99).
 export fn hokka_html5lib_tree_dump() -> const u8[:] {
-    dom_to_html5lib_tree();
+    eng.out_buf.clear();
+    let _ = format_html5lib_tree(eng, eng.out_buf);
     eng.out_buf[..]
 }
 
@@ -478,6 +496,10 @@ export fn hokka_dom_tag_name(h: u64) -> const u8[:] {
         let s = eng.nodes[d].text_off as i64;
         let e = (eng.nodes[d].text_off + eng.nodes[d].text_len) as i64;
         if e <= eng.text_buf.len { return eng.text_buf[s..e]; }
+    }
+    if eng.nodes[d].kind == NODE_ELEMENT && eng.nodes[d].tag == TAG_UNKNOWN
+        && (eng.nodes[d].html_tag != HtmlTag.Unknown || eng.nodes[d].tag_atom != ATOM_NONE) {
+        return node_tag_name(eng, d);
     }
     tag_name(eng.nodes[d].tag)
 }
