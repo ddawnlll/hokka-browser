@@ -42,7 +42,7 @@ else
   V8_SYS_LIBS := -lstdc++ -lpthread -ldl
 endif
 
-.PHONY: all core v8-lib cli v8-judge memory-history-test h0 test run benchmark citations clean macos-app
+.PHONY: all core v8-lib cli v8-judge memory-history-test h0 test run benchmark citations clean macos-app linux-app
 
 all: core v8-lib cli
 
@@ -59,15 +59,22 @@ $(BUILD_DIR)/libhokka_core.a: $(CORE_SRCS) core/shaper.c core/image.c toolchain/
 
 v8-lib: $(V8_LIB)
 
-$(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/url_api.rs host/v8-host/Cargo.toml | $(BUILD_DIR)/libhokka_core.a
-	cd host/v8-host && cargo build --release --lib
-	@V8_TARGET="$$(cd host/v8-host && cargo metadata --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')" && \
-	 cp "$$V8_TARGET/release/libhokka_v8.a" $(V8_LIB)
+$(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/url_api.rs host/v8-host/Cargo.toml toolchain/v8-version.txt | $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	@if [ -n "$$HOKKA_V8_PREBUILT_LIB" ]; then \
+	  ./scripts/install-v8.sh >/dev/null; \
+	  cp "$$HOKKA_V8_PREBUILT_LIB" $(V8_LIB); \
+	else \
+	  V8_ARCH="$$(./scripts/install-v8.sh)"; \
+	  cd host/v8-host && RUSTY_V8_ARCHIVE="$$V8_ARCH" cargo build --release --lib; \
+	  V8_TARGET="$$(cd host/v8-host && cargo metadata --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')"; \
+	  cp "$$V8_TARGET/release/libhokka_v8.a" $(V8_LIB); \
+	fi
 
 cli: $(BUILD_DIR)/hokka
 
-$(BUILD_DIR)/hokka: $(BUILD_DIR)/libhokka_core.a $(V8_LIB) cli/hokka_cli.c host/net_broker.c host/net_broker.h host/hokka_v8.h
-	$(CC) $(CFLAGS) $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 cli/hokka_cli.c host/net_broker.c $(V8_LIB) $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/hokka
+$(BUILD_DIR)/hokka: $(BUILD_DIR)/libhokka_core.a $(V8_LIB) cli/hokka_cli.c host/net_broker.c host/net_broker.h host/scene_painter.c host/scene_painter.h host/devtools_core.c host/devtools_core.h host/devtools_ui.c host/devtools_ui.h host/hokka_v8.h
+	$(CC) $(CFLAGS) $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 cli/hokka_cli.c host/net_broker.c host/scene_painter.c host/devtools_core.c host/devtools_ui.c $(V8_LIB) $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/hokka
 
 citations:
 	python3 scripts/check-citations.py
@@ -92,6 +99,7 @@ test: all citations memory-history-test
 	python3 judges/m3_live_dom_judge.py
 	python3 judges/m4_lifecycle_judge.py
 	python3 judges/security_sandbox_judge.py
+	python3 judges/devtools_judge.py
 	$(MAKE) v8-judge
 
 run: all
@@ -102,6 +110,9 @@ benchmark: all
 
 macos-app: core v8-lib
 	./macos/build-macos-app.sh
+
+linux-app: core v8-lib
+	./linux/build-linux-app.sh
 
 clean:
 	rm -rf $(BUILD_DIR)

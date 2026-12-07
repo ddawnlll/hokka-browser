@@ -35,6 +35,7 @@
 #import <QuartzCore/CAMetalLayer.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <mach-o/dyld.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,12 +45,16 @@
 #include "hokka_v8.h"
 #include "shaper.h"
 #include "image.h"
+#include "scene_painter.h"
+#include "devtools_core.h"
+#include "devtools_ui.h"
 #include "wgpu_renderer.h"
 
 #import "HokkaTheme.h"
 #import "HokkaSidebar.h"
 #import "HokkaCommandLine.h"
 #import "HokkaMemoryPanel.h"
+#import "HokkaDevToolsView.h"
 
 static const uint64_t kHokkaBudgetBytes = 1024ULL * 1024ULL * 1024ULL;
 static const CGFloat  kSidebarWidth     = 244.0;
@@ -89,6 +94,36 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     free(resp->content_type);
     free(resp->resp_headers);
     memset(resp, 0, sizeof(*resp));
+}
+
+// Leaf network observer: never calls Goose [M:Y8]. Marshals background fetch
+// events onto the main thread so HokkaDevTools::net_reqs stays single-writer.
+static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
+    HokkaDevTools *dt = (HokkaDevTools *)ctx;
+    if (!ev || !dt) return;
+    if (pthread_main_np() != 0) {
+        hokka_devtools_record_net_event(ev, dt);
+        return;
+    }
+    HokkaNetEvent copy = *ev;
+    char *m  = ev->method       ? strdup(ev->method)       : NULL;
+    char *u  = ev->url          ? strdup(ev->url)          : NULL;
+    char *ct = ev->content_type ? strdup(ev->content_type) : NULL;
+    char *rh = ev->resp_headers ? strdup(ev->resp_headers) : NULL;
+    char *er = ev->error        ? strdup(ev->error)        : NULL;
+    copy.method = m;
+    copy.url = u;
+    copy.content_type = ct;
+    copy.resp_headers = rh;
+    copy.error = er;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        hokka_devtools_record_net_event(&copy, dt);
+        free(m);
+        free(u);
+        free(ct);
+        free(rh);
+        free(er);
+    });
 }
 
 // ---- HokkaTab implementation (backed by core/lifecycle.goose) ----
@@ -138,6 +173,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 @property (nonatomic, copy) NSMenu *(^onBuildContextMenu)(NSString * _Nullable href, NSPoint viewPoint);
 @property (nonatomic, copy) void (^onForceClickLink)(NSString *href, NSPoint viewPoint);
 @property (nonatomic, copy) void (^onCanvasClick)(void);
+@property (nonatomic, copy) void (^onFrameRendered)(double frameMs, HokkaFramePlanStats stats);
 - (BOOL)renderNow;
 - (void)clampScroll;
 - (uint64_t)estimatedSurfaceBytes;
@@ -228,10 +264,18 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
         self.layer.backgroundColor = bgRef;
         CGColorRelease(bgRef);
     }
-    CFAbsoluteTime t0 = self.benchFrameTimesMs ? CFAbsoluteTimeGetCurrent() : 0.0;
+    CFAbsoluteTime t0 = CFAbsoluteTimeGetCurrent();
     int ok = hokka_renderer_draw(self.renderer, self.scrollY, (float)scale);
+    double frameMs = (CFAbsoluteTimeGetCurrent() - t0) * 1000.0;
     if (ok && self.benchFrameTimesMs) {
-        [self.benchFrameTimesMs addObject:@((CFAbsoluteTimeGetCurrent() - t0) * 1000.0)];
+        [self.benchFrameTimesMs addObject:@(frameMs)];
+    }
+    if (ok && self.onFrameRendered) {
+        HokkaFramePlanStats stats = {0};
+        hokka_paint_visible_scene_ex(NULL, (float)self.bounds.size.width,
+                                     (float)self.bounds.size.height,
+                                     self.scrollY, &stats);
+        self.onFrameRendered(frameMs, stats);
     }
     // Chrome/sidebar refresh is decoupled from page presentation (#30);
     // navigation, tab switch, and lifecycle events call refreshChromeUI directly.
@@ -418,6 +462,18 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 @property (nonatomic, assign) uint64_t resourceLayoutEpoch; // epoch with a queued relayout, 0 = none
 @property (nonatomic, assign) volatile int *activeCancelFlag;
 @property (nonatomic, strong) dispatch_queue_t netQueue;
+@property (nonatomic, assign) HokkaDevTools *devTools;
+@property (nonatomic, assign) HokkaDevToolsUI devToolsUI;
+@property (nonatomic, assign) BOOL devToolsOpen;
+@property (nonatomic, assign) BOOL openDevToolsOnLaunch;
+@property (nonatomic, assign) HokkaDevToolsPanel initialDevToolsPanel;
+@property (nonatomic, assign) BOOL initialDevToolsText;
+@property (nonatomic, assign) BOOL initialDevToolsDark;
+@property (nonatomic, strong) HokkaDevToolsView *devToolsView;
+@property (nonatomic, strong) NSView *devToolsDivider;
+@property (nonatomic, strong) NSWindow *devToolsWindow;
+@property (nonatomic, strong) HokkaDevToolsView *devToolsDetachedView;
+@property (nonatomic, strong) id keyMonitor;
 @end
 
 @implementation HokkaAppDelegate
@@ -717,6 +773,9 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     sl_u8 src = { doc.data, (int64_t)doc.len };
     hokka_renderer_clear_image_cache(self.canvasView.renderer);
     hokka_image_clear_all();
+    if (self.devTools) {
+        hokka_devtools_reset_document(self.devTools, finalURL.UTF8String, (uint32_t)(self.activeTabIndex + 1));
+    }
     hokka_load_html(src, vw);
     hokka_net_free(&doc);
 
@@ -887,9 +946,14 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                 const char *u8 = [finalURL UTF8String];
                 if (u8) hokka_v8_set_document_url(u8, strlen(u8));
                 char jsErr[256] = {0};
-                (void)hokka_v8_run_document_scripts(curW, 500, jsErr, sizeof(jsErr));
+                if (hokka_v8_run_document_scripts(curW, 500, jsErr, sizeof(jsErr)) != 0 &&
+                    jsErr[0] && strongSelf.devTools) {
+                    hokka_devtools_add_log(strongSelf.devTools, HOKKA_DT_LOG_ERROR,
+                                           jsErr, u8 ?: "", 0, NULL);
+                }
                 [strongSelf.canvasView renderNow];
             }
+            [strongSelf syncDevToolsState];
             [strongSelf refreshChromeUI];
         });
     });
@@ -1117,6 +1181,293 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     [self showSemanticIRWithFilter:nil];
 }
 
+// ---- DevTools Integration (Geliştirici Araçları) ----
+
+// Refreshes whichever DevTools view (docked/fullscreen or detached window) is active.
+- (void)refreshDevToolsViews {
+    [self.devToolsView refresh];
+    [self.devToolsDetachedView refresh];
+}
+
+// Synchronizes live V8 console/heap/storage and Goose core state into HokkaDevTools.
+- (void)syncDevToolsState {
+    if (!self.devTools) return;
+#ifdef HOKKA_V8_HAS_DEVTOOLS
+    char *v8buf = (char *)malloc(65536);
+    if (v8buf) {
+        size_t cn = hokka_v8_console_json(v8buf, 65536);
+        if (cn > 0) hokka_devtools_ingest_v8_console_json(self.devTools, v8buf, cn);
+        HokkaV8HeapStats hs;
+        if (hokka_v8_heap_stats(&hs) == 0) {
+            hokka_devtools_ingest_v8_heap_stats(self.devTools,
+                hs.total_heap_bytes, hs.used_heap_bytes, hs.heap_limit_bytes,
+                hs.external_memory_bytes, hs.malloced_bytes, hs.peak_malloced_bytes);
+        }
+        size_t sn = hokka_v8_storage_json(v8buf, 65536);
+        if (sn > 0) hokka_devtools_ingest_v8_storage_json(self.devTools, v8buf, sn);
+        free(v8buf);
+    }
+#endif
+    uint64_t rss = 0, foot = 0;
+    HKProcessMemoryBytes(&rss, &foot);
+    NSString *curURL = [[self activeTab] currentURL] ?: @"";
+    hokka_devtools_refresh_from_core(self.devTools, curURL.UTF8String,
+                                     (uint32_t)(self.activeTabIndex + 1),
+                                     foot > 0 ? foot : rss);
+    [self refreshDevToolsViews];
+}
+
+// Lazily creates the detached floating glass NSWindow used by Pencere mode.
+- (void)ensureDetachedDevToolsWindow {
+    if (self.devToolsWindow) return;
+    NSRect frame = NSMakeRect(160, 120, 1180, 720);
+    NSWindow *win = [[NSWindow alloc]
+        initWithContentRect:frame
+                  styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+                             NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable |
+                             NSWindowStyleMaskFullSizeContentView)
+                    backing:NSBackingStoreBuffered
+                      defer:NO];
+    win.title = @"Geliştirici Araçları — Hokka";
+    win.titleVisibility = NSWindowTitleHidden;
+    win.titlebarAppearsTransparent = YES;
+    win.backgroundColor = [NSColor clearColor];
+    win.opaque = NO;
+    win.releasedWhenClosed = NO;
+    win.minSize = NSMakeSize(560, 380);
+    win.delegate = self;
+
+    NSView *c = win.contentView;
+    HokkaDevToolsView *dv = [[HokkaDevToolsView alloc] initWithFrame:c.bounds cornerRadius:0.0];
+    dv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    dv.devTools = self.devTools;
+    dv.uiState = &_devToolsUI;
+    __weak HokkaAppDelegate *weakSelf = self;
+    dv.onAction = ^(HokkaDevToolsAction act) { [weakSelf handleDevToolsAction:act]; };
+    [c addSubview:dv];
+
+    self.devToolsWindow = win;
+    self.devToolsDetachedView = dv;
+}
+
+// Runs a short interactive scroll capture for the Zaman panel without exiting the app.
+- (void)runDevToolsScrollBench {
+    if (!self.devTools || self.devTools->scroll_bench_running) return;
+    self.devTools->scroll_bench_running = 1;
+    [self refreshDevToolsViews];
+
+    __block double tStart = CFAbsoluteTimeGetCurrent();
+    __block CGFloat dir = -1.0;
+    __weak HokkaAppDelegate *weakSelf = self;
+    [NSTimer scheduledTimerWithTimeInterval:(1.0 / 60.0) repeats:YES block:^(NSTimer *t) {
+        HokkaAppDelegate *s = weakSelf;
+        if (!s || !s.devTools) { [t invalidate]; return; }
+        if (CFAbsoluteTimeGetCurrent() - tStart >= 2.5) {
+            [t invalidate];
+            s.devTools->scroll_bench_running = 0;
+            [s refreshDevToolsViews];
+            return;
+        }
+        float curS = s.canvasView.scrollY;
+        float mS = [s.canvasView maxScrollY];
+        if (mS > 0.0f) {
+            if (dir < 0.0 && curS >= mS - 1.0f) dir = 1.0;
+            else if (dir > 0.0 && curS <= 1.0f) dir = -1.0;
+        }
+        [s.canvasView applyScrollDeltaY:(dir * 28.0)];
+    }];
+}
+
+// Executes a HokkaDevToolsAction emitted by devtools_ui on the main thread.
+- (void)handleDevToolsAction:(HokkaDevToolsAction)act {
+    if (!self.devTools) return;
+    switch (act.kind) {
+    case HOKKA_DT_ACT_COPY_AGENT:
+    case HOKKA_DT_ACT_COPY_TEXT: {
+        size_t cap = 65536;
+        char *buf = (char *)malloc(cap);
+        NSString *str = nil;
+        if (buf) {
+            size_t n = (act.kind == HOKKA_DT_ACT_COPY_AGENT)
+                ? hokka_devtools_format_agent_bundle(self.devTools, self.devToolsUI.panel, buf, cap)
+                : hokka_devtools_format_panel_text(self.devTools, self.devToolsUI.panel, buf, cap);
+            if (n > 0) {
+                str = [[NSString alloc] initWithBytes:buf length:n encoding:NSUTF8StringEncoding];
+            }
+            free(buf);
+        }
+        if (str.length == 0 && act.text[0]) {
+            str = [NSString stringWithUTF8String:act.text];
+        }
+        if (str.length > 0) {
+            NSPasteboard *pb = [NSPasteboard generalPasteboard];
+            [pb clearContents];
+            [pb setString:str forType:NSPasteboardTypeString];
+        }
+        break;
+    }
+    case HOKKA_DT_ACT_EVAL_CONSOLE: {
+        char resBuf[8192] = {0};
+        int isErr = 0;
+#ifdef HOKKA_V8_HAS_DEVTOOLS
+        NSString *curURL = [[self activeTab] currentURL] ?: @"";
+        if (curURL.length > 0) {
+            hokka_v8_set_document_url(curURL.UTF8String, strlen(curURL.UTF8String));
+        }
+        hokka_v8_set_fetch_callback(macos_v8_fetch, macos_v8_fetch_free);
+        int rc = hokka_v8_eval_console(act.text, strlen(act.text), resBuf, sizeof(resBuf), &isErr);
+        if (rc != 0 && resBuf[0] == '\0') {
+            snprintf(resBuf, sizeof(resBuf), "V8 eval failed (%d)", rc);
+            isErr = 1;
+        }
+#else
+        snprintf(resBuf, sizeof(resBuf), "V8 DevTools unavailable");
+        isErr = 1;
+#endif
+        hokka_devtools_add_repl(self.devTools, act.text, resBuf, isErr);
+        [self.canvasView renderNow];
+        [self syncDevToolsState];
+        break;
+    }
+    case HOKKA_DT_ACT_RECLAIM_MEMORY: {
+        hokka_compact();
+        hokka_trim();
+#ifdef HOKKA_V8_HAS_DEVTOOLS
+        hokka_v8_low_memory_notification();
+#endif
+        [self syncDevToolsState];
+        [self refreshChromeUI];
+        break;
+    }
+    case HOKKA_DT_ACT_CLEAR_CONSOLE:
+#ifdef HOKKA_V8_HAS_DEVTOOLS
+        hokka_v8_console_clear();
+#endif
+        hokka_devtools_clear_console(self.devTools);
+        [self refreshDevToolsViews];
+        break;
+    case HOKKA_DT_ACT_CLEAR_STORAGE:
+        self.devTools->storage_count = 0;
+        [self syncDevToolsState];
+        break;
+    case HOKKA_DT_ACT_SET_WINDOW_MODE:
+        self.devToolsUI.window_mode = (HokkaDevToolsWindowMode)act.int_arg;
+        [self layoutWindowSubviews];
+        [self refreshDevToolsViews];
+        if (self.devToolsUI.window_mode == HOKKA_DT_WIN_WINDOW) {
+            [self.devToolsDetachedView focusDevTools];
+        } else {
+            [self.devToolsView focusDevTools];
+        }
+        break;
+    case HOKKA_DT_ACT_TOGGLE_DARK: {
+        int isDark = act.int_arg != 0;
+        if (self.devTools->ortam.color_scheme == HOKKA_DT_SCHEME_SYSTEM) {
+            isDark = HKIsDarkAppearance(NSApp.effectiveAppearance) ? 1 : 0;
+        }
+        self.devToolsUI.dark = isDark;
+        hokka_set_preferred_dark((uint8_t)isDark);
+        if (hokka_dom_node_count() > 0) {
+            hokka_recompute_and_layout((float)fmax(320.0, self.canvasView.bounds.size.width));
+            [self.canvasView renderNow];
+        }
+        [self refreshDevToolsViews];
+        break;
+    }
+    case HOKKA_DT_ACT_APPLY_ORTAM: {
+        hokka_net_set_block_pattern(self.devTools->net_block_pattern[0] ? self.devTools->net_block_pattern : NULL);
+        hokka_net_set_throttle_ms(self.devTools->ortam.added_latency_ms, self.devTools->ortam.offline);
+        int isDark = (self.devTools->ortam.color_scheme == HOKKA_DT_SCHEME_DARK) ? 1
+                   : (self.devTools->ortam.color_scheme == HOKKA_DT_SCHEME_LIGHT) ? 0
+                   : (HKIsDarkAppearance(NSApp.effectiveAppearance) ? 1 : 0);
+        self.devToolsUI.dark = isDark;
+        hokka_set_preferred_dark((uint8_t)isDark);
+        if (hokka_dom_node_count() > 0) {
+            float vw = self.devTools->ortam.viewport_w > 64
+                ? (float)self.devTools->ortam.viewport_w
+                : (float)fmax(320.0, self.canvasView.bounds.size.width);
+            hokka_recompute_and_layout(vw);
+            [self.canvasView renderNow];
+        }
+        [self refreshDevToolsViews];
+        break;
+    }
+    case HOKKA_DT_ACT_BLOCK_NET_REQ:
+        if (act.text[0]) {
+            snprintf(self.devTools->net_block_pattern, sizeof(self.devTools->net_block_pattern), "%s", act.text);
+        } else {
+            self.devTools->net_block_pattern[0] = '\0';
+        }
+        hokka_net_set_block_pattern(self.devTools->net_block_pattern[0] ? self.devTools->net_block_pattern : NULL);
+        [self refreshDevToolsViews];
+        break;
+    case HOKKA_DT_ACT_REPLAY_NET_REQ: {
+        if (act.int_arg >= 0 && (uint32_t)act.int_arg < self.devTools->net_count) {
+            NSString *url = [NSString stringWithUTF8String:self.devTools->net_reqs[act.int_arg].url];
+            if (url.length > 0 && self.netQueue) {
+                __weak HokkaAppDelegate *weakSelf = self;
+                dispatch_async(self.netQueue, ^{
+                    HokkaFetchResult r = hokka_net_fetch(url.UTF8String, HOKKA_NET_PUBLIC, NULL);
+                    hokka_net_free(&r);
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        [weakSelf syncDevToolsState];
+                    });
+                });
+            }
+        }
+        break;
+    }
+    case HOKKA_DT_ACT_RUN_SCROLL_BENCH:
+        [self runDevToolsScrollBench];
+        break;
+    case HOKKA_DT_ACT_CLOSE:
+        self.devToolsOpen = NO;
+        [self layoutWindowSubviews];
+        [self.window makeFirstResponder:self.canvasView];
+        break;
+    default:
+        break;
+    }
+}
+
+- (void)openDevToolsPanel:(HokkaDevToolsPanel)panel {
+    self.devToolsUI.panel = panel;
+    self.devToolsOpen = YES;
+    [self syncDevToolsState];
+    [self layoutWindowSubviews];
+    if (self.devToolsUI.window_mode == HOKKA_DT_WIN_WINDOW) {
+        [self.devToolsDetachedView focusDevTools];
+    } else {
+        [self.devToolsView focusDevTools];
+    }
+}
+
+- (void)toggleDevToolsAction:(id)sender {
+    (void)sender;
+    self.devToolsOpen = !self.devToolsOpen;
+    if (self.devToolsOpen) {
+        [self syncDevToolsState];
+    }
+    [self layoutWindowSubviews];
+    if (self.devToolsOpen) {
+        if (self.devToolsUI.window_mode == HOKKA_DT_WIN_WINDOW) {
+            [self.devToolsDetachedView focusDevTools];
+        } else {
+            [self.devToolsView focusDevTools];
+        }
+    } else {
+        [self.window makeFirstResponder:self.canvasView];
+    }
+}
+
+- (void)inspectElementAction:(id)sender {
+    (void)sender;
+    if (self.devTools && self.devTools->dom_count > 0 && self.devTools->selected_dom_idx < 0) {
+        self.devTools->selected_dom_idx = 0;
+    }
+    [self openDevToolsPanel:HOKKA_DT_PANEL_SAYFA];
+}
+
 // ---- Context Menu Actions (Goal 2) ----
 
 - (void)ctxOpenNewTab:(id)sender {
@@ -1200,8 +1551,13 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 
         NSMenuItem *sem = [menu addItemWithTitle:@"Show in Semantic IR" action:@selector(ctxShowLinkSemantic:) keyEquivalent:@"i"];
         sem.target = self;
-        sem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+        sem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagShift;
         if (@available(macOS 11.0, *)) sem.image = [NSImage imageWithSystemSymbolName:@"list.bullet.indent" accessibilityDescription:nil];
+
+        NSMenuItem *inspect = [menu addItemWithTitle:@"Öğeyi incele" action:@selector(inspectElementAction:) keyEquivalent:@"i"];
+        inspect.target = self;
+        inspect.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+        if (@available(macOS 11.0, *)) inspect.image = [NSImage imageWithSystemSymbolName:@"wrench.and.screwdriver" accessibilityDescription:nil];
 
         [menu addItem:[NSMenuItem separatorItem]];
 
@@ -1217,9 +1573,12 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         NSMenuItem *rel = [menu addItemWithTitle:@"Reload" action:@selector(reloadAction:) keyEquivalent:@"r"];
         rel.target = self;
         [menu addItem:[NSMenuItem separatorItem]];
+        NSMenuItem *inspect = [menu addItemWithTitle:@"Öğeyi incele" action:@selector(inspectElementAction:) keyEquivalent:@"i"];
+        inspect.target = self;
+        inspect.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
         NSMenuItem *sem = [menu addItemWithTitle:@"Show Page in Semantic IR" action:@selector(showSemanticIRAction:) keyEquivalent:@"i"];
         sem.target = self;
-        sem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+        sem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagShift;
         NSMenuItem *copy = [menu addItemWithTitle:@"Copy Address" action:@selector(ctxCopyLink:) keyEquivalent:@""];
         copy.target = self;
     }
@@ -1306,8 +1665,10 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     sleep.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
     NSMenuItem *mem = [viewMenu addItemWithTitle:@"Memory Panel" action:@selector(toggleMemoryPanelAction:) keyEquivalent:@"m"];
     mem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+    NSMenuItem *dt = [viewMenu addItemWithTitle:@"Geliştirici Araçları" action:@selector(toggleDevToolsAction:) keyEquivalent:@"i"];
+    dt.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
     NSMenuItem *sem = [viewMenu addItemWithTitle:@"Show in Semantic IR" action:@selector(showSemanticIRAction:) keyEquivalent:@"i"];
-    sem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+    sem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagShift;
     [viewMenu addItem:[NSMenuItem separatorItem]];
     NSMenuItem *js = [viewMenu addItemWithTitle:@"Run JavaScript" action:@selector(toggleJSAction:) keyEquivalent:@"j"];
     js.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
@@ -1327,8 +1688,36 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     CGFloat pageW = fmax(200.0, W - pageX);
 
     self.sidebar.frame = NSMakeRect(kSidebarInset, kSidebarInset, kSidebarWidth, fmax(200.0, H - kSidebarInset * 2.0));
-    self.canvasView.frame = NSMakeRect(pageX, 0.0, pageW, H);
-    [self.commandLine layoutInPageRect:NSMakeRect(pageX, 0.0, pageW, H)];
+
+    CGFloat canvasW = pageW;
+    if (self.devToolsOpen && self.devToolsUI.window_mode == HOKKA_DT_WIN_SIDE) {
+        CGFloat dtW = fmin(680.0, fmax(420.0, round(W * 0.44)));
+        if (pageW - dtW < 300.0) dtW = fmax(260.0, pageW - 300.0);
+        canvasW = fmax(240.0, pageW - dtW);
+        self.devToolsDivider.frame = NSMakeRect(pageX + canvasW, 0.0, 1.0, H);
+        self.devToolsDivider.layer.backgroundColor = HKCG(root, HKHairline());
+        self.devToolsDivider.hidden = NO;
+        self.devToolsView.frame = NSMakeRect(pageX + canvasW + 1.0, 0.0, fmax(100.0, dtW - 1.0), H);
+        self.devToolsView.hidden = NO;
+        [self.devToolsWindow orderOut:nil];
+    } else if (self.devToolsOpen && self.devToolsUI.window_mode == HOKKA_DT_WIN_MAX) {
+        self.devToolsDivider.hidden = YES;
+        self.devToolsView.frame = NSMakeRect(0.0, 0.0, W, H);
+        self.devToolsView.hidden = NO;
+        [self.devToolsWindow orderOut:nil];
+    } else if (self.devToolsOpen && self.devToolsUI.window_mode == HOKKA_DT_WIN_WINDOW) {
+        self.devToolsDivider.hidden = YES;
+        self.devToolsView.hidden = YES;
+        [self ensureDetachedDevToolsWindow];
+        [self.devToolsWindow makeKeyAndOrderFront:nil];
+    } else {
+        self.devToolsDivider.hidden = YES;
+        self.devToolsView.hidden = YES;
+        [self.devToolsWindow orderOut:nil];
+    }
+
+    self.canvasView.frame = NSMakeRect(pageX, 0.0, canvasW, H);
+    [self.commandLine layoutInPageRect:NSMakeRect(pageX, 0.0, canvasW, H)];
     if (self.memoryPanelOpen && self.memoryPanel) {
         self.memoryPanel.maxPanelHeight = fmax(260.0, H - 28.0);
         [self.memoryPanel reloadTabs:self.tabs
@@ -1340,7 +1729,18 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                                             self.memoryPanel.frame.size.width,
                                             self.memoryPanel.frame.size.height);
     }
+    [self refreshDevToolsViews];
     [self positionTrafficLights];
+}
+
+- (BOOL)windowShouldClose:(NSWindow *)sender {
+    if (sender == self.devToolsWindow) {
+        self.devToolsOpen = NO;
+        [self.devToolsWindow orderOut:nil];
+        [self layoutWindowSubviews];
+        return NO;
+    }
+    return YES;
 }
 
 - (void)windowDidResize:(NSNotification *)notification {
@@ -1417,6 +1817,21 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     self.canvasView.onForceClickLink = ^(NSString *href, NSPoint pt) {
         [weakSelf showLinkPreviewForHref:href atPoint:pt];
     };
+    self.canvasView.onFrameRendered = ^(double frameMs, HokkaFramePlanStats stats) {
+        HokkaAppDelegate *s = weakSelf;
+        if (!s || !s.devTools) return;
+        StageTimings_g st = hokka_stage_timings();
+        HokkaDtFrameSample fs;
+        memset(&fs, 0, sizeof(fs));
+        fs.frame_id = s.devTools->total_frames_recorded + 1;
+        fs.total_ms = (float)frameMs;
+        fs.layout_ms = (float)(st.layout_us / 1000.0);
+        fs.scene_ms = (float)(st.css_compute_us / 1000.0);
+        fs.raster_ms = (float)frameMs;
+        fs.plan_stats = stats;
+        hokka_devtools_record_frame(s.devTools, &fs);
+        if (s.devToolsOpen) [s refreshDevToolsViews];
+    };
     [root addSubview:self.canvasView];
 
     // 2. Floating inset glass sidebar (244 pt wide, 8 pt inset, radius 14).
@@ -1427,6 +1842,14 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     };
     self.sidebar.onNewTab = ^{ [weakSelf newTabAction:nil]; };
     self.sidebar.onToggleMemory = ^{ [weakSelf toggleMemoryPanelAction:nil]; };
+    self.sidebar.onContextMenuTab = ^(NSInteger idx, NSEvent *ev) {
+        HokkaAppDelegate *s = weakSelf;
+        if (!s || idx < 0 || (NSUInteger)idx >= s.tabs.count) return;
+        NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Tab"];
+        NSMenuItem *dtItem = [menu addItemWithTitle:@"Geliştirici Araçları" action:@selector(toggleDevToolsAction:) keyEquivalent:@""];
+        dtItem.target = s;
+        [NSMenu popUpContextMenu:menu withEvent:ev forView:s.sidebar];
+    };
     // Haptic #1: dragging a tab across the Awake/Asleep boundary -> .alignment + visible state move.
     self.sidebar.onDragStateChange = ^(NSInteger idx, BOOL makeAwake) {
         HokkaAppDelegate *s = weakSelf;
@@ -1500,6 +1923,46 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         }
     };
     [sampler start];
+
+    // 5. DevTools collector, UI state, split divider, and glass view (Yan / Tam ekran).
+    self.devTools = hokka_devtools_create();
+    hokka_devtools_ui_init(&_devToolsUI);
+    if (self.openDevToolsOnLaunch) {
+        self.devToolsOpen = YES;
+        _devToolsUI.panel = self.initialDevToolsPanel;
+        _devToolsUI.text_mode = self.initialDevToolsText ? 1 : 0;
+        if (self.initialDevToolsDark && self.devTools) {
+            self.devTools->ortam.color_scheme = HOKKA_DT_SCHEME_DARK;
+            hokka_devtools_apply_ortam(self.devTools, &self.devTools->ortam);
+        }
+    }
+    _devToolsUI.dark = self.initialDevToolsDark ? 1 : (HKIsDarkAppearance(NSApp.effectiveAppearance) ? 1 : 0);
+    hokka_net_set_observer(macos_net_observer, self.devTools);
+
+    self.devToolsDivider = [[NSView alloc] initWithFrame:NSZeroRect];
+    self.devToolsDivider.wantsLayer = YES;
+    self.devToolsDivider.hidden = YES;
+    [root addSubview:self.devToolsDivider positioned:NSWindowAbove relativeTo:self.memoryPanel];
+
+    self.devToolsView = [[HokkaDevToolsView alloc] initWithFrame:NSZeroRect cornerRadius:0.0];
+    self.devToolsView.hidden = YES;
+    self.devToolsView.devTools = self.devTools;
+    self.devToolsView.uiState = &_devToolsUI;
+    self.devToolsView.onAction = ^(HokkaDevToolsAction act) { [weakSelf handleDevToolsAction:act]; };
+    [root addSubview:self.devToolsView positioned:NSWindowAbove relativeTo:self.devToolsDivider];
+
+    // Global F12 monitor so DevTools toggles regardless of focused subview.
+    self.keyMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown
+                                                             handler:^NSEvent *(NSEvent *ev) {
+        unichar ch = ev.charactersIgnoringModifiers.length > 0
+                         ? [ev.charactersIgnoringModifiers characterAtIndex:0]
+                         : 0;
+        if (ch == NSF12FunctionKey) {
+            [weakSelf toggleDevToolsAction:nil];
+            return nil;
+        }
+        return ev;
+    }];
 
     [self layoutWindowSubviews];
     [self createTabWithURL:nil asleep:NO];
@@ -1622,9 +2085,24 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     [[HokkaMemorySampler sharedSampler] setAppActive:NO];
 }
 
+- (void)windowWillClose:(NSNotification *)notification {
+    if (notification.object == self.window && self.devToolsWindow) {
+        [self.devToolsWindow orderOut:nil];
+    }
+}
+
 - (void)applicationWillTerminate:(NSNotification *)notification {
     (void)notification;
     [[HokkaMemorySampler sharedSampler] stop];
+    if (self.keyMonitor) {
+        [NSEvent removeMonitor:self.keyMonitor];
+        self.keyMonitor = nil;
+    }
+    hokka_net_set_observer(NULL, NULL);
+    if (self.devTools) {
+        hokka_devtools_destroy(self.devTools);
+        self.devTools = NULL;
+    }
 }
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender {
@@ -1675,7 +2153,34 @@ static int run_smoke_check(const char *html_path) {
         return 1;
     }
     printf("Hokka.app integrated V8 DOM smoke-check PASS\n");
+
+    HokkaDevTools *dt = hokka_devtools_create();
+    if (!dt) return 1;
+    hokka_net_set_observer(hokka_devtools_record_net_event, dt);
+    hokka_devtools_refresh_from_core(dt, "file://smoke-check", 1, 0);
+    char dtBuf[4096];
+    size_t dtLen = hokka_devtools_format_panel_text(dt, HOKKA_DT_PANEL_SAYFA, dtBuf, sizeof(dtBuf));
+    hokka_net_set_observer(NULL, NULL);
+    hokka_devtools_destroy(dt);
+    if (dtLen == 0) {
+        fprintf(stderr, "Hokka.app DevTools smoke-check FAILED: empty panel text\n");
+        return 1;
+    }
+    printf("Hokka.app DevTools smoke-check PASS (%zu bytes)\n", dtLen);
     return 0;
+}
+
+static HokkaDevToolsPanel parse_dt_panel(const char *name) {
+    if (!name) return HOKKA_DT_PANEL_SAYFA;
+    if (strcmp(name, "konsol") == 0) return HOKKA_DT_PANEL_KONSOL;
+    if (strcmp(name, "ag") == 0 || strcmp(name, "a\xc4\x9f") == 0) return HOKKA_DT_PANEL_AG;
+    if (strcmp(name, "kod") == 0) return HOKKA_DT_PANEL_KOD;
+    if (strcmp(name, "zaman") == 0) return HOKKA_DT_PANEL_ZAMAN;
+    if (strcmp(name, "bellek") == 0) return HOKKA_DT_PANEL_BELLEK;
+    if (strcmp(name, "sahne") == 0) return HOKKA_DT_PANEL_SAHNE;
+    if (strcmp(name, "denetim") == 0) return HOKKA_DT_PANEL_DENETIM;
+    if (strcmp(name, "depo") == 0) return HOKKA_DT_PANEL_DEPO;
+    return HOKKA_DT_PANEL_SAYFA;
 }
 
 int main(int argc, char **argv) {
@@ -1703,6 +2208,17 @@ int main(int argc, char **argv) {
                 }
             } else if (strcmp(argv[i], "--open-memory-panel") == 0) {
                 delegate.openMemoryPanelOnLaunch = YES;
+            } else if (strcmp(argv[i], "--devtools") == 0) {
+                delegate.openDevToolsOnLaunch = YES;
+            } else if (strcmp(argv[i], "--devtools-panel") == 0 && i + 1 < argc) {
+                delegate.openDevToolsOnLaunch = YES;
+                delegate.initialDevToolsPanel = parse_dt_panel(argv[++i]);
+            } else if (strcmp(argv[i], "--devtools-text") == 0) {
+                delegate.openDevToolsOnLaunch = YES;
+                delegate.initialDevToolsText = YES;
+            } else if (strcmp(argv[i], "--devtools-dark") == 0) {
+                delegate.openDevToolsOnLaunch = YES;
+                delegate.initialDevToolsDark = YES;
             } else if (strcmp(argv[i], "--scroll-bench") == 0 && i + 1 < argc) {
                 delegate.scrollBenchSeconds = atof(argv[++i]);
             }

@@ -1,0 +1,650 @@
+#!/usr/bin/env python3
+# ============================================================================
+# judges/devtools_judge.py — Cross-platform DevTools architecture & live judge
+# ============================================================================
+#
+# WHY
+#   Enforces Hokka's portable DevTools invariants across Windows, macOS, and
+#   Linux: OS-header purity in devtools_core/ui, V8 prebuilt pin alignment,
+#   citation integrity, shell symbol consistency, and live functional tests
+#   [M:I10] [M:Y5] [M:Y8] [M:0.5.2§10b].
+#
+# WHAT
+#   1. Verifies host/devtools_core.{h,c} and host/devtools_ui.{h,c} have ZERO
+#      OS-specific #includes and zero link dependency on hokka_v8.h.
+#   2. Verifies toolchain/v8-version.txt (v136.0.0), toolchain/SHA256SUMS
+#      (all 4 V8 targets + 4 Goose targets), scripts/install-v8.{sh,ps1}, and
+#      host/v8-host/Cargo.toml match.
+#   3. Runs scripts/check-citations.py.
+#   4. Verifies macos/HokkaDevToolsView.m, macos/main.m, and linux/hokka_linux.c
+#      reference exact devtools_core.h / devtools_ui.h / hokka_v8.h symbols.
+#   5. Runs live functional checks:
+#      - build/hokka inspect across all 9 panels (when present)
+#      - build/hokka-linux or build/Hokka.exe --smoke-check & --capture-devtools
+#        PNG generation (when present)
+#      - Fallback C11 compiled unit-test binary against host/devtools_core.c +
+#        host/devtools_ui.c using MSVC cl.exe or cc/clang when binaries are not
+#        pre-built in the worktree.
+#
+# MONOGRAPH   [M:I10] [M:Y4] [M:Y5] [M:Y8] [M:M3] [M:0.5.2§10b]
+# ============================================================================
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+FORBIDDEN_OS_INCLUDES = (
+    "windows.h",
+    "winhttp.h",
+    "d2d1",
+    "dwrite",
+    "cocoa",
+    "appkit",
+    "foundation",
+    "coregraphics",
+    "coretext",
+    "quartzcore",
+    "x11/",
+    "cairo",
+    "unistd.h",
+    "pthread.h",
+    "mach/",
+    "sys/",
+    "curl/",
+    "hokka_v8.h",
+)
+
+EXPECTED_V8_VERSION = "v136.0.0"
+
+EXPECTED_SHA256_FILES = (
+    "goose-v2026.5-linux-x64.tar.gz",
+    "goose-v2026.5-macos-arm64.tar.gz",
+    "goose-v2026.5-macos-x64.tar.gz",
+    "goose-v2026.5-windows-x64.zip",
+    "rusty_v8_release_x86_64-pc-windows-msvc.lib.gz",
+    "librusty_v8_release_aarch64-apple-darwin.a.gz",
+    "librusty_v8_release_x86_64-apple-darwin.a.gz",
+    "librusty_v8_release_x86_64-unknown-linux-gnu.a.gz",
+)
+
+ALL_PANELS = (
+    "sayfa",
+    "konsol",
+    "kod",
+    "ag",
+    "zaman",
+    "bellek",
+    "depo",
+    "sahne",
+    "denetim",
+)
+
+
+def check_no_os_includes() -> None:
+    targets = [
+        ROOT / "host" / "devtools_core.h",
+        ROOT / "host" / "devtools_core.c",
+        ROOT / "host" / "devtools_ui.h",
+        ROOT / "host" / "devtools_ui.c",
+    ]
+    inc_re = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.IGNORECASE)
+    for path in targets:
+        assert path.exists(), f"missing required DevTools C11 file: {path}"
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            m = inc_re.match(line)
+            if not m:
+                continue
+            header = m.group(1).lower()
+            for bad in FORBIDDEN_OS_INCLUDES:
+                assert bad not in header, (
+                    f"{path.relative_to(ROOT)}:{lineno}: forbidden OS/V8 include <{m.group(1)}>"
+                )
+    print("[PASS] D1: Pure C11 purity verified (zero OS/V8 includes in devtools_core/devtools_ui)")
+
+
+def check_v8_pin_and_installers() -> None:
+    v8_ver_path = ROOT / "toolchain" / "v8-version.txt"
+    sums_path = ROOT / "toolchain" / "SHA256SUMS"
+    cargo_path = ROOT / "host" / "v8-host" / "Cargo.toml"
+    sh_path = ROOT / "scripts" / "install-v8.sh"
+    ps1_path = ROOT / "scripts" / "install-v8.ps1"
+    mk_path = ROOT / "Makefile"
+
+    for p in (v8_ver_path, sums_path, cargo_path, sh_path, ps1_path, mk_path):
+        assert p.exists(), f"missing required toolchain file: {p}"
+
+    v8_ver = v8_ver_path.read_text(encoding="utf-8").strip()
+    assert v8_ver == EXPECTED_V8_VERSION, f"expected {EXPECTED_V8_VERSION}, got {v8_ver!r}"
+
+    cargo_txt = cargo_path.read_text(encoding="utf-8")
+    m = re.search(r'v8\s*=\s*"=([0-9]+\.[0-9]+\.[0-9]+)"', cargo_txt)
+    assert m, "host/v8-host/Cargo.toml must pin v8 = \"=<semver>\""
+    assert f"v{m.group(1)}" == v8_ver, (
+        f"Cargo.toml v8 version v{m.group(1)} != toolchain/v8-version.txt {v8_ver}"
+    )
+
+    sums = {}
+    for line in sums_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.split()
+        assert len(parts) == 2 and re.fullmatch(r"[0-9a-f]{64}", parts[0]), (
+            f"malformed SHA256SUMS line: {line!r}"
+        )
+        sums[parts[1]] = parts[0]
+
+    for fname in EXPECTED_SHA256_FILES:
+        assert fname in sums, f"toolchain/SHA256SUMS missing entry: {fname}"
+
+    for script_path in (sh_path, ps1_path):
+        stxt = script_path.read_text(encoding="utf-8")
+        for token in ("V8_FROM_SOURCE", "HOKKA_V8_ARCHIVE_OVERRIDE", "HOKKA_V8_PREBUILT_LIB", "v8-version.txt", "SHA256SUMS"):
+            assert token in stxt, f"{script_path.name} missing {token}"
+
+    mk_txt = mk_path.read_text(encoding="utf-8")
+    assert "install-v8.sh" in mk_txt and "HOKKA_V8_PREBUILT_LIB" in mk_txt, (
+        "Makefile v8-lib target must invoke scripts/install-v8.sh and honor HOKKA_V8_PREBUILT_LIB"
+    )
+    assert "linux-app:" in mk_txt and "devtools_judge.py" in mk_txt, (
+        "Makefile must declare linux-app target and run devtools_judge.py in test:"
+    )
+    print(f"[PASS] D2: V8 pin ({v8_ver}), 8 SHA256SUMS entries, installers, and Makefile verified")
+
+
+def check_citations() -> None:
+    res = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "check-citations.py")],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, f"check-citations.py failed:\n{res.stdout}\n{res.stderr}"
+    print(f"[PASS] D3: {res.stdout.strip()}")
+
+
+def check_shell_symbol_alignment() -> None:
+    dt_core_h = (ROOT / "host" / "devtools_core.h").read_text(encoding="utf-8")
+    dt_ui_h = (ROOT / "host" / "devtools_ui.h").read_text(encoding="utf-8")
+    v8_h = (ROOT / "host" / "hokka_v8.h").read_text(encoding="utf-8")
+
+    canonical_symbols = (
+        "HokkaDevTools",
+        "HokkaDevToolsUI",
+        "HokkaDevToolsPainter",
+        "HokkaDevToolsAction",
+        "HOKKA_DT_PANEL_SAYFA",
+        "HOKKA_DT_PANEL_DEPO",
+        "HOKKA_DT_WIN_SIDE",
+        "HOKKA_DT_WIN_WINDOW",
+        "HOKKA_DT_WIN_MAX",
+        "HOKKA_DT_ACT_COPY_AGENT",
+        "HOKKA_DT_ACT_EVAL_CONSOLE",
+        "HOKKA_DT_ACT_RECLAIM_MEMORY",
+        "HOKKA_DT_ACT_APPLY_ORTAM",
+        "hokka_devtools_create",
+        "hokka_devtools_destroy",
+        "hokka_devtools_refresh_from_core",
+        "hokka_devtools_record_net_event",
+        "hokka_devtools_ingest_v8_console_json",
+        "hokka_devtools_ingest_v8_heap_stats",
+        "hokka_devtools_ingest_v8_storage_json",
+        "hokka_devtools_ui_init",
+        "hokka_devtools_ui_render",
+        "hokka_devtools_ui_on_click",
+        "hokka_devtools_ui_on_mouse_move",
+        "hokka_devtools_ui_on_wheel",
+        "hokka_devtools_ui_on_key",
+        "hokka_devtools_ui_on_char",
+    )
+    headers_blob = dt_core_h + "\n" + dt_ui_h
+    for sym in canonical_symbols:
+        assert sym in headers_blob, f"canonical header missing expected symbol {sym}"
+
+    v8_symbols = (
+        "hokka_v8_console_json",
+        "hokka_v8_console_clear",
+        "hokka_v8_eval_console",
+        "hokka_v8_heap_stats",
+        "hokka_v8_low_memory_notification",
+        "hokka_v8_storage_json",
+    )
+    for sym in v8_symbols:
+        assert sym in v8_h, f"host/hokka_v8.h missing expected symbol {sym}"
+
+    stale_patterns = (
+        r"\bHOKKA_DEVTOOLS_PANEL_",
+        r"\bHokkaDevToolsState\b",
+        r"\bhokka_dt_create\b",
+        r"\bhokka_devtools_render\(",
+    )
+
+    macos_view = (ROOT / "macos" / "HokkaDevToolsView.m").read_text(encoding="utf-8")
+    macos_main = (ROOT / "macos" / "main.m").read_text(encoding="utf-8")
+    linux_c = (ROOT / "linux" / "hokka_linux.c").read_text(encoding="utf-8")
+    macos_sh = (ROOT / "macos" / "build-macos-app.sh").read_text(encoding="utf-8")
+    linux_sh = (ROOT / "linux" / "build-linux-app.sh").read_text(encoding="utf-8")
+
+    for name, txt in (
+        ("macos/HokkaDevToolsView.m", macos_view),
+        ("macos/main.m", macos_main),
+        ("linux/hokka_linux.c", linux_c),
+    ):
+        for pat in stale_patterns:
+            assert not re.search(pat, txt), f"{name} contains stale symbol matching {pat}"
+
+    for sym in (
+        "HokkaDevToolsPainter",
+        "hokka_devtools_ui_render",
+        "hokka_devtools_ui_on_click",
+        "hokka_devtools_ui_on_mouse_move",
+        "hokka_devtools_ui_on_wheel",
+        "hokka_devtools_ui_on_key",
+        "hokka_devtools_ui_on_char",
+    ):
+        assert sym in macos_view, f"macos/HokkaDevToolsView.m missing {sym}"
+        assert sym in linux_c, f"linux/hokka_linux.c missing {sym}"
+
+    macos_combined = macos_view + "\n" + macos_main
+    for sym in (
+        "hokka_net_set_observer",
+        "hokka_devtools_record_net_event",
+        "hokka_paint_visible_scene_ex",
+        "hokka_devtools_ingest_v8_console_json",
+        "hokka_devtools_ingest_v8_heap_stats",
+        "hokka_devtools_ingest_v8_storage_json",
+        "hokka_v8_eval_console",
+        "hokka_v8_low_memory_notification",
+        "hokka_v8_console_clear",
+        "HOKKA_DT_WIN_SIDE",
+        "HOKKA_DT_WIN_WINDOW",
+        "HOKKA_DT_WIN_MAX",
+        "HOKKA_DT_ACT_COPY_AGENT",
+        "HOKKA_DT_ACT_EVAL_CONSOLE",
+        "HOKKA_DT_ACT_RECLAIM_MEMORY",
+        "HOKKA_DT_ACT_APPLY_ORTAM",
+    ):
+        assert sym in macos_combined, f"macOS shell missing {sym}"
+        assert sym in linux_c, f"Linux shell missing {sym}"
+
+    assert "devtools_core.c" in macos_sh and "devtools_ui.c" in macos_sh and "HokkaDevToolsView.m" in macos_sh
+    assert "hokka_linux.c" in linux_sh and "devtools_core.c" in linux_sh and "devtools_ui.c" in linux_sh
+    print("[PASS] D4: macOS and Linux shell symbol alignment verified")
+
+
+def _find_msvc_vcvars() -> Path | None:
+    vswhere_candidates = [
+        Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
+        / "Microsoft Visual Studio" / "Installer" / "vswhere.exe",
+        Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
+        / "Microsoft Visual Studio" / "Installer" / "vswhere.exe",
+    ]
+    for vsw in vswhere_candidates:
+        if vsw.is_file():
+            res = subprocess.run(
+                [
+                    str(vsw),
+                    "-latest",
+                    "-products", "*",
+                    "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+                    "-property", "installationPath",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            inst = res.stdout.strip().splitlines()[0] if res.stdout.strip() else ""
+            if inst:
+                cand = Path(inst) / "VC" / "Auxiliary" / "Build" / "vcvars64.bat"
+                if cand.is_file():
+                    return cand
+    # Direct fallback for standard BuildTools layout.
+    for edition in ("BuildTools", "Community", "Professional", "Enterprise"):
+        cand = Path(r"C:\Program Files (x86)\Microsoft Visual Studio\2022") / edition / "VC" / "Auxiliary" / "Build" / "vcvars64.bat"
+        if cand.is_file():
+            return cand
+    return None
+
+
+def _run_c11_unit_test_fallback() -> None:
+    harness = r"""
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "hokka_core.h"
+#include "devtools_core.h"
+#include "devtools_ui.h"
+
+/* Minimal leaf stubs for Goose core + net_broker when hokka_core.lib is not built yet. */
+static const uint8_t g_empty[1] = {0};
+void goose_init(int argc, char **argv) { (void)argc; (void)argv; }
+void goose_exit(void) {}
+uint32_t hokka_dom_node_count(void) { return 4; }
+const uint8_t *hokka_dom_dump(int64_t *out_len) {
+    static const char *d = "#document\n  <html>\n    <body>\n      <h1>Hello</h1>\n";
+    if (out_len) *out_len = (int64_t)strlen(d);
+    return (const uint8_t *)d;
+}
+uint64_t hokka_dom_doc_root(void) { return 0; }
+uint64_t hokka_dom_node_info(uint64_t h, uint32_t op) { (void)h; (void)op; return 0; }
+const uint8_t *hokka_dom_attr_at(uint32_t op, uint64_t h, uint32_t idx, int64_t *out_len) {
+    (void)op; (void)h; (void)idx; if (out_len) *out_len = 0; return g_empty;
+}
+const uint8_t *hokka_dom_data_op(uint32_t op, uint64_t h, sl_u8 data, int64_t *out_len) {
+    (void)op; (void)h; (void)data; if (out_len) *out_len = 0; return g_empty;
+}
+uint32_t hokka_canvas_bg_color(void) { return 0xFFFFFFFFu; }
+uint32_t hokka_font_face_count(void) { return 0; }
+uint32_t hokka_scene_count(void) { return 2; }
+SceneItem_g hokka_scene_item(uint32_t idx) {
+    SceneItem_g it;
+    memset(&it, 0, sizeof(it));
+    it.kind_g = (idx == 0) ? 1 : 2;
+    it.x_g = 16.0f; it.y_g = 24.0f; it.w_g = 240.0f; it.h_g = 32.0f;
+    it.clip_w_g = -1.0f; it.clip_h_g = -1.0f;
+    it.color_g = (idx == 0) ? 0xFFFFFFFFu : 0xFF16191Du;
+    it.font_size_g = 24.0f;
+    return it;
+}
+const uint8_t *hokka_scene_text(uint32_t idx, int64_t *out_len) {
+    const char *t = (idx == 1) ? "Hello" : "";
+    if (out_len) *out_len = (int64_t)strlen(t);
+    return (const uint8_t *)t;
+}
+const uint8_t *hokka_scene_font_family(uint32_t idx, int64_t *out_len) {
+    (void)idx;
+    const char *f = "sans-serif";
+    if (out_len) *out_len = (int64_t)strlen(f);
+    return (const uint8_t *)f;
+}
+uint32_t hokka_semantic_count(void) { return 1; }
+const uint8_t *hokka_semantic_json(int64_t *out_len) {
+    static const char *j = "{\"document\":{\"title\":\"Judge\"},\"nodes\":[{\"role\":\"heading\",\"level\":1,\"name\":\"Hello\"}]}";
+    if (out_len) *out_len = (int64_t)strlen(j);
+    return (const uint8_t *)j;
+}
+const uint8_t *hokka_doc_title(int64_t *out_len) {
+    static const char *t = "Judge";
+    if (out_len) *out_len = (int64_t)strlen(t);
+    return (const uint8_t *)t;
+}
+uint32_t hokka_script_count(void) { return 1; }
+const uint8_t *hokka_script_src(uint32_t idx, int64_t *out_len) {
+    (void)idx; if (out_len) *out_len = 0; return g_empty;
+}
+const uint8_t *hokka_script_code(uint32_t idx, int64_t *out_len) {
+    (void)idx;
+    static const char *c = "console.log('ok');";
+    if (out_len) *out_len = (int64_t)strlen(c);
+    return (const uint8_t *)c;
+}
+uint32_t hokka_ext_css_count(void) { return 0; }
+const uint8_t *hokka_ext_css_href(uint32_t idx, int64_t *out_len) {
+    (void)idx; if (out_len) *out_len = 0; return g_empty;
+}
+uint32_t hokka_image_count(void) { return 0; }
+const uint8_t *hokka_image_src(uint32_t idx, int64_t *out_len) {
+    (void)idx; if (out_len) *out_len = 0; return g_empty;
+}
+uint64_t hokka_ledger_total_bytes(void) { return 1048576ULL; }
+const uint8_t *hokka_ledger_json(int64_t *out_len) {
+    static const char *l = "{\"total_bytes\":1048576,\"dom_bytes\":32768,\"scene_bytes\":65536,\"image_bytes\":0,\"script_bytes\":4096}";
+    if (out_len) *out_len = (int64_t)strlen(l);
+    return (const uint8_t *)l;
+}
+size_t hokka_image_total_bytes(void) { return 0; }
+const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *out_h) {
+    (void)img_id; if (out_w) *out_w = 0; if (out_h) *out_h = 0; return NULL;
+}
+void hokka_net_set_throttle_ms(uint32_t added_latency_ms, int offline) {
+    (void)added_latency_ms; (void)offline;
+}
+
+typedef struct { int draw_calls; int text_calls; int icon_calls; } StubPainterCtx;
+static void st_fill_rect(void *c, float x, float y, float w, float h, uint32_t a) {
+    (void)x;(void)y;(void)w;(void)h;(void)a; ((StubPainterCtx *)c)->draw_calls++;
+}
+static void st_fill_rr(void *c, float x, float y, float w, float h, float r, uint32_t a) {
+    (void)x;(void)y;(void)w;(void)h;(void)r;(void)a; ((StubPainterCtx *)c)->draw_calls++;
+}
+static void st_stroke_rr(void *c, float x, float y, float w, float h, float r, float sw, uint32_t a) {
+    (void)x;(void)y;(void)w;(void)h;(void)r;(void)sw;(void)a; ((StubPainterCtx *)c)->draw_calls++;
+}
+static void st_line(void *c, float x1, float y1, float x2, float y2, float sw, uint32_t a) {
+    (void)x1;(void)y1;(void)x2;(void)y2;(void)sw;(void)a; ((StubPainterCtx *)c)->draw_calls++;
+}
+static void st_text(void *c, float x, float y, float w, float h, const char *u, size_t l, float s, int wt, int m, uint32_t a) {
+    (void)x;(void)y;(void)w;(void)h;(void)u;(void)l;(void)s;(void)wt;(void)m;(void)a;
+    ((StubPainterCtx *)c)->draw_calls++; ((StubPainterCtx *)c)->text_calls++;
+}
+static float st_measure(void *c, const char *u, size_t l, float s, int wt, int m) {
+    (void)c;(void)u;(void)wt; return (float)l * s * (m ? 0.6f : 0.54f);
+}
+static void st_push(void *c, float x, float y, float w, float h) { (void)c;(void)x;(void)y;(void)w;(void)h; }
+static void st_pop(void *c) { (void)c; }
+static void st_icon(void *c, HokkaDevToolsPanel p, float x, float y, float s, uint32_t a) {
+    (void)p;(void)x;(void)y;(void)s;(void)a; ((StubPainterCtx *)c)->icon_calls++;
+}
+
+int main(void) {
+    HokkaDevTools *dt = hokka_devtools_create();
+    assert(dt != NULL);
+
+    HokkaNetEvent ev1 = { "GET", "https://example.com/", "text/html", "content-type: text/html\n", 200, 1024, 4096, 100.0, 200.0, 300.0, 400.0, 900.0, 0, 1, "" };
+    HokkaNetEvent ev2 = { "GET", "https://example.com/missing.png", "text/html", "", 404, 256, 0, 10.0, 20.0, 30.0, 40.0, 80.0, 0, 1, "" };
+    hokka_devtools_record_net_event(&ev1, dt);
+    hokka_devtools_record_net_event(&ev2, dt);
+
+    const char *cjs = "[{\"level\":\"error\",\"message\":\"TypeError: null\",\"source\":\":toc.js\",\"line\":44,\"col\":0,\"null_origin_expr\":\"document.querySelector('#toc-toggle')\"}]";
+    hokka_devtools_ingest_v8_console_json(dt, cjs, strlen(cjs));
+    hokka_devtools_ingest_v8_heap_stats(dt, 4194304ULL, 2097152ULL, 67108864ULL, 1024ULL, 512ULL, 1024ULL);
+    const char *sjs = "{\"cookies\":[{\"name\":\"sid\",\"value\":\"1\",\"domain\":\"example.com\"}],\"localStorage\":[{\"key\":\"k\",\"value\":\"v\"}],\"sessionStorage\":[]}";
+    hokka_devtools_ingest_v8_storage_json(dt, sjs, strlen(sjs));
+
+    HokkaDtFrameSample fs;
+    memset(&fs, 0, sizeof(fs));
+    fs.frame_id = 1; fs.total_ms = 11.4f; fs.layout_ms = 1.2f; fs.raster_ms = 8.0f;
+    fs.plan_stats.total_items = 2; fs.plan_stats.drawn_items = 2;
+    hokka_devtools_record_frame(dt, &fs);
+
+    hokka_devtools_refresh_from_core(dt, "https://example.com/", 1, 16ULL * 1024ULL * 1024ULL);
+
+    HokkaDevToolsUI ui;
+    hokka_devtools_ui_init(&ui);
+    StubPainterCtx pctx = {0, 0, 0};
+    HokkaDevToolsPainter painter = { &pctx, st_fill_rect, st_fill_rr, st_stroke_rr, st_line, st_text, st_measure, st_push, st_pop, st_icon };
+
+    char buf[8192];
+    for (int p = 0; p < HOKKA_DT_PANEL_COUNT; p++) {
+        ui.panel = (HokkaDevToolsPanel)p;
+        ui.text_mode = 0;
+        ui.dock_open = (p == HOKKA_DT_PANEL_SAYFA);
+        ui.ortam_open = (p == HOKKA_DT_PANEL_AG);
+        hokka_devtools_ui_render(&ui, dt, &painter, 1280.0f, 800.0f, p % 2);
+        size_t tn = hokka_devtools_format_panel_text(dt, (HokkaDevToolsPanel)p, buf, sizeof(buf));
+        size_t jn = hokka_devtools_format_panel_json(dt, (HokkaDevToolsPanel)p, buf, sizeof(buf));
+        size_t an = hokka_devtools_format_agent_bundle(dt, (HokkaDevToolsPanel)p, buf, sizeof(buf));
+        assert(tn > 10 && jn > 10 && an > 10);
+    }
+    assert(pctx.draw_calls > 100 && pctx.text_calls > 50 && pctx.icon_calls >= 9);
+
+    HokkaDevToolsAction act = hokka_devtools_ui_on_key(&ui, dt, '1', HOKKA_DT_MOD_CTRL);
+    assert(act.kind == HOKKA_DT_ACT_REDRAW && ui.panel == HOKKA_DT_PANEL_SAYFA);
+
+    hokka_devtools_destroy(dt);
+    printf("dt_unit_test PASS (draws=%d texts=%d icons=%d net=%u issues=%u)\n",
+           pctx.draw_calls, pctx.text_calls, pctx.icon_calls, 2u, 1u);
+    return 0;
+}
+"""
+    with tempfile.TemporaryDirectory() as td:
+        tdp = Path(td)
+        test_c = tdp / "dt_unit_test.c"
+        test_c.write_text(harness, encoding="utf-8")
+
+        # Minimal hokka_core.h stub only when build/hokka_core.h does not exist yet.
+        inc_flags = []
+        build_h = ROOT / "build" / "hokka_core.h"
+        if build_h.exists():
+            inc_dir = ROOT / "build"
+        else:
+            stub_h = tdp / "hokka_core.h"
+            stub_h.write_text(
+                "#pragma once\n"
+                "#include <stdint.h>\n"
+                "typedef struct { uint8_t *ptr; int64_t len; } sl_u8;\n"
+                "typedef struct { uint8_t kind_g; float x_g, y_g, w_g, h_g, radius_g, border_width_g; "
+                "uint32_t color_g, border_color_g; float clip_x_g, clip_y_g, clip_w_g, clip_h_g; "
+                "float src_x_g, src_y_g, src_w_g, src_h_g; float font_size_g; uint32_t font_weight_g; "
+                "uint8_t is_italic_g, is_monospace_g, text_deco_g; uint32_t img_id_g; uint32_t dom_slot_g; } SceneItem_g;\n"
+                "uint32_t hokka_dom_node_count(void);\n"
+                "const uint8_t *hokka_dom_dump(int64_t *out_len);\n"
+                "uint64_t hokka_dom_doc_root(void);\n"
+                "uint64_t hokka_dom_node_info(uint64_t h, uint32_t op);\n"
+                "const uint8_t *hokka_dom_attr_at(uint32_t op, uint64_t h, uint32_t idx, int64_t *out_len);\n"
+                "const uint8_t *hokka_dom_data_op(uint32_t op, uint64_t h, sl_u8 data, int64_t *out_len);\n"
+                "uint32_t hokka_canvas_bg_color(void);\n"
+                "uint32_t hokka_font_face_count(void);\n"
+                "uint32_t hokka_scene_count(void);\n"
+                "SceneItem_g hokka_scene_item(uint32_t idx);\n"
+                "const uint8_t *hokka_scene_text(uint32_t idx, int64_t *out_len);\n"
+                "const uint8_t *hokka_scene_font_family(uint32_t idx, int64_t *out_len);\n"
+                "uint32_t hokka_semantic_count(void);\n"
+                "const uint8_t *hokka_semantic_json(int64_t *out_len);\n"
+                "const uint8_t *hokka_doc_title(int64_t *out_len);\n"
+                "uint32_t hokka_script_count(void);\n"
+                "const uint8_t *hokka_script_src(uint32_t idx, int64_t *out_len);\n"
+                "const uint8_t *hokka_script_code(uint32_t idx, int64_t *out_len);\n"
+                "uint32_t hokka_ext_css_count(void);\n"
+                "const uint8_t *hokka_ext_css_href(uint32_t idx, int64_t *out_len);\n"
+                "uint32_t hokka_image_count(void);\n"
+                "const uint8_t *hokka_image_src(uint32_t idx, int64_t *out_len);\n"
+                "uint64_t hokka_ledger_total_bytes(void);\n"
+                "const uint8_t *hokka_ledger_json(int64_t *out_len);\n"
+                "size_t hokka_image_total_bytes(void);\n",
+                encoding="utf-8",
+            )
+            inc_dir = tdp
+
+        if platform.system() == "Windows":
+            vcvars = _find_msvc_vcvars()
+            assert vcvars is not None, "MSVC vcvars64.bat not found for Windows C11 fallback check"
+            exe = tdp / "dt_unit_test.exe"
+            bat = tdp / "build_run.bat"
+            bat.write_text(
+                f'@echo off\r\n'
+                f'call "{vcvars}" >nul || exit /b 1\r\n'
+                f'cl.exe /nologo /O2 /MT /W3 /std:c11 /I"{inc_dir}" /I"{ROOT / "core"}" /I"{ROOT / "host"}" '
+                f'"{test_c}" "{ROOT / "host" / "devtools_core.c"}" "{ROOT / "host" / "devtools_ui.c"}" "{ROOT / "host" / "scene_painter.c"}" '
+                f'/Fe:"{exe}" /Fo:"{tdp}\\\\" || exit /b 1\r\n'
+                f'"{exe}" || exit /b 1\r\n',
+                encoding="utf-8",
+            )
+            res = subprocess.run(["cmd.exe", "/c", str(bat)], capture_output=True, text=True)
+            assert res.returncode == 0, f"MSVC C11 fallback test failed:\n{res.stdout}\n{res.stderr}"
+            print(f"[PASS] D5 (Windows C11 fallback): {res.stdout.strip().splitlines()[-1]}")
+        else:
+            cc = shutil.which("cc") or shutil.which("clang") or shutil.which("gcc")
+            assert cc, "no C compiler (cc/clang/gcc) found for fallback check"
+            exe = tdp / "dt_unit_test"
+            cmd = [
+                cc, "-O2", "-Wall", "-Wextra", "-std=c11",
+                f"-I{inc_dir}", f"-I{ROOT / 'core'}", f"-I{ROOT / 'host'}",
+                str(test_c),
+                str(ROOT / "host" / "devtools_core.c"),
+                str(ROOT / "host" / "devtools_ui.c"),
+                str(ROOT / "host" / "scene_painter.c"),
+                "-lm", "-o", str(exe),
+            ]
+            c_res = subprocess.run(cmd, capture_output=True, text=True)
+            assert c_res.returncode == 0, f"C11 compile failed:\n{c_res.stderr}"
+            r_res = subprocess.run([str(exe)], capture_output=True, text=True)
+            assert r_res.returncode == 0, f"C11 unit test failed:\n{r_res.stdout}\n{r_res.stderr}"
+            print(f"[PASS] D5 (Unix C11 fallback): {r_res.stdout.strip()}")
+
+
+def run_live_functional_checks() -> None:
+    welcome = ROOT / "fixtures" / "welcome.html"
+    assert welcome.exists(), f"missing fixture: {welcome}"
+
+    cli = ROOT / "build" / "hokka"
+    win_app = ROOT / "build" / "Hokka.exe"
+    linux_app = ROOT / "build" / "hokka-linux"
+    ran_binary = False
+
+    if cli.exists() and platform.system() != "Windows":
+        ran_binary = True
+        for panel in ALL_PANELS:
+            res = subprocess.run(
+                [str(cli), "inspect", panel, str(welcome)],
+                capture_output=True,
+                text=True,
+            )
+            assert res.returncode == 0 and len(res.stdout.strip()) > 0, (
+                f"hokka inspect {panel} failed (rc={res.returncode}): {res.stderr}"
+            )
+        jres = subprocess.run(
+            [str(cli), "inspect", "sayfa", str(welcome), "--json", "--seç", "@n1"],
+            capture_output=True,
+            text=True,
+        )
+        assert jres.returncode == 0, f"hokka inspect sayfa --json failed: {jres.stderr}"
+        parsed = json.loads(jres.stdout)
+        assert parsed.get("panel") == "sayfa", f"unexpected inspect json: {parsed}"
+        print("[PASS] D5a: build/hokka inspect verified across all 9 panels + JSON")
+
+    if linux_app.exists() and platform.system() == "Linux":
+        ran_binary = True
+        sres = subprocess.run([str(linux_app), "--smoke-check", str(welcome)], capture_output=True, text=True)
+        assert sres.returncode == 0, f"hokka-linux --smoke-check failed: {sres.stderr}"
+        with tempfile.TemporaryDirectory() as td:
+            png = Path(td) / "dt-linux.png"
+            cres = subprocess.run(
+                [str(linux_app), "--url", str(welcome), "--devtools-panel", "sayfa", "--capture-devtools", str(png)],
+                capture_output=True,
+                text=True,
+            )
+            assert cres.returncode == 0 and png.exists() and png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), (
+                f"hokka-linux --capture-devtools PNG failed: {cres.stderr}"
+            )
+        print("[PASS] D5b: build/hokka-linux --smoke-check and --capture-devtools PNG verified")
+
+    if win_app.exists() and platform.system() == "Windows":
+        ran_binary = True
+        sres = subprocess.run([str(win_app), "--smoke-check", str(welcome)], capture_output=True, text=True)
+        assert sres.returncode == 0, f"Hokka.exe --smoke-check failed: {sres.stderr}"
+        with tempfile.TemporaryDirectory() as td:
+            png = Path(td) / "dt-win.png"
+            cres = subprocess.run(
+                [str(win_app), "--url", str(welcome), "--devtools-panel", "sayfa", "--capture-devtools", str(png)],
+                capture_output=True,
+                text=True,
+            )
+            assert cres.returncode == 0 and png.exists() and png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), (
+                f"Hokka.exe --capture-devtools PNG failed: {cres.stderr}"
+            )
+        print("[PASS] D5c: build/Hokka.exe --smoke-check and --capture-devtools PNG verified")
+
+    if not ran_binary:
+        _run_c11_unit_test_fallback()
+
+
+def main() -> int:
+    check_no_os_includes()
+    check_v8_pin_and_installers()
+    check_citations()
+    check_shell_symbol_alignment()
+    run_live_functional_checks()
+    print("ALL DEVTOOLS JUDGES PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

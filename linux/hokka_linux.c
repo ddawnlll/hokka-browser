@@ -1,0 +1,1444 @@
+// ============================================================================
+// linux/hokka_linux.c — Native Linux X11 + Cairo desktop shell with DevTools
+// ============================================================================
+//
+// WHY
+//   Provides a lean native Linux desktop browser shell over X11 and Cairo
+//   that renders Goose Scene IR via host/scene_painter.c, executes JS via V8,
+//   and embeds the full 9-panel HokkaDevTools UI without Electron or WebKit
+//   [M:Y1] [M:Y2] [M:Y5].
+//
+// WHAT
+//   - Scene IR -> Cairo rasterizer (rectangles, rounded borders, text, images).
+//   - HokkaDevToolsPainter -> Cairo backend with vector icons for all 9 panels.
+//   - X11 window loop supporting Yan (docked), Pencere (separate X11 window),
+//     and Tam ekran modes, F12 / Ctrl+Shift+I, wheel scroll, mouse & REPL input.
+//   - X11 XA_CLIPBOARD selection owner + xclip fallback for "Ajan için kopyala".
+//   - Headless --smoke-check and --capture-devtools <out.png> modes.
+//
+// WHERE
+//   linux/hokka_linux.c ──calls──▶ hokka_* (Goose core)
+//                       ──calls──▶ host/net_broker.c, host/scene_painter.c
+//                       ──calls──▶ host/devtools_core.c, host/devtools_ui.c
+//                       ──calls──▶ host/hokka_v8.h (libhokka_v8.a)
+//
+// INVARIANTS
+//   - Strictly leaf C callbacks for ScenePainter, DevToolsPainter, and
+//     HokkaNetObserverFn: never re-enter Goose [M:Y8].
+//   - Single-threaded main event loop calls all Goose exports [M:EXPORT_CONTRACT].
+//
+// MONOGRAPH   [M:Y1] [M:Y2] [M:Y5] [M:Y8] [M:I9] [M:M2] [M:M3] [M:0.5.2§10b]
+// ============================================================================
+
+#define _POSIX_C_SOURCE 200809L
+
+#include <X11/Xatom.h>
+#include <X11/Xlib.h>
+#include <X11/Xutil.h>
+#include <X11/keysym.h>
+#include <cairo/cairo-xlib.h>
+#include <cairo/cairo.h>
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "devtools_core.h"
+#include "devtools_ui.h"
+#include "hokka_core.h"
+#include "hokka_v8.h"
+#include "image.h"
+#include "net_broker.h"
+#include "scene_painter.h"
+
+// ----------------------------------------------------------------------------
+// Helpers: time, RSS, colors, URL resolution
+// ----------------------------------------------------------------------------
+
+// Returns monotonic clock time in milliseconds.
+static double lx_now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6;
+}
+
+// Reads resident set size (bytes) from /proc/self/statm on Linux.
+static uint64_t lx_rss_bytes(void) {
+    FILE *f = fopen("/proc/self/statm", "r");
+    if (!f) return 0;
+    unsigned long size_pages = 0, rss_pages = 0;
+    if (fscanf(f, "%lu %lu", &size_pages, &rss_pages) != 2) rss_pages = 0;
+    fclose(f);
+    long ps = sysconf(_SC_PAGESIZE);
+    return (ps > 0) ? (uint64_t)rss_pages * (uint64_t)ps : 0;
+}
+
+// Applies a 0xAARRGGBB color onto a Cairo context.
+static void lx_cairo_set_argb(cairo_t *cr, uint32_t argb) {
+    double a = ((argb >> 24) & 0xFFu) / 255.0;
+    double r = ((argb >> 16) & 0xFFu) / 255.0;
+    double g = ((argb >> 8) & 0xFFu) / 255.0;
+    double b = (argb & 0xFFu) / 255.0;
+    cairo_set_source_rgba(cr, r, g, b, a);
+}
+
+// Appends a rounded rectangle subpath with radius clamped to half box size.
+static void lx_cairo_rounded_rect(cairo_t *cr, double x, double y, double w, double h, double r) {
+    if (w <= 0.0 || h <= 0.0) return;
+    double max_r = (w < h ? w : h) * 0.5;
+    if (r > max_r) r = max_r;
+    if (r <= 0.5) {
+        cairo_rectangle(cr, x, y, w, h);
+        return;
+    }
+    const double pi = 3.14159265358979323846;
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, x + w - r, y + r, r, -pi * 0.5, 0.0);
+    cairo_arc(cr, x + w - r, y + h - r, r, 0.0, pi * 0.5);
+    cairo_arc(cr, x + r, y + h - r, r, pi * 0.5, pi);
+    cairo_arc(cr, x + r, y + r, r, pi, pi * 1.5);
+    cairo_close_path(cr);
+}
+
+// Maps CLI panel name to HokkaDevToolsPanel enum.
+static HokkaDevToolsPanel lx_parse_panel(const char *name) {
+    if (!name) return HOKKA_DT_PANEL_SAYFA;
+    if (strcmp(name, "konsol") == 0) return HOKKA_DT_PANEL_KONSOL;
+    if (strcmp(name, "kod") == 0) return HOKKA_DT_PANEL_KOD;
+    if (strcmp(name, "ag") == 0 || strcmp(name, "a\xc4\x9f") == 0) return HOKKA_DT_PANEL_AG;
+    if (strcmp(name, "zaman") == 0) return HOKKA_DT_PANEL_ZAMAN;
+    if (strcmp(name, "bellek") == 0) return HOKKA_DT_PANEL_BELLEK;
+    if (strcmp(name, "sahne") == 0) return HOKKA_DT_PANEL_SAHNE;
+    if (strcmp(name, "denetim") == 0) return HOKKA_DT_PANEL_DENETIM;
+    if (strcmp(name, "depo") == 0) return HOKKA_DT_PANEL_DEPO;
+    return HOKKA_DT_PANEL_SAYFA;
+}
+
+// ----------------------------------------------------------------------------
+// Cairo Scene IR painter callbacks (leaf C — never calls Goose [M:Y8])
+// ----------------------------------------------------------------------------
+
+typedef struct {
+    cairo_t *cr;
+} LxSceneCtx;
+
+static void lx_scene_clear(void *ctx_ptr, uint32_t argb, float vw, float vh) {
+    LxSceneCtx *c = (LxSceneCtx *)ctx_ptr;
+    if (!c || !c->cr) return;
+    cairo_save(c->cr);
+    cairo_rectangle(c->cr, 0.0, 0.0, vw, vh);
+    lx_cairo_set_argb(c->cr, argb);
+    cairo_fill(c->cr);
+    cairo_restore(c->cr);
+}
+
+static void lx_scene_push_clip(void *ctx_ptr, float x, float y, float w, float h) {
+    LxSceneCtx *c = (LxSceneCtx *)ctx_ptr;
+    if (!c || !c->cr) return;
+    cairo_save(c->cr);
+    cairo_rectangle(c->cr, x, y, w > 0.0f ? w : 0.0f, h > 0.0f ? h : 0.0f);
+    cairo_clip(c->cr);
+}
+
+static void lx_scene_pop_clip(void *ctx_ptr) {
+    LxSceneCtx *c = (LxSceneCtx *)ctx_ptr;
+    if (!c || !c->cr) return;
+    cairo_restore(c->cr);
+}
+
+static void lx_scene_draw_rect(void *ctx_ptr, float x, float y, float w, float h,
+                               float radius, uint32_t fill_argb,
+                               float border_w, uint32_t border_argb) {
+    LxSceneCtx *c = (LxSceneCtx *)ctx_ptr;
+    if (!c || !c->cr || w <= 0.0f || h <= 0.0f) return;
+    if (fill_argb != 0) {
+        lx_cairo_rounded_rect(c->cr, x, y, w, h, radius);
+        lx_cairo_set_argb(c->cr, fill_argb);
+        cairo_fill(c->cr);
+    }
+    if (border_w > 0.0f && border_argb != 0) {
+        lx_cairo_rounded_rect(c->cr, x, y, w, h, radius);
+        lx_cairo_set_argb(c->cr, border_argb);
+        cairo_set_line_width(c->cr, border_w);
+        cairo_stroke(c->cr);
+    }
+}
+
+static void lx_scene_draw_text(void *ctx_ptr, float x, float y, float w, float h,
+                               const uint8_t *utf8, int64_t len,
+                               const uint8_t *font_family, int64_t ff_len,
+                               float font_size, uint32_t font_weight,
+                               uint8_t is_italic, uint8_t is_mono,
+                               uint32_t color_argb, uint8_t text_deco) {
+    (void)h;
+    (void)font_family;
+    (void)ff_len;
+    LxSceneCtx *c = (LxSceneCtx *)ctx_ptr;
+    if (!c || !c->cr || !utf8 || len <= 0) return;
+
+    char stack_buf[512];
+    char *txt = stack_buf;
+    if ((size_t)len >= sizeof(stack_buf)) {
+        txt = (char *)malloc((size_t)len + 1);
+        if (!txt) return;
+    }
+    memcpy(txt, utf8, (size_t)len);
+    txt[len] = '\0';
+
+    float fsz = (font_size > 4.0f) ? font_size : 16.0f;
+    cairo_font_slant_t slant = is_italic ? CAIRO_FONT_SLANT_ITALIC : CAIRO_FONT_SLANT_NORMAL;
+    cairo_font_weight_t weight = (font_weight >= 600) ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL;
+    cairo_select_font_face(c->cr, is_mono ? "Monospace" : "Sans", slant, weight);
+    cairo_set_font_size(c->cr, fsz);
+    lx_cairo_set_argb(c->cr, color_argb);
+    cairo_move_to(c->cr, x, y + fsz * 0.90);
+    cairo_show_text(c->cr, txt);
+
+    if (text_deco == 1 || text_deco == 2) {
+        double ly = (text_deco == 1) ? (y + fsz * 0.95) : (y + fsz * 0.55);
+        cairo_set_line_width(c->cr, 1.0);
+        cairo_move_to(c->cr, x, ly);
+        cairo_line_to(c->cr, x + w, ly);
+        cairo_stroke(c->cr);
+    }
+    if (txt != stack_buf) free(txt);
+}
+
+static void lx_scene_draw_image(void *ctx_ptr, uint32_t img_id, const uint8_t *rgba,
+                                uint32_t iw, uint32_t ih,
+                                float x, float y, float w, float h,
+                                float src_x, float src_y, float src_w, float src_h) {
+    (void)img_id;
+    LxSceneCtx *c = (LxSceneCtx *)ctx_ptr;
+    if (!c || !c->cr || !rgba || iw == 0 || ih == 0 || w <= 0.0f || h <= 0.0f) return;
+
+    cairo_surface_t *img = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, (int)iw, (int)ih);
+    if (cairo_surface_status(img) != CAIRO_STATUS_SUCCESS) {
+        cairo_surface_destroy(img);
+        return;
+    }
+    cairo_surface_flush(img);
+    unsigned char *dst = cairo_image_surface_get_data(img);
+    int stride = cairo_image_surface_get_stride(img);
+    for (uint32_t row = 0; row < ih; row++) {
+        uint32_t *drow = (uint32_t *)(dst + (size_t)row * (size_t)stride);
+        const uint8_t *srow = rgba + (size_t)row * (size_t)iw * 4u;
+        for (uint32_t col = 0; col < iw; col++) {
+            uint8_t r = srow[col * 4u + 0u];
+            uint8_t g = srow[col * 4u + 1u];
+            uint8_t b = srow[col * 4u + 2u];
+            uint8_t a = srow[col * 4u + 3u];
+            if (a < 255u) {
+                r = (uint8_t)((r * a + 127u) / 255u);
+                g = (uint8_t)((g * a + 127u) / 255u);
+                b = (uint8_t)((b * a + 127u) / 255u);
+            }
+            drow[col] = ((uint32_t)a << 24) | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
+        }
+    }
+    cairo_surface_mark_dirty(img);
+
+    double sx = (src_w > 0.5f) ? src_x : 0.0;
+    double sy = (src_h > 0.5f) ? src_y : 0.0;
+    double sw = (src_w > 0.5f) ? src_w : (double)iw;
+    double sh = (src_h > 0.5f) ? src_h : (double)ih;
+
+    cairo_save(c->cr);
+    cairo_rectangle(c->cr, x, y, w, h);
+    cairo_clip(c->cr);
+    cairo_translate(c->cr, x, y);
+    cairo_scale(c->cr, (double)w / sw, (double)h / sh);
+    cairo_set_source_surface(c->cr, img, -sx, -sy);
+    cairo_paint(c->cr);
+    cairo_restore(c->cr);
+    cairo_surface_destroy(img);
+}
+
+// ----------------------------------------------------------------------------
+// Cairo DevTools painter callbacks (leaf C — never calls Goose [M:Y8])
+// ----------------------------------------------------------------------------
+
+typedef struct {
+    cairo_t         *cr;
+    cairo_surface_t *measure_surf;
+    cairo_t         *measure_cr;
+} LxDtCairoCtx;
+
+static void lx_dt_fill_rect(void *ctx_ptr, float x, float y, float w, float h, uint32_t argb) {
+    LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
+    if (!c || !c->cr || w <= 0.0f || h <= 0.0f) return;
+    cairo_rectangle(c->cr, x, y, w, h);
+    lx_cairo_set_argb(c->cr, argb);
+    cairo_fill(c->cr);
+}
+
+static void lx_dt_fill_rrect(void *ctx_ptr, float x, float y, float w, float h, float r, uint32_t argb) {
+    LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
+    if (!c || !c->cr || w <= 0.0f || h <= 0.0f) return;
+    lx_cairo_rounded_rect(c->cr, x, y, w, h, r);
+    lx_cairo_set_argb(c->cr, argb);
+    cairo_fill(c->cr);
+}
+
+static void lx_dt_stroke_rrect(void *ctx_ptr, float x, float y, float w, float h,
+                               float r, float stroke_w, uint32_t argb) {
+    LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
+    if (!c || !c->cr || w <= 0.0f || h <= 0.0f) return;
+    lx_cairo_rounded_rect(c->cr, x, y, w, h, r);
+    lx_cairo_set_argb(c->cr, argb);
+    cairo_set_line_width(c->cr, stroke_w > 0.0f ? stroke_w : 1.0f);
+    cairo_stroke(c->cr);
+}
+
+static void lx_dt_draw_line(void *ctx_ptr, float x1, float y1, float x2, float y2,
+                            float stroke_w, uint32_t argb) {
+    LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
+    if (!c || !c->cr) return;
+    lx_cairo_set_argb(c->cr, argb);
+    cairo_set_line_width(c->cr, stroke_w > 0.0f ? stroke_w : 1.0f);
+    cairo_move_to(c->cr, x1, y1);
+    cairo_line_to(c->cr, x2, y2);
+    cairo_stroke(c->cr);
+}
+
+static void lx_dt_draw_text(void *ctx_ptr, float x, float y, float w, float h,
+                            const char *utf8, size_t len, float size, int weight,
+                            int mono, uint32_t argb) {
+    LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
+    if (!c || !c->cr || !utf8 || len == 0 || w <= 1.0f || h <= 1.0f) return;
+
+    char stack_buf[512];
+    char *txt = stack_buf;
+    if (len >= sizeof(stack_buf)) {
+        txt = (char *)malloc(len + 1);
+        if (!txt) return;
+    }
+    memcpy(txt, utf8, len);
+    txt[len] = '\0';
+
+    cairo_font_weight_t cw = (weight >= 600) ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL;
+    double fsz = (size > 4.0f) ? (double)size : 12.0;
+
+    cairo_save(c->cr);
+    cairo_rectangle(c->cr, x, y, w, h);
+    cairo_clip(c->cr);
+    cairo_select_font_face(c->cr, mono ? "Monospace" : "Sans", CAIRO_FONT_SLANT_NORMAL, cw);
+    cairo_set_font_size(c->cr, fsz);
+
+    cairo_font_extents_t ext;
+    cairo_font_extents(c->cr, &ext);
+    double baseline = y + (h - (ext.ascent + ext.descent)) * 0.5 + ext.ascent;
+    lx_cairo_set_argb(c->cr, argb);
+    cairo_move_to(c->cr, x, baseline);
+    cairo_show_text(c->cr, txt);
+    cairo_restore(c->cr);
+
+    if (txt != stack_buf) free(txt);
+}
+
+static float lx_dt_measure_text(void *ctx_ptr, const char *utf8, size_t len,
+                                float size, int weight, int mono) {
+    LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
+    if (!utf8 || len == 0) return 0.0f;
+    cairo_t *mcr = c ? (c->cr ? c->cr : c->measure_cr) : NULL;
+    if (!mcr) return (float)len * size * (mono ? 0.60f : 0.54f);
+
+    char stack_buf[512];
+    char *txt = stack_buf;
+    if (len >= sizeof(stack_buf)) {
+        txt = (char *)malloc(len + 1);
+        if (!txt) return (float)len * size * 0.56f;
+    }
+    memcpy(txt, utf8, len);
+    txt[len] = '\0';
+
+    cairo_font_weight_t cw = (weight >= 600) ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL;
+    cairo_select_font_face(mcr, mono ? "Monospace" : "Sans", CAIRO_FONT_SLANT_NORMAL, cw);
+    cairo_set_font_size(mcr, size > 4.0f ? (double)size : 12.0);
+    cairo_text_extents_t te;
+    cairo_text_extents(mcr, txt, &te);
+    if (txt != stack_buf) free(txt);
+    return (float)te.x_advance;
+}
+
+static void lx_dt_push_clip(void *ctx_ptr, float x, float y, float w, float h) {
+    LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
+    if (!c || !c->cr) return;
+    cairo_save(c->cr);
+    cairo_rectangle(c->cr, x, y, w > 0.0f ? w : 0.0f, h > 0.0f ? h : 0.0f);
+    cairo_clip(c->cr);
+}
+
+static void lx_dt_pop_clip(void *ctx_ptr) {
+    LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
+    if (!c || !c->cr) return;
+    cairo_restore(c->cr);
+}
+
+static void lx_dt_draw_icon(void *ctx_ptr, HokkaDevToolsPanel icon_id,
+                            float x, float y, float size, uint32_t argb) {
+    LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
+    if (!c || !c->cr || size <= 0.0f) return;
+    cairo_t *cr = c->cr;
+    double u = size / 16.0;
+    const double pi = 3.14159265358979323846;
+
+    cairo_save(cr);
+    cairo_translate(cr, x, y);
+    lx_cairo_set_argb(cr, argb);
+    cairo_set_line_width(cr, 1.3 * u);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+
+    switch (icon_id) {
+    case HOKKA_DT_PANEL_SAYFA:
+        cairo_rectangle(cr, 2.5 * u, 3.5 * u, 11.0 * u, 9.0 * u);
+        cairo_move_to(cr, 2.5 * u, 6.0 * u);
+        cairo_line_to(cr, 13.5 * u, 6.0 * u);
+        break;
+    case HOKKA_DT_PANEL_KONSOL:
+        cairo_move_to(cr, 3.0 * u, 4.5 * u);
+        cairo_line_to(cr, 6.0 * u, 7.5 * u);
+        cairo_line_to(cr, 3.0 * u, 10.5 * u);
+        cairo_move_to(cr, 8.0 * u, 11.5 * u);
+        cairo_line_to(cr, 13.0 * u, 11.5 * u);
+        break;
+    case HOKKA_DT_PANEL_AG:
+        cairo_arc(cr, 8.0 * u, 8.0 * u, 5.5 * u, 0.0, 2.0 * pi);
+        cairo_move_to(cr, 2.5 * u, 8.0 * u);
+        cairo_line_to(cr, 13.5 * u, 8.0 * u);
+        cairo_move_to(cr, 8.0 * u, 2.5 * u);
+        cairo_curve_to(cr, 5.6 * u, 4.5 * u, 5.6 * u, 11.5 * u, 8.0 * u, 13.5 * u);
+        cairo_move_to(cr, 8.0 * u, 2.5 * u);
+        cairo_curve_to(cr, 10.4 * u, 4.5 * u, 10.4 * u, 11.5 * u, 8.0 * u, 13.5 * u);
+        break;
+    case HOKKA_DT_PANEL_KOD:
+        cairo_move_to(cr, 6.0 * u, 4.0 * u);
+        cairo_line_to(cr, 2.5 * u, 8.0 * u);
+        cairo_line_to(cr, 6.0 * u, 12.0 * u);
+        cairo_move_to(cr, 10.0 * u, 4.0 * u);
+        cairo_line_to(cr, 13.5 * u, 8.0 * u);
+        cairo_line_to(cr, 10.0 * u, 12.0 * u);
+        break;
+    case HOKKA_DT_PANEL_ZAMAN:
+        cairo_arc(cr, 8.0 * u, 8.0 * u, 5.5 * u, 0.0, 2.0 * pi);
+        cairo_move_to(cr, 8.0 * u, 5.0 * u);
+        cairo_line_to(cr, 8.0 * u, 8.0 * u);
+        cairo_line_to(cr, 10.2 * u, 9.6 * u);
+        break;
+    case HOKKA_DT_PANEL_BELLEK:
+        cairo_rectangle(cr, 3.5 * u, 5.0 * u, 9.0 * u, 6.0 * u);
+        cairo_move_to(cr, 5.5 * u, 3.0 * u); cairo_line_to(cr, 5.5 * u, 5.0 * u);
+        cairo_move_to(cr, 8.0 * u, 3.0 * u); cairo_line_to(cr, 8.0 * u, 5.0 * u);
+        cairo_move_to(cr, 10.5 * u, 3.0 * u); cairo_line_to(cr, 10.5 * u, 5.0 * u);
+        cairo_move_to(cr, 5.5 * u, 11.0 * u); cairo_line_to(cr, 5.5 * u, 13.0 * u);
+        cairo_move_to(cr, 8.0 * u, 11.0 * u); cairo_line_to(cr, 8.0 * u, 13.0 * u);
+        cairo_move_to(cr, 10.5 * u, 11.0 * u); cairo_line_to(cr, 10.5 * u, 13.0 * u);
+        break;
+    case HOKKA_DT_PANEL_SAHNE:
+        cairo_move_to(cr, 2.5 * u, 5.2 * u);
+        cairo_line_to(cr, 8.0 * u, 2.6 * u);
+        cairo_line_to(cr, 13.5 * u, 5.2 * u);
+        cairo_line_to(cr, 8.0 * u, 7.8 * u);
+        cairo_close_path(cr);
+        cairo_move_to(cr, 2.5 * u, 8.2 * u);
+        cairo_line_to(cr, 8.0 * u, 10.8 * u);
+        cairo_line_to(cr, 13.5 * u, 8.2 * u);
+        cairo_move_to(cr, 2.5 * u, 11.2 * u);
+        cairo_line_to(cr, 8.0 * u, 13.8 * u);
+        cairo_line_to(cr, 13.5 * u, 11.2 * u);
+        break;
+    case HOKKA_DT_PANEL_DENETIM:
+        cairo_move_to(cr, 8.0 * u, 2.5 * u);
+        cairo_line_to(cr, 13.0 * u, 4.5 * u);
+        cairo_line_to(cr, 13.0 * u, 7.9 * u);
+        cairo_curve_to(cr, 13.0 * u, 10.9 * u, 10.8 * u, 12.9 * u, 8.0 * u, 13.9 * u);
+        cairo_curve_to(cr, 5.2 * u, 12.9 * u, 3.0 * u, 10.9 * u, 3.0 * u, 7.9 * u);
+        cairo_line_to(cr, 3.0 * u, 4.5 * u);
+        cairo_close_path(cr);
+        cairo_move_to(cr, 5.8 * u, 8.0 * u);
+        cairo_line_to(cr, 7.4 * u, 9.6 * u);
+        cairo_line_to(cr, 10.4 * u, 6.4 * u);
+        break;
+    default: // HOKKA_DT_PANEL_DEPO
+        cairo_move_to(cr, 3.0 * u, 4.6 * u);
+        cairo_curve_to(cr, 3.0 * u, 3.6 * u, 5.2 * u, 2.8 * u, 8.0 * u, 2.8 * u);
+        cairo_curve_to(cr, 10.8 * u, 2.8 * u, 13.0 * u, 3.6 * u, 13.0 * u, 4.6 * u);
+        cairo_curve_to(cr, 13.0 * u, 5.6 * u, 10.8 * u, 6.4 * u, 8.0 * u, 6.4 * u);
+        cairo_curve_to(cr, 5.2 * u, 6.4 * u, 3.0 * u, 5.6 * u, 3.0 * u, 4.6 * u);
+        cairo_move_to(cr, 3.0 * u, 4.6 * u);
+        cairo_line_to(cr, 3.0 * u, 11.4 * u);
+        cairo_curve_to(cr, 3.0 * u, 12.4 * u, 5.2 * u, 13.2 * u, 8.0 * u, 13.2 * u);
+        cairo_curve_to(cr, 10.8 * u, 13.2 * u, 13.0 * u, 12.4 * u, 13.0 * u, 11.4 * u);
+        cairo_line_to(cr, 13.0 * u, 4.6 * u);
+        cairo_move_to(cr, 3.0 * u, 8.0 * u);
+        cairo_curve_to(cr, 3.0 * u, 9.0 * u, 5.2 * u, 9.8 * u, 8.0 * u, 9.8 * u);
+        cairo_curve_to(cr, 10.8 * u, 9.8 * u, 13.0 * u, 9.0 * u, 13.0 * u, 8.0 * u);
+        break;
+    }
+    cairo_stroke(cr);
+    cairo_restore(cr);
+}
+
+// ----------------------------------------------------------------------------
+// Application state & V8 / NetBroker glue
+// ----------------------------------------------------------------------------
+
+typedef struct {
+    Display        *dpy;
+    int             screen;
+    Window          main_win;
+    Window          dt_win;
+    Atom            atom_wm_delete;
+    Atom            atom_clipboard;
+    Atom            atom_targets;
+    Atom            atom_utf8;
+    int             win_w;
+    int             win_h;
+    int             dt_win_w;
+    int             dt_win_h;
+    float           scroll_y;
+    int             js_enabled;
+    int             devtools_open;
+    int             running;
+    char            current_url[4096];
+    char           *clipboard_utf8;
+    HokkaDevTools  *dt;
+    HokkaDevToolsUI dt_ui;
+    LxDtCairoCtx    dt_ctx;
+} LxApp;
+
+// Bridges V8 fetch() / ES modules to host/net_broker.c [M:M2] [M:M3].
+static void lx_v8_fetch(const char *method, const char *url,
+                        const char *req_headers, const uint8_t *body, size_t body_len,
+                        int32_t redirect_mode, HokkaV8FetchResp *out) {
+    memset(out, 0, sizeof(*out));
+    HokkaFetchRequest req;
+    memset(&req, 0, sizeof(req));
+    req.url = url;
+    req.method = (method && method[0]) ? method : "GET";
+    req.req_headers = req_headers;
+    req.body = body;
+    req.body_len = body_len;
+    req.policy = HOKKA_NET_PUBLIC;
+    req.redirect = (redirect_mode == 1) ? HOKKA_REDIR_MANUAL
+                 : (redirect_mode == 2) ? HOKKA_REDIR_ERROR
+                 : HOKKA_REDIR_FOLLOW;
+    HokkaFetchResult r = hokka_net_fetch_ex(&req);
+    out->ok = r.ok ? 1 : 0;
+    out->status_code = (int32_t)r.status_code;
+    out->body = r.data;
+    out->body_len = r.len;
+    out->final_url = r.final_url;
+    out->content_type = r.content_type;
+    out->resp_headers = r.resp_headers;
+    memcpy(out->error, r.error, sizeof(out->error));
+}
+
+static void lx_v8_fetch_free(HokkaV8FetchResp *resp) {
+    if (!resp) return;
+    free(resp->body);
+    free(resp->final_url);
+    free(resp->content_type);
+    free(resp->resp_headers);
+    memset(resp, 0, sizeof(*resp));
+}
+
+// Resolves `rel` against `base` using Goose core URL resolution.
+static int lx_resolve_url(const char *base, const char *rel, char *out, size_t cap) {
+    if (!rel || !rel[0] || !out || cap == 0) return 0;
+    if (strncmp(rel, "http://", 7) == 0 || strncmp(rel, "https://", 8) == 0 ||
+        strncmp(rel, "file://", 7) == 0) {
+        snprintf(out, cap, "%s", rel);
+        return 1;
+    }
+    sl_u8 b_sl = { (uint8_t *)(base ? base : ""), (int64_t)(base ? strlen(base) : 0) };
+    sl_u8 r_sl = { (uint8_t *)rel, (int64_t)strlen(rel) };
+    int64_t rlen = 0;
+    const uint8_t *res = hokka_url_resolve(b_sl, r_sl, &rlen);
+    if (!res || rlen <= 0 || (size_t)rlen >= cap) return 0;
+    memcpy(out, res, (size_t)rlen);
+    out[rlen] = '\0';
+    return 1;
+}
+
+// Synchronizes V8 console/heap/storage snapshots and Goose core state into HokkaDevTools.
+static void lx_sync_devtools(LxApp *app) {
+    if (!app || !app->dt) return;
+#ifdef HOKKA_V8_HAS_DEVTOOLS
+    char *v8buf = (char *)malloc(65536);
+    if (v8buf) {
+        size_t cn = hokka_v8_console_json(v8buf, 65536);
+        if (cn > 0) hokka_devtools_ingest_v8_console_json(app->dt, v8buf, cn);
+        HokkaV8HeapStats hs;
+        if (hokka_v8_heap_stats(&hs) == 0) {
+            hokka_devtools_ingest_v8_heap_stats(app->dt,
+                hs.total_heap_bytes, hs.used_heap_bytes, hs.heap_limit_bytes,
+                hs.external_memory_bytes, hs.malloced_bytes, hs.peak_malloced_bytes);
+        }
+        size_t sn = hokka_v8_storage_json(v8buf, 65536);
+        if (sn > 0) hokka_devtools_ingest_v8_storage_json(app->dt, v8buf, sn);
+        free(v8buf);
+    }
+#endif
+    hokka_devtools_refresh_from_core(app->dt, app->current_url, 1, lx_rss_bytes());
+}
+
+// Computes the docked DevTools width inside the main window for Yan mode.
+static int lx_side_dt_width(const LxApp *app) {
+    int w = (int)round((double)app->win_w * 0.44);
+    if (w < 380) w = 380;
+    if (w > 660) w = 660;
+    if (app->win_w - w < 260) w = app->win_w - 260;
+    return w > 120 ? w : 120;
+}
+
+// Returns the active page viewport width based on DevTools open state and mode.
+static float lx_page_viewport_w(const LxApp *app) {
+    if (app->devtools_open && app->dt_ui.window_mode == HOKKA_DT_WIN_SIDE) {
+        int pw = app->win_w - lx_side_dt_width(app);
+        return (float)(pw > 200 ? pw : 200);
+    }
+    return (float)(app->win_w > 200 ? app->win_w : 200);
+}
+
+// Loads a file path or URL via net_broker, Goose HTML/CSS/image, and optional V8.
+static int lx_load_target(LxApp *app, const char *target, float viewport_w) {
+    char url_buf[4096];
+    const char *fetch_url = target;
+    if (strncmp(target, "http://", 7) != 0 &&
+        strncmp(target, "https://", 8) != 0 &&
+        strncmp(target, "file://", 7) != 0) {
+        char *abs = realpath(target, NULL);
+        if (abs) {
+            snprintf(url_buf, sizeof(url_buf), "file://%.4000s", abs);
+            free(abs);
+        } else {
+            snprintf(url_buf, sizeof(url_buf), "file://%.4000s", target);
+        }
+        fetch_url = url_buf;
+    }
+
+    double t0 = lx_now_ms();
+    HokkaFetchResult doc = hokka_net_fetch(fetch_url, HOKKA_NET_PUBLIC, NULL);
+    if (!doc.ok) {
+        fprintf(stderr, "error: fetch failed for %s: %s\n", target, doc.error);
+        hokka_net_free(&doc);
+        return 1;
+    }
+
+    if (doc.final_url && strncmp(doc.final_url, "http", 4) == 0) {
+        snprintf(app->current_url, sizeof(app->current_url), "%s", doc.final_url);
+    } else if (doc.final_url && doc.final_url[0] == '/') {
+        snprintf(app->current_url, sizeof(app->current_url), "file://%s", doc.final_url);
+    } else {
+        snprintf(app->current_url, sizeof(app->current_url), "%s", fetch_url);
+    }
+
+    hokka_v8_bump_doc_epoch();
+    hokka_devtools_reset_document(app->dt, app->current_url, 1);
+    hokka_image_clear_all();
+    if (doc.content_type && doc.content_type[0]) {
+        sl_u8 ct = { (uint8_t *)doc.content_type, (int64_t)strlen(doc.content_type) };
+        hokka_set_doc_charset(ct);
+    }
+    sl_u8 src = { doc.data, (int64_t)doc.len };
+    hokka_load_html(src, viewport_w);
+    hokka_net_free(&doc);
+    app->scroll_y = 0.0f;
+
+    // Fetch external stylesheets.
+    uint32_t css_n = hokka_ext_css_count();
+    for (uint32_t i = 0; i < css_n; i++) {
+        int64_t hlen = 0;
+        const uint8_t *href = hokka_ext_css_href(i, &hlen);
+        if (!href || hlen <= 0) continue;
+        char rel[2048], cu[4096];
+        size_t copy_n = (size_t)hlen < sizeof(rel) - 1 ? (size_t)hlen : sizeof(rel) - 1;
+        memcpy(rel, href, copy_n);
+        rel[copy_n] = '\0';
+        if (!lx_resolve_url(app->current_url, rel, cu, sizeof(cu))) continue;
+        HokkaFetchResult css = hokka_net_fetch(cu, HOKKA_NET_PUBLIC, NULL);
+        if (css.ok && css.len > 0) {
+            sl_u8 csl = { css.data, (int64_t)css.len };
+            hokka_append_css(csl, viewport_w);
+        }
+        hokka_net_free(&css);
+    }
+
+    // Fetch and decode <img> assets.
+    uint32_t img_n = hokka_image_count();
+    int any_img = 0;
+    for (uint32_t i = 0; i < img_n; i++) {
+        int64_t ilen = 0;
+        const uint8_t *isrc = hokka_image_src(i, &ilen);
+        if (!isrc || ilen <= 0) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
+        char rel[2048], iu[4096];
+        size_t copy_n = (size_t)ilen < sizeof(rel) - 1 ? (size_t)ilen : sizeof(rel) - 1;
+        memcpy(rel, isrc, copy_n);
+        rel[copy_n] = '\0';
+        if (!lx_resolve_url(app->current_url, rel, iu, sizeof(iu))) {
+            hokka_image_set_meta(i, 0, 0, 0, 1);
+            continue;
+        }
+        HokkaFetchResult im = hokka_net_fetch(iu, HOKKA_NET_PUBLIC, NULL);
+        if (im.ok && im.len > 0) {
+            uint32_t nw = 0, nh = 0;
+            uint32_t iid = hokka_image_decode_bytes(im.data, im.len, &nw, &nh);
+            if (iid > 0) { hokka_image_set_meta(i, iid, nw, nh, 0); any_img = 1; }
+            else { hokka_image_set_meta(i, 0, 0, 0, 1); }
+        } else {
+            hokka_image_set_meta(i, 0, 0, 0, 1);
+        }
+        hokka_net_free(&im);
+    }
+    if (any_img) hokka_layout(viewport_w);
+
+    // Fetch and run scripts if enabled.
+    if (app->js_enabled) {
+        uint32_t sc_n = hokka_script_count();
+        for (uint32_t i = 0; i < sc_n; i++) {
+            int64_t slen = 0;
+            const uint8_t *ssrc = hokka_script_src(i, &slen);
+            if (!ssrc || slen <= 0) continue;
+            char rel[2048], ju[4096];
+            size_t copy_n = (size_t)slen < sizeof(rel) - 1 ? (size_t)slen : sizeof(rel) - 1;
+            memcpy(rel, ssrc, copy_n);
+            rel[copy_n] = '\0';
+            if (!lx_resolve_url(app->current_url, rel, ju, sizeof(ju))) continue;
+            HokkaFetchResult js = hokka_net_fetch(ju, HOKKA_NET_PUBLIC, NULL);
+            if (js.ok && js.len > 0) {
+                sl_u8 jsl = { js.data, (int64_t)js.len };
+                hokka_script_set_code(i, jsl);
+            }
+            hokka_net_free(&js);
+        }
+        if (sc_n > 0) {
+            hokka_v8_set_fetch_callback(lx_v8_fetch, lx_v8_fetch_free);
+            hokka_v8_set_document_url(app->current_url, strlen(app->current_url));
+            char jerr[256] = {0};
+            if (hokka_v8_run_document_scripts(viewport_w, 500, jerr, sizeof(jerr)) != 0 && jerr[0]) {
+                hokka_devtools_add_log(app->dt, HOKKA_DT_LOG_ERROR, jerr, app->current_url, 0, NULL);
+            }
+        }
+    }
+
+    StageTimings_g st = hokka_stage_timings();
+    HokkaDtFrameSample fs;
+    memset(&fs, 0, sizeof(fs));
+    fs.frame_id = app->dt->total_frames_recorded + 1;
+    fs.layout_ms = (float)(st.layout_us / 1000.0);
+    fs.scene_ms = (float)(st.css_compute_us / 1000.0);
+    hokka_paint_visible_scene_ex(NULL, viewport_w, (float)app->win_h, app->scroll_y, &fs.plan_stats);
+    fs.total_ms = (float)(lx_now_ms() - t0);
+    hokka_devtools_record_frame(app->dt, &fs);
+
+    lx_sync_devtools(app);
+    return 0;
+}
+
+// ----------------------------------------------------------------------------
+// Rendering helpers (Cairo image buffer -> X11 window or PNG)
+// ----------------------------------------------------------------------------
+
+// Renders page Scene IR + DevTools onto a Cairo surface of size [W x H].
+static void lx_render_into_surface(LxApp *app, cairo_surface_t *surf, int W, int H, int render_dt_only) {
+    cairo_t *cr = cairo_create(surf);
+    if (!render_dt_only) {
+        int draw_page = !app->devtools_open || (app->dt_ui.window_mode != HOKKA_DT_WIN_MAX);
+        int page_w = (app->devtools_open && app->dt_ui.window_mode == HOKKA_DT_WIN_SIDE)
+                         ? (W - lx_side_dt_width(app))
+                         : W;
+        if (draw_page && page_w > 0) {
+            double t0 = lx_now_ms();
+            cairo_save(cr);
+            cairo_rectangle(cr, 0.0, 0.0, page_w, H);
+            cairo_clip(cr);
+
+            LxSceneCtx sctx = { cr };
+            HokkaScenePainter sp = {
+                .ctx = &sctx,
+                .clear_canvas = lx_scene_clear,
+                .push_clip = lx_scene_push_clip,
+                .pop_clip = lx_scene_pop_clip,
+                .draw_rect = lx_scene_draw_rect,
+                .draw_text = lx_scene_draw_text,
+                .draw_image = lx_scene_draw_image,
+            };
+            HokkaFramePlanStats stats = {0};
+            hokka_paint_visible_scene_ex(&sp, (float)page_w, (float)H, app->scroll_y, &stats);
+            cairo_restore(cr);
+
+            double elapsed = lx_now_ms() - t0;
+            StageTimings_g st = hokka_stage_timings();
+            HokkaDtFrameSample fs;
+            memset(&fs, 0, sizeof(fs));
+            fs.frame_id = app->dt->total_frames_recorded + 1;
+            fs.total_ms = (float)elapsed;
+            fs.layout_ms = (float)(st.layout_us / 1000.0);
+            fs.scene_ms = (float)(st.css_compute_us / 1000.0);
+            fs.raster_ms = (float)elapsed;
+            fs.plan_stats = stats;
+            hokka_devtools_record_frame(app->dt, &fs);
+        }
+
+        if (app->devtools_open && app->dt_ui.window_mode != HOKKA_DT_WIN_WINDOW) {
+            int dt_x = (app->dt_ui.window_mode == HOKKA_DT_WIN_MAX) ? 0 : page_w;
+            int dt_w = W - dt_x;
+            if (dt_w > 0) {
+                cairo_save(cr);
+                cairo_translate(cr, dt_x, 0.0);
+                cairo_rectangle(cr, 0.0, 0.0, dt_w, H);
+                cairo_clip(cr);
+
+                app->dt_ctx.cr = cr;
+                HokkaDevToolsPainter dp = {
+                    .ctx = &app->dt_ctx,
+                    .fill_rect = lx_dt_fill_rect,
+                    .fill_rounded_rect = lx_dt_fill_rrect,
+                    .stroke_rounded_rect = lx_dt_stroke_rrect,
+                    .draw_line = lx_dt_draw_line,
+                    .draw_text = lx_dt_draw_text,
+                    .measure_text = lx_dt_measure_text,
+                    .push_clip = lx_dt_push_clip,
+                    .pop_clip = lx_dt_pop_clip,
+                    .draw_icon = lx_dt_draw_icon,
+                };
+                hokka_devtools_ui_render(&app->dt_ui, app->dt, &dp,
+                                         (float)dt_w, (float)H, app->dt_ui.dark);
+                app->dt_ctx.cr = NULL;
+                cairo_restore(cr);
+
+                if (app->dt_ui.window_mode == HOKKA_DT_WIN_SIDE) {
+                    HokkaDevToolsPalette pal = hokka_devtools_palette(app->dt_ui.dark);
+                    lx_cairo_set_argb(cr, pal.line);
+                    cairo_set_line_width(cr, 1.0);
+                    cairo_move_to(cr, dt_x + 0.5, 0.0);
+                    cairo_line_to(cr, dt_x + 0.5, H);
+                    cairo_stroke(cr);
+                }
+            }
+        }
+    } else if (app->devtools_open) {
+        app->dt_ctx.cr = cr;
+        HokkaDevToolsPainter dp = {
+            .ctx = &app->dt_ctx,
+            .fill_rect = lx_dt_fill_rect,
+            .fill_rounded_rect = lx_dt_fill_rrect,
+            .stroke_rounded_rect = lx_dt_stroke_rrect,
+            .draw_line = lx_dt_draw_line,
+            .draw_text = lx_dt_draw_text,
+            .measure_text = lx_dt_measure_text,
+            .push_clip = lx_dt_push_clip,
+            .pop_clip = lx_dt_pop_clip,
+            .draw_icon = lx_dt_draw_icon,
+        };
+        hokka_devtools_ui_render(&app->dt_ui, app->dt, &dp, (float)W, (float)H, app->dt_ui.dark);
+        app->dt_ctx.cr = NULL;
+    }
+    cairo_destroy(cr);
+}
+
+// Blits a Cairo surface onto an X11 Window using cairo-xlib.
+static void lx_redraw_window(LxApp *app, Window win, int W, int H, int dt_only) {
+    if (!app->dpy || !win || W <= 0 || H <= 0) return;
+    cairo_surface_t *back = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, W, H);
+    if (cairo_surface_status(back) != CAIRO_STATUS_SUCCESS) {
+        cairo_surface_destroy(back);
+        return;
+    }
+    lx_render_into_surface(app, back, W, H, dt_only);
+
+    Visual *vis = DefaultVisual(app->dpy, app->screen);
+    cairo_surface_t *xs = cairo_xlib_surface_create(app->dpy, win, vis, W, H);
+    cairo_t *xcr = cairo_create(xs);
+    cairo_set_source_surface(xcr, back, 0.0, 0.0);
+    cairo_paint(xcr);
+    cairo_destroy(xcr);
+    cairo_surface_destroy(xs);
+    cairo_surface_destroy(back);
+    XFlush(app->dpy);
+}
+
+static void lx_redraw_all(LxApp *app) {
+    lx_redraw_window(app, app->main_win, app->win_w, app->win_h, 0);
+    if (app->devtools_open && app->dt_ui.window_mode == HOKKA_DT_WIN_WINDOW && app->dt_win) {
+        lx_redraw_window(app, app->dt_win, app->dt_win_w, app->dt_win_h, 1);
+    }
+}
+
+// ----------------------------------------------------------------------------
+// X11 detached DevTools window & clipboard helpers
+// ----------------------------------------------------------------------------
+
+static void lx_sync_detached_window(LxApp *app) {
+    if (!app->dpy) return;
+    int want = (app->devtools_open && app->dt_ui.window_mode == HOKKA_DT_WIN_WINDOW);
+    if (want) {
+        if (!app->dt_win) {
+            app->dt_win_w = 1120;
+            app->dt_win_h = 700;
+            app->dt_win = XCreateSimpleWindow(
+                app->dpy, RootWindow(app->dpy, app->screen),
+                120, 120, (unsigned int)app->dt_win_w, (unsigned int)app->dt_win_h, 1,
+                BlackPixel(app->dpy, app->screen), WhitePixel(app->dpy, app->screen));
+            XStoreName(app->dpy, app->dt_win, "Geliştirici Araçları — Hokka");
+            XSelectInput(app->dpy, app->dt_win,
+                         ExposureMask | StructureNotifyMask | KeyPressMask |
+                         ButtonPressMask | PointerMotionMask);
+            XSetWMProtocols(app->dpy, app->dt_win, &app->atom_wm_delete, 1);
+        }
+        XMapRaised(app->dpy, app->dt_win);
+    } else if (app->dt_win) {
+        XUnmapWindow(app->dpy, app->dt_win);
+    }
+    XFlush(app->dpy);
+}
+
+// Copies UTF-8 text via X11 XA_CLIPBOARD ownership and xclip fallback if present.
+static void lx_copy_to_clipboard(LxApp *app, const char *utf8) {
+    if (!utf8 || !utf8[0]) return;
+    free(app->clipboard_utf8);
+    app->clipboard_utf8 = strdup(utf8);
+    if (app->dpy && app->main_win && app->atom_clipboard != None) {
+        XSetSelectionOwner(app->dpy, app->atom_clipboard, app->main_win, CurrentTime);
+        XFlush(app->dpy);
+    }
+    if (access("/usr/bin/xclip", X_OK) == 0 || access("/bin/xclip", X_OK) == 0) {
+        FILE *p = popen("xclip -selection clipboard -i >/dev/null 2>&1", "w");
+        if (p) {
+            fwrite(utf8, 1, strlen(utf8), p);
+            pclose(p);
+        }
+    }
+}
+
+// Responds to X11 SelectionRequest events for XA_CLIPBOARD.
+static void lx_handle_selection_request(LxApp *app, const XSelectionRequestEvent *req) {
+    XSelectionEvent resp;
+    memset(&resp, 0, sizeof(resp));
+    resp.type = SelectionNotify;
+    resp.requestor = req->requestor;
+    resp.selection = req->selection;
+    resp.target = req->target;
+    resp.property = None;
+    resp.time = req->time;
+
+    if (req->selection == app->atom_clipboard && app->clipboard_utf8) {
+        if (req->target == app->atom_targets) {
+            Atom supported[2] = { app->atom_utf8, XA_STRING };
+            XChangeProperty(app->dpy, req->requestor, req->property, XA_ATOM, 32,
+                            PropModeReplace, (const unsigned char *)supported, 2);
+            resp.property = req->property;
+        } else if (req->target == app->atom_utf8 || req->target == XA_STRING) {
+            XChangeProperty(app->dpy, req->requestor, req->property, req->target, 8,
+                            PropModeReplace, (const unsigned char *)app->clipboard_utf8,
+                            (int)strlen(app->clipboard_utf8));
+            resp.property = req->property;
+        }
+    }
+    XSendEvent(app->dpy, req->requestor, False, 0, (XEvent *)&resp);
+    XFlush(app->dpy);
+}
+
+// ----------------------------------------------------------------------------
+// DevTools action dispatcher & event handling
+// ----------------------------------------------------------------------------
+
+static void lx_handle_dt_action(LxApp *app, HokkaDevToolsAction act) {
+    switch (act.kind) {
+    case HOKKA_DT_ACT_COPY_AGENT:
+    case HOKKA_DT_ACT_COPY_TEXT: {
+        char *buf = (char *)malloc(65536);
+        if (buf) {
+            size_t n = (act.kind == HOKKA_DT_ACT_COPY_AGENT)
+                ? hokka_devtools_format_agent_bundle(app->dt, app->dt_ui.panel, buf, 65536)
+                : hokka_devtools_format_panel_text(app->dt, app->dt_ui.panel, buf, 65536);
+            if (n > 0) lx_copy_to_clipboard(app, buf);
+            else if (act.text[0]) lx_copy_to_clipboard(app, act.text);
+            free(buf);
+        } else if (act.text[0]) {
+            lx_copy_to_clipboard(app, act.text);
+        }
+        break;
+    }
+    case HOKKA_DT_ACT_EVAL_CONSOLE: {
+        char res[8192] = {0};
+        int is_err = 0;
+#ifdef HOKKA_V8_HAS_DEVTOOLS
+        hokka_v8_set_fetch_callback(lx_v8_fetch, lx_v8_fetch_free);
+        if (app->current_url[0]) {
+            hokka_v8_set_document_url(app->current_url, strlen(app->current_url));
+        }
+        int rc = hokka_v8_eval_console(act.text, strlen(act.text), res, sizeof(res), &is_err);
+        if (rc != 0 && res[0] == '\0') {
+            snprintf(res, sizeof(res), "V8 eval failed (%d)", rc);
+            is_err = 1;
+        }
+#else
+        snprintf(res, sizeof(res), "V8 DevTools unavailable");
+        is_err = 1;
+#endif
+        hokka_devtools_add_repl(app->dt, act.text, res, is_err);
+        lx_sync_devtools(app);
+        break;
+    }
+    case HOKKA_DT_ACT_RECLAIM_MEMORY:
+        hokka_compact();
+        hokka_trim();
+#ifdef HOKKA_V8_HAS_DEVTOOLS
+        hokka_v8_low_memory_notification();
+#endif
+        lx_sync_devtools(app);
+        break;
+    case HOKKA_DT_ACT_CLEAR_CONSOLE:
+#ifdef HOKKA_V8_HAS_DEVTOOLS
+        hokka_v8_console_clear();
+#endif
+        hokka_devtools_clear_console(app->dt);
+        break;
+    case HOKKA_DT_ACT_CLEAR_STORAGE:
+        app->dt->storage_count = 0;
+        lx_sync_devtools(app);
+        break;
+    case HOKKA_DT_ACT_SET_WINDOW_MODE:
+        app->dt_ui.window_mode = (HokkaDevToolsWindowMode)act.int_arg;
+        hokka_recompute_and_layout(lx_page_viewport_w(app));
+        lx_sync_detached_window(app);
+        break;
+    case HOKKA_DT_ACT_TOGGLE_DARK: {
+        int dark = (app->dt->ortam.color_scheme == HOKKA_DT_SCHEME_DARK) ? 1 : 0;
+        app->dt_ui.dark = dark;
+        hokka_set_preferred_dark((uint8_t)dark);
+        hokka_recompute_and_layout(lx_page_viewport_w(app));
+        break;
+    }
+    case HOKKA_DT_ACT_APPLY_ORTAM:
+        hokka_net_set_block_pattern(app->dt->net_block_pattern[0] ? app->dt->net_block_pattern : NULL);
+        hokka_net_set_throttle_ms(app->dt->ortam.added_latency_ms, app->dt->ortam.offline);
+        app->dt_ui.dark = (app->dt->ortam.color_scheme == HOKKA_DT_SCHEME_DARK) ? 1 : 0;
+        hokka_set_preferred_dark((uint8_t)app->dt_ui.dark);
+        hokka_recompute_and_layout(lx_page_viewport_w(app));
+        break;
+    case HOKKA_DT_ACT_BLOCK_NET_REQ:
+        snprintf(app->dt->net_block_pattern, sizeof(app->dt->net_block_pattern), "%s", act.text);
+        hokka_net_set_block_pattern(app->dt->net_block_pattern[0] ? app->dt->net_block_pattern : NULL);
+        break;
+    case HOKKA_DT_ACT_REPLAY_NET_REQ:
+        if (act.int_arg >= 0 && (uint32_t)act.int_arg < app->dt->net_count) {
+            HokkaFetchResult r = hokka_net_fetch(app->dt->net_reqs[act.int_arg].url, HOKKA_NET_PUBLIC, NULL);
+            hokka_net_free(&r);
+            lx_sync_devtools(app);
+        }
+        break;
+    case HOKKA_DT_ACT_RUN_SCROLL_BENCH: {
+        float max_s = hokka_content_height() - (float)app->win_h;
+        if (max_s < 0.0f) max_s = 0.0f;
+        app->dt->scroll_bench_running = 1;
+        for (int step = 0; step < 24; step++) {
+            app->scroll_y = (max_s > 0.0f) ? fmodf((float)step * 40.0f, max_s) : 0.0f;
+            lx_redraw_all(app);
+        }
+        app->scroll_y = 0.0f;
+        app->dt->scroll_bench_running = 0;
+        break;
+    }
+    case HOKKA_DT_ACT_CLOSE:
+        app->devtools_open = 0;
+        hokka_recompute_and_layout(lx_page_viewport_w(app));
+        lx_sync_detached_window(app);
+        break;
+    default:
+        break;
+    }
+}
+
+// Toggles DevTools visibility on F12 or Ctrl+Shift+I.
+static void lx_toggle_devtools(LxApp *app) {
+    app->devtools_open = !app->devtools_open;
+    if (app->devtools_open) lx_sync_devtools(app);
+    hokka_recompute_and_layout(lx_page_viewport_w(app));
+    lx_sync_detached_window(app);
+    lx_redraw_all(app);
+}
+
+// Handles X11 KeyPress on either main window or detached DevTools window.
+static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
+    char buf[32] = {0};
+    KeySym ks = NoSymbol;
+    int len = XLookupString(kev, buf, sizeof(buf) - 1, &ks, NULL);
+
+    int ctrl = (kev->state & ControlMask) != 0;
+    int shift = (kev->state & ShiftMask) != 0;
+    if (ks == XK_F12 || (ctrl && shift && (ks == XK_I || ks == XK_i))) {
+        lx_toggle_devtools(app);
+        return;
+    }
+
+    int route_dt = in_dt_win || (app->devtools_open && app->dt_ui.window_mode != HOKKA_DT_WIN_WINDOW &&
+                                 (app->dt_ui.query_focused || app->dt_ui.repl_focused ||
+                                  app->dt_ui.window_mode == HOKKA_DT_WIN_MAX));
+    if (route_dt && app->devtools_open) {
+        int mods = 0;
+        if (shift) mods |= HOKKA_DT_MOD_SHIFT;
+        if (ctrl)  mods |= HOKKA_DT_MOD_CTRL;
+        if (kev->state & Mod1Mask) mods |= HOKKA_DT_MOD_ALT;
+        if (kev->state & Mod4Mask) mods |= HOKKA_DT_MOD_META;
+
+        int kc = 0;
+        if (ks == XK_Escape) kc = HOKKA_DT_KEY_ESCAPE;
+        else if (ks == XK_Return || ks == XK_KP_Enter) kc = HOKKA_DT_KEY_RETURN;
+        else if (ks == XK_BackSpace) kc = HOKKA_DT_KEY_BACKSPACE;
+        else if (ks == XK_Tab) kc = HOKKA_DT_KEY_TAB;
+        else if (ks == XK_Up) kc = HOKKA_DT_KEY_UP;
+        else if (ks == XK_Down) kc = HOKKA_DT_KEY_DOWN;
+        else if (ks >= XK_a && ks <= XK_z) kc = (int)('a' + (ks - XK_a));
+        else if (ks >= XK_A && ks <= XK_Z) kc = (int)('A' + (ks - XK_A));
+        else if (ks >= XK_0 && ks <= XK_9) kc = (int)('0' + (ks - XK_0));
+
+        if (kc != 0) {
+            HokkaDevToolsAction act = hokka_devtools_ui_on_key(&app->dt_ui, app->dt, kc, mods);
+            if (act.kind != HOKKA_DT_ACT_NONE) {
+                lx_handle_dt_action(app, act);
+                lx_redraw_all(app);
+                return;
+            }
+        }
+        if (!ctrl && len > 0 && (unsigned char)buf[0] >= 32u && (unsigned char)buf[0] != 127u) {
+            HokkaDevToolsAction act = hokka_devtools_ui_on_char(&app->dt_ui, app->dt, (uint8_t)buf[0]);
+            if (act.kind != HOKKA_DT_ACT_NONE) {
+                lx_handle_dt_action(app, act);
+                lx_redraw_all(app);
+                return;
+            }
+        }
+    }
+
+    if (!in_dt_win) {
+        float max_s = hokka_content_height() - (float)app->win_h;
+        if (max_s < 0.0f) max_s = 0.0f;
+        if (ks == XK_Down) app->scroll_y += 48.0f;
+        else if (ks == XK_Up) app->scroll_y -= 48.0f;
+        else if (ks == XK_Page_Down || ks == XK_space) app->scroll_y += (float)app->win_h * 0.85f;
+        else if (ks == XK_Page_Up) app->scroll_y -= (float)app->win_h * 0.85f;
+        else if (ks == XK_Home) app->scroll_y = 0.0f;
+        else if (ks == XK_End) app->scroll_y = max_s;
+        else return;
+        if (app->scroll_y < 0.0f) app->scroll_y = 0.0f;
+        if (app->scroll_y > max_s) app->scroll_y = max_s;
+        lx_redraw_all(app);
+    }
+}
+
+// ----------------------------------------------------------------------------
+// Smoke-check & headless PNG capture
+// ----------------------------------------------------------------------------
+
+// Runs headless smoke check matching macos/main.m and windows/main.cpp.
+static int lx_run_smoke_check(const char *html_path) {
+    char url[4096];
+    char *abs = realpath(html_path, NULL);
+    snprintf(url, sizeof(url), "file://%.3900s", abs ? abs : html_path);
+    free(abs);
+
+    HokkaDevTools *dt = hokka_devtools_create();
+    if (!dt) return 1;
+    hokka_net_set_observer(hokka_devtools_record_net_event, dt);
+
+    HokkaFetchResult doc = hokka_net_fetch(url, HOKKA_NET_LOCAL_ONLY, NULL);
+    if (!doc.ok) {
+        fprintf(stderr, "smoke-check: %s\n", doc.error);
+        hokka_net_free(&doc);
+        hokka_net_set_observer(NULL, NULL);
+        hokka_devtools_destroy(dt);
+        return 1;
+    }
+    sl_u8 src = { doc.data, (int64_t)doc.len };
+    uint32_t scene_n = hokka_load_html(src, 900.0f);
+    uint32_t sem_n = hokka_semantic_count();
+    uint32_t nodes = hokka_dom_node_count();
+    hokka_net_free(&doc);
+    if (nodes == 0 || scene_n == 0 || sem_n == 0) {
+        fprintf(stderr, "smoke-check failed: nodes=%u scene=%u sem=%u\n", nodes, scene_n, sem_n);
+        hokka_net_set_observer(NULL, NULL);
+        hokka_devtools_destroy(dt);
+        return 1;
+    }
+    printf("hokka-linux smoke-check PASS: nodes=%u scene=%u semantic=%u\n", nodes, scene_n, sem_n);
+
+    const char *js_doc = "<!doctype html><html><body><p id='t'>Before</p>"
+                         "<script>document.getElementById('t').textContent='V8InHokkaLinux';</script></body></html>";
+    sl_u8 jsrc = { (uint8_t *)js_doc, (int64_t)strlen(js_doc) };
+    hokka_load_html(jsrc, 800.0f);
+    char jerr[256] = {0};
+    if (hokka_v8_run_document_scripts(800.0f, 500, jerr, sizeof(jerr)) != 0) {
+        fprintf(stderr, "hokka-linux V8 smoke-check FAILED: %s\n", jerr);
+        hokka_net_set_observer(NULL, NULL);
+        hokka_devtools_destroy(dt);
+        return 1;
+    }
+    int64_t slen = 0;
+    const uint8_t *sjson = hokka_semantic_json(&slen);
+    if (!sjson || !strstr((const char *)sjson, "V8InHokkaLinux")) {
+        fprintf(stderr, "hokka-linux V8 DOM mutation missing from Semantic IR\n");
+        hokka_net_set_observer(NULL, NULL);
+        hokka_devtools_destroy(dt);
+        return 1;
+    }
+
+    hokka_devtools_refresh_from_core(dt, url, 1, lx_rss_bytes());
+    char dt_buf[4096];
+    size_t dt_n = hokka_devtools_format_panel_text(dt, HOKKA_DT_PANEL_SAYFA, dt_buf, sizeof(dt_buf));
+    hokka_net_set_observer(NULL, NULL);
+    hokka_devtools_destroy(dt);
+    if (dt_n == 0) {
+        fprintf(stderr, "hokka-linux DevTools smoke-check FAILED\n");
+        return 1;
+    }
+    printf("hokka-linux V8 + DevTools smoke-check PASS (%zu bytes)\n", dt_n);
+    return 0;
+}
+
+// ----------------------------------------------------------------------------
+// Entry point
+// ----------------------------------------------------------------------------
+
+int main(int argc, char **argv) {
+    goose_init(argc, argv);
+
+    if (argc >= 3 && strcmp(argv[1], "--smoke-check") == 0) {
+        int rc = lx_run_smoke_check(argv[2]);
+        goose_exit();
+        return rc;
+    }
+
+    const char *target = "fixtures/welcome.html";
+    const char *capture_png = NULL;
+    HokkaDevToolsPanel init_panel = HOKKA_DT_PANEL_SAYFA;
+    int init_dt = 0;
+    int init_text = 0;
+    int init_dark = 0;
+    int enable_js = 1;
+    int win_w = 1280;
+    int win_h = 800;
+
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--devtools") == 0) {
+            init_dt = 1;
+        } else if (strcmp(argv[i], "--devtools-panel") == 0 && i + 1 < argc) {
+            init_dt = 1;
+            init_panel = lx_parse_panel(argv[++i]);
+        } else if (strcmp(argv[i], "--devtools-text") == 0) {
+            init_dt = 1;
+            init_text = 1;
+        } else if (strcmp(argv[i], "--devtools-dark") == 0) {
+            init_dt = 1;
+            init_dark = 1;
+        } else if (strcmp(argv[i], "--capture-devtools") == 0 && i + 1 < argc) {
+            init_dt = 1;
+            capture_png = argv[++i];
+        } else if (strcmp(argv[i], "--url") == 0 && i + 1 < argc) {
+            target = argv[++i];
+        } else if (strcmp(argv[i], "--no-js") == 0) {
+            enable_js = 0;
+        } else if (strcmp(argv[i], "--js") == 0) {
+            enable_js = 1;
+        } else if (strcmp(argv[i], "--width") == 0 && i + 1 < argc) {
+            win_w = atoi(argv[++i]);
+            if (win_w < 320) win_w = 320;
+        } else if (argv[i][0] != '-') {
+            target = argv[i];
+        }
+    }
+
+    LxApp app;
+    memset(&app, 0, sizeof(app));
+    app.win_w = win_w;
+    app.win_h = win_h;
+    app.js_enabled = enable_js;
+    app.devtools_open = init_dt;
+    app.running = 1;
+    app.dt = hokka_devtools_create();
+    if (!app.dt) {
+        goose_exit();
+        return 1;
+    }
+    hokka_devtools_ui_init(&app.dt_ui);
+    app.dt_ui.panel = init_panel;
+    app.dt_ui.text_mode = init_text;
+    app.dt_ui.dark = init_dark;
+    if (init_dark) {
+        app.dt->ortam.color_scheme = HOKKA_DT_SCHEME_DARK;
+        hokka_devtools_apply_ortam(app.dt, &app.dt->ortam);
+        hokka_set_preferred_dark(1);
+    }
+    app.dt_ctx.measure_surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
+    app.dt_ctx.measure_cr = cairo_create(app.dt_ctx.measure_surf);
+
+    hokka_net_set_observer(hokka_devtools_record_net_event, app.dt);
+    if (lx_load_target(&app, target, lx_page_viewport_w(&app)) != 0) {
+        hokka_net_set_observer(NULL, NULL);
+        hokka_devtools_destroy(app.dt);
+        cairo_destroy(app.dt_ctx.measure_cr);
+        cairo_surface_destroy(app.dt_ctx.measure_surf);
+        goose_exit();
+        return 1;
+    }
+
+    // Headless PNG capture works with no X display server required.
+    if (capture_png) {
+        cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, app.win_w, app.win_h);
+        lx_render_into_surface(&app, surf, app.win_w, app.win_h, 0);
+        cairo_status_t st = cairo_surface_write_to_png(surf, capture_png);
+        cairo_surface_destroy(surf);
+        hokka_net_set_observer(NULL, NULL);
+        hokka_devtools_destroy(app.dt);
+        cairo_destroy(app.dt_ctx.measure_cr);
+        cairo_surface_destroy(app.dt_ctx.measure_surf);
+        goose_exit();
+        return (st == CAIRO_STATUS_SUCCESS) ? 0 : 1;
+    }
+
+    app.dpy = XOpenDisplay(NULL);
+    if (!app.dpy) {
+        fprintf(stderr, "error: cannot open X11 display (set DISPLAY or use --capture-devtools)\n");
+        hokka_net_set_observer(NULL, NULL);
+        hokka_devtools_destroy(app.dt);
+        cairo_destroy(app.dt_ctx.measure_cr);
+        cairo_surface_destroy(app.dt_ctx.measure_surf);
+        goose_exit();
+        return 1;
+    }
+
+    app.screen = DefaultScreen(app.dpy);
+    app.atom_wm_delete = XInternAtom(app.dpy, "WM_DELETE_WINDOW", False);
+    app.atom_clipboard = XInternAtom(app.dpy, "CLIPBOARD", False);
+    app.atom_targets   = XInternAtom(app.dpy, "TARGETS", False);
+    app.atom_utf8      = XInternAtom(app.dpy, "UTF8_STRING", False);
+
+    app.main_win = XCreateSimpleWindow(
+        app.dpy, RootWindow(app.dpy, app.screen),
+        40, 40, (unsigned int)app.win_w, (unsigned int)app.win_h, 1,
+        BlackPixel(app.dpy, app.screen), WhitePixel(app.dpy, app.screen));
+    XStoreName(app.dpy, app.main_win, "Hokka");
+    XSelectInput(app.dpy, app.main_win,
+                 ExposureMask | StructureNotifyMask | KeyPressMask |
+                 ButtonPressMask | PointerMotionMask);
+    XSetWMProtocols(app.dpy, app.main_win, &app.atom_wm_delete, 1);
+    XMapWindow(app.dpy, app.main_win);
+    lx_sync_detached_window(&app);
+
+    while (app.running) {
+        XEvent ev;
+        XNextEvent(app.dpy, &ev);
+        int is_dt_win = (app.dt_win && ev.xany.window == app.dt_win);
+
+        switch (ev.type) {
+        case Expose:
+            if (ev.xexpose.count == 0) {
+                if (is_dt_win) lx_redraw_window(&app, app.dt_win, app.dt_win_w, app.dt_win_h, 1);
+                else lx_redraw_window(&app, app.main_win, app.win_w, app.win_h, 0);
+            }
+            break;
+        case ConfigureNotify:
+            if (is_dt_win) {
+                app.dt_win_w = ev.xconfigure.width;
+                app.dt_win_h = ev.xconfigure.height;
+            } else if (ev.xconfigure.width != app.win_w || ev.xconfigure.height != app.win_h) {
+                app.win_w = ev.xconfigure.width;
+                app.win_h = ev.xconfigure.height;
+                hokka_recompute_and_layout(lx_page_viewport_w(&app));
+            }
+            break;
+        case MotionNotify:
+            if (is_dt_win) {
+                if (hokka_devtools_ui_on_mouse_move(&app.dt_ui, (float)ev.xmotion.x, (float)ev.xmotion.y)) {
+                    lx_redraw_window(&app, app.dt_win, app.dt_win_w, app.dt_win_h, 1);
+                }
+            } else if (app.devtools_open && app.dt_ui.window_mode != HOKKA_DT_WIN_WINDOW) {
+                int dt_x = (app.dt_ui.window_mode == HOKKA_DT_WIN_MAX) ? 0 : (app.win_w - lx_side_dt_width(&app));
+                if (ev.xmotion.x >= dt_x &&
+                    hokka_devtools_ui_on_mouse_move(&app.dt_ui, (float)(ev.xmotion.x - dt_x), (float)ev.xmotion.y)) {
+                    lx_redraw_window(&app, app.main_win, app.win_w, app.win_h, 0);
+                }
+            }
+            break;
+        case ButtonPress: {
+            float bx = (float)ev.xbutton.x;
+            float by = (float)ev.xbutton.y;
+            int dt_x = (app.dt_ui.window_mode == HOKKA_DT_WIN_MAX) ? 0 : (app.win_w - lx_side_dt_width(&app));
+            int over_dt = is_dt_win || (app.devtools_open && app.dt_ui.window_mode != HOKKA_DT_WIN_WINDOW && bx >= (float)dt_x);
+            float local_x = is_dt_win ? bx : (bx - (float)dt_x);
+
+            if (ev.xbutton.button == Button4 || ev.xbutton.button == Button5) {
+                float delta = (ev.xbutton.button == Button4) ? 48.0f : -48.0f;
+                if (over_dt) {
+                    if (hokka_devtools_ui_on_wheel(&app.dt_ui, local_x, by, delta)) lx_redraw_all(&app);
+                } else {
+                    float max_s = hokka_content_height() - (float)app.win_h;
+                    if (max_s < 0.0f) max_s = 0.0f;
+                    app.scroll_y -= delta;
+                    if (app.scroll_y < 0.0f) app.scroll_y = 0.0f;
+                    if (app.scroll_y > max_s) app.scroll_y = max_s;
+                    lx_redraw_all(&app);
+                }
+            } else if (ev.xbutton.button == Button1) {
+                if (over_dt) {
+                    HokkaDevToolsAction act = hokka_devtools_ui_on_click(&app.dt_ui, app.dt, local_x, by);
+                    if (act.kind != HOKKA_DT_ACT_NONE) {
+                        lx_handle_dt_action(&app, act);
+                        lx_redraw_all(&app);
+                    }
+                } else {
+                    int64_t hlen = 0;
+                    const uint8_t *href = hokka_hit_test_href(bx, by + app.scroll_y, &hlen);
+                    if (href && hlen > 0) {
+                        char rel[2048], next_u[4096];
+                        size_t cn = (size_t)hlen < sizeof(rel) - 1 ? (size_t)hlen : sizeof(rel) - 1;
+                        memcpy(rel, href, cn);
+                        rel[cn] = '\0';
+                        if (lx_resolve_url(app.current_url, rel, next_u, sizeof(next_u))) {
+                            lx_load_target(&app, next_u, lx_page_viewport_w(&app));
+                            lx_redraw_all(&app);
+                        }
+                    }
+                }
+            }
+            break;
+        }
+        case KeyPress:
+            lx_handle_keypress(&app, &ev.xkey, is_dt_win);
+            break;
+        case SelectionRequest:
+            lx_handle_selection_request(&app, &ev.xselectionrequest);
+            break;
+        case ClientMessage:
+            if ((Atom)ev.xclient.data.l[0] == app.atom_wm_delete) {
+                if (is_dt_win) {
+                    app.devtools_open = 0;
+                    lx_sync_detached_window(&app);
+                    lx_redraw_all(&app);
+                } else {
+                    app.running = 0;
+                }
+            }
+            break;
+        default:
+            break;
+        }
+    }
+
+    if (app.dt_win) XDestroyWindow(app.dpy, app.dt_win);
+    XDestroyWindow(app.dpy, app.main_win);
+    XCloseDisplay(app.dpy);
+    free(app.clipboard_utf8);
+    hokka_net_set_observer(NULL, NULL);
+    hokka_devtools_destroy(app.dt);
+    cairo_destroy(app.dt_ctx.measure_cr);
+    cairo_surface_destroy(app.dt_ctx.measure_surf);
+    goose_exit();
+    return 0;
+}
