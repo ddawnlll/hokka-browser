@@ -289,6 +289,21 @@ static void cg_draw_image(void *ctx_ptr, uint32_t img_id, const uint8_t *rgba, u
     if (cell) CGImageRelease(cell);
 }
 
+// Begins an isolated CSS opacity group using a CoreGraphics transparency layer.
+static void cg_begin_group(void *ctx_ptr, float opacity, float x, float y, float w, float h) {
+    CGContextRef ctx = ((HokkaRenderer *)ctx_ptr)->bitmap_ctx;
+    CGContextSaveGState(ctx);
+    CGContextSetAlpha(ctx, (CGFloat)opacity);
+    CGContextBeginTransparencyLayerWithRect(ctx, CGRectMake(x, y, w, h), NULL);
+}
+
+// Ends an isolated CSS opacity group.
+static void cg_end_group(void *ctx_ptr) {
+    CGContextRef ctx = ((HokkaRenderer *)ctx_ptr)->bitmap_ctx;
+    CGContextEndTransparencyLayer(ctx);
+    CGContextRestoreGState(ctx);
+}
+
 // Rasterizes visible Goose Scene IR records into `r->pixel_buf` via HokkaScenePainter.
 static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float scale) {
     if (!r->bitmap_ctx || !r->pixel_buf || r->width_px == 0 || r->height_px == 0) return;
@@ -311,6 +326,8 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
             .draw_rect = cg_draw_rect,
             .draw_text = cg_draw_text,
             .draw_image = cg_draw_image,
+            .begin_group = cg_begin_group,
+            .end_group = cg_end_group,
         };
         hokka_paint_visible_scene(&painter, vw, vh, scroll_y);
     }

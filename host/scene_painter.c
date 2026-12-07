@@ -26,9 +26,11 @@
 #include "image.h"
 #include "scene_painter.h"
 
-#define SCENE_RECT  1
-#define SCENE_TEXT  2
-#define SCENE_IMAGE 3
+#define SCENE_RECT        1
+#define SCENE_TEXT        2
+#define SCENE_IMAGE       3
+#define SCENE_GROUP_BEGIN 4
+#define SCENE_GROUP_END   5
 
 void hokka_paint_visible_scene(const HokkaScenePainter *p,
                                float vw, float vh, float scroll_y) {
@@ -39,8 +41,25 @@ void hokka_paint_visible_scene(const HokkaScenePainter *p,
     p->clear_canvas(p->ctx, canvas_bg, vw, vh);
 
     uint32_t count = hokka_scene_count();
+    int skip_group_depth = 0;
     for (uint32_t i = 0; i < count; i++) {
         SceneItem_g it = hokka_scene_item(i);
+        if (it.kind_g == SCENE_GROUP_BEGIN) {
+            if (skip_group_depth > 0) { skip_group_depth++; continue; }
+            float y = it.y_g - scroll_y;
+            if (it.opacity_g <= 0.0f || y + it.h_g < -4.0f || y > vh + 4.0f) {
+                skip_group_depth = 1;
+                continue;
+            }
+            if (p->begin_group) p->begin_group(p->ctx, it.opacity_g, it.x_g, y, it.w_g, it.h_g);
+            continue;
+        }
+        if (it.kind_g == SCENE_GROUP_END) {
+            if (skip_group_depth > 0) { skip_group_depth--; continue; }
+            if (p->end_group) p->end_group(p->ctx);
+            continue;
+        }
+        if (skip_group_depth > 0) continue;
         // Dead-draw elimination for empty overflow:hidden clips [M:0.5.2§10b].
         if ((it.clip_w_g >= 0.0f && it.clip_w_g <= 0.0f) ||
             (it.clip_h_g >= 0.0f && it.clip_h_g <= 0.0f)) continue;

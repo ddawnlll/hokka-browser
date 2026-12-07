@@ -46,6 +46,8 @@ typedef struct {
     void (*draw_image)(void *ctx, uint32_t img_id, const uint8_t *rgba, uint32_t iw, uint32_t ih,
                        float x, float y, float w, float h,
                        float src_x, float src_y, float src_w, float src_h);
+    void (*begin_group)(void *ctx, float opacity, float x, float y, float w, float h);
+    void (*end_group)(void *ctx);
 } HokkaScenePainter;
 
 // Walks visible Scene IR items in [0, vw] x [0, vh] at `scroll_y` and invokes `painter`.

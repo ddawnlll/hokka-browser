@@ -1,0 +1,29 @@
+Mon Dec  7 00:18:28 UTC 2026
+ProductName:		macOS
+ProductVersion:		26.1
+BuildVersion:		25B78
+Mac15,6
+19327352832
+Now drawing from 'Battery Power'
+ -InternalBattery-0 (id=6881379)	19%; discharging; 1:35 remaining present: true
+System-wide power settings:
+ SleepDisabled		0
+Currently in use:
+ standby              1
+ Sleep On Power Button 1
+ hibernatefile        /var/vm/sleepimage
+ powernap             1
+ networkoversleep     0
+ disksleep            10
+ sleep                1 (sleep prevented by powerd, coreaudiod, coreaudiod, WhatsApp)
+ hibernatemode        3
+ ttyskeepawake        1
+ displaysleep         2 (display sleep prevented by Discord, Discord)
+ tcpkeepalive         1
+ lowpowermode         1
+ womp                 0
+Apple Swift version 6.2.1 (swiftlang-6.2.1.4.8 clang-1700.4.4.1)
+Target: arm64-apple-macosx26.0
+4303c714b5a349c186db85ad667f5e9b787707a1f89371a24ebdcfbfea652aa2  main.swift
+3bb004f7d8fc24b22a4687fefa7de18309a142e6f439e3582269eedb776e3065  scc.metal
+7bbba396d57ed9e5b22ef6412de1463244f5fdd1e170a3c8a8ff5c5a3b64a312  oracle.py

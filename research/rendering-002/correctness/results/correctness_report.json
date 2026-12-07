@@ -1,0 +1,246 @@
+{
+  "wpt": [
+    {
+      "name": "wpt_opacity_group_isolation",
+      "pass": true,
+      "execMode_fused": 1,
+      "groupCount": 1,
+      "flattenedCount": 0,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0,
+      "ref_max_u8_diff": 0
+    },
+    {
+      "name": "wpt_opacity_zero",
+      "pass": true,
+      "execMode_fused": 0,
+      "groupCount": 0,
+      "flattenedCount": 0,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0,
+      "ref_max_u8_diff": 0
+    },
+    {
+      "name": "wpt_opacity_one",
+      "pass": true,
+      "execMode_fused": 0,
+      "groupCount": 0,
+      "flattenedCount": 0,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0,
+      "ref_max_u8_diff": 0
+    },
+    {
+      "name": "wpt_opacity_disjoint_flatten",
+      "pass": true,
+      "execMode_fused": 0,
+      "groupCount": 0,
+      "flattenedCount": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0,
+      "ref_max_u8_diff": 0
+    },
+    {
+      "name": "wpt_opacity_overflow_clip",
+      "pass": true,
+      "execMode_fused": 0,
+      "groupCount": 0,
+      "flattenedCount": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0,
+      "ref_max_u8_diff": 0
+    },
+    {
+      "name": "wpt_opacity_rounded_rect",
+      "pass": true,
+      "execMode_fused": 1,
+      "groupCount": 1,
+      "flattenedCount": 0,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0,
+      "ref_max_u8_diff": 0
+    },
+    {
+      "name": "wpt_opacity_nested_d4",
+      "pass": true,
+      "execMode_fused": 1,
+      "groupCount": 1,
+      "flattenedCount": 0,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0,
+      "ref_max_u8_diff": 0
+    },
+    {
+      "name": "wpt_opacity_text_fallback",
+      "pass": true,
+      "execMode_fused": 2,
+      "groupCount": 0,
+      "flattenedCount": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0,
+      "ref_max_u8_diff": 0
+    }
+  ],
+  "differential": [
+    {
+      "seed": 1000,
+      "depth": 1,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1001,
+      "depth": 2,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1002,
+      "depth": 3,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1003,
+      "depth": 4,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1004,
+      "depth": 6,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1005,
+      "depth": 8,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 1e-07,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1006,
+      "depth": 12,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1007,
+      "depth": 16,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1008,
+      "depth": 1,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1009,
+      "depth": 2,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1010,
+      "depth": 3,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1011,
+      "depth": 4,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1012,
+      "depth": 6,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 1e-07,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1013,
+      "depth": 8,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1014,
+      "depth": 12,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1015,
+      "depth": 16,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1016,
+      "depth": 1,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1017,
+      "depth": 2,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1018,
+      "depth": 3,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    },
+    {
+      "seed": 1019,
+      "depth": 4,
+      "pass": true,
+      "execMode_fused": 1,
+      "maxCpuErr": 0.0,
+      "fused_vs_mp_max_u8_diff": 0
+    }
+  ]
+}
