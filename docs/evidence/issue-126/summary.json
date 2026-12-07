@@ -1,0 +1,1031 @@
+{
+  "issue": 126,
+  "title": "Measure and attribute decoded-image residency, transient decode peaks and scroll memory",
+  "metadata": {
+    "git_sha": "29a2ff6a7489e31f52d7153c852a7ad89a61e1f8",
+    "git_short": "29a2ff6",
+    "git_branch": "perf/126-image-memory-baseline",
+    "goose_pin": "v2026.5",
+    "date_utc": "2026-12-07T04:42:53Z",
+    "host_platform": "Linux",
+    "host_machine": "x86_64",
+    "host_release": "6.12.115+deb13.1-amd64",
+    "cpu": "Intel(R) Xeon(R) CPU E5-2680 v2 @ 2.80GHz",
+    "mem_total_kib": 12227160,
+    "python": "3.13.5",
+    "cc": "cc (Debian 14.2.0-19) 14.2.0"
+  },
+  "corpus": {
+    "manifest": "fixtures/image_memory/manifest.json",
+    "files": {
+      "alpha.html": {
+        "bytes": 185,
+        "sha256": "71f991ee978933da21fbb06dc30afc8067babb5a27d49ee73dd0fa4ba77fccc2"
+      },
+      "alpha_800x600.png": {
+        "bytes": 100344,
+        "sha256": "1e0a708c2eee4a9e50d27f014b470507a0b61db4aec7acf93624cca275628718"
+      },
+      "hero_4000x3000.jpg": {
+        "bytes": 167805,
+        "sha256": "505cf7457af778a2fa29497198d9010dc165fa9840413031354bd2e4cdee8e11"
+      },
+      "hero_4000x3000.png": {
+        "bytes": 355060,
+        "sha256": "c2a269154b99835ab7003cb61891638e33bcea434034bb2eff7e9f21a4d02316"
+      },
+      "hero_jpeg.html": {
+        "bytes": 187,
+        "sha256": "308ad7fae115c067435c3e8530fbaae9691d9b737278ab43ff42f48e25c570ee"
+      },
+      "hero_png.html": {
+        "bytes": 187,
+        "sha256": "2d33b8f35fb5cfb94a9d464cc87c17d5e9729fb61e938491ee7929e5ca4e29ab"
+      },
+      "offscreen_1200x900.png": {
+        "bytes": 35521,
+        "sha256": "543bdc88a4ca5ba8795247aaffa18a068395284f8a0a9844bac7063f80ee4fe5"
+      },
+      "offscreen_1600x1200.png": {
+        "bytes": 59088,
+        "sha256": "f8b531ea8fa94cbe8872d30a3efa8d4ba668bdf6062a3dac5ed5e68df99c2196"
+      },
+      "offscreen_many.html": {
+        "bytes": 827,
+        "sha256": "3e0c37da38d986ba2a61ac0c92c3255772262c57d34f1d09bf34e046ee8ab453"
+      },
+      "repeated.html": {
+        "bytes": 767,
+        "sha256": "e263e9554fca6bbadb85e000380713742cab08edcc42cd7de68615aff6f71e0c"
+      },
+      "scroll.html": {
+        "bytes": 659,
+        "sha256": "8e4189033342d97ae4113dfae127139824e278d6bf4b4217c25fb23141899cb1"
+      },
+      "sprite.html": {
+        "bytes": 705,
+        "sha256": "b92d5ec823965f3831bc28dfdf4672d6acc29f4bdc1ad32bea3ca3986466b1e7"
+      },
+      "sprite_1024x1024.png": {
+        "bytes": 45511,
+        "sha256": "e8eb48942ae00bd1e38824df1b05f91a15f989757508bb8292d19a05aa55a18f"
+      },
+      "text_only.html": {
+        "bytes": 2255,
+        "sha256": "517b5918b86f2b71339e63ddc1baf83b424beab64a281c9e3efb6ef207cfba41"
+      },
+      "tile_512x512.png": {
+        "bytes": 4774,
+        "sha256": "55a4c129a76f237f79acc59b1be1e753507ba83d73572bff08620e3324e52a12"
+      }
+    },
+    "fixtures": [
+      {
+        "name": "hero_png",
+        "page": "hero_png.html",
+        "dpr": 1.0,
+        "expected_adopted": 1,
+        "expected_resident_bytes": 48000000
+      },
+      {
+        "name": "hero_png_dpr2",
+        "page": "hero_png.html",
+        "dpr": 2.0,
+        "expected_adopted": 1,
+        "expected_resident_bytes": 48000000
+      },
+      {
+        "name": "hero_jpeg",
+        "page": "hero_jpeg.html",
+        "dpr": 1.0,
+        "expected_adopted": 1,
+        "expected_resident_bytes": 48000000
+      },
+      {
+        "name": "alpha",
+        "page": "alpha.html",
+        "dpr": 1.0,
+        "expected_adopted": 1,
+        "expected_resident_bytes": 1920000
+      },
+      {
+        "name": "sprite",
+        "page": "sprite.html",
+        "dpr": 1.0,
+        "expected_adopted": 4,
+        "expected_resident_bytes": 16777216
+      },
+      {
+        "name": "repeated",
+        "page": "repeated.html",
+        "dpr": 1.0,
+        "expected_adopted": 12,
+        "expected_resident_bytes": 59534336
+      },
+      {
+        "name": "offscreen_many",
+        "page": "offscreen_many.html",
+        "dpr": 1.0,
+        "expected_adopted": 12,
+        "expected_resident_bytes": 59534336
+      },
+      {
+        "name": "scroll",
+        "page": "scroll.html",
+        "dpr": 1.0,
+        "expected_adopted": 10,
+        "expected_resident_bytes": 10485760
+      },
+      {
+        "name": "text_only",
+        "page": "text_only.html",
+        "dpr": 1.0,
+        "expected_adopted": 0,
+        "expected_resident_bytes": 0
+      }
+    ]
+  },
+  "commands": {
+    "judge": "python3 judges/image_memory_judge.py",
+    "fixture": "build/hokka --image-mem fixtures/image_memory/<page> --width 900 --height 700 [--dpr N] --ppm-out <tmp>",
+    "charts": "python3 scripts/gen-image-mem-charts.py"
+  },
+  "runs_per_fixture": 20,
+  "platforms": {
+    "linux": "PASS",
+    "macos": "BLOCKED (no macOS host in this run)",
+    "windows": "BLOCKED (no Windows host in this run)",
+    "gpu_upload_retired": "NOT_APPLICABLE for per-image textures in this renderer; images composite into the tab surface measured by #60",
+    "navigation_cancellation": "BLOCKED (macOS app path; CI build only)"
+  },
+  "ppm_hashes": {
+    "hero_png": [
+      "bfa900b4d360e1113552a289d840c211a9211107238a0f6e5df4f24d4277b848"
+    ],
+    "hero_png_dpr2": [
+      "bfa900b4d360e1113552a289d840c211a9211107238a0f6e5df4f24d4277b848"
+    ],
+    "hero_jpeg": [
+      "ababd7400674b4b3a3b9c89b1d3429ad22ad80ba50bac4ea8245602c7856c536"
+    ],
+    "alpha": [
+      "e8c2404ebe63e7c9b33a2b9b76b3ea59aeba8a57125d3007029b27ecb995a67f"
+    ],
+    "sprite": [
+      "c28eb7798058ea271d8b5c872e8b976f8cb9ec6cee8b565a7085fc5c87280374"
+    ],
+    "repeated": [
+      "ed7c0566596d4aeadc863133f80147b420db77072f38819afc1c5cc1b019a140"
+    ],
+    "offscreen_many": [
+      "ed7c0566596d4aeadc863133f80147b420db77072f38819afc1c5cc1b019a140"
+    ],
+    "scroll": [
+      "b4f8a628a2c8ce1881867c129ffc15f91b8b6c33f67bbdcf10db429980ce8404"
+    ],
+    "text_only": [
+      "87f713ba5bec5f641f26765642ab2b2e55b97697a06659d2df7fe456257112be"
+    ]
+  },
+  "aggregates": {
+    "hero_png": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "resident_peak_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "rss_steady_kib": {
+        "p50": 64988.0,
+        "p95": 65148.0,
+        "peak": 65232.0,
+        "min": 64808.0
+      },
+      "rss_recovery_kib": {
+        "p50": 18124.0,
+        "p95": 18268.0,
+        "peak": 18352.0,
+        "min": 17988.0
+      },
+      "pss_steady_kib": {
+        "p50": 60000.5,
+        "p95": 60197.0,
+        "peak": 60219.0,
+        "min": 59876.0
+      },
+      "private_steady_kib": {
+        "p50": 124268.0,
+        "p95": 124640.0,
+        "peak": 124744.0,
+        "min": 123984.0
+      },
+      "load_us": {
+        "p50": 77735.3,
+        "p95": 105600.7,
+        "peak": 106520.2,
+        "min": 67702.9
+      },
+      "decode_us": {
+        "p50": 73915.70000000001,
+        "p95": 94820.4,
+        "peak": 102052.8,
+        "min": 64025.0
+      },
+      "layout_us": {
+        "p50": 2539.0,
+        "p95": 4835.0,
+        "peak": 10592.0,
+        "min": 1614.3
+      },
+      "draw_us": {
+        "p50": 12264.85,
+        "p95": 18971.0,
+        "peak": 23219.8,
+        "min": 8063.1
+      },
+      "sample_owned_peak": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "sample_rss_peak_kib": {
+        "p50": 66754.0,
+        "p95": 66860.0,
+        "peak": 66932.0,
+        "min": 65192.0
+      },
+      "pending_jobs_peak": {
+        "p50": 1.0,
+        "p95": 1.0,
+        "peak": 1.0,
+        "min": 1.0
+      }
+    },
+    "hero_png_dpr2": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "resident_peak_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "rss_steady_kib": {
+        "p50": 64976.0,
+        "p95": 65136.0,
+        "peak": 65196.0,
+        "min": 64760.0
+      },
+      "rss_recovery_kib": {
+        "p50": 18140.0,
+        "p95": 18256.0,
+        "peak": 18316.0,
+        "min": 17948.0
+      },
+      "pss_steady_kib": {
+        "p50": 60023.0,
+        "p95": 60124.0,
+        "peak": 60222.0,
+        "min": 59809.0
+      },
+      "private_steady_kib": {
+        "p50": 124298.0,
+        "p95": 124552.0,
+        "peak": 124712.0,
+        "min": 123864.0
+      },
+      "load_us": {
+        "p50": 79159.25,
+        "p95": 88180.6,
+        "peak": 88364.3,
+        "min": 64692.4
+      },
+      "decode_us": {
+        "p50": 75832.3,
+        "p95": 84393.1,
+        "peak": 84625.5,
+        "min": 61801.2
+      },
+      "layout_us": {
+        "p50": 2286.1,
+        "p95": 3615.7,
+        "peak": 3693.5,
+        "min": 1675.3
+      },
+      "draw_us": {
+        "p50": 12761.95,
+        "p95": 24177.8,
+        "peak": 31008.5,
+        "min": 8300.5
+      },
+      "sample_owned_peak": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "sample_rss_peak_kib": {
+        "p50": 66756.0,
+        "p95": 66920.0,
+        "peak": 66980.0,
+        "min": 64984.0
+      },
+      "pending_jobs_peak": {
+        "p50": 1.0,
+        "p95": 1.0,
+        "peak": 1.0,
+        "min": 1.0
+      }
+    },
+    "hero_jpeg": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "resident_peak_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "rss_steady_kib": {
+        "p50": 65266.0,
+        "p95": 65412.0,
+        "peak": 65472.0,
+        "min": 65068.0
+      },
+      "rss_recovery_kib": {
+        "p50": 18394.0,
+        "p95": 18532.0,
+        "peak": 18592.0,
+        "min": 18252.0
+      },
+      "pss_steady_kib": {
+        "p50": 60342.0,
+        "p95": 60486.0,
+        "peak": 60488.0,
+        "min": 60182.0
+      },
+      "private_steady_kib": {
+        "p50": 124904.0,
+        "p95": 125196.0,
+        "peak": 125252.0,
+        "min": 124548.0
+      },
+      "load_us": {
+        "p50": 132128.85,
+        "p95": 153454.3,
+        "peak": 156747.2,
+        "min": 107092.4
+      },
+      "decode_us": {
+        "p50": 128048.5,
+        "p95": 148952.4,
+        "peak": 154326.0,
+        "min": 104130.3
+      },
+      "layout_us": {
+        "p50": 2327.8999999999996,
+        "p95": 3555.8,
+        "peak": 4388.5,
+        "min": 1557.2
+      },
+      "draw_us": {
+        "p50": 13514.849999999999,
+        "p95": 24696.0,
+        "peak": 34169.4,
+        "min": 10014.7
+      },
+      "sample_owned_peak": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "sample_rss_peak_kib": {
+        "p50": 67050.0,
+        "p95": 67196.0,
+        "peak": 67256.0,
+        "min": 66852.0
+      },
+      "pending_jobs_peak": {
+        "p50": 1.0,
+        "p95": 1.0,
+        "peak": 1.0,
+        "min": 1.0
+      }
+    },
+    "alpha": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 1920000.0,
+        "p95": 1920000.0,
+        "peak": 1920000.0,
+        "min": 1920000.0
+      },
+      "resident_peak_bytes": {
+        "p50": 1920000.0,
+        "p95": 1920000.0,
+        "peak": 1920000.0,
+        "min": 1920000.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 1920000.0,
+        "p95": 1920000.0,
+        "peak": 1920000.0,
+        "min": 1920000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 1920000.0,
+        "p95": 1920000.0,
+        "peak": 1920000.0,
+        "min": 1920000.0
+      },
+      "rss_steady_kib": {
+        "p50": 19988.0,
+        "p95": 20316.0,
+        "peak": 20388.0,
+        "min": 19772.0
+      },
+      "rss_recovery_kib": {
+        "p50": 18158.0,
+        "p95": 18436.0,
+        "peak": 18508.0,
+        "min": 17956.0
+      },
+      "pss_steady_kib": {
+        "p50": 15007.0,
+        "p95": 15303.0,
+        "peak": 15375.0,
+        "min": 14860.0
+      },
+      "private_steady_kib": {
+        "p50": 34288.0,
+        "p95": 34912.0,
+        "peak": 35056.0,
+        "min": 33928.0
+      },
+      "load_us": {
+        "p50": 12918.85,
+        "p95": 17787.7,
+        "peak": 20412.2,
+        "min": 9096.1
+      },
+      "decode_us": {
+        "p50": 9021.6,
+        "p95": 12934.7,
+        "peak": 15379.1,
+        "min": 6583.8
+      },
+      "layout_us": {
+        "p50": 2673.0,
+        "p95": 4167.0,
+        "peak": 6870.1,
+        "min": 1472.7
+      },
+      "draw_us": {
+        "p50": 13593.5,
+        "p95": 24015.9,
+        "peak": 36426.3,
+        "min": 10832.9
+      },
+      "sample_owned_peak": {
+        "p50": 1920000.0,
+        "p95": 1920000.0,
+        "peak": 1920000.0,
+        "min": 1920000.0
+      },
+      "sample_rss_peak_kib": {
+        "p50": 21772.0,
+        "p95": 22100.0,
+        "peak": 22172.0,
+        "min": 21556.0
+      },
+      "pending_jobs_peak": {
+        "p50": 1.0,
+        "p95": 1.0,
+        "peak": 1.0,
+        "min": 1.0
+      }
+    },
+    "sprite": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 16777216.0,
+        "p95": 16777216.0,
+        "peak": 16777216.0,
+        "min": 16777216.0
+      },
+      "resident_peak_bytes": {
+        "p50": 16777216.0,
+        "p95": 16777216.0,
+        "peak": 16777216.0,
+        "min": 16777216.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 4194304.0,
+        "p95": 4194304.0,
+        "peak": 4194304.0,
+        "min": 4194304.0
+      },
+      "owned_peak_bytes": {
+        "p50": 16777216.0,
+        "p95": 16777216.0,
+        "peak": 16777216.0,
+        "min": 16777216.0
+      },
+      "rss_steady_kib": {
+        "p50": 31670.0,
+        "p95": 31808.0,
+        "peak": 31876.0,
+        "min": 31476.0
+      },
+      "rss_recovery_kib": {
+        "p50": 15284.0,
+        "p95": 15404.0,
+        "peak": 15472.0,
+        "min": 15136.0
+      },
+      "pss_steady_kib": {
+        "p50": 26688.0,
+        "p95": 26817.0,
+        "peak": 26863.0,
+        "min": 26509.0
+      },
+      "private_steady_kib": {
+        "p50": 57652.0,
+        "p95": 57904.0,
+        "peak": 58032.0,
+        "min": 57336.0
+      },
+      "load_us": {
+        "p50": 52290.25,
+        "p95": 71789.3,
+        "peak": 111583.3,
+        "min": 34948.2
+      },
+      "decode_us": {
+        "p50": 50639.8,
+        "p95": 69994.3,
+        "peak": 109814.3,
+        "min": 33056.5
+      },
+      "layout_us": {
+        "p50": 565.7,
+        "p95": 987.1,
+        "peak": 1076.0,
+        "min": 144.2
+      },
+      "draw_us": {
+        "p50": 12312.35,
+        "p95": 21918.5,
+        "peak": 25555.1,
+        "min": 7383.1
+      },
+      "sample_owned_peak": {
+        "p50": 16777216.0,
+        "p95": 16777216.0,
+        "peak": 16777216.0,
+        "min": 16777216.0
+      },
+      "sample_rss_peak_kib": {
+        "p50": 33454.0,
+        "p95": 33592.0,
+        "peak": 33660.0,
+        "min": 33260.0
+      },
+      "pending_jobs_peak": {
+        "p50": 4.0,
+        "p95": 4.0,
+        "peak": 4.0,
+        "min": 4.0
+      }
+    },
+    "repeated": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 59534336.0,
+        "p95": 59534336.0,
+        "peak": 59534336.0,
+        "min": 59534336.0
+      },
+      "resident_peak_bytes": {
+        "p50": 59534336.0,
+        "p95": 59534336.0,
+        "peak": 59534336.0,
+        "min": 59534336.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 59534336.0,
+        "p95": 59534336.0,
+        "peak": 59534336.0,
+        "min": 59534336.0
+      },
+      "rss_steady_kib": {
+        "p50": 76280.0,
+        "p95": 76524.0,
+        "peak": 76588.0,
+        "min": 75980.0
+      },
+      "rss_recovery_kib": {
+        "p50": 18100.0,
+        "p95": 18360.0,
+        "peak": 18400.0,
+        "min": 17856.0
+      },
+      "pss_steady_kib": {
+        "p50": 71299.0,
+        "p95": 71512.0,
+        "peak": 71575.0,
+        "min": 71029.0
+      },
+      "private_steady_kib": {
+        "p50": 146898.0,
+        "p95": 147328.0,
+        "peak": 147456.0,
+        "min": 146304.0
+      },
+      "load_us": {
+        "p50": 116433.1,
+        "p95": 169103.8,
+        "peak": 210404.5,
+        "min": 95926.9
+      },
+      "decode_us": {
+        "p50": 110622.05,
+        "p95": 154066.9,
+        "peak": 206762.2,
+        "min": 91776.0
+      },
+      "layout_us": {
+        "p50": 2232.85,
+        "p95": 3472.2,
+        "peak": 11878.5,
+        "min": 1735.5
+      },
+      "draw_us": {
+        "p50": 71062.70000000001,
+        "p95": 92950.6,
+        "peak": 100015.5,
+        "min": 60555.3
+      },
+      "sample_owned_peak": {
+        "p50": 59534336.0,
+        "p95": 59534336.0,
+        "peak": 59534336.0,
+        "min": 59534336.0
+      },
+      "sample_rss_peak_kib": {
+        "p50": 78052.0,
+        "p95": 78308.0,
+        "peak": 78372.0,
+        "min": 77764.0
+      },
+      "pending_jobs_peak": {
+        "p50": 12.0,
+        "p95": 12.0,
+        "peak": 12.0,
+        "min": 12.0
+      }
+    },
+    "offscreen_many": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 59534336.0,
+        "p95": 59534336.0,
+        "peak": 59534336.0,
+        "min": 59534336.0
+      },
+      "resident_peak_bytes": {
+        "p50": 59534336.0,
+        "p95": 59534336.0,
+        "peak": 59534336.0,
+        "min": 59534336.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 48000000.0,
+        "p95": 48000000.0,
+        "peak": 48000000.0,
+        "min": 48000000.0
+      },
+      "owned_peak_bytes": {
+        "p50": 59534336.0,
+        "p95": 59534336.0,
+        "peak": 59534336.0,
+        "min": 59534336.0
+      },
+      "rss_steady_kib": {
+        "p50": 76278.0,
+        "p95": 76500.0,
+        "peak": 76520.0,
+        "min": 76092.0
+      },
+      "rss_recovery_kib": {
+        "p50": 18144.0,
+        "p95": 18312.0,
+        "peak": 18332.0,
+        "min": 17968.0
+      },
+      "pss_steady_kib": {
+        "p50": 71288.0,
+        "p95": 71501.0,
+        "peak": 71508.0,
+        "min": 71158.0
+      },
+      "private_steady_kib": {
+        "p50": 146852.0,
+        "p95": 147280.0,
+        "peak": 147320.0,
+        "min": 146552.0
+      },
+      "load_us": {
+        "p50": 116230.95,
+        "p95": 136660.5,
+        "peak": 147269.4,
+        "min": 90319.6
+      },
+      "decode_us": {
+        "p50": 111231.35,
+        "p95": 131170.7,
+        "peak": 140714.4,
+        "min": 86178.7
+      },
+      "layout_us": {
+        "p50": 2107.9,
+        "p95": 3170.4,
+        "peak": 3594.6,
+        "min": 1318.0
+      },
+      "draw_us": {
+        "p50": 71045.65,
+        "p95": 99806.3,
+        "peak": 103222.0,
+        "min": 58965.2
+      },
+      "sample_owned_peak": {
+        "p50": 59534336.0,
+        "p95": 59534336.0,
+        "peak": 59534336.0,
+        "min": 59534336.0
+      },
+      "sample_rss_peak_kib": {
+        "p50": 78062.0,
+        "p95": 78284.0,
+        "peak": 78304.0,
+        "min": 77876.0
+      },
+      "pending_jobs_peak": {
+        "p50": 13.0,
+        "p95": 13.0,
+        "peak": 13.0,
+        "min": 13.0
+      }
+    },
+    "scroll": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 10485760.0,
+        "p95": 10485760.0,
+        "peak": 10485760.0,
+        "min": 10485760.0
+      },
+      "resident_peak_bytes": {
+        "p50": 10485760.0,
+        "p95": 10485760.0,
+        "peak": 10485760.0,
+        "min": 10485760.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 1048576.0,
+        "p95": 1048576.0,
+        "peak": 1048576.0,
+        "min": 1048576.0
+      },
+      "owned_peak_bytes": {
+        "p50": 10485760.0,
+        "p95": 10485760.0,
+        "peak": 10485760.0,
+        "min": 10485760.0
+      },
+      "rss_steady_kib": {
+        "p50": 28316.0,
+        "p95": 28632.0,
+        "peak": 28640.0,
+        "min": 28168.0
+      },
+      "rss_recovery_kib": {
+        "p50": 18056.0,
+        "p95": 18348.0,
+        "peak": 18356.0,
+        "min": 17884.0
+      },
+      "pss_steady_kib": {
+        "p50": 23358.5,
+        "p95": 23619.0,
+        "peak": 23628.0,
+        "min": 23217.0
+      },
+      "private_steady_kib": {
+        "p50": 50962.0,
+        "p95": 51544.0,
+        "peak": 51560.0,
+        "min": 50680.0
+      },
+      "load_us": {
+        "p50": 39786.0,
+        "p95": 48148.4,
+        "peak": 52730.6,
+        "min": 31920.7
+      },
+      "decode_us": {
+        "p50": 35823.6,
+        "p95": 43805.0,
+        "peak": 46953.0,
+        "min": 28023.7
+      },
+      "layout_us": {
+        "p50": 2561.7,
+        "p95": 3532.0,
+        "peak": 3932.0,
+        "min": 1775.7
+      },
+      "draw_us": {
+        "p50": 68420.15,
+        "p95": 84536.2,
+        "peak": 96558.0,
+        "min": 58492.6
+      },
+      "sample_owned_peak": {
+        "p50": 10485760.0,
+        "p95": 10485760.0,
+        "peak": 10485760.0,
+        "min": 10485760.0
+      },
+      "sample_rss_peak_kib": {
+        "p50": 30100.0,
+        "p95": 30360.0,
+        "peak": 30416.0,
+        "min": 29952.0
+      },
+      "pending_jobs_peak": {
+        "p50": 10.0,
+        "p95": 10.0,
+        "peak": 10.0,
+        "min": 10.0
+      }
+    },
+    "text_only": {
+      "runs": 20,
+      "resident_bytes": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "peak": 0.0,
+        "min": 0.0
+      },
+      "resident_peak_bytes": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "peak": 0.0,
+        "min": 0.0
+      },
+      "inflight_peak_bytes": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "peak": 0.0,
+        "min": 0.0
+      },
+      "owned_peak_bytes": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "peak": 0.0,
+        "min": 0.0
+      },
+      "rss_steady_kib": {
+        "p50": 17928.0,
+        "p95": 18196.0,
+        "peak": 18264.0,
+        "min": 17808.0
+      },
+      "rss_recovery_kib": {
+        "p50": 17912.0,
+        "p95": 18180.0,
+        "peak": 18248.0,
+        "min": 17792.0
+      },
+      "pss_steady_kib": {
+        "p50": 12994.0,
+        "p95": 13209.0,
+        "peak": 13315.0,
+        "min": 12884.0
+      },
+      "private_steady_kib": {
+        "p50": 30212.0,
+        "p95": 30700.0,
+        "peak": 30876.0,
+        "min": 29988.0
+      },
+      "load_us": {
+        "p50": 23428.5,
+        "p95": 44124.8,
+        "peak": 46817.8,
+        "min": 17528.5
+      },
+      "decode_us": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "peak": 0.0,
+        "min": 0.0
+      },
+      "layout_us": {
+        "p50": 22240.85,
+        "p95": 43550.5,
+        "peak": 46140.9,
+        "min": 17165.2
+      },
+      "draw_us": {
+        "p50": 41221.4,
+        "p95": 105326.1,
+        "peak": 124743.5,
+        "min": 28294.0
+      },
+      "sample_owned_peak": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "peak": 0.0,
+        "min": 0.0
+      },
+      "sample_rss_peak_kib": {
+        "p50": 19712.0,
+        "p95": 19920.0,
+        "peak": 20048.0,
+        "min": 19592.0
+      },
+      "pending_jobs_peak": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "peak": 0.0,
+        "min": 0.0
+      }
+    }
+  },
+  "errors": [],
+  "overall_pass": true
+}

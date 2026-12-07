@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="470" viewBox="0 0 980 470">
+<style>
+  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .title { font-size: 17px; font-weight: 700; fill: #0f172a; }
+  .sub { font-size: 11.5px; fill: #475569; }
+  .axis { font-size: 11px; fill: #64748b; }
+  .lbl { font-size: 11.5px; fill: #1e293b; }
+  .val { font-size: 10.5px; fill: #334155; font-weight: 600; }
+</style>
+<rect width="980" height="470" fill="#ffffff"/>
+<text x="24" y="30" class="title">Hero 4000x3000 decoded at original size: decode timeline</text>
+<text x="24" y="50" class="sub">Fixture /home/quant/src/hokka-browser/fixtures/image_memory/hero_png.html run 0, 2 ms samples. Decoded 45.8 MiB for a 400x300 CSS box.</text>
+<line x1="64" y1="382.0" x2="924" y2="382.0" stroke="#e2e8f0"/>
+<text x="56" y="386.0" text-anchor="end" class="axis">0 MiB</text>
+<line x1="64" y1="322.0" x2="924" y2="322.0" stroke="#e2e8f0"/>
+<text x="56" y="326.0" text-anchor="end" class="axis">14 MiB</text>
+<line x1="64" y1="262.0" x2="924" y2="262.0" stroke="#e2e8f0"/>
+<text x="56" y="266.0" text-anchor="end" class="axis">28 MiB</text>
+<line x1="64" y1="202.0" x2="924" y2="202.0" stroke="#e2e8f0"/>
+<text x="56" y="206.0" text-anchor="end" class="axis">42 MiB</text>
+<line x1="64" y1="142.0" x2="924" y2="142.0" stroke="#e2e8f0"/>
+<text x="56" y="146.0" text-anchor="end" class="axis">56 MiB</text>
+<line x1="64" y1="82.0" x2="924" y2="82.0" stroke="#e2e8f0"/>
+<text x="56" y="86.0" text-anchor="end" class="axis">70 MiB</text>
+<line x1="64.0" y1="82" x2="64.0" y2="382" stroke="#f1f5f9"/>
+<text x="64.0" y="400" text-anchor="middle" class="axis">0.0 ms</text>
+<line x1="279.0" y1="82" x2="279.0" y2="382" stroke="#f1f5f9"/>
+<text x="279.0" y="400" text-anchor="middle" class="axis">30.4 ms</text>
+<line x1="494.0" y1="82" x2="494.0" y2="382" stroke="#f1f5f9"/>
+<text x="494.0" y="400" text-anchor="middle" class="axis">60.7 ms</text>
+<line x1="709.0" y1="82" x2="709.0" y2="382" stroke="#f1f5f9"/>
+<text x="709.0" y="400" text-anchor="middle" class="axis">91.1 ms</text>
+<line x1="924.0" y1="82" x2="924.0" y2="382" stroke="#f1f5f9"/>
+<text x="924.0" y="400" text-anchor="middle" class="axis">121.5 ms</text>
+<polyline fill="none" stroke="#2563eb" stroke-width="2.2" points="77.9,382.0 110.3,185.8 137.6,185.8 184.6,185.8 209.4,185.8 243.1,185.8 269.3,185.8 293.8,185.8 318.4,185.8 340.7,185.8 363.9,185.8 389.6,185.8 412.6,185.8 439.5,185.8 463.4,185.8 485.7,185.8 509.4,185.8 532.1,185.8 556.2,185.8 583.3,185.8 606.1,185.8 630.9,185.8 655.2,185.8 676.7,185.8 698.3,185.8 720.1,185.8 742.8,185.8 767.3,185.8 790.4,185.8 814.9,185.8 835.6,185.8 856.3,185.8 878.3,185.8 901.9,185.8 924.0,185.8"/>
+<polyline fill="none" stroke="#10b981" stroke-width="2.2" points="77.9,316.5 110.3,305.8 137.6,301.1 184.6,280.4 209.4,271.9 243.1,263.3 269.3,254.7 293.8,246.2 318.4,237.6 340.7,229.0 363.9,220.4 389.6,211.9 412.6,203.3 439.5,194.7 463.4,186.2 485.7,177.6 509.4,169.0 532.1,160.4 556.2,151.9 583.3,143.3 606.1,134.7 630.9,126.2 655.2,117.6 676.7,116.4 698.3,112.0 720.1,109.2 742.8,103.2 767.3,103.1 790.4,102.8 814.9,110.6 835.6,110.6 856.3,110.6 878.3,110.6 901.9,110.6 924.0,110.6"/>
+<line x1="77.9" y1="82" x2="77.9" y2="382" stroke="#cbd5e1" stroke-dasharray="3 3"/>
+<text x="81.9" y="74" class="axis">fetch</text>
+<line x1="110.3" y1="82" x2="110.3" y2="382" stroke="#cbd5e1" stroke-dasharray="3 3"/>
+<text x="114.3" y="74" class="axis">decode</text>
+<line x1="720.1" y1="82" x2="720.1" y2="382" stroke="#cbd5e1" stroke-dasharray="3 3"/>
+<text x="724.1" y="74" class="axis">draw</text>
+<line x1="790.4" y1="82" x2="790.4" y2="382" stroke="#cbd5e1" stroke-dasharray="3 3"/>
+<text x="794.4" y="74" class="axis">steady</text>
+<rect x="64" y="418" width="12" height="12" fill="#2563eb" rx="2"/>
+<text x="82" y="429" class="lbl">Ledger owned bytes (resident + transient)</text>
+<rect x="384" y="418" width="12" height="12" fill="#10b981" rx="2"/>
+<text x="402" y="429" class="lbl">Process RSS</text>
+<text x="64" y="454" class="axis">The transient peak is as large as the retained image; both are counted once at peak.</text>
+</svg>
