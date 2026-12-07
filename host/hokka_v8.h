@@ -7,15 +7,15 @@
 //   native macOS Hokka.app while preserving Y8 one-way flow [M:Y8] [M:M3].
 //
 // WHAT
-//   Declares hokka_v8_init() and hokka_v8_run_document_scripts(), which creates
-//   a fresh V8 Isolate/Realm for the loaded Goose document, exposes Document /
-//   Element / EventTarget / Timers / Microtasks backed by Goose generational
-//   handles, executes captured <script> tags with a watchdog timeout, drains
-//   microtasks & timers, and triggers style/layout recomputation.
+//   Declares hokka_v8_init(), hokka_v8_run_document_scripts(), URL resolution,
+//   and Y8-compliant DevTools inspection/control exports (console capture with
+//   null-origin tracking, live REPL eval, V8 heap stats, low-memory GC
+//   notification, and DOM storage snapshot).
 //
 // WHERE
-//   cli/hokka_cli.c / macos/main.m ──calls──▶ libhokka_v8.a (host/v8-host/src/lib.rs)
-//                                               └──calls──▶ hokka_* (Goose core)
+//   cli/hokka_cli.c / macos/main.m / windows/main.cpp
+//     ──calls──▶ libhokka_v8.a / hokka_v8.lib (host/v8-host/src/lib.rs)
+//                  └──calls──▶ hokka_* (Goose core)
 //
 // INVARIANTS
 //   - Goose never calls V8 [M:Y8].
@@ -23,7 +23,7 @@
 //     no shadow DOM exists on the V8 side [M:HANDLE].
 //   - Watchdog TerminateExecution guarantees runaway scripts cannot hang host.
 //
-// MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:0.5.2§9.2] [M:0.5.2§9.6]
+// MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:0.5.2§6.3] [M:0.5.2§6.4] [M:0.5.2§9.2] [M:0.5.2§9.6]
 // ============================================================================
 
 #pragma once
@@ -85,6 +85,45 @@ size_t hokka_v8_take_wpt_report(char *out_buf, size_t out_cap);
 int hokka_whatwg_url_resolve(const char *base, size_t base_len,
                              const char *rel, size_t rel_len,
                              char *out_buf, size_t out_cap, size_t *out_len);
+
+// Real V8 isolate heap statistics snapshot [M:M3] [M:0.5.2§6.3] [M:0.5.2§6.4].
+#define HOKKA_V8_HAS_DEVTOOLS 1
+
+typedef struct {
+    uint64_t total_heap_bytes;
+    uint64_t used_heap_bytes;
+    uint64_t heap_limit_bytes;
+    uint64_t external_memory_bytes;
+    uint64_t malloced_bytes;
+    uint64_t peak_malloced_bytes;
+} HokkaV8HeapStats;
+
+// Copies the JSON array of captured console messages and uncaught exceptions
+// (persisting across hokka_v8_run_document_scripts until cleared or next run)
+// into `out_buf`. Returns bytes written (excluding NUL).
+size_t hokka_v8_console_json(char *out_buf, size_t out_cap);
+
+// Clears all captured V8 console messages and recorded null-origin hints.
+void hokka_v8_console_clear(void);
+
+// Evaluates a DevTools console expression against the active document realm
+// (exposing $$(), $(), and rewriting @n<id> tokens to __hokka_ref_node(<id>)).
+// Writes formatted output into `out_buf` and sets `*out_is_error` (0 or 1).
+// Returns 0 on success, nonzero on internal error.
+int hokka_v8_eval_console(const char *expr, size_t expr_len,
+                          char *out_buf, size_t out_cap, int *out_is_error);
+
+// Populates `out` with real V8 get_heap_statistics() values from the active
+// isolate (or the last recorded snapshot if disposed). Returns 0 on success.
+int hokka_v8_heap_stats(HokkaV8HeapStats *out);
+
+// Sends a low-memory pressure / GC notification to the active V8 isolate(s)
+// and refreshes recorded heap statistics [M:0.5.2§6.4].
+void hokka_v8_low_memory_notification(void);
+
+// Copies a JSON snapshot of document.cookie, localStorage, and sessionStorage
+// entries into `out_buf`. Returns bytes written (excluding NUL).
+size_t hokka_v8_storage_json(char *out_buf, size_t out_cap);
 
 #ifdef __cplusplus
 }
