@@ -397,6 +397,8 @@ struct ImageMeta {
     img_id:    u32 = 0,
     nat_w:     u32 = 0,
     nat_h:     u32 = 0,
+    dec_w:     u32 = 0,
+    dec_h:     u32 = 0,
     failed:    u8  = 0,
 }
 

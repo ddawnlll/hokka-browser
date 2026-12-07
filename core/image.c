@@ -8,15 +8,20 @@
 //   a heavy third-party graphics framework [M:Y4] [M:M1c].
 //
 // WHAT
-//   Decodes image bytes into tightly packed RGBA8 buffers stored in a fixed
-//   64-slot table with explicit release via hokka_image_clear_all(). One
-//   ledger distinguishes retained bytes from transient decode buffers.
+//   Probes intrinsic dimensions from headers, then decodes PNG/JPEG into
+//   tightly packed RGBA8 buffers at the requested display size. JPEG uses
+//   libjpeg DCT scaling before a box resample; PNG falls back to a bounded
+//   full decode because libpng has no arbitrary scaled-decode API. Buffers
+//   live in a fixed 64-slot table with explicit release, and one ledger
+//   distinguishes retained bytes from transient decode buffers.
 //
 // WHERE
 //   host / CLI / macOS shell ──calls──▶ core/image.c (this file)
 //
 // INVARIANTS
 //   - Caps decoded image dimensions at 4096x4096 to prevent OOM bombs.
+//   - Never upscales beyond intrinsic dimensions.
+//   - EXIF orientation is applied to JPEG output and probe dimensions.
 //   - Pure leaf C; never calls back into Goose [M:Y8].
 //
 // MONOGRAPH   [M:I1] [M:Y4] [M:Y8] [M:M1c]
@@ -310,9 +315,45 @@ static uint8_t *decode_svg_rgba(const uint8_t *data, size_t len,
 #pragma clang diagnostic pop
 }
 
+// Returns a CFNumber as an integer, or 0 when absent.
+static int64_t cf_number(CFDictionaryRef dict, CFStringRef key) {
+    if (!dict) return 0;
+    CFNumberRef n = (CFNumberRef)CFDictionaryGetValue(dict, key);
+    if (!n || CFGetTypeID(n) != CFNumberGetTypeID()) return 0;
+    int64_t v = 0;
+    if (!CFNumberGetValue(n, kCFNumberSInt64Type, &v)) return 0;
+    return v;
+}
+
+// Reads intrinsic, orientation-adjusted ImageIO dimensions without allocating RGBA.
+static bool probe_imageio(const uint8_t *data, size_t len,
+                          uint32_t *out_w, uint32_t *out_h, uint8_t *out_orientation) {
+    CFDataRef cfdata = CFDataCreateWithBytesNoCopy(kCFAllocatorDefault, data, (CFIndex)len, kCFAllocatorNull);
+    if (!cfdata) return false;
+    CGImageSourceRef src = CGImageSourceCreateWithData(cfdata, NULL);
+    CFRelease(cfdata);
+    if (!src) return false;
+    CFDictionaryRef props = CGImageSourceCopyPropertiesAtIndex(src, 0, NULL);
+    int64_t w = cf_number(props, kCGImagePropertyPixelWidth);
+    int64_t h = cf_number(props, kCGImagePropertyPixelHeight);
+    int64_t orientation = cf_number(props, kCGImagePropertyOrientation);
+    if (props) CFRelease(props);
+    CFRelease(src);
+    if (w <= 0 || h <= 0 || w > HOKKA_MAX_IMG_DIM || h > HOKKA_MAX_IMG_DIM) return false;
+    uint8_t o = (orientation >= 1 && orientation <= 8) ? (uint8_t)orientation : 1;
+    if (out_orientation) *out_orientation = o;
+    if (o >= 5) { int64_t t = w; w = h; h = t; }
+    *out_w = (uint32_t)w;
+    *out_h = (uint32_t)h;
+    return true;
+}
+
 // Decodes to a fresh premultiplied RGBA buffer via ImageIO, falling back to SVG.
-// Touches no engine/table state, so any thread may call it.
+// A non-zero target asks ImageIO for a thumbnail no larger than the display box;
+// the thumbnail is then drawn into the exact target bitmap. Touches no engine
+// state, so any worker thread may call it.
 static uint8_t *decode_imageio_or_svg(const uint8_t *data, size_t len,
+                                      uint32_t target_w, uint32_t target_h,
                                       uint32_t *out_w, uint32_t *out_h) {
     if (!data || len == 0) return NULL;
     CFDataRef cfdata = CFDataCreateWithBytesNoCopy(kCFAllocatorDefault, data, (CFIndex)len, kCFAllocatorNull);
@@ -320,14 +361,40 @@ static uint8_t *decode_imageio_or_svg(const uint8_t *data, size_t len,
     CGImageSourceRef src = CGImageSourceCreateWithData(cfdata, NULL);
     CFRelease(cfdata);
     if (!src) return decode_svg_rgba(data, len, out_w, out_h);
-    CGImageRef img = CGImageSourceCreateImageAtIndex(src, 0, NULL);
+
+    // 1. Establish display-oriented intrinsic dimensions for aspect and clamps.
+    uint32_t iw = 0, ih = 0;
+    uint8_t orientation = 1;
+    if (!probe_imageio(data, len, &iw, &ih, &orientation)) {
+        CFRelease(src);
+        return decode_svg_rgba(data, len, out_w, out_h);
+    }
+    uint32_t tw = target_w ? target_w : iw;
+    uint32_t th = target_h ? target_h : ih;
+    if (target_w && !target_h) th = (uint32_t)((uint64_t)target_w * ih / iw);
+    if (target_h && !target_w) tw = (uint32_t)((uint64_t)target_h * iw / ih);
+    if (tw > iw) tw = iw;
+    if (th > ih) th = ih;
+    if (tw == 0 || th == 0) { CFRelease(src); return NULL; }
+
+    // 2. Let ImageIO downsample during decode, preserving orientation and colour.
+    size_t max_pixel = tw > th ? tw : th;
+    NSDictionary *opts = @{
+        (id)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+        (id)kCGImageSourceCreateThumbnailWithTransform: @YES,
+        (id)kCGImageSourceShouldCacheImmediately: @YES,
+        (id)kCGImageSourceThumbnailMaxPixelSize: @(max_pixel),
+    };
+    CGImageRef img = CGImageSourceCreateThumbnailAtIndex(src, 0, (CFDictionaryRef)opts);
+    if (!img) img = CGImageSourceCreateImageAtIndex(src, 0, NULL);
     CFRelease(src);
     if (!img) return decode_svg_rgba(data, len, out_w, out_h);
 
-    size_t w = CGImageGetWidth(img);
-    size_t h = CGImageGetHeight(img);
-    size_t byte_sz = w * h * 4;
-    if (w == 0 || h == 0 || w > HOKKA_MAX_IMG_DIM || h > HOKKA_MAX_IMG_DIM ||
+    // 3. Draw into the exact display target; full decode keeps source dimensions.
+    size_t dw = tw;
+    size_t dh = th;
+    size_t byte_sz = dw * dh * 4;
+    if (dw == 0 || dh == 0 || dw > HOKKA_MAX_IMG_DIM || dh > HOKKA_MAX_IMG_DIM ||
         byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
         CGImageRelease(img);
         return NULL;
@@ -345,7 +412,7 @@ static uint8_t *decode_imageio_or_svg(const uint8_t *data, size_t len,
     stats_pending_add(byte_sz);
     CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
     CGContextRef ctx = CGBitmapContextCreate(
-        rgba, w, h, 8, w * 4, cs,
+        rgba, dw, dh, 8, dw * 4, cs,
         kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
     CGColorSpaceRelease(cs);
     if (!ctx) { // never adopt a blank buffer
@@ -355,21 +422,23 @@ static uint8_t *decode_imageio_or_svg(const uint8_t *data, size_t len,
         CGImageRelease(img);
         return NULL;
     }
-    CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)w, (CGFloat)h), img);
+    CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)dw, (CGFloat)dh), img);
     CGContextRelease(ctx);
     CGImageRelease(img);
-    *out_w = (uint32_t)w;
-    *out_h = (uint32_t)h;
+    *out_w = (uint32_t)dw;
+    *out_h = (uint32_t)dh;
+    (void)orientation;
     return rgba;
 }
 
-// Public decode entry: records one encoded submission and its outcome.
-uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
-                                 uint32_t *out_w, uint32_t *out_h) {
+// Public sized decode: records one encoded submission and its outcome.
+uint8_t *hokka_image_decode_rgba_sized(const uint8_t *data, size_t len,
+                                       uint32_t target_w, uint32_t target_h,
+                                       uint32_t *out_w, uint32_t *out_h) {
     if (!data || len == 0) { stats_failed(); return NULL; }
     stats_encoded(len);
     tls_budget_rejected = false;
-    uint8_t *rgba = decode_imageio_or_svg(data, len, out_w, out_h);
+    uint8_t *rgba = decode_imageio_or_svg(data, len, target_w, target_h, out_w, out_h);
     if (!rgba) {
         // A reservation refusal is a budget outcome, not a decoder failure.
         if (!tls_budget_rejected) stats_failed();
@@ -377,6 +446,32 @@ uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
     }
     stats_decoded((size_t)(*out_w) * (*out_h) * 4);
     return rgba;
+}
+
+// Decodes at intrinsic size.
+uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
+                                 uint32_t *out_w, uint32_t *out_h) {
+    return hokka_image_decode_rgba_sized(data, len, 0, 0, out_w, out_h);
+}
+
+// Reads intrinsic dimensions; SVG falls back to a one-shot raster probe.
+bool hokka_image_probe(const uint8_t *data, size_t len,
+                       uint32_t *out_w, uint32_t *out_h) {
+    if (!data || len == 0) return false;
+    uint32_t w = 0, h = 0;
+    if (probe_imageio(data, len, &w, &h, NULL)) {
+        if (out_w) *out_w = w;
+        if (out_h) *out_h = h;
+        return true;
+    }
+    if (!looks_like_svg(data, len)) return false;
+    uint8_t *rgba = decode_svg_rgba(data, len, &w, &h);
+    if (!rgba) return false;
+    hokka_image_release_reservation((size_t)w * h * 4);
+    hokka_image_discard(rgba, w, h);
+    if (out_w) *out_w = w;
+    if (out_h) *out_h = h;
+    return true;
 }
 
 // Takes ownership of `rgba` on the owner thread, enforcing count and byte budgets. Frees it on refusal.
@@ -401,14 +496,20 @@ uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h) {
     return g_image_count;
 }
 
-uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
-                                  uint32_t *out_w, uint32_t *out_h) {
+uint32_t hokka_image_decode_bytes_sized(const uint8_t *data, size_t len,
+                                        uint32_t target_w, uint32_t target_h,
+                                        uint32_t *out_w, uint32_t *out_h) {
     uint32_t w = 0, h = 0;
-    uint8_t *rgba = hokka_image_decode_rgba(data, len, &w, &h);
+    uint8_t *rgba = hokka_image_decode_rgba_sized(data, len, target_w, target_h, &w, &h);
     uint32_t id = rgba ? hokka_image_adopt(rgba, w, h) : 0;
     if (id && out_w) *out_w = w;
     if (id && out_h) *out_h = h;
     return id;
+}
+
+uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
+                                  uint32_t *out_w, uint32_t *out_h) {
+    return hokka_image_decode_bytes_sized(data, len, 0, 0, out_w, out_h);
 }
 
 #else  // Linux/BSD: libpng + optional libjpeg-turbo.
@@ -429,6 +530,195 @@ typedef enum {
     DECODE_BUDGET = 2,
 } DecodeStatus;
 
+// Reads a big-endian u16 at `p`; callers bounds-check before calling.
+static uint16_t read_be16(const uint8_t *p) {
+    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+}
+
+// Reads a big-endian u32 at `p`; callers bounds-check before calling.
+static uint32_t read_be32(const uint8_t *p) {
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+           ((uint32_t)p[2] << 8) | p[3];
+}
+
+// Reads a TIFF-endian u16.
+static uint16_t read_tiff16(const uint8_t *p, bool little) {
+    return little ? (uint16_t)(p[0] | ((uint16_t)p[1] << 8))
+                  : (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+}
+
+// Reads a TIFF-endian u32.
+static uint32_t read_tiff32(const uint8_t *p, bool little) {
+    return little ? ((uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+                     ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24))
+                  : ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+                    ((uint32_t)p[2] << 8) | p[3];
+}
+
+// Parses the EXIF orientation tag (TIFF IFD0 tag 0x0112). Returns 1 when absent.
+static uint8_t exif_orientation(const uint8_t *tiff, size_t len) {
+    if (len < 8) return 1;
+    bool little;
+    if (tiff[0] == 'I' && tiff[1] == 'I') little = true;
+    else if (tiff[0] == 'M' && tiff[1] == 'M') little = false;
+    else return 1;
+    if (read_tiff16(tiff + 2, little) != 42) return 1;
+    uint32_t ifd = read_tiff32(tiff + 4, little);
+    if (ifd > len - 2) return 1;
+    uint16_t count = read_tiff16(tiff + ifd, little);
+    for (uint16_t i = 0; i < count; i++) {
+        size_t entry = (size_t)ifd + 2 + (size_t)i * 12;
+        if (entry + 12 > len) break;
+        if (read_tiff16(tiff + entry, little) != 0x0112) continue;
+        if (read_tiff16(tiff + entry + 2, little) != 3) return 1;  // SHORT
+        if (read_tiff32(tiff + entry + 4, little) < 1) return 1;
+        uint16_t value = read_tiff16(tiff + entry + 8, little);
+        return (value >= 1 && value <= 8) ? (uint8_t)value : 1;
+    }
+    return 1;
+}
+
+// Returns true for a JPEG SOI marker and scans to its frame dimensions.
+static bool jpeg_probe_ex(const uint8_t *data, size_t len,
+                          uint32_t *out_w, uint32_t *out_h,
+                          uint8_t *out_orientation) {
+    if (len < 4 || data[0] != 0xFF || data[1] != 0xD8) return false;
+    size_t p = 2;
+    uint8_t orientation = 1;
+    bool have_sof = false;
+    uint32_t w = 0, h = 0;
+    while (p + 4 <= len) {
+        if (data[p] != 0xFF) { p++; continue; }
+        while (p < len && data[p] == 0xFF) p++;
+        if (p >= len) break;
+        uint8_t marker = data[p++];
+        if (marker == 0xD8 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) continue;
+        if (marker == 0xD9 || marker == 0xDA) break;
+        if (p + 2 > len) break;
+        uint16_t seglen = read_be16(data + p);
+        if (seglen < 2 || p + seglen > len) break;
+        const uint8_t *seg = data + p + 2;
+        size_t payload = (size_t)seglen - 2;
+        if (marker == 0xE1 && payload >= 6 && memcmp(seg, "Exif\0\0", 6) == 0) {
+            orientation = exif_orientation(seg + 6, payload - 6);
+        }
+        // SOF0..SOF3, SOF5..SOF7, SOF9..SOF11, SOF13..SOF15 carry dimensions.
+        bool sof = (marker >= 0xC0 && marker <= 0xC3) ||
+                   (marker >= 0xC5 && marker <= 0xC7) ||
+                   (marker >= 0xC9 && marker <= 0xCB) ||
+                   (marker >= 0xCD && marker <= 0xCF);
+        if (sof && payload >= 5) {
+            h = read_be16(seg + 1);
+            w = read_be16(seg + 3);
+            have_sof = true;
+            break;
+        }
+        p += seglen;
+    }
+    if (!have_sof || w == 0 || h == 0) return false;
+    if (out_orientation) *out_orientation = orientation;
+    if (orientation >= 5) { uint32_t t = w; w = h; h = t; }
+    *out_w = w;
+    *out_h = h;
+    return true;
+}
+
+// Reads JPEG dimensions and discards the orientation value.
+static bool jpeg_probe(const uint8_t *data, size_t len,
+                       uint32_t *out_w, uint32_t *out_h) {
+    return jpeg_probe_ex(data, len, out_w, out_h, NULL);
+}
+
+// Box-resamples RGBA into `dw` x `dh`, averaging in premultiplied space so
+// transparent edges do not bleed colour. Caller owns and frees `src`.
+static DecodeStatus resize_rgba_box(const uint8_t *src, uint32_t sw, uint32_t sh,
+                                    uint32_t dw, uint32_t dh,
+                                    uint8_t **out_rgba, uint32_t *out_w, uint32_t *out_h) {
+    if (!src || dw == 0 || dh == 0) return DECODE_FAILED;
+    size_t bytes = (size_t)dw * dh * 4;
+    if (bytes > HOKKA_MAX_IMG_TOTAL_BYTES ||
+        g_image_total_bytes + bytes > HOKKA_MAX_IMG_TOTAL_BYTES) {
+        return DECODE_BUDGET;
+    }
+    uint8_t *dst = (uint8_t *)malloc(bytes);
+    if (!dst) return DECODE_FAILED;
+    for (uint32_t y = 0; y < dh; y++) {
+        uint32_t sy0 = (uint32_t)((uint64_t)y * sh / dh);
+        uint32_t sy1 = (uint32_t)(((uint64_t)y + 1) * sh / dh);
+        if (sy1 <= sy0) sy1 = sy0 + 1;
+        if (sy1 > sh) sy1 = sh;
+        for (uint32_t x = 0; x < dw; x++) {
+            uint32_t sx0 = (uint32_t)((uint64_t)x * sw / dw);
+            uint32_t sx1 = (uint32_t)(((uint64_t)x + 1) * sw / dw);
+            if (sx1 <= sx0) sx1 = sx0 + 1;
+            if (sx1 > sw) sx1 = sw;
+            uint64_t sum_a = 0, sum_r = 0, sum_g = 0, sum_b = 0;
+            uint32_t n = (sx1 - sx0) * (sy1 - sy0);
+            for (uint32_t sy = sy0; sy < sy1; sy++) {
+                const uint8_t *row = src + ((size_t)sy * sw + sx0) * 4;
+                for (uint32_t sx = sx0; sx < sx1; sx++, row += 4) {
+                    uint32_t a = row[3];
+                    sum_a += a;
+                    sum_r += (uint64_t)row[0] * a;
+                    sum_g += (uint64_t)row[1] * a;
+                    sum_b += (uint64_t)row[2] * a;
+                }
+            }
+            uint8_t *d = dst + ((size_t)y * dw + x) * 4;
+            d[3] = (uint8_t)(sum_a / n);
+            if (sum_a) {
+                d[0] = (uint8_t)(sum_r / sum_a);
+                d[1] = (uint8_t)(sum_g / sum_a);
+                d[2] = (uint8_t)(sum_b / sum_a);
+            } else {
+                d[0] = d[1] = d[2] = 0;
+            }
+        }
+    }
+    stats_pending_add(bytes);
+    *out_rgba = dst;
+    *out_w = dw;
+    *out_h = dh;
+    return DECODE_OK;
+}
+
+// Applies an EXIF orientation (2..8), swapping dimensions for 5..8.
+static DecodeStatus orient_rgba(const uint8_t *src, uint32_t w, uint32_t h,
+                                uint8_t orientation, uint8_t **out_rgba,
+                                uint32_t *out_w, uint32_t *out_h) {
+    if (!src || orientation < 2 || orientation > 8) return DECODE_FAILED;
+    bool swap = orientation >= 5;
+    uint32_t dw = swap ? h : w;
+    uint32_t dh = swap ? w : h;
+    size_t bytes = (size_t)dw * dh * 4;
+    if (bytes > HOKKA_MAX_IMG_TOTAL_BYTES ||
+        g_image_total_bytes + bytes > HOKKA_MAX_IMG_TOTAL_BYTES) {
+        return DECODE_BUDGET;
+    }
+    uint8_t *dst = (uint8_t *)malloc(bytes);
+    if (!dst) return DECODE_FAILED;
+    for (uint32_t y = 0; y < dh; y++) {
+        for (uint32_t x = 0; x < dw; x++) {
+            uint32_t sx, sy;
+            switch (orientation) {
+                case 2: sx = w - 1 - x; sy = y; break;
+                case 3: sx = w - 1 - x; sy = h - 1 - y; break;
+                case 4: sx = x; sy = h - 1 - y; break;
+                case 5: sx = y; sy = x; break;
+                case 6: sx = y; sy = h - 1 - x; break;
+                case 7: sx = w - 1 - y; sy = h - 1 - x; break;
+                default: sx = w - 1 - y; sy = x; break;  // 8
+            }
+            memcpy(dst + ((size_t)y * dw + x) * 4, src + ((size_t)sy * w + sx) * 4, 4);
+        }
+    }
+    stats_pending_add(bytes);
+    *out_rgba = dst;
+    *out_w = dw;
+    *out_h = dh;
+    return DECODE_OK;
+}
+
 #if defined(HOKKA_USE_LIBPNG)
 // True for the 8-byte PNG signature.
 static bool image_is_png(const uint8_t *data, size_t len) {
@@ -436,8 +726,25 @@ static bool image_is_png(const uint8_t *data, size_t len) {
     return len >= 8 && memcmp(data, sig, 8) == 0;
 }
 
-// Decodes a PNG into a fresh RGBA8 buffer. No engine/table state is touched.
+// Reads dimensions from IHDR without decoding pixels.
+static bool png_probe(const uint8_t *data, size_t len,
+                      uint32_t *out_w, uint32_t *out_h) {
+    if (!image_is_png(data, len) || len < 24) return false;
+    if (memcmp(data + 12, "IHDR", 4) != 0) return false;
+    uint32_t w = read_be32(data + 16);
+    uint32_t h = read_be32(data + 20);
+    if (w == 0 || h == 0) return false;
+    *out_w = w;
+    *out_h = h;
+    return true;
+}
+
+// Decodes a PNG into a fresh RGBA8 buffer, optionally downscaled to `target`.
+// shortcut: libpng has no arbitrary scaled-decode API, so this full-decodes
+// once and box resamples. The transient is reported; no full-size buffer is
+// retained. Add a streaming scaler only if PNG peaks become the driver.
 static DecodeStatus decode_png_rgba(const uint8_t *data, size_t len,
+                                    uint32_t target_w, uint32_t target_h,
                                     uint8_t **out_rgba, uint32_t *out_w, uint32_t *out_h) {
     png_image pi;
     memset(&pi, 0, sizeof(pi));
@@ -466,6 +773,24 @@ static DecodeStatus decode_png_rgba(const uint8_t *data, size_t len,
     }
     uint32_t w = pi.width, h = pi.height;
     png_image_free(&pi);
+
+    if (target_w && !target_h) target_h = (uint32_t)((uint64_t)target_w * h / w);
+    if (target_h && !target_w) target_w = (uint32_t)((uint64_t)target_h * w / h);
+    uint32_t tw = target_w ? target_w : w;
+    uint32_t th = target_h ? target_h : h;
+    if (tw > w) tw = w;
+    if (th > h) th = h;
+    if (tw != w || th != h) {
+        uint8_t *small = NULL;
+        uint32_t sw = 0, sh = 0;
+        DecodeStatus st = resize_rgba_box(rgba, w, h, tw, th, &small, &sw, &sh);
+        stats_pending_sub(sz);
+        free(rgba);
+        if (st != DECODE_OK) return st;
+        rgba = small;
+        w = sw;
+        h = sh;
+    }
     *out_rgba = rgba;
     *out_w = w;
     *out_h = h;
@@ -474,11 +799,6 @@ static DecodeStatus decode_png_rgba(const uint8_t *data, size_t len,
 #endif
 
 #if defined(HOKKA_USE_LIBJPEG)
-// True for a JPEG SOI marker.
-static bool image_is_jpeg(const uint8_t *data, size_t len) {
-    return len >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF;
-}
-
 // libjpeg reports errors through longjmp; keep that jump inside this leaf decoder.
 typedef struct {
     struct jpeg_error_mgr pub;
@@ -491,13 +811,38 @@ static void jpeg_error_longjmp(j_common_ptr cinfo) {
     longjmp(err->jump, 1);
 }
 
-// Decodes a JPEG into tightly packed RGBA8 at the source dimensions.
+// Chooses the smallest libjpeg DCT scale whose output still covers the target.
+static int jpeg_scale_denom(uint32_t w, uint32_t h,
+                            uint32_t target_w, uint32_t target_h) {
+    static const int denoms[] = {8, 4, 2, 1};
+    // 1/8 DCT scaling visibly softens chroma on small thumbnails; 1/4 is the
+    // next adequate size and still keeps the transient far below a full decode.
+    if (target_w <= 512 && target_h <= 512) return 4;
+    for (size_t i = 0; i < sizeof(denoms) / sizeof(denoms[0]); i++) {
+        int d = denoms[i];
+        // Keep 25% headroom so chroma upsampling and the final box filter do
+        // not start from a barely-adequate DCT size.
+        uint32_t need_w = target_w + target_w / 4;
+        uint32_t need_h = target_h + target_h / 4;
+        if ((w + (uint32_t)d - 1) / (uint32_t)d >= need_w &&
+            (h + (uint32_t)d - 1) / (uint32_t)d >= need_h) {
+            return d;
+        }
+    }
+    return 1;
+}
+
+// Decodes a JPEG into tightly packed RGBA8, downscaled to the display target.
 static DecodeStatus decode_jpeg_rgba(const uint8_t *data, size_t len,
+                                     uint32_t target_w, uint32_t target_h,
                                      uint8_t **out_rgba, uint32_t *out_w, uint32_t *out_h) {
     struct jpeg_decompress_struct cinfo;
     HokkaJpegError jerr;
     uint8_t *volatile rgba = NULL;
     volatile size_t rgba_bytes = 0;
+    volatile uint32_t want_w = target_w;
+    volatile uint32_t want_h = target_h;
+    uint8_t orientation = 1;
 
     memset(&cinfo, 0, sizeof(cinfo));
     cinfo.err = jpeg_std_error(&jerr.pub);
@@ -521,14 +866,35 @@ static DecodeStatus decode_jpeg_rgba(const uint8_t *data, size_t len,
         jpeg_destroy_decompress(&cinfo);
         return DECODE_FAILED;
     }
-    rgba_bytes = w * h * 4;
-    if (g_image_total_bytes + rgba_bytes > HOKKA_MAX_IMG_TOTAL_BYTES) {
-        jpeg_destroy_decompress(&cinfo);
-        return DECODE_BUDGET;
+    // Read the orientation tag from the same bytes before libjpeg consumes them.
+    {
+        uint32_t iw = 0, ih = 0;
+        if (!jpeg_probe_ex(data, len, &iw, &ih, &orientation)) orientation = 1;
     }
+    // One-axis targets derive the other axis from display-oriented dimensions.
+    uint32_t disp_w = (orientation >= 5) ? (uint32_t)h : (uint32_t)w;
+    uint32_t disp_h = (orientation >= 5) ? (uint32_t)w : (uint32_t)h;
+    if (want_w && !want_h) want_h = (uint32_t)((uint64_t)want_w * disp_h / disp_w);
+    if (want_h && !want_w) want_w = (uint32_t)((uint64_t)want_h * disp_w / disp_h);
+    uint32_t raw_tw = want_w ? want_w : (uint32_t)w;
+    uint32_t raw_th = want_h ? want_h : (uint32_t)h;
+    if (orientation >= 5) { uint32_t t = raw_tw; raw_tw = raw_th; raw_th = t; }
+    if (raw_tw > w) raw_tw = (uint32_t)w;
+    if (raw_th > h) raw_th = (uint32_t)h;
+    int denom = jpeg_scale_denom((uint32_t)w, (uint32_t)h, raw_tw, raw_th);
+    cinfo.scale_num = 1;
+    cinfo.scale_denom = (unsigned int)denom;
+
     if (!jpeg_start_decompress(&cinfo)) {
         jpeg_destroy_decompress(&cinfo);
         return DECODE_FAILED;
+    }
+    size_t ow = cinfo.output_width;
+    size_t oh = cinfo.output_height;
+    rgba_bytes = ow * oh * 4;
+    if (g_image_total_bytes + rgba_bytes > HOKKA_MAX_IMG_TOTAL_BYTES) {
+        jpeg_destroy_decompress(&cinfo);
+        return DECODE_BUDGET;
     }
     rgba = (uint8_t *)malloc(rgba_bytes);
     if (!rgba) {
@@ -537,7 +903,7 @@ static DecodeStatus decode_jpeg_rgba(const uint8_t *data, size_t len,
     }
     stats_pending_add(rgba_bytes);
 
-    size_t row_stride = (size_t)cinfo.output_width * cinfo.output_components;
+    size_t row_stride = ow * cinfo.output_components;
     JSAMPARRAY row = (*cinfo.mem->alloc_sarray)(
         (j_common_ptr)&cinfo, JPOOL_IMAGE, (JDIMENSION)row_stride, 1);
     if (!row) {
@@ -555,9 +921,8 @@ static DecodeStatus decode_jpeg_rgba(const uint8_t *data, size_t len,
         }
         const uint8_t *src = row[0];
         // jpeg_read_scanlines advanced output_scanline; write the row just read.
-        uint8_t *dst = rgba + ((size_t)cinfo.output_scanline - 1) *
-                              (size_t)cinfo.output_width * 4;
-        for (size_t x = 0; x < cinfo.output_width; x++) {
+        uint8_t *dst = rgba + ((size_t)cinfo.output_scanline - 1) * ow * 4;
+        for (size_t x = 0; x < ow; x++) {
             dst[x * 4 + 0] = src[x * 3 + 0];
             dst[x * 4 + 1] = src[x * 3 + 1];
             dst[x * 4 + 2] = src[x * 3 + 2];
@@ -566,53 +931,147 @@ static DecodeStatus decode_jpeg_rgba(const uint8_t *data, size_t len,
     }
     jpeg_finish_decompress(&cinfo);
     jpeg_destroy_decompress(&cinfo);
+
+    // 1. Resample the codec-sized buffer to the exact display target.
+    uint32_t sw = (uint32_t)ow, sh = (uint32_t)oh;
+    if (raw_tw != sw || raw_th != sh) {
+        uint8_t *exact = NULL;
+        uint32_t ew = 0, eh = 0;
+        DecodeStatus st = resize_rgba_box(rgba, sw, sh, raw_tw, raw_th, &exact, &ew, &eh);
+        stats_pending_sub(rgba_bytes);
+        free(rgba);
+        if (st != DECODE_OK) return st;
+        rgba = exact;
+        sw = ew;
+        sh = eh;
+    }
+    // 2. Apply EXIF orientation last so the output matches probe dimensions.
+    if (orientation != 1) {
+        uint8_t *oriented = NULL;
+        uint32_t ow2 = 0, oh2 = 0;
+        DecodeStatus st = orient_rgba(rgba, sw, sh, orientation, &oriented, &ow2, &oh2);
+        stats_pending_sub((size_t)sw * sh * 4);
+        free(rgba);
+        if (st != DECODE_OK) return st;
+        rgba = oriented;
+        sw = ow2;
+        sh = oh2;
+    }
     *out_rgba = rgba;
-    *out_w = (uint32_t)w;
-    *out_h = (uint32_t)h;
+    *out_w = sw;
+    *out_h = sh;
     return DECODE_OK;
 }
 #endif
 
-// Decodes PNG/JPEG bytes and adopts the result into the bounded table.
-uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
-                                  uint32_t *out_w, uint32_t *out_h) {
-    if (!data || len < 8) { stats_failed(); return 0; }
-    stats_encoded(len);
-    if (g_image_count >= HOKKA_MAX_IMAGES) { stats_budget_rejected(); return 0; }
-
-    uint8_t *rgba = NULL;
-    uint32_t w = 0, h = 0;
-    DecodeStatus status = DECODE_FAILED;
-#if defined(HOKKA_USE_LIBPNG)
-    if (image_is_png(data, len)) {
-        status = decode_png_rgba(data, len, &rgba, &w, &h);
-    }
-#endif
-#if defined(HOKKA_USE_LIBJPEG)
-    if (status == DECODE_FAILED && image_is_jpeg(data, len)) {
-        status = decode_jpeg_rgba(data, len, &rgba, &w, &h);
-    }
-#endif
-    if (status == DECODE_BUDGET) { stats_budget_rejected(); return 0; }
-    if (status != DECODE_OK || !rgba) { stats_failed(); return 0; }
-
-    size_t sz = (size_t)w * h * 4;
-    if (g_image_total_bytes + sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
-        stats_budget_rejected();
-        stats_pending_sub(sz);
-        free(rgba);
+// Adopts a decoded Linux buffer into the bounded table, freeing it on refusal.
+static uint32_t adopt_decoded_rgba(uint8_t *rgba, uint32_t w, uint32_t h) {
+    size_t byte_sz = (size_t)w * h * 4;
+    if (!rgba || g_image_count >= HOKKA_MAX_IMAGES ||
+        g_image_total_bytes + byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
+        if (rgba) {
+            stats_budget_rejected();
+            stats_pending_sub(byte_sz);
+            free(rgba);
+        }
         return 0;
     }
-    stats_decoded(sz);
     g_images[g_image_count].rgba = rgba;
     g_images[g_image_count].w = w;
     g_images[g_image_count].h = h;
     g_image_count += 1;
     atomic_fetch_add_explicit(&g_image_count_published, 1u, memory_order_relaxed);
-    stats_adopted(sz);
+    stats_adopted(byte_sz);
+    return g_image_count;
+}
+
+// Decodes supported Linux formats at `target` dimensions or intrinsic size.
+static DecodeStatus decode_image_rgba(const uint8_t *data, size_t len,
+                                      uint32_t target_w, uint32_t target_h,
+                                      uint8_t **out_rgba, uint32_t *out_w, uint32_t *out_h) {
+    DecodeStatus status = DECODE_FAILED;
+#if defined(HOKKA_USE_LIBPNG)
+    if (image_is_png(data, len)) {
+        status = decode_png_rgba(data, len, target_w, target_h, out_rgba, out_w, out_h);
+    }
+#endif
+#if defined(HOKKA_USE_LIBJPEG)
+    if (status == DECODE_FAILED && len >= 3 && data[0] == 0xFF && data[1] == 0xD8) {
+        status = decode_jpeg_rgba(data, len, target_w, target_h, out_rgba, out_w, out_h);
+    }
+#endif
+    return status;
+}
+
+// Reads intrinsic PNG/JPEG dimensions without allocating pixels.
+bool hokka_image_probe(const uint8_t *data, size_t len,
+                       uint32_t *out_w, uint32_t *out_h) {
+    if (!data || len < 8) return false;
+    uint32_t w = 0, h = 0;
+#if defined(HOKKA_USE_LIBPNG)
+    if (png_probe(data, len, &w, &h)) {
+        if (out_w) *out_w = w;
+        if (out_h) *out_h = h;
+        return true;
+    }
+#endif
+#if defined(HOKKA_USE_LIBJPEG)
+    if (jpeg_probe(data, len, &w, &h)) {
+        if (out_w) *out_w = w;
+        if (out_h) *out_h = h;
+        return true;
+    }
+#endif
+    return false;
+}
+
+// Public sized decode: records one encoded submission and its outcome.
+uint8_t *hokka_image_decode_rgba_sized(const uint8_t *data, size_t len,
+                                       uint32_t target_w, uint32_t target_h,
+                                       uint32_t *out_w, uint32_t *out_h) {
+    if (!data || len < 8) { stats_failed(); return NULL; }
+    stats_encoded(len);
+    uint8_t *rgba = NULL;
+    uint32_t w = 0, h = 0;
+    DecodeStatus status = decode_image_rgba(data, len, target_w, target_h, &rgba, &w, &h);
+    if (status == DECODE_BUDGET) { stats_budget_rejected(); return NULL; }
+    if (status != DECODE_OK || !rgba) { stats_failed(); return NULL; }
+    size_t sz = (size_t)w * h * 4;
+    if (sz > HOKKA_MAX_IMG_TOTAL_BYTES ||
+        g_image_total_bytes + sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
+        stats_budget_rejected();
+        stats_pending_sub(sz);
+        free(rgba);
+        return NULL;
+    }
+    stats_decoded(sz);
     if (out_w) *out_w = w;
     if (out_h) *out_h = h;
-    return g_image_count;
+    return rgba;
+}
+
+// Decodes at intrinsic size.
+uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
+                                 uint32_t *out_w, uint32_t *out_h) {
+    return hokka_image_decode_rgba_sized(data, len, 0, 0, out_w, out_h);
+}
+
+// Decodes at a display target and adopts the result into the bounded table.
+uint32_t hokka_image_decode_bytes_sized(const uint8_t *data, size_t len,
+                                        uint32_t target_w, uint32_t target_h,
+                                        uint32_t *out_w, uint32_t *out_h) {
+    uint32_t w = 0, h = 0;
+    uint8_t *rgba = hokka_image_decode_rgba_sized(data, len, target_w, target_h, &w, &h);
+    uint32_t id = rgba ? adopt_decoded_rgba(rgba, w, h) : 0;
+    if (id && out_w) *out_w = w;
+    if (id && out_h) *out_h = h;
+    return id;
+}
+
+// Decodes at intrinsic size and adopts the result.
+uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
+                                  uint32_t *out_w, uint32_t *out_h) {
+    return hokka_image_decode_bytes_sized(data, len, 0, 0, out_w, out_h);
 }
 
 #endif

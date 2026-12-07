@@ -48,7 +48,7 @@ else
   V8_SYS_LIBS := -lstdc++ -lpthread -ldl
 endif
 
-.PHONY: all core v8-lib cli v8-judge memory-history-test pointer-selection-test h0 test run benchmark citations image-mem-judge image-mem-charts clean macos-app
+.PHONY: all core v8-lib cli v8-judge memory-history-test pointer-selection-test h0 test run benchmark citations image-mem-judge image-mem-charts image-display-judge image-display-charts clean macos-app
 
 all: core v8-lib cli
 
@@ -118,6 +118,12 @@ image-mem-judge: cli
 
 image-mem-charts:
 	python3 scripts/gen-image-mem-charts.py
+
+image-display-judge: cli
+	python3 judges/image_display_decode_judge.py
+
+image-display-charts:
+	python3 scripts/gen-image-display-charts.py
 
 macos-app: core v8-lib
 	./macos/build-macos-app.sh

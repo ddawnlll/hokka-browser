@@ -35,6 +35,9 @@ jobs:
       - name: Measure image memory (#126)
         run: make image-mem-judge && make image-mem-charts
 
+      - name: Measure display-sized decode (#127)
+        run: make image-display-judge && make image-display-charts
+
       - name: Upload image-memory evidence (Linux)
         if: always()
         uses: actions/upload-artifact@v4
@@ -68,6 +71,9 @@ jobs:
 
       - name: Measure image memory (#126) on macOS
         run: make image-mem-judge && make image-mem-charts
+
+      - name: Measure display-sized decode (#127) on macOS
+        run: make image-display-judge && make image-display-charts
 
       - name: Upload image-memory evidence (macOS)
         if: always()
