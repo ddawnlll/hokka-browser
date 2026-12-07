@@ -61,6 +61,11 @@ export fn hokka_set_doc_charset(charset: const u8[:]) {
     }
 }
 
+// Parses HTML bytes only (no CSS or layout) for parser conformance (#96).
+export fn hokka_parse_html_only(src: const u8[:]) -> u32 {
+    html_parse(src)
+}
+
 // Parses HTML bytes, computes styles, and lays out the document for `viewport_w`.
 // Returns the number of Scene IR items emitted [M:M1c].
 export fn hokka_load_html(src: const u8[:], viewport_w: f32) -> u32 {
@@ -322,6 +327,12 @@ export fn hokka_scene_json() -> const u8[:] {
 // Returns human-readable Indexed DOM dump.
 export fn hokka_dom_dump() -> const u8[:] {
     dom_to_text();
+    eng.out_buf[..]
+}
+
+// Returns Indexed DOM in html5lib tree-construction format (#96).
+export fn hokka_html5lib_tree_dump() -> const u8[:] {
+    dom_to_html5lib_tree();
     eng.out_buf[..]
 }
 

@@ -430,3 +430,34 @@ fn dom_to_text() {
     }
     dom_dump_walk(eng.doc_root, 0);
 }
+
+// Appends a node in html5lib tree-construction format (`| <tag>`, `| "text"`).
+recursive fn html5lib_tree_walk(dense: u32, depth: i32) {
+    guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
+    guard depth < 256 else { return; }
+    let n .= eng.nodes[dense];
+    if n.kind != NODE_DOCUMENT {
+        eng.out_buf.append("| ");
+        for _ in depth { eng.out_buf.append("  "); }
+        if n.kind == NODE_ELEMENT {
+            format(eng.out_buf, "<", tag_name(n.tag), ">\n");
+        } else {
+            eng.out_buf.append("\"");
+            eng.out_buf.append(eng.text_buf[(n.text_off as i64)..((n.text_off + n.text_len) as i64)]);
+            eng.out_buf.append("\"\n");
+        }
+    }
+    let child_depth = if n.kind == NODE_DOCUMENT { 0 } else { depth + 1 };
+    var ch = n.first_child;
+    while ch != NONE_U32 {
+        html5lib_tree_walk(ch, child_depth);
+        ch = eng.nodes[ch].next_sibling;
+    }
+}
+
+// Formats the Indexed DOM into eng.out_buf in html5lib tree-construction format (#96).
+fn dom_to_html5lib_tree() {
+    eng.out_buf.clear();
+    guard eng.doc_root != NONE_U32 else { return; }
+    html5lib_tree_walk(eng.doc_root, 0);
+}

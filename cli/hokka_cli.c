@@ -1041,6 +1041,65 @@ int main(int argc, char **argv) {
     }
 
     const char *mode = argv[1];
+    if (strcmp(mode, "batch") == 0) {
+        FILE *bf = fopen(argv[2], "rb");
+        if (!bf) return 2;
+        fseek(bf, 0, SEEK_END);
+        long flen = ftell(bf);
+        fseek(bf, 0, SEEK_SET);
+        if (flen < 0) { fclose(bf); return 2; }
+        uint8_t *raw = (uint8_t *)malloc((size_t)flen + 1);
+        if (!raw || (flen > 0 && fread(raw, 1, (size_t)flen, bf) != (size_t)flen)) {
+            free(raw); fclose(bf); return 2;
+        }
+        fclose(bf);
+        goose_init(argc, argv);
+        long pos = 0;
+        while (pos < flen) {
+            long nl = pos;
+            while (nl < flen && raw[nl] != '\n') nl++;
+            if (nl >= flen) break;
+            long hlen = nl - pos;
+            const uint8_t *hdr = raw + pos;
+            pos = nl + 1;
+            if (hlen < 3) break;
+            const uint8_t *last_bar = NULL;
+            for (long i = hlen - 1; i >= 0; i--) {
+                if (hdr[i] == '|') { last_bar = hdr + i; break; }
+            }
+            if (!last_bar) { free(raw); goose_exit(); return 1; }
+            long blen = strtol((const char *)(last_bar + 1), NULL, 10);
+            if (blen < 0 || pos + blen > flen) { free(raw); goose_exit(); return 1; }
+            const uint8_t *payload = raw + pos;
+            pos += blen;
+            if (hdr[0] == 'T' && hdr[1] == '|') {
+                printf("{\"ok\":false,\"err\":\"NoStandaloneTokenizer\"}\n");
+            } else if (hdr[0] == 'D' && hdr[1] == '|') {
+                hokka_doc_reset();
+                sl_u8 sl = { (uint8_t *)payload, (int64_t)blen };
+                hokka_parse_html_only(sl);
+                int64_t dlen = 0;
+                const uint8_t *dump = hokka_html5lib_tree_dump(&dlen);
+                printf("{\"ok\":true,\"out\":\"");
+                for (int64_t j = 0; j < dlen; j++) {
+                    uint8_t c = dump[j];
+                    if (c == '"' || c == '\\') { fputc('\\', stdout); fputc(c, stdout); }
+                    else if (c == '\n') fputs("\\n", stdout);
+                    else if (c == '\r') fputs("\\r", stdout);
+                    else if (c == '\t') fputs("\\t", stdout);
+                    else if (c < 0x20) fprintf(stdout, "\\u%04x", (unsigned)c);
+                    else fputc(c, stdout);
+                }
+                printf("\"}\n");
+            } else {
+                free(raw); goose_exit(); return 1;
+            }
+        }
+        free(raw);
+        goose_exit();
+        return 0;
+    }
+
     if (strcmp(mode, "--resolve") == 0) {
         if (argc < 4) { print_usage(); return 2; }
 #ifdef HOKKA_WITH_V8
