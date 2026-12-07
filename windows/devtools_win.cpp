@@ -181,7 +181,8 @@ static D2D1_COLOR_F resolve_color(const DtRenderCtx *ctx, uint32_t argb) {
         argb == p.err_bg || argb == p.warn_bg) {
         return hokka_syscolor(COLOR_WINDOW);
     }
-    if (argb == p.card || argb == p.field || argb == p.row_on) {
+    if (argb == p.card || argb == p.field || argb == p.row_on ||
+        ((argb & 0x00FFFFFFu) == (p.taze & 0x00FFFFFFu) && (argb >> 24) < 0x80u)) {
         return hokka_syscolor(COLOR_3DFACE);
     }
     if (argb == p.taze)    return hokka_syscolor(COLOR_HIGHLIGHT);

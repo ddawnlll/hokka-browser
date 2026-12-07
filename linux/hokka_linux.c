@@ -663,6 +663,8 @@ static int lx_load_target(LxApp *app, const char *target, float viewport_w) {
     }
     sl_u8 src = { doc.data, (int64_t)doc.len };
     hokka_load_html(src, viewport_w);
+    hokka_devtools_set_document_source(app->dt, NULL, app->current_url,
+                                       (const char *)doc.data, (size_t)doc.len);
     hokka_net_free(&doc);
     app->scroll_y = 0.0f;
 

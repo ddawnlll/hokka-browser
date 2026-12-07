@@ -206,6 +206,24 @@ static void p_line(const HokkaDevToolsPainter *pt, float x1, float y1, float x2,
     if (pt && pt->draw_line) pt->draw_line(pt->ctx, x1, y1, x2, y2, sw, col);
 }
 
+// Draws a dashed rectangle outline using `p_line` segments.
+static void p_dashed_rect(const HokkaDevToolsPainter *pt, float x, float y, float w, float h, uint32_t col) {
+    if (!pt || !pt->draw_line || w <= 2.0f || h <= 2.0f) return;
+    const float dash = 4.0f, step = 7.0f;
+    for (float dx = 0.0f; dx < w; dx += step) {
+        float x1 = x + dx;
+        float x2 = (dx + dash < w) ? (x + dx + dash) : (x + w);
+        p_line(pt, x1, y, x2, y, 1.0f, col);
+        p_line(pt, x1, y + h, x2, y + h, 1.0f, col);
+    }
+    for (float dy = 0.0f; dy < h; dy += step) {
+        float y1 = y + dy;
+        float y2 = (dy + dash < h) ? (y + dy + dash) : (y + h);
+        p_line(pt, x, y1, x, y2, 1.0f, col);
+        p_line(pt, x + w, y1, x + w, y2, 1.0f, col);
+    }
+}
+
 // Draws UTF-8 text into the given layout box via the leaf painter.
 static void p_text(const HokkaDevToolsPainter *pt, float x, float y, float w, float h,
                    const char *txt, float sz, int weight, int mono, uint32_t col) {
@@ -381,108 +399,19 @@ static float measure_tabs_width(const HokkaDevTools *dt, const HokkaDevToolsPain
     return tx;
 }
 
-// Renders the 44px top navigation bar with adaptive density so all 9 tabs fit in 880px Yan mode.
-static void render_top_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
-                           const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c, float w) {
-    const float h = 44.0f;
-    p_rect(pt, 0, 0, w, h, c->side);
-    p_line(pt, 0, h - 0.5f, w, h - 0.5f, 1.0f, c->line);
-
-    int compact_tools = (w < 1060.0f);
-    float tool_font = compact_tools ? 11.0f : 11.5f;
-    float tool_pad = compact_tools ? 10.0f : 16.0f;
-    float tool_gap = compact_tools ? 4.0f : 6.0f;
-
-    // Lay out right-side tools first so left tabs get the exact remaining span [0, rx].
-    float rx = w - 6.0f;
-
-    // Ortam button
-    char ortam_lbl[32];
-    if (dt->ortam.ortam_override_count > 0) snprintf(ortam_lbl, sizeof(ortam_lbl), "Ortam (%d)", dt->ortam.ortam_override_count);
-    else snprintf(ortam_lbl, sizeof(ortam_lbl), "Ortam");
-    float ow = p_measure(pt, ortam_lbl, tool_font, 500, 0) + tool_pad;
-    rx -= ow;
-    if (ui->ortam_open || dt->ortam.ortam_override_count > 0) {
-        p_rrect(pt, rx, 9.0f, ow, 26.0f, 6.0f, c->row_on);
-    }
-    p_text(pt, rx + tool_pad * 0.5f, 9.0f, ow - tool_pad, 26.0f, ortam_lbl, tool_font, 500, 0,
-           (ui->ortam_open || dt->ortam.ortam_override_count > 0) ? c->taze : c->ink);
-    add_hit(ui, rx, 9.0f, ow, 26.0f, HIT_TOGGLE_ORTAM, 0, NULL);
-    rx -= tool_gap;
-
-    // Konsol dock toggle
-    float kw = p_measure(pt, "Konsol", tool_font, 500, 0) + tool_pad;
-    rx -= kw;
-    if (ui->dock_open) p_rrect(pt, rx, 9.0f, kw, 26.0f, 6.0f, c->row_on);
-    p_text(pt, rx + tool_pad * 0.5f, 9.0f, kw - tool_pad, 26.0f, "Konsol", tool_font, 500, 0,
-           ui->dock_open ? c->taze : c->ink);
-    add_hit(ui, rx, 9.0f, kw, 26.0f, HIT_TOGGLE_DOCK, 0, NULL);
-    rx -= tool_gap;
-
-    // Window mode segment: Yan | Pencere | Tam ekran (compact labels when < 1060px)
-    if (w >= 820.0f) {
-        const char *mnames_full[3] = { "Yan", "Pencere", "Tam ekran" };
-        const char *mnames_cmp[3]  = { "Yan", "Pen", "Tam" };
-        const char **mnames = compact_tools ? mnames_cmp : mnames_full;
-        float seg_pad = compact_tools ? 9.0f : 14.0f;
-        float mw[3];
-        float m_tot = 4.0f;
-        for (int i = 0; i < 3; i++) {
-            mw[i] = p_measure(pt, mnames[i], tool_font, 500, 0) + seg_pad;
-            m_tot += mw[i];
-        }
-        rx -= m_tot;
-        p_rrect(pt, rx, 10.0f, m_tot, 24.0f, 7.0f, c->field);
-        float sx = rx + 2.0f;
-        for (int i = 0; i < 3; i++) {
-            int on = ((int)ui->window_mode == i);
-            if (on) p_rrect(pt, sx, 12.0f, mw[i], 20.0f, 5.0f, c->pane);
-            p_text(pt, sx + seg_pad * 0.5f, 12.0f, mw[i] - seg_pad, 20.0f, mnames[i], tool_font, 500, 0,
-                   on ? c->ink : c->soft);
-            add_hit(ui, sx, 10.0f, mw[i], 24.0f, HIT_WIN_MODE, i, NULL);
-            sx += mw[i];
-        }
-        rx -= tool_gap;
-    }
-
-    // View mode segment: Görsel | Metin
-    float vseg_pad = compact_tools ? 9.0f : 14.0f;
-    float vw0 = p_measure(pt, "Görsel", tool_font, 500, 0) + vseg_pad;
-    float vw1 = p_measure(pt, "Metin", tool_font, 500, 0) + vseg_pad;
-    float vtot = vw0 + vw1 + 4.0f;
-    rx -= vtot;
-    p_rrect(pt, rx, 10.0f, vtot, 24.0f, 7.0f, c->field);
-    if (!ui->text_mode) p_rrect(pt, rx + 2.0f, 12.0f, vw0, 20.0f, 5.0f, c->pane);
-    else p_rrect(pt, rx + 2.0f + vw0, 12.0f, vw1, 20.0f, 5.0f, c->pane);
-    p_text(pt, rx + 2.0f + vseg_pad * 0.5f, 12.0f, vw0 - vseg_pad, 20.0f, "Görsel", tool_font, 500, 0,
-           !ui->text_mode ? c->ink : c->soft);
-    p_text(pt, rx + 2.0f + vw0 + vseg_pad * 0.5f, 12.0f, vw1 - vseg_pad, 20.0f, "Metin", tool_font, 500, 0,
-           ui->text_mode ? c->ink : c->soft);
-    add_hit(ui, rx + 2.0f, 10.0f, vw0, 24.0f, HIT_SEG_VIS, 0, NULL);
-    add_hit(ui, rx + 2.0f + vw0, 10.0f, vw1, 24.0f, HIT_SEG_TXT, 0, NULL);
-    rx -= tool_gap;
-
-    // Query pill (Ctrl+K / ⌘K) when ample horizontal width exists
-    if (rx > 820.0f) {
-        float qw = 148.0f;
-        rx -= qw;
-        p_rrect(pt, rx, 10.0f, qw, 24.0f, 7.0f, c->field);
-        if (ui->query_focused) p_stroke_rrect(pt, rx, 10.0f, qw, 24.0f, 7.0f, 1.2f, c->taze);
-        const char *qtxt = dt->query[0] ? dt->query : "Ara… (@n, #r)";
-        p_text(pt, rx + 8.0f, 10.0f, qw - 44.0f, 24.0f, qtxt, 11.5f, 400, 1,
-               dt->query[0] ? c->ink : c->soft);
-        p_text(pt, rx + qw - 34.0f, 10.0f, 28.0f, 24.0f, "⌘K", 10.5f, 500, 0, c->soft);
-        add_hit(ui, rx, 10.0f, qw, 24.0f, HIT_QUERY_PILL, 0, NULL);
-        rx -= tool_gap;
-    }
-
-    // Choose tab density so all 9 tabs always fit inside [0, rx - 4].
-    float avail = rx - 4.0f;
+// Renders the 9 panel tabs into [0, max_x] x [0, row_h] with adaptive density.
+static void render_panel_tabs(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
+                              const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
+                              float max_x, float row_h, int allow_groups) {
+    float avail = max_x - 4.0f;
     float font_sz = 12.0f, icon_sz = 14.0f, pad_x = 7.0f, gap = 4.0f, div_w = 8.0f;
-    int show_groups = (w > 1140.0f), show_badges = 1, bad_only = 0;
+    int show_groups = allow_groups, show_badges = 1, bad_only = 0;
 
     if (measure_tabs_width(dt, pt, font_sz, icon_sz, pad_x, gap, show_groups, div_w, show_badges, bad_only) > avail) {
         show_groups = 0;
+        font_sz = 11.5f; icon_sz = 13.0f; pad_x = 5.0f; gap = 3.5f; div_w = 6.0f;
+    }
+    if (measure_tabs_width(dt, pt, font_sz, icon_sz, pad_x, gap, show_groups, div_w, show_badges, bad_only) > avail) {
         font_sz = 11.0f; icon_sz = 12.0f; pad_x = 4.0f; gap = 3.0f; div_w = 5.0f;
     }
     if (measure_tabs_width(dt, pt, font_sz, icon_sz, pad_x, gap, show_groups, div_w, show_badges, bad_only) > avail) {
@@ -495,7 +424,7 @@ static void render_top_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         show_badges = 0; font_sz = 10.5f; pad_x = 3.0f;
     }
 
-    p_clip(pt, 0, 0, rx, h);
+    p_clip(pt, 0, 0, max_x, row_h);
     float tx = 4.0f;
     HokkaDevToolsGroup prev_g = (HokkaDevToolsGroup)-1;
     for (int i = 0; i < HOKKA_DT_PANEL_COUNT; i++) {
@@ -503,13 +432,13 @@ static void render_top_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         HokkaDevToolsGroup g = hokka_devtools_panel_group(pid);
         if (g != prev_g) {
             if (prev_g != (HokkaDevToolsGroup)-1) {
-                p_line(pt, tx + div_w * 0.5f, 12.0f, tx + div_w * 0.5f, h - 12.0f, 1.0f, c->line);
+                p_line(pt, tx + div_w * 0.5f, 10.0f, tx + div_w * 0.5f, row_h - 10.0f, 1.0f, c->line);
                 tx += div_w;
             }
             if (show_groups) {
                 const char *gn = hokka_devtools_group_name(g);
                 float gw = p_measure(pt, gn, 10.0f, 700, 0) + 6.0f;
-                p_text(pt, tx, 0.0f, gw, h, gn, 10.0f, 700, 0, c->soft);
+                p_text(pt, tx, 0.0f, gw, row_h, gn, 10.0f, 700, 0, c->soft);
                 tx += gw + 2.0f;
             }
             prev_g = g;
@@ -526,24 +455,156 @@ static void render_top_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         float tw = pad_x + iw + nw + bw + pad_x;
         int active = (ui->panel == pid);
         if (active) {
-            p_rect(pt, tx, 0, tw, h - 1.0f, c->row_on);
-            p_rect(pt, tx, h - 2.5f, tw, 2.5f, c->taze);
+            p_rect(pt, tx, 0, tw, row_h - 1.0f, c->row_on);
+            p_rect(pt, tx, row_h - 2.5f, tw, 2.5f, c->taze);
         }
         uint32_t fg = active ? c->taze : c->ink;
         float cx = tx + pad_x;
         if (icon_sz > 0.0f) {
-            p_icon(pt, pid, cx, (h - icon_sz) * 0.5f, icon_sz, fg);
+            p_icon(pt, pid, cx, (row_h - icon_sz) * 0.5f, icon_sz, fg);
             cx += icon_sz + gap;
         }
-        p_text(pt, cx, 0.0f, nw + 2.0f, h, pname, font_sz, 600, 0, fg);
+        p_text(pt, cx, 0.0f, nw + 2.0f, row_h, pname, font_sz, 600, 0, fg);
         if (badge[0]) {
-            p_text(pt, cx + nw + 3.0f, 0.0f, bw, h, badge, 10.0f, 600, 0,
+            p_text(pt, cx + nw + 3.0f, 0.0f, bw, row_h, badge, 10.0f, 600, 0,
                    is_bad ? c->bad : c->soft);
         }
-        add_hit(ui, tx, 0.0f, tw, h, HIT_PANEL_TAB, i, NULL);
+        add_hit(ui, tx, 0.0f, tw, row_h, HIT_PANEL_TAB, i, NULL);
         tx += tw;
     }
     p_unclip(pt);
+}
+
+// Renders the right-aligned tool controls (search pill, Görsel|Metin, Yan|Pen|Tam, Konsol, Ortam)
+// inside [min_left, w] at vertical band [row_y, row_y + row_h]. Returns left edge of tools.
+static float render_top_tools(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
+                              const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
+                              float w, float row_y, float row_h, int two_row) {
+    int compact = two_row ? (w < 580.0f) : (w < 1100.0f);
+    float tool_font = compact ? 11.0f : 11.5f;
+    float tool_pad  = compact ? 10.0f : 14.0f;
+    float tool_gap  = compact ? 4.0f : 6.0f;
+    float btn_h     = two_row ? 24.0f : 26.0f;
+    float seg_h     = 24.0f;
+    float by        = row_y + (row_h - btn_h) * 0.5f;
+    float sy        = row_y + (row_h - seg_h) * 0.5f;
+    float rx        = w - 8.0f;
+
+    // 1. Ortam button
+    char ortam_lbl[32];
+    if (dt->ortam.ortam_override_count > 0) snprintf(ortam_lbl, sizeof(ortam_lbl), "Ortam (%d)", dt->ortam.ortam_override_count);
+    else snprintf(ortam_lbl, sizeof(ortam_lbl), "Ortam");
+    float ow = p_measure(pt, ortam_lbl, tool_font, 500, 0) + tool_pad;
+    rx -= ow;
+    if (ui->ortam_open || dt->ortam.ortam_override_count > 0) {
+        p_rrect(pt, rx, by, ow, btn_h, 6.0f, c->row_on);
+    }
+    p_text(pt, rx + tool_pad * 0.5f, by, ow - tool_pad, btn_h, ortam_lbl, tool_font, 500, 0,
+           (ui->ortam_open || dt->ortam.ortam_override_count > 0) ? c->taze : c->ink);
+    add_hit(ui, rx, by, ow, btn_h, HIT_TOGGLE_ORTAM, 0, NULL);
+    rx -= tool_gap;
+
+    // 2. Konsol dock toggle
+    float kw = p_measure(pt, "Konsol", tool_font, 500, 0) + tool_pad;
+    rx -= kw;
+    if (ui->dock_open) p_rrect(pt, rx, by, kw, btn_h, 6.0f, c->row_on);
+    p_text(pt, rx + tool_pad * 0.5f, by, kw - tool_pad, btn_h, "Konsol", tool_font, 500, 0,
+           ui->dock_open ? c->taze : c->ink);
+    add_hit(ui, rx, by, kw, btn_h, HIT_TOGGLE_DOCK, 0, NULL);
+    rx -= tool_gap;
+
+    // 3. Window mode segment: Yan | Pencere | Tam ekran (NEVER hidden!)
+    {
+        const char *mnames_full[3] = { "Yan", "Pencere", "Tam ekran" };
+        const char *mnames_cmp[3]  = { "Yan", "Pen", "Tam" };
+        int use_short = compact || (two_row && w < 620.0f);
+        const char **mnames = use_short ? mnames_cmp : mnames_full;
+        float seg_pad = use_short ? 9.0f : 13.0f;
+        float mw[3];
+        float m_tot = 4.0f;
+        for (int i = 0; i < 3; i++) {
+            mw[i] = p_measure(pt, mnames[i], tool_font, 500, 0) + seg_pad;
+            m_tot += mw[i];
+        }
+        rx -= m_tot;
+        p_rrect(pt, rx, sy, m_tot, seg_h, 7.0f, c->field);
+        float sx = rx + 2.0f;
+        for (int i = 0; i < 3; i++) {
+            int on = ((int)ui->window_mode == i);
+            if (on) p_rrect(pt, sx, sy + 2.0f, mw[i], seg_h - 4.0f, 5.0f, c->pane);
+            p_text(pt, sx + seg_pad * 0.5f, sy + 2.0f, mw[i] - seg_pad, seg_h - 4.0f,
+                   mnames[i], tool_font, 500, 0, on ? c->ink : c->soft);
+            add_hit(ui, sx, sy, mw[i], seg_h, HIT_WIN_MODE, i, NULL);
+            sx += mw[i];
+        }
+        rx -= tool_gap;
+    }
+
+    // 4. View mode segment: Görsel | Metin
+    float vseg_pad = compact ? 9.0f : 13.0f;
+    float vw0 = p_measure(pt, "Görsel", tool_font, 500, 0) + vseg_pad;
+    float vw1 = p_measure(pt, "Metin", tool_font, 500, 0) + vseg_pad;
+    float vtot = vw0 + vw1 + 4.0f;
+    rx -= vtot;
+    p_rrect(pt, rx, sy, vtot, seg_h, 7.0f, c->field);
+    if (!ui->text_mode) p_rrect(pt, rx + 2.0f, sy + 2.0f, vw0, seg_h - 4.0f, 5.0f, c->pane);
+    else p_rrect(pt, rx + 2.0f + vw0, sy + 2.0f, vw1, seg_h - 4.0f, 5.0f, c->pane);
+    p_text(pt, rx + 2.0f + vseg_pad * 0.5f, sy + 2.0f, vw0 - vseg_pad, seg_h - 4.0f,
+           "Görsel", tool_font, 500, 0, !ui->text_mode ? c->ink : c->soft);
+    p_text(pt, rx + 2.0f + vw0 + vseg_pad * 0.5f, sy + 2.0f, vw1 - vseg_pad, seg_h - 4.0f,
+           "Metin", tool_font, 500, 0, ui->text_mode ? c->ink : c->soft);
+    add_hit(ui, rx + 2.0f, sy, vw0, seg_h, HIT_SEG_VIS, 0, NULL);
+    add_hit(ui, rx + 2.0f + vw0, sy, vw1, seg_h, HIT_SEG_TXT, 0, NULL);
+    rx -= tool_gap;
+
+    // 5. Search pill: full width left of tools in 2-row mode, or compact pill when w >= 1020
+    if (two_row) {
+        float qx = 8.0f;
+        float qw = rx - qx;
+        if (qw >= 72.0f) {
+            if (qw > 260.0f) qw = 260.0f;
+            p_rrect(pt, qx, sy, qw, seg_h, 7.0f, c->field);
+            if (ui->query_focused) p_stroke_rrect(pt, qx, sy, qw, seg_h, 7.0f, 1.2f, c->taze);
+            const char *qtxt = dt->query[0] ? dt->query : (qw >= 140.0f ? "Ara… (@n, #r)" : "Ara…");
+            p_text(pt, qx + 8.0f, sy, qw - 42.0f, seg_h, qtxt, 11.5f, 400, 1,
+                   dt->query[0] ? c->ink : c->soft);
+            p_text(pt, qx + qw - 34.0f, sy, 28.0f, seg_h, "⌘K", 10.5f, 500, 0, c->soft);
+            add_hit(ui, qx, sy, qw, seg_h, HIT_QUERY_PILL, 0, NULL);
+        }
+    } else if (rx >= 580.0f) {
+        float qw = (w >= 1160.0f) ? 148.0f : 124.0f;
+        rx -= qw;
+        p_rrect(pt, rx, sy, qw, seg_h, 7.0f, c->field);
+        if (ui->query_focused) p_stroke_rrect(pt, rx, sy, qw, seg_h, 7.0f, 1.2f, c->taze);
+        const char *qtxt = dt->query[0] ? dt->query : "Ara… (@n, #r)";
+        p_text(pt, rx + 8.0f, sy, qw - 44.0f, seg_h, qtxt, 11.5f, 400, 1,
+               dt->query[0] ? c->ink : c->soft);
+        p_text(pt, rx + qw - 34.0f, sy, 28.0f, seg_h, "⌘K", 10.5f, 500, 0, c->soft);
+        add_hit(ui, rx, sy, qw, seg_h, HIT_QUERY_PILL, 0, NULL);
+        rx -= tool_gap;
+    }
+    return rx;
+}
+
+// Renders the adaptive top bar (44px single-row >= 1020px, 72px 2-row < 1020px) and returns its height.
+static float render_top_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
+                            const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c, float w) {
+    if (w < 1020.0f) {
+        const float h = 72.0f;
+        p_rect(pt, 0, 0, w, h, c->side);
+        p_line(pt, 0, 38.0f, w, 38.0f, 1.0f, c->line);
+        p_line(pt, 0, h - 0.5f, w, h - 0.5f, 1.0f, c->line);
+        render_panel_tabs(ui, dt, pt, c, w - 4.0f, 38.0f, 0);
+        (void)render_top_tools(ui, dt, pt, c, w, 38.0f, 34.0f, 1);
+        return h;
+    }
+
+    const float h = 44.0f;
+    p_rect(pt, 0, 0, w, h, c->side);
+    p_line(pt, 0, h - 0.5f, w, h - 0.5f, 1.0f, c->line);
+    float rx = render_top_tools(ui, dt, pt, c, w, 0.0f, h, 0);
+    render_panel_tabs(ui, dt, pt, c, rx, h, (w >= 1220.0f));
+    return h;
 }
 
 // Renders the 28px bottom status bar with selection summary, ref legend, CLI command, and copy button.
@@ -678,11 +739,13 @@ static float render_toolbar_and_next(HokkaDevToolsUI *ui, const HokkaDevTools *d
         draw_act_btn(ui, pt, c, &rx, y, "Site verisini temizle", ACT_CLEAR_STORAGE);
     }
 
-    // "Şimdi" / "Sıradaki" highlight card
+    // "Şimdi" / "Sıradaki" highlight card (soft translucent accent fill & border matching devtools.py:644)
     float ny = y + bar_h + 6.0f;
     float nh = 34.0f;
-    p_rrect(pt, 12.0f, ny, w - 24.0f, nh, 10.0f, c->row_on);
-    p_stroke_rrect(pt, 12.0f, ny, w - 24.0f, nh, 10.0f, 0.8f, c->taze);
+    uint32_t next_bg = (c->taze & 0x00FFFFFFu) | 0x17000000u;
+    uint32_t next_bd = (c->taze & 0x00FFFFFFu) | 0x2E000000u;
+    p_rrect(pt, 12.0f, ny, w - 24.0f, nh, 10.0f, next_bg);
+    p_stroke_rrect(pt, 12.0f, ny, w - 24.0f, nh, 10.0f, 1.0f, next_bd);
     p_text(pt, 24.0f, ny, 54.0f, nh, "ŞİMDİ", 10.5f, 700, 0, c->taze);
     char hint[256];
     hokka_devtools_next_hint(dt, ui->panel, hint, sizeof(hint));
@@ -698,8 +761,9 @@ static float render_toolbar_and_next(HokkaDevToolsUI *ui, const HokkaDevTools *d
 // Draws a key-value row in an inspector detail sidebar.
 static void draw_kv_row(const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                         float x, float *y, float w, const char *k, const char *v, int mono_v, uint32_t vcol) {
-    p_text(pt, x, *y, 108.0f, 20.0f, k, 12.0f, 400, 0, c->soft);
-    p_text(pt, x + 112.0f, *y, w - 112.0f, 20.0f, v, 12.0f, 400, mono_v, vcol);
+    float kw = (w < 250.0f) ? 68.0f : 108.0f;
+    p_text(pt, x, *y, kw, 20.0f, k, 12.0f, 400, 0, c->soft);
+    p_text(pt, x + kw + 4.0f, *y, w - kw - 4.0f, 20.0f, v, 11.5f, 400, mono_v, vcol);
     *y += 22.0f;
 }
 
@@ -707,7 +771,7 @@ static void draw_kv_row(const HokkaDevToolsPainter *pt, const HokkaDevToolsPalet
 static void render_sayfa_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                float y, float w, float h) {
-    float det_w = clampf(w * 0.36f, 280.0f, 420.0f);
+    float det_w = clampf(w * 0.38f, 260.0f, 420.0f);
     float list_w = w - det_w;
     p_line(pt, list_w, y, list_w, y + h, 1.0f, c->line);
 
@@ -730,19 +794,27 @@ static void render_sayfa_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
             if (dn->kind == 1) snprintf(ref, sizeof(ref), "@n%u", dn->slot_id);
             p_text(pt, 14.0f, ry, 44.0f, 24.0f, ref, 11.0f, 500, 1, c->soft);
             float ind = 60.0f + (float)(dn->depth < 14 ? dn->depth : 14) * 14.0f;
+            float max_lbl_w = list_w - ind - (dn->issue_ref[0] ? 54.0f : 12.0f);
             char lbl[160];
             if (dt->sayfa_subtab == 1) {
                 snprintf(lbl, sizeof(lbl), "%s \"%s\"", dn->a11y_role, dn->a11y_name);
+                p_text(pt, ind, ry, max_lbl_w, 24.0f, lbl, 11.5f, 500, 1, c->ink);
             } else if (dn->kind == 1) {
                 snprintf(lbl, sizeof(lbl), "<%s%s%s>", dn->tag,
                          dn->id_attr[0] ? "#" : "", dn->id_attr);
+                float tw = p_measure(pt, lbl, 11.5f, 500, 1);
+                p_text(pt, ind, ry, max_lbl_w, 24.0f, lbl, 11.5f, 500, 1, c->taze);
+                if (dn->text_preview[0] && ind + tw + 8.0f < list_w - 56.0f) {
+                    p_text(pt, ind + tw + 8.0f, ry, max_lbl_w - tw - 8.0f, 24.0f,
+                           dn->text_preview, 11.5f, 400, 0, c->soft);
+                }
             } else if (dn->kind == 2) {
                 snprintf(lbl, sizeof(lbl), "\"%s\"", dn->text_preview);
+                p_text(pt, ind, ry, max_lbl_w, 24.0f, lbl, 11.5f, 400, 1, c->ink);
             } else {
                 snprintf(lbl, sizeof(lbl), "%s", dn->tag);
+                p_text(pt, ind, ry, max_lbl_w, 24.0f, lbl, 11.5f, 500, 1, c->ink);
             }
-            p_text(pt, ind, ry, list_w - ind - 60.0f, 24.0f, lbl, 11.5f, 500, 1,
-                   dn->kind == 1 ? c->taze : c->ink);
             if (dn->issue_ref[0]) {
                 p_text(pt, list_w - 46.0f, ry, 36.0f, 24.0f, dn->issue_ref, 11.0f, 600, 1, c->bad);
             }
@@ -783,24 +855,78 @@ static void render_sayfa_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 
         p_text(pt, dx, dy, dw, 16.0f, "STİLLER", 10.5f, 700, 0, c->soft);
         dy += 22.0f;
-        p_rrect(pt, dx, dy, dw, 68.0f, 8.0f, c->card);
-        p_stroke_rrect(pt, dx, dy, dw, 68.0f, 8.0f, 0.7f, c->line);
-        p_text(pt, dx + 10.0f, dy + 8.0f, dw - 20.0f, 52.0f,
-               dn->computed_style[0] ? dn->computed_style : "display: block", 11.5f, 400, 1, c->ink);
-        dy += 80.0f;
+
+        // Parse `;`-separated `prop: val` pairs into structured .rule rows.
+        struct { char prop[48]; char val[96]; } decls[12];
+        int nd = 0;
+        const char *cs_src = dn->computed_style[0] ? dn->computed_style : "display: block";
+        const char *sp = cs_src;
+        while (*sp && nd < 12) {
+            const char *semi = strchr(sp, ';');
+            const char *endp = semi ? semi : (sp + strlen(sp));
+            const char *colp = NULL;
+            for (const char *q = sp; q < endp; q++) {
+                if (*q == ':') { colp = q; break; }
+            }
+            if (colp && colp > sp) {
+                const char *ps = sp, *pe = colp;
+                while (ps < pe && *ps == ' ') ps++;
+                while (pe > ps && pe[-1] == ' ') pe--;
+                const char *vs = colp + 1, *ve = endp;
+                while (vs < ve && *vs == ' ') vs++;
+                while (ve > vs && ve[-1] == ' ') ve--;
+                if (pe > ps) {
+                    size_t pn = (size_t)(pe - ps);
+                    if (pn >= sizeof(decls[nd].prop)) pn = sizeof(decls[nd].prop) - 1;
+                    memcpy(decls[nd].prop, ps, pn);
+                    decls[nd].prop[pn] = '\0';
+                    size_t vn = (size_t)(ve - vs);
+                    if (vn >= sizeof(decls[nd].val)) vn = sizeof(decls[nd].val) - 1;
+                    memcpy(decls[nd].val, vs, vn);
+                    decls[nd].val[vn] = '\0';
+                    nd++;
+                }
+            }
+            if (!semi) break;
+            sp = semi + 1;
+        }
+
+        float rule_h = 26.0f + (float)nd * 19.0f + 8.0f;
+        p_rrect(pt, dx, dy, dw, rule_h, 8.0f, c->card);
+        p_stroke_rrect(pt, dx, dy, dw, rule_h, 8.0f, 0.7f, c->line);
+        p_text(pt, dx + 10.0f, dy + 6.0f, dw * 0.55f, 18.0f, head, 11.5f, 600, 1, c->taze);
+        p_text(pt, dx + dw - 76.0f, dy + 6.0f, 66.0f, 18.0f, "hesaplanan", 10.5f, 400, 0, c->soft);
+        float prop_w = clampf(dw * 0.44f, 88.0f, 130.0f);
+        float rrow_y = dy + 26.0f;
+        for (int k = 0; k < nd; k++) {
+            p_text(pt, dx + 10.0f, rrow_y, prop_w, 19.0f, decls[k].prop, 11.0f, 400, 1, c->prop);
+            p_text(pt, dx + 14.0f + prop_w, rrow_y, dw - prop_w - 24.0f, 19.0f, decls[k].val, 11.0f, 400, 1, c->ink);
+            rrow_y += 19.0f;
+        }
+        dy += rule_h + 12.0f;
 
         p_text(pt, dx, dy, dw, 16.0f, "KUTU", 10.5f, 700, 0, c->soft);
         dy += 22.0f;
-        // Nested box model diagram (margin -> border -> padding -> content)
-        p_stroke_rrect(pt, dx, dy, dw, 96.0f, 6.0f, 1.0f, c->line);
-        p_text(pt, dx + 8.0f, dy + 2.0f, dw - 16.0f, 16.0f, "margin", 10.5f, 400, 0, c->soft);
-        p_rrect(pt, dx + 16.0f, dy + 18.0f, dw - 32.0f, 64.0f, 4.0f, c->card);
-        p_stroke_rrect(pt, dx + 16.0f, dy + 18.0f, dw - 32.0f, 64.0f, 4.0f, 1.0f, c->line);
-        p_rrect(pt, dx + 34.0f, dy + 36.0f, dw - 68.0f, 28.0f, 3.0f, c->row_on);
+        // 4-layer concentric CSS box model: margin (dashed) -> border (solid) -> padding (dashed) -> content (taze tint)
+        p_dashed_rect(pt, dx, dy, dw, 118.0f, c->line);
+        p_text(pt, dx + 8.0f, dy + 1.0f, dw - 16.0f, 15.0f, "margin", 10.0f, 400, 0, c->soft);
+
+        p_rrect(pt, dx + 14.0f, dy + 17.0f, dw - 28.0f, 86.0f, 3.0f, c->card);
+        p_stroke_rrect(pt, dx + 14.0f, dy + 17.0f, dw - 28.0f, 86.0f, 3.0f, 1.0f, c->line);
+        p_text(pt, dx + 20.0f, dy + 18.0f, dw - 40.0f, 15.0f, "border", 10.0f, 400, 0, c->soft);
+
+        p_dashed_rect(pt, dx + 28.0f, dy + 34.0f, dw - 56.0f, 54.0f, c->line);
+        p_text(pt, dx + 34.0f, dy + 35.0f, dw - 68.0f, 15.0f, "padding", 10.0f, 400, 0, c->soft);
+
+        uint32_t content_bg = (c->taze & 0x00FFFFFFu) | 0x29000000u;
+        p_rrect(pt, dx + 42.0f, dy + 52.0f, dw - 84.0f, 24.0f, 3.0f, content_bg);
         char box_sz[64];
         snprintf(box_sz, sizeof(box_sz), "%.0f × %.0f", dn->w, dn->h);
-        p_text(pt, dx + 40.0f, dy + 40.0f, dw - 80.0f, 20.0f, box_sz, 11.5f, 600, 1, c->ink);
-        dy += 110.0f;
+        float bsz_w = p_measure(pt, box_sz, 11.5f, 600, 1);
+        float bsz_x = dx + (dw - bsz_w) * 0.5f;
+        if (bsz_x < dx + 44.0f) bsz_x = dx + 44.0f;
+        p_text(pt, bsz_x, dy + 54.0f, dw - 88.0f, 20.0f, box_sz, 11.5f, 600, 1, c->ink);
+        dy += 130.0f;
 
         p_text(pt, dx, dy, dw, 16.0f, "ERİŞİLEBİLİRLİK", 10.5f, 700, 0, c->soft);
         dy += 22.0f;
@@ -1074,6 +1200,7 @@ static void render_kod_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
             while (*p && cy < y + h + 21.0f) {
                 const char *nl = strchr(p, '\n');
                 size_t lsz = nl ? (size_t)(nl - p) : strlen(p);
+                while (lsz > 0 && p[lsz - 1] == '\r') lsz--;
                 if (cy + 21.0f >= y + 30.0f) {
                     int stop = (line == sf->stop_line && sf->stop_line > 0);
                     if (stop) {
@@ -1088,9 +1215,20 @@ static void render_kod_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                     size_t cpy = lsz < sizeof(ltxt) - 1 ? lsz : sizeof(ltxt) - 1;
                     memcpy(ltxt, p, cpy);
                     ltxt[cpy] = '\0';
+                    const char *trim = ltxt;
+                    while (*trim == ' ' || *trim == '\t') trim++;
                     uint32_t lcol = c->ink;
-                    if (strstr(ltxt, "//") == ltxt) lcol = c->soft;
-                    else if (strstr(ltxt, "function") || strstr(ltxt, "const ") || strstr(ltxt, "let ")) lcol = c->prop;
+                    if (sf->is_html) {
+                        if (strncmp(trim, "<!--", 4) == 0) lcol = c->soft;
+                        else if (trim[0] == '<') lcol = c->taze;
+                    } else if (sf->is_css) {
+                        if (strncmp(trim, "/*", 2) == 0) lcol = c->soft;
+                        else if (strchr(trim, ':') && trim[strlen(trim) - 1] == ';') lcol = c->prop;
+                        else if (strchr(trim, '{')) lcol = c->taze;
+                    } else {
+                        if (strncmp(trim, "//", 2) == 0) lcol = c->soft;
+                        else if (strstr(trim, "function") || strstr(trim, "const ") || strstr(trim, "let ")) lcol = c->prop;
+                    }
                     p_text(pt, side_w + 52.0f, cy, code_w - 60.0f, 21.0f, ltxt, 12.0f, 400, 1, lcol);
                 }
                 if (!nl) break;
@@ -1159,37 +1297,99 @@ static void render_zaman_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     }
     p_line(pt, 0, chart_y + chart_h + 10.0f, left_w, chart_y + chart_h + 10.0f, 1.0f, c->line);
 
-    // Lane 2: Main thread flame bars for selected frame
-    float fy = chart_y + chart_h + 20.0f;
-    p_text(pt, 14.0f, fy, left_w - 28.0f, 18.0f, "Ana iş parçacığı", 11.5f, 600, 0, c->ink);
-    fy += 24.0f;
+    // Lane 2: Main thread multi-row flame chart (Görev -> stages -> raster breakdown) + GPU lane
+    float fy = chart_y + chart_h + 18.0f;
     if (n > 0 && dt->selected_frame_pos >= 0 && (uint32_t)dt->selected_frame_pos < n) {
         uint32_t idx = (dt->frame_head + HOKKA_DT_FRAME_RING_CAP - n +
                         (uint32_t)dt->selected_frame_pos) % HOKKA_DT_FRAME_RING_CAP;
         const HokkaDtFrameSample *fs = &dt->frames[idx];
-        float tot = fs->total_ms > 0.01f ? fs->total_ms : 1.0f;
+        char mth[96];
+        snprintf(mth, sizeof(mth), "Ana iş parçacığı   kare #%u · %.1f ms", fs->frame_id, fs->total_ms);
+        p_text(pt, 14.0f, fy, left_w - 28.0f, 18.0f, mth, 11.5f, 600, 0, c->ink);
+        fy += 22.0f;
+
+        float sum_stages = fs->layout_ms + fs->scene_ms + fs->frame_plan_ms +
+                           fs->raster_ms + fs->upload_ms + fs->gpu_present_ms;
+        float tot = (fs->total_ms > sum_stages) ? fs->total_ms : sum_stages;
+        if (tot < 0.05f) tot = 1.0f;
+
         p_rrect(pt, 14.0f, fy, chart_w, 21.0f, 3.0f, c->row_on);
         char top_lbl[64];
         snprintf(top_lbl, sizeof(top_lbl), "Görev · kare #%u (%.1f ms)", fs->frame_id, fs->total_ms);
         p_text(pt, 20.0f, fy, chart_w - 12.0f, 21.0f, top_lbl, 11.0f, 500, 0, c->ink);
 
+        uint32_t col_layout = 0x4D8E6CD8u;
+        uint32_t col_scene  = (c->taze & 0x00FFFFFFu) | 0x4D000000u;
+        uint32_t col_plan   = (c->taze & 0x00FFFFFFu) | 0x36000000u;
+        uint32_t col_rast   = (c->warn & 0x00FFFFFFu) | 0x61000000u;
+        uint32_t col_rast2  = (c->warn & 0x00FFFFFFu) | 0x33000000u;
+        uint32_t col_up     = 0x4D2E9E8Fu;
+
         struct { const char *name; float ms; uint32_t col; } segs[5] = {
-            { "Düzen", fs->layout_ms, 0x608E6CD8u },
-            { "Sahne", fs->scene_ms, c->row_on },
-            { "Plan", fs->frame_plan_ms, c->row_on },
-            { "CPU raster", fs->raster_ms, c->warn_bg },
-            { "Yükleme", fs->upload_ms + fs->gpu_present_ms, 0x502E9E8Fu }
+            { "Düzen",      fs->layout_ms,     col_layout },
+            { "Sahne",      fs->scene_ms,      col_scene  },
+            { "Plan",       fs->frame_plan_ms, col_plan   },
+            { "CPU raster", fs->raster_ms,     col_rast   },
+            { "Yükleme",    fs->upload_ms,     col_up     }
         };
         float sx = 14.0f;
+        float rast_x = 14.0f, rast_w = 0.0f;
         for (int k = 0; k < 5; k++) {
             float sw = (segs[k].ms / tot) * chart_w;
-            if (sw < 1.0f) continue;
+            if (segs[k].ms > 0.0f && sw < 4.0f) sw = 4.0f;
+            if (sx + sw > 14.0f + chart_w) sw = (14.0f + chart_w) - sx;
+            if (sw <= 1.0f) continue;
+            if (k == 3) { rast_x = sx; rast_w = sw; }
             p_rrect(pt, sx, fy + 24.0f, sw - 1.0f, 21.0f, 3.0f, segs[k].col);
-            if (sw > 36.0f) p_text(pt, sx + 4.0f, fy + 24.0f, sw - 8.0f, 21.0f, segs[k].name, 10.5f, 500, 0, c->ink);
+            if (sw > 30.0f) {
+                p_text(pt, sx + 4.0f, fy + 24.0f, sw - 8.0f, 21.0f,
+                       segs[k].name, 10.5f, (k == 3) ? 600 : 500, 0, c->ink);
+            }
             sx += sw;
         }
+
+        // Row 3: CPU raster sub-spans (Metin / Görüntü / Dikdörtgen) under CPU raster
+        if (rast_w > 4.0f) {
+            float rt_sum = fs->raster_text_ms + fs->raster_image_ms + fs->raster_rect_ms;
+            if (rt_sum <= 0.0001f) rt_sum = fs->raster_ms > 0.0f ? fs->raster_ms : 1.0f;
+            struct { const char *name; float ms; } rsubs[3] = {
+                { "Metin",      fs->raster_text_ms },
+                { "Görüntü",    fs->raster_image_ms },
+                { "Dikdörtgen", fs->raster_rect_ms }
+            };
+            float rx2 = rast_x;
+            for (int k = 0; k < 3; k++) {
+                float rsw = (rsubs[k].ms / rt_sum) * rast_w;
+                if (rsubs[k].ms > 0.0f && rsw < 3.0f) rsw = 3.0f;
+                if (rx2 + rsw > rast_x + rast_w) rsw = (rast_x + rast_w) - rx2;
+                if (rsw <= 1.0f) continue;
+                p_rrect(pt, rx2, fy + 48.0f, rsw - 1.0f, 21.0f, 3.0f, col_rast2);
+                if (rsw > 28.0f) {
+                    p_text(pt, rx2 + 4.0f, fy + 48.0f, rsw - 8.0f, 21.0f,
+                           rsubs[k].name, 10.5f, 500, 0, c->ink);
+                }
+                rx2 += rsw;
+            }
+        }
+
+        // Lane 3: GPU Present lane
+        float gy = fy + 76.0f;
+        p_line(pt, 0, gy, left_w, gy, 1.0f, c->line);
+        p_text(pt, 14.0f, gy + 8.0f, 44.0f, 20.0f, "GPU", 11.5f, 600, 0, c->ink);
+        float gw = (fs->gpu_present_ms / tot) * chart_w;
+        if (fs->gpu_present_ms > 0.0f && gw < 54.0f) gw = 54.0f;
+        if (gw > chart_w * 0.4f) gw = chart_w * 0.4f;
+        float gx = 14.0f + chart_w - gw;
+        if (gx < 64.0f) gx = 64.0f;
+        char glbl[32];
+        snprintf(glbl, sizeof(glbl), "Sun %.1f", fs->gpu_present_ms);
+        p_rrect(pt, gx, gy + 8.0f, (14.0f + chart_w) - gx, 21.0f, 3.0f, col_up);
+        p_text(pt, gx + 6.0f, gy + 8.0f, (14.0f + chart_w) - gx - 10.0f, 21.0f, glbl, 10.5f, 500, 0, c->ink);
+        fy = gy + 36.0f;
+    } else {
+        p_text(pt, 14.0f, fy, left_w - 28.0f, 18.0f, "Ana iş parçacığı", 11.5f, 600, 0, c->ink);
+        fy += 60.0f;
     }
-    fy += 60.0f;
     p_line(pt, 0, fy, left_w, fy, 1.0f, c->line);
 
     // Web Vitals strip
@@ -1209,23 +1409,29 @@ static void render_zaman_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         char fh[64], fb[48];
         snprintf(fh, sizeof(fh), "Kare #%u", fs->frame_id);
         snprintf(fb, sizeof(fb), "%.1f ms %s", fs->total_ms, fs->total_ms > 8.3f ? "· bütçe aşıldı" : "· bütçe içi");
-        p_text(pt, dx, dy, 110.0f, 22.0f, fh, 14.5f, 700, 0, c->ink);
-        p_text(pt, dx + 112.0f, dy, dw - 112.0f, 22.0f, fb, 12.0f, 600, 0, fs->total_ms > 8.3f ? c->bad : c->good);
+        p_text(pt, dx, dy, 96.0f, 22.0f, fh, 14.5f, 700, 0, c->ink);
+        p_text(pt, dx + 98.0f, dy, dw - 98.0f, 22.0f, fb, 11.5f, 600, 0, fs->total_ms > 8.3f ? c->bad : c->good);
         dy += 30.0f;
 
         p_text(pt, dx, dy, dw, 16.0f, "DAĞILIM", 10.5f, 700, 0, c->soft);
         dy += 22.0f;
-        char b0[32], b1[32], b2[32], b3[32], b4[32];
+        char b0[32], b1[32], b2[32], b3[32], b4[32], b5[32], rsub[96];
         snprintf(b0, sizeof(b0), "%.2f ms", fs->layout_ms);
         snprintf(b1, sizeof(b1), "%.2f ms", fs->scene_ms);
         snprintf(b2, sizeof(b2), "%.2f ms", fs->frame_plan_ms);
         snprintf(b3, sizeof(b3), "%.2f ms", fs->raster_ms);
-        snprintf(b4, sizeof(b4), "%.2f ms", fs->upload_ms + fs->gpu_present_ms);
+        snprintf(rsub, sizeof(rsub), "metin %.2f · gör %.2f · dik %.2f",
+                 fs->raster_text_ms, fs->raster_image_ms, fs->raster_rect_ms);
+        snprintf(b4, sizeof(b4), "%.2f ms", fs->upload_ms);
+        snprintf(b5, sizeof(b5), "%.2f ms", fs->gpu_present_ms);
         draw_kv_row(pt, c, dx, &dy, dw, "Düzen", b0, 1, c->ink);
         draw_kv_row(pt, c, dx, &dy, dw, "Sahne", b1, 1, c->ink);
         draw_kv_row(pt, c, dx, &dy, dw, "Kare planı", b2, 1, c->ink);
         draw_kv_row(pt, c, dx, &dy, dw, "CPU raster", b3, 1, c->ink);
-        draw_kv_row(pt, c, dx, &dy, dw, "Yükleme + GPU", b4, 1, c->ink);
+        p_text(pt, dx + 8.0f, dy - 4.0f, dw - 8.0f, 16.0f, rsub, 10.5f, 400, 1, c->soft);
+        dy += 16.0f;
+        draw_kv_row(pt, c, dx, &dy, dw, "Yükleme", b4, 1, c->ink);
+        draw_kv_row(pt, c, dx, &dy, dw, "GPU Sun", b5, 1, c->ink);
 
         dy += 10.0f;
         p_text(pt, dx, dy, dw, 16.0f, "KARE PLANI", 10.5f, 700, 0, c->soft);
@@ -1302,16 +1508,19 @@ static void render_bellek_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         ry += 28.0f;
     }
 
-    if (dt->v8_heap.valid) {
-        ry += 12.0f;
-        p_text(pt, 14.0f, ry, w - 28.0f, 18.0f, "JS YIĞINI (V8)", 10.5f, 700, 0, c->soft);
-        ry += 22.0f;
+    ry += 12.0f;
+    p_text(pt, 14.0f, ry, w - 28.0f, 18.0f, "JS YIĞINI (V8)", 10.5f, 700, 0, c->soft);
+    ry += 22.0f;
+    if (dt->v8_heap.valid && dt->v8_heap.total_heap_bytes > 0) {
         char u[32], t[32], l[32], vline[160];
         format_kb_mb(dt->v8_heap.used_heap_bytes, u, sizeof(u));
         format_kb_mb(dt->v8_heap.total_heap_bytes, t, sizeof(t));
         format_kb_mb(dt->v8_heap.heap_limit_bytes, l, sizeof(l));
         snprintf(vline, sizeof(vline), "kullanılan %s  ·  ayrılan %s  ·  sınır %s", u, t, l);
         p_text(pt, 14.0f, ry, w - 28.0f, 22.0f, vline, 12.0f, 400, 1, c->ink);
+    } else {
+        p_text(pt, 14.0f, ry, w - 28.0f, 22.0f,
+               "JS kapalı veya betik çalışmadı (V8 yığını 0 B)", 12.0f, 400, 0, c->soft);
     }
     p_unclip(pt);
 }
@@ -1320,8 +1529,8 @@ static void render_bellek_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 static void render_sahne_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                float y, float w, float h) {
-    float left_w = 210.0f;
-    float det_w = clampf(w * 0.28f, 240.0f, 320.0f);
+    float left_w = (w < 760.0f) ? 168.0f : 210.0f;
+    float det_w = clampf(w * 0.30f, 232.0f, 320.0f);
     float mid_w = w - left_w - det_w;
     p_line(pt, left_w, y, left_w, y + h, 1.0f, c->line);
     p_line(pt, left_w + mid_w, y, left_w + mid_w, y + h, 1.0f, c->line);
@@ -1340,15 +1549,15 @@ static void render_sahne_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         char num[16];
         snprintf(num, sizeof(num), "%u", rows[i].v);
         if (i == 5) p_line(pt, 10.0f, ry, left_w - 10.0f, ry, 1.0f, c->line);
-        p_text(pt, 12.0f, ry, 126.0f, 26.0f, rows[i].n, 12.0f, i == 5 ? 700 : 400, 0, c->ink);
-        p_text(pt, left_w - 64.0f, ry, 52.0f, 26.0f, num, 12.0f, i == 5 ? 700 : 400, 1, c->soft);
+        p_text(pt, 12.0f, ry, left_w - 68.0f, 26.0f, rows[i].n, 12.0f, i == 5 ? 700 : 400, 0, c->ink);
+        p_text(pt, left_w - 56.0f, ry, 44.0f, 26.0f, num, 12.0f, i == 5 ? 700 : 400, 1, c->soft);
         ry += 26.0f;
     }
     char vis[64];
     snprintf(vis, sizeof(vis), "Bu karede %u görünür", dt->scene_visible_count);
     p_text(pt, 12.0f, ry + 6.0f, left_w - 24.0f, 22.0f, vis, 11.0f, 400, 0, c->soft);
 
-    // Wireframe canvas
+    // Wireframe canvas with uniform aspect-preserving scaling from actual scene bounds
     float wx = left_w + 14.0f;
     float wy = y + 14.0f;
     float ww = mid_w - 28.0f;
@@ -1356,34 +1565,57 @@ static void render_sahne_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     p_rrect(pt, wx, wy, ww, wh, 6.0f, c->pane);
     p_stroke_rrect(pt, wx, wy, ww, wh, 6.0f, 1.0f, c->line);
 
-    float max_x = 1020.0f, max_y = 800.0f;
+    float max_x = 0.0f, max_y = 0.0f;
     for (uint32_t i = 0; i < dt->scene_count; i++) {
-        if (dt->scene_prims[i].x + dt->scene_prims[i].w > max_x) max_x = dt->scene_prims[i].x + dt->scene_prims[i].w;
-        if (dt->scene_prims[i].y + dt->scene_prims[i].h > max_y) max_y = dt->scene_prims[i].y + dt->scene_prims[i].h;
+        float ex = dt->scene_prims[i].x + dt->scene_prims[i].w;
+        float ey = dt->scene_prims[i].y + dt->scene_prims[i].h;
+        if (ex > max_x) max_x = ex;
+        if (ey > max_y) max_y = ey;
     }
-    float sx = (ww - 16.0f) / max_x;
-    float sy = (wh - 16.0f) / max_y;
+    if (max_x < 1.0f) max_x = 360.0f;
+    if (max_y < 1.0f) max_y = 480.0f;
+    float s = fminf((ww - 24.0f) / max_x, (wh - 28.0f) / max_y);
+    if (s <= 0.0f) s = 1.0f;
+    float ox = wx + (ww - max_x * s) * 0.5f;
+    float oy = wy + (wh - max_y * s) * 0.5f + 4.0f;
+
+    float sel_rx = 0.0f, sel_ry = 0.0f;
+    uint32_t sel_idx_val = 0;
+    int has_sel_prim = 0;
+
     p_clip(pt, wx, wy, ww, wh);
     for (uint32_t i = 0; i < dt->scene_count && i < 140; i++) {
         const HokkaDtScenePrim *sp = &dt->scene_prims[i];
-        float rx = wx + 8.0f + sp->x * sx;
-        float ry2 = wy + 8.0f + sp->y * sy;
-        float rw = clampf(sp->w * sx, 2.0f, ww);
-        float rh = clampf(sp->h * sy, 2.0f, wh);
+        float rx = ox + sp->x * s;
+        float ry2 = oy + sp->y * s;
+        float rw = clampf(sp->w * s, 2.0f, ww);
+        float rh = clampf(sp->h * s, 2.0f, wh);
         int on = ((int)i == dt->selected_scene_idx);
         uint32_t col = on ? c->taze : (sp->culled ? c->soft : (sp->kind == 3 ? c->good : c->line));
-        if (on) p_rrect(pt, rx, ry2, rw, rh, 2.0f, c->row_on);
+        if (on) {
+            p_rrect(pt, rx, ry2, rw, rh, 2.0f, c->row_on);
+            sel_rx = rx; sel_ry = ry2; sel_idx_val = sp->index; has_sel_prim = 1;
+        }
         p_stroke_rrect(pt, rx, ry2, rw, rh, 2.0f, on ? 1.8f : 1.0f, col);
         add_hit(ui, rx, ry2, rw, rh, HIT_SCENE_PRIM, (int)i, NULL);
+    }
+    if (has_sel_prim) {
+        char pill[16];
+        snprintf(pill, sizeof(pill), "@p%u", sel_idx_val);
+        float pw = p_measure(pt, pill, 10.0f, 600, 1) + 10.0f;
+        float py = (sel_ry - 18.0f >= wy + 2.0f) ? (sel_ry - 18.0f) : (sel_ry + 2.0f);
+        float px = clampf(sel_rx, wx + 2.0f, wx + ww - pw - 2.0f);
+        p_rrect(pt, px, py, pw, 16.0f, 3.0f, c->taze);
+        p_text(pt, px + 5.0f, py, pw - 10.0f, 16.0f, pill, 10.0f, 600, 1, c->on_taze);
     }
     p_unclip(pt);
     p_text(pt, wx, wy + wh + 6.0f, ww, 22.0f, "görünür ilkel  ·  yeşil: görüntü  ·  gri: atlandı",
            11.0f, 400, 0, c->soft);
 
     // Right inspector
-    float dx = left_w + mid_w + 16.0f;
+    float dx = left_w + mid_w + 14.0f;
     float dy = y + 12.0f;
-    float dw = det_w - 32.0f;
+    float dw = det_w - 28.0f;
     if (dt->selected_scene_idx >= 0 && (uint32_t)dt->selected_scene_idx < dt->scene_count) {
         const HokkaDtScenePrim *sp = &dt->scene_prims[dt->selected_scene_idx];
         char pref[16], bnd[64], clr[32];
@@ -1395,11 +1627,22 @@ static void render_sahne_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         dy += 28.0f;
         snprintf(bnd, sizeof(bnd), "%.0f, %.0f · %.0f × %.0f", sp->x, sp->y, sp->w, sp->h);
         snprintf(clr, sizeof(clr), "#%06X", sp->color_argb & 0xFFFFFFu);
-        draw_kv_row(pt, c, dx, &dy, dw, "sınır", bnd, 1, c->ink);
-        if (sp->font_family[0]) draw_kv_row(pt, c, dx, &dy, dw, "font", sp->font_family, 0, c->ink);
-        draw_kv_row(pt, c, dx, &dy, dw, "renk", clr, 1, c->ink);
-        draw_kv_row(pt, c, dx, &dy, dw, "durum", sp->culled ? "atlandı (görünüm dışı)" : "görünür", 0,
-                    sp->culled ? c->soft : c->good);
+        float skw = 56.0f;
+        p_text(pt, dx, dy, skw, 20.0f, "sınır", 12.0f, 400, 0, c->soft);
+        p_text(pt, dx + skw + 4.0f, dy, dw - skw - 4.0f, 20.0f, bnd, 11.5f, 400, 1, c->ink);
+        dy += 22.0f;
+        if (sp->font_family[0]) {
+            p_text(pt, dx, dy, skw, 20.0f, "font", 12.0f, 400, 0, c->soft);
+            p_text(pt, dx + skw + 4.0f, dy, dw - skw - 4.0f, 20.0f, sp->font_family, 11.5f, 400, 0, c->ink);
+            dy += 22.0f;
+        }
+        p_text(pt, dx, dy, skw, 20.0f, "renk", 12.0f, 400, 0, c->soft);
+        p_text(pt, dx + skw + 4.0f, dy, dw - skw - 4.0f, 20.0f, clr, 11.5f, 400, 1, c->ink);
+        dy += 22.0f;
+        p_text(pt, dx, dy, skw, 20.0f, "durum", 12.0f, 400, 0, c->soft);
+        p_text(pt, dx + skw + 4.0f, dy, dw - skw - 4.0f, 20.0f,
+               sp->culled ? "atlandı (görünüm dışı)" : "görünür", 11.5f, 400, 0,
+               sp->culled ? c->soft : c->good);
     }
 }
 
@@ -1693,10 +1936,10 @@ void hokka_devtools_ui_render(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     HokkaDevToolsPalette c = hokka_devtools_palette(dark);
     p_rect(painter, 0, 0, width, height, c.pane);
 
-    render_top_bar(ui, dt, painter, &c, width);
+    float top_h = render_top_bar(ui, dt, painter, &c, width);
     float status_y = height - 28.0f;
     float dock_h = ui->dock_open ? 170.0f : 0.0f;
-    float body_top = render_toolbar_and_next(ui, dt, painter, &c, 44.0f, width);
+    float body_top = render_toolbar_and_next(ui, dt, painter, &c, top_h, width);
     float body_h = status_y - dock_h - body_top;
 
     if (body_h > 20.0f) {
@@ -1722,7 +1965,7 @@ void hokka_devtools_ui_render(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         render_dock(ui, dt, painter, &c, status_y - dock_h, width, dock_h);
     }
     if (ui->ortam_open) {
-        render_ortam_popover(ui, dt, painter, &c, 44.0f, width);
+        render_ortam_popover(ui, dt, painter, &c, top_h, width);
     }
     render_status_bar(ui, dt, painter, &c, width, status_y);
 }

@@ -693,6 +693,10 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
          "</div></body></html>", title, title, message];
     NSData *data = [html dataUsingEncoding:NSUTF8StringEncoding];
     sl_u8 src = { (uint8_t *)data.bytes, (int64_t)data.length };
+    if (self.devTools) {
+        hokka_devtools_set_document_source(self.devTools, "error.html", "about:error",
+                                           (const char *)data.bytes, (size_t)data.length);
+    }
     hokka_load_html(src, (float)fmax(320.0, self.canvasView.bounds.size.width));
     self.canvasView.scrollY = 0.0f;
     [self.canvasView renderNow];
@@ -777,6 +781,10 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         hokka_devtools_reset_document(self.devTools, finalURL.UTF8String, (uint32_t)(self.activeTabIndex + 1));
     }
     hokka_load_html(src, vw);
+    if (self.devTools) {
+        hokka_devtools_set_document_source(self.devTools, NULL, finalURL.UTF8String,
+                                           (const char *)doc.data, (size_t)doc.len);
+    }
     hokka_net_free(&doc);
 
     uint32_t inlineFontCount = hokka_font_face_count();

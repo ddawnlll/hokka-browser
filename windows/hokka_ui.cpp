@@ -662,8 +662,8 @@ static float devtools_dip_left(const HokkaWinUi *ui, const HokkaUiState *st) {
 
     float avail = W - pageX;
     if (avail <= 240.0f) return W;
-    float dt_w = clampf(avail * 0.67f, 440.0f, 880.0f);
-    if (avail - dt_w < 300.0f && avail >= 740.0f) dt_w = avail - 300.0f;
+    float dt_w = clampf(avail * 0.64f, 440.0f, 880.0f);
+    if (avail - dt_w < 360.0f && avail >= 800.0f) dt_w = avail - 360.0f;
     if (dt_w > avail - 120.0f) dt_w = avail - 120.0f;
     if (dt_w < 200.0f) dt_w = avail * 0.5f;
     return W - dt_w;
@@ -768,11 +768,18 @@ static void layout_infobar(const HokkaWinUi *ui, const HokkaUiState *st,
 // Computes the bottom command-bar DIP rect.
 static D2D1_RECT_F layout_command_bar(const HokkaWinUi *ui, const HokkaUiState *st) {
     float pageX = st->sidebar_visible ? kSidebarW : 0.0f;
-    float pageW = page_right_dip(ui, st) - pageX;
-    float barW  = pageW - 40.0f;
+    float pageR = page_right_dip(ui, st);
+    float pageW = pageR - pageX;
+    float maxAvail = pageW - 24.0f;
+    if (maxAvail < 80.0f) maxAvail = (pageW > 0.0f) ? pageW : 80.0f;
+    float barW = pageW - 40.0f;
     if (barW > kCmdBarMaxW) barW = kCmdBarMaxW;
     if (barW < 240.0f) barW = 240.0f;
+    if (barW > maxAvail) barW = maxAvail;
     float x = pageX + (pageW - barW) * 0.5f;
+    if (x < pageX + 12.0f) x = pageX + 12.0f;
+    if (x + barW > pageR - 12.0f) x = pageR - 12.0f - barW;
+    if (x < pageX) x = pageX;
     float H = dip_h(ui);
     return D2D1::RectF(x, H - kCmdBarBottom - kCmdBarH, x + barW, H - kCmdBarBottom);
 }

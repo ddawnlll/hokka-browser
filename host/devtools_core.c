@@ -328,13 +328,15 @@ static void init_default_ortam(HokkaDevToolsOrtam *o) {
     o->added_latency_ms = 0;
     o->offline = 0;
     o->cpu_slowdown = 1;
-    o->color_scheme = HOKKA_DT_SCHEME_LIGHT;
+    o->color_scheme = HOKKA_DT_SCHEME_SYSTEM;
     o->reduced_motion = 0;
     copy_cstr(o->locale, sizeof(o->locale), "tr-TR");
     copy_cstr(o->timezone, sizeof(o->timezone), "Europe/Istanbul");
     o->memory_budget_mb = 1024;
     o->ortam_override_count = 0;
 }
+
+static void collect_sources(HokkaDevTools *dt);
 
 // Allocates and initializes a new HokkaDevTools collector instance.
 HokkaDevTools *hokka_devtools_create(void) {
@@ -362,6 +364,7 @@ void hokka_devtools_destroy(HokkaDevTools *dt) {
     free(dt->dom_nodes);
     free(dt->logs);
     free(dt->net_reqs);
+    free(dt->doc_source_code);
     free_sources(dt);
     free(dt->sources);
     free(dt->scene_prims);
@@ -382,6 +385,11 @@ void hokka_devtools_reset_document(HokkaDevTools *dt, const char *doc_url, uint3
     dt->net_count = 0;
     dt->selected_net_idx = -1;
     dt->nav_t0_us = 0.0;
+    free(dt->doc_source_code);
+    dt->doc_source_code = NULL;
+    dt->doc_source_len = 0;
+    dt->doc_source_name[0] = '\0';
+    dt->doc_source_url[0] = '\0';
     free_sources(dt);
     dt->selected_source_idx = -1;
     dt->kod_paused = 0;
@@ -392,6 +400,37 @@ void hokka_devtools_reset_document(HokkaDevTools *dt, const char *doc_url, uint3
     dt->selected_issue_idx = -1;
     dt->storage_count = 0;
     dt->selected_storage_idx = -1;
+}
+
+// Stores the loaded HTML document bytes for Kod inspection (and <style> extraction).
+void hokka_devtools_set_document_source(HokkaDevTools *dt, const char *name,
+                                        const char *url, const char *code, size_t len) {
+    if (!dt) return;
+    free(dt->doc_source_code);
+    dt->doc_source_code = NULL;
+    dt->doc_source_len = 0;
+    dt->doc_source_name[0] = '\0';
+    dt->doc_source_url[0] = '\0';
+
+    const char *use_url = (url && url[0]) ? url : dt->doc_url;
+    copy_cstr(dt->doc_source_url, sizeof(dt->doc_source_url), use_url);
+    if (name && name[0]) {
+        copy_cstr(dt->doc_source_name, sizeof(dt->doc_source_name), name);
+    } else if (use_url && use_url[0]) {
+        extract_short_name(use_url, dt->doc_source_name, sizeof(dt->doc_source_name));
+    }
+    if (!dt->doc_source_name[0] || strcmp(dt->doc_source_name, "(yok)") == 0) {
+        copy_cstr(dt->doc_source_name, sizeof(dt->doc_source_name), "index.html");
+    }
+    if (code && len > 0) {
+        dt->doc_source_code = (char *)malloc(len + 1);
+        if (dt->doc_source_code) {
+            memcpy(dt->doc_source_code, code, len);
+            dt->doc_source_code[len] = '\0';
+            dt->doc_source_len = len;
+        }
+    }
+    collect_sources(dt);
 }
 
 // ----------------------------------------------------------------------------
@@ -719,7 +758,40 @@ void hokka_devtools_set_web_vitals(HokkaDevTools *dt, float lcp_ms, float cls, f
 // Goose core collectors (Sayfa, Sahne, Kod, Bellek)
 // ----------------------------------------------------------------------------
 
-// Parses hokka_dom_dump() lines into dt->dom_nodes [M:I6].
+// Unescapes JSON-escaped #text dump string and collapses whitespace; returns 0 if blank.
+static size_t decode_dom_text_preview(const char *src, size_t len, char *out, size_t cap) {
+    if (!src || !out || cap == 0) return 0;
+    size_t w = 0;
+    int prev_ws = 1; // trims leading whitespace
+    for (size_t i = 0; i < len; i++) {
+        unsigned char ch = (unsigned char)src[i];
+        if (ch == '\\' && i + 1 < len) {
+            char esc = src[++i];
+            if (esc == 'n' || esc == 'r' || esc == 't') {
+                ch = ' ';
+            } else if (esc == 'u' && i + 4 < len) {
+                i += 4;
+                ch = ' ';
+            } else {
+                ch = (unsigned char)esc;
+            }
+        }
+        if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r') {
+            if (!prev_ws && w + 1 < cap) {
+                out[w++] = ' ';
+            }
+            prev_ws = 1;
+        } else if (ch >= 32) {
+            if (w + 1 < cap) out[w++] = (char)ch;
+            prev_ws = 0;
+        }
+    }
+    while (w > 0 && out[w - 1] == ' ') w--;
+    out[w] = '\0';
+    return w;
+}
+
+// Parses hokka_dom_dump() lines into dt->dom_nodes, skipping whitespace-only #text [M:I6].
 static void collect_dom_from_dump(HokkaDevTools *dt) {
     dt->dom_count = 0;
     int64_t len = 0;
@@ -728,53 +800,88 @@ static void collect_dom_from_dump(HokkaDevTools *dt) {
 
     const char *p = (const char *)dump;
     const char *end = p + len;
+    int depth_stack[256];
+    for (int di = 0; di < 256; di++) depth_stack[di] = -1;
     while (p < end) {
         const char *nl = (const char *)memchr(p, '\n', (size_t)(end - p));
         const char *lend = nl ? nl : end;
         size_t lsz = (size_t)(lend - p);
+        while (lsz > 0 && p[lsz - 1] == '\r') lsz--;
         if (lsz > 0) {
             size_t spaces = 0;
             while (spaces < lsz && p[spaces] == ' ') spaces++;
-            DT_ENSURE(dt->dom_nodes, dt->dom_count, dt->dom_cap, HokkaDtDomNode);
-            HokkaDtDomNode *dn = &dt->dom_nodes[dt->dom_count];
-            memset(dn, 0, sizeof(*dn));
-            dn->depth = (uint16_t)(spaces / 2);
-            dn->first_scene_idx = UINT32_MAX;
-            dn->font_size = 16.0f;
-            dn->font_weight = 400;
-            dn->color_argb = 0xFF000000u;
-
             const char *s = p + spaces;
             size_t rem = lsz - spaces;
-            if (rem >= 9 && strncmp(s, "#document", 9) == 0) {
-                dn->kind = 0;
-                copy_cstr(dn->tag, sizeof(dn->tag), "#document");
-                dt->dom_count++;
-            } else if (rem >= 5 && strncmp(s, "#text", 5) == 0) {
+
+            if (rem >= 5 && strncmp(s, "#text", 5) == 0) {
+                char preview[128] = "";
+                const char *q = (const char *)memchr(s, '"', rem);
+                if (q && q + 1 < p + lsz) {
+                    size_t plen = (size_t)((p + lsz) - (q + 1));
+                    if (plen > 0 && (q + 1)[plen - 1] == '"') plen--;
+                    decode_dom_text_preview(q + 1, plen, preview, sizeof(preview));
+                }
+                if (!preview[0] || (spaces == 2 && dt->dom_count == 1 && strcmp(preview, "html") == 0)) {
+                    p = nl ? (nl + 1) : end;
+                    continue; // skip whitespace-only #text node and leading DOCTYPE text
+                }
+                DT_ENSURE(dt->dom_nodes, dt->dom_count, dt->dom_cap, HokkaDtDomNode);
+                HokkaDtDomNode *dn = &dt->dom_nodes[dt->dom_count];
+                memset(dn, 0, sizeof(*dn));
+                dn->depth = (uint16_t)(spaces / 2);
+                dn->parent_idx = (dn->depth > 0 && dn->depth < 256) ? depth_stack[dn->depth - 1] : -1;
+                depth_stack[dn->depth < 256 ? dn->depth : 255] = (int)dt->dom_count;
+                dn->first_scene_idx = UINT32_MAX;
+                dn->font_size = 16.0f;
+                dn->font_weight = 400;
+                dn->color_argb = 0xFF000000u;
                 dn->kind = 2;
                 copy_cstr(dn->tag, sizeof(dn->tag), "#text");
-                const char *q = (const char *)memchr(s, '"', rem);
-                if (q && q + 1 < lend) {
-                    size_t plen = (size_t)(lend - (q + 1));
-                    if (plen > 0 && (q + 1)[plen - 1] == '"') plen--;
-                    copy_str(dn->text_preview, sizeof(dn->text_preview), q + 1, plen);
-                }
-                dt->dom_count++;
-            } else if (s[0] == '<') {
-                dn->kind = 1;
-                const char *gt = (const char *)memchr(s + 1, '>', rem - 1);
-                if (gt) {
-                    copy_str(dn->tag, sizeof(dn->tag), s + 1, (size_t)(gt - (s + 1)));
-                    const char *slot_p = strstr(gt, "[slot=");
-                    if (slot_p && slot_p < lend) {
-                        dn->slot_id = (uint32_t)strtoul(slot_p + 6, NULL, 10);
-                    }
-                    const char *st_p = strstr(gt, "style=");
-                    if (st_p && st_p < lend) {
-                        dn->style_idx = (uint32_t)strtoul(st_p + 6, NULL, 10);
+                copy_cstr(dn->text_preview, sizeof(dn->text_preview), preview);
+                // Attach short preview inline onto nearest enclosing element if not style/script.
+                for (int k = (int)dt->dom_count - 1; k >= 0; k--) {
+                    HokkaDtDomNode *par = &dt->dom_nodes[k];
+                    if (par->depth < dn->depth) {
+                        if (par->kind == 1 && !par->text_preview[0] &&
+                            strcmp(par->tag, "style") != 0 && strcmp(par->tag, "script") != 0) {
+                            copy_cstr(par->text_preview, sizeof(par->text_preview), preview);
+                        }
+                        break;
                     }
                 }
                 dt->dom_count++;
+            } else {
+                DT_ENSURE(dt->dom_nodes, dt->dom_count, dt->dom_cap, HokkaDtDomNode);
+                HokkaDtDomNode *dn = &dt->dom_nodes[dt->dom_count];
+                memset(dn, 0, sizeof(*dn));
+                dn->depth = (uint16_t)(spaces / 2);
+                dn->parent_idx = (dn->depth > 0 && dn->depth < 256) ? depth_stack[dn->depth - 1] : -1;
+                depth_stack[dn->depth < 256 ? dn->depth : 255] = (int)dt->dom_count;
+                dn->first_scene_idx = UINT32_MAX;
+                dn->font_size = 16.0f;
+                dn->font_weight = 400;
+                dn->color_argb = 0xFF000000u;
+
+                if (rem >= 9 && strncmp(s, "#document", 9) == 0) {
+                    dn->kind = 0;
+                    copy_cstr(dn->tag, sizeof(dn->tag), "#document");
+                    dt->dom_count++;
+                } else if (s[0] == '<') {
+                    dn->kind = 1;
+                    const char *gt = (const char *)memchr(s + 1, '>', rem - 1);
+                    if (gt) {
+                        copy_str(dn->tag, sizeof(dn->tag), s + 1, (size_t)(gt - (s + 1)));
+                        const char *slot_p = strstr(gt, "[slot=");
+                        if (slot_p && slot_p < p + lsz) {
+                            dn->slot_id = (uint32_t)strtoul(slot_p + 6, NULL, 10);
+                        }
+                        const char *st_p = strstr(gt, "style=");
+                        if (st_p && st_p < p + lsz) {
+                            dn->style_idx = (uint32_t)strtoul(st_p + 6, NULL, 10);
+                        }
+                    }
+                    dt->dom_count++;
+                }
             }
         }
         p = nl ? (nl + 1) : end;
@@ -821,7 +928,21 @@ static void enrich_dom_node_walk(HokkaDevTools *dt, uint64_t h, int depth) {
     }
 
     uint64_t ch = hokka_dom_node_info(h, 2);
+    uint32_t target_idx = target ? (uint32_t)(target - dt->dom_nodes) : UINT32_MAX;
+    uint32_t scan_start = (target_idx != UINT32_MAX) ? (target_idx + 1) : 0;
     while (ch != 0) {
+        if (target && hokka_dom_node_info(ch, 0) != 1) {
+            uint32_t tslot = (uint32_t)(ch & 0xFFFFFFFFULL);
+            for (uint32_t k = scan_start; k < dt->dom_count; k++) {
+                if (dt->dom_nodes[k].kind == 2 &&
+                    dt->dom_nodes[k].parent_idx == (int)target_idx &&
+                    dt->dom_nodes[k].slot_id == 0) {
+                    dt->dom_nodes[k].slot_id = tslot;
+                    scan_start = k + 1;
+                    break;
+                }
+            }
+        }
         enrich_dom_node_walk(dt, ch, depth + 1);
         ch = hokka_dom_node_info(ch, 5);
     }
@@ -960,11 +1081,68 @@ static void collect_scene_ir(HokkaDevTools *dt) {
         }
     }
 
+    // Propagate child boxes bottom-up to container/inline elements without own rect primitives.
+    for (int d = (int)dt->dom_count - 1; d >= 0; d--) {
+        HokkaDtDomNode *dn = &dt->dom_nodes[d];
+        if (dn->w <= 0.0f || dn->h <= 0.0f || dn->parent_idx < 0) continue;
+        HokkaDtDomNode *par = &dt->dom_nodes[dn->parent_idx];
+        if (par->kind != 1) continue;
+        if (par->scene_prim_count == 0) {
+            if (par->w <= 0.0f || par->h <= 0.0f) {
+                par->x = dn->x; par->y = dn->y; par->w = dn->w; par->h = dn->h;
+            } else {
+                float x0 = fminf(par->x, dn->x);
+                float y0 = fminf(par->y, dn->y);
+                float x1 = fmaxf(par->x + par->w, dn->x + dn->w);
+                float y1 = fmaxf(par->y + par->h, dn->y + dn->h);
+                par->x = x0; par->y = y0; par->w = x1 - x0; par->h = y1 - y0;
+            }
+        }
+        if (par->first_scene_idx == UINT32_MAX && dn->first_scene_idx != UINT32_MAX) {
+            par->first_scene_idx = dn->first_scene_idx;
+        }
+        if (par->contrast_ratio == 0.0f && dn->contrast_ratio > 0.0f) {
+            par->contrast_ratio = dn->contrast_ratio;
+            par->color_argb = dn->color_argb;
+            par->font_size = dn->font_size;
+            par->font_weight = dn->font_weight;
+            if (!par->font_family[0] && dn->font_family[0]) {
+                copy_cstr(par->font_family, sizeof(par->font_family), dn->font_family);
+            }
+        }
+    }
+
     if (dt->scene_count > 0 && (dt->selected_scene_idx < 0 || (uint32_t)dt->selected_scene_idx >= dt->scene_count)) {
         dt->selected_scene_idx = 0;
     }
-    if (dt->dom_count > 0 && (dt->selected_dom_idx < 0 || (uint32_t)dt->selected_dom_idx >= dt->dom_count)) {
-        dt->selected_dom_idx = (dt->dom_count > 1) ? 1 : 0;
+    if (dt->dom_count > 0 &&
+        (dt->selected_dom_idx < 0 ||
+         (uint32_t)dt->selected_dom_idx >= dt->dom_count ||
+         dt->dom_nodes[dt->selected_dom_idx].kind != 1)) {
+        int best = -1;
+        const char *prefs[4] = { "h1", "header", "main", "body" };
+        for (int p = 0; p < 4 && best < 0; p++) {
+            for (uint32_t i = 0; i < dt->dom_count; i++) {
+                if (dt->dom_nodes[i].kind == 1 && strcmp(dt->dom_nodes[i].tag, prefs[p]) == 0) {
+                    best = (int)i;
+                    break;
+                }
+            }
+        }
+        if (best < 0) {
+            for (uint32_t i = 0; i < dt->dom_count; i++) {
+                if (dt->dom_nodes[i].kind == 1 && dt->dom_nodes[i].w > 0.0f && dt->dom_nodes[i].h > 0.0f) {
+                    best = (int)i;
+                    break;
+                }
+            }
+        }
+        if (best < 0) {
+            for (uint32_t i = 0; i < dt->dom_count; i++) {
+                if (dt->dom_nodes[i].kind == 1) { best = (int)i; break; }
+            }
+        }
+        dt->selected_dom_idx = (best >= 0) ? best : 0;
     }
 }
 
@@ -978,8 +1156,8 @@ static uint32_t count_lines(const char *s, size_t len) {
     return lines;
 }
 
-// Appends a JS or CSS source entry into `dt->sources` for the Kod panel.
-static void add_source_file(HokkaDevTools *dt, int is_css, int is_inline,
+// Appends an HTML, JS, or CSS source entry into `dt->sources` for the Kod panel.
+static void add_source_file(HokkaDevTools *dt, int is_css, int is_html, int is_inline,
                             const char *name, const char *url,
                             const char *code, size_t code_len) {
     DT_ENSURE(dt->sources, dt->source_count, dt->source_cap, HokkaDtSourceFile);
@@ -987,6 +1165,7 @@ static void add_source_file(HokkaDevTools *dt, int is_css, int is_inline,
     memset(sf, 0, sizeof(*sf));
     sf->id = dt->source_count + 1;
     sf->is_css = is_css;
+    sf->is_html = is_html;
     sf->is_inline = is_inline;
     copy_cstr(sf->name, sizeof(sf->name), name);
     copy_cstr(sf->url, sizeof(sf->url), url ? url : "");
@@ -1002,9 +1181,56 @@ static void add_source_file(HokkaDevTools *dt, int is_css, int is_inline,
     dt->source_count++;
 }
 
-// Collects <script> and external CSS entries for Kod panel.
+// Finds case-insensitive ASCII tag substring inside [cur, end).
+static const char *find_ci_tag(const char *cur, const char *end, const char *needle) {
+    size_t nlen = strlen(needle);
+    if (nlen == 0 || !cur || cur >= end) return NULL;
+    for (const char *p = cur; p + nlen <= end; p++) {
+        size_t i = 0;
+        while (i < nlen && ascii_tolower((unsigned char)p[i]) == ascii_tolower((unsigned char)needle[i])) {
+            i++;
+        }
+        if (i == nlen) return p;
+    }
+    return NULL;
+}
+
+// Collects loaded HTML document, inline <style> blocks, <script>, and external CSS entries for Kod panel.
 static void collect_sources(HokkaDevTools *dt) {
     free_sources(dt);
+    dt->selected_source_idx = -1;
+
+    if (dt->doc_source_code && dt->doc_source_len > 0) {
+        const char *dname = dt->doc_source_name[0] ? dt->doc_source_name : "index.html";
+        const char *durl = dt->doc_source_url[0] ? dt->doc_source_url : dt->doc_url;
+        add_source_file(dt, 0, 1, 0, dname, durl, dt->doc_source_code, dt->doc_source_len);
+
+        const char *p = dt->doc_source_code;
+        const char *end = p + dt->doc_source_len;
+        uint32_t style_idx = 0;
+        while (p < end) {
+            const char *open = find_ci_tag(p, end, "<style");
+            if (!open) break;
+            const char *gt = (const char *)memchr(open, '>', (size_t)(end - open));
+            if (!gt) break;
+            const char *body = gt + 1;
+            const char *close = find_ci_tag(body, end, "</style");
+            if (!close) break;
+            const char *s = body;
+            const char *e = close;
+            while (s < e && (*s == '\r' || *s == '\n')) s++;
+            while (e > s && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r' || e[-1] == '\n')) e--;
+            if (e > s) {
+                style_idx++;
+                char sname[64];
+                if (style_idx == 1) snprintf(sname, sizeof(sname), "inline-style.css");
+                else snprintf(sname, sizeof(sname), "inline-style-%u.css", style_idx);
+                add_source_file(dt, 1, 0, 1, sname, durl, s, (size_t)(e - s));
+            }
+            p = close + 7;
+        }
+    }
+
     uint32_t sc = hokka_script_count();
     for (uint32_t i = 0; i < sc; i++) {
         int64_t slen = 0, clen = 0;
@@ -1017,7 +1243,7 @@ static void collect_sources(HokkaDevTools *dt) {
         } else {
             snprintf(name, sizeof(name), "inline-%u.js", i + 1);
         }
-        add_source_file(dt, 0, (slen == 0), name, url, (const char *)scode, (size_t)(clen > 0 ? clen : 0));
+        add_source_file(dt, 0, 0, (slen == 0), name, url, (const char *)scode, (size_t)(clen > 0 ? clen : 0));
     }
     uint32_t cc = hokka_ext_css_count();
     for (uint32_t i = 0; i < cc; i++) {
@@ -1030,7 +1256,7 @@ static void collect_sources(HokkaDevTools *dt) {
         } else {
             snprintf(name, sizeof(name), "style-%u.css", i + 1);
         }
-        add_source_file(dt, 1, 0, name, url, NULL, 0);
+        add_source_file(dt, 1, 0, 0, name, url, NULL, 0);
     }
 
     // Highlight source file + line if a JS exception was logged.
@@ -1038,7 +1264,7 @@ static void collect_sources(HokkaDevTools *dt) {
         const HokkaDtLogEntry *le = &dt->logs[i];
         if (le->level != HOKKA_DT_LOG_ERROR || le->line == 0) continue;
         for (uint32_t s = 0; s < dt->source_count; s++) {
-            if (!dt->sources[s].is_css &&
+            if (!dt->sources[s].is_css && !dt->sources[s].is_html &&
                 (!le->source[0] || ascii_istr(le->source, dt->sources[s].name) ||
                  ascii_istr(dt->sources[s].url, le->source))) {
                 dt->sources[s].stop_line = le->line;
@@ -1097,8 +1323,22 @@ static void collect_memory_ledger(HokkaDevTools *dt) {
     }
     uint64_t dom_bytes = core_dom + core_txt;
     uint64_t accounted = img_bytes + js_bytes + gpu_surf + core_ir + font_bytes + dom_bytes + net_cache;
+    if (dt->rss_bytes > 0 && accounted > dt->rss_bytes) {
+        uint64_t excess = accounted - dt->rss_bytes;
+        if (net_cache >= excess) { net_cache -= excess; excess = 0; }
+        else { excess -= net_cache; net_cache = 0; }
+        if (excess > 0) {
+            if (gpu_surf >= excess) { gpu_surf -= excess; excess = 0; }
+            else { excess -= gpu_surf; gpu_surf = 0; }
+        }
+        if (excess > 0) {
+            if (font_bytes >= excess) { font_bytes -= excess; excess = 0; }
+            else { excess -= font_bytes; font_bytes = 0; }
+        }
+        accounted = img_bytes + js_bytes + gpu_surf + core_ir + font_bytes + dom_bytes + net_cache;
+    }
     uint64_t other_bytes = (dt->rss_bytes > accounted) ? (dt->rss_bytes - accounted)
-                         : (dt->v8_heap.valid ? dt->v8_heap.malloced_bytes : 0);
+                         : ((dt->rss_bytes == 0 && dt->v8_heap.valid) ? dt->v8_heap.malloced_bytes : 0);
 
     HokkaDtMemoryItem *m = dt->ledger;
     copy_cstr(m[0].ref, 16, "&m2"); copy_cstr(m[0].name, 64, "Görüntüler, açılmış");
@@ -1310,7 +1550,7 @@ int hokka_devtools_recompute_ortam_overrides(HokkaDevTools *dt) {
     if (o->device != HOKKA_DT_DEV_DESKTOP) cnt++;
     if (o->net_profile != HOKKA_DT_NET_UNLIMITED || o->added_latency_ms > 0 || o->offline) cnt++;
     if (o->cpu_slowdown > 1) cnt++;
-    if (o->color_scheme != HOKKA_DT_SCHEME_LIGHT) cnt++;
+    if (o->color_scheme != HOKKA_DT_SCHEME_SYSTEM) cnt++;
     if (o->reduced_motion) cnt++;
     if (o->memory_budget_mb != 1024) cnt++;
     dt->ortam.ortam_override_count = cnt;
@@ -1784,6 +2024,7 @@ static void format_kod_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
             while (*p && line <= stop) {
                 const char *nl = strchr(p, '\n');
                 size_t lsz = nl ? (size_t)(nl - p) : strlen(p);
+                while (lsz > 0 && p[lsz - 1] == '\r') lsz--;
                 if (line >= start) {
                     const char *mark = (line == sf->stop_line) ? "▶" : " ";
                     sb_appendf(sb, "%s %4u  %.*s\n", mark, line, (int)(lsz > 120 ? 120 : lsz), p);
@@ -1837,6 +2078,15 @@ static void format_bellek_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
         sb_appendf(sb, "%-4s %-22s %8s %13s  %s\n", m->ref, m->name, sz, rb, m->reason);
     }
     sb_appendf(sb, "toplam bırakılabilir %s\n", rec);
+    if (!dt->v8_heap.valid || dt->v8_heap.total_heap_bytes == 0) {
+        sb_appendf(sb, "js yığını   JS kapalı veya betik çalışmadı (V8 yığını 0 B)\n");
+    } else {
+        char vu[32], vt[32], vl[32];
+        format_bytes(dt->v8_heap.used_heap_bytes, vu, sizeof(vu));
+        format_bytes(dt->v8_heap.total_heap_bytes, vt, sizeof(vt));
+        format_bytes(dt->v8_heap.heap_limit_bytes, vl, sizeof(vl));
+        sb_appendf(sb, "js yığını   kullanılan %s · ayrılan %s · sınır %s\n", vu, vt, vl);
+    }
 }
 
 // Formats plain-text IR for the Sahne panel.

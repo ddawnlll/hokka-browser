@@ -33,6 +33,7 @@ import os
 import platform
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -191,6 +192,7 @@ def check_shell_symbol_alignment() -> None:
         "HOKKA_DT_ACT_APPLY_ORTAM",
         "hokka_devtools_create",
         "hokka_devtools_destroy",
+        "hokka_devtools_set_document_source",
         "hokka_devtools_refresh_from_core",
         "hokka_devtools_record_net_event",
         "hokka_devtools_ingest_v8_console_json",
@@ -257,6 +259,7 @@ def check_shell_symbol_alignment() -> None:
     for sym in (
         "hokka_net_set_observer",
         "hokka_devtools_record_net_event",
+        "hokka_devtools_set_document_source",
         "hokka_paint_visible_scene_ex",
         "hokka_devtools_ingest_v8_console_json",
         "hokka_devtools_ingest_v8_heap_stats",
@@ -437,6 +440,11 @@ static void st_icon(void *c, HokkaDevToolsPanel p, float x, float y, float s, ui
 int main(void) {
     HokkaDevTools *dt = hokka_devtools_create();
     assert(dt != NULL);
+    assert(dt->ortam_override_count == 0);
+
+    const char *doc_html = "<!doctype html><html><head><style>h1{color:#111}</style></head><body><h1>Hi</h1></body></html>";
+    hokka_devtools_set_document_source(dt, "index.html", "https://example.com/", doc_html, strlen(doc_html));
+    assert(dt->source_count >= 2);
 
     HokkaNetEvent ev1 = { "GET", "https://example.com/", "text/html", "content-type: text/html\n", 200, 1024, 4096, 100.0, 200.0, 300.0, 400.0, 900.0, 0, 1, "" };
     HokkaNetEvent ev2 = { "GET", "https://example.com/missing.png", "text/html", "", 404, 256, 0, 10.0, 20.0, 30.0, 40.0, 80.0, 0, 1, "" };
@@ -469,6 +477,7 @@ int main(void) {
         ui.dock_open = (p == HOKKA_DT_PANEL_SAYFA);
         ui.ortam_open = (p == HOKKA_DT_PANEL_AG);
         hokka_devtools_ui_render(&ui, dt, &painter, 1280.0f, 800.0f, p % 2);
+        hokka_devtools_ui_render(&ui, dt, &painter, 648.0f, 752.0f, p % 2);
         size_t tn = hokka_devtools_format_panel_text(dt, (HokkaDevToolsPanel)p, buf, sizeof(buf));
         size_t jn = hokka_devtools_format_panel_json(dt, (HokkaDevToolsPanel)p, buf, sizeof(buf));
         size_t an = hokka_devtools_format_agent_bundle(dt, (HokkaDevToolsPanel)p, buf, sizeof(buf));
@@ -628,10 +637,29 @@ def run_live_functional_checks() -> None:
                 capture_output=True,
                 text=True,
             )
-            assert cres.returncode == 0 and png.exists() and png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), (
+            data = png.read_bytes() if png.exists() else b""
+            assert cres.returncode == 0 and data.startswith(b"\x89PNG\r\n\x1a\n") and len(data) >= 24, (
                 f"Hokka.exe --capture-devtools PNG failed: {cres.stderr}"
             )
-        print("[PASS] D5c: build/Hokka.exe --smoke-check and --capture-devtools PNG verified")
+            w, h = struct.unpack(">II", data[16:24])
+            assert (w, h) == (1280, 800), f"expected default 1280x800 DevTools capture, got {w}x{h}"
+
+            for extra_args, label in (
+                (["--devtools-panel", "kod"], "kod"),
+                (["--devtools-panel", "zaman"], "zaman"),
+                (["--devtools-panel", "sayfa", "--devtools-mode", "window"], "window"),
+            ):
+                epng = Path(td) / f"dt-win-{label}.png"
+                eres = subprocess.run(
+                    [str(win_app), "--url", str(welcome), *extra_args, "--capture-devtools", str(epng)],
+                    capture_output=True,
+                    text=True,
+                )
+                edata = epng.read_bytes() if epng.exists() else b""
+                assert eres.returncode == 0 and edata.startswith(b"\x89PNG\r\n\x1a\n") and len(edata) > 1000, (
+                    f"Hokka.exe --capture-devtools {label} PNG failed: {eres.stderr}"
+                )
+        print("[PASS] D5c: build/Hokka.exe --smoke-check and --capture-devtools (1280x800 + kod/zaman/window) PNGs verified")
 
     if not ran_binary:
         _run_c11_unit_test_fallback()

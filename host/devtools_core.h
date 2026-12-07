@@ -113,6 +113,7 @@ enum {
 typedef struct {
     uint32_t slot_id;
     uint32_t style_idx;
+    int32_t  parent_idx;
     uint16_t depth;
     uint8_t  kind;     // 0=document, 1=element, 2=text
     uint8_t  has_alt;
@@ -187,10 +188,11 @@ typedef struct {
     char                 issue_ref[16];
 } HokkaDtNetRequest;
 
-// Kod source entry (inline/external JS or CSS).
+// Kod source entry (HTML document, inline/external JS or CSS).
 typedef struct {
     uint32_t id;
     int      is_css;
+    int      is_html;
     int      is_inline;
     char     name[160];
     char     url[512];
@@ -336,6 +338,10 @@ typedef struct {
     double             load_ms;
 
     // Kod
+    char               doc_source_name[160];
+    char               doc_source_url[512];
+    char              *doc_source_code;
+    size_t             doc_source_len;
     HokkaDtSourceFile *sources;
     uint32_t           source_count;
     uint32_t           source_cap;
@@ -409,6 +415,10 @@ typedef struct {
 HokkaDevTools *hokka_devtools_create(void);
 void hokka_devtools_destroy(HokkaDevTools *dt);
 void hokka_devtools_reset_document(HokkaDevTools *dt, const char *doc_url, uint32_t tab_idx);
+
+// Stores the loaded HTML document bytes for Kod inspection (and <style> extraction).
+void hokka_devtools_set_document_source(HokkaDevTools *dt, const char *name,
+                                        const char *url, const char *code, size_t len);
 
 // Refreshes DOM, Scene IR, Semantic IR, Kod sources, Bellek ledger, and Denetim issues
 // from Goose core on the goose_init thread [M:EXPORT_CONTRACT].

@@ -19,7 +19,8 @@
 //     strictly on the UI thread [M:EXPORT_CONTRACT]
 //   - Tab lifecycle (Active / KeepAlive / Frozen / OnDisk), memory chip &
 //     pressure InfoBar, keyboard shortcuts, Semantic IR viewer, Narrator cues
-//   - CLI modes: --smoke-check, --screenshot, --url, --appearance, --overlay
+//   - CLI modes: --smoke-check, --screenshot, --capture-devtools, --devtools*,
+//     --url, --appearance, --overlay, --width, --height, --js / --no-js
 //
 // WHERE
 //   Win32 messages & worker posts (this file)
@@ -240,6 +241,11 @@ struct AppState {
     bool dt_mouse_tracking = false;
     DWORD ui_thread_id = 0;
     float last_layout_ms = 0.0f;
+    double nav_start_us = 0.0;
+    bool v8_console_active = false;
+    uint32_t capture_w = 1280;
+    uint32_t capture_h = 800;
+    bool capture_size_set = false;
     std::string last_v8_console_json;
 
     float dpi_scale = 1.0f;
@@ -632,6 +638,38 @@ static float clamp_scroll_y(float y) {
     return y;
 }
 
+// Populates a Zaman frame timing sample from Goose stage timings and renderer stats.
+static HokkaDtFrameSample make_dt_frame_sample(const HokkaFramePlanStats &pstats,
+                                               float raster_ms, float upload_ms,
+                                               float gpu_ms, float total_ms,
+                                               bool include_stage_timings) {
+    HokkaDtFrameSample s = {};
+    if (include_stage_timings) {
+        StageTimings_g st = hokka_stage_timings();
+        float core_layout = static_cast<float>((st.layout_us_g + st.css_compute_us_g) / 1000.0);
+        float core_scene = static_cast<float>(st.html_parse_us_g / 1000.0);
+        s.layout_ms = (g_app.last_layout_ms > 0.0f) ? g_app.last_layout_ms : core_layout;
+        s.scene_ms = core_scene;
+    }
+    s.frame_plan_ms = 0.14f;
+    s.raster_ms = raster_ms;
+    uint32_t total_items = pstats.text_items + pstats.image_items + pstats.rect_items;
+    if (raster_ms > 0.0f && total_items > 0) {
+        float inv = raster_ms / static_cast<float>(total_items);
+        s.raster_text_ms = static_cast<float>(pstats.text_items) * inv;
+        s.raster_image_ms = static_cast<float>(pstats.image_items) * inv;
+        s.raster_rect_ms = static_cast<float>(pstats.rect_items) * inv;
+    } else if (raster_ms > 0.0f) {
+        s.raster_rect_ms = raster_ms;
+    }
+    s.upload_ms = upload_ms;
+    s.gpu_present_ms = gpu_ms;
+    float sum = s.layout_ms + s.scene_ms + s.frame_plan_ms + s.raster_ms + s.upload_ms + s.gpu_present_ms;
+    s.total_ms = (total_ms > 0.0f) ? (total_ms + s.layout_ms + s.scene_ms) : sum;
+    s.plan_stats = pstats;
+    return s;
+}
+
 // Presents the current Scene IR once on demand via HokkaWinRenderer [M:I9].
 static void render_page(void) {
     if (!g_app.renderer || !g_app.canvas_hwnd) return;
@@ -644,15 +682,13 @@ static void render_page(void) {
                                &raster_ms, &upload_ms, &gpu_ms, &total_ms);
 
     if (g_app.dt) {
-        HokkaDtFrameSample s = {};
-        s.layout_ms      = g_app.last_layout_ms;
-        s.frame_plan_ms  = 0.15f;
-        s.raster_ms      = raster_ms;
-        s.upload_ms      = upload_ms;
-        s.gpu_present_ms = gpu_ms;
-        s.total_ms       = total_ms + g_app.last_layout_ms;
-        s.plan_stats     = pstats;
+        HokkaDtFrameSample s = make_dt_frame_sample(
+            pstats, raster_ms, upload_ms, gpu_ms, total_ms, true);
         hokka_devtools_record_frame(g_app.dt, &s);
+        float lcp_ms = (g_app.nav_start_us > 0.0)
+            ? static_cast<float>((hokka_monotonic_us() - g_app.nav_start_us) / 1000.0)
+            : s.total_ms;
+        hokka_devtools_set_web_vitals(g_app.dt, lcp_ms, 0.0f, 0.0f);
         g_app.last_layout_ms = 0.0f;
         invalidate_devtools();
     }
@@ -931,6 +967,10 @@ static void load_error_page(const std::string &title, const std::string &message
     hokka_win_shaper_reset_fonts();
     g_app.loaded_font_keys.clear();
     hokka_load_html(str_slice(html), vw);
+    if (g_app.dt) {
+        hokka_devtools_set_document_source(g_app.dt, "error.html", "about:error",
+                                           html.data(), html.size());
+    }
     if (ShellTab *t = active_tab_ptr()) t->scroll_y = 0.0f;
     render_page();
     refresh_chrome_ui();
@@ -1111,6 +1151,11 @@ static void handle_doc_ready(std::unique_ptr<DocReadyMsg> msg) {
     sl_u8 src = make_slice(msg->doc.data, msg->doc.len);
     set_transport_charset(msg->doc.content_type);
     hokka_load_html(src, effective_layout_vw(vw));
+    if (g_app.dt) {
+        hokka_devtools_set_document_source(
+            g_app.dt, nullptr, final_url.c_str(),
+            reinterpret_cast<const char *>(msg->doc.data), msg->doc.len);
+    }
     hokka_net_free(&msg->doc);
 
     if (tab && msg->push_history) tab->scroll_y = 0.0f;
@@ -1231,6 +1276,8 @@ static void navigate_to(const std::string &raw_input, bool push_history) {
 
     g_app.nav_epoch += 1;
     uint64_t epoch = g_app.nav_epoch;
+    g_app.nav_start_us = hokka_monotonic_us();
+    g_app.v8_console_active = false;
     if (g_app.active_cancel) g_app.active_cancel->flag = 1;
     auto cancel = std::make_shared<CancelToken>();
     g_app.active_cancel = cancel;
@@ -1476,7 +1523,7 @@ static void invalidate_devtools(void) {
 // Pulls latest V8 console/heap/storage snapshots and Goose DOM/Scene/Ledger into g_app.dt.
 static void refresh_devtools_data(const std::string &doc_url) {
     if (!g_app.dt) return;
-    if (g_app.js_enabled) {
+    if (g_app.js_enabled || g_app.v8_console_active) {
         std::vector<char> cbuf(65536);
         size_t clen = hokka_v8_console_json(cbuf.data(), cbuf.size());
         if (clen > 0) {
@@ -1500,6 +1547,8 @@ static void refresh_devtools_data(const std::string &doc_url) {
         }
     }
     uint64_t rss = query_process_working_set();
+    if (rss > 0) g_app.ui_state.used_bytes = rss;
+    else rss = g_app.ui_state.used_bytes;
     std::string url = doc_url;
     if (url.empty()) {
         if (ShellTab *t = active_tab_ptr()) url = tab_current_url(*t);
@@ -1560,11 +1609,19 @@ static void ensure_detached_devtools_window(void) {
             WS_OVERLAPPEDWINDOW | WS_VISIBLE,
             CW_USEDEFAULT, CW_USEDEFAULT, w, h,
             g_app.main_hwnd, nullptr, GetModuleHandleW(nullptr), nullptr);
-        if (g_app.dt_hwnd) apply_dwm_mica(g_app.dt_hwnd, dark);
+        if (g_app.dt_hwnd) {
+            apply_dwm_mica(g_app.dt_hwnd, dark);
+            ShowWindow(g_app.dt_hwnd, SW_SHOW);
+            SetForegroundWindow(g_app.dt_hwnd);
+            InvalidateRect(g_app.dt_hwnd, nullptr, FALSE);
+            UpdateWindow(g_app.dt_hwnd);
+        }
     } else {
         apply_dwm_mica(g_app.dt_hwnd, dark);
-        ShowWindow(g_app.dt_hwnd, SW_SHOWNORMAL);
+        ShowWindow(g_app.dt_hwnd, SW_SHOW);
         SetForegroundWindow(g_app.dt_hwnd);
+        InvalidateRect(g_app.dt_hwnd, nullptr, FALSE);
+        UpdateWindow(g_app.dt_hwnd);
     }
 }
 
@@ -1678,14 +1735,27 @@ static void execute_devtools_action(const HokkaDevToolsAction &act) {
             hokka_compact();
             hokka_trim();
             hokka_v8_low_memory_notification();
-            refresh_devtools_data(std::string());
             refresh_chrome_ui();
+            refresh_devtools_data(std::string());
             if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Bellek temizlendi");
             break;
         case HOKKA_DT_ACT_EVAL_CONSOLE: {
+            if (!g_app.js_enabled && !g_app.v8_console_active) {
+                hokka_v8_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
+                std::string cur_url;
+                if (ShellTab *t = active_tab_ptr()) cur_url = tab_current_url(*t);
+                if (!cur_url.empty()) {
+                    hokka_v8_set_document_url(cur_url.c_str(), cur_url.size());
+                }
+            }
+            g_app.v8_console_active = true;
             std::vector<char> out(4096);
             int is_err = 0;
-            hokka_v8_eval_console(act.text, strlen(act.text), out.data(), out.size(), &is_err);
+            int rc = hokka_v8_eval_console(act.text, strlen(act.text), out.data(), out.size(), &is_err);
+            if (rc != 0 && out[0] == '\0') {
+                snprintf(out.data(), out.size(), "JS calistirici hazir degil");
+                is_err = 1;
+            }
             hokka_devtools_add_repl(g_app.dt, act.text, out.data(), is_err);
             render_page();
             refresh_devtools_data(std::string());
@@ -1715,6 +1785,8 @@ static void execute_devtools_action(const HokkaDevToolsAction &act) {
                 ensure_detached_devtools_window();
             } else {
                 destroy_detached_devtools_window();
+                g_app.dt_has_focus = true;
+                if (g_app.main_hwnd) SetFocus(g_app.main_hwnd);
             }
             layout_children();
             if (g_app.main_hwnd) InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
@@ -2753,6 +2825,11 @@ static bool load_page_sync_for_screenshot(const std::string &url, float vw_dip) 
 
     set_transport_charset(doc.content_type);
     hokka_load_html(make_slice(doc.data, doc.len), vw_dip);
+    if (g_app.dt) {
+        hokka_devtools_set_document_source(
+            g_app.dt, nullptr, final_url.c_str(),
+            reinterpret_cast<const char *>(doc.data), doc.len);
+    }
     hokka_net_free(&doc);
 
     // Fetch external CSS synchronously.
@@ -2901,7 +2978,8 @@ static int run_screenshot(const std::wstring &out_png_w, const std::string &targ
 
 // Captures a full composite PNG (chrome + page card + live DevTools) via WIC.
 static int run_capture_devtools(const std::wstring &out_png_w, const std::string &target_url) {
-    const uint32_t win_w = 1600, win_h = 900;
+    const uint32_t win_w = g_app.capture_w;
+    const uint32_t win_h = g_app.capture_h;
     const float dpi = 1.0f;
 
     g_app.headless_mode = true;
@@ -2915,8 +2993,7 @@ static int run_capture_devtools(const std::wstring &out_png_w, const std::string
     if (!g_app.ui) { DestroyWindow(offscreen_hwnd); return 1; }
 
     g_app.dpi_scale = dpi;
-    g_app.js_enabled = true;
-    g_app.ui_state.js_enabled = true;
+    g_app.ui_state.js_enabled = g_app.js_enabled;
     g_app.ui_state.sidebar_visible = true;
     g_app.ui_state.budget_bytes = kDefaultBudgetBytes;
     g_app.ui_state.devtools_open = true;
@@ -2926,7 +3003,9 @@ static int run_capture_devtools(const std::wstring &out_png_w, const std::string
     bool dark = resolve_dark_mode(g_app.ui_state.theme);
     hokka_set_preferred_dark(dark ? 1 : 0);
     if (g_app.dt) {
-        g_app.dt->ortam.color_scheme = dark ? HOKKA_DT_SCHEME_DARK : HOKKA_DT_SCHEME_LIGHT;
+        if (g_app.ui_state.theme == 1) g_app.dt->ortam.color_scheme = HOKKA_DT_SCHEME_DARK;
+        else if (g_app.ui_state.theme == 0) g_app.dt->ortam.color_scheme = HOKKA_DT_SCHEME_LIGHT;
+        else g_app.dt->ortam.color_scheme = HOKKA_DT_SCHEME_SYSTEM;
         hokka_devtools_recompute_ortam_overrides(g_app.dt);
     }
 
@@ -2941,6 +3020,7 @@ static int run_capture_devtools(const std::wstring &out_png_w, const std::string
     hokka_win_ui_canvas_rect(g_app.ui, &g_app.ui_state, &crc);
     uint32_t cw = static_cast<uint32_t>((std::max)(1L, crc.right - crc.left));
     uint32_t ch = static_cast<uint32_t>((std::max)(1L, crc.bottom - crc.top));
+    g_app.nav_start_us = hokka_monotonic_us();
     if (!load_page_sync_for_screenshot(url, static_cast<float>(cw))) {
         hokka_win_ui_destroy(g_app.ui);
         g_app.ui = nullptr;
@@ -2968,7 +3048,7 @@ static int run_capture_devtools(const std::wstring &out_png_w, const std::string
     float raster_ms = 0.0f;
     int rc = hokka_win_renderer_save_png_ex(hr, 0.0f, temp_png, &pstats, &raster_ms);
     if (rc == 0 && g_app.dt) {
-        // Record real measured rasterization samples for Zaman & Sahne panels.
+        float first_lcp = static_cast<float>((hokka_monotonic_us() - g_app.nav_start_us) / 1000.0);
         int sample_count = (g_app.dt_ui.panel == HOKKA_DT_PANEL_ZAMAN) ? 12 : 3;
         for (int i = 0; i < sample_count; i++) {
             HokkaFramePlanStats cur_stats = pstats;
@@ -2977,13 +3057,13 @@ static int run_capture_devtools(const std::wstring &out_png_w, const std::string
                 float sy = static_cast<float>((i % 4) * 48);
                 hokka_win_renderer_save_png_ex(hr, sy, temp_png, &cur_stats, &cur_ms);
             }
-            HokkaDtFrameSample s = {};
-            s.layout_ms     = (i == 0) ? g_app.last_layout_ms : 0.0f;
-            s.frame_plan_ms = 0.12f;
-            s.raster_ms     = cur_ms;
-            s.total_ms      = cur_ms + s.layout_ms + s.frame_plan_ms;
-            s.plan_stats    = cur_stats;
+            HokkaDtFrameSample s = make_dt_frame_sample(
+                cur_stats, cur_ms, 0.0f, 0.0f, 0.0f, i == 0);
             hokka_devtools_record_frame(g_app.dt, &s);
+        }
+        hokka_devtools_set_web_vitals(g_app.dt, first_lcp, 0.0f, 0.0f);
+        if (g_app.dt_ui.panel == HOKKA_DT_PANEL_ZAMAN && g_app.dt->frame_count > 0) {
+            g_app.dt->selected_frame_pos = 0;
         }
         // Restore scroll_y = 0 page PNG for compositing.
         hokka_win_renderer_save_png_ex(hr, 0.0f, temp_png, nullptr, nullptr);
@@ -2994,7 +3074,28 @@ static int run_capture_devtools(const std::wstring &out_png_w, const std::string
     }
 
     if (rc == 0) {
-        rc = hokka_win_ui_save_composite_png(g_app.ui, &g_app.ui_state, out_png_w.c_str(), temp_png);
+        if (g_app.dt_ui.window_mode == HOKKA_DT_WIN_WINDOW) {
+            ID2D1Factory *d2d = nullptr;
+            HokkaDevToolsWin *painter = nullptr;
+            hokka_win_ui_get_devtools_ctx(g_app.ui, &d2d, nullptr, &painter);
+            IWICImagingFactory *wic = nullptr;
+            HRESULT co_hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+            HRESULT wic_hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr,
+                                              CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic));
+            if (SUCCEEDED(wic_hr) && wic && d2d && painter) {
+                uint32_t dt_w = g_app.capture_size_set ? win_w : 1160;
+                uint32_t dt_h = g_app.capture_size_set ? win_h : 720;
+                rc = hokka_devtools_win_save_png(painter, &g_app.dt_ui, g_app.dt, wic,
+                                                 d2d, dt_w, dt_h, dpi, dark ? 1 : 0,
+                                                 out_png_w.c_str());
+            } else {
+                rc = 1;
+            }
+            if (wic) wic->Release();
+            if (SUCCEEDED(co_hr)) CoUninitialize();
+        } else {
+            rc = hokka_win_ui_save_composite_png(g_app.ui, &g_app.ui_state, out_png_w.c_str(), temp_png);
+        }
     }
     DeleteFileW(temp_png);
 
@@ -3006,6 +3107,13 @@ static int run_capture_devtools(const std::wstring &out_png_w, const std::string
 }
 
 // ---- Entry point & class registration ---------------------------------------
+
+// Parses --devtools-mode value into HokkaDevToolsWindowMode.
+static HokkaDevToolsWindowMode parse_devtools_mode(const std::string &s) {
+    if (s == "window" || s == "pencere" || s == "pen") return HOKKA_DT_WIN_WINDOW;
+    if (s == "max" || s == "tam" || s == "full") return HOKKA_DT_WIN_MAX;
+    return HOKKA_DT_WIN_SIDE;
+}
 
 // Parses --devtools-panel value into HokkaDevToolsPanel.
 static HokkaDevToolsPanel parse_devtools_panel(const std::string &s) {
@@ -3126,10 +3234,37 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
             g_app.ui_state.devtools_open = true;
         } else if (a == "--devtools-panel" && i + 1 < utf8_args.size()) {
             g_app.dt_ui.panel = parse_devtools_panel(utf8_args[++i]);
+        } else if (a == "--devtools-mode" && i + 1 < utf8_args.size()) {
+            HokkaDevToolsWindowMode m = parse_devtools_mode(utf8_args[++i]);
+            g_app.dt_ui.window_mode = m;
+            g_app.ui_state.devtools_mode = static_cast<int>(m);
+            g_app.ui_state.devtools_open = true;
+        } else if (a == "--devtools-dock") {
+            g_app.dt_ui.dock_open = 1;
+        } else if (a == "--devtools-ortam") {
+            g_app.dt_ui.ortam_open = 1;
         } else if (a == "--devtools-text") {
             g_app.dt_ui.text_mode = 1;
         } else if (a == "--devtools-dark") {
             g_app.ui_state.theme = 1;
+        } else if (a == "--js") {
+            g_app.js_enabled = true;
+            g_app.ui_state.js_enabled = true;
+        } else if (a == "--no-js") {
+            g_app.js_enabled = false;
+            g_app.ui_state.js_enabled = false;
+        } else if (a == "--width" && i + 1 < utf8_args.size()) {
+            int v = atoi(utf8_args[++i].c_str());
+            if (v >= 480 && v <= 4096) {
+                g_app.capture_w = static_cast<uint32_t>(v);
+                g_app.capture_size_set = true;
+            }
+        } else if (a == "--height" && i + 1 < utf8_args.size()) {
+            int v = atoi(utf8_args[++i].c_str());
+            if (v >= 360 && v <= 4096) {
+                g_app.capture_h = static_cast<uint32_t>(v);
+                g_app.capture_size_set = true;
+            }
         } else if (a == "--url" && i + 1 < utf8_args.size()) {
             g_app.initial_url = utf8_args[++i];
         } else if (a == "--appearance" && i + 1 < utf8_args.size()) {

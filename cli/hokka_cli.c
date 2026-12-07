@@ -383,7 +383,8 @@ static void cli_v8_fetch_free(HokkaV8FetchResp *resp) {
 // Loads a local path or URL through the network broker, then fetches any
 // external <link rel="stylesheet"> and <script src> resources via hokka_url_resolve [M:M2].
 static int load_target_with_resources(const char *target, float width, HokkaNetPolicy policy,
-                                      int fetch_scripts, char *out_base_url, size_t base_cap,
+                                      int fetch_scripts, HokkaDevTools *dt,
+                                      char *out_base_url, size_t base_cap,
                                       size_t *out_bytes, double *out_load_us, uint32_t *out_scene_n) {
     char url_buf[4096];
     const char *fetch_url = target;
@@ -532,6 +533,10 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
     if (out_bytes) *out_bytes = doc.len;
     if (out_load_us) *out_load_us = t_load_us;
     if (out_scene_n) *out_scene_n = scene_n;
+    if (dt) {
+        hokka_devtools_set_document_source(dt, NULL, base_url,
+                                           (const char *)doc.data, (size_t)doc.len);
+    }
     hokka_net_free(&doc);
     return 0;
 }
@@ -635,7 +640,7 @@ int main(int argc, char **argv) {
         double t_load_us = 0.0;
         uint32_t scene_n = 0;
         double tw0 = now_us();
-        int lrc = load_target_with_resources(target, (float)width, policy, enable_js,
+        int lrc = load_target_with_resources(target, (float)width, policy, enable_js, dt,
                                              base_url, sizeof(base_url), &html_len, &t_load_us, &scene_n);
         if (lrc != 0) {
             hokka_net_set_observer(NULL, NULL);
@@ -808,7 +813,7 @@ int main(int argc, char **argv) {
             size_t b_len = 0;
             double l_us = 0.0;
             uint32_t s_n = 0;
-            if (load_target_with_resources(html_path, (float)width, policy, enable_js,
+            if (load_target_with_resources(html_path, (float)width, policy, enable_js, NULL,
                                            b_url, sizeof(b_url), &b_len, &l_us, &s_n) != 0) {
                 free(frts); free(cpus); goose_exit(); return 1;
             }
@@ -879,7 +884,7 @@ int main(int argc, char **argv) {
     size_t html_len = 0;
     double t_load_us = 0.0;
     uint32_t scene_n = 0;
-    if (load_target_with_resources(html_path, (float)width, policy, enable_js,
+    if (load_target_with_resources(html_path, (float)width, policy, enable_js, NULL,
                                    base_url, sizeof(base_url), &html_len, &t_load_us, &scene_n) != 0) {
         goose_exit();
         return 1;
@@ -1016,7 +1021,7 @@ int main(int argc, char **argv) {
         size_t rlen = 0;
         double rtus = 0.0;
         uint32_t rsc = 0;
-        (void)load_target_with_resources(html_path, (float)width, policy, 0, rbase, sizeof(rbase), &rlen, &rtus, &rsc);
+        (void)load_target_with_resources(html_path, (float)width, policy, 0, NULL, rbase, sizeof(rbase), &rlen, &rtus, &rsc);
         double restore_ms = (now_us() - tr0) / 1000.0;
         uint64_t mem_restored = current_mem_kib();
 
