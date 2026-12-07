@@ -48,7 +48,7 @@ else
   V8_SYS_LIBS := -lstdc++ -lpthread -ldl
 endif
 
-.PHONY: all core v8-lib cli v8-judge memory-history-test pointer-selection-test h0 test run benchmark citations image-mem-judge image-mem-charts image-display-judge image-display-charts clean macos-app
+.PHONY: all core v8-lib cli v8-judge memory-history-test pointer-selection-test h0 test run benchmark citations image-mem-judge image-mem-charts image-display-judge image-display-charts clean macos-app ucd-conformance fuzz-font
 
 all: core v8-lib cli
 
@@ -127,6 +127,12 @@ image-display-charts:
 
 macos-app: core v8-lib
 	./macos/build-macos-app.sh
+
+ucd-conformance:
+	python3 tools/ucd_conformance.py
+
+fuzz-font: core
+	python3 tools/fuzz_font.py --max-iters 1000
 
 clean:
 	rm -rf $(BUILD_DIR)
