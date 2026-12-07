@@ -1073,7 +1073,35 @@ int main(int argc, char **argv) {
             const uint8_t *payload = raw + pos;
             pos += blen;
             if (hdr[0] == 'T' && hdr[1] == '|') {
-                printf("{\"ok\":false,\"err\":\"NoStandaloneTokenizer\"}\n");
+                const uint8_t *p1 = (const uint8_t *)memchr(hdr + 2, '|', (size_t)(hlen - 2));
+                if (!p1) { free(raw); goose_exit(); return 1; }
+                const uint8_t *p2 = (const uint8_t *)memchr(p1 + 1, '|', (size_t)(hdr + hlen - (p1 + 1)));
+                if (!p2 || p2 != last_bar) { free(raw); goose_exit(); return 1; }
+                long st_len = p1 - (hdr + 2);
+                uint32_t st_id = 0;
+                int st_ok = 1;
+                if (st_len == 4 && memcmp(hdr + 2, "data", 4) == 0) st_id = 0;
+                else if (st_len == 6 && memcmp(hdr + 2, "rcdata", 6) == 0) st_id = 1;
+                else if (st_len == 7 && memcmp(hdr + 2, "rawtext", 7) == 0) st_id = 2;
+                else if (st_len == 6 && memcmp(hdr + 2, "script", 6) == 0) st_id = 3;
+                else if (st_len == 9 && memcmp(hdr + 2, "plaintext", 9) == 0) st_id = 4;
+                else if (st_len == 5 && memcmp(hdr + 2, "cdata", 5) == 0) st_id = 5;
+                else st_ok = 0;
+                if (!st_ok) {
+                    printf("{\"ok\":false,\"err\":\"BadState\"}\n");
+                } else {
+                    sl_u8 src_sl = { (uint8_t *)payload, (int64_t)blen };
+                    sl_u8 lt_sl = { (uint8_t *)(p1 + 1), (int64_t)(p2 - (p1 + 1)) };
+                    int64_t tlen = 0;
+                    const uint8_t *tout = hokka_html5lib_tokens(src_sl, st_id, lt_sl, &tlen);
+                    if (tlen > 0) {
+                        printf("{\"ok\":true,\"out\":");
+                        fwrite(tout, 1, (size_t)tlen, stdout);
+                        printf("}\n");
+                    } else {
+                        printf("{\"ok\":false,\"err\":\"TokenizerError\"}\n");
+                    }
+                }
             } else if (hdr[0] == 'D' && hdr[1] == '|') {
                 hokka_doc_reset();
                 sl_u8 sl = { (uint8_t *)payload, (int64_t)blen };

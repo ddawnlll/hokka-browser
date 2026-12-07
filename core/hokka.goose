@@ -36,6 +36,8 @@ import semantic;
 import url;
 import lifecycle;
 import pointer;
+import limits;
+import tokenizer;
 
 extern fn hokka_monotonic_us() -> f64;
 
@@ -333,6 +335,23 @@ export fn hokka_dom_dump() -> const u8[:] {
 // Returns Indexed DOM in html5lib tree-construction format (#96).
 export fn hokka_html5lib_tree_dump() -> const u8[:] {
     dom_to_html5lib_tree();
+    eng.out_buf[..]
+}
+
+// Runs the WHATWG HTML5 tokenizer and writes html5lib JSON array into eng.out_buf (#98).
+// state_id: 0=data, 1=rcdata, 2=rawtext, 3=script, 4=plaintext, 5=cdata.
+export fn hokka_html5lib_tokens(src: const u8[:], state_id: u32, last_tag: const u8[:]) -> const u8[:] {
+    eng.out_buf.clear();
+    let st = if state_id == 1 { TokState.RcData }
+        else if state_id == 2 { TokState.RawText }
+        else if state_id == 3 { TokState.ScriptData }
+        else if state_id == 4 { TokState.Plaintext }
+        else if state_id == 5 { TokState.CdataSection }
+        else { TokState.Data };
+    let err = format_html5lib_tokens(src, st, last_tag, eng.out_buf);
+    if err != AnserError.Ok {
+        eng.out_buf.clear();
+    }
     eng.out_buf[..]
 }
 
