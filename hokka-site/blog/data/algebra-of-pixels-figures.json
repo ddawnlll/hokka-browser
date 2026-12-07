@@ -1,0 +1,262 @@
+{
+  "title": "The Algebra of Pixels",
+  "status": "reported results; not independently rerun",
+  "records": [
+    {
+      "group": "Depth 8",
+      "series": "Reference multipass",
+      "value": 595.3,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/pull/122",
+      "status": "measured"
+    },
+    {
+      "group": "Depth 8",
+      "series": "Fused SCC",
+      "value": 281.1,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/pull/122",
+      "status": "measured"
+    },
+    {
+      "group": "Depth 16",
+      "series": "Reference multipass",
+      "value": 808.5,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/pull/122",
+      "status": "measured"
+    },
+    {
+      "group": "Depth 16",
+      "series": "Fused SCC",
+      "value": 281.0,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/pull/122",
+      "status": "measured"
+    },
+    {
+      "group": "1280 \u00d7 800 \u00b7 RGBA8 \u00b7 depth 8",
+      "series": "Optimized multipass",
+      "value": 0.4151,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/EXPERIMENT_002_COMPARISON.md",
+      "status": "measured"
+    },
+    {
+      "group": "1280 \u00d7 800 \u00b7 RGBA8 \u00b7 depth 8",
+      "series": "Fused compute",
+      "value": 0.9867,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/EXPERIMENT_002_COMPARISON.md",
+      "status": "measured"
+    },
+    {
+      "group": "Depth 8 \u00b7 reducible",
+      "series": "Original SCC",
+      "value": 5.6211,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "Depth 8 \u00b7 reducible",
+      "series": "AR-SCC",
+      "value": 2.8785,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "Depth 8 \u00b7 reducible",
+      "series": "Tile-local",
+      "value": 2.8673,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "Depth 16 \u00b7 reducible",
+      "series": "Original SCC",
+      "value": 11.3226,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "Depth 16 \u00b7 reducible",
+      "series": "AR-SCC",
+      "value": 4.9148,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "Depth 16 \u00b7 reducible",
+      "series": "Tile-local",
+      "value": 5.0528,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "Depth 32 \u00b7 less reducible",
+      "series": "Original SCC",
+      "value": 7.0797,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "Depth 32 \u00b7 less reducible",
+      "series": "AR-SCC",
+      "value": 7.1804,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "Depth 32 \u00b7 less reducible",
+      "series": "Tile-local",
+      "value": 6.9566,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "100 hidden rectangles",
+      "series": "Original SCC",
+      "value": 5.0,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "100 hidden rectangles",
+      "series": "AR-SCC",
+      "value": 0.1341,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "100 overlapping rectangles",
+      "series": "Original SCC",
+      "value": 4.1416,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "100 overlapping rectangles",
+      "series": "AR-SCC",
+      "value": 2.7366,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "100 overlapping rectangles",
+      "series": "Tile-local",
+      "value": 2.5265,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "measured"
+    },
+    {
+      "group": "GPU time \u00b7 depth 32",
+      "series": "AR-SCC",
+      "value": 7.0453,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "exploratory"
+    },
+    {
+      "group": "GPU time \u00b7 depth 32",
+      "series": "Parametric",
+      "value": 2.1654,
+      "unit": "ms",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "exploratory"
+    },
+    {
+      "group": "Physical-footprint delta",
+      "series": "AR-SCC",
+      "value": 305.1,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "exploratory"
+    },
+    {
+      "group": "Physical-footprint delta",
+      "series": "Parametric",
+      "value": 434.2,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt",
+      "status": "exploratory"
+    },
+    {
+      "group": "Nested opacity fixture",
+      "series": "Hokka",
+      "value": 102.64,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md",
+      "status": "exploratory"
+    },
+    {
+      "group": "Nested opacity fixture",
+      "series": "Safari",
+      "value": 244.88,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md",
+      "status": "exploratory"
+    },
+    {
+      "group": "Nested opacity fixture",
+      "series": "Chrome",
+      "value": 459.79,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md",
+      "status": "exploratory"
+    },
+    {
+      "group": "Nested opacity fixture",
+      "series": "Firefox",
+      "value": 918.65,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md",
+      "status": "exploratory"
+    },
+    {
+      "group": "Scrollable fixture \u00b7 no active scroll",
+      "series": "Hokka",
+      "value": 103.81,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md",
+      "status": "exploratory"
+    },
+    {
+      "group": "Scrollable fixture \u00b7 no active scroll",
+      "series": "Safari",
+      "value": 409.32,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md",
+      "status": "exploratory"
+    },
+    {
+      "group": "Scrollable fixture \u00b7 no active scroll",
+      "series": "Chrome",
+      "value": 481.54,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md",
+      "status": "exploratory"
+    },
+    {
+      "group": "Scrollable fixture \u00b7 no active scroll",
+      "series": "Firefox",
+      "value": 836.7,
+      "unit": "MiB",
+      "source": "https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md",
+      "status": "exploratory"
+    }
+  ]
+}

@@ -361,19 +361,8 @@ static void rasterize_scene_to_target(HokkaWinRenderer *r, float scroll_y,
     painter.draw_rect    = sp_draw_rect;
     painter.draw_text    = sp_draw_text;
     painter.draw_image   = sp_draw_image;
+    // The scene painter also draws the core text-selection highlight [M:0.5.2§9.2].
     hokka_paint_visible_scene_ex(&painter, vw, vh, scroll_y, out_stats);
-
-    // Text selection highlight from the core, in document pixels; drawn on top
-    //    of the page so it works for any text colour [M:0.5.2§9.2].
-    uint32_t sel_n = hokka_selection_rect_count();
-    if (sel_n > 0) {
-        r->brush->SetColor(D2D1::ColorF(0.20f, 0.45f, 0.95f, 0.35f));
-        for (uint32_t s = 0; s < sel_n; s++) {
-            SelRect_g sr = hokka_selection_rect(s);
-            rt->FillRectangle(D2D1::RectF(sr.x_g, sr.y_g - scroll_y,
-                                          sr.x_g + sr.w_g, sr.y_g - scroll_y + sr.h_g), r->brush);
-        }
-    }
 
     rt->SetTransform(D2D1::Matrix3x2F::Identity());
     rt->EndDraw();

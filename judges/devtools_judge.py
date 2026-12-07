@@ -405,6 +405,8 @@ const uint8_t *hokka_ledger_json(int64_t *out_len) {
     return (const uint8_t *)l;
 }
 size_t hokka_image_total_bytes(void) { return 0; }
+gs_u32 hokka_selection_rect_count(void) { return 0; }
+SelRect_g hokka_selection_rect(gs_u32 i) { SelRect_g r; (void)i; memset(&r, 0, sizeof(r)); return r; }
 const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *out_h) {
     (void)img_id; if (out_w) *out_w = 0; if (out_h) *out_h = 0; return NULL;
 }

@@ -47,6 +47,8 @@ typedef struct {
     void (*draw_image)(void *ctx, uint32_t img_id, const uint8_t *rgba, uint32_t iw, uint32_t ih,
                        float x, float y, float w, float h,
                        float src_x, float src_y, float src_w, float src_h);
+    void (*begin_group)(void *ctx, float opacity, float x, float y, float w, float h);
+    void (*end_group)(void *ctx);
 } HokkaScenePainter;
 
 // Per-frame Scene IR culling and primitive statistics emitted by
@@ -67,6 +69,10 @@ typedef struct {
 void hokka_paint_visible_scene_ex(const HokkaScenePainter *painter,
                                   float vw, float vh, float scroll_y,
                                   HokkaFramePlanStats *out_stats);
+// Walks visible Scene IR items in [0, vw] x [0, vh] at `(scroll_x, scroll_y)` and invokes `painter`.
+void hokka_paint_visible_scene_offset(const HokkaScenePainter *painter,
+                                      float vw, float vh,
+                                      float scroll_x, float scroll_y);
 
 // Walks visible Scene IR items in [0, vw] x [0, vh] at `scroll_y` and invokes `painter`.
 void hokka_paint_visible_scene(const HokkaScenePainter *painter,

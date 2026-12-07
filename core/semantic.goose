@@ -319,7 +319,11 @@ fn scene_to_json() {
     for i in eng.scene.len {
         let it .= eng.scene[i];
         if i > 0 { eng.out_buf.append(",\n"); }
-        let kname = if it.kind == SCENE_RECT { "rect" } else if it.kind == SCENE_IMAGE { "image" } else { "text" };
+        let kname = if it.kind == SCENE_RECT { "rect" }
+                    else if it.kind == SCENE_IMAGE { "image" }
+                    else if it.kind == SCENE_GROUP_BEGIN { "group_begin" }
+                    else if it.kind == SCENE_GROUP_END { "group_end" }
+                    else { "text" };
         eng.out_buf.append("    {\"kind\": ");
         append_json_str(eng.out_buf, kname);
         format(eng.out_buf, ", \"x\": ", it.x as i32, ", \"y\": ", it.y as i32,

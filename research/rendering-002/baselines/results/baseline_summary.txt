@@ -1,0 +1,60 @@
+
+=== 640x400 d=8 rgba32Float private (N=7 independent runs x 30 frames) ===
+  compute_multipass_tight  : gpu_med=0.4820ms (IQR=0.2275) wall_med=0.7169ms alloc=8.12MiB fp_delta=90.3MiB err=0.000000
+  renderpass_multipass_opt : gpu_med=0.6533ms (IQR=0.0727) wall_med=1.0679ms alloc=8.12MiB fp_delta=195.7MiB err=0.000000
+  compute_fused            : gpu_med=0.6941ms (IQR=0.4931) wall_med=0.9108ms alloc=0.00MiB fp_delta=82.1MiB err=0.000000
+  tile_local_renderpass    : gpu_med=0.5349ms (IQR=0.3128) wall_med=0.8722ms alloc=0.00MiB fp_delta=187.3MiB err=0.000000
+
+=== 1280x800 d=1 rgba32Float private (N=7 independent runs x 30 frames) ===
+  compute_multipass_tight  : gpu_med=0.1711ms (IQR=0.0022) wall_med=0.3498ms alloc=0.00MiB fp_delta=93.7MiB err=0.000000
+  renderpass_multipass_opt : gpu_med=0.4026ms (IQR=0.0057) wall_med=0.7418ms alloc=12.03MiB fp_delta=211.1MiB err=0.000000
+  compute_fused            : gpu_med=0.4638ms (IQR=0.0002) wall_med=0.7338ms alloc=0.00MiB fp_delta=93.7MiB err=0.000000
+  tile_local_renderpass    : gpu_med=0.4878ms (IQR=0.0009) wall_med=0.8531ms alloc=0.00MiB fp_delta=199.0MiB err=0.000000
+
+=== 1280x800 d=8 rgba8Unorm private (N=7 independent runs x 30 frames) ===
+  compute_multipass_tight  : gpu_med=0.2918ms (IQR=0.0365) wall_med=0.4728ms alloc=8.12MiB fp_delta=90.3MiB err=0.004399
+  renderpass_multipass_opt : gpu_med=0.4845ms (IQR=0.1342) wall_med=0.8830ms alloc=8.12MiB fp_delta=191.9MiB err=0.004062
+  compute_fused            : gpu_med=0.9380ms (IQR=0.3028) wall_med=1.1547ms alloc=0.00MiB fp_delta=82.2MiB err=0.001960
+  tile_local_renderpass    : gpu_med=1.0903ms (IQR=0.5512) wall_med=1.4050ms alloc=0.00MiB fp_delta=183.5MiB err=0.001960
+
+=== 1280x800 d=8 rgba16Float private (N=7 independent runs x 30 frames) ===
+  compute_multipass_tight  : gpu_med=0.8745ms (IQR=0.0312) wall_med=1.0669ms alloc=15.62MiB fp_delta=101.6MiB err=0.000487
+  renderpass_multipass_opt : gpu_med=1.0082ms (IQR=0.0448) wall_med=1.3696ms alloc=15.62MiB fp_delta=203.1MiB err=0.000644
+  compute_fused            : gpu_med=0.9254ms (IQR=0.4701) wall_med=1.1751ms alloc=0.00MiB fp_delta=86.0MiB err=0.000487
+  tile_local_renderpass    : gpu_med=0.9402ms (IQR=0.1299) wall_med=1.2766ms alloc=0.00MiB fp_delta=187.3MiB err=0.000487
+
+=== 1280x800 d=8 rgba32Float private (N=7 independent runs x 30 frames) ===
+  compute_multipass_tight  : gpu_med=1.7915ms (IQR=0.1060) wall_med=1.9704ms alloc=31.25MiB fp_delta=125.0MiB err=0.000000
+  renderpass_multipass_opt : gpu_med=2.1035ms (IQR=0.1144) wall_med=2.5112ms alloc=31.25MiB fp_delta=230.6MiB err=0.000000
+  compute_fused            : gpu_med=0.9272ms (IQR=0.1647) wall_med=1.1246ms alloc=0.00MiB fp_delta=93.8MiB err=0.000000
+  tile_local_renderpass    : gpu_med=0.9337ms (IQR=0.0255) wall_med=1.2511ms alloc=0.00MiB fp_delta=199.1MiB err=0.000000
+
+=== 1280x800 d=8 rgba32Float shared (N=7 independent runs x 30 frames) ===
+  compute_multipass_tight  : gpu_med=1.7937ms (IQR=0.0577) wall_med=1.9993ms alloc=31.25MiB fp_delta=116.8MiB err=0.000000
+  renderpass_multipass_opt : gpu_med=2.0723ms (IQR=0.0653) wall_med=2.4640ms alloc=31.25MiB fp_delta=154.5MiB err=0.000000
+  compute_fused            : gpu_med=1.0783ms (IQR=0.1067) wall_med=1.2750ms alloc=0.00MiB fp_delta=85.5MiB err=0.000000
+  tile_local_renderpass    : gpu_med=1.2209ms (IQR=0.1515) wall_med=1.5718ms alloc=0.00MiB fp_delta=122.9MiB err=0.000000
+
+=== 1280x800 d=32 rgba32Float private (N=7 independent runs x 30 frames) ===
+  compute_multipass_tight  : gpu_med=8.3598ms (IQR=0.4525) wall_med=8.5670ms alloc=31.25MiB fp_delta=125.0MiB err=0.000000
+  renderpass_multipass_opt : gpu_med=8.5844ms (IQR=0.1801) wall_med=9.1597ms alloc=31.25MiB fp_delta=237.8MiB err=0.000000
+  compute_fused            : gpu_med=3.7304ms (IQR=0.0869) wall_med=3.9250ms alloc=0.00MiB fp_delta=93.7MiB err=0.000000
+  tile_local_renderpass    : gpu_med=3.6782ms (IQR=0.0019) wall_med=4.0563ms alloc=0.00MiB fp_delta=199.1MiB err=0.000000
+
+=== 2560x1600 d=8 rgba16Float private (N=7 independent runs x 30 frames) ===
+  compute_multipass_tight  : gpu_med=3.6953ms (IQR=0.1553) wall_med=3.9256ms alloc=62.50MiB fp_delta=171.9MiB err=0.000546
+  renderpass_multipass_opt : gpu_med=4.2796ms (IQR=0.1130) wall_med=4.7649ms alloc=62.50MiB fp_delta=276.8MiB err=0.000644
+  compute_fused            : gpu_med=3.8154ms (IQR=0.1553) wall_med=4.0638ms alloc=0.00MiB fp_delta=109.4MiB err=0.000486
+  tile_local_renderpass    : gpu_med=3.7210ms (IQR=0.0143) wall_med=4.0973ms alloc=0.00MiB fp_delta=213.2MiB err=0.000486
+
+=== 2560x1600 d=8 rgba32Float private (N=7 independent runs x 30 frames) ===
+  compute_multipass_tight  : gpu_med=7.5043ms (IQR=0.2514) wall_med=7.7993ms alloc=125.00MiB fp_delta=265.7MiB err=0.000000
+  renderpass_multipass_opt : gpu_med=8.6095ms (IQR=0.2369) wall_med=9.1597ms alloc=125.00MiB fp_delta=374.6MiB err=0.000000
+  compute_fused            : gpu_med=3.7728ms (IQR=0.1031) wall_med=3.9847ms alloc=0.00MiB fp_delta=140.6MiB err=0.000000
+  tile_local_renderpass    : gpu_med=3.6983ms (IQR=0.0189) wall_med=4.0723ms alloc=0.00MiB fp_delta=248.3MiB err=0.000000
+
+=== 2560x1600 d=32 rgba32Float private (N=7 independent runs x 30 frames) ===
+  compute_multipass_tight  : gpu_med=33.1529ms (IQR=0.5935) wall_med=33.4984ms alloc=125.00MiB fp_delta=265.5MiB err=0.000000
+  renderpass_multipass_opt : gpu_med=33.8602ms (IQR=0.3984) wall_med=34.6498ms alloc=125.00MiB fp_delta=313.3MiB err=0.000000
+  compute_fused            : gpu_med=15.3657ms (IQR=0.2467) wall_med=15.5939ms alloc=0.00MiB fp_delta=140.6MiB err=0.000000
+  tile_local_renderpass    : gpu_med=15.1204ms (IQR=0.1987) wall_med=15.5238ms alloc=0.00MiB fp_delta=248.3MiB err=0.000000

@@ -101,9 +101,11 @@ const POS_ABSOLUTE: u8 = 2;
 const POS_FIXED:    u8 = 3;
 
 // Scene IR primitive kinds [M:0.5.2§10b].
-const SCENE_RECT:  u8 = 1;
-const SCENE_TEXT:  u8 = 2;
-const SCENE_IMAGE: u8 = 3;
+const SCENE_RECT:        u8 = 1;
+const SCENE_TEXT:        u8 = 2;
+const SCENE_IMAGE:       u8 = 3;
+const SCENE_GROUP_BEGIN: u8 = 4;
+const SCENE_GROUP_END:   u8 = 5;
 
 // Semantic IR role kinds [M:0.5.2§10d].
 const ROLE_DOCUMENT:   u8 = 0;
@@ -329,6 +331,7 @@ struct SceneItem {
     src_y:           f32 = 0.0,
     src_w:           f32 = -1.0,
     src_h:           f32 = -1.0,
+    opacity:         f32 = 1.0,
 }
 
 // On-demand Semantic IR record [M:0.5.2§10d].

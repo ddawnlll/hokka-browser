@@ -37,6 +37,7 @@
 #include "webgpu/webgpu.h"
 #include "shaper.h"
 #include "scene_painter.h"
+#include "ar_scc.h"
 #include "wgpu_present.h"
 #include "wgpu_renderer.h"
 
@@ -60,6 +61,7 @@ struct HokkaRenderer {
     ImgCacheEntry img_cache[IMG_CACHE_CAP];
     uint32_t img_cache_next;
     int profile_render;
+    int use_ar_scc;
 };
 
 // Rebuilds the CPU CGBitmapContext matching `r->wgpu`'s aligned row stride.
@@ -104,6 +106,7 @@ HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px
     if (!r->wgpu) { free(r); return NULL; }
 
     r->profile_render = (getenv("HOKKA_PROFILE_RENDER") != NULL) ? 1 : 0;
+    r->use_ar_scc = (getenv("HOKKA_AR_SCC") != NULL && getenv("HOKKA_AR_SCC")[0] == '1') ? 1 : 0;
     rebuild_cpu_bitmap(r, width_px, height_px);
     return r;
 }
@@ -289,10 +292,25 @@ static void cg_draw_image(void *ctx_ptr, uint32_t img_id, const uint8_t *rgba, u
     if (cell) CGImageRelease(cell);
 }
 
+// Begins an isolated CSS opacity group using a CoreGraphics transparency layer.
+static void cg_begin_group(void *ctx_ptr, float opacity, float x, float y, float w, float h) {
+    CGContextRef ctx = ((HokkaRenderer *)ctx_ptr)->bitmap_ctx;
+    CGContextSaveGState(ctx);
+    CGContextSetAlpha(ctx, (CGFloat)opacity);
+    CGContextBeginTransparencyLayerWithRect(ctx, CGRectMake(x, y, w, h), NULL);
+}
+
+// Ends an isolated CSS opacity group.
+static void cg_end_group(void *ctx_ptr) {
+    CGContextRef ctx = ((HokkaRenderer *)ctx_ptr)->bitmap_ctx;
+    CGContextEndTransparencyLayer(ctx);
+    CGContextRestoreGState(ctx);
+}
+
 // Rasterizes visible Goose Scene IR records into `r->pixel_buf` via HokkaScenePainter.
-static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float scale) {
+static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_x, float scroll_y, float scale) {
     if (!r->bitmap_ctx || !r->pixel_buf || r->width_px == 0 || r->height_px == 0) return;
-    if (scale < 1.0f) scale = 1.0f;
+    if (scale < 0.25f) scale = 0.25f;
 
     CGContextRef ctx = r->bitmap_ctx;
     CGContextSaveGState(ctx);
@@ -311,8 +329,41 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float sc
             .draw_rect = cg_draw_rect,
             .draw_text = cg_draw_text,
             .draw_image = cg_draw_image,
+            .begin_group = cg_begin_group,
+            .end_group = cg_end_group,
         };
-        hokka_paint_visible_scene(&painter, vw, vh, scroll_y);
+        if (r->use_ar_scc && scroll_x == 0.0f) {
+            ArSccPlan plan;
+            uint32_t flags = AR_SCC_FUSION | AR_SCC_SPATIAL_PRUNE | AR_SCC_IDENTITY_ELIM |
+                             AR_SCC_EXACT_OCCLUSION | AR_SCC_LEGAL_FLATTEN | AR_SCC_CONST_FOLD |
+                             AR_SCC_ADAPTIVE_PLANNER;
+            if (ar_scc_compile_scene(&plan, vw, vh, scroll_y, flags, AR_SCC_FMT_RGBA8) &&
+                !plan.has_unsupported) {
+                cg_clear_canvas(r, plan.canvas_bg_argb, vw, vh);
+                for (uint32_t i = 0; i < plan.op_count; i++) {
+                    const ArSccOp *op = &plan.ops[i];
+                    if (op->kind == AR_SCC_OP_GROUP_BEGIN) {
+                        cg_begin_group(r, op->opacity, op->x, op->y, op->w, op->h);
+                    } else if (op->kind == AR_SCC_OP_GROUP_END) {
+                        cg_end_group(r);
+                    } else if (op->kind == AR_SCC_OP_RECT) {
+                        uint8_t a8 = (uint8_t)(fminf(fmaxf(op->a, 0.0f), 1.0f) * 255.0f + 0.5f);
+                        float inva = (op->a > 1e-6f) ? (1.0f / op->a) : 0.0f;
+                        uint8_t r8 = (uint8_t)(fminf(fmaxf(op->r * inva, 0.0f), 1.0f) * 255.0f + 0.5f);
+                        uint8_t g8 = (uint8_t)(fminf(fmaxf(op->g * inva, 0.0f), 1.0f) * 255.0f + 0.5f);
+                        uint8_t b8 = (uint8_t)(fminf(fmaxf(op->b * inva, 0.0f), 1.0f) * 255.0f + 0.5f);
+                        uint32_t argb = ((uint32_t)a8 << 24) | ((uint32_t)r8 << 16) | ((uint32_t)g8 << 8) | (uint32_t)b8;
+                        if (op->flags & 1u) cg_push_clip(r, op->clip_x, op->clip_y, op->clip_w, op->clip_h);
+                        cg_draw_rect(r, op->x, op->y, op->w, op->h, op->radius, argb, 0.0f, 0);
+                        if (op->flags & 1u) cg_pop_clip(r);
+                    }
+                }
+            } else {
+                hokka_paint_visible_scene_offset(&painter, vw, vh, scroll_x, scroll_y);
+            }
+        } else {
+            hokka_paint_visible_scene_offset(&painter, vw, vh, scroll_x, scroll_y);
+        }
     }
     CGContextRestoreGState(ctx);
 }
@@ -325,12 +376,12 @@ uint32_t hokka_renderer_in_flight(const HokkaRenderer *r) {
     return (r && r->wgpu) ? hokka_wgpu_in_flight(r->wgpu) : 0;
 }
 
-int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale) {
+int hokka_renderer_draw_at(HokkaRenderer *r, float scroll_x, float scroll_y, float scale) {
     if (!r || !r->wgpu || !r->pixel_buf) return 0;
     if (!hokka_wgpu_can_present(r->wgpu)) return 0;
 
     CFAbsoluteTime t0 = r->profile_render ? CFAbsoluteTimeGetCurrent() : 0.0;
-    rasterize_scene_to_buffer(r, scroll_y, scale);
+    rasterize_scene_to_buffer(r, scroll_x, scroll_y, scale);
     CFAbsoluteTime t1 = r->profile_render ? CFAbsoluteTimeGetCurrent() : 0.0;
 
     int ok = hokka_wgpu_present_pixels(r->wgpu, r->pixel_buf);
@@ -341,6 +392,10 @@ int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale) {
                 (t1 - t0) * 1000.0, (t2 - t1) * 1000.0, (t2 - t0) * 1000.0);
     }
     return ok;
+}
+
+int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale) {
+    return hokka_renderer_draw_at(r, 0.0f, scroll_y, scale);
 }
 
 uint64_t hokka_renderer_frame_count(const HokkaRenderer *r) {

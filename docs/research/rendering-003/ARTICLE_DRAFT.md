@@ -1,0 +1,11 @@
+# The Algebra of Pixels
+## Towards a formally verified spatial compiler for web rendering
+
+*(Draft — Do Not Publish)*
+
+1. **Why Intermediate Surfaces Are Expensive:** Nested CSS `opacity` groups force conventional compositors to allocate, clear, write, and re-read offscreen surfaces. On 2560×1600 `rgba32Float`, even tight-bounds ping-pong multipass consumes `338–551 MiB` of scratch allocations (`595–809 MiB` process `phys_footprint` delta).
+2. **What Experiment 002 Demonstrated — and Where Fusion Loses:** Compiling nested opacity groups into pixel-local Metal programs eliminates intermediate surfaces and runs `2.27×–2.65×` faster at 2K `rgba32Float`. However, in `rgba8Unorm` at `1280×800`, 8-bit surfaces fit in Apple Silicon's System Level Cache (SLC), making tight multipass `2.38×–3.2×` faster than `float32` pixel-local fusion.
+3. **Compositing as an Affine Algebra:** Every premultiplied `source-over` layer is an affine operator `L = (c, τ)` with `compose(A, B) = (A.c + A.τ · B.c, A.τ · B.τ)` and `G_a(L) = (a · L.c, 1 - a(1 - L.τ))`.
+4. **Formal Verification in Lean 4:** We verified `ARSC` (`Core`, `Compiler`, `Quantization`, `VectorAndTree`) in Lean `v4.19.0` with Mathlib, proving associativity, occlusion absorption, nested group reduction `G_a(G_b(X)) = G_{a·b}(X)`, `K + aV` parametric factorization, bytecode stack-machine equivalence (`exec_compileExpr`), balanced monoid tree soundness (`treeEval_eq_evalStack`), and certified UNORM8 interval early exit (`certified_early_exit`) — while formally proving counterexamples against overlap flattening (`flatten_overlap_counterexample`) and naive `T < 1/512` early exit (`half_step_counterexample`).
+5. **Spatial Reduction & Partial Evaluation:** Enabling `R1–R5` in `ar_scc.c` cuts `W02_deep_d16` from `96` to `64` ops (`2.30×` faster) and `W07_occlusion_100` from `101` to `1` op (`37.3×` faster). For a single animated opacity (`W03`), `F(a) = K + aV` runs `3.25×` faster per frame (`2.17 ms` vs `7.05 ms`, 4-frame break-even) at the cost of `+125 MiB` dense coefficient textures.
+6. **Adaptive Execution & Open Gaps:** An adaptive planner (`R6`) avoids the `rgba8Unorm` fusion penalty (`75%` oracle accuracy, `8.3%` max regret). Sparse coefficient storage and wiring `ar_scc_exec.metal` directly into `Hokka.app`'s live WebGPU swapchain remain open engineering work.

@@ -1,0 +1,902 @@
+{
+  "baselines": [
+    {
+      "run": 0,
+      "method": "compute_multipass_tight",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.44337500003166497,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 0,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.4969374931533821,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 0,
+      "method": "compute_fused",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 1.0011874983320013,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 0,
+      "method": "tile_local_renderpass",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.9558125020703301,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 1,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.5020416647312231,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 1,
+      "method": "compute_fused",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.986708328127861,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 1,
+      "method": "tile_local_renderpass",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.9846666653174907,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 1,
+      "method": "compute_multipass_tight",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.38766666693845764,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 2,
+      "method": "compute_fused",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.9257499987143092,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 2,
+      "method": "tile_local_renderpass",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.9530833340249956,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 2,
+      "method": "compute_multipass_tight",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.4151249959249981,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 2,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 1.1739374967874028,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 3,
+      "method": "tile_local_renderpass",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 2.2451041659223847,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 3,
+      "method": "compute_multipass_tight",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.3873958266922273,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 3,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.6112291739555076,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 3,
+      "method": "compute_fused",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 1.119166670832783,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 4,
+      "method": "compute_multipass_tight",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.40231250022770837,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 4,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.5067083329777233,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 4,
+      "method": "compute_fused",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.9242708329111338,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 4,
+      "method": "tile_local_renderpass",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 3.009729160112329,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 5,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.8177916606655344,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 5,
+      "method": "compute_fused",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 1.7925833381013945,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 5,
+      "method": "tile_local_renderpass",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 1.0895833402173594,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 5,
+      "method": "compute_multipass_tight",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.45035416405880824,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 6,
+      "method": "compute_fused",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.931479167775251,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 6,
+      "method": "tile_local_renderpass",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 1.0220625044894405,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 6,
+      "method": "compute_multipass_tight",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.448833336122334,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 6,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba8Unorm",
+      "width": 1280,
+      "height": 800,
+      "depth": 8,
+      "gpu_median_ms": 0.5561875004786998,
+      "alloc_bytes": 8519680
+    },
+    {
+      "run": 0,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 13.24637499783421,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 0,
+      "method": "compute_fused",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 4.972916663973592,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 0,
+      "method": "tile_local_renderpass",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 5.257687502307817,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 0,
+      "method": "compute_multipass_tight",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 9.725187504955102,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 1,
+      "method": "compute_fused",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 4.893895842542406,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 1,
+      "method": "tile_local_renderpass",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 4.917166668747086,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 1,
+      "method": "compute_multipass_tight",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 10.86135415971512,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 1,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 12.237895833095536,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 2,
+      "method": "tile_local_renderpass",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 5.189812494791113,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 2,
+      "method": "compute_multipass_tight",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 10.979083337588236,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 2,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 11.946375001571141,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 2,
+      "method": "compute_fused",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 4.45560416119406,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 3,
+      "method": "compute_multipass_tight",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 10.99618749867659,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 3,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 12.510000000474975,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 3,
+      "method": "compute_fused",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 4.848729164223187,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 3,
+      "method": "tile_local_renderpass",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 4.8845624914974906,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 4,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 12.255395828105975,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 4,
+      "method": "compute_fused",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 5.201499996474013,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 4,
+      "method": "tile_local_renderpass",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 5.24720833345782,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 4,
+      "method": "compute_multipass_tight",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 11.575666663702577,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 5,
+      "method": "compute_fused",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 4.481104166188743,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 5,
+      "method": "tile_local_renderpass",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 5.216312492848374,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 5,
+      "method": "compute_multipass_tight",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 11.091062500781845,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 5,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 11.282083338301163,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 6,
+      "method": "tile_local_renderpass",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 4.902375003439374,
+      "alloc_bytes": 0
+    },
+    {
+      "run": 6,
+      "method": "compute_multipass_tight",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 11.164291667228099,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 6,
+      "method": "renderpass_multipass_opt",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 11.670166662952397,
+      "alloc_bytes": 131072000
+    },
+    {
+      "run": 6,
+      "method": "compute_fused",
+      "format": "rgba32Float",
+      "width": 2560,
+      "height": 1600,
+      "depth": 8,
+      "gpu_median_ms": 4.243645831593312,
+      "alloc_bytes": 0
+    }
+  ],
+  "scc": [
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 0,
+      "mode": "fused",
+      "gpu_median_ms": 3.5529,
+      "alloc_bytes": 0,
+      "fp_delta": 294797408
+    },
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 0,
+      "mode": "multipass",
+      "gpu_median_ms": 8.936,
+      "alloc_bytes": 354598912,
+      "fp_delta": 624164960
+    },
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 1,
+      "mode": "multipass",
+      "gpu_median_ms": 8.62695,
+      "alloc_bytes": 354598912,
+      "fp_delta": 624263288
+    },
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 1,
+      "mode": "fused",
+      "gpu_median_ms": 3.1511,
+      "alloc_bytes": 0,
+      "fp_delta": 294748256
+    },
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 2,
+      "mode": "fused",
+      "gpu_median_ms": 3.26015,
+      "alloc_bytes": 0,
+      "fp_delta": 294781024
+    },
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 2,
+      "mode": "multipass",
+      "gpu_median_ms": 8.397849999999998,
+      "alloc_bytes": 354598912,
+      "fp_delta": 624345184
+    },
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 3,
+      "mode": "multipass",
+      "gpu_median_ms": 8.40185,
+      "alloc_bytes": 354598912,
+      "fp_delta": 624230496
+    },
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 3,
+      "mode": "fused",
+      "gpu_median_ms": 3.15535,
+      "alloc_bytes": 0,
+      "fp_delta": 294781024
+    },
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 4,
+      "mode": "fused",
+      "gpu_median_ms": 3.24675,
+      "alloc_bytes": 0,
+      "fp_delta": 294846560
+    },
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 4,
+      "mode": "multipass",
+      "gpu_median_ms": 10.12425,
+      "alloc_bytes": 354598912,
+      "fp_delta": 624214112
+    },
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 5,
+      "mode": "multipass",
+      "gpu_median_ms": 8.975349999999999,
+      "alloc_bytes": 354598912,
+      "fp_delta": 624197728
+    },
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 5,
+      "mode": "fused",
+      "gpu_median_ms": 3.3796,
+      "alloc_bytes": 0,
+      "fp_delta": 294764640
+    },
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 6,
+      "mode": "fused",
+      "gpu_median_ms": 3.30735,
+      "alloc_bytes": 0,
+      "fp_delta": 294781024
+    },
+    {
+      "workload": "nested_d8_2560x1600",
+      "run": 6,
+      "mode": "multipass",
+      "gpu_median_ms": 7.7828,
+      "alloc_bytes": 354598912,
+      "fp_delta": 624312416
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 0,
+      "mode": "multipass",
+      "gpu_median_ms": 15.5735,
+      "alloc_bytes": 578174976,
+      "fp_delta": 847822968
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 0,
+      "mode": "fused",
+      "gpu_median_ms": 6.9633,
+      "alloc_bytes": 0,
+      "fp_delta": 294813792
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 1,
+      "mode": "fused",
+      "gpu_median_ms": 7.47985,
+      "alloc_bytes": 0,
+      "fp_delta": 294781024
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 1,
+      "mode": "multipass",
+      "gpu_median_ms": 17.3892,
+      "alloc_bytes": 578174976,
+      "fp_delta": 847904864
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 2,
+      "mode": "multipass",
+      "gpu_median_ms": 15.78585,
+      "alloc_bytes": 578174976,
+      "fp_delta": 847790176
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 2,
+      "mode": "fused",
+      "gpu_median_ms": 6.83225,
+      "alloc_bytes": 0,
+      "fp_delta": 294731872
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 3,
+      "mode": "fused",
+      "gpu_median_ms": 6.73775,
+      "alloc_bytes": 0,
+      "fp_delta": 294748256
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 3,
+      "mode": "multipass",
+      "gpu_median_ms": 15.84855,
+      "alloc_bytes": 578174976,
+      "fp_delta": 847757408
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 4,
+      "mode": "multipass",
+      "gpu_median_ms": 14.75395,
+      "alloc_bytes": 578174976,
+      "fp_delta": 847904864
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 4,
+      "mode": "fused",
+      "gpu_median_ms": 6.32435,
+      "alloc_bytes": 0,
+      "fp_delta": 294797408
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 5,
+      "mode": "fused",
+      "gpu_median_ms": 7.11045,
+      "alloc_bytes": 0,
+      "fp_delta": 294846560
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 5,
+      "mode": "multipass",
+      "gpu_median_ms": 15.1679,
+      "alloc_bytes": 578174976,
+      "fp_delta": 847855712
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 6,
+      "mode": "multipass",
+      "gpu_median_ms": 15.9062,
+      "alloc_bytes": 578174976,
+      "fp_delta": 847806560
+    },
+    {
+      "workload": "nested_d16_2560x1600",
+      "run": 6,
+      "mode": "fused",
+      "gpu_median_ms": 6.96695,
+      "alloc_bytes": 0,
+      "fp_delta": 294748280
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 0,
+      "mode": "fused",
+      "gpu_median_ms": 0.155,
+      "alloc_bytes": 0,
+      "fp_delta": 110444544
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 0,
+      "mode": "multipass",
+      "gpu_median_ms": 0.34725,
+      "alloc_bytes": 18989056,
+      "fp_delta": 104333336
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 1,
+      "mode": "multipass",
+      "gpu_median_ms": 0.32865,
+      "alloc_bytes": 18989056,
+      "fp_delta": 104349696
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 1,
+      "mode": "fused",
+      "gpu_median_ms": 0.15535,
+      "alloc_bytes": 0,
+      "fp_delta": 110460928
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 2,
+      "mode": "fused",
+      "gpu_median_ms": 0.1571,
+      "alloc_bytes": 0,
+      "fp_delta": 110510080
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 2,
+      "mode": "multipass",
+      "gpu_median_ms": 0.32930000000000004,
+      "alloc_bytes": 18989056,
+      "fp_delta": 104382464
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 3,
+      "mode": "multipass",
+      "gpu_median_ms": 0.34099999999999997,
+      "alloc_bytes": 18989056,
+      "fp_delta": 104316928
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 3,
+      "mode": "fused",
+      "gpu_median_ms": 0.1568,
+      "alloc_bytes": 0,
+      "fp_delta": 110493720
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 4,
+      "mode": "fused",
+      "gpu_median_ms": 0.15660000000000002,
+      "alloc_bytes": 0,
+      "fp_delta": 110460928
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 4,
+      "mode": "multipass",
+      "gpu_median_ms": 0.3584,
+      "alloc_bytes": 18989056,
+      "fp_delta": 104366080
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 5,
+      "mode": "multipass",
+      "gpu_median_ms": 0.34424999999999994,
+      "alloc_bytes": 18989056,
+      "fp_delta": 104251392
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 5,
+      "mode": "fused",
+      "gpu_median_ms": 0.15589999999999998,
+      "alloc_bytes": 0,
+      "fp_delta": 110477336
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 6,
+      "mode": "fused",
+      "gpu_median_ms": 0.1571,
+      "alloc_bytes": 0,
+      "fp_delta": 110460928
+    },
+    {
+      "workload": "nested_d8_640x400",
+      "run": 6,
+      "mode": "multipass",
+      "gpu_median_ms": 0.33240000000000003,
+      "alloc_bytes": 18989056,
+      "fp_delta": 104382464
+    }
+  ]
+}

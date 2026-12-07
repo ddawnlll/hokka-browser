@@ -1,0 +1,18 @@
+# Hokka Engineering research
+
+> Research drafts about the Hokka browser. Claims are scoped to the reported experiments, not production browser parity.
+
+## Article
+
+- [The Algebra of Pixels (Markdown)](the-algebra-of-pixels.md): Experiments 001–003, formal compositing proofs, GPU results, limitations, and references.
+- [Figure data (JSON)](data/algebra-of-pixels-figures.json): Source-linked measurements with units and evidence status.
+- [Figure data (CSV)](data/algebra-of-pixels-figures.csv): Equivalent tabular data.
+- [Experiment 003 source and proofs](https://github.com/ddawnlll/hokka-browser/pull/123)
+
+## Translations
+
+- [Piksellerin Cebiri — Türkçe Markdown](the-algebra-of-pixels.tr.md)
+- [Die Algebra der Pixel — Deutsches Markdown](the-algebra-of-pixels.de.md)
+- [English HTML](the-algebra-of-pixels.html?lang=en) · [Türkçe HTML](the-algebra-of-pixels.tr.html) · [Deutsch HTML](the-algebra-of-pixels.de.html)
+
+All translations share the same original measurement data, equations and source references. Archived articles remain in English.

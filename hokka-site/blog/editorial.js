@@ -1,0 +1,4 @@
+// Progressive enhancement only. The article and all evidence render without JS.
+(()=>{const r=document.documentElement,button=document.querySelector('.theme');button?.addEventListener('click',()=>{let t=getComputedStyle(r).colorScheme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('hokka-theme',t)}catch{}});const headings=[...document.querySelectorAll('.post h2[id]')],links=[...document.querySelectorAll('.contents a')];function sync(){let active=headings[0]?.id;for(const h of headings)if(h.getBoundingClientRect().top<145)active=h.id;for(const a of links){if(a.hash==='#'+active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')}}addEventListener('scroll',sync,{passive:true});sync()})();
+
+for(const a of document.querySelectorAll('.language-switch a'))a.addEventListener('click',()=>{if(location.hash)a.hash=location.hash});

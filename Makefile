@@ -42,7 +42,7 @@ else
   V8_SYS_LIBS := -lstdc++ -lpthread -ldl
 endif
 
-.PHONY: all core v8-lib cli v8-judge memory-history-test h0 test run benchmark citations clean macos-app linux-app
+.PHONY: all core v8-lib cli v8-judge memory-history-test pointer-selection-test h0 test run benchmark citations clean macos-app linux-app
 
 all: core v8-lib cli
 
@@ -92,7 +92,14 @@ $(BUILD_DIR)/memory_history_test: judges/memory_history_test.c macos/HokkaMemory
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O2 -Wall -Wextra -Imacos judges/memory_history_test.c macos/HokkaMemoryHistory.c -o $(BUILD_DIR)/memory_history_test
 
-test: all citations memory-history-test
+pointer-selection-test: $(BUILD_DIR)/pointer_selection_test
+	./$(BUILD_DIR)/pointer_selection_test
+
+$(BUILD_DIR)/pointer_selection_test: judges/pointer_selection_judge.c host/page_pointer.c host/page_pointer.h $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) judges/pointer_selection_judge.c host/page_pointer.c $(BUILD_DIR)/hokka_core.o -lm -o $(BUILD_DIR)/pointer_selection_test
+
+test: all citations memory-history-test pointer-selection-test
 	python3 judges/run_judges.py
 	python3 judges/h0_runner.py
 	python3 judges/m2_net_judge.py

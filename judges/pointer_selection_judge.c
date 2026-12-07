@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdint.h>
 #include "hokka_core.h"
+#include "page_pointer.h"
 
 // Leaf stubs for the platform shaper: advance is half the font size per byte.
 float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
@@ -95,6 +96,45 @@ int main(void) {
     uint32_t none = hokka_pointer_begin_select(-50.0f, -50.0f);
     CHECK(none == 0, "begin_select off text returns 0");
     CHECK(hokka_selection_rect_count() == 0, "clearing selection removes rects");
+
+    // Portable host/page_pointer.c state machine checks.
+    HokkaPagePointer pt;
+    hokka_page_pointer_reset(&pt);
+    HokkaPointerResult mr = hokka_page_pointer_move(&pt, a.x_g + 2.0f, a.y_g + 2.0f, 10.0f, 10.0f);
+    CHECK(mr.cursor == HOKKA_CURSOR_TEXT && mr.cursor_changed == 1, "page_pointer move sets TEXT cursor");
+    CHECK(mr.needs_layout == 1 && mr.needs_redraw == 1, "page_pointer move flags relayout on :hover");
+    hokka_recompute_and_layout(800.0f);
+
+    HokkaPointerResult lr = hokka_page_pointer_leave(&pt);
+    CHECK(lr.cursor == HOKKA_CURSOR_ARROW && lr.cursor_changed == 1, "page_pointer leave resets cursor to ARROW");
+    CHECK(lr.needs_layout == 1, "page_pointer leave flags relayout on :hover");
+    hokka_recompute_and_layout(800.0f);
+
+    // Click within 4px threshold is not a drag; moving >= 4px is a drag.
+    hokka_page_pointer_down(&pt, a.x_g + 1.0f, a.y_g + 1.0f, 10.0f, 10.0f);
+    hokka_page_pointer_move(&pt, a.x_g + 2.0f, a.y_g + 2.0f, 11.0f, 11.0f);
+    CHECK(hokka_page_pointer_up(&pt) == 0, "sub-4px move is a click, not a drag");
+
+    hokka_page_pointer_down(&pt, a.x_g + 0.0f, a.y_g + 1.0f, 10.0f, 10.0f);
+    HokkaPointerResult dr = hokka_page_pointer_move(&pt, b.x_g + b.w_g - 1.0f, b.y_g + 1.0f, 20.0f, 30.0f);
+    CHECK(dr.needs_redraw == 1, "drag >= 4px extends selection and requests redraw");
+    CHECK(hokka_page_pointer_up(&pt) == 1, "release after >= 4px move reports drag");
+
+    // Double-click selects word; triple-click selects whole line/section.
+    hokka_page_pointer_down_click(&pt, a.x_g + 2.0f, a.y_g + 1.0f, 10.0f, 10.0f, 2);
+    len = 0;
+    txt = hokka_selection_text(&len);
+    memset(buf, 0, sizeof(buf));
+    if (len > 0 && len < 511) memcpy(buf, txt, (size_t)len);
+    CHECK(len == 5 && strcmp(buf, "Hello") == 0, "double-click selects word 'Hello'");
+
+    hokka_page_pointer_down_click(&pt, a.x_g + 2.0f, a.y_g + 1.0f, 10.0f, 10.0f, 3);
+    len = 0;
+    txt = hokka_selection_text(&len);
+    memset(buf, 0, sizeof(buf));
+    if (len > 0 && len < 511) memcpy(buf, txt, (size_t)len);
+    CHECK(len == 11 && strcmp(buf, "Hello world") == 0, "triple-click selects whole section 'Hello world'");
+    hokka_selection_clear();
 
     goose_exit();
     printf(failures ? "RESULT: %d failure(s)\n" : "RESULT: all checks passed\n", failures);

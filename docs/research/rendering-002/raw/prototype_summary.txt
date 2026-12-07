@@ -1,0 +1,144 @@
+results/1280x800-d1.json: 1280x800, depth=1, pairs=30
+  gpuMs multipass: median=0.1674 IQR=0.0447 p95=0.2452
+  gpuMs fused: median=0.2000 IQR=0.1347 p95=0.2597
+  paired median ratio=0.8661x (above 1 favors fused)
+  wallMs multipass: median=0.3271 IQR=0.0942 p95=0.4470
+  wallMs fused: median=0.4134 IQR=0.1615 p95=0.5355
+  paired median ratio=0.8851x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/1280x800-d16.json: 1280x800, depth=16, pairs=30
+  gpuMs multipass: median=3.7592 IQR=0.1811 p95=4.1506
+  gpuMs fused: median=1.8659 IQR=0.0284 p95=2.1690
+  paired median ratio=2.0023x (above 1 favors fused)
+  wallMs multipass: median=3.9686 IQR=0.1921 p95=4.3348
+  wallMs fused: median=2.0742 IQR=0.0358 p95=2.3613
+  paired median ratio=1.9097x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/1280x800-d2.json: 1280x800, depth=2, pairs=30
+  gpuMs multipass: median=0.4475 IQR=0.1965 p95=1.0945
+  gpuMs fused: median=0.4904 IQR=0.1153 p95=1.6630
+  paired median ratio=0.9829x (above 1 favors fused)
+  wallMs multipass: median=0.6983 IQR=0.2609 p95=1.3305
+  wallMs fused: median=0.6777 IQR=0.1741 p95=1.8635
+  paired median ratio=0.9986x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/1280x800-d32.json: 1280x800, depth=32, pairs=30
+  gpuMs multipass: median=7.7732 IQR=0.3968 p95=8.5175
+  gpuMs fused: median=3.7216 IQR=0.1225 p95=4.1887
+  paired median ratio=2.0833x (above 1 favors fused)
+  wallMs multipass: median=8.0408 IQR=0.4518 p95=8.7237
+  wallMs fused: median=3.9469 IQR=0.1195 p95=4.4324
+  paired median ratio=2.0280x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/1280x800-d4.json: 1280x800, depth=4, pairs=30
+  gpuMs multipass: median=0.8851 IQR=0.0460 p95=0.9597
+  gpuMs fused: median=0.4603 IQR=0.0004 p95=0.4655
+  paired median ratio=1.9206x (above 1 favors fused)
+  wallMs multipass: median=1.0748 IQR=0.0681 p95=1.2985
+  wallMs fused: median=0.6645 IQR=0.0368 p95=0.7278
+  paired median ratio=1.6120x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/1280x800-d8.json: 1280x800, depth=8, pairs=30
+  gpuMs multipass: median=1.8329 IQR=0.1068 p95=2.2453
+  gpuMs fused: median=0.9409 IQR=0.0015 p95=1.2572
+  paired median ratio=1.9327x (above 1 favors fused)
+  wallMs multipass: median=2.0412 IQR=0.1001 p95=2.4373
+  wallMs fused: median=1.1553 IQR=0.0234 p95=1.4883
+  paired median ratio=1.7639x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/2560x1600-d1.json: 2560x1600, depth=1, pairs=30
+  gpuMs multipass: median=0.5031 IQR=0.0576 p95=0.5967
+  gpuMs fused: median=0.5017 IQR=0.0670 p95=0.5784
+  paired median ratio=1.0284x (above 1 favors fused)
+  wallMs multipass: median=0.6856 IQR=0.1078 p95=0.9965
+  wallMs fused: median=0.7140 IQR=0.2179 p95=1.0562
+  paired median ratio=0.9744x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/2560x1600-d16.json: 2560x1600, depth=16, pairs=30
+  gpuMs multipass: median=17.7477 IQR=2.3856 p95=22.3185
+  gpuMs fused: median=8.3808 IQR=1.5385 p95=9.5712
+  paired median ratio=2.1764x (above 1 favors fused)
+  wallMs multipass: median=18.0323 IQR=2.4359 p95=22.9688
+  wallMs fused: median=9.1617 IQR=1.5867 p95=10.2544
+  paired median ratio=2.0997x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/2560x1600-d2.json: 2560x1600, depth=2, pairs=30
+  gpuMs multipass: median=1.4900 IQR=0.1204 p95=1.7700
+  gpuMs fused: median=0.9128 IQR=0.0005 p95=0.9596
+  paired median ratio=1.6273x (above 1 favors fused)
+  wallMs multipass: median=1.7122 IQR=0.2120 p95=2.0122
+  wallMs fused: median=1.1200 IQR=0.0279 p95=1.3543
+  paired median ratio=1.5272x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/2560x1600-d32.json: 2560x1600, depth=32, pairs=30
+  gpuMs multipass: median=34.8286 IQR=2.1014 p95=37.1024
+  gpuMs fused: median=16.1181 IQR=0.7417 p95=16.8291
+  paired median ratio=2.1834x (above 1 favors fused)
+  wallMs multipass: median=35.1041 IQR=1.9635 p95=37.4760
+  wallMs fused: median=16.4837 IQR=0.8196 p95=17.1307
+  paired median ratio=2.1607x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/2560x1600-d4.json: 2560x1600, depth=4, pairs=30
+  gpuMs multipass: median=3.5477 IQR=0.1498 p95=3.7936
+  gpuMs fused: median=1.8285 IQR=0.0019 p95=2.0677
+  paired median ratio=1.9276x (above 1 favors fused)
+  wallMs multipass: median=3.7511 IQR=0.1371 p95=4.0210
+  wallMs fused: median=2.0487 IQR=0.0343 p95=2.2588
+  paired median ratio=1.8151x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/2560x1600-d8.json: 2560x1600, depth=8, pairs=30
+  gpuMs multipass: median=7.8071 IQR=0.9446 p95=10.1124
+  gpuMs fused: median=3.8235 IQR=1.1928 p95=5.8894
+  paired median ratio=1.9426x (above 1 favors fused)
+  wallMs multipass: median=8.0276 IQR=1.6645 p95=10.3839
+  wallMs fused: median=4.0256 IQR=1.7749 p95=6.6303
+  paired median ratio=1.9059x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/640x400-d1.json: 640x400, depth=1, pairs=30
+  gpuMs multipass: median=0.0846 IQR=0.0321 p95=0.1126
+  gpuMs fused: median=0.1260 IQR=0.0015 p95=0.4557
+  paired median ratio=0.6537x (above 1 favors fused)
+  wallMs multipass: median=0.2941 IQR=0.2355 p95=0.5996
+  wallMs fused: median=0.3633 IQR=0.2159 p95=0.7355
+  paired median ratio=0.8694x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/640x400-d16.json: 640x400, depth=16, pairs=30
+  gpuMs multipass: median=0.7601 IQR=0.3438 p95=1.1623
+  gpuMs fused: median=0.7076 IQR=0.1144 p95=1.9308
+  paired median ratio=0.8600x (above 1 favors fused)
+  wallMs multipass: median=0.9909 IQR=0.3707 p95=1.4213
+  wallMs fused: median=0.9215 IQR=0.1232 p95=2.2128
+  paired median ratio=0.9243x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/640x400-d2.json: 640x400, depth=2, pairs=30
+  gpuMs multipass: median=0.1569 IQR=0.0621 p95=0.3370
+  gpuMs fused: median=0.2450 IQR=0.0009 p95=0.2494
+  paired median ratio=0.6408x (above 1 favors fused)
+  wallMs multipass: median=0.3688 IQR=0.1113 p95=0.7740
+  wallMs fused: median=0.4476 IQR=0.1057 p95=0.8330
+  paired median ratio=0.8206x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/640x400-d32.json: 640x400, depth=32, pairs=30
+  gpuMs multipass: median=1.0143 IQR=0.1602 p95=1.4240
+  gpuMs fused: median=1.1502 IQR=0.3853 p95=1.6342
+  paired median ratio=0.9175x (above 1 favors fused)
+  wallMs multipass: median=1.2199 IQR=0.2058 p95=1.6397
+  wallMs fused: median=1.3523 IQR=0.4174 p95=1.8606
+  paired median ratio=0.9618x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/640x400-d4.json: 640x400, depth=4, pairs=30
+  gpuMs multipass: median=0.3678 IQR=0.2545 p95=1.1204
+  gpuMs fused: median=0.4822 IQR=0.0016 p95=0.4898
+  paired median ratio=0.7019x (above 1 favors fused)
+  wallMs multipass: median=0.6293 IQR=0.3496 p95=1.4082
+  wallMs fused: median=0.7169 IQR=0.0533 p95=0.8313
+  paired median ratio=0.8333x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.
+results/640x400-d8.json: 640x400, depth=8, pairs=30
+  gpuMs multipass: median=0.6193 IQR=0.2636 p95=0.9085
+  gpuMs fused: median=0.9772 IQR=0.0012 p95=1.7090
+  paired median ratio=0.6068x (above 1 favors fused)
+  wallMs multipass: median=0.8669 IQR=0.2430 p95=1.1797
+  wallMs fused: median=1.2129 IQR=0.0450 p95=2.0602
+  paired median ratio=0.6944x (above 1 favors fused)
+  Logical intermediate bytes only; physical memory is not measured.

@@ -1,0 +1,24 @@
+
+=== nested_d4_1280x800 (1280x800, N=7 launches x 30 frames) ===
+  multipass  (execMode=2 groups=4 flat=0): gpu_med=0.7921ms (IQR=0.0564) p95=1.9106ms alloc=37.06MiB fp_delta=153.3MiB compile_aos=6.2us soa=3.3us
+  fused      (execMode=1 groups=4 flat=0): gpu_med=0.5215ms (IQR=0.0968) p95=1.2305ms alloc=0.00MiB fp_delta=140.2MiB compile_aos=6.2us soa=3.3us
+
+=== nested_d8_640x400 (640x400, N=7 launches x 30 frames) ===
+  multipass  (execMode=2 groups=8 flat=0): gpu_med=0.5110ms (IQR=0.1697) p95=1.2680ms alloc=18.11MiB fp_delta=99.5MiB compile_aos=6.0us soa=3.6us
+  fused      (execMode=1 groups=8 flat=0): gpu_med=0.6270ms (IQR=0.2001) p95=1.2456ms alloc=0.00MiB fp_delta=105.3MiB compile_aos=6.5us soa=3.8us
+
+=== nested_d8_2560x1600 (2560x1600, N=7 launches x 30 frames) ===
+  multipass  (execMode=2 groups=8 flat=0): gpu_med=6.3896ms (IQR=0.6673) p95=7.7179ms alloc=338.17MiB fp_delta=595.3MiB compile_aos=6.3us soa=3.4us
+  fused      (execMode=1 groups=8 flat=0): gpu_med=2.5890ms (IQR=0.0843) p95=3.3235ms alloc=0.00MiB fp_delta=281.1MiB compile_aos=6.7us soa=3.2us
+
+=== nested_d16_2560x1600 (2560x1600, N=7 launches x 30 frames) ===
+  multipass  (execMode=2 groups=16 flat=0): gpu_med=11.2373ms (IQR=0.2909) p95=12.1346ms alloc=551.39MiB fp_delta=808.5MiB compile_aos=6.1us soa=3.8us
+  fused      (execMode=1 groups=16 flat=0): gpu_med=4.6340ms (IQR=0.2089) p95=6.9289ms alloc=0.00MiB fp_delta=281.0MiB compile_aos=6.0us soa=3.2us
+
+=== disjoint_flatten_1280x800 (1280x800, N=7 launches x 30 frames) ===
+  multipass  (execMode=0 groups=0 flat=1): gpu_med=1.0535ms (IQR=0.1118) p95=2.0105ms alloc=0.00MiB fp_delta=140.2MiB compile_aos=6.7us soa=4.1us
+  fused      (execMode=0 groups=0 flat=1): gpu_med=1.1690ms (IQR=0.2373) p95=2.1235ms alloc=0.00MiB fp_delta=140.2MiB compile_aos=7.1us soa=4.6us
+
+=== wide_overlap_100_1280x800 (1280x800, N=7 launches x 30 frames) ===
+  multipass  (execMode=2 groups=1 flat=0): gpu_med=2.8792ms (IQR=0.0125) p95=4.9776ms alloc=15.00MiB fp_delta=131.2MiB compile_aos=5.4us soa=3.4us
+  fused      (execMode=1 groups=1 flat=0): gpu_med=2.8734ms (IQR=0.0014) p95=4.9398ms alloc=0.00MiB fp_delta=140.2MiB compile_aos=5.8us soa=3.6us
