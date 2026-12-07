@@ -63,3 +63,20 @@ jobs:
           path: |
             build/Hokka-*.zip
             build/Hokka-*.zip.sha256
+
+  windows:
+    name: Windows x64 (Goose v2026.5 + Integrated V8 + webgpu.h Hokka.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build, smoke-test (with V8), and package Hokka.exe
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File windows/build-windows-app.ps1
+
+      - name: Upload Hokka.exe ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hokka-windows-x64
+          path: |
+            build/Hokka-*.zip
+            build/Hokka-*.zip.sha256

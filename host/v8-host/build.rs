@@ -8,7 +8,9 @@
 //
 // WHAT
 //   Instructs Cargo to search ../../build for static library hokka_core and
-//   rerun whenever libhokka_core.a changes.
+//   rerun whenever libhokka_core.a (Unix) or hokka_core.lib (Windows) changes.
+//   On Windows also links the system libraries the WinHTTP broker and
+//   DirectWrite/Direct2D rendering need.
 //
 // WHERE
 //   cargo build ──runs──▶ build.rs ──links──▶ build/libhokka_core.a
@@ -23,9 +25,19 @@ use std::path::PathBuf;
 
 fn main() {
     let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    let build_dir = manifest_dir.join("../../build").canonicalize().expect(
-        "build/ directory not found; run `make core` before building host/v8-host",
-    );
+    let raw_build_dir = manifest_dir
+        .parent()
+        .and_then(|p| p.parent())
+        .map(|p| p.join("build"))
+        .unwrap_or_else(|| manifest_dir.join("../../build"));
+    if !raw_build_dir.exists() {
+        panic!("build/ directory not found at {}; run `make core` before building host/v8-host", raw_build_dir.display());
+    }
+    // canonicalize() can return EACCES inside restricted sandboxes when walking parent folders; fall back safely.
+    let build_dir = raw_build_dir.canonicalize().unwrap_or(raw_build_dir);
+    // link.exe rejects \\?\ verbatim paths from canonicalize(); strip the prefix.
+    #[cfg(target_os = "windows")]
+    let build_dir = PathBuf::from(build_dir.to_string_lossy().trim_start_matches(r"\\?\").to_string());
     println!("cargo:rustc-link-search=native={}", build_dir.display());
     println!("cargo:rustc-link-lib=static:-bundle=hokka_core");
     #[cfg(target_os = "macos")]
@@ -45,6 +57,17 @@ fn main() {
         {
             println!("cargo:rustc-link-lib=harfbuzz");
             println!("cargo:rustc-link-lib=freetype");
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        // static:-bundle=hokka_core resolves to build/hokka_core.lib on MSVC.
+        println!("cargo:rerun-if-changed={}", build_dir.join("hokka_core.lib").display());
+        for lib in [
+            "dwrite", "d2d1", "windowscodecs", "ole32", "winhttp", "psapi",
+            "user32", "gdi32", "advapi32", "shell32",
+        ] {
+            println!("cargo:rustc-link-lib={}", lib);
         }
     }
     println!("cargo:rerun-if-changed={}", build_dir.join("libhokka_core.a").display());

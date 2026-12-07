@@ -42,6 +42,7 @@
 #include "hokka_core.h"
 #include "net_broker.h"
 #include "hokka_v8.h"
+#include "page_pointer.h"
 #include "shaper.h"
 #include "image.h"
 #include "wgpu_renderer.h"
@@ -125,9 +126,14 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 
 // ---- HokkaCanvasView: webgpu.h Metal surface + hit-testing + context menu + Force Click ----
 
-@interface HokkaCanvasView : NSView
+@interface HokkaCanvasView : NSView {
+    HokkaPagePointer _pagePointer;
+    NSTrackingArea *_hoverTrackingArea;
+}
 @property (nonatomic, assign) HokkaRenderer *renderer;
+@property (nonatomic, assign) float scrollX;
 @property (nonatomic, assign) float scrollY;
+@property (nonatomic, assign) float zoomFactor;
 @property (nonatomic, assign) NSInteger lastPressureStage;
 @property (nonatomic, assign) BOOL scrollRenderPending;
 @property (nonatomic, assign) BOOL scrollRenderScheduled;
@@ -140,6 +146,9 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 @property (nonatomic, copy) void (^onCanvasClick)(void);
 - (BOOL)renderNow;
 - (void)clampScroll;
+- (void)resetPointerState;
+- (float)layoutViewportWidth;
+- (void)applyZoomFactor:(float)targetZoom anchorViewPoint:(NSPoint)anchor hapticOnStep:(BOOL)hapticOnStep;
 - (uint64_t)estimatedSurfaceBytes;
 @end
 
@@ -148,6 +157,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 - (instancetype)initWithFrame:(NSRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
+        self.zoomFactor = 1.0f;
         self.wantsLayer = YES;
         self.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
         self.pressureConfiguration = [[NSPressureConfiguration alloc] initWithPressureBehavior:NSPressureBehaviorPrimaryDeepClick];
@@ -167,6 +177,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 }
 
 - (BOOL)acceptsFirstResponder { return YES; }
+- (BOOL)mouseDownCanMoveWindow { return NO; }
 
 - (uint64_t)estimatedSurfaceBytes {
     CGFloat scale = self.window ? self.window.backingScaleFactor : 2.0;
@@ -196,13 +207,32 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     return self.window ? fmax(1.0, self.window.backingScaleFactor) : 2.0;
 }
 
+- (float)effectiveZoom {
+    return (self.zoomFactor >= 1.0f) ? self.zoomFactor : 1.0f;
+}
+
+- (float)layoutViewportWidth {
+    // Visual viewport zoom never reflows page layout [Chrome-style pinch zoom].
+    return (float)fmax(320.0, self.bounds.size.width);
+}
+
+- (float)maxScrollX {
+    float z = [self effectiveZoom];
+    float vw = (float)self.bounds.size.width;
+    float maxX = vw - (vw / z);
+    return maxX > 0.0f ? maxX : 0.0f;
+}
+
 - (float)maxScrollY {
-    float vh = (float)fmax(1.0, self.bounds.size.height);
+    float vh = (float)fmax(1.0, self.bounds.size.height / [self effectiveZoom]);
     float maxS = hokka_content_height() - vh;
     return maxS > 0.0f ? maxS : 0.0f;
 }
 
 - (void)clampScroll {
+    float maxX = [self maxScrollX];
+    if (self.scrollX < 0.0f) self.scrollX = 0.0f;
+    if (self.scrollX > maxX) self.scrollX = maxX;
     float maxS = [self maxScrollY];
     if (self.scrollY < 0.0f) self.scrollY = 0.0f;
     if (self.scrollY > maxS) self.scrollY = maxS;
@@ -229,7 +259,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
         CGColorRelease(bgRef);
     }
     CFAbsoluteTime t0 = self.benchFrameTimesMs ? CFAbsoluteTimeGetCurrent() : 0.0;
-    int ok = hokka_renderer_draw(self.renderer, self.scrollY, (float)scale);
+    int ok = hokka_renderer_draw_at(self.renderer, self.scrollX, self.scrollY, (float)(scale * [self effectiveZoom]));
     if (ok && self.benchFrameTimesMs) {
         [self.benchFrameTimesMs addObject:@((CFAbsoluteTimeGetCurrent() - t0) * 1000.0)];
     }
@@ -255,27 +285,153 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 - (void)setFrameSize:(NSSize)newSize {
     [super setFrameSize:newSize];
     if (newSize.width > 64.0 && hokka_dom_node_count() > 0) {
-        hokka_recompute_and_layout((float)newSize.width);
+        hokka_selection_clear();
+        hokka_recompute_and_layout([self layoutViewportWidth]);
+        [self renderNow];
+    }
+}
+
+- (void)applyZoomFactor:(float)targetZoom anchorViewPoint:(NSPoint)anchor hapticOnStep:(BOOL)hapticOnStep {
+    float prev = [self effectiveZoom];
+    float next = fminf(4.0f, fmaxf(1.0f, targetZoom));
+    if (next < 1.02f) next = 1.0f;
+
+    BOOL hitMin = (next == 1.0f && prev > 1.0f);
+    BOOL hitMax = (next >= 4.0f && prev < 4.0f);
+    if (hitMin || hitMax) {
+        [[NSHapticFeedbackManager defaultPerformer]
+            performFeedbackPattern:NSHapticFeedbackPatternAlignment
+                   performanceTime:NSHapticFeedbackPerformanceTimeNow];
+    } else if (hapticOnStep && fabsf(next - prev) >= 0.002f) {
+        [[NSHapticFeedbackManager defaultPerformer]
+            performFeedbackPattern:NSHapticFeedbackPatternGeneric
+                   performanceTime:NSHapticFeedbackPerformanceTimeNow];
+    }
+
+    if (fabsf(next - prev) < 0.002f) return;
+
+    float docX = self.scrollX + (float)anchor.x / prev;
+    float docY = self.scrollY + (float)(self.bounds.size.height - anchor.y) / prev;
+    self.zoomFactor = next;
+    self.scrollX = docX - (float)anchor.x / next;
+    self.scrollY = docY - (float)(self.bounds.size.height - anchor.y) / next;
+    [self clampScroll];
+    if (hokka_dom_node_count() > 0) [self renderNow];
+}
+
+- (void)magnifyWithEvent:(NSEvent *)event {
+    float prev = [self effectiveZoom];
+    float target = prev * (1.0f + (float)event.magnification);
+    NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
+    [self applyZoomFactor:target anchorViewPoint:loc hapticOnStep:NO];
+}
+
+- (void)resetPointerState {
+    hokka_selection_clear();
+    hokka_page_pointer_reset(&_pagePointer);
+    if (self.window) [self.window invalidateCursorRectsForView:self];
+}
+
+- (NSCursor *)cursorForKind:(uint32_t)kind {
+    if (kind == HOKKA_CURSOR_POINTER) return [NSCursor pointingHandCursor];
+    if (kind == HOKKA_CURSOR_TEXT) return [NSCursor IBeamCursor];
+    return [NSCursor arrowCursor];
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (_hoverTrackingArea) {
+        [self removeTrackingArea:_hoverTrackingArea];
+    }
+    NSTrackingAreaOptions opts = NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited |
+                                 NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect;
+    _hoverTrackingArea = [[NSTrackingArea alloc] initWithRect:NSZeroRect options:opts owner:self userInfo:nil];
+    [self addTrackingArea:_hoverTrackingArea];
+}
+
+- (void)resetCursorRects {
+    [self addCursorRect:self.bounds cursor:[self cursorForKind:_pagePointer.cursor]];
+}
+
+- (void)applyPointerResult:(HokkaPointerResult)res {
+    if (res.cursor_changed) {
+        if (self.window) [self.window invalidateCursorRectsForView:self];
+        [[self cursorForKind:res.cursor] set];
+    }
+    if (res.needs_layout && hokka_dom_node_count() > 0) {
+        hokka_selection_clear();
+        hokka_recompute_and_layout([self layoutViewportWidth]);
+    }
+    if (res.needs_redraw) {
         [self renderNow];
     }
 }
 
 - (nullable NSString *)hrefAtViewPoint:(NSPoint)loc {
-    float docX = (float)loc.x;
-    float docY = (float)(self.bounds.size.height - loc.y) + self.scrollY;
+    float z = [self effectiveZoom];
+    float docX = self.scrollX + (float)loc.x / z;
+    float docY = (float)(self.bounds.size.height - loc.y) / z + self.scrollY;
     int64_t hlen = 0;
     const uint8_t *href = hokka_hit_test_href(docX, docY, &hlen);
     if (!href || hlen <= 0) return nil;
     return [[NSString alloc] initWithBytes:href length:(NSUInteger)hlen encoding:NSUTF8StringEncoding];
 }
 
+- (void)mouseDown:(NSEvent *)event {
+    [self.window makeFirstResponder:self];
+    NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
+    float z = [self effectiveZoom];
+    float docX = self.scrollX + (float)loc.x / z;
+    float docY = (float)(self.bounds.size.height - loc.y) / z + self.scrollY;
+    uint32_t clicks = (event.clickCount > 0) ? (uint32_t)event.clickCount : 1u;
+    HokkaPointerResult res = hokka_page_pointer_down_click(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y, clicks);
+    [self applyPointerResult:res];
+}
+
+- (void)mouseDragged:(NSEvent *)event {
+    NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
+    float z = [self effectiveZoom];
+    float docX = self.scrollX + (float)loc.x / z;
+    float docY = (float)(self.bounds.size.height - loc.y) / z + self.scrollY;
+    HokkaPointerResult res = hokka_page_pointer_move(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y);
+    [self applyPointerResult:res];
+}
+
+- (void)mouseMoved:(NSEvent *)event {
+    NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
+    float z = [self effectiveZoom];
+    float docX = self.scrollX + (float)loc.x / z;
+    float docY = (float)(self.bounds.size.height - loc.y) / z + self.scrollY;
+    HokkaPointerResult res = hokka_page_pointer_move(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y);
+    [self applyPointerResult:res];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    (void)event;
+    HokkaPointerResult res = hokka_page_pointer_leave(&_pagePointer);
+    [self applyPointerResult:res];
+}
+
 - (void)mouseUp:(NSEvent *)event {
+    if (hokka_page_pointer_up(&_pagePointer)) return; // Drag selection must not activate a link.
     if (self.onCanvasClick) self.onCanvasClick();
     NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
     NSString *href = [self hrefAtViewPoint:loc];
     if (href.length > 0 && self.onLinkClick) {
         self.onLinkClick(href, event.modifierFlags);
     }
+}
+
+- (void)copy:(id)sender {
+    (void)sender;
+    int64_t len = 0;
+    const uint8_t *utf8 = hokka_selection_text(&len);
+    if (!utf8 || len <= 0) return;
+    NSString *str = [[NSString alloc] initWithBytes:utf8 length:(NSUInteger)len encoding:NSUTF8StringEncoding];
+    if (!str) return;
+    NSPasteboard *pb = [NSPasteboard generalPasteboard];
+    [pb clearContents];
+    [pb setString:str forType:NSPasteboardTypeString];
 }
 
 // Native NSMenu on right-click (macOS 26 renders it with glass automatically).
@@ -348,20 +504,27 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     });
 }
 
-// Applies a vertical scroll delta, clamps to document bounds, and schedules coalesced render.
-- (void)applyScrollDeltaY:(CGFloat)dy {
-    float prev = self.scrollY;
-    self.scrollY -= (float)dy;
+- (void)applyScrollDeltaX:(CGFloat)dx deltaY:(CGFloat)dy {
+    float z = [self effectiveZoom];
+    float prevX = self.scrollX;
+    float prevY = self.scrollY;
+    self.scrollX -= (float)dx / z;
+    self.scrollY -= (float)dy / z;
     [self clampScroll];
-    if (fabsf(self.scrollY - prev) > 0.01f) {
+    if (fabsf(self.scrollX - prevX) > 0.01f || fabsf(self.scrollY - prevY) > 0.01f) {
         [[HokkaMemorySampler sharedSampler] notifyScrollActivity];
         [self scheduleCoalescedScrollRender];
     }
 }
 
+- (void)applyScrollDeltaY:(CGFloat)dy {
+    [self applyScrollDeltaX:0.0 deltaY:dy];
+}
+
 - (void)scrollWheel:(NSEvent *)event {
+    CGFloat dx = event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : (event.scrollingDeltaX * 18.0);
     CGFloat dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : (event.scrollingDeltaY * 18.0);
-    [self applyScrollDeltaY:dy];
+    [self applyScrollDeltaX:dx deltaY:dy];
 }
 
 - (void)keyDown:(NSEvent *)event {
@@ -433,7 +596,8 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
         if (!s) return;
         if (s.resourceLayoutEpoch == epoch) s.resourceLayoutEpoch = 0;
         if (epoch != s.navEpoch) return;
-        hokka_layout((float)fmax(320.0, s.canvasView.bounds.size.width));
+        hokka_selection_clear();
+        hokka_layout([s.canvasView layoutViewportWidth]);
         [s.canvasView renderNow];
         [s refreshChromeUI];
     });
@@ -637,7 +801,8 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
          "</div></body></html>", title, title, message];
     NSData *data = [html dataUsingEncoding:NSUTF8StringEncoding];
     sl_u8 src = { (uint8_t *)data.bytes, (int64_t)data.length };
-    hokka_load_html(src, (float)fmax(320.0, self.canvasView.bounds.size.width));
+    [self.canvasView resetPointerState];
+    hokka_load_html(src, [self.canvasView layoutViewportWidth]);
     self.canvasView.scrollY = 0.0f;
     [self.canvasView renderNow];
     [self refreshChromeUI];
@@ -713,10 +878,11 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     [self.commandLine setCanGoBack:(tab && tab.historyIndex > 0)
                       canGoForward:(tab && tab.historyIndex + 1 < (NSInteger)tab.history.count)];
 
-    float vw = (float)fmax(320.0, self.canvasView.bounds.size.width);
+    float vw = [self.canvasView layoutViewportWidth];
     sl_u8 src = { doc.data, (int64_t)doc.len };
     hokka_renderer_clear_image_cache(self.canvasView.renderer);
     hokka_image_clear_all();
+    [self.canvasView resetPointerState];
     hokka_load_html(src, vw);
     hokka_net_free(&doc);
 
@@ -800,7 +966,8 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                     hokka_css_add(csl);
                     [strongSelf loadParsedFontFacesFrom:fStart to:hokka_font_face_count() base:cssBase];
                 }
-                float curW = (float)fmax(320.0, strongSelf.canvasView.bounds.size.width);
+                float curW = [strongSelf.canvasView layoutViewportWidth];
+                hokka_selection_clear();
                 hokka_recompute_and_layout(curW);
                 [strongSelf.canvasView renderNow];
             }
@@ -984,6 +1151,26 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     if (tab && [tab currentURL].length > 0) {
         [self navigateTo:[tab currentURL] pushHistory:NO];
     }
+}
+
+- (void)zoomInAction:(id)sender {
+    (void)sender;
+    float cur = self.canvasView.zoomFactor >= 1.0f ? self.canvasView.zoomFactor : 1.0f;
+    NSPoint center = NSMakePoint(self.canvasView.bounds.size.width * 0.5, self.canvasView.bounds.size.height * 0.5);
+    [self.canvasView applyZoomFactor:(cur * 1.25f) anchorViewPoint:center hapticOnStep:YES];
+}
+
+- (void)zoomOutAction:(id)sender {
+    (void)sender;
+    float cur = self.canvasView.zoomFactor >= 1.0f ? self.canvasView.zoomFactor : 1.0f;
+    NSPoint center = NSMakePoint(self.canvasView.bounds.size.width * 0.5, self.canvasView.bounds.size.height * 0.5);
+    [self.canvasView applyZoomFactor:(cur / 1.25f) anchorViewPoint:center hapticOnStep:YES];
+}
+
+- (void)actualSizeAction:(id)sender {
+    (void)sender;
+    NSPoint center = NSMakePoint(self.canvasView.bounds.size.width * 0.5, self.canvasView.bounds.size.height * 0.5);
+    [self.canvasView applyZoomFactor:1.0f anchorViewPoint:center hapticOnStep:YES];
 }
 
 - (void)openWelcomeAction:(id)sender {
@@ -1296,6 +1483,10 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     [viewMenu addItemWithTitle:@"Forward" action:@selector(forwardAction:) keyEquivalent:@"]"];
     [viewMenu addItem:[NSMenuItem separatorItem]];
     [viewMenu addItemWithTitle:@"Toggle Sidebar" action:@selector(toggleSidebarAction:) keyEquivalent:@"\\"];
+    [viewMenu addItem:[NSMenuItem separatorItem]];
+    [viewMenu addItemWithTitle:@"Actual Size" action:@selector(actualSizeAction:) keyEquivalent:@"0"];
+    [viewMenu addItemWithTitle:@"Zoom In" action:@selector(zoomInAction:) keyEquivalent:@"="];
+    [viewMenu addItemWithTitle:@"Zoom Out" action:@selector(zoomOutAction:) keyEquivalent:@"-"];
     [viewMenu addItem:[NSMenuItem separatorItem]];
     NSMenuItem *next = [viewMenu addItemWithTitle:@"Next Tab" action:@selector(nextTabAction:) keyEquivalent:@"\t"];
     next.keyEquivalentModifierMask = NSEventModifierFlagControl;

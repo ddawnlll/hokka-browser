@@ -34,6 +34,10 @@ HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px
 // Resizes the WebGPU swapchain surface and backing viewport texture.
 void hokka_renderer_resize(HokkaRenderer *r, uint32_t width_px, uint32_t height_px);
 
+// Renders the current Goose Scene IR at `(scroll_x, scroll_y)` (logical points) and
+// `scale` (backingScaleFactor * zoom) in one WebGPU render pass.
+int hokka_renderer_draw_at(HokkaRenderer *r, float scroll_x, float scroll_y, float scale);
+
 // Renders the current Goose Scene IR at `scroll_y` (logical points) and `scale`
 // (backingScaleFactor) in one WebGPU render pass. Returns 1 on success, 0 on skip/error.
 int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale);

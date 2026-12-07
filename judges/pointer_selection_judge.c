@@ -1,0 +1,142 @@
+// Harness for core/pointer.goose: hover restyle, cursor kind, text selection.
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+#include "hokka_core.h"
+#include "page_pointer.h"
+
+// Leaf stubs for the platform shaper: advance is half the font size per byte.
+float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
+                            uint32_t font_weight, uint8_t is_mono, uint8_t is_italic,
+                            const uint8_t *font_family, int64_t ff_len) {
+    (void)utf8; (void)font_weight; (void)is_mono; (void)is_italic; (void)font_family; (void)ff_len;
+    return (float)len * font_size * 0.5f;
+}
+double hokka_monotonic_us(void) { return 0.0; }
+
+static int failures = 0;
+#define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s\n", msg); failures++; } else { printf("ok:   %s\n", msg); } } while (0)
+
+static const char *HTML =
+    "<html><head><style>"
+    "p { color: #ff0000 } p:hover { color: #0000ff } a:hover { color: #00ff00 }"
+    "</style></head><body>"
+    "<p>Hello world</p>"
+    "<p>Second line</p>"
+    "<a href=\"next.html\">next</a>"
+    "</body></html>";
+
+// Returns the index of the n-th SCENE_TEXT item (kind 2), or -1.
+static int nth_text(uint32_t n) {
+    uint32_t count = hokka_scene_count();
+    uint32_t seen = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        SceneItem_g it = hokka_scene_item(i);
+        if (it.kind_g == 2) { if (seen == n) return (int)i; seen++; }
+    }
+    return -1;
+}
+
+int main(void) {
+    goose_init(0, NULL);
+    sl_u8 src = { (uint8_t *)HTML, (int64_t)strlen(HTML) };
+    hokka_load_html(src, 800.0f);
+    int t0 = nth_text(0), t1 = nth_text(1);
+    CHECK(t0 >= 0 && t1 >= 0, "scene has two paragraph text runs");
+    if (t0 < 0 || t1 < 0) return 1;
+
+    SceneItem_g a = hokka_scene_item((uint32_t)t0);
+    uint32_t red = a.color_g;
+
+    // Hover over the first paragraph's text.
+    uint32_t cur = hokka_pointer_move(a.x_g + 2.0f, a.y_g + 2.0f);
+    CHECK(cur == 2, "pointer over text reports CURSOR_TEXT");
+    CHECK(hokka_pointer_needs_layout() == 1, "hover change marks layout dirty when :hover rule exists");
+    hokka_recompute_and_layout(800.0f);
+    CHECK(hokka_scene_item((uint32_t)t0).color_g != red, "p:hover restyles hovered paragraph");
+    uint32_t hovered = hokka_scene_item((uint32_t)t0).color_g;
+
+    // Moving to the same spot again must not dirty the layout.
+    hokka_pointer_move(a.x_g + 2.0f, a.y_g + 2.0f);
+    CHECK(hokka_pointer_needs_layout() == 0, "unchanged hover target does not relayout");
+
+    // Leaving the page restores the paragraph colour.
+    hokka_pointer_leave();
+    hokka_recompute_and_layout(800.0f);
+    CHECK(hokka_scene_item((uint32_t)t0).color_g == red, "leaving page restores paragraph colour");
+    CHECK(hovered != red, "hover colour differed from base colour");
+
+    // Link text reports CURSOR_POINTER.
+    SceneItem_g l = hokka_scene_item((uint32_t)nth_text(2));
+    if (nth_text(2) >= 0) {
+        cur = hokka_pointer_move(l.x_g + 1.0f, l.y_g + 1.0f);
+        CHECK(cur == 1, "pointer over link reports CURSOR_POINTER");
+    } else {
+        printf("FAIL: link text run not found\n"); failures++;
+    }
+    hokka_pointer_leave();
+
+    // Selection: drag from the start of paragraph 0 into the end of paragraph 1.
+    uint32_t started = hokka_pointer_begin_select(a.x_g + 0.0f, a.y_g + 1.0f);
+    CHECK(started == 1, "begin_select on text returns 1");
+    SceneItem_g b = hokka_scene_item((uint32_t)t1);
+    uint32_t moved = hokka_pointer_extend_select(b.x_g + b.w_g - 1.0f, b.y_g + 1.0f);
+    CHECK(moved == 1, "extend_select onto second paragraph returns 1");
+    uint32_t rects = hokka_selection_rect_count();
+    CHECK(rects >= 2, "selection across two runs yields at least two rects");
+    int64_t len = 0;
+    const uint8_t *txt = hokka_selection_text(&len);
+    char buf[512] = {0};
+    if (len > 0 && len < 511) memcpy(buf, txt, (size_t)len);
+    printf("      selected text: [%s]\n", buf);
+    CHECK(len > 0 && strncmp(buf, "Hello", 5) == 0, "selected text starts at 'Hello'");
+    CHECK(strchr(buf, '\n') != NULL, "selection across lines inserts a newline");
+
+    // Pointer press off text clears the selection.
+    uint32_t none = hokka_pointer_begin_select(-50.0f, -50.0f);
+    CHECK(none == 0, "begin_select off text returns 0");
+    CHECK(hokka_selection_rect_count() == 0, "clearing selection removes rects");
+
+    // Portable host/page_pointer.c state machine checks.
+    HokkaPagePointer pt;
+    hokka_page_pointer_reset(&pt);
+    HokkaPointerResult mr = hokka_page_pointer_move(&pt, a.x_g + 2.0f, a.y_g + 2.0f, 10.0f, 10.0f);
+    CHECK(mr.cursor == HOKKA_CURSOR_TEXT && mr.cursor_changed == 1, "page_pointer move sets TEXT cursor");
+    CHECK(mr.needs_layout == 1 && mr.needs_redraw == 1, "page_pointer move flags relayout on :hover");
+    hokka_recompute_and_layout(800.0f);
+
+    HokkaPointerResult lr = hokka_page_pointer_leave(&pt);
+    CHECK(lr.cursor == HOKKA_CURSOR_ARROW && lr.cursor_changed == 1, "page_pointer leave resets cursor to ARROW");
+    CHECK(lr.needs_layout == 1, "page_pointer leave flags relayout on :hover");
+    hokka_recompute_and_layout(800.0f);
+
+    // Click within 4px threshold is not a drag; moving >= 4px is a drag.
+    hokka_page_pointer_down(&pt, a.x_g + 1.0f, a.y_g + 1.0f, 10.0f, 10.0f);
+    hokka_page_pointer_move(&pt, a.x_g + 2.0f, a.y_g + 2.0f, 11.0f, 11.0f);
+    CHECK(hokka_page_pointer_up(&pt) == 0, "sub-4px move is a click, not a drag");
+
+    hokka_page_pointer_down(&pt, a.x_g + 0.0f, a.y_g + 1.0f, 10.0f, 10.0f);
+    HokkaPointerResult dr = hokka_page_pointer_move(&pt, b.x_g + b.w_g - 1.0f, b.y_g + 1.0f, 20.0f, 30.0f);
+    CHECK(dr.needs_redraw == 1, "drag >= 4px extends selection and requests redraw");
+    CHECK(hokka_page_pointer_up(&pt) == 1, "release after >= 4px move reports drag");
+
+    // Double-click selects word; triple-click selects whole line/section.
+    hokka_page_pointer_down_click(&pt, a.x_g + 2.0f, a.y_g + 1.0f, 10.0f, 10.0f, 2);
+    len = 0;
+    txt = hokka_selection_text(&len);
+    memset(buf, 0, sizeof(buf));
+    if (len > 0 && len < 511) memcpy(buf, txt, (size_t)len);
+    CHECK(len == 5 && strcmp(buf, "Hello") == 0, "double-click selects word 'Hello'");
+
+    hokka_page_pointer_down_click(&pt, a.x_g + 2.0f, a.y_g + 1.0f, 10.0f, 10.0f, 3);
+    len = 0;
+    txt = hokka_selection_text(&len);
+    memset(buf, 0, sizeof(buf));
+    if (len > 0 && len < 511) memcpy(buf, txt, (size_t)len);
+    CHECK(len == 11 && strcmp(buf, "Hello world") == 0, "triple-click selects whole section 'Hello world'");
+    hokka_selection_clear();
+
+    goose_exit();
+    printf(failures ? "RESULT: %d failure(s)\n" : "RESULT: all checks passed\n", failures);
+    return failures ? 1 : 0;
+}

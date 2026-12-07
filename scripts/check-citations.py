@@ -41,8 +41,8 @@ STABLE_TAGS = {
     "HANDLE", "HOKKA_LEDGER",
 }
 
-SCAN_DIRS = ["core", "host", "cli", "macos", "judges", "scripts"]
-SCAN_EXTS = {".goose", ".c", ".h", ".rs", ".m", ".mm", ".swift", ".py", ".sh"}
+SCAN_DIRS = ["core", "host", "cli", "macos", "windows", "judges", "scripts"]
+SCAN_EXTS = {".goose", ".c", ".cpp", ".h", ".rs", ".m", ".mm", ".swift", ".py", ".sh", ".ps1"}
 CITE_RE = re.compile(r"\[M:([^\]]+)\]")
 SEC_RE = re.compile(r"^0\.5\.[0-2]§(\d+[a-e]?(?:\.\d+[a-z]?)?)$")
 REF_RE = re.compile(r"^ref(\d+)$")
