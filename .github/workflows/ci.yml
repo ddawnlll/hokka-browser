@@ -17,8 +17,25 @@ jobs:
       - name: Install Linux shaping, image & network dev libraries
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libharfbuzz-dev libfreetype-dev libpng-dev libcurl4-openssl-dev
 
+      - name: Cache pinned Goose & prebuilt V8 toolchain
+        uses: actions/cache@v4
+        with:
+          path: .toolchain
+          key: ${{ runner.os }}-${{ runner.arch }}-toolchain-${{ hashFiles('toolchain/goose-version.txt', 'toolchain/v8-version.txt', 'toolchain/SHA256SUMS') }}
+
       - name: Verify pinned Goose v2026.5
         run: ./scripts/install-goose.sh
+
+      - name: Install & verify pinned prebuilt V8
+        run: |
+          if [[ -n "${HOKKA_V8_PREBUILT_LIB:-}" ]]; then
+            ./scripts/install-v8.sh
+            mkdir -p build
+            cp "$HOKKA_V8_PREBUILT_LIB" build/libhokka_v8.a
+          else
+            V8_ARC="$(./scripts/install-v8.sh)"
+            echo "RUSTY_V8_ARCHIVE=$V8_ARC" >> "$GITHUB_ENV"
+          fi
 
       - name: Build Goose core, integrated V8 staticlib, and CLI
         run: make all
@@ -38,8 +55,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Cache pinned Goose & prebuilt V8 toolchain
+        uses: actions/cache@v4
+        with:
+          path: .toolchain
+          key: ${{ runner.os }}-${{ runner.arch }}-toolchain-${{ hashFiles('toolchain/goose-version.txt', 'toolchain/v8-version.txt', 'toolchain/SHA256SUMS') }}
+
       - name: Verify pinned Goose v2026.5
         run: ./scripts/install-goose.sh
+
+      - name: Install & verify pinned prebuilt V8
+        run: |
+          if [[ -n "${HOKKA_V8_PREBUILT_LIB:-}" ]]; then
+            ./scripts/install-v8.sh
+            mkdir -p build
+            cp "$HOKKA_V8_PREBUILT_LIB" build/libhokka_v8.a
+          else
+            V8_ARC="$(./scripts/install-v8.sh)"
+            echo "RUSTY_V8_ARCHIVE=$V8_ARC" >> "$GITHUB_ENV"
+          fi
 
       - name: Build Goose core, integrated V8 staticlib, and CLI
         run: make all
@@ -69,6 +103,26 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Cache pinned Goose & prebuilt V8 toolchain
+        uses: actions/cache@v4
+        with:
+          path: .toolchain
+          key: ${{ runner.os }}-${{ runner.arch }}-toolchain-${{ hashFiles('toolchain/goose-version.txt', 'toolchain/v8-version.txt', 'toolchain/SHA256SUMS') }}
+
+      - name: Install & verify pinned prebuilt V8
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not [string]::IsNullOrWhiteSpace($env:HOKKA_V8_PREBUILT_LIB)) {
+            powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-v8.ps1 | Out-Null
+            New-Item -ItemType Directory -Force -Path build | Out-Null
+            Copy-Item -LiteralPath $env:HOKKA_V8_PREBUILT_LIB -Destination build/hokka_v8.lib -Force
+          } else {
+            $v8Arc = (powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-v8.ps1 | Select-Object -Last 1).Trim()
+            if ([string]::IsNullOrWhiteSpace($v8Arc)) { throw 'install-v8.ps1 returned empty path' }
+            "RUSTY_V8_ARCHIVE=$v8Arc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          }
 
       - name: Build, smoke-test (with V8), and package Hokka.exe
         run: powershell -NoProfile -ExecutionPolicy Bypass -File windows/build-windows-app.ps1
