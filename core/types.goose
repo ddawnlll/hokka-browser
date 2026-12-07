@@ -162,6 +162,8 @@ struct Node {
     html_tag:     HtmlTag = HtmlTag.Unknown,
     tag_atom:     u32 = 4294967295,
     template_contents: u32 = 4294967295,
+    before_style: u32 = 4294967295,
+    after_style:  u32 = 4294967295,
     doctype_idx:  u32 = 4294967295,
 }
 
@@ -253,6 +255,9 @@ struct Style {
     contain_paint:   u8  = 0,    // 1=contain: paint/layout/content/strict (blocks body bg propagation)
     position:        u8  = 0,    // 0=static, 1=relative, 2=absolute, 3=fixed
     line_height_px:  u8  = 0,    // 0=multiplier, 1=pixels, 2=em before cascade ends
+    content_off:     u32 = 0,
+    content_len:     u32 = 0,
+    has_content:     u8  = 0,    // 0=none/normal, 1=string
     pos_top:         f32 = -1e9, // -1e9 means auto
     pos_left:        f32 = -1e9,
     pos_right:       f32 = -1e9,

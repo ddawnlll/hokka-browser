@@ -1207,6 +1207,16 @@ recursive fn layout_inline_subtree(dense: u32, ic: InlineCursor&, cur_y: f32&,
     }
 }
 
+// Emits ::before / ::after generated content into the active inline cursor (#104).
+fn emit_pseudo_content(style_idx: u32, ic: InlineCursor&, cur_y: f32&, in_pre: bool, owner_dense: u32, clip: ClipRect) {
+    guard style_idx != NONE_U32 && style_idx < eng.styles.len else { return; }
+    let pst = eng.styles[style_idx];
+    if pst.has_content != 1 || pst.content_len == 0 || pst.display == DISPLAY_NONE { return; }
+    if pst.display == DISPLAY_BLOCK { flush_inline(ic, cur_y); }
+    layout_inline_text(pst.content_off, pst.content_len, pst, ic, cur_y, in_pre, owner_dense, clip);
+    if pst.display == DISPLAY_BLOCK { flush_inline(ic, cur_y); }
+}
+
 // Inner inline layout: all callers route through layout_inline_subtree.
 recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f32&,
                                    in_pre: bool, clip: ClipRect) {
@@ -1318,11 +1328,13 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
         return;
     }
 
+    emit_pseudo_content(eng.nodes[dense].before_style, ic, cur_y, in_pre, dense, clip);
     var ch = eng.nodes[dense].first_child;
     while ch != NONE_U32 {
         layout_inline_subtree(ch, ic, cur_y, in_pre, clip);
         ch = eng.nodes[ch].next_sibling;
     }
+    emit_pseudo_content(eng.nodes[dense].after_style, ic, cur_y, in_pre, dense, clip);
 }
 
 // Returns true if node `dense` is a block-level (or flex) container element.
@@ -2207,6 +2219,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
         var float_rx: f32 = inner_x + inner_w;
         var float_row_bottom: f32 = cur_y;
         var float_row_top: f32 = cur_y;
+        emit_pseudo_content(eng.nodes[dense].before_style, ic, cur_y, child_pre, dense, child_clip);
         var ch = eng.nodes[dense].first_child;
         while ch != NONE_U32 {
             if is_out_of_flow(ch) {
@@ -2351,6 +2364,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             }
             ch = eng.nodes[ch].next_sibling;
         }
+        emit_pseudo_content(eng.nodes[dense].after_style, ic, cur_y, child_pre, dense, child_clip);
         flush_inline(ic, cur_y);
         if tag == TAG_INPUT && eng.nodes[dense].first_child == NONE_U32 {
             let ta = find_attr(dense, "type");

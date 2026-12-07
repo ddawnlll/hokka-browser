@@ -673,6 +673,20 @@ fn apply_declaration(node_idx: u32, st: Style&, prop_raw: const u8[:], val_raw: 
     // Custom properties are collected separately; never applied as styles.
     if prop.len >= 2 && prop[0] == 45 && prop[1] == 45 { return; }
     let stripped = strip_important(val_raw);
+    if ascii_ieq(prop, "content") {
+        let cv = trim_ws(stripped);
+        if ascii_ieq(cv, "none") || ascii_ieq(cv, "normal") {
+            st.has_content = 0;
+            st.content_off = 0;
+            st.content_len = 0;
+        } else if cv.len >= 2 && ((cv[0] == 34 && cv[cv.len - 1] == 34) || (cv[0] == 39 && cv[cv.len - 1] == 39)) {
+            let inner = cv[1..(cv.len - 1)];
+            st.content_off = append_text_bytes(inner);
+            st.content_len = inner.len as u32;
+            st.has_content = 1;
+        }
+        return;
+    }
     if find_ci(stripped, "var(") >= 0 {
         var owned_copy: u8[>..] = [];
         substitute_vars(node_idx, stripped, owned_copy);
@@ -1624,6 +1638,17 @@ recursive fn parse_css_range(src: const u8[:], range_start: i64, range_end: i64,
             var b = c;
             while a < b && is_space(src[a]) { a += 1; }
             while b > a && is_space(src[b - 1]) { b -= 1; }
+            var pseudo: u8 = 0;
+            if b - a >= 8 && ascii_ieq(src[(b - 8)..b], "::before") {
+                pseudo = 1; b -= 8;
+            } else if b - a >= 7 && ascii_ieq(src[(b - 7)..b], ":before") {
+                pseudo = 1; b -= 7;
+            } else if b - a >= 7 && ascii_ieq(src[(b - 7)..b], "::after") {
+                pseudo = 2; b -= 7;
+            } else if b - a >= 6 && ascii_ieq(src[(b - 6)..b], ":after") {
+                pseudo = 2; b -= 6;
+            }
+            while b > a && is_space(src[b - 1]) { b -= 1; }
             if b > a {
                 // Compute specificity: #id=100, .class=10, tag=1.
                 var spec: u32 = 0;
@@ -1632,6 +1657,7 @@ recursive fn parse_css_range(src: const u8[:], range_start: i64, range_end: i64,
                     else if src[k] == 46 { spec += 10; }
                 }
                 if src[a] != 35 && src[a] != 46 && src[a] != 42 { spec += 1; }
+                if pseudo != 0 { spec += 1; }
                 eng.css_rules.push(CssRule {
                     sel_off: a as u32,
                     sel_len: (b - a) as u32,
@@ -1640,7 +1666,7 @@ recursive fn parse_css_range(src: const u8[:], range_start: i64, range_end: i64,
                     spec: spec,
                     order: order,
                     layer_order: cur_layer,
-                    pseudo: 0,
+                    pseudo: pseudo,
                 });
                 order += 1;
             }
@@ -1824,6 +1850,7 @@ recursive fn match_simple_selector(dense: u32, part: const u8[:]) -> bool {
 fn match_selector(dense: u32, sel: const u8[:]) -> bool {
     let s = trim_ws(sel);
     if s.len == 0 { return false; }
+    if find_ci(s, ":hover") >= 0 { eng.hover_rules = true; }
     if eng.atom_spans.len > 0 && (eng.nodes[dense].html_tag != HtmlTag.Unknown || eng.nodes[dense].tag_atom != ATOM_NONE) {
         let matched, err = matches_selector_str(eng, dense, s, InteractionState { hovered_node: eng.hover_dense });
         if err == AnserError.Ok { return matched; }
@@ -2433,6 +2460,7 @@ fn css_compute_styles() {
         let var_start = eng.css_var_names.len as u32;
         for m in matched.len {
             let rule .= eng.css_rules[matched[m]];
+            if rule.pseudo != 0 { continue; }
             let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
             collect_node_css_vars(var_start, decl, false);
         }
@@ -2442,6 +2470,7 @@ fn css_compute_styles() {
         }
         for m in matched.len {
             let rule .= eng.css_rules[matched[m]];
+            if rule.pseudo != 0 { continue; }
             let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
             collect_node_css_vars(var_start, decl, true);
         }
@@ -2454,6 +2483,7 @@ fn css_compute_styles() {
 
         for m in matched.len {
             let rule .= eng.css_rules[matched[m]];
+            if rule.pseudo != 0 { continue; }
             let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
             apply_decl_block(i as u32, st, decl, parent_st, false);
         }
@@ -2467,7 +2497,7 @@ fn css_compute_styles() {
         // Unlayered !important applies first, then layered !important from highest layer_order down to 0.
         for m in matched.len {
             let rule .= eng.css_rules[matched[m]];
-            if rule.layer_order != 4294967295 { continue; }
+            if rule.pseudo != 0 || rule.layer_order != 4294967295 { continue; }
             let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
             apply_decl_block(i as u32, st, decl, parent_st, true);
         }
@@ -2477,7 +2507,7 @@ fn css_compute_styles() {
             while rev_l >= 0 {
                 for m in matched.len {
                     let rule .= eng.css_rules[matched[m]];
-                    if (rule.layer_order as i64) != rev_l { continue; }
+                    if rule.pseudo != 0 || (rule.layer_order as i64) != rev_l { continue; }
                     let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
                     apply_decl_block(i as u32, st, decl, parent_st, true);
                 }
@@ -2501,6 +2531,51 @@ fn css_compute_styles() {
             st.display = DISPLAY_INLINE_BLOCK;
         }
         eng.nodes[i].style_idx = intern_style(st);
+        eng.nodes[i].before_style = NONE_U32;
+        eng.nodes[i].after_style = NONE_U32;
+        // Compute ::before and ::after synthetic styles without duplicating DOM nodes (#104).
+        for pk in 1..3 {
+            var has_p = false;
+            for m in matched.len {
+                if (eng.css_rules[matched[m]].pseudo as i64) == pk { has_p = true; break; }
+            }
+            if !has_p { continue; }
+            var pst = Style {
+                display: DISPLAY_INLINE,
+                font_weight: st.font_weight,
+                is_italic: st.is_italic,
+                is_monospace: st.is_monospace,
+                text_align: st.text_align,
+                font_size: st.font_size,
+                line_height: st.line_height,
+                line_height_px: st.line_height_px,
+                color: st.color,
+                font_family_off: st.font_family_off,
+                font_family_len: st.font_family_len,
+                list_none: st.list_none,
+                vis_hidden: st.vis_hidden,
+                color_scheme: st.color_scheme,
+                text_deco: st.text_deco,
+                ..
+            };
+            for m in matched.len {
+                let rule .= eng.css_rules[matched[m]];
+                if (rule.pseudo as i64) != pk { continue; }
+                let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
+                apply_decl_block(i as u32, pst, decl, st, false);
+            }
+            for m in matched.len {
+                let rule .= eng.css_rules[matched[m]];
+                if (rule.pseudo as i64) != pk { continue; }
+                let decl = eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
+                apply_decl_block(i as u32, pst, decl, st, true);
+            }
+            if pst.has_content == 1 && pst.display != DISPLAY_NONE {
+                let pidx = intern_style(pst);
+                if pk == 1 { eng.nodes[i].before_style = pidx; }
+                else { eng.nodes[i].after_style = pidx; }
+            }
+        }
     }
     // Register background-image URLs as fetchable resources (dom_dense =
     // NONE_U32) so the host decodes them like <img> src. Deduplicated by URL.
