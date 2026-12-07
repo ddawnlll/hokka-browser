@@ -16,10 +16,12 @@
 #   4. Emits build/hokka_core.h & build/hokka_core.c from core/hokka.goose and
 #      compiles the C/C++ core, with the Windows text and image backends
 #      (windows/shaper_win.cpp, windows/image_win.cpp), into build/hokka_core.lib.
-#   5. Builds host/v8-host (cargo build --release --lib) and copies
-#      hokka_v8.lib to build/hokka_v8.lib.
-#   6. Compiles host/net_broker.c and windows/{wgpu_renderer,hokka_ui,main}.cpp
-#      and links build/Hokka.exe (/SUBSYSTEM:WINDOWS) with wgpu_native.dll.lib
+#   5. Resolves & SHA-256 verifies pinned prebuilt V8 via scripts/install-v8.ps1
+#      ($env:RUSTY_V8_ARCHIVE), or copies $env:HOKKA_V8_PREBUILT_LIB directly
+#      when set (skipping Cargo), producing build/hokka_v8.lib.
+#   6. Compiles host/net_broker.c, host/scene_painter.c, host/devtools_core.c,
+#      host/devtools_ui.c, and windows/{devtools_win,wgpu_renderer,hokka_ui,main}.cpp,
+#      then links build/Hokka.exe (/SUBSYSTEM:WINDOWS) with wgpu_native.dll.lib
 #      and required Windows SDK libraries.
 #   7. Copies wgpu_native.dll and fixtures/welcome.html into build/, runs
 #      `build/Hokka.exe --smoke-check fixtures/welcome.html` (unless
@@ -29,6 +31,7 @@
 # WHERE
 #   CI / developer shell ──runs──▶ windows/build-windows-app.ps1 (this file)
 #                                   ├──calls──▶ scripts/install-goose.ps1
+#                                   ├──calls──▶ scripts/install-v8.ps1
 #                                   ├──calls──▶ cargo build --release --lib
 #                                   └──emits──▶ build/Hokka-v0.6.2-windows-x64.zip
 #
@@ -191,9 +194,10 @@ if (-not $WgpuReady) {
     }
 }
 
-# 3. Initialize MSVC x64 toolchain & ensure cargo is discoverable.
+# 3. Initialize MSVC x64 toolchain & ensure cargo is discoverable (unless prebuilt V8 is supplied).
 Initialize-MsvcX64
-if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+$UsePrebuiltV8 = -not [string]::IsNullOrWhiteSpace($env:HOKKA_V8_PREBUILT_LIB)
+if (-not $UsePrebuiltV8 -and -not (Get-Command cargo -ErrorAction SilentlyContinue)) {
     $CargoBin = Join-Path $env:USERPROFILE '.cargo\bin'
     if (Test-Path -LiteralPath (Join-Path $CargoBin 'cargo.exe') -PathType Leaf) {
         $env:PATH = "$CargoBin;$env:PATH"
@@ -231,41 +235,72 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $Inc
 
 Invoke-Native 'lib.exe' @('/NOLOGO', "/OUT:$CoreLib", $CoreObj, $ShaperObj, $ShaperWinObj, $ImageObj, $ImageWinObj)
 
-# 5. Build integrated V8 staticlib (links against build/hokka_core.lib via build.rs).
-Push-Location (Join-Path $HostDir 'v8-host')
-try {
-    Invoke-Native 'cargo' @('build', '--release', '--lib')
-    $prev = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    $MetaJson = (& cargo metadata --format-version 1 --no-deps | Out-String)
-    $metaRc = $LASTEXITCODE
-    $ErrorActionPreference = $prev
-    if ($metaRc -ne 0) {
-        throw "cargo metadata failed with exit code $metaRc"
+# 5. Resolve prebuilt V8 via scripts/install-v8.ps1 and produce build/hokka_v8.lib.
+$InstallV8 = Join-Path $RootDir 'scripts\install-v8.ps1'
+$V8Lib     = Join-Path $BuildDir 'hokka_v8.lib'
+
+$prev = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+$V8ArchiveOut = (& $InstallV8 | Select-Object -Last 1)
+$v8Rc = $LASTEXITCODE
+$ErrorActionPreference = $prev
+if ($v8Rc -ne 0) {
+    throw "scripts/install-v8.ps1 failed (exit $v8Rc)"
+}
+
+if ($UsePrebuiltV8) {
+    $PrebuiltAbs = (Resolve-Path -LiteralPath $env:HOKKA_V8_PREBUILT_LIB).Path
+    Write-Host "Using prebuilt hokka_v8.lib (skipping Cargo): $PrebuiltAbs"
+    Copy-Item -LiteralPath $PrebuiltAbs -Destination $V8Lib -Force
+} else {
+    if ([string]::IsNullOrWhiteSpace($V8ArchiveOut)) {
+        throw 'scripts/install-v8.ps1 returned an empty RUSTY_V8_ARCHIVE path'
     }
-    $TargetDir = ($MetaJson | ConvertFrom-Json).target_directory
-} finally {
-    Pop-Location
+    $env:RUSTY_V8_ARCHIVE = $V8ArchiveOut.Trim()
+    Write-Host "Using RUSTY_V8_ARCHIVE: $($env:RUSTY_V8_ARCHIVE)"
+
+    Push-Location (Join-Path $HostDir 'v8-host')
+    try {
+        Invoke-Native 'cargo' @('build', '--release', '--lib')
+        $prev = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        $MetaJson = (& cargo metadata --format-version 1 --no-deps | Out-String)
+        $metaRc = $LASTEXITCODE
+        $ErrorActionPreference = $prev
+        if ($metaRc -ne 0) {
+            throw "cargo metadata failed with exit code $metaRc"
+        }
+        $TargetDir = ($MetaJson | ConvertFrom-Json).target_directory
+    } finally {
+        Pop-Location
+    }
+
+    $V8BuiltLib = Join-Path $TargetDir 'release\hokka_v8.lib'
+    if (-not (Test-Path -LiteralPath $V8BuiltLib -PathType Leaf)) {
+        throw "Expected V8 staticlib not found: $V8BuiltLib"
+    }
+    Copy-Item -LiteralPath $V8BuiltLib -Destination $V8Lib -Force
 }
 
-$V8BuiltLib = Join-Path $TargetDir 'release\hokka_v8.lib'
-if (-not (Test-Path -LiteralPath $V8BuiltLib -PathType Leaf)) {
-    throw "Expected V8 staticlib not found: $V8BuiltLib"
-}
-$V8Lib = Join-Path $BuildDir 'hokka_v8.lib'
-Copy-Item -LiteralPath $V8BuiltLib -Destination $V8Lib -Force
-
-# 6. Compile Windows shell & network broker, then link build/Hokka.exe.
+# 6. Compile portable DevTools/scene/net C modules & Windows shell, then link build/Hokka.exe.
 $NetObj      = Join-Path $BuildDir 'net_broker.obj'
+$PainterObj  = Join-Path $BuildDir 'scene_painter.obj'
+$DtCoreObj   = Join-Path $BuildDir 'devtools_core.obj'
+$DtUiObj     = Join-Path $BuildDir 'devtools_ui.obj'
+$DtWinObj    = Join-Path $BuildDir 'devtools_win.obj'
 $RendererObj = Join-Path $BuildDir 'wgpu_renderer.obj'
 $UiObj       = Join-Path $BuildDir 'hokka_ui.obj'
 $MainObj     = Join-Path $BuildDir 'main.obj'
 $MainCpp     = Join-Path $WinDir 'main.cpp'
 
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $HostDir 'net_broker.c'), "/Fo$NetObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'wgpu_renderer.cpp'), "/Fo$RendererObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'hokka_ui.cpp'), "/Fo$UiObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', $MainCpp, "/Fo$MainObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'net_broker.c'), "/Fo$NetObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'scene_painter.c'), "/Fo$PainterObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_core.c'), "/Fo$DtCoreObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_ui.c'), "/Fo$DtUiObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'devtools_win.cpp'), "/Fo$DtWinObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'wgpu_renderer.cpp'), "/Fo$RendererObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'hokka_ui.cpp'), "/Fo$UiObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', $MainCpp, "/Fo$MainObj"))
 
 $ExePath = Join-Path $BuildDir 'Hokka.exe'
 $MainSrc = Get-Content -LiteralPath $MainCpp -Raw
@@ -308,6 +343,10 @@ $LinkArgs = @(
     $EntryFlag,
     "/OUT:$ExePath",
     $NetObj,
+    $PainterObj,
+    $DtCoreObj,
+    $DtUiObj,
+    $DtWinObj,
     $RendererObj,
     $UiObj,
     $MainObj,
