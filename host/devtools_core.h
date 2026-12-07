@@ -14,6 +14,7 @@
 //   - Live collectors over Goose exports (DOM, Scene IR, Semantic IR, Ledger),
 //     HokkaNetObserverFn events, HokkaFramePlanStats, and V8 JSON ingest.
 //   - HokkaDevToolsOrtam environment overrides (device, throttle, CPU, scheme).
+//   - Kod edit buffers, external resources and apply (save or override).
 //   - Plain-text, JSON, and agent-bundle formatters + "Sıradaki" next-action hints.
 //
 // WHERE
@@ -108,7 +109,9 @@ enum {
     HOKKA_DT_LEDGER_COUNT   = 8,
     HOKKA_DT_REPL_CAP       = 32,
     HOKKA_DT_EDIT_CAP       = 8,     // open edit buffers (dirty ones are kept)
-    HOKKA_DT_UNDO_CAP       = 512    // undo records per buffer
+    HOKKA_DT_UNDO_CAP       = 512,   // undo records per buffer
+    HOKKA_DT_RESOURCE_CAP   = 32,    // external files kept for Kod
+    HOKKA_DT_OVERRIDE_CAP   = 16     // URLs served from edits
 };
 
 // Sayfa DOM node record (@n<slot_id>).
@@ -203,7 +206,24 @@ typedef struct {
     uint32_t line_count;
     uint32_t break_line;
     uint32_t stop_line;
+    char     res_url[512];   // external file with known bytes: where an edit is written
 } HokkaDtSourceFile;
+
+// Bytes of a fetched external stylesheet or script, as the host downloaded it.
+typedef struct {
+    char   doc_url[512];     // page that referenced it
+    char   href[512];        // as written in the page
+    char   url[512];         // resolved
+    char  *code;
+    size_t len;
+} HokkaDtResource;
+
+// How hokka_devtools_apply() writes edits; both return 1 on success.
+typedef struct {
+    void *ctx;
+    int (*save_file)(void *ctx, const char *file_url, const char *data, size_t len);
+    int (*set_override)(void *ctx, const char *url, const char *data, size_t len);
+} HokkaDtApplyIo;
 
 // One undo record: [pos, pos + ins_len) replaced `del` with `ins`.
 typedef struct {
@@ -228,6 +248,9 @@ typedef struct {
     size_t         caret;       // byte offsets into text
     size_t         anchor;      // selection is [min(caret,anchor), max)
     int            dirty;       // text differs from orig
+    char           res_url[512]; // external file: its resolved URL (else "")
+    int            is_css;
+    uint32_t       twin;        // inline block: how many identical blocks precede it
     HokkaDtEditOp *ops;
     uint32_t       op_count;
     uint32_t       op_cap;
@@ -380,6 +403,10 @@ typedef struct {
     uint32_t           selected_source_line;
     int                kod_paused;
     char               kod_pause_reason[128];
+    HokkaDtResource    resources[HOKKA_DT_RESOURCE_CAP];
+    uint32_t           resource_count;
+    char               overrides[HOKKA_DT_OVERRIDE_CAP][512];  // URLs served from edits
+    uint32_t           override_count;
     HokkaDtEditBuf     edits[HOKKA_DT_EDIT_CAP];
     uint32_t           edit_count;
     char               edit_active[160];   // name of the source being edited
@@ -473,6 +500,15 @@ void hokka_devtools_ingest_v8_heap_stats(HokkaDevTools *dt,
                                          uint64_t malloced_bytes,
                                          uint64_t peak_malloced_bytes);
 void hokka_devtools_ingest_v8_storage_json(HokkaDevTools *dt, const char *json, size_t len);
+
+// Remembers an external file's bytes so Kod can show and edit it (copied).
+void hokka_devtools_set_resource(HokkaDevTools *dt, const char *doc_url, const char *href,
+                                 const char *url, const char *code, size_t len);
+// Ctrl+S: saves local files, overrides remote URLs, and sets edit_status.
+// Returns 1 when something changed and the page should reload.
+int  hokka_devtools_apply(HokkaDevTools *dt, const char *page_url, const HokkaDtApplyIo *io);
+// Forgets the override list (the host has already cleared the network side).
+void hokka_devtools_clear_overrides(HokkaDevTools *dt);
 
 // Kod editor. Edit buffers belong to dt; the host only applies the result.
 HokkaDtEditBuf *hokka_devtools_edit_open(HokkaDevTools *dt, int source_idx);

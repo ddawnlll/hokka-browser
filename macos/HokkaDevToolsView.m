@@ -301,9 +301,27 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
 // Flipped CoreGraphics canvas hosted inside HokkaDevToolsView's glass surface.
 @interface HokkaDevToolsCanvasView : NSView
 @property (nonatomic, weak) HokkaDevToolsView *owner;
+@property (nonatomic, strong) NSTimer *blinkTimer;
 @end
 
 @implementation HokkaDevToolsCanvasView
+
+// Blinks the caret only while the editor has the keyboard; the timer stops itself.
+- (void)syncBlinkTimer {
+    HokkaDevToolsView *own = self.owner;
+    if (self.blinkTimer || !own || !own.uiState || !own.uiState->code_focused) return;
+    __weak HokkaDevToolsCanvasView *weakSelf = self;
+    self.blinkTimer = [NSTimer scheduledTimerWithTimeInterval:0.53 repeats:YES block:^(NSTimer *t) {
+        HokkaDevToolsCanvasView *s = weakSelf;
+        HokkaDevToolsView *o = s.owner;
+        if (!s || !o || !o.uiState || !hokka_devtools_ui_on_blink(o.uiState)) {
+            [t invalidate];
+            s.blinkTimer = nil;
+            return;
+        }
+        [s setNeedsDisplay:YES];
+    }];
+}
 
 - (instancetype)initWithFrame:(NSRect)frame {
     self = [super initWithFrame:frame];
@@ -368,6 +386,7 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
 }
 
 - (void)dispatchAction:(HokkaDevToolsAction)act {
+    [self syncBlinkTimer];
     if (act.kind == HOKKA_DT_ACT_NONE) return;
     [self setNeedsDisplay:YES];
     HokkaDevToolsView *own = self.owner;
@@ -428,9 +447,11 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     if (!own || !own.uiState) return;
     NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
     CGFloat dy = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : (event.scrollingDeltaY * 18.0);
-    if (hokka_devtools_ui_on_wheel(own.uiState, (float)p.x, (float)p.y, (float)dy)) {
-        [self setNeedsDisplay:YES];
-    }
+    CGFloat dx = event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : (event.scrollingDeltaX * 18.0);
+    BOOL moved = hokka_devtools_ui_on_wheel(own.uiState, (float)p.x, (float)p.y, (float)dy) != 0;
+    // AppKit's positive X means "show what is to the left"; the UI wants the opposite sign.
+    if (dx != 0.0 && hokka_devtools_ui_on_hwheel(own.uiState, (float)p.x, (float)p.y, (float)-dx)) moved = YES;
+    if (moved) [self setNeedsDisplay:YES];
 }
 
 - (BOOL)performKeyEquivalent:(NSEvent *)event {
@@ -483,7 +504,7 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     if (ch == 27)                                     keyCode = HOKKA_DT_KEY_ESCAPE;
     else if (ch == '\r' || ch == '\n' || ch == 3)     keyCode = HOKKA_DT_KEY_RETURN;
     else if (ch == 127 || ch == 8 || ch == NSDeleteCharacter) keyCode = HOKKA_DT_KEY_BACKSPACE;
-    else if (ch == '\t')                              keyCode = HOKKA_DT_KEY_TAB;
+    else if (ch == '\t' || ch == NSBackTabCharacter)   keyCode = HOKKA_DT_KEY_TAB;
     else if (ch == NSUpArrowFunctionKey)              keyCode = HOKKA_DT_KEY_UP;
     else if (ch == NSDownArrowFunctionKey)            keyCode = HOKKA_DT_KEY_DOWN;
     else if (ch == NSLeftArrowFunctionKey)            keyCode = HOKKA_DT_KEY_LEFT;

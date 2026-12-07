@@ -55,6 +55,8 @@ CC="${CC:-cc}"
     "$ROOT_DIR/host/scene_painter.c" \
     "$ROOT_DIR/host/devtools_core.c" \
     "$ROOT_DIR/host/devtools_ui.c" \
+    "$ROOT_DIR/host/devtools_host.c" \
+    "$ROOT_DIR/host/page_pointer.c" \
     "$BUILD_DIR/libhokka_v8.a" \
     "$BUILD_DIR/libhokka_core.a" \
     $X11_CAIRO_LIBS \

@@ -19,7 +19,7 @@
 #   5. Resolves & SHA-256 verifies pinned prebuilt V8 via scripts/install-v8.ps1
 #      ($env:RUSTY_V8_ARCHIVE), or copies $env:HOKKA_V8_PREBUILT_LIB directly
 #      when set (skipping Cargo), producing build/hokka_v8.lib.
-#   6. Compiles host/net_broker.c, host/scene_painter.c, host/devtools_core.c,
+#   6. Compiles host/net_broker.c, host/{scene_painter,page_pointer}.c, host/devtools_{core,host}.c,
 #      host/devtools_ui.c, and windows/{devtools_win,wgpu_renderer,hokka_ui,main}.cpp,
 #      then links build/Hokka.exe (/SUBSYSTEM:WINDOWS) with wgpu_native.dll.lib
 #      and required Windows SDK libraries.
@@ -285,8 +285,10 @@ if ($UsePrebuiltV8) {
 # 6. Compile portable DevTools/scene/net C modules & Windows shell, then link build/Hokka.exe.
 $NetObj      = Join-Path $BuildDir 'net_broker.obj'
 $PainterObj  = Join-Path $BuildDir 'scene_painter.obj'
+$PointerObj  = Join-Path $BuildDir 'page_pointer.obj'
 $DtCoreObj   = Join-Path $BuildDir 'devtools_core.obj'
 $DtUiObj     = Join-Path $BuildDir 'devtools_ui.obj'
+$DtHostObj   = Join-Path $BuildDir 'devtools_host.obj'
 $DtWinObj    = Join-Path $BuildDir 'devtools_win.obj'
 $RendererObj = Join-Path $BuildDir 'wgpu_renderer.obj'
 $UiObj       = Join-Path $BuildDir 'hokka_ui.obj'
@@ -295,8 +297,10 @@ $MainCpp     = Join-Path $WinDir 'main.cpp'
 
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'net_broker.c'), "/Fo$NetObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'scene_painter.c'), "/Fo$PainterObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'page_pointer.c'), "/Fo$PointerObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_core.c'), "/Fo$DtCoreObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_ui.c'), "/Fo$DtUiObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_host.c'), "/Fo$DtHostObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'devtools_win.cpp'), "/Fo$DtWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'wgpu_renderer.cpp'), "/Fo$RendererObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'hokka_ui.cpp'), "/Fo$UiObj"))
@@ -343,9 +347,10 @@ $LinkArgs = @(
     $EntryFlag,
     "/OUT:$ExePath",
     $NetObj,
-    $PainterObj,
+    $PainterObj, $PointerObj,
     $DtCoreObj,
     $DtUiObj,
+    $DtHostObj,
     $DtWinObj,
     $RendererObj,
     $UiObj,

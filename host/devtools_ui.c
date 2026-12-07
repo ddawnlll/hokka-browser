@@ -26,8 +26,10 @@
 //     (drag, Shift+click, double-click word, triple-click line), Ctrl+Z/Y,
 //     Ctrl+C/X/V through the host, Ctrl+S asks the host to apply (save the
 //     file or override the URL, then reload). Buffers live in devtools_core.
-//     SKIP: no horizontal scroll, external files read-only — add when editing
-//     real projects asks for them.
+//     Ctrl+F finds, Ctrl+H replaces, Tab/Shift+Tab indent, brackets at the
+//     caret are boxed, long lines scroll sideways. External CSS/JS is editable
+//     when the host handed over its bytes (hokka_devtools_set_resource).
+//     SKIP: one caret only; CSS edits reload the page.
 //   - Panels draw from x = 0; a shifted painter (DtShift) and ui->origin_x
 //     place them right of the activity bar without touching their code.
 //   - Text is wrapped (text_wrap) and ellipsized (p_text) here, so painters
@@ -91,8 +93,16 @@ enum {
     HIT_CODE_AREA,
     HIT_AB_WORKSPACE,
     HIT_WS_SECTION,
-    HIT_WS_DOM
+    HIT_WS_DOM,
+    HIT_WS_RESIZE,
+    HIT_FIND_FIELD,
+    HIT_FIND_BTN,
+    HIT_STORE_EDIT,
+    HIT_STORE_DEL,
+    HIT_CLEAR_OVERRIDES
 };
+
+enum { FIND_PREV = 0, FIND_NEXT, FIND_CLOSE, FIND_ONE, FIND_ALL };
 
 enum {
     ACT_RECLAIM_MEM    = 1,
@@ -1341,6 +1351,7 @@ enum { WS_SEC_SOURCES = 0, WS_SEC_DOM = 1, WS_SEC_DEPO = 2 };
 // Explorer width for a main area `mw` wide (0 when hidden with Ctrl+B).
 static float ws_width(const HokkaDevToolsUI *ui, float mw) {
     if (ui->ws_hidden) return 0.0f;
+    if (ui->ws_user_w > 0.0f) return clampf(ui->ws_user_w, 140.0f, mw * 0.5f > 140.0f ? mw * 0.5f : 140.0f);
     return clampf(mw * 0.24f, 156.0f, 240.0f);
 }
 
@@ -1432,8 +1443,9 @@ static void render_workspace_tree(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
             const char *tag = sf->is_html ? "<>" : (sf->is_css ? "#" : "JS");
             uint32_t tcol = sf->is_html ? c->taze : (sf->is_css ? c->prop : c->warn);
             int ext = !(sf->is_inline || sf->is_html);
+            int ro = ext && !sf->res_url[0];
             const char *note = (eb && eb->dirty) ? "●" : (ext ? "harici" : "");
-            ws_item(ui, pt, c, &ry, w, on, tag, tcol, sf->name, ext ? c->soft : c->ink,
+            ws_item(ui, pt, c, &ry, w, on, tag, tcol, sf->name, ro ? c->soft : c->ink,
                     note, (eb && eb->dirty) ? c->warn : c->soft, HIT_SOURCE_ROW, (int)i);
         }
         if (!dt->source_count) ws_item(ui, pt, c, &ry, w, 0, "", 0, "Kaynak yok", c->soft, "", 0, HIT_NONE, 0);
@@ -2067,7 +2079,7 @@ static int code_is_keyword(const char *w, size_t n) {
 static void draw_code_line(const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                            float x, float xmax, float y, float h, const char *src, size_t n,
                            int html, int *in_comment) {
-    char line[320];
+    char line[2048];     // SKIP: bytes past 2 KiB of one line are not drawn
     size_t ln = 0;
     for (size_t i = 0; i < n && ln + 4 < sizeof(line); i++) {    // expand tabs to 4 spaces
         if (src[i] == '\t') { memcpy(line + ln, "    ", 4); ln += 4; }
@@ -2121,7 +2133,7 @@ static void draw_code_line(const HokkaDevToolsPainter *pt, const HokkaDevToolsPa
                    (line[i + 1] == '/' || line[i + 1] == '*')) && !(html && (line[i] == '<' || line[i] == '>'))) i++;
             if (i == s) i++;
         }
-        char tok[320];
+        char tok[2048];
         size_t tl = i - s;
         if (tl == 0) continue;
         memcpy(tok, line + s, tl);
@@ -2156,7 +2168,7 @@ static void url_host(const char *url, char *out, size_t cap) {
 static int source_editable(const HokkaDevTools *dt, int i) {
     if (i < 0 || (uint32_t)i >= dt->source_count) return 0;
     const HokkaDtSourceFile *sf = &dt->sources[i];
-    return sf->code != NULL && (sf->is_inline || sf->is_html);
+    return sf->code != NULL && (sf->is_inline || sf->is_html || sf->res_url[0]);
 }
 
 // The edit buffer of the selected source (created on first use), or NULL.
@@ -2269,6 +2281,15 @@ static void code_reveal(HokkaDevToolsUI *ui, const HokkaDtEditBuf *eb) {
     else if (top + ui->code_lh - ui->scroll_left > ui->code_view_h)
         ui->scroll_left = top + ui->code_lh + 6.0f - ui->code_view_h;
     if (ui->scroll_left < 0.0f) ui->scroll_left = 0.0f;
+
+    // Sideways: keep a few characters of room around the caret.
+    float cw = ui->code_cw > 0.0f ? ui->code_cw : 7.2f;
+    size_t ls = ed_line_start(eb->text, eb->caret);
+    float px = (float)ed_col(eb->text, ls, eb->caret) * cw;
+    if (px < ui->scroll_x) ui->scroll_x = px - 4.0f * cw;
+    else if (ui->code_view_w > 0.0f && px > ui->scroll_x + ui->code_view_w - 2.0f * cw)
+        ui->scroll_x = px - ui->code_view_w + 4.0f * cw;
+    if (ui->scroll_x < 0.0f) ui->scroll_x = 0.0f;
 }
 
 // Byte position under the point (x, y) in the code view (window coords).
@@ -2279,7 +2300,7 @@ static size_t code_pos_at(const HokkaDevToolsUI *ui, const HokkaDtEditBuf *eb, f
     for (uint32_t k = 0; k < line && p < eb->len; p++) k += (eb->text[p] == '\n');
     p = ed_line_start(eb->text, p);
     float cw = ui->code_cw > 0.0f ? ui->code_cw : 7.2f;
-    float col = (x - ui->code_text_x) / cw + 0.5f;
+    float col = (x - ui->code_text_x + ui->scroll_x) / cw + 0.5f;
     return ed_at_col(eb->text, eb->len, p, col > 0.0f ? (uint32_t)col : 0);
 }
 
@@ -2349,6 +2370,189 @@ static int code_move(HokkaDevToolsUI *ui, HokkaDtEditBuf *eb, int key, int accel
     return 1;
 }
 
+// Tab / Shift+Tab over every line the selection touches, as one undo step.
+static void ed_indent(HokkaDtEditBuf *eb, int outdent) {
+    size_t a = eb->caret < eb->anchor ? eb->caret : eb->anchor;
+    size_t b = eb->caret < eb->anchor ? eb->anchor : eb->caret;
+    int multi = memchr(eb->text + a, '\n', b - a) != NULL;
+    if (!multi && !outdent) { ed_insert(eb, "  ", 2); return; }
+    size_t s = ed_line_start(eb->text, a);
+    size_t e = ed_line_end(eb->text, eb->len, (b > a && eb->text[b - 1] == '\n') ? b - 1 : b);
+    char *out = (char *)malloc((e - s) * 3 + 3);             // every byte could be a line
+    if (!out) return;
+    size_t n = 0, first_cut = 0;
+    for (size_t p = s; ; ) {
+        size_t cut = 0;
+        if (outdent) {
+            if (p < e && eb->text[p] == '\t') cut = 1;
+            else while (cut < 2 && p + cut < e && eb->text[p + cut] == ' ') cut++;
+        } else if (p < e && eb->text[p] != '\n' && eb->text[p] != '\r') {
+            out[n++] = ' ';
+            out[n++] = ' ';
+        }
+        if (p == s) first_cut = cut;
+        p += cut;
+        while (p < e && eb->text[p] != '\n') out[n++] = eb->text[p++];
+        if (p >= e) break;
+        out[n++] = eb->text[p++];
+    }
+    size_t caret = eb->caret;
+    if (n != e - s) (void)hokka_devtools_edit_replace(eb, s, e - s, out, n);
+    free(out);
+    if (multi) { eb->anchor = s; eb->caret = s + n; }
+    else eb->caret = eb->anchor = caret >= s + first_cut ? caret - first_cut : s;
+}
+
+// Partner of the bracket at `pos`, or (size_t)-1.
+// SKIP: brackets inside strings and comments count too.
+static size_t ed_match(const char *t, size_t len, size_t pos) {
+    static const char open[] = "([{", close[] = ")]}";
+    if (pos >= len || !t[pos]) return (size_t)-1;
+    const char *o = strchr(open, t[pos]), *c = strchr(close, t[pos]);
+    if (!o && !c) return (size_t)-1;
+    char self = t[pos], other = o ? close[o - open] : open[c - close];
+    int depth = 0;
+    for (size_t i = pos; ; ) {
+        if (t[i] == self) depth++;
+        else if (t[i] == other && --depth == 0) return i;
+        if (o) { if (++i >= len) break; }
+        else if (i-- == 0) break;
+    }
+    return (size_t)-1;
+}
+
+// True if `needle` (ASCII case ignored) starts at `pos`.
+static int ed_at(const HokkaDtEditBuf *eb, size_t pos, const char *needle, size_t n) {
+    if (!n || pos + n > eb->len) return 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char a = (unsigned char)eb->text[pos + i], b = (unsigned char)needle[i];
+        if (a >= 'A' && a <= 'Z') a += 32;
+        if (b >= 'A' && b <= 'Z') b += 32;
+        if (a != b) return 0;
+    }
+    return 1;
+}
+
+// Selects the next (dir > 0) or previous match from `from`, wrapping around.
+static void find_from(HokkaDevToolsUI *ui, HokkaDtEditBuf *eb, size_t from, int dir) {
+    size_t n = strlen(ui->find_text);
+    if (!n || n > eb->len) return;
+    size_t last = eb->len - n;
+    if (dir > 0 && from > last) from = 0;
+    if (dir < 0) from = (from == 0 || from - 1 > last) ? last : from - 1;
+    for (size_t k = 0; k <= last; k++) {
+        size_t p = dir > 0 ? (from + k) % (last + 1) : (from + last + 1 - k) % (last + 1);
+        if (!ed_at(eb, p, ui->find_text, n)) continue;
+        eb->anchor = p;
+        eb->caret = p + n;
+        code_reveal(ui, eb);
+        return;
+    }
+}
+
+// Enter / arrows of the find bar: step from the selection.
+static void find_step(HokkaDevToolsUI *ui, HokkaDtEditBuf *eb, int dir) {
+    size_t a = eb->caret < eb->anchor ? eb->caret : eb->anchor;
+    size_t b = eb->caret < eb->anchor ? eb->anchor : eb->caret;
+    find_from(ui, eb, dir > 0 ? b : a, dir);
+}
+
+// Replaces the selected match, then moves to the next one.
+static void find_replace_one(HokkaDevToolsUI *ui, HokkaDtEditBuf *eb) {
+    size_t n = strlen(ui->find_text);
+    size_t a = eb->caret < eb->anchor ? eb->caret : eb->anchor;
+    size_t b = eb->caret < eb->anchor ? eb->anchor : eb->caret;
+    if (b - a == n && ed_at(eb, a, ui->find_text, n)) {
+        (void)hokka_devtools_edit_replace(eb, a, n, ui->sub_text, strlen(ui->sub_text));
+        eb->caret = eb->anchor = a + strlen(ui->sub_text);
+    }
+    find_step(ui, eb, 1);
+}
+
+// Replaces every match as one undo step; returns how many.
+static uint32_t find_replace_all(HokkaDevToolsUI *ui, HokkaDtEditBuf *eb) {
+    size_t n = strlen(ui->find_text), rn = strlen(ui->sub_text);
+    if (!n) return 0;
+    char *out = (char *)malloc(eb->len + (eb->len / n) * rn + 1);
+    if (!out) return 0;
+    size_t o = 0;
+    uint32_t count = 0;
+    for (size_t p = 0; p < eb->len; ) {
+        if (ed_at(eb, p, ui->find_text, n)) { memcpy(out + o, ui->sub_text, rn); o += rn; p += n; count++; }
+        else out[o++] = eb->text[p++];
+    }
+    if (count) {
+        (void)hokka_devtools_edit_replace(eb, 0, eb->len, out, o);
+        if (eb->caret > eb->len) eb->caret = eb->len;
+        eb->anchor = eb->caret;
+    }
+    free(out);
+    return count;
+}
+
+// Runs one find-bar button.
+static void find_button(HokkaDevToolsUI *ui, HokkaDevTools *dt, HokkaDtEditBuf *eb, int btn_id) {
+    if (btn_id == FIND_PREV) find_step(ui, eb, -1);
+    else if (btn_id == FIND_NEXT) find_step(ui, eb, 1);
+    else if (btn_id == FIND_ONE) find_replace_one(ui, eb);
+    else if (btn_id == FIND_ALL) {
+        uint32_t k = find_replace_all(ui, eb);
+        snprintf(dt->edit_status, sizeof(dt->edit_status), "%u yer değiştirildi", k);
+    } else {
+        ui->find_open = 0;
+        ui->find_field = -1;
+    }
+}
+
+// Opens the find bar (replace row too when `with_replace`), seeded from a
+// one-line selection.
+static void find_start(HokkaDevToolsUI *ui, const HokkaDtEditBuf *eb, int with_replace) {
+    size_t a = eb->caret < eb->anchor ? eb->caret : eb->anchor;
+    size_t b = eb->caret < eb->anchor ? eb->anchor : eb->caret;
+    if (b > a && b - a < sizeof(ui->find_text) && !memchr(eb->text + a, '\n', b - a)) {
+        memcpy(ui->find_text, eb->text + a, b - a);
+        ui->find_text[b - a] = '\0';
+    }
+    ui->code_focused = 1;
+    ui->find_open = 1;
+    if (with_replace) ui->find_replace = 1;
+    ui->find_field = 0;
+}
+
+// Appends typed or pasted bytes to the focused find field (one line only).
+static void find_type(HokkaDevToolsUI *ui, HokkaDtEditBuf *eb, const char *s, size_t n) {
+    char *dst = ui->find_field == 1 ? ui->sub_text : ui->find_text;
+    size_t cur = strlen(dst), take = 0;
+    while (take < n && s[take] != '\n' && s[take] != '\r' && s[take]) take++;
+    if (cur + take >= sizeof(ui->find_text)) return;
+    memcpy(dst + cur, s, take);
+    dst[cur + take] = '\0';
+    if (ui->find_field == 0) find_from(ui, eb, eb->caret < eb->anchor ? eb->caret : eb->anchor, 1);
+}
+
+// Keys while a find field has the keyboard. Returns 1 if consumed.
+static int find_on_key(HokkaDevToolsUI *ui, HokkaDevTools *dt, HokkaDtEditBuf *eb,
+                       int key, int accel, int shift, HokkaDevToolsAction *act) {
+    if (accel) {
+        if (key == 'V') { act->kind = HOKKA_DT_ACT_PASTE; return 1; }
+        return 0;                                            // Ctrl+S, Ctrl+Z… work as usual
+    }
+    char *dst = ui->find_field == 1 ? ui->sub_text : ui->find_text;
+    switch (key) {
+    case HOKKA_DT_KEY_ESCAPE: find_button(ui, dt, eb, FIND_CLOSE); break;
+    case HOKKA_DT_KEY_RETURN: find_button(ui, dt, eb, ui->find_field == 1 ? FIND_ONE : (shift ? FIND_PREV : FIND_NEXT)); break;
+    case HOKKA_DT_KEY_TAB:    if (ui->find_replace) ui->find_field ^= 1; break;
+    case HOKKA_DT_KEY_BACKSPACE: {
+        size_t len = strlen(dst);
+        while (len > 0 && ((unsigned char)dst[len - 1] & 0xC0u) == 0x80u) len--;
+        if (len > 0) dst[len - 1] = '\0';
+        break;
+    }
+    default: break;               // other keys must not edit the file behind the bar
+    }
+    return 1;
+}
+
 // Handles a key while the Kod editor has focus. Returns 1 if consumed and
 // fills `act` (REDRAW, or a clipboard / save request for the host).
 static int code_on_key(HokkaDevToolsUI *ui, HokkaDevTools *dt, int key, int mods, HokkaDevToolsAction *act) {
@@ -2358,6 +2562,9 @@ static int code_on_key(HokkaDevToolsUI *ui, HokkaDevTools *dt, int key, int mods
     int shift = (mods & HOKKA_DT_MOD_SHIFT) != 0;
     if (key >= 'a' && key <= 'z') key -= 32;
     act->kind = HOKKA_DT_ACT_REDRAW;
+    ui->caret_off = 0;
+    if (ui->find_open && ui->find_field >= 0 && find_on_key(ui, dt, eb, key, accel, shift, act)) return 1;
+    if (accel && key == HOKKA_DT_KEY_RETURN && ui->find_open) { find_button(ui, dt, eb, FIND_ALL); return 1; }
 
     // 1. Shortcuts: undo/redo, select all, clipboard (the host owns it).
     if (accel && key >= 'A' && key <= 'Z') {
@@ -2390,8 +2597,11 @@ static int code_on_key(HokkaDevToolsUI *ui, HokkaDevTools *dt, int key, int mods
         (void)hokka_devtools_edit_replace(eb, a, b - a, "", 0);
         break;
     case HOKKA_DT_KEY_RETURN: ed_newline(eb); break;
-    case HOKKA_DT_KEY_TAB:    if (!shift) ed_insert(eb, "  ", 2); break;   // SKIP: no Shift+Tab outdent yet
-    case HOKKA_DT_KEY_ESCAPE: ui->code_focused = 0; return 1;
+    case HOKKA_DT_KEY_TAB:    ed_indent(eb, shift); break;
+    case HOKKA_DT_KEY_ESCAPE:
+        if (ui->find_open) ui->find_open = 0;
+        else ui->code_focused = 0;
+        return 1;
     default: act->kind = HOKKA_DT_ACT_NONE; return 0;
     }
     code_reveal(ui, eb);
@@ -2400,7 +2610,7 @@ static int code_on_key(HokkaDevToolsUI *ui, HokkaDevTools *dt, int key, int mods
 
 // Width of the first `n` bytes of a code line as draw_code_line lays them out.
 static float code_prefix_w(const HokkaDevToolsPainter *pt, const char *src, size_t n) {
-    char line[320];
+    char line[2048];
     size_t ln = 0;
     for (size_t i = 0; i < n && ln + 4 < sizeof(line); i++) {
         if (src[i] == '\t') { memcpy(line + ln, "    ", 4); ln += 4; }
@@ -2408,6 +2618,67 @@ static float code_prefix_w(const HokkaDevToolsPainter *pt, const char *src, size
     }
     line[ln] = '\0';
     return ln ? p_measure(pt, line, 12.0f, 400, 1) : 0.0f;
+}
+
+// One labelled input of the find bar.
+static void find_input(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
+                       float x, float y, float w, int field, const char *text, const char *placeholder) {
+    int on = ui->code_focused && ui->find_field == field;
+    p_rrect(pt, x, y + 3.0f, w, 22.0f, 5.0f, c->field);
+    p_stroke_rrect(pt, x, y + 3.0f, w, 22.0f, 5.0f, 1.0f, on ? c->taze : c->line);
+    p_text(pt, x + 7.0f, y + 3.0f, w - 14.0f, 22.0f, text[0] ? text : placeholder, 11.5f, 400, 1, text[0] ? c->ink : c->soft);
+    if (on && !ui->caret_off) {
+        float tw = text[0] ? p_measure(pt, text, 11.5f, 400, 1) : 0.0f;
+        if (tw < w - 14.0f) p_rect(pt, x + 7.0f + tw, y + 7.0f, 1.5f, 14.0f, c->taze);
+    }
+    add_hit(ui, x, y, w, 28.0f, HIT_FIND_FIELD, field, NULL);
+}
+
+// One find-bar button; returns the x after it.
+static float find_btn(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
+                      float x, float y, float w, const char *label, int id) {
+    if (hovered(ui, x, y + 3.0f, w, 22.0f)) p_rrect(pt, x, y + 3.0f, w, 22.0f, 5.0f, hover_bg(c));
+    float tw = p_measure(pt, label, 11.5f, 500, 0);
+    p_text(pt, x + (w - tw) * 0.5f, y + 3.0f, tw + 1.0f, 22.0f, label, 11.5f, 500, 0, c->ink);
+    add_hit(ui, x, y, w, 28.0f, HIT_FIND_BTN, id, NULL);
+    return x + w + 2.0f;
+}
+
+// Draws the Ctrl+F / Ctrl+H bar and returns its height (0 when closed).
+static float render_find_bar(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
+                             const HokkaDtEditBuf *eb, float x, float y, float w) {
+    if (!ui->find_open) return 0.0f;
+    float h = ui->find_replace ? 56.0f : 28.0f;
+    p_rect(pt, x, y, w, h, c->side);
+    p_line(pt, x, y + h - 0.5f, x + w, y + h - 0.5f, 1.0f, c->line);
+    float iw = clampf(w - 190.0f, 60.0f, 260.0f);
+    find_input(ui, pt, c, x + 10.0f, y, iw, 0, ui->find_text, "Bul");
+
+    // "3/7": which match is selected, out of how many.
+    size_t n = strlen(ui->find_text), a = 0;
+    uint32_t total = 0, at = 0;
+    if (eb) a = eb->caret < eb->anchor ? eb->caret : eb->anchor;
+    for (size_t p = 0; eb && n && p + n <= eb->len; ) {
+        if (ed_at(eb, p, ui->find_text, n)) { total++; if (p == a) at = total; p += n; }
+        else p++;
+    }
+    char count[32] = "";
+    if (n) {
+        if (total) snprintf(count, sizeof(count), "%u/%u", at, total);
+        else snprintf(count, sizeof(count), "yok");
+    }
+    float bx = x + iw + 16.0f;
+    p_text(pt, bx, y, 52.0f, 28.0f, count, 11.0f, 500, 0, c->soft);
+    bx += 54.0f;
+    bx = find_btn(ui, pt, c, bx, y, 24.0f, "‹", FIND_PREV);
+    bx = find_btn(ui, pt, c, bx, y, 24.0f, "›", FIND_NEXT);
+    (void)find_btn(ui, pt, c, bx, y, 24.0f, "×", FIND_CLOSE);
+    if (ui->find_replace) {
+        find_input(ui, pt, c, x + 10.0f, y + 28.0f, iw, 1, ui->sub_text, "Değiştir");
+        float rx = find_btn(ui, pt, c, x + iw + 16.0f, y + 28.0f, 64.0f, "Değiştir", FIND_ONE);
+        (void)find_btn(ui, pt, c, rx, y + 28.0f, 48.0f, "Tümü", FIND_ALL);
+    }
+    return h;
 }
 
 // Renders the Kod debugger pane: paused card, call stack, breakpoints.
@@ -2478,6 +2749,14 @@ static void render_kod_detail(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         dy += 22.0f;
         bps++;
     }
+    if (dt->override_count) {                 // appended below the breakpoint rows
+        float oy = dy + (bps ? 0.0f : 22.0f);
+        sec(pt, c, dx, &oy, dw, "OVERRIDE'LAR");
+        for (uint32_t i = 0; i < dt->override_count; i++, oy += 22.0f)
+            p_text(pt, dx, oy, dw, 22.0f, dt->overrides[i], 11.0f, 400, 1, c->ink);
+        p_text(pt, dx, oy, dw, 22.0f, "Tümünü temizle", 11.5f, 600, 0, c->taze);
+        add_hit(ui, dx, oy, dw, 22.0f, HIT_CLEAR_OVERRIDES, 0, NULL);
+    }
     if (!bps) p_text(pt, dx, dy, dw, 20.0f, "Yok. Hata olunca otomatik eklenir.", 12.0f, 400, 0, c->soft);
 }
 
@@ -2503,7 +2782,12 @@ static void render_kod_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         const char *text = hokka_devtools_source_text(dt, dt->selected_source_idx, &tlen, &eb);
         int editable = source_editable(dt, dt->selected_source_idx);
         int focused = ui->code_focused && eb != NULL;
-        const float th = 30.0f, lh = 21.0f, tx = code_x + 60.0f;
+        float th = 30.0f;
+        const float lh = 21.0f, gutter = 54.0f, tx = code_x + 60.0f;
+        if (ui->code_src != dt->selected_source_idx) {
+            ui->code_src = dt->selected_source_idx;
+            ui->scroll_x = 0.0f;
+        }
 
         // 2a. Tab: name (+ ● when unsaved), and on the right what to do next.
         char tname[200];
@@ -2519,15 +2803,20 @@ static void render_kod_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         if (eb && eb->dirty) { hint = "Kaydedilmedi · " DT_MOD "S uygula · " DT_MOD "Z geri al"; hcol = c->warn; }
         else if (dt->edit_status[0]) { hint = dt->edit_status; hcol = c->good; }
         else if (focused) hint = "Yazarak düzenle · " DT_MOD "S sayfaya uygular";
+        else if (dt->override_count) hint = "Override etkin · temizlemek için tıkla";
         else if (editable) hint = "Düzenlemek için koda tıkla";
-        else hint = "Salt okunur · harici dosya";
+        else hint = "Salt okunur · yenile (F5), düzenlenebilsin";
         float hw = p_measure(pt, hint, 11.0f, 500, 0);
         float hmax = code_w - tw - 24.0f;
         if (hmax > 60.0f) {
             if (hw > hmax) hw = hmax;
             p_text(pt, code_x + code_w - 12.0f - hw, y, hw + 1.0f, th, hint, 11.0f, 500, 0, hcol);
+            if (strncmp(hint, "Override", 8) == 0)
+                add_hit(ui, code_x + code_w - 12.0f - hw, y, hw, th, HIT_CLEAR_OVERRIDES, 0, NULL);
         }
         p_line(pt, code_x, y + th - 0.5f, code_x + code_w, y + th - 0.5f, 1.0f, c->line);
+
+        if (editable) th += render_find_bar(ui, pt, c, eb, code_x, y + th, code_w);
 
         // 2b. Geometry the input handlers need (window coordinates).
         ui->code_text_x = tx + ui->origin_x;
@@ -2535,11 +2824,33 @@ static void render_kod_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         ui->code_view_h = h - th;
         ui->code_lh = lh;
         ui->code_cw = p_measure(pt, "0", 12.0f, 400, 1);
+        ui->code_view_w = code_w - 68.0f;
         if (editable) add_hit(ui, code_x, y + th, code_w, h - th, HIT_CODE_AREA, 0, NULL);
 
-        size_t lines = 1;
-        for (const char *q = text; q && (q = strchr(q, '\n')) != NULL; q++) lines++;
+        size_t lines = 0;
+        uint32_t widest = 0;
+        for (size_t ls = 0; text; ) {
+            const char *nl = strchr(text + ls, '\n');
+            size_t le = nl ? (size_t)(nl - text) : ls + strlen(text + ls);
+            uint32_t col = ed_col(text, ls, le);
+            if (col > widest) widest = col;
+            lines++;
+            if (!nl) break;
+            ls = le + 1;
+        }
         ui->code_max = clampf((float)lines * lh + 12.0f - (h - th), 0.0f, 1e7f);
+        ui->code_max_x = clampf((float)(widest + 4) * ui->code_cw - ui->code_view_w, 0.0f, 1e7f);
+        const float lx = tx - ui->scroll_x;
+        size_t br_a = (size_t)-1, br_b = (size_t)-1;          // bracket pair at the caret
+        if (focused) {
+            br_a = eb->caret;
+            br_b = ed_match(eb->text, eb->len, br_a);
+            if (br_b == (size_t)-1 && eb->caret > 0) {
+                br_a = eb->caret - 1;
+                br_b = ed_match(eb->text, eb->len, br_a);
+            }
+            if (br_b == (size_t)-1) br_a = br_b;
+        }
 
         // 2c. Lines: highlight, selection, text, caret.
         p_clip(pt, code_x, y + th, code_w, h - th);
@@ -2565,19 +2876,29 @@ static void render_kod_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                 int cur = focused && caret >= ls && caret <= le;
                 if (vis && stop) p_rect(pt, code_x, cy, code_w, lh, with_alpha(c->warn, 0x2E));
                 if (vis && cur && sa == sb) p_rect(pt, code_x, cy, code_w, lh, with_alpha(c->ink, 0x0A));
-                if (vis && sa < sb && sa <= le && sb > ls) {        // selection on this line
-                    size_t s0 = (sa > ls ? sa : ls) - ls, s1 = (sb < le ? sb : le) - ls;
-                    float x0 = tx + code_prefix_w(pt, p, s0), x1 = tx + code_prefix_w(pt, p, s1);
-                    if (sb > le) x1 += 6.0f;                         // newline is selected too
-                    p_rect(pt, x0, cy + 1.0f, x1 - x0, lh - 2.0f, with_alpha(c->taze, 0x47));
-                }
                 if (vis && (brk || stop)) p_rrect(pt, code_x + 10.0f, cy + 3.5f, 22.0f, 14.0f, 3.0f, c->taze);
                 char lnum[16];
                 snprintf(lnum, sizeof(lnum), "%u", line);
                 if (vis) text_right(pt, code_x + 44.0f, cy, 40.0f, lh, lnum, 11.0f, (brk || stop || cur) ? 600 : 400, 1,
                                     (brk || stop) ? c->on_taze : (cur ? c->ink : c->soft));
-                draw_code_line(pt, c, tx, code_x + code_w - 8.0f, cy, lh, p, lsz, sf->is_html, &in_comment);
-                if (vis && cur) p_rect(pt, tx + code_prefix_w(pt, p, caret - ls) - 0.5f, cy + 2.0f, 2.0f, lh - 4.0f, c->taze);
+                // Everything right of the gutter scrolls sideways under its own clip.
+                p_clip(pt, code_x + gutter, y + th, code_w - gutter, h - th);
+                if (vis && sa < sb && sa <= le && sb > ls) {        // selection on this line
+                    size_t s0 = (sa > ls ? sa : ls) - ls, s1 = (sb < le ? sb : le) - ls;
+                    float x0 = lx + code_prefix_w(pt, p, s0), x1 = lx + code_prefix_w(pt, p, s1);
+                    if (sb > le) x1 += 6.0f;                         // newline is selected too
+                    p_rect(pt, x0, cy + 1.0f, x1 - x0, lh - 2.0f, with_alpha(c->taze, 0x47));
+                }
+                for (int k = 0; vis && k < 2; k++) {
+                    size_t br = k ? br_b : br_a;
+                    if (br == (size_t)-1 || br < ls || br >= le) continue;
+                    p_stroke_rrect(pt, lx + code_prefix_w(pt, p, br - ls), cy + 2.0f, ui->code_cw, lh - 4.0f,
+                                   2.0f, 1.0f, c->taze);
+                }
+                draw_code_line(pt, c, lx, code_x + code_w - 8.0f, cy, lh, p, lsz, sf->is_html, &in_comment);
+                if (vis && cur && !ui->caret_off && !(ui->find_open && ui->find_field >= 0))
+                    p_rect(pt, lx + code_prefix_w(pt, p, caret - ls) - 0.5f, cy + 2.0f, 2.0f, lh - 4.0f, c->taze);
+                p_unclip(pt);
                 if (!nl) break;
                 p = nl + 1;
                 line++;
@@ -3136,6 +3457,7 @@ static void render_depo_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     ui->split_x = w;
 
     float tx = side_w + DT_PAD, tw = w - side_w - 2.0f * DT_PAD;
+    if (dt->depo_category != 3) tw -= 100.0f;                 // "düzenle  sil" at the right edge
     if (dt->depo_category == 3) {
         float dy = y + 2.0f;
         sec(pt, c, tx, &dy, tw, "BAĞLANTI VE SERTİFİKA");
@@ -3172,6 +3494,14 @@ static void render_depo_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         p_text(pt, c2, ry, w2, 26.0f, it->domain, 11.5f, 400, 1, c->soft);
         p_text(pt, c3, ry, w3, 26.0f, it->expires, 11.5f, 400, 1, c->soft);
         if (show_flags) p_text(pt, c4, ry, w4, 26.0f, it->flags, 11.5f, 400, 1, c->soft);
+        // A cut-off key would name another entry, so it gets no actions.
+        if (strlen(it->key) + 1 < sizeof(it->key) && ry >= y + hh && ry + 26.0f <= y + h) {
+            float ax = tx + tw + 8.0f;
+            p_text(pt, ax, ry, 54.0f, 26.0f, "düzenle", 11.5f, 500, 0, c->taze);
+            add_hit(ui, ax, ry, 54.0f, 26.0f, HIT_STORE_EDIT, (int)i, NULL);
+            p_text(pt, ax + 62.0f, ry, 28.0f, 26.0f, "sil", 11.5f, 500, 0, c->bad);
+            add_hit(ui, ax + 62.0f, ry, 30.0f, 26.0f, HIT_STORE_DEL, (int)i, NULL);
+        }
         ry += 26.0f;
         shown++;
     }
@@ -3398,6 +3728,9 @@ void hokka_devtools_ui_render(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         if (ew > 0.0f) {
             ui->ws_right = DT_AB_W + ew;
             render_workspace_tree(ui, dt, mp, &c, top_h, ew, status_y - top_h);
+            if (hovered(ui, ew - 6.0f, top_h, 6.0f, status_y - top_h) || ui->code_drag == 3)
+                p_rect(mp, ew - 2.0f, top_h, 2.0f, status_y - top_h, c.taze);
+            add_hit(ui, ew - 6.0f, top_h, 6.0f, status_y - top_h, HIT_WS_RESIZE, 0, NULL);
         }
     }
     DtShift wshift = { NULL, ew };
@@ -3447,6 +3780,54 @@ void hokka_devtools_ui_render(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 // Input handling (click, hover, wheel, key, char)
 // ----------------------------------------------------------------------------
 
+// Appends `s` to out[*n] as a double-quoted JS string. Returns 0 if it does
+// not fit. Keys and values come from the page, so everything is escaped.
+static int js_quote(char *out, size_t cap, size_t *n, const char *s) {
+    size_t o = *n;
+    if (o + 2 >= cap) return 0;
+    out[o++] = '"';
+    for (; *s; s++) {
+        unsigned char u = (unsigned char)*s;
+        if (o + 6 >= cap) return 0;
+        if (u == '"' || u == '\\') { out[o++] = '\\'; out[o++] = (char)u; }
+        else if (u < 32) o += (size_t)snprintf(out + o, cap - o, "\\x%02x", u);
+        else out[o++] = (char)u;
+    }
+    out[o++] = '"';
+    out[o] = '\0';
+    *n = o;
+    return 1;
+}
+
+// The JS that deletes (value == NULL) or sets one storage entry. Returns 0 if
+// it does not fit in `out` (cap must be at least 64).
+static int storage_script(const HokkaDtStorageItem *it, const char *value, char *out, size_t cap) {
+    size_t n;
+    if (it->kind == 0) {                                      // cookie, through document.cookie
+        n = (size_t)snprintf(out, cap, "document.cookie=");
+        if (!js_quote(out, cap, &n, it->key)) return 0;
+        if (!value) {
+            int w = snprintf(out + n, cap - n, "+\"=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/\"");
+            return w > 0 && (size_t)w < cap - n;
+        }
+        if (n + 8 >= cap) return 0;
+        n += (size_t)snprintf(out + n, cap - n, "+\"=\"+");
+        return js_quote(out, cap, &n, value);
+    }
+    n = (size_t)snprintf(out, cap, "%s.%s(", it->kind == 1 ? "localStorage" : "sessionStorage",
+                         value ? "setItem" : "removeItem");
+    if (!js_quote(out, cap, &n, it->key)) return 0;
+    if (value) {
+        if (n + 2 >= cap) return 0;
+        out[n++] = ',';
+        if (!js_quote(out, cap, &n, value)) return 0;
+    }
+    if (n + 2 >= cap) return 0;
+    out[n++] = ')';
+    out[n] = '\0';
+    return 1;
+}
+
 // Maps an Ortam network profile preset to latency and offline settings.
 static void apply_ortam_net_profile(HokkaDevToolsOrtam *o, HokkaDevToolsNetProfile prof) {
     o->net_profile = prof;
@@ -3467,6 +3848,7 @@ int hokka_devtools_ui_on_press(HokkaDevToolsUI *ui, HokkaDevTools *dt,
         if (x >= hb->x && x < hb->x + hb->w && y >= hb->y && y < hb->y + hb->h) break;
         i--;
     }
+    if (i >= 0 && ui->hits[i].kind == HIT_WS_RESIZE) { ui->code_drag = 3; return 1; }
     if (i < 0 || ui->hits[i].kind != HIT_CODE_AREA) return 0;
     HokkaDtEditBuf *eb = active_edit(dt);
     if (!eb) return 0;
@@ -3474,6 +3856,8 @@ int hokka_devtools_ui_on_press(HokkaDevToolsUI *ui, HokkaDevTools *dt,
     ui->query_focused = 0;
     ui->repl_focused = 0;
     ui->code_focused = 1;
+    ui->find_field = -1;
+    ui->caret_off = 0;
     dt->edit_status[0] = '\0';
     size_t p = code_pos_at(ui, eb, x, y);
     int shift = (mods & HOKKA_DT_MOD_SHIFT) != 0;
@@ -3500,7 +3884,9 @@ int hokka_devtools_ui_on_press(HokkaDevToolsUI *ui, HokkaDevTools *dt,
 
 // Moves the caret end of a mouse selection to (x, y).
 int hokka_devtools_ui_on_drag(HokkaDevToolsUI *ui, HokkaDevTools *dt, float x, float y) {
-    if (!ui || !dt || ui->code_drag != 1) return 0;
+    if (!ui || !dt) return 0;
+    if (ui->code_drag == 3) { ui->ws_user_w = x - DT_AB_W; return 1; }   // Gezgin edge
+    if (ui->code_drag != 1) return 0;
     HokkaDtEditBuf *eb = active_edit(dt);
     if (!eb) return 0;
     size_t p = code_pos_at(ui, eb, x, y);
@@ -3530,6 +3916,39 @@ HokkaDevToolsAction hokka_devtools_ui_on_click(HokkaDevToolsUI *ui, HokkaDevTool
         if (x < hb->x || x >= hb->x + hb->w || y < hb->y || y >= hb->y + hb->h) continue;
 
         switch (hb->kind) {
+        case HIT_FIND_FIELD:
+            ui->code_focused = 1;
+            ui->find_field = hb->arg;
+            act.kind = HOKKA_DT_ACT_REDRAW;
+            return act;
+        case HIT_FIND_BTN: {
+            HokkaDtEditBuf *eb = active_edit(dt);
+            ui->code_focused = 1;
+            if (eb) find_button(ui, dt, eb, hb->arg);
+            act.kind = HOKKA_DT_ACT_REDRAW;
+            return act;
+        }
+        case HIT_CLEAR_OVERRIDES:
+            act.kind = HOKKA_DT_ACT_CLEAR_OVERRIDES;
+            return act;
+        case HIT_STORE_DEL:
+            if ((uint32_t)hb->arg < dt->storage_count &&
+                storage_script(&dt->storage[hb->arg], NULL, act.text, sizeof(act.text)))
+                act.kind = HOKKA_DT_ACT_EVAL_CONSOLE;
+            return act;
+        case HIT_STORE_EDIT:                  // put the setter in the console for the user to change
+            if ((uint32_t)hb->arg < dt->storage_count) {
+                const HokkaDtStorageItem *it = &dt->storage[hb->arg];
+                // A cut-off value would be saved cut off: start from empty instead.
+                const char *val = strlen(it->value) + 1 < sizeof(it->value) ? it->value : "";
+                if (!storage_script(it, val, ui->repl_input, sizeof(ui->repl_input)) &&
+                    !storage_script(it, "", ui->repl_input, sizeof(ui->repl_input))) ui->repl_input[0] = '\0';
+                ui->dock_open = 1;
+                ui->dock_tab = 0;
+                ui->repl_focused = 1;
+            }
+            act.kind = HOKKA_DT_ACT_REDRAW;
+            return act;
         case HIT_PANEL_TAB:
         case HIT_AB_WORKSPACE:
             ab_activate(ui, (HokkaDevToolsPanel)hb->arg);
@@ -3613,6 +4032,7 @@ HokkaDevToolsAction hokka_devtools_ui_on_click(HokkaDevToolsUI *ui, HokkaDevTool
             HokkaDtEditBuf *eb = active_edit(dt);
             if (eb) {
                 ui->code_focused = 1;
+                ui->find_field = -1;
                 eb->caret = eb->anchor = code_pos_at(ui, eb, x, y);
                 dt->edit_status[0] = '\0';
             }
@@ -3768,6 +4188,24 @@ int hokka_devtools_ui_on_wheel(HokkaDevToolsUI *ui, float x, float y, float delt
     return 1;
 }
 
+// Scrolls the code view sideways.
+int hokka_devtools_ui_on_hwheel(HokkaDevToolsUI *ui, float x, float y, float delta_x) {
+    if (!ui || ui->panel != HOKKA_DT_PANEL_KOD || ui->text_mode) return 0;
+    (void)y;
+    if (x < ui->ws_right || x >= ui->split_x) return 0;
+    float next = clampf(ui->scroll_x + delta_x, 0.0f, ui->code_max_x);
+    if (next == ui->scroll_x) return 0;
+    ui->scroll_x = next;
+    return 1;
+}
+
+// Toggles the caret while the editor (or its find bar) has the keyboard.
+int hokka_devtools_ui_on_blink(HokkaDevToolsUI *ui) {
+    if (!ui || !ui->code_focused || ui->panel != HOKKA_DT_PANEL_KOD) return 0;
+    ui->caret_off = !ui->caret_off;
+    return 1;
+}
+
 // Handles navigation, shortcut, and editing keys; returns host action.
 HokkaDevToolsAction hokka_devtools_ui_on_key(HokkaDevToolsUI *ui, HokkaDevTools *dt,
                                              int key_code, int mods) {
@@ -3798,6 +4236,15 @@ HokkaDevToolsAction hokka_devtools_ui_on_key(HokkaDevToolsUI *ui, HokkaDevTools 
     if (accel && (key_code == 'B' || key_code == 'b') && !ui->code_focused) {   // VS Code: toggle the explorer
         if (is_workspace(ui->panel)) ui->ws_hidden = !ui->ws_hidden;
         act.kind = HOKKA_DT_ACT_REDRAW;
+        return act;
+    }
+    int find_key = key_code == 'F' || key_code == 'f', repl_key = key_code == 'H' || key_code == 'h';
+    if (accel && (find_key || repl_key) && ui->panel == HOKKA_DT_PANEL_KOD) {
+        HokkaDtEditBuf *eb = active_edit(dt);
+        if (eb) {
+            find_start(ui, eb, repl_key);
+            act.kind = HOKKA_DT_ACT_REDRAW;
+        }
         return act;
     }
     if (ui->code_focused && ui->panel == HOKKA_DT_PANEL_KOD && code_on_key(ui, dt, key_code, mods, &act)) return act;
@@ -3878,6 +4325,12 @@ HokkaDevToolsAction hokka_devtools_ui_on_char(HokkaDevToolsUI *ui, HokkaDevTools
         n = 4;
     }
     if (eb) {
+        ui->caret_off = 0;
+        if (ui->find_open && ui->find_field >= 0) {
+            find_type(ui, eb, utf8, n);
+            act.kind = HOKKA_DT_ACT_REDRAW;
+            return act;
+        }
         ed_type(eb, utf8, n);
         dt->edit_status[0] = '\0';
         code_reveal(ui, eb);
@@ -3898,6 +4351,10 @@ void hokka_devtools_ui_on_paste(HokkaDevToolsUI *ui, HokkaDevTools *dt, const ch
     if (!ui || !dt || !ui->code_focused || ui->panel != HOKKA_DT_PANEL_KOD) return;
     HokkaDtEditBuf *eb = active_edit(dt);
     if (!eb) return;
+    if (ui->find_open && ui->find_field >= 0) {
+        if (utf8 && len) find_type(ui, eb, utf8, len);
+        return;
+    }
     if (!utf8 || !len) { ed_insert(eb, "", 0); code_reveal(ui, eb); return; }
     int crlf = strstr(eb->text, "\r\n") != NULL;
     char *buf = (char *)malloc(len * 2 + 1);   // worst case: every \n becomes \r\n

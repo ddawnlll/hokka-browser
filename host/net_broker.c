@@ -13,7 +13,7 @@
 //   Implements hokka_net_fetch(), hokka_net_fetch_ex(), hokka_net_free(), and
 //   DevTools observer/blocking/throttling hooks for http://, https://, and
 //   file:// URLs under HOKKA_NET_LOCAL_ONLY or HOKKA_NET_PUBLIC policy, plus
-//   one URL override that serves DevTools-edited bytes for a page (GET only).
+//   up to 16 URL overrides that serve DevTools-edited bytes (GET only).
 //
 // WHERE
 //   cli/hokka_cli.c, macos/main.m, windows/main.cpp, host/v8-host ──▶ net_broker.c
@@ -76,56 +76,83 @@ void hokka_net_set_throttle_ms(uint32_t added_latency_ms, int offline) {
     g_net_offline = offline ? 1 : 0;
 }
 
-// DevTools edit override: GET of exactly this URL returns these bytes. Set on
-// the UI thread, read on fetch workers, hence the lock.
-static char   *g_override_url = NULL;
-static uint8_t *g_override_data = NULL;
-static size_t  g_override_len = 0;
+// DevTools edit overrides: GET of exactly such a URL returns these bytes. Set
+// on the UI thread, read on fetch workers, hence the lock.
+#define NET_OVERRIDE_CAP 16
+static struct { char *url; uint8_t *data; size_t len; } g_overrides[NET_OVERRIDE_CAP];
 
-// Serves `url` from `data` (copied) until replaced or cleared (url == NULL).
-// Returns 0 if memory ran out (the previous override is then cleared too).
-int hokka_net_set_override(const char *url, const void *data, size_t len) {
-    char *u = NULL;
-    uint8_t *d = NULL;
-    int ok = 1;
-    if (url && url[0]) {
-        size_t ul = strlen(url);
-        u = (char *)malloc(ul + 1);
-        d = (uint8_t *)malloc(len + 1);
-        if (!u || !d) { free(u); free(d); u = NULL; d = NULL; ok = 0; }
-        else { memcpy(u, url, ul + 1); if (len) memcpy(d, data, len); d[len] = 0; }
-    }
-    OVERRIDE_LOCK();
-    free(g_override_url);
-    free(g_override_data);
-    g_override_url = u;
-    g_override_data = d;
-    g_override_len = d ? len : 0;
-    OVERRIDE_UNLOCK();
-    return ok;
+// Content type of an override, from the URL's extension (query ignored).
+static const char *override_type(const char *url) {
+    size_t n = strcspn(url, "?#");
+    if (n >= 4 && strncmp(url + n - 4, ".css", 4) == 0) return "text/css; charset=utf-8";
+    if (n >= 3 && strncmp(url + n - 3, ".js", 3) == 0) return "text/javascript; charset=utf-8";
+    if (n >= 4 && strncmp(url + n - 4, ".mjs", 4) == 0) return "text/javascript; charset=utf-8";
+    return "text/html; charset=utf-8";
 }
 
-// Fills `r` from the edit override when `req` is a GET of its URL. Returns 1 if served.
+// Serves `url` from `data` (copied) until replaced; url == NULL clears all.
+// Returns 0 if memory ran out or the table is full.
+int hokka_net_set_override(const char *url, const void *data, size_t len) {
+    if (!url || !url[0]) {
+        OVERRIDE_LOCK();
+        for (int i = 0; i < NET_OVERRIDE_CAP; i++) {
+            free(g_overrides[i].url);
+            free(g_overrides[i].data);
+            memset(&g_overrides[i], 0, sizeof(g_overrides[i]));
+        }
+        OVERRIDE_UNLOCK();
+        return 1;
+    }
+    size_t ul = strlen(url);
+    char *u = (char *)malloc(ul + 1);
+    uint8_t *d = (uint8_t *)malloc(len + 1);
+    if (!u || !d) { free(u); free(d); return 0; }
+    memcpy(u, url, ul + 1);
+    if (len) memcpy(d, data, len);
+    d[len] = 0;
+
+    int slot = -1;
+    OVERRIDE_LOCK();
+    for (int i = 0; i < NET_OVERRIDE_CAP; i++) {
+        if (g_overrides[i].url && strcmp(g_overrides[i].url, url) == 0) { slot = i; break; }
+        if (!g_overrides[i].url && slot < 0) slot = i;
+    }
+    if (slot >= 0) {
+        free(g_overrides[slot].url);
+        free(g_overrides[slot].data);
+        g_overrides[slot].url = u;
+        g_overrides[slot].data = d;
+        g_overrides[slot].len = len;
+    }
+    OVERRIDE_UNLOCK();
+    if (slot < 0) { free(u); free(d); }
+    return slot >= 0;
+}
+
+// Fills `r` from an edit override when `req` is a GET of its URL. Returns 1 if served.
 static int net_serve_override(const HokkaFetchRequest *req, HokkaFetchResult *r) {
     if (!req || !req->url || (req->method && req->method[0] && strcmp(req->method, "GET") != 0)) return 0;
     int hit = 0;
     OVERRIDE_LOCK();
-    if (g_override_url && strcmp(g_override_url, req->url) == 0) {
+    for (int i = 0; i < NET_OVERRIDE_CAP && !hit; i++) {
+        if (!g_overrides[i].url || strcmp(g_overrides[i].url, req->url) != 0) continue;
+        const char *type = override_type(req->url);
         memset(r, 0, sizeof(*r));
-        r->data = (uint8_t *)malloc(g_override_len + 1);
+        r->data = (uint8_t *)malloc(g_overrides[i].len + 1);
         r->final_url = (char *)malloc(strlen(req->url) + 1);
-        r->content_type = (char *)malloc(sizeof("text/html; charset=utf-8"));
+        r->content_type = (char *)malloc(strlen(type) + 1);
         if (r->data && r->final_url && r->content_type) {
-            memcpy(r->data, g_override_data, g_override_len + 1);
-            r->len = g_override_len;
+            memcpy(r->data, g_overrides[i].data, g_overrides[i].len + 1);
+            r->len = g_overrides[i].len;
             memcpy(r->final_url, req->url, strlen(req->url) + 1);
-            memcpy(r->content_type, "text/html; charset=utf-8", sizeof("text/html; charset=utf-8"));
+            memcpy(r->content_type, type, strlen(type) + 1);
             r->ok = 1;
             r->status_code = 200;
             hit = 1;
         } else {
             free(r->data); free(r->final_url); free(r->content_type);
             memset(r, 0, sizeof(*r));
+            break;
         }
     }
     OVERRIDE_UNLOCK();

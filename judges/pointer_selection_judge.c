@@ -127,6 +127,7 @@ int main(void) {
     memset(buf, 0, sizeof(buf));
     if (len > 0 && len < 511) memcpy(buf, txt, (size_t)len);
     CHECK(len == 5 && strcmp(buf, "Hello") == 0, "double-click selects word 'Hello'");
+    CHECK(hokka_page_pointer_up(&pt) == 1, "release after a double click does not follow a link");
 
     hokka_page_pointer_down_click(&pt, a.x_g + 2.0f, a.y_g + 1.0f, 10.0f, 10.0f, 3);
     len = 0;

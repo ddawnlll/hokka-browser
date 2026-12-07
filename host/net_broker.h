@@ -114,8 +114,9 @@ void hokka_net_set_block_pattern(const char *substr_or_null);
 // Configures synthetic latency (added_latency_ms) and offline mode (offline != 0).
 void hokka_net_set_throttle_ms(uint32_t added_latency_ms, int offline);
 
-// Serves GET `url` from a copy of `data` until replaced or cleared (url NULL):
-// how DevTools applies edits to a remote page for this session. 0 = no memory.
+// Serves GET `url` from a copy of `data` until replaced; url NULL clears every
+// override. How DevTools applies edits to remote files for this session.
+// Returns 0 if memory ran out or 16 URLs are already overridden.
 int hokka_net_set_override(const char *url, const void *data, size_t len);
 
 #ifdef __cplusplus

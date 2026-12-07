@@ -44,6 +44,7 @@
 #include "net_broker.h"
 #include "hokka_v8.h"
 #include "page_pointer.h"
+#include "devtools_host.h"
 #include "shaper.h"
 #include "image.h"
 #include "scene_painter.h"
@@ -637,7 +638,19 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
 @property (nonatomic, strong) NSWindow *devToolsWindow;
 @property (nonatomic, strong) HokkaDevToolsView *devToolsDetachedView;
 @property (nonatomic, strong) id keyMonitor;
+- (NSString *)resolveURL:(NSString *)rel againstBase:(NSString *)base;
 @end
+
+// HokkaDtResolve over the delegate's resolver.
+static int hk_dt_resolve(const char *base, const char *href, char *out, size_t cap) {
+    HokkaAppDelegate *app = (HokkaAppDelegate *)NSApp.delegate;
+    NSString *h = [NSString stringWithUTF8String:href];
+    NSString *abs = h ? [app resolveURL:h againstBase:[NSString stringWithUTF8String:base]] : nil;
+    const char *u = abs.UTF8String;
+    if (!u || !u[0] || strlen(u) >= cap) return 0;
+    memcpy(out, u, strlen(u) + 1);
+    return 1;
+}
 
 @implementation HokkaAppDelegate
 
@@ -1038,7 +1051,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
             HokkaFetchResult css = hokka_net_fetch(cu.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
             if (css.ok && css.len > 0) {
                 NSString *cssFinal = css.final_url ? [NSString stringWithUTF8String:css.final_url] : cu;
-                [cssItems addObject:@{@"data": [NSData dataWithBytes:css.data length:(NSUInteger)css.len], @"base": cssFinal}];
+                [cssItems addObject:@{@"data": [NSData dataWithBytes:css.data length:(NSUInteger)css.len], @"base": cssFinal, @"url": cu}];
             }
             hokka_net_free(&css);
         }
@@ -1054,6 +1067,9 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                     uint32_t fStart = hokka_font_face_count();
                     sl_u8 csl = { (uint8_t *)d.bytes, (int64_t)d.length };
                     hokka_css_add(csl);
+                    if (strongSelf.devToolsOpen)
+                        hokka_devtools_host_note_resource(strongSelf.devTools, finalURL.UTF8String, 1,
+                                                          [item[@"url"] UTF8String], d.bytes, d.length, hk_dt_resolve);
                     [strongSelf loadParsedFontFacesFrom:fStart to:hokka_font_face_count() base:cssBase];
                 }
                 float curW = [strongSelf.canvasView layoutViewportWidth];
@@ -1131,7 +1147,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
             if (!jsURL) continue;
             HokkaFetchResult js = hokka_net_fetch(jsURL.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
             if (js.ok && js.len > 0) {
-                [jsItems addObject:@{@"idx": job[@"idx"], @"data": [NSData dataWithBytes:js.data length:(NSUInteger)js.len]}];
+                [jsItems addObject:@{@"idx": job[@"idx"], @"url": jsURL, @"data": [NSData dataWithBytes:js.data length:(NSUInteger)js.len]}];
             }
             hokka_net_free(&js);
         }
@@ -1149,6 +1165,9 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                     uint32_t idx = [item[@"idx"] unsignedIntValue];
                     sl_u8 jsl = { (uint8_t *)d.bytes, (int64_t)d.length };
                     hokka_script_set_code(idx, jsl);
+                    if (strongSelf.devToolsOpen)
+                        hokka_devtools_host_note_resource(strongSelf.devTools, finalURL.UTF8String, 0,
+                                                          [item[@"url"] UTF8String], d.bytes, d.length, hk_dt_resolve);
                 }
             }
             if (runJS && hokka_script_count() > 0) {
@@ -1508,40 +1527,11 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     }];
 }
 
-// Kod Cmd+S: saves the edited document to its file:// path (atomic write) or
-// overrides a remote URL for this session, then reloads the tab.
+// Kod Cmd+S: the shared host code saves or overrides, then the tab reloads.
 - (void)applyDevToolsEdits {
     HokkaTab *tab = [self activeTab];
     NSString *urlStr = tab ? [tab currentURL] : nil;
-    char *doc = NULL;
-    size_t len = 0;
-    int missed = hokka_devtools_build_document(self.devTools, &doc, &len);
-    if (missed < 0 || urlStr.length == 0) {
-        snprintf(self.devTools->edit_status, sizeof(self.devTools->edit_status), "Uygulanamadı: belge yok");
-        free(doc);
-        return;
-    }
-    NSURL *url = [NSURL URLWithString:urlStr];
-    const char *status = "Uygulandı · uzak sayfa, bu oturumda geçerli";
-    if (url.isFileURL) {
-        NSData *data = [NSData dataWithBytes:doc length:len];
-        if (![data writeToFile:url.path atomically:YES]) {
-            snprintf(self.devTools->edit_status, sizeof(self.devTools->edit_status), "Kaydedilemedi: dosya yazılamadı");
-            free(doc);
-            return;
-        }
-        status = "Kaydedildi · dosyaya yazıldı ve sayfa yenilendi";
-    } else if (!hokka_net_set_override(urlStr.UTF8String, doc, len)) {
-        snprintf(self.devTools->edit_status, sizeof(self.devTools->edit_status), "Uygulanamadı: bellek yetmedi");
-        free(doc);
-        return;
-    }
-    free(doc);
-    char msg[160];
-    if (missed > 0) snprintf(msg, sizeof(msg), "%d satır içi düzenleme belgede bulunamadı", missed);
-    else snprintf(msg, sizeof(msg), "%s", status);
-    hokka_devtools_edits_applied(self.devTools, msg);
-    [self navigateTo:urlStr pushHistory:NO];
+    if (hokka_devtools_host_apply(self.devTools, urlStr.UTF8String)) [self navigateTo:urlStr pushHistory:NO];
 }
 
 // Executes a HokkaDevToolsAction emitted by devtools_ui on the main thread.
@@ -1691,6 +1681,12 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         [self layoutWindowSubviews];
         [self.window makeFirstResponder:self.canvasView];
         break;
+    case HOKKA_DT_ACT_CLEAR_OVERRIDES: {
+        hokka_devtools_host_clear_overrides(self.devTools);
+        NSString *url = [[self activeTab] currentURL];
+        if (url.length > 0) [self navigateTo:url pushHistory:NO];
+        break;
+    }
     case HOKKA_DT_ACT_APPLY_EDITS:
         [self applyDevToolsEdits];
         break;

@@ -11,8 +11,9 @@
 //   Consumes Goose exports (hokka_core.h), decoded image stats (image.h),
 //   scene_painter frame-plan metrics, net_broker leaf events, and V8 JSON
 //   ingest setters to populate all 9 DevTools panels. Also owns the Kod
-//   editor's buffers (edit, undo/redo) and rebuilds the edited document; the
-//   host writes or overrides it and reloads.
+//   editor's buffers (edit, undo/redo), keeps the external CSS/JS bytes the
+//   host hands over, and on apply decides what is saved to disk and what is
+//   overridden (through callbacks); the host reloads.
 //
 // WHERE
 //   host/devtools_ui.c, cli/hokka_cli.c, windows/, macos/ ──▶ devtools_core.c
@@ -24,6 +25,7 @@
 //   - Denetim produces actionable fixes with zero vanity scores.
 //   - Edit buffers outlive source recollection; a dirty buffer is never dropped
 //     except when the document URL changes.
+//   - A page that is not file:// never causes a write to disk.
 //
 // MONOGRAPH   [M:Y8] [M:I1] [M:I3] [M:I6] [M:I9] [M:HOKKA_LEDGER] [M:0.5.2§10b] [M:0.5.2§10d]
 // ============================================================================
@@ -393,16 +395,49 @@ static HokkaDtEditBuf *find_edit(HokkaDevTools *dt, const char *name) {
     return NULL;
 }
 
+// Resource of `href` on page `doc_url`, or NULL.
+static HokkaDtResource *find_resource(HokkaDevTools *dt, const char *doc_url, const char *href) {
+    for (uint32_t i = 0; i < dt->resource_count; i++) {
+        HokkaDtResource *r = &dt->resources[i];
+        if (strcmp(r->href, href) == 0 && strcmp(r->doc_url, doc_url) == 0) return r;
+    }
+    return NULL;
+}
+
+// Stores one external file; the oldest entry is dropped when the table is full.
+void hokka_devtools_set_resource(HokkaDevTools *dt, const char *doc_url, const char *href,
+                                 const char *url, const char *code, size_t len) {
+    // An over-long URL would be cut and later written to the wrong place: skip it.
+    if (!dt || !doc_url || !href || !url || !code || !len || !href[0] ||
+        strlen(url) >= sizeof(dt->resources[0].url) || strlen(href) >= sizeof(dt->resources[0].href)) return;
+    char *copy = dup_n(code, len);
+    if (!copy) return;
+    HokkaDtResource *r = find_resource(dt, doc_url, href);
+    if (!r) {
+        if (dt->resource_count == HOKKA_DT_RESOURCE_CAP) {
+            free(dt->resources[0].code);
+            memmove(&dt->resources[0], &dt->resources[1], (HOKKA_DT_RESOURCE_CAP - 1) * sizeof(HokkaDtResource));
+            dt->resource_count--;
+        }
+        r = &dt->resources[dt->resource_count++];
+        memset(r, 0, sizeof(*r));
+        copy_cstr(r->doc_url, sizeof(r->doc_url), doc_url);
+        copy_cstr(r->href, sizeof(r->href), href);
+    }
+    copy_cstr(r->url, sizeof(r->url), url);
+    free(r->code);
+    r->code = copy;
+    r->len = len;
+}
+
 // Returns the edit buffer of source `idx`, creating it from the source text.
 //
-// Fails  NULL when idx is out of range, the source is an external file, or
-//        all HOKKA_DT_EDIT_CAP buffers are dirty.
+// Fails  NULL when idx is out of range, the source is an external file whose
+//        bytes the host did not hand over, or all buffers are dirty.
 HokkaDtEditBuf *hokka_devtools_edit_open(HokkaDevTools *dt, int idx) {
     if (!dt || idx < 0 || (uint32_t)idx >= dt->source_count) return NULL;
     const HokkaDtSourceFile *sf = &dt->sources[idx];
-    // SKIP: external .js/.css files are read-only; they would need their own
-    // write-back target. Only the document and its inline blocks are edited.
-    if (!sf->code || !(sf->is_inline || sf->is_html)) return NULL;
+    if (!sf->code || !(sf->is_inline || sf->is_html || sf->res_url[0])) return NULL;
     HokkaDtEditBuf *eb = find_edit(dt, sf->name);
     if (eb) return eb;
     if (dt->edit_count >= HOKKA_DT_EDIT_CAP) {
@@ -419,6 +454,13 @@ HokkaDtEditBuf *hokka_devtools_edit_open(HokkaDevTools *dt, int idx) {
     memset(eb, 0, sizeof(*eb));
     copy_cstr(eb->name, sizeof(eb->name), sf->name);
     eb->is_doc = sf->is_html && !sf->is_inline;
+    eb->is_css = sf->is_css;
+    copy_cstr(eb->res_url, sizeof(eb->res_url), sf->res_url);
+    for (int k = 0; sf->is_inline && k < idx; k++) {
+        const HokkaDtSourceFile *o = &dt->sources[k];
+        if (o->is_inline && o->is_css == sf->is_css && o->code_len == sf->code_len && o->code &&
+            memcmp(o->code, sf->code, sf->code_len) == 0) eb->twin++;
+    }
     eb->orig = dup_n(sf->code, sf->code_len);
     eb->orig_len = sf->code_len;
     if (!eb->orig || !edit_reserve(eb, sf->code_len)) { edit_buf_free(eb); return NULL; }
@@ -544,6 +586,35 @@ uint32_t hokka_devtools_dirty_count(const HokkaDevTools *dt) {
 //
 // Returns  number of inline edits that could not be placed (0 = all applied),
 //          or -1 when there is no document or memory ran out.
+static const char *find_ci_tag(const char *cur, const char *end, const char *needle);
+
+// Where eb's original text sits inside the (twin+1)-th matching <style> or
+// <script> body of `doc`, or NULL.
+static const char *find_inline_block(const char *doc, size_t dlen, const HokkaDtEditBuf *eb) {
+    const char *p = doc, *end = doc + dlen;
+    uint32_t seen = 0;
+    while (eb->orig_len && p < end) {
+        const char *open = find_ci_tag(p, end, eb->is_css ? "<style" : "<script");
+        if (!open) break;
+        const char *gt = (const char *)memchr(open, '>', (size_t)(end - open));
+        if (!gt) break;
+        const char *body = gt + 1;
+        const char *close = find_ci_tag(body, end, eb->is_css ? "</style" : "</script");
+        if (!close) break;
+        const char *s = body, *e = close;                  // trimmed like the collected source
+        while (s < e && (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n')) s++;
+        while (e > s && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r' || e[-1] == '\n')) e--;
+        for (const char *k = body; k + eb->orig_len <= close && k <= s; k++) {
+            if (memcmp(k, eb->orig, eb->orig_len) == 0 && k + eb->orig_len >= e) {
+                if (seen++ == eb->twin) return k;
+                break;
+            }
+        }
+        p = close + 2;
+    }
+    return NULL;
+}
+
 int hokka_devtools_build_document(const HokkaDevTools *dt, char **out, size_t *out_len) {
     if (!dt || !out || !out_len) return -1;
     *out = NULL;
@@ -558,13 +629,14 @@ int hokka_devtools_build_document(const HokkaDevTools *dt, char **out, size_t *o
     if (!doc) return -1;
     size_t dlen = blen;
     int missed = 0;
+    // Later twins first: editing an earlier one would renumber them.
+    uint32_t max_twin = 0;
+    for (uint32_t i = 0; i < dt->edit_count; i++) if (dt->edits[i].twin > max_twin) max_twin = dt->edits[i].twin;
+    for (uint32_t pass = max_twin + 1; pass-- > 0;)
     for (uint32_t i = 0; i < dt->edit_count; i++) {
         const HokkaDtEditBuf *eb = &dt->edits[i];
-        if (eb->is_doc || !eb->dirty) continue;
-        const char *at = NULL;
-        for (size_t k = 0; eb->orig_len && k + eb->orig_len <= dlen; k++) {
-            if (doc[k] == eb->orig[0] && memcmp(doc + k, eb->orig, eb->orig_len) == 0) { at = doc + k; break; }
-        }
+        if (eb->is_doc || !eb->dirty || eb->res_url[0] || eb->twin != pass) continue;
+        const char *at = find_inline_block(doc, dlen, eb);
         if (!at) { missed++; continue; }
         size_t off = (size_t)(at - doc);
         char *nd = (char *)malloc(dlen - eb->orig_len + eb->len + 1);
@@ -580,6 +652,72 @@ int hokka_devtools_build_document(const HokkaDevTools *dt, char **out, size_t *o
     *out = doc;
     *out_len = dlen;
     return missed;
+}
+
+// True for file:// URLs.
+static int is_file_url(const char *url) { return strncmp(url, "file://", 7) == 0; }
+
+// Records that `url` is now served from an edit (for the list and its clear button).
+static void note_override(HokkaDevTools *dt, const char *url) {
+    for (uint32_t i = 0; i < dt->override_count; i++) if (strcmp(dt->overrides[i], url) == 0) return;
+    if (dt->override_count < HOKKA_DT_OVERRIDE_CAP)
+        copy_cstr(dt->overrides[dt->override_count++], sizeof(dt->overrides[0]), url);
+}
+
+// Forgets every recorded override.
+void hokka_devtools_clear_overrides(HokkaDevTools *dt) {
+    if (dt) dt->override_count = 0;
+}
+
+// Writes one edited text: to disk when both page and target are local files,
+// else as a session override. A remote page never writes to disk.
+static int apply_one(HokkaDevTools *dt, const char *page_url, const char *url,
+                     const char *data, size_t len, const HokkaDtApplyIo *io, int *saved, int *overridden) {
+    if (is_file_url(url)) {
+        if (!is_file_url(page_url) || !io->save_file(io->ctx, url, data, len)) return 0;
+        (*saved)++;
+        return 1;
+    }
+    if (!io->set_override(io->ctx, url, data, len)) return 0;
+    note_override(dt, url);
+    (*overridden)++;
+    return 1;
+}
+
+// Applies the document (with its inline blocks) and every edited external file.
+int hokka_devtools_apply(HokkaDevTools *dt, const char *page_url, const HokkaDtApplyIo *io) {
+    if (!dt || !page_url || !page_url[0] || !io) return 0;
+    int saved = 0, overridden = 0, failed = 0, missed = 0, doc_dirty = 0;
+    for (uint32_t i = 0; i < dt->edit_count; i++) doc_dirty |= dt->edits[i].dirty && !dt->edits[i].res_url[0];
+    if (doc_dirty) {
+        char *doc = NULL;
+        size_t len = 0;
+        missed = hokka_devtools_build_document(dt, &doc, &len);
+        if (missed < 0 || !apply_one(dt, page_url, page_url, doc, len, io, &saved, &overridden)) failed++;
+        free(doc);
+    }
+    for (uint32_t i = 0; i < dt->edit_count && !failed; i++) {
+        HokkaDtEditBuf *eb = &dt->edits[i];
+        if (!eb->dirty || !eb->res_url[0]) continue;
+        if (!apply_one(dt, page_url, eb->res_url, eb->text, eb->len, io, &saved, &overridden)) failed++;
+        for (uint32_t r = 0; r < dt->resource_count; r++) {      // the reload may reuse the cache
+            HokkaDtResource *res = &dt->resources[r];
+            if (strcmp(res->url, eb->res_url) != 0) continue;
+            char *copy = dup_n(eb->text, eb->len);
+            if (copy) { free(res->code); res->code = copy; res->len = eb->len; }
+        }
+    }
+    if (failed) {       // buffers stay dirty, so nothing typed is lost
+        copy_cstr(dt->edit_status, sizeof(dt->edit_status), "Kaydedilemedi: yazılamadı");
+        return saved + overridden > 0;
+    }
+    if (!saved && !overridden) return 0;
+    char status[160];
+    if (missed > 0) snprintf(status, sizeof(status), "%d satır içi düzenleme belgede bulunamadı", missed);
+    else if (!overridden) snprintf(status, sizeof(status), "Kaydedildi · %d dosya yazıldı", saved);
+    else snprintf(status, sizeof(status), "Uygulandı · %d uzak dosya bu oturumda geçerli", overridden);
+    hokka_devtools_edits_applied(dt, status);
+    return 1;
 }
 
 // After the host applied the edits: each buffer's text becomes its new
@@ -692,6 +830,7 @@ void hokka_devtools_destroy(HokkaDevTools *dt) {
     free_sources(dt);
     free(dt->sources);
     free_edits(dt);
+    for (uint32_t i = 0; i < dt->resource_count; i++) free(dt->resources[i].code);
     free(dt->scene_prims);
     free(dt->issues);
     free(dt->storage);
@@ -1568,6 +1707,22 @@ static void add_source_file(HokkaDevTools *dt, int is_css, int is_html, int is_i
     dt->source_count++;
 }
 
+// Adds an external file with its bytes. Edit buffers are matched by name, so
+// a second "style.css" from another folder gets " (2)".
+static void add_external(HokkaDevTools *dt, int is_css, const char *name, const char *url,
+                         const HokkaDtResource *res) {
+    char unique[160];
+    copy_cstr(unique, sizeof(unique), name);
+    for (uint32_t n = 2, i = 0; i < dt->source_count; i++) {
+        if (strcmp(dt->sources[i].name, unique) != 0) continue;
+        snprintf(unique, sizeof(unique), "%.150s (%u)", name, n++);
+        i = (uint32_t)-1;                                    // recheck the new name from the start
+    }
+    uint32_t before = dt->source_count;
+    add_source_file(dt, is_css, 0, 0, unique, url, res->code, res->len);
+    if (dt->source_count > before) copy_cstr(dt->sources[before].res_url, sizeof(dt->sources[before].res_url), res->url);
+}
+
 // Finds case-insensitive ASCII tag substring inside [cur, end).
 static const char *find_ci_tag(const char *cur, const char *end, const char *needle) {
     size_t nlen = strlen(needle);
@@ -1630,7 +1785,9 @@ static void collect_sources(HokkaDevTools *dt) {
         } else {
             snprintf(name, sizeof(name), "inline-%u.js", i + 1);
         }
-        add_source_file(dt, 0, 0, (slen == 0), name, url, (const char *)scode, (size_t)(clen > 0 ? clen : 0));
+        const HokkaDtResource *res = url[0] ? find_resource(dt, dt->doc_url, url) : NULL;
+        if (res) add_external(dt, 0, name, url, res);
+        else add_source_file(dt, 0, 0, (slen == 0), name, url, (const char *)scode, (size_t)(clen > 0 ? clen : 0));
     }
     uint32_t cc = hokka_ext_css_count();
     for (uint32_t i = 0; i < cc; i++) {
@@ -1643,7 +1800,9 @@ static void collect_sources(HokkaDevTools *dt) {
         } else {
             snprintf(name, sizeof(name), "style-%u.css", i + 1);
         }
-        add_source_file(dt, 1, 0, 0, name, url, NULL, 0);
+        const HokkaDtResource *res = url[0] ? find_resource(dt, dt->doc_url, url) : NULL;
+        if (res) add_external(dt, 1, name, url, res);
+        else add_source_file(dt, 1, 0, 0, name, url, NULL, 0);
     }
 
     // Highlight source file + line if a JS exception was logged.

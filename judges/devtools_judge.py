@@ -326,6 +326,7 @@ def _run_c11_unit_test_fallback() -> None:
 #include "hokka_core.h"
 #include "devtools_core.h"
 #include "devtools_ui.h"
+#include "devtools_host.h"
 
 /* Minimal leaf stubs for Goose core + net_broker when hokka_core.lib is not built yet. */
 static const uint8_t g_empty[1] = {0};
@@ -390,9 +391,18 @@ const uint8_t *hokka_script_code(uint32_t idx, int64_t *out_len) {
     if (out_len) *out_len = (int64_t)strlen(c);
     return (const uint8_t *)c;
 }
-uint32_t hokka_ext_css_count(void) { return 0; }
+static uint32_t g_css_count = 0;
+uint32_t hokka_ext_css_count(void) { return g_css_count; }
 const uint8_t *hokka_ext_css_href(uint32_t idx, int64_t *out_len) {
-    (void)idx; if (out_len) *out_len = 0; return g_empty;
+    (void)idx; if (out_len) *out_len = g_css_count ? 8 : 0; return (const uint8_t *)"site.css";
+}
+static char g_override_url[512];
+static int g_override_calls = 0;
+int hokka_net_set_override(const char *url, const void *data, size_t len) {
+    (void)data; (void)len;
+    g_override_calls = url ? g_override_calls + 1 : 0;
+    snprintf(g_override_url, sizeof(g_override_url), "%s", url ? url : "");
+    return 1;
 }
 uint32_t hokka_image_count(void) { return 0; }
 const uint8_t *hokka_image_src(uint32_t idx, int64_t *out_len) {
@@ -438,6 +448,137 @@ static void st_push(void *c, float x, float y, float w, float h) { (void)c;(void
 static void st_pop(void *c) { (void)c; }
 static void st_icon(void *c, HokkaDevToolsPanel p, float x, float y, float s, uint32_t a) {
     (void)p;(void)x;(void)y;(void)s;(void)a; ((StubPainterCtx *)c)->icon_calls++;
+}
+
+// href → URL next to the page, enough for a one-level test site.
+static int t_resolve(const char *base, const char *href, char *out, size_t cap) {
+    const char *slash = strrchr(base, '/');
+    if (!slash) return 0;
+    snprintf(out, cap, "%.*s%s", (int)(slash - base + 1), base, href);
+    return 1;
+}
+
+static int t_source(const HokkaDevTools *dt, const char *name) {
+    for (uint32_t i = 0; i < dt->source_count; i++) if (strcmp(dt->sources[i].name, name) == 0) return (int)i;
+    return -1;
+}
+
+static int t_file_is(const char *path, const char *want) {
+    char got[512] = {0};
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    size_t n = fread(got, 1, sizeof(got) - 1, f);
+    fclose(f);
+    got[n] = '\0';
+    return strcmp(got, want) == 0;
+}
+
+// Identical inline blocks, external files, local save vs remote override.
+static void test_apply(void) {
+    HokkaDevTools *dt = hokka_devtools_create();
+    const char *doc = "<style>a{}</style><style>a{}</style><link rel=stylesheet href=site.css>";
+    g_css_count = 1;
+
+    // A remote page never touches the disk: both edits become overrides.
+    const char *remote = "https://example.com/page.html";
+    hokka_devtools_set_document_source(dt, NULL, remote, doc, strlen(doc));
+    hokka_devtools_host_note_resource(dt, remote, 1, "https://example.com/site.css", "p{}", 3, t_resolve);
+    hokka_devtools_refresh_from_core(dt, remote, 1, 0);
+    int ext = t_source(dt, "site.css");
+    assert(ext >= 0);
+    HokkaDtEditBuf *eb = hokka_devtools_edit_open(dt, ext);
+    assert(eb && hokka_devtools_edit_replace(eb, 0, 1, "q", 1));
+    assert(hokka_devtools_host_apply(dt, remote) == 1);
+    assert(g_override_calls == 1 && strcmp(g_override_url, "https://example.com/site.css") == 0);
+    assert(dt->override_count == 1 && hokka_devtools_dirty_count(dt) == 0);
+    hokka_devtools_host_clear_overrides(dt);
+    assert(dt->override_count == 0 && g_override_calls == 0);
+
+    // A local page writes its files; editing the second of two identical <style> blocks leaves the first.
+    const char *local = "__TMPURI__/page.html";
+    hokka_devtools_reset_document(dt, local, 1);
+    hokka_devtools_set_document_source(dt, NULL, local, doc, strlen(doc));
+    hokka_devtools_host_note_resource(dt, local, 1, "__TMPURI__/site.css", "p{}", 3, t_resolve);
+    hokka_devtools_refresh_from_core(dt, local, 1, 0);
+    int second = t_source(dt, "inline-style-2.css");
+    assert(second >= 0);
+    eb = hokka_devtools_edit_open(dt, second);
+    assert(eb && hokka_devtools_edit_replace(eb, 0, 1, "c", 1));
+    eb = hokka_devtools_edit_open(dt, t_source(dt, "site.css"));
+    assert(eb && hokka_devtools_edit_replace(eb, 0, 1, "q", 1));
+    assert(hokka_devtools_host_apply(dt, local) == 1 && g_override_calls == 0);
+    assert(t_file_is("__TMPDIR__/page.html", "<style>a{}</style><style>c{}</style><link rel=stylesheet href=site.css>"));
+    assert(t_file_is("__TMPDIR__/site.css", "q{}"));
+
+    g_css_count = 0;
+    hokka_devtools_destroy(dt);
+}
+
+// Indent, find/replace, sideways scroll, tree resize, storage delete.
+static void test_editor_tools(const HokkaDevToolsPainter *painter) {
+    HokkaDevTools *dt = hokka_devtools_create();
+    static char doc[600];
+    snprintf(doc, sizeof(doc), "<style>aa\nbb aa\n%0400d</style>", 7);
+    hokka_devtools_set_document_source(dt, NULL, "https://example.com/", doc, strlen(doc));
+    HokkaDevToolsUI ui;
+    hokka_devtools_ui_init(&ui);
+    ui.panel = HOKKA_DT_PANEL_KOD;
+    ui.code_focused = 1;
+    dt->selected_source_idx = t_source(dt, "inline-style.css");
+    HokkaDtEditBuf *eb = hokka_devtools_edit_open(dt, dt->selected_source_idx);
+    assert(eb);
+
+    eb->anchor = 0; eb->caret = 6;                                  // two lines selected
+    hokka_devtools_ui_on_key(&ui, dt, HOKKA_DT_KEY_TAB, 0);
+    assert(strncmp(eb->text, "  aa\n  bb aa\n", 13) == 0);
+    hokka_devtools_ui_on_key(&ui, dt, HOKKA_DT_KEY_TAB, HOKKA_DT_MOD_SHIFT);
+    assert(strncmp(eb->text, "aa\nbb aa\n", 9) == 0);
+
+    eb->anchor = eb->caret = 0;
+    hokka_devtools_ui_on_key(&ui, dt, 'H', HOKKA_DT_MOD_CTRL);
+    hokka_devtools_ui_on_char(&ui, dt, 'A');                        // case-insensitive, selects at once
+    hokka_devtools_ui_on_char(&ui, dt, 'a');
+    assert(ui.find_open && eb->anchor == 0 && eb->caret == 2);
+    hokka_devtools_ui_on_key(&ui, dt, HOKKA_DT_KEY_RETURN, 0);
+    assert(eb->anchor == 6 && eb->caret == 8);
+    hokka_devtools_ui_on_key(&ui, dt, HOKKA_DT_KEY_TAB, 0);
+    hokka_devtools_ui_on_char(&ui, dt, 'z');
+    hokka_devtools_ui_on_key(&ui, dt, HOKKA_DT_KEY_RETURN, HOKKA_DT_MOD_CTRL);
+    assert(strncmp(eb->text, "z\nbb z\n", 7) == 0);
+    hokka_devtools_ui_on_key(&ui, dt, 'Z', HOKKA_DT_MOD_CTRL);      // replace-all is one undo step
+    assert(strncmp(eb->text, "aa\nbb aa\n", 9) == 0);
+    hokka_devtools_ui_on_key(&ui, dt, HOKKA_DT_KEY_ESCAPE, 0);
+    assert(!ui.find_open);
+
+    hokka_devtools_ui_render(&ui, dt, painter, 1280.0f, 800.0f, 0);
+    assert(ui.code_max_x > 0.0f);
+    assert(hokka_devtools_ui_on_hwheel(&ui, ui.ws_right + 20.0f, 100.0f, 99999.0f) == 1 && ui.scroll_x == ui.code_max_x);
+
+    float edge = ui.ws_right;
+    assert(hokka_devtools_ui_on_press(&ui, dt, edge - 3.0f, 300.0f, 0, 1) == 1);
+    assert(hokka_devtools_ui_on_drag(&ui, dt, edge + 60.0f, 300.0f) == 1);
+    hokka_devtools_ui_on_click(&ui, dt, edge + 60.0f, 300.0f);
+    hokka_devtools_ui_render(&ui, dt, painter, 1280.0f, 800.0f, 0);
+    assert(ui.ws_right > edge + 30.0f);
+
+    // A storage key full of quotes stays one JS string.
+    const char *sjs = "{\"cookies\":[],\"localStorage\":[{\"key\":\"a\\\"b\",\"value\":\"v\"}],\"sessionStorage\":[]}";
+    hokka_devtools_ingest_v8_storage_json(dt, sjs, strlen(sjs));
+    ui.panel = HOKKA_DT_PANEL_DEPO;
+    dt->depo_category = 1;                                          // localStorage
+    ui.code_focused = 0;
+    int found = 0;
+    for (uint32_t i = 0; !found && i < 400; i++) {
+        dt->depo_category = 1;                                       // a probed tree row may switch it
+        hokka_devtools_ui_render(&ui, dt, painter, 1280.0f, 800.0f, 0);
+        if (i >= ui.hit_count) break;
+        float x = ui.hits[i].x + ui.hits[i].w * 0.5f, y = ui.hits[i].y + ui.hits[i].h * 0.5f;
+        HokkaDevToolsUI probe = ui;                                  // a click must not disturb the next one
+        HokkaDevToolsAction act = hokka_devtools_ui_on_click(&probe, dt, x, y);
+        found = act.kind == HOKKA_DT_ACT_EVAL_CONSOLE && strcmp(act.text, "localStorage.removeItem(\"a\\\"b\")") == 0;
+    }
+    assert(found);
+    hokka_devtools_destroy(dt);
 }
 
 int main(void) {
@@ -582,6 +723,9 @@ int main(void) {
     hokka_devtools_ui_on_click(&ui, dt, tree_x, ui.ws_top - 8.0f);
     assert(ui.ws_folded == folded && ui.panel == panel_before);
 
+    test_apply();
+    test_editor_tools(&painter);
+
     // Navigating to another URL drops every buffer.
     hokka_devtools_reset_document(dt, "https://other.example/", 1);
     assert(dt->edit_count == 0);
@@ -595,6 +739,7 @@ int main(void) {
     with tempfile.TemporaryDirectory() as td:
         tdp = Path(td)
         test_c = tdp / "dt_unit_test.c"
+        harness = harness.replace("__TMPURI__", tdp.as_uri()).replace("__TMPDIR__", tdp.as_posix())
         test_c.write_text(harness, encoding="utf-8")
 
         # Minimal hokka_core.h stub only when build/hokka_core.h does not exist yet.
@@ -650,7 +795,7 @@ int main(void) {
                 f'@echo off\r\n'
                 f'call "{vcvars}" >nul || exit /b 1\r\n'
                 f'cl.exe /nologo /O2 /MT /W3 /std:c11 /I"{inc_dir}" /I"{ROOT / "core"}" /I"{ROOT / "host"}" '
-                f'"{test_c}" "{ROOT / "host" / "devtools_core.c"}" "{ROOT / "host" / "devtools_ui.c"}" "{ROOT / "host" / "scene_painter.c"}" '
+                f'"{test_c}" "{ROOT / "host" / "devtools_core.c"}" "{ROOT / "host" / "devtools_host.c"}" "{ROOT / "host" / "devtools_ui.c"}" "{ROOT / "host" / "scene_painter.c"}" '
                 f'/Fe:"{exe}" /Fo:"{tdp}\\\\" || exit /b 1\r\n'
                 f'"{exe}" || exit /b 1\r\n',
                 encoding="utf-8",
@@ -667,6 +812,7 @@ int main(void) {
                 f"-I{inc_dir}", f"-I{ROOT / 'core'}", f"-I{ROOT / 'host'}",
                 str(test_c),
                 str(ROOT / "host" / "devtools_core.c"),
+                str(ROOT / "host" / "devtools_host.c"),
                 str(ROOT / "host" / "devtools_ui.c"),
                 str(ROOT / "host" / "scene_painter.c"),
                 "-lm", "-o", str(exe),

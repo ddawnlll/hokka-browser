@@ -60,7 +60,8 @@ typedef enum {
     HOKKA_DT_ACT_CLOSE,
     HOKKA_DT_ACT_APPLY_EDITS,     // Kod Ctrl+S: build the edited document, save or override, reload
     HOKKA_DT_ACT_COPY_SELECTION,  // copy hokka_devtools_edit_selection(); int_arg 1 = cut (then on_paste "")
-    HOKKA_DT_ACT_PASTE            // read the clipboard and pass it to hokka_devtools_ui_on_paste()
+    HOKKA_DT_ACT_PASTE,           // read the clipboard and pass it to hokka_devtools_ui_on_paste()
+    HOKKA_DT_ACT_CLEAR_OVERRIDES  // drop the net overrides, hokka_devtools_clear_overrides(), reload
 } HokkaDevToolsActionKind;
 
 // Action returned by input handlers for the native shell to execute.
@@ -155,7 +156,18 @@ typedef struct {
     float                   code_lh;
     float                   code_cw;       // width of one mono character
     float                   code_max;      // largest wheel scroll of the code view
-    int                     code_drag;     // press began in the code: 1 selecting, 2 word/line picked
+    int                     code_drag;     // press being dragged: 1 selecting, 2 word/line, 3 tree edge
+    float                   scroll_x;      // horizontal scroll of the code view, its limit and width
+    float                   code_max_x;
+    float                   code_view_w;
+    int                     code_src;      // source the horizontal scroll belongs to
+    int                     caret_off;     // blink phase (on_blink)
+    int                     find_open;     // Ctrl+F bar; find_replace adds the second row
+    int                     find_replace;
+    int                     find_field;    // typing goes to: 0 find, 1 replace, -1 the editor
+    char                    find_text[96];
+    char                    sub_text[96];  // replacement
+    float                   ws_user_w;     // Gezgin width set by dragging its edge (0 = automatic)
     float                   scroll_ws;     // Gezgin tree scroll, its limit, and its window geometry
     float                   ws_max;
     float                   ws_right;      // 0 while the tree is not drawn
@@ -221,6 +233,13 @@ int hokka_devtools_ui_on_press(HokkaDevToolsUI *ui, HokkaDevTools *dt,
 // selection and scrolls to follow. Returns 1 if redraw is needed.
 int hokka_devtools_ui_on_drag(HokkaDevToolsUI *ui, HokkaDevTools *dt, float x, float y);
 
+// Horizontal scroll over the code view (trackpad, tilt wheel, Shift+wheel);
+// positive `delta_x` moves right. Returns 1 if scroll changed.
+int hokka_devtools_ui_on_hwheel(HokkaDevToolsUI *ui, float x, float y, float delta_x);
+
+// Call about twice a second: blinks the editor caret. Returns 1 if redraw is needed.
+int hokka_devtools_ui_on_blink(HokkaDevToolsUI *ui);
+
 // Tracks hover state; returns 1 if redraw is needed, 0 otherwise.
 int hokka_devtools_ui_on_mouse_move(HokkaDevToolsUI *ui, float x, float y);
 
@@ -230,7 +249,8 @@ int hokka_devtools_ui_on_wheel(HokkaDevToolsUI *ui, float x, float y, float delt
 // Handles navigation/editing keys (Esc, Enter, Backspace, Ctrl/Cmd+K or
 // Ctrl+Shift+P, Ctrl+1..9, Ctrl+J / Ctrl+` for the bottom panel). With the
 // Kod editor focused: arrows, Home/End, PgUp/PgDn (Shift selects), Delete,
-// Tab, Enter (keeps indent), Ctrl+Z/Y/A/C/X/V; Ctrl+S applies edits.
+// Tab / Shift+Tab (indent), Enter (keeps indent), Ctrl+Z/Y/A/C/X/V, Ctrl+F
+// find, Ctrl+H replace; Ctrl+S applies edits.
 HokkaDevToolsAction hokka_devtools_ui_on_key(HokkaDevToolsUI *ui, HokkaDevTools *dt,
                                              int key_code, int mods);
 

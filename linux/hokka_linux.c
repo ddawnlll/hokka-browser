@@ -32,9 +32,11 @@
 
 #define _POSIX_C_SOURCE 200809L
 
+#include <poll.h>
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/cursorfont.h>
 #include <X11/keysym.h>
 #include <cairo/cairo-xlib.h>
 #include <cairo/cairo.h>
@@ -47,6 +49,8 @@
 #include <unistd.h>
 
 #include "devtools_core.h"
+#include "devtools_host.h"
+#include "page_pointer.h"
 #include "devtools_ui.h"
 #include "hokka_core.h"
 #include "hokka_v8.h"
@@ -523,6 +527,8 @@ typedef struct {
     Time            dt_click_time;
     int             dt_click_x, dt_click_y;
     int             running;
+    HokkaPagePointer page_pt;        // page hover, cursor and text selection
+    Cursor          cursors[3];      // indexed by HOKKA_CURSOR_*
     char            current_url[4096];
     char           *clipboard_utf8;
     HokkaDevTools  *dt;
@@ -687,6 +693,9 @@ static int lx_load_target(LxApp *app, const char *target, float viewport_w) {
         if (css.ok && css.len > 0) {
             sl_u8 csl = { css.data, (int64_t)css.len };
             hokka_append_css(csl, viewport_w);
+            if (app->devtools_open)
+                hokka_devtools_host_note_resource(app->dt, app->current_url, 1, cu, css.data, css.len,
+                                                  lx_resolve_url);
         }
         hokka_net_free(&css);
     }
@@ -735,6 +744,9 @@ static int lx_load_target(LxApp *app, const char *target, float viewport_w) {
             if (js.ok && js.len > 0) {
                 sl_u8 jsl = { js.data, (int64_t)js.len };
                 hokka_script_set_code(i, jsl);
+                if (app->devtools_open)
+                    hokka_devtools_host_note_resource(app->dt, app->current_url, 0, ju, js.data, js.len,
+                                                      lx_resolve_url);
             }
             hokka_net_free(&js);
         }
@@ -972,54 +984,35 @@ static void lx_handle_selection_request(LxApp *app, const XSelectionRequestEvent
 // DevTools action dispatcher & event handling
 // ----------------------------------------------------------------------------
 
-// Kod Ctrl+S: saves the edited document to its file:// path (temp file +
-// rename) or overrides a remote URL for this session, then reloads.
+// Kod Ctrl+S: the shared host code saves or overrides, then the page reloads.
 static void lx_apply_dt_edits(LxApp *app) {
-    char *doc = NULL;
-    size_t len = 0;
-    int missed = hokka_devtools_build_document(app->dt, &doc, &len);
-    if (missed < 0 || !app->current_url[0]) {
-        snprintf(app->dt->edit_status, sizeof(app->dt->edit_status), "Uygulanamadı: belge yok");
-        free(doc);
-        return;
-    }
     char url[4096];
     snprintf(url, sizeof(url), "%s", app->current_url);
-    const char *status = "Uygulandı · uzak sayfa, bu oturumda geçerli";
-    if (strncmp(url, "file://", 7) == 0) {
-        char path[4096], tmp[4200];
-        size_t j = 0;
-        const char *r = url + 7;
-        if (strncmp(r, "localhost/", 10) == 0) r += 9;
-        for (size_t i = 0; r[i] && r[i] != '?' && r[i] != '#' && j + 1 < sizeof(path); i++) {
-            unsigned int hx = 0;
-            if (r[i] == '%' && r[i + 1] && r[i + 2] && sscanf(r + i + 1, "%2x", &hx) == 1) { path[j++] = (char)hx; i += 2; }
-            else path[j++] = r[i];
-        }
-        path[j] = '\0';
-        snprintf(tmp, sizeof(tmp), "%s.hokka-tmp", path);
-        FILE *f = fopen(tmp, "wb");
-        int ok = f && fwrite(doc, 1, len, f) == len;
-        if (f) ok = (fclose(f) == 0) && ok;
-        if (ok) ok = rename(tmp, path) == 0;
-        if (!ok) {
-            remove(tmp);
-            snprintf(app->dt->edit_status, sizeof(app->dt->edit_status), "Kaydedilemedi: dosya yazılamadı");
-            free(doc);
-            return;
-        }
-        status = "Kaydedildi · dosyaya yazıldı ve sayfa yenilendi";
-    } else if (!hokka_net_set_override(url, doc, len)) {
-        snprintf(app->dt->edit_status, sizeof(app->dt->edit_status), "Uygulanamadı: bellek yetmedi");
-        free(doc);
-        return;
+    if (hokka_devtools_host_apply(app->dt, url)) lx_load_target(app, url, lx_page_viewport_w(app));
+}
+
+// Asks the clipboard owner for UTF-8 text; the answer arrives as SelectionNotify.
+static void lx_request_paste(LxApp *app) {
+    Atom utf8 = XInternAtom(app->dpy, "UTF8_STRING", False);
+    Atom prop = XInternAtom(app->dpy, "HOKKA_PASTE", False);
+    XConvertSelection(app->dpy, app->atom_clipboard, utf8, prop, app->main_win, CurrentTime);
+}
+
+// Inserts the clipboard text that lx_request_paste asked for.
+static void lx_handle_selection_notify(LxApp *app, const XSelectionEvent *sel) {
+    if (sel->property == None) return;                          // empty clipboard or not text
+    Atom type = None;
+    int format = 0;
+    unsigned long items = 0, left = 0;
+    unsigned char *data = NULL;
+    // SKIP: INCR (chunked) transfers; a paste over ~4 MB is ignored.
+    if (XGetWindowProperty(app->dpy, sel->requestor, sel->property, 0, 1 << 20, True, AnyPropertyType,
+                           &type, &format, &items, &left, &data) == Success &&
+        data && format == 8 && items > 0) {
+        hokka_devtools_ui_on_paste(&app->dt_ui, app->dt, (const char *)data, (size_t)items);
+        lx_redraw_all(app);
     }
-    free(doc);
-    char msg[160];
-    if (missed > 0) snprintf(msg, sizeof(msg), "%d satır içi düzenleme belgede bulunamadı", missed);
-    else snprintf(msg, sizeof(msg), "%s", status);
-    hokka_devtools_edits_applied(app->dt, msg);
-    lx_load_target(app, url, lx_page_viewport_w(app));
+    if (data) XFree(data);
 }
 
 // Executes a HokkaDevToolsAction emitted by devtools_ui on the main X11 thread.
@@ -1143,9 +1136,15 @@ static void lx_handle_dt_action(LxApp *app, HokkaDevToolsAction act) {
         break;
     }
     case HOKKA_DT_ACT_PASTE:
-        // SKIP: X11 paste needs an async SelectionNotify round trip; add with
-        // the selection-request plumbing. Typing still works.
+        lx_request_paste(app);
         break;
+    case HOKKA_DT_ACT_CLEAR_OVERRIDES: {
+        char url[4096];
+        snprintf(url, sizeof(url), "%s", app->current_url);
+        hokka_devtools_host_clear_overrides(app->dt);
+        lx_load_target(app, url, lx_page_viewport_w(app));
+        break;
+    }
     default:
         break;
     }
@@ -1160,6 +1159,28 @@ static void lx_toggle_devtools(LxApp *app) {
     lx_redraw_all(app);
 }
 
+// Shows the pointer shape core asks for and repaints when hover or selection moved.
+static void lx_apply_pointer(LxApp *app, HokkaPointerResult r) {
+    if (r.cursor_changed && r.cursor < 3) XDefineCursor(app->dpy, app->main_win, app->cursors[r.cursor]);
+    if (r.needs_layout) hokka_recompute_and_layout(lx_page_viewport_w(app));
+    if (r.needs_redraw) lx_redraw_all(app);
+}
+
+// Follows the link under window point (x, y), if there is one.
+static void lx_follow_link(LxApp *app, float x, float y) {
+    int64_t hlen = 0;
+    const uint8_t *href = hokka_hit_test_href(x, y + app->scroll_y, &hlen);
+    if (!href || hlen <= 0) return;
+    char rel[2048], next_u[4096];
+    size_t cn = (size_t)hlen < sizeof(rel) - 1 ? (size_t)hlen : sizeof(rel) - 1;
+    memcpy(rel, href, cn);
+    rel[cn] = '\0';
+    if (!lx_resolve_url(app->current_url, rel, next_u, sizeof(next_u))) return;
+    hokka_page_pointer_reset(&app->page_pt);
+    lx_load_target(app, next_u, lx_page_viewport_w(app));
+    lx_redraw_all(app);
+}
+
 // Handles X11 KeyPress on either main window or detached DevTools window.
 static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
     char buf[32] = {0};
@@ -1171,6 +1192,19 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
     if (ks == XK_F12 || (ctrl && shift && (ks == XK_I || ks == XK_i))) {
         lx_toggle_devtools(app);
         return;
+    }
+    if (ctrl && (ks == XK_c || ks == XK_C) && !in_dt_win && !app->dt_ui.code_focused &&
+        !app->dt_ui.repl_focused && !app->dt_ui.query_focused) {
+        int64_t n = 0;
+        const uint8_t *sel = hokka_selection_text(&n);
+        char *z = (sel && n > 0) ? (char *)malloc((size_t)n + 1) : NULL;
+        if (z) {
+            memcpy(z, sel, (size_t)n);
+            z[n] = '\0';
+            lx_copy_to_clipboard(app, z);
+            free(z);
+            return;
+        }
     }
 
     int route_dt = in_dt_win || (app->devtools_open && app->dt_ui.window_mode != HOKKA_DT_WIN_WINDOW &&
@@ -1187,7 +1221,7 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
         if (ks == XK_Escape) kc = HOKKA_DT_KEY_ESCAPE;
         else if (ks == XK_Return || ks == XK_KP_Enter) kc = HOKKA_DT_KEY_RETURN;
         else if (ks == XK_BackSpace) kc = HOKKA_DT_KEY_BACKSPACE;
-        else if (ks == XK_Tab) kc = HOKKA_DT_KEY_TAB;
+        else if (ks == XK_Tab || ks == XK_ISO_Left_Tab) kc = HOKKA_DT_KEY_TAB;
         else if (ks == XK_Up) kc = HOKKA_DT_KEY_UP;
         else if (ks == XK_Down) kc = HOKKA_DT_KEY_DOWN;
         else if (ks == XK_Left) kc = HOKKA_DT_KEY_LEFT;
@@ -1429,13 +1463,21 @@ int main(int argc, char **argv) {
     XStoreName(app.dpy, app.main_win, "Hokka");
     XSelectInput(app.dpy, app.main_win,
                  ExposureMask | StructureNotifyMask | KeyPressMask |
-                 ButtonPressMask | PointerMotionMask);
+                 ButtonPressMask | ButtonReleaseMask | PointerMotionMask);
+    app.cursors[HOKKA_CURSOR_ARROW] = XCreateFontCursor(app.dpy, XC_left_ptr);
+    app.cursors[HOKKA_CURSOR_POINTER] = XCreateFontCursor(app.dpy, XC_hand2);
+    app.cursors[HOKKA_CURSOR_TEXT] = XCreateFontCursor(app.dpy, XC_xterm);
     XSetWMProtocols(app.dpy, app.main_win, &app.atom_wm_delete, 1);
     XMapWindow(app.dpy, app.main_win);
     lx_sync_detached_window(&app);
 
     while (app.running) {
         XEvent ev;
+        if (app.devtools_open && app.dt_ui.code_focused && !XPending(app.dpy)) {
+            struct pollfd pfd = { ConnectionNumber(app.dpy), POLLIN, 0 };
+            if (poll(&pfd, 1, 530) == 0 && hokka_devtools_ui_on_blink(&app.dt_ui)) lx_redraw_all(&app);
+            if (!XPending(app.dpy)) continue;
+        }
         XNextEvent(app.dpy, &ev);
         int is_dt_win = (app.dt_win && ev.xany.window == app.dt_win);
 
@@ -1470,11 +1512,16 @@ int main(int argc, char **argv) {
                 }
             } else if (app.devtools_open && app.dt_ui.window_mode != HOKKA_DT_WIN_WINDOW) {
                 int dt_x = (app.dt_ui.window_mode == HOKKA_DT_WIN_MAX) ? 0 : (app.win_w - lx_side_dt_width(&app));
-                if (ev.xmotion.x >= dt_x &&
-                    hokka_devtools_ui_on_mouse_move(&app.dt_ui, (float)(ev.xmotion.x - dt_x), (float)ev.xmotion.y)) {
-                    lx_redraw_window(&app, app.main_win, app.win_w, app.win_h, 0);
+                if (ev.xmotion.x >= dt_x) {
+                    if (hokka_devtools_ui_on_mouse_move(&app.dt_ui, (float)(ev.xmotion.x - dt_x), (float)ev.xmotion.y))
+                        lx_redraw_window(&app, app.main_win, app.win_w, app.win_h, 0);
+                    break;
                 }
             }
+            if (!is_dt_win)
+                lx_apply_pointer(&app, hokka_page_pointer_move(&app.page_pt, (float)ev.xmotion.x,
+                                                               (float)ev.xmotion.y + app.scroll_y,
+                                                               (float)ev.xmotion.x, (float)ev.xmotion.y));
             break;
         case ButtonPress: {
             float bx = (float)ev.xbutton.x;
@@ -1483,7 +1530,12 @@ int main(int argc, char **argv) {
             int over_dt = is_dt_win || (app.devtools_open && app.dt_ui.window_mode != HOKKA_DT_WIN_WINDOW && bx >= (float)dt_x);
             float local_x = is_dt_win ? bx : (bx - (float)dt_x);
 
-            if (ev.xbutton.button == Button4 || ev.xbutton.button == Button5) {
+            int side = ev.xbutton.button == 6 || ev.xbutton.button == 7;
+            if (over_dt && (side || ((ev.xbutton.state & ShiftMask) &&
+                                     (ev.xbutton.button == Button4 || ev.xbutton.button == Button5)))) {
+                float dx = (ev.xbutton.button == 6 || ev.xbutton.button == Button4) ? -48.0f : 48.0f;
+                if (hokka_devtools_ui_on_hwheel(&app.dt_ui, local_x, by, dx)) lx_redraw_all(&app);
+            } else if (ev.xbutton.button == Button4 || ev.xbutton.button == Button5) {
                 float delta = (ev.xbutton.button == Button4) ? 48.0f : -48.0f;
                 if (over_dt) {
                     if (hokka_devtools_ui_on_wheel(&app.dt_ui, local_x, by, delta)) lx_redraw_all(&app);
@@ -1516,27 +1568,35 @@ int main(int argc, char **argv) {
                         lx_redraw_all(&app);
                     }
                 } else {
-                    int64_t hlen = 0;
-                    const uint8_t *href = hokka_hit_test_href(bx, by + app.scroll_y, &hlen);
-                    if (href && hlen > 0) {
-                        char rel[2048], next_u[4096];
-                        size_t cn = (size_t)hlen < sizeof(rel) - 1 ? (size_t)hlen : sizeof(rel) - 1;
-                        memcpy(rel, href, cn);
-                        rel[cn] = '\0';
-                        if (lx_resolve_url(app.current_url, rel, next_u, sizeof(next_u))) {
-                            lx_load_target(&app, next_u, lx_page_viewport_w(&app));
-                            lx_redraw_all(&app);
-                        }
-                    }
+                    int again = ev.xbutton.time - app.dt_click_time <= 400 &&
+                                abs(ev.xbutton.x - app.dt_click_x) <= 4 && abs(ev.xbutton.y - app.dt_click_y) <= 4;
+                    app.dt_clicks = again ? app.dt_clicks + 1 : 1;
+                    app.dt_click_time = ev.xbutton.time;
+                    app.dt_click_x = ev.xbutton.x;
+                    app.dt_click_y = ev.xbutton.y;
+                    app.dt_ui.code_focused = 0;          // keys belong to the page again
+                    lx_apply_pointer(&app, hokka_page_pointer_down_click(&app.page_pt, bx, by + app.scroll_y,
+                                                                         bx, by, (uint32_t)app.dt_clicks));
                 }
             }
             break;
         }
+        case ButtonRelease:
+            if (ev.xbutton.button == Button1 && !is_dt_win && !app.dt_dragging) {
+                int dt_x = (app.dt_ui.window_mode == HOKKA_DT_WIN_MAX) ? 0 : (app.win_w - lx_side_dt_width(&app));
+                int over_dt = app.devtools_open && app.dt_ui.window_mode != HOKKA_DT_WIN_WINDOW && ev.xbutton.x >= dt_x;
+                if (!hokka_page_pointer_up(&app.page_pt) && !over_dt)
+                    lx_follow_link(&app, (float)ev.xbutton.x, (float)ev.xbutton.y);
+            }
+            break;
         case KeyPress:
             lx_handle_keypress(&app, &ev.xkey, is_dt_win);
             break;
         case SelectionRequest:
             lx_handle_selection_request(&app, &ev.xselectionrequest);
+            break;
+        case SelectionNotify:
+            lx_handle_selection_notify(&app, &ev.xselection);
             break;
         case ClientMessage:
             if ((Atom)ev.xclient.data.l[0] == app.atom_wm_delete) {
