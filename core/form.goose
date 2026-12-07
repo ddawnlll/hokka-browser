@@ -145,6 +145,27 @@ export fn hokka_input_value() -> const u8[:] {
     eng.text_buf[(va.val_off as i64)..((va.val_off + va.val_len) as i64)]
 }
 
+// Appends `s` to `out` using WHATWG application/x-www-form-urlencoded
+// encoding: space->'+', alphanumerics and '*', '-', '.', '_' literal,
+// all else %XX over UTF-8 bytes.
+fn form_urlencode_append(out: u8[>..]&, s: const u8[:]) {
+    for k in s.len {
+        let b = s[k];
+        if (b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57) ||
+           b == 42 || b == 45 || b == 46 || b == 95 {
+            out.push(b);
+        } else if b == 32 {
+            out.push(43);
+        } else {
+            out.push(37);
+            let hi = (b >> 4) & 15;
+            let lo = b & 15;
+            out.push(if hi < 10 { 48 + hi } else { 55 + hi });
+            out.push(if lo < 10 { 48 + lo } else { 55 + lo });
+        }
+    }
+}
+
 // Value from the focused control's document order position to the next
 // successful control is appended; the traversal is by parent chain below.
 recursive fn form_append_control(out: u8[>..]&, dense: u32, submitter: u32) {
@@ -165,9 +186,9 @@ recursive fn form_append_control(out: u8[>..]&, dense: u32, submitter: u32) {
         let va = find_attr(dense, "value");
         let val = eng.text_buf[(va.val_off as i64)..((va.val_off + va.val_len) as i64)];
         if out.len > 0 { out.push(38); }
-        out.append(name);
+        form_urlencode_append(out, name);
         out.push(61);
-        out.append(val);
+        form_urlencode_append(out, val);
         return;
     }
     var ch = n.first_child;

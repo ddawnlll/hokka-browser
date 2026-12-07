@@ -144,6 +144,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
 @property (nonatomic, copy) NSMenu *(^onBuildContextMenu)(NSString * _Nullable href, NSPoint viewPoint);
 @property (nonatomic, copy) void (^onForceClickLink)(NSString *href, NSPoint viewPoint);
 @property (nonatomic, copy) void (^onCanvasClick)(void);
+@property (nonatomic, copy) void (^onFormSubmit)(NSString *url);
 - (BOOL)renderNow;
 - (void)clampScroll;
 - (void)resetPointerState;
@@ -384,6 +385,7 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     float docX = self.scrollX + (float)loc.x / z;
     float docY = (float)(self.bounds.size.height - loc.y) / z + self.scrollY;
     uint32_t clicks = (event.clickCount > 0) ? (uint32_t)event.clickCount : 1u;
+    hokka_input_at(docX, docY); // form focus wins over text selection on a click
     HokkaPointerResult res = hokka_page_pointer_down_click(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y, clicks);
     [self applyPointerResult:res];
 }
@@ -533,6 +535,34 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
                      : 0;
     float pageStep = fmaxf(120.0f, (float)self.bounds.size.height * 0.85f);
     float prev = self.scrollY;
+    if (ch == 0x000D || ch == 0x000A) {
+        int64_t slen = 0;
+        const uint8_t *url = hokka_input_key(13, 0, &slen);
+        if (url && slen > 0 && self.onFormSubmit) {
+            self.onFormSubmit([[NSString alloc] initWithBytes:url length:(NSUInteger)slen encoding:NSUTF8StringEncoding]);
+        }
+        if (slen > 0) return;
+    }
+    if (ch == 0x007F || ch == 0x0008) {
+        int64_t slen = 0;
+        (void)hokka_input_key(8, 0, &slen);
+        (void)hokka_layout((float)[self layoutViewportWidth]);
+        [self renderNow];
+        return;
+    }
+    if (ch >= 0x20 && ch < 0x10000) {
+        int64_t beforeLen = -1;
+        (void)hokka_input_value(&beforeLen);
+        int64_t slen = 0;
+        (void)hokka_input_key(0, (uint32_t)ch, &slen);
+        int64_t afterLen = -1;
+        (void)hokka_input_value(&afterLen);
+        if (afterLen != beforeLen) {
+            (void)hokka_layout((float)[self layoutViewportWidth]);
+            [self renderNow];
+            return;
+        }
+    }
     if (ch == NSDownArrowFunctionKey)      { self.scrollY += 48.0f; }
     else if (ch == NSUpArrowFunctionKey)   { self.scrollY -= 48.0f; }
     else if (ch == NSPageDownFunctionKey || ch == ' ') { self.scrollY += pageStep; }
@@ -1620,6 +1650,14 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     self.canvasView.onCanvasClick = ^{
         [weakSelf closeMemoryPanel];
         if (weakSelf.commandLine.paletteOpen) [weakSelf.commandLine closePalette];
+    };
+    self.canvasView.onFormSubmit = ^(NSString *url) {
+        HokkaAppDelegate *s = weakSelf;
+        if (!s || url.length == 0) return;
+        NSString *baseURL = [[s activeTab] currentURL];
+        NSString *resolved = [s resolveURL:url againstBase:baseURL];
+        if (!HKSubresourceAllowed(baseURL, resolved)) return;
+        [s navigateTo:resolved pushHistory:YES];
     };
     self.canvasView.onLinkClick = ^(NSString *href, NSEventModifierFlags mods) {
         HokkaAppDelegate *s = weakSelf;

@@ -73,8 +73,10 @@ int main(void) {
     v = hokka_input_key(0, 'a', &len);
     v = hokka_input_value(&len);
     CHECK(len == 4 && memcmp(v, "hoka", 4) == 0, "retyped a restores hoka again");
+    v = hokka_input_key(0, ' ', &len);
+    v = hokka_input_key(0, 'b', &len);
     v = hokka_input_key(13, 0, &len);
-    CHECK(len > 0 && eq((const char *)v, "/search?q=hoka&gbv=1"), "Enter submits GET URL with successful controls");
+    CHECK(len > 0 && eq((const char *)v, "/search?q=hoka+b&gbv=1"), "Space encodes as + in GET query");
     // Focus cleared by a miss must not accept keys.
     CHECK(hokka_input_at(890.0f, 690.0f) == 0, "click off input clears focus");
     v = hokka_input_value(&len);
