@@ -12,6 +12,7 @@
 //   - HokkaDevToolsPalette (exact Light & Dark palettes from devtools.py).
 //   - HokkaDevToolsPainter (9 leaf draw/measure/clip callbacks).
 //   - HokkaDevToolsUI state, render(), hit-testing, scroll, and keyboard input.
+//   - Right-click menus and the input box for tree, files, assets and editor.
 //
 // WHERE
 //   windows/hokka_ui.cpp, macos/ ──calls──▶ host/devtools_ui.c
@@ -61,8 +62,23 @@ typedef enum {
     HOKKA_DT_ACT_APPLY_EDITS,     // Kod Ctrl+S: build the edited document, save or override, reload
     HOKKA_DT_ACT_COPY_SELECTION,  // copy hokka_devtools_edit_selection(); int_arg 1 = cut (then on_paste "")
     HOKKA_DT_ACT_PASTE,           // read the clipboard and pass it to hokka_devtools_ui_on_paste()
-    HOKKA_DT_ACT_CLEAR_OVERRIDES  // drop the net overrides, hokka_devtools_clear_overrides(), reload
+    HOKKA_DT_ACT_CLEAR_OVERRIDES, // drop the net overrides, hokka_devtools_clear_overrides(), reload
+    HOKKA_DT_ACT_FILE,            // hokka_devtools_host_file(cmd = int_arg, ui->file_kind/idx, text)
+    HOKKA_DT_ACT_PICK_FILE,       // native open dialog, then the same call with the chosen path
+    HOKKA_DT_ACT_SCROLL_PAGE      // scroll the page to document y = int_arg (leave full-screen DevTools first)
 } HokkaDevToolsActionKind;
+
+// What a HOKKA_DT_ACT_FILE / PICK_FILE does, and what it does it to.
+enum {
+    HOKKA_DT_FILE_EXPORT,    // save the target into the Downloads folder
+    HOKKA_DT_FILE_NEW,       // text = file name: create it next to the page and link it
+    HOKKA_DT_FILE_IMPORT,    // text = path: copy it next to the page and put it in the page
+    HOKKA_DT_FILE_REPLACE,   // text = path: its content replaces the target's
+    HOKKA_DT_FILE_DELETE     // move the target to the page folder's .hokka-trash
+};
+enum { HOKKA_DT_TARGET_NONE, HOKKA_DT_TARGET_SOURCE, HOKKA_DT_TARGET_ASSET };
+
+enum { HOKKA_DT_PROMPT_CAP = 4096 };
 
 // Action returned by input handlers for the native shell to execute.
 typedef struct {
@@ -112,7 +128,7 @@ typedef struct {
 } HokkaDevToolsPainter;
 
 enum {
-    HOKKA_DT_UI_MAX_HITS = 256,
+    HOKKA_DT_UI_MAX_HITS = 384,
     HOKKA_DT_UI_MAX_FOLD = 8192
 };
 
@@ -187,6 +203,18 @@ typedef struct {
     float                   ws_right;      // 0 while the tree is not drawn
     float                   ws_top;
     float                   ws_bottom;
+    int                     menu_target;   // open right-click menu (0 = none), its row and place
+    int                     menu_arg;
+    float                   menu_x;
+    float                   menu_y;
+    int                     menu_confirm;  // "Sil" was clicked once
+    int                     prompt_op;     // open one-line input box (0 = none)
+    int                     prompt_arg;
+    char                    prompt_text[HOKKA_DT_PROMPT_CAP];
+    int                     pin_node;      // element kept highlighted by "Konumunu göster" (-1)
+    int                     file_kind;     // HOKKA_DT_TARGET_* of the last file action
+    int                     file_idx;
+    int                     native_picker; // host has an open-file dialog (else the path is typed)
     HokkaDtUiHitBox         hits[HOKKA_DT_UI_MAX_HITS];
     uint32_t                hit_count;
     // Folded element rows in the Sayfa tree, one bit per dom_nodes index
@@ -274,6 +302,9 @@ void hokka_devtools_ui_on_paste(HokkaDevToolsUI *ui, HokkaDevTools *dt, const ch
 // Appends a typed UTF-32 codepoint into the focused query, REPL or Kod editor.
 HokkaDevToolsAction hokka_devtools_ui_on_char(HokkaDevToolsUI *ui, HokkaDevTools *dt,
                                               uint32_t codepoint);
+
+// Right button went down at (x, y): opens the context menu for what is there.
+HokkaDevToolsAction hokka_devtools_ui_on_context(HokkaDevToolsUI *ui, HokkaDevTools *dt, float x, float y);
 
 // Width of the side-docked panel in a window `window_w` wide; follows the
 // user's drag of its left edge. Hosts lay the page out beside it.

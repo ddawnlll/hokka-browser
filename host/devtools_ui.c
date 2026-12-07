@@ -107,8 +107,21 @@ enum {
     HIT_DOCK_RESIZE,
     HIT_SIDE_RESIZE,
     HIT_SAHNE_RESIZE,
-    HIT_PICK
+    HIT_PICK,
+    HIT_ASSET_ROW,
+    HIT_MENU_BG,
+    HIT_MENU_ITEM,
+    HIT_PROMPT_BG
 };
+
+// Right-click menu: what it was opened on, and its entries.
+enum { MT_NONE = 0, MT_SOURCE, MT_ASSET, MT_DOM, MT_CODE, MT_TREE };
+enum {
+    MI_OPEN, MI_LOCATE, MI_SHOW_SOURCE, MI_COPY, MI_COPY_URL, MI_CUT, MI_PASTE, MI_SELECT_ALL, MI_EXPORT,
+    MI_IMPORT, MI_REPLACE, MI_NEW, MI_DELETE, MI_EDIT_TAG, MI_EDIT_TEXT, MI_EDIT_HTML, MI_ADD_CHILD,
+    MI_ADD_AFTER, MI_DUPLICATE
+};
+enum { PR_NONE = 0, PR_TAG, PR_TEXT, PR_CHILD, PR_AFTER, PR_NEWFILE, PR_IMPORT, PR_REPLACE };
 
 enum { FIND_PREV = 0, FIND_NEXT, FIND_CLOSE, FIND_ONE, FIND_ALL };
 
@@ -426,6 +439,7 @@ void hokka_devtools_ui_init(HokkaDevToolsUI *ui) {
     ui->window_mode = HOKKA_DT_WIN_SIDE;
     ui->hover_idx = -1;
     ui->pick_node = -1;
+    ui->pin_node = -1;
     ui->mouse_x = -1.0f;   // no hover until the pointer enters
     ui->mouse_y = -1.0f;
 }
@@ -1218,6 +1232,7 @@ static void render_status_bar(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 
     char sel[128], cmd[256];
     hokka_devtools_status_sel(dt, ui->panel, sel, sizeof(sel));
+    if (dt->edit_status[0]) snprintf(sel, sizeof(sel), "%s", dt->edit_status);
     hokka_devtools_status_cmd(dt, ui->panel, cmd, sizeof(cmd));
 
     // 1. Problems: errors (console + issues) and warnings; opens the panel.
@@ -1367,7 +1382,7 @@ static void fold_mark(const HokkaDevToolsPainter *pt, float cx, float cy, int fo
 // Gezgin: workspace explorer tree (KAYNAKLAR · DOM · DEPO)
 // ----------------------------------------------------------------------------
 
-enum { WS_SEC_SOURCES = 0, WS_SEC_DOM = 1, WS_SEC_DEPO = 2 };
+enum { WS_SEC_SOURCES = 0, WS_SEC_DOM = 1, WS_SEC_DEPO = 2, WS_SEC_ASSETS = 3 };  // + asset kind
 #define DT_WS_ROW_H 23.0f
 
 // Explorer width for a main area `mw` wide (0 when hidden with Ctrl+B).
@@ -1418,6 +1433,12 @@ static void ws_item(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, const H
     *y += DT_WS_ROW_H;
 }
 
+// The file name part of a URL (the whole URL if it ends in a slash).
+static const char *url_name(const char *url) {
+    const char *s = strrchr(url, '/');
+    return s && s[1] ? s + 1 : url;
+}
+
 // Renders the Gezgin explorer in [0, w] x [y, y + h] (main-area coords).
 static void render_workspace_tree(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                   const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
@@ -1443,6 +1464,10 @@ static void render_workspace_tree(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     // The rows scroll under the title. Their height is known before drawing,
     // so a folded section cannot leave the tree scrolled past its end.
     int rows = 3;
+    int kinds[HOKKA_DT_ASSET_KINDS] = { 0 };
+    for (uint32_t i = 0; i < dt->asset_count; i++) kinds[dt->assets[i].kind]++;
+    for (int k = 0; k < HOKKA_DT_ASSET_KINDS; k++)
+        if (kinds[k]) rows += 1 + (((ui->ws_folded >> (WS_SEC_ASSETS + k)) & 1) ? 0 : kinds[k]);
     if (!((ui->ws_folded >> WS_SEC_SOURCES) & 1)) rows += dt->source_count ? (int)dt->source_count : 1;
     if (!((ui->ws_folded >> WS_SEC_DOM) & 1)) rows += 2;
     if (!((ui->ws_folded >> WS_SEC_DEPO) & 1)) rows += 4;
@@ -1471,6 +1496,20 @@ static void render_workspace_tree(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                     note, (eb && eb->dirty) ? c->warn : c->soft, HIT_SOURCE_ROW, (int)i);
         }
         if (!dt->source_count) ws_item(ui, pt, c, &ry, w, 0, "", 0, "Kaynak yok", c->soft, "", 0, HIT_NONE, 0);
+    }
+
+    // 2b. Files the page uses, one section per kind (only the kinds it has).
+    static const char *const asset_title[HOKKA_DT_ASSET_KINDS] = { "RESİMLER", "SES VE VİDEO", "YAZI TİPLERİ" };
+    static const char *const asset_tag[HOKKA_DT_ASSET_KINDS] = { "img", "av", "Aa" };
+    for (int k = 0; k < HOKKA_DT_ASSET_KINDS; k++) {
+        if (!kinds[k]) continue;
+        ws_section(ui, pt, c, &ry, w, WS_SEC_ASSETS + k, asset_title[k], kinds[k]);
+        if ((ui->ws_folded >> (WS_SEC_ASSETS + k)) & 1) continue;
+        for (uint32_t i = 0; i < dt->asset_count; i++) {
+            if (dt->assets[i].kind != k) continue;
+            ws_item(ui, pt, c, &ry, w, ui->menu_target == MT_ASSET && ui->menu_arg == (int)i, asset_tag[k], c->str,
+                    url_name(dt->assets[i].url), c->ink, "", 0, HIT_ASSET_ROW, (int)i);
+        }
     }
 
     // 3. DOM: element tree and accessibility tree (they open in Sayfa).
@@ -3721,6 +3760,12 @@ static void render_ortam_popover(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 // Main render entry point
 // ----------------------------------------------------------------------------
 
+static void render_menu(HokkaDevToolsUI *ui, const HokkaDevTools *dt, const HokkaDevToolsPainter *pt,
+                        const HokkaDevToolsPalette *c, float width, float height);
+static void render_prompt(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
+                          float width, float height);
+static void reveal_node(HokkaDevToolsUI *ui, HokkaDevTools *dt, int idx);
+
 // A draggable divider: a thin accent line while hovered or being dragged.
 static void splitter(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                      float x, float y, float w, float h, int kind, int drag) {
@@ -3833,6 +3878,407 @@ void hokka_devtools_ui_render(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         splitter(ui, painter, &c, 0.0f, 0.0f, 5.0f, height, HIT_SIDE_RESIZE, 6);
     if (ui->ortam_open) render_ortam_popover(ui, dt, painter, &c, top_h, width);
     render_activity_tip(ui, dt, painter, &c, top_h, status_y, width);
+    if (ui->menu_target) render_menu(ui, dt, painter, &c, width, height);
+    if (ui->prompt_op) render_prompt(ui, painter, &c, width, height);
+}
+
+// ----------------------------------------------------------------------------
+// Context menu, input box, and the commands they run
+// ----------------------------------------------------------------------------
+
+// Fills `items` with the menu for what was right-clicked; returns how many.
+static int menu_items(const HokkaDevToolsUI *ui, const HokkaDevTools *dt, int *items) {
+    static const int src[] = { MI_OPEN, MI_LOCATE, MI_COPY, MI_PASTE, MI_EXPORT, MI_REPLACE, MI_IMPORT, MI_NEW,
+                               MI_DELETE };
+    static const int asset[] = { MI_LOCATE, MI_SHOW_SOURCE, MI_COPY_URL, MI_EXPORT, MI_REPLACE, MI_DELETE };
+    static const int dom[] = { MI_EDIT_TAG, MI_EDIT_TEXT, MI_EDIT_HTML, MI_ADD_CHILD, MI_ADD_AFTER, MI_DUPLICATE,
+                               MI_COPY, MI_PASTE, MI_LOCATE, MI_DELETE };
+    static const int text[] = { MI_EDIT_TEXT, MI_EDIT_HTML, MI_COPY, MI_LOCATE };
+    static const int code[] = { MI_CUT, MI_COPY, MI_PASTE, MI_SELECT_ALL };
+    static const int tree[] = { MI_NEW, MI_IMPORT };
+    const int *list = tree;
+    int n = 2;
+    switch (ui->menu_target) {
+    case MT_SOURCE: list = src; n = 9; break;
+    case MT_ASSET:  list = asset; n = 6; break;
+    case MT_DOM:
+        if ((uint32_t)ui->menu_arg < dt->dom_count && dt->dom_nodes[ui->menu_arg].kind == 2) { list = text; n = 4; }
+        else { list = dom; n = 10; }
+        break;
+    case MT_CODE:   list = code; n = 4; break;
+    default: break;
+    }
+    memcpy(items, list, (size_t)n * sizeof(int));
+    return n;
+}
+
+// The label of a menu entry in this menu.
+static const char *menu_label(const HokkaDevToolsUI *ui, int item) {
+    switch (item) {
+    case MI_OPEN:        return "Aç";
+    case MI_LOCATE:      return "Konumunu göster";
+    case MI_SHOW_SOURCE: return "Kaynakta göster";
+    case MI_COPY:        return ui->menu_target == MT_DOM ? "HTML'i kopyala" : "Kopyala";
+    case MI_COPY_URL:    return "Adresi kopyala";
+    case MI_CUT:         return "Kes";
+    case MI_PASTE:       return ui->menu_target == MT_DOM ? "Panoyu içine yapıştır…" : "Yapıştır";
+    case MI_SELECT_ALL:  return "Tümünü seç";
+    case MI_EXPORT:      return "Dışa aktar (İndirilenler)";
+    case MI_IMPORT:      return "Sayfaya dosya ekle…";
+    case MI_REPLACE:     return "Dosyayla değiştir…";
+    case MI_NEW:         return "Yeni dosya…";
+    case MI_DELETE:      return ui->menu_confirm ? "Silmeyi onayla" : "Sil";
+    case MI_EDIT_TAG:    return "Etiketi ve nitelikleri düzenle";
+    case MI_EDIT_TEXT:   return "Metni düzenle";
+    case MI_EDIT_HTML:   return "HTML olarak düzenle";
+    case MI_ADD_CHILD:   return "İçine öğe ekle…";
+    case MI_ADD_AFTER:   return "Sonrasına ekle…";
+    case MI_DUPLICATE:   return "Çoğalt";
+    default:             return "";
+    }
+}
+
+// Opaque surface for menus and boxes (the card token is translucent glass).
+static uint32_t popup_bg(const HokkaDevToolsPalette *c) { return mix_rgb(c->pane, c->ink & 0xFFFFFFu, 0.07f); }
+
+// Draws the right-click menu; the full-window hit under it closes it.
+static void render_menu(HokkaDevToolsUI *ui, const HokkaDevTools *dt, const HokkaDevToolsPainter *pt,
+                        const HokkaDevToolsPalette *c, float width, float height) {
+    int items[16], n = menu_items(ui, dt, items);
+    const float rh = 23.0f, w = 218.0f, h = (float)n * rh + 8.0f;
+    float x = ui->menu_x + w > width ? width - w - 2.0f : ui->menu_x;
+    float y = ui->menu_y + h > height ? height - h - 2.0f : ui->menu_y;
+    if (x < 0.0f) x = 0.0f;
+    if (y < 0.0f) y = 0.0f;
+    add_hit(ui, 0, 0, width, height, HIT_MENU_BG, 0, NULL);
+    p_rrect(pt, x, y, w, h, 6.0f, popup_bg(c));
+    p_stroke_rrect(pt, x, y, w, h, 6.0f, 1.0f, c->line);
+    for (int i = 0; i < n; i++) {
+        float ry = y + 4.0f + (float)i * rh;
+        if (hovered(ui, x, ry, w, rh)) p_rect(pt, x + 3.0f, ry, w - 6.0f, rh, c->row_on);
+        p_text(pt, x + 12.0f, ry, w - 20.0f, rh, menu_label(ui, items[i]), 11.5f, 500, 0,
+               items[i] == MI_DELETE ? c->bad : c->ink);
+        add_hit(ui, x, ry, w, rh, HIT_MENU_ITEM, items[i], NULL);
+    }
+}
+
+// Draws the input box (Enter applies, Esc cancels).
+// SKIP: the caret stays at the end; longer edits go through "HTML olarak düzenle".
+static void render_prompt(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
+                          float width, float height) {
+    static const char *const title[] = { "", "Etiket ve nitelikler", "Metin", "İçine eklenecek HTML",
+        "Sonrasına eklenecek HTML", "Yeni dosya adı (.css, .js, .html, .txt)", "Eklenecek dosyanın yolu",
+        "Yeni içeriğin dosya yolu" };
+    float w = clampf(width - 40.0f, 200.0f, 620.0f), x = (width - w) * 0.5f, y = 44.0f;
+    add_hit(ui, 0, 0, width, height, HIT_PROMPT_BG, 0, NULL);
+    p_rrect(pt, x, y, w, 88.0f, 8.0f, popup_bg(c));
+    p_stroke_rrect(pt, x, y, w, 88.0f, 8.0f, 1.0f, c->taze);
+    p_text(pt, x + 12.0f, y + 6.0f, w - 24.0f, 20.0f, title[ui->prompt_op], 11.0f, 700, 0, c->soft);
+    p_rrect(pt, x + 10.0f, y + 30.0f, w - 20.0f, 28.0f, 4.0f, c->field);
+    // One line, showing the end of the text where the typing happens.
+    char line[HOKKA_DT_PROMPT_CAP];
+    size_t n = 0;
+    for (const char *s = ui->prompt_text; *s && n + 1 < sizeof(line); s++)
+        line[n++] = (*s == '\n' || *s == '\r' || *s == '\t') ? ' ' : *s;
+    line[n] = '\0';
+    float room = w - 38.0f;
+    const char *shown = line;
+    while (*shown && p_measure(pt, shown, 12.0f, 400, 1) > room) {
+        shown++;
+        while (((unsigned char)*shown & 0xC0u) == 0x80u) shown++;
+    }
+    p_text(pt, x + 16.0f, y + 30.0f, room + 4.0f, 28.0f, shown, 12.0f, 400, 1, c->ink);
+    float cx = x + 16.0f + p_measure(pt, shown, 12.0f, 400, 1) + 1.0f;
+    p_rect(pt, cx, y + 36.0f, 1.5f, 16.0f, c->taze);
+    p_text(pt, x + 12.0f, y + 62.0f, w - 24.0f, 20.0f, "Enter: uygula    Esc: vazgeç", 10.5f, 500, 0, c->soft);
+}
+
+// Opens the input box with `text` already in it.
+static void prompt_open(HokkaDevToolsUI *ui, int op, int arg, const char *text, size_t len) {
+    ui->prompt_op = op;
+    ui->prompt_arg = arg;
+    ui->query_focused = ui->repl_focused = ui->code_focused = 0;
+    if (len >= sizeof(ui->prompt_text)) len = 0;
+    if (len) memcpy(ui->prompt_text, text, len);
+    ui->prompt_text[len] = '\0';
+}
+
+// Appends typed or pasted bytes to the input box.
+static int prompt_append(HokkaDevToolsUI *ui, const char *s, size_t n) {
+    size_t cur = strlen(ui->prompt_text);
+    if (cur + n >= sizeof(ui->prompt_text)) return 0;
+    memcpy(ui->prompt_text + cur, s, n);
+    ui->prompt_text[cur + n] = '\0';
+    return 1;
+}
+
+// Shows `src` in the code editor with bytes [a, b) selected and in view.
+static void jump_to_source(HokkaDevToolsUI *ui, HokkaDevTools *dt, int src, size_t a, size_t b) {
+    if (src < 0 || (uint32_t)src >= dt->source_count) return;
+    ui->panel = HOKKA_DT_PANEL_KOD;
+    ui->text_mode = 0;
+    dt->selected_source_idx = src;
+    dt->selected_source_line = 1;
+    snprintf(dt->edit_active, sizeof(dt->edit_active), "%s", dt->sources[src].name);
+    ui->scroll_left = ui->scroll_x = 0.0f;
+    HokkaDtEditBuf *eb = hokka_devtools_edit_open(dt, src);
+    if (!eb || a > eb->len) return;
+    eb->anchor = a;
+    eb->caret = b <= eb->len ? b : eb->len;
+    ui->code_focused = 1;
+    ui->find_field = -1;
+    float lh = ui->code_lh > 0.0f ? ui->code_lh : 18.0f;
+    float top = (float)ed_line_of(eb->text, a) * lh - ui->last_h * 0.25f;
+    ui->scroll_left = top > 0.0f ? top : 0.0f;
+}
+
+// The element's place in the HTML source (current edit buffer).
+static const char *doc_range(HokkaDevTools *dt, int node, HokkaDtSrcRange *r, int *src) {
+    size_t len = 0;
+    *src = hokka_devtools_doc_source(dt);
+    const char *text = hokka_devtools_source_text(dt, *src, &len, NULL);
+    return text && hokka_devtools_source_range(dt, text, len, node, r) ? text : NULL;
+}
+
+// Highlights element `node` on the page and asks the host to scroll to it.
+static void locate_node(HokkaDevToolsUI *ui, HokkaDevTools *dt, int node, HokkaDevToolsAction *act) {
+    float box[4];
+    if (node < 0 || (uint32_t)node >= dt->dom_count) return;
+    reveal_node(ui, dt, node);
+    if (!hokka_devtools_node_box(dt, node, box)) {
+        snprintf(dt->edit_status, sizeof(dt->edit_status), "Bu öğe sayfada görünmüyor");
+        return;
+    }
+    ui->pin_node = node;
+    act->kind = HOKKA_DT_ACT_SCROLL_PAGE;
+    act->int_arg = box[1] > 80.0f ? (int)(box[1] - 80.0f) : 0;
+}
+
+// "Where is this file used": the place in the HTML that names or holds it.
+static void locate_source(HokkaDevToolsUI *ui, HokkaDevTools *dt, int idx) {
+    int doc = hokka_devtools_doc_source(dt);
+    size_t len = 0;
+    const char *html = hokka_devtools_source_text(dt, doc, &len, NULL);
+    if (idx < 0 || (uint32_t)idx >= dt->source_count) return;
+    const HokkaDtSourceFile *sf = &dt->sources[idx];
+    const char *what = sf->is_inline ? sf->code : url_name(sf->res_url[0] ? sf->res_url : sf->name);
+    const char *hit = (idx != doc && html && what && what[0]) ? strstr(html, what) : NULL;
+    if (hit) { jump_to_source(ui, dt, doc, (size_t)(hit - html), (size_t)(hit - html) + strlen(what)); return; }
+    jump_to_source(ui, dt, idx, 0, 0);
+    if (idx != doc) snprintf(dt->edit_status, sizeof(dt->edit_status), "HTML'de geçtiği yer bulunamadı");
+}
+
+// Opens a stylesheet (or the HTML) where an asset is named.
+static void show_asset_source(HokkaDevToolsUI *ui, HokkaDevTools *dt, const HokkaDtAsset *a) {
+    HokkaDtSrcRange r;
+    int src = a->source_idx;
+    if (a->dom_idx >= 0 && doc_range(dt, a->dom_idx, &r, &src)) {
+        jump_to_source(ui, dt, src, r.start, r.open_end);
+        return;
+    }
+    size_t len = 0;
+    const char *text = hokka_devtools_source_text(dt, src, &len, NULL);
+    const char *hit = text ? strstr(text, a->url) : NULL;
+    if (hit) jump_to_source(ui, dt, src, (size_t)(hit - text), (size_t)(hit - text) + strlen(a->url));
+}
+
+// Starts editing element `node`: its start tag or its text in the input box;
+// anything that does not fit in one box goes to the code editor instead.
+static void edit_element(HokkaDevToolsUI *ui, HokkaDevTools *dt, int node, int op) {
+    if (node < 0 || (uint32_t)node >= dt->dom_count) return;
+    int elem = dt->dom_nodes[node].kind == 2 ? dt->dom_nodes[node].parent_idx : node;
+    HokkaDtSrcRange r;
+    int src;
+    const char *text = doc_range(dt, elem, &r, &src);
+    if (!text) {
+        snprintf(dt->edit_status, sizeof(dt->edit_status), "Bu öğe HTML kaynağında yok (betikle eklenmiş olabilir)");
+        return;
+    }
+    size_t a = op == PR_TAG ? r.start : r.open_end, b = op == PR_TAG ? r.open_end : r.close_start;
+    if (b - a >= sizeof(ui->prompt_text) || (op == PR_TEXT && memchr(text + a, '<', b - a))) {
+        jump_to_source(ui, dt, src, r.start, r.end);
+        return;
+    }
+    prompt_open(ui, op, elem, text + a, b - a);
+}
+
+// Asks for a file for `cmd`: the host's open dialog, or a typed path.
+static void ask_file(HokkaDevToolsUI *ui, int cmd, HokkaDevToolsAction *act) {
+    if (ui->native_picker) {
+        act->kind = HOKKA_DT_ACT_PICK_FILE;
+        act->int_arg = cmd;
+    } else {
+        prompt_open(ui, cmd == HOKKA_DT_FILE_IMPORT ? PR_IMPORT : PR_REPLACE, 0, "", 0);
+    }
+}
+
+// Menu entries on an element.
+static void menu_dom(HokkaDevToolsUI *ui, HokkaDevTools *dt, int node, int item, HokkaDevToolsAction *act) {
+    HokkaDtSrcRange r;
+    int src;
+    switch (item) {
+    case MI_EDIT_TAG:  edit_element(ui, dt, node, PR_TAG); break;
+    case MI_EDIT_TEXT: edit_element(ui, dt, node, PR_TEXT); break;
+    case MI_EDIT_HTML:
+        if (doc_range(dt, node, &r, &src)) jump_to_source(ui, dt, src, r.start, r.end);
+        break;
+    case MI_ADD_CHILD: prompt_open(ui, PR_CHILD, node, "<div></div>", 11); break;
+    case MI_ADD_AFTER: prompt_open(ui, PR_AFTER, node, "<div></div>", 11); break;
+    case MI_DUPLICATE:
+    case MI_DELETE:
+        if (hokka_devtools_element_edit(dt, node, item == MI_DELETE ? HOKKA_DT_ELEM_DELETE
+                                                                    : HOKKA_DT_ELEM_DUPLICATE, NULL))
+            act->kind = HOKKA_DT_ACT_APPLY_EDITS;
+        break;
+    case MI_COPY: {
+        int elem = dt->dom_nodes[node].kind == 2 ? dt->dom_nodes[node].parent_idx : node;
+        const char *text = doc_range(dt, elem, &r, &src);
+        if (text) {
+            hokka_devtools_set_clip(dt, text + r.start, r.end - r.start);
+            act->kind = HOKKA_DT_ACT_COPY_SELECTION;
+        }
+        break;
+    }
+    case MI_PASTE:
+        prompt_open(ui, PR_CHILD, node, "", 0);
+        act->kind = HOKKA_DT_ACT_PASTE;
+        break;
+    case MI_LOCATE: locate_node(ui, dt, node, act); break;
+    default: break;
+    }
+}
+
+// Runs the chosen menu entry.
+static HokkaDevToolsAction menu_run(HokkaDevToolsUI *ui, HokkaDevTools *dt, int item) {
+    HokkaDevToolsAction act = { HOKKA_DT_ACT_REDRAW, 0, {0} };
+    int target = ui->menu_target, arg = ui->menu_arg;
+    if (item == MI_DELETE && !ui->menu_confirm) {       // deleting takes a second click
+        ui->menu_confirm = 1;
+        return act;
+    }
+    ui->menu_target = MT_NONE;
+    ui->menu_confirm = 0;
+    dt->edit_status[0] = '\0';
+    ui->file_kind = target == MT_SOURCE ? HOKKA_DT_TARGET_SOURCE
+                  : target == MT_ASSET ? HOKKA_DT_TARGET_ASSET : HOKKA_DT_TARGET_NONE;
+    ui->file_idx = arg;
+
+    // 1. Entries that mean the same on a file, an asset and the empty tree.
+    switch (item) {
+    case MI_EXPORT: act.kind = HOKKA_DT_ACT_FILE; act.int_arg = HOKKA_DT_FILE_EXPORT; return act;
+    case MI_IMPORT: ask_file(ui, HOKKA_DT_FILE_IMPORT, &act); return act;
+    case MI_REPLACE: ask_file(ui, HOKKA_DT_FILE_REPLACE, &act); return act;
+    case MI_NEW: prompt_open(ui, PR_NEWFILE, 0, "", 0); return act;
+    default: break;
+    }
+    if (target == MT_DOM) {
+        if ((uint32_t)arg < dt->dom_count) menu_dom(ui, dt, arg, item, &act);
+        return act;
+    }
+    if (item == MI_DELETE) { act.kind = HOKKA_DT_ACT_FILE; act.int_arg = HOKKA_DT_FILE_DELETE; return act; }
+
+    // 2. Assets.
+    if (target == MT_ASSET && (uint32_t)arg < dt->asset_count) {
+        const HokkaDtAsset *a = &dt->assets[arg];
+        if (item == MI_COPY_URL) {
+            hokka_devtools_set_clip(dt, a->url, strlen(a->url));
+            act.kind = HOKKA_DT_ACT_COPY_SELECTION;
+        } else if (item == MI_LOCATE && a->dom_idx >= 0) {
+            locate_node(ui, dt, a->dom_idx, &act);
+        } else {
+            show_asset_source(ui, dt, a);
+        }
+        return act;
+    }
+
+    // 3. Source files and the editor.
+    if (target == MT_SOURCE && (uint32_t)arg < dt->source_count) {
+        if (item == MI_LOCATE) { locate_source(ui, dt, arg); return act; }
+        if (item == MI_COPY) {
+            size_t len = 0;
+            const char *text = hokka_devtools_source_text(dt, arg, &len, NULL);
+            hokka_devtools_set_clip(dt, text, len);
+            act.kind = HOKKA_DT_ACT_COPY_SELECTION;
+            return act;
+        }
+        jump_to_source(ui, dt, arg, 0, 0);              // open; paste goes to the top of the file
+        if (item == MI_PASTE) act.kind = HOKKA_DT_ACT_PASTE;
+        return act;
+    }
+    if (target == MT_CODE) {
+        HokkaDtEditBuf *eb = active_edit(dt);
+        if (!eb) return act;
+        ui->code_focused = 1;
+        ui->find_field = -1;
+        if (item == MI_SELECT_ALL) { eb->anchor = 0; eb->caret = eb->len; }
+        if (item == MI_COPY || item == MI_CUT) act.kind = HOKKA_DT_ACT_COPY_SELECTION;
+        if (item == MI_CUT) act.int_arg = 1;
+        if (item == MI_PASTE) act.kind = HOKKA_DT_ACT_PASTE;
+    }
+    return act;
+}
+
+// Enter in the input box.
+static HokkaDevToolsAction prompt_submit(HokkaDevToolsUI *ui, HokkaDevTools *dt) {
+    HokkaDevToolsAction act = { HOKKA_DT_ACT_REDRAW, 0, {0} };
+    int op = ui->prompt_op;
+    ui->prompt_op = PR_NONE;
+    if (op >= PR_TAG && op <= PR_AFTER) {
+        static const int elem_op[] = { 0, HOKKA_DT_ELEM_SET_TAG, HOKKA_DT_ELEM_SET_TEXT, HOKKA_DT_ELEM_ADD_CHILD,
+                                       HOKKA_DT_ELEM_INSERT_AFTER };
+        if (hokka_devtools_element_edit(dt, ui->prompt_arg, elem_op[op], ui->prompt_text))
+            act.kind = HOKKA_DT_ACT_APPLY_EDITS;
+        return act;
+    }
+    if (!ui->prompt_text[0]) return act;
+    if (strlen(ui->prompt_text) >= sizeof(act.text)) {
+        snprintf(dt->edit_status, sizeof(dt->edit_status), "Yol çok uzun");
+        return act;
+    }
+    act.kind = HOKKA_DT_ACT_FILE;
+    act.int_arg = op == PR_NEWFILE ? HOKKA_DT_FILE_NEW : op == PR_IMPORT ? HOKKA_DT_FILE_IMPORT
+                                                                         : HOKKA_DT_FILE_REPLACE;
+    memcpy(act.text, ui->prompt_text, strlen(ui->prompt_text) + 1);
+    return act;
+}
+
+HokkaDevToolsAction hokka_devtools_ui_on_context(HokkaDevToolsUI *ui, HokkaDevTools *dt, float x, float y) {
+    HokkaDevToolsAction act = { HOKKA_DT_ACT_NONE, 0, {0} };
+    if (!ui || !dt || ui->prompt_op) return act;
+    ui->menu_target = MT_NONE;
+    ui->menu_confirm = 0;
+    ui->code_drag = 0;
+    ui->pin_node = -1;
+    act.kind = HOKKA_DT_ACT_REDRAW;
+    int i = (int)ui->hit_count - 1;                     // topmost hit, looking through an open menu
+    for (; i >= 0; i--) {
+        const HokkaDtUiHitBox *hb = &ui->hits[i];
+        if (hb->kind != HIT_MENU_BG && hb->kind != HIT_MENU_ITEM &&
+            x >= hb->x && x < hb->x + hb->w && y >= hb->y && y < hb->y + hb->h) break;
+    }
+    int kind = i >= 0 ? ui->hits[i].kind : HIT_NONE, arg = i >= 0 ? ui->hits[i].arg : 0;
+    int target = MT_NONE;
+    if (kind == HIT_SOURCE_ROW) target = MT_SOURCE;
+    else if (kind == HIT_ASSET_ROW) target = MT_ASSET;
+    else if (kind == HIT_DOM_ROW || kind == HIT_DOM_FOLD) { target = MT_DOM; dt->selected_dom_idx = arg; }
+    else if (kind == HIT_CODE_AREA) {
+        HokkaDtEditBuf *eb = active_edit(dt);
+        if (eb) {
+            target = MT_CODE;
+            size_t p = code_pos_at(ui, eb->text, eb->len, x, y);
+            size_t a = eb->caret < eb->anchor ? eb->caret : eb->anchor;
+            size_t b = eb->caret < eb->anchor ? eb->anchor : eb->caret;
+            if (p < a || p >= b) eb->caret = eb->anchor = p;     // outside the selection: move there
+            ui->code_focused = 1;
+        }
+    } else if (ui->ws_right > 0.0f && x >= DT_AB_W && x < ui->ws_right) {
+        target = MT_TREE;
+    }
+    ui->menu_target = target;
+    ui->menu_arg = arg;
+    ui->menu_x = x;
+    ui->menu_y = y;
+    return act;
 }
 
 // ----------------------------------------------------------------------------
@@ -3906,6 +4352,13 @@ int hokka_devtools_ui_on_press(HokkaDevToolsUI *ui, HokkaDevTools *dt,
         const HokkaDtUiHitBox *hb = &ui->hits[i];
         if (x >= hb->x && x < hb->x + hb->w && y >= hb->y && y < hb->y + hb->h) break;
         i--;
+    }
+    if (i >= 0 && ui->hits[i].kind == HIT_DOM_ROW && clicks == 2 && (uint32_t)ui->hits[i].arg < dt->dom_count) {
+        int node = ui->hits[i].arg;
+        dt->selected_dom_idx = node;
+        edit_element(ui, dt, node, dt->dom_nodes[node].kind == 2 ? PR_TEXT : PR_TAG);
+        ui->code_drag = 8;                                // swallows the release
+        return 1;
     }
     if (i >= 0) {
         switch (ui->hits[i].kind) {
@@ -3983,6 +4436,24 @@ HokkaDevToolsAction hokka_devtools_ui_on_click(HokkaDevToolsUI *ui, HokkaDevTool
     if (!ui || !dt) return act;
     if (ui->code_drag) {          // release of a press on_press already handled
         ui->code_drag = 0;
+        act.kind = HOKKA_DT_ACT_REDRAW;
+        return act;
+    }
+
+    hokka_devtools_set_clip(dt, NULL, 0);
+    ui->pin_node = -1;
+    if (ui->prompt_op) {          // a click outside the box cancels it
+        if (y < 44.0f || y > 132.0f) ui->prompt_op = PR_NONE;
+        act.kind = HOKKA_DT_ACT_REDRAW;
+        return act;
+    }
+    if (ui->menu_target) {
+        for (int i = (int)ui->hit_count - 1; i >= 0; i--) {
+            const HokkaDtUiHitBox *hb = &ui->hits[i];
+            if (hb->kind == HIT_MENU_ITEM && x >= hb->x && x < hb->x + hb->w && y >= hb->y && y < hb->y + hb->h)
+                return menu_run(ui, dt, hb->arg);
+        }
+        ui->menu_target = MT_NONE;
         act.kind = HOKKA_DT_ACT_REDRAW;
         return act;
     }
@@ -4099,6 +4570,14 @@ HokkaDevToolsAction hokka_devtools_ui_on_click(HokkaDevToolsUI *ui, HokkaDevTool
                 ui->dom_folded[hb->arg >> 3] ^= (uint8_t)(1u << (hb->arg & 7));
             }
             act.kind = HOKKA_DT_ACT_REDRAW;
+            return act;
+        case HIT_ASSET_ROW:                       // a click shows where it is used
+            if ((uint32_t)hb->arg < dt->asset_count) {
+                const HokkaDtAsset *a = &dt->assets[hb->arg];
+                act.kind = HOKKA_DT_ACT_REDRAW;
+                if (a->dom_idx >= 0) locate_node(ui, dt, a->dom_idx, &act);
+                else show_asset_source(ui, dt, a);
+            }
             return act;
         case HIT_DOM_ROW:
             dt->selected_dom_idx = hb->arg;
@@ -4302,6 +4781,30 @@ HokkaDevToolsAction hokka_devtools_ui_on_key(HokkaDevToolsUI *ui, HokkaDevTools 
     if (!ui || !dt) return act;
 
     int accel = (mods & (HOKKA_DT_MOD_CTRL | HOKKA_DT_MOD_META)) != 0;
+    hokka_devtools_set_clip(dt, NULL, 0);
+    if (ui->prompt_op) {                                    // the box has the keyboard
+        act.kind = HOKKA_DT_ACT_REDRAW;
+        if (key_code == HOKKA_DT_KEY_RETURN) return prompt_submit(ui, dt);
+        if (key_code == HOKKA_DT_KEY_ESCAPE) ui->prompt_op = PR_NONE;
+        else if (accel && (key_code == 'V' || key_code == 'v')) act.kind = HOKKA_DT_ACT_PASTE;
+        else if (accel && (key_code == 'A' || key_code == 'a')) ui->prompt_text[0] = '\0';   // select all + type
+        else if (accel && (key_code == 'C' || key_code == 'c')) {
+            hokka_devtools_set_clip(dt, ui->prompt_text, strlen(ui->prompt_text));
+            act.kind = HOKKA_DT_ACT_COPY_SELECTION;
+        } else if (key_code == HOKKA_DT_KEY_BACKSPACE) {
+            size_t len = strlen(ui->prompt_text);
+            if (len > 0) len--;
+            while (len > 0 && ((unsigned char)ui->prompt_text[len] & 0xC0u) == 0x80u) len--;
+            if (accel) len = 0;
+            ui->prompt_text[len] = '\0';
+        }
+        return act;
+    }
+    if (ui->menu_target && key_code == HOKKA_DT_KEY_ESCAPE) {
+        ui->menu_target = MT_NONE;
+        act.kind = HOKKA_DT_ACT_REDRAW;
+        return act;
+    }
     if (accel && (key_code == 'J' || key_code == 'j' || key_code == '`')) {   // VS Code: toggle panel
         ui->dock_open = !ui->dock_open;
         act.kind = HOKKA_DT_ACT_REDRAW;
@@ -4406,7 +4909,7 @@ HokkaDevToolsAction hokka_devtools_ui_on_char(HokkaDevToolsUI *ui, HokkaDevTools
     char *dst = ui->query_focused ? dt->query : (ui->repl_focused ? ui->repl_input : NULL);
     size_t cap = ui->query_focused ? sizeof(dt->query) : sizeof(ui->repl_input);
     HokkaDtEditBuf *eb = (!dst && ui->code_focused && ui->panel == HOKKA_DT_PANEL_KOD) ? active_edit(dt) : NULL;
-    if (!dst && !eb) return act;
+    if (!dst && !eb && !ui->prompt_op) return act;
 
     char utf8[5];
     size_t n = 0;
@@ -4427,6 +4930,10 @@ HokkaDevToolsAction hokka_devtools_ui_on_char(HokkaDevToolsUI *ui, HokkaDevTools
         utf8[2] = (char)(0x80u | ((codepoint >> 6) & 0x3Fu));
         utf8[3] = (char)(0x80u | (codepoint & 0x3Fu));
         n = 4;
+    }
+    if (ui->prompt_op) {
+        if (prompt_append(ui, utf8, n)) act.kind = HOKKA_DT_ACT_REDRAW;
+        return act;
     }
     if (eb) {
         ui->caret_off = 0;
@@ -4452,7 +4959,13 @@ HokkaDevToolsAction hokka_devtools_ui_on_char(HokkaDevToolsUI *ui, HokkaDevTools
 
 // Inserts pasted text into the Kod editor in the buffer's line-ending style.
 void hokka_devtools_ui_on_paste(HokkaDevToolsUI *ui, HokkaDevTools *dt, const char *utf8, size_t len) {
-    if (!ui || !dt || !ui->code_focused || ui->panel != HOKKA_DT_PANEL_KOD) return;
+    if (!ui || !dt) return;
+    if (ui->prompt_op) {
+        if (utf8 && len && !prompt_append(ui, utf8, len))
+            snprintf(dt->edit_status, sizeof(dt->edit_status), "Pano bu kutuya sığmıyor: HTML olarak düzenle");
+        return;
+    }
+    if (!ui->code_focused || ui->panel != HOKKA_DT_PANEL_KOD) return;
     HokkaDtEditBuf *eb = active_edit(dt);
     if (!eb) return;
     if (ui->find_open && ui->find_field >= 0) {
@@ -4495,7 +5008,7 @@ float hokka_devtools_ui_side_width(HokkaDevToolsUI *ui, float window_w) {
 int hokka_devtools_ui_cursor(const HokkaDevToolsUI *ui) {
     if (!ui) return HOKKA_DT_CURSOR_ARROW;
     if (ui->code_drag == 5) return HOKKA_DT_CURSOR_ROW;
-    if (ui->code_drag >= 3) return HOKKA_DT_CURSOR_COL;
+    if (ui->code_drag >= 3 && ui->code_drag <= 7) return HOKKA_DT_CURSOR_COL;
     if (ui->hover_idx < 0 || (uint32_t)ui->hover_idx >= ui->hit_count) return HOKKA_DT_CURSOR_ARROW;
     switch (ui->hits[ui->hover_idx].kind) {
     case HIT_WS_RESIZE: case HIT_SPLIT: case HIT_SIDE_RESIZE: case HIT_SAHNE_RESIZE: return HOKKA_DT_CURSOR_COL;
@@ -4573,6 +5086,7 @@ int hokka_devtools_ui_sync_highlight(HokkaDevToolsUI *ui, const HokkaDevTools *d
     float box[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
     if (open && dt) {
         int n = ui->pick_mode ? ui->pick_node : hovered_node(ui, dt);
+        if (n < 0 && !ui->pick_mode) n = ui->pin_node;
         if (n >= 0) (void)hokka_devtools_node_box(dt, n, box);
     } else {
         ui->pick_mode = 0;

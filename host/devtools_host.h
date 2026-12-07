@@ -7,7 +7,8 @@
 //   work. Written once here, a new host only wires events.
 //
 // WHAT
-//   Apply (Ctrl+S), clear overrides, and hand fetched CSS/JS to DevTools.
+//   Apply (Ctrl+S), clear overrides, hand fetched CSS/JS to DevTools, and the
+//   explorer's file commands (export, new, import, replace, delete).
 //
 // WHERE
 //   {windows,linux,macos} host ──▶ hokka_devtools_host_*  (this file)
@@ -15,7 +16,8 @@
 //
 // INVARIANTS
 //   - Call on the goose_init thread (reads the page's resource list).
-//   - Only a file:// page writes to disk (enforced by hokka_devtools_apply).
+//   - Only a file:// page writes to its folder, and only inside it; export
+//     alone writes elsewhere (Downloads). Delete moves to .hokka-trash.
 //
 // MONOGRAPH   [M:Y8]
 // ============================================================================
@@ -45,6 +47,12 @@ void hokka_devtools_host_clear_overrides(HokkaDevTools *dt);
 void hokka_devtools_host_note_resource(HokkaDevTools *dt, const char *page_url, int css,
                                        const char *url, const void *data, size_t len,
                                        HokkaDtResolve resolve);
+
+// Runs an explorer command (HOKKA_DT_FILE_* on a HOKKA_DT_TARGET_* of
+// devtools_ui.h; `text` is a name or a path). Returns 1 if the page should
+// reload; dt->edit_status says what happened.
+int hokka_devtools_host_file(HokkaDevTools *dt, const char *page_url, int cmd, int target, int idx,
+                             const char *text, HokkaDtResolve resolve);
 
 #ifdef __cplusplus
 }

@@ -434,6 +434,16 @@ void hokka_devtools_set_resource(HokkaDevTools *dt, const char *doc_url, const c
     r->len = len;
 }
 
+void hokka_devtools_forget_resource(HokkaDevTools *dt, const char *url) {
+    for (uint32_t i = 0; dt && url && i < dt->resource_count; ) {
+        if (strcmp(dt->resources[i].url, url) != 0) { i++; continue; }
+        free(dt->resources[i].code);
+        memmove(&dt->resources[i], &dt->resources[i + 1],
+                (dt->resource_count - i - 1) * sizeof(HokkaDtResource));
+        dt->resource_count--;
+    }
+}
+
 // Returns the edit buffer of source `idx`, creating it from the source text.
 //
 // Fails  NULL when idx is out of range, the source is an external file whose
@@ -744,6 +754,10 @@ void hokka_devtools_edits_applied(HokkaDevTools *dt, const char *status) {
 // when nothing is selected.
 const char *hokka_devtools_edit_selection(const HokkaDevTools *dt, size_t *len) {
     if (len) *len = 0;
+    if (dt && dt->clip) {                     // something the UI asked to copy
+        if (len) *len = dt->clip_len;
+        return dt->clip;
+    }
     if (!dt || !dt->edit_active[0]) return NULL;
     for (uint32_t i = 0; i < dt->edit_count; i++) {
         const HokkaDtEditBuf *eb = &dt->edits[i];
@@ -835,6 +849,7 @@ void hokka_devtools_destroy(HokkaDevTools *dt) {
     free(dt->sources);
     free_edits(dt);
     for (uint32_t i = 0; i < dt->resource_count; i++) free(dt->resources[i].code);
+    free(dt->clip);
     free(dt->scene_prims);
     free(dt->issues);
     free(dt->storage);
@@ -1431,6 +1446,13 @@ static void enrich_dom_node_walk(HokkaDevTools *dt, uint64_t h, int depth) {
     }
     if (target) {
         target->handle = h;
+        // The dump writes "elem" for tags the engine has no id for (video, label …).
+        int64_t tlen = 0;
+        const uint8_t *tname = strcmp(target->tag, "elem") == 0 ? hokka_dom_tag_name(h, &tlen) : NULL;
+        if (tname && tlen > 0 && tlen < (int64_t)sizeof(target->tag)) {
+            for (int64_t k = 0; k < tlen; k++) target->tag[k] = (char)tolower(tname[k]);
+            target->tag[tlen] = '\0';
+        }
         uint64_t ac = hokka_dom_node_info(h, 6);
         DtStrBuf abuf = { target->attr_summary, 0, sizeof(target->attr_summary) };
         for (uint32_t a = 0; a < (uint32_t)ac && a < 16; a++) {
@@ -2086,6 +2108,7 @@ void hokka_devtools_refresh_from_core(HokkaDevTools *dt, const char *doc_url,
     collect_scene_ir(dt);
     refresh_null_origin_hints(dt);
     collect_sources(dt);
+    hokka_devtools_collect_assets(dt);
     collect_memory_ledger(dt);
     hokka_devtools_rebuild_issues(dt);
 }
@@ -2899,8 +2922,12 @@ static size_t src_find(const char *s, size_t len, size_t p, const char *needle) 
     return len;
 }
 
-int hokka_devtools_node_for_source(const HokkaDevTools *dt, const char *html, size_t len, size_t off) {
-    if (!dt || !html || off >= len) return -1;
+// One walk over the source. With want < 0 it returns the element written at
+// `off`; with want >= 0 it fills `r` with that element's offsets and returns 0
+// (-1 if the source has no such element).
+static int src_scan(const HokkaDevTools *dt, const char *html, size_t len, size_t off, int want,
+                    HokkaDtSrcRange *r) {
+    int open_depth = -1;                 // stack depth of the wanted element, once seen
     enum { DEPTH = 96, NAMES = 64 };
     DtSrcTag stack[DEPTH];
     struct { char name[24]; uint32_t count; } seen[NAMES];
@@ -2908,11 +2935,11 @@ int hokka_devtools_node_for_source(const HokkaDevTools *dt, const char *html, si
     size_t p = 0;
     while (p < len) {
         if (html[p] != '<') {
-            if (p >= off) break;
+            if (want < 0 && p >= off) break;
             p++;
             continue;
         }
-        if (p > off) break;
+        if (want < 0 && p > off) break;
         if (p + 4 <= len && memcmp(html + p, "<!--", 4) == 0) {
             p = src_find(html, len, p + 4, "-->") + 3;
             continue;
@@ -2947,7 +2974,12 @@ int hokka_devtools_node_for_source(const HokkaDevTools *dt, const char *html, si
         if (closing) {
             int k = depth - 1;
             while (k >= 0 && strcmp(stack[k].name, t.name) != 0) k--;
-            if (off < next) return k >= 0 ? node_for_tag(dt, &stack[k]) : -1;
+            if (want < 0 && off < next) return k >= 0 ? node_for_tag(dt, &stack[k]) : -1;
+            if (open_depth >= 0 && k >= 0 && k <= open_depth) {   // it (or an ancestor) closes here
+                r->close_start = p;
+                r->end = k == open_depth ? next : p;
+                return 0;
+            }
             if (k >= 0) depth = k;
             p = next;
             continue;
@@ -2956,12 +2988,19 @@ int hokka_devtools_node_for_source(const HokkaDevTools *dt, const char *html, si
         while (s < names && strcmp(seen[s].name, t.name) != 0) s++;
         if (s == names && names < NAMES) { copy_cstr(seen[names].name, sizeof(seen[0].name), t.name); seen[names++].count = 0; }
         if (s < names) t.nth = seen[s].count++;
-        if (off < next) return node_for_tag(dt, &t);
+        if (want < 0 && off < next) return node_for_tag(dt, &t);
 
         static const char *const voids[] = { "area", "base", "br", "col", "embed", "hr", "img", "input",
                                              "link", "meta", "source", "track", "wbr" };
         int is_void = q > p && html[q - 1] == '/';
         for (size_t v = 0; v < sizeof(voids) / sizeof(voids[0]); v++) is_void |= strcmp(t.name, voids[v]) == 0;
+        if (want >= 0 && open_depth < 0 && node_for_tag(dt, &t) == want) {
+            r->start = p;
+            r->open_end = r->close_start = r->end = next;
+            if (is_void) return 0;
+            open_depth = depth;
+            r->close_start = r->end = len;
+        }
         if (!is_void && depth < DEPTH) stack[depth++] = t;
         // Raw text: '<' inside these is not a tag.
         if (strcmp(t.name, "script") == 0 || strcmp(t.name, "style") == 0 ||
@@ -2969,10 +3008,194 @@ int hokka_devtools_node_for_source(const HokkaDevTools *dt, const char *html, si
             char close[32];
             snprintf(close, sizeof(close), "</%s", t.name);
             size_t e = src_find(html, len, next, close);
-            if (off >= next && off < e) return node_for_tag(dt, &t);
+            if (want < 0 && off >= next && off < e) return node_for_tag(dt, &t);
             next = e;
         }
         p = next;
     }
+    if (want >= 0) return open_depth >= 0 ? 0 : -1;
     return depth > 0 ? node_for_tag(dt, &stack[depth - 1]) : -1;
+}
+
+int hokka_devtools_node_for_source(const HokkaDevTools *dt, const char *html, size_t len, size_t off) {
+    if (!dt || !html || off >= len) return -1;
+    return src_scan(dt, html, len, off, -1, NULL);
+}
+
+int hokka_devtools_doc_source(const HokkaDevTools *dt) {
+    for (uint32_t i = 0; dt && i < dt->source_count; i++)
+        if (dt->sources[i].is_html && !dt->sources[i].is_inline) return (int)i;
+    return -1;
+}
+
+int hokka_devtools_source_range(const HokkaDevTools *dt, const char *html, size_t len, int idx,
+                                HokkaDtSrcRange *out) {
+    if (!dt || !html || !out || idx < 0 || (uint32_t)idx >= dt->dom_count || dt->dom_nodes[idx].kind != 1) return 0;
+    if (src_scan(dt, html, len, 0, idx, out) != 0) return 0;
+    // A script-built page can shift positions: refuse a tag whose class differs.
+    const char *cls = dt->dom_nodes[idx].class_attr;
+    if (cls[0] && strlen(cls) + 1 < sizeof(dt->dom_nodes[idx].class_attr)) {
+        size_t n = strlen(cls), p = out->start;
+        while (p + n <= out->open_end && memcmp(html + p, cls, n) != 0) p++;
+        if (p + n > out->open_end) return 0;
+    }
+    return 1;
+}
+
+// Replaces [a, b) of `eb` with `text`, escaping "<" when asked.
+static int splice_source(HokkaDtEditBuf *eb, size_t a, size_t b, const char *text, int escape) {
+    size_t n = strlen(text), o = 0;
+    char *tmp = (char *)malloc(n * 5 + 1);
+    if (!tmp) return 0;
+    for (size_t i = 0; i < n; i++) {
+        const char *esc = escape && text[i] == '<' ? "&lt;" : NULL;     // entities the user wrote stay
+        if (esc) { memcpy(tmp + o, esc, strlen(esc)); o += strlen(esc); }
+        else tmp[o++] = text[i];
+    }
+    int ok = hokka_devtools_edit_replace(eb, a, b - a, tmp, o);
+    free(tmp);
+    return ok;
+}
+
+int hokka_devtools_element_edit(HokkaDevTools *dt, int idx, int op, const char *text) {
+    if (!dt || idx < 0 || (uint32_t)idx >= dt->dom_count) return 0;
+    if (dt->dom_nodes[idx].kind == 2) idx = dt->dom_nodes[idx].parent_idx;      // text: its element
+    HokkaDtEditBuf *eb = hokka_devtools_edit_open(dt, hokka_devtools_doc_source(dt));
+    HokkaDtSrcRange r;
+    const char *why = NULL;
+    if (!eb) why = "Sayfa kaynağı düzenlenemiyor";
+    else if (eb->dirty) why = "Önce Ctrl+S: kaynakta kaydedilmemiş değişiklik var";
+    else if (!hokka_devtools_source_range(dt, eb->text, eb->len, idx, &r))
+        why = "Bu öğe HTML kaynağında yok (betikle eklenmiş olabilir)";
+    else if (op == HOKKA_DT_ELEM_SET_TEXT && memchr(eb->text + r.open_end, '<', r.close_start - r.open_end))
+        why = "İçinde başka öğeler var: HTML olarak düzenle";
+    else if (op == HOKKA_DT_ELEM_ADD_CHILD && r.close_start == r.end)
+        why = "Bu öğe içerik alamaz";
+    else if (op == HOKKA_DT_ELEM_SET_TAG && (!text || text[0] != '<' || text[strlen(text) - 1] != '>'))
+        why = "Etiket <ad …> biçiminde olmalı";
+    if (why) {
+        copy_cstr(dt->edit_status, sizeof(dt->edit_status), why);
+        return 0;
+    }
+    switch (op) {
+    case HOKKA_DT_ELEM_SET_TAG: {
+        // Renaming the element renames its closing tag too (end first: offsets stay valid).
+        char name[32] = "";
+        for (size_t i = 1, n = 0; text[i] && (isalnum((unsigned char)text[i]) || text[i] == '-') && n + 1 < sizeof(name); i++)
+            name[n++] = text[i];
+        if (!name[0]) return 0;
+        if (r.end > r.close_start) {
+            char close[40];
+            snprintf(close, sizeof(close), "</%s>", name);
+            if (!splice_source(eb, r.close_start, r.end, close, 0)) return 0;
+        }
+        return splice_source(eb, r.start, r.open_end, text, 0);
+    }
+    case HOKKA_DT_ELEM_SET_TEXT:
+        if (r.close_start == r.end) return 0;
+        return splice_source(eb, r.open_end, r.close_start, text ? text : "", 1);
+    case HOKKA_DT_ELEM_DELETE:
+        return splice_source(eb, r.start, r.end, "", 0);
+    case HOKKA_DT_ELEM_DUPLICATE: {
+        char *copy = dup_n(eb->text + r.start, r.end - r.start);
+        int ok = copy && splice_source(eb, r.end, r.end, copy, 0);
+        free(copy);
+        return ok;
+    }
+    case HOKKA_DT_ELEM_ADD_CHILD:
+        return splice_source(eb, r.close_start, r.close_start, text ? text : "", 0);
+    case HOKKA_DT_ELEM_INSERT_AFTER:
+        return splice_source(eb, r.end, r.end, text ? text : "", 0);
+    default:
+        return 0;
+    }
+}
+
+void hokka_devtools_set_clip(HokkaDevTools *dt, const char *text, size_t len) {
+    if (!dt) return;
+    free(dt->clip);
+    dt->clip = (text && len) ? dup_n(text, len) : NULL;
+    dt->clip_len = dt->clip ? len : 0;
+}
+
+// Asset kind from the URL's extension, or -1.
+static int asset_kind_of(const char *url) {
+    static const char *const ext[HOKKA_DT_ASSET_KINDS] = {
+        " png jpg jpeg gif webp svg bmp ico avif ", " mp4 webm ogg mp3 wav m4a mov flac ", " woff woff2 ttf otf " };
+    size_t n = strcspn(url, "?#"), d = n;
+    while (d > 0 && url[d - 1] != '.' && url[d - 1] != '/') d--;
+    if (!d || url[d - 1] != '.' || n - d > 6 || n == d) return -1;
+    char want[10] = " ";
+    size_t w = 1;
+    for (size_t i = d; i < n; i++) want[w++] = (char)tolower((unsigned char)url[i]);
+    want[w++] = ' ';
+    want[w] = '\0';
+    for (int k = 0; k < HOKKA_DT_ASSET_KINDS; k++) if (strstr(ext[k], want)) return k;
+    return -1;
+}
+
+// Adds one asset unless that URL is already listed.
+static void add_asset(HokkaDevTools *dt, int kind, const char *url, size_t len, int dom_idx, int source_idx,
+                      uint32_t line) {
+    if (kind < 0 || !len || len >= sizeof(dt->assets[0].url) || dt->asset_count >= HOKKA_DT_ASSET_CAP) return;
+    if (len >= 5 && memcmp(url, "data:", 5) == 0) return;           // no file behind it
+    for (uint32_t i = 0; i < dt->asset_count; i++)
+        if (strlen(dt->assets[i].url) == len && memcmp(dt->assets[i].url, url, len) == 0) return;
+    HokkaDtAsset *a = &dt->assets[dt->asset_count++];
+    memset(a, 0, sizeof(*a));
+    a->kind = (uint8_t)kind;
+    memcpy(a->url, url, len);
+    a->dom_idx = dom_idx;
+    a->source_idx = source_idx;
+    a->line = line;
+}
+
+void hokka_devtools_collect_assets(HokkaDevTools *dt) {
+    if (!dt) return;
+    dt->asset_count = 0;
+    // 1. Elements that load a file.
+    for (uint32_t i = 0; i < dt->dom_count; i++) {
+        const HokkaDtDomNode *dn = &dt->dom_nodes[i];
+        if (dn->kind != 1 || !dn->handle) continue;
+        int is_img = strcmp(dn->tag, "img") == 0, is_link = strcmp(dn->tag, "link") == 0;
+        int is_media = strcmp(dn->tag, "video") == 0 || strcmp(dn->tag, "audio") == 0 || strcmp(dn->tag, "source") == 0;
+        if (!is_img && !is_link && !is_media) continue;
+        uint32_t ac = (uint32_t)hokka_dom_node_info(dn->handle, 6);
+        for (uint32_t k = 0; k < ac && k < 32; k++) {
+            int64_t nlen = 0, vlen = 0;
+            const uint8_t *an = hokka_dom_attr_at(0, dn->handle, k, &nlen);
+            char name[16] = "";
+            if (an && nlen > 0 && nlen < (int64_t)sizeof(name)) memcpy(name, an, (size_t)nlen);
+            int poster = strcmp(name, "poster") == 0;
+            if (strcmp(name, is_link ? "href" : "src") != 0 && !poster) continue;
+            const uint8_t *av = hokka_dom_attr_at(1, dn->handle, k, &vlen);
+            char url[256];
+            if (!av || vlen <= 0 || vlen >= (int64_t)sizeof(url)) continue;
+            memcpy(url, av, (size_t)vlen);
+            url[vlen] = '\0';
+            int kind = asset_kind_of(url);
+            if (is_img || poster) kind = HOKKA_DT_ASSET_IMAGE;
+            else if (is_media && kind != HOKKA_DT_ASSET_IMAGE) kind = HOKKA_DT_ASSET_MEDIA;
+            add_asset(dt, kind, url, (size_t)vlen, (int)i, -1, 0);
+        }
+    }
+    // 2. url(…) in stylesheets: background pictures and fonts.
+    for (uint32_t s = 0; s < dt->source_count; s++) {
+        const HokkaDtSourceFile *sf = &dt->sources[s];
+        if (!sf->is_css || !sf->code) continue;
+        uint32_t line = 1;
+        for (size_t p = 0; p + 4 <= sf->code_len; p++) {
+            if (sf->code[p] == '\n') line++;
+            if (memcmp(sf->code + p, "url(", 4) != 0) continue;
+            size_t a = p + 4;
+            while (a < sf->code_len && (sf->code[a] == ' ' || sf->code[a] == '"' || sf->code[a] == '\'')) a++;
+            size_t b = a;
+            while (b < sf->code_len && sf->code[b] != ')' && sf->code[b] != '"' && sf->code[b] != '\'') b++;
+            char url[256];
+            if (b - a == 0 || b - a >= sizeof(url)) continue;
+            memcpy(url, sf->code + a, b - a);
+            url[b - a] = '\0';
+            add_asset(dt, asset_kind_of(url), url, b - a, -1, (int)s, line);
+        }
+    }
 }

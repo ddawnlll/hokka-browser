@@ -411,6 +411,7 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     [self.window makeFirstResponder:self];
     HokkaDevToolsView *own = self.owner;
     if (!own || !own.devTools || !own.uiState) return;
+    if (event.modifierFlags & NSEventModifierFlagControl) { [self rightMouseDown:event]; return; }
     NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
     int mods = (event.modifierFlags & NSEventModifierFlagShift) ? HOKKA_DT_MOD_SHIFT : 0;
     if (hokka_devtools_ui_on_press(own.uiState, own.devTools, (float)p.x, (float)p.y,
@@ -422,6 +423,15 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     HokkaDevToolsAction act = hokka_devtools_ui_on_click(own.uiState, own.devTools,
                                                          (float)p.x, (float)p.y);
     [self dispatchAction:act];
+}
+
+// Opens the explorer / element / editor context menu.
+- (void)rightMouseDown:(NSEvent *)event {
+    [self.window makeFirstResponder:self];
+    HokkaDevToolsView *own = self.owner;
+    if (!own || !own.devTools || !own.uiState) return;
+    NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    [self dispatchAction:hokka_devtools_ui_on_context(own.uiState, own.devTools, (float)p.x, (float)p.y)];
 }
 
 // Extends a mouse selection started in the code editor.

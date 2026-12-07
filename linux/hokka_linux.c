@@ -990,6 +990,15 @@ static void lx_apply_dt_edits(LxApp *app) {
     if (hokka_devtools_host_apply(app->dt, url)) lx_load_target(app, url, lx_page_viewport_w(app));
 }
 
+// An explorer command; shared host code does the files, then the page reloads.
+// SKIP: no native open dialog on X11 — the shared UI asks for a typed path.
+static void lx_run_dt_file(LxApp *app, int cmd, const char *text) {
+    char url[4096];
+    snprintf(url, sizeof(url), "%s", app->current_url);
+    if (hokka_devtools_host_file(app->dt, url, cmd, app->dt_ui.file_kind, app->dt_ui.file_idx, text, lx_resolve_url))
+        lx_load_target(app, url, lx_page_viewport_w(app));
+}
+
 // Asks the clipboard owner for UTF-8 text; the answer arrives as SelectionNotify.
 static void lx_request_paste(LxApp *app) {
     Atom utf8 = XInternAtom(app->dpy, "UTF8_STRING", False);
@@ -1121,6 +1130,21 @@ static void lx_handle_dt_action(LxApp *app, HokkaDevToolsAction act) {
     case HOKKA_DT_ACT_APPLY_EDITS:
         lx_apply_dt_edits(app);
         break;
+    case HOKKA_DT_ACT_FILE:                       // no native picker here: paths are typed (PICK_FILE never comes)
+        lx_run_dt_file(app, act.int_arg, act.text);
+        break;
+    case HOKKA_DT_ACT_SCROLL_PAGE: {
+        if (app->dt_ui.window_mode == HOKKA_DT_WIN_MAX) {          // the page is hidden
+            app->dt_ui.window_mode = HOKKA_DT_WIN_SIDE;
+            hokka_recompute_and_layout(lx_page_viewport_w(app));
+            lx_sync_detached_window(app);
+        }
+        float max_s = hokka_content_height() - (float)app->win_h;
+        app->scroll_y = (float)act.int_arg;
+        if (app->scroll_y > max_s) app->scroll_y = max_s;
+        if (app->scroll_y < 0.0f) app->scroll_y = 0.0f;
+        break;
+    }
     case HOKKA_DT_ACT_COPY_SELECTION: {
         size_t n = 0;
         const char *sel = hokka_devtools_edit_selection(app->dt, &n);
@@ -1213,6 +1237,7 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
 
     int route_dt = in_dt_win || (app->devtools_open && app->dt_ui.window_mode != HOKKA_DT_WIN_WINDOW &&
                                  (app->dt_ui.query_focused || app->dt_ui.repl_focused || app->dt_ui.code_focused ||
+                                  app->dt_ui.prompt_op || app->dt_ui.menu_target ||
                                   app->dt_ui.window_mode == HOKKA_DT_WIN_MAX));
     if (route_dt && app->devtools_open) {
         int mods = 0;
@@ -1567,6 +1592,9 @@ int main(int argc, char **argv) {
                     if (app.scroll_y > max_s) app.scroll_y = max_s;
                     lx_redraw_all(&app);
                 }
+            } else if (ev.xbutton.button == Button3 && over_dt) {
+                lx_handle_dt_action(&app, hokka_devtools_ui_on_context(&app.dt_ui, app.dt, local_x, by));
+                lx_redraw_all(&app);
             } else if (ev.xbutton.button == Button1) {
                 app.dt_dragging = 0;
                 if (over_dt) {

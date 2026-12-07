@@ -1772,7 +1772,8 @@ static void inspect_element_at(float doc_x, float doc_y) {
 // then belong to DevTools even when it does not use them (Space must not
 // scroll the page, Backspace must not go back).
 static bool devtools_text_focus(void) {
-    return g_app.dt_ui.code_focused || g_app.dt_ui.query_focused || g_app.dt_ui.repl_focused;
+    return g_app.dt_ui.code_focused || g_app.dt_ui.query_focused || g_app.dt_ui.repl_focused ||
+           g_app.dt_ui.prompt_op || g_app.dt_ui.menu_target;
 }
 
 // True for a WM_CHAR that DevTools should take: Ctrl-only chords are
@@ -1814,6 +1815,32 @@ static void apply_devtools_edits(void) {
         hokka_win_ui_announce(g_app.ui, utf8_to_wide(std::string(g_app.dt->edit_status)).c_str());
     if (reload) reload_current();
     else invalidate_devtools();
+}
+
+// An explorer command (export, new, import, replace, delete): shared host code
+// does the files, then the tab reloads if the page changed.
+static void run_devtools_file(int cmd, const char *text) {
+    ShellTab *t = active_tab_ptr();
+    std::string url = t ? tab_current_url(*t) : std::string();
+    bool reload = hokka_devtools_host_file(g_app.dt, url.c_str(), cmd, g_app.dt_ui.file_kind,
+                                           g_app.dt_ui.file_idx, text, dt_resolve_url) != 0;
+    if (g_app.ui && g_app.dt->edit_status[0])
+        hokka_win_ui_announce(g_app.ui, utf8_to_wide(std::string(g_app.dt->edit_status)).c_str());
+    if (reload) reload_current();
+    else invalidate_devtools();
+}
+
+// The open dialog for "Sayfaya dosya ekle" and "Dosyayla değiştir".
+static void pick_devtools_file(int cmd) {
+    wchar_t path[4096] = {};
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = g_app.dt_hwnd ? g_app.dt_hwnd : g_app.main_hwnd;
+    ofn.lpstrFilter = L"All Files (*.*)\0*.*\0";
+    ofn.lpstrFile = path;
+    ofn.nMaxFile = 4096;
+    ofn.Flags = OFN_NOCHANGEDIR | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+    if (GetOpenFileNameW(&ofn)) run_devtools_file(cmd, wide_to_utf8(std::wstring(path)).c_str());
 }
 
 // Hands an external stylesheet or script to DevTools so Kod can edit it. Only
@@ -2037,6 +2064,23 @@ static void execute_devtools_action(const HokkaDevToolsAction &act) {
         case HOKKA_DT_ACT_APPLY_EDITS:
             apply_devtools_edits();
             break;
+        case HOKKA_DT_ACT_FILE:
+            run_devtools_file(act.int_arg, act.text);
+            break;
+        case HOKKA_DT_ACT_PICK_FILE:
+            invalidate_devtools();                       // close the menu before the dialog
+            pick_devtools_file(act.int_arg);
+            break;
+        case HOKKA_DT_ACT_SCROLL_PAGE:
+            if (g_app.ui_state.devtools_mode == HOKKA_DT_WIN_MAX) {     // the page is hidden
+                HokkaDevToolsAction side = { HOKKA_DT_ACT_SET_WINDOW_MODE, HOKKA_DT_WIN_SIDE, {0} };
+                g_app.dt_ui.window_mode = HOKKA_DT_WIN_SIDE;
+                execute_devtools_action(side);
+            }
+            clamp_scroll_y(static_cast<float>(act.int_arg));
+            render_page();
+            invalidate_devtools();
+            break;
         case HOKKA_DT_ACT_COPY_SELECTION: {
             size_t n = 0;
             const char *sel = hokka_devtools_edit_selection(g_app.dt, &n);
@@ -2181,6 +2225,15 @@ static LRESULT CALLBACK DevToolsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                 InvalidateRect(hwnd, nullptr, FALSE);
             }
             return 0;
+        case WM_RBUTTONUP: {
+            SetFocus(hwnd);
+            UINT dpi = GetDpiForWindow(hwnd);
+            float scale = dpi ? (static_cast<float>(dpi) / 96.0f) : 1.0f;
+            execute_devtools_action(hokka_devtools_ui_on_context(&g_app.dt_ui, g_app.dt,
+                static_cast<float>(GET_X_LPARAM(lParam)) / scale,
+                static_cast<float>(GET_Y_LPARAM(lParam)) / scale));
+            return 0;
+        }
         case WM_LBUTTONUP: {
             SetFocus(hwnd);
             UINT dpi = GetDpiForWindow(hwnd);
@@ -2975,6 +3028,18 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         case WM_CAPTURECHANGED:
             g_app.dt_dragging = false;
             break;
+        case WM_RBUTTONUP: {
+            RECT dt_rc = {};
+            POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+            if (!g_app.ui || !g_app.dt || g_app.ui_state.overlay != HOKKA_OVERLAY_NONE ||
+                !hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &dt_rc) || !PtInRect(&dt_rc, pt)) break;
+            SetFocus(hwnd);
+            g_app.dt_has_focus = true;
+            float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+            execute_devtools_action(hokka_devtools_ui_on_context(&g_app.dt_ui, g_app.dt,
+                static_cast<float>(pt.x - dt_rc.left) / scale, static_cast<float>(pt.y - dt_rc.top) / scale));
+            return 0;
+        }
         case WM_SETCURSOR: {
             if (LOWORD(lParam) != HTCLIENT || reinterpret_cast<HWND>(wParam) != hwnd) break;
             RECT rc = {};
@@ -3619,6 +3684,7 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     g_app.ui_thread_id = GetCurrentThreadId();
     g_app.dt = hokka_devtools_create();
     hokka_devtools_ui_init(&g_app.dt_ui);
+    g_app.dt_ui.native_picker = 1;
     if (g_app.dt) hokka_net_set_observer(win_net_observer, g_app.dt);
 
     // JavaScript is OFF by default; HOKKA_JS=1 or Ctrl+Shift+J enables it.

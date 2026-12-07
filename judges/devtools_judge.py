@@ -327,6 +327,8 @@ def _run_c11_unit_test_fallback() -> None:
 #include "devtools_core.h"
 #include "devtools_ui.h"
 #include "devtools_host.h"
+#include "net_broker.h"
+#include <stdlib.h>
 
 /* Minimal leaf stubs for Goose core + net_broker when hokka_core.lib is not built yet. */
 static const uint8_t g_empty[1] = {0};
@@ -339,10 +341,18 @@ const uint8_t *hokka_dom_dump(int64_t *out_len) {
     return (const uint8_t *)d;
 }
 uint64_t hokka_dom_doc_root(void) { return 0; }
-uint64_t hokka_dom_node_info(uint64_t h, uint32_t op) { (void)h; (void)op; return 0; }
+const uint8_t *hokka_dom_tag_name(uint64_t h, int64_t *out_len) { (void)h; if (out_len) *out_len = 0; return g_empty; }
+/* handle 100 is an <img src="pic.png">; everything else has no attributes */
+uint64_t hokka_dom_node_info(uint64_t h, uint32_t op) { return h == 100 && op == 6 ? 1 : 0; }
 const uint8_t *hokka_dom_attr_at(uint32_t op, uint64_t h, uint32_t idx, int64_t *out_len) {
-    (void)op; (void)h; (void)idx; if (out_len) *out_len = 0; return g_empty;
+    const char *v = h == 100 && idx == 0 ? (op == 0 ? "src" : "pic.png") : "";
+    if (out_len) *out_len = (int64_t)strlen(v);
+    return (const uint8_t *)v;
 }
+HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy, const volatile int *cancel_flag) {
+    HokkaFetchResult r; (void)url; (void)policy; (void)cancel_flag; memset(&r, 0, sizeof(r)); return r;
+}
+void hokka_net_free(HokkaFetchResult *res) { (void)res; }
 const uint8_t *hokka_dom_data_op(uint32_t op, uint64_t h, sl_u8 data, int64_t *out_len) {
     (void)op; (void)h; (void)data; if (out_len) *out_len = 0; return g_empty;
 }
@@ -682,6 +692,169 @@ static void test_resize(const HokkaDevToolsPainter *painter) {
     hokka_devtools_destroy(dt);
 }
 
+static void t_write(const char *path, const char *text) {
+    FILE *f = fopen(path, "wb");
+    assert(f);
+    fputs(text, f);
+    fclose(f);
+}
+
+static int t_exists(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (f) fclose(f);
+    return f != NULL;
+}
+
+static const char *const T_PAGE = "<html><body><h1 id=\"t\">Hi</h1><div>x</div></body></html>";
+
+static HokkaDevTools *t_page(const char *url, const char *html) {
+    HokkaDevTools *dt = hokka_devtools_create();
+    hokka_devtools_set_document_source(dt, NULL, url, html, strlen(html));
+    hokka_devtools_refresh_from_core(dt, url, 1, 0);
+    t_dom(dt);
+    return dt;
+}
+
+static const char *t_doc_text(const HokkaDevTools *dt) {
+    return hokka_devtools_source_text(dt, hokka_devtools_doc_source(dt), NULL, NULL);
+}
+
+// Editing the element tree rewrites exactly that element in the HTML.
+static void test_element_edit(void) {
+    HokkaDevTools *dt = t_page("https://example.com/", T_PAGE);
+    static const struct { int node, op; const char *text, *want; } cases[] = {
+        { 2, HOKKA_DT_ELEM_SET_TAG, "<h2 id=\"t\" class=\"a\">", "<html><body><h2 id=\"t\" class=\"a\">Hi</h2><div>x</div></body></html>" },
+        { 4, HOKKA_DT_ELEM_SET_TEXT, "a<b &amp;", "<html><body><h1 id=\"t\">Hi</h1><div>a&lt;b &amp;</div></body></html>" },
+        { 2, HOKKA_DT_ELEM_DELETE, NULL, "<html><body><div>x</div></body></html>" },
+        { 3, HOKKA_DT_ELEM_DUPLICATE, NULL, "<html><body><h1 id=\"t\">Hi</h1><div>x</div><div>x</div></body></html>" },
+        { 3, HOKKA_DT_ELEM_ADD_CHILD, "<i></i>", "<html><body><h1 id=\"t\">Hi</h1><div>x<i></i></div></body></html>" },
+        { 2, HOKKA_DT_ELEM_INSERT_AFTER, "<hr>", "<html><body><h1 id=\"t\">Hi</h1><hr><div>x</div></body></html>" },
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        assert(hokka_devtools_element_edit(dt, cases[i].node, cases[i].op, cases[i].text) == 1);
+        assert(strcmp(t_doc_text(dt), cases[i].want) == 0);
+        // Unsaved typing blocks further tree edits until it is saved or undone.
+        assert(hokka_devtools_element_edit(dt, 2, HOKKA_DT_ELEM_DELETE, NULL) == 0);
+        HokkaDtEditBuf *eb = hokka_devtools_edit_open(dt, hokka_devtools_doc_source(dt));
+        while (eb->dirty) assert(hokka_devtools_edit_undo(eb, -1));
+    }
+    assert(hokka_devtools_element_edit(dt, 1, HOKKA_DT_ELEM_SET_TEXT, "z") == 0);   // has child elements
+    hokka_devtools_destroy(dt);
+}
+
+// Right-click menu, double-click editing and the input box.
+static void test_menu(const HokkaDevToolsPainter *painter) {
+    HokkaDevTools *dt = t_page("https://example.com/", T_PAGE);
+    HokkaDevToolsUI ui;
+    hokka_devtools_ui_init(&ui);
+    ui.window_mode = HOKKA_DT_WIN_MAX;
+    hokka_devtools_ui_render(&ui, dt, painter, 1200.0f, 800.0f, 0);
+
+    float x = 360.0f, y = 0.0f;
+    for (y = 40.0f; y < 700.0f; y += 6.0f) {
+        hokka_devtools_ui_on_context(&ui, dt, x, y);
+        if (ui.menu_target && ui.menu_arg == 2) break;
+    }
+    assert(y < 700.0f);
+    hokka_devtools_ui_render(&ui, dt, painter, 1200.0f, 800.0f, 0);
+    float del = y + 4.0f + 9 * 23.0f + 11.0f;                       // tenth entry: Sil
+    HokkaDevToolsAction act = hokka_devtools_ui_on_click(&ui, dt, x + 20.0f, del);
+    assert(act.kind == HOKKA_DT_ACT_REDRAW && ui.menu_target);      // first click only asks
+    hokka_devtools_ui_render(&ui, dt, painter, 1200.0f, 800.0f, 0);
+    act = hokka_devtools_ui_on_click(&ui, dt, x + 20.0f, del);
+    assert(act.kind == HOKKA_DT_ACT_APPLY_EDITS && !ui.menu_target && !strstr(t_doc_text(dt), "<h1"));
+    HokkaDtEditBuf *eb = hokka_devtools_edit_open(dt, hokka_devtools_doc_source(dt));
+    while (eb->dirty) assert(hokka_devtools_edit_undo(eb, -1));
+
+    // Double-click a row: the start tag opens in the box; Enter applies it.
+    hokka_devtools_ui_render(&ui, dt, painter, 1200.0f, 800.0f, 0);
+    assert(hokka_devtools_ui_on_press(&ui, dt, x, y, 0, 2) == 1);
+    hokka_devtools_ui_on_click(&ui, dt, x, y);
+    assert(ui.prompt_op && strcmp(ui.prompt_text, "<h1 id=\"t\">") == 0);
+    hokka_devtools_ui_on_key(&ui, dt, HOKKA_DT_KEY_BACKSPACE, 0);
+    hokka_devtools_ui_on_paste(&ui, dt, " title=\"b\">", 11);
+    act = hokka_devtools_ui_on_key(&ui, dt, HOKKA_DT_KEY_RETURN, 0);
+    assert(act.kind == HOKKA_DT_ACT_APPLY_EDITS && !ui.prompt_op);
+    assert(strstr(t_doc_text(dt), "<h1 id=\"t\" title=\"b\">Hi</h1>"));
+    hokka_devtools_destroy(dt);
+}
+
+// Assets get their own lists; new/import/delete/export stay in the page folder.
+static void test_workspace_files(void) {
+    const char *page = "__TMPURI__/ws.html";
+    const char *html = "<html><body><style>@font-face{src:url('f.woff2')}</style><img src=\"pic.png\"></body></html>";
+    HokkaDevTools *dt = t_page(page, html);
+    snprintf(dt->dom_nodes[3].tag, sizeof(dt->dom_nodes[3].tag), "img");
+    dt->dom_nodes[3].handle = 100;
+    hokka_devtools_collect_assets(dt);
+    assert(dt->asset_count == 2);
+    assert(dt->assets[0].kind == HOKKA_DT_ASSET_IMAGE && dt->assets[0].dom_idx == 3);
+    assert(dt->assets[1].kind == HOKKA_DT_ASSET_FONT && dt->assets[1].source_idx >= 0);
+
+    t_write("__TMPDIR__/ws.html", html);
+    t_write("__TMPDIR__/pic.png", "PNG");
+#ifdef _WIN32
+    _putenv_s("USERPROFILE", "__TMPDIR__");
+#else
+    setenv("HOME", "__TMPDIR__", 1);
+#endif
+    // Export copies into Downloads and never overwrites.
+    for (int i = 0; i < 2; i++)
+        assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_EXPORT, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
+    assert(t_file_is("__TMPDIR__/Downloads/pic.png", "PNG") && t_file_is("__TMPDIR__/Downloads/pic-2.png", "PNG"));
+
+    // Delete is a move into .hokka-trash; a path leaving the folder is refused.
+    assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_DELETE, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 1);
+    assert(!t_exists("__TMPDIR__/pic.png") && t_file_is("__TMPDIR__/.hokka-trash/pic.png", "PNG"));
+    snprintf(dt->assets[0].url, sizeof(dt->assets[0].url), "../outside.png");
+    assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_DELETE, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
+
+    // A new stylesheet is created and linked; an existing name is refused.
+    assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_NEW, HOKKA_DT_TARGET_NONE, 0, "../x/yeni.css", t_resolve) == 1);
+    assert(t_exists("__TMPDIR__/yeni.css"));
+    char got[600] = {0};
+    FILE *f = fopen("__TMPDIR__/ws.html", "rb");
+    assert(f && fread(got, 1, sizeof(got) - 1, f) > 0);
+    fclose(f);
+    assert(strstr(got, "<link rel=\"stylesheet\" href=\"yeni.css\">"));
+    assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_NEW, HOKKA_DT_TARGET_NONE, 0, "yeni.css", t_resolve) == 0);
+
+    // Deleting a linked stylesheet takes its <link> out of the page too.
+    const char *linked = "<html><body><link rel=\"stylesheet\" href=\"site.css\"></body></html>";
+    HokkaDevTools *d2 = hokka_devtools_create();
+    g_css_count = 1;
+    t_write("__TMPDIR__/site.css", "p{}");
+    hokka_devtools_set_document_source(d2, NULL, page, linked, strlen(linked));
+    hokka_devtools_host_note_resource(d2, page, 1, "__TMPURI__/site.css", "p{}", 3, t_resolve);
+    hokka_devtools_refresh_from_core(d2, page, 1, 0);
+    t_dom(d2);
+    snprintf(d2->dom_nodes[3].tag, sizeof(d2->dom_nodes[3].tag), "link");
+    snprintf(d2->dom_nodes[3].attr_summary, sizeof(d2->dom_nodes[3].attr_summary), "rel=\"stylesheet\" href=\"site.css\"");
+    assert(hokka_devtools_host_file(d2, page, HOKKA_DT_FILE_DELETE, HOKKA_DT_TARGET_SOURCE, t_source(d2, "site.css"), "",
+                                    t_resolve) == 1);
+    assert(!t_exists("__TMPDIR__/site.css") && !strstr(t_doc_text(d2), "<link"));
+    g_css_count = 0;
+    hokka_devtools_destroy(d2);
+
+    // Import copies the file beside the page and adds the tag that loads it.
+    t_write("__TMPDIR__/ek.js", "1;");
+    assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_IMPORT, HOKKA_DT_TARGET_NONE, 0, "\"__TMPDIR__/ek.js\"", t_resolve) == 1);
+    assert(t_file_is("__TMPDIR__/ek-2.js", "1;") && strstr(t_doc_text(dt), "<script src=\"ek-2.js\"></script>"));
+
+    // Deleting an inline block takes its element out of the HTML.
+    int inline_css = t_source(dt, "inline-style.css");
+    assert(inline_css >= 0);
+    snprintf(dt->dom_nodes[3].tag, sizeof(dt->dom_nodes[3].tag), "style");
+    dt->dom_nodes[3].handle = 0;
+    assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_DELETE, HOKKA_DT_TARGET_SOURCE, inline_css, "", t_resolve) == 1);
+    assert(!strstr(t_doc_text(dt), "@font-face"));
+
+    // A remote page never gets files created for it.
+    assert(hokka_devtools_host_file(dt, "https://example.com/", HOKKA_DT_FILE_NEW, HOKKA_DT_TARGET_NONE, 0, "a.css",
+                                    t_resolve) == 0);
+    hokka_devtools_destroy(dt);
+}
+
 int main(void) {
     HokkaDevTools *dt = hokka_devtools_create();
     assert(dt != NULL);
@@ -828,6 +1001,9 @@ int main(void) {
     test_editor_tools(&painter);
     test_inspect();
     test_resize(&painter);
+    test_element_edit();
+    test_menu(&painter);
+    test_workspace_files();
 
     // Navigating to another URL drops every buffer.
     hokka_devtools_reset_document(dt, "https://other.example/", 1);
@@ -863,6 +1039,7 @@ int main(void) {
                 "uint32_t hokka_dom_node_count(void);\n"
                 "const uint8_t *hokka_dom_dump(int64_t *out_len);\n"
                 "uint64_t hokka_dom_doc_root(void);\n"
+                "const uint8_t *hokka_dom_tag_name(uint64_t h, int64_t *out_len);\n"
                 "uint64_t hokka_dom_node_info(uint64_t h, uint32_t op);\n"
                 "const uint8_t *hokka_dom_attr_at(uint32_t op, uint64_t h, uint32_t idx, int64_t *out_len);\n"
                 "const uint8_t *hokka_dom_data_op(uint32_t op, uint64_t h, sl_u8 data, int64_t *out_len);\n"

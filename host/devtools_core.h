@@ -15,6 +15,7 @@
 //     HokkaNetObserverFn events, HokkaFramePlanStats, and V8 JSON ingest.
 //   - HokkaDevToolsOrtam environment overrides (device, throttle, CPU, scheme).
 //   - Kod edit buffers, external resources and apply (save or override).
+//   - Element editing on the HTML source, and the page's pictures/media/fonts.
 //   - Plain-text, JSON, and agent-bundle formatters + "Sıradaki" next-action hints.
 //
 // WHERE
@@ -352,6 +353,21 @@ typedef struct {
     int      valid;
 } HokkaDtV8HeapStats;
 
+// A picture, media file or font the page refers to.
+enum { HOKKA_DT_ASSET_IMAGE = 0, HOKKA_DT_ASSET_MEDIA = 1, HOKKA_DT_ASSET_FONT = 2, HOKKA_DT_ASSET_KINDS = 3 };
+enum { HOKKA_DT_ASSET_CAP = 96 };
+typedef struct {
+    uint8_t  kind;
+    char     url[256];       // as written in the page
+    int      dom_idx;        // element that uses it, or -1 (stylesheet url())
+    int      source_idx;     // stylesheet that names it, or -1
+    uint32_t line;           // line in that stylesheet
+} HokkaDtAsset;
+
+// Byte offsets of one element in the HTML source:
+// <tag …> starts at `start`, its content at `open_end`, </tag> at `close_start`.
+typedef struct { size_t start, open_end, close_start, end; } HokkaDtSrcRange;
+
 // Root DevTools collector & state container.
 typedef struct {
     // Document & tab identity
@@ -403,6 +419,10 @@ typedef struct {
     uint32_t           selected_source_line;
     int                kod_paused;
     char               kod_pause_reason[128];
+    HokkaDtAsset       assets[HOKKA_DT_ASSET_CAP];
+    uint32_t           asset_count;
+    char              *clip;               // text the UI asked the host to copy (else NULL)
+    size_t             clip_len;
     HokkaDtResource    resources[HOKKA_DT_RESOURCE_CAP];
     uint32_t           resource_count;
     char               overrides[HOKKA_DT_OVERRIDE_CAP][512];  // URLs served from edits
@@ -546,6 +566,27 @@ int hokka_devtools_node_box(const HokkaDevTools *dt, int idx, float box[4]);
 int hokka_devtools_node_at(const HokkaDevTools *dt, float x, float y);
 // The element written at byte `off` of the HTML source `html`.
 int hokka_devtools_node_for_source(const HokkaDevTools *dt, const char *html, size_t len, size_t off);
+
+// Element editing, always on the HTML source (the host then applies it).
+enum {
+    HOKKA_DT_ELEM_SET_TAG,      // replace the start tag: `text` is "<name …>"
+    HOKKA_DT_ELEM_SET_TEXT,     // replace the text of an element without child elements ("<" is escaped)
+    HOKKA_DT_ELEM_DELETE,
+    HOKKA_DT_ELEM_DUPLICATE,
+    HOKKA_DT_ELEM_ADD_CHILD,    // `text` is HTML, put before the closing tag
+    HOKKA_DT_ELEM_INSERT_AFTER  // `text` is HTML
+};
+int hokka_devtools_doc_source(const HokkaDevTools *dt);          // sources[] index of the page, -1
+int hokka_devtools_source_range(const HokkaDevTools *dt, const char *html, size_t len, int idx,
+                                HokkaDtSrcRange *out);
+// Returns 1 if the HTML buffer changed; else dt->edit_status says why not.
+int hokka_devtools_element_edit(HokkaDevTools *dt, int idx, int op, const char *text);
+// Drops the kept bytes of a file that no longer exists.
+void hokka_devtools_forget_resource(HokkaDevTools *dt, const char *url);
+// Rebuilds dt->assets from the DOM and the stylesheets.
+void hokka_devtools_collect_assets(HokkaDevTools *dt);
+// Makes `text` what the next HOKKA_DT_ACT_COPY_SELECTION copies (NULL clears).
+void hokka_devtools_set_clip(HokkaDevTools *dt, const char *text, size_t len);
 
 // Cross-panel persistent ID navigation (@n, #r, :file:line, &m, !s, @p).
 // Returns the panel navigated to, or HOKKA_DT_PANEL_SAYFA if unrecognized.

@@ -1548,6 +1548,15 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     if (hokka_devtools_host_apply(self.devTools, urlStr.UTF8String)) [self navigateTo:urlStr pushHistory:NO];
 }
 
+// An explorer command; shared host code does the files, then the page reloads.
+- (void)runDevToolsFile:(int)cmd text:(const char *)text {
+    HokkaTab *tab = [self activeTab];
+    NSString *urlStr = tab ? [tab currentURL] : nil;
+    if (hokka_devtools_host_file(self.devTools, urlStr.UTF8String, cmd, _devToolsUI.file_kind,
+                                 _devToolsUI.file_idx, text, hk_dt_resolve))
+        [self navigateTo:urlStr pushHistory:NO];
+}
+
 // Repaints the page when the DevTools highlight moved.
 - (void)syncPageHighlight {
     if (self.devTools && hokka_devtools_ui_sync_highlight(&_devToolsUI, self.devTools, self.devToolsOpen))
@@ -1722,6 +1731,26 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     }
     case HOKKA_DT_ACT_APPLY_EDITS:
         [self applyDevToolsEdits];
+        break;
+    case HOKKA_DT_ACT_FILE:
+        [self runDevToolsFile:act.int_arg text:act.text];
+        break;
+    case HOKKA_DT_ACT_PICK_FILE: {
+        NSOpenPanel *open = [NSOpenPanel openPanel];
+        open.canChooseDirectories = NO;
+        open.allowsMultipleSelection = NO;
+        if ([open runModal] == NSModalResponseOK && open.URL.path.length > 0)
+            [self runDevToolsFile:act.int_arg text:open.URL.path.UTF8String];
+        break;
+    }
+    case HOKKA_DT_ACT_SCROLL_PAGE:
+        if (_devToolsUI.window_mode == HOKKA_DT_WIN_MAX) {         // the page is hidden
+            _devToolsUI.window_mode = HOKKA_DT_WIN_SIDE;
+            [self layoutWindowSubviews];
+        }
+        self.canvasView.scrollY = (float)act.int_arg;
+        [self.canvasView clampScroll];
+        [self.canvasView renderNow];
         break;
     case HOKKA_DT_ACT_COPY_SELECTION: {
         size_t n = 0;
@@ -2250,6 +2279,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     // 5. DevTools collector, UI state, split divider, and glass view (Yan / Tam ekran).
     self.devTools = hokka_devtools_create();
     hokka_devtools_ui_init(&_devToolsUI);
+    _devToolsUI.native_picker = 1;
     if (self.openDevToolsOnLaunch) {
         self.devToolsOpen = YES;
         _devToolsUI.panel = self.initialDevToolsPanel;
