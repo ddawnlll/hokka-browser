@@ -1,0 +1,33 @@
+group,series,value,unit,source,status
+Depth 8,Reference multipass,595.3,MiB,https://github.com/ddawnlll/hokka-browser/pull/122,measured
+Depth 8,Fused SCC,281.1,MiB,https://github.com/ddawnlll/hokka-browser/pull/122,measured
+Depth 16,Reference multipass,808.5,MiB,https://github.com/ddawnlll/hokka-browser/pull/122,measured
+Depth 16,Fused SCC,281.0,MiB,https://github.com/ddawnlll/hokka-browser/pull/122,measured
+1280 × 800 · RGBA8 · depth 8,Optimized multipass,0.4151,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/EXPERIMENT_002_COMPARISON.md,measured
+1280 × 800 · RGBA8 · depth 8,Fused compute,0.9867,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/EXPERIMENT_002_COMPARISON.md,measured
+Depth 8 · reducible,Original SCC,5.6211,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+Depth 8 · reducible,AR-SCC,2.8785,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+Depth 8 · reducible,Tile-local,2.8673,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+Depth 16 · reducible,Original SCC,11.3226,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+Depth 16 · reducible,AR-SCC,4.9148,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+Depth 16 · reducible,Tile-local,5.0528,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+Depth 32 · less reducible,Original SCC,7.0797,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+Depth 32 · less reducible,AR-SCC,7.1804,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+Depth 32 · less reducible,Tile-local,6.9566,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+100 hidden rectangles,Original SCC,5.0,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+100 hidden rectangles,AR-SCC,0.1341,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+100 overlapping rectangles,Original SCC,4.1416,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+100 overlapping rectangles,AR-SCC,2.7366,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+100 overlapping rectangles,Tile-local,2.5265,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,measured
+GPU time · depth 32,AR-SCC,7.0453,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,exploratory
+GPU time · depth 32,Parametric,2.1654,ms,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,exploratory
+Physical-footprint delta,AR-SCC,305.1,MiB,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,exploratory
+Physical-footprint delta,Parametric,434.2,MiB,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/raw/bench_003_summary.txt,exploratory
+Nested opacity fixture,Hokka,102.64,MiB,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md,exploratory
+Nested opacity fixture,Safari,244.88,MiB,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md,exploratory
+Nested opacity fixture,Chrome,459.79,MiB,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md,exploratory
+Nested opacity fixture,Firefox,918.65,MiB,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md,exploratory
+Scrollable fixture · no active scroll,Hokka,103.81,MiB,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md,exploratory
+Scrollable fixture · no active scroll,Safari,409.32,MiB,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md,exploratory
+Scrollable fixture · no active scroll,Chrome,481.54,MiB,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md,exploratory
+Scrollable fixture · no active scroll,Firefox,836.7,MiB,https://github.com/ddawnlll/hokka-browser/blob/20ea01de50db378c933751ebe766a193a3aeb5d0/docs/research/rendering-003/CROSS_BROWSER.md,exploratory

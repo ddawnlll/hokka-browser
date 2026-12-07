@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Re-designing Web Rendering · Hokka blog</title>
+<meta name="description" content="Scrolling a document pushed Hokka from 120 MB to more than 400 MB. Finding out why led us to keep the page’s description as the source of truth, and to treat pixels as something we can always make again.">
+<meta name="theme-color" content="#7C92F7">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://ddawnlll.github.io/hokka-browser/blog/rethinking-web-rendering.html">
+<meta property="og:site_name" content="Hokka">
+<meta property="og:title" content="Re-designing Web Rendering · Hokka blog">
+<meta property="og:description" content="Scrolling a document pushed Hokka from 120 MB to more than 400 MB. Finding out why led us to keep the page’s description as the source of truth, and to treat pixels as something we can always make again.">
+<meta property="og:image" content="https://ddawnlll.github.io/hokka-browser/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Re-designing Web Rendering · Hokka blog">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Re-designing Web Rendering · Hokka blog">
+<meta name="twitter:description" content="Scrolling a document pushed Hokka from 120 MB to more than 400 MB. Finding out why led us to keep the page’s description as the source of truth, and to treat pixels as something we can always make again.">
+<meta name="twitter:image" content="https://ddawnlll.github.io/hokka-browser/og.png">
+<meta name="author" content="Yusuf Ali Karaca">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Cstyle%3E.a%7Bfill:%2316191D%7D.b%7Bfill:%2320368F%7D%40media%20%28prefers-color-scheme:dark%29%7B.a%7Bfill:%23E6E8EA%7D.b%7Bfill:%237C92F7%7D%7D%3C/style%3E%3Cpath%20class=%22a%22%20fill-rule=%22evenodd%22%20d=%22M5%2039A27%2021%200%201%200%2059%2039A27%2021%200%201%200%205%2039ZM10.5%2039A21.5%2015.5%200%201%201%2053.5%2039A21.5%2015.5%200%201%201%2010.5%2039Z%22/%3E%3Cpath%20class=%22a%22%20d=%22M24.70%2011.50H39.30A2.2%202.2%200%200%201%2041.50%2013.70V23.50H22.50V13.70A2.2%202.2%200%200%201%2024.70%2011.50Z%22/%3E%3Cpath%20class=%22b%22%20d=%22M13.51%2039.50H50.49A18.5%2012.5%200%200%201%2013.51%2039.50Z%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&amp;display=swap" rel="stylesheet">
+<script>
+(()=>{const H=document.documentElement;try{const t=localStorage.getItem('hokka-theme');if(t==='light'||t==='dark')H.dataset.theme=t}catch(e){}
+addEventListener('DOMContentLoaded',()=>{const b=document.querySelector('.theme');if(!b)return;
+b.addEventListener('click',()=>{const cur=getComputedStyle(H).colorScheme.includes('dark')?'dark':'light',nx=cur==='dark'?'light':'dark';
+H.dataset.theme=nx;try{localStorage.setItem('hokka-theme',nx)}catch(e){}})})})();
+</script>
+<style>
+:root{color-scheme:light dark;
+--tuy:light-dark(#D5D8DB,#15181C);--acik:light-dark(#E4E6E8,#1E2227);--kagit:light-dark(#ECEEF0,#1A1D22);--cizgi:light-dark(#AEB3B8,#3A4047);
+--ink:light-dark(#16191D,#E6E8EA);--kursun:light-dark(#4A4F56,#A3A9B0);--uyku:light-dark(#6B7178,#7E858D);
+--taze:light-dark(#20368F,#7C92F7);--on-taze:light-dark(#E4E6E8,#15181C);--soft:color-mix(in srgb,var(--ink) 80%,var(--tuy));
+--hair:color-mix(in srgb,var(--cizgi) 55%,transparent);
+--ui:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light!important}:root[data-theme=dark]{color-scheme:dark!important}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--tuy);color:var(--ink);font:17px/1.6 var(--ui);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:inherit}a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
+.nav{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px max(5vw,16px);background:color-mix(in srgb,var(--tuy) 78%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border-bottom:1px solid var(--hair)}
+.mark{display:inline-flex;align-items:center;gap:9px;font:700 24px/1 var(--ui);letter-spacing:-.01em;text-decoration:none}.mark svg{width:.92em;height:.92em}
+.mark .a,.fm .a{fill:var(--ink)}.mark .b,.fm .b{fill:var(--taze)}
+.mark small{font:500 15px/1 var(--ui);color:var(--uyku);margin-left:4px;padding-left:12px;border-left:1px solid var(--cizgi)}
+.nr{display:flex;align-items:center;gap:20px;font-size:14px;font-weight:500;color:var(--kursun)}.nr a{text-decoration:none}.nr a:hover{color:var(--ink)}
+.theme{display:grid;place-items:center;padding:8px;border:0;background:none;color:var(--uyku);cursor:pointer;border-radius:8px}.theme:hover{color:var(--ink)}
+.prog{position:fixed;inset:0 0 auto;height:2px;z-index:11;background:var(--taze);transform-origin:0 50%;transform:scaleX(0)}
+footer{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between;padding:28px max(5vw,16px);border-top:1px solid var(--hair);font-size:13px;color:var(--kursun)}
+footer a{text-decoration:none}footer a:hover{color:var(--ink)}.fm{display:inline-flex;align-items:center;gap:7px;font-weight:700;color:var(--ink)}.fm svg{width:15px;height:15px}
+.nr a{white-space:nowrap}@media (max-width:480px){.mark small{display:none}.nr{gap:14px}}
+.tag{display:inline-block;font:600 11.5px/1 var(--ui);letter-spacing:.06em;text-transform:uppercase;color:var(--taze)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.prog{}
+.hero{padding:clamp(48px,8vw,104px) max(5vw,16px) 0;max-width:1240px;margin:0 auto}
+.hero .tag{margin-bottom:22px}
+.hero h1{font:700 clamp(40px,6vw,76px)/1.02 var(--ui);letter-spacing:-.018em;margin:0;max-width:13em;text-wrap:balance}
+.dek{font-size:clamp(19px,1.7vw,23px);line-height:1.5;color:var(--soft);max-width:34em;margin:24px 0 0;text-wrap:pretty}
+.by{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:34px;padding-top:22px;border-top:1px solid var(--hair);font-size:14px;color:var(--kursun)}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--tuy);font:700 12px/1 var(--ui)}
+.by b{color:var(--ink);font-weight:600}.by .dot{width:3px;height:3px;border-radius:50%;background:var(--uyku)}
+.by a{color:var(--kursun)}.by a:hover{color:var(--ink)}
+.kr{max-width:1240px;margin:40px auto 0;padding:0 max(5vw,16px)}
+.kr ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--hair);border-radius:16px;background:var(--acik)}
+.kr li{padding:22px 24px}.kr li+li{border-left:1px solid var(--hair)}
+.kr .v{display:block;font:700 clamp(28px,3vw,40px)/1 var(--ui);letter-spacing:-.01em;font-variant-numeric:tabular-nums}.kr .v i{font-style:normal;color:var(--uyku);font-weight:500}
+.kr .v em{font-style:normal;color:var(--taze)}
+.kr .k{display:block;margin-top:10px;font-size:14px;color:var(--kursun);line-height:1.45}
+@media (max-width:760px){.kr ul{grid-template-columns:minmax(0,1fr)}.kr li+li{border-left:0;border-top:1px solid var(--hair)}}
+.layout{max-width:1240px;margin:0 auto;padding:clamp(40px,6vw,72px) max(5vw,16px) 96px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px}
+.toc{position:sticky;top:96px;align-self:start;font-size:13.5px}
+.toc p{margin:0 0 12px;font-weight:600;color:var(--ink)}
+.toc ol{list-style:none;margin:0;padding:0;border-left:1px solid var(--hair)}
+.toc a{display:block;padding:6px 0 6px 14px;margin-left:-1px;border-left:2px solid transparent;color:var(--uyku);text-decoration:none;line-height:1.35;transition:color .25s,border-color .25s}
+.toc a:hover{color:var(--ink)}.toc a.cur{color:var(--ink);border-left-color:var(--taze)}
+@media (max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}.toc{display:none}}
+.post{max-width:700px}
+.post p,.post li{font-size:18.5px;line-height:1.7;text-wrap:pretty}
+.post p{margin:0 0 1.15em}
+.post .first::first-letter{font-weight:700;font-size:3.2em;float:left;line-height:.9;margin:.06em .1em 0 0;color:var(--taze)}
+.post h2{font:650 clamp(26px,2.6vw,34px)/1.15 var(--ui);letter-spacing:-.01em;margin:2.3em 0 .7em;scroll-margin-top:90px;text-wrap:balance}
+.post a{color:var(--taze);text-underline-offset:3px;text-decoration-thickness:1px}
+.post code{font:.86em var(--mono);background:var(--acik);border:1px solid var(--hair);border-radius:5px;padding:.08em .35em}
+.post sup{font-size:.7em;line-height:0}.post sup a{text-decoration:none;font-weight:600;padding:0 .15em}
+.post blockquote{margin:1.8em 0;padding:0 0 0 24px;border-left:3px solid var(--taze)}
+.post blockquote p{font:650 clamp(22px,2.2vw,28px)/1.3 var(--ui);letter-spacing:-.005em;color:var(--ink);margin:0}
+pre.code{margin:1.6em 0;padding:18px 20px;border-radius:12px;background:var(--kagit);border:1px solid var(--hair);overflow:auto;font:13.5px/1.65 var(--mono);color:var(--ink)}
+pre.code code{background:none;border:0;padding:0;font:inherit}pre.code .c{color:var(--uyku)}pre.code .k{color:var(--taze)}
+.fig{margin:2.2em 0}
+.fig.wide{margin-left:calc(min(0px,(700px - min(920px,100vw - 2*max(5vw,16px)))/2));width:min(920px,calc(100vw - 2*max(5vw,16px)))}
+@media (min-width:1001px){.fig.wide{margin-left:0;width:min(920px,calc(100vw - 2*max(5vw,16px) - 256px))}}
+.fig figcaption{margin-top:12px;font-size:14px;line-height:1.55;color:var(--kursun);max-width:44em}.fig figcaption b{color:var(--ink);font-weight:600}
+.fig figcaption code{font-size:.9em}
+.chart,.eq,.pipes{padding:clamp(18px,3vw,28px);border:1px solid var(--hair);border-radius:16px;background:var(--acik)}
+.chart{overflow-x:auto}.chart svg{display:block;width:100%;min-width:600px;height:auto;font-family:var(--ui)}
+.chart .grid{stroke:var(--hair);stroke-width:1}
+.chart .ax{fill:var(--uyku);font-size:12px}
+.chart .lb{fill:var(--ink);font-size:14px;font-weight:600}.chart .lb2{fill:var(--kursun);font-size:12.5px}
+.chart .val{fill:var(--ink);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.chart .bar .fill{fill:var(--taze);transition:opacity .2s}.chart .bar.b0 .fill{fill:var(--uyku)}.chart .bar.b2 .fill{fill:color-mix(in srgb,var(--taze) 55%,var(--acik))}
+.chart .bar{outline:none}.chart svg:hover .bar .fill{opacity:.45}.chart svg .bar:hover .fill,.chart .bar:focus .fill{opacity:1}
+.chart .mk{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:3 4}.chart .mkt{fill:var(--kursun)}
+.chart .sl rect{fill:color-mix(in srgb,var(--taze) 16%,var(--acik));stroke:var(--taze);stroke-width:1.2}.chart .sl text{fill:var(--ink);font-size:13px;font-weight:600}
+.chart .wait rect{fill:none;stroke:var(--uyku);stroke-dasharray:4 4}.chart .wait text{fill:var(--kursun);font-size:12px}
+.chart .desc rect{fill:var(--tuy);stroke:var(--taze);stroke-width:1.2}.chart .code{fill:var(--ink);font:12.5px var(--mono)}
+.chart .bm rect{fill:color-mix(in srgb,var(--uyku) 30%,var(--acik));stroke:var(--uyku)}
+.tbl{margin-top:10px;font-size:14px}.tbl summary{cursor:pointer;color:var(--kursun);width:max-content}.tbl summary:hover{color:var(--ink)}
+.tbl table{margin-top:10px;width:100%;border-collapse:collapse}.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--hair)}.tbl th{font-weight:600}.tbl .n{text-align:right;font-variant-numeric:tabular-nums}
+.eq{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px}
+.eqc{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 16px;border-radius:12px;background:var(--tuy);border:1px solid var(--hair)}
+.eqc.hi{border-color:var(--taze);background:color-mix(in srgb,var(--taze) 10%,var(--tuy))}
+.eqn{font:700 clamp(18px,2vw,24px)/1 var(--ui);font-variant-numeric:tabular-nums;white-space:nowrap}.eqc.hi .eqn{color:var(--taze)}
+.eql{font-size:12px;color:var(--kursun)}.op{font-size:22px;color:var(--uyku)}
+.pipes .pl{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--kursun);letter-spacing:.02em}
+.pipes .pl+.pipe{margin-bottom:22px}
+.pipe{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.pipe li{position:relative;padding:12px 12px 13px;border-radius:10px;background:var(--tuy);border:1px solid var(--hair);font-size:13px;line-height:1.35}
+.pipe li b{display:block;font-size:14px;margin-bottom:3px}.pipe li span{color:var(--kursun)}
+.pipe li+li::before{content:"";position:absolute;left:-10px;top:50%;width:10px;height:1px;background:var(--cizgi)}
+.pipe li.keep{border-color:var(--taze)}.pipe li.keep b{color:var(--taze)}
+.pipe li.cost{background:color-mix(in srgb,var(--uyku) 16%,var(--tuy))}
+.pipes .cache{margin:4px 0 0;padding:10px 14px;border:1px dashed var(--cizgi);border-radius:10px;font-size:13px;color:var(--kursun)}.pipes .cache span{font-weight:600;color:var(--ink);margin-right:6px}
+@media (max-width:760px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}.pipe li+li::before{display:none}}
+.method{margin-top:3.5em;padding:clamp(22px,3vw,32px);border-radius:16px;background:var(--acik);border:1px solid var(--hair)}
+.method h2{margin-top:0}
+.method p{font-size:16.5px}
+.spec{display:grid;grid-template-columns:120px minmax(0,1fr);gap:0;margin:1.2em 0 1.4em;font-size:15.5px;line-height:1.55}
+.spec dt{font-weight:600;padding:12px 0;border-top:1px solid var(--hair)}.spec dd{margin:0;padding:12px 0;border-top:1px solid var(--hair);color:var(--soft)}
+@media (max-width:560px){.spec{grid-template-columns:minmax(0,1fr)}.spec dd{border-top:0;padding-top:0}}
+.note{padding:14px 16px;border-radius:10px;background:var(--tuy);border-left:3px solid var(--uyku);font-size:15px;line-height:1.6;color:var(--soft)}.note b{color:var(--ink)}
+.refs{margin-top:3em;padding-top:1.4em;border-top:1px solid var(--hair)}
+.refs h2{font-size:20px;margin:0 0 .8em}
+.refs ol{margin:0;padding-left:1.4em}.refs li{font-size:14.5px;line-height:1.55;margin:0 0 .6em;color:var(--soft)}
+.refs li:target{color:var(--ink)}.refs li a.back{margin-left:6px;text-decoration:none}
+.after{margin-top:3em;display:flex;flex-wrap:wrap;gap:12px}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 22px;border-radius:999px;background:var(--ink);color:var(--tuy)!important;font:500 15px/1 var(--ui);text-decoration:none!important}
+.pill.ghost{background:none;color:var(--ink)!important;box-shadow:inset 0 0 0 1.5px var(--cizgi)}.pill.ghost:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
+</style>
+<meta name="robots" content="noindex">
+</head>
+<body>
+<div class="prog" aria-hidden="true"></div>
+<nav class="nav" aria-label="Site">
+<a class="mark" href="../index.html" aria-label="Hokka home"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="a" fill-rule="evenodd" d="M5 39A27 21 0 1 0 59 39A27 21 0 1 0 5 39ZM10.5 39A21.5 15.5 0 1 1 53.5 39A21.5 15.5 0 1 1 10.5 39Z"/><path class="a" d="M24.70 11.50H39.30A2.2 2.2 0 0 1 41.50 13.70V23.50H22.50V13.70A2.2 2.2 0 0 1 24.70 11.50Z"/><path class="b" d="M13.51 39.50H50.49A18.5 12.5 0 0 1 13.51 39.50Z"/></svg>Hokka<small>Blog</small></a>
+<div class="nr"><a href="index.html">All posts</a><a href="https://github.com/ddawnlll/hokka-browser">GitHub</a><button class="theme" type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor"/></svg></button></div>
+</nav>
+<main>
+<header class="hero">
+<p class="tag">Engineering · Rendering · Archived draft</p><p style="font-size:14px"><a href="pixels-as-programs.html">Read the current research draft: Pixels as Programs →</a></p>
+<h1>Re-designing Web Rendering</h1>
+<p class="dek">Scrolling a document pushed Hokka from 120 MB to more than 400 MB. Finding out why led us to keep the page’s description as the source of truth, and to treat pixels as something we can always make again.</p>
+<div class="by"><span class="av" aria-hidden="true">YK</span><b>Yusuf Ali Karaca</b><span class="dot"></span><time datetime="2026-12-07">December 7, 2026</time><span class="dot"></span><span>10 min read</span><span class="dot"></span><span>Measured on <a href="https://github.com/ddawnlll/hokka-browser/commit/accb4a324da7b9e91dd0f87969f090500bd20cab"><code style="font:13px var(--mono)">accb4a3</code></a></span></div>
+</header>
+<section class="kr" aria-label="Key results"><ul>
+<li><span class="v"><i>483 →</i> <em>303</em> MB</span><span class="k">Peak memory while scrolling for 8 s, before and after bounding the staging ring.</span></li>
+<li><span class="v"><em>117</em> MB</span><span class="k">Footprint 5 s after scrolling stops: roughly where the document started.</span></li>
+<li><span class="v">12.45 MiB</span><span class="k">One 2040 × 1600 frame. The cost we pay every time the CPU paints the page.</span></li>
+</ul></section>
+<div class="layout">
+<nav class="toc" aria-label="On this page"><p>On this page</p><ol><li><a href="#the-cost-of-scrolling">The cost of scrolling</a></li><li><a href="#what-should-a-browser-store">What should a browser actually store?</a></li><li><a href="#rendering-as-compilation">Rendering as a compilation problem</a></li><li><a href="#should-we-cache-pixels">Should we cache pixels at all?</a></li><li><a href="#the-hardware-matters">The hardware matters</a></li><li><a href="#what-about-applications">What about applications?</a></li><li><a href="#where-we-are-now">Where we are now</a></li><li><a href="#how-we-measured">How we measured</a></li></ol></nav>
+<article class="post">
+
+<p class="first">While working on Hokka, we noticed something odd. Opening a document used around 120 MB of memory, but scrolling through it could push that number above 400 MB. Stop scrolling, and most of that memory would eventually disappear.</p>
+<p>The document hadn’t changed. No new images were downloaded, and no significant amount of JavaScript had been executed. We were simply looking at a different part of the same document.</p>
+<p>So where did the memory go?</p>
+
+<h2 id="the-cost-of-scrolling">The cost of scrolling</h2>
+<p>Our renderer at the time was relatively straightforward. The layout engine produced a scene, the CPU painted that scene into a pixel buffer, and WebGPU transferred the resulting image to the GPU for presentation.</p>
+<p>At a resolution of 2040 × 1600, a single RGBA8 framebuffer occupies roughly 12.45 MiB. At 60 frames per second, uploading a new framebuffer for every frame means moving around 747 MiB of pixel data per second.</p>
+<figure class="fig wide"><div class="eq" role="img" aria-label="2040 by 1600 pixels times 4 bytes is 12.45 MiB per frame; times 60 frames per second is 747 MiB per second">
+<div class="eqc"><span class="eqn">2040 × 1600</span><span class="eql">pixels</span></div><span class="op">×</span>
+<div class="eqc"><span class="eqn">4 B</span><span class="eql">RGBA8</span></div><span class="op">=</span>
+<div class="eqc hi"><span class="eqn">12.45 MiB</span><span class="eql">one frame</span></div><span class="op">×</span>
+<div class="eqc"><span class="eqn">60</span><span class="eql">frames / s</span></div><span class="op">=</span>
+<div class="eqc hi"><span class="eqn">747 MiB/s</span><span class="eql">uploaded</span></div></div><figcaption><b>Figure 1.</b> Hokka’s default window is 1280 × 800 pt with a 260 pt sidebar, which leaves a 1020 × 800 pt page: 2040 × 1600 pixels on a 2× display. On a 120 Hz display the upload rate doubles.</figcaption></figure>
+<p>During profiling, we found that temporary staging buffers were accumulating faster than their resources were being reclaimed. We were also recreating CoreGraphics image objects during rendering, even when the images themselves hadn’t changed.</p>
+<p>Reusing staging buffers, limiting the number of frames in flight, and caching image objects brought our peak physical memory footprint down from 483 MB to 303 MB in an eight-second scrolling benchmark. Five seconds after scrolling stopped, the footprint returned to 117 MB.</p>
+<figure class="fig wide" id="fig-memory"><div class="chart"><svg viewBox="0 0 720 290" role="img" aria-labelledby="c2t"><title id="c2t">Peak physical footprint during an 8-second scroll: 483 MB before, 303 MB after; 117 MB five seconds after scrolling stops.</title><line x1="196.0" x2="196.0" y1="24" y2="260" class="grid"/><text x="196.0" y="278" class="ax" text-anchor="middle">0</text><line x1="294.8" x2="294.8" y1="24" y2="260" class="grid"/><text x="294.8" y="278" class="ax" text-anchor="middle">100</text><line x1="393.6" x2="393.6" y1="24" y2="260" class="grid"/><text x="393.6" y="278" class="ax" text-anchor="middle">200</text><line x1="492.4" x2="492.4" y1="24" y2="260" class="grid"/><text x="492.4" y="278" class="ax" text-anchor="middle">300</text><line x1="591.2" x2="591.2" y1="24" y2="260" class="grid"/><text x="591.2" y="278" class="ax" text-anchor="middle">400</text><line x1="690.0" x2="690.0" y1="24" y2="260" class="grid"/><text x="690.0" y="278" class="ax" text-anchor="middle">500 MB</text><g class="bar b0" tabindex="0"><title>Before the fix, document open: about 120 MB</title>
+<text x="0" y="49" class="lb">Before the fix</text><text x="0" y="67" class="lb2">document open</text>
+<path d="M196 38H310.6a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4H196Z" class="fill"/>
+<text x="322.6" y="55" class="val">≈ 120 MB</text></g><g class="bar b0" tabindex="0"><title>Before the fix, peak while scrolling: 483 MB</title>
+<text x="0" y="103" class="lb">Before the fix</text><text x="0" y="121" class="lb2">peak while scrolling</text>
+<path d="M196 92H669.2a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4H196Z" class="fill"/>
+<text x="681.2" y="109" class="val">483 MB</text></g><g class="bar b1" tabindex="0"><title>After the fix, peak while scrolling: 303 MB</title>
+<text x="0" y="157" class="lb">After the fix</text><text x="0" y="175" class="lb2">peak while scrolling</text>
+<path d="M196 146H491.4a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4H196Z" class="fill"/>
+<text x="503.4" y="163" class="val">303 MB</text></g><g class="bar b2" tabindex="0"><title>After the fix, 5 s after scrolling stops: 117 MB</title>
+<text x="0" y="211" class="lb">After the fix</text><text x="0" y="229" class="lb2">5 s after scrolling stops</text>
+<path d="M196 200H307.6a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4H196Z" class="fill"/>
+<text x="319.6" y="217" class="val">117 MB</text></g></svg></div>
+<details class="tbl"><summary>Show as a table</summary><table><thead><tr><th>Build</th><th>Measurement</th><th class="n">phys_footprint</th></tr></thead><tbody>
+<tr><td>Before</td><td>Document open, before scrolling</td><td class="n">≈ 120 MB</td></tr>
+<tr><td>Before</td><td>Peak during the 8 s scroll</td><td class="n">483 MB</td></tr>
+<tr><td>After</td><td>Peak during the 8 s scroll</td><td class="n">303 MB</td></tr>
+<tr><td>After</td><td>5 s after scrolling stops</td><td class="n">117 MB</td></tr></tbody></table></details><figcaption><b>Figure 2.</b> Peak <code>phys_footprint</code> of the Hokka process in the <a href="#how-we-measured">8-second scroll benchmark</a>, before and after the fix. The peak drops by 37%, and five seconds after scrolling the process is back near the 120 MB it opened with.</figcaption></figure>
+<p>The bound itself is small. Two staging buffers are created once and reused. A frame may only be queued if one of them has been returned by the GPU; otherwise the scroll handler keeps the latest scroll position and tries again two milliseconds later. Bursts of scroll events collapse into one render per main-loop turn, so a fast trackpad can never queue more work than the GPU can retire.</p>
+<figure class="fig wide"><div class="chart"><svg viewBox="0 0 720 196" role="img" aria-label="Frames alternate between staging slot A and B. A third frame that arrives while both are in flight waits and retries after 2 milliseconds.">
+<text x="0" y="22" class="lb">Slot A</text><text x="0" y="74" class="lb">Slot B</text>
+<g class="sl busy"><rect x="70" y="4" width="132" height="34" rx="6"/><text x="136" y="26" text-anchor="middle">frame n</text></g><g class="sl busy"><rect x="352" y="4" width="132" height="34" rx="6"/><text x="418" y="26" text-anchor="middle">frame n+2</text></g>
+<g class="sl busy"><rect x="211" y="56" width="132" height="34" rx="6"/><text x="277" y="78" text-anchor="middle">frame n+1</text></g><g class="sl busy"><rect x="493" y="56" width="132" height="34" rx="6"/><text x="559" y="78" text-anchor="middle">frame n+3</text></g>
+<g class="wait"><rect x="196" y="112" width="176" height="30" rx="6"/><text x="284" y="131" text-anchor="middle">n+2: queue full, retry in 2 ms</text></g>
+<line x1="70" x2="690" y1="168" y2="168" class="grid"/><text x="70" y="188" class="ax">time →</text>
+<text x="690" y="188" class="ax" text-anchor="end">at most two frames in flight</text></svg></div><figcaption><b>Figure 3.</b> The bounded staging ring. Retirement is polled without blocking, and the poll callbacks never call back into the Goose core.</figcaption></figure>
+<pre class="code"><code><span class="c">// host/wgpu_present.c: never queue a third frame; the caller retries.</span>
+<span class="k">int</span> hokka_wgpu_can_present(HokkaWgpuSurface *s) {
+    <span class="k">if</span> (!s || !s->surface || !s->device || !s->page_tex) <span class="k">return</span> 0;
+    hokka_wgpu_poll(s);                       <span class="c">// non-blocking retirement</span>
+    <span class="k">if</span> (hokka_wgpu_in_flight(s) >= STAGING_SLOTS) <span class="k">return</span> 0;
+    uint32_t slot = s->staging_idx;
+    <span class="k">return</span> (s->staging_buf[slot] && s->staging_mapped[slot]) ? 1 : 0;
+}</code></pre>
+<p>This was an improvement, but it left us with a more interesting question. Why were we producing an entire image on the CPU in the first place?</p>
+
+<h2 id="what-should-a-browser-store">What should a browser actually store?</h2>
+<p>Consider a simple paragraph of text inside a rounded rectangle.</p>
+<p>The browser knows its position, dimensions, font, color, clipping region, and relationship to surrounding elements. This description is considerably smaller than an image of the paragraph.</p>
+<p>Once we convert it into pixels, however, its memory requirements become dependent on resolution. Double the pixel density and the resulting bitmap becomes four times larger.</p>
+<figure class="fig wide"><div class="chart"><svg viewBox="0 0 720 250" role="img" aria-label="The same 600 by 120 CSS pixel paragraph as a bitmap is 281 KiB at 1x, 1.10 MiB at 2x and 2.47 MiB at 3x. Its description does not change.">
+<g class="desc"><rect x="0" y="22" width="190" height="168" rx="8"/><text x="16" y="50" class="lb">Scene IR</text>
+<text x="16" y="78" class="code">rect  600×120 r12</text><text x="16" y="100" class="code">glyphs  “Hokka keeps…”</text><text x="16" y="122" class="code">clip  · color · font</text>
+<text x="16" y="170" class="lb2">same size at any density</text></g>
+<g class="bm"><rect x="226" y="166" width="100" height="20" rx="2"/><text x="226" y="210" class="lb">1×</text><text x="226" y="230" class="lb2">281 KiB</text></g>
+<g class="bm"><rect x="350" y="146" width="200" height="40" rx="3"/><text x="350" y="210" class="lb">2×</text><text x="350" y="230" class="lb2">1.10 MiB</text></g>
+<g class="bm"><rect x="574" y="126" width="146" height="60" rx="4"/><text x="574" y="210" class="lb">3×</text><text x="574" y="230" class="lb2">2.47 MiB</text></g>
+</svg></div><figcaption><b>Figure 4.</b> One 600 × 120 CSS-pixel paragraph, stored as RGBA8 pixels at three device pixel ratios. The bitmap grows with the square of the density; the description stays the same.</figcaption></figure>
+<p>We also lose some useful properties of the original description. Scaling a bitmap can make it blurry. Changing its contents requires repainting it. Keeping it around consumes memory even when it isn’t being displayed.</p>
+<p>In Hokka, we want the original description to remain the authoritative representation of the page. We call this representation the <b>Scene IR</b>.</p>
+<p>Layout writes directly into a compact, retained collection of drawing primitives. Rectangles, glyph runs, images, transformations, clipping regions, and other visual properties live here. There is no separate display list holding a second copy of the same data.<sup><a href="#r1" id="c1">1</a></sup></p>
+<p>There is no need to represent every HTML element as an independent GPU texture. Most elements are little more than geometry and a handful of properties. A long document can therefore exist without a correspondingly large pixel allocation. We only need to produce pixels for the parts the user can actually see.</p>
+
+<h2 id="rendering-as-compilation">Rendering as a compilation problem</h2>
+<p>One of the things we find interesting about rendering is how closely it resembles compilation.</p>
+<p>Given a scene, there are usually several ways to produce the same image. Some require fewer draw calls. Others require less memory or fewer intermediate render passes.</p>
+<p>For instance, if an opaque rectangle completely covers another element, drawing the hidden element serves no purpose. If a group of elements can be drawn directly into the final framebuffer without changing the result, allocating an intermediate texture for that group is unnecessary.</p>
+<p>Rather than making these decisions independently throughout the renderer, we want to express them as compiler passes over the scene. The resulting <b>frame plan</b> describes the work that actually needs to happen on the GPU.</p>
+<figure class="fig wide"><div class="pipes"><p class="pl">Today, 0.6.2</p><ol class="pipe"><li class=""><b>Layout</b><span>writes directly into</span></li><li class="keep"><b>Scene IR</b><span>retained primitives</span></li><li class="cost"><b>CPU raster</b><span>CoreGraphics · CoreText</span></li><li class="cost"><b>BGRA frame</b><span>12.45 MiB, every frame</span></li><li class=""><b>Staging ring</b><span>2 slots, bounded</span></li><li class=""><b>Present</b><span>wgpu-native on Metal</span></li></ol>
+<p class="pl">Next</p><ol class="pipe"><li class=""><b>Layout</b><span>writes directly into</span></li><li class="keep"><b>Scene IR</b><span>retained primitives</span></li><li class=""><b>Compiler passes</b><span>cull · occlude · flatten</span></li><li class=""><b>Frame plan</b><span>the work that remains</span></li><li class=""><b>GPU draws</b><span>visible primitives only</span></li><li class=""><b>Present</b><span></span></li></ol>
+<p class="cache"><span>Raster cache</span> optional, measured, discardable under memory pressure</p></div><figcaption><b>Figure 5.</b> Today’s pipeline next to the one we are building. The Scene IR stays the same; what changes is who turns it into pixels, and how much of it.</figcaption></figure>
+<p>The distinction matters. A web page may contain thousands of elements, but the number of operations required to display its current viewport can be much smaller.</p>
+<p>Scrolling is a particularly good example. In the absence of scroll-dependent layout changes, most of the scene remains valid. Updating a transformation and determining which primitives are now visible should not require rebuilding the document or uploading a new CPU-generated framebuffer. The GPU can draw the visible geometry directly.</p>
+
+<h2 id="should-we-cache-pixels">Should we cache pixels at all?</h2>
+<p>It would be tempting to take this idea to its logical extreme and never cache rendered pixels. Unfortunately, that introduces another problem.</p>
+<p>Imagine a large document containing a blinking text cursor. Re-executing every visible drawing command just to update a few pixels would be wasteful, particularly on a battery-powered device.</p>
+<p>Mozilla encountered similar trade-offs when developing WebRender. Its picture cache keeps rendered tiles of mostly static content, and its developers reported higher frame rates and less GPU time while scrolling with it enabled.<sup><a href="#r2" id="c2">2</a></sup> They also found that the cache itself could allocate a lot of GPU memory, and tracked that as a bug of its own.<sup><a href="#r3" id="c3">3</a></sup> Retained GPU rendering and pixel caching are not mutually exclusive. In some situations, keeping a previously rendered image is cheaper than producing it again.</p>
+<p>We think the important distinction is whether that image is essential to the browser’s state.</p>
+<blockquote><p>Hokka’s scene must survive. Its raster caches do not have to.</p></blockquote>
+<p>A cache should exist because measurements demonstrate that retaining it is useful, not because the renderer cannot function without it. Under memory pressure, we should be able to discard cached pixels and reconstruct them when necessary. This also allows us to avoid committing to a single rendering strategy for every type of content.</p>
+
+<h2 id="the-hardware-matters">The hardware matters</h2>
+<p>On Apple silicon, CPU and GPU allocations ultimately compete for the same physical memory. Moving an allocation from the CPU to the GPU does not make its memory cost disappear. It merely changes which component is using it.</p>
+<p>The architecture of the GPU also influences how we should organize rendering. Apple GPUs use tile-based deferred rendering and benefit from keeping intermediate work in fast on-chip tile memory.<sup><a href="#r4" id="c4">4</a></sup> Unnecessary offscreen render passes can force additional reads and writes to system memory. This is one reason we are interested in flattening layers wherever CSS semantics permit it.</p>
+<p>A rounded rectangle, for example, can be described by its dimensions and corner radii and drawn directly by a fragment shader. It does not inherently need its own bitmap.</p>
+<p>Text is a different case. Small glyphs benefit from carefully rasterized, reusable font atlases. Complex vector paths may need another strategy entirely. We don’t expect a single shader or rasterization algorithm to be optimal for everything. The renderer needs to account for the actual characteristics of the content and the hardware executing it.</p>
+
+<h2 id="what-about-applications">What about applications?</h2>
+<p>Documents are relatively easy to reason about. Applications such as Google Maps, video editors, and browser games are more complicated.</p>
+<p>These applications may produce their own graphics through Canvas, WebGL, or WebGPU. Treating their output as another texture in the scene is more sensible than attempting to reconstruct their internal geometry.</p>
+<p>Video presents a similar opportunity. If the hardware decoder has already produced a GPU-accessible image, copying it into another bitmap before displaying it is often unnecessary.</p>
+<p>There are security and interoperability problems to solve here, particularly when exposing programmable GPU APIs to untrusted websites. We are deliberately treating those as separate engineering milestones rather than assuming that access to a GPU makes them trivial.</p>
+
+<h2 id="where-we-are-now">Where we are now</h2>
+<p>Hokka still uses a CPU rasterization bridge for parts of its rendering pipeline. The staging-buffer work described earlier improved that implementation, but it did not eliminate its fundamental costs.</p>
+<p>Our next step is to move scene execution onto the GPU without changing the underlying document representation. We want to measure whether this reduces memory consumption, frame times, and energy usage while preserving rendering correctness. We are particularly interested in comparing direct scene rendering against selective raster caching on different workloads.</p>
+<p>There is also a remaining memory cost in the presentation pipeline itself. Our experiments showed that significant graphics memory could be allocated during active presentation even when CPU rasterization and texture uploads were disabled. We don’t yet know how much of that cost we can eliminate.</p>
+<p>Ultimately, the goal is not to build a browser that never caches anything, nor is it to make every operation run on the GPU. Both would be unnecessarily rigid design decisions.</p>
+<p>We want a browser that can account for what it keeps in memory, explain why it needs it, and reconstruct anything that does not need to remain there.</p>
+<p>A web page is already a description of what should appear on the screen. We would like to see how far we can get by keeping that description intact, and producing its pixels only when we need them.</p>
+
+<section class="method" aria-labelledby="how-we-measured">
+<h2 id="how-we-measured">How we measured</h2>
+<p>Every number in this post comes from Hokka’s built-in scroll benchmark, added in the same change as the fix.<sup><a href="#r5" id="c5">5</a></sup> It runs inside the native macOS build, so it measures the real window, the real Metal device and the real presentation path.</p>
+<dl class="spec">
+<dt>Command</dt><dd><code>Hokka.app/Contents/MacOS/Hokka --url &lt;page&gt; --scroll-bench 8</code></dd>
+<dt>Input</dt><dd>A timer at 120 Hz scrolls 24 pt per tick for 8 s, reversing at the top and bottom of the document. Events go through the same coalescing path as a trackpad.</dd>
+<dt>Metric</dt><dd><code>phys_footprint</code> from <code>task_info(TASK_VM_INFO)</code>: the number Activity Monitor calls Memory. Sampled on every tick; the peak is the highest sample.</dd>
+<dt>Recovery</dt><dd>After scrolling stops, the footprint is sampled every 500 ms for 5 s. The last sample is the recovery value.</dd>
+<dt>Also recorded</dt><dd>Resident size, Hokka’s own memory ledger, frames presented, and p50 / p95 / max frame time. This post reports only the footprint.</dd>
+<dt>Window</dt><dd>Default 1280 × 800 pt window on a 2× display; page area 2040 × 1600 pixels.</dd>
+<dt>Units</dt><dd>“MB” is 2<sup>20</sup> bytes, as the benchmark prints it.</dd>
+</dl>
+<div class="note"><b>What we haven’t shown yet.</b> We have not yet published a distribution across repeated runs or different Macs. The frame-time figures are recorded but not published here. Our Linux CI cannot profile Metal, so this benchmark does not yet run on every change. Until it does, treat the numbers as an observation, not a guarantee.</div>
+</section>
+
+<section class="refs" aria-labelledby="refs-h"><h2 id="refs-h">References</h2><ol><li id="r1">Hokka monograph, principle Y5 and §10b: “No intermediate layer may store the same data twice.” <a href="https://github.com/ddawnlll/hokka-browser/blob/main/docs/monograph.md">github.com</a><a class="back" href="#c1" aria-label="Back to text">↩</a></li><li id="r2">Mozilla Bugzilla 1494775, [meta] Picture caching (WebRender). <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1494775">bugzilla.mozilla.org</a><a class="back" href="#c2" aria-label="Back to text">↩</a></li><li id="r3">Mozilla Bugzilla 1623647, Picture caching allocates a lot of GPU memory. <a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1623647">bugzilla.mozilla.org</a><a class="back" href="#c3" aria-label="Back to text">↩</a></li><li id="r4">Apple Developer, Tailor your apps for Apple GPUs and tile-based deferred rendering. <a href="https://developer.apple.com/documentation/metal/tailor-your-apps-for-apple-gpus-and-tile-based-deferred-rendering">developer.apple.com</a><a class="back" href="#c4" aria-label="Back to text">↩</a></li><li id="r5">Hokka commit accb4a3: bound scroll GPU staging/present and add portable host bridge (#60). <a href="https://github.com/ddawnlll/hokka-browser/commit/accb4a324da7b9e91dd0f87969f090500bd20cab">github.com</a><a class="back" href="#c5" aria-label="Back to text">↩</a></li></ol></section>
+<div class="after"><a class="pill" href="https://github.com/ddawnlll/hokka-browser">Read the code on GitHub</a><a class="pill ghost" href="index.html">More from the blog</a></div>
+</article>
+</div>
+</main>
+<footer><span class="fm"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="a" fill-rule="evenodd" d="M5 39A27 21 0 1 0 59 39A27 21 0 1 0 5 39ZM10.5 39A21.5 15.5 0 1 1 53.5 39A21.5 15.5 0 1 1 10.5 39Z"/><path class="a" d="M24.70 11.50H39.30A2.2 2.2 0 0 1 41.50 13.70V23.50H22.50V13.70A2.2 2.2 0 0 1 24.70 11.50Z"/><path class="b" d="M13.51 39.50H50.49A18.5 12.5 0 0 1 13.51 39.50Z"/></svg>Hokka</span><span><a href="../index.html">Home</a> · <a href="index.html">Blog</a> · <a href="https://github.com/ddawnlll/hokka-browser">GitHub</a></span><span>Yusuf Ali Karaca</span></footer>
+<script>
+(()=>{const prog=document.querySelector('.prog'),post=document.querySelector('.post');
+const tick=()=>{const r=post.getBoundingClientRect(),h=r.height-innerHeight;prog.style.transform='scaleX('+Math.min(1,Math.max(0,-r.top/(h>0?h:1)))+')'};
+addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);tick();
+const links=[...document.querySelectorAll('.toc a')],map=new Map(links.map(a=>[a.hash.slice(1),a]));
+if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.remove('cur'));const a=map.get(e.target.id);if(a)a.classList.add('cur')}}),{rootMargin:'-20% 0px -70% 0px'});
+map.forEach((a,id)=>{const t=document.getElementById(id);if(t)io.observe(t)})}})();
+</script>
+</body>
+</html>
