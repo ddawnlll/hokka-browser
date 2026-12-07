@@ -45,6 +45,10 @@ import css_style_types;
 extern fn hokka_measure_text_px(first: const u8&, len: i64, font_size: f32,
                                 font_weight: u32, is_mono: u8, is_italic: u8,
                                 ff_first: const u8&, ff_len: i64) -> f32;
+extern fn hokka_svg_begin(w: u32, h: u32);
+extern fn hokka_svg_path(d_first: const u8&, d_len: i64, ox: f32, oy: f32, sx: f32, sy: f32,
+                         argb_color: u32, evenodd: u8);
+extern fn hokka_svg_finish() -> u32;
 
 // Active clip rectangle inherited from overflow:hidden ancestors (w < 0 = unclipped).
 struct ClipRect {
@@ -133,7 +137,7 @@ fn resolve_box_style(st: Style&, w: f32, h: f32) {
     st.pad_bottom = resolve_box_length(u, LEN_PAD_B, st.pad_bottom, w, 0.0);
     st.pad_left = resolve_box_length(u, LEN_PAD_L, st.pad_left, w, 0.0);
     st.text_indent = resolve_box_length(u, LEN_TEXT_INDENT, st.text_indent, w, 0.0);
-    st.box_units = u & (LEN_AUTO_L | LEN_AUTO_R);
+    st.box_units = u & (LEN_AUTO_L | LEN_AUTO_R | LEN_AUTO_T | LEN_AUTO_B);
 }
 
 // Resolves a block's definite content height for child percentage heights.
@@ -710,7 +714,10 @@ fn is_svg_elem(dense: u32) -> bool {
 }
 
 // Parses up to 4 floats from `viewBox="x y w h"` and resolves intrinsic SVG size (#107).
-fn svg_intrinsic_dims(dense: u32, st: Style, out_w: f32&, out_h: f32&, vb_w: f32&, vb_h: f32&) {
+fn svg_intrinsic_dims(dense: u32, st: Style, out_w: f32&, out_h: f32&,
+                      vb_x: f32&, vb_y: f32&, vb_w: f32&, vb_h: f32&) {
+    var vx: f32 = 0.0;
+    var vy: f32 = 0.0;
     var vw: f32 = 300.0;
     var vh: f32 = 150.0;
     let vb = find_attr(dense, "viewBox");
@@ -728,10 +735,14 @@ fn svg_intrinsic_dims(dense: u32, st: Style, out_w: f32&, out_h: f32&, vb_w: f32
             cnt += 1;
         }
         if cnt == 4 && nums[2] > 0.0 && nums[3] > 0.0 {
+            vx = nums[0];
+            vy = nums[1];
             vw = nums[2];
             vh = nums[3];
         }
     }
+    vb_x = vx;
+    vb_y = vy;
     vb_w = vw;
     vb_h = vh;
     var w = if st.width >= 0.0 { st.width } else { parse_html_dim_attr(dense, "width") };
@@ -745,10 +756,45 @@ fn svg_intrinsic_dims(dense: u32, st: Style, out_w: f32&, out_h: f32&, vb_w: f32
     out_h = h;
 }
 
-// Lays out and paints an inline <svg> element's basic shapes (<rect>, <circle>) (#107).
+// Walks <svg> / <g> children recursively and rasterizes <path> shapes (#107).
+recursive fn svg_rasterize_children(parent: u32, inh_col: u32, ox: f32, oy: f32, sx: f32, sy: f32, depth: i32) {
+    guard depth < 8 else { return; }
+    var ch = eng.nodes[parent].first_child;
+    while ch != NONE_U32 {
+        let cn .= eng.nodes[ch];
+        if cn.kind == NODE_ELEMENT {
+            let tname = node_tag_name(eng, ch);
+            let fa = find_attr(ch, "fill");
+            var col = inh_col;
+            var skip_fill = false;
+            if fa.val_len > 0 {
+                let fval = eng.text_buf[(fa.val_off as i64)..((fa.val_off + fa.val_len) as i64)];
+                if ascii_ieq(fval, "none") { skip_fill = true; }
+                else {
+                    let fc = parse_color(fval);
+                    if (fc >> 32) != 0 { col = (fc & 4294967295) as u32; }
+                }
+            }
+            if tname == "path" && !skip_fill {
+                let da = find_attr(ch, "d");
+                if da.val_len > 0 && (da.val_off as i64) < eng.text_buf.len {
+                    let fr = find_attr(ch, "fill-rule");
+                    let eo: u8 = if fr.val_len > 0 && ascii_ieq(eng.text_buf[(fr.val_off as i64)..((fr.val_off + fr.val_len) as i64)], "evenodd") { 1 } else { 0 };
+                    hokka_svg_path(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy, col, eo);
+                }
+            } else if tname == "g" || tname == "svg" {
+                svg_rasterize_children(ch, col, ox, oy, sx, sy, depth + 1);
+            }
+        }
+        ch = cn.next_sibling;
+    }
+}
+
+// Lays out and paints an inline <svg> element (<path>, <rect>, <circle>) (#107).
 fn layout_svg_inline(dense: u32, st: Style, ic: InlineCursor&, cur_y: f32&, clip: ClipRect) {
-    var w: f32 = 0.0; var h: f32 = 0.0; var vw: f32 = 300.0; var vh: f32 = 150.0;
-    svg_intrinsic_dims(dense, st, w, h, vw, vh);
+    var w: f32 = 0.0; var h: f32 = 0.0;
+    var vx: f32 = 0.0; var vy: f32 = 0.0; var vw: f32 = 300.0; var vh: f32 = 150.0;
+    svg_intrinsic_dims(dense, st, w, h, vx, vy, vw, vh);
     if w <= 0.0 || h <= 0.0 { return; }
     let total_w = st.margin_left + w + st.margin_right;
     if ic.has_content && (ic.x + total_w) > ic.max_x { flush_inline(ic, cur_y); }
@@ -760,6 +806,14 @@ fn layout_svg_inline(dense: u32, st: Style, ic: InlineCursor&, cur_y: f32&, clip
     if (st.bg_color >> 24) != 0 { let _ = emit_rect(bx, by, w, h, st.bg_color, 0, 0.0, 0.0, dense, clip); }
     let sx = if vw > 0.0 { w / vw } else { 1.0 };
     let sy = if vh > 0.0 { h / vh } else { 1.0 };
+    let pw = if w >= 1.0 { w as u32 } else { 1 };
+    let ph = if h >= 1.0 { h as u32 } else { 1 };
+    hokka_svg_begin(pw, ph);
+    svg_rasterize_children(dense, st.color, -vx * sx, -vy * sy, sx, sy, 0);
+    let img_id = hokka_svg_finish();
+    if img_id > 0 {
+        emit_image(bx, by, w, h, img_id, dense, clip);
+    }
     var ch = eng.nodes[dense].first_child;
     while ch != NONE_U32 {
         let cn .= eng.nodes[ch];
@@ -777,8 +831,8 @@ fn layout_svg_inline(dense: u32, st: Style, ic: InlineCursor&, cur_y: f32&, clip
                 let rw = parse_html_dim_attr(ch, "width");
                 let rh = parse_html_dim_attr(ch, "height");
                 if rw > 0.0 && rh > 0.0 {
-                    let _ = emit_rect(bx + (if rx > 0.0 { rx } else { 0.0 }) * sx,
-                                      by + (if ry > 0.0 { ry } else { 0.0 }) * sy,
+                    let _ = emit_rect(bx + ((if rx > 0.0 { rx } else { 0.0 }) - vx) * sx,
+                                      by + ((if ry > 0.0 { ry } else { 0.0 }) - vy) * sy,
                                       rw * sx, rh * sy, col, 0, 0.0, 0.0, ch, clip);
                 }
             } else if tname == "circle" {
@@ -786,7 +840,7 @@ fn layout_svg_inline(dense: u32, st: Style, ic: InlineCursor&, cur_y: f32&, clip
                 let cy = parse_html_dim_attr(ch, "cy");
                 let r = parse_html_dim_attr(ch, "r");
                 if r > 0.0 {
-                    let _ = emit_rect(bx + (cx - r) * sx, by + (cy - r) * sy,
+                    let _ = emit_rect(bx + (cx - r - vx) * sx, by + (cy - r - vy) * sy,
                                       2.0 * r * sx, 2.0 * r * sy, col, 0, 0.0, r * sx, ch, clip);
                 }
             }
@@ -1260,6 +1314,16 @@ recursive fn measure_intrinsic_w(dense: u32) -> f32 {
     // HTML §4.10.12: a select's max-content is its selected option's text
     // (options themselves are display:none and measure zero, so measure the
     // option's text directly with the select's font).
+    if is_svg_elem(dense) {
+        var sw: f32 = 0.0;
+        var sh: f32 = 0.0;
+        var vx: f32 = 0.0;
+        var vy: f32 = 0.0;
+        var vw: f32 = 0.0;
+        var vh: f32 = 0.0;
+        svg_intrinsic_dims(dense, st, sw, sh, vx, vy, vw, vh);
+        return sw + chrome;
+    }
     if eng.nodes[dense].tag == TAG_INPUT && eng.nodes[dense].first_child == NONE_U32 {
         let ta = find_attr(dense, "type");
         let tval = eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)];
@@ -1292,6 +1356,29 @@ recursive fn measure_intrinsic_w(dense: u32) -> f32 {
             return ow + chrome;
         }
         return chrome;
+    }
+    if st.display == DISPLAY_FLEX || st.display == DISPLAY_INLINE_FLEX {
+        var total_w: f32 = 0.0;
+        var cnt: i64 = 0;
+        var fch = eng.nodes[dense].first_child;
+        while fch != NONE_U32 {
+            if eng.nodes[fch].kind == NODE_ELEMENT {
+                var cst = eng.styles[eng.nodes[fch].style_idx];
+                if cst.display != DISPLAY_NONE && !is_out_of_flow(fch) {
+                    resolve_box_style(cst, -1.0, -1.0);
+                    let cw = measure_intrinsic_w(fch) + cst.margin_left + cst.margin_right;
+                    if st.flex_dir == 0 {
+                        if cnt > 0 { total_w += st.gap; }
+                        total_w += cw;
+                    } else if cw > total_w {
+                        total_w = cw;
+                    }
+                    cnt += 1;
+                }
+            }
+            fch = eng.nodes[fch].next_sibling;
+        }
+        return total_w + chrome;
     }
     var cur_line_w: f32 = 0.0;
     var max_line_w: f32 = 0.0;
@@ -2052,16 +2139,39 @@ fn layout_grid_container(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_
             }
             var ist = eng.styles[eng.nodes[items[i]].style_idx];
             resolve_box_style(ist, cw, container_h);
+            let avail_iw = cw - ist.margin_left - ist.margin_right;
+            var item_fw = avail_iw;
+            if (st.justify_items == 2 || st.justify_items == 3) && ist.width < 0.0 {
+                let iw = measure_intrinsic_w(items[i]);
+                item_fw = if iw < avail_iw { iw } else { avail_iw };
+            }
             var iy = ry;
             var im = MarginState { .. };
             let s0 = eng.scene.len;
             layout_block_ex(items[i], col_x[c0], cw, iy, im, in_pre, 0, clip,
-                            cw - ist.margin_left - ist.margin_right, -1.0,
+                            item_fw, -1.0,
                             inner_x, ry, inner_w, container_h, container_h);
             iy += margin_resolve(im);
             let ih = iy - ry;
             if item_rspan[i] == 1 && ih > rh { rh = ih; }
             let s1 = eng.scene.len;
+            if (st.justify_items == 2 || st.justify_items == 3) && s1 > s0 {
+                var max_r = col_x[c0];
+                for k in s0..s1 {
+                    let r_edge = eng.scene[k].x + eng.scene[k].w;
+                    if r_edge > max_r { max_r = r_edge; }
+                }
+                let slack_x = cw - (max_r - col_x[c0]);
+                if slack_x > 0.5 {
+                    let dx = if st.justify_items == 2 { slack_x * 0.5 } else { slack_x };
+                    for k in s0..s1 {
+                        eng.scene[k].x += dx;
+                        if eng.scene[k].clip_w >= 0.0 && eng.scene[k].clip_x >= col_x[c0] {
+                            eng.scene[k].clip_x += dx;
+                        }
+                    }
+                }
+            }
             if rh > ih && (st.align_items == 2 || st.align_items == 3) {
                 let dy = if st.align_items == 2 { (rh - ih) * 0.5 } else { rh - ih };
                 for k in s0..s1 { eng.scene[k].y += dy; }
@@ -2285,10 +2395,11 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
         return;
     }
 
-    resolve_box_style(st, avail_w, parent_h);
+    let tag = eng.nodes[dense].tag;
+    let eff_parent_h = if tag == TAG_HTML && parent_h < 0.0 { eng.viewport_h } else { parent_h };
+    resolve_box_style(st, avail_w, eff_parent_h);
     let scene_start_for_rel = eng.scene.len;
 
-    let tag = eng.nodes[dense].tag;
     if tag == TAG_HR {
         margin_add(pending_m, st.margin_top);
         cur_y += margin_resolve(pending_m);
@@ -2432,8 +2543,18 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             }
             srt += 1;
         }
+        var item_s0: i64[64] = [0; 64];
+        var item_s1: i64[64] = [0; 64];
+        var item_at: u8[64] = [0; 64];
+        var item_ab: u8[64] = [0; 64];
+        var auto_cnt: i64 = 0;
         for i in n {
             if i > 0 { cur_y += st.row_gap; }
+            var ist_f = eng.styles[eng.nodes[items[i]].style_idx];
+            resolve_box_style(ist_f, inner_w, inner_h);
+            if (ist_f.box_units & LEN_AUTO_T) != 0 { item_at[i] = 1; auto_cnt += 1; }
+            if (ist_f.box_units & LEN_AUTO_B) != 0 { item_ab[i] = 1; auto_cnt += 1; }
+            item_s0[i] = eng.scene.len;
             var item_m = MarginState { .. };
             let child_cb_x = if st.position != POS_STATIC { box_x + st.border_width } else { cb_x };
             let child_cb_y = if st.position != POS_STATIC { box_top + st.border_width } else { cb_y };
@@ -2443,6 +2564,23 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             layout_block_ex(items[i], inner_x, inner_w, cur_y, item_m, child_pre, 0, child_clip,
                             -1.0, -1.0, child_cb_x, child_cb_y, child_cb_w, child_cb_h, inner_h);
             cur_y += margin_resolve(item_m);
+            item_s1[i] = eng.scene.len;
+        }
+        // CSS Flexbox §8.1: distribute remaining main-axis space across auto margins.
+        if inner_h >= 0.0 && auto_cnt > 0 {
+            let free_h = (box_top + bw_t + st.pad_top + inner_h) - cur_y;
+            if free_h > 0.5 {
+                let each = free_h / (auto_cnt as f32);
+                var shift: f32 = 0.0;
+                for i in n {
+                    if item_at[i] != 0 { shift += each; }
+                    if shift > 0.0 {
+                        for k in item_s0[i]..item_s1[i] { eng.scene[k].y += shift; }
+                    }
+                    if item_ab[i] != 0 { shift += each; }
+                }
+                cur_y += shift;
+            }
         }
         // Out-of-flow flex children: place from the content-box start (paint order).
         let prev_has_base_fc = eng.has_line_baseline;
@@ -2772,7 +2910,9 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
                     let sl = eng.text_buf[(show_a.val_off as i64)..((show_a.val_off + show_a.val_len) as i64)];
                     let tw = measure_text(sl, tst);
                     let th = tst.font_size * 1.2;
-                    emit_text(inner_x, cur_y, tw, th, tst, show_a.val_off, show_a.val_len, dense, child_clip);
+                    var text_y = cur_y;
+                    if inner_h > th { text_y = cur_y + (inner_h - th) * 0.5; }
+                    emit_text(inner_x, text_y, tw, th, tst, show_a.val_off, show_a.val_len, dense, child_clip);
                     cur_y += th;
                 }
             }

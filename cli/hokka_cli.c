@@ -35,6 +35,7 @@
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -606,21 +607,43 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
         if ((it.clip_w_g >= 0.0f && it.clip_w_g <= 0.0f) ||
             (it.clip_h_g >= 0.0f && it.clip_h_g <= 0.0f)) continue;
         if (it.kind_g == SCENE_RECT) {
+            float r = it.radius_g;
+            float max_r = (it.w_g < it.h_g ? it.w_g : it.h_g) * 0.5f;
+            if (r > max_r) r = max_r;
+            if (r < 0.0f) r = 0.0f;
             int x0 = (int)it.x_g, y0 = (int)it.y_g;
-            int x1 = (int)(it.x_g + it.w_g), y1 = (int)(it.y_g + it.h_g);
-            if (it.color_g != 0) {
-                for (int y = y0; y < y1; y++)
-                    for (int x = x0; x < x1; x++)
-                        put_px_clipped(rgb, W, H, x, y, it.color_g, &it);
-            }
-            if (it.border_width_g > 0.0f && it.border_color_g != 0) {
-                int bw = (int)it.border_width_g;
-                if (bw < 1) bw = 1;
+            int x1 = (int)(it.x_g + it.w_g + 0.5f), y1 = (int)(it.y_g + it.h_g + 0.5f);
+            if (r <= 0.5f) {
+                if (it.color_g != 0) {
+                    for (int y = y0; y < y1; y++)
+                        for (int x = x0; x < x1; x++)
+                            put_px_clipped(rgb, W, H, x, y, it.color_g, &it);
+                }
+                if (it.border_width_g > 0.0f && it.border_color_g != 0) {
+                    int bw = (int)it.border_width_g;
+                    if (bw < 1) bw = 1;
+                    for (int y = y0; y < y1; y++)
+                        for (int x = x0; x < x1; x++)
+                            if (x < x0 + bw || x >= x1 - bw || y < y0 + bw || y >= y1 - bw)
+                                put_px_clipped(rgb, W, H, x, y, it.border_color_g, &it);
+                }
+            } else {
+                float cx = it.x_g + it.w_g * 0.5f, cy = it.y_g + it.h_g * 0.5f;
+                float hx = it.w_g * 0.5f - r, hy = it.h_g * 0.5f - r;
+                float bw = it.border_width_g;
                 for (int y = y0; y < y1; y++) {
+                    float dy = fabsf(((float)y + 0.5f) - cy) - hy;
+                    if (dy < 0.0f) dy = 0.0f;
                     for (int x = x0; x < x1; x++) {
-                        if (x < x0 + bw || x >= x1 - bw || y < y0 + bw || y >= y1 - bw) {
-                            put_px_clipped(rgb, W, H, x, y, it.border_color_g, &it);
+                        float dx = fabsf(((float)x + 0.5f) - cx) - hx;
+                        if (dx < 0.0f) dx = 0.0f;
+                        float dist = sqrtf(dx * dx + dy * dy) - r;
+                        if (dist > 0.5f) continue;
+                        uint32_t col = it.color_g;
+                        if (bw > 0.0f && it.border_color_g != 0 && dist > -bw) {
+                            col = it.border_color_g;
                         }
+                        if (col != 0) put_px_clipped(rgb, W, H, x, y, col, &it);
                     }
                 }
             }

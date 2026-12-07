@@ -489,9 +489,11 @@ fn apply_box_shorthand(st: Style&, val: const u8[:], margin: bool) {
     let b = lengths[if cnt > 2 { 2 } else { 0 }];
     let l = if cnt == 4 { lengths[3] } else { r };
     if margin {
-        st.box_units = st.box_units & ~(LEN_AUTO_L | LEN_AUTO_R);
+        st.box_units = st.box_units & ~(LEN_AUTO_L | LEN_AUTO_R | LEN_AUTO_T | LEN_AUTO_B);
         if l.kind == 3 { st.box_units = st.box_units | LEN_AUTO_L; }
         if r.kind == 3 { st.box_units = st.box_units | LEN_AUTO_R; }
+        if lengths[0].kind == 3 { st.box_units = st.box_units | LEN_AUTO_T; }
+        if b.kind == 3 { st.box_units = st.box_units | LEN_AUTO_B; }
         store_box_length(st.box_units, st.margin_top, LEN_MARGIN_T, lengths[0]);
         store_box_length(st.box_units, st.margin_right, LEN_MARGIN_R, r);
         store_box_length(st.box_units, st.margin_bottom, LEN_MARGIN_B, b);
@@ -1072,9 +1074,9 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         }
     } else if ascii_ieq(prop, "margin") {
         apply_box_shorthand(st, val, true);
-    } else if ascii_ieq(prop, "margin-top") { set_box_length(st.box_units, st.margin_top, LEN_MARGIN_T, val, st.font_size, true, "auto", 0.0, 0); }
+    } else if ascii_ieq(prop, "margin-top") { set_box_length(st.box_units, st.margin_top, LEN_MARGIN_T, val, st.font_size, true, "auto", 0.0, LEN_AUTO_T); }
     else if ascii_ieq(prop, "margin-right") { set_box_length(st.box_units, st.margin_right, LEN_MARGIN_R, val, st.font_size, true, "auto", 0.0, LEN_AUTO_R); }
-    else if ascii_ieq(prop, "margin-bottom") { set_box_length(st.box_units, st.margin_bottom, LEN_MARGIN_B, val, st.font_size, true, "auto", 0.0, 0); }
+    else if ascii_ieq(prop, "margin-bottom") { set_box_length(st.box_units, st.margin_bottom, LEN_MARGIN_B, val, st.font_size, true, "auto", 0.0, LEN_AUTO_B); }
     else if ascii_ieq(prop, "margin-left") { set_box_length(st.box_units, st.margin_left, LEN_MARGIN_L, val, st.font_size, true, "auto", 0.0, LEN_AUTO_L); }
     else if ascii_ieq(prop, "padding") {
         apply_box_shorthand(st, val, false);
@@ -1127,6 +1129,11 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         else if ascii_ieq(val, "center") { st.align_items = 2; }
         else if ascii_ieq(val, "flex-end") || ascii_ieq(val, "end") { st.align_items = 3; }
         else { st.align_items = 0; }
+    } else if ascii_ieq(prop, "justify-items") {
+        if ascii_ieq(val, "start") || ascii_ieq(val, "flex-start") { st.justify_items = 1; }
+        else if ascii_ieq(val, "center") { st.justify_items = 2; }
+        else if ascii_ieq(val, "end") || ascii_ieq(val, "flex-end") { st.justify_items = 3; }
+        else { st.justify_items = 0; }
     } else if ascii_ieq(prop, "align-self") {
         if ascii_ieq(val, "stretch") { st.align_self = 1; }
         else if ascii_ieq(val, "flex-start") || ascii_ieq(val, "start") { st.align_self = 2; }
@@ -2027,6 +2034,10 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
         }
     }
 
+    if eng.nodes[dense].html_tag == HtmlTag.Center {
+        st.text_align = 1;
+    }
+
     if tag == TAG_HEAD || tag == TAG_TITLE || tag == TAG_META ||
        tag == TAG_LINK || tag == TAG_STYLE || tag == TAG_SCRIPT {
         st.display = DISPLAY_NONE;
@@ -2096,6 +2107,8 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
                 st.display = DISPLAY_INLINE;
             } else if ascii_ieq(tn, "address") {
                 st.is_italic = 1;
+            } else if ascii_ieq(tn, "center") {
+                st.text_align = 1;
             } else if ascii_ieq(tn, "figure") {
                 st.margin_top = st.font_size; st.margin_bottom = st.font_size;
                 st.margin_left = 40.0; st.margin_right = 40.0;
@@ -2145,6 +2158,8 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
         st.margin_top = st.font_size * 2.33; st.margin_bottom = st.font_size * 2.33;
     } else if tag == TAG_P {
         st.margin_top = st.font_size; st.margin_bottom = st.font_size;
+    } else if eng.nodes[dense].html_tag == HtmlTag.Center {
+        st.text_align = 1;
     } else if tag == TAG_UL || tag == TAG_OL {
         st.margin_top = st.font_size; st.margin_bottom = st.font_size; st.pad_left = 40.0;
     } else if tag == TAG_LI {
@@ -2224,7 +2239,7 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.pad_bottom == b.pad_bottom && a.pad_left == b.pad_left &&
     a.width == b.width && a.height == b.height && a.max_width == b.max_width &&
     a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide &&
-    a.flex_dir == b.flex_dir && a.flex_wrap == b.flex_wrap && a.justify == b.justify && a.align_items == b.align_items &&
+    a.flex_dir == b.flex_dir && a.flex_wrap == b.flex_wrap && a.justify == b.justify && a.align_items == b.align_items && a.justify_items == b.justify_items &&
     a.gap == b.gap && a.row_gap == b.row_gap && a.flex_grow == b.flex_grow && a.flex_shrink == b.flex_shrink &&
     a.flex_basis == b.flex_basis && a.flex_order == b.flex_order && a.outline_width == b.outline_width && a.outline_color == b.outline_color && a.outline_style == b.outline_style &&
     a.list_none == b.list_none && a.vis_hidden == b.vis_hidden &&

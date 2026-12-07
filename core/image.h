@@ -118,6 +118,12 @@ void hokka_image_stats(HokkaImageStats *out);
 // any platform reservation before calling this.
 void hokka_image_discard(uint8_t *rgba, uint32_t w, uint32_t h);
 
+// Leaf SVG path rasterizer into bounded RGBA8 image table (#107).
+void hokka_svg_begin(uint32_t w, uint32_t h);
+void hokka_svg_path(const uint8_t *d, int64_t d_len, float ox, float oy, float sx, float sy,
+                    uint32_t argb_color, uint8_t evenodd);
+uint32_t hokka_svg_finish(void);
+
 #ifdef __cplusplus
 }
 #endif

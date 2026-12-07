@@ -99,11 +99,11 @@ form-input-test: $(BUILD_DIR)/form_input_test
 
 $(BUILD_DIR)/form_input_test: judges/form_input_judge.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) judges/form_input_judge.c $(BUILD_DIR)/hokka_core.o -lm -o $(BUILD_DIR)/form_input_test
+	$(CC) $(CFLAGS) judges/form_input_judge.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/form_input_test
 
 $(BUILD_DIR)/pointer_selection_test: judges/pointer_selection_judge.c host/page_pointer.c host/page_pointer.h $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) judges/pointer_selection_judge.c host/page_pointer.c $(BUILD_DIR)/hokka_core.o -lm -o $(BUILD_DIR)/pointer_selection_test
+	$(CC) $(CFLAGS) judges/pointer_selection_judge.c host/page_pointer.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/pointer_selection_test
 
 test: all citations memory-history-test pointer-selection-test form-input-test
 	python3 judges/run_judges.py

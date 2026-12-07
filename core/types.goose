@@ -243,6 +243,7 @@ struct Style {
     flex_wrap:       u8  = 0,    // 0=nowrap, 1=wrap, 2=wrap-reverse
     justify:         u8  = 0,    // 0=flex-start, 1=center, 2=space-between, 3=flex-end, 4=space-around
     align_items:     u8  = 0,    // 0=stretch, 1=flex-start, 2=center, 3=flex-end
+    justify_items:   u8  = 0,    // 0=stretch, 1=start, 2=center, 3=end
     gap:             f32 = 0.0,  // column-gap
     row_gap:         f32 = 0.0,  // row-gap
     flex_grow:       f32 = 0.0,
@@ -327,6 +328,8 @@ const LEN_PAD_L:      u32 = 1 << 17;
 const LEN_AUTO_R:     u32 = 1 << 18;
 const LEN_AUTO_L:     u32 = 1 << 19;
 const LEN_TEXT_INDENT: u32 = 1 << 20;
+const LEN_AUTO_T:     u32 = 1 << 21;
+const LEN_AUTO_B:     u32 = 1 << 22;
 
 // Parsed CSS selector + declaration range into eng.css_buf.
 struct CssRule {

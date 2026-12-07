@@ -773,6 +773,10 @@
       return cur.nodeType === 9;
     }
     get baseURI() { return g.document ? g.document.URL : 'about:blank'; }
+    get referrer() { return ''; }
+    get characterSet() { return 'UTF-8'; }
+    get charset() { return 'UTF-8'; }
+    get compatMode() { return 'CSS1Compat'; }
     hasChildNodes() { return __hk_node_info(this.__h, 2) !== 0n; }
     getRootNode() {
       let cur = this;
