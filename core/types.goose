@@ -86,6 +86,8 @@ const TAG_TH:         u16 = 41;
 const TAG_DL:         u16 = 42;
 const TAG_DT:         u16 = 43;
 const TAG_DD:         u16 = 44;
+const TAG_FORM:       u16 = 45;
+const TAG_TEXTAREA:   u16 = 46;
 
 // CSS display values.
 const DISPLAY_BLOCK:        u8 = 0;
@@ -491,6 +493,9 @@ root struct Engine {
     sel_focus_item:   u32              = 4294967295,
     sel_focus_off:    u32              = 0,
     sel_rects:        SelRect[>..]     = [],
+    // Form focus: dense index of the editable element with keyboard focus,
+    // or NONE_U32. form.goose owns it; shells only forward keys [M:Y8].
+    focus_dense:     u32              = 4294967295,
     viewport_w:     f32                = 900.0,
     root_font_size: f32                = 16.0,
     viewport_h:     f32                = 700.0,
