@@ -8,7 +8,7 @@
 //   img_id in Scene IR [M:I6] [M:M1c].
 //
 // WHAT
-//   Declares hokka_image_decode_bytes(), hokka_image_pixels(),
+//   Declares header probing, display-sized decode, hokka_image_pixels(),
 //   hokka_image_clear_all(), the snapshot/discard ledger API, and
 //   (macOS/Windows) the split decode_rgba/adopt pair.
 //
@@ -34,9 +34,26 @@
 extern "C" {
 #endif
 
+// Reads intrinsic, orientation-adjusted dimensions from the image header without
+// allocating RGBA. Returns false for corrupt or unsupported input.
+bool hokka_image_probe(const uint8_t *data, size_t len,
+                       uint32_t *out_w, uint32_t *out_h);
+
+// Decodes no larger than the display target when possible, preserving aspect.
+// A zero target means intrinsic size. Never upscales beyond the source.
+// The returned buffer is owned by the caller and must be adopted or discarded.
+uint8_t *hokka_image_decode_rgba_sized(const uint8_t *data, size_t len,
+                                       uint32_t target_w, uint32_t target_h,
+                                       uint32_t *out_w, uint32_t *out_h);
+
 // Decodes image bytes into an RGBA8 buffer and returns a 1-based img_id (0 on error).
 uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
                                   uint32_t *out_w, uint32_t *out_h);
+
+// Sized variant of hokka_image_decode_bytes(); zero target means intrinsic.
+uint32_t hokka_image_decode_bytes_sized(const uint8_t *data, size_t len,
+                                        uint32_t target_w, uint32_t target_h,
+                                        uint32_t *out_w, uint32_t *out_h);
 
 #if defined(__APPLE__) || defined(_WIN32)
 // Stateless platform decode and allocation, safe on any thread. If a decoded buffer

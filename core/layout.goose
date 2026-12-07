@@ -491,12 +491,16 @@ fn emit_background(box_x: f32, box_y: f32, box_w: f32, box_h: f32,
     var img_id: u32 = 0;
     var nat_w: f32 = 0.0;
     var nat_h: f32 = 0.0;
+    var dec_w: f32 = 0.0;
+    var dec_h: f32 = 0.0;
     for k in eng.images.len {
         let im .= eng.images[k];
         if im.src_len == st.bg_img_len && im.src_off == st.bg_img_off {
             img_id = im.img_id;
             nat_w = im.nat_w as f32;
             nat_h = im.nat_h as f32;
+            dec_w = im.dec_w as f32;
+            dec_h = im.dec_h as f32;
             break;
         }
     }
@@ -515,6 +519,8 @@ fn emit_background(box_x: f32, box_y: f32, box_w: f32, box_h: f32,
                 img_id = im.img_id;
                 nat_w = im.nat_w as f32;
                 nat_h = im.nat_h as f32;
+                dec_w = im.dec_w as f32;
+                dec_h = im.dec_h as f32;
                 break;
             }
         }
@@ -555,8 +561,10 @@ fn emit_background(box_x: f32, box_y: f32, box_w: f32, box_h: f32,
     if st.bg_repeat_y != 0 {
         first_y = py - ((py / ih) as i64) as f32 * ih;
     }
-    let xs = iw / nat_w;
-    let ys = ih / nat_h;
+    // Source rects are in decoded-variant pixels, which may be smaller than
+    // intrinsic pixels after display-sized decode [M:I1].
+    let px_w = if dec_w > 0.0 { dec_w } else { nat_w };
+    let px_h = if dec_h > 0.0 { dec_h } else { nat_h };
     var tx: f32 = first_x;
     while tx < box_w + 0.001 {
         var ty: f32 = first_y;
@@ -571,10 +579,10 @@ fn emit_background(box_x: f32, box_y: f32, box_w: f32, box_h: f32,
             if cx1 > cx0 && cy1 > cy0 {
                 let dw = cx1 - cx0;
                 let dh = cy1 - cy0;
-                let sx = (cx0 - tx) / xs;
-                let sy = (cy0 - ty) / ys;
-                let sw = dw / xs;
-                let sh = dh / ys;
+                let sx = (cx0 - tx) / iw * px_w;
+                let sy = (cy0 - ty) / ih * px_h;
+                let sw = dw / iw * px_w;
+                let sh = dh / ih * px_h;
                 emit_image_src(box_x + cx0, box_y + cy0, dw, dh, img_id, sx, sy, sw, sh, dense, bg_clip);
             }
             if st.bg_repeat_y == 0 { break; }
@@ -753,6 +761,57 @@ fn layout_img_inline(dense: u32, st: Style, ic: InlineCursor&, cur_y: f32&, clip
     ic.x += total_w;
     ic.has_content = true;
     ic.prev_was_space = false;
+}
+
+// Rounds a positive CSS-pixel length up to a physical-pixel count.
+fn physical_ceil(v: f32) -> u32 {
+    if v <= 0.0 { return 0; }
+    let capped = if v > 16384.0 { 16384.0 } else { v };
+    let n = capped as u32;
+    if (n as f32) < capped { n + 1 } else { n }
+}
+
+// Returns the physical decode target for <img> `idx` as (width << 32) | height.
+// Mirrors the pre-line-wrap sizing in layout_img_inline so decode and layout
+// agree; zero means "intrinsic" because no explicit or constrained box exists.
+export fn hokka_image_target_size(idx: u32, nat_w: u32, nat_h: u32,
+                                  viewport_w: f32, dpr: f32) -> u64 {
+    guard idx < eng.images.len else { return 0; }
+    let d = eng.images[idx].dom_dense;
+    guard d < eng.nodes.len else { return 0; }
+    let si = eng.nodes[d].style_idx;
+    guard si < eng.styles.len else { return 0; }
+    let st = eng.styles[si];
+    var w = if st.width >= 0.0 { st.width } else { parse_html_dim_attr(d, "width") };
+    var h = if st.height >= 0.0 { st.height } else { parse_html_dim_attr(d, "height") };
+    if w <= 0.0 && h <= 0.0 { return 0; }
+    let nw = nat_w as f32;
+    let nh = nat_h as f32;
+    if w >= 0.0 && h < 0.0 && nw > 0.0 {
+        h = w * nh / nw;
+    } else if h >= 0.0 && w < 0.0 && nh > 0.0 {
+        w = h * nw / nh;
+    }
+    if st.max_width >= 0.0 && w > st.max_width && w > 0.0 {
+        let ratio = st.max_width / w;
+        w = st.max_width;
+        h = h * ratio;
+    }
+    let avail = if viewport_w > 64.0 { viewport_w } else { 900.0 };
+    if w > avail && st.width < 0.0 {
+        let ratio = avail / w;
+        w = avail;
+        h = h * ratio;
+    }
+    let scale = if dpr > 1.0 { dpr } else { 1.0 };
+    var tw: u32 = 0;
+    var th: u32 = 0;
+    if w > 0.0 { tw = physical_ceil(w * scale); }
+    if h > 0.0 { th = physical_ceil(h * scale); }
+    if nat_w > 0 && tw > nat_w { tw = nat_w; }
+    if nat_h > 0 && th > nat_h { th = nat_h; }
+    if tw == 0 && th == 0 { return 0; }
+    ((tw as u64) << 32) | (th as u64)
 }
 
 // Flushes an active inline line, aligning mixed font sizes to a shared baseline,

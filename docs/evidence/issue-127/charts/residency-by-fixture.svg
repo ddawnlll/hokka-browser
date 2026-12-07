@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="520" viewBox="0 0 1040 520">
+<style>
+ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+ .title{font-size:17px;font-weight:700;fill:#0f172a}
+ .sub{font-size:11.5px;fill:#475569}
+ .axis{font-size:11px;fill:#64748b}
+ .val{font-size:10.5px;fill:#334155;font-weight:600}
+</style>
+<rect width="1040" height="520" fill="#ffffff"/>
+<text x="24" y="30" class="title">Retained decoded bytes by fixture</text>
+<text x="24" y="50" class="sub">Before = #126 baseline; after = display-sized decode. Background sprites stay intrinsic (no DOM box) and are left to #128/#129.</text>
+<line x1="70" y1="428.0" x2="970" y2="428.0" stroke="#e2e8f0"/>
+<text x="62" y="432.0" text-anchor="end" class="axis">0 MiB</text>
+<line x1="70" y1="360.0" x2="970" y2="360.0" stroke="#e2e8f0"/>
+<text x="62" y="364.0" text-anchor="end" class="axis">12 MiB</text>
+<line x1="70" y1="292.0" x2="970" y2="292.0" stroke="#e2e8f0"/>
+<text x="62" y="296.0" text-anchor="end" class="axis">24 MiB</text>
+<line x1="70" y1="224.0" x2="970" y2="224.0" stroke="#e2e8f0"/>
+<text x="62" y="228.0" text-anchor="end" class="axis">36 MiB</text>
+<line x1="70" y1="156.0" x2="970" y2="156.0" stroke="#e2e8f0"/>
+<text x="62" y="160.0" text-anchor="end" class="axis">48 MiB</text>
+<line x1="70" y1="88.0" x2="970" y2="88.0" stroke="#e2e8f0"/>
+<text x="62" y="92.0" text-anchor="end" class="axis">60 MiB</text>
+<rect x="82.9" y="168.6" width="35.7" height="259.4" fill="#94a3b8" rx="2"/>
+<text x="100.7" y="164.6" text-anchor="middle" class="val">45.8</text>
+<rect x="122.6" y="425.4" width="35.7" height="2.6" fill="#2563eb" rx="2"/>
+<text x="140.4" y="421.4" text-anchor="middle" class="val">0.5</text>
+<text x="134.3" y="450" text-anchor="middle" class="axis">hero 1x</text>
+<rect x="211.4" y="168.6" width="35.7" height="259.4" fill="#94a3b8" rx="2"/>
+<text x="229.3" y="164.6" text-anchor="middle" class="val">45.8</text>
+<rect x="251.1" y="417.6" width="35.7" height="10.4" fill="#2563eb" rx="2"/>
+<text x="269.0" y="413.6" text-anchor="middle" class="val">1.8</text>
+<text x="262.9" y="450" text-anchor="middle" class="axis">hero 2x</text>
+<rect x="340.0" y="417.6" width="35.7" height="10.4" fill="#94a3b8" rx="2"/>
+<text x="357.9" y="413.6" text-anchor="middle" class="val">1.8</text>
+<rect x="379.7" y="425.4" width="35.7" height="2.6" fill="#2563eb" rx="2"/>
+<text x="397.6" y="421.4" text-anchor="middle" class="val">0.5</text>
+<text x="391.4" y="450" text-anchor="middle" class="axis">alpha</text>
+<rect x="468.6" y="106.3" width="35.7" height="321.7" fill="#94a3b8" rx="2"/>
+<text x="486.4" y="102.3" text-anchor="middle" class="val">56.8</text>
+<rect x="508.3" y="363.1" width="35.7" height="64.9" fill="#2563eb" rx="2"/>
+<text x="526.1" y="359.1" text-anchor="middle" class="val">11.5</text>
+<text x="520.0" y="450" text-anchor="middle" class="axis">repeated</text>
+<rect x="597.1" y="106.3" width="35.7" height="321.7" fill="#94a3b8" rx="2"/>
+<text x="615.0" y="102.3" text-anchor="middle" class="val">56.8</text>
+<rect x="636.9" y="361.6" width="35.7" height="66.4" fill="#2563eb" rx="2"/>
+<text x="654.7" y="357.6" text-anchor="middle" class="val">11.7</text>
+<text x="648.6" y="450" text-anchor="middle" class="axis">offscreen_many</text>
+<rect x="725.7" y="371.3" width="35.7" height="56.7" fill="#94a3b8" rx="2"/>
+<text x="743.6" y="367.3" text-anchor="middle" class="val">10.0</text>
+<rect x="765.4" y="371.3" width="35.7" height="56.7" fill="#2563eb" rx="2"/>
+<text x="783.3" y="367.3" text-anchor="middle" class="val">10.0</text>
+<text x="777.1" y="450" text-anchor="middle" class="axis">scroll</text>
+<rect x="854.3" y="337.3" width="35.7" height="90.7" fill="#94a3b8" rx="2"/>
+<text x="872.1" y="333.3" text-anchor="middle" class="val">16.0</text>
+<rect x="894.0" y="337.3" width="35.7" height="90.7" fill="#2563eb" rx="2"/>
+<text x="911.9" y="333.3" text-anchor="middle" class="val">16.0</text>
+<text x="905.7" y="450" text-anchor="middle" class="axis">sprite</text>
+<rect x="70" y="468" width="14" height="14" fill="#94a3b8" rx="2"/>
+<text x="90" y="480" class="axis">before / baseline</text>
+<rect x="260" y="468" width="14" height="14" fill="#2563eb" rx="2"/>
+<text x="280" y="480" class="axis">after / display-sized</text>
+</svg>

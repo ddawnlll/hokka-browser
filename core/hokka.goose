@@ -275,18 +275,28 @@ export fn hokka_image_src(idx: u32) -> const u8[:] {
     eng.text_buf[(im.src_off as i64)..((im.src_off + im.src_len) as i64)]
 }
 
-// Records decoded image id and intrinsic dimensions (or failed=1) from host decoder [M:Y8] [M:M1c].
-export fn hokka_image_set_meta(idx: u32, img_id: u32, nat_w: u32, nat_h: u32, failed: u8) {
+// Records decoded image id, intrinsic dimensions and decoded variant dimensions
+// (or failed=1) from the host decoder [M:Y8] [M:M1c].
+export fn hokka_image_set_meta_decoded(idx: u32, img_id: u32, nat_w: u32, nat_h: u32,
+                                       dec_w: u32, dec_h: u32, failed: u8) {
     guard idx < eng.images.len else { return; }
     let im .= eng.images[idx];
-    if im.img_id == img_id && im.nat_w == nat_w && im.nat_h == nat_h && im.failed == failed {
+    if im.img_id == img_id && im.nat_w == nat_w && im.nat_h == nat_h &&
+       im.dec_w == dec_w && im.dec_h == dec_h && im.failed == failed {
         return;
     }
     eng.images[idx].img_id = img_id;
     eng.images[idx].nat_w = nat_w;
     eng.images[idx].nat_h = nat_h;
+    eng.images[idx].dec_w = dec_w;
+    eng.images[idx].dec_h = dec_h;
     eng.images[idx].failed = failed;
     eng.scene_dirty = true;
+}
+
+// Back-compat wrapper: old hosts decode at intrinsic size.
+export fn hokka_image_set_meta(idx: u32, img_id: u32, nat_w: u32, nat_h: u32, failed: u8) {
+    hokka_image_set_meta_decoded(idx, img_id, nat_w, nat_h, nat_w, nat_h, failed);
 }
 
 // --- Semantic IR & diagnostic dumps ---

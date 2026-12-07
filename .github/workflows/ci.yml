@@ -35,12 +35,22 @@ jobs:
       - name: Measure image memory (#126)
         run: make image-mem-judge && make image-mem-charts
 
+      - name: Measure display-sized decode (#127)
+        run: make image-display-judge && make image-display-charts
+
       - name: Upload image-memory evidence (Linux)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: hokka-issue-126-linux
           path: docs/evidence/issue-126
+
+      - name: Upload display-decode evidence (Linux)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hokka-issue-127-linux
+          path: docs/evidence/issue-127
 
   macos:
     name: macOS arm64 (Goose v2026.5 + Integrated V8 + webgpu.h Hokka.app)
@@ -69,12 +79,22 @@ jobs:
       - name: Measure image memory (#126) on macOS
         run: make image-mem-judge && make image-mem-charts
 
+      - name: Measure display-sized decode (#127) on macOS
+        run: make image-display-judge && make image-display-charts
+
       - name: Upload image-memory evidence (macOS)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: hokka-issue-126-macos
           path: docs/evidence/issue-126
+
+      - name: Upload display-decode evidence (macOS)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hokka-issue-127-macos
+          path: docs/evidence/issue-127
 
       - name: Upload Hokka.app ZIP artifact
         uses: actions/upload-artifact@v4
