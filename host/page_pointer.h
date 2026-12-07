@@ -55,7 +55,14 @@ typedef struct {
 // Resets drag/cursor state (e.g. on page load or tab switch).
 void hokka_page_pointer_reset(HokkaPagePointer *pt);
 
-// Handles primary button press at document (doc_x, doc_y) and view (view_x, view_y).
+// Handles primary button press at document (doc_x, doc_y) and view (view_x, view_y)
+// with `click_count` (1=caret, 2=word, 3+=whole line/section).
+HokkaPointerResult hokka_page_pointer_down_click(HokkaPagePointer *pt,
+                                                 float doc_x, float doc_y,
+                                                 float view_x, float view_y,
+                                                 uint32_t click_count);
+
+// Handles single-click primary button press at document (doc_x, doc_y) and view (view_x, view_y).
 HokkaPointerResult hokka_page_pointer_down(HokkaPagePointer *pt,
                                            float doc_x, float doc_y,
                                            float view_x, float view_y);

@@ -322,7 +322,8 @@ static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
     NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
     float docX = (float)loc.x;
     float docY = (float)(self.bounds.size.height - loc.y) + self.scrollY;
-    HokkaPointerResult res = hokka_page_pointer_down(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y);
+    uint32_t clicks = (event.clickCount > 0) ? (uint32_t)event.clickCount : 1u;
+    HokkaPointerResult res = hokka_page_pointer_down_click(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y, clicks);
     [self applyPointerResult:res];
 }
 

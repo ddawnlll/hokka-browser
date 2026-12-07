@@ -166,15 +166,102 @@ export fn hokka_pointer_needs_layout() -> u32 {
     if eng.scene_dirty { 1 } else { 0 }
 }
 
-// Starts a text selection at document-space (x, y). Returns 1 if the point is on
-// text, else 0 and the previous selection is cleared.
-export fn hokka_pointer_begin_select(x: f32, y: f32) -> u32 {
+// True if byte `b` is part of a word (ASCII alnum, '_', or UTF-8 non-ASCII).
+fn is_word_byte(b: u8) -> bool {
+    (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 95 || b >= 128
+}
+
+// Steps `off` backward by one UTF-8 character inside `text_off`.
+fn prev_char_off(text_off: u32, off: u32) -> u32 {
+    if off == 0 { return 0; }
+    var p = off - 1;
+    while p > 0 && (eng.text_buf[(text_off + p) as i64] & 192) == 128 { p -= 1; }
+    p
+}
+
+// Steps `off` forward by one UTF-8 character inside `text_len`.
+fn next_char_off(text_off: u32, text_len: u32, off: u32) -> u32 {
+    if off >= text_len { return text_len; }
+    var n = off + 1;
+    while n < text_len && (eng.text_buf[(text_off + n) as i64] & 192) == 128 { n += 1; }
+    n
+}
+
+// Selects the word around byte offset `off` in text item `idx`.
+fn select_word_at(idx: i64, off: u32) {
+    let it = eng.scene[idx];
+    guard it.text_len > 0 else {
+        eng.sel_active = true;
+        eng.sel_anchor_item = idx as u32; eng.sel_anchor_off = 0;
+        eng.sel_focus_item = idx as u32;  eng.sel_focus_off = 0;
+        rebuild_sel_rects();
+        return;
+    }
+    var cur = if off >= it.text_len { prev_char_off(it.text_off, it.text_len) } else { off };
+    var s = cur;
+    var e = next_char_off(it.text_off, it.text_len, cur);
+    if is_word_byte(eng.text_buf[(it.text_off + cur) as i64]) {
+        while s > 0 {
+            let p = prev_char_off(it.text_off, s);
+            if !is_word_byte(eng.text_buf[(it.text_off + p) as i64]) { break; }
+            s = p;
+        }
+        while e < it.text_len && is_word_byte(eng.text_buf[(it.text_off + e) as i64]) {
+            e = next_char_off(it.text_off, it.text_len, e);
+        }
+    }
+    eng.sel_active = true;
+    eng.sel_anchor_item = idx as u32; eng.sel_anchor_off = s;
+    eng.sel_focus_item = idx as u32;  eng.sel_focus_off = e;
+    rebuild_sel_rects();
+}
+
+// Selects the whole block/line containing text item `idx`.
+fn select_section_at(idx: i64) {
+    let target = eng.scene[idx];
+    var lo = idx;
+    var ref_y = target.y;
+    while lo > 0 {
+        let prev = eng.scene[lo - 1];
+        if prev.kind != SCENE_TEXT { break; }
+        let dy = prev.y - ref_y;
+        if prev.dom_slot != target.dom_slot && (dy < -2.0 || dy > 2.0) { break; }
+        lo -= 1;
+        ref_y = prev.y;
+    }
+    var hi = idx;
+    ref_y = target.y;
+    while hi + 1 < eng.scene.len {
+        let nxt = eng.scene[hi + 1];
+        if nxt.kind != SCENE_TEXT { break; }
+        let dy = nxt.y - ref_y;
+        if nxt.dom_slot != target.dom_slot && (dy < -2.0 || dy > 2.0) { break; }
+        hi += 1;
+        ref_y = nxt.y;
+    }
+    eng.sel_active = true;
+    eng.sel_anchor_item = lo as u32; eng.sel_anchor_off = 0;
+    eng.sel_focus_item = hi as u32;  eng.sel_focus_off = eng.scene[hi].text_len;
+    rebuild_sel_rects();
+}
+
+// Starts a text selection at document-space (x, y) for `click_count` (1=caret,
+// 2=word, 3+=whole line/section). Returns 1 if on text, else 0 and clears.
+export fn hokka_pointer_select_click(x: f32, y: f32, click_count: u32) -> u32 {
     let i = hit_item(x, y, true);
     guard i >= 0 else {
         selection_clear();
         return 0;
     }
     let off = char_offset_at(i, x);
+    if click_count == 2 {
+        select_word_at(i, off);
+        return 1;
+    }
+    if click_count >= 3 {
+        select_section_at(i);
+        return 1;
+    }
     eng.sel_active = true;
     eng.sel_anchor_item = i as u32;
     eng.sel_anchor_off = off;
@@ -182,6 +269,12 @@ export fn hokka_pointer_begin_select(x: f32, y: f32) -> u32 {
     eng.sel_focus_off = off;
     rebuild_sel_rects();
     1
+}
+
+// Starts a text selection at document-space (x, y). Returns 1 if the point is on
+// text, else 0 and the previous selection is cleared.
+export fn hokka_pointer_begin_select(x: f32, y: f32) -> u32 {
+    hokka_pointer_select_click(x, y, 1)
 }
 
 // Moves the selection focus to document-space (x, y) during a drag. Returns 1 if

@@ -119,6 +119,21 @@ int main(void) {
     HokkaPointerResult dr = hokka_page_pointer_move(&pt, b.x_g + b.w_g - 1.0f, b.y_g + 1.0f, 20.0f, 30.0f);
     CHECK(dr.needs_redraw == 1, "drag >= 4px extends selection and requests redraw");
     CHECK(hokka_page_pointer_up(&pt) == 1, "release after >= 4px move reports drag");
+
+    // Double-click selects word; triple-click selects whole line/section.
+    hokka_page_pointer_down_click(&pt, a.x_g + 2.0f, a.y_g + 1.0f, 10.0f, 10.0f, 2);
+    len = 0;
+    txt = hokka_selection_text(&len);
+    memset(buf, 0, sizeof(buf));
+    if (len > 0 && len < 511) memcpy(buf, txt, (size_t)len);
+    CHECK(len == 5 && strcmp(buf, "Hello") == 0, "double-click selects word 'Hello'");
+
+    hokka_page_pointer_down_click(&pt, a.x_g + 2.0f, a.y_g + 1.0f, 10.0f, 10.0f, 3);
+    len = 0;
+    txt = hokka_selection_text(&len);
+    memset(buf, 0, sizeof(buf));
+    if (len > 0 && len < 511) memcpy(buf, txt, (size_t)len);
+    CHECK(len == 11 && strcmp(buf, "Hello world") == 0, "triple-click selects whole section 'Hello world'");
     hokka_selection_clear();
 
     goose_exit();

@@ -34,17 +34,24 @@ void hokka_page_pointer_reset(HokkaPagePointer *pt) {
     pt->press_y = 0.0f;
 }
 
-HokkaPointerResult hokka_page_pointer_down(HokkaPagePointer *pt,
-                                           float doc_x, float doc_y,
-                                           float view_x, float view_y) {
+HokkaPointerResult hokka_page_pointer_down_click(HokkaPagePointer *pt,
+                                                 float doc_x, float doc_y,
+                                                 float view_x, float view_y,
+                                                 uint32_t click_count) {
     HokkaPointerResult res = { pt ? pt->cursor : HOKKA_CURSOR_ARROW, 0, 0, 1 };
     if (!pt) return res;
-    pt->dragging = 1;
+    pt->dragging = (click_count <= 1) ? 1 : 0;
     pt->moved = 0;
     pt->press_x = view_x;
     pt->press_y = view_y;
-    hokka_pointer_begin_select(doc_x, doc_y);
+    hokka_pointer_select_click(doc_x, doc_y, click_count);
     return res;
+}
+
+HokkaPointerResult hokka_page_pointer_down(HokkaPagePointer *pt,
+                                           float doc_x, float doc_y,
+                                           float view_x, float view_y) {
+    return hokka_page_pointer_down_click(pt, doc_x, doc_y, view_x, view_y, 1);
 }
 
 HokkaPointerResult hokka_page_pointer_move(HokkaPagePointer *pt,
