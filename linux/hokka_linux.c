@@ -125,6 +125,7 @@ typedef struct {
     cairo_t *cr;
 } LxSceneCtx;
 
+// Clears the page Cairo surface with the CSS canvas background color.
 static void lx_scene_clear(void *ctx_ptr, uint32_t argb, float vw, float vh) {
     LxSceneCtx *c = (LxSceneCtx *)ctx_ptr;
     if (!c || !c->cr) return;
@@ -135,6 +136,7 @@ static void lx_scene_clear(void *ctx_ptr, uint32_t argb, float vw, float vh) {
     cairo_restore(c->cr);
 }
 
+// Pushes a clip rectangle onto the page Cairo context stack.
 static void lx_scene_push_clip(void *ctx_ptr, float x, float y, float w, float h) {
     LxSceneCtx *c = (LxSceneCtx *)ctx_ptr;
     if (!c || !c->cr) return;
@@ -143,12 +145,14 @@ static void lx_scene_push_clip(void *ctx_ptr, float x, float y, float w, float h
     cairo_clip(c->cr);
 }
 
+// Pops the page Cairo clip state pushed by lx_scene_push_clip.
 static void lx_scene_pop_clip(void *ctx_ptr) {
     LxSceneCtx *c = (LxSceneCtx *)ctx_ptr;
     if (!c || !c->cr) return;
     cairo_restore(c->cr);
 }
 
+// Draws a filled and/or bordered Scene IR rectangle via Cairo.
 static void lx_scene_draw_rect(void *ctx_ptr, float x, float y, float w, float h,
                                float radius, uint32_t fill_argb,
                                float border_w, uint32_t border_argb) {
@@ -167,6 +171,7 @@ static void lx_scene_draw_rect(void *ctx_ptr, float x, float y, float w, float h
     }
 }
 
+// Draws a UTF-8 Scene IR text run via Cairo.
 static void lx_scene_draw_text(void *ctx_ptr, float x, float y, float w, float h,
                                const uint8_t *utf8, int64_t len,
                                const uint8_t *font_family, int64_t ff_len,
@@ -207,6 +212,7 @@ static void lx_scene_draw_text(void *ctx_ptr, float x, float y, float w, float h
     if (txt != stack_buf) free(txt);
 }
 
+// Draws a decoded RGBA8 image (or sprite cell) onto the page Cairo surface.
 static void lx_scene_draw_image(void *ctx_ptr, uint32_t img_id, const uint8_t *rgba,
                                 uint32_t iw, uint32_t ih,
                                 float x, float y, float w, float h,
@@ -267,6 +273,7 @@ typedef struct {
     cairo_t         *measure_cr;
 } LxDtCairoCtx;
 
+// Leaf DevTools painter callback: fills an axis-aligned rectangle.
 static void lx_dt_fill_rect(void *ctx_ptr, float x, float y, float w, float h, uint32_t argb) {
     LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
     if (!c || !c->cr || w <= 0.0f || h <= 0.0f) return;
@@ -275,6 +282,7 @@ static void lx_dt_fill_rect(void *ctx_ptr, float x, float y, float w, float h, u
     cairo_fill(c->cr);
 }
 
+// Leaf DevTools painter callback: fills a rounded rectangle.
 static void lx_dt_fill_rrect(void *ctx_ptr, float x, float y, float w, float h, float r, uint32_t argb) {
     LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
     if (!c || !c->cr || w <= 0.0f || h <= 0.0f) return;
@@ -283,6 +291,7 @@ static void lx_dt_fill_rrect(void *ctx_ptr, float x, float y, float w, float h, 
     cairo_fill(c->cr);
 }
 
+// Leaf DevTools painter callback: strokes a rounded rectangle border.
 static void lx_dt_stroke_rrect(void *ctx_ptr, float x, float y, float w, float h,
                                float r, float stroke_w, uint32_t argb) {
     LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
@@ -293,6 +302,7 @@ static void lx_dt_stroke_rrect(void *ctx_ptr, float x, float y, float w, float h
     cairo_stroke(c->cr);
 }
 
+// Leaf DevTools painter callback: draws a line segment.
 static void lx_dt_draw_line(void *ctx_ptr, float x1, float y1, float x2, float y2,
                             float stroke_w, uint32_t argb) {
     LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
@@ -304,6 +314,7 @@ static void lx_dt_draw_line(void *ctx_ptr, float x1, float y1, float x2, float y
     cairo_stroke(c->cr);
 }
 
+// Leaf DevTools painter callback: draws clipped, vertically centered UTF-8 text.
 static void lx_dt_draw_text(void *ctx_ptr, float x, float y, float w, float h,
                             const char *utf8, size_t len, float size, int weight,
                             int mono, uint32_t argb) {
@@ -339,6 +350,7 @@ static void lx_dt_draw_text(void *ctx_ptr, float x, float y, float w, float h,
     if (txt != stack_buf) free(txt);
 }
 
+// Leaf DevTools painter callback: measures UTF-8 text advance width via Cairo.
 static float lx_dt_measure_text(void *ctx_ptr, const char *utf8, size_t len,
                                 float size, int weight, int mono) {
     LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
@@ -364,6 +376,7 @@ static float lx_dt_measure_text(void *ctx_ptr, const char *utf8, size_t len,
     return (float)te.x_advance;
 }
 
+// Leaf DevTools painter callback: pushes a clip rectangle onto Cairo.
 static void lx_dt_push_clip(void *ctx_ptr, float x, float y, float w, float h) {
     LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
     if (!c || !c->cr) return;
@@ -372,12 +385,14 @@ static void lx_dt_push_clip(void *ctx_ptr, float x, float y, float w, float h) {
     cairo_clip(c->cr);
 }
 
+// Leaf DevTools painter callback: pops the Cairo clip state.
 static void lx_dt_pop_clip(void *ctx_ptr) {
     LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
     if (!c || !c->cr) return;
     cairo_restore(c->cr);
 }
 
+// Leaf DevTools painter callback: draws crisp 16x16 vector panel icons.
 static void lx_dt_draw_icon(void *ctx_ptr, HokkaDevToolsPanel icon_id,
                             float x, float y, float size, uint32_t argb) {
     LxDtCairoCtx *c = (LxDtCairoCtx *)ctx_ptr;
@@ -538,6 +553,7 @@ static void lx_v8_fetch(const char *method, const char *url,
     memcpy(out->error, r.error, sizeof(out->error));
 }
 
+// Releases buffers allocated by lx_v8_fetch().
 static void lx_v8_fetch_free(HokkaV8FetchResp *resp) {
     if (!resp) return;
     free(resp->body);
@@ -730,8 +746,8 @@ static int lx_load_target(LxApp *app, const char *target, float viewport_w) {
     HokkaDtFrameSample fs;
     memset(&fs, 0, sizeof(fs));
     fs.frame_id = app->dt->total_frames_recorded + 1;
-    fs.layout_ms = (float)(st.layout_us / 1000.0);
-    fs.scene_ms = (float)(st.css_compute_us / 1000.0);
+    fs.layout_ms = (float)(st.layout_us_g / 1000.0);
+    fs.scene_ms = (float)(st.css_compute_us_g / 1000.0);
     hokka_paint_visible_scene_ex(NULL, viewport_w, (float)app->win_h, app->scroll_y, &fs.plan_stats);
     fs.total_ms = (float)(lx_now_ms() - t0);
     hokka_devtools_record_frame(app->dt, &fs);
@@ -778,8 +794,8 @@ static void lx_render_into_surface(LxApp *app, cairo_surface_t *surf, int W, int
             memset(&fs, 0, sizeof(fs));
             fs.frame_id = app->dt->total_frames_recorded + 1;
             fs.total_ms = (float)elapsed;
-            fs.layout_ms = (float)(st.layout_us / 1000.0);
-            fs.scene_ms = (float)(st.css_compute_us / 1000.0);
+            fs.layout_ms = (float)(st.layout_us_g / 1000.0);
+            fs.scene_ms = (float)(st.css_compute_us_g / 1000.0);
             fs.raster_ms = (float)elapsed;
             fs.plan_stats = stats;
             hokka_devtools_record_frame(app->dt, &fs);
@@ -863,6 +879,7 @@ static void lx_redraw_window(LxApp *app, Window win, int W, int H, int dt_only) 
     XFlush(app->dpy);
 }
 
+// Redraws the main window and, if open in Pencere mode, the detached DevTools window.
 static void lx_redraw_all(LxApp *app) {
     lx_redraw_window(app, app->main_win, app->win_w, app->win_h, 0);
     if (app->devtools_open && app->dt_ui.window_mode == HOKKA_DT_WIN_WINDOW && app->dt_win) {
@@ -874,6 +891,7 @@ static void lx_redraw_all(LxApp *app) {
 // X11 detached DevTools window & clipboard helpers
 // ----------------------------------------------------------------------------
 
+// Creates/maps or unmaps the detached X11 DevTools window for Pencere mode.
 static void lx_sync_detached_window(LxApp *app) {
     if (!app->dpy) return;
     int want = (app->devtools_open && app->dt_ui.window_mode == HOKKA_DT_WIN_WINDOW);
@@ -948,6 +966,7 @@ static void lx_handle_selection_request(LxApp *app, const XSelectionRequestEvent
 // DevTools action dispatcher & event handling
 // ----------------------------------------------------------------------------
 
+// Executes a HokkaDevToolsAction emitted by devtools_ui on the main X11 thread.
 static void lx_handle_dt_action(LxApp *app, HokkaDevToolsAction act) {
     switch (act.kind) {
     case HOKKA_DT_ACT_COPY_AGENT:
@@ -1206,6 +1225,7 @@ static int lx_run_smoke_check(const char *html_path) {
 // Entry point
 // ----------------------------------------------------------------------------
 
+// Initializes Goose, runs smoke-check/capture or launches the interactive X11 shell.
 int main(int argc, char **argv) {
     goose_init(argc, argv);
 

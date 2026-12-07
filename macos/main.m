@@ -1825,8 +1825,8 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         memset(&fs, 0, sizeof(fs));
         fs.frame_id = s.devTools->total_frames_recorded + 1;
         fs.total_ms = (float)frameMs;
-        fs.layout_ms = (float)(st.layout_us / 1000.0);
-        fs.scene_ms = (float)(st.css_compute_us / 1000.0);
+        fs.layout_ms = (float)(st.layout_us_g / 1000.0);
+        fs.scene_ms = (float)(st.css_compute_us_g / 1000.0);
         fs.raster_ms = (float)frameMs;
         fs.plan_stats = stats;
         hokka_devtools_record_frame(s.devTools, &fs);
@@ -2170,6 +2170,7 @@ static int run_smoke_check(const char *html_path) {
     return 0;
 }
 
+// Maps CLI --devtools-panel name to HokkaDevToolsPanel enum.
 static HokkaDevToolsPanel parse_dt_panel(const char *name) {
     if (!name) return HOKKA_DT_PANEL_SAYFA;
     if (strcmp(name, "konsol") == 0) return HOKKA_DT_PANEL_KONSOL;
