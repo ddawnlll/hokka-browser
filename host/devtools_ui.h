@@ -320,6 +320,10 @@ int hokka_devtools_ui_pick_move(HokkaDevToolsUI *ui, HokkaDevTools *dt, float do
 HokkaDevToolsAction hokka_devtools_ui_pick_click(HokkaDevToolsUI *ui, HokkaDevTools *dt,
                                                  float doc_x, float doc_y);
 
+// "Öğeyi incele": shows the element at a page point in the tree. Open the
+// panel (and refresh its data) first.
+void hokka_devtools_ui_inspect(HokkaDevToolsUI *ui, HokkaDevTools *dt, float doc_x, float doc_y);
+
 // Highlights on the page what the pointer is on (tree row, HTML source line or
 // picked element). Call after input; returns 1 if the page needs a repaint.
 int hokka_devtools_ui_sync_highlight(HokkaDevToolsUI *ui, const HokkaDevTools *dt, int open);

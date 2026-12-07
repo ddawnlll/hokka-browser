@@ -648,6 +648,7 @@ static void test_inspect(void) {
     HokkaDevToolsAction act = hokka_devtools_ui_pick_click(&ui, dt, 15, 45);
     assert(act.kind == HOKKA_DT_ACT_REDRAW && !ui.pick_mode);
     assert(ui.panel == HOKKA_DT_PANEL_SAYFA && dt->selected_dom_idx == 3);
+    assert(ui.scroll_left == 0.0f);                               // never drawn: rows stay in view
     assert(hokka_devtools_ui_sync_highlight(&ui, dt, 1) == 1 && ui.hl_box[2] == 0.0f);
     g_inspect = 0;
     hokka_devtools_destroy(dt);

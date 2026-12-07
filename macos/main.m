@@ -187,6 +187,7 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
 - (void)clampScroll;
 - (void)resetPointerState;
 - (float)layoutViewportWidth;
+- (float)effectiveZoom;
 - (void)applyZoomFactor:(float)targetZoom anchorViewPoint:(NSPoint)anchor hapticOnStep:(BOOL)hapticOnStep;
 - (uint64_t)estimatedSurfaceBytes;
 @end
@@ -1807,10 +1808,13 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 
 - (void)inspectElementAction:(id)sender {
     (void)sender;
-    if (self.devTools && self.devTools->dom_count > 0 && self.devTools->selected_dom_idx < 0) {
-        self.devTools->selected_dom_idx = 0;
-    }
-    [self openDevToolsPanel:HOKKA_DT_PANEL_SAYFA];
+    [self openDevToolsPanel:HOKKA_DT_PANEL_SAYFA];     // also refreshes the DOM snapshot
+    if (!self.devTools) return;
+    float z = [self.canvasView effectiveZoom];
+    NSPoint at = self.contextViewPoint;
+    hokka_devtools_ui_inspect(&_devToolsUI, self.devTools, self.canvasView.scrollX + (float)at.x / z,
+                              (float)(self.canvasView.bounds.size.height - at.y) / z + self.canvasView.scrollY);
+    [self refreshDevToolsViews];
 }
 
 // ---- Context Menu Actions (Goal 2) ----

@@ -1738,7 +1738,7 @@ static void open_devtools(void) {
     if (g_app.main_hwnd) InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
 }
 
-// Toggles DevTools open/closed via F12, Ctrl+Shift+I, or titlebar/Settings button.
+// Toggles DevTools open/closed via F12, Ctrl+Shift+I, or the Settings row.
 static void toggle_devtools(void) {
     if (g_app.ui_state.devtools_open) close_devtools();
     else open_devtools();
@@ -1746,26 +1746,10 @@ static void toggle_devtools(void) {
 
 // Selects the DOM node under document-space (doc_x, doc_y) and opens Sayfa panel.
 static void inspect_element_at(float doc_x, float doc_y) {
-    refresh_devtools_data(std::string());
-    if (g_app.dt && g_app.dt->dom_count > 0) {
-        int best = -1;
-        double best_area = 1e30;
-        for (uint32_t i = 0; i < g_app.dt->dom_count; i++) {
-            const HokkaDtDomNode &dn = g_app.dt->dom_nodes[i];
-            if (dn.kind != 1 || dn.w <= 0.0f || dn.h <= 0.0f) continue;
-            if (doc_x >= dn.x && doc_x <= dn.x + dn.w &&
-                doc_y >= dn.y && doc_y <= dn.y + dn.h) {
-                double area = static_cast<double>(dn.w) * static_cast<double>(dn.h);
-                if (area <= best_area) {
-                    best_area = area;
-                    best = static_cast<int>(i);
-                }
-            }
-        }
-        if (best >= 0) g_app.dt->selected_dom_idx = best;
-    }
     g_app.dt_ui.panel = HOKKA_DT_PANEL_SAYFA;
-    open_devtools();
+    open_devtools();                                  // also refreshes the DOM snapshot
+    hokka_devtools_ui_inspect(&g_app.dt_ui, g_app.dt, doc_x, doc_y);
+    invalidate_devtools();
 }
 
 // True while a DevTools text field or the Kod editor has the keyboard: keys
@@ -2802,6 +2786,7 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             g_app.context_doc_y = doc_y;
             g_app.ui_state.context_x = pt.x;
             g_app.ui_state.context_y = pt.y;
+            g_app.ui_state.context_has_link = !g_app.context_link_url.empty();
             g_app.ui_state.overlay = HOKKA_OVERLAY_CONTEXT;
             sync_canvas_region();
             InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
@@ -3408,6 +3393,7 @@ static int run_screenshot(const std::wstring &out_png_w, const std::string &targ
         g_app.ui_state.context_x == 0 && g_app.ui_state.context_y == 0) {
         g_app.ui_state.context_x = 480;
         g_app.ui_state.context_y = 260;
+        g_app.ui_state.context_has_link = true;   // the design frame shows the link menu
     }
     bool dark = resolve_dark_mode(g_app.ui_state.theme);
     hokka_set_preferred_dark(dark ? 1 : 0);

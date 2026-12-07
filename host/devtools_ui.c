@@ -5047,7 +5047,8 @@ static void reveal_node(HokkaDevToolsUI *ui, HokkaDevTools *dt, int idx) {
         if (dn->kind == 1 && dom_is_folded(ui, (uint32_t)i) && dom_has_kids(dt, (uint32_t)i)) hide_below = dn->depth;
         row++;
     }
-    float down = (float)row * DT_ROW_H - ui->last_h * 0.4f;        // keep it mid-view, not at the top
+    float room = ui->last_h > 0.0f ? ui->last_h * 0.4f : 240.0f;   // not drawn yet: assume a normal window
+    float down = (float)row * DT_ROW_H - room;                     // keep it mid-view, not at the top
     ui->scroll_left = down > 0.0f ? down : 0.0f;
 }
 
@@ -5055,12 +5056,20 @@ HokkaDevToolsAction hokka_devtools_ui_pick_click(HokkaDevToolsUI *ui, HokkaDevTo
                                                  float doc_x, float doc_y) {
     HokkaDevToolsAction act = { HOKKA_DT_ACT_NONE, 0, {0} };
     if (!ui || !dt || !ui->pick_mode) return act;
-    int n = hokka_devtools_node_at(dt, doc_x, doc_y);
-    ui->pick_mode = 0;
-    ui->pick_node = -1;
-    if (n >= 0) reveal_node(ui, dt, n);
+    hokka_devtools_ui_inspect(ui, dt, doc_x, doc_y);
     act.kind = HOKKA_DT_ACT_REDRAW;
     return act;
+}
+
+void hokka_devtools_ui_inspect(HokkaDevToolsUI *ui, HokkaDevTools *dt, float doc_x, float doc_y) {
+    if (!ui || !dt) return;
+    ui->pick_mode = 0;
+    ui->pick_node = -1;
+    ui->menu_target = 0;
+    ui->prompt_op = 0;
+    int n = hokka_devtools_node_at(dt, doc_x, doc_y);
+    if (n >= 0) reveal_node(ui, dt, n);
+    else ui->panel = HOKKA_DT_PANEL_SAYFA;
 }
 
 // The element under the pointer inside the panel: a tree row or an HTML source line.

@@ -86,6 +86,7 @@ struct HokkaUiState {
     wchar_t  command_text[256]; // typed into the command bar while COMMAND
     int      context_x;         // context menu anchor, PHYSICAL client px
     int      context_y;
+    bool     context_has_link;  // false: only the page entries are listed
     uint32_t page_bg_argb;      // page canvas color (ARGB); alpha 0 -> theme page color.
                                 // Fills the card edge and the page holes so they match the page.
     bool     devtools_open;     // true when native DevTools is visible

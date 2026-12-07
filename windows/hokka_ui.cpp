@@ -103,7 +103,6 @@ static const float kSettingsW    = 280.0f;
 // Hover target categories shared between mouse-move and click dispatch.
 enum UiHoverKind {
     HOV_NONE = 0,
-    HOV_DEVTOOLS_BTN,
     HOV_MEM_CHIP,
     HOV_BTN_MIN,
     HOV_BTN_MAX,
@@ -196,7 +195,7 @@ static const CtxItem kCtxItems[] = {
     { false, HOKKA_UI_ACTION_CONTEXT_COPY_LINK,    IC_COPY,      L"Ba\u011flant\u0131y\u0131 kopyala",              L"Ctrl+C" },
     { true,  HOKKA_UI_ACTION_NONE,                 IC_COUNT,     nullptr,                                           nullptr },
     { false, HOKKA_UI_ACTION_CONTEXT_ASK_AGENT,    CMD_IC_AGENT, L"Ajana sor: bu ba\u011flant\u0131 ne?",           L"" },
-    { false, HOKKA_UI_ACTION_CONTEXT_INSPECT,      CMD_IC_CODE,  L"\u00d6\u011feyi incele",                         L"F12" },
+    { false, HOKKA_UI_ACTION_CONTEXT_INSPECT,      CMD_IC_CODE,  L"\u0130ncele",                                   L"F12" },
     { false, HOKKA_UI_ACTION_CONTEXT_SHOW_IR,      IC_TREE,      L"Anlam IR\u2019da g\u00f6ster",                   L"Ctrl+Shift+I" },
     { true,  HOKKA_UI_ACTION_NONE,                 IC_COUNT,     nullptr,                                           nullptr },
     { false, HOKKA_UI_ACTION_CONTEXT_SHARE,        IC_SHARE,     L"Payla\u015f",                                    L"" },
@@ -638,19 +637,6 @@ static D2D1_RECT_F layout_memory_chip(const HokkaWinUi *ui, const HokkaUiState *
     return D2D1::RectF(left, 9.0f, right, 39.0f);
 }
 
-// Computes the titlebar DevTools toggle button DIP rect just left of the memory chip.
-static D2D1_RECT_F layout_devtools_btn(const HokkaWinUi *ui, const HokkaUiState *st) {
-    D2D1_RECT_F chip = layout_memory_chip(ui, st);
-    float right = chip.left - 8.0f;
-    bool show_label = (right >= 250.0f);
-    float w = show_label
-        ? (10.0f + 14.0f + 6.0f + measure_text_w(ui->dw_factory, ui->fmt_12, L"Geli\u015ftirici") + 10.0f)
-        : 32.0f;
-    float left = right - w;
-    if (left < 104.0f) left = 104.0f;
-    return D2D1::RectF(left, 9.0f, right, 39.0f);
-}
-
 // Returns the DIP x coordinate where the docked/maximized DevTools pane starts,
 // or dip_w(ui) when DevTools is closed or in detached Pencere mode.
 static float devtools_dip_left(const HokkaWinUi *ui, const HokkaUiState *st) {
@@ -932,12 +918,19 @@ static void layout_memory_flyout(const HokkaWinUi *ui, const HokkaUiState *st,
                                  right - 16.0f, top + fh - 16.0f);
 }
 
+// True if entry `i` is listed: without a link under the pointer only the page
+// entries are.
+static bool ctx_shown(const HokkaUiState *st, int i) {
+    return st->context_has_link || kCtxItems[i].action == HOKKA_UI_ACTION_CONTEXT_INSPECT ||
+           kCtxItems[i].action == HOKKA_UI_ACTION_CONTEXT_SHOW_IR;
+}
+
 // Computes the Context Menu DIP rect and per-entry DIP rects (matching `kCtxItems`).
 static void layout_context_menu(const HokkaWinUi *ui, const HokkaUiState *st,
                                 D2D1_RECT_F *out_panel, D2D1_RECT_F *out_items) {
     const int n = (int)(sizeof(kCtxItems) / sizeof(kCtxItems[0]));
     float total_h = 8.0f;
-    for (int i = 0; i < n; ++i) total_h += kCtxItems[i].sep ? 9.0f : 32.0f;
+    for (int i = 0; i < n; ++i) total_h += !ctx_shown(st, i) ? 0.0f : kCtxItems[i].sep ? 9.0f : 32.0f;
 
     float pageX = st->sidebar_visible ? kSidebarW : 0.0f;
     float W = dip_w(ui);
@@ -955,7 +948,7 @@ static void layout_context_menu(const HokkaWinUi *ui, const HokkaUiState *st,
     *out_panel = D2D1::RectF(x, y, x + mw, y + total_h);
     float ry = y + 4.0f;
     for (int i = 0; i < n; ++i) {
-        float ih = kCtxItems[i].sep ? 9.0f : 32.0f;
+        float ih = !ctx_shown(st, i) ? 0.0f : kCtxItems[i].sep ? 9.0f : 32.0f;
         out_items[i] = D2D1::RectF(x + 4.0f, ry, x + mw - 4.0f, ry + ih);
         ry += ih;
     }
@@ -1026,7 +1019,7 @@ static UiHoverKind hit_test_ui(const HokkaWinUi *ui, const HokkaUiState *st,
                                float dx, float dy, int *out_idx) {
     *out_idx = -1;
 
-    // 1. Caption buttons, DevTools button & memory chip sit in the titlebar above overlays.
+    // 1. Caption buttons & memory chip sit in the titlebar above overlays.
     //    DWM-drawn buttons never reach the client, so only ours are tested.
     for (int i = 0; i < 3 && ui->sys_caption_w <= 0.0f; ++i) {
         if (pt_in_rect(dx, dy, layout_caption_btn(ui, i))) {
@@ -1034,7 +1027,6 @@ static UiHoverKind hit_test_ui(const HokkaWinUi *ui, const HokkaUiState *st,
         }
     }
     if (pt_in_rect(dx, dy, layout_memory_chip(ui, st))) return HOV_MEM_CHIP;
-    if (pt_in_rect(dx, dy, layout_devtools_btn(ui, st))) return HOV_DEVTOOLS_BTN;
 
     // 2. Active modal/popover overlays intercept hits before page/sidebar.
     if (st->overlay == HOKKA_OVERLAY_MEMORY) {
@@ -1218,26 +1210,7 @@ static void draw_titlebar(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTar
     draw_text_rect(rt, ui->dw_factory, br, ui->fmt_12, t.ink,
                    D2D1::RectF(44.0f, 0.0f, 140.0f, kTitlebarH), L"Hokka");
 
-    // 2. Titlebar DevTools toggle button (left of Memory Chip).
-    {
-        D2D1_RECT_F db = layout_devtools_btn(ui, st);
-        D2D1_COLOR_F db_bg = st->devtools_open ? t.row_on
-            : (ui->hover_kind == HOV_DEVTOOLS_BTN ? hover_col(ui, t.row_hover) : t.btn);
-        br->SetColor(db_bg);
-        rt->FillRoundedRectangle(D2D1::RoundedRect(db, 4.0f, 4.0f), br);
-        br->SetColor(st->devtools_open ? t.taze : t.line);
-        rt->DrawRoundedRectangle(D2D1::RoundedRect(db, 4.0f, 4.0f), br, 1.0f);
-        draw_icon(ui, rt, br, st->devtools_open ? t.taze : t.ink,
-                  db.left + 8.0f, db.top + 7.0f, CMD_IC_CODE, 15.0f);
-        if (db.right - db.left > 48.0f) {
-            draw_text_rect(rt, ui->dw_factory, br, ui->fmt_12,
-                           st->devtools_open ? t.taze : t.ink,
-                           D2D1::RectF(db.left + 28.0f, db.top, db.right - 8.0f, db.bottom),
-                           L"Geli\u015ftirici");
-        }
-    }
-
-    // 3. Interactive Memory Chip: "Bellek" · 44x4 bar · "X MB" (Consolas).
+    // 2. Interactive Memory Chip: "Bellek" · 44x4 bar · "X MB" (Consolas).
     D2D1_RECT_F chip = layout_memory_chip(ui, st);
     D2D1_COLOR_F chip_bg = (st->overlay == HOKKA_OVERLAY_MEMORY || ui->hover_kind == HOV_MEM_CHIP)
         ? t.row_on : t.btn;
@@ -1720,6 +1693,7 @@ static void draw_context_menu(HokkaWinUi *ui, const HokkaUiState *st, ID2D1Rende
     const int n = (int)(sizeof(kCtxItems) / sizeof(kCtxItems[0]));
     for (int i = 0; i < n; ++i) {
         D2D1_RECT_F rr = items[i];
+        if (!ctx_shown(st, i)) continue;
         if (kCtxItems[i].sep) {
             float mid = (rr.top + rr.bottom) * 0.5f;
             br->SetColor(t.line);
@@ -2168,7 +2142,6 @@ LRESULT hokka_win_ui_nchittest(HokkaWinUi *ui, const HokkaUiState *st, int x, in
     float dy = (float)y / ui->dpi_scale;
     if (dy < kTitlebarH) {
         if (pt_in_rect(dx, dy, layout_memory_chip(ui, st))) return HTCLIENT;
-        if (pt_in_rect(dx, dy, layout_devtools_btn(ui, st))) return HTCLIENT;
         // System buttons were already claimed by DwmDefWindowProc in the shell.
         for (int i = 0; i < 3 && ui->sys_caption_w <= 0.0f; ++i) {
             if (pt_in_rect(dx, dy, layout_caption_btn(ui, i))) return HTCLIENT;
@@ -2188,7 +2161,6 @@ HokkaUiAction hokka_win_ui_on_click(HokkaWinUi *ui, const HokkaUiState *st, int 
     UiHoverKind hit = hit_test_ui(ui, st, dx, dy, &idx);
 
     switch (hit) {
-    case HOV_DEVTOOLS_BTN:  return make_action(HOKKA_UI_ACTION_DEVTOOLS_TOGGLE);
     case HOV_MEM_CHIP:      return make_action(HOKKA_UI_ACTION_MEMORY_TOGGLE);
     case HOV_BTN_MIN:       return make_action(HOKKA_UI_ACTION_MINIMIZE);
     case HOV_BTN_MAX:       return make_action(HOKKA_UI_ACTION_MAXIMIZE);
@@ -2285,12 +2257,12 @@ HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, b
     // Context menu keyboard shortcuts and navigation.
     if (st->overlay == HOKKA_OVERLAY_CONTEXT) {
         const int n = (int)(sizeof(kCtxItems) / sizeof(kCtxItems[0]));
-        if (ctrl && vk == VK_RETURN) {
+        if (st->context_has_link && ctrl && vk == VK_RETURN) {
             st->overlay = HOKKA_OVERLAY_NONE;
             return make_action(shift ? HOKKA_UI_ACTION_CONTEXT_SLEEPING_TAB
                                      : HOKKA_UI_ACTION_CONTEXT_NEW_TAB);
         }
-        if (ctrl && !shift && vk == 'C') {
+        if (st->context_has_link && ctrl && !shift && vk == 'C') {
             st->overlay = HOKKA_OVERLAY_NONE;
             return make_action(HOKKA_UI_ACTION_CONTEXT_COPY_LINK);
         }
@@ -2299,11 +2271,12 @@ HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, b
             int cur = ui->ctx_sel;
             for (int tries = 0; tries < n; ++tries) {
                 cur = (cur + step + n) % n;
-                if (!kCtxItems[cur].sep) { ui->ctx_sel = cur; break; }
+                if (!kCtxItems[cur].sep && ctx_shown(st, cur)) { ui->ctx_sel = cur; break; }
             }
             return make_action(HOKKA_UI_ACTION_NONE);
         }
-        if (vk == VK_RETURN && ui->ctx_sel >= 0 && ui->ctx_sel < n && !kCtxItems[ui->ctx_sel].sep) {
+        if (vk == VK_RETURN && ui->ctx_sel >= 0 && ui->ctx_sel < n && !kCtxItems[ui->ctx_sel].sep &&
+            ctx_shown(st, ui->ctx_sel)) {
             st->overlay = HOKKA_OVERLAY_NONE;
             return make_action(kCtxItems[ui->ctx_sel].action);
         }

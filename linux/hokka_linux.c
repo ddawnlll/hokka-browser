@@ -1595,6 +1595,12 @@ int main(int argc, char **argv) {
             } else if (ev.xbutton.button == Button3 && over_dt) {
                 lx_handle_dt_action(&app, hokka_devtools_ui_on_context(&app.dt_ui, app.dt, local_x, by));
                 lx_redraw_all(&app);
+            } else if (ev.xbutton.button == Button3 && !is_dt_win) {
+                // SKIP: the X11 shell has no page context menu, so a right click inspects directly.
+                if (!app.devtools_open) lx_toggle_devtools(&app);
+                else lx_sync_devtools(&app);
+                hokka_devtools_ui_inspect(&app.dt_ui, app.dt, bx, by + app.scroll_y);
+                lx_redraw_all(&app);
             } else if (ev.xbutton.button == Button1) {
                 app.dt_dragging = 0;
                 if (over_dt) {
