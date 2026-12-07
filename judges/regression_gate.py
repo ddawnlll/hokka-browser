@@ -195,7 +195,7 @@ def main() -> int:
         "native_windows": "AVAILABLE" if sysname == "Windows" else "BLOCKED (no Windows host)",
     }
     report = {
-        "git_sha": subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], text=True).strip(),
+        "git_sha": subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip(),
         "overall_pass": all_ok,
         "native_scope": native_scope,
         "results": results,
