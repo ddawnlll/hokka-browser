@@ -5,20 +5,24 @@
 // WHY
 //   Monograph §4.1 and §12 (M2) place all network authority in a central host
 //   broker (never inside V8 or Goose) with explicit scheme/origin policies,
-//   TLS verification, redirect limits, size caps, and cancellation [M:M2].
+//   TLS verification, redirect limits, size caps, cancellation, and DevTools
+//   network observation/throttling [M:M2] [M:Y8].
 //
 // WHAT
-//   Declares HokkaNetPolicy, HokkaFetchResult, hokka_net_fetch(), and
-//   hokka_net_free().
+//   Declares HokkaNetPolicy, HokkaFetchResult, HokkaNetEvent,
+//   hokka_net_fetch(), hokka_net_fetch_ex(), hokka_net_free(), and the
+//   DevTools observer/block/throttle hooks.
 //
 // WHERE
-//   CLI / macOS shell / V8 fetch host ──calls──▶ host/net_broker.c
-//                                                (libcurl on Unix, WinHTTP on Windows)
+//   CLI / macOS / Windows shell / V8 fetch host ──calls──▶ host/net_broker.c
+//                                                          (libcurl / WinHTTP)
+//   host/net_broker.c ──notifies──▶ HokkaNetObserverFn (leaf callback; no Goose)
 //
 // INVARIANTS
 //   - Only http://, https://, and file:// (when permitted) are allowed.
 //   - TLS peer and host verification are always enabled for https://.
 //   - Caller owns HokkaFetchResult and must release it with hokka_net_free().
+//   - Observer callbacks are strictly leaf C and never call Goose [M:Y8].
 //
 // MONOGRAPH   [M:M2] [M:Y8] [M:0.5.2§4.1] [M:0.5.2§12.1]
 // ============================================================================
@@ -81,6 +85,34 @@ HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req);
 
 // Releases all buffers owned by `res` and zeroes the struct.
 void hokka_net_free(HokkaFetchResult *res);
+
+// Leaf telemetry event delivered to the registered DevTools observer on every
+// fetch completion (including blocked, offline, and error paths) [M:Y8].
+typedef struct {
+    const char *method;
+    const char *url;
+    const char *content_type;
+    const char *resp_headers;
+    long        status_code;
+    size_t      transfer_bytes;
+    size_t      decoded_bytes;
+    double      dns_us, connect_us, tls_us, ttfb_us, total_us;
+    int         blocked;
+    int         ok;
+    const char *error;
+} HokkaNetEvent;
+
+// Observer callback type; must be strictly leaf C (never calls Goose) [M:Y8].
+typedef void (*HokkaNetObserverFn)(const HokkaNetEvent *ev, void *ctx);
+
+// Registers or clears (fn == NULL) the global DevTools network observer.
+void hokka_net_set_observer(HokkaNetObserverFn fn, void *ctx);
+
+// Sets a URL substring block pattern (NULL or "" clears blocking).
+void hokka_net_set_block_pattern(const char *substr_or_null);
+
+// Configures synthetic latency (added_latency_ms) and offline mode (offline != 0).
+void hokka_net_set_throttle_ms(uint32_t added_latency_ms, int offline);
 
 #ifdef __cplusplus
 }

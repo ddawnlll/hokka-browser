@@ -10,31 +10,102 @@
 //   manually so scheme/LOCAL_ONLY policy is enforced at every hop.
 //
 // WHAT
-//   Implements hokka_net_fetch() and hokka_net_free() for http://, https://,
-//   and file:// URLs under HOKKA_NET_LOCAL_ONLY or HOKKA_NET_PUBLIC policy.
+//   Implements hokka_net_fetch(), hokka_net_fetch_ex(), hokka_net_free(), and
+//   DevTools observer/blocking/throttling hooks for http://, https://, and
+//   file:// URLs under HOKKA_NET_LOCAL_ONLY or HOKKA_NET_PUBLIC policy.
 //
 // WHERE
-//   cli/hokka_cli.c, macos/main.m, host/v8-host ──calls──▶ host/net_broker.c
+//   cli/hokka_cli.c, macos/main.m, windows/main.cpp, host/v8-host ──▶ net_broker.c
 //
 // INVARIANTS
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
 //   - Caps response body at 16 MiB and redirects at 10 hops.
 //   - TLS verification is never disabled (curl VERIFYPEER/VERIFYHOST on Unix;
 //     WinHTTP's default Schannel certificate validation on Windows).
+//   - Observer callbacks are strictly leaf C and never call Goose [M:Y8].
 //
-// MONOGRAPH   [M:M2] [M:0.5.2§4.1] [M:0.5.2§12.1]
+// MONOGRAPH   [M:M2] [M:Y8] [M:0.5.2§4.1] [M:0.5.2§12.1]
 // ============================================================================
 
 #include "net_broker.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static HokkaNetObserverFn g_net_observer = NULL;
+static void              *g_net_observer_ctx = NULL;
+static char               g_block_pattern[512] = {0};
+static uint32_t           g_added_latency_ms = 0;
+static int                g_net_offline = 0;
+
+// Registers or clears the DevTools network observer callback [M:Y8].
+void hokka_net_set_observer(HokkaNetObserverFn fn, void *ctx) {
+    g_net_observer = fn;
+    g_net_observer_ctx = ctx;
+}
+
+// Sets a URL substring block pattern (NULL or empty string clears blocking).
+void hokka_net_set_block_pattern(const char *substr_or_null) {
+    if (!substr_or_null || !substr_or_null[0]) {
+        g_block_pattern[0] = '\0';
+        return;
+    }
+    snprintf(g_block_pattern, sizeof(g_block_pattern), "%s", substr_or_null);
+}
+
+// Configures synthetic added latency (ms) and offline simulation flag.
+void hokka_net_set_throttle_ms(uint32_t added_latency_ms, int offline) {
+    g_added_latency_ms = added_latency_ms;
+    g_net_offline = offline ? 1 : 0;
+}
+
+// Returns 1 if `url` matches the active DevTools block substring.
+static int net_matches_block_pattern(const char *url) {
+    if (!url || !g_block_pattern[0]) return 0;
+    return strstr(url, g_block_pattern) != NULL;
+}
+
+// Notifies the registered leaf observer once a fetch finishes or is blocked [M:Y8].
+static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult *res,
+                           size_t transfer_bytes, int blocked) {
+    HokkaNetObserverFn fn = g_net_observer;
+    void *ctx = g_net_observer_ctx;
+    if (!fn) return;
+    HokkaNetEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.method = (req && req->method && req->method[0]) ? req->method : "GET";
+    ev.url = (req && req->url) ? req->url : "";
+    ev.content_type = (res && res->content_type) ? res->content_type : "";
+    ev.resp_headers = (res && res->resp_headers) ? res->resp_headers : "";
+    ev.status_code = res ? res->status_code : 0;
+    ev.transfer_bytes = transfer_bytes;
+    ev.decoded_bytes = res ? res->len : 0;
+    ev.dns_us = res ? res->namelookup_us : 0.0;
+    ev.connect_us = res ? res->connect_us : 0.0;
+    ev.tls_us = res ? res->appconnect_us : 0.0;
+    ev.ttfb_us = res ? res->starttransfer_us : 0.0;
+    ev.total_us = res ? res->total_us : 0.0;
+    ev.blocked = blocked ? 1 : 0;
+    ev.ok = res ? res->ok : 0;
+    ev.error = (res && res->error[0]) ? res->error : "";
+    fn(&ev, ctx);
+}
 
 #ifndef _WIN32 // ── Unix implementation (libcurl) ─────────────────────────────
 
 #include <curl/curl.h>
 #include <errno.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <strings.h>
+#include <sys/select.h>
+
+static void net_sleep_ms(uint32_t ms) {
+    if (ms == 0) return;
+    struct timeval tv;
+    tv.tv_sec = (long)(ms / 1000u);
+    tv.tv_usec = (long)((ms % 1000u) * 1000u);
+    select(0, NULL, NULL, NULL, &tv);
+}
 
 #define HOKKA_MAX_BODY_BYTES (16u * 1024u * 1024u)
 
@@ -162,9 +233,13 @@ static size_t header_cb(char *ptr, size_t size, size_t nmemb, void *userdata) {
     return n;
 }
 
-HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
+static HokkaFetchResult net_fetch_ex_unix(const HokkaFetchRequest *req,
+                                          size_t *out_transfer_bytes,
+                                          int *out_blocked) {
     HokkaFetchResult r;
     memset(&r, 0, sizeof(r));
+    *out_transfer_bytes = 0;
+    *out_blocked = 0;
     if (!req || !req->url || !req->url[0]) {
         snprintf(r.error, sizeof(r.error), "empty URL");
         return r;
@@ -173,18 +248,36 @@ HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
     const char *url = req->url;
     HokkaNetPolicy policy = req->policy;
 
+    if (net_matches_block_pattern(url)) {
+        *out_blocked = 1;
+        snprintf(r.error, sizeof(r.error), "blocked by DevTools pattern: %.160s", url);
+        return r;
+    }
+
     if (strncmp(url, "file://", 7) == 0) {
-        return fetch_local_file(url + 7);
+        if (g_added_latency_ms > 0) net_sleep_ms(g_added_latency_ms);
+        r = fetch_local_file(url + 7);
+        r.total_us += (double)g_added_latency_ms * 1000.0;
+        *out_transfer_bytes = r.len;
+        return r;
+    }
+
+    if (g_net_offline) {
+        *out_blocked = 1;
+        snprintf(r.error, sizeof(r.error), "network offline (DevTools)");
+        return r;
     }
 
     int is_http = (strncasecmp(url, "http://", 7) == 0);
     int is_https = (strncasecmp(url, "https://", 8) == 0);
     if (!is_http && !is_https) {
+        *out_blocked = 1;
         snprintf(r.error, sizeof(r.error), "blocked URL scheme (only http, https, file allowed)");
         return r;
     }
 
     if (policy == HOKKA_NET_LOCAL_ONLY && !is_localhost_url(url)) {
+        *out_blocked = 1;
         snprintf(r.error, sizeof(r.error), "blocked by LOCAL_ONLY security policy: %.180s", url);
         return r;
     }
@@ -286,6 +379,13 @@ HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
         return r;
     }
 
+    if (g_added_latency_ms > 0) {
+        net_sleep_ms(g_added_latency_ms);
+    }
+    curl_off_t dl_bytes = 0;
+    curl_easy_getinfo(curl, CURLINFO_SIZE_DOWNLOAD_T, &dl_bytes);
+    *out_transfer_bytes = (dl_bytes > 0) ? (size_t)dl_bytes : sink.len;
+
     r.status_code = status;
     curl_off_t t_dns = 0, t_conn = 0, t_tls = 0, t_ttfb = 0, t_tot = 0;
     curl_easy_getinfo(curl, CURLINFO_NAMELOOKUP_TIME_T, &t_dns);
@@ -296,8 +396,8 @@ HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
     r.namelookup_us = (double)t_dns;
     r.connect_us = (double)t_conn;
     r.appconnect_us = (double)t_tls;
-    r.starttransfer_us = (double)t_ttfb;
-    r.total_us = (double)t_tot;
+    r.starttransfer_us = (double)t_ttfb + (double)g_added_latency_ms * 1000.0;
+    r.total_us = (double)t_tot + (double)g_added_latency_ms * 1000.0;
     r.final_url = eff_url ? strdup(eff_url) : strdup(url);
     r.content_type = ctype ? strdup(ctype) : strdup("application/octet-stream");
     r.resp_headers = hdr_sink.buf ? (char *)hdr_sink.buf : strdup("");
@@ -308,6 +408,14 @@ HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
         snprintf(r.error, sizeof(r.error), "HTTP %ld", status);
     }
     curl_easy_cleanup(curl);
+    return r;
+}
+
+HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
+    size_t xfer = 0;
+    int blocked = 0;
+    HokkaFetchResult r = net_fetch_ex_unix(req, &xfer, &blocked);
+    emit_net_event(req, &r, xfer, blocked);
     return r;
 }
 
@@ -585,20 +693,46 @@ static int win_read_body(HINTERNET hreq, MemSink *sink, const volatile int *canc
     }
 }
 
-HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
+static void net_sleep_ms(uint32_t ms) {
+    if (ms > 0) Sleep((DWORD)ms);
+}
+
+static HokkaFetchResult net_fetch_ex_win(const HokkaFetchRequest *req,
+                                         size_t *out_transfer_bytes,
+                                         int *out_blocked) {
     HokkaFetchResult r;
     memset(&r, 0, sizeof(r));
+    *out_transfer_bytes = 0;
+    *out_blocked = 0;
     if (!req || !req->url || !req->url[0]) {
         snprintf(r.error, sizeof(r.error), "empty URL");
         return r;
     }
     const char *url = req->url;
-    if (_strnicmp(url, "file://", 7) == 0) return fetch_local_file(url + 7);
+    if (net_matches_block_pattern(url)) {
+        *out_blocked = 1;
+        snprintf(r.error, sizeof(r.error), "blocked by DevTools pattern: %.160s", url);
+        return r;
+    }
+    if (_strnicmp(url, "file://", 7) == 0) {
+        if (g_added_latency_ms > 0) net_sleep_ms(g_added_latency_ms);
+        r = fetch_local_file(url + 7);
+        r.total_us += (double)g_added_latency_ms * 1000.0;
+        *out_transfer_bytes = r.len;
+        return r;
+    }
+    if (g_net_offline) {
+        *out_blocked = 1;
+        snprintf(r.error, sizeof(r.error), "network offline (DevTools)");
+        return r;
+    }
     if (_strnicmp(url, "http://", 7) != 0 && _strnicmp(url, "https://", 8) != 0) {
+        *out_blocked = 1;
         snprintf(r.error, sizeof(r.error), "blocked URL scheme (only http, https, file allowed)");
         return r;
     }
     if (req->policy == HOKKA_NET_LOCAL_ONLY && !is_localhost_url(url)) {
+        *out_blocked = 1;
         snprintf(r.error, sizeof(r.error), "blocked by LOCAL_ONLY security policy: %.180s", url);
         return r;
     }
@@ -748,12 +882,15 @@ HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
             break;
         }
 
+        if (g_added_latency_ms > 0) net_sleep_ms(g_added_latency_ms);
         r.status_code = (long)status;
         r.final_url = _strdup(cur);
         r.content_type = ctype ? ctype : _strdup("application/octet-stream");
         r.resp_headers = raw ? raw : _strdup("");
         r.data = sink.buf ? sink.buf : (uint8_t *)calloc(1, 1);
         r.len = sink.len;
+        *out_transfer_bytes = sink.len;
+        r.starttransfer_us += (double)g_added_latency_ms * 1000.0;
         r.total_us = qpc_now_us() - t0;
         r.ok = (status >= 200 && status < 400);
         if (!r.ok) snprintf(r.error, sizeof(r.error), "HTTP %ld", r.status_code);
@@ -767,6 +904,14 @@ HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
     }
     free(cur);
     WinHttpCloseHandle(session);
+    return r;
+}
+
+HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
+    size_t xfer = 0;
+    int blocked = 0;
+    HokkaFetchResult r = net_fetch_ex_win(req, &xfer, &blocked);
+    emit_net_event(req, &r, xfer, blocked);
     return r;
 }
 
