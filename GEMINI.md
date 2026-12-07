@@ -4,9 +4,10 @@
 
 ## Session Startup & Skills
 
-1. **Always load `ponytail`** (in `full` mode) before writing or editing code, per `AGENTS.md` §0.
-2. **Load the project skill `hokka-dev`** (`.agents/skills/hokka-dev/SKILL.md`) for any implementation, build, test, or refactoring task in this repo.
-3. Run `/ponytail-review` before commits; log intentional shortcuts with `SKIP:` / `shortcut:` comments.
+1. **Load `ponytail` in `full` mode once per session** and apply the ladder to each task, per `AGENTS.md` §0.
+2. Load the project skill `hokka-dev` once per session if installed; otherwise follow `AGENTS.md`. Do not block on an unavailable optional skill.
+3. Run `/ponytail-review` for the changed batch at integration; log intentional shortcuts with `SKIP:` / `shortcut:` comments.
+4. Follow AGENTS.md local-first policy: incremental build, targeted local tests, batch regression/review; never trigger or wait for GitHub Actions.
 
 ## Current Repo Map
 
