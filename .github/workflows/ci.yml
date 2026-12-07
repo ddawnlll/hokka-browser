@@ -1,11 +1,8 @@
 name: Hokka CI
 
+# Local-first development: only the owner may explicitly request this optional run.
 on:
-  push:
-    branches: [ main ]
-    tags: [ 'v*' ]
-  pull_request:
-    branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   linux:
