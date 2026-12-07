@@ -42,6 +42,13 @@ import encoding;
 import html_dom;
 import html_dump;
 import tree_builder;
+import css_tokens;
+import css_values;
+import css_length;
+import css_color;
+import css_keywords;
+import css_style_types;
+import css_shorthands;
 
 extern fn hokka_monotonic_us() -> f64;
 

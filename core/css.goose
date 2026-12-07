@@ -33,6 +33,8 @@
 
 import types;
 import dom;
+import css_values;
+import css_color;
 import html;
 
 // Trims leading and trailing ASCII whitespace from a byte slice.
@@ -448,6 +450,14 @@ fn parse_color(raw: const u8[:]) -> u64 {
             if vi >= 3 {
                 return (1 as u64 << 32) | (argb(255, vals[0], vals[1], vals[2]) as u64);
             }
+        }
+    }
+    let cc, ok = parse_css_color(s, eng.preferred_dark != 0);
+    if ok {
+        if cc.kind == ColorKind.Transparent { return (1 as u64 << 32); }
+        if cc.kind == ColorKind.Rgba {
+            let argb_val = ((cc.rgba & 255) << 24) | (cc.rgba >> 8);
+            return (1 as u64 << 32) | (argb_val as u64);
         }
     }
     0

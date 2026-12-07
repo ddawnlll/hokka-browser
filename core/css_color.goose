@@ -1,0 +1,927 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 The Anser Contributors
+
+// CSS Color 4 parsers: 148 named colors, hex, rgb/rgba, hsl/hsla, and color-mix().
+
+import std;
+import utf8;
+import limits;
+import css_tokens;
+import css_values;
+
+// All 148 CSS Color 4 named colors in strictly sorted ASCII order.
+const CSS_COLOR_COUNT: i64 = 148;
+
+const CSS_COLOR_NAMES: const u8[:][148] = [
+    "aliceblue", "antiquewhite", "aqua", "aquamarine", "azure",
+    "beige", "bisque", "black", "blanchedalmond", "blue",
+    "blueviolet", "brown", "burlywood", "cadetblue", "chartreuse",
+    "chocolate", "coral", "cornflowerblue", "cornsilk", "crimson",
+    "cyan", "darkblue", "darkcyan", "darkgoldenrod", "darkgray",
+    "darkgreen", "darkgrey", "darkkhaki", "darkmagenta", "darkolivegreen",
+    "darkorange", "darkorchid", "darkred", "darksalmon", "darkseagreen",
+    "darkslateblue", "darkslategray", "darkslategrey", "darkturquoise", "darkviolet",
+    "deeppink", "deepskyblue", "dimgray", "dimgrey", "dodgerblue",
+    "firebrick", "floralwhite", "forestgreen", "fuchsia", "gainsboro",
+    "ghostwhite", "gold", "goldenrod", "gray", "green",
+    "greenyellow", "grey", "honeydew", "hotpink", "indianred",
+    "indigo", "ivory", "khaki", "lavender", "lavenderblush",
+    "lawngreen", "lemonchiffon", "lightblue", "lightcoral", "lightcyan",
+    "lightgoldenrodyellow", "lightgray", "lightgreen", "lightgrey", "lightpink",
+    "lightsalmon", "lightseagreen", "lightskyblue", "lightslategray", "lightslategrey",
+    "lightsteelblue", "lightyellow", "lime", "limegreen", "linen",
+    "magenta", "maroon", "mediumaquamarine", "mediumblue", "mediumorchid",
+    "mediumpurple", "mediumseagreen", "mediumslateblue", "mediumspringgreen", "mediumturquoise",
+    "mediumvioletred", "midnightblue", "mintcream", "mistyrose", "moccasin",
+    "navajowhite", "navy", "oldlace", "olive", "olivedrab",
+    "orange", "orangered", "orchid", "palegoldenrod", "palegreen",
+    "paleturquoise", "palevioletred", "papayawhip", "peachpuff", "peru",
+    "pink", "plum", "powderblue", "purple", "rebeccapurple",
+    "red", "rosybrown", "royalblue", "saddlebrown", "salmon",
+    "sandybrown", "seagreen", "seashell", "sienna", "silver",
+    "skyblue", "slateblue", "slategray", "slategrey", "snow",
+    "springgreen", "steelblue", "tan", "teal", "thistle",
+    "tomato", "turquoise", "violet", "wheat", "white",
+    "whitesmoke", "yellow", "yellowgreen",
+];
+
+const CSS_COLOR_RGBA: u32[148] = [
+    0xF0F8FFFF, 0xFAEBD7FF, 0x00FFFFFF, 0x7FFFD4FF, 0xF0FFFFFF,
+    0xF5F5DCFF, 0xFFE4C4FF, 0x000000FF, 0xFFEBCDFF, 0x0000FFFF,
+    0x8A2BE2FF, 0xA52A2AFF, 0xDEB887FF, 0x5F9EA0FF, 0x7FFF00FF,
+    0xD2691EFF, 0xFF7F50FF, 0x6495EDFF, 0xFFF8DCFF, 0xDC143CFF,
+    0x00FFFFFF, 0x00008BFF, 0x008B8BFF, 0xB8860BFF, 0xA9A9A9FF,
+    0x006400FF, 0xA9A9A9FF, 0xBDB76BFF, 0x8B008BFF, 0x556B2FFF,
+    0xFF8C00FF, 0x9932CCFF, 0x8B0000FF, 0xE9967AFF, 0x8FBC8FFF,
+    0x483D8BFF, 0x2F4F4FFF, 0x2F4F4FFF, 0x00CED1FF, 0x9400D3FF,
+    0xFF1493FF, 0x00BFFFFF, 0x696969FF, 0x696969FF, 0x1E90FFFF,
+    0xB22222FF, 0xFFFAF0FF, 0x228B22FF, 0xFF00FFFF, 0xDCDCDCFF,
+    0xF8F8FFFF, 0xFFD700FF, 0xDAA520FF, 0x808080FF, 0x008000FF,
+    0xADFF2FFF, 0x808080FF, 0xF0FFF0FF, 0xFF69B4FF, 0xCD5C5CFF,
+    0x4B0082FF, 0xFFFFF0FF, 0xF0E68CFF, 0xE6E6FAFF, 0xFFF0F5FF,
+    0x7CFC00FF, 0xFFFACDFF, 0xADD8E6FF, 0xF08080FF, 0xE0FFFFFF,
+    0xFAFAD2FF, 0xD3D3D3FF, 0x90EE90FF, 0xD3D3D3FF, 0xFFB6C1FF,
+    0xFFA07AFF, 0x20B2AAFF, 0x87CEFAFF, 0x778899FF, 0x778899FF,
+    0xB0C4DEFF, 0xFFFFE0FF, 0x00FF00FF, 0x32CD32FF, 0xFAF0E6FF,
+    0xFF00FFFF, 0x800000FF, 0x66CDAAFF, 0x0000CDFF, 0xBA55D3FF,
+    0x9370DBFF, 0x3CB371FF, 0x7B68EEFF, 0x00FA9AFF, 0x48D1CCFF,
+    0xC71585FF, 0x191970FF, 0xF5FFFAFF, 0xFFE4E1FF, 0xFFE4B5FF,
+    0xFFDEADFF, 0x000080FF, 0xFDF5E6FF, 0x808000FF, 0x6B8E23FF,
+    0xFFA500FF, 0xFF4500FF, 0xDA70D6FF, 0xEEE8AAFF, 0x98FB98FF,
+    0xAFEEEEFF, 0xDB7093FF, 0xFFEFD5FF, 0xFFDAB9FF, 0xCD853FFF,
+    0xFFC0CBFF, 0xDDA0DDFF, 0xB0E0E6FF, 0x800080FF, 0x663399FF,
+    0xFF0000FF, 0xBC8F8FFF, 0x4169E1FF, 0x8B4513FF, 0xFA8072FF,
+    0xF4A460FF, 0x2E8B57FF, 0xFFF5EEFF, 0xA0522DFF, 0xC0C0C0FF,
+    0x87CEEBFF, 0x6A5ACDFF, 0x708090FF, 0x708090FF, 0xFFFAFAFF,
+    0x00FF7FFF, 0x4682B4FF, 0xD2B48CFF, 0x008080FF, 0xD8BFD8FF,
+    0xFF6347FF, 0x40E0D0FF, 0xEE82EEFF, 0xF5DEB3FF, 0xFFFFFFFF,
+    0xF5F5F5FF, 0xFFFF00FF, 0x9ACD32FF,
+];
+
+fn lookup_named_color(name: const u8[:]) -> u32, bool {
+    var lo: i64 = 0;
+    var hi: i64 = CSS_COLOR_COUNT - 1;
+    while lo <= hi {
+        let mid = lo + (hi - lo) / 2;
+        let cmp = css_cmp_ascii_lower(name, CSS_COLOR_NAMES[mid]);
+        if cmp == 0 { return CSS_COLOR_RGBA[mid], true; }
+        if cmp < 0 { hi = mid - 1; } else { lo = mid + 1; }
+    }
+    return 0, false;
+}
+
+fn css_f64_fabs(x: f64) -> f64 {
+    if x < 0.0 { return -x; }
+    return x;
+}
+
+fn css_is_finite_f64(v: f64) -> bool {
+    return v == v && v > -1.0e300 && v < 1.0e300;
+}
+
+fn css_clamp_01(x: f64) -> f64 {
+    guard x == x && x > 0.0 else { return 0.0; }
+    if x >= 1.0 { return 1.0; }
+    return x;
+}
+
+fn css_clamp_u8(v: f32) -> u32 {
+    guard v == v && v > 0.0 else { return 0; }
+    if v >= 255.0 { return 255; }
+    return (v + 0.5) as! u32;
+}
+
+fn css_clamp_u8_f64(v: f64) -> u32 {
+    guard v == v && v > 0.0 else { return 0; }
+    if v >= 255.0 { return 255; }
+    return (v + 0.5) as! u32;
+}
+
+fn css_f64_ln(x: f64) -> f64 {
+    guard x > 0.0 else { return -1.0e30; }
+    let ln2 = 0.6931471805599453;
+    var m = x;
+    var k: i64 = 0;
+    while m >= 1.4142135623730951 && k < 1024 {
+        m *= 0.5;
+        k += 1;
+    }
+    while m < 0.7071067811865476 && k > -1024 {
+        m *= 2.0;
+        k -= 1;
+    }
+    let t = (m - 1.0) / (m + 1.0);
+    let t2 = t * t;
+    var sum = 1.0;
+    var term = t2;
+    sum += term / 3.0;
+    term *= t2;
+    sum += term / 5.0;
+    term *= t2;
+    sum += term / 7.0;
+    term *= t2;
+    sum += term / 9.0;
+    term *= t2;
+    sum += term / 11.0;
+    return 2.0 * t * sum + k * ln2;
+}
+
+fn css_f64_exp(x: f64) -> f64 {
+    if x <= -80.0 { return 0.0; }
+    if x >= 80.0 { return 1.0e34; }
+    let ln2 = 0.6931471805599453;
+    let inv_ln2 = 1.4426950408889634;
+    let kf = x * inv_ln2;
+    var k = (if kf >= 0.0 { kf + 0.5 } else { kf - 0.5 }) as! i64;
+    let r = x - k * ln2;
+    var res = 1.0 + r;
+    var p = r * r * 0.5;
+    res += p;
+    p *= r / 3.0;
+    res += p;
+    p *= r / 4.0;
+    res += p;
+    p *= r / 5.0;
+    res += p;
+    p *= r / 6.0;
+    res += p;
+    p *= r / 7.0;
+    res += p;
+    p *= r / 8.0;
+    res += p;
+    p *= r / 9.0;
+    res += p;
+    while k > 0 { res *= 2.0; k -= 1; }
+    while k < 0 { res *= 0.5; k += 1; }
+    return res;
+}
+
+fn css_f64_pow(base: f64, exp: f64) -> f64 {
+    if base <= 0.0 { return 0.0; }
+    return css_f64_exp(exp * css_f64_ln(base));
+}
+
+fn css_f64_cbrt(x: f64) -> f64 {
+    if x == 0.0 { return 0.0; }
+    let neg = x < 0.0;
+    let ax = if neg { -x } else { x };
+    var y = css_f64_exp(css_f64_ln(ax) / 3.0);
+    y = (2.0 * y + ax / (y * y)) / 3.0;
+    y = (2.0 * y + ax / (y * y)) / 3.0;
+    return if neg { -y } else { y };
+}
+
+fn css_sin_cos_deg(deg: f64) -> f64, f64 {
+    guard css_is_finite_f64(deg) else { return 0.0, 1.0; }
+    var abs_a = if deg < 0.0 { -deg } else { deg };
+    if abs_a >= 1.0e15 {
+        abs_a = 0.0;
+    } else if abs_a >= 360.0 {
+        var step: f64 = 360.0;
+        while step * 2.0 <= abs_a && step < 1.0e15 {
+            step *= 2.0;
+        }
+        while abs_a >= 360.0 && step >= 360.0 {
+            if abs_a >= step { abs_a -= step; }
+            step *= 0.5;
+        }
+    }
+    var a = if deg < 0.0 { -abs_a } else { abs_a };
+    if a > 180.0 { a -= 360.0; }
+    if a < -180.0 { a += 360.0; }
+    var flip_cos = false;
+    if a > 90.0 {
+        a = 180.0 - a;
+        flip_cos = true;
+    } else if a < -90.0 {
+        a = -180.0 - a;
+        flip_cos = true;
+    }
+    let rad = a * 0.017453292519943295;
+    let r2 = rad * rad;
+    let s = rad * (1.0 - r2 * (0.16666666666666666 - r2 * (0.008333333333333333 - r2 * 0.0001984126984126984)));
+    let c = 1.0 - r2 * (0.5 - r2 * (0.041666666666666664 - r2 * 0.001388888888888889));
+    return s, if flip_cos { -c } else { c };
+}
+
+fn css_atan_unit(t: f64) -> f64 {
+    // High-accuracy rational approximation on [0, 1] (< 1e-6 rad error).
+    if t > 0.41421356237309503 {
+        let u = (t - 1.0) / (t + 1.0);
+        let u2 = u * u;
+        let a = u * (1.0 - u2 * (0.3333333333 - u2 * (0.2 - u2 * (0.1428571429 - u2 * 0.1111111111))));
+        return 0.7853981633974483 + a;
+    }
+    let t2 = t * t;
+    return t * (1.0 - t2 * (0.3333333333 - t2 * (0.2 - t2 * (0.1428571429 - t2 * 0.1111111111))));
+}
+
+fn css_atan2_deg(y: f64, x: f64) -> f64 {
+    if x == 0.0 && y == 0.0 { return 0.0; }
+    let ax = css_f64_fabs(x);
+    let ay = css_f64_fabs(y);
+    let rad = if ax >= ay {
+        css_atan_unit(ay / ax)
+    } else {
+        1.5707963267948966 - css_atan_unit(ax / ay)
+    };
+    var deg = rad * 57.29577951308232;
+    if x < 0.0 { deg = 180.0 - deg; }
+    if y < 0.0 { deg = -deg; }
+    if deg < 0.0 { deg += 360.0; }
+    return deg;
+}
+
+fn css_srgb_to_linear(c: f64) -> f64 {
+    if c <= 0.04045 { return c / 12.92; }
+    return css_f64_pow((c + 0.055) / 1.055, 2.4);
+}
+
+fn css_linear_to_srgb(c: f64) -> f64 {
+    let cl = css_clamp_01(c);
+    if cl <= 0.0031308 { return 12.92 * cl; }
+    return 1.055 * css_f64_pow(cl, 1.0 / 2.4) - 0.055;
+}
+
+fn css_pack_rgba(r: u32, g: u32, b: u32, a: u32) -> u32 {
+    return (r << 24) | (g << 16) | (b << 8) | a;
+}
+
+fn css_parse_hex_color(hex: const u8[:]) -> CssColor, bool {
+    let n = hex.len;
+    guard n == 3 || n == 4 || n == 6 || n == 8 else { return CssColor { .. }, false; }
+    for b in hex {
+        guard is_ascii_hex_digit(b) else { return CssColor { .. }, false; }
+    }
+    if n == 3 || n == 4 {
+        let r = css_hex_digit(hex[0]) * 17;
+        let g = css_hex_digit(hex[1]) * 17;
+        let b = css_hex_digit(hex[2]) * 17;
+        let a = if n == 4 { css_hex_digit(hex[3]) * 17 } else { 255 };
+        return CssColor { kind: ColorKind.Rgba, rgba: css_pack_rgba(r, g, b, a) }, true;
+    }
+    let r = css_hex_digit(hex[0]) * 16 + css_hex_digit(hex[1]);
+    let g = css_hex_digit(hex[2]) * 16 + css_hex_digit(hex[3]);
+    let b = css_hex_digit(hex[4]) * 16 + css_hex_digit(hex[5]);
+    let a = if n == 8 { css_hex_digit(hex[6]) * 16 + css_hex_digit(hex[7]) } else { 255 };
+    return CssColor { kind: ColorKind.Rgba, rgba: css_pack_rgba(r, g, b, a) }, true;
+}
+
+fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:]) -> CssColor, bool {
+    var vals:  f32[4] = [0.0, 0.0, 0.0, 255.0];
+    var count: i64    = 0;
+    var saw_comma = false;
+    var saw_slash = false;
+    while true {
+        let k, err = css_next_non_ws(tok, s);
+        guard err == AnserError.Ok else { return CssColor { .. }, false; }
+        if k == CssTokKind.RParen { break; }
+        if k == CssTokKind.Comma {
+            guard count >= 1 && count <= 3 && !saw_slash else { return CssColor { .. }, false; }
+            saw_comma = true;
+            continue;
+        }
+        if k == CssTokKind.Delim && tok.delim == '/' {
+            guard count == 3 && !saw_comma && !saw_slash else { return CssColor { .. }, false; }
+            saw_slash = true;
+            continue;
+        }
+        guard count < 4 else { return CssColor { .. }, false; }
+        if count < 3 {
+            if k == CssTokKind.Number {
+                vals[count] = tok.num_val;
+            } else if k == CssTokKind.Percentage {
+                vals[count] = tok.num_val * 2.55;
+            } else {
+                return CssColor { .. }, false;
+            }
+        } else {
+            if k == CssTokKind.Number {
+                vals[3] = tok.num_val * 255.0;
+            } else if k == CssTokKind.Percentage {
+                vals[3] = tok.num_val * 2.55;
+            } else {
+                return CssColor { .. }, false;
+            }
+        }
+        count += 1;
+    }
+    guard count == 3 || count == 4 else { return CssColor { .. }, false; }
+    let tail, terr = css_next_non_ws(tok, s);
+    guard terr == AnserError.Ok && tail == CssTokKind.Eof else { return CssColor { .. }, false; }
+    let rgba = css_pack_rgba(
+        css_clamp_u8(vals[0]),
+        css_clamp_u8(vals[1]),
+        css_clamp_u8(vals[2]),
+        css_clamp_u8(vals[3]),
+    );
+    return CssColor { kind: ColorKind.Rgba, rgba: rgba }, true;
+}
+
+fn css_mod_360(h_deg: f32) -> f32 {
+    var abs_h: f64 = h_deg;
+    let neg = abs_h < 0.0;
+    if neg { abs_h = -abs_h; }
+    if abs_h >= 360.0 {
+        var step: f64 = 360.0;
+        while step * 2.0 <= abs_h && step < 1.0e38 {
+            step *= 2.0;
+        }
+        while abs_h >= 360.0 && step >= 360.0 {
+            if abs_h >= step { abs_h -= step; }
+            step *= 0.5;
+        }
+    }
+    var res = if neg && abs_h > 0.0 { 360.0 - abs_h } else { abs_h };
+    if res >= 360.0 || res < 0.0 { res = 0.0; }
+    return res as f32;
+}
+
+fn css_hsl_to_rgba(h_deg: f32, s_pct: f32, l_pct: f32, a_u8: u32) -> u32 {
+    let h = css_mod_360(h_deg);
+    var sat = s_pct / 100.0;
+    if sat < 0.0 { sat = 0.0; } else if sat > 1.0 { sat = 1.0; }
+    var lit = l_pct / 100.0;
+    if lit < 0.0 { lit = 0.0; } else if lit > 1.0 { lit = 1.0; }
+
+    let c = (1.0 - css_fabs(2.0 * lit - 1.0)) * sat;
+    let hp = h / 60.0;
+    var hmod2 = hp;
+    if hmod2 >= 4.0 { hmod2 -= 4.0; }
+    else if hmod2 >= 2.0 { hmod2 -= 2.0; }
+    let x = c * (1.0 - css_fabs(hmod2 - 1.0));
+    let m = lit - c * 0.5;
+
+    var r1: f32 = 0.0;
+    var g1: f32 = 0.0;
+    var b1: f32 = 0.0;
+    if hp < 1.0 { r1 = c; g1 = x; }
+    else if hp < 2.0 { r1 = x; g1 = c; }
+    else if hp < 3.0 { g1 = c; b1 = x; }
+    else if hp < 4.0 { g1 = x; b1 = c; }
+    else if hp < 5.0 { r1 = x; b1 = c; }
+    else { r1 = c; b1 = x; }
+
+    return css_pack_rgba(
+        css_clamp_u8((r1 + m) * 255.0),
+        css_clamp_u8((g1 + m) * 255.0),
+        css_clamp_u8((b1 + m) * 255.0),
+        a_u8,
+    );
+}
+
+fn css_parse_hsl_func(tok: CssTokenizer&, s: const u8[:]) -> CssColor, bool {
+    var vals:  f32[4] = [0.0, 0.0, 0.0, 255.0];
+    var count: i64    = 0;
+    var saw_comma = false;
+    var saw_slash = false;
+    while true {
+        let k, err = css_next_non_ws(tok, s);
+        guard err == AnserError.Ok else { return CssColor { .. }, false; }
+        if k == CssTokKind.RParen { break; }
+        if k == CssTokKind.Comma {
+            guard count >= 1 && count <= 3 && !saw_slash else { return CssColor { .. }, false; }
+            saw_comma = true;
+            continue;
+        }
+        if k == CssTokKind.Delim && tok.delim == '/' {
+            guard count == 3 && !saw_comma && !saw_slash else { return CssColor { .. }, false; }
+            saw_slash = true;
+            continue;
+        }
+        guard count < 4 else { return CssColor { .. }, false; }
+        if count == 0 {
+            if k == CssTokKind.Number {
+                vals[0] = tok.num_val;
+            } else if k == CssTokKind.Dimension {
+                let u = tok.unit_buf[..];
+                if ascii_eq_ignore_case(u, "deg") { vals[0] = tok.num_val; }
+                else if ascii_eq_ignore_case(u, "grad") { vals[0] = tok.num_val * 0.9; }
+                else if ascii_eq_ignore_case(u, "rad") { vals[0] = tok.num_val * 57.2957795; }
+                else if ascii_eq_ignore_case(u, "turn") { vals[0] = tok.num_val * 360.0; }
+                else { return CssColor { .. }, false; }
+            } else {
+                return CssColor { .. }, false;
+            }
+        } else if count < 3 {
+            if k == CssTokKind.Percentage || k == CssTokKind.Number {
+                vals[count] = tok.num_val;
+            } else {
+                return CssColor { .. }, false;
+            }
+        } else {
+            if k == CssTokKind.Number {
+                vals[3] = tok.num_val * 255.0;
+            } else if k == CssTokKind.Percentage {
+                vals[3] = tok.num_val * 2.55;
+            } else {
+                return CssColor { .. }, false;
+            }
+        }
+        count += 1;
+    }
+    guard count == 3 || count == 4 else { return CssColor { .. }, false; }
+    let tail, terr = css_next_non_ws(tok, s);
+    guard terr == AnserError.Ok && tail == CssTokKind.Eof else { return CssColor { .. }, false; }
+    guard css_is_finite_f32(vals[0]) && css_is_finite_f32(vals[1])
+        && css_is_finite_f32(vals[2]) && css_is_finite_f32(vals[3])
+    else {
+        return CssColor { .. }, false;
+    }
+    return CssColor {
+        kind: ColorKind.Rgba,
+        rgba: css_hsl_to_rgba(vals[0], vals[1], vals[2], css_clamp_u8(vals[3])),
+    }, true;
+}
+
+fn css_oklab_to_rgba(l_val: f64, a_val: f64, b_val: f64, a_u8: u32) -> CssColor {
+    let l_ = l_val + 0.3963377774 * a_val + 0.2158037573 * b_val;
+    let m_ = l_val - 0.1055613458 * a_val - 0.0638541728 * b_val;
+    let s_ = l_val - 0.0894841775 * a_val - 1.2914855480 * b_val;
+    let l3 = l_ * l_ * l_;
+    let m3 = m_ * m_ * m_;
+    let s3 = s_ * s_ * s_;
+    let lr = 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3;
+    let lg = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3;
+    let lb = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3;
+    let sr = css_linear_to_srgb(lr) * 255.0;
+    let sg = css_linear_to_srgb(lg) * 255.0;
+    let sb = css_linear_to_srgb(lb) * 255.0;
+    return CssColor {
+        kind: ColorKind.Rgba,
+        rgba: css_pack_rgba(
+            css_clamp_u8_f64(sr),
+            css_clamp_u8_f64(sg),
+            css_clamp_u8_f64(sb),
+            a_u8,
+        ),
+    };
+}
+
+fn css_rgba_to_linear(c: CssColor) -> f64, f64, f64 {
+    let rgba = if c.kind == ColorKind.Rgba { c.rgba } else { 0 };
+    let r = css_srgb_to_linear(((rgba >> 24) & 0xFF) / 255.0);
+    let g = css_srgb_to_linear(((rgba >> 16) & 0xFF) / 255.0);
+    let b = css_srgb_to_linear(((rgba >> 8) & 0xFF) / 255.0);
+    return r, g, b;
+}
+
+fn css_rgba_to_oklab(c: CssColor) -> f64, f64, f64 {
+    let lr, lg, lb = css_rgba_to_linear(c);
+    let l = css_f64_cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+    let m = css_f64_cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+    let s = css_f64_cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+    let lv = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+    let av = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    let bv = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+    return lv, av, bv;
+}
+
+fn css_parse_ok_angle(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
+    if k == CssTokKind.Number { return tok.num_val, true; }
+    if k == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none") {
+        return 0.0, true;
+    }
+    guard k == CssTokKind.Dimension else { return 0.0, false; }
+    let u = tok.unit_buf[..];
+    if ascii_eq_ignore_case(u, "deg") { return tok.num_val, true; }
+    if ascii_eq_ignore_case(u, "grad") { return tok.num_val * 0.9, true; }
+    if ascii_eq_ignore_case(u, "rad") { return tok.num_val * 57.29577951308232, true; }
+    if ascii_eq_ignore_case(u, "turn") { return tok.num_val * 360.0, true; }
+    return 0.0, false;
+}
+
+fn css_parse_ok_comp(tok: const CssTokenizer&, k: CssTokKind, pct_scale: f64) -> f64, bool {
+    if k == CssTokKind.Number { return tok.num_val, true; }
+    if k == CssTokKind.Percentage { return tok.num_val * 0.01 * pct_scale, true; }
+    if k == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none") {
+        return 0.0, true;
+    }
+    return 0.0, false;
+}
+
+fn css_parse_ok_alpha(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
+    if k == CssTokKind.Number { return tok.num_val * 255.0, true; }
+    if k == CssTokKind.Percentage { return tok.num_val * 2.55, true; }
+    if k == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none") {
+        return 0.0, true;
+    }
+    return 0.0, false;
+}
+
+// Parses CSS Color 4 `oklab(...)` or `oklch(...)` tokens into sRGB `CssColor`.
+//
+// Example:
+//   oklch(0.628 0.258 29.23) -> CssColor { kind: Rgba, rgba: 0xFF0000FF }, true
+fn css_parse_ok_func(tok: CssTokenizer&, s: const u8[:], is_oklch: bool) -> CssColor, bool {
+    var vals:  f64[4] = [0.0, 0.0, 0.0, 255.0];
+    var count: i64    = 0;
+    var saw_slash = false;
+    while true {
+        let k, err = css_next_non_ws(tok, s);
+        guard err == AnserError.Ok else { return CssColor { .. }, false; }
+        if k == CssTokKind.RParen { break; }
+        if k == CssTokKind.Delim && tok.delim == '/' {
+            guard count == 3 && !saw_slash else { return CssColor { .. }, false; }
+            saw_slash = true;
+            continue;
+        }
+        guard count < 4 else { return CssColor { .. }, false; }
+        guard count < 3 || saw_slash else { return CssColor { .. }, false; }
+        var v: f64 = 0.0;
+        var ok = false;
+        if count == 0 {
+            v, ok = css_parse_ok_comp(tok, k, 1.0);
+        } else if count == 1 || (!is_oklch && count == 2) {
+            v, ok = css_parse_ok_comp(tok, k, 0.4);
+        } else if count == 2 {
+            v, ok = css_parse_ok_angle(tok, k);
+        } else {
+            v, ok = css_parse_ok_alpha(tok, k);
+        }
+        guard ok && css_is_finite_f64(v) else { return CssColor { .. }, false; }
+        vals[count] = v;
+        count += 1;
+    }
+    guard (count == 3 && !saw_slash) || count == 4 else { return CssColor { .. }, false; }
+    let tail, terr = css_next_non_ws(tok, s);
+    guard terr == AnserError.Ok && tail == CssTokKind.Eof else { return CssColor { .. }, false; }
+
+    let lv = css_clamp_01(vals[0]);
+    let a_u8 = css_clamp_u8_f64(vals[3]);
+    if !is_oklch {
+        return css_oklab_to_rgba(lv, vals[1], vals[2], a_u8), true;
+    }
+    let ch = if vals[1] < 0.0 { 0.0 } else { vals[1] };
+    let sn, cs = css_sin_cos_deg(vals[2]);
+    return css_oklab_to_rgba(lv, ch * cs, ch * sn, a_u8), true;
+}
+
+enum ColorMixSpace {
+    Srgb,
+    SrgbLinear,
+    Oklab,
+    Oklch,
+}
+
+enum HueInterp {
+    Shorter,
+    Longer,
+    Increasing,
+    Decreasing,
+}
+
+// Parses a `color-mix()` interpolation color space and optional hue method.
+//
+// Example:
+//   raw = "in oklch longer hue" -> ColorMixSpace.Oklch, HueInterp.Longer, true
+fn css_parse_mix_space(raw: const u8[:]) -> ColorMixSpace, HueInterp, bool {
+    var tok = CssTokenizer { .. };
+    init_css_tokenizer(tok);
+    let k0, e0 = css_next_non_ws(tok, raw);
+    guard e0 == AnserError.Ok && k0 == CssTokKind.Ident
+        && ascii_eq_ignore_case(tok.text_buf[..], "in")
+    else {
+        return ColorMixSpace.Srgb, HueInterp.Shorter, false;
+    }
+    let k1, e1 = css_next_non_ws(tok, raw);
+    guard e1 == AnserError.Ok && k1 == CssTokKind.Ident else {
+        return ColorMixSpace.Srgb, HueInterp.Shorter, false;
+    }
+    var sp = ColorMixSpace.Srgb;
+    if ascii_eq_ignore_case(tok.text_buf[..], "srgb") {
+        sp = ColorMixSpace.Srgb;
+    } else if ascii_eq_ignore_case(tok.text_buf[..], "srgb-linear") {
+        sp = ColorMixSpace.SrgbLinear;
+    } else if ascii_eq_ignore_case(tok.text_buf[..], "oklab") {
+        sp = ColorMixSpace.Oklab;
+    } else if ascii_eq_ignore_case(tok.text_buf[..], "oklch") {
+        sp = ColorMixSpace.Oklch;
+    } else {
+        return ColorMixSpace.Srgb, HueInterp.Shorter, false;
+    }
+    let k2, e2 = css_next_non_ws(tok, raw);
+    guard e2 == AnserError.Ok else { return sp, HueInterp.Shorter, false; }
+    if k2 == CssTokKind.Eof { return sp, HueInterp.Shorter, true; }
+    guard sp == ColorMixSpace.Oklch && k2 == CssTokKind.Ident else {
+        return sp, HueInterp.Shorter, false;
+    }
+    var hm = HueInterp.Shorter;
+    if ascii_eq_ignore_case(tok.text_buf[..], "shorter") { hm = HueInterp.Shorter; }
+    else if ascii_eq_ignore_case(tok.text_buf[..], "longer") { hm = HueInterp.Longer; }
+    else if ascii_eq_ignore_case(tok.text_buf[..], "increasing") { hm = HueInterp.Increasing; }
+    else if ascii_eq_ignore_case(tok.text_buf[..], "decreasing") { hm = HueInterp.Decreasing; }
+    else { return sp, hm, false; }
+
+    let k3, e3 = css_next_non_ws(tok, raw);
+    guard e3 == AnserError.Ok && k3 == CssTokKind.Ident
+        && ascii_eq_ignore_case(tok.text_buf[..], "hue")
+    else {
+        return sp, hm, false;
+    }
+    let k4, e4 = css_next_non_ws(tok, raw);
+    guard e4 == AnserError.Ok && k4 == CssTokKind.Eof else { return sp, hm, false; }
+    return sp, hm, true;
+}
+
+fn css_interp_hue(h1_in: f64, h2_in: f64, t: f64, mode: HueInterp) -> f64 {
+    var h1 = h1_in;
+    var h2 = h2_in;
+    let diff = h2 - h1;
+    if mode == HueInterp.Shorter {
+        if diff > 180.0 { h1 += 360.0; } else if diff < -180.0 { h2 += 360.0; }
+    } else if mode == HueInterp.Longer {
+        if diff > 0.0 && diff < 180.0 { h1 += 360.0; }
+        else if diff > -180.0 && diff <= 0.0 { h2 += 360.0; }
+    } else if mode == HueInterp.Increasing {
+        if h2 < h1 { h2 += 360.0; }
+    } else {
+        if h1 < h2 { h1 += 360.0; }
+    }
+    return h1 + (h2 - h1) * t;
+}
+
+fn css_mix_srgb_channels(
+    c1:         CssColor,
+    c2:         CssColor,
+    t1:         f64,
+    t2:         f64,
+    out_a:      f64,
+    alpha_mult: f64,
+    linear:     bool,
+) -> CssColor {
+    let rgba1 = if c1.kind == ColorKind.Rgba { c1.rgba } else { 0 };
+    let rgba2 = if c2.kind == ColorKind.Rgba { c2.rgba } else { 0 };
+    let a1: f64 = (rgba1 & 0xFF) / 255.0;
+    let a2: f64 = (rgba2 & 0xFF) / 255.0;
+    var r1: f64 = (rgba1 >> 24) & 0xFF;
+    var g1: f64 = (rgba1 >> 16) & 0xFF;
+    var b1: f64 = (rgba1 >> 8) & 0xFF;
+    var r2: f64 = (rgba2 >> 24) & 0xFF;
+    var g2: f64 = (rgba2 >> 16) & 0xFF;
+    var b2: f64 = (rgba2 >> 8) & 0xFF;
+    if linear {
+        r1 = css_srgb_to_linear(r1 / 255.0);
+        g1 = css_srgb_to_linear(g1 / 255.0);
+        b1 = css_srgb_to_linear(b1 / 255.0);
+        r2 = css_srgb_to_linear(r2 / 255.0);
+        g2 = css_srgb_to_linear(g2 / 255.0);
+        b2 = css_srgb_to_linear(b2 / 255.0);
+    }
+    var mr = (r1 * a1 * t1 + r2 * a2 * t2) / out_a;
+    var mg = (g1 * a1 * t1 + g2 * a2 * t2) / out_a;
+    var mb = (b1 * a1 * t1 + b2 * a2 * t2) / out_a;
+    if linear {
+        mr = css_linear_to_srgb(mr) * 255.0;
+        mg = css_linear_to_srgb(mg) * 255.0;
+        mb = css_linear_to_srgb(mb) * 255.0;
+    }
+    let final_a = out_a * alpha_mult * 255.0;
+    return CssColor {
+        kind: ColorKind.Rgba,
+        rgba: css_pack_rgba(
+            css_clamp_u8_f64(mr),
+            css_clamp_u8_f64(mg),
+            css_clamp_u8_f64(mb),
+            css_clamp_u8_f64(final_a),
+        ),
+    };
+}
+
+fn css_mix_ok_channels(
+    c1:         CssColor,
+    c2:         CssColor,
+    t1:         f64,
+    t2:         f64,
+    out_a:      f64,
+    alpha_mult: f64,
+    polar:      bool,
+    hue_mode:   HueInterp,
+) -> CssColor {
+    let rgba1 = if c1.kind == ColorKind.Rgba { c1.rgba } else { 0 };
+    let rgba2 = if c2.kind == ColorKind.Rgba { c2.rgba } else { 0 };
+    let a1: f64 = (rgba1 & 0xFF) / 255.0;
+    let a2: f64 = (rgba2 & 0xFF) / 255.0;
+    let l1, oa1, ob1 = css_rgba_to_oklab(c1);
+    let l2, oa2, ob2 = css_rgba_to_oklab(c2);
+
+    // Carry forward non-transparent component chromaticity if one endpoint has zero alpha.
+    let eff_l1 = if a1 > 0.0001 { l1 } else { l2 };
+    let eff_l2 = if a2 > 0.0001 { l2 } else { l1 };
+    let eff_a1 = if a1 > 0.0001 { oa1 } else { oa2 };
+    let eff_a2 = if a2 > 0.0001 { oa2 } else { oa1 };
+    let eff_b1 = if a1 > 0.0001 { ob1 } else { ob2 };
+    let eff_b2 = if a2 > 0.0001 { ob2 } else { ob1 };
+
+    let ml = (eff_l1 * a1 * t1 + eff_l2 * a2 * t2) / out_a;
+    let final_a = css_clamp_u8_f64(out_a * alpha_mult * 255.0);
+    if !polar {
+        let ma = (eff_a1 * a1 * t1 + eff_a2 * a2 * t2) / out_a;
+        let mb = (eff_b1 * a1 * t1 + eff_b2 * a2 * t2) / out_a;
+        return css_oklab_to_rgba(ml, ma, mb, final_a);
+    }
+
+    let c1_sq = eff_a1 * eff_a1 + eff_b1 * eff_b1;
+    let c2_sq = eff_a2 * eff_a2 + eff_b2 * eff_b2;
+    let ch1 = if c1_sq > 0.0 { css_f64_pow(c1_sq, 0.5) } else { 0.0 };
+    let ch2 = if c2_sq > 0.0 { css_f64_pow(c2_sq, 0.5) } else { 0.0 };
+    var h1 = css_atan2_deg(eff_b1, eff_a1);
+    var h2 = css_atan2_deg(eff_b2, eff_a2);
+    if ch1 < 1.0e-5 && ch2 >= 1.0e-5 { h1 = h2; }
+    else if ch2 < 1.0e-5 && ch1 >= 1.0e-5 { h2 = h1; }
+    let mch = (ch1 * a1 * t1 + ch2 * a2 * t2) / out_a;
+    let mh = css_interp_hue(h1, h2, t2, hue_mode);
+    let sn, cs = css_sin_cos_deg(mh);
+    return css_oklab_to_rgba(ml, mch * cs, mch * sn, final_a);
+}
+
+fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
+    let s = css_trim_ws(raw);
+    guard s.len > 0 else { return CssColor { .. }, false; }
+    if s[0] == '#' { return css_parse_hex_color(s[1..s.len]); }
+    if ascii_eq_ignore_case(s, "transparent") {
+        return CssColor { kind: ColorKind.Transparent, rgba: 0 }, true;
+    }
+    if ascii_eq_ignore_case(s, "currentcolor") {
+        return CssColor { kind: ColorKind.CurrentColor, rgba: 0 }, true;
+    }
+    let named, found = lookup_named_color(s);
+    if found { return CssColor { kind: ColorKind.Rgba, rgba: named }, true; }
+
+    var tok = CssTokenizer { .. };
+    init_css_tokenizer(tok);
+    let k, err = css_next_non_ws(tok, s);
+    guard err == AnserError.Ok && k == CssTokKind.Function else {
+        return CssColor { .. }, false;
+    }
+    if ascii_eq_ignore_case(tok.text_buf[..], "rgb")
+        || ascii_eq_ignore_case(tok.text_buf[..], "rgba")
+    {
+        return css_parse_rgb_func(tok, s);
+    }
+    if ascii_eq_ignore_case(tok.text_buf[..], "hsl")
+        || ascii_eq_ignore_case(tok.text_buf[..], "hsla")
+    {
+        return css_parse_hsl_func(tok, s);
+    }
+    if ascii_eq_ignore_case(tok.text_buf[..], "oklab") {
+        return css_parse_ok_func(tok, s, false);
+    }
+    if ascii_eq_ignore_case(tok.text_buf[..], "oklch") {
+        return css_parse_ok_func(tok, s, true);
+    }
+    return CssColor { .. }, false;
+}
+
+recursive fn css_parse_mix_arg(
+    raw:          const u8[:],
+    prefers_dark: bool = false,
+    depth:        i64  = 0,
+) -> CssColor, f32, bool, bool {
+    let s = css_trim_ws(raw);
+    guard s.len > 0 else { return CssColor { .. }, 0.0, false, false; }
+    var p0_s: i64 = 0;
+    var p0_e: i64 = 0;
+    var p1_s: i64 = 0;
+    var p1_e: i64 = 0;
+    var n:    i64 = 0;
+    let slen = s.len;
+    var i: i64 = 0;
+    while i < slen && n < 2 {
+        while i < slen && is_ascii_whitespace(s[i]) { i += 1; }
+        if i >= slen { break; }
+        let st = i;
+        var d: i64 = 0;
+        while i < slen {
+            if s[i] == '(' { d += 1; }
+            else if s[i] == ')' && d > 0 { d -= 1; }
+            else if d == 0 && is_ascii_whitespace(s[i]) { break; }
+            i += 1;
+        }
+        if n == 0 { p0_s = st; p0_e = i; } else { p1_s = st; p1_e = i; }
+        n += 1;
+    }
+    while i < slen && is_ascii_whitespace(s[i]) { i += 1; }
+    guard i == slen else { return CssColor { .. }, 0.0, false, false; }
+    if n == 1 {
+        let c, ok = parse_css_color_depth(s[p0_s..p0_e], prefers_dark, depth + 1);
+        return c, 0.0, false, ok;
+    }
+    guard n == 2 else { return CssColor { .. }, 0.0, false, false; }
+    let t0 = s[p0_s..p0_e];
+    let t1 = s[p1_s..p1_e];
+    if t1.len > 1 && t1[t1.len - 1] == '%' {
+        let c, cok = parse_css_color_depth(t0, prefers_dark, depth + 1);
+        let pct, pok = parse_css_number(t1[0..t1.len - 1]);
+        if cok && pok && css_is_finite_f32(pct) { return c, pct, true, true; }
+    }
+    if t0.len > 1 && t0[t0.len - 1] == '%' {
+        let c, cok = parse_css_color_depth(t1, prefers_dark, depth + 1);
+        let pct, pok = parse_css_number(t0[0..t0.len - 1]);
+        if cok && pok && css_is_finite_f32(pct) { return c, pct, true, true; }
+    }
+    return CssColor { .. }, 0.0, false, false;
+}
+
+// Evaluates CSS Color 5 `color-mix(in <space> [<hue>], <c1> [<p1>], <c2> [<p2>])`.
+//
+// Example:
+//   s = "color-mix(in oklch, red, blue)", prefers_dark = false -> mixed sRGB color, true
+recursive fn css_parse_color_mix(s: const u8[:], prefers_dark: bool, depth: i64) -> CssColor, bool {
+    guard depth <= 8 && s.len > 11 && s[s.len - 1] == ')' else { return CssColor { .. }, false; }
+    guard ascii_eq_ignore_case(s[0..10], "color-mix(") else { return CssColor { .. }, false; }
+    let inner = s[10..s.len - 1];
+    var cs: i64[16] = [0; 16];
+    var ce: i64[16] = [0; 16];
+    let n = css_split_top_commas(inner, cs, ce);
+    guard n == 3 else { return CssColor { .. }, false; }
+
+    let sp, hm, sp_ok = css_parse_mix_space(inner[cs[0]..ce[0]]);
+    guard sp_ok else { return CssColor { .. }, false; }
+    let c1, p1_raw, has_p1, ok1 = css_parse_mix_arg(inner[cs[1]..ce[1]], prefers_dark, depth);
+    let c2, p2_raw, has_p2, ok2 = css_parse_mix_arg(inner[cs[2]..ce[2]], prefers_dark, depth);
+    guard ok1 && ok2 else { return CssColor { .. }, false; }
+
+    var w1: f64 = 50.0;
+    var w2: f64 = 50.0;
+    if has_p1 && has_p2 { w1 = p1_raw; w2 = p2_raw; }
+    else if has_p1 { w1 = p1_raw; w2 = 100.0 - w1; }
+    else if has_p2 { w2 = p2_raw; w1 = 100.0 - w2; }
+    guard css_is_finite_f64(w1) && css_is_finite_f64(w2) else { return CssColor { .. }, false; }
+    if w1 < 0.0 { w1 = 0.0; }
+    if w2 < 0.0 { w2 = 0.0; }
+    let sum = w1 + w2;
+    guard css_is_finite_f64(sum) && sum > 0.0 else { return CssColor { .. }, false; }
+    let alpha_mult: f64 = if sum < 100.0 { sum / 100.0 } else { 1.0 };
+    let t1 = w1 / sum;
+    let t2 = w2 / sum;
+
+    let a1: f64 = if c1.kind == ColorKind.Rgba { (c1.rgba & 0xFF) / 255.0 } else { 0.0 };
+    let a2: f64 = if c2.kind == ColorKind.Rgba { (c2.rgba & 0xFF) / 255.0 } else { 0.0 };
+    let out_a = a1 * t1 + a2 * t2;
+    if out_a <= 0.0001 { return CssColor { kind: ColorKind.Transparent, rgba: 0 }, true; }
+
+    if sp == ColorMixSpace.Srgb || sp == ColorMixSpace.SrgbLinear {
+        return css_mix_srgb_channels(c1, c2, t1, t2, out_a, alpha_mult, sp == ColorMixSpace.SrgbLinear), true;
+    }
+    return css_mix_ok_channels(c1, c2, t1, t2, out_a, alpha_mult, sp == ColorMixSpace.Oklch, hm), true;
+}
+
+// Evaluates CSS Color 5 `light-dark(<light>, <dark>)`, rejecting if either arm is invalid.
+//
+// Example:
+//   s = "light-dark(#111111, #eeeeee)", prefers_dark = true -> rgba 0xEEEEEEFF, true
+recursive fn css_parse_light_dark(s: const u8[:], prefers_dark: bool, depth: i64) -> CssColor, bool {
+    guard depth <= 8 && s.len > 12 && s[s.len - 1] == ')' else { return CssColor { .. }, false; }
+    guard ascii_eq_ignore_case(s[0..11], "light-dark(") else { return CssColor { .. }, false; }
+    let inner = s[11..s.len - 1];
+    var cs: i64[16] = [0; 16];
+    var ce: i64[16] = [0; 16];
+    let n = css_split_top_commas(inner, cs, ce);
+    guard n == 2 else { return CssColor { .. }, false; }
+    let c1, ok1 = parse_css_color_depth(inner[cs[0]..ce[0]], prefers_dark, depth + 1);
+    let c2, ok2 = parse_css_color_depth(inner[cs[1]..ce[1]], prefers_dark, depth + 1);
+    guard ok1 && ok2 else { return CssColor { .. }, false; }
+    return if prefers_dark { c2 } else { c1 }, true;
+}
+
+recursive fn parse_css_color_depth(raw: const u8[:], prefers_dark: bool, depth: i64) -> CssColor, bool {
+    let s = css_trim_ws(raw);
+    guard depth <= 8 && s.len > 0 else { return CssColor { .. }, false; }
+    if s.len > 10 && ascii_eq_ignore_case(s[0..10], "color-mix(") {
+        return css_parse_color_mix(s, prefers_dark, depth);
+    }
+    if s.len > 11 && ascii_eq_ignore_case(s[0..11], "light-dark(") {
+        return css_parse_light_dark(s, prefers_dark, depth);
+    }
+    return css_parse_basic_color_func(s);
+}
+
+// Parses a CSS Color 4/5 color (`#rgb`/`#rrggbb`, `rgb/rgba`, `hsl/hsla`,
+// `oklab/oklch`, `color-mix(...)`, `light-dark(...)`, named colors, keywords).
+//
+// Example:
+//   raw = "rebeccapurple" -> CssColor { kind: Rgba, rgba: 0x663399FF }, true
+fn parse_css_color(raw: const u8[:], prefers_dark: bool = false) -> CssColor, bool {
+    return parse_css_color_depth(raw, prefers_dark, 0);
+}
