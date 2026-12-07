@@ -101,9 +101,11 @@ const POS_ABSOLUTE: u8 = 2;
 const POS_FIXED:    u8 = 3;
 
 // Scene IR primitive kinds [M:0.5.2§10b].
-const SCENE_RECT:  u8 = 1;
-const SCENE_TEXT:  u8 = 2;
-const SCENE_IMAGE: u8 = 3;
+const SCENE_RECT:        u8 = 1;
+const SCENE_TEXT:        u8 = 2;
+const SCENE_IMAGE:       u8 = 3;
+const SCENE_GROUP_BEGIN: u8 = 4;
+const SCENE_GROUP_END:   u8 = 5;
 
 // Semantic IR role kinds [M:0.5.2§10d].
 const ROLE_DOCUMENT:   u8 = 0;
@@ -329,6 +331,7 @@ struct SceneItem {
     src_y:           f32 = 0.0,
     src_w:           f32 = -1.0,
     src_h:           f32 = -1.0,
+    opacity:         f32 = 1.0,
 }
 
 // On-demand Semantic IR record [M:0.5.2§10d].
@@ -421,6 +424,14 @@ struct StageTimings {
     layout_us:      f64 = 0.0,
 }
 
+// One highlighted selection rectangle in document pixels (returned by value to hosts).
+struct SelRect {
+    x: f32 = 0.0,
+    y: f32 = 0.0,
+    w: f32 = 0.0,
+    h: f32 = 0.0,
+}
+
 // Global engine root struct: every dynamic field owns its own Goose data stack [M:EXPORT_CONTRACT].
 root struct Engine {
     nodes:          Node[>..]          = [],
@@ -468,6 +479,16 @@ root struct Engine {
     canvas_bg:      u32                = 4294967295, // 0xFFFFFFFF opaque white CSS canvas default
     canvas_bg_node: u32                = 4294967295, // node whose background propagated to canvas
     preferred_dark: u8                 = 0,          // host dark hint for color-scheme: light dark
+    // Pointer state owned by core/pointer.goose: the element under the pointer,
+    // whether any :hover selector has been evaluated, and the text selection.
+    hover_dense:      u32              = 4294967295,
+    hover_rules:      bool             = false,
+    sel_active:       bool             = false,
+    sel_anchor_item:  u32              = 4294967295,
+    sel_anchor_off:   u32              = 0,
+    sel_focus_item:   u32              = 4294967295,
+    sel_focus_off:    u32              = 0,
+    sel_rects:        SelRect[>..]     = [],
     viewport_w:     f32                = 900.0,
     root_font_size: f32                = 16.0,
     viewport_h:     f32                = 700.0,

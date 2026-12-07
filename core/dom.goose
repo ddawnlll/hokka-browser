@@ -341,6 +341,19 @@ fn ascii_ieq(a: const u8[:], b: const u8[:]) -> bool {
     true
 }
 
+// True if `dense` is the hovered node or one of its ancestors (CSS :hover [M:0.5.2§9.2]).
+// Walks parent links from eng.hover_dense; bounded by 4096 hops against corrupt trees.
+fn in_hover_chain(dense: u32) -> bool {
+    var cur = eng.hover_dense;
+    var hops: i32 = 0;
+    while cur != NONE_U32 && cur < eng.nodes.len && hops < 4096 {
+        if cur == dense { return true; }
+        cur = eng.nodes[cur].parent;
+        hops += 1;
+    }
+    false
+}
+
 // Returns true if `dense` has an attribute named `name` (even if value is empty).
 fn has_attr(dense: u32, name: const u8[:]) -> bool {
     guard dense < eng.nodes.len else { return false; }
