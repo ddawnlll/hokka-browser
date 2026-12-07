@@ -1744,7 +1744,14 @@ recursive fn match_simple_selector(dense: u32, part: const u8[:]) -> bool {
                 if find_attr(dense, "autofocus").val_len > 0 || has_attr(dense, "autofocus") { continue; }
                 return false;
             }
-            // Other dynamic states (:hover, :checked, :active) are false in static render.
+            // :hover matches the pointer's element chain. Setting hover_rules tells
+            // core/pointer.goose that a hover move must restyle the page.
+            if ascii_ieq(pname, "hover") {
+                eng.hover_rules = true;
+                if !in_hover_chain(dense) { return false; }
+                continue;
+            }
+            // Other dynamic states (:checked, :active) are false in static render.
             return false;
         }
         let s = i;
