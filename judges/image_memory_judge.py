@@ -10,7 +10,8 @@
 #
 # WHAT
 #   Verifies fixtures/image_memory/manifest.json, runs `build/hokka --image-mem`
-#   twenty times per fixture in fresh processes, checks ledger invariants and
+#   twenty times per fixture in fresh processes with --no-sized-decode so this
+#   frozen #126 comparator always measures intrinsic decode, checks ledger invariants and
 #   writes raw metrics, per-run CSV/JSONL, representative timelines, a summary,
 #   and a PASS/FAIL judge report under docs/evidence/issue-126/.
 #
@@ -154,7 +155,7 @@ def ppm_has_variance(path: Path) -> bool:
 
 def run_once(page: Path, dpr: float, ppm: Path) -> tuple[dict, str, bool]:
     cmd = [str(CLI), "--image-mem", str(page), "--width", "900", "--height", "700",
-           "--dpr", str(dpr), "--ppm-out", str(ppm)]
+           "--dpr", str(dpr), "--ppm-out", str(ppm), "--no-sized-decode"]
     proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=120)
     if proc.returncode != 0:
         raise RuntimeError(f"exit {proc.returncode}: {proc.stderr[-400:]}")
