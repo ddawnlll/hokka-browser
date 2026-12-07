@@ -97,6 +97,9 @@ const DISPLAY_NONE:         u8 = 2;
 const DISPLAY_FLEX:         u8 = 3;
 const DISPLAY_INLINE_BLOCK: u8 = 4;
 const DISPLAY_CONTENTS:     u8 = 5;
+const DISPLAY_INLINE_FLEX:  u8 = 6;
+const DISPLAY_GRID:         u8 = 7;
+const DISPLAY_INLINE_GRID:  u8 = 8;
 
 const POS_STATIC:   u8 = 0;
 const POS_RELATIVE: u8 = 1;
@@ -258,6 +261,17 @@ struct Style {
     content_off:     u32 = 0,
     content_len:     u32 = 0,
     has_content:     u8  = 0,    // 0=none/normal, 1=string
+    white_space:     u8  = 0,    // 0=normal, 1=nowrap, 2=pre
+    align_self:      u8  = 0,    // 0=auto, 1=stretch, 2=flex-start, 3=center, 4=flex-end
+    grid_cols_off:   u32 = 0,
+    grid_cols_len:   u32 = 0,
+    grid_rows_off:   u32 = 0,
+    grid_rows_len:   u32 = 0,
+    grid_col_start:  i16 = 0,    // 1-based line or 0=auto
+    grid_col_span:   i16 = 1,
+    grid_row_start:  i16 = 0,
+    grid_row_span:   i16 = 1,
+    grid_auto_flow:  u8  = 0,    // 0=row, 1=column
     pos_top:         f32 = -1e9, // -1e9 means auto
     pos_left:        f32 = -1e9,
     pos_right:       f32 = -1e9,

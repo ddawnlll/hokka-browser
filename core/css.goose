@@ -666,6 +666,38 @@ fn collect_node_css_vars(var_start: u32, decls: const u8[:], want_important: boo
     }
 }
 
+// Parses CSS grid-column / grid-row values: `N`, `span N`, `N / M`, `N / span M` (#56).
+fn parse_grid_placement(val: const u8[:], start_out: i16&, span_out: i16&) {
+    start_out = 0;
+    span_out = 1;
+    let s = trim_ws(val);
+    if s.len == 0 || ascii_ieq(s, "auto") { return; }
+    var slash: i64 = -1;
+    for i in 0..s.len {
+        if s[i] == 47 { slash = i; break; }
+    }
+    let lhs = if slash >= 0 { trim_ws(s[0..slash]) } else { s };
+    if lhs.len >= 4 && ascii_ieq(lhs[0..4], "span") {
+        let n = parse_f32_prefix(trim_ws(lhs[4..lhs.len])) as i32;
+        if n > 0 { span_out = n as i16; }
+    } else if !ascii_ieq(lhs, "auto") {
+        let ln = parse_f32_prefix(lhs) as i32;
+        if ln > 0 { start_out = ln as i16; }
+    }
+    if slash >= 0 {
+        let rhs = trim_ws(s[(slash + 1)..s.len]);
+        if rhs.len >= 4 && ascii_ieq(rhs[0..4], "span") {
+            let n = parse_f32_prefix(trim_ws(rhs[4..rhs.len])) as i32;
+            if n > 0 { span_out = n as i16; }
+        } else if !ascii_ieq(rhs, "auto") {
+            let end_ln = parse_f32_prefix(rhs) as i32;
+            if start_out > 0 && end_ln > (start_out as i32) {
+                span_out = (end_ln - (start_out as i32)) as i16;
+            }
+        }
+    }
+}
+
 // Applies one declaration with inherited values provided by the parent's computed style.
 fn apply_declaration(node_idx: u32, st: Style&, prop_raw: const u8[:], val_raw: const u8[:], parent: Style, want_important: bool) {
     if has_important(val_raw) != want_important { return; }
@@ -814,8 +846,11 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         if ascii_ieq(val, "none") { st.display = DISPLAY_NONE; }
         else if ascii_ieq(val, "contents") { st.display = DISPLAY_CONTENTS; }
         else if ascii_ieq(val, "inline-block") { st.display = DISPLAY_INLINE_BLOCK; }
-        else if ascii_ieq(val, "inline") || ascii_ieq(val, "inline-flex") { st.display = DISPLAY_INLINE; }
+        else if ascii_ieq(val, "inline-flex") { st.display = DISPLAY_INLINE_FLEX; }
+        else if ascii_ieq(val, "inline-grid") { st.display = DISPLAY_INLINE_GRID; }
+        else if ascii_ieq(val, "inline") { st.display = DISPLAY_INLINE; }
         else if ascii_ieq(val, "flex") { st.display = DISPLAY_FLEX; }
+        else if ascii_ieq(val, "grid") { st.display = DISPLAY_GRID; }
         else { st.display = DISPLAY_BLOCK; }
     } else if ascii_ieq(prop, "position") {
         if ascii_ieq(val, "relative") { st.position = POS_RELATIVE; }
@@ -1092,6 +1127,28 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         else if ascii_ieq(val, "center") { st.align_items = 2; }
         else if ascii_ieq(val, "flex-end") || ascii_ieq(val, "end") { st.align_items = 3; }
         else { st.align_items = 0; }
+    } else if ascii_ieq(prop, "align-self") {
+        if ascii_ieq(val, "stretch") { st.align_self = 1; }
+        else if ascii_ieq(val, "flex-start") || ascii_ieq(val, "start") { st.align_self = 2; }
+        else if ascii_ieq(val, "center") { st.align_self = 3; }
+        else if ascii_ieq(val, "flex-end") || ascii_ieq(val, "end") { st.align_self = 4; }
+        else { st.align_self = 0; }
+    } else if ascii_ieq(prop, "white-space") {
+        if ascii_ieq(val, "nowrap") { st.white_space = 1; }
+        else if ascii_ieq(val, "pre") || ascii_ieq(val, "pre-wrap") { st.white_space = 2; }
+        else { st.white_space = 0; }
+    } else if ascii_ieq(prop, "grid-template-columns") {
+        st.grid_cols_off = append_text_bytes(val);
+        st.grid_cols_len = val.len as u32;
+    } else if ascii_ieq(prop, "grid-template-rows") {
+        st.grid_rows_off = append_text_bytes(val);
+        st.grid_rows_len = val.len as u32;
+    } else if ascii_ieq(prop, "grid-auto-flow") {
+        st.grid_auto_flow = if find_ci(val, "column") >= 0 { 1 } else { 0 };
+    } else if ascii_ieq(prop, "grid-column") {
+        parse_grid_placement(val, st.grid_col_start, st.grid_col_span);
+    } else if ascii_ieq(prop, "grid-row") {
+        parse_grid_placement(val, st.grid_row_start, st.grid_row_span);
     } else if ascii_ieq(prop, "flex-grow") {
         let g = parse_f32_prefix(val);
         if g >= 0.0 { st.flex_grow = g; }

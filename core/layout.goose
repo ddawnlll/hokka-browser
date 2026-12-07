@@ -35,6 +35,10 @@
 import types;
 import dom;
 import html;
+import css_values;
+import css_length;
+import css_shorthands;
+import css_style_types;
 
 // Leaf C text shaper (HarfBuzz+FreeType on Linux, CoreText on macOS).
 // Guaranteed never to call back into Goose [M:Y8].
@@ -967,7 +971,7 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
     let run_ascent = font_ascent(st.font_size, line_h);
     var run_descent = line_h - run_ascent;
     if run_descent < 0.0 { run_descent = 0.0; }
-    if preserve_ws {
+    if preserve_ws || st.white_space == 1 {
         var line_s = start;
         var p = start;
         while p <= end {
@@ -1106,7 +1110,7 @@ recursive fn measure_intrinsic_inline(dense: u32, cur_line_w: f32&, max_line_w: 
                 last_ws_w = 0.0;
                 let bw = measure_intrinsic_w(ch);
                 if bw > max_line_w { max_line_w = bw; }
-            } else if cst.display == DISPLAY_INLINE_BLOCK || is_select_elem(ch) {
+            } else if cst.display == DISPLAY_INLINE_BLOCK || cst.display == DISPLAY_INLINE_FLEX || cst.display == DISPLAY_INLINE_GRID || is_select_elem(ch) {
                 cur_line_w += measure_intrinsic_w(ch);
                 last_ws_w = 0.0;
             } else {
@@ -1227,7 +1231,7 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
     // Percentages resolve against the containing block (CSS 2.1 §10.3.2),
     // not the shortened line box: a 65% inline-block beside a 35% float
     // must still be 65% of the block, or its children shrink with the line.
-    let pct_w = if (st.display == DISPLAY_INLINE_BLOCK || is_select_elem(dense)) && ic.pct_w >= 0.0 { ic.pct_w } else { ic.max_x - ic.start_x };
+    let pct_w = if (st.display == DISPLAY_INLINE_BLOCK || st.display == DISPLAY_INLINE_FLEX || st.display == DISPLAY_INLINE_GRID || is_select_elem(dense)) && ic.pct_w >= 0.0 { ic.pct_w } else { ic.max_x - ic.start_x };
     resolve_box_style(st, pct_w, ic.containing_h);
     if kind == NODE_ELEMENT && st.display == DISPLAY_NONE { return; }
 
@@ -1290,7 +1294,7 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
     // <option> children are display:none, so recursing would paint nothing.
     // CSS 2.1 §10.8.1: the inline-block's baseline is the baseline of its
     // last in-flow line box, or its bottom margin edge when it has none.
-    if st.display == DISPLAY_INLINE_BLOCK || is_select_elem(dense) {
+    if st.display == DISPLAY_INLINE_BLOCK || st.display == DISPLAY_INLINE_FLEX || st.display == DISPLAY_INLINE_GRID || is_select_elem(dense) {
         let max_w = ic.max_x - ic.start_x;
         let chrome = 2.0 * st.border_width + st.pad_left + st.pad_right;
         var ib_w = if st.width < 0.0 { measure_intrinsic_w(dense) }
@@ -1341,7 +1345,7 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
 fn is_block_elem(dense: u32) -> bool {
     if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
     let d = eng.styles[eng.nodes[dense].style_idx].display;
-    d == DISPLAY_BLOCK || d == DISPLAY_FLEX
+    d == DISPLAY_BLOCK || d == DISPLAY_FLEX || d == DISPLAY_GRID
 }
 
 // Returns true if `dense` is a left or right float box taken out of normal flow (CSS 2.1 §9.1).
@@ -1382,7 +1386,7 @@ fn inside_atomic(slot: u32, stop: u32) -> bool {
     guard slot < eng.slots.len else { return false; }
     var n = eng.slots[slot].dense;
     while n != NONE_U32 && n < eng.nodes.len && n != stop {
-        if eng.nodes[n].kind == NODE_ELEMENT && eng.styles[eng.nodes[n].style_idx].display == DISPLAY_INLINE_BLOCK { return true; }
+        if eng.nodes[n].kind == NODE_ELEMENT && (eng.styles[eng.nodes[n].style_idx].display == DISPLAY_INLINE_BLOCK || eng.styles[eng.nodes[n].style_idx].display == DISPLAY_INLINE_FLEX || eng.styles[eng.nodes[n].style_idx].display == DISPLAY_INLINE_GRID) { return true; }
         n = eng.nodes[n].parent;
     }
     false
@@ -1687,13 +1691,19 @@ fn layout_flex_row(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32
             item_bots[i] = item_y;
             fx += widths[i] + step_gap;
         }
-        if st.align_items == 2 || st.align_items == 3 {
-            let row_h = if single_line_h > (line_bot - row_top) { single_line_h } else { line_bot - row_top };
-            for i in line_start..line_end {
+        let row_h = if single_line_h > (line_bot - row_top) { single_line_h } else { line_bot - row_top };
+        for i in line_start..line_end {
+            let ist_a = eng.styles[eng.nodes[items[i]].style_idx];
+            let eff_align = if ist_a.align_self == 2 { 1 }
+                            else if ist_a.align_self == 3 { 2 }
+                            else if ist_a.align_self == 4 { 3 }
+                            else if ist_a.align_self == 1 { 0 }
+                            else { st.align_items };
+            if eff_align == 2 || eff_align == 3 {
                 let ih = item_bots[i] - row_top;
                 let slack = row_h - ih;
                 if slack > 0.5 {
-                    let dy = if st.align_items == 2 { slack * 0.5 } else { slack };
+                    let dy = if eff_align == 2 { slack * 0.5 } else { slack };
                     for k in scene_starts[i]..scene_ends[i] {
                         eng.scene[k].y += dy;
                     }
@@ -1705,6 +1715,245 @@ fn layout_flex_row(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32
         line_start = line_end;
     }
     cur_y = max_bot;
+}
+
+// Parses grid track templates and computes fixed/fr/auto column widths into fixed arrays (§7.8).
+fn grid_parse_tracks(st: Style, inner_w: f32, container_h: f32,
+                     col_kinds: u8[32]&, col_vals: f32[32]&, col_cnt_out: i64&,
+                     row_h_out: f32[64]&, explicit_rows_out: i64&) {
+    let uctx = UnitCtx {
+        font_size_px: st.font_size,
+        root_font_size_px: eng.root_font_size,
+        vw_px: eng.viewport_w,
+        vh_px: eng.viewport_h,
+        prefers_dark: eng.preferred_dark != 0,
+    };
+    var calc_nodes: CalcNode[>..] = [];
+    var col_tracks: CssLength[>..] = [];
+    var row_tracks: CssLength[>..] = [];
+    var col_cnt: i64 = 1;
+    var auto_rep = CssGridAutoRepeat.None;
+    if st.grid_cols_len > 0 {
+        let cs = eng.text_buf[(st.grid_cols_off as i64)..((st.grid_cols_off + st.grid_cols_len) as i64)];
+        let _, cnt, rep, ok = css_parse_grid_template(cs, uctx, calc_nodes, col_tracks);
+        if ok && cnt > 0 {
+            col_cnt = cnt as i64;
+            auto_rep = rep;
+        }
+    }
+    var explicit_rows: i64 = 0;
+    if st.grid_rows_len > 0 {
+        let rs = eng.text_buf[(st.grid_rows_off as i64)..((st.grid_rows_off + st.grid_rows_len) as i64)];
+        let _, cnt, _, ok = css_parse_grid_template(rs, uctx, calc_nodes, row_tracks);
+        if ok && cnt > 0 { explicit_rows = cnt as i64; }
+    }
+    if auto_rep != CssGridAutoRepeat.None && col_tracks.len > 0 {
+        let tpl = col_tracks[0];
+        let min_w = if tpl.kind == LengthKind.Px { tpl.val } else { 100.0 };
+        let step = if min_w + st.gap > 1.0 { min_w + st.gap } else { 1.0 };
+        var fit = ((inner_w + st.gap) / step) as i64;
+        if fit < 1 { fit = 1; }
+        if fit > 32 { fit = 32; }
+        col_cnt = fit;
+        while col_tracks.len < col_cnt { col_tracks.push(tpl); }
+    }
+    if col_cnt < 1 { col_cnt = 1; }
+    if col_cnt > 32 { col_cnt = 32; }
+    col_cnt_out = col_cnt;
+    explicit_rows_out = explicit_rows;
+    for c in 0..col_cnt {
+        if c < col_tracks.len {
+            let tr = col_tracks[c];
+            if tr.kind == LengthKind.Px { col_kinds[c] = 1; col_vals[c] = tr.val; }
+            else if tr.kind == LengthKind.Percent { col_kinds[c] = 1; col_vals[c] = inner_w * (tr.val * 0.01); }
+            else if tr.kind == LengthKind.Fr { col_kinds[c] = 2; col_vals[c] = if tr.val > 0.0 { tr.val } else { 1.0 }; }
+            else { col_kinds[c] = 3; col_vals[c] = 0.0; }
+        } else {
+            col_kinds[c] = 2; col_vals[c] = 1.0;
+        }
+    }
+    for r in 0..64 {
+        if r < row_tracks.len {
+            let rt = row_tracks[r];
+            if rt.kind == LengthKind.Px { row_h_out[r] = rt.val; }
+            else if rt.kind == LengthKind.Percent && container_h > 0.0 { row_h_out[r] = container_h * (rt.val * 0.01); }
+        }
+    }
+}
+
+// Lays out a CSS Grid container (#56): explicit/auto tracks (px, %, fr, auto, repeat),
+// explicit line/span placement, row/col auto-placement, gaps, and alignment.
+fn layout_grid_container(dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32&,
+                         in_pre: bool, clip: ClipRect) {
+    let container_h = definite_box_height(st, -1.0);
+    var col_kinds: u8[32] = [0; 32];
+    var col_vals: f32[32] = [0.0; 32];
+    var col_cnt: i64 = 1;
+    var row_h: f32[64] = [0.0; 64];
+    var explicit_rows: i64 = 0;
+    grid_parse_tracks(st, inner_w, container_h, col_kinds, col_vals, col_cnt, row_h, explicit_rows);
+
+    var items: u32[64] = [0; 64];
+    var item_cs: i64[64] = [0; 64];
+    var item_cspan: i64[64] = [1; 64];
+    var item_rs: i64[64] = [0; 64];
+    var item_rspan: i64[64] = [1; 64];
+    var n: i64 = 0;
+    var gch = eng.nodes[dense].first_child;
+    while gch != NONE_U32 && n < 64 {
+        if eng.nodes[gch].kind == NODE_ELEMENT {
+            let ist = eng.styles[eng.nodes[gch].style_idx];
+            if ist.display != DISPLAY_NONE && !is_out_of_flow(gch) {
+                items[n] = gch;
+                var cs = (ist.grid_col_start as i64) - 1;
+                var csp = ist.grid_col_span as i64;
+                if csp < 1 { csp = 1; }
+                if csp > col_cnt { csp = col_cnt; }
+                var rs = (ist.grid_row_start as i64) - 1;
+                var rsp = ist.grid_row_span as i64;
+                if rsp < 1 { rsp = 1; }
+                item_cs[n] = cs;
+                item_cspan[n] = csp;
+                item_rs[n] = rs;
+                item_rspan[n] = rsp;
+                n += 1;
+            }
+        }
+        gch = eng.nodes[gch].next_sibling;
+    }
+    guard n > 0 else { return; }
+
+    // Occupancy grid (up to 32 cols x 64 rows).
+    var occ: bool[2048] = [false; 2048];
+    var max_row: i64 = explicit_rows;
+    // 1. Place items with explicit row+col first, then auto-place the rest.
+    for i in 0..n {
+        if item_cs[i] >= 0 && item_rs[i] >= 0 {
+            var c0 = item_cs[i];
+            if c0 + item_cspan[i] > col_cnt { c0 = col_cnt - item_cspan[i]; }
+            if c0 < 0 { c0 = 0; }
+            item_cs[i] = c0;
+            let r0 = if item_rs[i] < 64 { item_rs[i] } else { 63 };
+            item_rs[i] = r0;
+            for rr in r0..(r0 + item_rspan[i]) {
+                if rr < 64 {
+                    for cc in c0..(c0 + item_cspan[i]) { occ[rr * 32 + cc] = true; }
+                    if rr + 1 > max_row { max_row = rr + 1; }
+                }
+            }
+        }
+    }
+    var cur_r: i64 = 0;
+    var cur_c: i64 = 0;
+    for i in 0..n {
+        if item_cs[i] >= 0 && item_rs[i] >= 0 { continue; }
+        let csp = item_cspan[i];
+        let rsp = item_rspan[i];
+        var placed = false;
+        while !placed && cur_r < 64 {
+            let try_c = if item_cs[i] >= 0 { item_cs[i] } else { cur_c };
+            if try_c + csp <= col_cnt {
+                var free_ok = true;
+                for rr in cur_r..(cur_r + rsp) {
+                    if rr >= 64 { free_ok = false; break; }
+                    for cc in try_c..(try_c + csp) {
+                        if occ[rr * 32 + cc] { free_ok = false; break; }
+                    }
+                    if !free_ok { break; }
+                }
+                if free_ok {
+                    item_cs[i] = try_c;
+                    item_rs[i] = cur_r;
+                    for rr in cur_r..(cur_r + rsp) {
+                        for cc in try_c..(try_c + csp) { occ[rr * 32 + cc] = true; }
+                        if rr + 1 > max_row { max_row = rr + 1; }
+                    }
+                    placed = true;
+                    if item_cs[i] < 0 { cur_c = try_c + csp; }
+                    break;
+                }
+            }
+            cur_c += 1;
+            if cur_c >= col_cnt || item_cs[i] >= 0 { cur_c = 0; cur_r += 1; }
+        }
+    }
+    if max_row < 1 { max_row = 1; }
+
+    // 2. Track sizing for columns: resolve fixed/px/%/auto first, then distribute fr.
+    var col_w: f32[32] = [0.0; 32];
+    var col_fr: f32[32] = [0.0; 32];
+    var used_col_w: f32 = if col_cnt > 1 { st.gap * ((col_cnt - 1) as f32) } else { 0.0 };
+    var total_fr: f32 = 0.0;
+    for c in 0..col_cnt {
+        if col_kinds[c] == 1 {
+            col_w[c] = col_vals[c];
+        } else if col_kinds[c] == 2 {
+            col_fr[c] = col_vals[c];
+            total_fr += col_fr[c];
+        } else {
+            // auto / min-content / max-content: measure single-column items.
+            var mw: f32 = 0.0;
+            for i in 0..n {
+                if item_cs[i] == c && item_cspan[i] == 1 {
+                    let iw = measure_intrinsic_w(items[i]);
+                    if iw > mw { mw = iw; }
+                }
+            }
+            col_w[c] = mw;
+        }
+        used_col_w += col_w[c];
+    }
+    if total_fr > 0.0 && inner_w > used_col_w {
+        let rem = inner_w - used_col_w;
+        for c in 0..col_cnt {
+            if col_fr[c] > 0.0 {
+                col_w[c] += rem * (col_fr[c] / total_fr);
+            }
+        }
+    }
+    var col_x: f32[32] = [0.0; 32];
+    var cx = inner_x;
+    for c in 0..col_cnt {
+        col_x[c] = cx;
+        cx += col_w[c] + st.gap;
+    }
+
+    // 3. Layout items row by row, computing row heights dynamically.
+    var row_y: f32[64] = [0.0; 64];
+    var ry = cur_y;
+    for r in 0..max_row {
+        row_y[r] = ry;
+        var rh: f32 = row_h[r];
+        for i in 0..n {
+            if item_rs[i] != r { continue; }
+            let c0 = item_cs[i];
+            let csp = item_cspan[i];
+            var cw: f32 = 0.0;
+            for cc in c0..(c0 + csp) {
+                cw += col_w[cc];
+                if cc > c0 { cw += st.gap; }
+            }
+            var ist = eng.styles[eng.nodes[items[i]].style_idx];
+            resolve_box_style(ist, cw, container_h);
+            var iy = ry;
+            var im = MarginState { .. };
+            let s0 = eng.scene.len;
+            layout_block_ex(items[i], col_x[c0], cw, iy, im, in_pre, 0, clip,
+                            cw - ist.margin_left - ist.margin_right, -1.0,
+                            inner_x, ry, inner_w, container_h, container_h);
+            iy += margin_resolve(im);
+            let ih = iy - ry;
+            if item_rspan[i] == 1 && ih > rh { rh = ih; }
+            let s1 = eng.scene.len;
+            if rh > ih && (st.align_items == 2 || st.align_items == 3) {
+                let dy = if st.align_items == 2 { (rh - ih) * 0.5 } else { rh - ih };
+                for k in s0..s1 { eng.scene[k].y += dy; }
+            }
+        }
+        row_h[r] = rh;
+        ry += rh + (if r + 1 < max_row { st.row_gap } else { 0.0 });
+    }
+    cur_y = ry;
 }
 
 // CSS Overflow §3: <body> overflow propagates to the viewport when <html> has
@@ -1944,7 +2193,8 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
     let uniform_b = bw_t == bw_r && bw_r == bw_b && bw_b == bw_l &&
                     st.border_top_c == st.border_right_c && st.border_right_c == st.border_bottom_c &&
                     st.border_bottom_c == st.border_left_c;
-    let is_bfc = eff_overflow_hide != 0 || st.display == DISPLAY_FLEX ||
+    let is_bfc = eff_overflow_hide != 0 || st.display == DISPLAY_FLEX || st.display == DISPLAY_INLINE_FLEX ||
+                 st.display == DISPLAY_GRID || st.display == DISPLAY_INLINE_GRID ||
                  st.display == DISPLAY_INLINE_BLOCK || tag == TAG_HTML || tag == TAG_TABLE;
     let has_top_sep = is_bfc || bw_t > 0.0 || st.pad_top > 0.0;
     let has_bot_sep = is_bfc || bw_b > 0.0 || st.pad_bottom > 0.0 || st.height >= 0.0;
@@ -2029,7 +2279,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
     // CSS Flexbox §4.5: column containers stack items in `order` sequence.
     // SKIP: flex-column stretch sizing (align-items) not yet applied — children
     // use normal block width; the portal footer only needs vertical order.
-    if st.display == DISPLAY_FLEX && st.flex_dir == 1 {
+    if (st.display == DISPLAY_FLEX || st.display == DISPLAY_INLINE_FLEX) && st.flex_dir == 1 {
         if !top_anchored {
             cur_y += margin_resolve(pending_m);
             margin_clear(pending_m);
@@ -2106,7 +2356,7 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
         }
         layout_table_contents(dense, inner_x, inner_w, cur_y, child_pre, child_clip);
-    } else if st.display == DISPLAY_FLEX && st.flex_dir == 0 {
+    } else if (st.display == DISPLAY_FLEX || st.display == DISPLAY_INLINE_FLEX) && st.flex_dir == 0 {
         if !top_anchored {
             cur_y += margin_resolve(pending_m);
             margin_clear(pending_m);
@@ -2138,6 +2388,15 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
         }
         eng.has_line_baseline = prev_has_base_fr;
         eng.line_baseline_y = prev_base_y_fr;
+    } else if st.display == DISPLAY_GRID || st.display == DISPLAY_INLINE_GRID {
+        if !top_anchored {
+            cur_y += margin_resolve(pending_m);
+            margin_clear(pending_m);
+            box_top = cur_y;
+            top_anchored = true;
+            if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
+        }
+        layout_grid_container(dense, st, inner_x, inner_w, cur_y, child_pre, child_clip);
     } else if is_select_elem(dense) {
         // HTML §4.10.12: a select renders its selected option's text. Options
         // are display:none, so generic inline layout would paint nothing.
