@@ -702,6 +702,103 @@ fn align_line_box_item(ic: InlineCursor&, scene_before: i64, box_h: f32,
     });
 }
 
+// True if `dense` is an inline <svg> root element (#107).
+fn is_svg_elem(dense: u32) -> bool {
+    guard dense < eng.nodes.len else { return false; }
+    let nd .= eng.nodes[dense];
+    nd.kind == NODE_ELEMENT && nd.html_tag == HtmlTag.Svg
+}
+
+// Parses up to 4 floats from `viewBox="x y w h"` and resolves intrinsic SVG size (#107).
+fn svg_intrinsic_dims(dense: u32, st: Style, out_w: f32&, out_h: f32&, vb_w: f32&, vb_h: f32&) {
+    var vw: f32 = 300.0;
+    var vh: f32 = 150.0;
+    let vb = find_attr(dense, "viewBox");
+    if vb.val_len > 0 {
+        let s = eng.text_buf[(vb.val_off as i64)..((vb.val_off + vb.val_len) as i64)];
+        var nums: f32[4] = [0.0; 4];
+        var cnt: i64 = 0;
+        var p: i64 = 0;
+        while p < s.len && cnt < 4 {
+            while p < s.len && (s[p] <= 32 || s[p] == 44) { p += 1; }
+            if p >= s.len { break; }
+            let q = p;
+            while p < s.len && s[p] > 32 && s[p] != 44 { p += 1; }
+            nums[cnt] = parse_f32_prefix(s[q..p]);
+            cnt += 1;
+        }
+        if cnt == 4 && nums[2] > 0.0 && nums[3] > 0.0 {
+            vw = nums[2];
+            vh = nums[3];
+        }
+    }
+    vb_w = vw;
+    vb_h = vh;
+    var w = if st.width >= 0.0 { st.width } else { parse_html_dim_attr(dense, "width") };
+    var h = if st.height >= 0.0 { st.height } else { parse_html_dim_attr(dense, "height") };
+    if w >= 0.0 && h < 0.0 && vw > 0.0 { h = w * vh / vw; }
+    else if h >= 0.0 && w < 0.0 && vh > 0.0 { w = h * vw / vh; }
+    else if w < 0.0 && h < 0.0 { w = vw; h = vh; }
+    if w < 0.0 { w = 0.0; }
+    if h < 0.0 { h = 0.0; }
+    out_w = w;
+    out_h = h;
+}
+
+// Lays out and paints an inline <svg> element's basic shapes (<rect>, <circle>) (#107).
+fn layout_svg_inline(dense: u32, st: Style, ic: InlineCursor&, cur_y: f32&, clip: ClipRect) {
+    var w: f32 = 0.0; var h: f32 = 0.0; var vw: f32 = 300.0; var vh: f32 = 150.0;
+    svg_intrinsic_dims(dense, st, w, h, vw, vh);
+    if w <= 0.0 || h <= 0.0 { return; }
+    let total_w = st.margin_left + w + st.margin_right;
+    if ic.has_content && (ic.x + total_w) > ic.max_x { flush_inline(ic, cur_y); }
+    apply_first_line_indent(ic);
+    if !ic.has_content { ic.line_start_idx = eng.scene.len; }
+    let scene_before = eng.scene.len;
+    let bx = ic.x + st.margin_left;
+    let by = ic.y + st.margin_top;
+    if (st.bg_color >> 24) != 0 { let _ = emit_rect(bx, by, w, h, st.bg_color, 0, 0.0, 0.0, dense, clip); }
+    let sx = if vw > 0.0 { w / vw } else { 1.0 };
+    let sy = if vh > 0.0 { h / vh } else { 1.0 };
+    var ch = eng.nodes[dense].first_child;
+    while ch != NONE_U32 {
+        let cn .= eng.nodes[ch];
+        if cn.kind == NODE_ELEMENT {
+            let tname = node_tag_name(eng, ch);
+            let fa = find_attr(ch, "fill");
+            var col = st.color;
+            if fa.val_len > 0 {
+                let fc = parse_color(eng.text_buf[(fa.val_off as i64)..((fa.val_off + fa.val_len) as i64)]);
+                if (fc >> 32) != 0 { col = (fc & 4294967295) as u32; }
+            }
+            if tname == "rect" {
+                let rx = parse_html_dim_attr(ch, "x");
+                let ry = parse_html_dim_attr(ch, "y");
+                let rw = parse_html_dim_attr(ch, "width");
+                let rh = parse_html_dim_attr(ch, "height");
+                if rw > 0.0 && rh > 0.0 {
+                    let _ = emit_rect(bx + (if rx > 0.0 { rx } else { 0.0 }) * sx,
+                                      by + (if ry > 0.0 { ry } else { 0.0 }) * sy,
+                                      rw * sx, rh * sy, col, 0, 0.0, 0.0, ch, clip);
+                }
+            } else if tname == "circle" {
+                let cx = parse_html_dim_attr(ch, "cx");
+                let cy = parse_html_dim_attr(ch, "cy");
+                let r = parse_html_dim_attr(ch, "r");
+                if r > 0.0 {
+                    let _ = emit_rect(bx + (cx - r) * sx, by + (cy - r) * sy,
+                                      2.0 * r * sx, 2.0 * r * sy, col, 0, 0.0, r * sx, ch, clip);
+                }
+            }
+        }
+        ch = cn.next_sibling;
+    }
+    let total_h = st.margin_top + h + st.margin_bottom;
+    align_line_box_item(ic, scene_before, total_h, total_h, st.vertical_align);
+    ic.x += total_w;
+    ic.has_content = true;
+}
+
 // Resolves replaced-element <img> dimensions using CSS width/height, HTML attributes,
 // and intrinsic aspect ratio (CSS 2.1 §10.3.2 & §10.6.2).
 fn layout_img_inline(dense: u32, st: Style, ic: InlineCursor&, cur_y: f32&, clip: ClipRect) {
@@ -1110,7 +1207,7 @@ recursive fn measure_intrinsic_inline(dense: u32, cur_line_w: f32&, max_line_w: 
                 last_ws_w = 0.0;
                 let bw = measure_intrinsic_w(ch);
                 if bw > max_line_w { max_line_w = bw; }
-            } else if cst.display == DISPLAY_INLINE_BLOCK || cst.display == DISPLAY_INLINE_FLEX || cst.display == DISPLAY_INLINE_GRID || is_select_elem(ch) {
+            } else if cst.display == DISPLAY_INLINE_BLOCK || cst.display == DISPLAY_INLINE_FLEX || cst.display == DISPLAY_INLINE_GRID || is_select_elem(ch) || is_svg_elem(ch) {
                 cur_line_w += measure_intrinsic_w(ch);
                 last_ws_w = 0.0;
             } else {
@@ -1273,6 +1370,11 @@ recursive fn layout_inline_subtree_inner(dense: u32, ic: InlineCursor&, cur_y: f
     // content (CSS 2.1 §9.1): a js-enabled <select> is an in-flow replaced
     // control only until an author positions it absolute, when it must take
     // the out-of-flow path below, not the atomic inline-block path.
+    if is_svg_elem(dense) {
+        layout_svg_inline(dense, st, ic, cur_y, clip);
+        return;
+    }
+
     if is_out_of_flow(dense) {
         let prev_has_base = eng.has_line_baseline;
         let prev_base_y = eng.line_baseline_y;

@@ -385,17 +385,38 @@ fn record_element_meta(dense: u32, tag: u16) {
             }
         }
     } else if tag == TAG_IMG {
-        let s = find_attr(dense, "src");
+        var s = find_attr(dense, "src");
+        if s.val_len == 0 {
+            let ss = find_attr(dense, "srcset");
+            if ss.val_len > 0 { s = ss; }
+        }
+        let par = eng.nodes[dense].parent;
+        if par != NONE_U32 && eng.nodes[par].html_tag == HtmlTag.Picture {
+            var ch = eng.nodes[par].first_child;
+            while ch != NONE_U32 {
+                if eng.nodes[ch].kind == NODE_ELEMENT && eng.nodes[ch].html_tag == HtmlTag.Source {
+                    let psrc = find_attr(ch, "srcset");
+                    if psrc.val_len > 0 { s = psrc; break; }
+                }
+                ch = eng.nodes[ch].next_sibling;
+            }
+        }
         if s.val_len > 0 {
-            eng.images.push(ImageMeta {
-                dom_dense: dense,
-                src_off: s.val_off,
-                src_len: s.val_len,
-                img_id: 0,
-                nat_w: 0,
-                nat_h: 0,
-                failed: 0,
-            });
+            var p = s.val_off as i64;
+            let lim = (s.val_off + s.val_len) as i64;
+            while p < lim && eng.text_buf[p] != 32 && eng.text_buf[p] != 44 { p += 1; }
+            let ulen = (p as u32) - s.val_off;
+            if ulen > 0 {
+                eng.images.push(ImageMeta {
+                    dom_dense: dense,
+                    src_off: s.val_off,
+                    src_len: ulen,
+                    img_id: 0,
+                    nat_w: 0,
+                    nat_h: 0,
+                    failed: 0,
+                });
+            }
         }
     }
 }
