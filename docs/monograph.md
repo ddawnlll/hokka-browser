@@ -1,11 +1,17 @@
 # Hokka: The Browser That Knows How to Let Go
 
 **Research monograph and architecture design document.**
-Original monograph: Yusuf Ali Karaca (ddawnlll) · Date: 3 December 2026 · Version: 0.5.2 (language gate closed: Goose) · Source repository (at the time of the original monograph): `quill-browser`
+Original monograph: Yusuf Ali Karaca (ddawnlll) · Date: 3 December 2026 · Version: 0.6.0 (single-binary adaptive pipeline, compiled composition, and self-hosted UI) · Source repository (at the time of the original monograph): `quill-browser`
 
 > **A resource-budgeted, scene-centred browser for the post-document web.**
 >
 > Hokka exists for a new browser architecture, not a new browser UI.
+
+**What changed in 0.6.0: single-binary runtime fluidity, compiled composition, and self-hosted UI**
+- **Single-binary runtime capability negotiation.** Hokka does not split into separate "Modern", "Classic", or "Minimal" builds. A single `hokka` binary probes hardware at startup (~2 ms) through a C vtable ABI (`hokka_backend.h`) and cascades down a deterministic waterfall: Tier 1 Modern GPU (`webgpu.h` via `wgpu-native` on Metal/DX12/Vulkan/DRM-KMS), Tier 2 Legacy GPU (OpenGL 2.1/3.3 or legacy DirectX batching), and Tier 3 Portable CPU Framebuffer (`dlopen`/`LoadLibrary` graceful failure into `PlutoVG`/`Pixman` + `stb_truetype.h` over `MiniFB`/`SDL2`/`SDL1.2`/`/dev/fb0`) (§4.2, §10b).
+- **Compiled composition & graceful visual degradation.** Instead of allocating offscreen VRAM render targets per CSS layer (`opacity`, `clip-path`, `border-radius`, `transform`), the rendering compiler fuses compositing into a unified shader pass inspired by Halide loop-fusion. On GPU paths, rounded corners, drop shadows, and translucency run in one SDF Uber-Shader and `backdrop-filter: blur()` uses multi-pass Dual Kawase Blur (<0.2 ms target at 4K); on CPU fallback paths, blurs degrade to translucent solid fills or single-pass box approximations to hold 60 FPS under ~25 MB total RSS (§10b).
+- **Adaptive JavaScript engine tiering (`hokka_js_abi.h`).** DOM bindings are decoupled from engine internals behind a unified C ABI (`hokka_js_abi.h`): V8 (`libhokka_v8.a`, `WeakRef`/`FinalizationRegistry`, ES Modules, WASM) remains the default on 64-bit systems, while low-memory, 32-bit, or legacy OS targets (e.g., NetBSD, Win95/XP) use QuickJS-ng (pure C99, ~1–2 MB RAM target, ES2023) or `--no-js` (§9.2c).
+- **Self-hosted `Hokka UI` & thin platform shell.** Zero external GUI frameworks (no GPUI, Slint, Electron, GTK, or Qt). The platform layer only acquires a raw window handle/surface and input events (`Cocoa`, `Win32`, `Wayland/X11/DRM`, or `MiniFB`/`SDL`), while tabs, the `⌘L` command palette, the memory inspector, and settings are written in clean HTML/CSS/JS and rendered on Hokka's own `Scene IR` pipeline (§10f).
 
 **What changed in 0.5.2: the language gate, and English**
 - **Goose is confirmed as the core language, by measurement.** Two benchmark rounds compared Goose, Rust and C on the same browser-shaped workloads, on the same machine, with the same checksums [R6, R7] (§11.2).
@@ -93,6 +99,7 @@ Original monograph: Yusuf Ali Karaca (ddawnlll) · Date: 3 December 2026 · Vers
 > - **0.5.0 reports.** 0.5.0 added three external engine studies. They are reported M3 Pro experiments; they do not mean production Hokka code changed.
 > - **0.5.1 smoke test.** The Goose–V8 boundary of one-way flow was verified by a smoke test on two platforms (§11.1). That does not mean the browser works.
 > - **0.5.2 language benchmark.** Two benchmark rounds with shared sources and checksums settled the core language (§11.2).
+> - **0.6.0 architecture specification.** Single-binary capability negotiation (`hokka_backend.h`), Halide-style compiled composition, adaptive JS tiering (`hokka_js_abi.h`), and self-hosted `Hokka UI` are `ARCH_DECISION`s whose latency, footprint, and frame-rate targets remain subject to I8 measurement.
 > 
 > It is **not yet proven** that Hokka uses less total memory than Chromium, Firefox or Ladybird. Design decisions, reported measurements and verified integrations are kept apart.
 
@@ -160,6 +167,8 @@ Hokka does not rewrite an ECMAScript or WASM compiler; it uses V8. DOM, networki
 - then a hard, re-entrant dispatch engine written by an agent in Goose and in Rust.
 
 Goose held its own on speed, won on memory release, and was no harder for an agent to write. The one scaling problem found, export-count-quadratic compile time, is a fixable compiler bug.
+
+**0.6.0 unified deployment, compositing, and UI under the same thesis.** One `hokka` binary adapts at startup through a C vtable (`hokka_backend.h`) from `webgpu.h` down to legacy OpenGL/DX or a zero-GPU CPU framebuffer, compiles CSS layer compositing into fused passes instead of intermediate VRAM targets, tiers JS execution behind `hokka_js_abi.h` (V8 on 64-bit; QuickJS-ng or `--no-js` on 32-bit/legacy targets), and renders its own HTML/CSS/JS browser chrome directly through `Scene IR` over a thin OS window shell.
 
 Wu wei is not running from hard problems; it is solving them without creating needless complexity. That is why Hokka writes its own browser engine, and does not hide the web behind somebody else's.
 
@@ -285,7 +294,7 @@ flowchart TB
 ---
 ## 3. Evidence audit: the engine and JIT decision
 
-`ARCH_DECISION`: **V8 + optimising JIT + a Hokka-native host runtime.** Full JIT is the default for the first integration. A Maglev top-tier configuration is measured, and E3 decides between them. This supersedes 0.4.0's interpreter-only QuickJS-ng decision.
+`ARCH_DECISION`: **V8 + optimising JIT + a Hokka-native host runtime.** Full JIT is the default for the first integration. A Maglev top-tier configuration is measured, and E3 decides between them. This supersedes 0.4.0's interpreter-only QuickJS-ng decision. *(0.6.0)* V8 remains the default 64-bit production engine, while QuickJS-ng is scoped strictly to low-memory, 32-bit, or legacy OS targets behind `hokka_js_abi.h` (§9.2c).
 
 ### 3.1. Method and limits of the three studies
 
@@ -423,13 +432,16 @@ flowchart TB
         M2["Key mod<br/>on_key"]
         M3["Theme mod<br/>on_page_ready"]
     end
+    subgraph UI["Self-hosted Hokka UI · §10f"]
+        U1["Tabs · ⌘L palette · Memory inspector · Settings<br/>HTML / CSS / JS on Scene IR"]
+    end
     subgraph CORE["Hokka core · Goose"]
         C4["HTML and CSS parsers"]
         C1["Indexed DOM"]
         C2["Style and layout"]
         C6["Scene · Scene IR"]
         C8["Meaning · Semantic IR"]
-        C7["Rendering compiler"]
+        C7["Rendering compiler<br/>Compiled Composition"]
         C3["Tab lifecycle"]
         C5["Hokka<br/>CPU + GPU"]
         C9["Hokka runtime<br/>Web API · modules · event loop"]
@@ -437,48 +449,71 @@ flowchart TB
     subgraph NET["Network · gslib (from M2)"]
         N1["HTTP, TLS, WebSocket, QUIC"]
     end
-    subgraph C["C layer · existing libraries"]
-        X1["V8 · JS + WASM<br/>hokka-js C ABI"]
+    subgraph C["C layer · hokka_js_abi.h & leaf libs"]
+        X1["JS tiering · hokka_js_abi.h<br/>V8 (64-bit) · QuickJS-ng (32-bit/legacy) · --no-js"]
         X2["HarfBuzz, font and<br/>image decoders"]
         X4["libdatachannel<br/>WebRTC · loaded lazily"]
         X5["ANGLE<br/>WebGL · loaded lazily"]
     end
-    subgraph GPU["GPU · webgpu.h"]
-        G1["wgpu-native<br/>Dawn as pluggable fallback"]
+    subgraph GPU["Display & graphics · hokka_backend.h waterfall"]
+        G1["Tier 1 · Modern GPU<br/>webgpu.h / wgpu-native"]
+        G2["Tier 2 · Legacy GPU<br/>OpenGL 2.1/3.3 · Legacy DX"]
+        G3["Tier 3 · CPU Framebuffer<br/>PlutoVG/Pixman + stb_truetype.h"]
     end
     subgraph ESC["Escape hatch · per tab"]
         W1["Borrowed engine<br/>WKWebView · WebView2 · WebKitGTK"]
     end
-    OS["Operating system · Metal / Vulkan / D3D12,<br/>VideoToolbox, audio"]
+    OS["Thin OS shell · Cocoa · Win32 · Wayland/X11/DRM · MiniFB/SDL/fb0"]
     MOD -->|"compiled as one program"| CORE
+    UI -->|"chrome document"| CORE
     CORE --> NET
     TR["Trampoline · C/Rust<br/>blind driver · Y8"] -->|"exports: hokka_step, DOM, dispatch"| CORE
     CORE -.->|"returns intents"| TR
     TR --> X1
     X1 -->|"bindings · exports"| CORE
     CORE -->|"extern fn"| C
-    CORE -->|"extern fn · C bridge"| GPU
+    CORE -->|"extern fn · C vtable"| GPU
     CORE -.->|"only if the user asks"| ESC
     C --> OS
     GPU --> OS
     NET --> OS
 ```
 
-### 4.1. Ownership boundaries (0.5.0)
+### 4.1. Ownership boundaries (0.5.0; updated 0.6.0)
 
 | Layer | Owner | Data / authority held |
 |---|---|---|
-| Native shell and separate broker | Hokka + AppKit/GTK4/Windows native adapter | Windows, user permissions, tab registry, profile data |
-| Trampoline *(0.5.1)* | Thin C/Rust driver | No decisions. It carries out the intent Goose returns (run V8, microtasks, GPU submit, wait on OS) and cleans up dispatch on every exit path. |
+| Thin platform shell and separate broker | Hokka + `Cocoa` / `Win32` / `Wayland/X11/DRM` / `MiniFB`/`SDL` adapter | Raw window handles/surfaces, input events, user permissions, tab registry, profile data (zero external GUI frameworks) |
+| Self-hosted `Hokka UI` *(0.6.0)* | Hokka HTML/CSS/JS chrome on `Scene IR` | Tabs, `⌘L` command palette, memory inspector, settings; privileged shell surface isolated from untrusted origins |
+| Trampoline *(0.5.1)* | Thin C/Rust driver | No decisions. It carries out the intent Goose returns (run JS via `hokka_js_abi.h`, microtasks, backend submit, wait on OS) and cleans up dispatch on every exit path. |
 | Content core | Goose | HTML/CSS, DOM, layout, document epoch, Scene IR, Semantic IR |
-| Execution | V8 | JS objects, bytecode, JIT, Promises, WASM; no OS authority |
+| Execution | `hokka_js_abi.h` (`V8` default; `QuickJS-ng` or `--no-js` fallback) | JS objects, bytecode, JIT (V8) / C99 interpreter (QuickJS-ng), Promises, WASM; no OS authority |
 | Host runtime | Hokka | Web API behaviour, event loop, module fetch, bindings, origin checks |
 | Network | Hokka/gslib or a platform adapter | Fetch policy, cookies, cache, TLS, connections; under broker control |
-| GPU and media | Hokka compiler + wgpu-native/Dawn + platform codecs | GPU resources, draw plan, surface lifetimes |
+| Display & graphics | Hokka compiled compositor + `hokka_backend.h` (Tier 1 `webgpu.h` / Tier 2 GL/DX / Tier 3 CPU framebuffer) + platform codecs | GPU/CPU resources, draw plan, surface lifetimes |
 
-Same-origin policy, network and semantic access are bound through a central authority registry in the native shell; the renderer's own claims are not trusted. V8 never receives broker authority directly. The step from the Goose core to the C ABI is the one ownership boundary that keeps V8's internal types out of the rest of the project.
+Same-origin policy, network and semantic access are bound through a central authority registry in the native shell; the renderer's own claims are not trusted. Neither V8 nor QuickJS-ng ever receives broker authority directly. The step from the Goose core to the C ABI is the one ownership boundary that keeps JS engine internals out of the rest of the project.
 
 *(0.5.1)* The boundary has one direction: the outside world calls Goose's exports; Goose does not call the outside world (Y8, §9.2). This section is an architectural proposal. There is no integration yet, only the V0 smoke test (§11.1) and the language benchmark (§11.2).
+
+### 4.2. Single-binary runtime fluidity ("Wu Wei" adaptive pipeline) (0.6.0)
+
+`ARCH_DECISION`: Hokka does **not** split into separate "Modern", "Classic", or "Minimal" builds. A single `hokka` binary adapts at startup (~2 ms hardware probe) via a C vtable ABI (`hokka_backend.h`), cascading down a deterministic waterfall based on available hardware and OS capabilities:
+
+1. **Tier 1 — Modern GPU Path:** `webgpu.h` (`wgpu-native`) targeting native Metal (macOS), DirectX 12 (Windows), and Vulkan / DRM-KMS (Linux).
+2. **Tier 2 — Legacy GPU Path:** OpenGL 2.1 / 3.3 or legacy DirectX batching for older GPUs without Vulkan, Metal, or DX12.
+3. **Tier 3 — Portable CPU Framebuffer Path (Zero-GPU / BSD / Legacy OS):** Falls back without crashing (`dlopen`/`LoadLibrary` graceful failure) to SIMD-accelerated or scalar C 2D rasterization (`PlutoVG` / `Pixman` + `stb_truetype.h`) blitting directly into a cross-platform raw framebuffer (`MiniFB` / `SDL2` / `SDL1.2` / `/dev/fb0`).
+
+```mermaid
+flowchart TD
+    B["Single hokka binary · ~2 ms startup probe"] --> P{"Modern GPU via dlopen/LoadLibrary?<br/>(Metal · DX12 · Vulkan/DRM-KMS)"}
+    P -->|"yes"| T1["Tier 1 · webgpu.h (wgpu-native)<br/>SDF Uber-Shader + Dual Kawase Blur"]
+    P -->|"no"| P2{"Legacy GPU available?<br/>(OpenGL 2.1/3.3 · Legacy DX)"}
+    P2 -->|"yes"| T2["Tier 2 · Legacy GPU batching"]
+    P2 -->|"no (graceful fallback)"| T3["Tier 3 · CPU Framebuffer<br/>PlutoVG/Pixman + stb_truetype.h → MiniFB/SDL/fb0"]
+```
+
+All three backend tiers sit behind `hokka_backend.h` on the trampoline/leaf C side of the boundary, so Goose emits the same platform-agnostic `Scene IR` regardless of tier and Y8 remains intact (§9.2, §10b).
 
 ### Why Goose?
 
@@ -995,11 +1030,11 @@ Mods that add hooks without adding exports don't hit it.
 ---
 ## 9. The JavaScript engine: V8 and a Hokka-native host
 
-`ARCH_DECISION`: V8 is the only production JS/WASM engine.
-- *(0.5.1)* **V8 is not embedded in Goose.** Both sit at the ends of a thin trampoline, and Goose is entered only through exports, while the Goose stack is empty (Y8, §9.2).
-- **Packaging.** The preferred candidate is prebuilt `rusty_v8` (the Rust crate `v8` + a static native archive). A C++ shim only if it has a measured distribution advantage.
+`ARCH_DECISION`: V8 is the default 64-bit production JS/WASM engine; in `0.6.0`, the unified `hokka_js_abi.h` C ABI also allows QuickJS-ng on low-memory, 32-bit, or legacy OS targets and `--no-js` for ultra-constrained environments (§9.2c).
+- *(0.5.1)* **The JS engine is not embedded in Goose.** Both sit at the ends of a thin trampoline, and Goose is entered only through exports, while the Goose stack is empty (Y8, §9.2).
+- **Packaging.** The preferred 64-bit candidate is prebuilt `rusty_v8` (the Rust crate `v8` + a static native archive, packaged as `libhokka_v8.a`). A C++ shim only if it has a measured distribution advantage.
 - **What the product doesn't contain:** Node.js, Bun, Deno, Chromium, WebKit or a JS compiler of our own. The optional system WebView is a separate shell feature.
-- **No framework.** This choice is not a reason to write a new engine-abstraction framework.
+- **No framework.** This choice is not a reason to write a new engine-abstraction framework; `hokka_js_abi.h` is a narrow C boundary that keeps DOM bindings independent of engine internals.
 
 ### 9.1. One engine, three separate ownerships
 
@@ -1161,7 +1196,7 @@ The strongest release of all is the process itself: with a process per site, whe
 
 ### 9.2b. The V8 side: the `qj_*` interface (inside the trampoline)
 
-**Goose never calls** the interface below; the trampoline and the binding layer use it.
+**Goose never calls** the interface below; the trampoline and the binding layer use it. In `0.6.0`, this conceptual `qj_*` boundary is formalised into the unified `hokka_js_abi.h` C ABI (§9.2c) so DOM bindings remain decoupled from engine internals.
 - The narrow interface uses fixed-width types, opaque handles and an explicit error model.
 - A contract change needs K1/K4/K5/K7 approval.
 - The names below are conceptual; the production ABI is fixed in H0.
@@ -1199,6 +1234,18 @@ qj_status qj_isolate_dispose(qj_id isolate);
   - Calls that need a layout flush, like `offsetWidth` and `getBoundingClientRect`, are not deferred to the end of the task; forced layout is measured.
   - The limits on re-entrant calls and mutation are explicit.
 - **Termination.** `qj_terminate` is the one special operation that may be called from another watchdog thread through the right V8 handle. Every other ABI function follows the owner-thread rule. No new task starts until V8's termination unwind completes. An infinite loop inside a native callback needs a process supervisor.
+
+### 9.2c. Adaptive JavaScript engine tiering (`hokka_js_abi.h`) (0.6.0)
+
+`ARCH_DECISION`: The Goose core and DOM bindings communicate with JavaScript runtimes through a unified C ABI (`hokka_js_abi.h`), decoupling DOM bindings from engine internals while preserving Y8 one-way flow and generational handles:
+
+| Target class | Runtime | Characteristics |
+|---|---|---|
+| Default / 64-bit systems | **V8** (`libhokka_v8.a`) | Optimising JIT, `WeakRef` + `FinalizationRegistry` GC reclamation, ES Modules, WASM (§3, §9.1–§9.2b). |
+| Low-memory / 32-bit / legacy OS targets (e.g., NetBSD, Win95/XP) | **QuickJS-ng** | Pure C99, ~1–2 MB RAM overhead (design target), ES2023 compliant; selected when V8 is unavailable or exceeds platform memory/ISA limits. |
+| Ultra-constrained environments | **Disabled JS (`--no-js`)** | Zero JS runtime allocation; HTML/CSS parsing, layout, `Scene IR`, and `Semantic IR` only. |
+
+This tiering does **not** reverse the 0.5.0 desktop V8 decision (§3): 64-bit desktop builds ship V8 by default, and QuickJS-ng is scoped strictly to targets where V8 cannot run or fit. Because `hokka_js_abi.h` sits entirely behind the trampoline, Goose exports (`hokka_*`) and DOM handle semantics do not change across JS tiers.
 
 ### 9.3. The event loop: one owner, many task sources
 
@@ -1266,9 +1313,10 @@ R3's roughly 15 API families are the first vertical slice, not a quantified perc
 
 | Platform | Candidate distribution | Closing condition |
 |---|---|---|
-| macOS arm64, x64 if needed | Prebuilt static archive; AppKit; hardened runtime/JIT entitlement | A signed, working artifact; JIT/sandbox build evidence |
-| Linux x64, arm64 | Supported ABI archive; GTK4 shell | glibc/musl target verified per release; sandbox and library dependencies |
-| Windows x64, arm64 if needed | Compatible prebuilt archive; native UI | MSVC/CRT, import libs, sandbox, signing, CI smoke |
+| macOS arm64, x64 if needed | Prebuilt static archive (`libhokka_v8.a`); thin `Cocoa` shell; hardened runtime/JIT entitlement | A signed, working artifact; JIT/sandbox build evidence |
+| Linux x64, arm64 | Supported ABI archive (`libhokka_v8.a`); thin `Wayland/X11/DRM` shell (or `MiniFB`/`SDL` fallback) | glibc/musl target verified per release; sandbox and library dependencies |
+| Windows x64, arm64 if needed | Compatible prebuilt archive (`libhokka_v8.a`); thin `Win32` shell | MSVC/CRT, import libs, sandbox, signing, CI smoke |
+| Low-memory / 32-bit / BSD / legacy OS *(0.6.0)* | `QuickJS-ng` (C99) or `--no-js` via `hokka_js_abi.h`; CPU framebuffer via `MiniFB` / `SDL` / `/dev/fb0` | Target toolchain build + `hokka_js_abi.h` smoke test |
 
 - **Lock manifest.** It records the library version, crate, V8 commit, flags, target triple, checksum, licence/NOTICE and build features. The prebuilt archive's pointer-compression and V8 Sandbox support are checked separately.
 - **Missing artifacts.** If no artifact exists for a target, the packaging blocker is reported. Forcing every developer through a GN/Ninja source build is not the default.
@@ -1290,7 +1338,7 @@ In M3, K4 completes this slice with the real Hokka DOM: `eval + DOM get/set + ES
 - **Configurations.** JIT Full is the starting configuration; Maglev is an experimental configuration only.
 - **Separate judges.** Test262 language behaviour, WPT host behaviour, IPC/ABI fuzzing, Hokka measurements and real-site fixtures are each a separate judge.
 - **Failure is never hidden.**
-- **Engine choice later.** The narrow ABI's replaceability allows another engine choice in future; the product doesn't need to carry two engines at once.
+- **Engine choice later.** The narrow `hokka_js_abi.h` ABI keeps DOM bindings decoupled from engine internals: V8 (`libhokka_v8.a`) runs on 64-bit systems, while QuickJS-ng and `--no-js` run on constrained or legacy targets without duplicating bindings.
 
 ---
 ## 10. The web platform: an honest scope
@@ -1499,7 +1547,7 @@ This pattern fits Goose's callback-free design naturally: events aren't pushed, 
 
 ## 10b. Graphics: a GPU-first scene
 
-*(0.2.0)* `LOCKED`, the application of I9. In 0.1.2, M1 planned to draw the layout output into a bitmap on the CPU and hand it to Metal. 0.2.0 abandons that.
+*(0.2.0)* `LOCKED`, the application of I9. In 0.1.2, M1 planned to draw the layout output into a bitmap on the CPU and hand it to Metal. 0.2.0 abandons that. *(0.6.0)* The Goose core remains completely decoupled from OS windows and graphics APIs, emitting a platform-agnostic **Layout → Scene IR** executed through `hokka_backend.h` (§4.2) with GPU-first compiled composition and a deterministic Tier 2/Tier 3 fallback waterfall when modern GPUs are absent.
 
 ### Using the GPU is not a difference by itself
 
@@ -1517,11 +1565,14 @@ flowchart LR
     L -->|"dirty ranges"| IR["Scene IR<br/>persistent, SoA arrays"]
     D -.->|"on demand"| SEM["Semantic IR<br/>§10d"]
     CV["Canvas 2D"] --> IR
-    IR --> P["Rendering compiler<br/>passes"]
-    P --> PLAN["Frame plan<br/>passes, batches"]
-    PLAN --> W["webgpu.h"]
+    IR --> P["Rendering compiler<br/>passes + Compiled Composition"]
+    P --> PLAN["Frame plan<br/>fused passes, batches"]
+    PLAN --> B["hokka_backend.h · C vtable"]
+    B --> W["Tier 1 · webgpu.h"]
+    B -.-> GL["Tier 2 · OpenGL / Legacy DX"]
+    B -.-> CPU["Tier 3 · CPU Framebuffer"]
     V["Video · IOSurface"] -.->|"texture"| IR
-    GL["WebGL · ANGLE"] -.->|"texture"| IR
+    GL_TEX["WebGL · ANGLE"] -.->|"texture"| IR
     WG["Page WebGPU"] -.->|"texture"| IR
 ```
 
@@ -1576,6 +1627,13 @@ Most modern interfaces reduce to these primitives. The hard part is applying cli
 
 `PROVISIONAL`: Hokka's translation validation is more modest. Every pass merges behind a judge that compares two frames, **pass on and pass off**, pixel by pixel (I10). Formal verification remains an `OPEN_QUESTION`.
 
+#### Compiled Composition and graceful degradation (0.6.0)
+
+`ARCH_DECISION`: Instead of allocating separate offscreen VRAM textures for every CSS layer (`opacity`, `clip-path`, `border-radius`, `transform`), the rendering compiler eliminates intermediate render targets by compiling compositing operations into a unified shader pass (inspired by Halide loop-fusion), computing final output pixels directly to minimize VRAM bandwidth and memory footprint:
+
+- **GPU Path (Tier 1 / Tier 2 where supported):** Rounded corners, drop shadows, and translucency are evaluated mathematically in a single **SDF (Signed Distance Field) Uber-Shader**. `backdrop-filter: blur()` uses multi-pass **Dual Kawase Blur** (<0.2 ms design target at 4K).
+- **CPU Fallback Path (Tier 3):** Expensive real-time blurs degrade automatically to translucent solid fills or single-pass box approximations so legacy CPUs target 60 FPS under ~25 MB total RSS.
+
 ### Draw on demand
 
 `PROVISIONAL`: Hokka draws like a game engine, but doesn't run continuously like a game. If nothing changed, no frame is produced.
@@ -1599,7 +1657,7 @@ Most modern interfaces reduce to these primitives. The hard part is applying cli
 
 ### GPU layer: `webgpu.h`
 
-`PROVISIONAL`: Hokka's renderer is written against the standard `webgpu.h` C header.
+`PROVISIONAL`: In `0.6.0`, Hokka's backend abstraction is a C vtable (`hokka_backend.h`, §4.2) whose **Tier 1** modern GPU path is written against the standard `webgpu.h` C header, with deterministic fallback to **Tier 2** (OpenGL 2.1 / 3.3 or legacy DirectX batching) and **Tier 3** (`dlopen`/`LoadLibrary` graceful failure to `PlutoVG` / `Pixman` + `stb_truetype.h` blitting directly into `MiniFB` / `SDL2` / `SDL1.2` / `/dev/fb0`).
 
 `LITERATURE`: the standard `webgpu.h` header, which defines the WebGPU C API, was declared stable with Chrome 141.
 - Stability covers only the core API, not implementations' own extensions.
@@ -1892,6 +1950,21 @@ Uses:
 - No ranking predictions or "SEO score".
 - No rewriting pages for search engines.
 - No sending data about visited pages anywhere.
+
+---
+
+## 10f. Self-hosted `Hokka UI` and thin platform shell (0.6.0)
+
+`ARCH_DECISION` (closes Open Question 6 in §14).
+
+- **Zero external GUI frameworks:** Hokka takes no GPUI, Slint, Electron, GTK, or Qt dependencies (Y4, Y5, I1).
+- **Thin OS shell:** The platform layer acquires only a raw window handle/surface and forwards input events:
+  - `Cocoa` on macOS
+  - `Win32` on Windows
+  - `Wayland` / `X11` / `DRM` on Linux
+  - `MiniFB` / `SDL` fallback on zero-GPU, BSD, or legacy OS targets (§4.2)
+- **Self-hosted browser chrome:** Tabs, the `⌘L` command palette, memory inspector, and settings are written in clean HTML/CSS/JS and rendered on top of the web viewport using Hokka's own `Scene IR` pipeline (§10b).
+- **Unified effects and isolation:** Chrome surfaces inherit Compiled Composition (SDF Uber-Shader and Dual Kawase Blur on GPU; translucent solid or single-pass box degradation on Tier 3 CPU) and execute in a privileged shell context separated from untrusted web origins (§4.1, §7). OS accessibility continues to read from Semantic IR (§10d).
 
 ---
 
@@ -2428,7 +2501,7 @@ How to read the gates:
   - its memory/CPU/GPU delta.
   
   If there is no measurement, it is left as an `OPEN_QUESTION`.
-- **Settled questions stay settled.** V8 was chosen. Our own JS/WASM compiler, a Bun/Node runtime, an automatic WebView and a dual-engine architecture come back only with new evidence. Changing the Full/Maglev start-up config is an experiment decision; live Hokka control uses supported APIs only.
+- **Settled questions stay settled.** V8 remains the default 64-bit engine (while `hokka_js_abi.h` scopes QuickJS-ng / `--no-js` strictly to low-memory, 32-bit, or legacy targets, §9.2c). Our own JS/WASM compiler, a Bun/Node runtime, an automatic WebView, separate Modern/Classic/Minimal builds, external GUI frameworks, and a dual-engine architecture come back only with new evidence. Changing the Full/Maglev start-up config is an experiment decision; live Hokka control uses supported APIs only.
 - *(0.5.1)* **Every `extern fn` added to Goose** comes with a written reason why it "doesn't call back". A call that touches the outside world moves to the trampoline (Y8). Every new exit path of the trampoline includes dispatch teardown.
 - *(0.5.2)* **The core is Goose.** Moving a core subsystem to another language needs a failing language gate, not a preference. New `export fn`s count against the export budget (§9.2).
 - *(0.5.2)* **Code follows `AGENTS.md`** (Appendix A):
@@ -2447,7 +2520,7 @@ At the end of every milestone, memory is measured and written into this document
 | Option | Why it was rejected |
 |---|---|
 | Our own JIT | V8's optimising tiers are a solved problem; our own compiler would be a maintenance and security burden (§3) |
-| QuickJS-ng / interpreter-only | The 0.4.0 decision is retired; an optimising JIT is needed, and this engine wasn't benchmarked separately (§3) |
+| QuickJS-ng / interpreter-only | Remains rejected as the default 64-bit production engine (0.5.0); in `0.6.0` scoped strictly to low-memory, 32-bit, or legacy OS targets behind `hokka_js_abi.h` (§3, §9.2c) |
 | A Baseline-only production path | In R1, a heavy compute/energy penalty in exchange for a small memory advantage |
 | JavaScriptCore / SpiderMonkey | R1–R3. JSC has a light-tab/WASM advantage, but lacks public host controls and has the churn problem. SpiderMonkey: R1's overall results |
 | Bun as a complete runtime | CLI/embedding, privileged APIs, and conflict over event loop/network ownership; performance isn't the only reason |
@@ -2493,6 +2566,9 @@ At the end of every milestone, memory is measured and written into this document
 | Sending WebGL/WebGPU pages to the borrowed engine automatically *(0.5.1)* | Violates Y2; the API is off, and the borrowed engine opens at the user's request (§10b) |
 | gslib's TLS on the public internet *(0.5.1)* | New, unaudited crypto; TLS comes from the platform (§10) |
 | One `export fn` per Web IDL attribute *(0.5.2)* | Hits the export-count-quadratic compile time today [61], and spreads ABI surface for no gain; bindings multiplex through family exports (§9.2) |
+| Separate "Modern", "Classic", or "Minimal" builds *(0.6.0)* | Replaced by one `hokka` binary that probes hardware at startup (~2 ms) and cascades down `hokka_backend.h` and `hokka_js_abi.h` (§4.2, §9.2c) |
+| External GUI frameworks (GPUI, Slint, Electron, GTK, Qt) *(0.6.0)* | Violates Y4/Y5/I1; replaced by a thin OS window/input shell and self-hosted HTML/CSS/JS chrome on `Scene IR` (§10f) |
+| Per-layer offscreen VRAM render targets as default compositing *(0.6.0)* | Allocates avoidable VRAM bandwidth and footprint; replaced by Halide-style Compiled Composition, SDF Uber-Shader, and Dual Kawase Blur (§10b) |
 
 > WebRTC and WebAssembly, rejected in 0.1, were brought into scope in 0.1.1.
 >
@@ -2540,6 +2616,10 @@ At the end of every milestone, memory is measured and written into this document
 - ~~Can agents write Goose well enough for a 24/7 agent fleet?~~ → Yes at the tested scale: first-attempt compiles and identical trace hashes in the hard round (§11.2). Scale is question 34.
 - ~~Does Goose return memory to the OS in practice?~~ → Yes: 265 → 1 MiB after release + `trim_memory()`, where the platform allocator kept freed C/Rust memory dirty (§11.2).
 
+**Closed in 0.6.0:**
+- ~~How is the UI drawn: the native toolkit, Hokka's own GPU renderer, or a mix?~~ → Self-hosted HTML/CSS/JS chrome rendered via `Scene IR` over a thin OS shell (`Cocoa`, `Win32`, `Wayland/X11/DRM`, or `MiniFB`/`SDL`), with zero external GUI frameworks (§10f).
+- ~~Separate "Modern", "Classic", or "Minimal" builds for modern GPUs vs legacy/zero-GPU targets?~~ → Single `hokka` binary with ~2 ms runtime capability negotiation through `hokka_backend.h` (§4.2) and `hokka_js_abi.h` (§9.2c).
+
 **Still open** (in priority order):
 
 1. Is pinned V8 + the real Hokka DOM/host runtime fast and compatible enough for Discord and YouTube? Full or Maglev? (E3/E19)
@@ -2547,7 +2627,7 @@ At the end of every milestone, memory is measured and written into this document
 3. How is a separate GPU process designed so that WebGL and WebGPU can be opened to pages, and what does it cost in memory? (§10b)
 4. Can the judge be gamed? Is the unseen site set a sufficient defence? (§4a)
 5. Does the borrowed engine's share really shrink, or does it become a permanent crutch? (§10c)
-6. How is the UI drawn: the native toolkit, Hokka's own GPU renderer, or a mix (native windows, menus and accessibility; Hokka-specific surfaces in the Hokka renderer)? (decision pending)
+6. ~~How is the UI drawn: the native toolkit, Hokka's own GPU renderer, or a mix (native windows, menus and accessibility; Hokka-specific surfaces in the Hokka renderer)?~~ → Closed in 0.6.0 (§10f: thin OS window/input shell + self-hosted HTML/CSS/JS chrome on `Scene IR`; OS accessibility reads Semantic IR §10d).
 7. What should the memory contract's target ratio be? E1 was done (policy-tuned Chromium ~1,204 MiB); the ratio is still open.
 8. When JS restarts, can the DOM read from disk be handed to the page, or only the image? (§6, E4)
 9. How much slower is the style layer than Chrome? (E5)
@@ -2578,6 +2658,9 @@ At the end of every milestone, memory is measured and written into this document
 34. *(0.5.2)* **Agent productivity at scale.** The gate tested 300–450-line programs written by one agent. Do Goose's error messages, missing LSP/debugger, and debugging through generated C slow a fleet down on 10k+ line modules and cross-module refactors? Measure with a second model and on real M1c/M3 work, and log attempts the way `AGENT_LOG.md` does.
 35. *(0.5.2)* **Callbacks in the current Goose.** Re-verify whether the current Goose version has function values or escaping closures. If it does, mod hooks and parser/layout visitors may be simpler than §8 and §10a assume.
 36. *(0.5.2)* **The platform allocator inside Hokka.** The language gate showed macOS libmalloc keeping freed large blocks dirty. V8, HarfBuzz, wgpu/Dawn, the Rust bindings and other C/C++ components in Hokka all allocate through it. How much of Hokka's ledger is "freed but dirty" malloc memory, and does a zone choice, `madvise`, or a custom allocator for those components fix it? (E14)
+37. *(0.6.0)* **Compiled Composition and shader budgets.** Measure VRAM bandwidth savings, SDF Uber-Shader cost, and Dual Kawase Blur latency (<0.2 ms target at 4K) against multi-target compositing under E7.
+38. *(0.6.0)* **Startup probe and Tier 2/Tier 3 fallback targets.** Verify the ~2 ms `hokka_backend.h` hardware probe, graceful `dlopen`/`LoadLibrary` fallback without crashing, and Tier 3 CPU framebuffer performance (60 FPS under ~25 MB total RSS target) on legacy and zero-GPU hosts.
+39. *(0.6.0)* **`hokka_js_abi.h` parity on QuickJS-ng.** Measure QuickJS-ng's ~1–2 MB RAM overhead target and DOM-binding parity on 32-bit/legacy OS targets (NetBSD, Win95/XP) against V8's `libhokka_v8.a` baseline.
 
 ---
 
@@ -2613,6 +2696,8 @@ The first steps are taken: tokenizer, array, styles. The next step is small too:
 - The one wall found turned out to be a single quadratic loop in the compiler, with a fix already written.
 
 The language is no longer an assumption of the project. It is one of its measurements.
+
+0.6.0 applies the same economy to deployment, compositing, and browser chrome: one binary probes the host in ~2 ms and cascades through `hokka_backend.h` from `webgpu.h` down to legacy OpenGL/DirectX or a portable CPU framebuffer; the rendering compiler fuses CSS layer compositing instead of allocating per-layer VRAM render targets; `hokka_js_abi.h` keeps V8 as the 64-bit default while fitting QuickJS-ng or `--no-js` onto 32-bit and legacy systems; and `Hokka UI` runs as HTML/CSS/JS on `Scene IR` over a thin platform window shell.
 
 > Know what you won't do. The rest stays simple by itself.
 
