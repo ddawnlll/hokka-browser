@@ -819,6 +819,7 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
         sl_u8 ct = { (uint8_t *)doc.content_type, (int64_t)strlen(doc.content_type) };
         hokka_set_doc_charset(ct);
     }
+    hokka_set_js_enabled(fetch_scripts ? 1 : 0);
     uint32_t scene_n = hokka_load_html(src, width);
 
     // Fetch and apply external <link rel="stylesheet"> resources.

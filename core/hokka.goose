@@ -75,6 +75,11 @@ export fn hokka_set_doc_charset(charset: const u8[:]) {
     }
 }
 
+// Sets whether JS is enabled for <noscript> parsing mode.
+export fn hokka_set_js_enabled(enabled: u8) {
+    eng.js_enabled = enabled;
+}
+
 fn parse_html_into_eng(src: const u8[:]) -> u32 {
     decode_html_to_utf8(src, eng.doc_charset[..], eng.decoded_html);
     eng.doc_charset.clear();
@@ -83,7 +88,8 @@ fn parse_html_into_eng(src: const u8[:]) -> u32 {
         utf8_in.push(eng.decoded_html[i]);
     }
     let _ = init_document(eng, SandboxLimits { .. });
-    let _ = parse_html(eng, utf8_in[..], ScriptingMode.Disabled);
+    let smode = if eng.js_enabled != 0 { ScriptingMode.Enabled } else { ScriptingMode.Disabled };
+    let _ = parse_html(eng, utf8_in[..], smode);
     collect_html_resources();
     eng.nodes.len as u32
 }

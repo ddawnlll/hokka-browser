@@ -1260,6 +1260,21 @@ recursive fn measure_intrinsic_w(dense: u32) -> f32 {
     // HTML §4.10.12: a select's max-content is its selected option's text
     // (options themselves are display:none and measure zero, so measure the
     // option's text directly with the select's font).
+    if eng.nodes[dense].tag == TAG_INPUT && eng.nodes[dense].first_child == NONE_U32 {
+        let ta = find_attr(dense, "type");
+        let tval = eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)];
+        if ta.val_len > 0 && (ascii_ieq(tval, "checkbox") || ascii_ieq(tval, "radio")) {
+            return 14.0 + chrome;
+        }
+        let va = find_attr(dense, "value");
+        let pa = find_attr(dense, "placeholder");
+        let show_a = if va.val_len > 0 { va } else { pa };
+        if show_a.val_len > 0 {
+            let tw = measure_text(eng.text_buf[(show_a.val_off as i64)..((show_a.val_off + show_a.val_len) as i64)], st);
+            return tw + chrome;
+        }
+        return 160.0 + chrome;
+    }
     if is_select_elem(dense) {
         let opt = selected_option(dense);
         if opt != NONE_U32 {
@@ -2800,20 +2815,20 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
     }
     if !uniform_b && box_w > 0.0 && box_h > 0.0 {
         if bw_t > 0.0 {
-            let c = if st.border_top_c != 0 { st.border_top_c } else { st.color };
-            let _ = emit_rect(box_x, box_top, box_w, bw_t, c, 0, 0.0, 0.0, dense, clip);
+            let c = if (st.border_c_set & 1) != 0 { st.border_top_c } else if st.border_top_c != 0 { st.border_top_c } else { st.color };
+            if (c >> 24) != 0 { let _ = emit_rect(box_x, box_top, box_w, bw_t, c, 0, 0.0, 0.0, dense, clip); }
         }
         if bw_r > 0.0 {
-            let c = if st.border_right_c != 0 { st.border_right_c } else { st.color };
-            let _ = emit_rect(box_x + box_w - bw_r, box_top, bw_r, box_h, c, 0, 0.0, 0.0, dense, clip);
+            let c = if (st.border_c_set & 2) != 0 { st.border_right_c } else if st.border_right_c != 0 { st.border_right_c } else { st.color };
+            if (c >> 24) != 0 { let _ = emit_rect(box_x + box_w - bw_r, box_top, bw_r, box_h, c, 0, 0.0, 0.0, dense, clip); }
         }
         if bw_b > 0.0 {
-            let c = if st.border_bottom_c != 0 { st.border_bottom_c } else { st.color };
-            let _ = emit_rect(box_x, box_top + box_h - bw_b, box_w, bw_b, c, 0, 0.0, 0.0, dense, clip);
+            let c = if (st.border_c_set & 4) != 0 { st.border_bottom_c } else if st.border_bottom_c != 0 { st.border_bottom_c } else { st.color };
+            if (c >> 24) != 0 { let _ = emit_rect(box_x, box_top + box_h - bw_b, box_w, bw_b, c, 0, 0.0, 0.0, dense, clip); }
         }
         if bw_l > 0.0 {
-            let c = if st.border_left_c != 0 { st.border_left_c } else { st.color };
-            let _ = emit_rect(box_x, box_top, bw_l, box_h, c, 0, 0.0, 0.0, dense, clip);
+            let c = if (st.border_c_set & 8) != 0 { st.border_left_c } else if st.border_left_c != 0 { st.border_left_c } else { st.color };
+            if (c >> 24) != 0 { let _ = emit_rect(box_x, box_top, bw_l, box_h, c, 0, 0.0, 0.0, dense, clip); }
         }
     }
     let final_clip = if eff_overflow_hide != 0 {

@@ -800,10 +800,10 @@ fn apply_border_side(st: Style&, sides: u8, val: const u8[:], mode: u8) {
         }
         if has_none { set_w = true; w = 0.0; }
     }
-    if (sides & 1) != 0 { if set_w { st.border_top_w = w; } if set_c { st.border_top_c = c; } }
-    if (sides & 2) != 0 { if set_w { st.border_right_w = w; } if set_c { st.border_right_c = c; } }
-    if (sides & 4) != 0 { if set_w { st.border_bottom_w = w; } if set_c { st.border_bottom_c = c; } }
-    if (sides & 8) != 0 { if set_w { st.border_left_w = w; } if set_c { st.border_left_c = c; } }
+    if (sides & 1) != 0 { if set_w { st.border_top_w = w; } if set_c { st.border_top_c = c; st.border_c_set |= 1; } }
+    if (sides & 2) != 0 { if set_w { st.border_right_w = w; } if set_c { st.border_right_c = c; st.border_c_set |= 2; } }
+    if (sides & 4) != 0 { if set_w { st.border_bottom_w = w; } if set_c { st.border_bottom_c = c; st.border_c_set |= 4; } }
+    if (sides & 8) != 0 { if set_w { st.border_left_w = w; } if set_c { st.border_left_c = c; st.border_c_set |= 8; } }
     if sides == 15 {
         if set_w { st.border_width = w; }
         if set_c { st.border_color = c; }

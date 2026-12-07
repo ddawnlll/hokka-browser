@@ -224,6 +224,7 @@ struct Style {
     border_right_c:  u32 = 0,
     border_bottom_c: u32 = 0,
     border_left_c:   u32 = 0,
+    border_c_set:    u8  = 0,    // bitmask: 1=top, 2=right, 4=bottom, 8=left explicitly set
     border_radius: f32 = 0.0,
     margin_top:    f32 = 0.0,
     margin_right:  f32 = 0.0,
@@ -554,6 +555,7 @@ root struct Engine {
     tree_depth:     u32                = 0,
     doc_charset:    u8[>..]            = [],
     decoded_html:   u8[>..]            = [],
+    js_enabled:     u8                 = 0,
     atom_bytes:     u8[>..]            = [],
     atom_spans:     StrSpan[>..]       = [],
     atom_buckets:   u32[>..]           = [],

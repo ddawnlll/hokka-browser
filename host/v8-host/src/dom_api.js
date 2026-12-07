@@ -2378,6 +2378,38 @@
   g.TextEncoder = TextEncoder;
   g.TextDecoder = TextDecoder;
 
+  // --- Element.dataset (WHATWG HTML §3.2.6.6) ---
+  Object.defineProperty(Element.prototype, 'dataset', {
+    get() {
+      const el = this;
+      const obj = Object.create(null);
+      if (el.attributes) {
+        for (let i = 0; i < el.attributes.length; i++) {
+          const a = el.attributes[i];
+          if (a && a.name && a.name.startsWith('data-')) {
+            const camel = a.name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+            obj[camel] = a.value;
+          }
+        }
+      }
+      return new Proxy(obj, {
+        set(t, k, v) {
+          const attr = 'data-' + String(k).replace(/[A-Z]/g, m => '-' + m.toLowerCase());
+          el.setAttribute(attr, String(v));
+          t[k] = String(v);
+          return true;
+        },
+        deleteProperty(t, k) {
+          const attr = 'data-' + String(k).replace(/[A-Z]/g, m => '-' + m.toLowerCase());
+          el.removeAttribute(attr);
+          delete t[k];
+          return true;
+        },
+      });
+    },
+    configurable: true,
+  });
+
   // --- Element.classList, geometry, focus/blur, getComputedStyle [M:M3] ---
   Object.defineProperty(Element.prototype, 'classList', {
     get() {
