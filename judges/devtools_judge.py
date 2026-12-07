@@ -348,10 +348,20 @@ const uint8_t *hokka_dom_data_op(uint32_t op, uint64_t h, sl_u8 data, int64_t *o
 }
 uint32_t hokka_canvas_bg_color(void) { return 0xFFFFFFFFu; }
 uint32_t hokka_font_face_count(void) { return 0; }
-uint32_t hokka_scene_count(void) { return 2; }
+static int g_inspect = 0;   /* 1: three boxes laid out for the element-inspection test */
+uint32_t hokka_scene_count(void) { return g_inspect ? 3 : 2; }
 SceneItem_g hokka_scene_item(uint32_t idx) {
     SceneItem_g it;
     memset(&it, 0, sizeof(it));
+    if (g_inspect) {
+        static const float r[3][4] = { {0, 0, 400, 300}, {10, 10, 100, 20}, {10, 40, 50, 10} };
+        static const uint32_t slot[3] = { 2, 3, 5 };
+        it.kind_g = idx == 2 ? 2 : 1;
+        it.x_g = r[idx][0]; it.y_g = r[idx][1]; it.w_g = r[idx][2]; it.h_g = r[idx][3];
+        it.clip_w_g = -1.0f; it.clip_h_g = -1.0f;
+        it.dom_slot_g = slot[idx];
+        return it;
+    }
     it.kind_g = (idx == 0) ? 1 : 2;
     it.x_g = 16.0f; it.y_g = 24.0f; it.w_g = 240.0f; it.h_g = 32.0f;
     it.clip_w_g = -1.0f; it.clip_h_g = -1.0f;
@@ -581,6 +591,97 @@ static void test_editor_tools(const HokkaDevToolsPainter *painter) {
     hokka_devtools_destroy(dt);
 }
 
+// html > body > (h1#t, div > "x")
+static void t_dom(HokkaDevTools *dt) {
+    static const char *const tag[5] = { "html", "body", "h1", "div", "#text" };
+    static const int parent[5] = { -1, 0, 1, 1, 3 };
+    free(dt->dom_nodes);
+    dt->dom_nodes = (HokkaDtDomNode *)calloc(5, sizeof(HokkaDtDomNode));
+    dt->dom_count = dt->dom_cap = 5;
+    for (int i = 0; i < 5; i++) {
+        HokkaDtDomNode *n = &dt->dom_nodes[i];
+        n->kind = i == 4 ? 2 : 1;
+        n->slot_id = (uint32_t)i + 1;
+        n->parent_idx = parent[i];
+        n->depth = (uint16_t)(i == 0 ? 1 : dt->dom_nodes[parent[i]].depth + 1);
+        snprintf(n->tag, sizeof(n->tag), "%s", tag[i]);
+    }
+    snprintf(dt->dom_nodes[2].id_attr, sizeof(dt->dom_nodes[2].id_attr), "t");
+}
+
+// Page point <-> element <-> source position, the picker, and the highlight.
+static void test_inspect(void) {
+    HokkaDevTools *dt = hokka_devtools_create();
+    t_dom(dt);
+    g_inspect = 1;
+    assert(hokka_devtools_node_at(dt, 15, 15) == 2);
+    assert(hokka_devtools_node_at(dt, 15, 45) == 3);              // text belongs to its element
+    assert(hokka_devtools_node_at(dt, 300, 200) == 1);
+    assert(hokka_devtools_node_at(dt, 900, 900) == -1);
+    float box[4];
+    assert(hokka_devtools_node_box(dt, 3, box) && box[1] == 40.0f && box[2] == 50.0f);
+    assert(hokka_devtools_node_box(dt, 0, box) && box[2] == 400.0f && box[3] == 300.0f);
+
+    const char *src = "<body><!-- <div> --><h1 id=\"t\">Hi</h1> <br><div>x</div></body>";
+    #define AT(s) hokka_devtools_node_for_source(dt, src, strlen(src), (size_t)(strstr(src, s) - src))
+    assert(AT("Hi") == 2 && AT("<h1") == 2 && AT("</h1>") == 2);
+    assert(AT(">x<") == 3 && AT("x</div>") == 3);
+    assert(AT(" <br>") == 1 && AT("--><h1") == 1);                // whitespace and comments: the parent
+    #undef AT
+
+    HokkaDevToolsUI ui;
+    hokka_devtools_ui_init(&ui);
+    ui.pick_mode = 1;
+    assert(hokka_devtools_ui_pick_move(&ui, dt, 15, 15) == 1);
+    assert(hokka_devtools_ui_sync_highlight(&ui, dt, 1) == 1 && ui.hl_box[2] == 100.0f);
+    assert(hokka_devtools_ui_sync_highlight(&ui, dt, 1) == 0);    // nothing moved: no repaint
+    HokkaDevToolsAction act = hokka_devtools_ui_pick_click(&ui, dt, 15, 45);
+    assert(act.kind == HOKKA_DT_ACT_REDRAW && !ui.pick_mode);
+    assert(ui.panel == HOKKA_DT_PANEL_SAYFA && dt->selected_dom_idx == 3);
+    assert(hokka_devtools_ui_sync_highlight(&ui, dt, 1) == 1 && ui.hl_box[2] == 0.0f);
+    g_inspect = 0;
+    hokka_devtools_destroy(dt);
+}
+
+// Every divider drags: detail column, console dock, the side panel itself.
+static void test_resize(const HokkaDevToolsPainter *painter) {
+    HokkaDevTools *dt = hokka_devtools_create();
+    HokkaDevToolsUI ui;
+    hokka_devtools_ui_init(&ui);
+    ui.panel = HOKKA_DT_PANEL_DENETIM;
+    ui.window_mode = HOKKA_DT_WIN_SIDE;
+    ui.dock_open = 1;
+    hokka_devtools_ui_render(&ui, dt, painter, 900.0f, 700.0f, 0);
+
+    float det = ui.det_cur_w, edge = ui.split_x;
+    hokka_devtools_ui_on_mouse_move(&ui, edge, 200.0f);
+    assert(det > 0.0f && hokka_devtools_ui_cursor(&ui) == HOKKA_DT_CURSOR_COL);
+    assert(hokka_devtools_ui_on_press(&ui, dt, edge, 200.0f, 0, 1) == 1);
+    assert(hokka_devtools_ui_on_drag(&ui, dt, edge - 60.0f, 200.0f) == 1);
+    hokka_devtools_ui_on_click(&ui, dt, edge - 60.0f, 200.0f);
+    hokka_devtools_ui_render(&ui, dt, painter, 900.0f, 700.0f, 0);
+    assert(ui.det_cur_w == det + 60.0f);
+
+    float dock = ui.dock_cur_h, top = 700.0f - 24.0f - dock;      // 24: status bar
+    for (float y = top - 12.0f; y < top + 12.0f; y += 1.0f) {
+        hokka_devtools_ui_on_mouse_move(&ui, 300.0f, y);
+        if (hokka_devtools_ui_cursor(&ui) == HOKKA_DT_CURSOR_ROW) { top = y; break; }
+    }
+    assert(hokka_devtools_ui_cursor(&ui) == HOKKA_DT_CURSOR_ROW);
+    assert(hokka_devtools_ui_on_press(&ui, dt, 300.0f, top, 0, 1) == 1);
+    hokka_devtools_ui_on_drag(&ui, dt, 300.0f, top - 80.0f);
+    hokka_devtools_ui_on_click(&ui, dt, 300.0f, top - 80.0f);
+    hokka_devtools_ui_render(&ui, dt, painter, 900.0f, 700.0f, 0);
+    assert(ui.dock_cur_h == dock + 80.0f);
+
+    float side = hokka_devtools_ui_side_width(&ui, 1600.0f);
+    assert(hokka_devtools_ui_on_press(&ui, dt, 2.0f, 300.0f, 0, 1) == 1);
+    assert(hokka_devtools_ui_on_drag(&ui, dt, 102.0f, 300.0f) == 2);          // host must relayout
+    assert(hokka_devtools_ui_side_width(&ui, 1600.0f) == side - 100.0f);
+    assert(hokka_devtools_ui_side_width(&ui, 700.0f) == 380.0f);              // the page keeps 320
+    hokka_devtools_destroy(dt);
+}
+
 int main(void) {
     HokkaDevTools *dt = hokka_devtools_create();
     assert(dt != NULL);
@@ -706,7 +807,7 @@ int main(void) {
     #undef PT
 
     // A press outside the editor starts nothing.
-    assert(hokka_devtools_ui_on_press(&ui, dt, 2.0f, 2.0f, 0, 1) == 0);
+    assert(hokka_devtools_ui_on_press(&ui, dt, 20.0f, 2.0f, 0, 1) == 0);
     assert(hokka_devtools_ui_on_drag(&ui, dt, 300.0f, 300.0f) == 0);
 
     // Gezgin: a short window scrolls the tree, not the code, and stops at its end.
@@ -725,6 +826,8 @@ int main(void) {
 
     test_apply();
     test_editor_tools(&painter);
+    test_inspect();
+    test_resize(&painter);
 
     // Navigating to another URL drops every buffer.
     hokka_devtools_reset_document(dt, "https://other.example/", 1);

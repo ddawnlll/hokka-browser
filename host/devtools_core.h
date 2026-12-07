@@ -538,6 +538,15 @@ void hokka_devtools_apply_ortam(HokkaDevTools *dt, const HokkaDevToolsOrtam *ort
 int  hokka_devtools_recompute_ortam_overrides(HokkaDevTools *dt);
 void hokka_devtools_rebuild_issues(HokkaDevTools *dt);
 
+// Element inspection. All indices are dt->dom_nodes indices, -1 = none.
+// Box (x, y, w, h in document coordinates) around what the node and its
+// descendants paint; returns 0 if they paint nothing.
+int hokka_devtools_node_box(const HokkaDevTools *dt, int idx, float box[4]);
+// The element that paints topmost at a document point.
+int hokka_devtools_node_at(const HokkaDevTools *dt, float x, float y);
+// The element written at byte `off` of the HTML source `html`.
+int hokka_devtools_node_for_source(const HokkaDevTools *dt, const char *html, size_t len, size_t off);
+
 // Cross-panel persistent ID navigation (@n, #r, :file:line, &m, !s, @p).
 // Returns the panel navigated to, or HOKKA_DT_PANEL_SAYFA if unrecognized.
 HokkaDevToolsPanel hokka_devtools_select_ref(HokkaDevTools *dt, const char *ref_str);

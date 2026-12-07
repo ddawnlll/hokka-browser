@@ -33,6 +33,12 @@
 #define SCENE_GROUP_BEGIN 4
 #define SCENE_GROUP_END   5
 
+static float g_hl_x, g_hl_y, g_hl_w, g_hl_h;
+
+void hokka_paint_set_highlight(float x, float y, float w, float h) {
+    g_hl_x = x; g_hl_y = y; g_hl_w = w; g_hl_h = h;
+}
+
 // One walk over the Scene IR: culls, optionally counts into `st`, and draws
 // through `p` when given. Counting and drawing share the visibility rules.
 static void paint_scene(const HokkaScenePainter *p, float vw, float vh,
@@ -135,6 +141,9 @@ static void paint_scene(const HokkaScenePainter *p, float vw, float vh,
                          0.0f, 0x593373F2u, 0.0f, 0u);
         }
     }
+    if (p && p->draw_rect && g_hl_w > 0.0f && g_hl_h > 0.0f)
+        p->draw_rect(p->ctx, g_hl_x - scroll_x, g_hl_y - scroll_y, g_hl_w, g_hl_h,
+                     0.0f, 0x4D5C8DF6u, 1.5f, 0xFF3D74E8u);
 }
 
 void hokka_paint_visible_scene_offset(const HokkaScenePainter *p,

@@ -2057,6 +2057,16 @@ static void execute_devtools_action(const HokkaDevToolsAction &act) {
 }
 
 // Window procedure for the detached Pencere DevTools window (HOKKA_DT_WIN_WINDOW).
+// The Win32 cursor for what the DevTools pointer is on.
+static LPCWSTR devtools_cursor_id(void) {
+    switch (hokka_devtools_ui_cursor(&g_app.dt_ui)) {
+        case HOKKA_DT_CURSOR_COL:  return IDC_SIZEWE;
+        case HOKKA_DT_CURSOR_ROW:  return IDC_SIZENS;
+        case HOKKA_DT_CURSOR_TEXT: return IDC_IBEAM;
+        default:                   return IDC_ARROW;
+    }
+}
+
 static LRESULT CALLBACK DevToolsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_CREATE:
@@ -2151,6 +2161,10 @@ static LRESULT CALLBACK DevToolsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
         case WM_CAPTURECHANGED:
             g_app.dt_dragging = false;
             return 0;
+        case WM_SETCURSOR:
+            if (LOWORD(lParam) != HTCLIENT) break;
+            SetCursor(LoadCursorW(nullptr, devtools_cursor_id()));
+            return TRUE;
         case WM_MOUSEHWHEEL: {
             POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
             ScreenToClient(hwnd, &pt);
@@ -2599,6 +2613,11 @@ static bool handle_keydown(WPARAM vk) {
 
 // Handles mouse wheel, link clicks, right-click context menu, and on-demand paint
 // for the child WebGPU page HWND.
+// True while the next page click selects an element instead of acting on it.
+static bool picking_element(void) {
+    return g_app.dt && g_app.ui_state.devtools_open && g_app.dt_ui.pick_mode;
+}
+
 static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_ERASEBKGND:
@@ -2624,6 +2643,10 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             float dx = 0.0f, dy = 0.0f;
             canvas_doc_point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), &dx, &dy);
             float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+            if (picking_element()) {
+                if (hokka_devtools_ui_pick_move(&g_app.dt_ui, g_app.dt, dx, dy)) invalidate_devtools();
+                return 0;
+            }
             HokkaPointerResult r = hokka_page_pointer_move(&g_app.page_pt, dx, dy,
                 GET_X_LPARAM(lParam) / scale, GET_Y_LPARAM(lParam) / scale);
             g_app.page_cursor = r.cursor;
@@ -2639,13 +2662,15 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         case WM_SETCURSOR: {
             if (LOWORD(lParam) != HTCLIENT) break;
             LPCWSTR id = IDC_ARROW;
-            if (g_app.page_cursor == 1) id = IDC_HAND;
+            if (picking_element()) id = IDC_CROSS;
+            else if (g_app.page_cursor == 1) id = IDC_HAND;
             else if (g_app.page_cursor == 2) id = IDC_IBEAM;
             SetCursor(LoadCursorW(nullptr, id));
             return TRUE;
         }
         case WM_LBUTTONDOWN: {
             SetFocus(g_app.main_hwnd);
+            if (picking_element()) return 0;          // the release picks; no selection starts
             float dx = 0.0f, dy = 0.0f;
             canvas_doc_point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), &dx, &dy);
             float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
@@ -2660,6 +2685,13 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             SetFocus(g_app.main_hwnd);
             g_app.dt_has_focus = false;
             ReleaseCapture();
+            if (picking_element()) {
+                float px = 0.0f, py = 0.0f;
+                canvas_doc_point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), &px, &py);
+                execute_devtools_action(hokka_devtools_ui_pick_click(&g_app.dt_ui, g_app.dt, px, py));
+                invalidate_devtools();
+                return 0;
+            }
             if (hokka_page_pointer_up(&g_app.page_pt)) return 0;   // selected text, no link
             if (dismiss_open_overlay()) return 0;
             float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
@@ -2886,11 +2918,11 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             if (g_app.dt_dragging && (wParam & MK_LBUTTON) && g_app.ui && g_app.dt &&
                 hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &drag_rc)) {
                 float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
-                if (hokka_devtools_ui_on_drag(&g_app.dt_ui, g_app.dt,
+                int moved = hokka_devtools_ui_on_drag(&g_app.dt_ui, g_app.dt,
                         static_cast<float>(mx - drag_rc.left) / scale,
-                        static_cast<float>(my - drag_rc.top) / scale)) {
-                    InvalidateRect(hwnd, nullptr, FALSE);
-                }
+                        static_cast<float>(my - drag_rc.top) / scale);
+                if (moved == 2) layout_children();      // side panel width: the page moves too
+                if (moved) InvalidateRect(hwnd, nullptr, FALSE);
                 return 0;
             }
             if (g_app.ui && hokka_win_ui_on_mouse_move(g_app.ui, &g_app.ui_state, mx, my)) {
@@ -2909,6 +2941,9 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                         static_cast<float>(my - dt_rc.top) / scale)) {
                     need_redraw = true;
                 }
+            } else if (g_app.ui_state.devtools_open &&
+                       hokka_devtools_ui_on_mouse_move(&g_app.dt_ui, -1.0f, -1.0f)) {
+                need_redraw = true;
             }
             if (need_redraw) InvalidateRect(hwnd, nullptr, FALSE);
             return 0;
@@ -2940,6 +2975,17 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         case WM_CAPTURECHANGED:
             g_app.dt_dragging = false;
             break;
+        case WM_SETCURSOR: {
+            if (LOWORD(lParam) != HTCLIENT || reinterpret_cast<HWND>(wParam) != hwnd) break;
+            RECT rc = {};
+            POINT at = {};
+            if (g_app.ui && g_app.ui_state.devtools_open && GetCursorPos(&at) && ScreenToClient(hwnd, &at) &&
+                hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &rc) && (g_app.dt_dragging || PtInRect(&rc, at))) {
+                SetCursor(LoadCursorW(nullptr, devtools_cursor_id()));
+                return TRUE;
+            }
+            break;
+        }
         case WM_TIMER:
             if (wParam != kBlinkTimer) break;
             if (g_app.ui_state.devtools_open && hokka_devtools_ui_on_blink(&g_app.dt_ui)) invalidate_devtools();
@@ -3708,6 +3754,8 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
+        if (g_app.dt && hokka_devtools_ui_sync_highlight(&g_app.dt_ui, g_app.dt, g_app.ui_state.devtools_open))
+            render_page();
     }
 
     hokka_net_set_observer(nullptr, nullptr);

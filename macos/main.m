@@ -180,6 +180,8 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
 @property (nonatomic, copy) NSMenu *(^onBuildContextMenu)(NSString * _Nullable href, NSPoint viewPoint);
 @property (nonatomic, copy) void (^onForceClickLink)(NSString *href, NSPoint viewPoint);
 @property (nonatomic, copy) void (^onCanvasClick)(void);
+// Element picker: return YES to take the pointer event (document coordinates).
+@property (nonatomic, copy) BOOL (^onPick)(float docX, float docY, BOOL click);
 @property (nonatomic, copy) void (^onFrameRendered)(double frameMs, HokkaFramePlanStats stats);
 - (BOOL)renderNow;
 - (void)clampScroll;
@@ -429,6 +431,7 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
     float docX = self.scrollX + (float)loc.x / z;
     float docY = (float)(self.bounds.size.height - loc.y) / z + self.scrollY;
     uint32_t clicks = (event.clickCount > 0) ? (uint32_t)event.clickCount : 1u;
+    if (self.onPick && self.onPick(docX, docY, NO)) return;
     HokkaPointerResult res = hokka_page_pointer_down_click(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y, clicks);
     [self applyPointerResult:res];
 }
@@ -447,6 +450,10 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
     float z = [self effectiveZoom];
     float docX = self.scrollX + (float)loc.x / z;
     float docY = (float)(self.bounds.size.height - loc.y) / z + self.scrollY;
+    if (self.onPick && self.onPick(docX, docY, NO)) {
+        [[NSCursor crosshairCursor] set];
+        return;
+    }
     HokkaPointerResult res = hokka_page_pointer_move(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y);
     [self applyPointerResult:res];
 }
@@ -458,6 +465,10 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
 }
 
 - (void)mouseUp:(NSEvent *)event {
+    NSPoint at = [self convertPoint:event.locationInWindow fromView:nil];
+    float zoom = [self effectiveZoom];
+    if (self.onPick && self.onPick(self.scrollX + (float)at.x / zoom,
+                                   (float)(self.bounds.size.height - at.y) / zoom + self.scrollY, YES)) return;
     if (hokka_page_pointer_up(&_pagePointer)) return; // Drag selection must not activate a link.
     if (self.onCanvasClick) self.onCanvasClick();
     NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
@@ -639,6 +650,8 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
 @property (nonatomic, strong) HokkaDevToolsView *devToolsDetachedView;
 @property (nonatomic, strong) id keyMonitor;
 - (NSString *)resolveURL:(NSString *)rel againstBase:(NSString *)base;
+- (BOOL)pickElementAtX:(float)x y:(float)y click:(BOOL)click;
+- (void)syncPageHighlight;
 @end
 
 // HokkaDtResolve over the delegate's resolver.
@@ -1493,6 +1506,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     dv.uiState = &_devToolsUI;
     __weak HokkaAppDelegate *weakSelf = self;
     dv.onAction = ^(HokkaDevToolsAction act) { [weakSelf handleDevToolsAction:act]; };
+    dv.onPointer = ^{ [weakSelf syncPageHighlight]; };
     [c addSubview:dv];
 
     self.devToolsWindow = win;
@@ -1532,6 +1546,25 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     HokkaTab *tab = [self activeTab];
     NSString *urlStr = tab ? [tab currentURL] : nil;
     if (hokka_devtools_host_apply(self.devTools, urlStr.UTF8String)) [self navigateTo:urlStr pushHistory:NO];
+}
+
+// Repaints the page when the DevTools highlight moved.
+- (void)syncPageHighlight {
+    if (self.devTools && hokka_devtools_ui_sync_highlight(&_devToolsUI, self.devTools, self.devToolsOpen))
+        [self.canvasView renderNow];
+}
+
+// While picking, page moves highlight and a click selects the element.
+- (BOOL)pickElementAtX:(float)x y:(float)y click:(BOOL)click {
+    if (!self.devTools || !self.devToolsOpen || !_devToolsUI.pick_mode) return NO;
+    if (click) {
+        [self handleDevToolsAction:hokka_devtools_ui_pick_click(&_devToolsUI, self.devTools, x, y)];
+        [self refreshDevToolsViews];
+    } else if (hokka_devtools_ui_pick_move(&_devToolsUI, self.devTools, x, y)) {
+        [self refreshDevToolsViews];
+    }
+    [self syncPageHighlight];
+    return YES;
 }
 
 // Executes a HokkaDevToolsAction emitted by devtools_ui on the main thread.
@@ -1978,8 +2011,8 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 
     CGFloat canvasW = pageW;
     if (self.devToolsOpen && self.devToolsUI.window_mode == HOKKA_DT_WIN_SIDE) {
-        CGFloat dtW = fmin(680.0, fmax(420.0, round(W * 0.44)));
-        if (pageW - dtW < 300.0) dtW = fmax(260.0, pageW - 300.0);
+        // The shared UI owns the width (it follows the user's drag of the edge).
+        CGFloat dtW = hokka_devtools_ui_side_width(&_devToolsUI, (float)pageW);
         canvasW = fmax(240.0, pageW - dtW);
         self.devToolsDivider.frame = NSMakeRect(pageX + canvasW, 0.0, 1.0, H);
         self.devToolsDivider.layer.backgroundColor = HKCG(root, HKHairline());
@@ -2078,6 +2111,9 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     CGFloat initPageX = kSidebarInset + kSidebarWidth + kSidebarInset;
     self.canvasView = [[HokkaCanvasView alloc] initWithFrame:NSMakeRect(initPageX, 0, 1280.0 - initPageX, 800.0)];
     self.canvasView.onStatusChange = ^{ [weakSelf refreshChromeUI]; };
+    self.canvasView.onPick = ^BOOL(float docX, float docY, BOOL click) {
+        return [weakSelf pickElementAtX:docX y:docY click:click];
+    };
     self.canvasView.onCanvasClick = ^{
         [weakSelf closeMemoryPanel];
         if (weakSelf.commandLine.paletteOpen) [weakSelf.commandLine closePalette];
@@ -2236,6 +2272,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     self.devToolsView.devTools = self.devTools;
     self.devToolsView.uiState = &_devToolsUI;
     self.devToolsView.onAction = ^(HokkaDevToolsAction act) { [weakSelf handleDevToolsAction:act]; };
+    self.devToolsView.onPointer = ^{ [weakSelf syncPageHighlight]; };
     [root addSubview:self.devToolsView positioned:NSWindowAbove relativeTo:self.devToolsDivider];
 
     // Global F12 monitor so DevTools toggles regardless of focused subview.

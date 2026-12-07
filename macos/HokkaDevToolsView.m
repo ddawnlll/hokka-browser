@@ -328,7 +328,8 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     if (self) {
         [self addTrackingArea:[[NSTrackingArea alloc]
             initWithRect:NSZeroRect
-                 options:(NSTrackingMouseMoved | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect)
+                 options:(NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited |
+                          NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect)
                    owner:self
                 userInfo:nil]];
         self.accessibilityElement = YES;
@@ -393,6 +394,7 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     if (act.kind != HOKKA_DT_ACT_REDRAW && own && own.onAction) {
         own.onAction(act);
     }
+    if (own && own.onPointer) own.onPointer();
 }
 
 - (int)dtModsFromEvent:(NSEvent *)event {
@@ -427,10 +429,12 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     HokkaDevToolsView *own = self.owner;
     if (!own || !own.devTools || !own.uiState) return;
     NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
-    if (hokka_devtools_ui_on_drag(own.uiState, own.devTools, (float)p.x, (float)p.y)) {
-        HokkaDevToolsAction redraw = { HOKKA_DT_ACT_REDRAW, 0, {0} };
-        [self dispatchAction:redraw];
-    }
+    int moved = hokka_devtools_ui_on_drag(own.uiState, own.devTools, (float)p.x, (float)p.y);
+    if (!moved) return;
+    // 2 = the side panel's width changed: the same-mode action relays the window out.
+    HokkaDevToolsAction act = { moved == 2 ? HOKKA_DT_ACT_SET_WINDOW_MODE : HOKKA_DT_ACT_REDRAW,
+                                moved == 2 ? (int)own.uiState->window_mode : 0, {0} };
+    [self dispatchAction:act];
 }
 
 - (void)mouseMoved:(NSEvent *)event {
@@ -440,6 +444,22 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     if (hokka_devtools_ui_on_mouse_move(own.uiState, (float)p.x, (float)p.y)) {
         [self setNeedsDisplay:YES];
     }
+    switch (hokka_devtools_ui_cursor(own.uiState)) {
+    case HOKKA_DT_CURSOR_COL:  [[NSCursor resizeLeftRightCursor] set]; break;
+    case HOKKA_DT_CURSOR_ROW:  [[NSCursor resizeUpDownCursor] set]; break;
+    case HOKKA_DT_CURSOR_TEXT: [[NSCursor IBeamCursor] set]; break;
+    default:                   [[NSCursor arrowCursor] set]; break;
+    }
+    if (own.onPointer) own.onPointer();
+}
+
+// Leaving the panel ends its hover and the page highlight it caused.
+- (void)mouseExited:(NSEvent *)event {
+    (void)event;
+    HokkaDevToolsView *own = self.owner;
+    if (!own || !own.uiState) return;
+    if (hokka_devtools_ui_on_mouse_move(own.uiState, -1.0f, -1.0f)) [self setNeedsDisplay:YES];
+    if (own.onPointer) own.onPointer();
 }
 
 - (void)scrollWheel:(NSEvent *)event {
@@ -452,6 +472,7 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     // AppKit's positive X means "show what is to the left"; the UI wants the opposite sign.
     if (dx != 0.0 && hokka_devtools_ui_on_hwheel(own.uiState, (float)p.x, (float)p.y, (float)-dx)) moved = YES;
     if (moved) [self setNeedsDisplay:YES];
+    if (own.onPointer) own.onPointer();
 }
 
 - (BOOL)performKeyEquivalent:(NSEvent *)event {

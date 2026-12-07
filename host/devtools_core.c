@@ -42,6 +42,10 @@
 #include "hokka_core.h"
 #include "image.h"
 
+// Scene IR group markers (core/types.goose); they paint nothing themselves.
+#define SCENE_GROUP_BEGIN 4
+#define SCENE_GROUP_END   5
+
 #define DT_UNUSED(x) ((void)(x))
 
 // ----------------------------------------------------------------------------
@@ -2812,4 +2816,163 @@ size_t hokka_devtools_format_panel_json(const HokkaDevTools *dt, HokkaDevToolsPa
     sb_append_json_esc(&sb, txt);
     sb_appendf(&sb, "\n}\n");
     return sb.len;
+}
+
+// ----------------------------------------------------------------------------
+// Element inspection: node <-> painted box <-> source position
+// ----------------------------------------------------------------------------
+
+int hokka_devtools_node_box(const HokkaDevTools *dt, int idx, float box[4]) {
+    if (!dt || idx < 0 || (uint32_t)idx >= dt->dom_count) return 0;
+    uint32_t end = (uint32_t)idx + 1, max_slot = dt->dom_nodes[idx].slot_id;
+    for (; end < dt->dom_count && dt->dom_nodes[end].depth > dt->dom_nodes[idx].depth; end++)
+        if (dt->dom_nodes[end].slot_id > max_slot) max_slot = dt->dom_nodes[end].slot_id;
+    if (max_slot > (1u << 24)) return 0;
+    uint8_t *in = (uint8_t *)calloc((size_t)max_slot + 1, 1);   // slot is in the subtree
+    if (!in) return 0;
+    for (uint32_t i = (uint32_t)idx; i < end; i++)
+        if (dt->dom_nodes[i].slot_id) in[dt->dom_nodes[i].slot_id] = 1;
+
+    float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    int found = 0;
+    uint32_t n = hokka_scene_count();
+    for (uint32_t i = 0; i < n; i++) {
+        SceneItem_g it = hokka_scene_item(i);
+        if (it.kind_g == SCENE_GROUP_BEGIN || it.kind_g == SCENE_GROUP_END) continue;
+        if (it.dom_slot_g > max_slot || !in[it.dom_slot_g] || it.w_g <= 0.0f || it.h_g <= 0.0f) continue;
+        if (!found || it.x_g < x0) x0 = it.x_g;
+        if (!found || it.y_g < y0) y0 = it.y_g;
+        if (!found || it.x_g + it.w_g > x1) x1 = it.x_g + it.w_g;
+        if (!found || it.y_g + it.h_g > y1) y1 = it.y_g + it.h_g;
+        found = 1;
+    }
+    free(in);
+    if (found && box) { box[0] = x0; box[1] = y0; box[2] = x1 - x0; box[3] = y1 - y0; }
+    return found;
+}
+
+int hokka_devtools_node_at(const HokkaDevTools *dt, float x, float y) {
+    if (!dt) return -1;
+    for (uint32_t i = hokka_scene_count(); i-- > 0;) {
+        SceneItem_g it = hokka_scene_item(i);
+        if (it.kind_g == SCENE_GROUP_BEGIN || it.kind_g == SCENE_GROUP_END || !it.dom_slot_g) continue;
+        if (x < it.x_g || y < it.y_g || x >= it.x_g + it.w_g || y >= it.y_g + it.h_g) continue;
+        if (it.clip_w_g >= 0.0f && it.clip_h_g >= 0.0f &&
+            (x < it.clip_x_g || y < it.clip_y_g || x >= it.clip_x_g + it.clip_w_g ||
+             y >= it.clip_y_g + it.clip_h_g)) continue;
+        for (uint32_t d = 0; d < dt->dom_count; d++) {
+            if (dt->dom_nodes[d].slot_id != it.dom_slot_g) continue;
+            return dt->dom_nodes[d].kind == 2 ? dt->dom_nodes[d].parent_idx : (int)d;
+        }
+    }
+    return -1;
+}
+
+// One start tag seen while scanning the source.
+typedef struct {
+    char     name[24];
+    char     id[64];
+    uint32_t nth;        // how many same-named start tags came before it
+} DtSrcTag;
+
+// The dom_nodes index a source tag stands for: by id, else by position among
+// same-named elements.
+// SKIP: elements that scripts insert before it shift the position.
+static int node_for_tag(const HokkaDevTools *dt, const DtSrcTag *t) {
+    uint32_t seen = 0;
+    for (uint32_t i = 0; i < dt->dom_count; i++) {
+        const HokkaDtDomNode *dn = &dt->dom_nodes[i];
+        if (dn->kind != 1 || strcmp(dn->tag, t->name) != 0) continue;
+        if (t->id[0] ? strcmp(dn->id_attr, t->id) == 0 : seen++ == t->nth) return (int)i;
+    }
+    return -1;
+}
+
+// Position of `needle` (ASCII, lower case) at or after p, ignoring case; len if none.
+static size_t src_find(const char *s, size_t len, size_t p, const char *needle) {
+    size_t n = strlen(needle);
+    for (; p + n <= len; p++) {
+        size_t k = 0;
+        while (k < n && (char)tolower((unsigned char)s[p + k]) == needle[k]) k++;
+        if (k == n) return p;
+    }
+    return len;
+}
+
+int hokka_devtools_node_for_source(const HokkaDevTools *dt, const char *html, size_t len, size_t off) {
+    if (!dt || !html || off >= len) return -1;
+    enum { DEPTH = 96, NAMES = 64 };
+    DtSrcTag stack[DEPTH];
+    struct { char name[24]; uint32_t count; } seen[NAMES];
+    int depth = 0, names = 0;
+    size_t p = 0;
+    while (p < len) {
+        if (html[p] != '<') {
+            if (p >= off) break;
+            p++;
+            continue;
+        }
+        if (p > off) break;
+        if (p + 4 <= len && memcmp(html + p, "<!--", 4) == 0) {
+            p = src_find(html, len, p + 4, "-->") + 3;
+            continue;
+        }
+        int closing = p + 1 < len && html[p + 1] == '/';
+        size_t q = p + 1 + (size_t)closing;
+        DtSrcTag t;
+        memset(&t, 0, sizeof(t));
+        size_t n = 0;
+        while (q < len && (isalnum((unsigned char)html[q]) || html[q] == '-')) {
+            if (n + 1 < sizeof(t.name)) t.name[n++] = (char)tolower((unsigned char)html[q]);
+            q++;
+        }
+        // Walk to the closing '>', noting an id="…" on the way.
+        char quote = 0;
+        while (q < len && (quote || html[q] != '>')) {
+            if (quote) {
+                if (html[q] == quote) quote = 0;
+            } else if (html[q] == '"' || html[q] == '\'') {
+                quote = html[q];
+            } else if (isspace((unsigned char)html[q]) && q + 4 < len && tolower((unsigned char)html[q + 1]) == 'i' &&
+                       tolower((unsigned char)html[q + 2]) == 'd' && html[q + 3] == '=') {
+                size_t v = q + 4, k = 0;
+                char end = (html[v] == '"' || html[v] == '\'') ? html[v++] : ' ';
+                while (v < len && html[v] != end && html[v] != '>' && k + 1 < sizeof(t.id)) t.id[k++] = html[v++];
+            }
+            q++;
+        }
+        size_t next = q < len ? q + 1 : len;
+        if (!n) { p = next; continue; }                       // doctype and other non-tags
+
+        if (closing) {
+            int k = depth - 1;
+            while (k >= 0 && strcmp(stack[k].name, t.name) != 0) k--;
+            if (off < next) return k >= 0 ? node_for_tag(dt, &stack[k]) : -1;
+            if (k >= 0) depth = k;
+            p = next;
+            continue;
+        }
+        int s = 0;
+        while (s < names && strcmp(seen[s].name, t.name) != 0) s++;
+        if (s == names && names < NAMES) { copy_cstr(seen[names].name, sizeof(seen[0].name), t.name); seen[names++].count = 0; }
+        if (s < names) t.nth = seen[s].count++;
+        if (off < next) return node_for_tag(dt, &t);
+
+        static const char *const voids[] = { "area", "base", "br", "col", "embed", "hr", "img", "input",
+                                             "link", "meta", "source", "track", "wbr" };
+        int is_void = q > p && html[q - 1] == '/';
+        for (size_t v = 0; v < sizeof(voids) / sizeof(voids[0]); v++) is_void |= strcmp(t.name, voids[v]) == 0;
+        if (!is_void && depth < DEPTH) stack[depth++] = t;
+        // Raw text: '<' inside these is not a tag.
+        if (strcmp(t.name, "script") == 0 || strcmp(t.name, "style") == 0 ||
+            strcmp(t.name, "textarea") == 0 || strcmp(t.name, "title") == 0) {
+            char close[32];
+            snprintf(close, sizeof(close), "</%s", t.name);
+            size_t e = src_find(html, len, next, close);
+            if (off >= next && off < e) return node_for_tag(dt, &t);
+            next = e;
+        }
+        p = next;
+    }
+    return depth > 0 ? node_for_tag(dt, &stack[depth - 1]) : -1;
 }

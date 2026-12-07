@@ -529,6 +529,8 @@ typedef struct {
     int             running;
     HokkaPagePointer page_pt;        // page hover, cursor and text selection
     Cursor          cursors[3];      // indexed by HOKKA_CURSOR_*
+    Cursor          dt_cursors[4];   // indexed by HOKKA_DT_CURSOR_*
+    Cursor          pick_cursor;
     char            current_url[4096];
     char           *clipboard_utf8;
     HokkaDevTools  *dt;
@@ -615,11 +617,8 @@ static void lx_sync_devtools(LxApp *app) {
 
 // Computes the docked DevTools width inside the main window for Yan mode.
 static int lx_side_dt_width(const LxApp *app) {
-    int w = (int)round((double)app->win_w * 0.44);
-    if (w < 380) w = 380;
-    if (w > 660) w = 660;
-    if (app->win_w - w < 260) w = app->win_w - 260;
-    return w > 120 ? w : 120;
+    // The shared UI owns the width (it follows the user's drag of the edge).
+    return (int)hokka_devtools_ui_side_width((HokkaDevToolsUI *)&app->dt_ui, (float)app->win_w);
 }
 
 // Returns the active page viewport width based on DevTools open state and mode.
@@ -1159,9 +1158,14 @@ static void lx_toggle_devtools(LxApp *app) {
     lx_redraw_all(app);
 }
 
+// The X11 cursor for what the DevTools pointer is on.
+static Cursor lx_dt_cursor(const LxApp *app) {
+    return app->dt_cursors[hokka_devtools_ui_cursor(&app->dt_ui) & 3];
+}
+
 // Shows the pointer shape core asks for and repaints when hover or selection moved.
 static void lx_apply_pointer(LxApp *app, HokkaPointerResult r) {
-    if (r.cursor_changed && r.cursor < 3) XDefineCursor(app->dpy, app->main_win, app->cursors[r.cursor]);
+    if (r.cursor < 3) XDefineCursor(app->dpy, app->main_win, app->cursors[r.cursor]);
     if (r.needs_layout) hokka_recompute_and_layout(lx_page_viewport_w(app));
     if (r.needs_redraw) lx_redraw_all(app);
 }
@@ -1467,6 +1471,11 @@ int main(int argc, char **argv) {
     app.cursors[HOKKA_CURSOR_ARROW] = XCreateFontCursor(app.dpy, XC_left_ptr);
     app.cursors[HOKKA_CURSOR_POINTER] = XCreateFontCursor(app.dpy, XC_hand2);
     app.cursors[HOKKA_CURSOR_TEXT] = XCreateFontCursor(app.dpy, XC_xterm);
+    app.dt_cursors[HOKKA_DT_CURSOR_ARROW] = app.cursors[HOKKA_CURSOR_ARROW];
+    app.dt_cursors[HOKKA_DT_CURSOR_COL] = XCreateFontCursor(app.dpy, XC_sb_h_double_arrow);
+    app.dt_cursors[HOKKA_DT_CURSOR_ROW] = XCreateFontCursor(app.dpy, XC_sb_v_double_arrow);
+    app.dt_cursors[HOKKA_DT_CURSOR_TEXT] = app.cursors[HOKKA_CURSOR_TEXT];
+    app.pick_cursor = XCreateFontCursor(app.dpy, XC_crosshair);
     XSetWMProtocols(app.dpy, app.main_win, &app.atom_wm_delete, 1);
     XMapWindow(app.dpy, app.main_win);
     lx_sync_detached_window(&app);
@@ -1502,21 +1511,32 @@ int main(int argc, char **argv) {
             if (app.dt_dragging && (ev.xmotion.state & Button1Mask)) {
                 int drag_x = (is_dt_win || app.dt_ui.window_mode == HOKKA_DT_WIN_MAX)
                                  ? 0 : (app.win_w - lx_side_dt_width(&app));
-                if (hokka_devtools_ui_on_drag(&app.dt_ui, app.dt, (float)(ev.xmotion.x - drag_x), (float)ev.xmotion.y))
-                    lx_redraw_all(&app);
+                int moved = hokka_devtools_ui_on_drag(&app.dt_ui, app.dt, (float)(ev.xmotion.x - drag_x),
+                                                      (float)ev.xmotion.y);
+                if (moved == 2) hokka_recompute_and_layout(lx_page_viewport_w(&app));
+                if (moved) lx_redraw_all(&app);
                 break;
             }
             if (is_dt_win) {
                 if (hokka_devtools_ui_on_mouse_move(&app.dt_ui, (float)ev.xmotion.x, (float)ev.xmotion.y)) {
                     lx_redraw_window(&app, app.dt_win, app.dt_win_w, app.dt_win_h, 1);
                 }
+                XDefineCursor(app.dpy, app.dt_win, lx_dt_cursor(&app));
             } else if (app.devtools_open && app.dt_ui.window_mode != HOKKA_DT_WIN_WINDOW) {
                 int dt_x = (app.dt_ui.window_mode == HOKKA_DT_WIN_MAX) ? 0 : (app.win_w - lx_side_dt_width(&app));
                 if (ev.xmotion.x >= dt_x) {
                     if (hokka_devtools_ui_on_mouse_move(&app.dt_ui, (float)(ev.xmotion.x - dt_x), (float)ev.xmotion.y))
                         lx_redraw_window(&app, app.main_win, app.win_w, app.win_h, 0);
+                    XDefineCursor(app.dpy, app.main_win, lx_dt_cursor(&app));
                     break;
                 }
+                if (hokka_devtools_ui_on_mouse_move(&app.dt_ui, -1.0f, -1.0f)) lx_redraw_all(&app);
+            }
+            if (!is_dt_win && app.devtools_open && app.dt_ui.pick_mode) {
+                XDefineCursor(app.dpy, app.main_win, app.pick_cursor);
+                if (hokka_devtools_ui_pick_move(&app.dt_ui, app.dt, (float)ev.xmotion.x,
+                                                (float)ev.xmotion.y + app.scroll_y)) lx_redraw_all(&app);
+                break;
             }
             if (!is_dt_win)
                 lx_apply_pointer(&app, hokka_page_pointer_move(&app.page_pt, (float)ev.xmotion.x,
@@ -1567,7 +1587,7 @@ int main(int argc, char **argv) {
                         lx_handle_dt_action(&app, act);
                         lx_redraw_all(&app);
                     }
-                } else {
+                } else if (!(app.devtools_open && app.dt_ui.pick_mode)) {   // picking acts on release
                     int again = ev.xbutton.time - app.dt_click_time <= 400 &&
                                 abs(ev.xbutton.x - app.dt_click_x) <= 4 && abs(ev.xbutton.y - app.dt_click_y) <= 4;
                     app.dt_clicks = again ? app.dt_clicks + 1 : 1;
@@ -1585,7 +1605,11 @@ int main(int argc, char **argv) {
             if (ev.xbutton.button == Button1 && !is_dt_win && !app.dt_dragging) {
                 int dt_x = (app.dt_ui.window_mode == HOKKA_DT_WIN_MAX) ? 0 : (app.win_w - lx_side_dt_width(&app));
                 int over_dt = app.devtools_open && app.dt_ui.window_mode != HOKKA_DT_WIN_WINDOW && ev.xbutton.x >= dt_x;
-                if (!hokka_page_pointer_up(&app.page_pt) && !over_dt)
+                if (app.devtools_open && app.dt_ui.pick_mode && !over_dt) {
+                    lx_handle_dt_action(&app, hokka_devtools_ui_pick_click(&app.dt_ui, app.dt, (float)ev.xbutton.x,
+                                                                           (float)ev.xbutton.y + app.scroll_y));
+                    lx_redraw_all(&app);
+                } else if (!hokka_page_pointer_up(&app.page_pt) && !over_dt)
                     lx_follow_link(&app, (float)ev.xbutton.x, (float)ev.xbutton.y);
             }
             break;
@@ -1612,6 +1636,8 @@ int main(int argc, char **argv) {
         default:
             break;
         }
+        // One place keeps the page highlight in step with the event just handled.
+        if (hokka_devtools_ui_sync_highlight(&app.dt_ui, app.dt, app.devtools_open)) lx_redraw_all(&app);
     }
 
     if (app.dt_win) XDestroyWindow(app.dpy, app.dt_win);

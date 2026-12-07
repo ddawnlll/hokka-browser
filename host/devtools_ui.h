@@ -156,7 +156,21 @@ typedef struct {
     float                   code_lh;
     float                   code_cw;       // width of one mono character
     float                   code_max;      // largest wheel scroll of the code view
-    int                     code_drag;     // press being dragged: 1 selecting, 2 word/line, 3 tree edge
+    int                     code_drag;     // press being dragged: 1 selecting, 2 word/line, 3 tree edge,
+                                           //   4 detail column, 5 dock, 6 side panel, 7 Sahne list
+    float                   drag_from;     // pointer coordinate and size when a resize began
+    float                   drag_size;
+    float                   det_user_w[HOKKA_DT_PANEL_COUNT];  // dragged sizes (0 = automatic)
+    float                   det_cur_w;     // detail column of the last frame (0 = none)
+    float                   dock_user_h;
+    float                   dock_cur_h;
+    float                   sahne_user_w;
+    float                   sahne_cur_w;
+    float                   side_user_w;   // width of the whole side panel
+    float                   side_w;        //   as last returned by side_width()
+    int                     pick_mode;     // the next page click selects an element
+    int                     pick_node;     // element under the pointer while picking (-1 = none)
+    float                   hl_box[4];     // highlight last handed to the painter
     float                   scroll_x;      // horizontal scroll of the code view, its limit and width
     float                   code_max_x;
     float                   code_view_w;
@@ -260,6 +274,24 @@ void hokka_devtools_ui_on_paste(HokkaDevToolsUI *ui, HokkaDevTools *dt, const ch
 // Appends a typed UTF-32 codepoint into the focused query, REPL or Kod editor.
 HokkaDevToolsAction hokka_devtools_ui_on_char(HokkaDevToolsUI *ui, HokkaDevTools *dt,
                                               uint32_t codepoint);
+
+// Width of the side-docked panel in a window `window_w` wide; follows the
+// user's drag of its left edge. Hosts lay the page out beside it.
+float hokka_devtools_ui_side_width(HokkaDevToolsUI *ui, float window_w);
+
+// Mouse pointer the panel wants after the last on_mouse_move().
+enum { HOKKA_DT_CURSOR_ARROW = 0, HOKKA_DT_CURSOR_COL = 1, HOKKA_DT_CURSOR_ROW = 2, HOKKA_DT_CURSOR_TEXT = 3 };
+int hokka_devtools_ui_cursor(const HokkaDevToolsUI *ui);
+
+// Element picker. While ui->pick_mode is set the host sends page moves and
+// clicks here (document coordinates) instead of selecting text.
+int hokka_devtools_ui_pick_move(HokkaDevToolsUI *ui, HokkaDevTools *dt, float doc_x, float doc_y);
+HokkaDevToolsAction hokka_devtools_ui_pick_click(HokkaDevToolsUI *ui, HokkaDevTools *dt,
+                                                 float doc_x, float doc_y);
+
+// Highlights on the page what the pointer is on (tree row, HTML source line or
+// picked element). Call after input; returns 1 if the page needs a repaint.
+int hokka_devtools_ui_sync_highlight(HokkaDevToolsUI *ui, const HokkaDevTools *dt, int open);
 
 #ifdef __cplusplus
 }

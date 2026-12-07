@@ -33,6 +33,8 @@
 @property (nonatomic, assign) HokkaDevTools *devTools;
 @property (nonatomic, assign) HokkaDevToolsUI *uiState;
 @property (nonatomic, copy) void (^onAction)(HokkaDevToolsAction action);
+// Called after pointer or key input, so the page highlight can follow.
+@property (nonatomic, copy) void (^onPointer)(void);
 
 // Creates a glass-backed DevTools view with the given corner radius.
 - (instancetype)initWithFrame:(NSRect)frame cornerRadius:(CGFloat)cornerRadius;

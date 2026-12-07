@@ -662,11 +662,8 @@ static float devtools_dip_left(const HokkaWinUi *ui, const HokkaUiState *st) {
 
     float avail = W - pageX;
     if (avail <= 240.0f) return W;
-    float dt_w = clampf(avail * 0.64f, 440.0f, 880.0f);
-    if (avail - dt_w < 360.0f && avail >= 800.0f) dt_w = avail - 360.0f;
-    if (dt_w > avail - 120.0f) dt_w = avail - 120.0f;
-    if (dt_w < 200.0f) dt_w = avail * 0.5f;
-    return W - dt_w;
+    // The shared UI owns the width (it follows the user's drag of the edge).
+    return W - (ui->dt_ui ? hokka_devtools_ui_side_width(ui->dt_ui, avail) : avail * 0.5f);
 }
 
 // Returns the DIP right edge of the WebGPU page card (shrinks in Yan mode).

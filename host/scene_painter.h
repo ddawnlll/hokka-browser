@@ -78,6 +78,10 @@ void hokka_paint_visible_scene_offset(const HokkaScenePainter *painter,
 void hokka_paint_visible_scene(const HokkaScenePainter *painter,
                                float vw, float vh, float scroll_y);
 
+// DevTools element highlight in document coordinates, drawn over the page by
+// every paint until replaced; w <= 0 removes it.
+void hokka_paint_set_highlight(float x, float y, float w, float h);
+
 #ifdef __cplusplus
 }
 #endif

@@ -26,6 +26,9 @@
 //     (drag, Shift+click, double-click word, triple-click line), Ctrl+Z/Y,
 //     Ctrl+C/X/V through the host, Ctrl+S asks the host to apply (save the
 //     file or override the URL, then reload). Buffers live in devtools_core.
+//     Dividers drag-resize the tree, the detail column, the console dock and
+//     the side panel itself. The picker (Ctrl+Shift+C), tree rows and HTML
+//     source lines highlight the element on the page.
 //     Ctrl+F finds, Ctrl+H replaces, Tab/Shift+Tab indent, brackets at the
 //     caret are boxed, long lines scroll sideways. External CSS/JS is editable
 //     when the host handed over its bytes (hokka_devtools_set_resource).
@@ -99,7 +102,12 @@ enum {
     HIT_FIND_BTN,
     HIT_STORE_EDIT,
     HIT_STORE_DEL,
-    HIT_CLEAR_OVERRIDES
+    HIT_CLEAR_OVERRIDES,
+    HIT_SPLIT,
+    HIT_DOCK_RESIZE,
+    HIT_SIDE_RESIZE,
+    HIT_SAHNE_RESIZE,
+    HIT_PICK
 };
 
 enum { FIND_PREV = 0, FIND_NEXT, FIND_CLOSE, FIND_ONE, FIND_ALL };
@@ -417,6 +425,7 @@ void hokka_devtools_ui_init(HokkaDevToolsUI *ui) {
     ui->ws_last = HOKKA_DT_PANEL_SAYFA;
     ui->window_mode = HOKKA_DT_WIN_SIDE;
     ui->hover_idx = -1;
+    ui->pick_node = -1;
     ui->mouse_x = -1.0f;   // no hover until the pointer enters
     ui->mouse_y = -1.0f;
 }
@@ -992,6 +1001,19 @@ static float render_top_tools(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         add_hit(ui, bx + b0, by, vw - 4.0f - b0, 24.0f, HIT_SEG_TXT, 0, NULL);
     }
     rx -= 6.0f;
+
+    // Element picker, left of the search.
+    {
+        const char *lbl = (w - x0) < 560.0f ? "⌖" : "⌖ Öğe seç";
+        float bw = p_measure(pt, lbl, 12.0f, 500, 0) + 20.0f;
+        float bx = x0 + 8.0f;
+        if (ui->pick_mode) p_rrect(pt, bx, by, bw, 24.0f, 7.0f, c->row_on);
+        else if (hovered(ui, bx, by, bw, 24.0f)) p_rrect(pt, bx, by, bw, 24.0f, 7.0f, hover_bg(c));
+        p_stroke_rrect(pt, bx, by, bw, 24.0f, 7.0f, 1.0f, ui->pick_mode ? c->taze : c->line);
+        p_text(pt, bx + 10.0f, by, bw - 18.0f, 24.0f, lbl, 12.0f, 500, 0, ui->pick_mode ? c->taze : c->ink);
+        add_hit(ui, bx, by, bw, 24.0f, HIT_PICK, 0, NULL);
+        x0 = bx + bw;
+    }
 
     // Search (.q) as a command centre: centred in the free space, up to 360px.
     (void)own_row;
@@ -1634,11 +1656,20 @@ static void render_sayfa_detail(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     }
 }
 
+// Detail column width: `def` until the user drags the divider, then theirs,
+// leaving the list at least 220px.
+static float det_width(HokkaDevToolsUI *ui, float w, float def) {
+    float max_w = w - 220.0f > 160.0f ? w - 220.0f : 160.0f;
+    float v = ui->det_user_w[ui->panel] > 0.0f ? clampf(ui->det_user_w[ui->panel], 160.0f, max_w) : def;
+    ui->det_cur_w = v;
+    return v;
+}
+
 // Renders the Sayfa panel: DOM tree (ref column, tag rows, crumbs) and inspector.
 static void render_sayfa_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                float y, float w, float h) {
-    float det_w = clampf(w * 0.42f, w < 560.0f ? 190.0f : 250.0f, 420.0f);   // narrow: tree keeps room
+    float det_w = det_width(ui, w, clampf(w * 0.42f, w < 560.0f ? 190.0f : 250.0f, 420.0f));   // narrow: tree keeps room
     float list_w = w - det_w;
     ui->split_x = list_w;
     p_line(pt, list_w, y, list_w, y + h, 1.0f, c->line);
@@ -1973,7 +2004,7 @@ static void render_ag_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     y += sh;
     h -= sh;
 
-    float det_w = clampf(w * 0.375f, 240.0f, 330.0f);
+    float det_w = det_width(ui, w, clampf(w * 0.375f, 240.0f, 330.0f));
     float list_w = w - det_w;
     ui->split_x = list_w;
     p_line(pt, list_w, y, list_w, y + h, 1.0f, c->line);
@@ -2293,15 +2324,15 @@ static void code_reveal(HokkaDevToolsUI *ui, const HokkaDtEditBuf *eb) {
 }
 
 // Byte position under the point (x, y) in the code view (window coords).
-static size_t code_pos_at(const HokkaDevToolsUI *ui, const HokkaDtEditBuf *eb, float x, float y) {
+static size_t code_pos_at(const HokkaDevToolsUI *ui, const char *text, size_t len, float x, float y) {
     float rel = y - ui->code_view_y - 6.0f + ui->scroll_left;
     uint32_t line = rel > 0.0f && ui->code_lh > 0.0f ? (uint32_t)(rel / ui->code_lh) : 0;
     size_t p = 0;
-    for (uint32_t k = 0; k < line && p < eb->len; p++) k += (eb->text[p] == '\n');
-    p = ed_line_start(eb->text, p);
+    for (uint32_t k = 0; k < line && p < len; p++) k += (text[p] == '\n');
+    p = ed_line_start(text, p);
     float cw = ui->code_cw > 0.0f ? ui->code_cw : 7.2f;
     float col = (x - ui->code_text_x + ui->scroll_x) / cw + 0.5f;
-    return ed_at_col(eb->text, eb->len, p, col > 0.0f ? (uint32_t)col : 0);
+    return ed_at_col(text, len, p, col > 0.0f ? (uint32_t)col : 0);
 }
 
 // Replaces the selection with `s` (also deletes it when n == 0).
@@ -2768,6 +2799,7 @@ static void render_kod_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     // Files are listed in the Gezgin explorer; this is the editor and debugger.
     float det_w = clampf(w * 0.28f, 220.0f, 300.0f);
     if (w - det_w < 360.0f) det_w = 0.0f;                     // narrow: code wins
+    else det_w = det_width(ui, w, det_w);
     float code_x = 0.0f, code_w = w - det_w;
     ui->split_x = det_w > 0.0f ? code_x + code_w : w;
     if (det_w > 0.0f) p_line(pt, code_x + code_w, y, code_x + code_w, y + h, 1.0f, c->line);
@@ -3002,7 +3034,7 @@ static void render_zaman_detail(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 static void render_zaman_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                float y, float w, float h) {
-    float det_w = clampf(w * 0.32f, 250.0f, 330.0f);
+    float det_w = det_width(ui, w, clampf(w * 0.32f, 250.0f, 330.0f));
     float lw = w - det_w;
     ui->split_x = lw;
     p_line(pt, lw, y, lw, y + h, 1.0f, c->line);
@@ -3221,7 +3253,9 @@ static void render_sahne_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                float y, float w, float h) {
     float left_w = (w < 760.0f) ? 168.0f : 200.0f;
-    float det_w = clampf(w * 0.30f, 230.0f, 320.0f);
+    if (ui->sahne_user_w > 0.0f) left_w = clampf(ui->sahne_user_w, 120.0f, w * 0.4f > 120.0f ? w * 0.4f : 120.0f);
+    ui->sahne_cur_w = left_w;
+    float det_w = det_width(ui, w - left_w + 168.0f, clampf(w * 0.30f, 230.0f, 320.0f));
     float mid_x = left_w, mid_w = w - left_w - det_w;
     ui->split_x = mid_x + mid_w;
     p_rect(pt, 0, y, left_w, h, c->side);
@@ -3381,7 +3415,7 @@ static const char *issue_level(const HokkaDevToolsPalette *c, HokkaDevToolsIssue
 static void render_denetim_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                                  const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                                  float y, float w, float h) {
-    float det_w = clampf(w * 0.30f, 240.0f, 300.0f);
+    float det_w = det_width(ui, w, clampf(w * 0.30f, 240.0f, 300.0f));
     float lw = w - det_w;
     ui->split_x = lw;
     p_line(pt, lw, y, lw, y + h, 1.0f, c->line);
@@ -3687,6 +3721,16 @@ static void render_ortam_popover(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 // Main render entry point
 // ----------------------------------------------------------------------------
 
+// A draggable divider: a thin accent line while hovered or being dragged.
+static void splitter(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
+                     float x, float y, float w, float h, int kind, int drag) {
+    if (hovered(ui, x, y, w, h) || ui->code_drag == drag) {
+        if (w < h) p_rect(pt, x + w * 0.5f - 1.0f, y, 2.0f, h, c->taze);
+        else p_rect(pt, x, y + h * 0.5f - 1.0f, w, 2.0f, c->taze);
+    }
+    add_hit(ui, x, y, w, h, kind, 0, NULL);
+}
+
 // Renders the complete DevTools interface into [0, width] x [0, height].
 //
 // Called by   each platform shell's paint handler, with its painter.
@@ -3743,6 +3787,11 @@ void hokka_devtools_ui_render(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     if (mw > 40.0f) {
         p_clip(mp, 0, top_h, mw, status_y - top_h);
         float dock_h = ui->dock_open ? clampf(height * 0.28f, 120.0f, 220.0f) : 0.0f;
+        if (ui->dock_open && ui->dock_user_h > 0.0f)
+            dock_h = clampf(ui->dock_user_h, 90.0f, height * 0.7f > 90.0f ? height * 0.7f : 90.0f);
+        ui->dock_cur_h = dock_h;
+        ui->det_cur_w = 0.0f;
+        ui->sahne_cur_w = 0.0f;
         float body_top = render_panel_bar(ui, dt, mp, &c, top_h, mw);
         float body_h = status_y - dock_h - body_top;
         if (body_h > 20.0f) {
@@ -3763,7 +3812,15 @@ void hokka_devtools_ui_render(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                 }
             }
         }
-        if (ui->dock_open) render_dock(ui, dt, mp, &c, status_y - dock_h, mw, dock_h);
+        // Dividers are recorded after the panel so their strip wins over rows.
+        if (body_h > 20.0f && !ui->text_mode && ui->det_cur_w > 0.0f)
+            splitter(ui, mp, &c, ui->split_x - 3.0f, body_top, 6.0f, body_h, HIT_SPLIT, 4);
+        if (body_h > 20.0f && !ui->text_mode && ui->sahne_cur_w > 0.0f)
+            splitter(ui, mp, &c, ui->sahne_cur_w - 3.0f, body_top, 6.0f, body_h, HIT_SAHNE_RESIZE, 7);
+        if (ui->dock_open) {
+            render_dock(ui, dt, mp, &c, status_y - dock_h, mw, dock_h);
+            splitter(ui, mp, &c, 0.0f, status_y - dock_h - 3.0f, mw, 6.0f, HIT_DOCK_RESIZE, 5);
+        }
         p_unclip(mp);
     }
     ui->split_x += DT_AB_W + ew;               // on_wheel compares window x
@@ -3772,6 +3829,8 @@ void hokka_devtools_ui_render(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     // 3. Status bar, then overlays last so their hits win (on_click scans
     //    from the end): Ortam popover, activity tooltip.
     render_status_bar(ui, dt, painter, &c, width, status_y);
+    if (ui->window_mode == HOKKA_DT_WIN_SIDE)
+        splitter(ui, painter, &c, 0.0f, 0.0f, 5.0f, height, HIT_SIDE_RESIZE, 6);
     if (ui->ortam_open) render_ortam_popover(ui, dt, painter, &c, top_h, width);
     render_activity_tip(ui, dt, painter, &c, top_h, status_y, width);
 }
@@ -3848,7 +3907,16 @@ int hokka_devtools_ui_on_press(HokkaDevToolsUI *ui, HokkaDevTools *dt,
         if (x >= hb->x && x < hb->x + hb->w && y >= hb->y && y < hb->y + hb->h) break;
         i--;
     }
-    if (i >= 0 && ui->hits[i].kind == HIT_WS_RESIZE) { ui->code_drag = 3; return 1; }
+    if (i >= 0) {
+        switch (ui->hits[i].kind) {
+        case HIT_WS_RESIZE:    ui->code_drag = 3; return 1;
+        case HIT_SPLIT:        ui->code_drag = 4; ui->drag_from = x; ui->drag_size = ui->det_cur_w; return 1;
+        case HIT_DOCK_RESIZE:  ui->code_drag = 5; ui->drag_from = y; ui->drag_size = ui->dock_cur_h; return 1;
+        case HIT_SIDE_RESIZE:  ui->code_drag = 6; ui->drag_from = x; return 1;
+        case HIT_SAHNE_RESIZE: ui->code_drag = 7; ui->drag_from = x; ui->drag_size = ui->sahne_cur_w; return 1;
+        default: break;
+        }
+    }
     if (i < 0 || ui->hits[i].kind != HIT_CODE_AREA) return 0;
     HokkaDtEditBuf *eb = active_edit(dt);
     if (!eb) return 0;
@@ -3859,7 +3927,7 @@ int hokka_devtools_ui_on_press(HokkaDevToolsUI *ui, HokkaDevTools *dt,
     ui->find_field = -1;
     ui->caret_off = 0;
     dt->edit_status[0] = '\0';
-    size_t p = code_pos_at(ui, eb, x, y);
+    size_t p = code_pos_at(ui, eb->text, eb->len, x, y);
     int shift = (mods & HOKKA_DT_MOD_SHIFT) != 0;
     if (!shift && clicks == 2) {                          // word
         size_t a = p, b = p;
@@ -3882,14 +3950,26 @@ int hokka_devtools_ui_on_press(HokkaDevToolsUI *ui, HokkaDevTools *dt,
     return 1;
 }
 
-// Moves the caret end of a mouse selection to (x, y).
+// Drags a divider or the caret end of a mouse selection to (x, y). Returns 1 to
+// repaint, 2 when the side panel's width changed and the host must relayout.
 int hokka_devtools_ui_on_drag(HokkaDevToolsUI *ui, HokkaDevTools *dt, float x, float y) {
     if (!ui || !dt) return 0;
-    if (ui->code_drag == 3) { ui->ws_user_w = x - DT_AB_W; return 1; }   // Gezgin edge
+    switch (ui->code_drag) {
+    case 3: ui->ws_user_w = x - DT_AB_W; return 1;                    // Gezgin edge
+    case 4: ui->det_user_w[ui->panel] = ui->drag_size + (ui->drag_from - x); return 1;
+    case 5: ui->dock_user_h = ui->drag_size + (ui->drag_from - y); return 1;
+    case 6:   // the panel's left edge moves with it, so x stays relative to the grab point
+        if (x == ui->drag_from) return 0;
+        ui->side_user_w = ui->side_w - (x - ui->drag_from);
+        if (ui->side_user_w < 1.0f) ui->side_user_w = 1.0f;
+        return 2;
+    case 7: ui->sahne_user_w = ui->drag_size + (x - ui->drag_from); return 1;
+    default: break;
+    }
     if (ui->code_drag != 1) return 0;
     HokkaDtEditBuf *eb = active_edit(dt);
     if (!eb) return 0;
-    size_t p = code_pos_at(ui, eb, x, y);
+    size_t p = code_pos_at(ui, eb->text, eb->len, x, y);
     if (p == eb->caret) return 0;
     eb->caret = p;
     code_reveal(ui, eb);
@@ -3928,6 +4008,15 @@ HokkaDevToolsAction hokka_devtools_ui_on_click(HokkaDevToolsUI *ui, HokkaDevTool
             act.kind = HOKKA_DT_ACT_REDRAW;
             return act;
         }
+        case HIT_PICK:
+            ui->pick_mode = !ui->pick_mode;
+            ui->pick_node = -1;
+            act.kind = HOKKA_DT_ACT_REDRAW;
+            if (ui->pick_mode && ui->window_mode == HOKKA_DT_WIN_MAX) {   // the page must be visible
+                act.kind = HOKKA_DT_ACT_SET_WINDOW_MODE;
+                act.int_arg = HOKKA_DT_WIN_SIDE;
+            }
+            return act;
         case HIT_CLEAR_OVERRIDES:
             act.kind = HOKKA_DT_ACT_CLEAR_OVERRIDES;
             return act;
@@ -4033,7 +4122,7 @@ HokkaDevToolsAction hokka_devtools_ui_on_click(HokkaDevToolsUI *ui, HokkaDevTool
             if (eb) {
                 ui->code_focused = 1;
                 ui->find_field = -1;
-                eb->caret = eb->anchor = code_pos_at(ui, eb, x, y);
+                eb->caret = eb->anchor = code_pos_at(ui, eb->text, eb->len, x, y);
                 dt->edit_status[0] = '\0';
             }
             act.kind = HOKKA_DT_ACT_REDRAW;
@@ -4238,6 +4327,21 @@ HokkaDevToolsAction hokka_devtools_ui_on_key(HokkaDevToolsUI *ui, HokkaDevTools 
         act.kind = HOKKA_DT_ACT_REDRAW;
         return act;
     }
+    if (ui->pick_mode && key_code == HOKKA_DT_KEY_ESCAPE) {
+        ui->pick_mode = 0;
+        act.kind = HOKKA_DT_ACT_REDRAW;
+        return act;
+    }
+    if (accel && (mods & HOKKA_DT_MOD_SHIFT) && (key_code == 'C' || key_code == 'c')) {
+        ui->pick_mode = !ui->pick_mode;
+        ui->pick_node = -1;
+        act.kind = HOKKA_DT_ACT_REDRAW;
+        if (ui->pick_mode && ui->window_mode == HOKKA_DT_WIN_MAX) {
+            act.kind = HOKKA_DT_ACT_SET_WINDOW_MODE;
+            act.int_arg = HOKKA_DT_WIN_SIDE;
+        }
+        return act;
+    }
     int find_key = key_code == 'F' || key_code == 'f', repl_key = key_code == 'H' || key_code == 'h';
     if (accel && (find_key || repl_key) && ui->panel == HOKKA_DT_PANEL_KOD) {
         HokkaDtEditBuf *eb = active_edit(dt);
@@ -4369,4 +4473,112 @@ void hokka_devtools_ui_on_paste(HokkaDevToolsUI *ui, HokkaDevTools *dt, const ch
     free(buf);
     dt->edit_status[0] = '\0';
     code_reveal(ui, eb);
+}
+
+// ----------------------------------------------------------------------------
+// Side panel width, pointer shape, element picker and page highlight
+// ----------------------------------------------------------------------------
+
+float hokka_devtools_ui_side_width(HokkaDevToolsUI *ui, float window_w) {
+    if (!ui) return 0.0f;
+    float max_w = window_w - 320.0f;       // the page keeps the 320px layout never goes below
+    float v = ui->side_user_w;
+    if (v <= 0.0f) {                                              // until dragged: most of a wide window
+        v = clampf(window_w * 0.64f, 440.0f, 880.0f);
+        if (window_w - v < 360.0f && window_w >= 800.0f) v = window_w - 360.0f;
+    }
+    v = max_w < 320.0f ? (max_w > 120.0f ? max_w : 120.0f) : clampf(v, 320.0f, max_w);
+    ui->side_w = (float)(int)(v + 0.5f);
+    return ui->side_w;
+}
+
+int hokka_devtools_ui_cursor(const HokkaDevToolsUI *ui) {
+    if (!ui) return HOKKA_DT_CURSOR_ARROW;
+    if (ui->code_drag == 5) return HOKKA_DT_CURSOR_ROW;
+    if (ui->code_drag >= 3) return HOKKA_DT_CURSOR_COL;
+    if (ui->hover_idx < 0 || (uint32_t)ui->hover_idx >= ui->hit_count) return HOKKA_DT_CURSOR_ARROW;
+    switch (ui->hits[ui->hover_idx].kind) {
+    case HIT_WS_RESIZE: case HIT_SPLIT: case HIT_SIDE_RESIZE: case HIT_SAHNE_RESIZE: return HOKKA_DT_CURSOR_COL;
+    case HIT_DOCK_RESIZE: return HOKKA_DT_CURSOR_ROW;
+    case HIT_CODE_AREA:   return HOKKA_DT_CURSOR_TEXT;
+    default:              return HOKKA_DT_CURSOR_ARROW;
+    }
+}
+
+int hokka_devtools_ui_pick_move(HokkaDevToolsUI *ui, HokkaDevTools *dt, float doc_x, float doc_y) {
+    if (!ui || !dt || !ui->pick_mode) return 0;
+    int n = hokka_devtools_node_at(dt, doc_x, doc_y);
+    if (n == ui->pick_node) return 0;
+    ui->pick_node = n;
+    return 1;
+}
+
+// Selects `idx` in the element tree: opens its ancestors and scrolls to it.
+static void reveal_node(HokkaDevToolsUI *ui, HokkaDevTools *dt, int idx) {
+    ui->panel = HOKKA_DT_PANEL_SAYFA;
+    ui->text_mode = 0;
+    dt->sayfa_subtab = 0;
+    dt->query[0] = '\0';
+    dt->selected_dom_idx = idx;
+    if (ui->dom_fold_count != dt->dom_count) dom_reset_folds(ui, dt);
+    for (int p = dt->dom_nodes[idx].parent_idx; p >= 0; p = dt->dom_nodes[p].parent_idx)
+        if (p < HOKKA_DT_UI_MAX_FOLD) ui->dom_folded[p >> 3] &= (uint8_t)~(1u << (p & 7));
+    int row = 0, hide_below = -1;                      // rows drawn above it, as render_sayfa_panel does
+    for (int i = 0; i < idx; i++) {
+        const HokkaDtDomNode *dn = &dt->dom_nodes[i];
+        if (dn->kind == 0) continue;
+        if (hide_below >= 0) {
+            if ((int)dn->depth > hide_below) continue;
+            hide_below = -1;
+        }
+        if (dn->kind == 1 && dom_is_folded(ui, (uint32_t)i) && dom_has_kids(dt, (uint32_t)i)) hide_below = dn->depth;
+        row++;
+    }
+    float down = (float)row * DT_ROW_H - ui->last_h * 0.4f;        // keep it mid-view, not at the top
+    ui->scroll_left = down > 0.0f ? down : 0.0f;
+}
+
+HokkaDevToolsAction hokka_devtools_ui_pick_click(HokkaDevToolsUI *ui, HokkaDevTools *dt,
+                                                 float doc_x, float doc_y) {
+    HokkaDevToolsAction act = { HOKKA_DT_ACT_NONE, 0, {0} };
+    if (!ui || !dt || !ui->pick_mode) return act;
+    int n = hokka_devtools_node_at(dt, doc_x, doc_y);
+    ui->pick_mode = 0;
+    ui->pick_node = -1;
+    if (n >= 0) reveal_node(ui, dt, n);
+    act.kind = HOKKA_DT_ACT_REDRAW;
+    return act;
+}
+
+// The element under the pointer inside the panel: a tree row or an HTML source line.
+static int hovered_node(const HokkaDevToolsUI *ui, const HokkaDevTools *dt) {
+    if (ui->hover_idx < 0 || (uint32_t)ui->hover_idx >= ui->hit_count) return -1;
+    const HokkaDtUiHitBox *hb = &ui->hits[ui->hover_idx];
+    if (ui->mouse_x < hb->x || ui->mouse_x >= hb->x + hb->w || ui->mouse_y < hb->y || ui->mouse_y >= hb->y + hb->h)
+        return -1;
+    if (hb->kind == HIT_DOM_ROW || hb->kind == HIT_DOM_FOLD) return hb->arg;
+    int idx = dt->selected_source_idx;
+    if (ui->panel != HOKKA_DT_PANEL_KOD || ui->text_mode || idx < 0 || (uint32_t)idx >= dt->source_count ||
+        !dt->sources[idx].is_html) return -1;
+    if (ui->mouse_x < ui->ws_right || ui->mouse_x >= ui->split_x || ui->mouse_y < ui->code_view_y ||
+        ui->mouse_y >= ui->code_view_y + ui->code_view_h) return -1;
+    size_t len = 0;
+    const char *text = hokka_devtools_source_text(dt, idx, &len, NULL);
+    return text ? hokka_devtools_node_for_source(dt, text, len, code_pos_at(ui, text, len, ui->mouse_x, ui->mouse_y))
+                : -1;
+}
+
+int hokka_devtools_ui_sync_highlight(HokkaDevToolsUI *ui, const HokkaDevTools *dt, int open) {
+    if (!ui) return 0;
+    float box[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    if (open && dt) {
+        int n = ui->pick_mode ? ui->pick_node : hovered_node(ui, dt);
+        if (n >= 0) (void)hokka_devtools_node_box(dt, n, box);
+    } else {
+        ui->pick_mode = 0;
+    }
+    if (memcmp(box, ui->hl_box, sizeof(box)) == 0) return 0;
+    memcpy(ui->hl_box, box, sizeof(box));
+    hokka_paint_set_highlight(box[0], box[1], box[2], box[3]);
+    return 1;
 }
