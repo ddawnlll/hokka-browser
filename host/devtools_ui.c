@@ -22,11 +22,12 @@
 //     Ctrl+B or the button again hides the tree. Formats and CLI keep the
 //     nine panels.
 //   - Kod is an editor for the document and its inline <style>/<script>:
-//     click to place the caret, type, Shift+arrows to select, Ctrl+Z/Y,
+//     click to place the caret, type, select with Shift+arrows or the mouse
+//     (drag, Shift+click, double-click word, triple-click line), Ctrl+Z/Y,
 //     Ctrl+C/X/V through the host, Ctrl+S asks the host to apply (save the
 //     file or override the URL, then reload). Buffers live in devtools_core.
-//     SKIP: no mouse-drag selection, no horizontal scroll, external files
-//     read-only — add when editing real projects asks for them.
+//     SKIP: no horizontal scroll, external files read-only — add when editing
+//     real projects asks for them.
 //   - Panels draw from x = 0; a shifted painter (DtShift) and ui->origin_x
 //     place them right of the activity bar without touching their code.
 //   - Text is wrapped (text_wrap) and ellipsized (p_text) here, so painters
@@ -1343,6 +1344,13 @@ static float ws_width(const HokkaDevToolsUI *ui, float mw) {
     return clampf(mw * 0.24f, 156.0f, 240.0f);
 }
 
+// Hit box of an explorer row, cut to the scrolled view (add_hit drops empty ones).
+static void ws_hit(HokkaDevToolsUI *ui, float y, float w, int kind, int arg) {
+    float y0 = y > ui->ws_top ? y : ui->ws_top;
+    float y1 = y + DT_WS_ROW_H < ui->ws_bottom ? y + DT_WS_ROW_H : ui->ws_bottom;
+    add_hit(ui, 0, y0, w, y1 - y0, kind, arg, NULL);
+}
+
 // Draws a collapsible section header ("▾ KAYNAKLAR  3") and registers its hit.
 static void ws_section(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                        float *y, float w, int sec, const char *title, int count) {
@@ -1355,7 +1363,7 @@ static void ws_section(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, cons
         snprintf(n, sizeof(n), "%d", count);
         text_right(pt, w - 12.0f, *y, 40.0f, DT_WS_ROW_H, n, 10.5f, 600, 0, c->soft);
     }
-    add_hit(ui, 0, *y, w, DT_WS_ROW_H, HIT_WS_SECTION, sec, NULL);
+    ws_hit(ui, *y, w, HIT_WS_SECTION, sec);
     *y += DT_WS_ROW_H;
 }
 
@@ -1373,7 +1381,7 @@ static void ws_item(HokkaDevToolsUI *ui, const HokkaDevToolsPainter *pt, const H
     float nw = note && note[0] ? p_measure(pt, note, 10.5f, 600, 0) + 6.0f : 0.0f;
     p_text(pt, x, *y, w - x - 10.0f - nw, DT_WS_ROW_H, label, 11.5f, on ? 600 : 400, 0, label_col);
     if (nw > 0.0f) text_right(pt, w - 12.0f, *y, nw, DT_WS_ROW_H, note, 10.5f, 600, 0, note_col);
-    add_hit(ui, 0, *y, w, DT_WS_ROW_H, kind, arg, NULL);
+    ws_hit(ui, *y, w, kind, arg);
     *y += DT_WS_ROW_H;
 }
 
@@ -1398,12 +1406,25 @@ static void render_workspace_tree(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     }
     p_text(pt, 14.0f, y, w - 28.0f, 30.0f, "GEZGİN", 10.5f, 700, 0, c->soft);
     text_right(pt, w - 12.0f, y, w * 0.6f, 30.0f, host, 10.5f, 500, 0, c->soft);
-    float ry = y + 30.0f;
+
+    // The rows scroll under the title. Their height is known before drawing,
+    // so a folded section cannot leave the tree scrolled past its end.
+    int rows = 3;
+    if (!((ui->ws_folded >> WS_SEC_SOURCES) & 1)) rows += dt->source_count ? (int)dt->source_count : 1;
+    if (!((ui->ws_folded >> WS_SEC_DOM) & 1)) rows += 2;
+    if (!((ui->ws_folded >> WS_SEC_DEPO) & 1)) rows += 4;
+    ui->ws_top = y + 30.0f;
+    ui->ws_bottom = y + h;
+    float view = h - 30.0f, content = (float)rows * DT_WS_ROW_H + 6.0f;
+    ui->ws_max = content > view ? content - view : 0.0f;
+    ui->scroll_ws = clampf(ui->scroll_ws, 0.0f, ui->ws_max);
+    p_clip(pt, 0, ui->ws_top, w, view);
+    float ry = ui->ws_top - ui->scroll_ws;
 
     // 2. KAYNAKLAR: document, inline blocks, external files (read-only, dimmed).
     ws_section(ui, pt, c, &ry, w, WS_SEC_SOURCES, "KAYNAKLAR", (int)dt->source_count);
     if (!((ui->ws_folded >> WS_SEC_SOURCES) & 1)) {
-        for (uint32_t i = 0; i < dt->source_count && ry < y + h; i++) {
+        for (uint32_t i = 0; i < dt->source_count; i++) {
             const HokkaDtSourceFile *sf = &dt->sources[i];
             const HokkaDtEditBuf *eb = NULL;
             (void)hokka_devtools_source_text(dt, (int)i, NULL, &eb);
@@ -1444,6 +1465,12 @@ static void render_workspace_tree(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
             ws_item(ui, pt, c, &ry, w, ui->panel == HOKKA_DT_PANEL_DEPO && dt->depo_category == i,
                     tags[i], c->num, cats[i], c->ink, n, c->soft, HIT_DEPO_CAT, i);
         }
+    }
+    p_unclip(pt);
+    if (ui->ws_max > 0.0f && view > 0.0f) {                  // scroll thumb
+        float thumb = view * view / content;
+        p_rrect(pt, w - 4.0f, ui->ws_top + ui->scroll_ws * (view - thumb) / ui->ws_max,
+                3.0f, thumb, 1.5f, with_alpha(c->ink, 0x40));
     }
     p_unclip(pt);
 }
@@ -2510,6 +2537,10 @@ static void render_kod_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         ui->code_cw = p_measure(pt, "0", 12.0f, 400, 1);
         if (editable) add_hit(ui, code_x, y + th, code_w, h - th, HIT_CODE_AREA, 0, NULL);
 
+        size_t lines = 1;
+        for (const char *q = text; q && (q = strchr(q, '\n')) != NULL; q++) lines++;
+        ui->code_max = clampf((float)lines * lh + 12.0f - (h - th), 0.0f, 1e7f);
+
         // 2c. Lines: highlight, selection, text, caret.
         p_clip(pt, code_x, y + th, code_w, h - th);
         float cy = y + th + 6.0f - ui->scroll_left;
@@ -3360,10 +3391,14 @@ void hokka_devtools_ui_render(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     // 2a. Gezgin: Sayfa, Kod and Depo share an explorer tree on the left; the
     //     selected panel draws to its right through a second shift.
     float ew = 0.0f;
+    ui->ws_right = 0.0f;
     if (is_workspace(ui->panel)) {
         ui->ws_last = ui->panel;
         ew = ws_width(ui, mw);
-        if (ew > 0.0f) render_workspace_tree(ui, dt, mp, &c, top_h, ew, status_y - top_h);
+        if (ew > 0.0f) {
+            ui->ws_right = DT_AB_W + ew;
+            render_workspace_tree(ui, dt, mp, &c, top_h, ew, status_y - top_h);
+        }
     }
     DtShift wshift = { NULL, ew };
     HokkaDevToolsPainter wp;
@@ -3421,11 +3456,70 @@ static void apply_ortam_net_profile(HokkaDevToolsOrtam *o, HokkaDevToolsNetProfi
     else { o->added_latency_ms = 0; o->offline = 1; }
 }
 
+// Starts a mouse selection when the press lands in the Kod editor.
+int hokka_devtools_ui_on_press(HokkaDevToolsUI *ui, HokkaDevTools *dt,
+                               float x, float y, int mods, int clicks) {
+    if (!ui || !dt) return 0;
+    ui->code_drag = 0;
+    int i = (int)ui->hit_count - 1;                       // topmost hit wins, as in on_click
+    while (i >= 0) {
+        const HokkaDtUiHitBox *hb = &ui->hits[i];
+        if (x >= hb->x && x < hb->x + hb->w && y >= hb->y && y < hb->y + hb->h) break;
+        i--;
+    }
+    if (i < 0 || ui->hits[i].kind != HIT_CODE_AREA) return 0;
+    HokkaDtEditBuf *eb = active_edit(dt);
+    if (!eb) return 0;
+
+    ui->query_focused = 0;
+    ui->repl_focused = 0;
+    ui->code_focused = 1;
+    dt->edit_status[0] = '\0';
+    size_t p = code_pos_at(ui, eb, x, y);
+    int shift = (mods & HOKKA_DT_MOD_SHIFT) != 0;
+    if (!shift && clicks == 2) {                          // word
+        size_t a = p, b = p;
+        while (a > 0 && ed_word(eb->text[a - 1])) a--;
+        while (b < eb->len && ed_word(eb->text[b])) b++;
+        eb->anchor = a;
+        eb->caret = b;
+        ui->code_drag = 2;
+    } else if (!shift && clicks >= 3) {                   // line with its newline
+        size_t e = ed_line_end(eb->text, eb->len, p);
+        eb->anchor = ed_line_start(eb->text, p);
+        while (e < eb->len && eb->text[e] != '\n') e++;
+        eb->caret = e < eb->len ? e + 1 : e;
+        ui->code_drag = 2;
+    } else {
+        eb->caret = p;
+        if (!shift) eb->anchor = p;
+        ui->code_drag = 1;
+    }
+    return 1;
+}
+
+// Moves the caret end of a mouse selection to (x, y).
+int hokka_devtools_ui_on_drag(HokkaDevToolsUI *ui, HokkaDevTools *dt, float x, float y) {
+    if (!ui || !dt || ui->code_drag != 1) return 0;
+    HokkaDtEditBuf *eb = active_edit(dt);
+    if (!eb) return 0;
+    size_t p = code_pos_at(ui, eb, x, y);
+    if (p == eb->caret) return 0;
+    eb->caret = p;
+    code_reveal(ui, eb);
+    return 1;
+}
+
 // Dispatches a left mouse click at (x, y) against recorded hit rectangles.
 HokkaDevToolsAction hokka_devtools_ui_on_click(HokkaDevToolsUI *ui, HokkaDevTools *dt,
                                                float x, float y) {
     HokkaDevToolsAction act = { HOKKA_DT_ACT_NONE, 0, {0} };
     if (!ui || !dt) return act;
+    if (ui->code_drag) {          // release of a press on_press already handled
+        ui->code_drag = 0;
+        act.kind = HOKKA_DT_ACT_REDRAW;
+        return act;
+    }
 
     ui->query_focused = 0;
     ui->repl_focused = 0;
@@ -3663,10 +3757,13 @@ int hokka_devtools_ui_on_wheel(HokkaDevToolsUI *ui, float x, float y, float delt
     if (!ui) return 0;
     (void)y;
     float split_x = ui->split_x > 0.0f ? ui->split_x : ui->last_w * 0.64f;
-    if (x >= split_x && !ui->text_mode) {
+    if (ui->ws_right > 0.0f && x >= DT_AB_W && x < ui->ws_right) {          // Gezgin tree
+        ui->scroll_ws = clampf(ui->scroll_ws - delta_y, 0.0f, ui->ws_max);
+    } else if (x >= split_x && !ui->text_mode) {
         ui->scroll_right = clampf(ui->scroll_right - delta_y, 0.0f, 4000.0f);
     } else {
-        ui->scroll_left = clampf(ui->scroll_left - delta_y, 0.0f, 8000.0f);
+        float end = (ui->panel == HOKKA_DT_PANEL_KOD && !ui->text_mode) ? ui->code_max : 8000.0f;
+        ui->scroll_left = clampf(ui->scroll_left - delta_y, 0.0f, end);
     }
     return 1;
 }

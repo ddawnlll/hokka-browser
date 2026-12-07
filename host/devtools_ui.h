@@ -154,6 +154,13 @@ typedef struct {
     float                   code_view_h;   //   keep the caret in view
     float                   code_lh;
     float                   code_cw;       // width of one mono character
+    float                   code_max;      // largest wheel scroll of the code view
+    int                     code_drag;     // press began in the code: 1 selecting, 2 word/line picked
+    float                   scroll_ws;     // Gezgin tree scroll, its limit, and its window geometry
+    float                   ws_max;
+    float                   ws_right;      // 0 while the tree is not drawn
+    float                   ws_top;
+    float                   ws_bottom;
     HokkaDtUiHitBox         hits[HOKKA_DT_UI_MAX_HITS];
     uint32_t                hit_count;
     // Folded element rows in the Sayfa tree, one bit per dom_nodes index
@@ -202,6 +209,17 @@ void hokka_devtools_ui_render(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 // Handles left click at (x, y); mutates UI/dt selection & returns host action.
 HokkaDevToolsAction hokka_devtools_ui_on_click(HokkaDevToolsUI *ui, HokkaDevTools *dt,
                                                float x, float y);
+
+// Left button went down at (x, y). Returns 1 when it landed in the Kod editor
+// and started a selection (`clicks` 2 = word, 3 = line; Shift extends), then
+// the host redraws and calls on_drag while the button stays down. A host that
+// calls on_click on release may still do so: it only ends the selection.
+int hokka_devtools_ui_on_press(HokkaDevToolsUI *ui, HokkaDevTools *dt,
+                               float x, float y, int mods, int clicks);
+
+// Pointer moved with the button held after on_press returned 1; extends the
+// selection and scrolls to follow. Returns 1 if redraw is needed.
+int hokka_devtools_ui_on_drag(HokkaDevToolsUI *ui, HokkaDevTools *dt, float x, float y);
 
 // Tracks hover state; returns 1 if redraw is needed, 0 otherwise.
 int hokka_devtools_ui_on_mouse_move(HokkaDevToolsUI *ui, float x, float y);

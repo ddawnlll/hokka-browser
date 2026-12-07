@@ -391,9 +391,27 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     HokkaDevToolsView *own = self.owner;
     if (!own || !own.devTools || !own.uiState) return;
     NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    int mods = (event.modifierFlags & NSEventModifierFlagShift) ? HOKKA_DT_MOD_SHIFT : 0;
+    if (hokka_devtools_ui_on_press(own.uiState, own.devTools, (float)p.x, (float)p.y,
+                                   mods, (int)event.clickCount)) {
+        HokkaDevToolsAction redraw = { HOKKA_DT_ACT_REDRAW, 0, {0} };
+        [self dispatchAction:redraw];
+        return;
+    }
     HokkaDevToolsAction act = hokka_devtools_ui_on_click(own.uiState, own.devTools,
                                                          (float)p.x, (float)p.y);
     [self dispatchAction:act];
+}
+
+// Extends a mouse selection started in the code editor.
+- (void)mouseDragged:(NSEvent *)event {
+    HokkaDevToolsView *own = self.owner;
+    if (!own || !own.devTools || !own.uiState) return;
+    NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    if (hokka_devtools_ui_on_drag(own.uiState, own.devTools, (float)p.x, (float)p.y)) {
+        HokkaDevToolsAction redraw = { HOKKA_DT_ACT_REDRAW, 0, {0} };
+        [self dispatchAction:redraw];
+    }
 }
 
 - (void)mouseMoved:(NSEvent *)event {

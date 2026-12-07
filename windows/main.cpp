@@ -258,6 +258,10 @@ struct AppState {
     bool canvas_mouse_tracking = false;   // TME_LEAVE armed for the page child window
     uint32_t page_cursor = 0;             // CURSOR_* from hokka_pointer_move
     bool sel_dragging = false;            // left button went down on the page
+    bool dt_dragging = false;             // left button went down in the DevTools code
+    int dt_clicks = 0;                    // quick presses at one spot (word / line select)
+    DWORD dt_click_time = 0;
+    POINT dt_click_pos = {0, 0};
     bool sel_moved = false;               // the press became a drag (no link click)
     POINT sel_press = {0, 0};
     LRESULT caption_pressed = HTNOWHERE;  // caption button under a pending left press
@@ -1878,6 +1882,24 @@ static HokkaDevToolsAction dispatch_devtools_key(WPARAM vk) {
     return hokka_devtools_ui_on_key(&g_app.dt_ui, g_app.dt, kc, mods);
 }
 
+// Forwards a left press at client pixel (px, py), DevTools point (x, y). On a
+// press in the code editor captures the mouse so the drag keeps arriving.
+// Counts clicks itself: Win32 reports no triple click.
+static void devtools_press(HWND hwnd, int px, int py, float x, float y) {
+    DWORD now = static_cast<DWORD>(GetMessageTime());
+    bool again = now - g_app.dt_click_time <= GetDoubleClickTime() &&
+                 abs(px - g_app.dt_click_pos.x) <= GetSystemMetrics(SM_CXDOUBLECLK) &&
+                 abs(py - g_app.dt_click_pos.y) <= GetSystemMetrics(SM_CYDOUBLECLK);
+    g_app.dt_clicks = again ? g_app.dt_clicks + 1 : 1;
+    g_app.dt_click_time = now;
+    g_app.dt_click_pos = { px, py };
+    int mods = (GetKeyState(VK_SHIFT) & 0x8000) ? HOKKA_DT_MOD_SHIFT : 0;
+    if (!hokka_devtools_ui_on_press(&g_app.dt_ui, g_app.dt, x, y, mods, g_app.dt_clicks)) return;
+    g_app.dt_dragging = true;
+    SetCapture(hwnd);
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
 // Executes a HokkaDevToolsAction returned by hokka_devtools_ui_on_* [M:Y8].
 static void execute_devtools_action(const HokkaDevToolsAction &act) {
     if (!g_app.dt) return;
@@ -2118,13 +2140,28 @@ static LRESULT CALLBACK DevToolsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             }
             UINT dpi = GetDpiForWindow(hwnd);
             float scale = dpi ? (static_cast<float>(dpi) / 96.0f) : 1.0f;
-            if (hokka_devtools_ui_on_mouse_move(&g_app.dt_ui,
-                    static_cast<float>(GET_X_LPARAM(lParam)) / scale,
-                    static_cast<float>(GET_Y_LPARAM(lParam)) / scale)) {
+            float x = static_cast<float>(GET_X_LPARAM(lParam)) / scale;
+            float y = static_cast<float>(GET_Y_LPARAM(lParam)) / scale;
+            if (g_app.dt_dragging && (wParam & MK_LBUTTON)) {
+                if (hokka_devtools_ui_on_drag(&g_app.dt_ui, g_app.dt, x, y)) InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+            if (hokka_devtools_ui_on_mouse_move(&g_app.dt_ui, x, y)) {
                 InvalidateRect(hwnd, nullptr, FALSE);
             }
             return 0;
         }
+        case WM_LBUTTONDOWN: {
+            SetFocus(hwnd);
+            UINT dpi = GetDpiForWindow(hwnd);
+            float scale = dpi ? (static_cast<float>(dpi) / 96.0f) : 1.0f;
+            int px = GET_X_LPARAM(lParam), py = GET_Y_LPARAM(lParam);
+            devtools_press(hwnd, px, py, static_cast<float>(px) / scale, static_cast<float>(py) / scale);
+            return 0;
+        }
+        case WM_CAPTURECHANGED:
+            g_app.dt_dragging = false;
+            return 0;
         case WM_MOUSELEAVE:
             g_app.dt_mouse_tracking = false;
             if (hokka_devtools_ui_on_mouse_move(&g_app.dt_ui, -1.0f, -1.0f)) {
@@ -2139,6 +2176,7 @@ static LRESULT CALLBACK DevToolsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
                 &g_app.dt_ui, g_app.dt,
                 static_cast<float>(GET_X_LPARAM(lParam)) / scale,
                 static_cast<float>(GET_Y_LPARAM(lParam)) / scale);
+            if (g_app.dt_dragging) ReleaseCapture();   // after on_click ended the selection
             execute_devtools_action(act);
             return 0;
         }
@@ -2849,6 +2887,17 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             int mx = GET_X_LPARAM(lParam);
             int my = GET_Y_LPARAM(lParam);
             bool need_redraw = false;
+            RECT drag_rc = {};
+            if (g_app.dt_dragging && (wParam & MK_LBUTTON) && g_app.ui && g_app.dt &&
+                hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &drag_rc)) {
+                float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+                if (hokka_devtools_ui_on_drag(&g_app.dt_ui, g_app.dt,
+                        static_cast<float>(mx - drag_rc.left) / scale,
+                        static_cast<float>(my - drag_rc.top) / scale)) {
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                }
+                return 0;
+            }
             if (g_app.ui && hokka_win_ui_on_mouse_move(g_app.ui, &g_app.ui_state, mx, my)) {
                 need_redraw = true;
             }
@@ -2879,11 +2928,34 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 InvalidateRect(hwnd, nullptr, FALSE);
             }
             return 0;
+        case WM_LBUTTONDOWN: {
+            RECT dt_rc = {};
+            POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+            if (g_app.ui && g_app.dt && g_app.ui_state.overlay == HOKKA_OVERLAY_NONE &&
+                hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &dt_rc) &&
+                PtInRect(&dt_rc, pt)) {
+                SetFocus(hwnd);
+                g_app.dt_has_focus = true;
+                float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+                devtools_press(hwnd, pt.x, pt.y, static_cast<float>(pt.x - dt_rc.left) / scale,
+                               static_cast<float>(pt.y - dt_rc.top) / scale);
+            }
+            break;
+        }
+        case WM_CAPTURECHANGED:
+            g_app.dt_dragging = false;
+            break;
         case WM_LBUTTONUP: {
             SetFocus(hwnd);
             if (!g_app.ui) return 0;
             int mx = GET_X_LPARAM(lParam);
             int my = GET_Y_LPARAM(lParam);
+            if (g_app.dt_dragging) {      // end of a code selection, wherever it was released
+                HokkaDevToolsAction dact = hokka_devtools_ui_on_click(&g_app.dt_ui, g_app.dt, -1.0f, -1.0f);
+                ReleaseCapture();
+                execute_devtools_action(dact);
+                return 0;
+            }
             HokkaUiAction act = hokka_win_ui_on_click(g_app.ui, &g_app.ui_state, mx, my);
             if (act.kind != HOKKA_UI_ACTION_NONE) {
                 g_app.dt_has_focus = false;

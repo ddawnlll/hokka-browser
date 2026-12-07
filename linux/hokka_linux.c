@@ -518,6 +518,10 @@ typedef struct {
     float           scroll_y;
     int             js_enabled;
     int             devtools_open;
+    int             dt_dragging;     // button 1 went down in the DevTools code
+    int             dt_clicks;       // quick presses at one spot (word / line select)
+    Time            dt_click_time;
+    int             dt_click_x, dt_click_y;
     int             running;
     char            current_url[4096];
     char           *clipboard_utf8;
@@ -1453,6 +1457,13 @@ int main(int argc, char **argv) {
             }
             break;
         case MotionNotify:
+            if (app.dt_dragging && (ev.xmotion.state & Button1Mask)) {
+                int drag_x = (is_dt_win || app.dt_ui.window_mode == HOKKA_DT_WIN_MAX)
+                                 ? 0 : (app.win_w - lx_side_dt_width(&app));
+                if (hokka_devtools_ui_on_drag(&app.dt_ui, app.dt, (float)(ev.xmotion.x - drag_x), (float)ev.xmotion.y))
+                    lx_redraw_all(&app);
+                break;
+            }
             if (is_dt_win) {
                 if (hokka_devtools_ui_on_mouse_move(&app.dt_ui, (float)ev.xmotion.x, (float)ev.xmotion.y)) {
                     lx_redraw_window(&app, app.dt_win, app.dt_win_w, app.dt_win_h, 1);
@@ -1485,7 +1496,20 @@ int main(int argc, char **argv) {
                     lx_redraw_all(&app);
                 }
             } else if (ev.xbutton.button == Button1) {
+                app.dt_dragging = 0;
                 if (over_dt) {
+                    int again = ev.xbutton.time - app.dt_click_time <= 400 &&
+                                abs(ev.xbutton.x - app.dt_click_x) <= 4 && abs(ev.xbutton.y - app.dt_click_y) <= 4;
+                    app.dt_clicks = again ? app.dt_clicks + 1 : 1;
+                    app.dt_click_time = ev.xbutton.time;
+                    app.dt_click_x = ev.xbutton.x;
+                    app.dt_click_y = ev.xbutton.y;
+                    int mods = (ev.xbutton.state & ShiftMask) ? HOKKA_DT_MOD_SHIFT : 0;
+                    if (hokka_devtools_ui_on_press(&app.dt_ui, app.dt, local_x, by, mods, app.dt_clicks)) {
+                        app.dt_dragging = 1;
+                        lx_redraw_all(&app);
+                        break;
+                    }
                     HokkaDevToolsAction act = hokka_devtools_ui_on_click(&app.dt_ui, app.dt, local_x, by);
                     if (act.kind != HOKKA_DT_ACT_NONE) {
                         lx_handle_dt_action(&app, act);

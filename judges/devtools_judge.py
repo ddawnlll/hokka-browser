@@ -538,6 +538,50 @@ int main(void) {
     hokka_devtools_edits_applied(dt, "ok");
     assert(hokka_devtools_dirty_count(dt) == 0 && strcmp(dt->edit_status, "ok") == 0);
 
+    // Mouse selection. Text is now "h1{\n  color:#111}"; PT(line, col) is that cell's point.
+    ui.scroll_left = 0.0f;
+    hokka_devtools_ui_render(&ui, dt, &painter, 1280.0f, 800.0f, 0);
+    eb = hokka_devtools_edit_open(dt, css);
+    #define PT(line, col) ui.code_text_x + (col) * ui.code_cw, ui.code_view_y + 6.0f + ((line) + 0.5f) * ui.code_lh
+
+    // Press + drag selects; the release that follows (on_click) keeps the selection.
+    assert(hokka_devtools_ui_on_press(&ui, dt, PT(0, 0), 0, 1) == 1);
+    assert(hokka_devtools_ui_on_drag(&ui, dt, PT(1, 7)) == 1);
+    hokka_devtools_ui_on_click(&ui, dt, PT(1, 7));
+    assert(eb->anchor == 0 && eb->caret == 11 && ui.code_focused);
+
+    // Shift+press extends from the same anchor.
+    hokka_devtools_ui_on_press(&ui, dt, PT(0, 2), HOKKA_DT_MOD_SHIFT, 1);
+    assert(eb->anchor == 0 && eb->caret == 2);
+
+    // Double-click picks the word and a small drag afterwards does not shrink it.
+    hokka_devtools_ui_on_press(&ui, dt, PT(1, 4), 0, 2);
+    assert(hokka_devtools_ui_on_drag(&ui, dt, PT(1, 5)) == 0);
+    assert(eb->anchor == 6 && eb->caret == 11);
+
+    // Triple-click picks the line with its newline.
+    hokka_devtools_ui_on_press(&ui, dt, PT(0, 1), 0, 3);
+    assert(eb->anchor == 0 && eb->caret == 4);
+    #undef PT
+
+    // A press outside the editor starts nothing.
+    assert(hokka_devtools_ui_on_press(&ui, dt, 2.0f, 2.0f, 0, 1) == 0);
+    assert(hokka_devtools_ui_on_drag(&ui, dt, 300.0f, 300.0f) == 0);
+
+    // Gezgin: a short window scrolls the tree, not the code, and stops at its end.
+    hokka_devtools_ui_render(&ui, dt, &painter, 1280.0f, 220.0f, 0);
+    assert(ui.ws_max > 0.0f);
+    float tree_x = ui.ws_right - 40.0f;
+    hokka_devtools_ui_on_wheel(&ui, tree_x, ui.ws_top + 10.0f, -5000.0f);
+    assert(ui.scroll_ws == ui.ws_max && ui.scroll_left == 0.0f);
+
+    // Rows scrolled under the title cannot be clicked there.
+    hokka_devtools_ui_render(&ui, dt, &painter, 1280.0f, 220.0f, 0);
+    int folded = ui.ws_folded;
+    HokkaDevToolsPanel panel_before = ui.panel;
+    hokka_devtools_ui_on_click(&ui, dt, tree_x, ui.ws_top - 8.0f);
+    assert(ui.ws_folded == folded && ui.panel == panel_before);
+
     // Navigating to another URL drops every buffer.
     hokka_devtools_reset_document(dt, "https://other.example/", 1);
     assert(dt->edit_count == 0);
