@@ -31,6 +31,7 @@
 
 #include "image.h"
 
+#include <pthread.h>
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -39,9 +40,22 @@
 #define HOKKA_MAX_IMAGES 128
 #define HOKKA_MAX_IMG_DIM 4096
 #define HOKKA_MAX_IMG_TOTAL_BYTES (64u * 1024u * 1024u)
+#define HOKKA_IMG_QUEUE_BUDGET (16u * 1024u * 1024u)
+
+#if defined(__APPLE__) && defined(__aarch64__)
+#define HOKKA_UMA_UNIFIED 1
+#else
+#define HOKKA_UMA_UNIFIED 0
+#endif
 
 typedef struct {
+    _Atomic uint32_t refs;
     uint8_t *rgba;
+    size_t bytes;
+} ImageBacking;
+
+typedef struct {
+    ImageBacking *backing;
     uint32_t w;
     uint32_t h;
 } DecodedImage;
@@ -65,14 +79,25 @@ static _Atomic uint64_t g_image_total_encoded_bytes = 0;
 static _Atomic uint32_t g_image_decode_count = 0;
 static _Atomic uint32_t g_image_decode_failures = 0;
 static _Atomic uint32_t g_image_budget_rejections = 0;
+static _Atomic uint64_t g_image_encoded_inflight = 0;
+static _Atomic uint64_t g_image_encoded_peak = 0;
+static _Atomic uint64_t g_image_scratch_inflight = 0;
+static _Atomic uint64_t g_image_scratch_peak = 0;
+static _Atomic uint64_t g_image_staging_bytes = 0;
+static _Atomic uint64_t g_image_staging_peak = 0;
+static _Atomic uint64_t g_image_freed_bytes = 0;
+static _Atomic uint32_t g_image_queue_waits = 0;
+static _Atomic size_t g_image_reserved_bytes = 0;
 #ifdef __APPLE__
 // Decode workers record their own budget outcome; a global counter cannot
 // distinguish one worker's refusal from another worker's real failure.
 static _Thread_local bool tls_budget_rejected = false;
 #endif
-#ifdef __APPLE__
-static _Atomic size_t g_image_reserved_bytes = 0;
-#endif
+
+static pthread_mutex_t g_queue_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_queue_cv = PTHREAD_COND_INITIALIZER;
+static size_t g_queue_bytes = 0;
+static uint32_t g_queue_active = 0;
 
 size_t hokka_image_total_bytes(void) {
     return (size_t)atomic_load_explicit(&g_image_resident_bytes, memory_order_relaxed);
@@ -87,13 +112,22 @@ static void raise_peak(_Atomic uint64_t *peak, uint64_t value) {
     }
 }
 
+// Updates `owned_peak_bytes` from current resident + transient + (non-UMA) staging.
+static void update_owned_peak(void) {
+    uint64_t resident = atomic_load_explicit(&g_image_resident_bytes, memory_order_relaxed);
+    uint64_t inflight = atomic_load_explicit(&g_image_inflight_bytes, memory_order_relaxed);
+    uint64_t scratch = atomic_load_explicit(&g_image_scratch_inflight, memory_order_relaxed);
+    uint64_t staging = HOKKA_UMA_UNIFIED ? 0 :
+        atomic_load_explicit(&g_image_staging_bytes, memory_order_relaxed);
+    raise_peak(&g_image_owned_peak_bytes, resident + inflight + scratch + staging);
+}
+
 // Records one decoded buffer entering the transient (not-yet-adopted) set.
 static void stats_pending_add(size_t bytes) {
     uint64_t inflight = atomic_fetch_add_explicit(
         &g_image_inflight_bytes, bytes, memory_order_relaxed) + bytes;
     raise_peak(&g_image_inflight_peak_bytes, inflight);
-    raise_peak(&g_image_owned_peak_bytes,
-               atomic_load_explicit(&g_image_resident_bytes, memory_order_relaxed) + inflight);
+    update_owned_peak();
 }
 
 // Removes one decoded buffer from the transient set (adopt, discard, or failure).
@@ -108,9 +142,7 @@ static void stats_adopted(size_t bytes) {
     uint64_t resident = atomic_fetch_add_explicit(
         &g_image_resident_bytes, bytes, memory_order_relaxed) + bytes;
     raise_peak(&g_image_resident_peak_bytes, resident);
-    raise_peak(&g_image_owned_peak_bytes,
-               resident +
-               atomic_load_explicit(&g_image_inflight_bytes, memory_order_relaxed));
+    update_owned_peak();
 }
 
 // Records a decoder attempt and its outcome.
@@ -128,9 +160,70 @@ static void stats_budget_rejected(void) {
     atomic_fetch_add_explicit(&g_image_budget_rejections, 1u, memory_order_relaxed);
 }
 
+static void track_atomic_delta(_Atomic uint64_t *cur, _Atomic uint64_t *peak, int64_t delta) {
+    if (delta > 0) {
+        uint64_t v = atomic_fetch_add_explicit(cur, (uint64_t)delta, memory_order_relaxed) +
+                     (uint64_t)delta;
+        if (peak) raise_peak(peak, v);
+    } else if (delta < 0) {
+        uint64_t sub = (uint64_t)(-delta);
+        uint64_t old = atomic_load_explicit(cur, memory_order_relaxed);
+        while (old > 0) {
+            uint64_t next = (old > sub) ? (old - sub) : 0;
+            if (atomic_compare_exchange_weak_explicit(
+                    cur, &old, next, memory_order_relaxed, memory_order_relaxed)) {
+                break;
+            }
+        }
+    }
+}
+
+void hokka_image_track_encoded(int64_t delta) {
+    track_atomic_delta(&g_image_encoded_inflight, &g_image_encoded_peak, delta);
+}
+
+void hokka_image_track_scratch(int64_t delta) {
+    track_atomic_delta(&g_image_scratch_inflight, &g_image_scratch_peak, delta);
+    if (delta > 0) update_owned_peak();
+}
+
+void hokka_image_track_staging(int64_t delta) {
+    track_atomic_delta(&g_image_staging_bytes, &g_image_staging_peak, delta);
+    if (delta > 0 && !HOKKA_UMA_UNIFIED) update_owned_peak();
+}
+
+bool hokka_image_queue_acquire(size_t est_bytes, const volatile int *cancel) {
+    size_t cost = est_bytes ? est_bytes : (512u * 1024u);
+    pthread_mutex_lock(&g_queue_mu);
+    // Allow 1 active decode even if `cost > HOKKA_IMG_QUEUE_BUDGET` so large images never deadlock.
+    while (g_queue_active > 0 && g_queue_bytes + cost > HOKKA_IMG_QUEUE_BUDGET) {
+        if (cancel && *cancel) {
+            pthread_mutex_unlock(&g_queue_mu);
+            return false;
+        }
+        atomic_fetch_add_explicit(&g_image_queue_waits, 1u, memory_order_relaxed);
+        pthread_cond_wait(&g_queue_cv, &g_queue_mu);
+    }
+    if (cancel && *cancel) {
+        pthread_mutex_unlock(&g_queue_mu);
+        return false;
+    }
+    g_queue_bytes += cost;
+    g_queue_active += 1;
+    pthread_mutex_unlock(&g_queue_mu);
+    return true;
+}
+
+void hokka_image_queue_release(size_t est_bytes) {
+    size_t cost = est_bytes ? est_bytes : (512u * 1024u);
+    pthread_mutex_lock(&g_queue_mu);
+    g_queue_bytes = (g_queue_bytes > cost) ? (g_queue_bytes - cost) : 0;
+    if (g_queue_active > 0) g_queue_active -= 1;
+    pthread_cond_broadcast(&g_queue_cv);
+    pthread_mutex_unlock(&g_queue_mu);
+}
+
 // Copies the single image ledger snapshot; no second accounting structure exists.
-// shortcut: libpng/libjpeg internal scratch is outside this ledger; host RSS
-// samples bound it. Add allocator hooks only if exact scratch becomes required.
 void hokka_image_stats(HokkaImageStats *out) {
     if (!out) return;
     out->table_count = atomic_load_explicit(&g_image_resident_count, memory_order_relaxed);
@@ -152,23 +245,54 @@ void hokka_image_stats(HokkaImageStats *out) {
         atomic_load_explicit(&g_image_total_decoded_bytes, memory_order_relaxed);
     out->total_encoded_bytes =
         atomic_load_explicit(&g_image_total_encoded_bytes, memory_order_relaxed);
-#ifdef __APPLE__
     out->reserved_bytes =
         atomic_load_explicit(&g_image_reserved_bytes, memory_order_relaxed);
-#else
-    out->reserved_bytes = 0;
-#endif
     out->budget_bytes = HOKKA_MAX_IMG_TOTAL_BYTES;
+    out->encoded_inflight_bytes =
+        atomic_load_explicit(&g_image_encoded_inflight, memory_order_relaxed);
+    out->encoded_peak_bytes =
+        atomic_load_explicit(&g_image_encoded_peak, memory_order_relaxed);
+    out->scratch_inflight_bytes =
+        atomic_load_explicit(&g_image_scratch_inflight, memory_order_relaxed);
+    out->scratch_peak_bytes =
+        atomic_load_explicit(&g_image_scratch_peak, memory_order_relaxed);
+    out->staging_bytes =
+        atomic_load_explicit(&g_image_staging_bytes, memory_order_relaxed);
+    out->staging_peak_bytes =
+        atomic_load_explicit(&g_image_staging_peak, memory_order_relaxed);
+    out->freed_bytes =
+        atomic_load_explicit(&g_image_freed_bytes, memory_order_relaxed);
+    out->queue_waits =
+        atomic_load_explicit(&g_image_queue_waits, memory_order_relaxed);
+    out->uma_unified = HOKKA_UMA_UNIFIED;
+}
+
+static ImageBacking *backing_create(uint8_t *rgba, size_t bytes) {
+    ImageBacking *b = (ImageBacking *)malloc(sizeof(ImageBacking));
+    if (!b) return NULL;
+    atomic_init(&b->refs, 1u);
+    b->rgba = rgba;
+    b->bytes = bytes;
+    return b;
+}
+
+static void backing_release(ImageBacking *b) {
+    if (!b) return;
+    if (atomic_fetch_sub_explicit(&b->refs, 1u, memory_order_acq_rel) == 1u) {
+        free(b->rgba);
+        free(b);
+    }
 }
 
 // Frees a decoded buffer that will never be adopted (navigation cancellation).
 void hokka_image_discard(uint8_t *rgba, uint32_t w, uint32_t h) {
     if (!rgba) return;
-    stats_pending_sub((size_t)w * h * 4);
+    size_t bytes = (size_t)w * h * 4;
+    stats_pending_sub(bytes);
+    atomic_fetch_add_explicit(&g_image_freed_bytes, bytes, memory_order_relaxed);
     free(rgba);
 }
 
-#ifdef __APPLE__
 bool hokka_image_reserve(size_t bytes) {
     if (bytes > HOKKA_MAX_IMG_TOTAL_BYTES) return false;
     size_t reserved = atomic_load_explicit(&g_image_reserved_bytes, memory_order_relaxed);
@@ -194,17 +318,17 @@ void hokka_image_release_reservation(size_t bytes) {
         }
     }
 }
-#endif
 
 void hokka_image_clear_all(void) {
-#ifdef __APPLE__
     // Only release adopted bytes here. In-flight workers from the previous page
     // still own their reservations and return them via release after clear_all.
     hokka_image_release_reservation(g_image_total_bytes);
-#endif
+    if (g_image_total_bytes > 0) {
+        atomic_fetch_add_explicit(&g_image_freed_bytes, g_image_total_bytes, memory_order_relaxed);
+    }
     for (uint32_t i = 0; i < g_image_count; i++) {
-        free(g_images[i].rgba);
-        g_images[i].rgba = NULL;
+        backing_release(g_images[i].backing);
+        g_images[i].backing = NULL;
         g_images[i].w = 0;
         g_images[i].h = 0;
     }
@@ -220,26 +344,46 @@ const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *ou
     const DecodedImage *im = &g_images[img_id - 1];
     if (out_w) *out_w = im->w;
     if (out_h) *out_h = im->h;
-    return im->rgba;
+    return im->backing ? im->backing->rgba : NULL;
+}
+
+const uint8_t *hokka_image_pin_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *out_h,
+                                      void **out_token) {
+    if (out_token) *out_token = NULL;
+    if (img_id == 0 || img_id > g_image_count) return NULL;
+    DecodedImage *im = &g_images[img_id - 1];
+    if (!im->backing) return NULL;
+    atomic_fetch_add_explicit(&im->backing->refs, 1u, memory_order_relaxed);
+    if (out_w) *out_w = im->w;
+    if (out_h) *out_h = im->h;
+    if (out_token) *out_token = im->backing;
+    return im->backing->rgba;
+}
+
+void hokka_image_unpin_pixels(void *token) {
+    backing_release((ImageBacking *)token);
 }
 
 // Frees one decoded buffer but keeps the slot and its id valid for refill.
 bool hokka_image_evict(uint32_t img_id) {
     if (img_id == 0 || img_id > g_image_count) return false;
     DecodedImage *im = &g_images[img_id - 1];
-    if (!im->rgba) return false;
+    if (!im->backing) return false;
     size_t bytes = (size_t)im->w * im->h * 4;
-    free(im->rgba);
-    im->rgba = NULL;
+    backing_release(im->backing);
+    im->backing = NULL;
     im->w = 0;
     im->h = 0;
     g_image_total_bytes -= bytes;
     atomic_fetch_sub_explicit(&g_image_resident_bytes, bytes, memory_order_relaxed);
     atomic_fetch_sub_explicit(&g_image_resident_count, 1u, memory_order_relaxed);
-#ifdef __APPLE__
+    atomic_fetch_add_explicit(&g_image_freed_bytes, bytes, memory_order_relaxed);
     hokka_image_release_reservation(bytes);
-#endif
     return true;
+}
+
+bool hokka_image_release_cpu(uint32_t img_id) {
+    return hokka_image_evict(img_id);
 }
 
 // Replaces an evicted/empty slot with a freshly decoded buffer. On success the
@@ -253,11 +397,14 @@ bool hokka_image_replace_rgba(uint32_t img_id, uint8_t *rgba, uint32_t w, uint32
         g_image_total_bytes - old_bytes + new_bytes > HOKKA_MAX_IMG_TOTAL_BYTES) {
         return false;
     }
-#ifdef __APPLE__
-    if (old_bytes) hokka_image_release_reservation(old_bytes);
-#endif
-    free(im->rgba);
-    im->rgba = rgba;
+    ImageBacking *nb = backing_create(rgba, new_bytes);
+    if (!nb) return false;
+    if (old_bytes) {
+        hokka_image_release_reservation(old_bytes);
+        atomic_fetch_add_explicit(&g_image_freed_bytes, old_bytes, memory_order_relaxed);
+    }
+    backing_release(im->backing);
+    im->backing = nb;
     im->w = w;
     im->h = h;
     g_image_total_bytes = g_image_total_bytes - old_bytes + new_bytes;
@@ -270,6 +417,7 @@ bool hokka_image_replace_rgba(uint32_t img_id, uint8_t *rgba, uint32_t w, uint32
         &g_image_resident_bytes, new_bytes, memory_order_relaxed) + new_bytes;
     raise_peak(&g_image_resident_peak_bytes, resident);
     stats_pending_sub(new_bytes);
+    update_owned_peak();
     return true;
 }
 
@@ -430,11 +578,13 @@ static uint8_t *decode_imageio_or_svg(const uint8_t *data, size_t len,
     if (tw == 0 || th == 0) { CFRelease(src); return NULL; }
 
     // 2. Let ImageIO downsample during decode, preserving orientation and colour.
+    // ShouldCache=@NO avoids retaining a second decoded copy in ImageIO's global cache.
     size_t max_pixel = tw > th ? tw : th;
     NSDictionary *opts = @{
         (id)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
         (id)kCGImageSourceCreateThumbnailWithTransform: @YES,
-        (id)kCGImageSourceShouldCacheImmediately: @YES,
+        (id)kCGImageSourceShouldCache: @NO,
+        (id)kCGImageSourceShouldCacheImmediately: @NO,
         (id)kCGImageSourceThumbnailMaxPixelSize: @(max_pixel),
     };
     CGImageRef img = CGImageSourceCreateThumbnailAtIndex(src, 0, (CFDictionaryRef)opts);
@@ -451,31 +601,62 @@ static uint8_t *decode_imageio_or_svg(const uint8_t *data, size_t len,
         CGImageRelease(img);
         return NULL;
     }
+    size_t scratch_sz = CGImageGetBytesPerRow(img) * CGImageGetHeight(img);
+    hokka_image_track_scratch((int64_t)scratch_sz);
+
     // Reserve before allocation so concurrent workers cannot each spend the whole budget.
     if (!hokka_image_reserve(byte_sz)) {
         stats_budget_rejected();
         tls_budget_rejected = true;
+        hokka_image_track_scratch(-(int64_t)scratch_sz);
         CGImageRelease(img);
         return NULL;
     }
 
     uint8_t *rgba = (uint8_t *)calloc(byte_sz, 1);
-    if (!rgba) { hokka_image_release_reservation(byte_sz); CGImageRelease(img); return NULL; }
-    stats_pending_add(byte_sz);
-    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
-    CGContextRef ctx = CGBitmapContextCreate(
-        rgba, dw, dh, 8, dw * 4, cs,
-        kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
-    CGColorSpaceRelease(cs);
-    if (!ctx) { // never adopt a blank buffer
-        stats_pending_sub(byte_sz);
-        free(rgba);
+    if (!rgba) {
         hokka_image_release_reservation(byte_sz);
+        hokka_image_track_scratch(-(int64_t)scratch_sz);
         CGImageRelease(img);
         return NULL;
     }
-    CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)dw, (CGFloat)dh), img);
-    CGContextRelease(ctx);
+    stats_pending_add(byte_sz);
+
+    // Fast path: if ImageIO already produced exact-size premultiplied RGBA8, copy directly
+    // without allocating a CGBitmapContext or running format conversion.
+    bool copied = false;
+    CGBitmapInfo bi = CGImageGetBitmapInfo(img);
+    if (CGImageGetWidth(img) == dw && CGImageGetHeight(img) == dh &&
+        CGImageGetBitsPerComponent(img) == 8 && CGImageGetBitsPerPixel(img) == 32 &&
+        CGImageGetBytesPerRow(img) == dw * 4 &&
+        (bi & kCGBitmapAlphaInfoMask) == kCGImageAlphaPremultipliedLast &&
+        (bi & kCGBitmapByteOrderMask) == kCGBitmapByteOrder32Big) {
+        CFDataRef raw = CGDataProviderCopyData(CGImageGetDataProvider(img));
+        if (raw && (size_t)CFDataGetLength(raw) >= byte_sz) {
+            memcpy(rgba, CFDataGetBytePtr(raw), byte_sz);
+            copied = true;
+        }
+        if (raw) CFRelease(raw);
+    }
+
+    if (!copied) {
+        CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+        CGContextRef ctx = CGBitmapContextCreate(
+            rgba, dw, dh, 8, dw * 4, cs,
+            kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+        CGColorSpaceRelease(cs);
+        if (!ctx) { // never adopt a blank buffer
+            stats_pending_sub(byte_sz);
+            free(rgba);
+            hokka_image_release_reservation(byte_sz);
+            hokka_image_track_scratch(-(int64_t)scratch_sz);
+            CGImageRelease(img);
+            return NULL;
+        }
+        CGContextDrawImage(ctx, CGRectMake(0, 0, (CGFloat)dw, (CGFloat)dh), img);
+        CGContextRelease(ctx);
+    }
+    hokka_image_track_scratch(-(int64_t)scratch_sz);
     CGImageRelease(img);
     *out_w = (uint32_t)dw;
     *out_h = (uint32_t)dh;
@@ -529,17 +710,20 @@ bool hokka_image_probe(const uint8_t *data, size_t len,
 // Takes ownership of `rgba` on the owner thread, enforcing count and byte budgets. Frees it on refusal.
 uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h) {
     size_t byte_sz = (size_t)w * h * 4;
-    if (!rgba || g_image_count >= HOKKA_MAX_IMAGES ||
+    ImageBacking *b = rgba ? backing_create(rgba, byte_sz) : NULL;
+    if (!rgba || !b || g_image_count >= HOKKA_MAX_IMAGES ||
         g_image_total_bytes + byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
+        if (b) free(b);
         if (rgba) {
             stats_budget_rejected();
             stats_pending_sub(byte_sz);
             hokka_image_release_reservation(byte_sz);
+            atomic_fetch_add_explicit(&g_image_freed_bytes, byte_sz, memory_order_relaxed);
             free(rgba);
         }
         return 0;
     }
-    g_images[g_image_count].rgba = rgba;
+    g_images[g_image_count].backing = b;
     g_images[g_image_count].w = w;
     g_images[g_image_count].h = h;
     g_image_count += 1;

@@ -1009,16 +1009,23 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                     return;
                 }
                 HokkaFetchResult im = hokka_net_fetch(iu.UTF8String, HOKKA_NET_PUBLIC, cancelFlag);
+                if (im.ok && im.len > 0) hokka_image_track_encoded((int64_t)im.len);
                 // Decode here so ImageIO work never runs on AppKit's thread; only adoption does.
                 uint32_t dw = 0, dh = 0, iw = 0, ih = 0;
                 uint32_t tw = [imgTargets[iu][0] unsignedIntValue];
                 uint32_t th = [imgTargets[iu][1] unsignedIntValue];
                 BOOL probed = (im.ok && im.len > 0 && !*cancelFlag) &&
                               hokka_image_probe(im.data, im.len, &iw, &ih);
-                uint8_t *rgba = (im.ok && im.len > 0 && !*cancelFlag)
-                    ? hokka_image_decode_rgba_sized(im.data, im.len, tw, th, &dw, &dh)
-                    : NULL;
+                size_t est_bytes = (tw && th) ? (size_t)tw * th * 4
+                                 : (probed ? (size_t)iw * ih * 4 : (size_t)im.len * 4);
+                uint8_t *rgba = NULL;
+                if (im.ok && im.len > 0 && !*cancelFlag &&
+                    hokka_image_queue_acquire(est_bytes, cancelFlag)) {
+                    rgba = hokka_image_decode_rgba_sized(im.data, im.len, tw, th, &dw, &dh);
+                    hokka_image_queue_release(est_bytes);
+                }
                 if (!probed) { iw = dw; ih = dh; }
+                if (im.ok && im.len > 0) hokka_image_track_encoded(-(int64_t)im.len);
                 hokka_net_free(&im);
                 dispatch_semaphore_signal(sem);
 

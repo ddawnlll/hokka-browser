@@ -40,6 +40,7 @@
 #include "ar_scc.h"
 #include "wgpu_present.h"
 #include "wgpu_renderer.h"
+#include "../core/image.h"
 
 #define IMG_CACHE_CAP 128
 
@@ -131,6 +132,12 @@ static void set_cg_color(CGContextRef ctx, uint32_t argb, int stroke) {
     }
 }
 
+// Releases the pinned CPU pixel backing when CGDataProvider drops its last reference [M:I1].
+static void cg_release_pinned_pixels(void *info, const void *data, size_t size) {
+    (void)data; (void)size;
+    if (info) hokka_image_unpin_pixels(info);
+}
+
 // Returns a borrowed CGImageRef for `img_id` (cached on `r` until navigation).
 static CGImageRef cached_cg_image(HokkaRenderer *r, uint32_t img_id,
                                   const uint8_t *rgba, uint32_t iw, uint32_t ih) {
@@ -140,10 +147,19 @@ static CGImageRef cached_cg_image(HokkaRenderer *r, uint32_t img_id,
             return e->cg_img;
         }
     }
-    CGDataProviderRef dp = CGDataProviderCreateWithData(NULL, rgba, (size_t)iw * ih * 4, NULL);
-    if (!dp) return NULL;
+    void *pin_token = NULL;
+    uint32_t pw = iw, ph = ih;
+    const uint8_t *pinned = hokka_image_pin_pixels(img_id, &pw, &ph, &pin_token);
+    const uint8_t *src_ptr = pinned ? pinned : rgba;
+    CGDataProviderRef dp = CGDataProviderCreateWithData(
+        pin_token, src_ptr, (size_t)pw * ph * 4,
+        pin_token ? cg_release_pinned_pixels : NULL);
+    if (!dp) {
+        if (pin_token) hokka_image_unpin_pixels(pin_token);
+        return NULL;
+    }
     CGImageRef cgImg = CGImageCreate(
-        iw, ih, 8, 32, (size_t)iw * 4, r->color_space,
+        pw, ph, 8, 32, (size_t)pw * 4, r->color_space,
         kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big,
         dp, NULL, true, kCGRenderingIntentDefault);
     CGDataProviderRelease(dp);
