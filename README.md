@@ -2,9 +2,13 @@
 
 > *The browser that knows how to let go.*
 
-Hokka is a low-RAM web browser built from scratch in **Goose (`v2026.5`)** with **V8** for JavaScript/WASM, a contiguous **Indexed DOM**, direct **Layout → Scene IR**, on-demand **Semantic IR**, and **`webgpu.h`** GPU rendering. It is not a Chromium fork or a WebKit wrapper.
+Hokka is a low-RAM web browser built from scratch in **Goose (`v2026.5`)** with a contiguous **Indexed DOM**, direct **Layout → Scene IR**, on-demand **Semantic IR**, **Compiled Composition**, adaptive JS tiering (**V8** default / **QuickJS-ng** / `--no-js` via `hokka_js_abi.h`), single-binary runtime backend negotiation (**`webgpu.h`** → legacy GPU → CPU framebuffer via `hokka_backend.h`), and a self-hosted **Hokka UI** over a thin OS shell. It is not a Chromium fork or a WebKit wrapper.
 
-The authoritative architecture document is [`docs/monograph.md`](docs/monograph.md) (Monograph `0.5.2`).
+The authoritative architecture document is [`docs/monograph.md`](docs/monograph.md) (Monograph `0.7.0`).
+
+## Architecture (`v0.7.0`)
+
+![Hokka v0.7.0 — Single-Binary Adaptive Architecture](docs/charts/architecture-0.7.0.jpg)
 
 ## Screenshots (Real Native macOS `Hokka.app` `v0.5.0`, 1280×800 @2×)
 
