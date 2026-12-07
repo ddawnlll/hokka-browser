@@ -1,0 +1,45 @@
+{
+  "cases": [
+    {
+      "name": "heldout_1280x800_d8_rgba8",
+      "planner_choice": "MATERIALIZED",
+      "planner_ms": 0.4151249959249981,
+      "oracle_best": "MATERIALIZED",
+      "oracle_ms": 0.4151249959249981,
+      "naive_fused_ms": 0.986708328127861,
+      "regret_ms": 0.0,
+      "regret_pct": 0.0
+    },
+    {
+      "name": "heldout_2560x1600_d8_rgba32f",
+      "planner_choice": "FUSED",
+      "planner_ms": 3.26015,
+      "oracle_best": "FUSED",
+      "oracle_ms": 3.26015,
+      "naive_fused_ms": 3.26015,
+      "regret_ms": 0.0,
+      "regret_pct": 0.0
+    },
+    {
+      "name": "heldout_2560x1600_d32_dyn1",
+      "planner_choice": "PARAMETRIC_KV",
+      "planner_ms": 2.16535,
+      "oracle_best": "PARAMETRIC_KV",
+      "oracle_ms": 2.16535,
+      "naive_fused_ms": 7.0453,
+      "regret_ms": 0.0,
+      "regret_pct": 0.0
+    },
+    {
+      "name": "heldout_1280x800_100rect",
+      "planner_choice": "FUSED",
+      "planner_ms": 2.7366,
+      "oracle_best": "TILE_LOCAL",
+      "oracle_ms": 2.52645,
+      "naive_fused_ms": 2.7366,
+      "regret_ms": 0.21015000000000006,
+      "regret_pct": 8.317995606483407
+    }
+  ],
+  "accuracy": 0.75
+}

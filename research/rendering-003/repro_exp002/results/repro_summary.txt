@@ -1,0 +1,25 @@
+=== Experiment 002 Reproduction on AC Power (lowpowermode=0, N=7x30) ===
+
+Baseline 1280x800 d=8 rgba8Unorm:
+  compute_multipass_tight  : 0.4151 ms (IQR=0.0511)
+  renderpass_multipass_opt : 0.5562 ms (IQR=0.2101)
+  compute_fused            : 0.9867 ms (IQR=0.1316)
+  tile_local_renderpass    : 1.0221 ms (IQR=0.6971)
+
+Baseline 2560x1600 d=8 rgba32Float:
+  compute_multipass_tight  : 10.9962 ms (IQR=0.2075)
+  renderpass_multipass_opt : 12.2379 ms (IQR=0.5744)
+  compute_fused            : 4.8487 ms (IQR=0.4651)
+  tile_local_renderpass    : 5.1898 ms (IQR=0.3220)
+
+SCC nested_d8_2560x1600 (2560x1600):
+  multipass : 8.6270 ms (IQR=0.5558) alloc=338.17 MiB fp_delta=595.3 MiB
+  fused     : 3.2601 ms (IQR=0.1424) alloc=0.00 MiB fp_delta=281.1 MiB
+
+SCC nested_d16_2560x1600 (2560x1600):
+  multipass : 15.7858 ms (IQR=0.5067) alloc=551.39 MiB fp_delta=808.5 MiB
+  fused     : 6.9633 ms (IQR=0.2537) alloc=0.00 MiB fp_delta=281.1 MiB
+
+SCC nested_d8_640x400 (640x400):
+  multipass : 0.3410 ms (IQR=0.0149) alloc=18.11 MiB fp_delta=99.5 MiB
+  fused     : 0.1566 ms (IQR=0.0013) alloc=0.00 MiB fp_delta=105.3 MiB

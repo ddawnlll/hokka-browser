@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="380" viewBox="0 0 760 380" font-family="-apple-system, BlinkMacSystemFont, sans-serif">
+<rect width="760" height="380" fill="#0f1117" rx="8"/>
+<text x="70" y="28" fill="#f0f4f8" font-size="16" font-weight="600">Track C: 4-Browser Process-Tree Footprint (AC Power)</text>
+<text x="70" y="46" fill="#9aa5b1" font-size="11">Median footprint -j (N=7 rotated launches; Hokka single-process without site/GPU isolation)</text>
+<rect x="660.5" y="18" width="10" height="10" fill="#ff6b6b" rx="2"/>
+<text x="674.5" y="27" fill="#cbd2d9" font-size="11">Firefox</text>
+<rect x="597.5" y="18" width="10" height="10" fill="#fcc419" rx="2"/>
+<text x="611.5" y="27" fill="#cbd2d9" font-size="11">Chrome</text>
+<rect x="502.0" y="18" width="10" height="10" fill="#339af0" rx="2"/>
+<text x="516.0" y="27" fill="#cbd2d9" font-size="11">Safari 26.1</text>
+<rect x="328.5" y="18" width="10" height="10" fill="#20c997" rx="2"/>
+<text x="342.5" y="27" fill="#cbd2d9" font-size="11">Hokka.app (AR-SCC+JS=1)</text>
+<line x1="70" y1="310.0" x2="730" y2="310.0" stroke="#242936" stroke-width="1"/>
+<text x="62" y="314.0" fill="#7b8794" font-size="10" text-anchor="end">0.00</text>
+<line x1="70" y1="249.5" x2="730" y2="249.5" stroke="#242936" stroke-width="1"/>
+<text x="62" y="253.5" fill="#7b8794" font-size="10" text-anchor="end">264.11</text>
+<line x1="70" y1="189.0" x2="730" y2="189.0" stroke="#242936" stroke-width="1"/>
+<text x="62" y="193.0" fill="#7b8794" font-size="10" text-anchor="end">528.23</text>
+<line x1="70" y1="128.5" x2="730" y2="128.5" stroke="#242936" stroke-width="1"/>
+<text x="62" y="132.5" fill="#7b8794" font-size="10" text-anchor="end">792.34</text>
+<line x1="70" y1="68.0" x2="730" y2="68.0" stroke="#242936" stroke-width="1"/>
+<text x="62" y="72.0" fill="#7b8794" font-size="10" text-anchor="end">1056.45</text>
+<text x="16" y="189.0" fill="#9aa5b1" font-size="11" transform="rotate(-90 16 189.0)" text-anchor="middle">phys_footprint (MiB)</text>
+<rect x="179.0" y="286.5" width="26.0" height="23.5" fill="#20c997" rx="2"/>
+<text x="192.0" y="282.5" fill="#e4e7eb" font-size="9" text-anchor="middle">102.64</text>
+<rect x="207.0" y="253.9" width="26.0" height="56.1" fill="#339af0" rx="2"/>
+<text x="220.0" y="249.9" fill="#e4e7eb" font-size="9" text-anchor="middle">244.88</text>
+<rect x="235.0" y="204.7" width="26.0" height="105.3" fill="#fcc419" rx="2"/>
+<text x="248.0" y="200.7" fill="#e4e7eb" font-size="9" text-anchor="middle">459.79</text>
+<rect x="263.0" y="99.6" width="26.0" height="210.4" fill="#ff6b6b" rx="2"/>
+<text x="276.0" y="95.6" fill="#e4e7eb" font-size="9" text-anchor="middle">918.65</text>
+<text x="235.0" y="328" fill="#cbd2d9" font-size="10" text-anchor="middle">C1 Nested Opacity</text>
+<rect x="509.0" y="286.2" width="26.0" height="23.8" fill="#20c997" rx="2"/>
+<text x="522.0" y="282.2" fill="#e4e7eb" font-size="9" text-anchor="middle">103.81</text>
+<rect x="537.0" y="216.2" width="26.0" height="93.8" fill="#339af0" rx="2"/>
+<text x="550.0" y="212.2" fill="#e4e7eb" font-size="9" text-anchor="middle">409.32</text>
+<rect x="565.0" y="199.7" width="26.0" height="110.3" fill="#fcc419" rx="2"/>
+<text x="578.0" y="195.7" fill="#e4e7eb" font-size="9" text-anchor="middle">481.54</text>
+<rect x="593.0" y="118.3" width="26.0" height="191.7" fill="#ff6b6b" rx="2"/>
+<text x="606.0" y="114.3" fill="#e4e7eb" font-size="9" text-anchor="middle">836.70</text>
+<text x="565.0" y="328" fill="#cbd2d9" font-size="10" text-anchor="middle">C2 Scroll Opacity</text>
+</svg>

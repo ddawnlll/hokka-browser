@@ -1,0 +1,12 @@
+
+=== c1_nested_opacity.html (N=7 rotated launches, HOKKA_JS=1) ===
+  hokka   : fp_med=102.64 MiB (IQR=12.63) procs_med=1
+  safari  : fp_med=244.88 MiB (IQR=51.47) procs_med=9
+  chrome  : fp_med=459.79 MiB (IQR=61.32) procs_med=10
+  firefox : fp_med=918.65 MiB (IQR=115.72) procs_med=9
+
+=== c2_scroll_opacity.html (N=7 rotated launches, HOKKA_JS=1) ===
+  hokka   : fp_med=103.81 MiB (IQR=7.90) procs_med=1
+  safari  : fp_med=409.32 MiB (IQR=39.54) procs_med=9
+  chrome  : fp_med=481.54 MiB (IQR=88.27) procs_med=10
+  firefox : fp_med=836.70 MiB (IQR=167.38) procs_med=5

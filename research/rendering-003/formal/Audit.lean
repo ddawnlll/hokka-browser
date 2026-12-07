@@ -1,0 +1,24 @@
+import ARSC
+#print axioms ARSC.compose_assoc
+#print axioms ARSC.identity_left
+#print axioms ARSC.identity_right
+#print axioms ARSC.opaque_absorbs
+#print axioms ARSC.opacity_nested
+#print axioms ARSC.flatten_disjoint
+#print axioms ARSC.flatten_overlap_counterexample
+#print axioms ARSC.parametric_exact
+#print axioms ARSC.stack_append
+#print axioms ARSC.apply_bounds
+#print axioms ARSC.reduce_sound
+#print axioms ARSC.prune_empty_sample
+#print axioms ARSC.certified_early_exit
+#print axioms ARSC.half_step_counterexample
+#print axioms ARSC.region_occlusion
+#print axioms ARSC.region_flatten
+#print axioms ARSC.composeRGBA_assoc
+#print axioms ARSC.identityRGBA_left
+#print axioms ARSC.identityRGBA_right
+#print axioms ARSC.opaqueRGBA_absorbs
+#print axioms ARSC.opacityRGBA_nested
+#print axioms ARSC.exec_compileExpr
+#print axioms ARSC.treeEval_eq_evalStack
