@@ -1,0 +1,65 @@
+{
+  "files": {
+    "alpha.html": {
+      "bytes": 185,
+      "sha256": "71f991ee978933da21fbb06dc30afc8067babb5a27d49ee73dd0fa4ba77fccc2"
+    },
+    "alpha_800x600.png": {
+      "bytes": 100344,
+      "sha256": "1e0a708c2eee4a9e50d27f014b470507a0b61db4aec7acf93624cca275628718"
+    },
+    "hero_4000x3000.jpg": {
+      "bytes": 167805,
+      "sha256": "505cf7457af778a2fa29497198d9010dc165fa9840413031354bd2e4cdee8e11"
+    },
+    "hero_4000x3000.png": {
+      "bytes": 355060,
+      "sha256": "c2a269154b99835ab7003cb61891638e33bcea434034bb2eff7e9f21a4d02316"
+    },
+    "hero_jpeg.html": {
+      "bytes": 187,
+      "sha256": "308ad7fae115c067435c3e8530fbaae9691d9b737278ab43ff42f48e25c570ee"
+    },
+    "hero_png.html": {
+      "bytes": 187,
+      "sha256": "2d33b8f35fb5cfb94a9d464cc87c17d5e9729fb61e938491ee7929e5ca4e29ab"
+    },
+    "offscreen_1200x900.png": {
+      "bytes": 35521,
+      "sha256": "543bdc88a4ca5ba8795247aaffa18a068395284f8a0a9844bac7063f80ee4fe5"
+    },
+    "offscreen_1600x1200.png": {
+      "bytes": 59088,
+      "sha256": "f8b531ea8fa94cbe8872d30a3efa8d4ba668bdf6062a3dac5ed5e68df99c2196"
+    },
+    "offscreen_many.html": {
+      "bytes": 827,
+      "sha256": "3e0c37da38d986ba2a61ac0c92c3255772262c57d34f1d09bf34e046ee8ab453"
+    },
+    "repeated.html": {
+      "bytes": 767,
+      "sha256": "e263e9554fca6bbadb85e000380713742cab08edcc42cd7de68615aff6f71e0c"
+    },
+    "scroll.html": {
+      "bytes": 659,
+      "sha256": "8e4189033342d97ae4113dfae127139824e278d6bf4b4217c25fb23141899cb1"
+    },
+    "sprite.html": {
+      "bytes": 705,
+      "sha256": "b92d5ec823965f3831bc28dfdf4672d6acc29f4bdc1ad32bea3ca3986466b1e7"
+    },
+    "sprite_1024x1024.png": {
+      "bytes": 45511,
+      "sha256": "e8eb48942ae00bd1e38824df1b05f91a15f989757508bb8292d19a05aa55a18f"
+    },
+    "text_only.html": {
+      "bytes": 2255,
+      "sha256": "517b5918b86f2b71339e63ddc1baf83b424beab64a281c9e3efb6ef207cfba41"
+    },
+    "tile_512x512.png": {
+      "bytes": 4774,
+      "sha256": "55a4c129a76f237f79acc59b1be1e753507ba83d73572bff08620e3324e52a12"
+    }
+  },
+  "generated_by": "scripts/gen-image-corpus.py"
+}

@@ -995,8 +995,10 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                 dispatch_async(dispatch_get_main_queue(), ^{
                     HokkaAppDelegate *strongSelf = weakSelf;
                     if (!strongSelf || epoch != strongSelf.navEpoch) {
-                        if (rgba) hokka_image_release_reservation((size_t)dw * dh * 4);
-                        free(rgba);
+                        if (rgba) {
+                            hokka_image_release_reservation((size_t)dw * dh * 4);
+                            hokka_image_discard(rgba, dw, dh);
+                        }
                         return;
                     }
                     BOOL loaded = NO;

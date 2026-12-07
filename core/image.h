@@ -3,7 +3,7 @@
 // ============================================================================
 //
 // WHY
-//   Decodes PNG (Linux libpng), PNG/JPEG/GIF/WebP (macOS ImageIO), and
+//   Decodes PNG/JPEG (Linux libpng + libjpeg), PNG/JPEG/GIF/WebP (macOS ImageIO), and
 //   WIC formats (Windows) into contiguous RGBA8 buffers referenced by u32
 //   img_id in Scene IR [M:I6] [M:M1c].
 //
@@ -61,6 +61,40 @@ void hokka_image_clear_all(void);
 
 // Returns total decoded RGBA8 bytes currently held in the image table.
 size_t hokka_image_total_bytes(void);
+
+// Snapshot of the single image-memory ledger [M:I1] [M:M1c].
+// Distinguishes retained (adopted) bytes from transient decode buffers and
+// records peaks so hosts can attribute image residency without a second ledger.
+typedef struct {
+    uint32_t table_count;          // adopted images currently resident
+    uint32_t table_capacity;       // HOKKA_MAX_IMAGES
+    uint32_t max_dimension;        // HOKKA_MAX_IMG_DIM per axis
+    uint32_t decode_count;         // successful decodes this process
+    uint32_t decode_failures;      // decoder failures this process
+    uint32_t budget_rejections;    // decodes refused by table/byte budget
+    uint64_t resident_bytes;       // adopted RGBA bytes
+    uint64_t resident_peak_bytes;  // peak adopted RGBA bytes
+    uint64_t inflight_bytes;       // decoded RGBA not yet adopted/discarded
+    uint64_t inflight_peak_bytes;  // peak concurrent decode buffers
+    uint64_t owned_peak_bytes;     // peak (resident + inflight)
+    uint64_t total_decoded_bytes;  // cumulative RGBA bytes produced
+    uint64_t total_encoded_bytes;  // cumulative encoded bytes submitted
+    uint64_t reserved_bytes;       // shared budget reservation (macOS/Windows)
+    uint64_t budget_bytes;         // HOKKA_MAX_IMG_TOTAL_BYTES
+} HokkaImageStats;
+
+// Copies the current image-memory ledger snapshot into `out`. NULL is a no-op.
+void hokka_image_stats(HokkaImageStats *out);
+
+// Returns the decoded width, height, and RGBA byte size for `img_id`.
+// Returns false when `img_id` is not a live adopted image.
+bool hokka_image_entry(uint32_t img_id, uint32_t *out_w, uint32_t *out_h,
+                       uint64_t *out_bytes);
+
+// Frees a decoded-but-not-adopted buffer and returns its bytes to the ledger.
+// Hosts call this on navigation cancellation instead of free() so inflight
+// attribution stays exact [M:I1].
+void hokka_image_discard(uint8_t *rgba, uint32_t w, uint32_t h);
 
 #ifdef __cplusplus
 }

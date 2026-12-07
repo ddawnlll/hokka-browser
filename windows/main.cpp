@@ -950,7 +950,7 @@ static void start_subresource_fetches(const std::string &final_url, uint64_t epo
                     if (!hwnd || g_app.closing || !PostMessageW(hwnd, WM_HOKKA_IMG_READY, 0, reinterpret_cast<LPARAM>(msg))) {
                         if (msg->rgba) {
                             hokka_image_release_reservation(static_cast<size_t>(msg->w) * msg->h * 4);
-                            free(msg->rgba);
+                            hokka_image_discard(msg->rgba, msg->w, msg->h);
                         }
                         delete msg;
                     }
@@ -1110,7 +1110,7 @@ static void handle_img_ready(std::unique_ptr<ImgReadyMsg> msg) {
     if (msg->epoch != g_app.nav_epoch) {
         if (msg->rgba) {
             hokka_image_release_reservation(static_cast<size_t>(msg->w) * msg->h * 4);
-            free(msg->rgba);
+            hokka_image_discard(msg->rgba, msg->w, msg->h);
         }
         return;
     }
