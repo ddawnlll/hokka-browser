@@ -2499,6 +2499,22 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
             if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
         }
         layout_grid_container(dense, st, inner_x, inner_w, cur_y, child_pre, child_clip);
+    } else if is_svg_elem(dense) {
+        if !top_anchored {
+            cur_y += margin_resolve(pending_m);
+            margin_clear(pending_m);
+            box_top = cur_y;
+            top_anchored = true;
+            if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
+        }
+        var sic = InlineCursor {
+            start_x: inner_x, x: inner_x, y: cur_y, max_x: inner_x + inner_w,
+            line_h: used_line_height(st), line_start_idx: eng.scene.len,
+            cb_x: cb_x, cb_y: cb_y, cb_w: cb_w, cb_h: cb_h, containing_h: inner_h,
+            pct_w: inner_w, ..
+        };
+        layout_svg_inline(dense, st, sic, cur_y, child_clip);
+        flush_inline(sic, cur_y);
     } else if is_select_elem(dense) {
         // HTML §4.10.12: a select renders its selected option's text. Options
         // are display:none, so generic inline layout would paint nothing.
