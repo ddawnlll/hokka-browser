@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>EXP-002 C1 Nested Opacity</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #ffffff; width: 1280px; height: 800px; overflow: hidden; }
+  .g0 { position: relative; left: 40px; top: 30px; width: 1100px; height: 700px; opacity: 0.65; }
+  .b0 { position: absolute; left: 0; top: 0; width: 820px; height: 520px; background: #d93838; border-radius: 12px; }
+  .g1 { position: absolute; left: 100px; top: 80px; width: 900px; height: 560px; opacity: 0.75; overflow: hidden; }
+  .b1 { position: absolute; left: 0; top: 0; width: 700px; height: 440px; background: #2aa64a; }
+  .g2 { position: absolute; left: 90px; top: 70px; width: 720px; height: 420px; opacity: 0.55; }
+  .b2 { position: absolute; left: 0; top: 0; width: 560px; height: 340px; background: #2e5ce6; border-radius: 16px; }
+  .g3 { position: absolute; left: 80px; top: 60px; width: 540px; height: 300px; opacity: 0.85; }
+  .b3 { position: absolute; left: 20px; top: 20px; width: 420px; height: 220px; background: #e6a817; }
+  .t3 { position: absolute; left: 140px; top: 90px; width: 320px; height: 180px; background: #9b2de0; }
+  .t2 { position: absolute; left: 320px; top: 180px; width: 340px; height: 210px; background: #1ca3b8; }
+  .t1 { position: absolute; left: 420px; top: 240px; width: 380px; height: 240px; background: #e0562b; }
+  .t0 { position: absolute; left: 520px; top: 300px; width: 440px; height: 280px; background: #3b4252; }
+</style>
+</head>
+<body>
+  <div class="g0">
+    <div class="b0"></div>
+    <div class="g1">
+      <div class="b1"></div>
+      <div class="g2">
+        <div class="b2"></div>
+        <div class="g3">
+          <div class="b3"></div>
+          <div class="t3"></div>
+        </div>
+        <div class="t2"></div>
+      </div>
+      <div class="t1"></div>
+    </div>
+    <div class="t0"></div>
+  </div>
+</body>
+</html>

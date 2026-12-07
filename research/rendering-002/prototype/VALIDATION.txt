@@ -1,0 +1,10 @@
+test_group_not_child_opacity (__main__.TestSemantics.test_group_not_child_opacity) ... ok
+test_three_paths (__main__.TestSemantics.test_three_paths) ... ok
+test_transparent_identity (__main__.TestSemantics.test_transparent_identity) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.206s
+
+OK
+Swift syntax: PASS (Metal module not typechecked on Linux)
+Shell syntax: PASS

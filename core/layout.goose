@@ -233,7 +233,7 @@ fn sort_scene_by_z(start: i64, end: i64) {
     }
 }
 
-// Finalizes stacking-context sorting and z-index stamping for a laid-out box.
+// Finalizes stacking-context sorting, z-index stamping, and opacity group markers for a laid-out box.
 fn finish_stacking_group(box_start: i64, content_start: i64, st: Style) {
     sync_scene_z();
     let end = eng.scene.len;
@@ -242,8 +242,42 @@ fn finish_stacking_group(box_start: i64, content_start: i64, st: Style) {
     if has_z || st.opacity < 1.0 {
         sort_scene_by_z(content_start, end);
     }
+    if st.opacity < 1.0 {
+        // Compute tight group bounds over [box_start..end) and wrap with SCENE_GROUP_BEGIN/END [M:Y5].
+        var gx0: f32 = 1e9;
+        var gy0: f32 = 1e9;
+        var gx1: f32 = -1e9;
+        var gy1: f32 = -1e9;
+        var slot: u32 = 0;
+        var gen: u32 = 0;
+        for k in box_start..end {
+            let it .= eng.scene[k];
+            if it.kind == SCENE_GROUP_BEGIN || it.kind == SCENE_GROUP_END { continue; }
+            if slot == 0 { slot = it.dom_slot; gen = it.dom_gen; }
+            if it.x < gx0 { gx0 = it.x; }
+            if it.y < gy0 { gy0 = it.y; }
+            if it.x + it.w > gx1 { gx1 = it.x + it.w; }
+            if it.y + it.h > gy1 { gy1 = it.y + it.h; }
+        }
+        if gx1 > gx0 && gy1 > gy0 {
+            let before = eng.scene.len;
+            eng.scene.push(SceneItem {
+                kind: SCENE_GROUP_BEGIN,
+                x: gx0, y: gy0, w: gx1 - gx0, h: gy1 - gy0,
+                opacity: st.opacity, dom_slot: slot, dom_gen: gen
+            });
+            let _ = insert_scene_tail_at(box_start, before);
+            eng.scene.push(SceneItem {
+                kind: SCENE_GROUP_END,
+                x: gx0, y: gy0, w: gx1 - gx0, h: gy1 - gy0,
+                dom_slot: slot, dom_gen: gen
+            });
+            sync_scene_z();
+        }
+    }
+    let final_end = eng.scene.len;
     if has_z {
-        for k in box_start..end { eng.scene_z[k] = st.z_index; }
+        for k in box_start..final_end { eng.scene_z[k] = st.z_index; }
     }
 }
 
@@ -254,6 +288,7 @@ fn clip_is_empty(c: ClipRect) -> bool {
 
 // True when SceneItem `it` lies completely outside its non-empty clip rect [M:0.5.2§10b].
 fn item_outside_clip(it: SceneItem, c: ClipRect) -> bool {
+    if it.kind == SCENE_GROUP_BEGIN || it.kind == SCENE_GROUP_END { return false; }
     if c.w < 0.0 || c.h < 0.0 { return false; }
     if clip_is_empty(c) { return true; }
     let margin_px = if it.kind == SCENE_RECT { it.border_width } else { 4.0 };
