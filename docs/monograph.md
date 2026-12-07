@@ -127,7 +127,7 @@ Every claim carries one of these labels:
 | `REJECTED` | An option left out of the first version |
 | `UNVERIFIED` | An external claim not yet checked against a primary source |
 | `REPO_EVIDENCE` | Code or records readable at a specific commit *(0.4.0)* |
-| `EXPERIMENT_REPORT` | A local measurement reported in R1–R3; its raw data was not independently audited in this revision |
+| `EXPERIMENT_REPORT` | A reported local measurement (R1–R3, R8–R10); source artifacts may be inspected, but no independent rerun is implied |
 | `ARCH_DECISION` | A direction chosen for the implementation line; implementation and acceptance tests may not exist yet |
 | `V0_EVIDENCE` | A measurement run in the V0 smoke test, with shared sources (§11.1) *(0.5.1)* |
 | `BENCH_EVIDENCE` | A measurement from the language benchmark, with shared sources and checksums (§11.2) *(0.5.2)* |
@@ -1662,7 +1662,9 @@ For a single nested child group with no intervening operation, G_a(G_b(X))=G_{ab
 
 For a supported invertible transform M_i(θ), a device point maps to a local coordinate q_i=π(M_i⁻¹[x,y,1]ᵀ). This is a specification sketch, not a complete CSS 3D or singular-transform implementation. Let coverage γ and clip/mask coverage χ be defined by the correct sampling semantics and material have straight color u and alpha a. For a primitive whose declared coverage composition is multiplicative, its sampled transfer is (aγχu, 1−aγχ). Do not replace exact joint coverage by a product of independently averaged masks unless equivalence is established. SDF approximations, glyph atlases, gradients, images and color conversion belong to the sampling contract, not to the algebra proof.
 
-Reference expression operators are identity/constant, primitive sample, ordered over, isolated opacity, parameterized opacity and explicit unsupported boundaries. Blend modes dependent on the backdrop cannot generally be represented by a single affine transfer. Spatial filters depend on neighboring positions, not just p; e.g. a normalized convolution kernel acts on premultiplied color and alpha with the specified boundary rules. Preserve the required dependency halo and isolation. A filter may be fused, tiled or materialized only when the full semantics are preserved. Arbitrary CSS effects, nonnormal blend, text and images are outside the current AR-SCC proof/runner fragment.
+A candidate rounded-rectangle SDF in local coordinates q, with half-extents b and radius r, is d=length(max(abs(q)−b+r,0))+min(max(v_x,v_y),0)−r, where v=abs(q)−b+r. A clamped ramp 0.5−d/w is only a coverage approximation; correct device-space footprint, transformed edges and CSS radius rules require a judge. Vector winding/fill rules and antialias integration, glyph sampling and image interpolation require independent specifications. They are not implied by affine compositing.
+
+Reference expression operators are identity/constant, primitive sample, ordered over, isolated opacity, parameterized opacity and explicit unsupported boundaries. Blend modes dependent on the backdrop cannot generally be represented by a single affine transfer. Spatial filters depend on neighboring positions, not just p; e.g. a normalized convolution kernel acts on premultiplied color and alpha with the specified boundary rules. Preserve the required dependency halo and isolation. For a backdrop-dependent blend function B(s,d) in the appropriate color space, source-over premultiplied output has color τ_d c_s + τ_s c_d + α_s α_d B(c_s/α_s,c_d/α_d) and transmittance τ_s τ_d; zero-alpha cases must avoid undefined division and follow the normative blend behavior. This general operator is not part of the verified affine fragment. A filter may be fused, tiled or materialized only when the full semantics are preserved. Arbitrary CSS effects, nonnormal blend, text and images are outside the current AR-SCC proof/runner fragment.
 
 ### SCC and AR-SCC: the rendering compiler
 
@@ -2076,7 +2078,7 @@ Uses:
   - `Wayland` / `X11` / `DRM` on Linux
   - `MiniFB` / `SDL` fallback on zero-GPU, BSD, or legacy OS targets (§4.2)
 - **Self-hosted browser chrome:** Tabs, the `⌘L` command palette, memory inspector, and settings are written in clean HTML/CSS/JS and rendered on top of the web viewport using Hokka's own `Scene IR` pipeline (§10b).
-- **Unified effects and isolation:** Chrome surfaces inherit Compiled Composition (SDF Uber-Shader and Dual Kawase Blur on GPU; translucent solid or single-pass box degradation on Tier 3 CPU) and execute in a privileged shell context separated from untrusted web origins (§4.1, §7). OS accessibility continues to read from Semantic IR (§10d).
+- **Unified effects and isolation (target):** browser chrome may use the same semantics-preserving SCC/AR-SCC execution strategies (§10b), with privileged shell authority separated from untrusted web origins (§4.1, §7). No silent CSS degradation; any explicitly chosen shell theme approximation is distinct from web-content semantics. OS accessibility reads Semantic IR (§10d).
 
 ---
 
@@ -2312,11 +2314,11 @@ A regression of more than 1.5× against C on any of W1–W4, or a checksum misma
 
 ### 11.3. The Algebra of Pixels — Rendering experiments 001–003 (0.7.0)
 
-`REPO_EVIDENCE` / `EXPERIMENT_REPORT`: reported local measurements and source audit, not a new independent rerun for this monograph. Original raw artifacts remain immutable under docs/research/rendering-00{1,2,3}/. PR #114 head cf524287 is historical; #122 (head b463d3a) and #123 (head 3b6c5da) are merged at this revision. Reported Experiment 003 results were first recorded at 20ea01d; later merge/head changes require fresh exact-SHA acceptance before any release claim.
+`REPO_EVIDENCE` / `EXPERIMENT_REPORT`: reported local measurements and source audit, not a new independent rerun for this monograph. Preserve original raw artifacts under docs/research/rendering-001/ on the historical #114 branch and docs/research/rendering-002/ and -003/ on the merged research tree. PR #114 head cf524287 is historical; #122 (head b463d3a) and #123 (head 3b6c5da) are merged at this revision. Reported Experiment 003 results were first recorded at 20ea01d; later merge/head changes require fresh exact-SHA acceptance before any release claim.
 
 #### Experiment 001 — Rendering investigation [R8]
 
-The initial investigation recorded roughly 101 MiB physical footprint for an empty Hokka window and roughly 289–291 MB peak in short active-scroll tests; the different original units/metrics must not be interchanged. The ledger did not fully account for GPU/driver allocations. The actual flat scene records were 104 bytes/item, not the proposed persistent SoA. CPU rasterization, upload staging, native graphics resource attribution and scroll retirement were open costs. Initial cross-browser observations used incomplete feature coverage, unequal security/process architecture and non-equivalent active work. They motivated research, not a product advantage.
+The initial investigation recorded 101.47 MiB physical footprint for an empty Hokka window and roughly 287–291 MB peak in short active-scroll tests; the different original units/metrics must not be interchanged. R05 text scroll (8 s) reported 103.20 MB baseline → 288.69 MB peak → 116.52 MB recovery; raster p50 4.95 ms, present p50 11.93 ms. Reported 178 MB unmapped graphics ownership, 25.2–37.9 MB IOSurface and 12.5 MB pixel buffer are attribution observations, not additive categories or an unavoidable driver minimum. The ledger (58–70 MB in the report) did not fully account for GPU/driver allocations. The actual flat scene records were 104 bytes/item, not the proposed persistent SoA; the historic ledger charged 76 bytes/item. The reported 100k-rectangle CLI case used 9.92 MiB scene payload and 239.64 ms layout; these are historical observations, not current guarantees. CPU rasterization, upload staging, native graphics resource attribution and scroll retirement were open costs. Initial cross-browser observations used incomplete feature coverage, unequal security/process architecture and non-equivalent active work. They motivated research, not a product advantage.
 
 #### Experiment 002 — Pixels as Programs [R9]
 
@@ -2363,7 +2365,7 @@ Reported seven rotated launches with JS and CPU AR-SCC opt-in. Hokka one process
 - R8 factorization proved; dense coefficient experiment is a memory/time tradeoff, not a low-memory victory.
 - R9 pointwise tree validated in model and unit tests; spatial invalidation and cost remain unmeasured.
 - R6 oracle comparison uses hand-selected strategies; no genuine held-out planner validation.
-- Energy, GPU traffic and full native frame times were not established. The research reviewer approved a research-in-progress PR, not a production release.
+- Energy, GPU traffic and full native frame times were not established. The research reviewer approved a research-in-progress PR, not a production release. Reported numerical errors (NUMERICAL_ERROR.md): FP32 up to 1.19e-7 within the 1e-4 gate, FP16 0.000486–0.000644 within 5e-3, RGBA8 fused ~0.001960 vs multipass ~0.004062–0.004399. These are sampled empirical observations, not conservative global error bounds.
 
 Primary artifacts: [R8]–[R10]. The research record is complete enough to document the architecture and limits; E7 production gate stays open.
 
@@ -2564,7 +2566,7 @@ The 500–800 LOC shim estimate is measured.
 
 ### Evidence registry and reproduction
 
-R1–R10 are defined in the references. Rendering research is already archived in research/rendering-002/, research/rendering-003/ and docs/research/rendering-001/, -002/, -003/ with exact scripts, raw summaries, proof audit and limitations. Preserve these files; new verification runs create new manifests instead of overwriting historical evidence. The suggested repository layout, independent of the source reports' local scratch paths:
+R1–R10 are defined in the references. Rendering research is archived in research/rendering-002/, research/rendering-003/ and docs/research/rendering-002/, -003/ on main; Experiment 001 remains in the #114 research branch. The records contain scripts, raw summaries, proof audit and limitations. Preserve these files; new verification runs create new manifests instead of overwriting historical evidence. The suggested repository layout, independent of the source reports' local scratch paths:
 
 ```text
 experiments/js-engine/
@@ -2750,7 +2752,7 @@ At the end of every milestone, memory is measured and written into this document
 | One `export fn` per Web IDL attribute *(0.5.2)* | Hits the export-count-quadratic compile time today [61], and spreads ABI surface for no gain; bindings multiplex through family exports (§9.2) |
 | Separate "Modern", "Classic", or "Minimal" builds *(0.7.0)* | Replaced by one `hokka` binary that probes hardware at startup (~2 ms) and cascades down `hokka_backend.h` and `hokka_js_abi.h` (§4.2, §9.2c) |
 | External GUI frameworks (GPUI, Slint, Electron, GTK, Qt) *(0.7.0)* | Violates Y4/Y5/I1; replaced by a thin OS window/input shell and self-hosted HTML/CSS/JS chrome on `Scene IR` (§10f) |
-| Per-layer offscreen VRAM render targets as default compositing *(0.7.0)* | Allocates avoidable VRAM bandwidth and footprint; replaced by Halide-style Compiled Composition, SDF Uber-Shader, and Dual Kawase Blur (§10b) |
+| Unconditional per-layer offscreen targets **or** unconditional fusion *(0.7.0 research revision)* | Both can waste resources. Use legal algebraic reductions and cost-based direct, fused, tile-local or materialized execution. RGBA8 negative control rejects universal fusion; nonlocal effects remain separate (§10b, §11.3). |
 
 > WebRTC and WebAssembly, rejected in 0.1, were brought into scope in 0.1.1.
 >
