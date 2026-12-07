@@ -224,6 +224,7 @@ def check_shell_symbol_alignment() -> None:
         r"\bHokkaDevToolsState\b",
         r"\bhokka_dt_create\b",
         r"\bhokka_devtools_render\(",
+        r"\bst\.(?:layout_us|css_compute_us|html_parse_us)\b",
     )
 
     macos_view = (ROOT / "macos" / "HokkaDevToolsView.m").read_text(encoding="utf-8")
