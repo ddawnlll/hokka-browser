@@ -134,18 +134,36 @@ def verify_manifest() -> tuple[dict, list[str]]:
     return manifest, errs
 
 
-def run_once(page: Path, dpr: float, ppm: Path) -> tuple[dict, str]:
+def ppm_has_variance(path: Path) -> bool:
+    """Rejects an all-one-value PPM, which would otherwise be stable and non-empty."""
+    data = path.read_bytes()
+    if not data.startswith(b"P6\n"):
+        return False
+    pos = 0
+    for _ in range(3):
+        newline = data.find(b"\n", pos)
+        if newline < 0:
+            return False
+        pos = newline + 1
+    pixels = data[pos:]
+    if len(pixels) < 3:
+        return False
+    step = max(1, len(pixels) // 4096)
+    return len(set(pixels[::step])) > 1
+
+
+def run_once(page: Path, dpr: float, ppm: Path) -> tuple[dict, str, bool]:
     cmd = [str(CLI), "--image-mem", str(page), "--width", "900", "--height", "700",
            "--dpr", str(dpr), "--ppm-out", str(ppm)]
     proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=120)
     if proc.returncode != 0:
         raise RuntimeError(f"exit {proc.returncode}: {proc.stderr[-400:]}")
     data = json.loads(proc.stdout)
-    return data, sha256_file(ppm)
+    return data, sha256_file(ppm), ppm_has_variance(ppm)
 
 
 def check_run(name: str, dpr: float, expect_adopted: int, expect_bytes: int,
-              data: dict, ppm_sha: str, ppm_bytes: int) -> list[str]:
+              data: dict, ppm_sha: str, ppm_bytes: int, ppm_var: bool) -> list[str]:
     errs = []
     stats = data["image_stats"]
     images = data["images"]
@@ -156,6 +174,14 @@ def check_run(name: str, dpr: float, expect_adopted: int, expect_bytes: int,
         errs.append(f"dpr mismatch: {data.get('device_pixel_ratio')} != {dpr}")
     if ppm_bytes <= 0 or not ppm_sha:
         errs.append("empty PPM output")
+    if not ppm_var:
+        errs.append("PPM has no pixel variance")
+    jobs = data.get("jobs", {})
+    if jobs.get("attempted") != jobs.get("total"):
+        errs.append("jobs attempted != total")
+    failed_rows = sum(1 for im in images if im["failed"])
+    if jobs.get("failed") != failed_rows:
+        errs.append("jobs failed != failed image rows")
     if stats["resident_bytes"] != sum(im["decoded_bytes"] for im in adopted):
         errs.append("resident_bytes != sum(adopted decoded_bytes)")
     if stats["table_count"] != len(adopted):
@@ -246,14 +272,14 @@ def main() -> int:
             fixture_ppm = set()
             for i in range(runs):
                 try:
-                    data, ppm_sha = run_once(page, dpr, ppm)
+                    data, ppm_sha, ppm_var = run_once(page, dpr, ppm)
                 except Exception as exc:
                     errors.append(f"{name} run {i}: {exc}")
                     break
                 ppm_bytes = ppm.stat().st_size if ppm.is_file() else 0
                 fixture_ppm.add(ppm_sha)
                 run_errs = check_run(name, dpr, expect_adopted, expect_bytes,
-                                     data, ppm_sha, ppm_bytes)
+                                     data, ppm_sha, ppm_bytes, ppm_var)
                 errors.extend(f"{name} run {i}: {e}" for e in run_errs)
                 stats = data["image_stats"]
                 samples = data.get("samples", [])
@@ -289,6 +315,7 @@ def main() -> int:
                     "sample_owned_peak": max((s["owned_bytes"] for s in samples), default=0),
                     "sample_rss_peak_kib": max((s["rss_kib"] for s in samples), default=0),
                     "pending_jobs_peak": data.get("jobs", {}).get("pending_peak", 0),
+                    "jobs_failed": data.get("jobs", {}).get("failed", 0),
                 }
                 fixture_metrics.append(metric)
                 all_metrics.append(metric)
@@ -308,6 +335,8 @@ def main() -> int:
         b = aggregates["hero_png_dpr2"]["resident_bytes"]["p50"]
         if a != b:
             errors.append("DPR baseline changed unexpectedly; investigate before claiming display-sized decode")
+        if ppm_hashes.get("hero_png") != ppm_hashes.get("hero_png_dpr2"):
+            errors.append("DPR baseline PPM changed; the #126 comparator is no longer DPR-blind")
     if "offscreen_many" in aggregates:
         if aggregates["offscreen_many"]["resident_bytes"]["p50"] <= 0:
             errors.append("offscreen fixture retained no images")
@@ -357,7 +386,8 @@ def main() -> int:
                   "inflight_peak_bytes", "owned_peak_bytes", "rss_steady_kib",
                   "rss_recovery_kib", "load_us", "decode_us", "layout_us", "draw_us",
                   "image_count", "adopted_count", "onscreen_count", "decode_failures",
-                  "budget_rejections", "ppm_sha256", "page_sha256"]
+                  "budget_rejections", "pending_jobs_peak", "jobs_failed",
+                  "ppm_sha256", "page_sha256"]
         w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
         w.writeheader()
         for m in all_metrics:

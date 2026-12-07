@@ -53,7 +53,7 @@ struct DecodedImage {
 DecodedImage g_images[HOKKA_MAX_IMAGES];
 uint32_t g_image_count = 0;
 size_t g_image_total_bytes = 0;
-// Shared across decode workers; the only cross-thread state in this file.
+// Shared across decode workers: reservations plus atomic ledger counters.
 std::atomic<size_t> g_image_reserved_bytes{0};
 std::atomic<uint64_t> g_image_resident_bytes{0};
 std::atomic<uint64_t> g_image_resident_peak_bytes{0};
@@ -148,17 +148,6 @@ void hokka_image_stats(HokkaImageStats *out) {
     out->total_encoded_bytes = g_image_total_encoded_bytes.load();
     out->reserved_bytes = g_image_reserved_bytes.load();
     out->budget_bytes = HOKKA_MAX_IMG_TOTAL_BYTES;
-}
-
-// Returns decoded dimensions and RGBA bytes for one adopted image.
-bool hokka_image_entry(uint32_t img_id, uint32_t *out_w, uint32_t *out_h,
-                       uint64_t *out_bytes) {
-    if (img_id == 0 || img_id > g_image_count) return false;
-    const DecodedImage *im = &g_images[img_id - 1];
-    if (out_w) *out_w = im->w;
-    if (out_h) *out_h = im->h;
-    if (out_bytes) *out_bytes = uint64_t(im->w) * im->h * 4u;
-    return true;
 }
 
 // Frees a decoded buffer that will never be adopted (navigation cancellation).

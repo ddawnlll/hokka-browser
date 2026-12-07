@@ -59,9 +59,11 @@ static _Atomic uint64_t g_image_total_encoded_bytes = 0;
 static _Atomic uint32_t g_image_decode_count = 0;
 static _Atomic uint32_t g_image_decode_failures = 0;
 static _Atomic uint32_t g_image_budget_rejections = 0;
+#ifdef __APPLE__
 // Decode workers record their own budget outcome; a global counter cannot
 // distinguish one worker's refusal from another worker's real failure.
 static _Thread_local bool tls_budget_rejected = false;
+#endif
 #ifdef __APPLE__
 static _Atomic size_t g_image_reserved_bytes = 0;
 #endif
@@ -151,17 +153,6 @@ void hokka_image_stats(HokkaImageStats *out) {
     out->reserved_bytes = 0;
 #endif
     out->budget_bytes = HOKKA_MAX_IMG_TOTAL_BYTES;
-}
-
-// Returns decoded dimensions and RGBA bytes for one adopted image.
-bool hokka_image_entry(uint32_t img_id, uint32_t *out_w, uint32_t *out_h,
-                       uint64_t *out_bytes) {
-    if (img_id == 0 || img_id > g_image_count) return false;
-    const DecodedImage *im = &g_images[img_id - 1];
-    if (out_w) *out_w = im->w;
-    if (out_h) *out_h = im->h;
-    if (out_bytes) *out_bytes = (uint64_t)im->w * im->h * 4u;
-    return true;
 }
 
 // Frees a decoded buffer that will never be adopted (navigation cancellation).

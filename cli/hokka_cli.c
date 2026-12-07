@@ -227,6 +227,7 @@ static uint32_t g_img_row_count = 0;
 static int g_capture_images = 0;
 static uint32_t g_jobs_total = 0;
 static uint32_t g_jobs_pending_peak = 0;
+static uint32_t g_jobs_failed = 0;
 
 // Joins adopted image ids to their Scene IR boxes and initial-viewport visibility.
 static void capture_image_geometry(int viewport_w, int viewport_h) {
@@ -726,6 +727,7 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
         g_img_row_count = img_n < HOKKA_IMAGE_ROWS ? img_n : HOKKA_IMAGE_ROWS;
         g_jobs_total = img_n;
         g_jobs_pending_peak = img_n;
+        g_jobs_failed = 0;
         if (g_active_sampler) {
             atomic_store_explicit(&g_active_sampler->jobs_total, img_n, memory_order_relaxed);
         }
@@ -738,12 +740,26 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
         }
         int64_t ilen = 0;
         const uint8_t *isrc = hokka_image_src(i, &ilen);
-        if (!isrc || ilen <= 0) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
+        if (!isrc || ilen <= 0) {
+            hokka_image_set_meta(i, 0, 0, 0, 1);
+            if (g_capture_images) {
+                if (i < g_img_row_count) g_img_rows[i].failed = 1;
+                g_jobs_failed += 1;
+            }
+            continue;
+        }
         sl_u8 b_sl = { (uint8_t *)base_url, (int64_t)strlen(base_url) };
         sl_u8 r_sl = { (uint8_t *)isrc, ilen };
         int64_t rlen = 0;
         const uint8_t *res_u = hokka_url_resolve(b_sl, r_sl, &rlen);
-        if (!res_u || rlen <= 0 || rlen >= 4095) { hokka_image_set_meta(i, 0, 0, 0, 1); continue; }
+        if (!res_u || rlen <= 0 || rlen >= 4095) {
+            hokka_image_set_meta(i, 0, 0, 0, 1);
+            if (g_capture_images) {
+                if (i < g_img_row_count) g_img_rows[i].failed = 1;
+                g_jobs_failed += 1;
+            }
+            continue;
+        }
         char img_url[4096];
         memcpy(img_url, res_u, (size_t)rlen);
         img_url[rlen] = 0;
@@ -772,12 +788,17 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
                 loaded_any_img = 1;
             } else {
                 hokka_image_set_meta(i, 0, 0, 0, 1);
+                if (g_capture_images) {
+                    if (i < g_img_row_count) g_img_rows[i].failed = 1;
+                    g_jobs_failed += 1;
+                }
             }
         } else {
             hokka_image_set_meta(i, 0, 0, 0, 1);
             if (g_capture_images && i < g_img_row_count) {
                 g_img_rows[i].failed = 1;
             }
+            if (g_capture_images) g_jobs_failed += 1;
         }
         hokka_net_free(&im);
     }
@@ -1013,8 +1034,9 @@ int main(int argc, char **argv) {
         printf("  \"device_pixel_ratio\": %.2f,\n", dpr);
         printf("  \"html_bytes\": %zu,\n", html_len);
         printf("  \"scene_items\": %u,\n", scene_n);
-        printf("  \"jobs\": {\"total\": %u, \"completed\": %u, \"pending_peak\": %u},\n",
-               g_jobs_total, g_jobs_total, g_jobs_pending_peak);
+        printf("  \"jobs\": {\"total\": %u, \"attempted\": %u, \"pending_peak\": %u, "
+               "\"failed\": %u},\n",
+               g_jobs_total, g_jobs_total, g_jobs_pending_peak, g_jobs_failed);
         printf("  \"content_height_px\": %.1f,\n", (double)hokka_content_height());
         printf("  \"load_us\": %.1f,\n", t_load_us);
         printf("  \"fetch_us\": %.1f,\n", g_trace.html_fetch_us);

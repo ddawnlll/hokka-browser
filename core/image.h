@@ -9,7 +9,8 @@
 //
 // WHAT
 //   Declares hokka_image_decode_bytes(), hokka_image_pixels(),
-//   hokka_image_clear_all(), and (macOS/Windows) the split decode_rgba/adopt pair.
+//   hokka_image_clear_all(), the snapshot/discard ledger API, and
+//   (macOS/Windows) the split decode_rgba/adopt pair.
 //
 // WHERE
 //   CLI / macOS shell ──decodes fetched <img>──▶ core/image.c (windows/image_win.cpp on Windows)
@@ -86,14 +87,10 @@ typedef struct {
 // Copies the current image-memory ledger snapshot into `out`. NULL is a no-op.
 void hokka_image_stats(HokkaImageStats *out);
 
-// Returns the decoded width, height, and RGBA byte size for `img_id`.
-// Returns false when `img_id` is not a live adopted image.
-bool hokka_image_entry(uint32_t img_id, uint32_t *out_w, uint32_t *out_h,
-                       uint64_t *out_bytes);
-
 // Frees a decoded-but-not-adopted buffer and returns its bytes to the ledger.
 // Hosts call this on navigation cancellation instead of free() so inflight
-// attribution stays exact [M:I1].
+// attribution stays exact [M:I1]. The caller remains responsible for releasing
+// any platform reservation before calling this.
 void hokka_image_discard(uint8_t *rgba, uint32_t w, uint32_t h);
 
 #ifdef __cplusplus
