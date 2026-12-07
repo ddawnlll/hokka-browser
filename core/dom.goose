@@ -308,6 +308,7 @@ fn dom_reset() {
     eng.orphan_frames = 0;
     eng.default_runs = 0;
     eng.pending_intent = ACT_IDLE;
+    eng.focus_dense = NONE_U32;
     eng.pending_arg = 0;
     // Seed default Style[0] so every node always has a valid style index.
     eng.styles.push(Style { .. });

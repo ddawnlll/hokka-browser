@@ -49,6 +49,7 @@ import css_color;
 import css_keywords;
 import css_style_types;
 import css_shorthands;
+import form;
 
 extern fn hokka_monotonic_us() -> f64;
 

@@ -48,7 +48,7 @@ else
   V8_SYS_LIBS := -lstdc++ -lpthread -ldl
 endif
 
-.PHONY: all core v8-lib cli v8-judge memory-history-test pointer-selection-test h0 test run benchmark citations image-mem-judge image-mem-charts image-display-judge image-display-charts clean macos-app ucd-conformance fuzz-font
+.PHONY: all core v8-lib cli v8-judge memory-history-test pointer-selection-test form-input-test h0 test run benchmark citations image-mem-judge image-mem-charts image-display-judge image-display-charts clean macos-app ucd-conformance fuzz-font
 
 all: core v8-lib cli
 
@@ -94,11 +94,18 @@ $(BUILD_DIR)/memory_history_test: judges/memory_history_test.c macos/HokkaMemory
 pointer-selection-test: $(BUILD_DIR)/pointer_selection_test
 	./$(BUILD_DIR)/pointer_selection_test
 
+form-input-test: $(BUILD_DIR)/form_input_test
+	./$(BUILD_DIR)/form_input_test
+
+$(BUILD_DIR)/form_input_test: judges/form_input_judge.c $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) judges/form_input_judge.c $(BUILD_DIR)/hokka_core.o -lm -o $(BUILD_DIR)/form_input_test
+
 $(BUILD_DIR)/pointer_selection_test: judges/pointer_selection_judge.c host/page_pointer.c host/page_pointer.h $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) judges/pointer_selection_judge.c host/page_pointer.c $(BUILD_DIR)/hokka_core.o -lm -o $(BUILD_DIR)/pointer_selection_test
 
-test: all citations memory-history-test pointer-selection-test
+test: all citations memory-history-test pointer-selection-test form-input-test
 	python3 judges/run_judges.py
 	python3 judges/h0_runner.py
 	python3 judges/m2_net_judge.py

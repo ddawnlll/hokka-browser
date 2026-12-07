@@ -396,6 +396,8 @@ fn tag_name(tag: u16) -> const u8[:] {
     if tag == TAG_DL { return "dl"; }
     if tag == TAG_DT { return "dt"; }
     if tag == TAG_DD { return "dd"; }
+    if tag == TAG_FORM { return "form"; }
+    if tag == TAG_TEXTAREA { return "textarea"; }
     "elem"
 }
 

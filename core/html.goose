@@ -76,6 +76,8 @@ fn lookup_tag(name: const u8[:]) -> u16 {
     if ascii_ieq(name, "dl") { return TAG_DL; }
     if ascii_ieq(name, "dt") { return TAG_DT; }
     if ascii_ieq(name, "dd") { return TAG_DD; }
+    if ascii_ieq(name, "form") { return TAG_FORM; }
+    if ascii_ieq(name, "textarea") { return TAG_TEXTAREA; }
     TAG_UNKNOWN
 }
 
