@@ -1039,19 +1039,33 @@ static void render_ag_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     y += 28.0f;
     h -= 28.0f;
 
-    float det_w = clampf(w * 0.30f, 260.0f, 340.0f);
+    float det_w = clampf(w * 0.34f, 224.0f, 340.0f);
     float list_w = w - det_w;
+    int compact = (list_w < 540.0f);
     p_line(pt, list_w, y, list_w, y + h, 1.0f, c->line);
 
-    // Table header
-    p_text(pt, 14.0f, y, 36.0f, 26.0f, "ref", 11.0f, 600, 0, c->soft);
-    p_text(pt, 54.0f, y, 44.0f, 26.0f, "durum", 11.0f, 600, 0, c->soft);
-    p_text(pt, 102.0f, y, 48.0f, 26.0f, "yöntem", 11.0f, 600, 0, c->soft);
-    p_text(pt, 154.0f, y, 44.0f, 26.0f, "tür", 11.0f, 600, 0, c->soft);
-    p_text(pt, 202.0f, y, list_w - 440.0f, 26.0f, "ad", 11.0f, 600, 0, c->soft);
-    p_text(pt, list_w - 234.0f, y, 60.0f, 26.0f, "aktarım", 11.0f, 600, 0, c->soft);
-    p_text(pt, list_w - 170.0f, y, 64.0f, 26.0f, "bellekte", 11.0f, 600, 0, c->soft);
-    p_text(pt, list_w - 102.0f, y, 90.0f, 26.0f, "zaman / akış", 11.0f, 600, 0, c->soft);
+    // Table header (drop secondary method/decoded columns on narrow splits so names never collide)
+    if (compact) {
+        float x_ak = list_w - 142.0f;
+        float x_zm = list_w - 82.0f;
+        float ad_w = x_ak - 142.0f;
+        if (ad_w < 40.0f) ad_w = 40.0f;
+        p_text(pt, 12.0f, y, 34.0f, 26.0f, "ref", 11.0f, 600, 0, c->soft);
+        p_text(pt, 48.0f, y, 42.0f, 26.0f, "durum", 11.0f, 600, 0, c->soft);
+        p_text(pt, 94.0f, y, 40.0f, 26.0f, "tür", 11.0f, 600, 0, c->soft);
+        p_text(pt, 138.0f, y, ad_w, 26.0f, "ad", 11.0f, 600, 0, c->soft);
+        p_text(pt, x_ak, y, 56.0f, 26.0f, "aktarım", 11.0f, 600, 0, c->soft);
+        p_text(pt, x_zm, y, 72.0f, 26.0f, "zaman", 11.0f, 600, 0, c->soft);
+    } else {
+        p_text(pt, 14.0f, y, 36.0f, 26.0f, "ref", 11.0f, 600, 0, c->soft);
+        p_text(pt, 54.0f, y, 44.0f, 26.0f, "durum", 11.0f, 600, 0, c->soft);
+        p_text(pt, 102.0f, y, 48.0f, 26.0f, "yöntem", 11.0f, 600, 0, c->soft);
+        p_text(pt, 154.0f, y, 44.0f, 26.0f, "tür", 11.0f, 600, 0, c->soft);
+        p_text(pt, 202.0f, y, list_w - 440.0f, 26.0f, "ad", 11.0f, 600, 0, c->soft);
+        p_text(pt, list_w - 234.0f, y, 60.0f, 26.0f, "aktarım", 11.0f, 600, 0, c->soft);
+        p_text(pt, list_w - 170.0f, y, 64.0f, 26.0f, "bellekte", 11.0f, 600, 0, c->soft);
+        p_text(pt, list_w - 102.0f, y, 90.0f, 26.0f, "zaman / akış", 11.0f, 600, 0, c->soft);
+    }
     p_line(pt, 0, y + 25.5f, list_w, y + 25.5f, 1.0f, c->line);
 
     float max_ms = (float)(dt->load_ms > 100.0 ? dt->load_ms : 100.0);
@@ -1082,19 +1096,31 @@ static void render_ag_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
             snprintf(dur, sizeof(dur), "%.0fms", nr->total_us / 1000.0);
             uint32_t scol = nr->blocked ? c->soft : (!nr->ok ? c->bad : c->ink);
 
-            p_text(pt, 14.0f, ry, 36.0f, 24.0f, rid, 11.0f, 500, 1, c->soft);
-            p_text(pt, 54.0f, ry, 44.0f, 24.0f, st, 11.5f, 600, 1, scol);
-            p_text(pt, 102.0f, ry, 48.0f, 24.0f, nr->method, 11.0f, 400, 1, c->soft);
-            p_text(pt, 154.0f, ry, 44.0f, 24.0f, nr->kind == HOKKA_DT_NET_DOC ? "belge" :
-                   nr->kind == HOKKA_DT_NET_JS ? "js" : nr->kind == HOKKA_DT_NET_CSS ? "css" :
-                   nr->kind == HOKKA_DT_NET_IMG ? "img" : "font", 11.0f, 400, 0, c->soft);
-            p_text(pt, 202.0f, ry, list_w - 440.0f, 24.0f, nr->short_name, 11.5f, 400, 1, c->ink);
-            p_text(pt, list_w - 234.0f, ry, 60.0f, 24.0f, nr->blocked ? "—" : tx, 11.0f, 400, 1, c->ink);
-            p_text(pt, list_w - 170.0f, ry, 64.0f, 24.0f, nr->blocked ? "—" : mem, 11.0f, 400, 1, c->ink);
+            const char *kname = nr->kind == HOKKA_DT_NET_DOC ? "belge" :
+                                nr->kind == HOKKA_DT_NET_JS ? "js" : nr->kind == HOKKA_DT_NET_CSS ? "css" :
+                                nr->kind == HOKKA_DT_NET_IMG ? "img" : "font";
+            float wfx = compact ? (list_w - 82.0f) : (list_w - 102.0f);
+            float wfw = compact ? 70.0f : 86.0f;
+            if (compact) {
+                float x_ak = list_w - 142.0f;
+                float ad_w = x_ak - 142.0f;
+                if (ad_w < 40.0f) ad_w = 40.0f;
+                p_text(pt, 12.0f, ry, 34.0f, 24.0f, rid, 11.0f, 500, 1, c->soft);
+                p_text(pt, 48.0f, ry, 42.0f, 24.0f, st, 11.5f, 600, 1, scol);
+                p_text(pt, 94.0f, ry, 40.0f, 24.0f, kname, 11.0f, 400, 0, c->soft);
+                p_text(pt, 138.0f, ry, ad_w, 24.0f, nr->short_name, 11.5f, 400, 1, c->ink);
+                p_text(pt, x_ak, ry, 56.0f, 24.0f, nr->blocked ? "—" : tx, 11.0f, 400, 1, c->ink);
+            } else {
+                p_text(pt, 14.0f, ry, 36.0f, 24.0f, rid, 11.0f, 500, 1, c->soft);
+                p_text(pt, 54.0f, ry, 44.0f, 24.0f, st, 11.5f, 600, 1, scol);
+                p_text(pt, 102.0f, ry, 48.0f, 24.0f, nr->method, 11.0f, 400, 1, c->soft);
+                p_text(pt, 154.0f, ry, 44.0f, 24.0f, kname, 11.0f, 400, 0, c->soft);
+                p_text(pt, 202.0f, ry, list_w - 440.0f, 24.0f, nr->short_name, 11.5f, 400, 1, c->ink);
+                p_text(pt, list_w - 234.0f, ry, 60.0f, 24.0f, nr->blocked ? "—" : tx, 11.0f, 400, 1, c->ink);
+                p_text(pt, list_w - 170.0f, ry, 64.0f, 24.0f, nr->blocked ? "—" : mem, 11.0f, 400, 1, c->ink);
+            }
 
             // Waterfall bar
-            float wfx = list_w - 102.0f;
-            float wfw = 86.0f;
             float bar_l = (float)(nr->start_offset_ms / max_ms) * wfw;
             float bar_w = (float)((nr->total_us / 1000.0) / max_ms) * wfw;
             if (bar_w < 3.0f && !nr->blocked) bar_w = 3.0f;
@@ -1718,7 +1744,7 @@ static void render_denetim_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 static void render_depo_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
                               const HokkaDevToolsPainter *pt, const HokkaDevToolsPalette *c,
                               float y, float w, float h) {
-    float side_w = 200.0f;
+    float side_w = (w < 680.0f) ? 144.0f : 200.0f;
     p_line(pt, side_w, y, side_w, y + h, 1.0f, c->line);
     const char *cats[4] = { "Çerezler", "Yerel depo", "Oturum deposu", "Bağlantı" };
     for (int i = 0; i < 4; i++) {
@@ -1728,29 +1754,57 @@ static void render_depo_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
             p_rect(pt, 0, cy, side_w, 28.0f, c->row_on);
             p_rect(pt, 0, cy, 2.5f, 28.0f, c->taze);
         }
-        p_text(pt, 12.0f, cy, side_w - 24.0f, 28.0f, cats[i], 12.0f, 500, 0, c->ink);
+        p_text(pt, 12.0f, cy, side_w - 20.0f, 28.0f, cats[i], 12.0f, 500, 0, c->ink);
         add_hit(ui, 0, cy, side_w, 28.0f, HIT_DEPO_CAT, i, NULL);
     }
 
     float tx = side_w;
     float tw = w - side_w;
-    p_text(pt, tx + 14.0f, y, 140.0f, 28.0f, "ad", 11.0f, 600, 0, c->soft);
-    p_text(pt, tx + 160.0f, y, 140.0f, 28.0f, "değer", 11.0f, 600, 0, c->soft);
-    p_text(pt, tx + 310.0f, y, 140.0f, 28.0f, "alan", 11.0f, 600, 0, c->soft);
-    p_text(pt, tx + 460.0f, y, 70.0f, 28.0f, "süre", 11.0f, 600, 0, c->soft);
-    p_text(pt, tx + 540.0f, y, tw - 550.0f, 28.0f, "bayraklar", 11.0f, 600, 0, c->soft);
+    if (dt->depo_category == 3) {
+        p_text(pt, tx + 16.0f, y + 14.0f, tw - 32.0f, 20.0f, "BAĞLANTI VE SERTİFİKA", 11.0f, 700, 0, c->soft);
+        p_text(pt, tx + 16.0f, y + 40.0f, tw - 32.0f, 22.0f,
+               dt->tls_protocol[0] ? dt->tls_protocol : "yerel dosya", 13.0f, 600, 0,
+               dt->tls_cert_valid ? c->good : c->warn);
+        p_text(pt, tx + 16.0f, y + 66.0f, tw - 32.0f, 20.0f,
+               dt->doc_origin[0] ? dt->doc_origin : dt->doc_url, 12.0f, 400, 1, c->soft);
+        return;
+    }
+
+    float cw0 = clampf(tw * 0.25f, 92.0f, 150.0f);
+    float cw1 = clampf(tw * 0.25f, 92.0f, 150.0f);
+    float cw2 = clampf(tw * 0.24f, 84.0f, 140.0f);
+    float cw3 = clampf(tw * 0.14f, 50.0f, 70.0f);
+    float x0 = tx + 12.0f;
+    float x1 = x0 + cw0 + 8.0f;
+    float x2 = x1 + cw1 + 8.0f;
+    float x3 = x2 + cw2 + 8.0f;
+    float x4 = x3 + cw3 + 8.0f;
+    float cw4 = (tx + tw - 8.0f) - x4;
+    int show_flags = (cw4 >= 44.0f);
+
+    p_text(pt, x0, y, cw0, 28.0f, "ad", 11.0f, 600, 0, c->soft);
+    p_text(pt, x1, y, cw1, 28.0f, "değer", 11.0f, 600, 0, c->soft);
+    p_text(pt, x2, y, cw2, 28.0f, "alan", 11.0f, 600, 0, c->soft);
+    p_text(pt, x3, y, cw3, 28.0f, "süre", 11.0f, 600, 0, c->soft);
+    if (show_flags) p_text(pt, x4, y, cw4, 28.0f, "bayraklar", 11.0f, 600, 0, c->soft);
     p_line(pt, tx, y + 27.5f, w, y + 27.5f, 1.0f, c->line);
 
     float ry = y + 30.0f - ui->scroll_left;
+    int shown = 0;
     for (uint32_t i = 0; i < dt->storage_count; i++) {
         const HokkaDtStorageItem *it = &dt->storage[i];
         if (dt->depo_category < 3 && it->kind != (uint8_t)dt->depo_category) continue;
-        p_text(pt, tx + 14.0f, ry, 140.0f, 26.0f, it->key, 11.5f, 500, 1, c->ink);
-        p_text(pt, tx + 160.0f, ry, 140.0f, 26.0f, it->value, 11.5f, 400, 1, c->soft);
-        p_text(pt, tx + 310.0f, ry, 140.0f, 26.0f, it->domain, 11.5f, 400, 0, c->ink);
-        p_text(pt, tx + 460.0f, ry, 70.0f, 26.0f, it->expires, 11.5f, 400, 0, c->ink);
-        p_text(pt, tx + 540.0f, ry, tw - 550.0f, 26.0f, it->flags, 11.5f, 400, 0, c->soft);
+        p_text(pt, x0, ry, cw0, 26.0f, it->key, 11.5f, 500, 1, c->ink);
+        p_text(pt, x1, ry, cw1, 26.0f, it->value, 11.5f, 400, 1, c->soft);
+        p_text(pt, x2, ry, cw2, 26.0f, it->domain, 11.5f, 400, 0, c->ink);
+        p_text(pt, x3, ry, cw3, 26.0f, it->expires, 11.5f, 400, 0, c->ink);
+        if (show_flags) p_text(pt, x4, ry, cw4, 26.0f, it->flags, 11.5f, 400, 0, c->soft);
         ry += 26.0f;
+        shown++;
+    }
+    if (shown == 0) {
+        p_text(pt, x0, y + 40.0f, tw - 24.0f, 22.0f,
+               "Bu kategoride kayıt yok. Soldan başka bir depo seçebilirsin.", 12.0f, 400, 0, c->soft);
     }
 }
 
@@ -1832,6 +1886,7 @@ static void render_ortam_popover(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     if (px < 8.0f) px = 8.0f;
     float py = top_y + 6.0f;
 
+    p_rrect(pt, px, py, pw, ph, 12.0f, c->side);
     p_rrect(pt, px, py, pw, ph, 12.0f, c->glass);
     p_stroke_rrect(pt, px, py, pw, ph, 12.0f, 1.0f, c->line);
     p_text(pt, px + 14.0f, py + 12.0f, 180.0f, 20.0f, "Ortam · tüm paneller", 12.5f, 700, 0, c->ink);

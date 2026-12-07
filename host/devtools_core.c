@@ -522,6 +522,35 @@ void hokka_devtools_record_net_event(const HokkaNetEvent *ev, void *ctx) {
 // Console & V8 JSON ingest
 // ----------------------------------------------------------------------------
 
+// Scores similarity between a DOM id attribute and a missing selector id (higher = closer).
+static int score_id_similarity(const char *id, const char *want) {
+    if (!id || !id[0] || !want || !want[0]) return 0;
+    if (ascii_istr(id, want) || ascii_istr(want, id)) return 1000;
+    int pref = 0;
+    while (id[pref] && want[pref] &&
+           ascii_tolower((unsigned char)id[pref]) == ascii_tolower((unsigned char)want[pref])) {
+        pref++;
+    }
+    int token_hits = 0;
+    const char *p = want;
+    while (*p) {
+        while (*p == '-' || *p == '_') p++;
+        const char *q = p;
+        while (*q && *q != '-' && *q != '_') q++;
+        size_t tlen = (size_t)(q - p);
+        if (tlen >= 2) {
+            char tok[32];
+            size_t copy_n = (tlen < sizeof(tok) - 1) ? tlen : (sizeof(tok) - 1);
+            memcpy(tok, p, copy_n);
+            tok[copy_n] = '\0';
+            if (ascii_istr(id, tok)) token_hits++;
+        }
+        p = q;
+    }
+    int score = pref * 10 + token_hits * 50;
+    return (pref >= 2 || token_hits > 0) ? score : 0;
+}
+
 // Populates "null nereden geldi?" origin and nearest DOM id hint on console errors.
 static void detect_null_origin_hint(HokkaDevTools *dt, HokkaDtLogEntry *le) {
     if (le->null_origin_expr[0]) {
@@ -530,21 +559,40 @@ static void detect_null_origin_hint(HokkaDevTools *dt, HokkaDtLogEntry *le) {
         if (hash && dt->dom_count > 0) {
             char want[64];
             size_t wi = 0;
-            for (const char *p = hash + 1; *p && *p != '\'' && *p != '"' && *p != ')' && wi + 1 < sizeof(want); p++) {
+            for (const char *p = hash + 1;
+                 *p && *p != '\'' && *p != '"' && *p != ')' && *p != ' ' && *p != '.' && wi + 1 < sizeof(want);
+                 p++) {
                 want[wi++] = *p;
             }
             want[wi] = '\0';
+            int best_score = 0;
+            int best_idx = -1;
             for (uint32_t i = 0; i < dt->dom_count; i++) {
-                if (dt->dom_nodes[i].id_attr[0]) {
-                    snprintf(le->null_nearest_match, sizeof(le->null_nearest_match),
-                             "#%s @n%u", dt->dom_nodes[i].id_attr, dt->dom_nodes[i].slot_id);
-                    if (ascii_istr(dt->dom_nodes[i].id_attr, want)) break;
+                if (!dt->dom_nodes[i].id_attr[0]) continue;
+                int sc = score_id_similarity(dt->dom_nodes[i].id_attr, want);
+                if (sc > best_score) {
+                    best_score = sc;
+                    best_idx = (int)i;
                 }
+            }
+            if (best_idx >= 0) {
+                snprintf(le->null_nearest_match, sizeof(le->null_nearest_match),
+                         "#%s @n%u", dt->dom_nodes[best_idx].id_attr, dt->dom_nodes[best_idx].slot_id);
             }
         }
     } else if (ascii_istr(le->message, "null") || ascii_istr(le->message, "undefined")) {
         copy_cstr(le->null_origin_expr, sizeof(le->null_origin_expr),
                   "değer null döndü; seçici veya DOM hazırlığı eşleşmedi");
+    }
+}
+
+// Re-evaluates null-origin DOM id hints once live DOM nodes have been collected.
+static void refresh_null_origin_hints(HokkaDevTools *dt) {
+    if (!dt) return;
+    for (uint32_t i = 0; i < dt->log_count; i++) {
+        if (dt->logs[i].level == HOKKA_DT_LOG_ERROR) {
+            detect_null_origin_hint(dt, &dt->logs[i]);
+        }
     }
 }
 
@@ -699,6 +747,15 @@ void hokka_devtools_ingest_v8_storage_json(HokkaDevTools *dt, const char *json, 
         else if (strcmp(key, "localStorage") == 0) parse_storage_array(dt, &c, 1);
         else if (strcmp(key, "sessionStorage") == 0) parse_storage_array(dt, &c, 2);
         else j_skip_val(&c);
+    }
+    if (dt->storage_count > 0 && dt->depo_category >= 0 && dt->depo_category < 3) {
+        int has_cur = 0;
+        for (uint32_t i = 0; i < dt->storage_count; i++) {
+            if (dt->storage[i].kind == (uint8_t)dt->depo_category) { has_cur = 1; break; }
+        }
+        if (!has_cur) {
+            dt->depo_category = (int)dt->storage[0].kind;
+        }
     }
 }
 
@@ -1533,6 +1590,7 @@ void hokka_devtools_refresh_from_core(HokkaDevTools *dt, const char *doc_url,
     if (root_h != 0) enrich_dom_node_walk(dt, root_h, 0);
     enrich_dom_from_semantic(dt);
     collect_scene_ir(dt);
+    refresh_null_origin_hints(dt);
     collect_sources(dt);
     collect_memory_ledger(dt);
     hokka_devtools_rebuild_issues(dt);
