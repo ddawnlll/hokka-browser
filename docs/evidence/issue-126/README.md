@@ -1,6 +1,6 @@
 # Issue #126 — Image memory baseline (v0.6.2, lane A1)
 
-**Status:** Linux **PASS** · macOS headless **PENDING CI** · AppKit scroll/GPU **BLOCKED** · Windows **BLOCKED**
+**Status:** Linux **PASS** · macOS headless **PASS (CI)** · AppKit scroll/GPU **BLOCKED** · Windows **BLOCKED**
 
 This is the before-state for the v0.6.2 image-memory lane. It measures the
 current decoder and records where bytes live; it does not change residency
@@ -9,6 +9,7 @@ judge, and a headless `--image-mem` mode.
 
 - Base SHA: `72715d57f289497a3b97f6e1864a0df3f6cb3226`
 - Candidate SHA: `29a2ff6`
+- macOS CI artifact merge SHA: `74209df` (PR head `f633f54`)
 - Evidence date: 2026-12-07 (UTC)
 - Platform: Linux x86_64, Intel Xeon E5-2680 v2, 11.7 GiB RAM
 - Toolchain: Goose `v2026.5`, `cc` 14.2.0, Python 3.13.5
@@ -115,7 +116,7 @@ is refused. Every other fixture has zero rejections and zero decode failures.
 | Platform | Status | Evidence |
 |---|---|---|
 | Linux headless CLI | **PASS** | 180 runs, `judge-report.json`, raw `runs.jsonl`/`summary.csv` |
-| macOS headless CLI | **PENDING CI** | `macos-15` job runs the same judge; artifact `hokka-issue-126-macos` |
+| macOS headless CLI | **PASS** | 180 runs on `macos-15`, artifact in `macos-ci/`; decoded RGBA matches Linux exactly, RSS uses `phys_footprint` |
 | macOS AppKit scroll / tab GPU surface | **BLOCKED** | No macOS host in this run; #60 owns the scroll path. Per-image GPU textures do not exist: images composite into the tab surface. |
 | Windows | **BLOCKED** | No Windows host; WIC path compiles in CI but has no native memory run |
 | Navigation cancellation | **BLOCKED** | macOS app path; the discard hook is wired but not exercised natively |

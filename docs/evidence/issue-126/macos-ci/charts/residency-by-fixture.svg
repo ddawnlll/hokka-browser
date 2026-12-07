@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="560" viewBox="0 0 1120 560">
+<style>
+  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .title { font-size: 17px; font-weight: 700; fill: #0f172a; }
+  .sub { font-size: 11.5px; fill: #475569; }
+  .axis { font-size: 11px; fill: #64748b; }
+  .lbl { font-size: 11.5px; fill: #1e293b; }
+  .val { font-size: 10.5px; fill: #334155; font-weight: 600; }
+</style>
+<rect width="1120" height="560" fill="#ffffff"/>
+<text x="24" y="30" class="title">Image memory by corpus fixture (p50 of 20 runs)</text>
+<text x="24" y="50" class="sub">Retained RGBA vs peak transient decode buffer vs process RSS, MiB. Linux arm64, SHA 74209df.</text>
+<line x1="64" y1="442.0" x2="1044" y2="442.0" stroke="#e2e8f0"/>
+<text x="56" y="446.0" text-anchor="end" class="axis">0 MiB</text>
+<line x1="64" y1="370.0" x2="1044" y2="370.0" stroke="#e2e8f0"/>
+<text x="56" y="374.0" text-anchor="end" class="axis">14 MiB</text>
+<line x1="64" y1="298.0" x2="1044" y2="298.0" stroke="#e2e8f0"/>
+<text x="56" y="302.0" text-anchor="end" class="axis">28 MiB</text>
+<line x1="64" y1="226.0" x2="1044" y2="226.0" stroke="#e2e8f0"/>
+<text x="56" y="230.0" text-anchor="end" class="axis">42 MiB</text>
+<line x1="64" y1="154.0" x2="1044" y2="154.0" stroke="#e2e8f0"/>
+<text x="56" y="158.0" text-anchor="end" class="axis">56 MiB</text>
+<line x1="64" y1="82.0" x2="1044" y2="82.0" stroke="#e2e8f0"/>
+<text x="56" y="86.0" text-anchor="end" class="axis">70 MiB</text>
+<rect x="72.7" y="206.6" width="24.7" height="235.4" fill="#2563eb" rx="2"/>
+<text x="85.1" y="202.6" text-anchor="middle" class="val">45.8</text>
+<rect x="101.5" y="206.6" width="24.7" height="235.4" fill="#f59e0b" rx="2"/>
+<text x="113.8" y="202.6" text-anchor="middle" class="val">45.8</text>
+<rect x="130.2" y="180.1" width="24.7" height="261.9" fill="#10b981" rx="2"/>
+<text x="142.6" y="176.1" text-anchor="middle" class="val">50.9</text>
+<text x="114.1" y="460" text-anchor="middle" class="lbl">hero_png</text>
+<rect x="181.6" y="206.6" width="24.7" height="235.4" fill="#2563eb" rx="2"/>
+<text x="194.0" y="202.6" text-anchor="middle" class="val">45.8</text>
+<rect x="210.3" y="206.6" width="24.7" height="235.4" fill="#f59e0b" rx="2"/>
+<text x="222.7" y="202.6" text-anchor="middle" class="val">45.8</text>
+<rect x="239.1" y="180.2" width="24.7" height="261.8" fill="#10b981" rx="2"/>
+<text x="251.5" y="176.2" text-anchor="middle" class="val">50.9</text>
+<text x="223.0" y="460" text-anchor="middle" class="lbl">hero_png_dpr2</text>
+<rect x="290.5" y="206.6" width="24.7" height="235.4" fill="#2563eb" rx="2"/>
+<text x="302.9" y="202.6" text-anchor="middle" class="val">45.8</text>
+<rect x="319.2" y="206.6" width="24.7" height="235.4" fill="#f59e0b" rx="2"/>
+<text x="331.6" y="202.6" text-anchor="middle" class="val">45.8</text>
+<rect x="348.0" y="180.1" width="24.7" height="261.9" fill="#10b981" rx="2"/>
+<text x="360.4" y="176.1" text-anchor="middle" class="val">50.9</text>
+<text x="331.9" y="460" text-anchor="middle" class="lbl">hero_jpeg</text>
+<rect x="399.4" y="432.6" width="24.7" height="9.4" fill="#2563eb" rx="2"/>
+<text x="411.8" y="428.6" text-anchor="middle" class="val">1.8</text>
+<rect x="428.1" y="432.6" width="24.7" height="9.4" fill="#f59e0b" rx="2"/>
+<text x="440.5" y="428.6" text-anchor="middle" class="val">1.8</text>
+<rect x="456.9" y="408.2" width="24.7" height="33.8" fill="#10b981" rx="2"/>
+<text x="469.2" y="404.2" text-anchor="middle" class="val">6.6</text>
+<text x="440.8" y="460" text-anchor="middle" class="lbl">alpha</text>
+<rect x="508.3" y="359.7" width="24.7" height="82.3" fill="#2563eb" rx="2"/>
+<text x="520.6" y="355.7" text-anchor="middle" class="val">16.0</text>
+<rect x="537.0" y="421.4" width="24.7" height="20.6" fill="#f59e0b" rx="2"/>
+<text x="549.4" y="417.4" text-anchor="middle" class="val">4.0</text>
+<rect x="565.8" y="328.3" width="24.7" height="113.7" fill="#10b981" rx="2"/>
+<text x="578.1" y="324.3" text-anchor="middle" class="val">22.1</text>
+<text x="549.6" y="460" text-anchor="middle" class="lbl">sprite</text>
+<rect x="617.2" y="150.0" width="24.7" height="292.0" fill="#2563eb" rx="2"/>
+<text x="629.5" y="146.0" text-anchor="middle" class="val">56.8</text>
+<rect x="645.9" y="206.6" width="24.7" height="235.4" fill="#f59e0b" rx="2"/>
+<text x="658.3" y="202.6" text-anchor="middle" class="val">45.8</text>
+<rect x="674.7" y="123.3" width="24.7" height="318.7" fill="#10b981" rx="2"/>
+<text x="687.0" y="119.3" text-anchor="middle" class="val">62.0</text>
+<text x="658.5" y="460" text-anchor="middle" class="lbl">repeated</text>
+<rect x="726.0" y="150.0" width="24.7" height="292.0" fill="#2563eb" rx="2"/>
+<text x="738.4" y="146.0" text-anchor="middle" class="val">56.8</text>
+<rect x="754.8" y="206.6" width="24.7" height="235.4" fill="#f59e0b" rx="2"/>
+<text x="767.2" y="202.6" text-anchor="middle" class="val">45.8</text>
+<rect x="783.5" y="123.2" width="24.7" height="318.8" fill="#10b981" rx="2"/>
+<text x="795.9" y="119.2" text-anchor="middle" class="val">62.0</text>
+<text x="767.4" y="460" text-anchor="middle" class="lbl">offscreen_many</text>
+<rect x="834.9" y="390.6" width="24.7" height="51.4" fill="#2563eb" rx="2"/>
+<text x="847.3" y="386.6" text-anchor="middle" class="val">10.0</text>
+<rect x="863.7" y="436.9" width="24.7" height="5.1" fill="#f59e0b" rx="2"/>
+<text x="876.1" y="432.9" text-anchor="middle" class="val">1.0</text>
+<rect x="892.4" y="366.6" width="24.7" height="75.4" fill="#10b981" rx="2"/>
+<text x="904.8" y="362.6" text-anchor="middle" class="val">14.7</text>
+<text x="876.3" y="460" text-anchor="middle" class="lbl">scroll</text>
+<rect x="943.8" y="442.0" width="24.7" height="0.0" fill="#2563eb" rx="2"/>
+<rect x="972.6" y="442.0" width="24.7" height="0.0" fill="#f59e0b" rx="2"/>
+<rect x="1001.3" y="420.8" width="24.7" height="21.2" fill="#10b981" rx="2"/>
+<text x="1013.7" y="416.8" text-anchor="middle" class="val">4.1</text>
+<text x="985.2" y="460" text-anchor="middle" class="lbl">text_only</text>
+<line x1="64" y1="442" x2="1044" y2="442" stroke="#94a3b8"/>
+<rect x="64" y="508" width="12" height="12" fill="#2563eb" rx="2"/>
+<text x="82" y="519" class="lbl">Retained RGBA</text>
+<rect x="254" y="508" width="12" height="12" fill="#f59e0b" rx="2"/>
+<text x="272" y="519" class="lbl">Transient peak</text>
+<rect x="444" y="508" width="12" height="12" fill="#10b981" rx="2"/>
+<text x="462" y="519" class="lbl">RSS steady</text>
+<text x="64" y="544" class="axis">Decoded RGBA is retained for every offscreen image; text-only is the zero-work control.</text>
+</svg>
