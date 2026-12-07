@@ -307,7 +307,7 @@ static void cg_end_group(void *ctx_ptr) {
 // Rasterizes visible Goose Scene IR records into `r->pixel_buf` via HokkaScenePainter.
 static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_y, float scale) {
     if (!r->bitmap_ctx || !r->pixel_buf || r->width_px == 0 || r->height_px == 0) return;
-    if (scale < 1.0f) scale = 1.0f;
+    if (scale < 0.25f) scale = 0.25f;
 
     CGContextRef ctx = r->bitmap_ctx;
     CGContextSaveGState(ctx);
