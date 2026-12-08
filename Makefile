@@ -114,6 +114,18 @@ $(BUILD_DIR)/pointer_selection_test: judges/pointer_selection_judge.c host/page_
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) judges/pointer_selection_judge.c host/page_pointer.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/pointer_selection_test
 
+entities-test: core
+	@GOOSE="$$(./scripts/install-goose.sh)" && \
+	 "$$GOOSE" build -O1 -o $(BUILD_DIR)/entities_test core/entities_test.goose
+	$(BUILD_DIR)/entities_test
+
+encoding-transport-test: $(BUILD_DIR)/encoding_transport_test
+	./$(BUILD_DIR)/encoding_transport_test
+
+$(BUILD_DIR)/encoding_transport_test: tests/encoding_transport_test.c $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) tests/encoding_transport_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/encoding_transport_test
+
 form-input-test: $(BUILD_DIR)/form_input_test
 	./$(BUILD_DIR)/form_input_test
 
@@ -125,7 +137,7 @@ image-transient-test: core
 	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Icore judges/image_transient_test.c core/image.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lpthread -o $(BUILD_DIR)/image_transient_test
 	./$(BUILD_DIR)/image_transient_test
 
-test: all citations memory-history-test pointer-selection-test form-input-test image-transient-test
+test: all citations entities-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test
 	python3 judges/run_judges.py
 	python3 judges/h0_runner.py
 	python3 judges/m2_net_judge.py
@@ -133,6 +145,7 @@ test: all citations memory-history-test pointer-selection-test form-input-test i
 	python3 judges/m4_lifecycle_judge.py
 	python3 judges/security_sandbox_judge.py
 	python3 judges/devtools_judge.py
+	python3 tests/encoding_entities_test.py
 	$(MAKE) v8-judge
 
 run: all
