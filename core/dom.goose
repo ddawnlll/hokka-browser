@@ -285,6 +285,7 @@ fn dom_reset() {
     eng.script_flags.clear();
     eng.scene.clear();
     eng.semantic.clear();
+    eng.semantic_epoch += 1;
     eng.sem_text.clear();
     eng.out_buf.clear();
     eng.listeners.clear();
@@ -445,7 +446,7 @@ fn find_attr_exact(dense: u32, name: const u8[:]) -> Attr {
 }
 
 // Updates an existing attribute on `dense`, or appends a new attribute if absent [M:M3].
-fn set_attr(dense: u32, name: const u8[:], val: const u8[:]) -> bool {
+fn set_attr(dense: u32, name: const u8[:], val: const u8[:], name_atom: u32 = NONE_U32) -> bool {
     guard dense < eng.nodes.len else { return false; }
     let start = eng.nodes[dense].attr_start as i64;
     let count = eng.nodes[dense].attr_count as i64;
@@ -478,6 +479,7 @@ fn set_attr(dense: u32, name: const u8[:], val: const u8[:]) -> bool {
         name_len: name.len as u32,
         val_off: val_off,
         val_len: val_len,
+        name_atom: name_atom,
     });
     eng.nodes[dense].attr_start = new_start;
     eng.nodes[dense].attr_count = (count as u32) + 1;

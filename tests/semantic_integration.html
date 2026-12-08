@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- #111: Exercise the Semantic IR CLI with donor naming and pruning cases. -->
+<title>Accessible names</title>
+<style>.gone { display: none }</style>
+<h1 role="unsupported button">Override</h1>
+<div role="heading" aria-level="3">Third level</div>
+<button id="submit" aria-labelledby="first second" aria-label="Wrong">Wrong</button>
+<span id="first" class="gone">First</span>
+<span id="second">Second <span aria-hidden="true">Wrong</span></span>
+<label for="search">Search terms</label>
+<input id="search" type="search" value="Value is not a name" placeholder="Wrong">
+<label>Receive mail <input type="checkbox"></label>
+<button aria-labelledby="missing" aria-label="  Fallback    label  ">Wrong</button>
+<button aria-labelledby="own" id="own" aria-label="Self reference">Wrong</button>
+<button aria-labelledby="empty" aria-label="Wrong"></button>
+<span id="empty"></span>
+<div aria-hidden=" true "><button>Hidden by ARIA</button></div>
+<div hidden><button>Hidden by HTML</button></div>
+<div class="gone"><button>Hidden by CSS</button></div>
+<div role="presentation"><a href="#target">Meaningful child</a></div>
+<fieldset disabled><legend><button>In legend</button></legend><button>In disabled fieldset</button></fieldset>

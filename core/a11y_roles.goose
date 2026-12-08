@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 The Anser Contributors
 
-// WAI-ARIA role enums, HTML-AAM implicit role resolution, interactive widget
-// predicates, and lightweight inline style visibility scanning.
+// WAI-ARIA and HTML-AAM mapping from Anser a11y/roles.goose at
+// 85c13db8757725d0ff38fe6c52f4c09fa806e843, adapted for Hokka's Indexed DOM.
+// Semantic IR consumes these mappings without constructing Anser's tree.
+// MONOGRAPH [M:0.5.2§10d]
 
 import utf8;
 import css_tokens;
@@ -15,46 +17,24 @@ import html_dom;
 import css_values;
 import css_style;
 
-enum A11yRole {
-    Engine,
-    Heading,
-    Navigation,
-    Main,
-    Banner,
-    ContentInfo,
-    Complementary,
-    Region,
-    Article,
-    Form,
-    Link,
-    Button,
-    Textbox,
-    Searchbox,
-    Checkbox,
-    Radio,
-    Combobox,
-    Listbox,
-    Option,
-    MenuItem,
-    Tab,
-    Switch,
-    Slider,
-    Spinbutton,
-    Summary,
-    Img,
-    List,
-    ListItem,
-    Table,
-    Row,
-    Cell,
-    ColumnHeader,
-    Paragraph,
-    Blockquote,
-    Dialog,
-    Group,
-    Generic,
-    Text,
+// Reads well-known attributes on parsed and dynamically mutated elements.
+fn semantic_attr(doc: const Engine&, node_id: u32, atom: u32) -> const u8[:], bool {
+    let value, found = get_attr(doc, node_id, atom);
+    if found { return value, true; }
+    let name = atom_slice(doc, atom);
+    guard name.len > 0 else { return "", false; }
+    let node = doc.nodes[node_id];
+    for i in node.attr_count {
+        let attr = doc.attrs[node.attr_start + i];
+        if attr.name_atom != ATOM_NONE { continue; }
+        let begin: i64 = attr.name_off;
+        if doc.text_buf[begin..(begin + attr.name_len)] == name {
+            return attr_value_slice(doc, attr), true;
+        }
+    }
+    return "", false;
 }
+
 
 const A11Y_FLAG_DISABLED:      u16 = 1 << 0;
 const A11Y_FLAG_CHECKED:       u16 = 1 << 1;
@@ -107,6 +87,7 @@ fn a11y_role_name(role: A11yRole) -> const u8[:] {
         Group => "group",
         Generic => "generic",
         Text => "text",
+        Code => "code",
     };
 }
 
@@ -192,7 +173,7 @@ fn parse_explicit_aria_role(raw: const u8[:]) -> A11yRole, bool, bool {
 
 fn a11y_input_role(doc: const Engine&, node_id: u32) -> A11yRole, bool {
     // Returns `(role, is_hidden_input)`.
-    let tv, ok = get_attr(doc, node_id, ATTR_TYPE);
+    let tv, ok = semantic_attr(doc, node_id, ATTR_TYPE);
     if !ok || tv.len == 0 { return A11yRole.Textbox, false; }
     if ascii_eq_ignore_case(tv, "hidden") { return A11yRole.Generic, true; }
     if ascii_eq_ignore_case(tv, "checkbox") { return A11yRole.Checkbox, false; }
@@ -209,13 +190,14 @@ fn a11y_input_role(doc: const Engine&, node_id: u32) -> A11yRole, bool {
 }
 
 // Maps an HTML element to its implicit HTML-AAM role and heading level.
-fn resolve_element_role(doc: const Engine&, node_id: u32) -> A11yRole, u8, bool {
+fn resolve_element_role(doc: const Engine&, node_id: u32, fallback: HtmlTag = HtmlTag.Unknown) -> A11yRole, u8, bool {
     // Returns `(role, level, is_pruned_element)`.
     let nd = doc.nodes[node_id];
-    if nd.ns == Namespace.Html && nd.html_tag == HtmlTag.Input {
+    let tag = if nd.html_tag == HtmlTag.Unknown { fallback } else { nd.html_tag };
+    if nd.ns == Namespace.Html && tag == HtmlTag.Input {
         let ir, is_hid = a11y_input_role(doc, node_id);
         if is_hid { return A11yRole.Generic, 0, true; }
-        let rv, has_r = get_attr(doc, node_id, ATTR_ROLE);
+        let rv, has_r = semantic_attr(doc, node_id, ATTR_ROLE);
         if has_r {
             let er, ok, pres = parse_explicit_aria_role(rv);
             if ok && !pres { return er, 0, false; }
@@ -223,14 +205,19 @@ fn resolve_element_role(doc: const Engine&, node_id: u32) -> A11yRole, u8, bool 
         return ir, 0, false;
     }
 
-    let rv, has_r = get_attr(doc, node_id, ATTR_ROLE);
+    let rv, has_r = semantic_attr(doc, node_id, ATTR_ROLE);
     if has_r {
         let er, ok, pres = parse_explicit_aria_role(rv);
         if ok {
+            let _, href = semantic_attr(doc, node_id, ATTR_HREF);
+            if pres && (tag == HtmlTag.Button || tag == HtmlTag.Textarea ||
+                        (tag == HtmlTag.A && href)) {
+                return resolve_native_semantic_role(doc, tag, node_id);
+            }
             if pres { return A11yRole.Generic, 0, false; }
             var lvl: u8 = 0;
             if er == A11yRole.Heading {
-                let lv, lok = get_attr(doc, node_id, ATTR_ARIA_LEVEL);
+                let lv, lok = semantic_attr(doc, node_id, ATTR_ARIA_LEVEL);
                 if lok && lv.len == 1 && lv[0] >= '1' && lv[0] <= '6' {
                     lvl = lv[0] - '0';
                 } else {
@@ -252,12 +239,18 @@ fn resolve_element_role(doc: const Engine&, node_id: u32) -> A11yRole, u8, bool 
         return A11yRole.Generic, 0, false;
     }
 
-    if tag_is_heading(nd.html_tag) {
-        return A11yRole.Heading, tag_heading_level(nd.html_tag), false;
+    return resolve_native_semantic_role(doc, tag, node_id);
+}
+
+// Maps parsed and host-created HTML elements using the donor HTML-AAM table.
+fn resolve_native_semantic_role(doc: const Engine&, tag: HtmlTag, node_id: u32) -> A11yRole, u8, bool {
+    if tag_is_heading(tag) {
+        return A11yRole.Heading, tag_heading_level(tag), false;
     }
-    match nd.html_tag {
+    match tag {
         A => {
-            if tb_has_attr(doc, node_id, ATTR_HREF) { return A11yRole.Link, 0, false; }
+            let _, href = semantic_attr(doc, node_id, ATTR_HREF);
+            if href { return A11yRole.Link, 0, false; }
             return A11yRole.Generic, 0, false;
         },
         Button => { return A11yRole.Button, 0, false; },
@@ -268,9 +261,9 @@ fn resolve_element_role(doc: const Engine&, node_id: u32) -> A11yRole, u8, bool 
         Aside => { return A11yRole.Complementary, 0, false; },
         Article => { return A11yRole.Article, 0, false; },
         Section => {
-            if tb_has_attr(doc, node_id, ATTR_ARIA_LABEL)
-                || tb_has_attr(doc, node_id, ATTR_ARIA_LABELLEDBY)
-            {
+            let _, label = semantic_attr(doc, node_id, ATTR_ARIA_LABEL);
+            let _, labelledby = semantic_attr(doc, node_id, ATTR_ARIA_LABELLEDBY);
+            if label || labelledby {
                 return A11yRole.Region, 0, false;
             }
             return A11yRole.Generic, 0, false;
@@ -281,8 +274,9 @@ fn resolve_element_role(doc: const Engine&, node_id: u32) -> A11yRole, u8, bool 
         Option => { return A11yRole.Option, 0, false; },
         Summary => { return A11yRole.Summary, 0, false; },
         Img => { return A11yRole.Img, 0, false; },
-        Ul, Ol => { return A11yRole.List, 0, false; },
-        Li => { return A11yRole.ListItem, 0, false; },
+        Ul, Ol, Dl => { return A11yRole.List, 0, false; },
+        Li, Dt, Dd => { return A11yRole.ListItem, 0, false; },
+        Pre => { return A11yRole.Code, 0, false; },
         Table => { return A11yRole.Table, 0, false; },
         Tr => { return A11yRole.Row, 0, false; },
         Th => { return A11yRole.ColumnHeader, 0, false; },
@@ -339,7 +333,7 @@ fn style_declares_hidden(style_val: const u8[:]) -> bool {
 }
 
 fn parse_tabindex_attr(doc: const Engine&, node_id: u32) -> i32, bool {
-    let raw, ok = get_attr(doc, node_id, ATTR_TABINDEX);
+    let raw, ok = semantic_attr(doc, node_id, ATTR_TABINDEX);
     guard ok else { return 0, false; }
     let s = css_trim_ws(raw);
     let n = s.len;
