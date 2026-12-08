@@ -808,8 +808,13 @@ fn apply_border_side(st: Style&, sides: u8, val: const u8[:], mode: u8) {
         set_w = true;
         w = parse_border_w_tok(val, st.font_size);
     } else if mode == 2 {
-        let pc = parse_color_with_scheme(val, st.color_scheme);
-        if (pc >> 32) != 0 { set_c = true; c = (pc & 4294967295) as u32; }
+        if ascii_ieq(trim_ws(val), "currentcolor") {
+            st.border_current |= sides;
+        } else {
+            st.border_current &= ~sides;
+            let pc = parse_color_with_scheme(val, st.color_scheme);
+            if (pc >> 32) != 0 { set_c = true; c = (pc & 4294967295) as u32; }
+        }
     } else if mode == 3 {
         if ascii_ieq(val, "none") || ascii_ieq(val, "hidden") { set_w = true; w = 0.0; }
     } else {
@@ -824,8 +829,13 @@ fn apply_border_side(st: Style&, sides: u8, val: const u8[:], mode: u8) {
                 if ascii_ieq(tok, "none") || ascii_ieq(tok, "hidden") {
                     has_none = true;
                 } else {
+                    if ascii_ieq(tok, "currentcolor") {
+                        st.border_current |= sides;
+                        continue;
+                    }
                     let pc = parse_color_with_scheme(tok, st.color_scheme);
                     if (pc >> 32) != 0 {
+                        st.border_current &= ~sides;
                         set_c = true; c = (pc & 4294967295) as u32;
                     } else if (tok[0] >= 48 && tok[0] <= 57) || ascii_ieq(tok, "thin") || ascii_ieq(tok, "medium") || ascii_ieq(tok, "thick") {
                         set_w = true; w = parse_border_w_tok(tok, st.font_size);
@@ -949,8 +959,12 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
             st.color = if now_dark { argb(255, 255, 255, 255) } else { argb(255, 0, 0, 0) };
         }
     } else if ascii_ieq(prop, "color") {
-        let c = parse_color_with_scheme(val, st.color_scheme);
-        if (c >> 32) != 0 { st.color = (c & 4294967295) as u32; }
+        if ascii_ieq(trim_ws(val), "currentcolor") {
+            st.color = parent.color;
+        } else {
+            let c = parse_color_with_scheme(val, st.color_scheme);
+            if (c >> 32) != 0 { st.color = (c & 4294967295) as u32; }
+        }
     } else if ascii_ieq(prop, "vertical-align") {
         if ascii_ieq(val, "middle") { st.vertical_align = 1; }
         else if ascii_ieq(val, "top") { st.vertical_align = 2; }
@@ -960,8 +974,13 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         let o = parse_f32_prefix(val);
         if o >= 0.0 && o <= 1.0 { st.opacity = o; }
     } else if ascii_ieq(prop, "background-color") {
-        let c = parse_color_with_scheme(val, st.color_scheme);
-        if (c >> 32) != 0 { st.bg_color = (c & 4294967295) as u32; }
+        if ascii_ieq(trim_ws(val), "currentcolor") {
+            st.bg_current = 1;
+        } else {
+            st.bg_current = 0;
+            let c = parse_color_with_scheme(val, st.color_scheme);
+            if (c >> 32) != 0 { st.bg_color = (c & 4294967295) as u32; }
+        }
     } else if ascii_ieq(prop, "background-image") {
         set_bg_image_url(st, val);
     } else if ascii_ieq(prop, "mask-image") || ascii_ieq(prop, "-webkit-mask-image") || ascii_ieq(prop, "mask") {
@@ -994,7 +1013,12 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         let c = parse_background_color(val, has_color);
         guard c != 0 else { return; }   // unknown component: keep the previous value
         if has_color {
-            st.bg_color = if c == CURRENT_COLOR { st.color } else { (c & 4294967295) as u32 };
+            if c == CURRENT_COLOR {
+                st.bg_current = 1;
+            } else {
+                st.bg_current = 0;
+                st.bg_color = (c & 4294967295) as u32;
+            }
         }
         if find_ci(val, "url(") >= 0 { set_bg_image_url(st, val); }
         if find_ci(val, "no-repeat") >= 0 { st.bg_repeat = 0; st.bg_repeat_y = 0; }
@@ -1031,9 +1055,13 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
                     st.outline_width = 3.0; saw_width = true;
                 } else if ascii_ieq(tok, "thick") {
                     st.outline_width = 5.0; saw_width = true;
+                } else if ascii_ieq(tok, "currentcolor") {
+                    st.outline_current = 1;
+                    saw_color = true;
                 } else {
                     let c = parse_color(tok);
                     if (c >> 32) != 0 {
+                        st.outline_current = 0;
                         st.outline_color = (c & 4294967295) as u32;
                         saw_color = true;
                     } else if starts_numeric(tok) {
@@ -1046,7 +1074,7 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         }
         if !saw_style { st.outline_style = 0; }
         if st.outline_style != 0 && !saw_width { st.outline_width = 3.0; }
-        if st.outline_style != 0 && !saw_color { st.outline_color = st.color; }
+        if st.outline_style != 0 && !saw_color { st.outline_current = 1; }
     } else if ascii_ieq(prop, "outline-width") {
         if ascii_ieq(val, "thin") { st.outline_width = 1.0; }
         else if ascii_ieq(val, "medium") { st.outline_width = 3.0; }
@@ -1056,8 +1084,13 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
             st.outline_width = if ow > 0.0 { ow } else { 0.0 };
         }
     } else if ascii_ieq(prop, "outline-color") {
-        let c = parse_color(val);
-        if (c >> 32) != 0 { st.outline_color = (c & 4294967295) as u32; }
+        if ascii_ieq(trim_ws(val), "currentcolor") {
+            st.outline_current = 1;
+        } else {
+            st.outline_current = 0;
+            let c = parse_color(val);
+            if (c >> 32) != 0 { st.outline_color = (c & 4294967295) as u32; }
+        }
     } else if ascii_ieq(prop, "outline-style") {
         if ascii_ieq(val, "none") || ascii_ieq(val, "hidden") { st.outline_style = 0; }
         else {
@@ -2297,6 +2330,26 @@ fn style_eq(a: Style, b: Style) -> bool {
               eng.text_buf[(b.font_family_off as i64)..((b.font_family_off + b.font_family_len) as i64)]))
 }
 
+// Resolves deferred `currentcolor` values against the element's final color.
+fn resolve_currentcolor(st: Style&) {
+    if st.bg_current != 0 {
+        st.bg_color = st.color;
+        st.bg_current = 0;
+    }
+    if st.outline_current != 0 {
+        st.outline_color = st.color;
+        st.outline_current = 0;
+    }
+    if st.border_current != 0 {
+        if (st.border_current & 1) != 0 { st.border_top_c = st.color; }
+        if (st.border_current & 2) != 0 { st.border_right_c = st.color; }
+        if (st.border_current & 4) != 0 { st.border_bottom_c = st.color; }
+        if (st.border_current & 8) != 0 { st.border_left_c = st.color; }
+        if st.border_current == 15 { st.border_color = st.color; }
+        st.border_current = 0;
+    }
+}
+
 // Interns `st` into eng.styles so elements with identical styles share one record [M:I6].
 fn intern_style(st: Style) -> u32 {
     for i in eng.styles.len {
@@ -2640,6 +2693,7 @@ fn css_compute_styles() {
         if eng.nodes[i].tag == TAG_BUTTON && st.display == DISPLAY_INLINE {
             st.display = DISPLAY_INLINE_BLOCK;
         }
+        resolve_currentcolor(st);
         eng.nodes[i].style_idx = intern_style(st);
         eng.nodes[i].before_style = NONE_U32;
         eng.nodes[i].after_style = NONE_U32;
@@ -2682,6 +2736,7 @@ fn css_compute_styles() {
                 apply_decl_block(i as u32, pst, decl, st, true);
             }
             if pst.has_content == 1 && pst.display != DISPLAY_NONE {
+                resolve_currentcolor(pst);
                 let pidx = intern_style(pst);
                 if pk == 1 { eng.nodes[i].before_style = pidx; }
                 else { eng.nodes[i].after_style = pidx; }

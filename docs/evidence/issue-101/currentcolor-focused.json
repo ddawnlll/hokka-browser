@@ -1,0 +1,130 @@
+{
+  "wpt_commit": "7901dcf6",
+  "environment": "headless-linux",
+  "manifest_path": "/tmp/opencode/cc3.json",
+  "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
+  "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
+  "execution_summary": {
+    "discovered_html": 0,
+    "selected_subtests_and_tests": 5,
+    "executed": 5,
+    "passed": 4,
+    "failed": 1,
+    "crashed": 0,
+    "timed_out": 0,
+    "unsupported": 0,
+    "infra_error": 0,
+    "not_run": 0
+  },
+  "unexpected_404s": [],
+  "suites": [],
+  "reftest_suites": [
+    {
+      "suite": "currentcolor",
+      "kind": "reftest",
+      "total": 5,
+      "hokka": 4,
+      "chrome": null,
+      "firefox": null,
+      "status_counts": {
+        "PASS": 4,
+        "FAIL": 1
+      },
+      "top_missing_apis": [],
+      "cases": [
+        {
+          "file": "css/css-color/currentcolor-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/border-color-currentcolor.html",
+          "ref": "css/css-color/border-color-currentcolor-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t44-currentcolor-background-b.xht",
+          "ref": "css/css-color/t44-currentcolor-background-b-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t44-currentcolor-border-b.xht",
+          "ref": "css/css-color/t44-currentcolor-border-b-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/currentcolor-003.html",
+          "ref": "css/css-color/currentcolor-003-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 11046,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.301
+        }
+      ]
+    }
+  ],
+  "crashtest_suites": [],
+  "reftest_totals": {
+    "total": 5,
+    "passed": 4,
+    "pass_pct": 80.0
+  },
+  "crashtest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "totals": {
+    "total": 0,
+    "hokka": 0,
+    "hokka_pct": 0.0,
+    "chrome": null,
+    "chrome_pct": null,
+    "firefox": null,
+    "firefox_pct": null,
+    "matched_vs_chrome_pct": null,
+    "matched_vs_firefox_pct": null
+  }
+}
