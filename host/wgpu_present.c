@@ -5,7 +5,8 @@
 // WHY
 //   Implements Hokka's draw-on-demand WebGPU presentation with a bounded
 //   2-slot persistent staging ring and non-blocking wgpuDevicePoll retirement,
-//   shared across macOS (Metal) and Windows (DX12/Vulkan) native shells.
+//   shared across macOS (Metal) and Windows (DX12/Vulkan) native shells. It is
+//   the Tier 1 implementation behind hokka_backend.h.
 //
 // WHAT
 //   1. Requests WGPUAdapter/WGPUDevice and builds the fullscreen BGRA8 blit
@@ -14,20 +15,23 @@
 //   3. Uploads via wgpuCommandEncoderCopyBufferToTexture, renders, and presents.
 //
 // WHERE
-//   macos/wgpu_renderer.m (or windows/) ──calls──▶ host/wgpu_present.c
+//   host/hokka_backend.c (Tier 1) ──calls──▶ host/wgpu_present.c
 //
 // INVARIANTS
 //   - Zero OS-specific headers; only webgpu.h and wgpu.h.
 //   - Bounded to STAGING_SLOTS (2) in-flight GPU submissions.
 //   - Callbacks are pure C and never call into Goose [M:Y8].
 //
-// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:M1c]
+// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c]
 // ============================================================================
 
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include "webgpu/webgpu.h"
 #include "webgpu/wgpu.h"
@@ -35,10 +39,18 @@
 
 #define STAGING_SLOTS 2
 
+// Returns monotonic microseconds for presenter timings on each host.
 static double wgpu_now_us(void) {
+#ifdef _WIN32
+    LARGE_INTEGER counter, frequency;
+    QueryPerformanceCounter(&counter);
+    QueryPerformanceFrequency(&frequency);
+    return (double)counter.QuadPart * 1e6 / (double)frequency.QuadPart;
+#else
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec * 1e-3;
+#endif
 }
 
 typedef struct {
@@ -221,6 +233,7 @@ static WGPUStringView wgpu_str(const char *str) {
 typedef struct {
     WGPUAdapter adapter;
     int done;
+    int abandoned;
 } AdapterWait;
 
 // Receives async adapter request result.
@@ -228,6 +241,11 @@ static void on_adapter(WGPURequestAdapterStatus status, WGPUAdapter adapter,
                        WGPUStringView message, void *ud1, void *ud2) {
     (void)message; (void)ud2;
     AdapterWait *w = (AdapterWait *)ud1;
+    if (w->abandoned) {
+        if (adapter) wgpuAdapterRelease(adapter);
+        free(w);
+        return;
+    }
     if (status == WGPURequestAdapterStatus_Success) w->adapter = adapter;
     w->done = 1;
 }
@@ -235,6 +253,7 @@ static void on_adapter(WGPURequestAdapterStatus status, WGPUAdapter adapter,
 typedef struct {
     WGPUDevice device;
     int done;
+    int abandoned;
 } DeviceWait;
 
 // Receives async device request result.
@@ -242,6 +261,11 @@ static void on_device(WGPURequestDeviceStatus status, WGPUDevice device,
                       WGPUStringView message, void *ud1, void *ud2) {
     (void)message; (void)ud2;
     DeviceWait *w = (DeviceWait *)ud1;
+    if (w->abandoned) {
+        if (device) wgpuDeviceRelease(device);
+        free(w);
+        return;
+    }
     if (status == WGPURequestDeviceStatus_Success) w->device = device;
     w->done = 1;
 }
@@ -266,6 +290,43 @@ static void on_staging_mapped(WGPUMapAsyncStatus status, WGPUStringView message,
     if (ctx && ctx->s && status == WGPUMapAsyncStatus_Success) {
         ctx->s->staging_mapped[ctx->slot] = 1;
     }
+}
+
+// Waits for each probe step for at most two seconds, outside driver calls.
+static int wait_done(WGPUInstance inst, int *done) {
+    double deadline = wgpu_now_us() + 2000000.0;
+    while (!*done && wgpu_now_us() < deadline) {
+        wgpuInstanceProcessEvents(inst);
+        if (*done) break;
+#ifdef _WIN32
+        Sleep(1);
+#else
+        const struct timespec pause = {0, 1000000};
+        nanosleep(&pause, NULL);
+#endif
+    }
+    return *done ? 1 : 0;
+}
+
+// Picks the surface format from what the adapter/surface pair supports.
+// Returns 0 (and leaves *fmt untouched) when no compatible format exists.
+static int probe_surface_format(WGPUSurface surface, WGPUAdapter adapter,
+                                WGPUTextureFormat *fmt) {
+    WGPUSurfaceCapabilities caps = WGPU_SURFACE_CAPABILITIES_INIT;
+    if (wgpuSurfaceGetCapabilities(surface, adapter, &caps) != WGPUStatus_Success ||
+        caps.formatCount == 0 || !caps.formats) {
+        if (caps.formats) wgpuSurfaceCapabilitiesFreeMembers(caps);
+        return 0;
+    }
+    WGPUTextureFormat pick = WGPUTextureFormat_Undefined;
+    for (size_t i = 0; i < caps.formatCount; i++) {
+        if (caps.formats[i] == WGPUTextureFormat_BGRA8Unorm ||
+            caps.formats[i] == WGPUTextureFormat_RGBA8Unorm) { pick = caps.formats[i]; break; }
+    }
+    wgpuSurfaceCapabilitiesFreeMembers(caps);
+    if (pick == WGPUTextureFormat_Undefined) return 0;
+    *fmt = pick;
+    return 1;
 }
 
 // Rebuilds swapchain configuration, viewport texture, bind group, and 2-slot staging buffers.
@@ -348,32 +409,51 @@ HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
     s->instance = instance;
     s->surface = surface;
 
-    AdapterWait aw = { NULL, 0 };
+    AdapterWait *aw = calloc(1, sizeof(*aw));
+    if (!aw) { hokka_wgpu_destroy(s); return NULL; }
     WGPURequestAdapterOptions aopts = WGPU_REQUEST_ADAPTER_OPTIONS_INIT;
     aopts.compatibleSurface = s->surface;
     WGPURequestAdapterCallbackInfo acb = WGPU_REQUEST_ADAPTER_CALLBACK_INFO_INIT;
     acb.mode = WGPUCallbackMode_AllowProcessEvents;
     acb.callback = on_adapter;
-    acb.userdata1 = &aw;
+    acb.userdata1 = aw;
     wgpuInstanceRequestAdapter(s->instance, &aopts, acb);
-    while (!aw.done) { wgpuInstanceProcessEvents(s->instance); }
-    s->adapter = aw.adapter;
+    // Bounded pump: a stalled runtime must not block tier fallback forever.
+    if (!wait_done(s->instance, &aw->done)) {
+        // The outstanding callback owns the abandoned request through shutdown.
+        aw->abandoned = 1;
+        hokka_wgpu_destroy(s);
+        return NULL;
+    }
+    s->adapter = aw->adapter;
+    free(aw);
     if (!s->adapter) { hokka_wgpu_destroy(s); return NULL; }
 
-    DeviceWait dw = { NULL, 0 };
+    DeviceWait *dw = calloc(1, sizeof(*dw));
+    if (!dw) { hokka_wgpu_destroy(s); return NULL; }
     WGPUDeviceDescriptor ddesc = WGPU_DEVICE_DESCRIPTOR_INIT;
     ddesc.label = wgpu_str("hokka_device");
     WGPURequestDeviceCallbackInfo dcb = WGPU_REQUEST_DEVICE_CALLBACK_INFO_INIT;
     dcb.mode = WGPUCallbackMode_AllowProcessEvents;
     dcb.callback = on_device;
-    dcb.userdata1 = &dw;
+    dcb.userdata1 = dw;
     wgpuAdapterRequestDevice(s->adapter, &ddesc, dcb);
-    while (!dw.done) { wgpuInstanceProcessEvents(s->instance); }
-    s->device = dw.device;
+    // Bounded pump: device request must not stall the probe either.
+    if (!wait_done(s->instance, &dw->done)) {
+        dw->abandoned = 1;
+        hokka_wgpu_destroy(s);
+        return NULL;
+    }
+    s->device = dw->device;
+    free(dw);
     if (!s->device) { hokka_wgpu_destroy(s); return NULL; }
 
     s->queue = wgpuDeviceGetQueue(s->device);
-    s->surface_fmt = WGPUTextureFormat_BGRA8Unorm;
+    // Surface capability probe: a surface we can't configure is not a working
+    // tier, no matter that an adapter answered [M:0.7.0§4.2].
+    if (!probe_surface_format(s->surface, s->adapter, &s->surface_fmt)) {
+        hokka_wgpu_destroy(s); return NULL;
+    }
 
     WGPUShaderSourceWGSL wgsl = WGPU_SHADER_SOURCE_WGSL_INIT;
     wgsl.code = wgpu_str(kBlitWGSL);
@@ -550,13 +630,32 @@ int hokka_wgpu_can_present(HokkaWgpuSurface *s) {
     return (s->staging_buf[slot] && s->staging_mapped[slot]) ? 1 : 0;
 }
 
-int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels) {
+// Blocks on the GPU (bounded) until a staging slot is free; used by shells
+// that must not drop a frame, e.g. Win32 WM_PAINT.
+void hokka_wgpu_wait_slot(HokkaWgpuSurface *s) {
+    for (int i = 0; i < 4 && s && s->device && !hokka_wgpu_can_present(s); i++) {
+        wgpuDevicePoll(s->device, true, NULL);
+        if (s->instance) wgpuInstanceProcessEvents(s->instance);
+    }
+}
+
+int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels, uint32_t src_stride) {
     if (!bgra_pixels || !hokka_wgpu_can_present(s)) return 0;
     uint32_t slot = s->staging_idx;
 
     void *mapped = wgpuBufferGetMappedRange(s->staging_buf[slot], 0, s->staging_bytes);
     if (!mapped) return 0;
-    memcpy(mapped, bgra_pixels, s->staging_bytes);
+    // 1. Copy into the 256-byte-aligned staging rows; repack only when strides differ.
+    if (src_stride == s->bytes_per_row) {
+        memcpy(mapped, bgra_pixels, s->staging_bytes);
+    } else {
+        size_t row = (size_t)s->width_px * 4u;
+        if (src_stride < row) row = src_stride;
+        for (uint32_t y = 0; y < s->height_px; y++) {
+            memcpy((uint8_t *)mapped + (size_t)y * s->bytes_per_row,
+                   (const uint8_t *)bgra_pixels + (size_t)y * src_stride, row);
+        }
+    }
     wgpuBufferUnmap(s->staging_buf[slot]);
     s->staging_mapped[slot] = 0;
 
@@ -566,10 +665,14 @@ int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels) {
         stex.status == WGPUSurfaceGetCurrentTextureStatus_Lost) {
         if (stex.texture) wgpuTextureRelease(stex.texture);
         rebuild_resources(s, s->width_px, s->height_px);
+        // Slot is unmapped but the frame was consumed; keep staging_idx so the
+        // next attempt reuses this slot (rebuild already reset idx).
         return 0;
     }
     if (stex.status != WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal &&
         stex.status != WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal) {
+        // Transient acquire failure (Timeout/Error): don't burn the slot.
+        // Re-map it so the next paint can retry; staging_idx stays put.
         if (stex.texture) wgpuTextureRelease(stex.texture);
         WGPUBufferMapCallbackInfo mcb = WGPU_BUFFER_MAP_CALLBACK_INFO_INIT;
         mcb.mode = WGPUCallbackMode_AllowProcessEvents;

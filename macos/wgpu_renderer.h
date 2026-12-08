@@ -18,7 +18,7 @@
 //   - Never runs a continuous display link; draws only when explicitly invoked.
 //   - All calls run on the main AppKit / goose_init thread [M:EXPORT_CONTRACT].
 //
-// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:M1c]
+// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c]
 // ============================================================================
 
 #pragma once
@@ -26,10 +26,15 @@
 #import <QuartzCore/CAMetalLayer.h>
 #include <stdint.h>
 
+#include "hokka_backend.h"
+
 typedef struct HokkaRenderer HokkaRenderer;
 
-// Creates a webgpu.h renderer bound to `metalLayer`. Returns NULL on failure.
-HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px, uint32_t height_px);
+// Creates a renderer bound to `metalLayer`; the startup probe picks the
+// presentation tier, `want` forces one (--backend) [M:0.7.0§4.2]. Logs the
+// probe result to stderr. Returns NULL when no tier opens.
+HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px, uint32_t height_px,
+                                     HokkaBackendTier want);
 
 // Resizes the WebGPU swapchain surface and backing viewport texture.
 void hokka_renderer_resize(HokkaRenderer *r, uint32_t width_px, uint32_t height_px);

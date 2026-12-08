@@ -1,14 +1,15 @@
 // ============================================================================
-// windows/wgpu_renderer.h — webgpu.h (wgpu-native) DX12 renderer API for Win32
+// windows/wgpu_renderer.h — Direct2D Scene IR renderer API for Win32
 // ============================================================================
 //
 // WHY
-//   Encapsulates Hokka's webgpu.h GPU presentation over a Win32 HWND so the
-//   Win32 shell stays thin and draw-on-demand [M:I9] [M:0.5.2§10b].
+//   Encapsulates Scene IR rasterisation and presentation over a Win32 HWND so
+//   the Win32 shell stays thin and draw-on-demand [M:I9] [M:0.5.2§10b]. The
+//   presentation tier comes from hokka_backend.h [M:0.7.0§4.2].
 //
 // WHAT
-//   Declares HokkaWinRenderer lifecycle, resize, on-demand Scene IR draw, and
-//   headless PNG capture (hwnd == NULL, --screenshot mode).
+//   Declares HokkaWinRenderer lifecycle, resize, on-demand Scene IR draw,
+//   the startup probe result, and headless PNG capture (hwnd == NULL).
 //
 // WHERE
 //   windows main shell ──calls──▶ windows/wgpu_renderer.cpp (this API)
@@ -20,20 +21,28 @@
 //   - All calls run on the main / goose_init thread [M:EXPORT_CONTRACT].
 //   - No callback ever re-enters Goose [M:Y8].
 //
-// MONOGRAPH   [M:I9] [M:0.5.2§10b] [M:M1c]
+// MONOGRAPH   [M:I9] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c]
 // ============================================================================
 
 #pragma once
 #include <stdint.h>
 #include <windows.h>
 
+#include "hokka_backend.h"
+
 struct HokkaWinRenderer;
 
 // Creates a renderer bound to `hwnd`, or headless when `hwnd` is NULL
-// (--screenshot mode: WIC bitmap + Direct2D only, no WGPU surface).
+// (--screenshot mode: WIC bitmap + Direct2D only, no backend).
 // `width`/`height` are physical pixels; `dpi_scale` maps logical -> physical.
-// Returns NULL on failure.
-HokkaWinRenderer *hokka_win_renderer_create(HWND hwnd, uint32_t width, uint32_t height, float dpi_scale);
+// `want` forces a presentation tier (--backend); HOKKA_TIER_AUTO probes.
+// Returns NULL only when the raster side fails; a failed probe still returns
+// a renderer whose probe result says why nothing can be presented.
+HokkaWinRenderer *hokka_win_renderer_create(HWND hwnd, uint32_t width, uint32_t height, float dpi_scale,
+                                            HokkaBackendTier want);
+
+// Copies the startup probe result (tier, cost, reason) into `out`.
+void hokka_win_renderer_probe(const HokkaWinRenderer *r, HokkaBackendProbe *out);
 
 // Resizes the WIC raster target (and, when windowed, the WebGPU surface).
 void hokka_win_renderer_resize(HokkaWinRenderer *r, uint32_t width, uint32_t height, float dpi_scale);
@@ -49,5 +58,5 @@ uint64_t hokka_win_renderer_frame_count(HokkaWinRenderer *r);
 // Returns 0 on success, non-zero on failure. Works windowed and headless.
 int hokka_win_renderer_save_png(HokkaWinRenderer *r, float scroll_y, const wchar_t *png_path);
 
-// Releases all WebGPU, WIC, and Direct2D objects.
+// Releases the backend and all WIC and Direct2D objects.
 void hokka_win_renderer_destroy(HokkaWinRenderer *r);

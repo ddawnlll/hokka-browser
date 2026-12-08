@@ -5061,6 +5061,18 @@ HokkaDevToolsAction hokka_devtools_ui_pick_click(HokkaDevToolsUI *ui, HokkaDevTo
     return act;
 }
 
+int hokka_devtools_ui_view_source(HokkaDevToolsUI *ui, HokkaDevTools *dt) {
+    if (!ui || !dt) return 0;
+    for (uint32_t i = 0; i < dt->source_count; i++) {
+        if (!dt->sources[i].is_html) continue;
+        ui->menu_target = 0;
+        ui->prompt_op = 0;
+        jump_to_source(ui, dt, (int)i, 0, 0);
+        return 1;
+    }
+    return 0;
+}
+
 void hokka_devtools_ui_inspect(HokkaDevToolsUI *ui, HokkaDevTools *dt, float doc_x, float doc_y) {
     if (!ui || !dt) return;
     ui->pick_mode = 0;

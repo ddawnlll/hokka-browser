@@ -180,27 +180,6 @@ struct CmdRow {
     wchar_t     kbd[32];
 };
 
-// Context-menu entry descriptor.
-struct CtxItem {
-    bool              sep;
-    HokkaUiActionKind action;
-    IconKind          icon;
-    const wchar_t    *label;
-    const wchar_t    *kbd;
-};
-
-static const CtxItem kCtxItems[] = {
-    { false, HOKKA_UI_ACTION_CONTEXT_NEW_TAB,      IC_OPEN,      L"Ba\u011flant\u0131y\u0131 yeni sekmede a\u00e7", L"Ctrl+Enter" },
-    { false, HOKKA_UI_ACTION_CONTEXT_SLEEPING_TAB, CMD_IC_MOON,  L"Uyuyan bir sekmede a\u00e7",                     L"Ctrl+Shift+Enter" },
-    { false, HOKKA_UI_ACTION_CONTEXT_COPY_LINK,    IC_COPY,      L"Ba\u011flant\u0131y\u0131 kopyala",              L"Ctrl+C" },
-    { true,  HOKKA_UI_ACTION_NONE,                 IC_COUNT,     nullptr,                                           nullptr },
-    { false, HOKKA_UI_ACTION_CONTEXT_ASK_AGENT,    CMD_IC_AGENT, L"Ajana sor: bu ba\u011flant\u0131 ne?",           L"" },
-    { false, HOKKA_UI_ACTION_CONTEXT_INSPECT,      CMD_IC_CODE,  L"\u0130ncele",                                   L"F12" },
-    { false, HOKKA_UI_ACTION_CONTEXT_SHOW_IR,      IC_TREE,      L"Anlam IR\u2019da g\u00f6ster",                   L"Ctrl+Shift+I" },
-    { true,  HOKKA_UI_ACTION_NONE,                 IC_COUNT,     nullptr,                                           nullptr },
-    { false, HOKKA_UI_ACTION_CONTEXT_SHARE,        IC_SHARE,     L"Payla\u015f",                                    L"" },
-};
-
 // UI Automation function pointers resolved dynamically from uiautomationcore.dll.
 typedef BOOL    (WINAPI *PFN_UiaClientsAreListening)(void);
 typedef HRESULT (WINAPI *PFN_UiaHostProviderFromHwnd)(HWND, IRawElementProviderSimple **);
@@ -918,19 +897,52 @@ static void layout_memory_flyout(const HokkaWinUi *ui, const HokkaUiState *st,
                                  right - 16.0f, top + fh - 16.0f);
 }
 
-// True if entry `i` is listed: without a link under the pointer only the page
-// entries are.
-static bool ctx_shown(const HokkaUiState *st, int i) {
-    return st->context_has_link || kCtxItems[i].action == HOKKA_UI_ACTION_CONTEXT_INSPECT ||
-           kCtxItems[i].action == HOKKA_UI_ACTION_CONTEXT_SHOW_IR;
+static const float kCtxRowH = 28.0f;
+
+// Icon for a menu command; IC_COUNT draws none.
+static IconKind ctx_icon(int cmd) {
+    switch (cmd) {
+    case HOKKA_PM_LINK_NEW_TAB:
+    case HOKKA_PM_IMAGE_NEW_TAB:     return IC_OPEN;
+    case HOKKA_PM_LINK_SLEEPING_TAB: return CMD_IC_MOON;
+    case HOKKA_PM_LINK_COPY:
+    case HOKKA_PM_IMAGE_COPY_URL:
+    case HOKKA_PM_COPY_PAGE_URL:
+    case HOKKA_PM_COPY:              return IC_COPY;
+    case HOKKA_PM_LINK_AGENT:        return CMD_IC_AGENT;
+    case HOKKA_PM_SEARCH:            return CMD_IC_SEARCH;
+    case HOKKA_PM_VIEW_SOURCE:
+    case HOKKA_PM_INSPECT:           return CMD_IC_CODE;
+    case HOKKA_PM_SHOW_IR:           return IC_TREE;
+    default:                         return IC_COUNT;
+    }
 }
 
-// Computes the Context Menu DIP rect and per-entry DIP rects (matching `kCtxItems`).
+// True if entry `i` can be chosen.
+static bool ctx_active(const HokkaUiState *st, int i) {
+    return i >= 0 && i < st->ctx_count && st->ctx_items[i].cmd != HOKKA_PM_SEPARATOR && st->ctx_items[i].enabled;
+}
+
+// The action for menu command `cmd`; the shell closes the menu.
+static HokkaUiAction ctx_action(int cmd) {
+    HokkaUiAction act = make_action(HOKKA_UI_ACTION_PAGE_MENU);
+    act.value = cmd;
+    return act;
+}
+
+// True if the open menu lists `cmd`.
+static bool ctx_has(const HokkaUiState *st, int cmd) {
+    for (int i = 0; i < st->ctx_count; ++i)
+        if (st->ctx_items[i].cmd == cmd) return true;
+    return false;
+}
+
+// Computes the Context Menu DIP rect and per-entry DIP rects (matching `ctx_items`).
 static void layout_context_menu(const HokkaWinUi *ui, const HokkaUiState *st,
                                 D2D1_RECT_F *out_panel, D2D1_RECT_F *out_items) {
-    const int n = (int)(sizeof(kCtxItems) / sizeof(kCtxItems[0]));
+    const int n = st->ctx_count;
     float total_h = 8.0f;
-    for (int i = 0; i < n; ++i) total_h += !ctx_shown(st, i) ? 0.0f : kCtxItems[i].sep ? 9.0f : 32.0f;
+    for (int i = 0; i < n; ++i) total_h += st->ctx_items[i].cmd == HOKKA_PM_SEPARATOR ? 9.0f : kCtxRowH;
 
     float pageX = st->sidebar_visible ? kSidebarW : 0.0f;
     float W = dip_w(ui);
@@ -948,7 +960,7 @@ static void layout_context_menu(const HokkaWinUi *ui, const HokkaUiState *st,
     *out_panel = D2D1::RectF(x, y, x + mw, y + total_h);
     float ry = y + 4.0f;
     for (int i = 0; i < n; ++i) {
-        float ih = !ctx_shown(st, i) ? 0.0f : kCtxItems[i].sep ? 9.0f : 32.0f;
+        float ih = st->ctx_items[i].cmd == HOKKA_PM_SEPARATOR ? 9.0f : kCtxRowH;
         out_items[i] = D2D1::RectF(x + 4.0f, ry, x + mw - 4.0f, ry + ih);
         ry += ih;
     }
@@ -992,7 +1004,7 @@ static int page_hole_dips(const HokkaWinUi *ui, const HokkaUiState *st, D2D1_REC
         out[n++] = layout_command_bar(ui, st);
     }
 
-    D2D1_RECT_F panel, a, b[16], th[3], dt_r;
+    D2D1_RECT_F panel, a, b[HOKKA_PAGE_MENU_MAX], th[3], dt_r;
     int vis = 0;
     switch (st->overlay) {
     case HOKKA_OVERLAY_COMMAND: {
@@ -1036,11 +1048,10 @@ static UiHoverKind hit_test_ui(const HokkaWinUi *ui, const HokkaUiState *st,
         if (pt_in_rect(dx, dy, sleep_btn)) return HOV_MEM_SLEEP_ALL;
         if (pt_in_rect(dx, dy, panel)) return HOV_NONE;
     } else if (st->overlay == HOKKA_OVERLAY_CONTEXT) {
-        D2D1_RECT_F panel, items[16];
+        D2D1_RECT_F panel, items[HOKKA_PAGE_MENU_MAX];
         layout_context_menu(ui, st, &panel, items);
-        int n = (int)(sizeof(kCtxItems) / sizeof(kCtxItems[0]));
-        for (int i = 0; i < n; ++i) {
-            if (!kCtxItems[i].sep && pt_in_rect(dx, dy, items[i])) {
+        for (int i = 0; i < st->ctx_count; ++i) {
+            if (ctx_active(st, i) && pt_in_rect(dx, dy, items[i])) {
                 *out_idx = i;
                 return HOV_CTX_ROW;
             }
@@ -1681,7 +1692,7 @@ static void draw_memory_flyout(HokkaWinUi *ui, const HokkaUiState *st, ID2D1Rend
 // Draws the 340px Windows 11 MenuFlyout context menu.
 static void draw_context_menu(HokkaWinUi *ui, const HokkaUiState *st, ID2D1RenderTarget *rt,
                               ID2D1SolidColorBrush *br, const HokkaTheme &t) {
-    D2D1_RECT_F panel, items[16];
+    D2D1_RECT_F panel, items[HOKKA_PAGE_MENU_MAX];
     layout_context_menu(ui, st, &panel, items);
 
     draw_drop_shadow(rt, br, panel, 8.0f, t.dark);
@@ -1690,37 +1701,38 @@ static void draw_context_menu(HokkaWinUi *ui, const HokkaUiState *st, ID2D1Rende
     br->SetColor(t.line);
     rt->DrawRoundedRectangle(D2D1::RoundedRect(panel, 8.0f, 8.0f), br, 1.0f);
 
-    const int n = (int)(sizeof(kCtxItems) / sizeof(kCtxItems[0]));
-    for (int i = 0; i < n; ++i) {
+    for (int i = 0; i < st->ctx_count; ++i) {
         D2D1_RECT_F rr = items[i];
-        if (!ctx_shown(st, i)) continue;
-        if (kCtxItems[i].sep) {
+        const HokkaPageMenuItem &it = st->ctx_items[i];
+        if (it.cmd == HOKKA_PM_SEPARATOR) {
             float mid = (rr.top + rr.bottom) * 0.5f;
             br->SetColor(t.line);
             rt->DrawLine(D2D1::Point2F(panel.left + 4.0f, mid), D2D1::Point2F(panel.right - 4.0f, mid), br, 1.0f);
             continue;
         }
-        bool on = (ui->hover_kind == HOV_CTX_ROW && ui->hover_idx == i) ||
-                  (ui->hover_kind != HOV_CTX_ROW && ui->ctx_sel == i);
+        bool on = it.enabled && ((ui->hover_kind == HOV_CTX_ROW && ui->hover_idx == i) ||
+                                 (ui->hover_kind != HOV_CTX_ROW && ui->ctx_sel == i));
         if (on) {
             br->SetColor(t.row_on);
             rt->FillRoundedRectangle(D2D1::RoundedRect(rr, 4.0f, 4.0f), br);
             br->SetColor(t.taze);
             rt->FillRoundedRectangle(
-                D2D1::RoundedRect(D2D1::RectF(rr.left, rr.top + 8.0f, rr.left + 3.0f, rr.top + 24.0f),
-                                  1.5f, 1.5f),
+                D2D1::RoundedRect(D2D1::RectF(rr.left, rr.top + 6.0f, rr.left + 3.0f, rr.bottom - 6.0f), 1.5f, 1.5f),
                 br);
         }
-        draw_icon(ui, rt, br, on && t.high_contrast ? t.on_taze : t.ink,
-                  rr.left + 12.0f, rr.top + 8.0f, kCtxItems[i].icon);
-        float kbd_w = kCtxItems[i].kbd[0] ? measure_text_w(ui->dw_factory, ui->fmt_12, kCtxItems[i].kbd) + 12.0f : 0.0f;
-        draw_text_rect(rt, ui->dw_factory, br, ui->fmt_14, on && t.high_contrast ? t.on_taze : t.ink,
+        D2D1_COLOR_F ink = !it.enabled ? t.soft : on && t.high_contrast ? t.on_taze : t.ink;
+        if (ctx_icon(it.cmd) != IC_COUNT) draw_icon(ui, rt, br, ink, rr.left + 12.0f, rr.top + 6.0f, ctx_icon(it.cmd));
+        wchar_t label[96] = {}, key[32] = {};
+        MultiByteToWideChar(CP_UTF8, 0, it.label, -1, label, 95);
+        MultiByteToWideChar(CP_UTF8, 0, it.shortcut, -1, key, 31);
+        float kbd_w = key[0] ? measure_text_w(ui->dw_factory, ui->fmt_12, key) + 12.0f : 0.0f;
+        draw_text_rect(rt, ui->dw_factory, br, ui->fmt_14, ink,
                        D2D1::RectF(rr.left + 40.0f, rr.top, rr.right - 12.0f - kbd_w, rr.bottom),
-                       kCtxItems[i].label, DWRITE_TEXT_ALIGNMENT_LEADING, true);
-        if (kCtxItems[i].kbd[0]) {
+                       label, DWRITE_TEXT_ALIGNMENT_LEADING, true);
+        if (key[0]) {
             draw_text_rect(rt, ui->dw_factory, br, ui->fmt_12, t.soft,
                            D2D1::RectF(rr.right - 12.0f - kbd_w, rr.top, rr.right - 12.0f, rr.bottom),
-                           kCtxItems[i].kbd, DWRITE_TEXT_ALIGNMENT_TRAILING);
+                           key, DWRITE_TEXT_ALIGNMENT_TRAILING);
         }
     }
 }
@@ -1964,7 +1976,7 @@ HokkaWinUi *hokka_win_ui_create(HWND hwnd, uint32_t width, uint32_t height, floa
     ui->height_px = height > 0 ? height : 1;
     ui->dpi_scale = dpi_scale > 0.0f ? dpi_scale : 1.0f;
     ui->last_dark_attr = -1;
-    ui->ctx_sel = 1; // Matches WinMain.dc.html default hover highlight.
+    ui->ctx_sel = -1;
 
     HRESULT hr_co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (hr_co == S_OK || hr_co == S_FALSE) ui->co_inited = true;
@@ -2191,13 +2203,9 @@ HokkaUiAction hokka_win_ui_on_click(HokkaWinUi *ui, const HokkaUiState *st, int 
         if (idx >= 0 && idx < rcount) return action_from_cmd_row(st, rows[idx]);
         return make_action(HOKKA_UI_ACTION_NONE);
     }
-    case HOV_CTX_ROW: {
-        const int n = (int)(sizeof(kCtxItems) / sizeof(kCtxItems[0]));
-        if (idx >= 0 && idx < n && !kCtxItems[idx].sep) {
-            return make_action(kCtxItems[idx].action);
-        }
+    case HOV_CTX_ROW:
+        if (ctx_active(st, idx)) return ctx_action(st->ctx_items[idx].cmd);
         return make_action(HOKKA_UI_ACTION_NONE);
-    }
     default:
         // Clicking outside an open modal overlay dismisses it cleanly.
         if (st->overlay == HOKKA_OVERLAY_COMMAND || st->overlay == HOKKA_OVERLAY_MEMORY ||
@@ -2243,10 +2251,7 @@ HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, b
     if (ctrl && shift && vk == 'S') return make_action(HOKKA_UI_ACTION_SLEEP_BACKGROUND);
     if (vk == VK_F12) return make_action(HOKKA_UI_ACTION_DEVTOOLS_TOGGLE);
     if (ctrl && shift && vk == 'I') {
-        if (st->overlay == HOKKA_OVERLAY_CONTEXT) {
-            st->overlay = HOKKA_OVERLAY_NONE;
-            return make_action(HOKKA_UI_ACTION_CONTEXT_INSPECT);
-        }
+        if (st->overlay == HOKKA_OVERLAY_CONTEXT) return ctx_action(HOKKA_PM_INSPECT);
         return make_action(HOKKA_UI_ACTION_DEVTOOLS_TOGGLE);
     }
     if (vk == VK_ESCAPE && st->overlay != HOKKA_OVERLAY_NONE) {
@@ -2256,30 +2261,23 @@ HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, b
 
     // Context menu keyboard shortcuts and navigation.
     if (st->overlay == HOKKA_OVERLAY_CONTEXT) {
-        const int n = (int)(sizeof(kCtxItems) / sizeof(kCtxItems[0]));
-        if (st->context_has_link && ctrl && vk == VK_RETURN) {
-            st->overlay = HOKKA_OVERLAY_NONE;
-            return make_action(shift ? HOKKA_UI_ACTION_CONTEXT_SLEEPING_TAB
-                                     : HOKKA_UI_ACTION_CONTEXT_NEW_TAB);
+        const int n = st->ctx_count;
+        if (ctrl && vk == VK_RETURN && ctx_has(st, HOKKA_PM_LINK_NEW_TAB))
+            return ctx_action(shift ? HOKKA_PM_LINK_SLEEPING_TAB : HOKKA_PM_LINK_NEW_TAB);
+        if (ctrl && !shift && vk == 'C') {
+            if (ctx_has(st, HOKKA_PM_COPY)) return ctx_action(HOKKA_PM_COPY);
+            if (ctx_has(st, HOKKA_PM_LINK_COPY)) return ctx_action(HOKKA_PM_LINK_COPY);
         }
-        if (st->context_has_link && ctrl && !shift && vk == 'C') {
-            st->overlay = HOKKA_OVERLAY_NONE;
-            return make_action(HOKKA_UI_ACTION_CONTEXT_COPY_LINK);
-        }
-        if (vk == VK_DOWN || vk == VK_UP) {
+        if ((vk == VK_DOWN || vk == VK_UP) && n > 0) {
             int step = (vk == VK_DOWN) ? 1 : -1;
-            int cur = ui->ctx_sel;
+            int cur = ctx_active(st, ui->ctx_sel) ? ui->ctx_sel : (step > 0 ? -1 : n);
             for (int tries = 0; tries < n; ++tries) {
                 cur = (cur + step + n) % n;
-                if (!kCtxItems[cur].sep && ctx_shown(st, cur)) { ui->ctx_sel = cur; break; }
+                if (ctx_active(st, cur)) { ui->ctx_sel = cur; break; }
             }
             return make_action(HOKKA_UI_ACTION_NONE);
         }
-        if (vk == VK_RETURN && ui->ctx_sel >= 0 && ui->ctx_sel < n && !kCtxItems[ui->ctx_sel].sep &&
-            ctx_shown(st, ui->ctx_sel)) {
-            st->overlay = HOKKA_OVERLAY_NONE;
-            return make_action(kCtxItems[ui->ctx_sel].action);
-        }
+        if (vk == VK_RETURN && ctx_active(st, ui->ctx_sel)) return ctx_action(st->ctx_items[ui->ctx_sel].cmd);
         return make_action(HOKKA_UI_ACTION_NONE);
     }
 
