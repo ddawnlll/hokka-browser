@@ -313,7 +313,12 @@ fn collect_html_resources() {
             while ch != NONE_U32 {
                 let cn .= eng.nodes[ch];
                 if cn.kind == NODE_TEXT && cn.text_len > 0 {
-                    eng.css_buf.append(eng.text_buf[(cn.text_off as i64)..((cn.text_off + cn.text_len) as i64)]);
+                    var s = eng.text_buf[(cn.text_off as i64)..((cn.text_off + cn.text_len) as i64)];
+                    // XHTML wraps style bodies in a CDATA section; the markers
+                    // are transparent to CSS and must not reach the tokenizer.
+                    if s.len >= 9 && s[0..9] == "<![CDATA[" { s = s[9..s.len]; }
+                    if s.len >= 3 && s[(s.len - 3)..s.len] == "]]>" { s = s[0..(s.len - 3)]; }
+                    eng.css_buf.append(s);
                 }
                 ch = cn.next_sibling;
             }

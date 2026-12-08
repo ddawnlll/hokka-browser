@@ -1,0 +1,3182 @@
+{
+  "wpt_commit": "7901dcf6",
+  "environment": "headless-linux",
+  "manifest_path": "/tmp/opencode/manifest-css-generated.json",
+  "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
+  "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
+  "execution_summary": {
+    "discovered_html": 0,
+    "selected_subtests_and_tests": 226,
+    "executed": 221,
+    "passed": 106,
+    "failed": 115,
+    "crashed": 0,
+    "timed_out": 0,
+    "unsupported": 5,
+    "infra_error": 0,
+    "not_run": 0
+  },
+  "unexpected_404s": [
+    "/"
+  ],
+  "suites": [],
+  "reftest_suites": [
+    {
+      "suite": "WPT CSS2 generated-content (reftests)",
+      "kind": "reftest",
+      "total": 226,
+      "hokka": 106,
+      "chrome": null,
+      "firefox": null,
+      "status_counts": {
+        "FAIL": 115,
+        "PASS": 106,
+        "UNSUPPORTED": 5
+      },
+      "top_missing_apis": [],
+      "cases": [
+        {
+          "file": "css/CSS2/generated-content/after-content-display-001.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 160,
+          "max_ch_diff": 254,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.033
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-002.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-003.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-003-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 622,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.13
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-005.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 235,
+          "max_ch_diff": 254,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.049
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-006.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-007.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 728,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.152
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-008.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-009.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-010.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-011.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-012.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-012-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 807,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.168
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-013.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-012-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 807,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.168
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-014.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-015.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 728,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.152
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-016.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-012-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-017.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/after-content-display-018.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 160,
+          "max_ch_diff": 254,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.033
+        },
+        {
+          "file": "css/CSS2/generated-content/after-inheritable-001.xht",
+          "ref": "css/CSS2/generated-content/after-inheritable-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1036,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.216
+        },
+        {
+          "file": "css/CSS2/generated-content/after-inheritable-002.xht",
+          "ref": "css/CSS2/generated-content/after-inheritable-002-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/after-location-001.xht",
+          "ref": "css/CSS2/generated-content/after-location-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 476,
+          "max_ch_diff": 233,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.099
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-001.xht",
+          "status": "UNSUPPORTED",
+          "detail": "no local match/mismatch reference"
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-002.xht",
+          "ref": "css/CSS2/generated-content/content-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-011.xht",
+          "ref": "css/CSS2/generated-content/before-after-011-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 104526,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 21.776
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-display-types-001.xht",
+          "ref": "css/CSS2/generated-content/before-after-display-types-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 26499,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 5.521
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-dynamic-attr-001.xht",
+          "ref": "css/CSS2/generated-content/before-after-dynamic-attr-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 637,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.133
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-dynamic-restyle-001.xht",
+          "ref": "css/CSS2/generated-content/before-after-dynamic-restyle-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 4016,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.837
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-floated-001.xht",
+          "ref": "css/CSS2/generated-content/before-after-floated-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 22275,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 4.641
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-images-001.xht",
+          "ref": "css/CSS2/generated-content/before-after-images-001-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-positioned-001.xht",
+          "ref": "css/CSS2/generated-content/before-after-positioned-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 17473,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.64
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-positioned-002.html",
+          "ref": "css/CSS2/generated-content/before-after-positioned-002-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-positioned-003.html",
+          "ref": "css/CSS2/generated-content/before-after-positioned-002-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-positioned-004.html",
+          "ref": "css/CSS2/generated-content/before-after-positioned-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-table-parts-001.xht",
+          "ref": "css/CSS2/generated-content/before-after-table-parts-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 69846,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 14.551
+        },
+        {
+          "file": "css/CSS2/generated-content/before-after-table-whitespace-001.xht",
+          "ref": "css/CSS2/generated-content/before-after-table-whitespace-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1380,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.287
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-001.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 235,
+          "max_ch_diff": 254,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.049
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-002.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-003.xht",
+          "ref": "css/CSS2/generated-content/before-content-display-003-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 622,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.13
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-005.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 235,
+          "max_ch_diff": 254,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.049
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-006.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-007.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 728,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.152
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-008.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-009.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-010.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-011.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-012.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-012-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1420,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.296
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-013.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-012-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1420,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.296
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-014.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-015.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 728,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.152
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-016.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-012-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-017.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-002-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-content-display-018.xht",
+          "ref": "css/CSS2/generated-content/after-content-display-001-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 235,
+          "max_ch_diff": 254,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.049
+        },
+        {
+          "file": "css/CSS2/generated-content/before-inheritable-001.xht",
+          "ref": "css/CSS2/generated-content/after-inheritable-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-inheritable-002.xht",
+          "ref": "css/CSS2/generated-content/after-inheritable-002-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/before-location-001.xht",
+          "ref": "css/CSS2/generated-content/before-location-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 6,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.001
+        },
+        {
+          "file": "css/CSS2/generated-content/bidi-generated-content-001.xht",
+          "ref": "css/CSS2/generated-content/bidi-generated-content-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 581,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.121
+        },
+        {
+          "file": "css/CSS2/generated-content/bidi-generated-content-002.xht",
+          "ref": "css/CSS2/generated-content/bidi-generated-content-002-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 328,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.068
+        },
+        {
+          "file": "css/CSS2/generated-content/content-001.xht",
+          "ref": "css/CSS2/generated-content/content-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-002.xht",
+          "ref": "css/CSS2/generated-content/content-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-003.xht",
+          "ref": "css/CSS2/generated-content/content-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-004.xht",
+          "ref": "css/reference/ref-filled-green-100px-square-only.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/CSS2/generated-content/content-005.xht",
+          "ref": "css/CSS2/generated-content/content-005-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 68,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.014
+        },
+        {
+          "file": "css/CSS2/generated-content/content-006.xht",
+          "ref": "css/CSS2/generated-content/content-006-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 26,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.005
+        },
+        {
+          "file": "css/CSS2/generated-content/content-007.xht",
+          "ref": "css/CSS2/generated-content/content-007-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 23,
+          "max_ch_diff": 139,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.005
+        },
+        {
+          "file": "css/CSS2/generated-content/content-009.xht",
+          "ref": "css/CSS2/generated-content/content-005-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 68,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.014
+        },
+        {
+          "file": "css/CSS2/generated-content/content-010.xht",
+          "ref": "css/CSS2/generated-content/content-010-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 136,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.028
+        },
+        {
+          "file": "css/CSS2/generated-content/content-011.xht",
+          "ref": "css/CSS2/generated-content/content-011-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 22,
+          "max_ch_diff": 244,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.005
+        },
+        {
+          "file": "css/CSS2/generated-content/content-012.xht",
+          "ref": "css/CSS2/generated-content/content-012-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.007
+        },
+        {
+          "file": "css/CSS2/generated-content/content-013.xht",
+          "ref": "css/CSS2/generated-content/content-013-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 62,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.013
+        },
+        {
+          "file": "css/CSS2/generated-content/content-014.xht",
+          "ref": "css/CSS2/generated-content/content-014-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 58,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.012
+        },
+        {
+          "file": "css/CSS2/generated-content/content-015.xht",
+          "ref": "css/CSS2/generated-content/content-015-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 68,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.014
+        },
+        {
+          "file": "css/CSS2/generated-content/content-016.xht",
+          "ref": "css/CSS2/generated-content/content-016-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 81,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.017
+        },
+        {
+          "file": "css/CSS2/generated-content/content-017.xht",
+          "ref": "css/CSS2/generated-content/content-017-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 54,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.011
+        },
+        {
+          "file": "css/CSS2/generated-content/content-018.xht",
+          "ref": "css/CSS2/generated-content/content-014-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 58,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.012
+        },
+        {
+          "file": "css/CSS2/generated-content/content-019.xht",
+          "ref": "css/CSS2/generated-content/content-015-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 68,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.014
+        },
+        {
+          "file": "css/CSS2/generated-content/content-020.xht",
+          "ref": "css/CSS2/generated-content/content-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-021.xht",
+          "ref": "css/CSS2/generated-content/content-021-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3486,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.726
+        },
+        {
+          "file": "css/CSS2/generated-content/content-022.xht",
+          "ref": "css/CSS2/generated-content/content-022-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3360,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.7
+        },
+        {
+          "file": "css/CSS2/generated-content/content-023.xht",
+          "ref": "css/CSS2/generated-content/content-023-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3351,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.698
+        },
+        {
+          "file": "css/CSS2/generated-content/content-025.xht",
+          "ref": "css/CSS2/generated-content/content-021-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3486,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.726
+        },
+        {
+          "file": "css/CSS2/generated-content/content-026.xht",
+          "ref": "css/CSS2/generated-content/content-026-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3690,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.769
+        },
+        {
+          "file": "css/CSS2/generated-content/content-027.xht",
+          "ref": "css/CSS2/generated-content/content-027-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3348,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.698
+        },
+        {
+          "file": "css/CSS2/generated-content/content-028.xht",
+          "ref": "css/CSS2/generated-content/content-028-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3390,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.706
+        },
+        {
+          "file": "css/CSS2/generated-content/content-029.xht",
+          "ref": "css/CSS2/generated-content/content-029-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3468,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.723
+        },
+        {
+          "file": "css/CSS2/generated-content/content-030.xht",
+          "ref": "css/CSS2/generated-content/content-030-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3456,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.72
+        },
+        {
+          "file": "css/CSS2/generated-content/content-031.xht",
+          "ref": "css/CSS2/generated-content/content-031-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3486,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.726
+        },
+        {
+          "file": "css/CSS2/generated-content/content-032.xht",
+          "ref": "css/CSS2/generated-content/content-032-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3525,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.734
+        },
+        {
+          "file": "css/CSS2/generated-content/content-033.xht",
+          "ref": "css/CSS2/generated-content/content-033-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3444,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.718
+        },
+        {
+          "file": "css/CSS2/generated-content/content-034.xht",
+          "ref": "css/CSS2/generated-content/content-030-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3456,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.72
+        },
+        {
+          "file": "css/CSS2/generated-content/content-035.xht",
+          "ref": "css/CSS2/generated-content/content-031-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3486,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.726
+        },
+        {
+          "file": "css/CSS2/generated-content/content-036.xht",
+          "ref": "css/CSS2/generated-content/content-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-037.xht",
+          "ref": "css/CSS2/generated-content/content-037-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-038.xht",
+          "ref": "css/CSS2/generated-content/content-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-039.xht",
+          "ref": "css/CSS2/generated-content/content-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-040.xht",
+          "ref": "css/CSS2/generated-content/content-040-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-041.xht",
+          "ref": "css/CSS2/generated-content/content-041-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-042.xht",
+          "ref": "css/CSS2/generated-content/content-042-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-043.xht",
+          "ref": "css/CSS2/generated-content/content-043-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-046.xht",
+          "ref": "css/CSS2/generated-content/content-037-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-047.xht",
+          "ref": "css/CSS2/generated-content/content-047-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-048.xht",
+          "ref": "css/CSS2/generated-content/content-048-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 479713,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 99.94
+        },
+        {
+          "file": "css/CSS2/generated-content/content-050.xht",
+          "ref": "css/CSS2/generated-content/content-050-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-052.xht",
+          "ref": "css/CSS2/generated-content/content-052-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-053.xht",
+          "ref": "css/CSS2/generated-content/content-053-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-054.xht",
+          "ref": "css/CSS2/generated-content/content-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-056.xht",
+          "ref": "css/CSS2/generated-content/content-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-057.xht",
+          "ref": "css/CSS2/generated-content/content-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-063.xht",
+          "ref": "css/CSS2/generated-content/content-063-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-065.xht",
+          "ref": "css/CSS2/generated-content/content-053-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-067.xht",
+          "ref": "css/CSS2/generated-content/content-047-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-068.xht",
+          "ref": "css/CSS2/generated-content/content-068-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-070.xht",
+          "ref": "css/CSS2/generated-content/content-070-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-072.xht",
+          "ref": "css/CSS2/generated-content/content-072-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-073.xht",
+          "ref": "css/CSS2/generated-content/content-073-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-075.xht",
+          "ref": "css/CSS2/generated-content/content-075-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-076.xht",
+          "ref": "css/CSS2/generated-content/content-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-077.xht",
+          "ref": "css/CSS2/generated-content/content-041-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-080.xht",
+          "ref": "css/CSS2/generated-content/content-080-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-081.xht",
+          "ref": "css/CSS2/generated-content/content-081-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-082.xht",
+          "ref": "css/CSS2/generated-content/content-082-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-083.xht",
+          "ref": "css/CSS2/generated-content/content-083-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-085.xht",
+          "ref": "css/CSS2/generated-content/content-047-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-086.xht",
+          "ref": "css/CSS2/generated-content/content-041-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-089.xht",
+          "ref": "css/CSS2/generated-content/content-089-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-090.xht",
+          "ref": "css/CSS2/generated-content/content-090-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-091.xht",
+          "ref": "css/CSS2/generated-content/content-091-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-096.xht",
+          "ref": "css/CSS2/generated-content/content-096-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-097.xht",
+          "ref": "css/CSS2/generated-content/content-097-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-099.xht",
+          "ref": "css/CSS2/generated-content/content-041-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-100.xht",
+          "ref": "css/CSS2/generated-content/content-100-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-103.xht",
+          "ref": "css/CSS2/generated-content/content-103-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-105.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-107.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-108.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-109.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-110.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-111.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-112.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-113.xht",
+          "ref": "css/CSS2/generated-content/content-113-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-114.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-115.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-116.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-117.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-118.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-119.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-121.xht",
+          "ref": "css/reference/only_pass_parens_semicolon.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-122.xht",
+          "ref": "css/CSS2/generated-content/content-113-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-123.xht",
+          "ref": "css/CSS2/generated-content/content-047-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-126.xht",
+          "ref": "css/CSS2/generated-content/content-126-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-127.xht",
+          "ref": "css/CSS2/generated-content/content-126-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-129.xht",
+          "ref": "css/CSS2/generated-content/content-053-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-131.xht",
+          "ref": "css/CSS2/generated-content/content-047-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-132.xht",
+          "ref": "css/CSS2/generated-content/content-132-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-135.xht",
+          "ref": "css/CSS2/generated-content/content-135-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-136.xht",
+          "ref": "css/CSS2/generated-content/content-136-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-138.xht",
+          "ref": "css/CSS2/generated-content/content-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-141.xht",
+          "ref": "css/CSS2/generated-content/content-141-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-143.xht",
+          "ref": "css/CSS2/generated-content/content-143-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-144.xht",
+          "ref": "css/CSS2/generated-content/content-144-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-145.xht",
+          "ref": "css/CSS2/generated-content/content-091-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 250,
+          "max_ch_diff": 128,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.052
+        },
+        {
+          "file": "css/CSS2/generated-content/content-146.xht",
+          "ref": "css/CSS2/generated-content/content-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-147.xht",
+          "ref": "css/CSS2/generated-content/content-147-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-149.xht",
+          "ref": "css/CSS2/generated-content/content-149-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-150.xht",
+          "ref": "css/CSS2/generated-content/content-150-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 53,
+          "max_ch_diff": 128,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.011
+        },
+        {
+          "file": "css/CSS2/generated-content/content-152.xht",
+          "ref": "css/CSS2/generated-content/content-047-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-153.xht",
+          "ref": "css/CSS2/generated-content/content-091-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-155.xht",
+          "ref": "css/CSS2/generated-content/content-155-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-156.xht",
+          "ref": "css/CSS2/generated-content/content-156-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 16,
+          "max_ch_diff": 224,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.003
+        },
+        {
+          "file": "css/CSS2/generated-content/content-157.xht",
+          "ref": "css/CSS2/generated-content/content-156-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 16,
+          "max_ch_diff": 224,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.003
+        },
+        {
+          "file": "css/CSS2/generated-content/content-158.xht",
+          "ref": "css/CSS2/generated-content/content-158-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 8,
+          "max_ch_diff": 224,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.002
+        },
+        {
+          "file": "css/CSS2/generated-content/content-159.xht",
+          "ref": "css/CSS2/generated-content/content-159-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3236,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.674
+        },
+        {
+          "file": "css/CSS2/generated-content/content-171.xht",
+          "ref": "css/CSS2/generated-content/content-171-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 7575,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 1.578
+        },
+        {
+          "file": "css/CSS2/generated-content/content-172.xht",
+          "ref": "css/CSS2/generated-content/content-172-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 12501,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.604
+        },
+        {
+          "file": "css/CSS2/generated-content/content-173.xht",
+          "ref": "css/CSS2/generated-content/content-173-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 15562,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.242
+        },
+        {
+          "file": "css/CSS2/generated-content/content-174.xht",
+          "ref": "css/CSS2/generated-content/content-174-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 19820,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 4.129
+        },
+        {
+          "file": "css/CSS2/generated-content/content-175.xht",
+          "ref": "css/CSS2/generated-content/content-175-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 5889,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 1.227
+        },
+        {
+          "file": "css/CSS2/generated-content/content-177.xht",
+          "ref": "css/CSS2/generated-content/content-177-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18860,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.929
+        },
+        {
+          "file": "css/CSS2/generated-content/content-attr-001.xht",
+          "status": "UNSUPPORTED",
+          "detail": "no local match/mismatch reference"
+        },
+        {
+          "file": "css/CSS2/generated-content/content-attr-case-001.html",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-attr-case-002.xht",
+          "status": "UNSUPPORTED",
+          "detail": "no local match/mismatch reference"
+        },
+        {
+          "file": "css/CSS2/generated-content/content-auto-reset-001.xht",
+          "ref": "css/CSS2/generated-content/content-auto-reset-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 68,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.014
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-000.xht",
+          "ref": "css/CSS2/generated-content/content-counter-000-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 841,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.175
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-001.xht",
+          "status": "UNSUPPORTED",
+          "detail": "no local match/mismatch reference"
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-002.xht",
+          "ref": "css/CSS2/generated-content/content-counter-002-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 924,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.193
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-003.xht",
+          "ref": "css/CSS2/generated-content/content-counter-003-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 816,
+          "max_ch_diff": 139,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.17
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-004.xht",
+          "ref": "css/CSS2/generated-content/content-counter-004-ref.xht",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-005.xht",
+          "ref": "css/CSS2/generated-content/content-counter-000-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 841,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.175
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-006.xht",
+          "ref": "css/CSS2/generated-content/content-counter-006-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1938,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.404
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-007.xht",
+          "ref": "css/CSS2/generated-content/content-counter-007-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3054,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.636
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-008.xht",
+          "ref": "css/CSS2/generated-content/content-counter-008-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 4375,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.911
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-009.xht",
+          "ref": "css/CSS2/generated-content/content-counter-009-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3448,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.718
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-010.xht",
+          "ref": "css/CSS2/generated-content/content-counter-010-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3224,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.672
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-011.xht",
+          "ref": "css/CSS2/generated-content/content-counter-011-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 576,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.12
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-012.xht",
+          "ref": "css/CSS2/generated-content/content-counter-011-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 576,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.12
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-013.xht",
+          "ref": "css/CSS2/generated-content/content-counter-013-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 748,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.156
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-014.xht",
+          "ref": "css/CSS2/generated-content/content-counter-013-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 748,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.156
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-015.xht",
+          "ref": "css/CSS2/generated-content/content-counter-015-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 665,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.139
+        },
+        {
+          "file": "css/CSS2/generated-content/content-counter-016.xht",
+          "ref": "css/CSS2/generated-content/content-counter-000-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 841,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.175
+        },
+        {
+          "file": "css/CSS2/generated-content/content-inherit-002.xht",
+          "ref": "css/CSS2/generated-content/content-inherit-002-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1222,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.255
+        },
+        {
+          "file": "css/CSS2/generated-content/content-newline-001.xht",
+          "ref": "css/CSS2/generated-content/content-newline-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/generated-content/content-white-space-001.xht",
+          "ref": "css/CSS2/generated-content/content-white-space-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1604,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.334
+        },
+        {
+          "file": "css/CSS2/generated-content/content-white-space-002.xht",
+          "ref": "css/CSS2/generated-content/content-white-space-002-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1860,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.388
+        },
+        {
+          "file": "css/CSS2/generated-content/content-white-space-003.xht",
+          "ref": "css/CSS2/generated-content/content-white-space-003-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1736,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.362
+        },
+        {
+          "file": "css/CSS2/generated-content/content-white-space-004.xht",
+          "ref": "css/CSS2/generated-content/content-white-space-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1774,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.37
+        },
+        {
+          "file": "css/CSS2/generated-content/counters-hidden-000.xht",
+          "ref": "css/CSS2/generated-content/counters-hidden-000-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 68,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.014
+        },
+        {
+          "file": "css/CSS2/generated-content/counters-hidden-001.xht",
+          "ref": "css/CSS2/generated-content/counters-hidden-000-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 68,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.014
+        },
+        {
+          "file": "css/CSS2/generated-content/counters-hidden-002.xht",
+          "ref": "css/CSS2/generated-content/counters-hidden-002-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 47,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.01
+        },
+        {
+          "file": "css/CSS2/generated-content/counters-multi-000.xht",
+          "ref": "css/CSS2/generated-content/counters-multi-000-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 102,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.021
+        },
+        {
+          "file": "css/CSS2/generated-content/counters-multi-001.xht",
+          "ref": "css/CSS2/generated-content/counters-multi-000-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 102,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.021
+        },
+        {
+          "file": "css/CSS2/generated-content/counters-order-000.xht",
+          "ref": "css/CSS2/generated-content/counters-order-000-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1205,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.251
+        },
+        {
+          "file": "css/CSS2/generated-content/counters-root-000.xht",
+          "ref": "css/CSS2/generated-content/counters-root-000-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 136,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.028
+        },
+        {
+          "file": "css/CSS2/generated-content/multiple-content-values-001.xht",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 259,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.054
+        },
+        {
+          "file": "css/CSS2/generated-content/other-attribute-001.xht",
+          "status": "UNSUPPORTED",
+          "detail": "no local match/mismatch reference"
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-035.xht",
+          "ref": "css/CSS2/generated-content/quotes-035-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1647,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.343
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-035a.xht",
+          "ref": "css/CSS2/generated-content/quotes-035-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1647,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.343
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-036.xht",
+          "ref": "css/CSS2/generated-content/quotes-035-ref.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1647,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.343
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-applies-to-001.xht",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 259,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.054
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-applies-to-002.xht",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 259,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.054
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-applies-to-003.xht",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 259,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.054
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-applies-to-004.xht",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 259,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.054
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-applies-to-007.xht",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 259,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.054
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-applies-to-008.xht",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 259,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.054
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-applies-to-009.xht",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 259,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.054
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-applies-to-012.xht",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 259,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.054
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-applies-to-013.xht",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 259,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.054
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-applies-to-014.xht",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 259,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.054
+        },
+        {
+          "file": "css/CSS2/generated-content/quotes-applies-to-015.xht",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 259,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.054
+        }
+      ]
+    }
+  ],
+  "crashtest_suites": [],
+  "reftest_totals": {
+    "total": 226,
+    "passed": 106,
+    "pass_pct": 46.9
+  },
+  "crashtest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "totals": {
+    "total": 0,
+    "hokka": 0,
+    "hokka_pct": 0.0,
+    "chrome": null,
+    "chrome_pct": null,
+    "firefox": null,
+    "firefox_pct": null,
+    "matched_vs_chrome_pct": null,
+    "matched_vs_firefox_pct": null
+  }
+}

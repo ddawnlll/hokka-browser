@@ -121,6 +121,45 @@ def test_css_specificity_and_entities():
         p.unlink(missing_ok=True)
 
 
+def test_generated_content_regressions():
+    html = """<!doctype html><style>
+      body { margin: 8px }
+      #pair::before { content: "A" }
+      #pair::after { content: "B" }
+      #attr::before { content: attr(data-x) }
+      #pre::before { content: "one\\A two"; white-space: pre }
+      td::before { content: attr(abbr); color: green }
+      td { border: 2px solid black }
+      #cdata { color: red }
+      </style>
+      <p id="pair">mid</p>
+      <p id="attr" data-x="ATTR">x</p>
+      <div id="pre"></div>
+      <table><tr><td abbr="PASS PASS"></td></tr></table>
+      <style type="text/css"><![CDATA[ #cdata { color: rgb(0, 0, 255); } ]]></style>
+      <p id="cdata">cdata</p>"""
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as tf:
+        tf.write(html)
+        p = Path(tf.name)
+    try:
+        sc = json.loads(run(["--scene", str(p)]).stdout)
+        texts = [it["text"] for it in sc["items"] if it["kind"] == "text"]
+        # Distinct ::before/::after content must not be deduplicated by style interning.
+        assert "A" in texts and "B" in texts and "mid" in texts, f"pseudo pair: {texts}"
+        assert "ATTR" in texts, f"attr() content missing: {texts}"
+        assert "one" in texts and "two" in texts, f"content newline missing: {texts}"
+        # Generated content participates in intrinsic sizing: the cell must fit "PASS PASS".
+        cell = [it for it in sc["items"] if it["kind"] == "text" and it["text"] == "PASS PASS"]
+        assert cell, f"table cell pseudo content split: {texts}"
+        assert cell[0].get("w", 0) > 20, f"cell intrinsic width ignored generated content: {cell[0]}"
+        # XHTML CDATA markers must not reach the CSS parser.
+        cdata = [it for it in sc["items"] if it["kind"] == "text" and it["text"] == "cdata"]
+        assert cdata and cdata[0]["color"] == 0xFF0000FF, f"CDATA style ignored: {cdata}"
+        print("[PASS] J18: generated content dedup, attr(), newlines, intrinsic sizing, CDATA")
+    finally:
+        p.unlink(missing_ok=True)
+
+
 def test_malformed_html_and_cli_errors():
     # Hostile / truncated input must not crash.
     bad_html = "<div attr='unterminated><p>hello <<<< <b>world</p><!-- unterminated"
@@ -653,6 +692,7 @@ def main() -> int:
     test_welcome_semantic()
     test_welcome_scene_and_layout()
     test_css_specificity_and_entities()
+    test_generated_content_regressions()
     test_malformed_html_and_cli_errors()
     test_headless_ppm_render()
     test_background_shorthand_color()

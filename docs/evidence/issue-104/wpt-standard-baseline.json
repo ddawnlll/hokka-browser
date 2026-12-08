@@ -1,0 +1,474 @@
+{
+  "wpt_commit": "7901dcf6",
+  "environment": "headless-linux",
+  "manifest_path": "judges/wpt_manifest.json",
+  "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
+  "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
+  "execution_summary": {
+    "discovered_html": 0,
+    "selected_subtests_and_tests": 25,
+    "executed": 25,
+    "passed": 18,
+    "failed": 6,
+    "crashed": 0,
+    "timed_out": 0,
+    "unsupported": 0,
+    "infra_error": 1,
+    "not_run": 0
+  },
+  "unexpected_404s": [],
+  "suites": [],
+  "reftest_suites": [
+    {
+      "suite": "WPT css/css-backgrounds/ (reftests)",
+      "kind": "reftest",
+      "total": 11,
+      "hokka": 9,
+      "chrome": null,
+      "firefox": null,
+      "status_counts": {
+        "PASS": 9,
+        "FAIL": 1,
+        "INFRA_ERROR": 1
+      },
+      "top_missing_apis": [],
+      "cases": [
+        {
+          "file": "css/css-backgrounds/background-color-body-propagation-001.html",
+          "ref": "css/css-backgrounds/background-color-body-propagation-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-backgrounds/background-color-body-propagation-002.html",
+          "ref": "css/css-backgrounds/background-color-body-propagation-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-backgrounds/background-color-body-propagation-003.html",
+          "ref": "css/css-backgrounds/background-color-body-propagation-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-backgrounds/background-color-body-propagation-004.html",
+          "ref": "css/reference/blank.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-backgrounds/background-color-body-propagation-005.html",
+          "ref": "css/reference/blank.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-backgrounds/background-color-body-propagation-006.html",
+          "ref": "css/reference/blank.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-backgrounds/background-color-body-propagation-007.html",
+          "ref": "css/reference/blank.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-backgrounds/background-color-body-propagation-008.html",
+          "ref": "css/css-backgrounds/background-color-no-body-propagation-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-backgrounds/background-color-body-propagation-009.html",
+          "ref": "css/css-backgrounds/background-color-no-body-propagation-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-backgrounds/background-color-body-propagation-010.html",
+          "ref": "css/css-backgrounds/background-color-no-body-propagation-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 15379,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.204
+        },
+        {
+          "file": "css/css-backgrounds/hidpi/simple-bg-color.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): TypeError: canvas.getContext is not a function"
+        }
+      ]
+    },
+    {
+      "suite": "WPT css/css-cascade/ (reftests)",
+      "kind": "reftest",
+      "total": 2,
+      "hokka": 1,
+      "chrome": null,
+      "firefox": null,
+      "status_counts": {
+        "PASS": 1,
+        "FAIL": 1
+      },
+      "top_missing_apis": [],
+      "cases": [
+        {
+          "file": "css/css-cascade/all-prop-unset-color.html",
+          "ref": "css/css-cascade/reference/ref-green-text.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-cascade/all-prop-initial-visited.html",
+          "ref": "css/css-cascade/all-prop-initial-visited-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 897,
+          "max_ch_diff": 128,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.187
+        }
+      ]
+    },
+    {
+      "suite": "WPT css/CSS2/normal-flow/ (reftests)",
+      "kind": "reftest",
+      "total": 3,
+      "hokka": 1,
+      "chrome": null,
+      "firefox": null,
+      "status_counts": {
+        "PASS": 1,
+        "FAIL": 2
+      },
+      "top_missing_apis": [],
+      "cases": [
+        {
+          "file": "css/CSS2/normal-flow/block-in-inline-baseline-001.html",
+          "ref": "css/CSS2/normal-flow/block-in-inline-baseline-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/CSS2/normal-flow/block-in-inline-margins-003.html",
+          "ref": "css/CSS2/normal-flow/block-in-inline-margins-003-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 9840,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.05
+        },
+        {
+          "file": "css/CSS2/normal-flow/block-in-inline-margins-004.html",
+          "ref": "css/CSS2/normal-flow/block-in-inline-margins-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 2080,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.433
+        }
+      ]
+    },
+    {
+      "suite": "WPT css/css-flexbox/ (reftests)",
+      "kind": "reftest",
+      "total": 5,
+      "hokka": 5,
+      "chrome": null,
+      "firefox": null,
+      "status_counts": {
+        "PASS": 5
+      },
+      "top_missing_apis": [],
+      "cases": [
+        {
+          "file": "css/css-flexbox/flexbox_margin.html",
+          "ref": "css/css-flexbox/flexbox_margin-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-flexbox/flexbox_flex-0-0-0.html",
+          "ref": "css/css-flexbox/flexbox_flex-0-0-0-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-flexbox/flexbox_flex-0-0-auto.html",
+          "ref": "css/css-flexbox/flexbox_flex-0-0-auto-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-flexbox/flexbox_justifycontent-center.html",
+          "ref": "css/css-flexbox/flexbox_justifycontent-center-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-flexbox/flexbox_justifycontent-flex-end.html",
+          "ref": "css/css-flexbox/flexbox_justifycontent-flex-end-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        }
+      ]
+    },
+    {
+      "suite": "WPT css/css-tables/ (reftests)",
+      "kind": "reftest",
+      "total": 2,
+      "hokka": 2,
+      "chrome": null,
+      "firefox": null,
+      "status_counts": {
+        "PASS": 2
+      },
+      "top_missing_apis": [],
+      "cases": [
+        {
+          "file": "css/css-tables/zero-rowspan-001.html",
+          "ref": "css/css-tables/zero-rowspan-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-tables/anonymous-table-ws-001.html",
+          "ref": "css/css-tables/anonymous-table-ws-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        }
+      ]
+    },
+    {
+      "suite": "WPT html/rendering/ (reftests)",
+      "kind": "reftest",
+      "total": 2,
+      "hokka": 0,
+      "chrome": null,
+      "firefox": null,
+      "status_counts": {
+        "FAIL": 2
+      },
+      "top_missing_apis": [],
+      "cases": [
+        {
+          "file": "html/rendering/non-replaced-elements/the-hr-element-0/color.html",
+          "ref": "html/rendering/non-replaced-elements/the-hr-element-0/color-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1568,
+          "max_ch_diff": 127,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.327
+        },
+        {
+          "file": "html/rendering/non-replaced-elements/tables/table-row-height.html",
+          "ref": "html/rendering/non-replaced-elements/tables/table-row-height-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1870,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.39
+        }
+      ]
+    }
+  ],
+  "crashtest_suites": [],
+  "reftest_totals": {
+    "total": 25,
+    "passed": 18,
+    "pass_pct": 72.0
+  },
+  "crashtest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "totals": {
+    "total": 0,
+    "hokka": 0,
+    "hokka_pct": 0.0,
+    "chrome": null,
+    "chrome_pct": null,
+    "firefox": null,
+    "firefox_pct": null,
+    "matched_vs_chrome_pct": null,
+    "matched_vs_firefox_pct": null
+  }
+}
