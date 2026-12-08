@@ -1,0 +1,4 @@
+make: Nothing to be done for 'core'.
+[fuzz-build] /tmp/opencode/hokka-main/.toolchain/goose-v2026.5/goose-v2026.5-linux-x64/goose --standalone -o /tmp/opencode/hokka-main/build/font_fuzz_target.c tools/font_fuzz_target.goose
+[fuzz-build] gcc -O2 -DHOKKA_USE_HARFBUZZ -I/usr/include/harfbuzz -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/glib-2.0 -I/usr/lib/x86_64-linux-gnu/glib-2.0/include -I/usr/include/sysprof-6 -pthread /tmp/opencode/hokka-main/build/font_fuzz_target.c /tmp/opencode/hokka-main/tools/font_fuzz_shim.c /tmp/opencode/hokka-main/build/shaper.o -lharfbuzz -lfreetype -lm -o /tmp/opencode/hokka-main/build/font_fuzz_target
+[fuzz] iters=1000 rate=1520.3/s crashes=0 timeouts=0 elapsed=0.7s
