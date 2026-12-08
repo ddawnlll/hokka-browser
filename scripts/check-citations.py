@@ -31,7 +31,9 @@ STABLE_TAGS = {
     "H0", "V0", "LANG_GATE", "M1c", *[f"M{i}" for i in range(2, 8)],
     *[f"K{i}" for i in range(1, 9)],
     # Research records
-    *[f"R{i}" for i in range(1, 8)],
+    *[f"R{i}" for i in range(1, 11)],
+    # Algebraic rendering rule registry (distinct from research records)
+    *[f"ARSC-R{i}" for i in range(1, 11)],
     # Evidence labels
     "LITERATURE", "DESIGN_INFERENCE", "PROVISIONAL", "LOCKED",
     "OPEN_QUESTION", "REJECTED", "UNVERIFIED", "REPO_EVIDENCE",
@@ -44,7 +46,7 @@ STABLE_TAGS = {
 SCAN_DIRS = ["core", "host", "cli", "macos", "windows", "judges", "scripts"]
 SCAN_EXTS = {".goose", ".c", ".cpp", ".h", ".rs", ".m", ".mm", ".swift", ".py", ".sh", ".ps1"}
 CITE_RE = re.compile(r"\[M:([^\]]+)\]")
-SEC_RE = re.compile(r"^0\.5\.[0-2]§(\d+[a-e]?(?:\.\d+[a-z]?)?)$")
+SEC_RE = re.compile(r"^(?:0\.5\.[0-2]|0\.7\.0)§(\d+[a-e]?(?:\.\d+[a-z]?)?)$")
 REF_RE = re.compile(r"^ref(\d+)$")
 
 
