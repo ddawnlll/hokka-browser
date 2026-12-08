@@ -1,0 +1,3798 @@
+{
+  "wpt_commit": "7901dcf6",
+  "environment": "headless-linux",
+  "manifest_path": "/tmp/opencode/manifest-css-color.json",
+  "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
+  "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
+  "execution_summary": {
+    "discovered_html": 0,
+    "selected_subtests_and_tests": 270,
+    "executed": 270,
+    "passed": 118,
+    "failed": 147,
+    "crashed": 0,
+    "timed_out": 0,
+    "unsupported": 0,
+    "infra_error": 5,
+    "not_run": 0
+  },
+  "unexpected_404s": [
+    "/"
+  ],
+  "suites": [],
+  "reftest_suites": [
+    {
+      "suite": "WPT css/css-color (reftests)",
+      "kind": "reftest",
+      "total": 270,
+      "hokka": 118,
+      "chrome": null,
+      "firefox": null,
+      "status_counts": {
+        "FAIL": 147,
+        "INFRA_ERROR": 5,
+        "PASS": 118
+      },
+      "top_missing_apis": [],
+      "cases": [
+        {
+          "file": "css/css-color/a98rgb-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/a98rgb-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/a98rgb-003.html",
+          "ref": "css/css-color/a98rgb-003-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/a98rgb-004.html",
+          "ref": "css/css-color/a98rgb-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/animation/contrast-color-interpolation.html",
+          "ref": "css/reference/ref-filled-green-100px-square-only.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/animation/opacity-animation-ending-correctly-001.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): TypeError: document.elementFromPoint is not a function"
+        },
+        {
+          "file": "css/css-color/animation/opacity-animation-ending-correctly-002.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): TypeError: document.elementFromPoint is not a function"
+        },
+        {
+          "file": "css/css-color/at-color-profile-001.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/background-color-hsl-001.html",
+          "ref": "css/css-color/background-color-hsl-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/background-color-hsl-002.html",
+          "ref": "css/css-color/background-color-hsl-002-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/background-color-hsl-003.html",
+          "ref": "css/css-color/background-color-hsl-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/background-color-hsl-004.html",
+          "ref": "css/css-color/background-color-hsl-004-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/background-color-rgb-001.html",
+          "ref": "css/css-color/background-color-rgb-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/background-color-rgb-002.html",
+          "ref": "css/css-color/background-color-rgb-002-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/background-color-rgb-003.html",
+          "ref": "css/css-color/background-color-rgb-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/body-opacity-0-to-1-stacking-context.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/border-color-currentcolor.html",
+          "ref": "css/css-color/border-color-currentcolor-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/canvas-change-opacity.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: canvas is not defined"
+        },
+        {
+          "file": "css/css-color/clip-opacity-out-of-flow.html",
+          "ref": "css/css-color/clip-opacity-out-of-flow-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 65000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            1,
+            60000
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 13.542
+        },
+        {
+          "file": "css/css-color/color-001.html",
+          "ref": "css/css-color/greentext-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/color-002.html",
+          "ref": "css/css-color/blacktext-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/color-003.html",
+          "ref": "css/css-color/greentext-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/color-layers-no-blend-mode.html",
+          "ref": "css/css-color/color-layers-no-blend-mode-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 181400,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            3,
+            127500
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 37.792
+        },
+        {
+          "file": "css/css-color/color-mix-basic-001.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): TypeError: refElement.animate is not a function"
+        },
+        {
+          "file": "css/css-color/color-mix-currentcolor-001.html",
+          "ref": "css/css-color/color-mix-currentcolor-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 63,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/color-mix-currentcolor-002.html",
+          "ref": "css/css-color/color-mix-currentcolor-002-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/color-mix-currentcolor-003.html",
+          "ref": "css/css-color/color-mix-currentcolor-003-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1176,
+          "max_ch_diff": 127,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.245
+        },
+        {
+          "file": "css/css-color/color-mix-currentcolor-nested-for-color-property.html",
+          "ref": "css/css-color/color-mix-currentcolor-nested-for-color-property-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/color-mix-currentcolor-visited.html",
+          "ref": "css/css-color/color-mix-currentcolor-visited-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 7008,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 1.46
+        },
+        {
+          "file": "css/css-color/color-mix-non-srgb-001.html",
+          "ref": "css/css-color/color-mix-non-srgb-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 32256,
+          "max_ch_diff": 243,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 6.72
+        },
+        {
+          "file": "css/css-color/color-mix-percents-01.html",
+          "ref": "css/css-color/color-mix-percents-01-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 43008,
+          "max_ch_diff": 174,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 8.96
+        },
+        {
+          "file": "css/css-color/color-mix-percents-02.html",
+          "ref": "css/css-color/color-mix-percents-01-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 28672,
+          "max_ch_diff": 174,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 5.973
+        },
+        {
+          "file": "css/css-color/color-svg-visited.html",
+          "ref": "css/css-color/color-svg-visited-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1667,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.347
+        },
+        {
+          "file": "css/css-color/composited-filters-under-opacity.html",
+          "ref": "css/css-color/composited-filters-under-opacity-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 22500,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            2,
+            22500
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 4.688
+        },
+        {
+          "file": "css/css-color/contrast-color-001.html",
+          "ref": "css/css-color/contrast-color-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 15335,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.195
+        },
+        {
+          "file": "css/css-color/contrast-color-style-query.html",
+          "ref": "css/reference/green.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 480000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 100.0
+        },
+        {
+          "file": "css/css-color/currentcolor-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/currentcolor-002.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36153,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.532
+        },
+        {
+          "file": "css/css-color/currentcolor-003.html",
+          "ref": "css/css-color/currentcolor-003-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 11046,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.301
+        },
+        {
+          "file": "css/css-color/currentcolor-004.html",
+          "ref": "css/css-color/currentcolor-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 1510,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.315
+        },
+        {
+          "file": "css/css-color/currentcolor-005.html",
+          "ref": "css/css-color/currentcolor-005-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/currentcolor-visited-fallback.html",
+          "ref": "css/css-color/currentcolor-visited-fallback-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-001.html",
+          "ref": "css/css-color/deprecated-sameas-ButtonBorder-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-002.html",
+          "ref": "css/css-color/deprecated-sameas-Canvas-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-003.html",
+          "ref": "css/css-color/deprecated-sameas-Canvas-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-004.html",
+          "ref": "css/css-color/deprecated-sameas-Canvas-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-005.html",
+          "ref": "css/css-color/deprecated-sameas-ButtonFace-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-006.html",
+          "ref": "css/css-color/deprecated-sameas-ButtonFace-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-007.html",
+          "ref": "css/css-color/deprecated-sameas-CanvasText-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-008.html",
+          "ref": "css/css-color/deprecated-sameas-ButtonBorder-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-009.html",
+          "ref": "css/css-color/deprecated-sameas-Canvas-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-010.html",
+          "ref": "css/css-color/deprecated-sameas-GrayText-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-011.html",
+          "ref": "css/css-color/deprecated-sameas-Canvas-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-012.html",
+          "ref": "css/css-color/deprecated-sameas-CanvasText-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-013.html",
+          "ref": "css/css-color/deprecated-sameas-Canvas-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-014.html",
+          "ref": "css/css-color/deprecated-sameas-CanvasText-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-015.html",
+          "ref": "css/css-color/deprecated-sameas-Canvas-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-016.html",
+          "ref": "css/css-color/deprecated-sameas-ButtonBorder-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-017.html",
+          "ref": "css/css-color/deprecated-sameas-ButtonFace-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-018.html",
+          "ref": "css/css-color/deprecated-sameas-ButtonBorder-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-019.html",
+          "ref": "css/css-color/deprecated-sameas-ButtonBorder-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-020.html",
+          "ref": "css/css-color/deprecated-sameas-ButtonBorder-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-021.html",
+          "ref": "css/css-color/deprecated-sameas-Canvas-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-022.html",
+          "ref": "css/css-color/deprecated-sameas-ButtonBorder-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/deprecated-sameas-023.html",
+          "ref": "css/css-color/deprecated-sameas-CanvasText-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/display-p3-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/display-p3-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/display-p3-003.html",
+          "ref": "css/css-color/whitesquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/display-p3-004.html",
+          "ref": "css/css-color/display-p3-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/display-p3-005.html",
+          "ref": "css/css-color/yellowsquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/display-p3-006.html",
+          "ref": "css/css-color/mossgreensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 24576,
+          "max_ch_diff": 141,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 5.12
+        },
+        {
+          "file": "css/css-color/display-p3-linear-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/display-p3-linear-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/display-p3-linear-003.html",
+          "ref": "css/css-color/whitesquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/display-p3-linear-004.html",
+          "ref": "css/css-color/display-p3-linear-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/display-p3-linear-005.html",
+          "ref": "css/css-color/yellowsquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/display-p3-linear-006.html",
+          "ref": "css/css-color/mossgreensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 24576,
+          "max_ch_diff": 141,
+          "fuzzy": [
+            1,
+            24576
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 5.12
+        },
+        {
+          "file": "css/css-color/filters-under-will-change-opacity.html",
+          "ref": "css/css-color/composited-filters-under-opacity-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 22500,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 4.688
+        },
+        {
+          "file": "css/css-color/hex-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hex-002.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hex-003.html",
+          "ref": "css/css-color/hex-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hex-004.html",
+          "ref": "css/css-color/hex-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsl-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsl-002.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsl-003.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsl-004.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsl-005.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsl-006.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsl-007.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsl-008.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsl-009.html",
+          "ref": "css/css-color/hsl-009-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsl-010.html",
+          "ref": "css/css-color/hsl-010-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/hsl-011.html",
+          "ref": "css/css-color/hsl-011-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/hsl-clamp-negative-saturation.html",
+          "ref": "css/css-color/hsl-clamp-negative-saturation-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 3939,
+          "max_ch_diff": 153,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.821
+        },
+        {
+          "file": "css/css-color/hsla-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsla-002.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsla-003.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsla-004.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsla-005.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsla-006.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsla-007.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsla-008.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/hsla-clamp-negative-saturation.html",
+          "ref": "css/css-color/hsla-clamp-negative-saturation-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 7839,
+          "max_ch_diff": 61,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 1.633
+        },
+        {
+          "file": "css/css-color/hwb-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/hwb-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/hwb-003.html",
+          "ref": "css/css-color/hwb-003-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 128,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/hwb-004.html",
+          "ref": "css/css-color/hwb-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 204,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/hwb-005.html",
+          "ref": "css/css-color/hwb-005-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 137,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/inline-opacity-float-child.html",
+          "ref": "css/reference/ref-filled-green-100px-square.xht",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/lab-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/lab-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/lab-003.html",
+          "ref": "css/css-color/whitesquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/lab-004.html",
+          "ref": "css/css-color/lab-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 121,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/lab-005.html",
+          "ref": "css/css-color/lab-005-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 228,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/lab-006.html",
+          "ref": "css/css-color/lab-006-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 169,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/lab-007.html",
+          "ref": "css/css-color/lab-007-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 237,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/lab-008.html",
+          "ref": "css/css-color/greensquare-display-p3-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/lab-l-over-100-1.html",
+          "ref": "css/css-color/lab-l-over-100-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/lab-l-over-100-2.html",
+          "ref": "css/css-color/lab-l-over-100-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/lch-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/lch-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/lch-003.html",
+          "ref": "css/css-color/whitesquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/lch-004.html",
+          "ref": "css/css-color/lch-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 121,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/lch-005.html",
+          "ref": "css/css-color/lch-005-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 228,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/lch-006.html",
+          "ref": "css/css-color/lch-006-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 169,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/lch-007.html",
+          "ref": "css/css-color/lch-007-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 237,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/lch-008.html",
+          "ref": "css/css-color/greensquare-display-p3-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/lch-009.html",
+          "ref": "css/css-color/whitesquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 189,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/lch-010.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/lch-l-over-100-1.html",
+          "ref": "css/css-color/lch-l-over-100-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/lch-l-over-100-2.html",
+          "ref": "css/css-color/lch-l-over-100-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/light-dark-currentcolor.html",
+          "ref": "css/reference/ref-filled-green-100px-square-only.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/light-dark-image-none-interpolation.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: item is not defined"
+        },
+        {
+          "file": "css/css-color/light-dark-image-none.html",
+          "ref": "css/css-color/light-dark-image-none-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/light-dark-inheritance.html",
+          "ref": "css/reference/ref-filled-green-100px-square-only.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/named-001.html",
+          "ref": "css/css-color/rebeccapurple-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklab-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklab-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklab-003.html",
+          "ref": "css/css-color/whitesquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklab-004.html",
+          "ref": "css/css-color/oklab-004-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklab-005.html",
+          "ref": "css/css-color/oklab-005-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklab-006.html",
+          "ref": "css/css-color/oklab-006-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklab-007.html",
+          "ref": "css/css-color/oklab-007-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklab-008.html",
+          "ref": "css/css-color/greensquare-display-p3-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/oklab-009.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklab-l-almost-0.html",
+          "ref": "css/css-color/oklab-l-almost-0-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklab-l-almost-1.html",
+          "ref": "css/css-color/oklab-l-almost-1-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklab-l-over-1-1.html",
+          "ref": "css/css-color/oklab-l-over-1-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklab-l-over-1-2.html",
+          "ref": "css/css-color/oklab-l-over-1-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklch-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklch-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklch-003.html",
+          "ref": "css/css-color/whitesquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklch-004.html",
+          "ref": "css/css-color/oklch-004-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklch-005.html",
+          "ref": "css/css-color/oklch-005-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklch-006.html",
+          "ref": "css/css-color/oklch-006-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklch-007.html",
+          "ref": "css/css-color/oklch-007-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklch-008.html",
+          "ref": "css/css-color/greensquare-display-p3-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/oklch-009.html",
+          "ref": "css/css-color/whitesquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/oklch-010.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 206,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/oklch-011.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklch-l-almost-0.html",
+          "ref": "css/css-color/oklch-l-almost-0-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklch-l-almost-1.html",
+          "ref": "css/css-color/oklch-l-almost-1-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklch-l-over-1-1.html",
+          "ref": "css/css-color/oklch-l-over-1-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/oklch-l-over-1-2.html",
+          "ref": "css/css-color/oklch-l-over-1-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/opacity-overlapping-letters.html",
+          "ref": "css/css-color/opacity-overlapping-letters-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 245,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.051
+        },
+        {
+          "file": "css/css-color/out-of-gamut-legacy-rgb.html",
+          "ref": "css/css-color/out-of-gamut-legacy-rgb-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/predefined-001.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/predefined-002.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/predefined-005.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/predefined-006.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/predefined-007.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/predefined-008.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/predefined-009.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/predefined-010.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/predefined-011.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/predefined-012.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/predefined-016.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/prophoto-rgb-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/prophoto-rgb-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/prophoto-rgb-003.html",
+          "ref": "css/css-color/prophoto-rgb-003-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 128,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/prophoto-rgb-004.html",
+          "ref": "css/css-color/prophoto-rgb-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/prophoto-rgb-005.html",
+          "ref": "css/css-color/greensquare-display-p3-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/rec2020-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/rec2020-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/rec2020-003.html",
+          "ref": "css/css-color/rec2020-003-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/rec2020-004.html",
+          "ref": "css/css-color/rec2020-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/rec2020-005.html",
+          "ref": "css/css-color/greensquare-display-p3-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/rec2020-gamma-001.html",
+          "ref": "css/css-color/rec2020-gamma-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 36864,
+          "max_ch_diff": 235,
+          "fuzzy": [
+            1,
+            36864
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/rec2020-gamma-002.html",
+          "ref": "css/css-color/rec2020-gamma-002-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 36864,
+          "max_ch_diff": 213,
+          "fuzzy": [
+            1,
+            36864
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/rec2020-gamma-003.html",
+          "ref": "css/css-color/rec2020-gamma-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 36864,
+          "max_ch_diff": 192,
+          "fuzzy": [
+            1,
+            36864
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/rec2020-gamma-004.html",
+          "ref": "css/css-color/rec2020-gamma-004-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 36864,
+          "max_ch_diff": 170,
+          "fuzzy": [
+            1,
+            36864
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/rec2020-gamma-005.html",
+          "ref": "css/css-color/rec2020-gamma-005-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 36864,
+          "max_ch_diff": 148,
+          "fuzzy": [
+            1,
+            36864
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/rec2020-gamma-006.html",
+          "ref": "css/css-color/rec2020-gamma-006-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 36864,
+          "max_ch_diff": 131,
+          "fuzzy": [
+            1,
+            36864
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/rec2020-gamma-007.html",
+          "ref": "css/css-color/rec2020-gamma-007-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 36864,
+          "max_ch_diff": 154,
+          "fuzzy": [
+            1,
+            36864
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/rec2020-gamma-008.html",
+          "ref": "css/css-color/rec2020-gamma-008-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 36864,
+          "max_ch_diff": 179,
+          "fuzzy": [
+            1,
+            36864
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/rec2020-gamma-009.html",
+          "ref": "css/css-color/rec2020-gamma-009-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 36864,
+          "max_ch_diff": 204,
+          "fuzzy": [
+            1,
+            36864
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/rec2020-gamma-010.html",
+          "ref": "css/css-color/rec2020-gamma-010-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 36864,
+          "max_ch_diff": 229,
+          "fuzzy": [
+            1,
+            36864
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-a98rgb-01.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-displayp3-01.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-hsl-01.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-hsl-02.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-hwb-01.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-lab-01.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-lch-01.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-oklab-01.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-oklch-01.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-prophoto-01.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-rec2020-01.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-rec2020-02.html",
+          "ref": "css/css-color/relative-rec2020-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-rgb-01.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-rgb-02.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-xyzd50-01.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/relative-currentcolor-xyzd65-01.html",
+          "ref": "css/css-color/relative-green-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-color/rgb-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgb-002.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgb-003.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgb-004.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgb-005.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgb-006.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgb-007.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgb-008.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgba-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgba-002.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgba-003.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgba-004.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgba-005.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgba-006.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgba-007.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/rgba-008.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/srgb-linear-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/srgb-linear-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/srgb-linear-003.html",
+          "ref": "css/css-color/srgb-linear-003-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 128,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/srgb-linear-004.html",
+          "ref": "css/css-color/srgb-linear-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/system-color-hightlights-vs-getSelection-001.html",
+          "ref": "css/css-color/reference/system-color-hightlights-vs-getSelection-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/system-color-hightlights-vs-getSelection-002.html",
+          "ref": "css/css-color/reference/system-color-hightlights-vs-getSelection-002-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-1.html",
+          "ref": "css/css-color/t424-hsl-values-b-1-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-10.html",
+          "ref": "css/css-color/t424-hsl-values-b-10-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-11.html",
+          "ref": "css/css-color/t424-hsl-values-b-11-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-12.html",
+          "ref": "css/css-color/t424-hsl-values-b-12-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-13.html",
+          "ref": "css/css-color/t424-hsl-values-b-13-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-14.html",
+          "ref": "css/css-color/t424-hsl-values-b-14-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-15.html",
+          "ref": "css/css-color/t424-hsl-values-b-15-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-2.html",
+          "ref": "css/css-color/t424-hsl-values-b-2-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-3.html",
+          "ref": "css/css-color/t424-hsl-values-b-3-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-4.html",
+          "ref": "css/css-color/t424-hsl-values-b-4-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-5.html",
+          "ref": "css/css-color/t424-hsl-values-b-5-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-6.html",
+          "ref": "css/css-color/t424-hsl-values-b-6-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-7.html",
+          "ref": "css/css-color/t424-hsl-values-b-7-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-8.html",
+          "ref": "css/css-color/t424-hsl-values-b-8-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/t424-hsl-values-b-9.html",
+          "ref": "css/css-color/t424-hsl-values-b-9-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/tagged-images-001.html",
+          "ref": "css/css-color/009900-image-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 40000,
+          "max_ch_diff": 153,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 8.333
+        },
+        {
+          "file": "css/css-color/tagged-images-002.html",
+          "ref": "css/css-color/009900-image-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-color/tagged-images-003.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/tagged-images-004.html",
+          "ref": "css/css-color/greensquare-090-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18624,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.88
+        },
+        {
+          "file": "css/css-color/untagged-images-001.html",
+          "ref": "css/css-color/009900-tagged-image-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 40000,
+          "max_ch_diff": 153,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 8.333
+        },
+        {
+          "file": "css/css-color/xyz-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/xyz-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/xyz-003.html",
+          "ref": "css/css-color/xyz-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 18432,
+          "max_ch_diff": 128,
+          "fuzzy": [
+            1,
+            18432
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/xyz-004.html",
+          "ref": "css/css-color/xyz-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/xyz-005.html",
+          "ref": "css/css-color/greensquare-display-p3-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/xyz-d50-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/xyz-d50-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/xyz-d50-003.html",
+          "ref": "css/css-color/xyz-d50-003-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 128,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/xyz-d50-004.html",
+          "ref": "css/css-color/xyz-d50-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/xyz-d50-005.html",
+          "ref": "css/css-color/greensquare-display-p3-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/xyz-d65-001.html",
+          "ref": "css/css-color/greensquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/xyz-d65-002.html",
+          "ref": "css/css-color/blacksquare-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        },
+        {
+          "file": "css/css-color/xyz-d65-003.html",
+          "ref": "css/css-color/xyz-d65-003-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 18432,
+          "max_ch_diff": 128,
+          "fuzzy": [
+            1,
+            18432
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/xyz-d65-004.html",
+          "ref": "css/css-color/xyz-d65-004-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 18432,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.84
+        },
+        {
+          "file": "css/css-color/xyz-d65-005.html",
+          "ref": "css/css-color/greensquare-display-p3-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 36864,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 7.68
+        }
+      ]
+    }
+  ],
+  "crashtest_suites": [],
+  "reftest_totals": {
+    "total": 270,
+    "passed": 118,
+    "pass_pct": 43.7
+  },
+  "crashtest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "totals": {
+    "total": 0,
+    "hokka": 0,
+    "hokka_pct": 0.0,
+    "chrome": null,
+    "chrome_pct": null,
+    "firefox": null,
+    "firefox_pct": null,
+    "matched_vs_chrome_pct": null,
+    "matched_vs_firefox_pct": null
+  }
+}

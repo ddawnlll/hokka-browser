@@ -223,6 +223,33 @@ def test_nth_child_of_selector():
         p.unlink(missing_ok=True)
 
 
+def test_currentcolor_used_value():
+    html = """<!doctype html><style>
+      body { margin: 0 }
+      div { width: 40px; height: 20px; margin: 0 }
+      #bg { background-color: currentcolor; color: rgb(255, 0, 0) }
+      #bd { border: 6px solid currentcolor; color: rgb(0, 128, 0) }
+      #ol { outline: 4px solid currentcolor; color: rgb(0, 0, 255) }
+      </style><div id="bg"></div><div id="bd"></div><div id="ol"></div>"""
+    with tempfile.TemporaryDirectory() as tmp:
+        page = Path(tmp) / "currentcolor.html"
+        image = Path(tmp) / "currentcolor.ppm"
+        page.write_text(html, encoding="utf-8")
+        run(["--render-ppm", str(page), str(image), "--width", "100", "--height", "120"])
+        raw = image.read_bytes()
+        header = b"P6\n100 120\n255\n"
+        assert raw.startswith(header), "invalid PPM header"
+        px = raw[len(header):]
+        def at(x, y):
+            o = (y * 100 + x) * 3
+            return px[o:o + 3]
+        assert at(10, 10) == b"\xff\x00\x00", f"background currentcolor: {at(10,10).hex()}"
+        assert at(2, 40) == b"\x00\x80\x00", f"border currentcolor: {at(2,40).hex()}"
+        assert at(20, 40) == b"\xff\xff\xff", f"border leaked into content: {at(20,40).hex()}"
+        assert at(10, 50) == b"\x00\x00\xff", f"outline currentcolor: {at(10,50).hex()}"
+        print("[PASS] J21: currentcolor resolves against the final color")
+
+
 def test_malformed_html_and_cli_errors():
     # Hostile / truncated input must not crash.
     bad_html = "<div attr='unterminated><p>hello <<<< <b>world</p><!-- unterminated"
@@ -758,6 +785,7 @@ def main() -> int:
     test_generated_content_regressions()
     test_supports_condition_grammar()
     test_nth_child_of_selector()
+    test_currentcolor_used_value()
     test_malformed_html_and_cli_errors()
     test_headless_ppm_render()
     test_background_shorthand_color()

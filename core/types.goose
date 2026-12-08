@@ -293,6 +293,9 @@ struct Style {
     content_off:     u32 = 0,
     content_len:     u32 = 0,
     has_content:     u8  = 0,    // 0=none/normal, 1=string
+    bg_current:      u8  = 0,    // 1=background-color: currentcolor, resolve at use time
+    outline_current: u8  = 0,    // 1=outline-color: currentcolor
+    border_current:  u8  = 0,    // bitmask of sides set to currentcolor
     white_space:     u8  = 0,    // 0=normal, 1=nowrap, 2=pre
     align_self:      u8  = 0,    // 0=auto, 1=stretch, 2=flex-start, 3=center, 4=flex-end
     grid_cols_off:   u32 = 0,
