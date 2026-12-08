@@ -1276,6 +1276,13 @@ qj_status qj_isolate_dispose(qj_id isolate);
 
 This tiering does **not** reverse the 0.5.0 desktop V8 decision (§3): 64-bit desktop builds ship V8 by default, and QuickJS-ng is scoped strictly to targets where V8 cannot run or fit. Because `hokka_js_abi.h` sits entirely behind the trampoline, Goose exports (`hokka_*`) and DOM handle semantics do not change across JS tiers.
 
+*(0.7.0 addendum, owner direction 2026-12-08; pending monograph-owner review)* **The engine follows the system, not the machine's memory.** Each binary links exactly one engine: **V8 wherever V8 supports the OS/ISA** (a maintained V8 build exists and passes the §4.3 smoke run), **QuickJS-ng everywhere else** (e.g. Windows 95–8.1, 32-bit x86, Haiku, Redox, and any port without V8). There is no runtime switch between engines and no "low-memory" downgrade to QuickJS on a V8 system; the only runtime choice is engine or `--no-js`. A 64-bit Windows machine too old for the V8 build runs the win-x86 binary. Facts that make this cheap:
+
+- The DOM is already engine-neutral JavaScript (`host/v8-host/src/dom_api.js`) over 24 native primitives (`__hk_*`) that wrap `hokka_dom_*` exports with 64-bit BigInt handles. Both engines run the same `dom_api.js`.
+- The primitive bodies, CORS/origin checks and module-specifier resolution move into shared C (`host/js_prims.c`), so security-relevant logic exists once for both engines (#19). Each engine adapter only converts values.
+- QuickJS-ng is built from its engine core only (no `quickjs-libc`): per-realm `JS_SetMemoryLimit` feeds the ledger (§6.3), `JS_SetInterruptHandler` replaces the V8 watchdog thread, `JS_ExecutePendingJob` drains microtasks. No JIT, no WebAssembly, no `Intl` on QuickJS targets.
+- For development, a build flag may link QuickJS-ng into a V8-capable platform to test the QuickJS path with existing judges; such builds are never shipped.
+
 ### 9.3. The event loop: one owner, many task sources
 
 `DESIGN_INFERENCE`: V8's platform background tasks and JS microtask queue work together with Hokka's HTML event loop. A Promise callback is never called on a native IO thread. Task sources and the document epoch are kept.
