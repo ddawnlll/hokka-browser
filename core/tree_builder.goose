@@ -576,6 +576,14 @@ fn mode_in_body_start_tag_inline(
     if t == HtmlTag.Area || t == HtmlTag.Br || t == HtmlTag.Embed || t == HtmlTag.Img
         || t == HtmlTag.Keygen || t == HtmlTag.Wbr || t == HtmlTag.Input
     {
+        if t == HtmlTag.Input {
+            if tb.is_fragment && tb.fragment_ctx_ns == Namespace.Html && tb.fragment_ctx_tag == HtmlTag.Select {
+                return TbStep.Done, AnserError.Ok;
+            }
+            if tb_in_scope_tag(tb, doc, HtmlTag.Select, ScopeKind.Default) {
+                tb_pop_until_tag(tb, doc, HtmlTag.Select);
+            }
+        }
         let rerr = tb_reconstruct_afe(tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
         let nid, err = tb_insert_html_element_tok(tb, doc, tok);
@@ -599,6 +607,9 @@ fn mode_in_body_start_tag_inline(
     }
     if t == HtmlTag.Hr {
         tb_close_p_if_in_button_scope(tb, doc);
+        if tb_in_scope_tag(tb, doc, HtmlTag.Select, ScopeKind.Default) {
+            tb_generate_implied_end_tags(tb, doc);
+        }
         let _, err = tb_insert_html_element_tok(tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         let _ = tb_pop_open(tb);
@@ -629,23 +640,28 @@ fn mode_in_body_start_tag_inline(
         return tb_enter_raw_element(tb, doc, tok, TokState.RawText);
     }
     if t == HtmlTag.Select {
+        if tb.is_fragment && tb.fragment_ctx_ns == Namespace.Html && tb.fragment_ctx_tag == HtmlTag.Select {
+            return TbStep.Done, AnserError.Ok;
+        }
+        if tb_in_scope_tag(tb, doc, HtmlTag.Select, ScopeKind.Default) {
+            tb_pop_until_tag(tb, doc, HtmlTag.Select);
+            return TbStep.Done, AnserError.Ok;
+        }
         let rerr = tb_reconstruct_afe(tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
         let _, err = tb_insert_html_element_tok(tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         tb.frameset_ok = false;
-        if tb.mode == InsertionMode.InTable || tb.mode == InsertionMode.InCaption
-            || tb.mode == InsertionMode.InTableBody || tb.mode == InsertionMode.InRow
-            || tb.mode == InsertionMode.InCell
-        {
-            tb.mode = InsertionMode.InSelectInTable;
-        } else {
-            tb.mode = InsertionMode.InSelect;
-        }
         return TbStep.Done, AnserError.Ok;
     }
     if t == HtmlTag.Optgroup || t == HtmlTag.Option {
-        if tb_is_html_tag(doc, tb_current_node(tb), HtmlTag.Option) {
+        if tb_in_scope_tag(tb, doc, HtmlTag.Select, ScopeKind.Default) {
+            if t == HtmlTag.Option {
+                tb_generate_implied_end_tags(tb, doc, HtmlTag.Optgroup);
+            } else {
+                tb_generate_implied_end_tags(tb, doc);
+            }
+        } else if tb_is_html_tag(doc, tb_current_node(tb), HtmlTag.Option) {
             let _ = tb_pop_open(tb);
         }
         let rerr = tb_reconstruct_afe(tb, doc);
@@ -715,7 +731,7 @@ fn mode_in_body_end_tag(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbSt
         || t == HtmlTag.Figcaption || t == HtmlTag.Figure || t == HtmlTag.Footer
         || t == HtmlTag.Header || t == HtmlTag.Hgroup || t == HtmlTag.Listing || t == HtmlTag.Main
         || t == HtmlTag.Menu || t == HtmlTag.Nav || t == HtmlTag.Ol || t == HtmlTag.Pre
-        || t == HtmlTag.Search || t == HtmlTag.Section || t == HtmlTag.Summary || t == HtmlTag.Ul
+        || t == HtmlTag.Search || t == HtmlTag.Section || t == HtmlTag.Select || t == HtmlTag.Summary || t == HtmlTag.Ul
     {
         if !tb_in_scope_tag(tb, doc, t, ScopeKind.Default) {
             return TbStep.Done, AnserError.Ok;
@@ -1330,122 +1346,6 @@ fn mode_in_cell(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Anse
     return TbStep.DelegateBody, AnserError.Ok;
 }
 
-fn mode_in_select(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
-    if tok.kind == TokKind.Character {
-        let rem = tb_remaining_text(tb, tok);
-        if tb.scratch_text.len > 0 { tb.scratch_text.clear(); }
-        for b in rem {
-            if b != 0 { tb.scratch_text.push(b); }
-        }
-        tb.char_offset = tok.text_buf.len;
-        if tb.scratch_text.len > 0 {
-            return TbStep.Done, tb_insert_text(tb, doc, tb.scratch_text[..]);
-        }
-        return TbStep.Done, AnserError.Ok;
-    }
-    if tb_is_comment_or_pi(tok.kind) {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
-    }
-    if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
-    if tok.kind == TokKind.Eof { return TbStep.DelegateBody, AnserError.Ok; }
-    if tok.kind == TokKind.StartTag {
-        let t = lookup_html_tag(tok.name_buf[..]);
-        if t == HtmlTag.Html { return TbStep.DelegateBody, AnserError.Ok; }
-        if t == HtmlTag.Option {
-            if tb_is_html_tag(doc, tb_current_node(tb), HtmlTag.Option) {
-                let _ = tb_pop_open(tb);
-            }
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
-            return TbStep.Done, err;
-        }
-        if t == HtmlTag.Optgroup {
-            if tb_is_html_tag(doc, tb_current_node(tb), HtmlTag.Option) {
-                let _ = tb_pop_open(tb);
-            }
-            if tb_is_html_tag(doc, tb_current_node(tb), HtmlTag.Optgroup) {
-                let _ = tb_pop_open(tb);
-            }
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
-            return TbStep.Done, err;
-        }
-        if t == HtmlTag.Hr {
-            if tb_is_html_tag(doc, tb_current_node(tb), HtmlTag.Option) {
-                let _ = tb_pop_open(tb);
-            }
-            if tb_is_html_tag(doc, tb_current_node(tb), HtmlTag.Optgroup) {
-                let _ = tb_pop_open(tb);
-            }
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
-            guard err == AnserError.Ok else { return TbStep.Stop, err; }
-            let _ = tb_pop_open(tb);
-            return TbStep.Done, AnserError.Ok;
-        }
-        if t == HtmlTag.Select {
-            if !tb_in_scope_tag(tb, doc, HtmlTag.Select, ScopeKind.Select) {
-                return TbStep.Done, AnserError.Ok;
-            }
-            tb_pop_until_tag(tb, doc, HtmlTag.Select);
-            tb_reset_insertion_mode(tb, doc);
-            return TbStep.Done, AnserError.Ok;
-        }
-        if t == HtmlTag.Input || t == HtmlTag.Keygen || t == HtmlTag.Textarea {
-            if !tb_in_scope_tag(tb, doc, HtmlTag.Select, ScopeKind.Select) {
-                return TbStep.Done, AnserError.Ok;
-            }
-            tb_pop_until_tag(tb, doc, HtmlTag.Select);
-            tb_reset_insertion_mode(tb, doc);
-            return TbStep.Reprocess, AnserError.Ok;
-        }
-        if t == HtmlTag.Script || t == HtmlTag.Template { return TbStep.DelegateHead, AnserError.Ok; }
-        return TbStep.Done, AnserError.Ok;
-    }
-    let t = lookup_html_tag(tok.name_buf[..]);
-    if t == HtmlTag.Optgroup {
-        if tb_is_html_tag(doc, tb_current_node(tb), HtmlTag.Option) && tb.open_elements.len >= 2
-            && tb_is_html_tag(doc, tb.open_elements[tb.open_elements.len - 2], HtmlTag.Optgroup)
-        {
-            let _ = tb_pop_open(tb);
-        }
-        if tb_is_html_tag(doc, tb_current_node(tb), HtmlTag.Optgroup) {
-            let _ = tb_pop_open(tb);
-        }
-        return TbStep.Done, AnserError.Ok;
-    }
-    if t == HtmlTag.Option {
-        if tb_is_html_tag(doc, tb_current_node(tb), HtmlTag.Option) {
-            let _ = tb_pop_open(tb);
-        }
-        return TbStep.Done, AnserError.Ok;
-    }
-    if t == HtmlTag.Select {
-        if !tb_in_scope_tag(tb, doc, HtmlTag.Select, ScopeKind.Select) {
-            return TbStep.Done, AnserError.Ok;
-        }
-        tb_pop_until_tag(tb, doc, HtmlTag.Select);
-        tb_reset_insertion_mode(tb, doc);
-        return TbStep.Done, AnserError.Ok;
-    }
-    if t == HtmlTag.Template { return TbStep.DelegateHead, AnserError.Ok; }
-    return TbStep.Done, AnserError.Ok;
-}
-
-fn mode_in_select_in_table(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
-    if tok.kind == TokKind.StartTag || tok.kind == TokKind.EndTag {
-        let t = lookup_html_tag(tok.name_buf[..]);
-        if t == HtmlTag.Caption || t == HtmlTag.Table || t == HtmlTag.Tbody || t == HtmlTag.Tfoot
-            || t == HtmlTag.Thead || t == HtmlTag.Tr || t == HtmlTag.Td || t == HtmlTag.Th
-        {
-            if tok.kind == TokKind.EndTag && !tb_in_scope_tag(tb, doc, t, ScopeKind.Table) {
-                return TbStep.Done, AnserError.Ok;
-            }
-            tb_pop_until_tag(tb, doc, HtmlTag.Select);
-            tb_reset_insertion_mode(tb, doc);
-            return TbStep.Reprocess, AnserError.Ok;
-        }
-    }
-    return mode_in_select(tb, doc, tok);
-}
-
 fn mode_in_template(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character || tb_is_comment_or_pi(tok.kind) || tok.kind == TokKind.Doctype {
         return TbStep.DelegateBody, AnserError.Ok;
@@ -1764,8 +1664,6 @@ fn tb_run_mode(
         InTableBody => { return mode_in_table_body(tb, doc, tok); },
         InRow => { return mode_in_row(tb, doc, tok); },
         InCell => { return mode_in_cell(tb, doc, tok); },
-        InSelect => { return mode_in_select(tb, doc, tok); },
-        InSelectInTable => { return mode_in_select_in_table(tb, doc, tok); },
         InTemplate => { return mode_in_template(tb, doc, tok); },
         AfterBody => { return mode_after_body(tb, doc, tok); },
         InFrameset => { return mode_in_frameset(tb, doc, tok); },
