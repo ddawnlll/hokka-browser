@@ -1001,9 +1001,17 @@ static DecodeStatus decode_png_rgba(const uint8_t *data, size_t len,
     }
     uint8_t *rgba = (uint8_t *)malloc(sz);
     if (!rgba) { png_image_free(&pi); return DECODE_FAILED; }
+    // Reserve before the pixels exist so concurrent decodes share one budget.
+    if (!hokka_image_reserve(sz)) {
+        stats_budget_rejected();
+        free(rgba);
+        png_image_free(&pi);
+        return DECODE_BUDGET;
+    }
     stats_pending_add(sz);
     if (!png_image_finish_read(&pi, NULL, rgba, 0, NULL)) {
         stats_pending_sub(sz);
+        hokka_image_release_reservation(sz);
         free(rgba);
         png_image_free(&pi);
         return DECODE_FAILED;
@@ -1023,7 +1031,12 @@ static DecodeStatus decode_png_rgba(const uint8_t *data, size_t len,
         DecodeStatus st = resize_rgba_box(rgba, w, h, tw, th, &small, &sw, &sh);
         stats_pending_sub(sz);
         free(rgba);
-        if (st != DECODE_OK) return st;
+        if (st != DECODE_OK) {
+            hokka_image_release_reservation(sz);
+            return st;
+        }
+        // Keep the reservation equal to the exact-size buffer.
+        hokka_image_release_reservation(sz - (size_t)sw * sh * 4);
         rgba = small;
         w = sw;
         h = sh;
@@ -1115,7 +1128,10 @@ static DecodeStatus decode_jpeg_rgba(const uint8_t *data, size_t len,
     if (want_h && !want_w) want_w = (uint32_t)((uint64_t)want_h * disp_w / disp_h);
     uint32_t raw_tw = want_w ? want_w : (uint32_t)w;
     uint32_t raw_th = want_h ? want_h : (uint32_t)h;
-    if (orientation >= 5) { uint32_t t = raw_tw; raw_tw = raw_th; raw_th = t; }
+    // A target is expressed in display orientation; swap only when one exists.
+    if ((want_w || want_h) && orientation >= 5) {
+        uint32_t t = raw_tw; raw_tw = raw_th; raw_th = t;
+    }
     if (raw_tw > w) raw_tw = (uint32_t)w;
     if (raw_th > h) raw_th = (uint32_t)h;
     int denom = jpeg_scale_denom((uint32_t)w, (uint32_t)h, raw_tw, raw_th);
@@ -1138,13 +1154,27 @@ static DecodeStatus decode_jpeg_rgba(const uint8_t *data, size_t len,
         jpeg_destroy_decompress(&cinfo);
         return DECODE_FAILED;
     }
+    // Reserve before the pixels exist so concurrent decodes share one budget.
+    if (!hokka_image_reserve(rgba_bytes)) {
+        stats_budget_rejected();
+        free(rgba);
+        jpeg_destroy_decompress(&cinfo);
+        return DECODE_BUDGET;
+    }
     stats_pending_add(rgba_bytes);
+
+    // No resample needed: orient while copying rows into the one buffer.
+    bool stream_orient = orientation != 1 &&
+                         (uint32_t)ow == raw_tw && (uint32_t)oh == raw_th;
+    uint32_t dw = (stream_orient && orientation >= 5) ? (uint32_t)oh : (uint32_t)ow;
+    uint32_t dh = (stream_orient && orientation >= 5) ? (uint32_t)ow : (uint32_t)oh;
 
     size_t row_stride = ow * cinfo.output_components;
     JSAMPARRAY row = (*cinfo.mem->alloc_sarray)(
         (j_common_ptr)&cinfo, JPOOL_IMAGE, (JDIMENSION)row_stride, 1);
     if (!row) {
         stats_pending_sub(rgba_bytes);
+        hokka_image_release_reservation(rgba_bytes);
         free(rgba);
         jpeg_destroy_decompress(&cinfo);
         return DECODE_FAILED;
@@ -1152,18 +1182,42 @@ static DecodeStatus decode_jpeg_rgba(const uint8_t *data, size_t len,
     while (cinfo.output_scanline < cinfo.output_height) {
         if (jpeg_read_scanlines(&cinfo, row, 1) != 1) {
             stats_pending_sub(rgba_bytes);
+            hokka_image_release_reservation(rgba_bytes);
             free(rgba);
             jpeg_destroy_decompress(&cinfo);
             return DECODE_FAILED;
         }
         const uint8_t *src = row[0];
-        // jpeg_read_scanlines advanced output_scanline; write the row just read.
-        uint8_t *dst = rgba + ((size_t)cinfo.output_scanline - 1) * ow * 4;
+        // jpeg_read_scanlines advanced output_scanline; use the row just read.
+        size_t sy = cinfo.output_scanline - 1;
+        if (!stream_orient) {
+            uint8_t *dst = rgba + sy * ow * 4;
+            for (size_t x = 0; x < ow; x++) {
+                dst[x * 4 + 0] = src[x * 3 + 0];
+                dst[x * 4 + 1] = src[x * 3 + 1];
+                dst[x * 4 + 2] = src[x * 3 + 2];
+                dst[x * 4 + 3] = 255;
+            }
+            continue;
+        }
+        // EXIF orientation written straight into the final slot: no second
+        // full-size buffer, so the transient stays at one image (#129).
         for (size_t x = 0; x < ow; x++) {
-            dst[x * 4 + 0] = src[x * 3 + 0];
-            dst[x * 4 + 1] = src[x * 3 + 1];
-            dst[x * 4 + 2] = src[x * 3 + 2];
-            dst[x * 4 + 3] = 255;
+            uint32_t dx = (uint32_t)x, dy = (uint32_t)sy;
+            switch (orientation) {
+                case 2: dx = (uint32_t)ow - 1 - (uint32_t)x; break;
+                case 3: dx = (uint32_t)ow - 1 - (uint32_t)x; dy = (uint32_t)oh - 1 - dy; break;
+                case 4: dy = (uint32_t)oh - 1 - dy; break;
+                case 5: dx = (uint32_t)sy; dy = (uint32_t)x; break;
+                case 6: dx = (uint32_t)oh - 1 - (uint32_t)sy; dy = (uint32_t)x; break;
+                case 7: dx = (uint32_t)oh - 1 - (uint32_t)sy; dy = (uint32_t)ow - 1 - (uint32_t)x; break;
+                case 8: dx = (uint32_t)sy; dy = (uint32_t)ow - 1 - (uint32_t)x; break;
+            }
+            uint8_t *d = rgba + ((size_t)dy * dw + dx) * 4;
+            d[0] = src[x * 3 + 0];
+            d[1] = src[x * 3 + 1];
+            d[2] = src[x * 3 + 2];
+            d[3] = 255;
         }
     }
     jpeg_finish_decompress(&cinfo);
@@ -1171,49 +1225,62 @@ static DecodeStatus decode_jpeg_rgba(const uint8_t *data, size_t len,
 
     // 1. Resample the codec-sized buffer to the exact display target.
     uint32_t sw = (uint32_t)ow, sh = (uint32_t)oh;
-    if (raw_tw != sw || raw_th != sh) {
+    if (!stream_orient && (raw_tw != sw || raw_th != sh)) {
         uint8_t *exact = NULL;
         uint32_t ew = 0, eh = 0;
         DecodeStatus st = resize_rgba_box(rgba, sw, sh, raw_tw, raw_th, &exact, &ew, &eh);
         stats_pending_sub(rgba_bytes);
         free(rgba);
-        if (st != DECODE_OK) return st;
+        if (st != DECODE_OK) {
+            hokka_image_release_reservation(rgba_bytes);
+            return st;
+        }
+        // Keep the reservation equal to the exact-size buffer.
+        hokka_image_release_reservation(rgba_bytes - (size_t)ew * eh * 4);
         rgba = exact;
         sw = ew;
         sh = eh;
     }
     // 2. Apply EXIF orientation last so the output matches probe dimensions.
-    if (orientation != 1) {
+    if (!stream_orient && orientation != 1) {
         uint8_t *oriented = NULL;
         uint32_t ow2 = 0, oh2 = 0;
         DecodeStatus st = orient_rgba(rgba, sw, sh, orientation, &oriented, &ow2, &oh2);
         stats_pending_sub((size_t)sw * sh * 4);
         free(rgba);
-        if (st != DECODE_OK) return st;
+        if (st != DECODE_OK) {
+            hokka_image_release_reservation((size_t)sw * sh * 4);
+            return st;
+        }
         rgba = oriented;
         sw = ow2;
         sh = oh2;
     }
     *out_rgba = rgba;
-    *out_w = sw;
-    *out_h = sh;
+    *out_w = stream_orient ? dw : sw;
+    *out_h = stream_orient ? dh : sh;
     return DECODE_OK;
 }
 #endif
 
 // Adopts a decoded Linux buffer into the bounded table, freeing it on refusal.
+// Mirrors hokka_image_adopt() on the shared ImageBacking ledger (#129).
 static uint32_t adopt_decoded_rgba(uint8_t *rgba, uint32_t w, uint32_t h) {
     size_t byte_sz = (size_t)w * h * 4;
-    if (!rgba || g_image_count >= HOKKA_MAX_IMAGES ||
+    ImageBacking *b = rgba ? backing_create(rgba, byte_sz) : NULL;
+    if (!rgba || !b || g_image_count >= HOKKA_MAX_IMAGES ||
         g_image_total_bytes + byte_sz > HOKKA_MAX_IMG_TOTAL_BYTES) {
+        if (b) free(b);
         if (rgba) {
             stats_budget_rejected();
             stats_pending_sub(byte_sz);
+            hokka_image_release_reservation(byte_sz);
+            atomic_fetch_add_explicit(&g_image_freed_bytes, byte_sz, memory_order_relaxed);
             free(rgba);
         }
         return 0;
     }
-    g_images[g_image_count].rgba = rgba;
+    g_images[g_image_count].backing = b;
     g_images[g_image_count].w = w;
     g_images[g_image_count].h = h;
     g_image_count += 1;
@@ -1325,13 +1392,23 @@ static int      g_svg_drawn = 0;
 typedef struct { float x0, y0, x1, y1; int8_t dir; } SvgEdge;
 
 void hokka_svg_begin(uint32_t w, uint32_t h) {
-    if (g_svg_buf) { free(g_svg_buf); g_svg_buf = NULL; }
+    if (g_svg_buf) {
+        hokka_image_release_reservation((size_t)g_svg_w * g_svg_h * 4);
+        free(g_svg_buf);
+        g_svg_buf = NULL;
+    }
     g_svg_w = 0; g_svg_h = 0; g_svg_drawn = 0;
     if (w == 0 || h == 0 || w > 1024 || h > 1024) return;
     size_t sz = (size_t)w * h * 4;
     if (g_image_total_bytes + sz > HOKKA_MAX_IMG_TOTAL_BYTES) return;
+    if (!hokka_image_reserve(sz)) return;
     g_svg_buf = (uint8_t *)calloc(1, sz);
-    if (g_svg_buf) { g_svg_w = w; g_svg_h = h; }
+    if (g_svg_buf) {
+        g_svg_w = w; g_svg_h = h;
+        stats_pending_add(sz);
+    } else {
+        hokka_image_release_reservation(sz);
+    }
 }
 
 static int svg_is_num_start(const uint8_t *s, int64_t i, int64_t n) {
@@ -1563,10 +1640,17 @@ uint32_t hokka_svg_finish(void) {
     uint8_t *buf = g_svg_buf;
     uint32_t w = g_svg_w, h = g_svg_h;
     g_svg_buf = NULL; g_svg_w = 0; g_svg_h = 0;
-    if (!g_svg_drawn) { free(buf); return 0; }
     size_t sz = (size_t)w * h * 4;
+    if (!g_svg_drawn) {
+        stats_pending_sub(sz);
+        hokka_image_release_reservation(sz);
+        free(buf);
+        return 0;
+    }
     stats_decoded(sz);
 #ifdef __APPLE__
+    stats_pending_sub(sz);
+    hokka_image_release_reservation(sz);
     free(buf);
     return 0;
 #else

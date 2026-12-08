@@ -1,0 +1,89 @@
+memory_history_test PASS (6/6)
+RESULT: all checks passed
+ALL PASS
+citation check passed: 814 citations verified against docs/monograph.md
+[PASS] image_transient_test: fault-injection + ASan pin/unpin OK
+[PASS] J1: Semantic IR document record, headings, links, and display:none exclusion
+[PASS] J2: Scene IR geometry & reflow (900px h=1312px, 360px h=2459px)
+[PASS] J3: HTML entities, implicit <p> close, CSS specificity (#id/.class/descendant/inline)
+[PASS] J4: Malformed HTML resilience and nonzero CLI error exit codes
+[PASS] J5: Headless PPM render verified (810 sampled colors)
+[PASS] J6: Bench & style sharing (nodes=137, shared_styles=21, load=23000.9us, sem=110.6us, rss_peak=17736KiB, rss_after_trim=17700KiB)
+[PASS] J7: CSS canvas background propagation (unstyled white, body->canvas, html wins, color-scheme)
+[PASS] J8: Interoperable UA defaults (8px body, relative h1-h6, #0000EE underlined links, clean blockquote/pre)
+[PASS] J9: HTML tree construction (CERN legacy <header>+<body>, <dl>/<dt>/<dd>, scope-aware implicit close)
+[PASS] J10: Normal-flow layout (margin collapse, negative/empty collapse, baselines, inline-block)
+[PASS] J11: Image pipeline (PNG decode, intrinsic 40x20, aspect-ratio 80x40, PPM paint, missing/corrupt alt)
+[PASS] J12: Intrinsic sizing, multi-row table column alignment, Flexbox grow/shrink/basis/justify
+[PASS] J13: Security boundaries (blocked schemes, 200-deep hostile HTML, malformed entities)
+[PASS] J14: Generic CSS text-indent and ancestor overflow:hidden clip propagation + empty-clip suppression
+[PASS] J15: Atomic <button>, solid CSS outline + z-index stacking, line-end trim, body viewport overflow
+[PASS] J16: CSS 2.1 §10.8.1 vertical-align (middle/top/bottom/baseline + inline-block baseline)
+[PASS] J17: CSS Variables §2 per-element cascade, inheritance, and recursive var()
+ALL ENGINE JUDGES PASSED
+[PASS] HTML5-001 (html5lib): Basic document with title and paragraph
+[PASS] HTML5-002 (html5lib): Named and numeric HTML character entities
+[PASS] HTML5-003 (html5lib): Void elements never swallow following siblings
+[PASS] HTML5-004 (html5lib): Implicit closing of <p> before block elements
+[PASS] HTML5-005 (html5lib): Implicit closing of <li> before next <li>
+[PASS] HTML5-006 (html5lib): Comments are ignored and do not emit text
+[PASS] HTML5-007 (html5lib): Rawtext <style> containing fake tags is not parsed as DOM elements
+[PASS] HTML5-008 (html5lib): Rawtext <script> containing fake tags is not parsed as DOM elements
+[PASS] HTML5-009 (html5lib): Unquoted, single-quoted, double-quoted, and boolean attributes
+[PASS] HTML5-010 (html5lib): Unicode UTF-8 text (Turkish, German, CJK) preserved intact
+[PASS] HTML5-011 (html5lib): Nested headings h1-h6 and landmarks
+[PASS] HTML5-012 (html5lib): Hostile malformed / truncated HTML never crashes
+[PASS] CSS-001 (css): ID selector beats class selector beats tag selector
+[PASS] CSS-002 (css): Later rule wins on equal specificity
+[PASS] CSS-003 (css): Inline style overrides ID selector
+[PASS] CSS-004 (css): Comma-separated selector list
+[PASS] CSS-005 (css): Descendant combinator matching
+[PASS] CSS-006 (css): Color inheritance from parent to child
+[PASS] CSS-007 (css): 3-digit hex and rgb() color parsing
+[PASS] CSS-008 (css): display:none removes subtree from Scene IR
+[PASS] CSS-009 (css): Malformed CSS rule recovery does not break subsequent valid rules
+[PASS] CHROME-SEM-WIKI (chrome-oracle): Chromium 156 semantic match on wikipedia_wu_wei.html (6 headings, 6 links)
+[PASS] CHROME-GEOM-BOX (chrome-oracle): exact CSS box-model & inline flow match: box-a w=436 (chrome=436), box-b w=342 (chrome=342)
+H0 REPORT: passed=23 failed=0 skipped=0 -> build/h0-report.json
+[PASS] M2-URL: 7 RFC 3986 relative URL resolution cases
+[PASS] M2-HTTP-1: HTTP 200 fetch + external <link rel=stylesheet> applied to Scene IR
+[PASS] M2-HTTP-2: HTTP 302 redirect followed cleanly
+[PASS] M2-HTTP-3: Scene IR link hit-testing -> URL resolve -> Page 2 navigation
+[PASS] M2-HTTP-4: HTTP 404 returns nonzero error status
+[PASS] M2-SEC-1: javascript: scheme and non-localhost public URL blocked under LOCAL_ONLY policy
+ALL M2 NETWORK & NAVIGATION JUDGES PASSED
+[PASS] M3-1: DOM wrapper identity, live mutation, CSSOM invalidation, detached lifetime, createElement
+[PASS] M3-2: EventTarget Y8 dispatch, sync->microtask->Promise->setTimeout ordering, and real V8 WebAssembly
+[PASS] M3-3: Watchdog TerminateExecution safely interrupted runaway document <script>
+[PASS] M3-4: CSS Flexbox row layout verified (ColLeft x=18 y=34, ColRight x=338 y=34)
+[PASS] M3-5: ES Modules (cyclic graph, identity=1, MIME check enforced)
+[PASS] M3-6: Fetch API (POST/headers/JSON, AbortSignal, redirect=error, CORS)
+[PASS] M3-7: MutationObserver, classList, focus/activeElement, getBoundingClientRect, getComputedStyle, rAF
+[PASS] M3-8: HTML Forms (inputs, radio/checkbox, select, textarea, FormData, submit/reset, password scrub)
+ALL M3 INTEGRATED V8 + LIVE DOM + WASM + FLEXBOX + MODULES + FETCH + FORMS JUDGES PASSED
+[PASS] M4-1: Active(8411957B) -> Frozen(23349B, scene=59 persisted) -> Discarded(88B, rss=17776->17744KiB)
+ALL M4 LIFECYCLE & LEDGER JUDGES PASSED
+[PASS] SEC-1: OS sandbox probe (Linux): {'sandbox_applied': True, 'blocked_read_passwd': False, 'blocked_write_tmp': False}
+[PASS] SEC-2: Disallowed URL schemes (javascript:, ftp:, data:) rejected
+[PASS] SEC-3: Hostile deeply nested HTML (1500 levels + NUL bytes) survived cleanly
+[PASS] SEC-4: Default-safe macOS posture verified (JS OFF by default while #19 stays open)
+ALL NEGATIVE SECURITY & SANDBOX JUDGES PASSED (#19 remains open until production site isolation)
+[PASS] D1: Pure C11 purity verified (zero OS/V8 includes in devtools_core/devtools_ui)
+[PASS] D2: V8 pin (v136.0.0), 8 SHA256SUMS entries, installers, and Makefile verified
+[PASS] D3: citation check passed: 814 citations verified against docs/monograph.md
+[PASS] D4: macOS and Linux shell symbol alignment verified
+[PASS] D5a: build/hokka inspect verified across all 9 panels + JSON
+[PASS] D5 (Unix C11 fallback): dt_unit_test PASS (draws=9552 texts=5139 icons=426 net=2 issues=1)
+ALL DEVTOOLS JUDGES PASSED
+[PASS] V0-1: intent-driven step, real V8 eval, and one-way JS->Goose export
+[PASS] V0-2: nested dispatch, live remove/add, real JS throw, capture/target/bubble
+[PASS] V0-3: real TerminateExecution in nested dispatch (60.6 ms, depth=0, isolate recovered)
+[PASS] V0-4: generational handles unlink/destroy + compaction
+[PASS] V0-5: memory reclamation with V8 alive (RSS KiB: start=26796, peak=94300, after_trim=26796)
+[PASS] V0-6: wrapper identity, UTF-8/astral strings, and GC finalization (finalized=51)
+[PASS] V0-7: Promise & microtask checkpoint ordering (sync,p1:1,p2:2)
+[PASS] V0-8: real V8 ES Modules with cyclic dependency (result=42)
+[PASS] V0-9: real V8 WebAssembly sync + async compile smoke (42:42)
+[PASS] V0-10: multi-isolate lifecycle & arbitrary-order disposal (4 isolates, order 2->0->3->1)
+ALL V0 REAL-V8 JUDGES PASSED
+exit 0 (make test)

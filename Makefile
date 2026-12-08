@@ -41,7 +41,7 @@ else
   endif
 endif
 
-CFLAGS ?= -O2 -Wall -Wextra -I$(BUILD_DIR) -Ihost
+CFLAGS ?= -O2 -Wall -Wextra -I$(BUILD_DIR) -Ihost -Icore
 NET_LIBS := -lcurl
 V8_LIB := $(BUILD_DIR)/libhokka_v8.a
 
@@ -81,8 +81,8 @@ $(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/
 	  cp "$$HOKKA_V8_PREBUILT_LIB" $(V8_LIB); \
 	else \
 	  V8_ARCH="$$(./scripts/install-v8.sh)"; \
-	  cd host/v8-host && RUSTY_V8_ARCHIVE="$$V8_ARCH" cargo build --release --lib; \
-	  V8_TARGET="$$(cd host/v8-host && cargo metadata --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')"; \
+	  RUSTY_V8_ARCHIVE="$$V8_ARCH" cargo build --manifest-path host/v8-host/Cargo.toml --release --lib; \
+	  V8_TARGET="$$(cargo metadata --manifest-path host/v8-host/Cargo.toml --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')"; \
 	  cp "$$V8_TARGET/release/libhokka_v8.a" $(V8_LIB); \
 	fi
 

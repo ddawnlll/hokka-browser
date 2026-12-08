@@ -1,0 +1,20 @@
+built /tmp/opencode/hokka-main/build/ucd_runner
+[build] /tmp/opencode/hokka-main/.toolchain/goose-v2026.5/goose-v2026.5-linux-x64/goose build -O2 -o /tmp/opencode/hokka-main/build/ucd_runner tools/ucd_runner.goose
+
+=== UAX #9 BidiTest.txt (770241 cases) ===
+  Full pass:    770241/770241 (100.00%)
+  Levels pass:  770241/770241 (100.00%)
+  Reorder pass: 770241/770241 (100.00%)
+
+=== UAX #9 BidiCharacterTest.txt (91707 cases) ===
+  Full pass:       91707/91707 (100.00%)
+  Para-level pass: 91707/91707 (100.00%)
+
+=== UAX #29 GraphemeBreakTest.txt (853 cases) ===
+  Pass: 853/853 (100.00%), infinite-loop/stuck=0
+
+=== ArabicShaping.txt (856 total, 160 in U+0600..06FF) ===
+  U+0600..06FF match: 160/160 (100.00%)
+  Full UCD match:     856/856 (100.00%)
+
+=== Real System Fonts: skipped (Hokka uses CoreText/HarfBuzz+FreeType via core/shaper.c) ===

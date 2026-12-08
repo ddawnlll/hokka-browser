@@ -2209,6 +2209,14 @@ const char *hokka_devtools_panel_name(HokkaDevToolsPanel panel) {
     return ((unsigned)panel < HOKKA_DT_PANEL_COUNT) ? names[panel] : "Sayfa";
 }
 
+// Returns the stable lowercase id of `panel` used by the CLI and JSON output.
+const char *hokka_devtools_panel_id(HokkaDevToolsPanel panel) {
+    static const char *ids[HOKKA_DT_PANEL_COUNT] = {
+        "sayfa", "konsol", "ag", "kod", "zaman", "bellek", "sahne", "denetim", "depo"
+    };
+    return ((unsigned)panel < HOKKA_DT_PANEL_COUNT) ? ids[panel] : "sayfa";
+}
+
 // Returns the English subtitle string of `panel`.
 const char *hokka_devtools_panel_en(HokkaDevToolsPanel panel) {
     static const char *subs[HOKKA_DT_PANEL_COUNT] = {
@@ -2774,7 +2782,7 @@ size_t hokka_devtools_format_panel_json(const HokkaDevTools *dt, HokkaDevToolsPa
     hokka_devtools_status_sel(dt, panel, sel, sizeof(sel));
 
     sb_appendf(&sb, "{\n  \"panel\": ");
-    sb_append_json_esc(&sb, hokka_devtools_panel_name(panel));
+    sb_append_json_esc(&sb, hokka_devtools_panel_id(panel));
     sb_appendf(&sb, ",\n  \"doc_url\": ");
     sb_append_json_esc(&sb, dt->doc_url);
     sb_appendf(&sb, ",\n  \"status\": ");
