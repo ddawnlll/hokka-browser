@@ -285,6 +285,7 @@ fn dom_reset() {
     eng.script_flags.clear();
     eng.scene.clear();
     eng.semantic.clear();
+    eng.semantic_epoch += 1;
     eng.sem_text.clear();
     eng.out_buf.clear();
     eng.listeners.clear();

@@ -115,20 +115,48 @@ const SCENE_IMAGE:       u8 = 3;
 const SCENE_GROUP_BEGIN: u8 = 4;
 const SCENE_GROUP_END:   u8 = 5;
 
-// Semantic IR role kinds [M:0.5.2§10d].
-const ROLE_DOCUMENT:   u8 = 0;
-const ROLE_LANDMARK:   u8 = 1;
-const ROLE_HEADING:    u8 = 2;
-const ROLE_LINK:       u8 = 3;
-const ROLE_PARAGRAPH:  u8 = 4;
-const ROLE_LIST:       u8 = 5;
-const ROLE_LISTITEM:   u8 = 6;
-const ROLE_BLOCKQUOTE: u8 = 7;
-const ROLE_CODE:       u8 = 8;
-const ROLE_BUTTON:     u8 = 9;
-const ROLE_IMAGE:      u8 = 10;
-const ROLE_INPUT:      u8 = 11;
-const ROLE_TABLE:      u8 = 12;
+// Semantic roles adapted from Anser a11y/roles.goose [M:0.5.2§10d].
+enum A11yRole {
+    Engine,
+    Heading,
+    Navigation,
+    Main,
+    Banner,
+    ContentInfo,
+    Complementary,
+    Region,
+    Article,
+    Form,
+    Link,
+    Button,
+    Textbox,
+    Searchbox,
+    Checkbox,
+    Radio,
+    Combobox,
+    Listbox,
+    Option,
+    MenuItem,
+    Tab,
+    Switch,
+    Slider,
+    Spinbutton,
+    Summary,
+    Img,
+    List,
+    ListItem,
+    Table,
+    Row,
+    Cell,
+    ColumnHeader,
+    Paragraph,
+    Blockquote,
+    Dialog,
+    Group,
+    Generic,
+    Text,
+    Code,
+}
 
 // Semantic IR flag bits.
 const SEM_FLAG_FOCUSABLE: u8 = 1;
@@ -383,10 +411,9 @@ struct SceneItem {
 
 // On-demand Semantic IR record [M:0.5.2§10d].
 struct SemanticNode {
-    role:          u8  = 0,
+    role:          A11yRole = A11yRole.Generic,
     level:         u8  = 0, // 1..6 for headings
     flags:         u8  = 0,
-    pad0:          u8  = 0,
     dom_slot:      u32 = 0,
     parent:        u32 = 4294967295,
     name_off:      u32 = 0,
@@ -548,6 +575,7 @@ root struct Engine {
     scene_dirty:    bool               = true,
     style_dirty:    bool               = true,
     semantic_dirty: bool               = true,
+    semantic_epoch: u64                = 0,
     next_lis_id:    u32                = 1,
     next_frame_id:  u32                = 1,
     orphan_frames:  u32                = 0,

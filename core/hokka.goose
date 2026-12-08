@@ -189,6 +189,7 @@ export fn hokka_append_css(css: const u8[:], viewport_w: f32) -> u32 {
         eng.css_buf.push(10);
         let t0 = hokka_monotonic_us();
         css_compute_styles();
+        eng.semantic_dirty = true;
         let t1 = hokka_monotonic_us();
         let n = layout_document(viewport_w);
         let t2 = hokka_monotonic_us();
@@ -341,8 +342,14 @@ export fn hokka_image_set_meta(idx: u32, img_id: u32, nat_w: u32, nat_h: u32, fa
 
 // Builds Semantic IR on demand and returns the semantic node count [M:0.5.2§10d].
 export fn hokka_semantic_count() -> u32 {
-    if eng.semantic_dirty { let _ = semantic_build(); }
+    ensure_semantic();
     eng.semantic.len as u32
+}
+
+// Resolves an eN ref (N passed as a 64-bit handle) with its snapshot's
+// ref_epoch. Returns 0 for hidden, detached, disabled, or obsolete refs.
+export fn hokka_semantic_resolve_ref(epoch: u64, handle: u64) -> u64 {
+    resolve_semantic_ref(epoch, handle)
 }
 
 // Returns Semantic IR + Document record serialized as UTF-8 JSON [M:M1c].
@@ -625,6 +632,7 @@ export fn hokka_dom_data_op(op: u32, h: u64, data: const u8[:]) -> const u8[:] {
         // Recompute styles & layout if scene is empty, then find bounding box for `d`.
         if eng.scene.len == 0 {
             css_compute_styles();
+            eng.semantic_dirty = true;
             let _ = layout_document(eng.viewport_w);
         }
         var found = false;
@@ -694,6 +702,7 @@ export fn hokka_recompute_and_layout(viewport_w: f32) -> u32 {
     eng.viewport_w = vw;
     if eng.style_dirty || vp_changed || eng.styles.len == 0 {
         css_compute_styles();
+        eng.semantic_dirty = true;
     }
     if eng.scene_dirty || vp_changed {
         return layout_document(viewport_w);
