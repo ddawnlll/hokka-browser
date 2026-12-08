@@ -14,6 +14,7 @@ binary for the "before" crops is `b7f0ffa` (no #104 changes).
 | `::before` did not anchor the block's pending top margin (`body:before` painted at y=0) | `core/layout.goose` block layout |
 | CSS string escapes (`\A`, `\HHHH`) and `none` were bypassed in the live `content` path | `core/css.goose::apply_declaration` |
 | Pseudo styles did not inherit `white-space` | `core/css.goose` pseudo style seed |
+| Block pseudo backgrounds/borders were not painted (and `body::before` background must not reach the canvas) | `core/layout.goose::emit_pseudo_content` |
 
 `judges/run_judges.py` J18 covers all seven regressions.
 
@@ -45,14 +46,18 @@ Before/after/reference crops (`crops/`):
   Filler text` on one line, visually identical to the reference; the runner
   still counts 160 anti-aliasing/kerning pixels because the pseudo run is
   shaped separately from the preceding text.
+- `background-color-body-propagation-010-*`: `body::before` now paints its
+  own green block background while the canvas stays white; the after crop is
+  pixel-identical to the reference.
 
 ## Remaining gaps (kept open)
 
 - CSS counters and `counter()`/`counters()` in `content` — 52 failing reftests.
 - `open-quote`/`close-quote` and the `quotes` property — 19.
 - `content: url(...)` — 6; the live `Style` path has no URL content box.
-- Pseudo-element backgrounds/borders are not painted (e.g. the green stripe in
-  `content-171`).
+- Only block pseudo backgrounds/borders are painted; inline pseudo backgrounds
+  and the exact geometry of wrapped block pseudo text remain (e.g.
+  `content-171` still differs by 3,792 pixels).
 - `white-space: pre-line` still collapses like `pre`; regular DOM text with
   `white-space: pre` is normalized before layout.
 - Remaining string reftests are dominated by the separate-shaping pixel diff
@@ -61,7 +66,8 @@ Before/after/reference crops (`crops/`):
 ## No regression in the pinned reftest suites
 
 `python3 judges/wpt_runner.py --suite reftests --hokka-only` (25 files):
-baseline 18/25, after 18/25. The background-suite INFRA_ERROR and the
+baseline 18/25, after **19/25** (the new pass is
+`background-color-body-propagation-010`). The backgrounds INFRA_ERROR and the
 cascade/normal-flow/html-rendering failures are unchanged and pre-existing.
 Raw reports: `wpt-standard-baseline.json`, `wpt-standard-after.json`.
 

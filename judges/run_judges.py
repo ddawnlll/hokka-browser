@@ -130,12 +130,14 @@ def test_generated_content_regressions():
       #pre::before { content: "one\\A two"; white-space: pre }
       td::before { content: attr(abbr); color: green }
       td { border: 2px solid black }
+      #bg::before { content: "BG"; display: block; background-color: rgb(0, 128, 0) }
       #cdata { color: red }
       </style>
       <p id="pair">mid</p>
       <p id="attr" data-x="ATTR">x</p>
       <div id="pre"></div>
       <table><tr><td abbr="PASS PASS"></td></tr></table>
+      <div id="bg"></div>
       <style type="text/css"><![CDATA[ #cdata { color: rgb(0, 0, 255); } ]]></style>
       <p id="cdata">cdata</p>"""
     with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as tf:
@@ -153,6 +155,9 @@ def test_generated_content_regressions():
         assert cell, f"table cell pseudo content split: {texts}"
         assert cell[0].get("w", 0) > 20, f"cell intrinsic width ignored generated content: {cell[0]}"
         # XHTML CDATA markers must not reach the CSS parser.
+        # A generated block paints its own background, without body/canvas propagation.
+        bg = [it for it in sc["items"] if it["kind"] == "rect" and it["color"] == 0xFF008000]
+        assert bg and bg[0]["w"] > 100 and sc["canvas_bg"] == 0xFFFFFFFF, f"pseudo background: {bg}"
         cdata = [it for it in sc["items"] if it["kind"] == "text" and it["text"] == "cdata"]
         assert cdata and cdata[0]["color"] == 0xFF0000FF, f"CDATA style ignored: {cdata}"
         print("[PASS] J18: generated content dedup, attr(), newlines, intrinsic sizing, CDATA")

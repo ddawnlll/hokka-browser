@@ -8,29 +8,26 @@
     "discovered_html": 0,
     "selected_subtests_and_tests": 25,
     "executed": 25,
-    "passed": 18,
-    "failed": 6,
+    "passed": 19,
+    "failed": 5,
     "crashed": 0,
     "timed_out": 0,
     "unsupported": 0,
     "infra_error": 1,
     "not_run": 0
   },
-  "unexpected_404s": [
-    "/"
-  ],
+  "unexpected_404s": [],
   "suites": [],
   "reftest_suites": [
     {
       "suite": "WPT css/css-backgrounds/ (reftests)",
       "kind": "reftest",
       "total": 11,
-      "hokka": 9,
+      "hokka": 10,
       "chrome": null,
       "firefox": null,
       "status_counts": {
-        "PASS": 9,
-        "FAIL": 1,
+        "PASS": 10,
         "INFRA_ERROR": 1
       },
       "top_missing_apis": [],
@@ -165,15 +162,15 @@
           "file": "css/css-backgrounds/background-color-body-propagation-010.html",
           "ref": "css/css-backgrounds/background-color-no-body-propagation-ref.html",
           "rel": "match",
-          "status": "FAIL",
-          "diff_pixels": 14779,
-          "max_ch_diff": 255,
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
           "fuzzy": [
             0,
             0
           ],
           "blank_false_positive": false,
-          "diff_pct": 3.079
+          "diff_pct": 0.0
         },
         {
           "file": "css/css-backgrounds/hidpi/simple-bg-color.html",
@@ -454,8 +451,8 @@
   "crashtest_suites": [],
   "reftest_totals": {
     "total": 25,
-    "passed": 18,
-    "pass_pct": 72.0
+    "passed": 19,
+    "pass_pct": 76.0
   },
   "crashtest_totals": {
     "total": 0,

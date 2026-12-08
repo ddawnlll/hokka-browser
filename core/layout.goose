@@ -1428,9 +1428,27 @@ fn emit_pseudo_content(style_idx: u32, ic: InlineCursor&, cur_y: f32&, in_pre: b
     guard style_idx != NONE_U32 && style_idx < eng.styles.len else { return; }
     let pst = eng.styles[style_idx];
     if pst.has_content != 1 || pst.content_len == 0 || pst.display == DISPLAY_NONE { return; }
-    if pst.display == DISPLAY_BLOCK { flush_inline(ic, cur_y); }
+    var block_top: f32 = 0.0;
+    if pst.display == DISPLAY_BLOCK {
+        flush_inline(ic, cur_y);
+        block_top = cur_y;
+    }
+    let scene_start = eng.scene.len;
     layout_inline_text(pst.content_off, pst.content_len, pst, ic, cur_y, in_pre, owner_dense, clip);
-    if pst.display == DISPLAY_BLOCK { flush_inline(ic, cur_y); }
+    if pst.display == DISPLAY_BLOCK {
+        flush_inline(ic, cur_y);
+        // A generated block paints its own background/border box behind the
+        // text, but must never propagate to the canvas (#104).
+        if pst.bg_color != 0 || (pst.border_width > 0.0 && pst.border_color != 0) {
+            let h = cur_y - block_top;
+            let before = eng.scene.len;
+            let _ = emit_rect(ic.start_x, block_top, ic.max_x - ic.start_x,
+                              if h > 0.0 { h } else { used_line_height(pst) },
+                              pst.bg_color, pst.border_color, pst.border_width,
+                              pst.border_radius, owner_dense, clip);
+            let _ = insert_scene_tail_at(scene_start, before);
+        }
+    }
 }
 
 // Inner inline layout: all callers route through layout_inline_subtree.
