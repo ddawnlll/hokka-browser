@@ -504,7 +504,7 @@
       node._publicId = '';
       node._systemId = '';
     } else if (kind === K_PI) {
-      node._target = '';
+      node._target = __hk_tag_name(h);
     } else if (kind === K_DOC) {
       node._isHtml = true;
       node._contentType = 'text/html';

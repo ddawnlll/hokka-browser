@@ -31,6 +31,11 @@ fn tb_remaining_text(tb: const TreeBuilder&, tok: const Tokenizer&) -> const u8[
     return tok.text_buf[tb.char_offset..tok.text_buf.len];
 }
 
+// Comments and processing instructions share insertion-mode placement rules.
+fn tb_is_comment_or_pi(kind: TokKind) -> bool {
+    return kind == TokKind.Comment || kind == TokKind.ProcessingInstruction;
+}
+
 fn tb_enter_raw_element(
     tb:       TreeBuilder&,
     doc:      Engine&,
@@ -54,8 +59,8 @@ fn mode_initial(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Anse
             return TbStep.Done, AnserError.Ok;
         }
     }
-    if tok.kind == TokKind.Comment {
-        let err = tb_insert_comment(tb, doc, tok.text_buf[..], doc.doc_root);
+    if tb_is_comment_or_pi(tok.kind) {
+        let err = tb_insert_comment_or_pi(tb, doc, tok, doc.doc_root);
         return TbStep.Done, err;
     }
     if tok.kind == TokKind.Doctype {
@@ -73,8 +78,8 @@ fn mode_initial(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Anse
 
 fn mode_before_html(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
-    if tok.kind == TokKind.Comment {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..], doc.doc_root);
+    if tb_is_comment_or_pi(tok.kind) {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok, doc.doc_root);
     }
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
@@ -113,8 +118,8 @@ fn mode_before_head(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, 
         tb.char_offset += ws;
         if tb.char_offset >= tok.text_buf.len { return TbStep.Done, AnserError.Ok; }
     }
-    if tok.kind == TokKind.Comment {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..]);
+    if tb_is_comment_or_pi(tok.kind) {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.StartTag {
@@ -152,8 +157,8 @@ fn mode_in_head(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Anse
         }
         if tb.char_offset >= tok.text_buf.len { return TbStep.Done, AnserError.Ok; }
     }
-    if tok.kind == TokKind.Comment {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..]);
+    if tb_is_comment_or_pi(tok.kind) {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.StartTag {
@@ -221,7 +226,7 @@ fn mode_in_head(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Anse
 
 fn mode_in_head_noscript(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
-    if tok.kind == TokKind.Comment { return TbStep.DelegateHead, AnserError.Ok; }
+    if tb_is_comment_or_pi(tok.kind) { return TbStep.DelegateHead, AnserError.Ok; }
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
         let ws = leading_ws_len(rem);
@@ -267,8 +272,8 @@ fn mode_after_head(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, A
         }
         if tb.char_offset >= tok.text_buf.len { return TbStep.Done, AnserError.Ok; }
     }
-    if tok.kind == TokKind.Comment {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..]);
+    if tb_is_comment_or_pi(tok.kind) {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.StartTag {
@@ -825,8 +830,8 @@ fn mode_in_body(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Anse
         tb.char_offset = tok.text_buf.len;
         return TbStep.Done, AnserError.Ok;
     }
-    if tok.kind == TokKind.Comment {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..]);
+    if tb_is_comment_or_pi(tok.kind) {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.Eof {
@@ -908,8 +913,8 @@ fn mode_in_table(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Ans
         tb.mode = InsertionMode.InTableText;
         return TbStep.Reprocess, AnserError.Ok;
     }
-    if tok.kind == TokKind.Comment {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..]);
+    if tb_is_comment_or_pi(tok.kind) {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.Eof { return TbStep.DelegateBody, AnserError.Ok; }
@@ -1105,8 +1110,8 @@ fn mode_in_colgroup(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, 
         }
         if tb.char_offset >= tok.text_buf.len { return TbStep.Done, AnserError.Ok; }
     }
-    if tok.kind == TokKind.Comment {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..]);
+    if tb_is_comment_or_pi(tok.kind) {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.Eof { return TbStep.DelegateBody, AnserError.Ok; }
@@ -1338,8 +1343,8 @@ fn mode_in_select(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, An
         }
         return TbStep.Done, AnserError.Ok;
     }
-    if tok.kind == TokKind.Comment {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..]);
+    if tb_is_comment_or_pi(tok.kind) {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.Eof { return TbStep.DelegateBody, AnserError.Ok; }
@@ -1442,7 +1447,7 @@ fn mode_in_select_in_table(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> T
 }
 
 fn mode_in_template(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
-    if tok.kind == TokKind.Character || tok.kind == TokKind.Comment || tok.kind == TokKind.Doctype {
+    if tok.kind == TokKind.Character || tb_is_comment_or_pi(tok.kind) || tok.kind == TokKind.Doctype {
         return TbStep.DelegateBody, AnserError.Ok;
     }
     if tok.kind == TokKind.StartTag {
@@ -1498,8 +1503,8 @@ fn mode_after_body(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, A
         }
         if tb.char_offset >= tok.text_buf.len { return TbStep.Done, AnserError.Ok; }
     }
-    if tok.kind == TokKind.Comment && tb.open_elements.len > 0 {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..], tb.open_elements[0]);
+    if tb_is_comment_or_pi(tok.kind) && tb.open_elements.len > 0 {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok, tb.open_elements[0]);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.Eof { return TbStep.Stop, AnserError.Ok; }
@@ -1533,8 +1538,8 @@ fn mode_in_frameset(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, 
     if tok.kind == TokKind.Character {
         return TbStep.Done, tb_insert_ascii_ws_only(tb, doc, tok);
     }
-    if tok.kind == TokKind.Comment {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..]);
+    if tb_is_comment_or_pi(tok.kind) {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype || tok.kind == TokKind.Eof {
         return if tok.kind == TokKind.Eof { TbStep.Stop } else { TbStep.Done }, AnserError.Ok;
@@ -1569,8 +1574,8 @@ fn mode_after_frameset(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbSte
     if tok.kind == TokKind.Character {
         return TbStep.Done, tb_insert_ascii_ws_only(tb, doc, tok);
     }
-    if tok.kind == TokKind.Comment {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..]);
+    if tb_is_comment_or_pi(tok.kind) {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
     }
     if tok.kind == TokKind.Eof { return TbStep.Stop, AnserError.Ok; }
     if tok.kind == TokKind.StartTag {
@@ -1585,8 +1590,8 @@ fn mode_after_frameset(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbSte
 }
 
 fn mode_after_after_body(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
-    if tok.kind == TokKind.Comment {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..], doc.doc_root);
+    if tb_is_comment_or_pi(tok.kind) {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok, doc.doc_root);
     }
     if tok.kind == TokKind.Doctype || tok.kind == TokKind.Eof {
         return if tok.kind == TokKind.Eof { TbStep.Stop } else { TbStep.Done }, AnserError.Ok;
@@ -1611,8 +1616,8 @@ fn mode_after_after_frameset(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) ->
     if tok.kind == TokKind.Character {
         return TbStep.Done, tb_insert_ascii_ws_only(tb, doc, tok);
     }
-    if tok.kind == TokKind.Comment {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..], doc.doc_root);
+    if tb_is_comment_or_pi(tok.kind) {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok, doc.doc_root);
     }
     if tok.kind == TokKind.Eof { return TbStep.Stop, AnserError.Ok; }
     if tok.kind == TokKind.StartTag {
@@ -1668,8 +1673,8 @@ fn tb_process_foreign(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep
         tb.char_offset = tok.text_buf.len;
         return TbStep.Done, tb_insert_text(tb, doc, tb.scratch_text[..]);
     }
-    if tok.kind == TokKind.Comment {
-        return TbStep.Done, tb_insert_comment(tb, doc, tok.text_buf[..]);
+    if tb_is_comment_or_pi(tok.kind) {
+        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.StartTag {

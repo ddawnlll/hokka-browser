@@ -343,13 +343,21 @@ fn tb_insert_text(tb: const TreeBuilder&, doc: Engine&, text: const u8[:]) -> An
     return AnserError.Ok;
 }
 
-fn tb_insert_comment(
+// Inserts a comment or PI using the current insertion location unless the
+// insertion mode supplies an explicit parent. Returns any DOM allocation error.
+fn tb_insert_comment_or_pi(
     tb:     const TreeBuilder&,
     doc:    Engine&,
-    text:   const u8[:],
+    tok:    const Tokenizer&,
     target: u32 = NONE_U32,
 ) -> AnserError {
-    let cid, err = create_comment(doc, text);
+    var cid = NONE_U32;
+    var err = AnserError.Ok;
+    if tok.kind == TokKind.ProcessingInstruction {
+        cid, err = create_processing_instruction(doc, tok.name_buf[..], tok.text_buf[..]);
+    } else {
+        cid, err = create_comment(doc, tok.text_buf[..]);
+    }
     guard err == AnserError.Ok else { return err; }
     if target != NONE_U32 {
         tb_append_child(doc, target, cid);

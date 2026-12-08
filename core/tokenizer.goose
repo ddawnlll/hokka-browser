@@ -14,6 +14,7 @@ enum TokKind {
     StartTag,
     EndTag,
     Comment,
+    ProcessingInstruction,
     Character,
     Eof,
 }
@@ -540,6 +541,46 @@ fn tok_parse_bogus_comment(tok: Tokenizer&, input: const u8[:]) -> TokKind {
     return TokKind.Comment;
 }
 
+// Reads a processing instruction after `<?` (HTML §13.2.5.72–76).
+// Invalid or reserved targets reconsume the initial '?' as a bogus comment.
+fn tok_parse_processing_instruction(tok: Tokenizer&, input: const u8[:]) -> TokKind {
+    let start = tok.pos + 1;
+    guard start < input.len else { tok.pos = start; return TokKind.Eof; }
+    guard is_ascii_alpha(input[start]) || input[start] == '_' else {
+        return tok_parse_bogus_comment(tok, input);
+    }
+
+    var end = start + 1;
+    while end < input.len {
+        let b = input[end];
+        if !is_ascii_alnum(b) && b != '-' && b != '_' { break; }
+        end += 1;
+    }
+    guard end < input.len else { tok.pos = end; return TokKind.Eof; }
+    let target = input[start..end];
+    let delimiter = input[end];
+    guard (is_ascii_whitespace(delimiter) || delimiter == '?' || delimiter == '>')
+        && !ascii_eq_ignore_case(target, "xml") && !ascii_eq_ignore_case(target, "xml-stylesheet") else {
+        return tok_parse_bogus_comment(tok, input);
+    }
+    guard !tok_text_over_limit(tok, target.len) else { return TokKind.Eof; }
+    tok.name_buf.append(target);
+
+    tok.pos = end;
+    tok_skip_ws(input, tok.pos);
+    while tok.pos < input.len {
+        let cp, _ = tok_consume_char(input, tok.pos);
+        if cp == '>' { return TokKind.ProcessingInstruction; }
+        if cp == '?' && tok.pos < input.len && input[tok.pos] == '>' {
+            tok.pos += 1;
+            return TokKind.ProcessingInstruction;
+        }
+        append_utf8(tok.text_buf, cp);
+        if tok_text_over_limit(tok, tok.text_buf.len) { return TokKind.Eof; }
+    }
+    return TokKind.Eof;
+}
+
 fn tok_parse_comment(tok: Tokenizer&, input: const u8[:]) -> TokKind {
     // Handle abrupt closing `<!-->` and `<!--->`.
     if tok.pos < input.len && input[tok.pos] == '>' {
@@ -990,7 +1031,7 @@ fn tok_handle_lt_in_data(tok: Tokenizer&, input: const u8[:]) -> TokKind, u8 {
     if b1 == '?' {
         if tok.text_buf.len > 0 { return TokKind.Character, 1; }
         tok.pos += 1;
-        return tok_parse_bogus_comment(tok, input), 1;
+        return tok_parse_processing_instruction(tok, input), 1;
     }
     tok.pos += 1;
     tok.text_buf.push('<');
@@ -1201,6 +1242,13 @@ fn format_html5lib_tokens(
             },
             Comment => {
                 out.append("[\"Comment\",");
+                json_append_escaped(out, tok.text_buf[..]);
+                out.push(']');
+            },
+            ProcessingInstruction => {
+                out.append("[\"ProcessingInstruction\",");
+                json_append_escaped(out, tok.name_buf[..]);
+                out.push(',');
                 json_append_escaped(out, tok.text_buf[..]);
                 out.push(']');
             },
