@@ -192,6 +192,37 @@ def test_supports_condition_grammar():
         p.unlink(missing_ok=True)
 
 
+def test_nth_child_of_selector():
+    html = """<!doctype html><style>
+      body { margin: 0 }
+      li:nth-child(2 of .x) { color: red }
+      li:nth-child(odd of .x) { color: rgb(0, 128, 0) }
+      div:nth-child(3 of.target) { color: red }
+      #t { color: blue }
+      li:nth-child(1 of #t) { color: red }
+      li:nth-child(of) { outline: solid 4px rgb(255, 0, 0) }
+      </style>
+      <ul><li class="x">a</li><li>b</li><li class="x">c</li><li class="x">d</li></ul>
+      <div><div class="target">t1</div><div class="target">t2</div><div class="target">t3</div></div>
+      <ul><li id="t">spec</li></ul>"""
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as tf:
+        tf.write(html)
+        p = Path(tf.name)
+    try:
+        sc = json.loads(run(["--scene", str(p)]).stdout)
+        by_text = {it["text"]: it for it in sc["items"] if it["kind"] == "text"}
+        assert by_text["c"]["color"] == 0xFFFF0000, f"2 of .x: {by_text['c']}"
+        assert by_text["a"]["color"] == 0xFF008000 and by_text["d"]["color"] == 0xFF008000, "odd of .x"
+        assert by_text["b"]["color"] != 0xFF008000, "non-matching sibling selected"
+        assert by_text["t3"]["color"] == 0xFFFF0000, f"3 of.target: {by_text['t3']}"
+        assert by_text["spec"]["color"] == 0xFFFF0000, f"nth-of specificity: {by_text['spec']}"
+        outline = [it for it in sc["items"] if it["kind"] == "rect" and it["color"] == 0xFFFF0000]
+        assert not outline, f"invalid 'of' list was accepted: {outline}"
+        print("[PASS] J20: :nth-child(An+B of S) matching, specificity and invalid forms")
+    finally:
+        p.unlink(missing_ok=True)
+
+
 def test_malformed_html_and_cli_errors():
     # Hostile / truncated input must not crash.
     bad_html = "<div attr='unterminated><p>hello <<<< <b>world</p><!-- unterminated"
@@ -726,6 +757,7 @@ def main() -> int:
     test_css_specificity_and_entities()
     test_generated_content_regressions()
     test_supports_condition_grammar()
+    test_nth_child_of_selector()
     test_malformed_html_and_cli_errors()
     test_headless_ppm_render()
     test_background_shorthand_color()
