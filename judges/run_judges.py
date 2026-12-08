@@ -165,6 +165,33 @@ def test_generated_content_regressions():
         p.unlink(missing_ok=True)
 
 
+def test_supports_condition_grammar():
+    html = """<!doctype html><style>
+      div { background: red; width: 40px; height: 10px }
+      @supports (display: grid) { .t1 { background: green } }
+      @supports not (display: nonsense) { .t2 { background: green } }
+      @supports not(display: grid) { .t3 { background: red } }
+      @supports (margin: 0 or padding: 0) { .t4 { background: red } }
+      @supports at-rule(@supports) { .t5 { background: green } }
+      @supports font-format(woff) { .t6 { background: green } }
+      @supports font-tech(xyzzy) { .t7 { background: red } }
+      @supports not selector(div, div) { .t8 { background: green } }
+      </style>
+      <div class="t1"></div><div class="t2"></div><div class="t3"></div><div class="t4"></div>
+      <div class="t5"></div><div class="t6"></div><div class="t7"></div><div class="t8"></div>"""
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as tf:
+        tf.write(html)
+        p = Path(tf.name)
+    try:
+        sc = json.loads(run(["--scene", str(p)]).stdout)
+        rects = [it["color"] for it in sc["items"] if it["kind"] == "rect"]
+        expected = [0xFF008000] * 2 + [0xFFFF0000] * 2 + [0xFF008000] * 2 + [0xFFFF0000] + [0xFF008000]
+        assert rects == expected, f"@supports grammar: {[hex(c) for c in rects]}"
+        print("[PASS] J19: @supports grammar, at-rule(), font-format/tech(), selector()")
+    finally:
+        p.unlink(missing_ok=True)
+
+
 def test_malformed_html_and_cli_errors():
     # Hostile / truncated input must not crash.
     bad_html = "<div attr='unterminated><p>hello <<<< <b>world</p><!-- unterminated"
@@ -698,6 +725,7 @@ def main() -> int:
     test_welcome_scene_and_layout()
     test_css_specificity_and_entities()
     test_generated_content_regressions()
+    test_supports_condition_grammar()
     test_malformed_html_and_cli_errors()
     test_headless_ppm_render()
     test_background_shorthand_color()

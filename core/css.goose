@@ -1692,7 +1692,7 @@ recursive fn parse_css_range(src: const u8[:], range_start: i64, range_end: i64,
                     parse_css_range(src, decl_start, decl_end, order, cur_layer);
                 }
             } else if full_sel.len >= 9 && ascii_ieq(full_sel[0..9], "@supports") {
-                if find_ci(full_sel, "not") < 0 {
+                if eval_supports_cond(full_sel[9..full_sel.len]) {
                     parse_css_range(src, decl_start, decl_end, order, cur_layer);
                 }
             } else if full_sel.len >= 6 && ascii_ieq(full_sel[0..6], "@layer") {

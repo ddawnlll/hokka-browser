@@ -593,6 +593,8 @@ fn sel_classify_pseudo_elem(name: const u8[:]) -> PseudoElem, bool {
         || ascii_eq_ignore_case(name, "cue")
         || ascii_eq_ignore_case(name, "target-text")
         || ascii_eq_ignore_case(name, "details-content")
+        || ascii_eq_ignore_case(name, "picker")
+        || ascii_eq_ignore_case(name, "picker-icon")
         || ascii_eq_ignore_case(name, "spelling-error")
         || ascii_eq_ignore_case(name, "grammar-error")
     {
@@ -687,13 +689,18 @@ fn sel_parse_pseudo(
     let pname = name_buf[..];
 
     if is_double_colon {
-        guard depth == 0 && pseudo_out == PseudoElem.None else {
+        // `::before`/`::after` may chain after a tree-abiding pseudo-element
+        // such as `::details-content`.
+        let chains = pseudo_out == PseudoElem.Other &&
+                     (ascii_eq_ignore_case(pname, "before") || ascii_eq_ignore_case(pname, "after"));
+        guard depth == 0 && (pseudo_out == PseudoElem.None || chains) else {
             return AnserError.InvalidSelector;
         }
         if p < n && css[p] == '(' {
             guard ascii_eq_ignore_case(pname, "part")
                 || ascii_eq_ignore_case(pname, "slotted")
                 || ascii_eq_ignore_case(pname, "highlight")
+                || ascii_eq_ignore_case(pname, "picker")
             else {
                 return AnserError.InvalidSelector;
             }
@@ -718,7 +725,11 @@ fn sel_parse_pseudo(
             || ascii_eq_ignore_case(pname, "first-line")
             || ascii_eq_ignore_case(pname, "first-letter"))
     {
-        guard depth == 0 && pseudo_out == PseudoElem.None else {
+        // `::before`/`::after` may chain after a tree-abiding pseudo-element
+        // such as `::details-content`.
+        let chains = pseudo_out == PseudoElem.Other &&
+                     (ascii_eq_ignore_case(pname, "before") || ascii_eq_ignore_case(pname, "after"));
+        guard depth == 0 && (pseudo_out == PseudoElem.None || chains) else {
             return AnserError.InvalidSelector;
         }
         let pe, _ = sel_classify_pseudo_elem(pname);

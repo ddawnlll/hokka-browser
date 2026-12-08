@@ -1,0 +1,1680 @@
+{
+  "wpt_commit": "7901dcf6",
+  "environment": "headless-linux",
+  "manifest_path": "/tmp/opencode/manifest-css-conditional.json",
+  "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
+  "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
+  "execution_summary": {
+    "discovered_html": 0,
+    "selected_subtests_and_tests": 129,
+    "executed": 129,
+    "passed": 73,
+    "failed": 35,
+    "crashed": 0,
+    "timed_out": 0,
+    "unsupported": 0,
+    "infra_error": 21,
+    "not_run": 0
+  },
+  "unexpected_404s": [
+    "/"
+  ],
+  "suites": [],
+  "reftest_suites": [
+    {
+      "suite": "WPT css-conditional (reftests)",
+      "kind": "reftest",
+      "total": 129,
+      "hokka": 73,
+      "chrome": null,
+      "firefox": null,
+      "status_counts": {
+        "PASS": 73,
+        "FAIL": 35,
+        "INFRA_ERROR": 21
+      },
+      "top_missing_apis": [],
+      "cases": [
+        {
+          "file": "css/css-conditional/at-media-001.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-media-002.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-media-003.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 5000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 1.042
+        },
+        {
+          "file": "css/css-conditional/at-media-content-001.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-media-content-002.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 9997,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/at-media-content-003.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/at-media-content-004.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/at-media-dynamic-001.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/at-media-whitespace-optional-001.html",
+          "ref": "css/css-conditional/reference/background-lime.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-media-whitespace-optional-002.html",
+          "ref": "css/css-conditional/reference/background-lime.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-001.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-002.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-003.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-004.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-005.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-006.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-007.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-008.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-009.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-010.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-011.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-012.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-013.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-014.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-015.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-016.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-017.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-018.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-019.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-020.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-021.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-022.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-023.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-024.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-025.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-026.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-027.html",
+          "ref": "css/css-conditional/at-supports-027-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-028.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-029.html",
+          "ref": "css/css-conditional/at-supports-027-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-030.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/at-supports-031.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-032.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-033.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-034.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-035.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-036.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-037.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-038.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-039.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-043.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-044.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-045.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 5000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 1.042
+        },
+        {
+          "file": "css/css-conditional/at-supports-046.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 4000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.833
+        },
+        {
+          "file": "css/css-conditional/at-supports-048.html",
+          "ref": "css/css-conditional/at-supports-048-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/at-supports-at-rule-001.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-at-rule-002.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-at-rule-003.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-at-rule-004.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-at-rule-005.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-at-rule-006.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-content-001.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-content-002.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 9997,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/at-supports-content-003.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/at-supports-content-004.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/at-supports-font-format-001.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-font-tech-001.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-namespace-001.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 6000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 1.25
+        },
+        {
+          "file": "css/css-conditional/at-supports-namespace-002.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 5000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 1.042
+        },
+        {
+          "file": "css/css-conditional/at-supports-selector-001.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-selector-002.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-selector-003.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/at-supports-selector-004.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-selector-details-content-before.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-selector-details-content.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-selector-detecting-invalid-in-logical-combinations.html",
+          "ref": "css/css-conditional/at-supports-selector-detecting-invalid-in-logical-combinations-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 14900,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.104
+        },
+        {
+          "file": "css/css-conditional/at-supports-selector-file-selector-button.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-selector-picker-icon.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-selector-picker.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-selector-placeholder.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/at-supports-selector-webkit-slider-thumb.tentative.html",
+          "ref": "css/css-conditional/at-supports-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/container-queries/canvas-as-container-001.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: target is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/canvas-as-container-002.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: target is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/canvas-as-container-003.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: target is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/canvas-as-container-004.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: target is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/change-display-in-container.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: container is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/chrome-legacy-skip-recalc.html",
+          "ref": "css/reference/pass_if_pass_below.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/container-queries/container-for-cue.html",
+          "ref": "css/css-conditional/container-queries/container-for-cue-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/container-queries/container-units-gradient-invalidation.html",
+          "ref": "css/css-conditional/container-queries/container-units-gradient-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/container-queries/container-units-gradient.html",
+          "ref": "css/css-conditional/container-queries/container-units-gradient-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/container-queries/container-units-rule-cache.html",
+          "ref": "css/css-conditional/container-queries/container-units-rule-cache-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 15000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 3.125
+        },
+        {
+          "file": "css/css-conditional/container-queries/container-units-selection-pseudo.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): TypeError: document.createRange is not a function"
+        },
+        {
+          "file": "css/css-conditional/container-queries/container-units-sharing-via-rule-node.html",
+          "ref": "css/css-conditional/container-queries/container-units-sharing-via-rule-node-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 51600,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 10.75
+        },
+        {
+          "file": "css/css-conditional/container-queries/counters-in-container-dynamic.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: container is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/counters-in-container.html",
+          "ref": "css/css-conditional/container-queries/counters-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 183,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.038
+        },
+        {
+          "file": "css/css-conditional/container-queries/custom-layout-container-001.https.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: registerLayout is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/dialog-backdrop-create.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: dialog is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/dialog-backdrop-remove.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: dialog is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/display-in-container.html",
+          "ref": "css/css-conditional/container-queries/display-in-container-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 4004,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.834
+        },
+        {
+          "file": "css/css-conditional/container-queries/fieldset-legend-change.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: fieldset is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/first-letter-outside-size-container.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: container is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/flex-basis-with-container-type.html",
+          "ref": "css/reference/ref-filled-green-100px-square-only.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/container-queries/inline-size-bfc-floats.html",
+          "ref": "css/css-conditional/container-queries/inline-size-bfc-floats-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 80000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 16.667
+        },
+        {
+          "file": "css/css-conditional/container-queries/inner-first-line-non-matching.html",
+          "ref": "css/css-conditional/container-queries/inner-first-line-non-matching-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 975,
+          "max_ch_diff": 128,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.203
+        },
+        {
+          "file": "css/css-conditional/container-queries/multicol-inside-container.html",
+          "ref": "css/reference/ref-filled-green-100px-square-only.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/container-queries/multiple-conditions-001.html",
+          "ref": "css/css-conditional/container-queries/multiple-conditions-001-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10439,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.175
+        },
+        {
+          "file": "css/css-conditional/container-queries/no-layout-containment-abspos-dynamic.html",
+          "ref": "css/reference/ref-filled-green-100px-square-only.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/container-queries/no-layout-containment-abspos.html",
+          "ref": "css/reference/ref-filled-green-100px-square-only.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/container-queries/no-layout-containment-baseline.html",
+          "ref": "css/css-conditional/container-queries/no-layout-containment-baseline-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/container-queries/no-layout-containment-fixedpos-dynamic.html",
+          "ref": "css/reference/ref-filled-green-100px-square-only.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/container-queries/no-layout-containment-fixedpos.html",
+          "ref": "css/reference/ref-filled-green-100px-square-only.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/container-queries/pseudo-elements-002.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: c2 is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/pseudo-elements-002b.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: c6 is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/pseudo-elements-009.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: getSelection is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/pseudo-elements-010.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): TypeError: document.createRange is not a function"
+        },
+        {
+          "file": "css/css-conditional/container-queries/pseudo-elements-011.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): TypeError: document.createRange is not a function"
+        },
+        {
+          "file": "css/css-conditional/container-queries/pseudo-elements-012.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): TypeError: document.createRange is not a function"
+        },
+        {
+          "file": "css/css-conditional/container-queries/query-style-color.html",
+          "ref": "css/css-conditional/container-queries/query-style-color-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 130583,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 27.205
+        },
+        {
+          "file": "css/css-conditional/container-queries/resize-while-content-visibility-hidden.html",
+          "ref": "css/css-conditional/container-queries/resize-while-content-visibility-hidden-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 40000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 8.333
+        },
+        {
+          "file": "css/css-conditional/container-queries/scrollbar-container-units-block.html",
+          "ref": "css/css-conditional/container-queries/scrollbar-container-units-block-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 8560,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 1.783
+        },
+        {
+          "file": "css/css-conditional/container-queries/scrollbar-container-units-inline.html",
+          "ref": "css/css-conditional/container-queries/scrollbar-container-units-inline-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/container-queries/size-container-popover-change.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: container is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/size-container-with-quotes.html",
+          "ref": "css/css-conditional/container-queries/size-container-with-quotes-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/container-queries/style-negation-with-container-name.html",
+          "ref": "css/css-conditional/container-queries/style-negation-with-container-name-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/container-queries/style-query-attr-tainted.html",
+          "ref": "css/reference/ref-filled-green-100px-square-only.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 10000,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 2.083
+        },
+        {
+          "file": "css/css-conditional/container-queries/svg-foreignobject-no-size-container.html",
+          "ref": "css/css-conditional/container-queries/svg-foreignobject-no-size-container-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/container-queries/svg-g-no-size-container.html",
+          "ref": "css/css-conditional/container-queries/svg-g-no-size-container-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-conditional/container-queries/table-inside-container-changing-display.html",
+          "ref": "css/css-conditional/container-queries/table-inside-container-changing-display-ref.html",
+          "rel": "match",
+          "status": "FAIL",
+          "diff_pixels": 475,
+          "max_ch_diff": 255,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.099
+        },
+        {
+          "file": "css/css-conditional/container-queries/top-layer-dialog-backdrop.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: dialog is not defined"
+        },
+        {
+          "file": "css/css-conditional/container-queries/whitespace-update-after-removal.html",
+          "status": "INFRA_ERROR",
+          "detail": "error: V8 script execution failed (code 1): ReferenceError: CSS is not defined"
+        }
+      ]
+    }
+  ],
+  "crashtest_suites": [],
+  "reftest_totals": {
+    "total": 129,
+    "passed": 73,
+    "pass_pct": 56.6
+  },
+  "crashtest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "totals": {
+    "total": 0,
+    "hokka": 0,
+    "hokka_pct": 0.0,
+    "chrome": null,
+    "chrome_pct": null,
+    "firefox": null,
+    "firefox_pct": null,
+    "matched_vs_chrome_pct": null,
+    "matched_vs_firefox_pct": null
+  }
+}
