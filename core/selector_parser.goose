@@ -661,6 +661,36 @@ fn sel_classify_static_pseudo(name: const u8[:]) -> SimpleKind, bool {
     return SimpleKind.Universal, false;
 }
 
+// Finds the top-level ` of ` separator in an `An+B of S` argument.
+fn sel_find_nth_of(arg: const u8[:]) -> i64 {
+    var paren: i64 = 0;
+    var brack: i64 = 0;
+    var quote: u8 = 0;
+    var i: i64 = 0;
+    while i + 1 < arg.len {
+        let b = arg[i];
+        if quote != 0 {
+            if b == quote { quote = 0; }
+            i += 1;
+            continue;
+        }
+        if b == 34 || b == 39 { quote = b; i += 1; continue; }
+        if b == 40 { paren += 1; }
+        else if b == 41 && paren > 0 { paren -= 1; }
+        else if b == 91 { brack += 1; }
+        else if b == 93 && brack > 0 { brack -= 1; }
+        else if paren == 0 && brack == 0 && (b == 111 || b == 79) &&
+                (i == 0 || is_ascii_whitespace(arg[i - 1])) &&
+                i + 1 < arg.len && (arg[i + 1] == 102 || arg[i + 1] == 70) &&
+                (i + 2 >= arg.len ||
+                 (!is_ascii_alnum(arg[i + 2]) && arg[i + 2] != '-' && arg[i + 2] != '_')) {
+            return i;
+        }
+        i += 1;
+    }
+    -1
+}
+
 fn sel_parse_pseudo(
     list:       SelectorList&,
     css:        const u8[:],
@@ -757,15 +787,47 @@ fn sel_parse_pseudo(
         || ascii_eq_ignore_case(pname, "nth-of-type")
         || ascii_eq_ignore_case(pname, "nth-last-of-type")
     {
-        let a, b, ok = sel_parse_an_plus_b(arg);
-        guard ok else { return AnserError.InvalidSelector; }
+        let is_child = ascii_eq_ignore_case(pname, "nth-child")
+            || ascii_eq_ignore_case(pname, "nth-last-child");
+        // Selectors 4 §6.6.2: `An+B of <selector-list>` is valid for the
+        // child-indexed pseudos only.
+        let of_pos = if is_child { sel_find_nth_of(arg) } else { -1 };
+        if of_pos >= 0 {
+            let a, b, ok = sel_parse_an_plus_b(arg[0..of_pos]);
+            guard ok else { return AnserError.InvalidSelector; }
+            var sp = of_pos + 2;
+            while sp < arg.len && is_ascii_whitespace(arg[sp]) { sp += 1; }
+            guard sp < arg.len else { return AnserError.InvalidSelector; }
+            guard depth < MAX_SEL_DEPTH && pending.len < 128 else {
+                return AnserError.SelectorLimitExceeded;
+            }
+            let gid = list.groups.len as! u32;
+            list.groups.push(SelGroup { .. });
+            pending.push(PendingGroup {
+                group_id:    gid,
+                start:       arg_start + sp,
+                end:         close_pos,
+                depth:       depth + 1,
+                forgiving:   false,
+                is_relative: false,
+            });
+            let k = if ascii_eq_ignore_case(pname, "nth-last-child") {
+                SimpleKind.PseudoNthLastChild
+            } else {
+                SimpleKind.PseudoNthChild
+            };
+            out = SimpleSel { kind: k, nth_a: a, nth_b: b, sub_group: gid };
+            return AnserError.Ok;
+        }
+        let a2, b2, ok2 = sel_parse_an_plus_b(arg);
+        guard ok2 else { return AnserError.InvalidSelector; }
         var k = SimpleKind.PseudoNthChild;
         if ascii_eq_ignore_case(pname, "nth-last-child") { k = SimpleKind.PseudoNthLastChild; }
         else if ascii_eq_ignore_case(pname, "nth-of-type") { k = SimpleKind.PseudoNthOfType; }
         else if ascii_eq_ignore_case(pname, "nth-last-of-type") {
             k = SimpleKind.PseudoNthLastOfType;
         }
-        out = SimpleSel { kind: k, nth_a: a, nth_b: b };
+        out = SimpleSel { kind: k, nth_a: a2, nth_b: b2 };
         return AnserError.Ok;
     }
 
@@ -1102,6 +1164,18 @@ fn sel_compute_specificity(list: SelectorList&, first_group: i64) {
                                 }
                             }
                             sp = spec_add(sp, best);
+                        },
+                        PseudoNthChild, PseudoNthLastChild => {
+                            sp = spec_add(sp, Specificity { class_attr: 1 });
+                            if s.sub_group < list.groups.len {
+                                var best = Specificity { .. };
+                                let sub_g = list.groups[s.sub_group];
+                                for sj in sub_g.sel_len {
+                                    let sub_sp = list.selectors[(sub_g.sel_start as i64) + sj].spec;
+                                    if spec_gt(sub_sp, best) { best = sub_sp; }
+                                }
+                                sp = spec_add(sp, best);
+                            }
                         },
                         _ => { sp = spec_add(sp, Specificity { class_attr: 1 }); },
                     }

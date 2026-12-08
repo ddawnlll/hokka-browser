@@ -435,6 +435,51 @@ fn sel_resolve_target_node(doc: const Engine&, url: const u8[:]) -> u32 {
     return NONE_U32;
 }
 
+// True when `node_id` matches any selector in the `:nth-child(... of S)` group.
+fn sel_matches_sub_group(
+    doc:     const Engine&,
+    node_id: u32,
+    list:    const SelectorList&,
+    gid:     u32,
+    state:   InteractionState,
+) -> bool {
+    guard gid < list.groups.len else { return false; }
+    let g = list.groups[gid];
+    for si in g.sel_start..(g.sel_start + g.sel_len) {
+        if matches_complex_selector(doc, node_id, list, si, PseudoElem.None, state) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Position among siblings that match the `of S` list (Selectors 4 §6.6.2).
+fn sel_nth_of_index(
+    doc:      const Engine&,
+    node_id:  u32,
+    list:     const SelectorList&,
+    s:        SimpleSel,
+    from_end: bool,
+    state:    InteractionState,
+) -> i32 {
+    guard sel_matches_sub_group(doc, node_id, list, s.sub_group, state) else { return 0; }
+    var idx: i32 = 1;
+    var cur = if from_end {
+        sel_next_elem_sibling(doc, node_id)
+    } else {
+        sel_prev_elem_sibling(doc, node_id)
+    };
+    while cur != NONE_U32 {
+        if sel_matches_sub_group(doc, cur, list, s.sub_group, state) { idx += 1; }
+        cur = if from_end {
+            sel_next_elem_sibling(doc, cur)
+        } else {
+            sel_prev_elem_sibling(doc, cur)
+        };
+    }
+    return idx;
+}
+
 fn sel_match_simple_leaf(
     doc:     const Engine&,
     node_id: u32,
@@ -505,9 +550,17 @@ fn sel_match_simple_leaf(
                 && sel_type_index(doc, node_id, true) == 1;
         },
         PseudoNthChild => {
+            if s.sub_group != SEL_GROUP_NONE {
+                let idx = sel_nth_of_index(doc, node_id, list, s, false, state);
+                return idx > 0 && sel_matches_an_plus_b(idx, s.nth_a, s.nth_b);
+            }
             return sel_matches_an_plus_b(sel_child_index(doc, node_id, false), s.nth_a, s.nth_b);
         },
         PseudoNthLastChild => {
+            if s.sub_group != SEL_GROUP_NONE {
+                let idx = sel_nth_of_index(doc, node_id, list, s, true, state);
+                return idx > 0 && sel_matches_an_plus_b(idx, s.nth_a, s.nth_b);
+            }
             return sel_matches_an_plus_b(sel_child_index(doc, node_id, true), s.nth_a, s.nth_b);
         },
         PseudoNthOfType => {
@@ -924,7 +977,7 @@ fn sel_match_has(
     return false;
 }
 
-fn sel_match_range(
+recursive fn sel_match_range(
     doc:         const Engine&,
     node_id:     u32,
     list:        const SelectorList&,
@@ -1092,7 +1145,7 @@ fn sel_match_range(
 }
 
 // Evaluates a single indexed complex selector `list.selectors[sel_idx]` against `node_id`.
-fn matches_complex_selector(
+recursive fn matches_complex_selector(
     doc:         const Engine&,
     node_id:     u32,
     list:        const SelectorList&,
