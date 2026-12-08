@@ -325,11 +325,11 @@ void hokka_win_renderer_resize(HokkaWinRenderer *r, uint32_t width, uint32_t hei
 
 // Renders the current Goose Scene IR at `scroll_y` (logical px) in one pass,
 // presents it (windowed only; no-op headless), and optionally emits timings & stats.
-void hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
+bool hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
                                 HokkaFramePlanStats *out_stats,
                                 float *out_raster_ms, float *out_upload_ms,
                                 float *out_gpu_ms, float *out_total_ms) {
-    if (!r || !r->backend) return;
+    if (!r || !r->backend) return false;
 
     double t0 = hokka_monotonic_us();
     HokkaFramePlanStats stats = {};
@@ -348,6 +348,7 @@ void hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
     // "GPU was free/instant". -1 signals unmeasured to the caller.
     if (out_gpu_ms)    *out_gpu_ms    = (-1.0f);
     if (out_total_ms)  *out_total_ms  = (float)((t2 - t0) / 1000.0);
+    return presented != 0;
 }
 
 void hokka_win_renderer_draw(HokkaWinRenderer *r, float scroll_y) {

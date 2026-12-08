@@ -89,7 +89,7 @@
 #include "wgpu_renderer.h"
 
 // Extended frame-timing entry points implemented in windows/wgpu_renderer.cpp.
-void hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
+bool hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
                                 HokkaFramePlanStats *out_stats,
                                 float *out_raster_ms, float *out_upload_ms,
                                 float *out_gpu_ms, float *out_total_ms);
@@ -288,7 +288,7 @@ static AppState g_app;
 
 // Forward declarations for mutually-referencing shell helpers.
 static void navigate_to(const std::string &raw_input, bool push_history);
-static void render_page(void);
+static void render_page(bool allow_retry = true);
 static void refresh_chrome_ui(void);
 static void layout_children(void);
 static void sync_canvas_region(void);
@@ -706,16 +706,22 @@ static std::string selection_text_utf8(void) {
     return std::string(reinterpret_cast<const char *>(p), static_cast<size_t>(len));
 }
 
-// Presents the current Scene IR once on demand via HokkaWinRenderer [M:I9].
-static void render_page(void) {
+static constexpr UINT_PTR kPagePresentRetryTimer = 1; // owned by the canvas HWND
+
+// Presents on demand; an unsuccessful present can schedule one delayed retry [M:I9].
+static void render_page(bool allow_retry) {
     if (!g_app.renderer || !g_app.canvas_hwnd) return;
     if (!IsWindowVisible(g_app.canvas_hwnd)) return;
     ShellTab *t = active_tab_ptr();
     float sy = clamp_scroll_y(t ? t->scroll_y : 0.0f);
     HokkaFramePlanStats pstats = {};
     float raster_ms = 0.0f, upload_ms = 0.0f, gpu_ms = 0.0f, total_ms = 0.0f;
-    hokka_win_renderer_draw_ex(g_app.renderer, sy, &pstats,
-                               &raster_ms, &upload_ms, &gpu_ms, &total_ms);
+    KillTimer(g_app.canvas_hwnd, kPagePresentRetryTimer);
+    if (!hokka_win_renderer_draw_ex(g_app.renderer, sy, &pstats,
+                                    &raster_ms, &upload_ms, &gpu_ms, &total_ms)) {
+        if (allow_retry) SetTimer(g_app.canvas_hwnd, kPagePresentRetryTimer, 16, nullptr);
+        return;
+    }
 
     if (g_app.dt) {
         HokkaDtFrameSample s = make_dt_frame_sample(
@@ -2742,6 +2748,13 @@ static bool picking_element(void) {
 
 static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
+        case WM_TIMER:
+            if (wParam == kPagePresentRetryTimer) {
+                KillTimer(hwnd, kPagePresentRetryTimer);
+                render_page(false);
+                return 0;
+            }
+            break;
         case WM_ERASEBKGND:
             return 1;
         case WM_PAINT: {
