@@ -43,6 +43,7 @@ X11_CAIRO_CFLAGS="$(pkg-config --cflags x11 cairo)"
 X11_CAIRO_LIBS="$(pkg-config --libs x11 cairo)"
 HB_LIBS="$(pkg-config --libs harfbuzz freetype2)"
 PNG_LIBS="$(pkg-config --libs libpng 2>/dev/null || true)"
+JPEG_LIBS="$(pkg-config --libs libjpeg 2>/dev/null || true)"
 
 CC="${CC:-cc}"
 "$CC" -O2 -Wall -Wextra -std=c11 -D_XOPEN_SOURCE=700 \
@@ -63,6 +64,7 @@ CC="${CC:-cc}"
     $X11_CAIRO_LIBS \
     $HB_LIBS \
     $PNG_LIBS \
+    $JPEG_LIBS \
     -lcurl \
     -lstdc++ \
     -lpthread \
