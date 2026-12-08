@@ -8,8 +8,9 @@
 //   Linux native shells without introducing a second display-list [M:Y5].
 //
 // WHAT
-//   Declares HokkaScenePainter (7 leaf draw callbacks) and
-//   hokka_paint_visible_scene(), which walks visible Goose SceneItems directly.
+//   Declares HokkaScenePainter (7 leaf draw callbacks), HokkaFramePlanStats,
+//   hokka_paint_visible_scene(), and hokka_paint_visible_scene_ex(), which
+//   walks visible Goose SceneItems directly.
 //
 // WHERE
 //   macos/wgpu_renderer.m (or windows/ / linux/) ──calls──▶ host/scene_painter.c
@@ -50,6 +51,24 @@ typedef struct {
     void (*end_group)(void *ctx);
 } HokkaScenePainter;
 
+// Per-frame Scene IR culling and primitive statistics emitted by
+// hokka_paint_visible_scene_ex() for DevTools Zaman & Sahne panels [M:Y5].
+typedef struct {
+    uint32_t total_items;
+    uint32_t drawn_items;
+    uint32_t culled_items;
+    uint32_t text_items;
+    uint32_t rect_items;
+    uint32_t border_items;
+    uint32_t image_items;
+    uint32_t clip_items;
+} HokkaFramePlanStats;
+
+// Walks visible Scene IR items in [0, vw] x [0, vh] at `scroll_y`, invokes `painter`
+// (when non-NULL), and optionally writes frame-plan metrics to `out_stats`.
+void hokka_paint_visible_scene_ex(const HokkaScenePainter *painter,
+                                  float vw, float vh, float scroll_y,
+                                  HokkaFramePlanStats *out_stats);
 // Walks visible Scene IR items in [0, vw] x [0, vh] at `(scroll_x, scroll_y)` and invokes `painter`.
 void hokka_paint_visible_scene_offset(const HokkaScenePainter *painter,
                                       float vw, float vh,
@@ -58,6 +77,10 @@ void hokka_paint_visible_scene_offset(const HokkaScenePainter *painter,
 // Walks visible Scene IR items in [0, vw] x [0, vh] at `scroll_y` and invokes `painter`.
 void hokka_paint_visible_scene(const HokkaScenePainter *painter,
                                float vw, float vh, float scroll_y);
+
+// DevTools element highlight in document coordinates, drawn over the page by
+// every paint until replaced; w <= 0 removes it.
+void hokka_paint_set_highlight(float x, float y, float w, float h);
 
 #ifdef __cplusplus
 }

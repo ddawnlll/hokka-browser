@@ -41,7 +41,7 @@ HokkaPointerResult hokka_page_pointer_down_click(HokkaPagePointer *pt,
     HokkaPointerResult res = { pt ? pt->cursor : HOKKA_CURSOR_ARROW, 0, 0, 1 };
     if (!pt) return res;
     pt->dragging = (click_count <= 1) ? 1 : 0;
-    pt->moved = 0;
+    pt->moved = click_count > 1;              // a double click selects, it never follows a link
     pt->press_x = view_x;
     pt->press_y = view_y;
     hokka_pointer_select_click(doc_x, doc_y, click_count);
@@ -83,7 +83,7 @@ HokkaPointerResult hokka_page_pointer_move(HokkaPagePointer *pt,
 
 uint8_t hokka_page_pointer_up(HokkaPagePointer *pt) {
     if (!pt) return 0;
-    uint8_t was_drag = (pt->dragging && pt->moved) ? 1 : 0;
+    uint8_t was_drag = pt->moved;
     pt->dragging = 0;
     pt->moved = 0;
     return was_drag;

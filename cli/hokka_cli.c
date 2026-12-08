@@ -57,6 +57,8 @@
 
 #include "hokka_core.h"
 #include "net_broker.h"
+#include "scene_painter.h"
+#include "devtools_core.h"
 #include "../core/image.h"
 #include "../core/shaper.h"
 #ifdef HOKKA_WITH_V8
@@ -744,7 +746,9 @@ static void print_usage(void) {
         "  hokka --bench <file-or-url> [--width N]\n"
         "  hokka --image-mem <file-or-url> [--width N --height N --dpr N --ppm-out out.ppm]\n"
         "        [--no-sized-decode] [--scroll-sim N] [--scroll-margin PX]\n"
-        "  hokka --bench-full <file-or-url> [--width N --height N --runs N --js]\n");
+        "  hokka --bench-full <file-or-url> [--width N --height N --runs N --js]\n"
+        "  hokka inspect <sayfa|konsol|kod|ag|ağ|zaman|bellek|depo|sahne|denetim> <file-or-url>\n"
+        "                [--seç <id>] [--düzey <lvl>] [--width N] [--js] [--json] [--public-net]\n");
 }
 
 #ifdef HOKKA_WITH_V8
@@ -790,7 +794,8 @@ static void cli_v8_fetch_free(HokkaV8FetchResp *resp) {
 // Loads a local path or URL through the network broker, then fetches any
 // external <link rel="stylesheet"> and <script src> resources via hokka_url_resolve [M:M2].
 static int load_target_with_resources(const char *target, float width, HokkaNetPolicy policy,
-                                      int fetch_scripts, float dpr, char *out_base_url, size_t base_cap,
+                                      int fetch_scripts, HokkaDevTools *dt, float dpr,
+                                      char *out_base_url, size_t base_cap,
                                       size_t *out_bytes, double *out_load_us, uint32_t *out_scene_n) {
     char url_buf[4096];
     const char *fetch_url = target;
@@ -1016,6 +1021,10 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
     if (out_bytes) *out_bytes = doc.len;
     if (out_load_us) *out_load_us = t_load_us;
     if (out_scene_n) *out_scene_n = scene_n;
+    if (dt) {
+        hokka_devtools_set_document_source(dt, NULL, base_url,
+                                           (const char *)doc.data, (size_t)doc.len);
+    }
     hokka_net_free(&doc);
     return 0;
 }
@@ -1065,6 +1074,135 @@ int main(int argc, char **argv) {
     }
 
     const char *mode = argv[1];
+    if (strcmp(mode, "inspect") == 0) {
+        if (argc < 4) { print_usage(); return 2; }
+        const char *pstr = argv[2];
+        HokkaDevToolsPanel panel = HOKKA_DT_PANEL_SAYFA;
+        if (strcmp(pstr, "sayfa") == 0) panel = HOKKA_DT_PANEL_SAYFA;
+        else if (strcmp(pstr, "konsol") == 0) panel = HOKKA_DT_PANEL_KONSOL;
+        else if (strcmp(pstr, "kod") == 0) panel = HOKKA_DT_PANEL_KOD;
+        else if (strcmp(pstr, "ag") == 0 || strcmp(pstr, "a\xc4\x9f") == 0) panel = HOKKA_DT_PANEL_AG;
+        else if (strcmp(pstr, "zaman") == 0) panel = HOKKA_DT_PANEL_ZAMAN;
+        else if (strcmp(pstr, "bellek") == 0) panel = HOKKA_DT_PANEL_BELLEK;
+        else if (strcmp(pstr, "depo") == 0) panel = HOKKA_DT_PANEL_DEPO;
+        else if (strcmp(pstr, "sahne") == 0) panel = HOKKA_DT_PANEL_SAHNE;
+        else if (strcmp(pstr, "denetim") == 0) panel = HOKKA_DT_PANEL_DENETIM;
+        else {
+            fprintf(stderr, "error: unknown inspect panel: %s\n", pstr);
+            return 2;
+        }
+
+        const char *target = argv[3];
+        const char *sel_id = NULL;
+        const char *level_str = NULL;
+        int width = 1020;
+        int enable_js = 0;
+        int emit_json = 0;
+        HokkaNetPolicy policy = HOKKA_NET_LOCAL_ONLY;
+        for (int i = 4; i < argc; i++) {
+            if ((strcmp(argv[i], "--se\xc3\xa7") == 0 || strcmp(argv[i], "--sec") == 0) && i + 1 < argc) {
+                sel_id = argv[++i];
+            } else if ((strcmp(argv[i], "--d\xc3\xbczey") == 0 || strcmp(argv[i], "--duzey") == 0) && i + 1 < argc) {
+                level_str = argv[++i];
+            } else if (strcmp(argv[i], "--width") == 0 && i + 1 < argc) {
+                width = atoi(argv[++i]);
+            } else if (strcmp(argv[i], "--js") == 0) {
+                enable_js = 1;
+            } else if (strcmp(argv[i], "--json") == 0) {
+                emit_json = 1;
+            } else if (strcmp(argv[i], "--public-net") == 0) {
+                policy = HOKKA_NET_PUBLIC;
+            } else {
+                fprintf(stderr, "error: unknown inspect option: %s\n", argv[i]);
+                return 2;
+            }
+        }
+
+        goose_init(argc, argv);
+        HokkaDevTools *dt = hokka_devtools_create();
+        if (!dt) { goose_exit(); return 1; }
+        hokka_net_set_observer(hokka_devtools_record_net_event, dt);
+
+        char base_url[4096] = {0};
+        size_t html_len = 0;
+        double t_load_us = 0.0;
+        uint32_t scene_n = 0;
+        double tw0 = now_us();
+        int lrc = load_target_with_resources(target, (float)width, policy, enable_js, dt, 1.0f,
+                                             base_url, sizeof(base_url), &html_len, &t_load_us, &scene_n);
+        if (lrc != 0) {
+            hokka_net_set_observer(NULL, NULL);
+            hokka_devtools_destroy(dt);
+            goose_exit();
+            return 1;
+        }
+
+        if (enable_js) {
+#ifdef HOKKA_WITH_V8
+            g_v8_net_policy = policy;
+            hokka_v8_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
+            hokka_v8_set_document_url(base_url, strlen(base_url));
+            char jerr[256] = {0};
+            if (hokka_v8_run_document_scripts((float)width, 500, jerr, sizeof(jerr)) != 0 && jerr[0]) {
+                hokka_devtools_add_log(dt, HOKKA_DT_LOG_ERROR, jerr, base_url, 0, NULL);
+            }
+#ifdef HOKKA_V8_HAS_DEVTOOLS
+            // Ingest live V8 console, heap stats, and storage snapshots added in host/hokka_v8.h:
+            //   hokka_v8_console_json, hokka_v8_heap_stats, hokka_v8_storage_json.
+            {
+                char v8buf[65536];
+                size_t cn = hokka_v8_console_json(v8buf, sizeof(v8buf));
+                if (cn > 0) hokka_devtools_ingest_v8_console_json(dt, v8buf, cn);
+                HokkaV8HeapStats hs;
+                if (hokka_v8_heap_stats(&hs) == 0) {
+                    hokka_devtools_ingest_v8_heap_stats(dt, hs.total_heap_bytes, hs.used_heap_bytes,
+                                                        hs.heap_limit_bytes, hs.external_memory_bytes,
+                                                        hs.malloced_bytes, hs.peak_malloced_bytes);
+                }
+                size_t sn = hokka_v8_storage_json(v8buf, sizeof(v8buf));
+                if (sn > 0) hokka_devtools_ingest_v8_storage_json(dt, v8buf, sn);
+            }
+#endif
+#endif
+        }
+
+        HokkaDtFrameSample fs;
+        memset(&fs, 0, sizeof(fs));
+        fs.frame_id = 1;
+        fs.layout_ms = (float)(g_trace.layout_us / 1000.0);
+        fs.scene_ms = (float)(g_trace.css_compute_us / 1000.0);
+        double fp0 = now_us();
+        hokka_paint_visible_scene_ex(NULL, (float)width, 800.0f, 0.0f, &fs.plan_stats);
+        fs.frame_plan_ms = (float)((now_us() - fp0) / 1000.0);
+        fs.total_ms = (float)((now_us() - tw0) / 1000.0);
+        hokka_devtools_record_frame(dt, &fs);
+
+        hokka_devtools_refresh_from_core(dt, base_url, 1, current_mem_kib() * 1024ULL);
+        if (level_str) {
+            if (strcmp(level_str, "hata") == 0) { dt->console_filter = 1; dt->issue_filter = 1; }
+            else if (strcmp(level_str, "uyar\xc4\xb1") == 0 || strcmp(level_str, "uyari") == 0) dt->console_filter = 2;
+            else if (strcmp(level_str, "bilgi") == 0) dt->console_filter = 3;
+            else if (strcmp(level_str, "bellek") == 0) dt->issue_filter = 2;
+            else if (strcmp(level_str, "eri\xc5\x9fim") == 0 || strcmp(level_str, "erisim") == 0) dt->issue_filter = 3;
+        }
+        if (sel_id && sel_id[0]) {
+            (void)hokka_devtools_select_ref(dt, sel_id);
+        }
+
+        char *out_buf = (char *)malloc(131072);
+        if (out_buf) {
+            size_t out_n = emit_json
+                ? hokka_devtools_format_panel_json(dt, panel, out_buf, 131072)
+                : hokka_devtools_format_panel_text(dt, panel, out_buf, 131072);
+            fwrite(out_buf, 1, out_n, stdout);
+            free(out_buf);
+        }
+
+        hokka_net_set_observer(NULL, NULL);
+        hokka_devtools_destroy(dt);
+        goose_exit();
+        return 0;
+    }
     if (strcmp(mode, "batch") == 0) {
         FILE *bf = fopen(argv[2], "rb");
         if (!bf) return 2;
@@ -1272,7 +1410,7 @@ int main(int argc, char **argv) {
         double t_load_us = 0.0;
         uint32_t scene_n = 0;
         int load_rc = load_target_with_resources(
-            html_path, (float)width, policy, 0, (float)dpr, base_url, sizeof(base_url),
+            html_path, (float)width, policy, 0, NULL, (float)dpr, base_url, sizeof(base_url),
             &html_len, &t_load_us, &scene_n);
         if (load_rc != 0) {
             sampler_stop(&sampler);
@@ -1405,7 +1543,7 @@ int main(int argc, char **argv) {
             size_t b_len = 0;
             double l_us = 0.0;
             uint32_t s_n = 0;
-            if (load_target_with_resources(html_path, (float)width, policy, enable_js, 1.0f,
+            if (load_target_with_resources(html_path, (float)width, policy, enable_js, NULL, 1.0f,
                                            b_url, sizeof(b_url), &b_len, &l_us, &s_n) != 0) {
                 free(frts); free(cpus); goose_exit(); return 1;
             }
@@ -1476,7 +1614,7 @@ int main(int argc, char **argv) {
     size_t html_len = 0;
     double t_load_us = 0.0;
     uint32_t scene_n = 0;
-    if (load_target_with_resources(html_path, (float)width, policy, enable_js, 1.0f,
+    if (load_target_with_resources(html_path, (float)width, policy, enable_js, NULL, 1.0f,
                                    base_url, sizeof(base_url), &html_len, &t_load_us, &scene_n) != 0) {
         goose_exit();
         return 1;
@@ -1613,7 +1751,7 @@ int main(int argc, char **argv) {
         size_t rlen = 0;
         double rtus = 0.0;
         uint32_t rsc = 0;
-        (void)load_target_with_resources(html_path, (float)width, policy, 0, 1.0f, rbase, sizeof(rbase), &rlen, &rtus, &rsc);
+        (void)load_target_with_resources(html_path, (float)width, policy, 0, NULL, 1.0f, rbase, sizeof(rbase), &rlen, &rtus, &rsc);
         double restore_ms = (now_us() - tr0) / 1000.0;
         uint64_t mem_restored = current_mem_kib();
 

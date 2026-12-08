@@ -26,6 +26,32 @@
   // Goose node kind constants (mirror core/types.goose).
   const K_DOC = 0, K_ELEM = 1, K_TEXT = 2, K_COMMENT = 3, K_DOCTYPE = 4, K_FRAG = 5, K_PI = 6;
 
+  // --- DevTools Caller Location & Null-Origin Tracking ("null nereden geldi") [M:M3] ---
+  function _parseCallerLoc(stackStr) {
+    if (!stackStr) return { source: '', line: 0, col: 0 };
+    const lines = String(stackStr).split('\n');
+    for (let i = 1; i < lines.length; i++) {
+      const ln = lines[i].trim();
+      if (!ln || ln.indexOf('hokka:dom_api.js') !== -1 || ln.indexOf('hokka:url_api.js') !== -1) {
+        continue;
+      }
+      let m = ln.match(/\((.+):(\d+):(\d+)\)$/);
+      if (!m) m = ln.match(/^at\s+(.+):(\d+):(\d+)$/);
+      if (m) {
+        let src = m[1];
+        if (src === '<anonymous>') src = '';
+        return { source: src, line: Number(m[2]) || 0, col: Number(m[3]) || 0 };
+      }
+    }
+    return { source: '', line: 0, col: 0 };
+  }
+
+  function _recordNullOrigin(expr) {
+    if (typeof __hk_record_null_origin !== 'function') return;
+    const loc = _parseCallerLoc((new Error()).stack);
+    __hk_record_null_origin(String(expr), loc.source, loc.line, loc.col);
+  }
+
   // --- DOMException ---
   const DOM_EX_CODES = {
     IndexSizeError: 1, HierarchyRequestError: 3, WrongDocumentError: 4,
@@ -1169,10 +1195,23 @@
     get childElementCount() { return this._childNodesArray().filter(n => n.nodeType === 1).length; }
     getElementById(id) {
       const s = String(id);
-      if (!s) return null;
-      return wrapHandle(__hk_find_by_id_in(this.__h, s), this._ownerDoc);
+      if (!s) {
+        _recordNullOrigin(`fragment.getElementById(${JSON.stringify(s)})`);
+        return null;
+      }
+      const res = wrapHandle(__hk_find_by_id_in(this.__h, s), this._ownerDoc);
+      if (!res) _recordNullOrigin(`fragment.getElementById(${JSON.stringify(s)})`);
+      return res;
     }
-    querySelector(sel) { const r = queryAllIn(this, String(sel)); return r.length ? r[0] : null; }
+    querySelector(sel) {
+      const s = String(sel);
+      const r = queryAllIn(this, s);
+      if (!r.length) {
+        _recordNullOrigin(`fragment.querySelector(${JSON.stringify(s)})`);
+        return null;
+      }
+      return r[0];
+    }
     querySelectorAll(sel) { const snap = queryAllIn(this, String(sel)); return new NodeList(() => snap); }
     append(...nodes) { this.appendChild(convertNodesOrStrings(this, nodes)); }
     prepend(...nodes) { this.insertBefore(convertNodesOrStrings(this, nodes), this.firstChild); }
@@ -1343,7 +1382,15 @@
     }
     getElementsByTagName(tag) { return new HTMLCollection(() => getByTagIn(this, tag)); }
     getElementsByClassName(names) { return new HTMLCollection(() => getByClassIn(this, names)); }
-    querySelector(sel) { const r = queryAllIn(this, String(sel)); return r.length ? r[0] : null; }
+    querySelector(sel) {
+      const s = String(sel);
+      const r = queryAllIn(this, s);
+      if (!r.length) {
+        _recordNullOrigin(`element.querySelector(${JSON.stringify(s)})`);
+        return null;
+      }
+      return r[0];
+    }
     querySelectorAll(sel) { const snap = queryAllIn(this, String(sel)); return new NodeList(() => snap); }
     append(...nodes) { this.appendChild(convertNodesOrStrings(this, nodes)); }
     prepend(...nodes) { this.insertBefore(convertNodesOrStrings(this, nodes), this.firstChild); }
@@ -1849,8 +1896,45 @@
 
   let _readyState = 'loading';
   const _docUrl = __hk_doc_url() || 'about:blank';
-  // WHATWG CookieStore stub: first-party cookie read ('' for file/local).
-  let _cookieJar = '';
+  // Cookie jar preserving per-cookie attributes for Depo snapshot.
+  const _cookieMap = new Map();
+  function _setCookieStr(raw) {
+    const parts = String(raw).split(';');
+    const nv = (parts[0] || '').trim();
+    if (!nv) return;
+    const eq = nv.indexOf('=');
+    const name = eq >= 0 ? nv.slice(0, eq).trim() : '';
+    const value = eq >= 0 ? nv.slice(eq + 1).trim() : nv;
+    if (!name) return;
+    let domain = '';
+    let path = '/';
+    let expires = 'session';
+    const flags = [];
+    let maxAgeDelete = false;
+    for (let i = 1; i < parts.length; i++) {
+      const attr = parts[i].trim();
+      if (!attr) continue;
+      const aeq = attr.indexOf('=');
+      const ak = (aeq >= 0 ? attr.slice(0, aeq) : attr).trim().toLowerCase();
+      const av = aeq >= 0 ? attr.slice(aeq + 1).trim() : '';
+      if (ak === 'domain') domain = av;
+      else if (ak === 'path') path = av || '/';
+      else if (ak === 'expires') expires = av;
+      else if (ak === 'max-age') {
+        const sec = Number(av);
+        if (Number.isFinite(sec) && sec <= 0) maxAgeDelete = true;
+        else expires = `${av}s`;
+      } else if (ak === 'secure') flags.push('Secure');
+      else if (ak === 'httponly') flags.push('HttpOnly');
+      else if (ak === 'samesite') flags.push('SameSite=' + av);
+    }
+    if (maxAgeDelete) {
+      _cookieMap.delete(name);
+      return;
+    }
+    if (!domain && g.location && g.location.hostname) domain = g.location.hostname;
+    _cookieMap.set(name, { name, value, domain, path, expires, flags: flags.join(' · ') });
+  }
 
   class Document extends Node {
     constructor() {
@@ -1865,12 +1949,12 @@
       return this._impl;
     }
     get title() {
-      const t = this.querySelector('title');
-      return t ? t.textContent : __hk_doc_title();
+      const r = queryAllIn(this, 'title');
+      return r.length ? r[0].textContent : __hk_doc_title();
     }
     set title(v) {
-      const t = this.querySelector('title');
-      if (t) t.textContent = String(v);
+      const r = queryAllIn(this, 'title');
+      if (r.length) r[0].textContent = String(v);
     }
     get readyState() { return _readyState; }
     get URL() { return _docUrl; }
@@ -1880,8 +1964,10 @@
     get contentType() { return this._contentType || 'text/html'; }
     get doctype() { return this._childNodesArray().find(n => n.nodeType === 10) || null; }
     get documentElement() { return this._childNodesArray().find(n => n.nodeType === 1) || null; }
-    get cookie() { return _cookieJar; }
-    set cookie(v) { _cookieJar = String(v); }
+    get cookie() {
+      return Array.from(_cookieMap.values()).map(c => `${c.name}=${c.value}`).join('; ');
+    }
+    set cookie(v) { _setCookieStr(v); }
     get head() {
       const de = this.documentElement;
       return de ? (de._childNodesArray().find(n => n.nodeType === 1 && n._localName === 'head') || null) : null;
@@ -1897,12 +1983,25 @@
     getElementById(id) {
       if (arguments.length < 1) throw new TypeError("Failed to execute 'getElementById': 1 argument required");
       const s = String(id);
-      if (!s) return null;
-      return wrapHandle(__hk_find_by_id_in(this.__h, s), this);
+      if (!s) {
+        _recordNullOrigin(`document.getElementById(${JSON.stringify(s)})`);
+        return null;
+      }
+      const res = wrapHandle(__hk_find_by_id_in(this.__h, s), this);
+      if (!res) _recordNullOrigin(`document.getElementById(${JSON.stringify(s)})`);
+      return res;
     }
     getElementsByTagName(tag) { return new HTMLCollection(() => getByTagIn(this, tag)); }
     getElementsByClassName(names) { return new HTMLCollection(() => getByClassIn(this, names)); }
-    querySelector(sel) { const r = queryAllIn(this, String(sel)); return r.length ? r[0] : null; }
+    querySelector(sel) {
+      const s = String(sel);
+      const r = queryAllIn(this, s);
+      if (!r.length) {
+        _recordNullOrigin(`document.querySelector(${JSON.stringify(s)})`);
+        return null;
+      }
+      return r[0];
+    }
     querySelectorAll(sel) { const snap = queryAllIn(this, String(sel)); return new NodeList(() => snap); }
     append(...nodes) { this.appendChild(convertNodesOrStrings(this, nodes)); }
     prepend(...nodes) { this.insertBefore(convertNodesOrStrings(this, nodes), this.firstChild); }
@@ -2131,18 +2230,25 @@
     g.dispatchEvent(ld);
   };
   g.__hokka_wpt_report = function(payload) { __hk_wpt_report(String(payload)); };
-  g.__hokka_report_error = function(err) {
+  g.__hokka_report_error = function(err, logToConsole = true) {
     const ev = new Event('error', { bubbles: false, cancelable: true });
     ev.error = err;
     ev.message = err ? String(err.message || err) : 'Error';
+    if (logToConsole && typeof __hk_console_log === 'function') {
+      const msg = (err && err.name && err.message) ? `${err.name}: ${err.message}` : ev.message;
+      const st = (err && err.stack) ? String(err.stack) : '';
+      const loc = _parseCallerLoc(st);
+      __hk_console_log('error', msg, loc.source, loc.line, loc.col, '__CHECK_NULL__', st);
+    }
     g.dispatchEvent(ev);
   };
   g.setTimeout = function(fn, ms, ...args) { return __hk_set_timeout(fn, Number(ms) || 0, ...args); };
   g.clearTimeout = function(id) { __hk_clear_timeout(id); };
   // WHATWG Storage (per-realm memory store; no disk persistence).
+  const _storageMaps = new WeakMap();
   const _mkStorage = function() {
     const m = new Map();
-    return {
+    const api = {
       get length() { return m.size; },
       getItem(k) { return m.has(String(k)) ? m.get(String(k)) : null; },
       setItem(k, v) { m.set(String(k), String(v)); },
@@ -2150,6 +2256,8 @@
       clear() { m.clear(); },
       key(i) { return Array.from(m.keys())[i] ?? null; },
     };
+    _storageMaps.set(api, m);
+    return api;
   };
   g.localStorage = _mkStorage();
   g.sessionStorage = _mkStorage();
@@ -2175,7 +2283,117 @@
     g.clearTimeout(entry.timerId);
   };
   g.queueMicrotask = function(fn) { Promise.resolve().then(fn); };
-  g.console = { log() {}, warn() {}, error() {} };
+
+  function _formatVal(v, forConsole) {
+    if (v === undefined) return 'undefined';
+    if (v === null) return 'null';
+    if (typeof v === 'string') return forConsole ? v : JSON.stringify(v);
+    if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'bigint' || typeof v === 'symbol') {
+      return String(v);
+    }
+    if (v instanceof Error) {
+      return v.stack ? String(v.stack) : `${v.name}: ${v.message}`;
+    }
+    if (v instanceof Node) {
+      if (v.nodeType === 1) {
+        const idPart = v.id ? ('#' + v.id) : '';
+        const cls = v.className ? ('.' + String(v.className).trim().replace(/\s+/g, '.')) : '';
+        const sid = (v.__h !== undefined) ? ` @n${Number(v.__h & 0xFFFFFFFFn)}` : '';
+        return `<${v.localName}${idPart}${cls}>${sid}`;
+      }
+      return v.nodeName;
+    }
+    if (!forConsole && Array.isArray(v)) {
+      const items = v.slice(0, 50).map(x => _formatVal(x, false));
+      if (v.length > 50) items.push(`... (${v.length - 50} more)`);
+      return `[${items.join(', ')}]`;
+    }
+    try {
+      const j = JSON.stringify(v);
+      if (j !== undefined) return j;
+    } catch (_e) {}
+    try { return String(v); } catch (_e) { return '[Object]'; }
+  }
+
+  function _emitConsole(level, args) {
+    if (typeof __hk_console_log !== 'function') return;
+    const parts = [];
+    for (let i = 0; i < args.length; i++) parts.push(_formatVal(args[i], true));
+    const msg = parts.join(' ');
+    const loc = _parseCallerLoc((new Error()).stack);
+    __hk_console_log(level, msg, loc.source, loc.line, loc.col, '', '');
+  }
+
+  g.console = {
+    log(...args) { _emitConsole('info', args); },
+    info(...args) { _emitConsole('info', args); },
+    debug(...args) { _emitConsole('info', args); },
+    warn(...args) { _emitConsole('warn', args); },
+    error(...args) { _emitConsole('error', args); },
+    assert(cond, ...args) {
+      if (!cond) _emitConsole('error', args.length ? ['Assertion failed:', ...args] : ['Assertion failed']);
+    },
+  };
+
+  g.__hokka_ref_node = function(id) {
+    const target = Number(id);
+    if (!Number.isFinite(target) || target < 0) return null;
+    function walk(n) {
+      if (!n) return null;
+      if (n.__h !== undefined && Number(n.__h & 0xFFFFFFFFn) === target) return n;
+      let ch = n.firstChild;
+      while (ch) {
+        const hit = walk(ch);
+        if (hit) return hit;
+        ch = ch.nextSibling;
+      }
+      return null;
+    }
+    const hit = walk(mainDoc);
+    if (hit) return hit;
+    for (const [h, ref] of wrapperCache.entries()) {
+      if (Number(h & 0xFFFFFFFFn) === target) {
+        const node = ref.deref();
+        if (node && __hk_is_alive(h)) return node;
+      }
+    }
+    return null;
+  };
+  if (typeof g.$ === 'undefined') {
+    g.$ = function(sel, root) {
+      const scopeNode = (root && typeof root.querySelector === 'function') ? root : g.document;
+      return scopeNode.querySelector(String(sel));
+    };
+  }
+  if (typeof g.$$ === 'undefined') {
+    g.$$ = function(sel, root) {
+      const scopeNode = (root && typeof root.querySelectorAll === 'function') ? root : g.document;
+      return Array.from(scopeNode.querySelectorAll(String(sel)));
+    };
+  }
+  g.__hokka_format_val = function(v) { return _formatVal(v, false); };
+  g.__hokka_snapshot_storage = function() {
+    const cookies = Array.from(_cookieMap.values());
+    const readStore = (s) => {
+      const m = _storageMaps.get(s);
+      if (m) {
+        return Array.from(m.entries()).map(([key, value]) => ({ key, value }));
+      }
+      const out = [];
+      if (s && typeof s.length === 'number' && typeof s.key === 'function') {
+        for (let i = 0; i < s.length; i++) {
+          const k = s.key(i);
+          if (k !== null) out.push({ key: String(k), value: String(s.getItem(k)) });
+        }
+      }
+      return out;
+    };
+    return JSON.stringify({
+      cookies,
+      localStorage: readStore(g.localStorage),
+      sessionStorage: readStore(g.sessionStorage),
+    });
+  };
 
   // --- AbortController & AbortSignal (WHATWG DOM) ---
   class AbortSignal extends EventTarget {

@@ -54,11 +54,8 @@
 #include "hokka_core.h"
 #include "shaper.h"
 #include "image.h"
+#include "scene_painter.h"
 #include "wgpu_renderer.h"
-
-#define SCENE_RECT  1
-#define SCENE_TEXT  2
-#define SCENE_IMAGE 3
 
 static const char *kBlitWGSL =
     "struct VsOut {\n"
@@ -237,150 +234,135 @@ static void rebuild_gpu_resources(HokkaWinRenderer *r) {
     r->upload_buf = (uint8_t *)calloc((size_t)w * (size_t)h * 4, 1);
 }
 
-// Rasterizes visible Goose Scene IR records into the D2D WIC target at
-// `scroll_y` (logical px), honoring dpi_scale and clip rects.
-static void rasterize_scene_to_target(HokkaWinRenderer *r, float scroll_y) {
-    if (!r->rt || !r->brush) return;
+// Leaf HokkaScenePainter callbacks over Direct2D + DirectWrite [M:Y5] [M:Y8].
+static void sp_clear_canvas(void *ctx, uint32_t argb, float vw, float vh) {
+    HokkaWinRenderer *r = (HokkaWinRenderer *)ctx;
+    r->brush->SetColor(argb_to_colorf(argb));
+    r->rt->FillRectangle(D2D1::RectF(0.0f, 0.0f, vw, vh), r->brush);
+}
+
+static void sp_push_clip(void *ctx, float x, float y, float w, float h) {
+    HokkaWinRenderer *r = (HokkaWinRenderer *)ctx;
+    r->rt->PushAxisAlignedClip(D2D1::RectF(x, y, x + w, y + h),
+                               D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+}
+
+static void sp_pop_clip(void *ctx) {
+    HokkaWinRenderer *r = (HokkaWinRenderer *)ctx;
+    r->rt->PopAxisAlignedClip();
+}
+
+static void sp_draw_rect(void *ctx, float x, float y, float w, float h,
+                         float radius, uint32_t fill_argb,
+                         float border_w, uint32_t border_argb) {
+    HokkaWinRenderer *r = (HokkaWinRenderer *)ctx;
     ID2D1RenderTarget *rt = r->rt;
     ID2D1SolidColorBrush *b = r->brush;
+    D2D1_RECT_F rect = D2D1::RectF(x, y, x + w, y + h);
+    if (radius > 0.5f) {
+        D2D1_ROUNDED_RECT rr = D2D1::RoundedRect(rect, radius, radius);
+        if (fill_argb != 0) {
+            b->SetColor(argb_to_colorf(fill_argb));
+            rt->FillRoundedRectangle(&rr, b);
+        }
+        if (border_w > 0.0f && border_argb != 0) {
+            b->SetColor(argb_to_colorf(border_argb));
+            rt->DrawRoundedRectangle(&rr, b, border_w);
+        }
+    } else {
+        if (fill_argb != 0) {
+            b->SetColor(argb_to_colorf(fill_argb));
+            rt->FillRectangle(rect, b);
+        }
+        if (border_w > 0.0f && border_argb != 0) {
+            b->SetColor(argb_to_colorf(border_argb));
+            rt->DrawRectangle(rect, b, border_w);
+        }
+    }
+}
+
+static void sp_draw_text(void *ctx, float x, float y, float w, float h,
+                         const uint8_t *utf8, int64_t len,
+                         const uint8_t *font_family, int64_t ff_len,
+                         float font_size, uint32_t font_weight,
+                         uint8_t is_italic, uint8_t is_mono,
+                         uint32_t color_argb, uint8_t text_deco) {
+    HokkaWinRenderer *r = (HokkaWinRenderer *)ctx;
+    float fsize = (font_size > 4.0f) ? font_size : 16.0f;
+    // Same DirectWrite shaper as layout: no measurement drift.
+    hokka_win_draw_text((void *)r->rt, x, y, w, h, color_argb, utf8, len, fsize,
+                        font_weight, is_mono, is_italic, font_family, ff_len);
+    if (text_deco == 1 || text_deco == 2) {
+        // underline sits just past the baseline, strikeout mid-x.
+        float lineY = (text_deco == 1) ? (y + fsize * 0.92f + 1.5f)
+                                       : (y + fsize * 0.55f);
+        r->brush->SetColor(argb_to_colorf(color_argb));
+        r->rt->FillRectangle(D2D1::RectF(x, lineY, x + w, lineY + 1.0f), r->brush);
+    }
+}
+
+static void sp_draw_image(void *ctx, uint32_t img_id, const uint8_t *rgba,
+                          uint32_t iw, uint32_t ih,
+                          float x, float y, float w, float h,
+                          float src_x, float src_y, float src_w, float src_h) {
+    (void)img_id;
+    HokkaWinRenderer *r = (HokkaWinRenderer *)ctx;
+    if (!rgba || iw == 0 || ih == 0 || w <= 0.0f || h <= 0.0f) return;
+    // RGBA8 -> premultiplied BGRA8 (the target's PBGRA layout).
+    size_t n = (size_t)iw * (size_t)ih;
+    uint8_t *bgra = (uint8_t *)malloc(n * 4);
+    if (!bgra) return;
+    for (size_t p = 0; p < n; p++) {
+        uint8_t red = rgba[p * 4 + 0], grn = rgba[p * 4 + 1];
+        uint8_t blu = rgba[p * 4 + 2], alp = rgba[p * 4 + 3];
+        bgra[p * 4 + 0] = (uint8_t)((uint32_t)blu * alp / 255u);
+        bgra[p * 4 + 1] = (uint8_t)((uint32_t)grn * alp / 255u);
+        bgra[p * 4 + 2] = (uint8_t)((uint32_t)red * alp / 255u);
+        bgra[p * 4 + 3] = alp;
+    }
+    ID2D1Bitmap *bmp = nullptr;
+    D2D1_BITMAP_PROPERTIES bp = D2D1::BitmapProperties(
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    if (SUCCEEDED(r->rt->CreateBitmap(D2D1::SizeU(iw, ih), bgra,
+                                      (UINT32)iw * 4, bp, &bmp))) {
+        D2D1_RECT_F dest = D2D1::RectF(x, y, x + w, y + h);
+        if (src_w > 0.5f && src_h > 0.5f) {
+            D2D1_RECT_F src = D2D1::RectF(src_x, src_y, src_x + src_w, src_y + src_h);
+            r->rt->DrawBitmap(bmp, dest, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, &src);
+        } else {
+            r->rt->DrawBitmap(bmp, dest, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        }
+        bmp->Release();
+    }
+    free(bgra);
+}
+
+// Rasterizes visible Goose Scene IR records into the D2D WIC target at
+// `scroll_y` (logical px) via hokka_paint_visible_scene_ex() [M:Y5].
+static void rasterize_scene_to_target(HokkaWinRenderer *r, float scroll_y,
+                                      HokkaFramePlanStats *out_stats) {
+    if (!r->rt || !r->brush) return;
+    ID2D1RenderTarget *rt = r->rt;
     float dpi = (r->dpi_scale > 0.0f) ? r->dpi_scale : 1.0f;
 
     rt->BeginDraw();
 
-    // 1. Scale logical -> physical; D2D y grows down like Scene IR (no flip).
+    // Scale logical -> physical; D2D y grows down like Scene IR (no flip).
     rt->SetTransform(D2D1::Matrix3x2F::Scale(dpi, dpi));
 
     float vw = (float)r->width_px / dpi;
     float vh = (float)r->height_px / dpi;
 
-    // 2. Clear to the CSS-propagated document canvas color, independent of
-    //    the Windows shell light/dark mode (CSS Backgrounds §2.11.2).
-    uint32_t canvas_bg = hokka_canvas_bg_color();
-    if ((canvas_bg >> 24) == 0) canvas_bg = 0xFFFFFFFFu;
-    b->SetColor(argb_to_colorf(canvas_bg));
-    rt->FillRectangle(D2D1::RectF(0.0f, 0.0f, vw, vh), b);
-
-    // 3. Walk the Scene IR in z order, viewport-culling each item.
-    uint32_t count = hokka_scene_count();
-    for (uint32_t i = 0; i < count; i++) {
-        SceneItem_g it = hokka_scene_item(i);
-        // Dead-draw elimination for empty overflow:hidden clips [M:0.5.2§10b].
-        if ((it.clip_w_g >= 0.0f && it.clip_w_g <= 0.0f) ||
-            (it.clip_h_g >= 0.0f && it.clip_h_g <= 0.0f)) continue;
-        float y = it.y_g - scroll_y;
-        // Viewport culling: skip off-screen items [M:0.5.2§10b].
-        if (y + it.h_g < -4.0f || y > vh + 4.0f) continue;
-
-        int clipped = (it.clip_w_g >= 0.0f && it.clip_h_g >= 0.0f);
-        if (clipped) {
-            rt->PushAxisAlignedClip(D2D1::RectF(it.clip_x_g, it.clip_y_g - scroll_y,
-                                                it.clip_x_g + it.clip_w_g,
-                                                it.clip_y_g - scroll_y + it.clip_h_g),
-                                    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-        }
-
-        if (it.kind_g == SCENE_RECT) {
-            D2D1_RECT_F rect = D2D1::RectF(it.x_g, y, it.x_g + it.w_g, y + it.h_g);
-            if (it.radius_g > 0.5f) {
-                D2D1_ROUNDED_RECT rr = D2D1::RoundedRect(rect, it.radius_g, it.radius_g);
-                if (it.color_g != 0) {
-                    b->SetColor(argb_to_colorf(it.color_g));
-                    rt->FillRoundedRectangle(&rr, b);
-                }
-                if (it.border_width_g > 0.0f && it.border_color_g != 0) {
-                    b->SetColor(argb_to_colorf(it.border_color_g));
-                    rt->DrawRoundedRectangle(&rr, b, it.border_width_g);
-                }
-            } else {
-                if (it.color_g != 0) {
-                    b->SetColor(argb_to_colorf(it.color_g));
-                    rt->FillRectangle(rect, b);
-                }
-                if (it.border_width_g > 0.0f && it.border_color_g != 0) {
-                    b->SetColor(argb_to_colorf(it.border_color_g));
-                    rt->DrawRectangle(rect, b, it.border_width_g);
-                }
-            }
-        } else if (it.kind_g == SCENE_TEXT) {
-            if (it.x_g + it.w_g < -32.0f || it.x_g > vw + 32.0f) {
-                if (clipped) rt->PopAxisAlignedClip();
-                continue;
-            }
-            int64_t tlen = 0;
-            const uint8_t *txt = hokka_scene_text(i, &tlen);
-            if (txt && tlen > 0) {
-                float fsize = (it.font_size_g > 4.0f) ? it.font_size_g : 16.0f;
-                int64_t fflen = 0;
-                const uint8_t *ff = hokka_scene_font_family(i, &fflen);
-                // Same DirectWrite shaper as layout: no measurement drift.
-                hokka_win_draw_text((void *)rt, it.x_g, y, it.w_g, it.h_g,
-                                    it.color_g, txt, tlen, fsize,
-                                    it.font_weight_g, it.is_monospace_g,
-                                    it.is_italic_g, ff, fflen);
-                if (it.text_deco_g == 1 || it.text_deco_g == 2) {
-                    // underline sits just past the baseline, strikeout mid-x.
-                    float lineY = (it.text_deco_g == 1) ? (y + fsize * 0.92f + 1.5f)
-                                                       : (y + fsize * 0.55f);
-                    b->SetColor(argb_to_colorf(it.color_g));
-                    rt->FillRectangle(D2D1::RectF(it.x_g, lineY, it.x_g + it.w_g, lineY + 1.0f), b);
-                }
-            }
-        } else if (it.kind_g == SCENE_IMAGE && it.img_id_g > 0) {
-            uint32_t iw = 0, ih = 0;
-            const uint8_t *rgba = hokka_image_pixels(it.img_id_g, &iw, &ih);
-            if (rgba && iw > 0 && ih > 0 && it.w_g > 0.0f && it.h_g > 0.0f) {
-                // RGBA8 -> premultiplied BGRA8 (the target's PBGRA layout).
-                size_t n = (size_t)iw * (size_t)ih;
-                uint8_t *bgra = (uint8_t *)malloc(n * 4);
-                if (bgra) {
-                    for (size_t p = 0; p < n; p++) {
-                        uint8_t red = rgba[p * 4 + 0], grn = rgba[p * 4 + 1];
-                        uint8_t blu = rgba[p * 4 + 2], alp = rgba[p * 4 + 3];
-                        bgra[p * 4 + 0] = (uint8_t)((uint32_t)blu * alp / 255u);
-                        bgra[p * 4 + 1] = (uint8_t)((uint32_t)grn * alp / 255u);
-                        bgra[p * 4 + 2] = (uint8_t)((uint32_t)red * alp / 255u);
-                        bgra[p * 4 + 3] = alp;
-                    }
-                    ID2D1Bitmap *bmp = nullptr;
-                    D2D1_BITMAP_PROPERTIES bp = D2D1::BitmapProperties(
-                        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
-                                          D2D1_ALPHA_MODE_PREMULTIPLIED));
-                    if (SUCCEEDED(rt->CreateBitmap(D2D1::SizeU(iw, ih), bgra,
-                                                   (UINT32)iw * 4, bp, &bmp))) {
-                        // Sprite cell: draw only the src sub-rect, scaled.
-                        D2D1_RECT_F dest = D2D1::RectF(it.x_g, y,
-                                                       it.x_g + it.w_g, y + it.h_g);
-                        if (it.src_w_g > 0.5f && it.src_h_g > 0.5f) {
-                            D2D1_RECT_F src = D2D1::RectF(it.src_x_g, it.src_y_g,
-                                                          it.src_x_g + it.src_w_g,
-                                                          it.src_y_g + it.src_h_g);
-                            rt->DrawBitmap(bmp, dest, 1.0f,
-                                           D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, &src);
-                        } else {
-                            rt->DrawBitmap(bmp, dest, 1.0f,
-                                           D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-                        }
-                        bmp->Release();
-                    }
-                    free(bgra);
-                }
-            }
-        }
-
-        if (clipped) rt->PopAxisAlignedClip();
-    }
-
-    // 4. Text selection highlight from the core, in document pixels; drawn on top
-    //    of the page so it works for any text colour [M:0.5.2§9.2].
-    uint32_t sel_n = hokka_selection_rect_count();
-    if (sel_n > 0) {
-        b->SetColor(D2D1::ColorF(0.20f, 0.45f, 0.95f, 0.35f));
-        for (uint32_t s = 0; s < sel_n; s++) {
-            SelRect_g sr = hokka_selection_rect(s);
-            rt->FillRectangle(D2D1::RectF(sr.x_g, sr.y_g - scroll_y,
-                                          sr.x_g + sr.w_g, sr.y_g - scroll_y + sr.h_g), b);
-        }
-    }
+    HokkaScenePainter painter = {};
+    painter.ctx          = r;
+    painter.clear_canvas = sp_clear_canvas;
+    painter.push_clip    = sp_push_clip;
+    painter.pop_clip     = sp_pop_clip;
+    painter.draw_rect    = sp_draw_rect;
+    painter.draw_text    = sp_draw_text;
+    painter.draw_image   = sp_draw_image;
+    // The scene painter also draws the core text-selection highlight [M:0.5.2§9.2].
+    hokka_paint_visible_scene_ex(&painter, vw, vh, scroll_y, out_stats);
 
     rt->SetTransform(D2D1::Matrix3x2F::Identity());
     rt->EndDraw();
@@ -549,12 +531,19 @@ void hokka_win_renderer_resize(HokkaWinRenderer *r, uint32_t width, uint32_t hei
     if (r->surface) rebuild_gpu_resources(r);
 }
 
-// Renders the current Goose Scene IR at `scroll_y` (logical px) in one pass
-// and presents it (windowed only; no-op headless).
-void hokka_win_renderer_draw(HokkaWinRenderer *r, float scroll_y) {
+// Renders the current Goose Scene IR at `scroll_y` (logical px) in one pass,
+// presents it (windowed only; no-op headless), and optionally emits timings & stats.
+void hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
+                                HokkaFramePlanStats *out_stats,
+                                float *out_raster_ms, float *out_upload_ms,
+                                float *out_gpu_ms, float *out_total_ms) {
     if (!r || !r->surface || !r->device || !r->page_tex || !r->upload_buf) return;
 
-    rasterize_scene_to_target(r, scroll_y);
+    double t0 = hokka_monotonic_us();
+    HokkaFramePlanStats stats = {};
+    rasterize_scene_to_target(r, scroll_y, &stats);
+    double t1 = hokka_monotonic_us();
+
     if (!blit_wic_to_upload(r)) return;
 
     // 1. Upload the rasterized viewport to the GPU texture via webgpu.h.
@@ -570,6 +559,7 @@ void hokka_win_renderer_draw(HokkaWinRenderer *r, float scroll_y) {
     wgpuQueueWriteTexture(r->queue, &dst, r->upload_buf,
                           (size_t)r->width_px * (size_t)r->height_px * 4,
                           &layout, &extent);
+    double t2 = hokka_monotonic_us();
 
     // 2. Get the DX12 swapchain surface texture, recovering once on resize.
     WGPUSurfaceTexture stex = WGPU_SURFACE_TEXTURE_INIT;
@@ -616,6 +606,7 @@ void hokka_win_renderer_draw(HokkaWinRenderer *r, float scroll_y) {
     WGPUCommandBuffer cmd = wgpuCommandEncoderFinish(enc, NULL);
     wgpuQueueSubmit(r->queue, 1, &cmd);
     wgpuSurfacePresent(r->surface);
+    double t3 = hokka_monotonic_us();
 
     wgpuCommandBufferRelease(cmd);
     wgpuCommandEncoderRelease(enc);
@@ -623,6 +614,16 @@ void hokka_win_renderer_draw(HokkaWinRenderer *r, float scroll_y) {
     wgpuTextureRelease(stex.texture);
 
     r->frames_presented += 1;
+
+    if (out_stats)     *out_stats     = stats;
+    if (out_raster_ms) *out_raster_ms = (float)((t1 - t0) / 1000.0);
+    if (out_upload_ms) *out_upload_ms = (float)((t2 - t1) / 1000.0);
+    if (out_gpu_ms)    *out_gpu_ms    = (float)((t3 - t2) / 1000.0);
+    if (out_total_ms)  *out_total_ms  = (float)((t3 - t0) / 1000.0);
+}
+
+void hokka_win_renderer_draw(HokkaWinRenderer *r, float scroll_y) {
+    hokka_win_renderer_draw_ex(r, scroll_y, nullptr, nullptr, nullptr, nullptr, nullptr);
 }
 
 // Returns total frames presented by this renderer (proves draw-on-demand).
@@ -632,10 +633,16 @@ uint64_t hokka_win_renderer_frame_count(HokkaWinRenderer *r) {
 
 // Rasterizes at `scroll_y` and encodes the WIC bitmap to PNG at `png_path`.
 // Returns 0 on success, non-zero on failure. Works windowed and headless.
-int hokka_win_renderer_save_png(HokkaWinRenderer *r, float scroll_y, const wchar_t *png_path) {
+int hokka_win_renderer_save_png_ex(HokkaWinRenderer *r, float scroll_y, const wchar_t *png_path,
+                                   HokkaFramePlanStats *out_stats, float *out_raster_ms) {
     if (!r || !png_path || !r->wic_bitmap) return 1;
 
-    rasterize_scene_to_target(r, scroll_y);
+    double t0 = hokka_monotonic_us();
+    HokkaFramePlanStats stats = {};
+    rasterize_scene_to_target(r, scroll_y, &stats);
+    double t1 = hokka_monotonic_us();
+    if (out_stats)     *out_stats     = stats;
+    if (out_raster_ms) *out_raster_ms = (float)((t1 - t0) / 1000.0);
 
     IWICStream *stream = nullptr;
     IWICBitmapEncoder *encoder = nullptr;
@@ -665,6 +672,10 @@ done:
     if (encoder) encoder->Release();
     if (stream)  stream->Release();
     return rc;
+}
+
+int hokka_win_renderer_save_png(HokkaWinRenderer *r, float scroll_y, const wchar_t *png_path) {
+    return hokka_win_renderer_save_png_ex(r, scroll_y, png_path, nullptr, nullptr);
 }
 
 // Releases all WebGPU, WIC, and Direct2D objects.

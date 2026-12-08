@@ -1566,5 +1566,10 @@ uint32_t hokka_svg_finish(void) {
     if (!g_svg_drawn) { free(buf); return 0; }
     size_t sz = (size_t)w * h * 4;
     stats_decoded(sz);
+#ifdef __APPLE__
+    free(buf);
+    return 0;
+#else
     return adopt_decoded_rgba(buf, w, h);
+#endif
 }

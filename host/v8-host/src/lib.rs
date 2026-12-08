@@ -11,19 +11,25 @@
 //
 // WHAT
 //   Exposes C ABI `hokka_v8_init()`, `hokka_v8_set_document_url()`,
-//   `hokka_v8_run_document_scripts()`, `hokka_v8_take_wpt_report()`, and
-//   `hokka_whatwg_url_resolve()` (via `url_api.rs`).
+//   `hokka_v8_run_document_scripts()`, `hokka_v8_take_wpt_report()`,
+//   `hokka_whatwg_url_resolve()` (via `url_api.rs`), and Y8-compliant DevTools
+//   exports (`hokka_v8_console_json`, `hokka_v8_console_clear`,
+//   `hokka_v8_eval_console`, `hokka_v8_heap_stats`,
+//   `hokka_v8_low_memory_notification`, `hokka_v8_storage_json`).
 //
 // WHERE
-//   C CLI / macOS Hokka.app ──calls──▶ libhokka_v8.a (this file)
-//                                        └──one-way──▶ hokka_* (libhokka_core.a)
+//   C CLI / macOS Hokka.app / Windows Hokka.exe
+//     ──calls──▶ libhokka_v8.a / hokka_v8.lib (this file)
+//                  └──one-way──▶ hokka_* (libhokka_core.a / hokka_core.lib)
 //
 // INVARIANTS
 //   - Zero shadow DOM: every JS node wrapper holds only its 64-bit Goose handle.
 //   - Wrapper identity (`a === b`) is guaranteed per realm via handle Map.
 //   - Watchdog TerminateExecution guarantees runaway scripts cannot hang host.
+//   - ActiveVm is always stored exited when idle in TLS and entered only for
+//     bounded execution/inspection calls on the owner thread.
 //
-// MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:DISPATCH_SM] [M:0.5.2§9.2]
+// MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:DISPATCH_SM] [M:0.5.2§6.1] [M:0.5.2§6.3] [M:0.5.2§6.4] [M:0.5.2§9.2]
 // ============================================================================
 
 mod url_api;
@@ -289,6 +295,7 @@ pub extern "C" fn hokka_v8_doc_epoch() -> u64 {
 // Advances the navigation epoch immediately on navigation/stop [M:0.5.2§6.1].
 #[no_mangle]
 pub extern "C" fn hokka_v8_bump_doc_epoch() -> u64 {
+    drop_active_vm();
     DOC_EPOCH.fetch_add(1, Ordering::SeqCst) + 1
 }
 
@@ -333,14 +340,301 @@ impl RealmState {
     }
 }
 
+#[repr(C)]
+#[derive(Copy, Clone, Default, Debug, PartialEq, Eq)]
+pub struct HokkaV8HeapStats {
+    pub total_heap_bytes: u64,
+    pub used_heap_bytes: u64,
+    pub heap_limit_bytes: u64,
+    pub external_memory_bytes: u64,
+    pub malloced_bytes: u64,
+    pub peak_malloced_bytes: u64,
+}
+
+#[derive(Clone, Debug)]
+struct ConsoleEntry {
+    level: String,
+    message: String,
+    source: String,
+    line: u32,
+    col: u32,
+    null_origin_expr: String,
+    stack: String,
+}
+
+#[derive(Clone, Debug)]
+struct NullOrigin {
+    expr: String,
+    source: String,
+    line: u32,
+}
+
+struct ActiveVm {
+    isolate: v8::OwnedIsolate,
+    context: Option<v8::Global<v8::Context>>,
+    viewport_w: f32,
+}
+
+impl ActiveVm {
+    // Executes `f` with `self.isolate` temporarily entered and guaranteed exited on return.
+    fn with_entered<R>(
+        &mut self,
+        f: impl FnOnce(&mut v8::OwnedIsolate, &v8::Global<v8::Context>, f32) -> R,
+    ) -> R {
+        struct ExitGuard(*mut v8::OwnedIsolate);
+        impl Drop for ExitGuard {
+            fn drop(&mut self) {
+                unsafe { (*self.0).exit() };
+            }
+        }
+        unsafe { self.isolate.enter() };
+        let _guard = ExitGuard(&mut self.isolate as *mut v8::OwnedIsolate);
+        let ctx = self.context.as_ref().expect("ActiveVm missing context");
+        f(&mut self.isolate, ctx, self.viewport_w)
+    }
+}
+
+impl Drop for ActiveVm {
+    fn drop(&mut self) {
+        // OwnedIsolate::drop asserts GetCurrent() == self and calls exit() + dispose().
+        unsafe { self.isolate.enter() };
+        self.context.take();
+    }
+}
+
 thread_local! {
     static REALM: RefCell<Option<RealmState>> = const { RefCell::new(None) };
     static DOC_URL: RefCell<String> = const { RefCell::new(String::new()) };
     static LAST_WPT_REPORT: RefCell<String> = const { RefCell::new(String::new()) };
+    static CONSOLE_LOGS: RefCell<Vec<ConsoleEntry>> = const { RefCell::new(Vec::new()) };
+    static NULL_ORIGINS: RefCell<Vec<NullOrigin>> = const { RefCell::new(Vec::new()) };
+    static LAST_HEAP_STATS: RefCell<HokkaV8HeapStats> = RefCell::new(HokkaV8HeapStats::default());
+    static LAST_STORAGE_JSON: RefCell<String> = const { RefCell::new(String::new()) };
+    static ACTIVE_VM: RefCell<Option<ActiveVm>> = const { RefCell::new(None) };
+}
+
+const MAX_CONSOLE_ENTRIES: usize = 2048;
+const MAX_NULL_ORIGINS: usize = 512;
+const EMPTY_STORAGE_JSON: &str = "{\"cookies\":[],\"localStorage\":[],\"sessionStorage\":[]}";
+
+fn heap_stats_from_isolate(iso: &mut v8::Isolate) -> HokkaV8HeapStats {
+    let st = iso.get_heap_statistics();
+    HokkaV8HeapStats {
+        total_heap_bytes: st.total_heap_size() as u64,
+        used_heap_bytes: st.used_heap_size() as u64,
+        heap_limit_bytes: st.heap_size_limit() as u64,
+        external_memory_bytes: st.external_memory() as u64,
+        malloced_bytes: st.malloced_memory() as u64,
+        peak_malloced_bytes: st.peak_malloced_memory() as u64,
+    }
+}
+
+fn snapshot_storage_in_scope(scope: &mut v8::HandleScope) -> String {
+    let g = scope.get_current_context().global(scope);
+    let k = v8::String::new(scope, "__hokka_snapshot_storage").unwrap();
+    if let Some(fv) = g.get(scope, k.into()) {
+        if let Ok(f) = v8::Local::<v8::Function>::try_from(fv) {
+            if let Some(res) = f.call(scope, g.into(), &[]) {
+                return res.to_rust_string_lossy(scope);
+            }
+        }
+    }
+    EMPTY_STORAGE_JSON.to_string()
+}
+
+fn drop_active_vm() {
+    let taken = ACTIVE_VM.with(|a| a.borrow_mut().take());
+    if let Some(mut vm) = taken {
+        vm.with_entered(|iso, ctx_g, _| {
+            let stats = heap_stats_from_isolate(iso);
+            LAST_HEAP_STATS.with(|s| *s.borrow_mut() = stats);
+            let hs = &mut v8::HandleScope::new(iso);
+            let ctx = v8::Local::new(hs, ctx_g);
+            let sc = &mut v8::ContextScope::new(hs, ctx);
+            let stor = snapshot_storage_in_scope(sc);
+            LAST_STORAGE_JSON.with(|s| *s.borrow_mut() = stor);
+        });
+        drop(vm);
+    }
+}
+
+fn append_json_str(out: &mut String, s: &str) {
+    out.push('"');
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                use std::fmt::Write;
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+fn copy_str_to_c_buf(s: &str, out_buf: *mut c_char, out_cap: usize) -> usize {
+    if out_buf.is_null() || out_cap == 0 {
+        return 0;
+    }
+    let bytes = s.as_bytes();
+    let n = bytes.len().min(out_cap - 1);
+    unsafe {
+        if n > 0 {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr() as *const c_char, out_buf, n);
+        }
+        *out_buf.add(n) = 0;
+    }
+    n
+}
+
+fn format_null_origin(o: &NullOrigin) -> String {
+    if !o.source.is_empty() && o.line > 0 {
+        format!("{} ({}:{})", o.expr, o.source, o.line)
+    } else if o.line > 0 {
+        format!("{} (line {})", o.expr, o.line)
+    } else {
+        o.expr.clone()
+    }
+}
+
+fn resolve_null_origin(msg: &str, source: &str, line: u32) -> String {
+    let lower = msg.to_ascii_lowercase();
+    if !(lower.contains("typeerror") && lower.contains("null")) {
+        return String::new();
+    }
+    NULL_ORIGINS.with(|origins| {
+        let list = origins.borrow();
+        if list.is_empty() {
+            return String::new();
+        }
+        if !source.is_empty() {
+            if let Some(hit) = list
+                .iter()
+                .rev()
+                .find(|o| o.source == source && (line == 0 || o.line <= line))
+            {
+                return format_null_origin(hit);
+            }
+        }
+        list.last().map(format_null_origin).unwrap_or_default()
+    })
+}
+
+fn push_console_entry(entry: ConsoleEntry) {
+    CONSOLE_LOGS.with(|logs| {
+        let mut v = logs.borrow_mut();
+        if v.len() >= MAX_CONSOLE_ENTRIES {
+            v.remove(0);
+        }
+        v.push(entry);
+    });
+}
+
+fn record_try_catch_exception(
+    tc: &mut v8::TryCatch<v8::HandleScope>,
+    default_source: &str,
+    fallback_msg: &str,
+) -> String {
+    let exc = tc.exception();
+    let msg = exc
+        .map(|e| e.to_rust_string_lossy(tc))
+        .unwrap_or_else(|| fallback_msg.to_string());
+    let (source, line, col) = if let Some(m) = tc.message() {
+        let src = m
+            .get_script_resource_name(tc)
+            .map(|v| v.to_rust_string_lossy(tc))
+            .filter(|s| !s.is_empty() && s != "undefined" && s != "<anonymous>")
+            .unwrap_or_else(|| default_source.to_string());
+        let ln = m.get_line_number(tc).unwrap_or(0) as u32;
+        let cl = m.get_start_column() as u32;
+        (src, ln, cl)
+    } else {
+        (default_source.to_string(), 0, 0)
+    };
+    let stack = tc
+        .stack_trace()
+        .map(|s| s.to_rust_string_lossy(tc))
+        .unwrap_or_default();
+    let null_origin_expr = resolve_null_origin(&msg, &source, line);
+    push_console_entry(ConsoleEntry {
+        level: "error".to_string(),
+        message: msg.clone(),
+        source,
+        line,
+        col,
+        null_origin_expr,
+        stack,
+    });
+    msg
+}
+
+// Rewrites DevTools `@n<id>` DOM node tokens outside string literals to `__hokka_ref_node(<id>)`.
+fn preprocess_console_expr(expr: &str) -> String {
+    let bytes = expr.as_bytes();
+    let mut out = String::with_capacity(expr.len());
+    let mut i = 0;
+    let mut quote: Option<u8> = None;
+    let mut escaped = false;
+
+    while i < bytes.len() {
+        let b = bytes[i];
+        if let Some(q) = quote {
+            out.push(b as char);
+            if escaped {
+                escaped = false;
+            } else if b == b'\\' {
+                escaped = true;
+            } else if b == q {
+                quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'\'' || b == b'"' || b == b'`' {
+            quote = Some(b);
+            out.push(b as char);
+            i += 1;
+            continue;
+        }
+        if b == b'@' && i + 2 < bytes.len() && bytes[i + 1] == b'n' && bytes[i + 2].is_ascii_digit()
+        {
+            let prev_is_ident = i > 0
+                && (bytes[i - 1].is_ascii_alphanumeric()
+                    || bytes[i - 1] == b'_'
+                    || bytes[i - 1] == b'$');
+            if !prev_is_ident {
+                let mut end = i + 2;
+                while end < bytes.len() && bytes[end].is_ascii_digit() {
+                    end += 1;
+                }
+                let next_is_ident = end < bytes.len()
+                    && (bytes[end].is_ascii_alphanumeric()
+                        || bytes[end] == b'_'
+                        || bytes[end] == b'$');
+                if !next_is_ident {
+                    out.push_str("__hokka_ref_node(");
+                    out.push_str(&expr[i + 2..end]);
+                    out.push(')');
+                    i = end;
+                    continue;
+                }
+            }
+        }
+        let ch = expr[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
 }
 
 #[no_mangle]
 pub extern "C" fn hokka_v8_set_document_url(url: *const u8, url_len: usize) {
+    drop_active_vm();
     let s = if url.is_null() || url_len == 0 {
         String::new()
     } else {
@@ -408,6 +702,49 @@ fn cb_doc_url(scope: &mut v8::HandleScope, _a: v8::FunctionCallbackArguments, mu
 fn cb_wpt_report(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
     let payload = args.get(0).to_rust_string_lossy(scope);
     LAST_WPT_REPORT.with(|rep| *rep.borrow_mut() = payload);
+}
+
+fn cb_record_null_origin(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
+    let expr = args.get(0).to_rust_string_lossy(scope);
+    let source = args.get(1).to_rust_string_lossy(scope);
+    let line = args.get(2).uint32_value(scope).unwrap_or(0);
+    NULL_ORIGINS.with(|origins| {
+        let mut v = origins.borrow_mut();
+        if v.len() >= MAX_NULL_ORIGINS {
+            v.remove(0);
+        }
+        v.push(NullOrigin { expr, source, line });
+    });
+}
+
+fn cb_console_log(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
+    let raw_level = args.get(0).to_rust_string_lossy(scope);
+    let level = match raw_level.as_str() {
+        "warn" => "warn",
+        "error" => "error",
+        _ => "info",
+    }
+    .to_string();
+    let message = args.get(1).to_rust_string_lossy(scope);
+    let source = args.get(2).to_rust_string_lossy(scope);
+    let line = args.get(3).uint32_value(scope).unwrap_or(0);
+    let col = args.get(4).uint32_value(scope).unwrap_or(0);
+    let null_hint = args.get(5).to_rust_string_lossy(scope);
+    let stack = args.get(6).to_rust_string_lossy(scope);
+    let null_origin_expr = if null_hint == "__CHECK_NULL__" {
+        resolve_null_origin(&message, &source, line)
+    } else {
+        null_hint
+    };
+    push_console_entry(ConsoleEntry {
+        level,
+        message,
+        source,
+        line,
+        col,
+        null_origin_expr,
+        stack,
+    });
 }
 
 fn cb_doc_root(scope: &mut v8::HandleScope, _a: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
@@ -823,6 +1160,8 @@ fn install_dom_bindings(scope: &mut v8::HandleScope, global: v8::Local<v8::Objec
     bind!("__hk_doc_title", cb_doc_title);
     bind!("__hk_doc_url", cb_doc_url);
     bind!("__hk_wpt_report", cb_wpt_report);
+    bind!("__hk_record_null_origin", cb_record_null_origin);
+    bind!("__hk_console_log", cb_console_log);
     bind!("__hk_doc_root", cb_doc_root);
     bind!("__hk_create_node", cb_create_node);
     bind!("__hk_node_info", cb_node_info);
@@ -844,7 +1183,22 @@ fn install_dom_bindings(scope: &mut v8::HandleScope, global: v8::Local<v8::Objec
     bind!("__hk_clear_timeout", cb_clear_timeout);
 
     let src = v8::String::new(scope, DOM_API_JS).unwrap();
-    let script = v8::Script::compile(scope, src, None).expect("dom_api.js compile failed");
+    let dom_name = v8::String::new(scope, "hokka:dom_api.js").unwrap();
+    let dom_origin = v8::ScriptOrigin::new(
+        scope,
+        dom_name.into(),
+        0,
+        0,
+        false,
+        0,
+        None,
+        false,
+        false,
+        false,
+        None,
+    );
+    let script = v8::Script::compile(scope, src, Some(&dom_origin))
+        .expect("dom_api.js compile failed");
     let _ = script.run(scope);
 
     url_api::install_url_bindings(scope, global);
@@ -874,6 +1228,11 @@ pub extern "C" fn hokka_v8_run_document_scripts(
     err_buf: *mut i8,
     err_cap: usize,
 ) -> c_int {
+    drop_active_vm();
+    CONSOLE_LOGS.with(|c| c.borrow_mut().clear());
+    NULL_ORIGINS.with(|n| n.borrow_mut().clear());
+    LAST_STORAGE_JSON.with(|s| s.borrow_mut().clear());
+
     let script_count = unsafe { hokka_script_count() };
     if script_count == 0 {
         return 0;
@@ -887,97 +1246,224 @@ pub extern "C" fn hokka_v8_run_document_scripts(
     let mut exit_code: c_int = 0;
     let mut err_msg = String::new();
 
-    {
-        let isolate = &mut v8::Isolate::new(Default::default());
-        let iso_handle = isolate.thread_safe_handle();
-        let done = Arc::new(AtomicBool::new(false));
-        let done_bg = Arc::clone(&done);
-        let limit_ms = if timeout_ms > 0 { timeout_ms } else { 500 };
+    let mut isolate = v8::Isolate::new(Default::default());
+    let iso_handle = isolate.thread_safe_handle();
+    let done = Arc::new(AtomicBool::new(false));
+    let done_bg = Arc::clone(&done);
+    let limit_ms = if timeout_ms > 0 { timeout_ms } else { 500 };
 
-        let wd = thread::spawn(move || {
-            let mut waited = 0u32;
-            while waited < limit_ms {
-                if done_bg.load(Ordering::SeqCst) {
-                    return;
-                }
-                thread::sleep(Duration::from_millis(10));
-                waited += 10;
+    let wd = thread::spawn(move || {
+        let mut waited = 0u32;
+        while waited < limit_ms {
+            if done_bg.load(Ordering::SeqCst) {
+                return;
             }
-            if !done_bg.load(Ordering::SeqCst) {
-                iso_handle.terminate_execution();
+            thread::sleep(Duration::from_millis(10));
+            waited += 10;
+        }
+        if !done_bg.load(Ordering::SeqCst) {
+            iso_handle.terminate_execution();
+        }
+    });
+
+    let global_ctx: v8::Global<v8::Context> = {
+        let hs = &mut v8::HandleScope::new(&mut isolate);
+        let ctx = v8::Context::new(hs, Default::default());
+        let g_ctx = v8::Global::new(hs, ctx);
+        let scope = &mut v8::ContextScope::new(hs, ctx);
+        let global = ctx.global(scope);
+        install_dom_bindings(scope, global);
+
+        let doc_url = DOC_URL.with(|u| u.borrow().clone());
+        for i in 0..script_count {
+            let code = unsafe {
+                let mut len: i64 = 0;
+                from_goose_str(hokka_script_code(i, &mut len), len)
+            };
+            if code.trim().is_empty() {
+                continue;
             }
-        });
-
-        {
-            let hs = &mut v8::HandleScope::new(isolate);
-            let ctx = v8::Context::new(hs, Default::default());
-            let scope = &mut v8::ContextScope::new(hs, ctx);
-            let global = ctx.global(scope);
-            install_dom_bindings(scope, global);
-
-            for i in 0..script_count {
-                let code = unsafe {
-                    let mut len: i64 = 0;
-                    from_goose_str(hokka_script_code(i, &mut len), len)
+            let ssrc = unsafe {
+                let mut len: i64 = 0;
+                from_goose_str(hokka_script_src(i, &mut len), len)
+            };
+            let is_mod = unsafe { hokka_script_is_module(i) } != 0;
+            if is_mod {
+                let mod_url = if !ssrc.is_empty() {
+                    resolve_module_specifier(&ssrc, &doc_url)
+                        .unwrap_or_else(|_| format!("{doc_url}#module-{i}"))
+                } else if !doc_url.is_empty() {
+                    format!("{doc_url}#module-{i}")
+                } else {
+                    format!("file:///inline-module-{i}.mjs")
                 };
-                if code.trim().is_empty() {
-                    continue;
+                if let Err(e) = run_es_module(scope, &mod_url, &code) {
+                    push_console_entry(ConsoleEntry {
+                        level: "error".to_string(),
+                        message: e.clone(),
+                        source: mod_url,
+                        line: 0,
+                        col: 0,
+                        null_origin_expr: resolve_null_origin(&e, "", 0),
+                        stack: String::new(),
+                    });
+                    if exit_code == 0 {
+                        err_msg = e;
+                        exit_code = 1;
+                    }
                 }
-                let is_mod = unsafe { hokka_script_is_module(i) } != 0;
-                if is_mod {
-                    let doc_url = DOC_URL.with(|u| u.borrow().clone());
-                    let ssrc = unsafe {
-                        let mut len: i64 = 0;
-                        from_goose_str(hokka_script_src(i, &mut len), len)
-                    };
-                    let mod_url = if !ssrc.is_empty() {
-                        resolve_module_specifier(&ssrc, &doc_url)
-                            .unwrap_or_else(|_| format!("{doc_url}#module-{i}"))
-                    } else if !doc_url.is_empty() {
-                        format!("{doc_url}#module-{i}")
+                if let Some(plat) = V8_PLATFORM.get() {
+                    while v8::Platform::pump_message_loop(plat, scope, false) {}
+                }
+                scope.perform_microtask_checkpoint();
+                continue;
+            }
+            let script_name = if !ssrc.is_empty() {
+                ssrc.clone()
+            } else if !doc_url.is_empty() {
+                format!("{doc_url}#script-{i}")
+            } else {
+                format!("inline-script-{}", i + 1)
+            };
+            {
+                let tc = &mut v8::TryCatch::new(scope);
+                let src = v8::String::new(tc, &code).unwrap();
+                let name_v8 = v8::String::new(tc, &script_name).unwrap();
+                let origin = v8::ScriptOrigin::new(
+                    tc,
+                    name_v8.into(),
+                    0,
+                    0,
+                    false,
+                    0,
+                    None,
+                    false,
+                    false,
+                    false,
+                    None,
+                );
+                if let Some(script) = v8::Script::compile(tc, src, Some(&origin)) {
+                    let _ = script.run(tc);
+                }
+                if tc.has_caught() {
+                    if tc.has_terminated() || tc.is_execution_terminating() {
+                        err_msg = format!("script terminated after {limit_ms}ms timeout");
+                        exit_code = 2;
+                        push_console_entry(ConsoleEntry {
+                            level: "error".to_string(),
+                            message: err_msg.clone(),
+                            source: script_name.clone(),
+                            line: 0,
+                            col: 0,
+                            null_origin_expr: String::new(),
+                            stack: String::new(),
+                        });
                     } else {
-                        format!("file:///inline-module-{i}.mjs")
-                    };
-                    if let Err(e) = run_es_module(scope, &mod_url, &code) {
+                        let exc = tc.exception();
+                        let msg = record_try_catch_exception(
+                            tc,
+                            &script_name,
+                            "uncaught JS exception",
+                        );
                         if exit_code == 0 {
-                            err_msg = e;
+                            err_msg = msg;
                             exit_code = 1;
                         }
+                        // Dispatch window 'error' event per HTML spec without double-logging to console.
+                        if let Some(e_val) = exc {
+                            let rk = v8::String::new(tc, "__hokka_report_error").unwrap();
+                            let g = tc.get_current_context().global(tc);
+                            if let Some(rv_fn) = g.get(tc, rk.into()) {
+                                if let Ok(f) = v8::Local::<v8::Function>::try_from(rv_fn) {
+                                    let log_flag = v8::Boolean::new(tc, false);
+                                    let _ = f.call(tc, g.into(), &[e_val, log_flag.into()]);
+                                }
+                            }
+                        }
                     }
-                    if let Some(plat) = V8_PLATFORM.get() {
-                        while v8::Platform::pump_message_loop(plat, scope, false) {}
-                    }
-                    scope.perform_microtask_checkpoint();
-                    continue;
                 }
+            }
+            if exit_code == 2 {
+                break;
+            }
+            if let Some(plat) = V8_PLATFORM.get() {
+                while v8::Platform::pump_message_loop(plat, scope, false) {}
+            }
+            scope.perform_microtask_checkpoint();
+        }
+
+        // Fire DOMContentLoaded + load lifecycle events so testharness.js completes.
+        if exit_code != 2 {
+            {
+                let tc = &mut v8::TryCatch::new(scope);
+                let fk = v8::String::new(tc, "__hokka_fire_load").unwrap();
+                let g = tc.get_current_context().global(tc);
+                if let Some(fv) = g.get(tc, fk.into()) {
+                    if let Ok(f) = v8::Local::<v8::Function>::try_from(fv) {
+                        let _ = f.call(tc, g.into(), &[]);
+                    }
+                }
+                if tc.has_caught() {
+                    let msg = record_try_catch_exception(
+                        tc,
+                        &doc_url,
+                        "uncaught load event exception",
+                    );
+                    if exit_code == 0 {
+                        err_msg = msg;
+                        exit_code = 1;
+                    }
+                }
+            }
+            scope.perform_microtask_checkpoint();
+        }
+
+        // Drain scheduled setTimeout callbacks in ascending delay_ms order + microtasks.
+        if exit_code != 2 {
+            loop {
+                let report_ready = LAST_WPT_REPORT.with(|r| !r.borrow().is_empty());
+                let next_entry = REALM.with(|r| {
+                    let mut b = r.borrow_mut();
+                    let st = b.as_mut()?;
+                    let mut best_idx: Option<usize> = None;
+                    let mut best_delay = u32::MAX;
+                    for (idx, e) in st.timers.iter().enumerate() {
+                        if e.cancelled || e.fired {
+                            continue;
+                        }
+                        if report_ready && e.delay_ms >= 2000 {
+                            continue;
+                        }
+                        if e.delay_ms < best_delay {
+                            best_delay = e.delay_ms;
+                            best_idx = Some(idx);
+                        }
+                    }
+                    let idx = best_idx?;
+                    st.timers[idx].fired = true;
+                    Some((st.timers[idx].func.clone(), st.timers[idx].args.clone()))
+                });
+                let Some((fg, ags)) = next_entry else { break };
                 {
                     let tc = &mut v8::TryCatch::new(scope);
-                    let src = v8::String::new(tc, &code).unwrap();
-                    if let Some(script) = v8::Script::compile(tc, src, None) {
-                        let _ = script.run(tc);
-                    }
+                    let f = v8::Local::new(tc, &fg);
+                    let g = tc.get_current_context().global(tc);
+                    let call_args: Vec<v8::Local<v8::Value>> =
+                        ags.iter().map(|a| v8::Local::new(tc, a)).collect();
+                    let _ = f.call(tc, g.into(), &call_args);
                     if tc.has_caught() {
                         if tc.has_terminated() || tc.is_execution_terminating() {
-                            err_msg = format!("script terminated after {limit_ms}ms timeout");
+                            err_msg = format!("timer terminated after {limit_ms}ms timeout");
                             exit_code = 2;
                         } else {
-                            let exc = tc.exception();
-                            let msg = exc
-                                .map(|e| e.to_rust_string_lossy(tc))
-                                .unwrap_or_else(|| "uncaught JS exception".into());
+                            let msg = record_try_catch_exception(
+                                tc,
+                                &doc_url,
+                                "uncaught timer exception",
+                            );
                             if exit_code == 0 {
-                                err_msg = msg.clone();
+                                err_msg = msg;
                                 exit_code = 1;
-                            }
-                            // Dispatch window 'error' event per HTML spec so testharness.js records harness error.
-                            if let Some(e_val) = exc {
-                                let rk = v8::String::new(tc, "__hokka_report_error").unwrap();
-                                let g = tc.get_current_context().global(tc);
-                                if let Some(rv_fn) = g.get(tc, rk.into()) {
-                                    if let Ok(f) = v8::Local::<v8::Function>::try_from(rv_fn) {
-                                        let _ = f.call(tc, g.into(), &[e_val]);
-                                    }
-                                }
                             }
                         }
                     }
@@ -985,92 +1471,34 @@ pub extern "C" fn hokka_v8_run_document_scripts(
                 if exit_code == 2 {
                     break;
                 }
-                if let Some(plat) = V8_PLATFORM.get() {
-                    while v8::Platform::pump_message_loop(plat, scope, false) {}
-                }
                 scope.perform_microtask_checkpoint();
-            }
-
-            // Fire DOMContentLoaded + load lifecycle events so testharness.js completes.
-            if exit_code != 2 {
-                {
-                    let tc = &mut v8::TryCatch::new(scope);
-                    let fk = v8::String::new(tc, "__hokka_fire_load").unwrap();
-                    let g = tc.get_current_context().global(tc);
-                    if let Some(fv) = g.get(tc, fk.into()) {
-                        if let Ok(f) = v8::Local::<v8::Function>::try_from(fv) {
-                            let _ = f.call(tc, g.into(), &[]);
-                        }
-                    }
-                    if tc.has_caught() && exit_code == 0 {
-                        err_msg = tc
-                            .exception()
-                            .map(|e| e.to_rust_string_lossy(tc))
-                            .unwrap_or_else(|| "uncaught load event exception".into());
-                        exit_code = 1;
-                    }
-                }
-                scope.perform_microtask_checkpoint();
-            }
-
-            // Drain scheduled setTimeout callbacks in ascending delay_ms order + microtasks.
-            if exit_code != 2 {
-                loop {
-                    let report_ready = LAST_WPT_REPORT.with(|r| !r.borrow().is_empty());
-                    let next_entry = REALM.with(|r| {
-                        let mut b = r.borrow_mut();
-                        let st = b.as_mut()?;
-                        // Pick the pending, non-cancelled timer with the smallest delay_ms.
-                        let mut best_idx: Option<usize> = None;
-                        let mut best_delay = u32::MAX;
-                        for (idx, e) in st.timers.iter().enumerate() {
-                            if e.cancelled || e.fired {
-                                continue;
-                            }
-                            if report_ready && e.delay_ms >= 2000 {
-                                continue;
-                            }
-                            if e.delay_ms < best_delay {
-                                best_delay = e.delay_ms;
-                                best_idx = Some(idx);
-                            }
-                        }
-                        let idx = best_idx?;
-                        st.timers[idx].fired = true;
-                        Some((st.timers[idx].func.clone(), st.timers[idx].args.clone()))
-                    });
-                    let Some((fg, ags)) = next_entry else { break };
-                    {
-                        let tc = &mut v8::TryCatch::new(scope);
-                        let f = v8::Local::new(tc, &fg);
-                        let g = tc.get_current_context().global(tc);
-                        let call_args: Vec<v8::Local<v8::Value>> =
-                            ags.iter().map(|a| v8::Local::new(tc, a)).collect();
-                        let _ = f.call(tc, g.into(), &call_args);
-                        if tc.has_caught() {
-                            if tc.has_terminated() || tc.is_execution_terminating() {
-                                err_msg = format!("timer terminated after {limit_ms}ms timeout");
-                                exit_code = 2;
-                            } else if exit_code == 0 {
-                                err_msg = tc
-                                    .exception()
-                                    .map(|e| e.to_rust_string_lossy(tc))
-                                    .unwrap_or_else(|| "uncaught timer exception".into());
-                                exit_code = 1;
-                            }
-                        }
-                    }
-                    if exit_code == 2 {
-                        break;
-                    }
-                    scope.perform_microtask_checkpoint();
-                }
             }
         }
 
-        done.store(true, Ordering::SeqCst);
-        let _ = wd.join();
-        REALM.with(|r| *r.borrow_mut() = None);
+        let stor = snapshot_storage_in_scope(scope);
+        LAST_STORAGE_JSON.with(|s| *s.borrow_mut() = stor);
+        g_ctx
+    };
+
+    done.store(true, Ordering::SeqCst);
+    let _ = wd.join();
+    REALM.with(|r| *r.borrow_mut() = None);
+
+    let stats = heap_stats_from_isolate(&mut isolate);
+    LAST_HEAP_STATS.with(|s| *s.borrow_mut() = stats);
+
+    if exit_code == 2 {
+        drop(global_ctx);
+        drop(isolate);
+    } else {
+        unsafe { isolate.exit() };
+        ACTIVE_VM.with(|a| {
+            *a.borrow_mut() = Some(ActiveVm {
+                isolate,
+                context: Some(global_ctx),
+                viewport_w,
+            });
+        });
     }
 
     unsafe { hokka_recompute_and_layout(viewport_w) };
@@ -1079,4 +1507,437 @@ pub extern "C" fn hokka_v8_run_document_scripts(
         write_err(err_buf, err_cap, &err_msg);
     }
     exit_code
+}
+
+// Ensures an active V8 realm exists for the current Goose document (e.g. for console
+// evaluation on static pages with 0 <script> tags).
+fn ensure_active_vm(viewport_w: f32) {
+    let has_vm = ACTIVE_VM.with(|a| a.borrow().is_some());
+    if has_vm {
+        return;
+    }
+    hokka_v8_init();
+    let cur_epoch = DOC_EPOCH.load(Ordering::SeqCst);
+    REALM.with(|r| *r.borrow_mut() = Some(RealmState::new(viewport_w, cur_epoch)));
+    let mut isolate = v8::Isolate::new(Default::default());
+    let g_ctx = {
+        let hs = &mut v8::HandleScope::new(&mut isolate);
+        let ctx = v8::Context::new(hs, Default::default());
+        let g = v8::Global::new(hs, ctx);
+        let scope = &mut v8::ContextScope::new(hs, ctx);
+        let global = ctx.global(scope);
+        install_dom_bindings(scope, global);
+        let stor = snapshot_storage_in_scope(scope);
+        LAST_STORAGE_JSON.with(|s| *s.borrow_mut() = stor);
+        g
+    };
+    let stats = heap_stats_from_isolate(&mut isolate);
+    LAST_HEAP_STATS.with(|s| *s.borrow_mut() = stats);
+    unsafe { isolate.exit() };
+    ACTIVE_VM.with(|a| {
+        *a.borrow_mut() = Some(ActiveVm {
+            isolate,
+            context: Some(g_ctx),
+            viewport_w,
+        });
+    });
+}
+
+// Copies the JSON array of captured V8 console messages and uncaught exceptions
+// into `out_buf`. Returns bytes written (excluding NUL) [M:M3] [M:Y8].
+#[no_mangle]
+pub extern "C" fn hokka_v8_console_json(out_buf: *mut c_char, out_cap: usize) -> usize {
+    let json = CONSOLE_LOGS.with(|logs| {
+        let entries = logs.borrow();
+        let mut out = String::from("[");
+        for (idx, e) in entries.iter().enumerate() {
+            if idx > 0 {
+                out.push(',');
+            }
+            out.push_str("{\"level\":");
+            append_json_str(&mut out, &e.level);
+            out.push_str(",\"message\":");
+            append_json_str(&mut out, &e.message);
+            out.push_str(",\"source\":");
+            append_json_str(&mut out, &e.source);
+            {
+                use std::fmt::Write;
+                let _ = write!(out, ",\"line\":{},\"col\":{}", e.line, e.col);
+            }
+            out.push_str(",\"null_origin_expr\":");
+            append_json_str(&mut out, &e.null_origin_expr);
+            out.push_str(",\"stack\":");
+            append_json_str(&mut out, &e.stack);
+            out.push('}');
+        }
+        out.push(']');
+        out
+    });
+    copy_str_to_c_buf(&json, out_buf, out_cap)
+}
+
+// Clears all captured V8 console messages and null-origin hints [M:M3].
+#[no_mangle]
+pub extern "C" fn hokka_v8_console_clear() {
+    CONSOLE_LOGS.with(|logs| logs.borrow_mut().clear());
+    NULL_ORIGINS.with(|origins| origins.borrow_mut().clear());
+}
+
+// Evaluates a DevTools console expression against the active document state,
+// exposing $$(), $(), and rewriting @n<id> tokens to __hokka_ref_node(<id>).
+// Returns 0 on success, nonzero on internal error [M:Y8] [M:M3].
+#[no_mangle]
+pub extern "C" fn hokka_v8_eval_console(
+    expr: *const c_char,
+    expr_len: usize,
+    out_buf: *mut c_char,
+    out_cap: usize,
+    out_is_error: *mut c_int,
+) -> c_int {
+    if !out_is_error.is_null() {
+        unsafe { *out_is_error = 0 };
+    }
+    if out_buf.is_null() || out_cap == 0 || (expr.is_null() && expr_len > 0) {
+        return 1;
+    }
+    let raw_expr = if expr.is_null() || expr_len == 0 {
+        ""
+    } else {
+        let slice = unsafe { std::slice::from_raw_parts(expr as *const u8, expr_len) };
+        match std::str::from_utf8(slice) {
+            Ok(s) => s,
+            Err(_) => return 1,
+        }
+    };
+    let rewritten = preprocess_console_expr(raw_expr);
+    ensure_active_vm(900.0);
+
+    let mut vm_opt = ACTIVE_VM.with(|a| a.borrow_mut().take());
+    let Some(ref mut vm) = vm_opt else {
+        return 1;
+    };
+
+    let (result_str, is_err, vw) = vm.with_entered(|iso, ctx_g, vw| {
+        let cur_epoch = DOC_EPOCH.load(Ordering::SeqCst);
+        REALM.with(|r| *r.borrow_mut() = Some(RealmState::new(vw, cur_epoch)));
+
+        let hs = &mut v8::HandleScope::new(iso);
+        let ctx = v8::Local::new(hs, ctx_g);
+        let scope = &mut v8::ContextScope::new(hs, ctx);
+
+        let tc = &mut v8::TryCatch::new(scope);
+        let src_v8 = v8::String::new(tc, &rewritten).unwrap();
+        let origin_name = v8::String::new(tc, "devtools://console").unwrap();
+        let origin = v8::ScriptOrigin::new(
+            tc,
+            origin_name.into(),
+            0,
+            0,
+            false,
+            0,
+            None,
+            false,
+            false,
+            false,
+            None,
+        );
+
+        let eval_res = if let Some(script) = v8::Script::compile(tc, src_v8, Some(&origin)) {
+            script.run(tc)
+        } else {
+            None
+        };
+
+        let out = if tc.has_caught() {
+            let msg = tc
+                .exception()
+                .map(|e| e.to_rust_string_lossy(tc))
+                .unwrap_or_else(|| "SyntaxError: invalid console expression".to_string());
+            (msg, true)
+        } else if let Some(val) = eval_res {
+            let g = tc.get_current_context().global(tc);
+            let fk = v8::String::new(tc, "__hokka_format_val").unwrap();
+            let formatted = if let Some(fv) = g.get(tc, fk.into()) {
+                if let Ok(f) = v8::Local::<v8::Function>::try_from(fv) {
+                    f.call(tc, g.into(), &[val])
+                        .map(|r| r.to_rust_string_lossy(tc))
+                        .unwrap_or_else(|| val.to_rust_string_lossy(tc))
+                } else {
+                    val.to_rust_string_lossy(tc)
+                }
+            } else {
+                val.to_rust_string_lossy(tc)
+            };
+            (formatted, false)
+        } else {
+            ("undefined".to_string(), false)
+        };
+
+        if let Some(plat) = V8_PLATFORM.get() {
+            while v8::Platform::pump_message_loop(plat, tc, false) {}
+        }
+        tc.perform_microtask_checkpoint();
+
+        let stor = snapshot_storage_in_scope(tc);
+        LAST_STORAGE_JSON.with(|s| *s.borrow_mut() = stor);
+        REALM.with(|r| *r.borrow_mut() = None);
+        (out.0, out.1, vw)
+    });
+
+    let stats = vm.with_entered(|iso, _, _| heap_stats_from_isolate(iso));
+    LAST_HEAP_STATS.with(|s| *s.borrow_mut() = stats);
+    ACTIVE_VM.with(|a| *a.borrow_mut() = vm_opt);
+
+    unsafe { hokka_recompute_and_layout(vw) };
+
+    if !out_is_error.is_null() {
+        unsafe { *out_is_error = if is_err { 1 } else { 0 } };
+    }
+    copy_str_to_c_buf(&result_str, out_buf, out_cap);
+    0
+}
+
+// Populates `out` with real V8 get_heap_statistics() values from the active
+// isolate (or last recorded snapshot if disposed). Returns 0 on success [M:0.5.2§6.3].
+#[no_mangle]
+pub extern "C" fn hokka_v8_heap_stats(out: *mut HokkaV8HeapStats) -> c_int {
+    if out.is_null() {
+        return 1;
+    }
+    let mut vm_opt = ACTIVE_VM.with(|a| a.borrow_mut().take());
+    let stats = if let Some(ref mut vm) = vm_opt {
+        let s = vm.with_entered(|iso, _, _| heap_stats_from_isolate(iso));
+        LAST_HEAP_STATS.with(|l| *l.borrow_mut() = s);
+        s
+    } else {
+        LAST_HEAP_STATS.with(|l| *l.borrow())
+    };
+    ACTIVE_VM.with(|a| *a.borrow_mut() = vm_opt);
+    unsafe { *out = stats };
+    0
+}
+
+// Notifies active V8 isolate(s) with low memory pressure / GC notification
+// and refreshes recorded heap statistics [M:0.5.2§6.4].
+#[no_mangle]
+pub extern "C" fn hokka_v8_low_memory_notification() {
+    let mut vm_opt = ACTIVE_VM.with(|a| a.borrow_mut().take());
+    if let Some(ref mut vm) = vm_opt {
+        let stats = vm.with_entered(|iso, ctx_g, _| {
+            iso.memory_pressure_notification(v8::MemoryPressureLevel::Critical);
+            iso.low_memory_notification();
+            {
+                let hs = &mut v8::HandleScope::new(iso);
+                let ctx = v8::Local::new(hs, ctx_g);
+                let sc = &mut v8::ContextScope::new(hs, ctx);
+                if let Some(plat) = V8_PLATFORM.get() {
+                    while v8::Platform::pump_message_loop(plat, sc, false) {}
+                }
+                sc.perform_microtask_checkpoint();
+            }
+            heap_stats_from_isolate(iso)
+        });
+        LAST_HEAP_STATS.with(|l| *l.borrow_mut() = stats);
+    }
+    ACTIVE_VM.with(|a| *a.borrow_mut() = vm_opt);
+}
+
+// Copies a JSON snapshot of document.cookie, localStorage, and sessionStorage
+// entries into `out_buf`. Returns bytes written (excluding NUL) [M:M3].
+#[no_mangle]
+pub extern "C" fn hokka_v8_storage_json(out_buf: *mut c_char, out_cap: usize) -> usize {
+    let mut vm_opt = ACTIVE_VM.with(|a| a.borrow_mut().take());
+    let json = if let Some(ref mut vm) = vm_opt {
+        let stor = vm.with_entered(|iso, ctx_g, _| {
+            let hs = &mut v8::HandleScope::new(iso);
+            let ctx = v8::Local::new(hs, ctx_g);
+            let sc = &mut v8::ContextScope::new(hs, ctx);
+            snapshot_storage_in_scope(sc)
+        });
+        LAST_STORAGE_JSON.with(|s| *s.borrow_mut() = stor.clone());
+        stor
+    } else {
+        LAST_STORAGE_JSON.with(|s| {
+            let cur = s.borrow();
+            if cur.is_empty() {
+                EMPTY_STORAGE_JSON.to_string()
+            } else {
+                cur.clone()
+            }
+        })
+    };
+    ACTIVE_VM.with(|a| *a.borrow_mut() = vm_opt);
+    copy_str_to_c_buf(&json, out_buf, out_cap)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::c_char;
+
+    extern "C" {
+        fn goose_init(argc: c_int, argv: *mut *mut c_char);
+        fn hokka_doc_reset();
+        fn hokka_load_html(src: SlU8, viewport_w: f32) -> u32;
+    }
+
+    #[test]
+    fn test_preprocess_console_expr_rewrites_at_n_tokens_outside_strings() {
+        assert_eq!(
+            preprocess_console_expr("@n12.textContent"),
+            "__hokka_ref_node(12).textContent"
+        );
+        assert_eq!(
+            preprocess_console_expr("[@n1, @n21].map(x => x.id)"),
+            "[__hokka_ref_node(1), __hokka_ref_node(21)].map(x => x.id)"
+        );
+        assert_eq!(
+            preprocess_console_expr("\"@n12\" + '@n3' + `@n4`"),
+            "\"@n12\" + '@n3' + `@n4`"
+        );
+        assert_eq!(
+            preprocess_console_expr("user@n12 + @n12foo + @n"),
+            "user@n12 + @n12foo + @n"
+        );
+    }
+
+    #[test]
+    fn test_v8_devtools_exports_end_to_end() {
+        unsafe { goose_init(0, std::ptr::null_mut()) };
+        hokka_v8_init();
+
+        // 1. Load HTML with console logs, null-origin TypeError, cookies, and storage.
+        let html = br#"<!doctype html><html><head><title>DevTools Test</title></head><body>
+        <button id="toc-btn">Toc</button>
+        <p class="item">One</p><p class="item">Two</p>
+        <script>
+          console.log('boot', 42);
+          console.warn('heads up');
+          document.cookie = 'sid=abc123; Path=/; Secure';
+          localStorage.setItem('theme', 'dark');
+          sessionStorage.setItem('tab', '1');
+          const toggle = document.querySelector('#toc-toggle');
+          toggle.addEventListener('click', () => {});
+        </script></body></html>"#;
+
+        unsafe {
+            hokka_doc_reset();
+            hokka_load_html(to_sl(html), 900.0);
+        }
+        let url = b"https://example.test/page";
+        hokka_v8_set_document_url(url.as_ptr(), url.len());
+
+        let mut err_buf = [0i8; 512];
+        let rc = hokka_v8_run_document_scripts(900.0, 1000, err_buf.as_mut_ptr(), err_buf.len());
+        assert_eq!(rc, 1, "script should report uncaught TypeError");
+
+        // 2. Verify console JSON captures info, warn, and TypeError with null_origin_expr.
+        let mut cbuf = vec![0i8; 8192];
+        let clen = hokka_v8_console_json(cbuf.as_mut_ptr(), cbuf.len());
+        assert!(clen > 0);
+        let cjson = unsafe { CStr::from_ptr(cbuf.as_ptr()) }.to_string_lossy().into_owned();
+        assert!(cjson.contains("\"level\":\"info\""), "missing info log: {cjson}");
+        assert!(cjson.contains("\"message\":\"boot 42\""), "missing log msg: {cjson}");
+        assert!(cjson.contains("\"level\":\"warn\""), "missing warn log: {cjson}");
+        assert!(cjson.contains("TypeError"), "missing TypeError: {cjson}");
+        assert!(
+            cjson.contains("document.querySelector(\\\"#toc-toggle\\\")"),
+            "missing null_origin_expr: {cjson}"
+        );
+
+        // 3. Verify eval_console supports $$(), $(), and @n<id> preprocessing.
+        let mut obuf = vec![0i8; 1024];
+        let mut is_err: c_int = -1;
+        let e1 = b"$$('p').length";
+        assert_eq!(
+            hokka_v8_eval_console(
+                e1.as_ptr() as *const c_char,
+                e1.len(),
+                obuf.as_mut_ptr(),
+                obuf.len(),
+                &mut is_err
+            ),
+            0
+        );
+        assert_eq!(is_err, 0);
+        let o1 = unsafe { CStr::from_ptr(obuf.as_ptr()) }.to_string_lossy();
+        assert_eq!(o1, "2");
+
+        let e2 = b"$('#toc-btn').textContent";
+        assert_eq!(
+            hokka_v8_eval_console(
+                e2.as_ptr() as *const c_char,
+                e2.len(),
+                obuf.as_mut_ptr(),
+                obuf.len(),
+                &mut is_err
+            ),
+            0
+        );
+        assert_eq!(is_err, 0);
+        let o2 = unsafe { CStr::from_ptr(obuf.as_ptr()) }.to_string_lossy();
+        assert_eq!(o2, "\"Toc\"");
+
+        // @n<slot> lookup: extract slot id of #toc-btn and dereference via @n<id>.
+        let e_slot = b"Number($('#toc-btn').__h & 0xFFFFFFFFn)";
+        assert_eq!(
+            hokka_v8_eval_console(
+                e_slot.as_ptr() as *const c_char,
+                e_slot.len(),
+                obuf.as_mut_ptr(),
+                obuf.len(),
+                &mut is_err
+            ),
+            0
+        );
+        assert_eq!(is_err, 0);
+        let slot_id: u64 = unsafe { CStr::from_ptr(obuf.as_ptr()) }
+            .to_string_lossy()
+            .parse()
+            .expect("slot id must parse");
+        let e_at = format!("@n{slot_id}.id");
+        assert_eq!(
+            hokka_v8_eval_console(
+                e_at.as_ptr() as *const c_char,
+                e_at.len(),
+                obuf.as_mut_ptr(),
+                obuf.len(),
+                &mut is_err
+            ),
+            0
+        );
+        assert_eq!(is_err, 0);
+        let o_at = unsafe { CStr::from_ptr(obuf.as_ptr()) }.to_string_lossy();
+        assert_eq!(o_at, "\"toc-btn\"");
+
+        // 4. Verify heap stats and low-memory notification.
+        let mut hs = HokkaV8HeapStats::default();
+        assert_eq!(hokka_v8_heap_stats(&mut hs), 0);
+        assert!(hs.total_heap_bytes > 0 && hs.used_heap_bytes > 0 && hs.heap_limit_bytes > 0);
+        hokka_v8_low_memory_notification();
+        let mut hs2 = HokkaV8HeapStats::default();
+        assert_eq!(hokka_v8_heap_stats(&mut hs2), 0);
+        assert!(hs2.total_heap_bytes > 0);
+
+        // 5. Verify storage snapshot JSON.
+        let mut sbuf = vec![0i8; 4096];
+        let slen = hokka_v8_storage_json(sbuf.as_mut_ptr(), sbuf.len());
+        assert!(slen > 0);
+        let sjson = unsafe { CStr::from_ptr(sbuf.as_ptr()) }.to_string_lossy();
+        assert!(sjson.contains("\"sid\"") && sjson.contains("\"abc123\""), "cookies missing: {sjson}");
+        assert!(sjson.contains("\"theme\"") && sjson.contains("\"dark\""), "localStorage missing: {sjson}");
+        assert!(sjson.contains("\"tab\"") && sjson.contains("\"1\""), "sessionStorage missing: {sjson}");
+
+        // 6. Verify console_clear empties logs, and heap_stats falls back after VM disposal.
+        hokka_v8_console_clear();
+        let clen2 = hokka_v8_console_json(cbuf.as_mut_ptr(), cbuf.len());
+        let cjson2 = unsafe { CStr::from_ptr(cbuf.as_ptr()) }.to_string_lossy();
+        assert_eq!(clen2, 2);
+        assert_eq!(cjson2, "[]");
+
+        drop_active_vm();
+        let mut hs3 = HokkaV8HeapStats::default();
+        assert_eq!(hokka_v8_heap_stats(&mut hs3), 0);
+        assert_eq!(hs3.total_heap_bytes, hs2.total_heap_bytes);
+    }
 }

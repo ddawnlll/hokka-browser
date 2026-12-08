@@ -72,7 +72,8 @@ HokkaPointerResult hokka_page_pointer_move(HokkaPagePointer *pt,
                                            float doc_x, float doc_y,
                                            float view_x, float view_y);
 
-// Handles primary button release; returns 1 if this release ended a drag, else 0.
+// Handles primary button release; returns 1 if it ended a drag or a multi-click
+// selection (the host must not follow a link then), else 0.
 uint8_t hokka_page_pointer_up(HokkaPagePointer *pt);
 
 // Handles pointer leaving the page viewport.

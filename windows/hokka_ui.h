@@ -35,6 +35,12 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <windows.h>
+#include <d2d1.h>
+#include <dwrite.h>
+#include "devtools_core.h"
+#include "devtools_ui.h"
+
+struct HokkaDevToolsWin;
 
 // Which overlay (if any) is open above the page.
 enum HokkaOverlayKind {
@@ -80,8 +86,11 @@ struct HokkaUiState {
     wchar_t  command_text[256]; // typed into the command bar while COMMAND
     int      context_x;         // context menu anchor, PHYSICAL client px
     int      context_y;
+    bool     context_has_link;  // false: only the page entries are listed
     uint32_t page_bg_argb;      // page canvas color (ARGB); alpha 0 -> theme page color.
                                 // Fills the card edge and the page holes so they match the page.
+    bool     devtools_open;     // true when native DevTools is visible
+    int      devtools_mode;     // HokkaDevToolsWindowMode (0=Yan, 1=Pencere, 2=Tam ekran)
 };
 
 // What the shell should do after an input event.
@@ -107,9 +116,11 @@ enum HokkaUiActionKind {
     HOKKA_UI_ACTION_CONTEXT_COPY_LINK,
     HOKKA_UI_ACTION_CONTEXT_ASK_AGENT,
     HOKKA_UI_ACTION_CONTEXT_SHOW_IR,
+    HOKKA_UI_ACTION_CONTEXT_INSPECT,
     HOKKA_UI_ACTION_CONTEXT_SHARE,
     HOKKA_UI_ACTION_THEME_SET,         // value = -1 / 0 / 1
     HOKKA_UI_ACTION_SHOW_IR,
+    HOKKA_UI_ACTION_DEVTOOLS_TOGGLE,
 };
 
 struct HokkaUiAction {
@@ -180,3 +191,16 @@ void hokka_win_ui_announce(HokkaWinUi *ui, const wchar_t *message);
 // Returns 0 on success. Deliberately decoupled from wgpu_renderer.h.
 int hokka_win_ui_save_composite_png(HokkaWinUi *ui, const HokkaUiState *st,
                                     const wchar_t *png_path, const wchar_t *page_png_path);
+
+// Binds the shell's HokkaDevTools + HokkaDevToolsUI for docked/maximized rendering
+// and composite PNG export. Caller retains ownership of `dt` and `dt_ui`.
+void hokka_win_ui_set_devtools(HokkaWinUi *ui, HokkaDevTools *dt, HokkaDevToolsUI *dt_ui);
+
+// Outputs the PHYSICAL client rect of the docked/maximized DevTools pane inside
+// the main window. Returns false when DevTools is closed or in detached Pencere mode.
+bool hokka_win_ui_devtools_rect(const HokkaWinUi *ui, const HokkaUiState *st, RECT *out);
+
+// Returns the shared Direct2D/DirectWrite factories and DevTools painter owned
+// by `ui`, for use by a detached Pencere DevTools window.
+void hokka_win_ui_get_devtools_ctx(HokkaWinUi *ui, ID2D1Factory **out_d2d,
+                                   IDWriteFactory **out_dw, HokkaDevToolsWin **out_painter);
