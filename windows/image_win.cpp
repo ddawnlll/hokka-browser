@@ -150,7 +150,31 @@ void hokka_image_stats(HokkaImageStats *out) {
     out->total_encoded_bytes = g_image_total_encoded_bytes.load();
     out->reserved_bytes = g_image_reserved_bytes.load();
     out->budget_bytes = HOKKA_MAX_IMG_TOTAL_BYTES;
+    out->encoded_inflight_bytes = 0;
+    out->encoded_peak_bytes = 0;
+    out->scratch_inflight_bytes = 0;
+    out->scratch_peak_bytes = 0;
+    out->staging_bytes = 0;
+    out->staging_peak_bytes = 0;
+    out->freed_bytes = 0;
+    out->queue_waits = 0;
+    out->uma_unified = 0;
 }
+
+void hokka_image_track_encoded(int64_t delta) { (void)delta; }
+void hokka_image_track_scratch(int64_t delta) { (void)delta; }
+void hokka_image_track_staging(int64_t delta) { (void)delta; }
+bool hokka_image_queue_acquire(size_t est_bytes, const volatile int *cancel) {
+    (void)est_bytes; return !(cancel && *cancel);
+}
+void hokka_image_queue_release(size_t est_bytes) { (void)est_bytes; }
+const uint8_t *hokka_image_pin_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *out_h,
+                                      void **out_token) {
+    if (out_token) *out_token = nullptr;
+    return hokka_image_pixels(img_id, out_w, out_h);
+}
+void hokka_image_unpin_pixels(void *token) { (void)token; }
+bool hokka_image_release_cpu(uint32_t img_id) { return hokka_image_evict(img_id); }
 
 // Frees a decoded buffer that will never be adopted (navigation cancellation).
 void hokka_image_discard(uint8_t *rgba, uint32_t w, uint32_t h) {

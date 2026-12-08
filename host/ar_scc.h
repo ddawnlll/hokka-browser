@@ -33,7 +33,7 @@ extern "C" {
 #endif
 
 #define AR_SCC_MAX_DEPTH 64
-#define AR_SCC_MAX_OPS   1024
+#define AR_SCC_MAX_OPS   4096
 
 // Independent ablation flags (each optimization is separately toggleable).
 enum {
@@ -47,6 +47,7 @@ enum {
     AR_SCC_PARAMETRIC       = 1u << 7, // R8: F(a) = K + aV partial evaluation
     AR_SCC_MONOID_TREE      = 1u << 8, // R9: balanced incremental monoid reduction tree
     AR_SCC_ADAPTIVE_PLANNER = 1u << 9, // R6: cost-model execution mode selection
+    AR_SCC_RETAINED_CACHE   = 1u << 10, // Bounded retained spatial band program cache (I1/I3/I5/I9)
 };
 
 typedef enum {
@@ -95,16 +96,77 @@ typedef struct {
     uint32_t         has_overlap;
     uint32_t         has_unsupported;
     uint32_t         fallback_reason;    // 0=none, 1=disabled, 2=unsupported, 3=depth, 4=ops
+    uint32_t         unsupported_text_count;
+    uint32_t         unsupported_image_count;
+    uint32_t         eligible_group_count;
     uint32_t         dynamic_param_count;
     uint32_t         enable_safe_early_exit;
     ArSccExecMode    mode;
     ArSccPixelFormat target_fmt;
     uint32_t         canvas_bg_argb;
+    // Per-frame critical-path instrumentation (wall vs thread CPU kept separate).
+    double           compile_wall_us;
+    double           compile_cpu_us;
+    double           spatial_index_us;
+    double           cache_lookup_us;
+    uint32_t         cache_hits;
+    uint32_t         cache_misses;
+    uint32_t         cache_evictions;
+    uint32_t         recomputed_regions;
+    uint64_t         newly_visible_px;
+    uint64_t         cache_bytes;
 } ArSccPlan;
 
 // Compiles visible Goose Scene IR in [0, vw] x [0, vh] at `scroll_y`.
 int ar_scc_compile_scene(ArSccPlan *plan, float vw, float vh, float scroll_y,
                          uint32_t flags, ArSccPixelFormat target_fmt);
+
+// Bounded retained spatial band program cache (I1/I3/I5/I9: strictly byte-budgeted,
+// invalidated on dependency change, evicts LRU bands under budget pressure).
+#define AR_SCC_BAND_HEIGHT 256.0f
+#define AR_SCC_CACHE_MAX_BANDS 64
+
+typedef struct {
+    int32_t  band_id;
+    uint64_t lru_tick;
+    uint32_t op_count;
+    uint32_t group_count;
+    uint32_t max_depth;
+    uint32_t pruned_count;
+    uint32_t identity_elim_count;
+    uint32_t occluded_count;
+    uint32_t flattened_count;
+    uint32_t folded_count;
+    uint32_t has_unsupported;
+    uint32_t fallback_reason;
+    uint32_t unsupported_text_count;
+    uint32_t unsupported_image_count;
+    uint32_t eligible_group_count;
+    ArSccOp *ops; // heap-allocated exact-fit array (op_count * sizeof(ArSccOp))
+} ArSccBandEntry;
+
+typedef struct {
+    ArSccBandEntry entries[AR_SCC_CACHE_MAX_BANDS];
+    uint32_t       entry_count;
+    uint64_t       budget_bytes;
+    uint64_t       used_bytes;
+    uint64_t       lru_clock;
+    // Dependency signature for invalidation (theta_scene).
+    uint64_t       dep_scene_sig;
+    uint32_t       dep_scene_count;
+    uint32_t       dep_flags;
+    float          dep_vw;
+    int32_t        last_first_band;
+    int32_t        last_last_band;
+    int            has_last_viewport;
+} ArSccBandCache;
+
+void ar_scc_cache_init(ArSccBandCache *c, uint64_t budget_bytes);
+void ar_scc_cache_clear(ArSccBandCache *c);
+void ar_scc_cache_free(ArSccBandCache *c);
+int  ar_scc_compile_scene_cached(ArSccBandCache *c, ArSccPlan *plan,
+                                 float vw, float vh, float scroll_y,
+                                 uint32_t flags, ArSccPixelFormat target_fmt);
 
 // Incremental Monoid Tree (R9): balanced binary reduction tree over Transfer (c, tau)
 // for 1D/pointwise or per-region operator stacks.
