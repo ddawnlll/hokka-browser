@@ -1122,7 +1122,7 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
     let run_ascent = font_ascent(st.font_size, line_h);
     var run_descent = line_h - run_ascent;
     if run_descent < 0.0 { run_descent = 0.0; }
-    if preserve_ws || st.white_space == 1 {
+    if preserve_ws || st.white_space >= 1 {
         var line_s = start;
         var p = start;
         while p <= end {
@@ -1242,8 +1242,20 @@ fn layout_inline_text(text_off: u32, text_len: u32, st: Style, ic: InlineCursor&
     }
 }
 
+// Adds a generated-content run to the max-content line state.
+fn measure_pseudo_intrinsic(style_idx: u32, cur_line_w: f32&, last_ws_w: f32&) {
+    guard style_idx != NONE_U32 && style_idx < eng.styles.len else { return; }
+    let pst = eng.styles[style_idx];
+    if pst.has_content != 1 || pst.content_len == 0 || pst.display == DISPLAY_NONE { return; }
+    let s = pst.content_off as i64;
+    let e = (pst.content_off + pst.content_len) as i64;
+    cur_line_w += measure_text(eng.text_buf[s..e], pst);
+    last_ws_w = if eng.text_buf[e - 1] == 32 { measure_text(" ", pst) } else { 0.0 };
+}
+
 // Accumulates inline children into max-content line state, breaking lines on block children.
 recursive fn measure_intrinsic_inline(dense: u32, cur_line_w: f32&, max_line_w: f32&, last_ws_w: f32&) {
+    measure_pseudo_intrinsic(eng.nodes[dense].before_style, cur_line_w, last_ws_w);
     var ch = eng.nodes[dense].first_child;
     while ch != NONE_U32 {
         if (eng.nodes[ch].flags & NODE_FLAG_DEAD) != 0 { ch = eng.nodes[ch].next_sibling; continue; }
@@ -1292,6 +1304,7 @@ recursive fn measure_intrinsic_inline(dense: u32, cur_line_w: f32&, max_line_w: 
         }
         ch = eng.nodes[ch].next_sibling;
     }
+    measure_pseudo_intrinsic(eng.nodes[dense].after_style, cur_line_w, last_ws_w);
 }
 
 // Measures intrinsic max-content width of a subtree (used for inline-block shrink-to-fit).
@@ -2749,7 +2762,21 @@ recursive fn layout_block_inner(dense: u32, x: f32, avail_w: f32, cur_y: f32&, p
         var float_rx: f32 = inner_x + inner_w;
         var float_row_bottom: f32 = cur_y;
         var float_row_top: f32 = cur_y;
-        emit_pseudo_content(eng.nodes[dense].before_style, ic, cur_y, child_pre, dense, child_clip);
+        // Generated ::before content anchors the block's pending top margin,
+        // exactly like the first real inline child would.
+        if eng.nodes[dense].before_style != NONE_U32 {
+            if !ic.has_content && (pending_m.pos != 0.0 || pending_m.neg != 0.0) {
+                cur_y += margin_resolve(pending_m);
+                margin_clear(pending_m);
+                if !top_anchored {
+                    box_top = cur_y;
+                    top_anchored = true;
+                    if bg_idx >= 0 { eng.scene[bg_idx].y = box_top; }
+                }
+            }
+            ic.y = cur_y;
+            emit_pseudo_content(eng.nodes[dense].before_style, ic, cur_y, child_pre, dense, child_clip);
+        }
         var ch = eng.nodes[dense].first_child;
         while ch != NONE_U32 {
             if is_out_of_flow(ch) {

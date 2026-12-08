@@ -617,6 +617,33 @@ fn parse_grid_placement(val: const u8[:], start_out: i16&, span_out: i16&) {
     }
 }
 
+// Resolves `content: attr(name[, fallback])` from the originating element.
+// CSS Values 5 §7: a missing attribute yields the fallback, or the empty string.
+fn apply_attr_content(node_idx: u32, cv: const u8[:], st: Style&) {
+    let inner = trim_ws(cv[5..(cv.len - 1)]);
+    var name = inner;
+    var fallback: const u8[:] = "";
+    for i in inner.len {
+        if inner[i] == 44 { // ','
+            name = trim_ws(inner[0..i]);
+            fallback = trim_ws(inner[(i + 1)..inner.len]);
+            break;
+        }
+    }
+    if fallback.len >= 2 && ((fallback[0] == 34 && fallback[fallback.len - 1] == 34) ||
+                             (fallback[0] == 39 && fallback[fallback.len - 1] == 39)) {
+        fallback = fallback[1..(fallback.len - 1)];
+    } else {
+        fallback = "";
+    }
+    let a = find_attr(node_idx, name);
+    let value = if a.val_len > 0 { eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)] } else { fallback };
+    guard value.len > 0 else { st.has_content = 0; st.content_off = 0; st.content_len = 0; return; }
+    st.content_off = append_text_bytes(value);
+    st.content_len = value.len as u32;
+    st.has_content = 1;
+}
+
 // Applies one declaration with inherited values provided by the parent's computed style.
 fn apply_declaration(node_idx: u32, st: Style&, prop_raw: const u8[:], val_raw: const u8[:], parent: Style, want_important: bool) {
     if has_important(val_raw) != want_important { return; }
@@ -630,11 +657,22 @@ fn apply_declaration(node_idx: u32, st: Style&, prop_raw: const u8[:], val_raw: 
             st.has_content = 0;
             st.content_off = 0;
             st.content_len = 0;
-        } else if cv.len >= 2 && ((cv[0] == 34 && cv[cv.len - 1] == 34) || (cv[0] == 39 && cv[cv.len - 1] == 39)) {
-            let inner = cv[1..(cv.len - 1)];
-            st.content_off = append_text_bytes(inner);
-            st.content_len = inner.len as u32;
-            st.has_content = 1;
+        } else if cv.len >= 6 && ascii_ieq(cv[0..5], "attr(") && cv[cv.len - 1] == 41 {
+            apply_attr_content(node_idx, cv, st);
+        } else {
+            // Shared parser: quoted strings with CSS escapes, concatenation
+            // and `none`; appends directly into the text buffer.
+            var content_buf: u8[>..] = [];
+            let gen_box, ok = parse_css_content(cv, content_buf);
+            if ok && gen_box && content_buf.len > 0 {
+                st.content_off = append_text_bytes(content_buf);
+                st.content_len = content_buf.len as u32;
+                st.has_content = 1;
+            } else {
+                st.has_content = 0;
+                st.content_off = 0;
+                st.content_len = 0;
+            }
         }
         return;
     }
@@ -2250,6 +2288,9 @@ fn style_eq(a: Style, b: Style) -> bool {
     a.bg_size_w == b.bg_size_w && a.bg_size_h == b.bg_size_h && a.bg_size_pct == b.bg_size_pct &&
     a.bg_repeat == b.bg_repeat && a.bg_repeat_y == b.bg_repeat_y && a.vertical_align == b.vertical_align && a.opacity == b.opacity &&
     a.text_indent == b.text_indent &&
+    a.has_content == b.has_content && a.content_len == b.content_len &&
+    (a.content_len == 0 || a.content_off == b.content_off) &&
+    a.bg_img_off == b.bg_img_off &&
     a.font_family_len == b.font_family_len &&
     (a.font_family_len == 0 || a.font_family_off == b.font_family_off ||
      bytes_eq(eng.text_buf[(a.font_family_off as i64)..((a.font_family_off + a.font_family_len) as i64)],
@@ -2625,6 +2666,7 @@ fn css_compute_styles() {
                 vis_hidden: st.vis_hidden,
                 color_scheme: st.color_scheme,
                 text_deco: st.text_deco,
+                white_space: st.white_space,
                 ..
             };
             for m in matched.len {
