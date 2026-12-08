@@ -35,6 +35,7 @@
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -606,21 +607,43 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
         if ((it.clip_w_g >= 0.0f && it.clip_w_g <= 0.0f) ||
             (it.clip_h_g >= 0.0f && it.clip_h_g <= 0.0f)) continue;
         if (it.kind_g == SCENE_RECT) {
+            float r = it.radius_g;
+            float max_r = (it.w_g < it.h_g ? it.w_g : it.h_g) * 0.5f;
+            if (r > max_r) r = max_r;
+            if (r < 0.0f) r = 0.0f;
             int x0 = (int)it.x_g, y0 = (int)it.y_g;
-            int x1 = (int)(it.x_g + it.w_g), y1 = (int)(it.y_g + it.h_g);
-            if (it.color_g != 0) {
-                for (int y = y0; y < y1; y++)
-                    for (int x = x0; x < x1; x++)
-                        put_px_clipped(rgb, W, H, x, y, it.color_g, &it);
-            }
-            if (it.border_width_g > 0.0f && it.border_color_g != 0) {
-                int bw = (int)it.border_width_g;
-                if (bw < 1) bw = 1;
+            int x1 = (int)(it.x_g + it.w_g + 0.5f), y1 = (int)(it.y_g + it.h_g + 0.5f);
+            if (r <= 0.5f) {
+                if (it.color_g != 0) {
+                    for (int y = y0; y < y1; y++)
+                        for (int x = x0; x < x1; x++)
+                            put_px_clipped(rgb, W, H, x, y, it.color_g, &it);
+                }
+                if (it.border_width_g > 0.0f && it.border_color_g != 0) {
+                    int bw = (int)it.border_width_g;
+                    if (bw < 1) bw = 1;
+                    for (int y = y0; y < y1; y++)
+                        for (int x = x0; x < x1; x++)
+                            if (x < x0 + bw || x >= x1 - bw || y < y0 + bw || y >= y1 - bw)
+                                put_px_clipped(rgb, W, H, x, y, it.border_color_g, &it);
+                }
+            } else {
+                float cx = it.x_g + it.w_g * 0.5f, cy = it.y_g + it.h_g * 0.5f;
+                float hx = it.w_g * 0.5f - r, hy = it.h_g * 0.5f - r;
+                float bw = it.border_width_g;
                 for (int y = y0; y < y1; y++) {
+                    float dy = fabsf(((float)y + 0.5f) - cy) - hy;
+                    if (dy < 0.0f) dy = 0.0f;
                     for (int x = x0; x < x1; x++) {
-                        if (x < x0 + bw || x >= x1 - bw || y < y0 + bw || y >= y1 - bw) {
-                            put_px_clipped(rgb, W, H, x, y, it.border_color_g, &it);
+                        float dx = fabsf(((float)x + 0.5f) - cx) - hx;
+                        if (dx < 0.0f) dx = 0.0f;
+                        float dist = sqrtf(dx * dx + dy * dy) - r;
+                        if (dist > 0.5f) continue;
+                        uint32_t col = it.color_g;
+                        if (bw > 0.0f && it.border_color_g != 0 && dist > -bw) {
+                            col = it.border_color_g;
                         }
+                        if (col != 0) put_px_clipped(rgb, W, H, x, y, col, &it);
                     }
                 }
             }
@@ -819,6 +842,7 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
         sl_u8 ct = { (uint8_t *)doc.content_type, (int64_t)strlen(doc.content_type) };
         hokka_set_doc_charset(ct);
     }
+    hokka_set_js_enabled(fetch_scripts ? 1 : 0);
     uint32_t scene_n = hokka_load_html(src, width);
 
     // Fetch and apply external <link rel="stylesheet"> resources.
@@ -1041,6 +1065,93 @@ int main(int argc, char **argv) {
     }
 
     const char *mode = argv[1];
+    if (strcmp(mode, "batch") == 0) {
+        FILE *bf = fopen(argv[2], "rb");
+        if (!bf) return 2;
+        fseek(bf, 0, SEEK_END);
+        long flen = ftell(bf);
+        fseek(bf, 0, SEEK_SET);
+        if (flen < 0) { fclose(bf); return 2; }
+        uint8_t *raw = (uint8_t *)malloc((size_t)flen + 1);
+        if (!raw || (flen > 0 && fread(raw, 1, (size_t)flen, bf) != (size_t)flen)) {
+            free(raw); fclose(bf); return 2;
+        }
+        fclose(bf);
+        goose_init(argc, argv);
+        long pos = 0;
+        while (pos < flen) {
+            long nl = pos;
+            while (nl < flen && raw[nl] != '\n') nl++;
+            if (nl >= flen) break;
+            long hlen = nl - pos;
+            const uint8_t *hdr = raw + pos;
+            pos = nl + 1;
+            if (hlen < 3) break;
+            const uint8_t *last_bar = NULL;
+            for (long i = hlen - 1; i >= 0; i--) {
+                if (hdr[i] == '|') { last_bar = hdr + i; break; }
+            }
+            if (!last_bar) { free(raw); goose_exit(); return 1; }
+            long blen = strtol((const char *)(last_bar + 1), NULL, 10);
+            if (blen < 0 || pos + blen > flen) { free(raw); goose_exit(); return 1; }
+            const uint8_t *payload = raw + pos;
+            pos += blen;
+            if (hdr[0] == 'T' && hdr[1] == '|') {
+                const uint8_t *p1 = (const uint8_t *)memchr(hdr + 2, '|', (size_t)(hlen - 2));
+                if (!p1) { free(raw); goose_exit(); return 1; }
+                const uint8_t *p2 = (const uint8_t *)memchr(p1 + 1, '|', (size_t)(hdr + hlen - (p1 + 1)));
+                if (!p2 || p2 != last_bar) { free(raw); goose_exit(); return 1; }
+                long st_len = p1 - (hdr + 2);
+                uint32_t st_id = 0;
+                int st_ok = 1;
+                if (st_len == 4 && memcmp(hdr + 2, "data", 4) == 0) st_id = 0;
+                else if (st_len == 6 && memcmp(hdr + 2, "rcdata", 6) == 0) st_id = 1;
+                else if (st_len == 7 && memcmp(hdr + 2, "rawtext", 7) == 0) st_id = 2;
+                else if (st_len == 6 && memcmp(hdr + 2, "script", 6) == 0) st_id = 3;
+                else if (st_len == 9 && memcmp(hdr + 2, "plaintext", 9) == 0) st_id = 4;
+                else if (st_len == 5 && memcmp(hdr + 2, "cdata", 5) == 0) st_id = 5;
+                else st_ok = 0;
+                if (!st_ok) {
+                    printf("{\"ok\":false,\"err\":\"BadState\"}\n");
+                } else {
+                    sl_u8 src_sl = { (uint8_t *)payload, (int64_t)blen };
+                    sl_u8 lt_sl = { (uint8_t *)(p1 + 1), (int64_t)(p2 - (p1 + 1)) };
+                    int64_t tlen = 0;
+                    const uint8_t *tout = hokka_html5lib_tokens(src_sl, st_id, lt_sl, &tlen);
+                    if (tlen > 0) {
+                        printf("{\"ok\":true,\"out\":");
+                        fwrite(tout, 1, (size_t)tlen, stdout);
+                        printf("}\n");
+                    } else {
+                        printf("{\"ok\":false,\"err\":\"TokenizerError\"}\n");
+                    }
+                }
+            } else if (hdr[0] == 'D' && hdr[1] == '|') {
+                hokka_doc_reset();
+                sl_u8 sl = { (uint8_t *)payload, (int64_t)blen };
+                hokka_parse_html_only(sl);
+                int64_t dlen = 0;
+                const uint8_t *dump = hokka_html5lib_tree_dump(&dlen);
+                printf("{\"ok\":true,\"out\":\"");
+                for (int64_t j = 0; j < dlen; j++) {
+                    uint8_t c = dump[j];
+                    if (c == '"' || c == '\\') { fputc('\\', stdout); fputc(c, stdout); }
+                    else if (c == '\n') fputs("\\n", stdout);
+                    else if (c == '\r') fputs("\\r", stdout);
+                    else if (c == '\t') fputs("\\t", stdout);
+                    else if (c < 0x20) fprintf(stdout, "\\u%04x", (unsigned)c);
+                    else fputc(c, stdout);
+                }
+                printf("\"}\n");
+            } else {
+                free(raw); goose_exit(); return 1;
+            }
+        }
+        free(raw);
+        goose_exit();
+        return 0;
+    }
+
     if (strcmp(mode, "--resolve") == 0) {
         if (argc < 4) { print_usage(); return 2; }
 #ifdef HOKKA_WITH_V8

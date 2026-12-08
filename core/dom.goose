@@ -277,6 +277,7 @@ fn dom_reset() {
     eng.styles.clear();
     eng.css_buf.clear();
     eng.css_rules.clear();
+    eng.css_layers.clear();
     eng.ext_css.clear();
     eng.font_faces.clear();
     eng.images.clear();
@@ -290,6 +291,11 @@ fn dom_reset() {
     eng.dispatch_path.clear();
     eng.frames.clear();
     eng.doc_meta = DocMeta { .. };
+    eng.atom_bytes.clear();
+    eng.atom_spans.clear();
+    eng.atom_buckets.clear();
+    eng.doctypes.clear();
+    eng.quirks = QuirksMode.NoQuirks;
     eng.doc_root = NONE_U32;
     eng.content_height = 0.0;
     eng.canvas_bg = 4294967295;
@@ -302,6 +308,7 @@ fn dom_reset() {
     eng.orphan_frames = 0;
     eng.default_runs = 0;
     eng.pending_intent = ACT_IDLE;
+    eng.focus_dense = NONE_U32;
     eng.pending_arg = 0;
     // Seed default Style[0] so every node always has a valid style index.
     eng.styles.push(Style { .. });

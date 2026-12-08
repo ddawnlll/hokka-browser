@@ -76,6 +76,8 @@ fn lookup_tag(name: const u8[:]) -> u16 {
     if ascii_ieq(name, "dl") { return TAG_DL; }
     if ascii_ieq(name, "dt") { return TAG_DT; }
     if ascii_ieq(name, "dd") { return TAG_DD; }
+    if ascii_ieq(name, "form") { return TAG_FORM; }
+    if ascii_ieq(name, "textarea") { return TAG_TEXTAREA; }
     TAG_UNKNOWN
 }
 
@@ -292,6 +294,58 @@ fn decode_entities_to_text(raw: const u8[:]) -> u32 {
     (eng.text_buf.len - start) as u32
 }
 
+// Collects metadata, <style>, <link>, <script>, and <img> from a parsed DOM (#99).
+fn collect_html_resources() {
+    let ncount = eng.nodes.len;
+    for idx in 0..ncount {
+        let n .= eng.nodes[idx];
+        if n.kind != NODE_ELEMENT { continue; }
+        let dense = idx as u32;
+        record_element_meta(dense, n.tag);
+        if n.tag == TAG_TITLE && eng.doc_meta.title_len == 0 {
+            let ch = n.first_child;
+            if ch != NONE_U32 && eng.nodes[ch].kind == NODE_TEXT {
+                eng.doc_meta.title_off = eng.nodes[ch].text_off;
+                eng.doc_meta.title_len = eng.nodes[ch].text_len;
+            }
+        } else if n.tag == TAG_STYLE {
+            var ch = n.first_child;
+            while ch != NONE_U32 {
+                let cn .= eng.nodes[ch];
+                if cn.kind == NODE_TEXT && cn.text_len > 0 {
+                    eng.css_buf.append(eng.text_buf[(cn.text_off as i64)..((cn.text_off + cn.text_len) as i64)]);
+                }
+                ch = cn.next_sibling;
+            }
+            eng.css_buf.push(10);
+        } else if n.tag == TAG_SCRIPT {
+            let sa = find_attr(dense, "src");
+            var code_off: u32 = 0;
+            var code_len: u32 = 0;
+            let ch = n.first_child;
+            if ch != NONE_U32 && eng.nodes[ch].kind == NODE_TEXT {
+                code_off = eng.nodes[ch].text_off;
+                code_len = eng.nodes[ch].text_len;
+            }
+            if sa.val_len > 0 || code_len > 0 {
+                let ta = find_attr(dense, "type");
+                var sflag: u8 = 0;
+                if ta.val_len > 0 {
+                    let tslice = eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)];
+                    if ascii_ieq(tslice, "module") { sflag = 1; }
+                }
+                eng.scripts.push(Attr {
+                    name_off: sa.val_off,
+                    name_len: sa.val_len,
+                    val_off: code_off,
+                    val_len: code_len,
+                });
+                eng.script_flags.push(sflag);
+            }
+        }
+    }
+}
+
 // Extracts document metadata from <html lang>, <meta>, and <link rel="canonical"> [M:0.5.2§10d].
 fn record_element_meta(dense: u32, tag: u16) {
     if tag == TAG_HTML {
@@ -333,17 +387,38 @@ fn record_element_meta(dense: u32, tag: u16) {
             }
         }
     } else if tag == TAG_IMG {
-        let s = find_attr(dense, "src");
+        var s = find_attr(dense, "src");
+        if s.val_len == 0 {
+            let ss = find_attr(dense, "srcset");
+            if ss.val_len > 0 { s = ss; }
+        }
+        let par = eng.nodes[dense].parent;
+        if par != NONE_U32 && eng.nodes[par].html_tag == HtmlTag.Picture {
+            var ch = eng.nodes[par].first_child;
+            while ch != NONE_U32 {
+                if eng.nodes[ch].kind == NODE_ELEMENT && eng.nodes[ch].html_tag == HtmlTag.Source {
+                    let psrc = find_attr(ch, "srcset");
+                    if psrc.val_len > 0 { s = psrc; break; }
+                }
+                ch = eng.nodes[ch].next_sibling;
+            }
+        }
         if s.val_len > 0 {
-            eng.images.push(ImageMeta {
-                dom_dense: dense,
-                src_off: s.val_off,
-                src_len: s.val_len,
-                img_id: 0,
-                nat_w: 0,
-                nat_h: 0,
-                failed: 0,
-            });
+            var p = s.val_off as i64;
+            let lim = (s.val_off + s.val_len) as i64;
+            while p < lim && eng.text_buf[p] != 32 && eng.text_buf[p] != 44 { p += 1; }
+            let ulen = (p as u32) - s.val_off;
+            if ulen > 0 {
+                eng.images.push(ImageMeta {
+                    dom_dense: dense,
+                    src_off: s.val_off,
+                    src_len: ulen,
+                    img_id: 0,
+                    nat_w: 0,
+                    nat_h: 0,
+                    failed: 0,
+                });
+            }
         }
     }
 }

@@ -1315,3 +1315,256 @@ uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
 #endif
 
 #endif  // !_WIN32
+
+// --- Leaf SVG <path> rasterizer (4x supersampled scanline fill) (#107) ------
+static uint8_t *g_svg_buf = NULL;
+static uint32_t g_svg_w = 0;
+static uint32_t g_svg_h = 0;
+static int      g_svg_drawn = 0;
+
+typedef struct { float x0, y0, x1, y1; int8_t dir; } SvgEdge;
+
+void hokka_svg_begin(uint32_t w, uint32_t h) {
+    if (g_svg_buf) { free(g_svg_buf); g_svg_buf = NULL; }
+    g_svg_w = 0; g_svg_h = 0; g_svg_drawn = 0;
+    if (w == 0 || h == 0 || w > 1024 || h > 1024) return;
+    size_t sz = (size_t)w * h * 4;
+    if (g_image_total_bytes + sz > HOKKA_MAX_IMG_TOTAL_BYTES) return;
+    g_svg_buf = (uint8_t *)calloc(1, sz);
+    if (g_svg_buf) { g_svg_w = w; g_svg_h = h; }
+}
+
+static int svg_is_num_start(const uint8_t *s, int64_t i, int64_t n) {
+    if (i >= n) return 0;
+    uint8_t c = s[i];
+    return (c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.';
+}
+
+static float svg_next_num(const uint8_t *s, int64_t *pi, int64_t n, int *ok) {
+    int64_t i = *pi;
+    while (i < n && (s[i] <= 32 || s[i] == ',')) i++;
+    if (!svg_is_num_start(s, i, n)) { *pi = i; *ok = 0; return 0.0f; }
+    char tmp[64];
+    int k = 0;
+    if (s[i] == '-' || s[i] == '+') { tmp[k++] = (char)s[i++]; }
+    int seen_dot = 0;
+    while (i < n && k < 60) {
+        uint8_t c = s[i];
+        if (c >= '0' && c <= '9') { tmp[k++] = (char)c; i++; }
+        else if (c == '.' && !seen_dot) { seen_dot = 1; tmp[k++] = '.'; i++; }
+        else if ((c == 'e' || c == 'E') && k > 0) {
+            tmp[k++] = (char)c; i++;
+            if (i < n && (s[i] == '-' || s[i] == '+') && k < 60) tmp[k++] = (char)s[i++];
+        } else break;
+    }
+    tmp[k] = 0;
+    *pi = i;
+    *ok = 1;
+    return strtof(tmp, NULL);
+}
+
+static void svg_push_edge(SvgEdge *edges, int *ne, int cap, float x0, float y0, float x1, float y1) {
+    if (*ne >= cap || y0 == y1) return;
+    if (y0 < y1) edges[(*ne)++] = (SvgEdge){ x0, y0, x1, y1, 1 };
+    else         edges[(*ne)++] = (SvgEdge){ x1, y1, x0, y0, -1 };
+}
+
+static void svg_push_cubic(SvgEdge *edges, int *ne, int cap,
+                           float x0, float y0, float x1, float y1,
+                           float x2, float y2, float x3, float y3) {
+    float px = x0, py = y0;
+    const int N = 8;
+    for (int k = 1; k <= N; k++) {
+        float t = (float)k / (float)N, u = 1.0f - t;
+        float nx = u*u*u*x0 + 3*u*u*t*x1 + 3*u*t*t*x2 + t*t*t*x3;
+        float ny = u*u*u*y0 + 3*u*u*t*y1 + 3*u*t*t*y2 + t*t*t*y3;
+        svg_push_edge(edges, ne, cap, px, py, nx, ny);
+        px = nx; py = ny;
+    }
+}
+
+static void svg_push_quad(SvgEdge *edges, int *ne, int cap,
+                          float x0, float y0, float x1, float y1, float x2, float y2) {
+    float px = x0, py = y0;
+    const int N = 6;
+    for (int k = 1; k <= N; k++) {
+        float t = (float)k / (float)N, u = 1.0f - t;
+        float nx = u*u*x0 + 2*u*t*x1 + t*t*x2;
+        float ny = u*u*y0 + 2*u*t*y1 + t*t*y2;
+        svg_push_edge(edges, ne, cap, px, py, nx, ny);
+        px = nx; py = ny;
+    }
+}
+
+void hokka_svg_path(const uint8_t *d, int64_t d_len, float ox, float oy, float sx, float sy,
+                    uint32_t argb_color, uint8_t evenodd) {
+    if (!g_svg_buf || !d || d_len <= 0) return;
+    uint8_t sa = (uint8_t)((argb_color >> 24) & 0xFF);
+    if (sa == 0) return;
+    uint8_t sr = (uint8_t)((argb_color >> 16) & 0xFF);
+    uint8_t sg = (uint8_t)((argb_color >> 8) & 0xFF);
+    uint8_t sb = (uint8_t)(argb_color & 0xFF);
+
+    const int CAP = 8192;
+    SvgEdge *edges = (SvgEdge *)malloc(sizeof(SvgEdge) * CAP);
+    if (!edges) return;
+    int ne = 0;
+
+    float cx = 0, cy = 0, sx0 = 0, sy0 = 0, px = 0, py = 0;
+    uint8_t cmd = 0, prev_cmd = 0;
+    int64_t i = 0;
+    while (i < d_len) {
+        while (i < d_len && (d[i] <= 32 || d[i] == ',')) i++;
+        if (i >= d_len) break;
+        if ((d[i] >= 'A' && d[i] <= 'Z') || (d[i] >= 'a' && d[i] <= 'z')) {
+            cmd = d[i++];
+        } else if (cmd == 'M') cmd = 'L';
+        else if (cmd == 'm') cmd = 'l';
+        else if (cmd == 0) break;
+
+        int ok = 1;
+        int rel = (cmd >= 'a' && cmd <= 'z');
+        uint8_t uc = rel ? (uint8_t)(cmd - 32) : cmd;
+        if (uc == 'Z') {
+            svg_push_edge(edges, &ne, CAP, ox + cx * sx, oy + cy * sy, ox + sx0 * sx, oy + sy0 * sy);
+            cx = sx0; cy = sy0; prev_cmd = uc; continue;
+        }
+        if (uc == 'M') {
+            float x = svg_next_num(d, &i, d_len, &ok), y = svg_next_num(d, &i, d_len, &ok);
+            if (!ok) break;
+            cx = rel ? cx + x : x; cy = rel ? cy + y : y;
+            sx0 = cx; sy0 = cy;
+        } else if (uc == 'L') {
+            float x = svg_next_num(d, &i, d_len, &ok), y = svg_next_num(d, &i, d_len, &ok);
+            if (!ok) break;
+            float nx = rel ? cx + x : x, ny = rel ? cy + y : y;
+            svg_push_edge(edges, &ne, CAP, ox + cx * sx, oy + cy * sy, ox + nx * sx, oy + ny * sy);
+            cx = nx; cy = ny;
+        } else if (uc == 'H') {
+            float x = svg_next_num(d, &i, d_len, &ok);
+            if (!ok) break;
+            float nx = rel ? cx + x : x;
+            svg_push_edge(edges, &ne, CAP, ox + cx * sx, oy + cy * sy, ox + nx * sx, oy + cy * sy);
+            cx = nx;
+        } else if (uc == 'V') {
+            float y = svg_next_num(d, &i, d_len, &ok);
+            if (!ok) break;
+            float ny = rel ? cy + y : y;
+            svg_push_edge(edges, &ne, CAP, ox + cx * sx, oy + cy * sy, ox + cx * sx, oy + ny * sy);
+            cy = ny;
+        } else if (uc == 'C') {
+            float x1 = svg_next_num(d, &i, d_len, &ok), y1 = svg_next_num(d, &i, d_len, &ok);
+            float x2 = svg_next_num(d, &i, d_len, &ok), y2 = svg_next_num(d, &i, d_len, &ok);
+            float x  = svg_next_num(d, &i, d_len, &ok), y  = svg_next_num(d, &i, d_len, &ok);
+            if (!ok) break;
+            float ax1 = rel ? cx + x1 : x1, ay1 = rel ? cy + y1 : y1;
+            float ax2 = rel ? cx + x2 : x2, ay2 = rel ? cy + y2 : y2;
+            float ax  = rel ? cx + x  : x,  ay  = rel ? cy + y  : y;
+            svg_push_cubic(edges, &ne, CAP, ox + cx*sx, oy + cy*sy, ox + ax1*sx, oy + ay1*sy, ox + ax2*sx, oy + ay2*sy, ox + ax*sx, oy + ay*sy);
+            px = ax2; py = ay2; cx = ax; cy = ay;
+        } else if (uc == 'S') {
+            float x2 = svg_next_num(d, &i, d_len, &ok), y2 = svg_next_num(d, &i, d_len, &ok);
+            float x  = svg_next_num(d, &i, d_len, &ok), y  = svg_next_num(d, &i, d_len, &ok);
+            if (!ok) break;
+            float ax1 = (prev_cmd == 'C' || prev_cmd == 'S') ? (2*cx - px) : cx;
+            float ay1 = (prev_cmd == 'C' || prev_cmd == 'S') ? (2*cy - py) : cy;
+            float ax2 = rel ? cx + x2 : x2, ay2 = rel ? cy + y2 : y2;
+            float ax  = rel ? cx + x  : x,  ay  = rel ? cy + y  : y;
+            svg_push_cubic(edges, &ne, CAP, ox + cx*sx, oy + cy*sy, ox + ax1*sx, oy + ay1*sy, ox + ax2*sx, oy + ay2*sy, ox + ax*sx, oy + ay*sy);
+            px = ax2; py = ay2; cx = ax; cy = ay;
+        } else if (uc == 'Q') {
+            float x1 = svg_next_num(d, &i, d_len, &ok), y1 = svg_next_num(d, &i, d_len, &ok);
+            float x  = svg_next_num(d, &i, d_len, &ok), y  = svg_next_num(d, &i, d_len, &ok);
+            if (!ok) break;
+            float ax1 = rel ? cx + x1 : x1, ay1 = rel ? cy + y1 : y1;
+            float ax  = rel ? cx + x  : x,  ay  = rel ? cy + y  : y;
+            svg_push_quad(edges, &ne, CAP, ox + cx*sx, oy + cy*sy, ox + ax1*sx, oy + ay1*sy, ox + ax*sx, oy + ay*sy);
+            px = ax1; py = ay1; cx = ax; cy = ay;
+        } else if (uc == 'T') {
+            float x = svg_next_num(d, &i, d_len, &ok), y = svg_next_num(d, &i, d_len, &ok);
+            if (!ok) break;
+            float ax1 = (prev_cmd == 'Q' || prev_cmd == 'T') ? (2*cx - px) : cx;
+            float ay1 = (prev_cmd == 'Q' || prev_cmd == 'T') ? (2*cy - py) : cy;
+            float ax  = rel ? cx + x : x, ay = rel ? cy + y : y;
+            svg_push_quad(edges, &ne, CAP, ox + cx*sx, oy + cy*sy, ox + ax1*sx, oy + ay1*sy, ox + ax*sx, oy + ay*sy);
+            px = ax1; py = ay1; cx = ax; cy = ay;
+        } else if (uc == 'A') {
+            for (int k = 0; k < 5; k++) (void)svg_next_num(d, &i, d_len, &ok);
+            float x = svg_next_num(d, &i, d_len, &ok), y = svg_next_num(d, &i, d_len, &ok);
+            if (!ok) break;
+            float nx = rel ? cx + x : x, ny = rel ? cy + y : y;
+            svg_push_edge(edges, &ne, CAP, ox + cx * sx, oy + cy * sy, ox + nx * sx, oy + ny * sy);
+            cx = nx; cy = ny;
+        } else break;
+        prev_cmd = uc;
+    }
+
+    if (ne == 0) { free(edges); return; }
+    float miny = edges[0].y0, maxy = edges[0].y1;
+    for (int e = 1; e < ne; e++) {
+        if (edges[e].y0 < miny) miny = edges[e].y0;
+        if (edges[e].y1 > maxy) maxy = edges[e].y1;
+    }
+    int iy0 = (int)miny; if (iy0 < 0) iy0 = 0;
+    int iy1 = (int)maxy + 1; if (iy1 > (int)g_svg_h) iy1 = (int)g_svg_h;
+
+    typedef struct { float x; int8_t dir; } SvgHit;
+    SvgHit hits[512];
+    uint8_t *cov = (uint8_t *)malloc(g_svg_w);
+    if (!cov) { free(edges); return; }
+
+    for (int y = iy0; y < iy1; y++) {
+        memset(cov, 0, g_svg_w);
+        for (int sy_i = 0; sy_i < 4; sy_i++) {
+            float scan_y = (float)y + ((float)sy_i + 0.5f) * 0.25f;
+            int nh = 0;
+            for (int e = 0; e < ne && nh < 512; e++) {
+                if (edges[e].y0 <= scan_y && edges[e].y1 > scan_y) {
+                    float t = (scan_y - edges[e].y0) / (edges[e].y1 - edges[e].y0);
+                    hits[nh++] = (SvgHit){ edges[e].x0 + t * (edges[e].x1 - edges[e].x0), edges[e].dir };
+                }
+            }
+            for (int a = 1; a < nh; a++) {
+                SvgHit key = hits[a]; int b = a - 1;
+                while (b >= 0 && hits[b].x > key.x) { hits[b + 1] = hits[b]; b--; }
+                hits[b + 1] = key;
+            }
+            int wind = 0;
+            for (int h = 0; h + 1 < nh; h++) {
+                wind += hits[h].dir;
+                int inside = evenodd ? ((h + 1) & 1) : (wind != 0);
+                if (!inside) continue;
+                int x0 = (int)(hits[h].x * 4.0f), x1 = (int)(hits[h + 1].x * 4.0f);
+                if (x0 < 0) x0 = 0;
+                if (x1 > (int)g_svg_w * 4) x1 = (int)g_svg_w * 4;
+                for (int sx_i = x0; sx_i < x1; sx_i++) cov[sx_i >> 2]++;
+            }
+        }
+        for (uint32_t x = 0; x < g_svg_w; x++) {
+            if (cov[x] == 0) continue;
+            uint32_t a = ((uint32_t)cov[x] * (uint32_t)sa) / 16U;
+            if (a == 0) continue;
+            uint8_t *dst = g_svg_buf + ((size_t)y * g_svg_w + x) * 4;
+            uint32_t inv = 255U - a;
+            dst[0] = (uint8_t)((sr * a + dst[0] * inv) / 255U);
+            dst[1] = (uint8_t)((sg * a + dst[1] * inv) / 255U);
+            dst[2] = (uint8_t)((sb * a + dst[2] * inv) / 255U);
+            uint32_t da = a + (dst[3] * inv) / 255U;
+            dst[3] = (uint8_t)(da > 255U ? 255U : da);
+            g_svg_drawn = 1;
+        }
+    }
+    free(cov);
+    free(edges);
+}
+
+uint32_t hokka_svg_finish(void) {
+    if (!g_svg_buf) return 0;
+    uint8_t *buf = g_svg_buf;
+    uint32_t w = g_svg_w, h = g_svg_h;
+    g_svg_buf = NULL; g_svg_w = 0; g_svg_h = 0;
+    if (!g_svg_drawn) { free(buf); return 0; }
+    size_t sz = (size_t)w * h * 4;
+    stats_decoded(sz);
+    return adopt_decoded_rgba(buf, w, h);
+}
