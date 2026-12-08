@@ -35,6 +35,7 @@ import types;
 import dom;
 import css_values;
 import css_color;
+import css_shorthands;
 import selector_parser;
 import selector_matcher;
 import html;
@@ -666,6 +667,23 @@ fn parse_color_with_scheme(raw: const u8[:], cs: u8) -> u64 {
     parse_color(t)
 }
 
+// Finds the color component of the final background layer, keeping functions intact.
+fn parse_background_color(raw: const u8[:]) -> u64 {
+    var starts: i64[16] = [0; 16];
+    var ends: i64[16] = [0; 16];
+    let layers = css_split_top_commas(raw, starts, ends);
+    let layer = raw[starts[layers - 1]..ends[layers - 1]];
+    let parts = css_split_value_tokens(layer, starts, ends);
+    var color: u64 = 0;
+    for i in parts {
+        let candidate = parse_color(layer[starts[i]..ends[i]]);
+        if candidate == 0 { continue; }
+        guard color == 0 else { return 0; }
+        color = candidate;
+    }
+    color
+}
+
 // Sets uniform border width and color across all 4 sides (for UA defaults).
 fn set_ua_border(st: Style&, w: f32, c: u32) {
     st.border_width = w; st.border_top_w = w; st.border_right_w = w; st.border_bottom_w = w; st.border_left_w = w;
@@ -872,7 +890,7 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         }
     } else if ascii_ieq(prop, "background") {
         // Shorthand: extract color, url(), and repeat position/size layers.
-        let c = parse_color(val);
+        let c = parse_background_color(val);
         if (c >> 32) != 0 { st.bg_color = (c & 4294967295) as u32; }
         if find_ci(val, "url(") >= 0 { set_bg_image_url(st, val); }
         if find_ci(val, "no-repeat") >= 0 { st.bg_repeat = 0; st.bg_repeat_y = 0; }

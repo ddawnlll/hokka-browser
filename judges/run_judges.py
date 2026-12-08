@@ -157,6 +157,30 @@ def test_headless_ppm_render():
         out_ppm.unlink(missing_ok=True)
 
 
+# The background shorthand must rasterize the color without its repeat keyword.
+def test_background_shorthand_color():
+    html = """<!doctype html><style>
+      body { margin: 0 }
+      div { width: 20px; height: 20px }
+      .first { background: rgb(255,0,0) no-repeat }
+      .last { background: no-repeat rgb(0, 0, 255) }
+    </style><div class="first"></div><div class="last"></div>"""
+    with tempfile.TemporaryDirectory() as tmp:
+        page = Path(tmp) / "background.html"
+        image = Path(tmp) / "background.ppm"
+        page.write_text(html, encoding="utf-8")
+        run(["--render-ppm", str(page), str(image), "--width", "80", "--height", "80"])
+        header = b"P6\n80 80\n255\n"
+        raw = image.read_bytes()
+        assert raw.startswith(header), "invalid PPM header"
+        pixels = raw[len(header):]
+        for y, expected in [(10, b"\xff\x00\x00"), (30, b"\x00\x00\xff")]:
+            offset = (y * 80 + 10) * 3
+            actual = pixels[offset:offset + 3]
+            assert actual == expected, f"background pixel at y={y}: {actual.hex()} != {expected.hex()}"
+    print("[PASS] Background shorthand color rasterization")
+
+
 def test_bench_and_style_sharing():
     res = run(["--bench", str(WELCOME)])
     b = json.loads(res.stdout)
@@ -613,6 +637,7 @@ def main() -> int:
     test_css_specificity_and_entities()
     test_malformed_html_and_cli_errors()
     test_headless_ppm_render()
+    test_background_shorthand_color()
     test_bench_and_style_sharing()
     test_canvas_background_propagation()
     test_ua_defaults_and_overrides()
