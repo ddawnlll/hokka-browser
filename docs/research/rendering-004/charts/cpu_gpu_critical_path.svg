@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="420" viewBox="0 0 860 420" style="background:#fff;font-family:-apple-system,Helvetica,Arial,sans-serif;">
+<text x="76" y="26" font-size="16" font-weight="700" fill="#111827">CPU/Host Critical-Path Breakdown (W05 Occluded, Median µs)</text>
+<text x="76" y="44" font-size="11" fill="#6b7280">CPU thread compile, upload, encode, submit, and present measured separately from async GPU execution</text>
+<rect x="76" y="54" width="11" height="11" rx="2" fill="#2563eb"/>
+<text x="91" y="63" font-size="10.5" fill="#374151">Compile CPU</text>
+<rect x="177.5" y="54" width="11" height="11" rx="2" fill="#0ea5e9"/>
+<text x="192.5" y="63" font-size="10.5" fill="#374151">Upload</text>
+<rect x="246.5" y="54" width="11" height="11" rx="2" fill="#10b981"/>
+<text x="261.5" y="63" font-size="10.5" fill="#374151">Encode</text>
+<rect x="315.5" y="54" width="11" height="11" rx="2" fill="#f59e0b"/>
+<text x="330.5" y="63" font-size="10.5" fill="#374151">Submit+Present</text>
+<line x1="76" y1="344.0" x2="832" y2="344.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="68" y="348.0" text-anchor="end" font-size="10" fill="#6b7280">0.0 µs</text>
+<line x1="76" y1="277.0" x2="832" y2="277.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="68" y="281.0" text-anchor="end" font-size="10" fill="#6b7280">60.4 µs</text>
+<line x1="76" y1="210.0" x2="832" y2="210.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="68" y="214.0" text-anchor="end" font-size="10" fill="#6b7280">120.7 µs</text>
+<line x1="76" y1="143.0" x2="832" y2="143.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="68" y="147.0" text-anchor="end" font-size="10" fill="#6b7280">181.1 µs</text>
+<line x1="76" y1="76.0" x2="832" y2="76.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="68" y="80.0" text-anchor="end" font-size="10" fill="#6b7280">241.5 µs</text>
+<line x1="76" y1="344.0" x2="832" y2="344.0" stroke="#374151" stroke-width="1.2"/>
+<rect x="110.5" y="135.5" width="28.0" height="208.5" rx="2" fill="#2563eb"/>
+<text x="124.5" y="132.5" text-anchor="middle" font-size="8.5" fill="#374151">187.9</text>
+<rect x="140.5" y="111.0" width="28.0" height="233.0" rx="2" fill="#0ea5e9"/>
+<text x="154.5" y="108.0" text-anchor="middle" font-size="8.5" fill="#374151">210.0</text>
+<rect x="170.5" y="177.5" width="28.0" height="166.5" rx="2" fill="#10b981"/>
+<text x="184.5" y="174.5" text-anchor="middle" font-size="8.5" fill="#374151">150.0</text>
+<rect x="200.5" y="236.9" width="28.0" height="107.1" rx="2" fill="#f59e0b"/>
+<text x="214.5" y="233.9" text-anchor="middle" font-size="8.5" fill="#374151">96.5</text>
+<text x="170.5" y="362" text-anchor="middle" font-size="10.5" fill="#1f2937">A: Raw GPU</text>
+<rect x="299.5" y="326.1" width="28.0" height="17.9" rx="2" fill="#2563eb"/>
+<text x="313.5" y="323.1" text-anchor="middle" font-size="8.5" fill="#374151">16.1</text>
+<rect x="329.5" y="225.8" width="28.0" height="118.2" rx="2" fill="#0ea5e9"/>
+<text x="343.5" y="222.8" text-anchor="middle" font-size="8.5" fill="#374151">106.5</text>
+<rect x="359.5" y="180.9" width="28.0" height="163.1" rx="2" fill="#10b981"/>
+<text x="373.5" y="177.9" text-anchor="middle" font-size="8.5" fill="#374151">147.0</text>
+<rect x="389.5" y="243.0" width="28.0" height="101.0" rx="2" fill="#f59e0b"/>
+<text x="403.5" y="240.0" text-anchor="middle" font-size="8.5" fill="#374151">91.0</text>
+<text x="359.5" y="362" text-anchor="middle" font-size="10.5" fill="#1f2937">B: Orig SCC</text>
+<rect x="488.5" y="323.9" width="28.0" height="20.1" rx="2" fill="#2563eb"/>
+<text x="502.5" y="320.9" text-anchor="middle" font-size="8.5" fill="#374151">18.1</text>
+<rect x="518.5" y="241.9" width="28.0" height="102.1" rx="2" fill="#0ea5e9"/>
+<text x="532.5" y="238.9" text-anchor="middle" font-size="8.5" fill="#374151">92.0</text>
+<rect x="548.5" y="213.1" width="28.0" height="130.9" rx="2" fill="#10b981"/>
+<text x="562.5" y="210.1" text-anchor="middle" font-size="8.5" fill="#374151">118.0</text>
+<rect x="578.5" y="265.2" width="28.0" height="78.8" rx="2" fill="#f59e0b"/>
+<text x="592.5" y="262.2" text-anchor="middle" font-size="8.5" fill="#374151">71.0</text>
+<text x="548.5" y="362" text-anchor="middle" font-size="10.5" fill="#1f2937">C: AR-SCC</text>
+<rect x="677.5" y="326.2" width="28.0" height="17.8" rx="2" fill="#2563eb"/>
+<text x="691.5" y="323.2" text-anchor="middle" font-size="8.5" fill="#374151">16.0</text>
+<rect x="707.5" y="248.6" width="28.0" height="95.4" rx="2" fill="#0ea5e9"/>
+<text x="721.5" y="245.6" text-anchor="middle" font-size="8.5" fill="#374151">86.0</text>
+<rect x="737.5" y="209.7" width="28.0" height="134.3" rx="2" fill="#10b981"/>
+<text x="751.5" y="206.7" text-anchor="middle" font-size="8.5" fill="#374151">121.0</text>
+<rect x="767.5" y="260.8" width="28.0" height="83.2" rx="2" fill="#f59e0b"/>
+<text x="781.5" y="257.8" text-anchor="middle" font-size="8.5" fill="#374151">75.0</text>
+<text x="737.5" y="362" text-anchor="middle" font-size="10.5" fill="#1f2937">D: AR-SCC Cached</text>
+</svg>

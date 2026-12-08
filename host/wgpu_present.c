@@ -27,12 +27,116 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "webgpu/webgpu.h"
 #include "webgpu/wgpu.h"
 #include "wgpu_present.h"
 
 #define STAGING_SLOTS 2
+
+static double wgpu_now_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec * 1e-3;
+}
+
+typedef struct {
+    uint32_t kind, flags;
+    float    x, y, w, h;
+    float    radius, opacity;
+    float    r, g, b, a;
+    float    clip_x, clip_y, clip_w, clip_h;
+    uint32_t match_idx, param_id, pad0, pad1;
+} ArSccOpGPU;
+
+typedef struct {
+    uint32_t width, height, op_count, safe_early_exit;
+    float    bg_r, bg_g, bg_b, bg_a;
+    float    scale, pad0, pad1, pad2;
+} ArSccUniformsGPU;
+
+static const char *kArSccWGSL =
+    "struct ArSccOp {\n"
+    "  kind: u32, flags: u32,\n"
+    "  x: f32, y: f32, w: f32, h: f32,\n"
+    "  radius: f32, opacity: f32,\n"
+    "  r: f32, g: f32, b: f32, a: f32,\n"
+    "  clip_x: f32, clip_y: f32, clip_w: f32, clip_h: f32,\n"
+    "  match_idx: u32, param_id: u32, pad0: u32, pad1: u32,\n"
+    "};\n"
+    "struct ArSccUniforms {\n"
+    "  width: u32, height: u32, op_count: u32, safe_early_exit: u32,\n"
+    "  canvas_bg: vec4<f32>,\n"
+    "  scale: f32, pad0: f32, pad1: f32, pad2: f32,\n"
+    "};\n"
+    "@group(0) @binding(0) var<storage, read> ops: array<ArSccOp>;\n"
+    "@group(0) @binding(1) var<uniform> u: ArSccUniforms;\n"
+    "struct VsOut { @builtin(position) pos: vec4<f32>, };\n"
+    "@vertex fn vs_ar_scc(@builtin(vertex_index) vid: u32) -> VsOut {\n"
+    "  var p = array<vec2<f32>, 3>(\n"
+    "    vec2<f32>(-1.0, -3.0),\n"
+    "    vec2<f32>(-1.0,  1.0),\n"
+    "    vec2<f32>( 3.0,  1.0)\n"
+    "  );\n"
+    "  var o: VsOut;\n"
+    "  o.pos = vec4<f32>(p[vid], 0.0, 1.0);\n"
+    "  return o;\n"
+    "}\n"
+    "fn over_op(s: vec4<f32>, d: vec4<f32>) -> vec4<f32> {\n"
+    "  return s + d * (1.0 - s.a);\n"
+    "}\n"
+    "fn eval_rect_cov(p: vec2<f32>, op: ArSccOp) -> f32 {\n"
+    "  if ((op.flags & 1u) != 0u) {\n"
+    "    if (p.x < op.clip_x || p.x >= op.clip_x + op.clip_w ||\n"
+    "        p.y < op.clip_y || p.y >= op.clip_y + op.clip_h) { return 0.0; }\n"
+    "  }\n"
+    "  if (p.x < op.x || p.x >= op.x + op.w || p.y < op.y || p.y >= op.y + op.h) { return 0.0; }\n"
+    "  if (op.radius <= 0.0) { return 1.0; }\n"
+    "  let rad = min(op.radius, min(op.w, op.h) * 0.5);\n"
+    "  let half_size = vec2<f32>(op.w, op.h) * 0.5;\n"
+    "  let center = vec2<f32>(op.x, op.y) + half_size;\n"
+    "  let d = abs(p - center) - (half_size - vec2<f32>(rad));\n"
+    "  let sdf = length(max(d, vec2<f32>(0.0))) + min(max(d.x, d.y), 0.0) - rad;\n"
+    "  return clamp(0.5 - sdf, 0.0, 1.0);\n"
+    "}\n"
+    "@fragment fn fs_ar_scc(in: VsOut) -> @location(0) vec4<f32> {\n"
+    "  let p = in.pos.xy / u.scale;\n"
+    "  var stack: array<vec4<f32>, 65>;\n"
+    "  var opac: array<f32, 65>;\n"
+    "  var sp: u32 = 0u;\n"
+    "  stack[0] = u.canvas_bg;\n"
+    "  opac[0] = 1.0;\n"
+    "  var i: u32 = 0u;\n"
+    "  while (i < u.op_count) {\n"
+    "    let op = ops[i];\n"
+    "    if (op.kind == 1u) {\n"
+    "      let cov = eval_rect_cov(p, op);\n"
+    "      if (cov > 0.0) {\n"
+    "        let c = vec4<f32>(op.r, op.g, op.b, op.a) * cov;\n"
+    "        stack[sp] = over_op(c, stack[sp]);\n"
+    "      }\n"
+    "    } else if (op.kind == 2u) {\n"
+    "      if (p.x < op.x || p.x >= op.x + op.w || p.y < op.y || p.y >= op.y + op.h) {\n"
+    "        i = op.match_idx + 1u;\n"
+    "        continue;\n"
+    "      }\n"
+    "      if (sp < 64u) {\n"
+    "        sp = sp + 1u;\n"
+    "        stack[sp] = vec4<f32>(0.0);\n"
+    "        opac[sp] = op.opacity;\n"
+    "      }\n"
+    "    } else if (op.kind == 3u) {\n"
+    "      if (sp > 0u) {\n"
+    "        let grp = stack[sp] * opac[sp];\n"
+    "        sp = sp - 1u;\n"
+    "        stack[sp] = over_op(grp, stack[sp]);\n"
+    "      }\n"
+    "    }\n"
+    "    i = i + 1u;\n"
+    "  }\n"
+    "  return stack[0];\n"
+    "}\n";
 
 static const char *kBlitWGSL =
     "struct VsOut {\n"
@@ -66,6 +170,11 @@ typedef struct {
     uint32_t slot;
 } StagingMapCtx;
 
+typedef struct {
+    HokkaWgpuSurface *s;
+    double submit_us;
+} WorkDoneCtx;
+
 struct HokkaWgpuSurface {
     WGPUInstance instance;
     WGPUSurface surface;
@@ -78,6 +187,13 @@ struct HokkaWgpuSurface {
     WGPUTexture page_tex;
     WGPUTextureView page_view;
     WGPUBindGroup bind_group;
+    // Live GPU AR-SCC pipeline and persistent bounded buffers.
+    WGPURenderPipeline ar_pipeline;
+    WGPUBindGroupLayout ar_bgl;
+    WGPUBuffer ar_ops_buf;
+    WGPUBuffer ar_uni_buf;
+    WGPUBindGroup ar_bind_group;
+    ArSccOpGPU *ar_ops_scratch;
     WGPUTextureFormat surface_fmt;
     uint32_t width_px;
     uint32_t height_px;
@@ -85,11 +201,15 @@ struct HokkaWgpuSurface {
     WGPUBuffer staging_buf[STAGING_SLOTS];
     int staging_mapped[STAGING_SLOTS];
     StagingMapCtx staging_ctx[STAGING_SLOTS];
+    WorkDoneCtx work_ctx[STAGING_SLOTS];
+    uint32_t work_ctx_idx;
     size_t staging_bytes;
     uint32_t staging_idx;
     uint64_t frames_presented;
+    uint64_t frames_ar_scc;
     uint64_t frames_submitted;
     uint64_t frames_completed;
+    double   last_gpu_exec_us;
 };
 
 // Wraps a C string in a WGPUStringView.
@@ -130,8 +250,12 @@ static void on_device(WGPURequestDeviceStatus status, WGPUDevice device,
 static void on_work_done(WGPUQueueWorkDoneStatus status, WGPUStringView message,
                          void *ud1, void *ud2) {
     (void)status; (void)message; (void)ud2;
-    HokkaWgpuSurface *s = (HokkaWgpuSurface *)ud1;
-    if (s) s->frames_completed += 1;
+    WorkDoneCtx *wc = (WorkDoneCtx *)ud1;
+    if (wc && wc->s) {
+        wc->s->frames_completed += 1;
+        double dt = wgpu_now_us() - wc->submit_us;
+        if (dt >= 0.0) wc->s->last_gpu_exec_us = dt;
+    }
 }
 
 // Marks a persistent staging buffer slot ready for CPU copy once GPU copy finishes.
@@ -309,6 +433,86 @@ HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
     smp.maxAnisotropy = 1;
     s->sampler = wgpuDeviceCreateSampler(s->device, &smp);
 
+    // Build live GPU AR-SCC WGSL pipeline and persistent bounded buffers.
+    WGPUShaderSourceWGSL arWgsl = WGPU_SHADER_SOURCE_WGSL_INIT;
+    arWgsl.code = wgpu_str(kArSccWGSL);
+    WGPUShaderModuleDescriptor arSmd = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
+    arSmd.nextInChain = &arWgsl.chain;
+    WGPUShaderModule arSm = wgpuDeviceCreateShaderModule(s->device, &arSmd);
+
+    WGPUBindGroupLayoutEntry arBglEntries[2] = {
+        WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT,
+        WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT
+    };
+    arBglEntries[0].binding = 0;
+    arBglEntries[0].visibility = WGPUShaderStage_Fragment;
+    arBglEntries[0].buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
+    arBglEntries[1].binding = 1;
+    arBglEntries[1].visibility = WGPUShaderStage_Fragment;
+    arBglEntries[1].buffer.type = WGPUBufferBindingType_Uniform;
+
+    WGPUBindGroupLayoutDescriptor arBgld = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
+    arBgld.entryCount = 2;
+    arBgld.entries = arBglEntries;
+    s->ar_bgl = wgpuDeviceCreateBindGroupLayout(s->device, &arBgld);
+
+    WGPUPipelineLayoutDescriptor arPld = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
+    arPld.bindGroupLayoutCount = 1;
+    arPld.bindGroupLayouts = &s->ar_bgl;
+    WGPUPipelineLayout arPl = wgpuDeviceCreatePipelineLayout(s->device, &arPld);
+
+    WGPUColorTargetState arTarget = WGPU_COLOR_TARGET_STATE_INIT;
+    arTarget.format = s->surface_fmt;
+    arTarget.writeMask = WGPUColorWriteMask_All;
+
+    WGPUFragmentState arFrag = WGPU_FRAGMENT_STATE_INIT;
+    arFrag.module = arSm;
+    arFrag.entryPoint = wgpu_str("fs_ar_scc");
+    arFrag.targetCount = 1;
+    arFrag.targets = &arTarget;
+
+    WGPURenderPipelineDescriptor arRpd = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
+    arRpd.layout = arPl;
+    arRpd.vertex.module = arSm;
+    arRpd.vertex.entryPoint = wgpu_str("vs_ar_scc");
+    arRpd.primitive.topology = WGPUPrimitiveTopology_TriangleList;
+    arRpd.multisample.count = 1;
+    arRpd.multisample.mask = ~0u;
+    arRpd.fragment = &arFrag;
+    s->ar_pipeline = wgpuDeviceCreateRenderPipeline(s->device, &arRpd);
+
+    wgpuPipelineLayoutRelease(arPl);
+    wgpuShaderModuleRelease(arSm);
+
+    WGPUBufferDescriptor opsBd = WGPU_BUFFER_DESCRIPTOR_INIT;
+    opsBd.label = wgpu_str("hokka_ar_scc_ops");
+    opsBd.usage = WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst;
+    opsBd.size = (uint64_t)AR_SCC_MAX_OPS * sizeof(ArSccOpGPU);
+    s->ar_ops_buf = wgpuDeviceCreateBuffer(s->device, &opsBd);
+
+    WGPUBufferDescriptor uniBd = WGPU_BUFFER_DESCRIPTOR_INIT;
+    uniBd.label = wgpu_str("hokka_ar_scc_uniforms");
+    uniBd.usage = WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst;
+    uniBd.size = sizeof(ArSccUniformsGPU);
+    s->ar_uni_buf = wgpuDeviceCreateBuffer(s->device, &uniBd);
+
+    WGPUBindGroupEntry arEntries[2] = { WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT };
+    arEntries[0].binding = 0;
+    arEntries[0].buffer = s->ar_ops_buf;
+    arEntries[0].offset = 0;
+    arEntries[0].size = opsBd.size;
+    arEntries[1].binding = 1;
+    arEntries[1].buffer = s->ar_uni_buf;
+    arEntries[1].offset = 0;
+    arEntries[1].size = uniBd.size;
+
+    WGPUBindGroupDescriptor arBgd = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
+    arBgd.layout = s->ar_bgl;
+    arBgd.entryCount = 2;
+    arBgd.entries = arEntries;
+    s->ar_bind_group = wgpuDeviceCreateBindGroup(s->device, &arBgd);
+    s->ar_ops_scratch = (ArSccOpGPU *)calloc(AR_SCC_MAX_OPS, sizeof(ArSccOpGPU));
+
     rebuild_resources(s, width_px, height_px);
     return s;
 }
@@ -408,10 +612,15 @@ int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels) {
     wgpuQueueSubmit(s->queue, 1, &cmd);
     s->frames_submitted += 1;
 
+    uint32_t wslot = s->work_ctx_idx % STAGING_SLOTS;
+    s->work_ctx_idx++;
+    s->work_ctx[wslot].s = s;
+    s->work_ctx[wslot].submit_us = wgpu_now_us();
+
     WGPUQueueWorkDoneCallbackInfo wcb = WGPU_QUEUE_WORK_DONE_CALLBACK_INFO_INIT;
     wcb.mode = WGPUCallbackMode_AllowProcessEvents;
     wcb.callback = on_work_done;
-    wcb.userdata1 = s;
+    wcb.userdata1 = &s->work_ctx[wslot];
     wgpuQueueOnSubmittedWorkDone(s->queue, wcb);
 
     WGPUBufferMapCallbackInfo mcb = WGPU_BUFFER_MAP_CALLBACK_INFO_INIT;
@@ -433,6 +642,134 @@ int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels) {
     return 1;
 }
 
+int hokka_wgpu_present_ar_scc(HokkaWgpuSurface *s, const ArSccPlan *plan, float scale,
+                              HokkaWgpuFrameTiming *timing_out) {
+    if (!s || !plan || !s->surface || !s->device || !s->ar_pipeline || !s->ar_ops_scratch) return 0;
+    hokka_wgpu_poll(s);
+    if (hokka_wgpu_in_flight(s) >= STAGING_SLOTS) return 0;
+    if (scale < 0.25f) scale = 0.25f;
+
+    double t0 = wgpu_now_us();
+    uint32_t n = plan->op_count;
+    if (n > AR_SCC_MAX_OPS) n = AR_SCC_MAX_OPS;
+    for (uint32_t i = 0; i < n; i++) {
+        const ArSccOp *src = &plan->ops[i];
+        ArSccOpGPU *dst = &s->ar_ops_scratch[i];
+        dst->kind = src->kind;
+        dst->flags = src->flags;
+        dst->x = src->x; dst->y = src->y; dst->w = src->w; dst->h = src->h;
+        dst->radius = src->radius; dst->opacity = src->opacity;
+        dst->r = src->r; dst->g = src->g; dst->b = src->b; dst->a = src->a;
+        dst->clip_x = src->clip_x; dst->clip_y = src->clip_y;
+        dst->clip_w = src->clip_w; dst->clip_h = src->clip_h;
+        dst->match_idx = src->match_idx;
+        dst->param_id = src->param_id;
+        dst->pad0 = 0; dst->pad1 = 0;
+    }
+    if (n > 0) {
+        wgpuQueueWriteBuffer(s->queue, s->ar_ops_buf, 0, s->ar_ops_scratch, (size_t)n * sizeof(ArSccOpGPU));
+    }
+
+    uint32_t bg = plan->canvas_bg_argb;
+    float bga = (float)((bg >> 24) & 0xFFu) / 255.0f;
+    float bgr = ((float)((bg >> 16) & 0xFFu) / 255.0f) * bga;
+    float bgg = ((float)((bg >> 8) & 0xFFu) / 255.0f) * bga;
+    float bgb = ((float)(bg & 0xFFu) / 255.0f) * bga;
+    ArSccUniformsGPU uni = {
+        .width = s->width_px,
+        .height = s->height_px,
+        .op_count = n,
+        .safe_early_exit = plan->enable_safe_early_exit,
+        .bg_r = bgr, .bg_g = bgg, .bg_b = bgb, .bg_a = bga,
+        .scale = scale, .pad0 = 0.0f, .pad1 = 0.0f, .pad2 = 0.0f,
+    };
+    wgpuQueueWriteBuffer(s->queue, s->ar_uni_buf, 0, &uni, sizeof(uni));
+    double t1 = wgpu_now_us();
+
+    WGPUSurfaceTexture stex = WGPU_SURFACE_TEXTURE_INIT;
+    wgpuSurfaceGetCurrentTexture(s->surface, &stex);
+    if (stex.status == WGPUSurfaceGetCurrentTextureStatus_Outdated ||
+        stex.status == WGPUSurfaceGetCurrentTextureStatus_Lost) {
+        if (stex.texture) wgpuTextureRelease(stex.texture);
+        rebuild_resources(s, s->width_px, s->height_px);
+        return 0;
+    }
+    if (stex.status != WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal &&
+        stex.status != WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal) {
+        if (stex.texture) wgpuTextureRelease(stex.texture);
+        return 0;
+    }
+
+    WGPUTextureView targetView = wgpuTextureCreateView(stex.texture, NULL);
+    double t1_acq = wgpu_now_us();
+    WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+
+    WGPURenderPassColorAttachment att = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
+    att.view = targetView;
+    att.loadOp = WGPULoadOp_Clear;
+    att.storeOp = WGPUStoreOp_Store;
+    att.clearValue = (WGPUColor){ bgr, bgg, bgb, bga };
+
+    WGPURenderPassDescriptor rp = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
+    rp.colorAttachmentCount = 1;
+    rp.colorAttachments = &att;
+
+    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(enc, &rp);
+    wgpuRenderPassEncoderSetPipeline(pass, s->ar_pipeline);
+    wgpuRenderPassEncoderSetBindGroup(pass, 0, s->ar_bind_group, 0, NULL);
+    wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
+    wgpuRenderPassEncoderEnd(pass);
+    wgpuRenderPassEncoderRelease(pass);
+
+    WGPUCommandBuffer cmd = wgpuCommandEncoderFinish(enc, NULL);
+    double t2 = wgpu_now_us();
+
+    wgpuQueueSubmit(s->queue, 1, &cmd);
+    s->frames_submitted += 1;
+
+    uint32_t wslot = s->work_ctx_idx % STAGING_SLOTS;
+    s->work_ctx_idx++;
+    s->work_ctx[wslot].s = s;
+    s->work_ctx[wslot].submit_us = wgpu_now_us();
+
+    WGPUQueueWorkDoneCallbackInfo wcb = WGPU_QUEUE_WORK_DONE_CALLBACK_INFO_INIT;
+    wcb.mode = WGPUCallbackMode_AllowProcessEvents;
+    wcb.callback = on_work_done;
+    wcb.userdata1 = &s->work_ctx[wslot];
+    wgpuQueueOnSubmittedWorkDone(s->queue, wcb);
+    double t3 = wgpu_now_us();
+
+    wgpuSurfacePresent(s->surface);
+    hokka_wgpu_poll(s);
+    double t4 = wgpu_now_us();
+
+    wgpuCommandBufferRelease(cmd);
+    wgpuCommandEncoderRelease(enc);
+    wgpuTextureViewRelease(targetView);
+    wgpuTextureRelease(stex.texture);
+
+    s->frames_presented += 1;
+    s->frames_ar_scc += 1;
+    if (timing_out) {
+        timing_out->upload_us = t1 - t0;
+        timing_out->acquire_us = t1_acq - t1;
+        timing_out->encode_us = t2 - t1_acq;
+        timing_out->submit_us = t3 - t2;
+        timing_out->present_us = t4 - t3;
+        timing_out->last_gpu_exec_us = s->last_gpu_exec_us;
+        timing_out->gpu_ops_uploaded = n;
+    }
+    return 1;
+}
+
+uint64_t hokka_wgpu_ar_scc_frame_count(const HokkaWgpuSurface *s) {
+    return s ? s->frames_ar_scc : 0;
+}
+
+double hokka_wgpu_last_gpu_exec_us(const HokkaWgpuSurface *s) {
+    return s ? s->last_gpu_exec_us : 0.0;
+}
+
 uint64_t hokka_wgpu_frame_count(const HokkaWgpuSurface *s) {
     return s ? s->frames_presented : 0;
 }
@@ -446,6 +783,12 @@ void hokka_wgpu_destroy(HokkaWgpuSurface *s) {
     for (uint32_t i = 0; i < STAGING_SLOTS; i++) {
         if (s->staging_buf[i]) wgpuBufferRelease(s->staging_buf[i]);
     }
+    free(s->ar_ops_scratch);
+    if (s->ar_bind_group) wgpuBindGroupRelease(s->ar_bind_group);
+    if (s->ar_uni_buf)    wgpuBufferRelease(s->ar_uni_buf);
+    if (s->ar_ops_buf)    wgpuBufferRelease(s->ar_ops_buf);
+    if (s->ar_pipeline)   wgpuRenderPipelineRelease(s->ar_pipeline);
+    if (s->ar_bgl)        wgpuBindGroupLayoutRelease(s->ar_bgl);
     if (s->bind_group) wgpuBindGroupRelease(s->bind_group);
     if (s->page_view)  wgpuTextureViewRelease(s->page_view);
     if (s->page_tex)   wgpuTextureRelease(s->page_tex);
