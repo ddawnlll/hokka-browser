@@ -346,7 +346,7 @@ void hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
     if (out_upload_ms) *out_upload_ms = (float)((t2 - t1) / 1000.0);
     // GPU present time is not measured inside the backend; 0 would read as
     // "GPU was free/instant". -1 signals unmeasured to the caller.
-    if (out_gpu_ms)    *out_gpu_ms    = presented ? (-1.0f) : (-1.0f);
+    if (out_gpu_ms)    *out_gpu_ms    = (-1.0f);
     if (out_total_ms)  *out_total_ms  = (float)((t2 - t0) / 1000.0);
 }
 

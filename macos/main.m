@@ -171,6 +171,7 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
     NSTrackingArea *_hoverTrackingArea;
 }
 @property (nonatomic, assign) HokkaRenderer *renderer;
+@property (nonatomic, assign) BOOL rendererFailed;
 @property (nonatomic, assign) float scrollX;
 @property (nonatomic, assign) float scrollY;
 @property (nonatomic, assign) float zoomFactor;
@@ -232,7 +233,7 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
 }
 
 - (void)ensureRenderer {
-    if (self.renderer) return;
+    if (self.renderer || self.rendererFailed) return;  // probe once, never per frame
     CAMetalLayer *ml = (CAMetalLayer *)self.layer;
     if (![ml isKindOfClass:[CAMetalLayer class]]) return;
     CGFloat scale = self.window ? self.window.backingScaleFactor : 2.0;
@@ -240,6 +241,13 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
     uint32_t wpx = (uint32_t)fmax(1.0, self.bounds.size.width * scale);
     uint32_t hpx = (uint32_t)fmax(1.0, self.bounds.size.height * scale);
     self.renderer = hokka_renderer_create(ml, wpx, hpx, g_backend_want);
+    if (!self.renderer) {
+        self.rendererFailed = YES;
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = @"Hokka sayfayı gösteremiyor: kullanılabilir bir çizim katmanı yok.";
+        [alert addButtonWithTitle:@"Tamam"];
+        [alert runModal];
+    }
 }
 
 // Authoritative viewport coordinate model (#14):

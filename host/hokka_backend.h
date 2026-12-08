@@ -97,7 +97,9 @@ HokkaBackendTier hokka_backend_parse_tier(const char *arg);
 const char *hokka_backend_tier_name(HokkaBackendTier tier);
 
 // Probes tiers from `want` (AUTO = Tier 1) downwards and opens the first one
-// that works. Always fills `out` when non-NULL. Returns NULL if none works.
+// that works. A forced tier (gpu/gl/cpu) still falls back to any lower tier —
+// `want` is a floor, not an exact selection. Always fills `out` when non-NULL.
+// Returns NULL if none works.
 HokkaBackend *hokka_backend_open(const HokkaBackendTarget *t, uint32_t w, uint32_t h,
                                  HokkaBackendTier want, HokkaBackendProbe *out);
 
