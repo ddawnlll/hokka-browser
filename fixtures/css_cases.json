@@ -61,5 +61,26 @@
     "html": "<html><head><style>broken { color: ???; unknown-prop: 123 } p { color: #cc00cc; }</style></head><body><p>Recovered</p></body></html>",
     "text": "Recovered",
     "expect_color": 4291559628
+  },
+  {
+    "id": "CSS-010",
+    "desc": "Legacy rgba() scales percentages and retains alpha",
+    "html": "<!doctype html><style>p { color: rgba(0%, 50%, 0%, 50%) }</style><p>Percentage channels</p>",
+    "text": "Percentage channels",
+    "expect_color": 2147516416
+  },
+  {
+    "id": "CSS-011",
+    "desc": "RGB with mixed legacy and modern separators preserves the earlier declaration",
+    "html": "<!doctype html><style>p { color: green; color: rgb(255, 0 0) }</style><p>Invalid RGB fallback</p>",
+    "text": "Invalid RGB fallback",
+    "expect_color": 4278222848
+  },
+  {
+    "id": "CSS-012",
+    "desc": "Eight-digit hexadecimal colors retain alpha",
+    "html": "<!doctype html><style>p { color: #00800080 }</style><p>Hex alpha</p>",
+    "text": "Hex alpha",
+    "expect_color": 2147516416
   }
 ]

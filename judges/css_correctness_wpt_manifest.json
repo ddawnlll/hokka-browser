@@ -1,0 +1,76 @@
+{
+  "wpt_commit": "7901dcf61875fb2ace4a3cd4e3729c66fc9df06f",
+  "description": "Targeted upstream evidence for #101/#102 using the existing WPT judge and its pinned corpus. Covers declaration recovery, lengths, shorthands, color parsing and rendering, selector matching, mutation, and invalid selectors.",
+  "suites": {
+    "css_syntax": {
+      "label": "WPT CSS Syntax declaration recovery",
+      "files": [
+        "css/css-syntax/at-rule-in-declaration-list.html",
+        "css/css-syntax/declarations-trim-whitespace.html"
+      ]
+    },
+    "css_values": {
+      "label": "WPT CSS Values parsing",
+      "files": [
+        "css/css-values/absolute-length-units-001.html",
+        "css/css-values/calc-rgb-percent-001.html"
+      ]
+    },
+    "css_color": {
+      "label": "WPT CSS Color invalid RGB parsing",
+      "files": [
+        "css/css-color/parsing/color-invalid-rgb.html"
+      ]
+    },
+    "css_shorthands": {
+      "label": "WPT CSS background shorthand edge cases",
+      "files": [
+        "css/css-backgrounds/background-shorthand-clip.html",
+        "css/css-backgrounds/background-shorthand-keyword.html"
+      ]
+    },
+    "css_selectors": {
+      "label": "WPT Selectors Level 4 matching and DOM queries",
+      "files": [
+        "css/selectors/has-basic.html",
+        "css/selectors/is-where-error-recovery.html",
+        "dom/nodes/ParentNode-querySelector-basic-has.html",
+        "dom/nodes/ParentNode-querySelector-class-change.html",
+        "dom/nodes/ParentNode-querySelector-invalid-comment-like.html",
+        "dom/nodes/ParentNode-querySelectorAll-case-insensitive-attribute-flag.html"
+      ]
+    }
+  },
+  "reftests": {
+    "css_media_types": {
+      "label": "WPT CSS Conditional Rules media type matching",
+      "files": [
+        "css/css-conditional/at-media-001.html",
+        "css/css-conditional/at-media-002.html"
+      ]
+    },
+    "css_selector_rendering": {
+      "label": "WPT CSS selector specificity in rendering",
+      "files": [
+        "css/selectors/nth-child-specificity-1.html",
+        "css/selectors/nth-child-specificity-2.html",
+        "css/selectors/nth-child-specificity-3.html",
+        "css/selectors/nth-child-specificity-4.html"
+      ]
+    },
+    "css_rendering": {
+      "label": "WPT CSS syntax, values and color rendering",
+      "files": [
+        "css/css-syntax/missing-semicolon.html",
+        "css/css-values/calc-width-block-1.html",
+        "css/css-color/background-color-rgb-001.html",
+        "css/css-color/background-color-rgb-002.html",
+        "css/css-color/hex-003.html",
+        "css/css-color/hex-004.html",
+        "css/css-color/rgba-007.html",
+        "css/css-color/rgba-008.html",
+        "css/css-color/t422-rgba-a0.0-a.xht"
+      ]
+    }
+  }
+}

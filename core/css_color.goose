@@ -287,53 +287,45 @@ fn css_parse_hex_color(hex: const u8[:]) -> CssColor, bool {
     return CssColor { kind: ColorKind.Rgba, rgba: css_pack_rgba(r, g, b, a) }, true;
 }
 
+// Parses either legacy comma-separated RGB or modern RGB with optional slash alpha.
 fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:]) -> CssColor, bool {
-    var vals:  f32[4] = [0.0, 0.0, 0.0, 255.0];
-    var count: i64    = 0;
-    var saw_comma = false;
-    var saw_slash = false;
-    while true {
-        let k, err = css_next_non_ws(tok, s);
+    let first, first_err = css_next_non_ws(tok, s);
+    guard first_err == AnserError.Ok &&
+          (first == CssTokKind.Number || first == CssTokKind.Percentage) else { return CssColor { .. }, false; }
+    let first_val = tok.num_val;
+    var k, err = css_next_non_ws(tok, s);
+    let legacy = k == CssTokKind.Comma;
+    var vals: f32[3] = [first_val, 0.0, 0.0];
+    if first == CssTokKind.Percentage { vals[0] = first_val * 2.55; }
+    for channel in 1..3 {
         guard err == AnserError.Ok else { return CssColor { .. }, false; }
-        if k == CssTokKind.RParen { break; }
-        if k == CssTokKind.Comma {
-            guard count >= 1 && count <= 3 && !saw_slash else { return CssColor { .. }, false; }
-            saw_comma = true;
-            continue;
+        if legacy {
+            guard k == CssTokKind.Comma else { return CssColor { .. }, false; }
+            k, err = css_next_non_ws(tok, s);
+            guard err == AnserError.Ok && k == first else { return CssColor { .. }, false; }
         }
-        if k == CssTokKind.Delim && tok.delim == '/' {
-            guard count == 3 && !saw_comma && !saw_slash else { return CssColor { .. }, false; }
-            saw_slash = true;
-            continue;
-        }
-        guard count < 4 else { return CssColor { .. }, false; }
-        if count < 3 {
-            if k == CssTokKind.Number {
-                vals[count] = tok.num_val;
-            } else if k == CssTokKind.Percentage {
-                vals[count] = tok.num_val * 2.55;
-            } else {
-                return CssColor { .. }, false;
-            }
-        } else {
-            if k == CssTokKind.Number {
-                vals[3] = tok.num_val * 255.0;
-            } else if k == CssTokKind.Percentage {
-                vals[3] = tok.num_val * 2.55;
-            } else {
-                return CssColor { .. }, false;
-            }
-        }
-        count += 1;
+        guard k == CssTokKind.Number || k == CssTokKind.Percentage else { return CssColor { .. }, false; }
+        vals[channel] = if k == CssTokKind.Percentage { tok.num_val * 2.55 } else { tok.num_val };
+        k, err = css_next_non_ws(tok, s);
     }
-    guard count == 3 || count == 4 else { return CssColor { .. }, false; }
+
+    guard err == AnserError.Ok else { return CssColor { .. }, false; }
+    var alpha: f32 = 255.0;
+    if (legacy && k == CssTokKind.Comma) || (!legacy && k == CssTokKind.Delim && tok.delim == '/') {
+        k, err = css_next_non_ws(tok, s);
+        guard err == AnserError.Ok &&
+              (k == CssTokKind.Number || k == CssTokKind.Percentage) else { return CssColor { .. }, false; }
+        alpha = if k == CssTokKind.Percentage { tok.num_val * 2.55 } else { tok.num_val * 255.0 };
+        k, err = css_next_non_ws(tok, s);
+    }
+    guard err == AnserError.Ok && k == CssTokKind.RParen else { return CssColor { .. }, false; }
     let tail, terr = css_next_non_ws(tok, s);
     guard terr == AnserError.Ok && tail == CssTokKind.Eof else { return CssColor { .. }, false; }
     let rgba = css_pack_rgba(
         css_clamp_u8(vals[0]),
         css_clamp_u8(vals[1]),
         css_clamp_u8(vals[2]),
-        css_clamp_u8(vals[3]),
+        css_clamp_u8(alpha),
     );
     return CssColor { kind: ColorKind.Rgba, rgba: rgba }, true;
 }

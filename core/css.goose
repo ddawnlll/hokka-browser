@@ -33,8 +33,10 @@
 
 import types;
 import dom;
+import css_tokens;
 import css_values;
 import css_color;
+import css_shorthands;
 import selector_parser;
 import selector_matcher;
 import html;
@@ -46,14 +48,6 @@ fn trim_ws(s: const u8[:]) -> const u8[:] {
     while a < b && is_space(s[a]) { a += 1; }
     while b > a && is_space(s[b - 1]) { b -= 1; }
     s[a..b]
-}
-
-// Parses a hex digit, or returns 255 on invalid byte.
-fn hex_val(c: u8) -> u32 {
-    if c >= 48 && c <= 57 { return (c - 48) as u32; }
-    if c >= 97 && c <= 102 { return (c - 87) as u32; }
-    if c >= 65 && c <= 70 { return (c - 55) as u32; }
-    255
 }
 
 // Parses a floating-point CSS number (optional leading '-', digits, optional '.digits').
@@ -378,91 +372,14 @@ fn argb(a: u32, r: u32, g: u32, b: u32) -> u32 {
     ((a & 255) << 24) | ((r & 255) << 16) | ((g & 255) << 8) | (b & 255)
 }
 
-// Parses a CSS color (#rgb, #rrggbb, rgb(r,g,b), named colors).
-// Returns (parsed_color, ok) via u64: high bit 1 = valid, low 32 bits = ARGB.
+// Resolves a CSS color to packed ARGB (bit 32 set), or returns 0 if unresolved.
 fn parse_color(raw: const u8[:]) -> u64 {
-    let s = trim_ws(raw);
-    if s.len == 0 { return 0; }
-    if s[0] == 35 { // '#'
-        if s.len == 4 {
-            let r = hex_val(s[1]); let g = hex_val(s[2]); let b = hex_val(s[3]);
-            if r < 16 && g < 16 && b < 16 {
-                return (1 as u64 << 32) | (argb(255, r * 17, g * 17, b * 17) as u64);
-            }
-        } else if s.len == 7 {
-            let r1 = hex_val(s[1]); let r2 = hex_val(s[2]);
-            let g1 = hex_val(s[3]); let g2 = hex_val(s[4]);
-            let b1 = hex_val(s[5]); let b2 = hex_val(s[6]);
-            if r1 < 16 && r2 < 16 && g1 < 16 && g2 < 16 && b1 < 16 && b2 < 16 {
-                return (1 as u64 << 32) | (argb(255, r1 * 16 + r2, g1 * 16 + g2, b1 * 16 + b2) as u64);
-            }
-        }
-        return 0;
-    }
-    if ascii_ieq(s, "transparent") { return (1 as u64 << 32); }
-    if ascii_ieq(s, "white") { return (1 as u64 << 32) | (argb(255, 255, 255, 255) as u64); }
-    if ascii_ieq(s, "black") { return (1 as u64 << 32) | (argb(255, 0, 0, 0) as u64); }
-    if ascii_ieq(s, "red") { return (1 as u64 << 32) | (argb(255, 255, 0, 0) as u64); }
-    if ascii_ieq(s, "green") { return (1 as u64 << 32) | (argb(255, 0, 128, 0) as u64); }
-    if ascii_ieq(s, "lime") { return (1 as u64 << 32) | (argb(255, 0, 255, 0) as u64); }
-    if ascii_ieq(s, "blue") { return (1 as u64 << 32) | (argb(255, 0, 0, 255) as u64); }
-    if ascii_ieq(s, "navy") { return (1 as u64 << 32) | (argb(255, 0, 0, 128) as u64); }
-    if ascii_ieq(s, "teal") { return (1 as u64 << 32) | (argb(255, 0, 128, 128) as u64); }
-    if ascii_ieq(s, "gray") || ascii_ieq(s, "grey") { return (1 as u64 << 32) | (argb(255, 128, 128, 128) as u64); }
-    if ascii_ieq(s, "silver") { return (1 as u64 << 32) | (argb(255, 192, 192, 192) as u64); }
-    if ascii_ieq(s, "orange") { return (1 as u64 << 32) | (argb(255, 255, 165, 0) as u64); }
-    if ascii_ieq(s, "yellow") { return (1 as u64 << 32) | (argb(255, 255, 255, 0) as u64); }
-    if ascii_ieq(s, "purple") { return (1 as u64 << 32) | (argb(255, 128, 0, 128) as u64); }
-    if ascii_ieq(s, "indigo") { return (1 as u64 << 32) | (argb(255, 75, 0, 130) as u64); }
-    if ascii_ieq(s, "maroon") { return (1 as u64 << 32) | (argb(255, 128, 0, 0) as u64); }
-    if ascii_ieq(s, "olive") { return (1 as u64 << 32) | (argb(255, 128, 128, 0) as u64); }
-    if ascii_ieq(s, "aqua") || ascii_ieq(s, "cyan") { return (1 as u64 << 32) | (argb(255, 0, 255, 255) as u64); }
-    if ascii_ieq(s, "fuchsia") || ascii_ieq(s, "magenta") { return (1 as u64 << 32) | (argb(255, 255, 0, 255) as u64); }
-    if ascii_ieq(s, "pink") { return (1 as u64 << 32) | (argb(255, 255, 192, 203) as u64); }
-    if ascii_ieq(s, "lightblue") { return (1 as u64 << 32) | (argb(255, 173, 216, 230) as u64); }
-    if ascii_ieq(s, "lightgreen") { return (1 as u64 << 32) | (argb(255, 144, 238, 144) as u64); }
-    if ascii_ieq(s, "lightgray") || ascii_ieq(s, "lightgrey") { return (1 as u64 << 32) | (argb(255, 211, 211, 211) as u64); }
-    if ascii_ieq(s, "darkgray") || ascii_ieq(s, "darkgrey") { return (1 as u64 << 32) | (argb(255, 169, 169, 169) as u64); }
-    if ascii_ieq(s, "darkred") { return (1 as u64 << 32) | (argb(255, 139, 0, 0) as u64); }
-    if ascii_ieq(s, "darkgreen") { return (1 as u64 << 32) | (argb(255, 0, 100, 0) as u64); }
-    if ascii_ieq(s, "darkblue") { return (1 as u64 << 32) | (argb(255, 0, 0, 139) as u64); }
-
-    // rgb(r, g, b)
-    if s.len > 5 && (s[0] == 114 || s[0] == 82) && (s[1] == 103 || s[1] == 71) && (s[2] == 98 || s[2] == 66) {
-        var open: i64 = 0;
-        while open < s.len && s[open] != 40 { open += 1; }
-        var close: i64 = s.len - 1;
-        while close > open && s[close] != 41 { close -= 1; }
-        if open < close {
-            let inner = s[(open + 1)..close];
-            var vals: u32[4] = [0, 0, 0, 255];
-            var vi: i64 = 0;
-            var p: i64 = 0;
-            while p < inner.len && vi < 3 {
-                var q = p;
-                while q < inner.len && inner[q] != 44 { q += 1; }
-                let n = parse_f32_prefix(inner[p..q]);
-                var cl = n as i32;
-                if cl < 0 { cl = 0; }
-                if cl > 255 { cl = 255; }
-                vals[vi] = cl as u32;
-                vi += 1;
-                p = q + 1;
-            }
-            if vi >= 3 {
-                return (1 as u64 << 32) | (argb(255, vals[0], vals[1], vals[2]) as u64);
-            }
-        }
-    }
-    let cc, ok = parse_css_color(s, eng.preferred_dark != 0);
-    if ok {
-        if cc.kind == ColorKind.Transparent { return (1 as u64 << 32); }
-        if cc.kind == ColorKind.Rgba {
-            let argb_val = ((cc.rgba & 255) << 24) | (cc.rgba >> 8);
-            return (1 as u64 << 32) | (argb_val as u64);
-        }
-    }
-    0
+    let cc, ok = parse_css_color(raw, eng.preferred_dark != 0);
+    guard ok else { return 0; }
+    if cc.kind == ColorKind.Transparent { return 1 as u64 << 32; }
+    guard cc.kind == ColorKind.Rgba else { return 0; }
+    let argb_val = ((cc.rgba & 255) << 24) | (cc.rgba >> 8);
+    (1 as u64 << 32) | (argb_val as u64)
 }
 
 // Applies a valid 1..4-value shorthand in top/right/bottom/left order, atomically.
@@ -751,6 +668,68 @@ fn parse_color_with_scheme(raw: const u8[:], cs: u8) -> u64 {
     parse_color(t)
 }
 
+// True if `tok` is a non-color component of the `background` shorthand.
+// Lets the shorthand reject an unknown component instead of applying part of it.
+fn is_background_component(tok: const u8[:]) -> bool {
+    if tok.len == 1 && tok[0] == 47 { return true; }   // `/` between position and size
+    if ascii_ieq(tok, "repeat") || ascii_ieq(tok, "repeat-x") || ascii_ieq(tok, "repeat-y") ||
+       ascii_ieq(tok, "no-repeat") || ascii_ieq(tok, "space") || ascii_ieq(tok, "round") ||
+       ascii_ieq(tok, "scroll") || ascii_ieq(tok, "fixed") || ascii_ieq(tok, "local") ||
+       ascii_ieq(tok, "border-box") || ascii_ieq(tok, "padding-box") ||
+       ascii_ieq(tok, "content-box") || ascii_ieq(tok, "left") || ascii_ieq(tok, "right") ||
+       ascii_ieq(tok, "top") || ascii_ieq(tok, "bottom") || ascii_ieq(tok, "center") ||
+       ascii_ieq(tok, "cover") || ascii_ieq(tok, "contain") || ascii_ieq(tok, "auto") ||
+       ascii_ieq(tok, "none") {
+        return true;
+    }
+    if find_ci(tok, "url(") == 0 || find_ci(tok, "gradient(") >= 0 { return true; }
+    if find_ci(tok, "image(") == 0 || find_ci(tok, "image-set(") == 0 ||
+       find_ci(tok, "cross-fade(") == 0 || find_ci(tok, "element(") == 0 {
+        return true;
+    }
+    // Numeric lengths and percentages are position or size components.
+    let t = trim_ws(tok);
+    guard t.len > 0 else { return false; }
+    let c = t[0];
+    (c == 43 || c == 45 || c == 46 || (c >= 48 && c <= 57))
+}
+
+// Finds the color of the final background layer, keeping functions intact.
+//
+// Returns 0 when any layer has an unknown component or more than one color:
+// CSS Backgrounds §2.3 then makes the whole declaration invalid.
+// `has_color` reports whether a color token was present.
+fn parse_background_color(raw: const u8[:], has_color: bool&) -> u64 {
+    var starts: i64[16] = [0; 16];
+    var ends: i64[16] = [0; 16];
+    let layers = css_split_top_commas(raw, starts, ends);
+    var color: u64 = 0;
+    var found = false;
+    var li: i64 = 0;
+    while li < layers {
+        let layer = raw[starts[li]..ends[li]];
+        let parts = css_split_value_tokens(layer, starts, ends);
+        guard parts > 0 else { return 0; }
+        var i: i64 = 0;
+        while i < parts {
+            let tok = layer[starts[i]..ends[i]];
+            let candidate = parse_color(tok);
+            if candidate != 0 || ascii_ieq(tok, "currentcolor") {
+                // CSS Backgrounds §2.3: only the final layer may carry a color.
+                guard li + 1 == layers && !found else { return 0; }
+                found = true;
+                color = candidate;
+            } else {
+                guard is_background_component(tok) else { return 0; }
+            }
+            i += 1;
+        }
+        li += 1;
+    }
+    has_color = found;
+    if found { color } else { 1 as u64 << 32 }
+}
+
 // Sets uniform border width and color across all 4 sides (for UA defaults).
 fn set_ua_border(st: Style&, w: f32, c: u32) {
     st.border_width = w; st.border_top_w = w; st.border_right_w = w; st.border_bottom_w = w; st.border_left_w = w;
@@ -957,8 +936,10 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         }
     } else if ascii_ieq(prop, "background") {
         // Shorthand: extract color, url(), and repeat position/size layers.
-        let c = parse_color(val);
-        if (c >> 32) != 0 { st.bg_color = (c & 4294967295) as u32; }
+        var has_color = false;
+        let c = parse_background_color(val, has_color);
+        guard c != 0 else { return; }   // unknown component: keep the previous value
+        if has_color { st.bg_color = (c & 4294967295) as u32; }
         if find_ci(val, "url(") >= 0 { set_bg_image_url(st, val); }
         if find_ci(val, "no-repeat") >= 0 { st.bg_repeat = 0; st.bg_repeat_y = 0; }
         else if find_ci(val, "repeat-x") >= 0 { st.bg_repeat = 1; st.bg_repeat_y = 0; }
@@ -1525,44 +1506,42 @@ fn single_media_query_matches(q_raw: const u8[:]) -> bool {
     }
     var res: i32 = 1; // 1=true, 0=false, -1=unknown
     var i: i64 = 0;
-    // Optional leading media type before '(' or 'and'.
-    if i < q.len && q[i] != 40 {
-        var t_end = i;
-        while t_end < q.len && q[t_end] > 32 && q[t_end] != 40 { t_end += 1; }
-        let mtype = q[i..t_end];
-        if ascii_ieq(mtype, "all") || ascii_ieq(mtype, "screen") {
-            res = 1;
-        } else if ascii_ieq(mtype, "print") || ascii_ieq(mtype, "speech") {
-            res = 0;
-        } else {
-            return false; // unknown media type is always false, even with `not`
-        }
-        i = t_end;
+    var needs_and = false;
+    if q.len > 0 && q[0] != 40 {
+        var tok = CssTokenizer { .. };
+        let kind, err = next_css_token(tok, q);
+        guard err == AnserError.Ok && kind == CssTokKind.Ident else { return false; }
+        let mtype = tok.text_buf[..];
+        guard !ascii_ieq(mtype, "not") && !ascii_ieq(mtype, "only") &&
+              !ascii_ieq(mtype, "and") && !ascii_ieq(mtype, "or") else { return false; }
+        // As in the donor, an unsupported media type is false before query negation.
+        res = if ascii_ieq(mtype, "all") || ascii_ieq(mtype, "screen") { 1 } else { 0 };
+        i = tok.end_pos;
+        needs_and = true;
     }
-    // Parse zero or more `(...)` feature clauses.
     while i < q.len {
         while i < q.len && q[i] <= 32 { i += 1; }
         if i >= q.len { break; }
-        if i + 3 <= q.len && ascii_ieq(q[i..(i + 3)], "and") && (i + 3 == q.len || q[i + 3] <= 32) {
+        if needs_and {
+            guard i + 3 < q.len && ascii_ieq(q[i..(i + 3)], "and") && q[i + 3] <= 32 else { return false; }
             i += 3;
-            continue;
+            while i < q.len && q[i] <= 32 { i += 1; }
         }
-        if q[i] == 40 {
-            var d: i32 = 1;
-            let fs = i + 1;
-            i += 1;
-            while i < q.len && d > 0 {
-                if q[i] == 40 { d += 1; }
-                else if q[i] == 41 { d -= 1; }
-                if d > 0 { i += 1; }
-            }
-            let fres = eval_media_feature(q[fs..i]);
-            if i < q.len { i += 1; }
-            if fres == -1 { return false; } // unknown feature -> false even under `not`
-            if fres == 0 { res = 0; }
-        } else {
-            return false;
+        guard i < q.len && q[i] == 40 else { return false; }
+        var depth: i32 = 1;
+        let fs = i + 1;
+        i += 1;
+        while i < q.len && depth > 0 {
+            if q[i] == 40 { depth += 1; }
+            else if q[i] == 41 { depth -= 1; }
+            if depth > 0 { i += 1; }
         }
+        guard depth == 0 else { return false; }
+        let fres = eval_media_feature(q[fs..i]);
+        i += 1;
+        if fres == -1 { return false; } // unknown feature -> false even under `not`
+        if fres == 0 { res = 0; }
+        needs_and = true;
     }
     if negate { res == 0 } else { res == 1 }
 }
