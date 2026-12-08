@@ -48,14 +48,6 @@ fn trim_ws(s: const u8[:]) -> const u8[:] {
     s[a..b]
 }
 
-// Parses a hex digit, or returns 255 on invalid byte.
-fn hex_val(c: u8) -> u32 {
-    if c >= 48 && c <= 57 { return (c - 48) as u32; }
-    if c >= 97 && c <= 102 { return (c - 87) as u32; }
-    if c >= 65 && c <= 70 { return (c - 55) as u32; }
-    255
-}
-
 // Parses a floating-point CSS number (optional leading '-', digits, optional '.digits').
 fn parse_f32_prefix(s: const u8[:]) -> f32 {
     let t = trim_ws(s);
@@ -378,91 +370,14 @@ fn argb(a: u32, r: u32, g: u32, b: u32) -> u32 {
     ((a & 255) << 24) | ((r & 255) << 16) | ((g & 255) << 8) | (b & 255)
 }
 
-// Parses a CSS color (#rgb, #rrggbb, rgb(r,g,b), named colors).
-// Returns (parsed_color, ok) via u64: high bit 1 = valid, low 32 bits = ARGB.
+// Resolves a CSS color to packed ARGB (bit 32 set), or returns 0 if unresolved.
 fn parse_color(raw: const u8[:]) -> u64 {
-    let s = trim_ws(raw);
-    if s.len == 0 { return 0; }
-    if s[0] == 35 { // '#'
-        if s.len == 4 {
-            let r = hex_val(s[1]); let g = hex_val(s[2]); let b = hex_val(s[3]);
-            if r < 16 && g < 16 && b < 16 {
-                return (1 as u64 << 32) | (argb(255, r * 17, g * 17, b * 17) as u64);
-            }
-        } else if s.len == 7 {
-            let r1 = hex_val(s[1]); let r2 = hex_val(s[2]);
-            let g1 = hex_val(s[3]); let g2 = hex_val(s[4]);
-            let b1 = hex_val(s[5]); let b2 = hex_val(s[6]);
-            if r1 < 16 && r2 < 16 && g1 < 16 && g2 < 16 && b1 < 16 && b2 < 16 {
-                return (1 as u64 << 32) | (argb(255, r1 * 16 + r2, g1 * 16 + g2, b1 * 16 + b2) as u64);
-            }
-        }
-        return 0;
-    }
-    if ascii_ieq(s, "transparent") { return (1 as u64 << 32); }
-    if ascii_ieq(s, "white") { return (1 as u64 << 32) | (argb(255, 255, 255, 255) as u64); }
-    if ascii_ieq(s, "black") { return (1 as u64 << 32) | (argb(255, 0, 0, 0) as u64); }
-    if ascii_ieq(s, "red") { return (1 as u64 << 32) | (argb(255, 255, 0, 0) as u64); }
-    if ascii_ieq(s, "green") { return (1 as u64 << 32) | (argb(255, 0, 128, 0) as u64); }
-    if ascii_ieq(s, "lime") { return (1 as u64 << 32) | (argb(255, 0, 255, 0) as u64); }
-    if ascii_ieq(s, "blue") { return (1 as u64 << 32) | (argb(255, 0, 0, 255) as u64); }
-    if ascii_ieq(s, "navy") { return (1 as u64 << 32) | (argb(255, 0, 0, 128) as u64); }
-    if ascii_ieq(s, "teal") { return (1 as u64 << 32) | (argb(255, 0, 128, 128) as u64); }
-    if ascii_ieq(s, "gray") || ascii_ieq(s, "grey") { return (1 as u64 << 32) | (argb(255, 128, 128, 128) as u64); }
-    if ascii_ieq(s, "silver") { return (1 as u64 << 32) | (argb(255, 192, 192, 192) as u64); }
-    if ascii_ieq(s, "orange") { return (1 as u64 << 32) | (argb(255, 255, 165, 0) as u64); }
-    if ascii_ieq(s, "yellow") { return (1 as u64 << 32) | (argb(255, 255, 255, 0) as u64); }
-    if ascii_ieq(s, "purple") { return (1 as u64 << 32) | (argb(255, 128, 0, 128) as u64); }
-    if ascii_ieq(s, "indigo") { return (1 as u64 << 32) | (argb(255, 75, 0, 130) as u64); }
-    if ascii_ieq(s, "maroon") { return (1 as u64 << 32) | (argb(255, 128, 0, 0) as u64); }
-    if ascii_ieq(s, "olive") { return (1 as u64 << 32) | (argb(255, 128, 128, 0) as u64); }
-    if ascii_ieq(s, "aqua") || ascii_ieq(s, "cyan") { return (1 as u64 << 32) | (argb(255, 0, 255, 255) as u64); }
-    if ascii_ieq(s, "fuchsia") || ascii_ieq(s, "magenta") { return (1 as u64 << 32) | (argb(255, 255, 0, 255) as u64); }
-    if ascii_ieq(s, "pink") { return (1 as u64 << 32) | (argb(255, 255, 192, 203) as u64); }
-    if ascii_ieq(s, "lightblue") { return (1 as u64 << 32) | (argb(255, 173, 216, 230) as u64); }
-    if ascii_ieq(s, "lightgreen") { return (1 as u64 << 32) | (argb(255, 144, 238, 144) as u64); }
-    if ascii_ieq(s, "lightgray") || ascii_ieq(s, "lightgrey") { return (1 as u64 << 32) | (argb(255, 211, 211, 211) as u64); }
-    if ascii_ieq(s, "darkgray") || ascii_ieq(s, "darkgrey") { return (1 as u64 << 32) | (argb(255, 169, 169, 169) as u64); }
-    if ascii_ieq(s, "darkred") { return (1 as u64 << 32) | (argb(255, 139, 0, 0) as u64); }
-    if ascii_ieq(s, "darkgreen") { return (1 as u64 << 32) | (argb(255, 0, 100, 0) as u64); }
-    if ascii_ieq(s, "darkblue") { return (1 as u64 << 32) | (argb(255, 0, 0, 139) as u64); }
-
-    // rgb(r, g, b)
-    if s.len > 5 && (s[0] == 114 || s[0] == 82) && (s[1] == 103 || s[1] == 71) && (s[2] == 98 || s[2] == 66) {
-        var open: i64 = 0;
-        while open < s.len && s[open] != 40 { open += 1; }
-        var close: i64 = s.len - 1;
-        while close > open && s[close] != 41 { close -= 1; }
-        if open < close {
-            let inner = s[(open + 1)..close];
-            var vals: u32[4] = [0, 0, 0, 255];
-            var vi: i64 = 0;
-            var p: i64 = 0;
-            while p < inner.len && vi < 3 {
-                var q = p;
-                while q < inner.len && inner[q] != 44 { q += 1; }
-                let n = parse_f32_prefix(inner[p..q]);
-                var cl = n as i32;
-                if cl < 0 { cl = 0; }
-                if cl > 255 { cl = 255; }
-                vals[vi] = cl as u32;
-                vi += 1;
-                p = q + 1;
-            }
-            if vi >= 3 {
-                return (1 as u64 << 32) | (argb(255, vals[0], vals[1], vals[2]) as u64);
-            }
-        }
-    }
-    let cc, ok = parse_css_color(s, eng.preferred_dark != 0);
-    if ok {
-        if cc.kind == ColorKind.Transparent { return (1 as u64 << 32); }
-        if cc.kind == ColorKind.Rgba {
-            let argb_val = ((cc.rgba & 255) << 24) | (cc.rgba >> 8);
-            return (1 as u64 << 32) | (argb_val as u64);
-        }
-    }
-    0
+    let cc, ok = parse_css_color(raw, eng.preferred_dark != 0);
+    guard ok else { return 0; }
+    if cc.kind == ColorKind.Transparent { return 1 as u64 << 32; }
+    guard cc.kind == ColorKind.Rgba else { return 0; }
+    let argb_val = ((cc.rgba & 255) << 24) | (cc.rgba >> 8);
+    (1 as u64 << 32) | (argb_val as u64)
 }
 
 // Applies a valid 1..4-value shorthand in top/right/bottom/left order, atomically.
