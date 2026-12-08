@@ -10,7 +10,7 @@ target/
 *.dmg
 
 # Local pinned toolchain
-.toolchain/
+.toolchain
 
 # OS / editor artifacts
 .DS_Store
