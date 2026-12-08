@@ -1,5 +1,5 @@
 // ============================================================================
-// host/hokka_backend.c — Startup probe, tier waterfall and Tier 1 (webgpu.h)
+// host/hokka_backend.c — Startup probe, tier waterfall, Tier 1 and Tier 3 (GDI)
 // ============================================================================
 //
 // WHY
@@ -9,12 +9,14 @@
 //   a crash (#143).
 //
 // WHAT
-//   1. kTiers[]: the waterfall. Tier 1 only for now; Tier 3 (#144) and
-//      Tier 2 (#145) append their HokkaBackendOps here.
+//   1. kTiers[]: the waterfall, highest first. Tier 2 (#145) slots in later.
 //   2. Tier 1 ops over host/wgpu_present.c. On Windows wgpu_native.dll is
 //      delay-loaded, so the probe loads it explicitly first and skips the
 //      tier when it is absent instead of letting the loader kill the process.
-//   3. Thin NULL-tolerant dispatch helpers.
+//   3. Tier 3 on Windows (#144): GDI SetDIBitsToDevice of the shell's CPU
+//      frame — Windows 95 API only, the floor of [M:0.7.0§4.3]. Other OSes
+//      get their Tier 3 presenter through the platform layer (#155).
+//   4. Thin NULL-tolerant dispatch helpers.
 //
 // WHERE
 //   shells ──calls──▶ hokka_backend_* (this file) ──calls──▶ host/wgpu_present.c
@@ -24,7 +26,7 @@
 //   - The waterfall never retries a tier that failed in this probe.
 //   - Probe time is measured around the whole waterfall and reported.
 //
-// MONOGRAPH   [M:0.7.0§4.2] [M:Y8] [M:I9]
+// MONOGRAPH   [M:0.7.0§4.2] [M:0.7.0§4.3] [M:Y8] [M:I9]
 // ============================================================================
 
 #include <stdio.h>
@@ -160,10 +162,79 @@ static const HokkaBackendOps kTier1 = {
 };
 #endif  // HOKKA_NO_WGPU
 
-// The waterfall, highest tier first. #144 / #145 append here.
+#ifdef _WIN32
+// ---- Tier 3 (Windows): GDI blit of the CPU frame (#144) --------------------
+// Only GDI32/USER32 calls that exist since Windows 95, so this is the floor
+// every Windows version can present through [M:0.7.0§4.3].
+
+typedef struct {
+    HWND hwnd;
+    uint32_t w, h;
+    uint64_t frames;
+} Tier3Gdi;
+
+// Opens the GDI presenter; needs only a live HWND.
+static void *tier3_gdi_create(const HokkaBackendTarget *t, uint32_t w, uint32_t h,
+                              char *why, size_t why_len) {
+    if (t->kind != HOKKA_SURFACE_WIN32_HWND || !IsWindow((HWND)t->window)) {
+        snprintf(why, why_len, "cpu: no HWND target");
+        return NULL;
+    }
+    Tier3Gdi *g = (Tier3Gdi *)calloc(1, sizeof(Tier3Gdi));
+    if (!g) { snprintf(why, why_len, "cpu: out of memory"); return NULL; }
+    g->hwnd = (HWND)t->window;
+    g->w = w;
+    g->h = h;
+    return g;
+}
+
+static void tier3_gdi_resize(void *p, uint32_t w, uint32_t h) { Tier3Gdi *g = (Tier3Gdi *)p; g->w = w; g->h = h; }
+static uint32_t tier3_gdi_stride(const void *p) { return ((const Tier3Gdi *)p)->w * 4u; }
+static int tier3_gdi_can_present(void *p) { (void)p; return 1; }   // synchronous, never busy
+static void tier3_gdi_poll(void *p) { (void)p; }
+static uint32_t tier3_gdi_in_flight(const void *p) { (void)p; return 0; }
+static uint64_t tier3_gdi_frames(const void *p) { return ((const Tier3Gdi *)p)->frames; }
+static void tier3_gdi_destroy(void *p) { free(p); }
+
+// Blits a top-down BGRA8 frame to the window. A padded `stride` is expressed
+// as a wider DIB of which only `w` columns are drawn, so no repack is needed.
+static int tier3_gdi_present(void *p, const void *px, uint32_t stride, int block) {
+    (void)block;
+    Tier3Gdi *g = (Tier3Gdi *)p;
+    if (!px || g->w == 0 || g->h == 0 || stride < g->w * 4u || (stride & 3u)) return 0;
+
+    BITMAPINFO bi;
+    memset(&bi, 0, sizeof(bi));
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = (LONG)(stride / 4u);
+    bi.bmiHeader.biHeight = -(LONG)g->h;        // negative: top-down rows
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;               // BGRX; GDI ignores alpha
+    bi.bmiHeader.biCompression = BI_RGB;
+
+    HDC dc = GetDC(g->hwnd);
+    if (!dc) return 0;
+    int lines = SetDIBitsToDevice(dc, 0, 0, g->w, g->h, 0, 0, 0, g->h, px, &bi, DIB_RGB_COLORS);
+    ReleaseDC(g->hwnd, dc);
+    if (lines <= 0) return 0;
+    g->frames += 1;
+    return 1;
+}
+
+static const HokkaBackendOps kTier3Gdi = {
+    HOKKA_TIER_CPU, "cpu", tier3_gdi_create, tier3_gdi_resize, tier3_gdi_stride,
+    tier3_gdi_can_present, tier3_gdi_present, tier3_gdi_poll, tier3_gdi_in_flight,
+    tier3_gdi_frames, tier3_gdi_destroy,
+};
+#endif  // _WIN32
+
+// The waterfall, highest tier first. Tier 2 (#145) slots in before Tier 3.
 static const HokkaBackendOps *const kTiers[] = {
 #ifndef HOKKA_NO_WGPU
     &kTier1,
+#endif
+#ifdef _WIN32
+    &kTier3Gdi,
 #endif
     NULL,
 };
