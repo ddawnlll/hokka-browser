@@ -1090,6 +1090,7 @@ int main(void) {
             exe = tdp / "dt_unit_test"
             cmd = [
                 cc, "-O2", "-Wall", "-Wextra", "-std=c11",
+                "-D_POSIX_C_SOURCE=200809L",
                 f"-I{inc_dir}", f"-I{ROOT / 'core'}", f"-I{ROOT / 'host'}",
                 str(test_c),
                 str(ROOT / "host" / "devtools_core.c"),

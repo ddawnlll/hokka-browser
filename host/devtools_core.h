@@ -594,6 +594,7 @@ HokkaDevToolsPanel hokka_devtools_select_ref(HokkaDevTools *dt, const char *ref_
 
 // Metadata & formatting helpers.
 const char         *hokka_devtools_panel_name(HokkaDevToolsPanel panel);
+const char         *hokka_devtools_panel_id(HokkaDevToolsPanel panel);
 const char         *hokka_devtools_panel_en(HokkaDevToolsPanel panel);
 HokkaDevToolsGroup  hokka_devtools_panel_group(HokkaDevToolsPanel panel);
 const char         *hokka_devtools_group_name(HokkaDevToolsGroup group);
