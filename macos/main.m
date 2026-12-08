@@ -1661,7 +1661,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         [self syncDevToolsState];
         break;
     case HOKKA_DT_ACT_SET_WINDOW_MODE:
-        self.devToolsUI.window_mode = (HokkaDevToolsWindowMode)act.int_arg;
+        _devToolsUI.window_mode = (HokkaDevToolsWindowMode)act.int_arg;
         [self layoutWindowSubviews];
         [self refreshDevToolsViews];
         if (self.devToolsUI.window_mode == HOKKA_DT_WIN_WINDOW) {
@@ -1675,7 +1675,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         if (self.devTools->ortam.color_scheme == HOKKA_DT_SCHEME_SYSTEM) {
             isDark = HKIsDarkAppearance(NSApp.effectiveAppearance) ? 1 : 0;
         }
-        self.devToolsUI.dark = isDark;
+        _devToolsUI.dark = isDark;
         hokka_set_preferred_dark((uint8_t)isDark);
         if (hokka_dom_node_count() > 0) {
             hokka_recompute_and_layout((float)fmax(320.0, self.canvasView.bounds.size.width));
@@ -1690,7 +1690,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         int isDark = (self.devTools->ortam.color_scheme == HOKKA_DT_SCHEME_DARK) ? 1
                    : (self.devTools->ortam.color_scheme == HOKKA_DT_SCHEME_LIGHT) ? 0
                    : (HKIsDarkAppearance(NSApp.effectiveAppearance) ? 1 : 0);
-        self.devToolsUI.dark = isDark;
+        _devToolsUI.dark = isDark;
         hokka_set_preferred_dark((uint8_t)isDark);
         if (hokka_dom_node_count() > 0) {
             float vw = self.devTools->ortam.viewport_w > 64
@@ -1788,7 +1788,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 }
 
 - (void)openDevToolsPanel:(HokkaDevToolsPanel)panel {
-    self.devToolsUI.panel = panel;
+    _devToolsUI.panel = panel;
     self.devToolsOpen = YES;
     [self syncDevToolsState];
     [self layoutWindowSubviews];
