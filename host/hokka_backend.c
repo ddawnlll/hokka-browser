@@ -13,9 +13,10 @@
 //   2. Tier 1 ops over host/wgpu_present.c. On Windows wgpu_native.dll is
 //      delay-loaded, so the probe loads it explicitly first and skips the
 //      tier when it is absent instead of letting the loader kill the process.
-//   3. Tier 3 on Windows (#144): GDI SetDIBitsToDevice of the shell's CPU
-//      frame — Windows 95 API only, the floor of [M:0.7.0§4.3]. Other OSes
-//      get their Tier 3 presenter through the platform layer (#155).
+//   3. Tier 3 on Windows (#144): Windows GDI presentation fallback —
+//      SetDIBitsToDevice of the shell's CPU frame, Windows 95 API only,
+//      the floor of [M:0.7.0§4.3]. Not a general portable rasterizer. Other
+//      OSes get their Tier 3 presenter through the platform layer (#155).
 //   4. Thin NULL-tolerant dispatch helpers.
 //
 // WHERE
@@ -163,9 +164,12 @@ static const HokkaBackendOps kTier1 = {
 #endif  // HOKKA_NO_WGPU
 
 #ifdef _WIN32
-// ---- Tier 3 (Windows): GDI blit of the CPU frame (#144) --------------------
+// ---- Tier 3 (Windows): Windows GDI presentation fallback (#144) ------------
 // Only GDI32/USER32 calls that exist since Windows 95, so this is the floor
-// every Windows version can present through [M:0.7.0§4.3].
+// every Windows version can present through [M:0.7.0§4.3]. This is the
+// Windows GDI presentation fallback, not a full legacy-portable rasterizer:
+// the CPU framebuffer is rasterised by Direct2D/WIC elsewhere and blitted
+// here via SetDIBitsToDevice. Other OSes get their own panel via #155.
 
 typedef struct {
     HWND hwnd;

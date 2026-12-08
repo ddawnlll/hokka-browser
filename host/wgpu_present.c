@@ -145,6 +145,35 @@ static void on_staging_mapped(WGPUMapAsyncStatus status, WGPUStringView message,
     }
 }
 
+// Pumps ProcessEvents until `done` flips or the poll budget is spent.
+// Bounded: a stalled runtime returns 0 instead of blocking the fallback probe.
+static int wait_done(WGPUInstance inst, int *done) {
+    int pumps = 0;
+    while (!*done && pumps < 50) { wgpuInstanceProcessEvents(inst); pumps++; }
+    return *done ? 1 : 0;
+}
+
+// Picks the surface format from what the adapter/surface pair supports.
+// Returns 0 (and leaves *fmt untouched) when no compatible format exists.
+static int probe_surface_format(WGPUSurface surface, WGPUAdapter adapter,
+                                WGPUTextureFormat *fmt) {
+    WGPUSurfaceCapabilities caps = WGPU_SURFACE_CAPABILITIES_INIT;
+    if (wgpuSurfaceGetCapabilities(surface, adapter, &caps) != WGPUStatus_Success ||
+        caps.formatCount == 0 || !caps.formats) {
+        if (caps.formats) wgpuSurfaceCapabilitiesFreeMembers(caps);
+        return 0;
+    }
+    WGPUTextureFormat pick = WGPUTextureFormat_Undefined;
+    for (size_t i = 0; i < caps.formatCount; i++) {
+        if (caps.formats[i] == WGPUTextureFormat_BGRA8Unorm ||
+            caps.formats[i] == WGPUTextureFormat_RGBA8Unorm) { pick = caps.formats[i]; break; }
+    }
+    wgpuSurfaceCapabilitiesFreeMembers(caps);
+    if (pick == WGPUTextureFormat_Undefined) return 0;
+    *fmt = pick;
+    return 1;
+}
+
 // Rebuilds swapchain configuration, viewport texture, bind group, and 2-slot staging buffers.
 static void rebuild_resources(HokkaWgpuSurface *s, uint32_t w, uint32_t h) {
     if (w < 1) w = 1;
@@ -233,7 +262,8 @@ HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
     acb.callback = on_adapter;
     acb.userdata1 = &aw;
     wgpuInstanceRequestAdapter(s->instance, &aopts, acb);
-    while (!aw.done) { wgpuInstanceProcessEvents(s->instance); }
+    // Bounded pump: a stalled runtime must not block tier fallback forever.
+    if (!wait_done(s->instance, &aw.done)) { hokka_wgpu_destroy(s); return NULL; }
     s->adapter = aw.adapter;
     if (!s->adapter) { hokka_wgpu_destroy(s); return NULL; }
 
@@ -245,12 +275,17 @@ HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
     dcb.callback = on_device;
     dcb.userdata1 = &dw;
     wgpuAdapterRequestDevice(s->adapter, &ddesc, dcb);
-    while (!dw.done) { wgpuInstanceProcessEvents(s->instance); }
+    // Bounded pump: device request must not stall the probe either.
+    if (!wait_done(s->instance, &dw.done)) { hokka_wgpu_destroy(s); return NULL; }
     s->device = dw.device;
     if (!s->device) { hokka_wgpu_destroy(s); return NULL; }
 
     s->queue = wgpuDeviceGetQueue(s->device);
-    s->surface_fmt = WGPUTextureFormat_BGRA8Unorm;
+    // Surface capability probe: a surface we can't configure is not a working
+    // tier, no matter that an adapter answered [M:0.7.0§4.2].
+    if (!probe_surface_format(s->surface, s->adapter, &s->surface_fmt)) {
+        hokka_wgpu_destroy(s); return NULL;
+    }
 
     WGPUShaderSourceWGSL wgsl = WGPU_SHADER_SOURCE_WGSL_INIT;
     wgsl.code = wgpu_str(kBlitWGSL);
@@ -382,10 +417,14 @@ int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels, uint
         stex.status == WGPUSurfaceGetCurrentTextureStatus_Lost) {
         if (stex.texture) wgpuTextureRelease(stex.texture);
         rebuild_resources(s, s->width_px, s->height_px);
+        // Slot is unmapped but the frame was consumed; keep staging_idx so the
+        // next attempt reuses this slot (rebuild already reset idx).
         return 0;
     }
     if (stex.status != WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal &&
         stex.status != WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal) {
+        // Transient acquire failure (Timeout/Error): don't burn the slot.
+        // Re-map it so the next paint can retry; staging_idx stays put.
         if (stex.texture) wgpuTextureRelease(stex.texture);
         WGPUBufferMapCallbackInfo mcb = WGPU_BUFFER_MAP_CALLBACK_INFO_INIT;
         mcb.mode = WGPUCallbackMode_AllowProcessEvents;

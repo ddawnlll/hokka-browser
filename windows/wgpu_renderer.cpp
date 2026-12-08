@@ -248,7 +248,9 @@ static void rasterize_scene_to_target(HokkaWinRenderer *r, float scroll_y,
 // Presents the WIC bitmap through the backend straight from its locked
 // memory: the backend repacks rows into its own staging, so no extra
 // full-frame CPU copy is kept here. Blocks for a free slot because a Win32
-// WM_PAINT frame must not be dropped. Returns 1 when presented.
+// WM_PAINT frame must not be dropped. Returns 1 when presented, 0 when the
+// backend skipped it (queue full, surface unusable). A skipped frame leaves
+// the raster dirty: the caller must retry on the next paint, not drop it.
 static int present_wic(HokkaWinRenderer *r) {
     IWICBitmapLock *lock = nullptr;
     WICRect rc = { 0, 0, (INT)r->width_px, (INT)r->height_px };
@@ -336,13 +338,15 @@ void hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
 
     // Upload + present are one backend call now; the split is kept for the
     // devtools frame sample (upload ms carries the whole present).
-    if (!present_wic(r)) return;
+    int presented = present_wic(r);
     double t2 = hokka_monotonic_us();
 
     if (out_stats)     *out_stats     = stats;
     if (out_raster_ms) *out_raster_ms = (float)((t1 - t0) / 1000.0);
     if (out_upload_ms) *out_upload_ms = (float)((t2 - t1) / 1000.0);
-    if (out_gpu_ms)    *out_gpu_ms    = 0.0f;
+    // GPU present time is not measured inside the backend; 0 would read as
+    // "GPU was free/instant". -1 signals unmeasured to the caller.
+    if (out_gpu_ms)    *out_gpu_ms    = presented ? (-1.0f) : (-1.0f);
     if (out_total_ms)  *out_total_ms  = (float)((t2 - t0) / 1000.0);
 }
 
