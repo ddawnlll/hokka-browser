@@ -40,6 +40,7 @@ Pinned corpora: html5lib-tests tokenizer `c5495c5`, WPT tree
 The tokenizer meets #98's >= 99% goal. Tree construction is below #99's
 >= 98% goal and stays open there. Largest tree gaps: `processing-instructions.dat`
 40/124, `webkit02.dat` 33/45, `plain-text-unsafe.dat` 37/42.
+Exact failing case IDs and inputs: `docs/evidence/reconcile-2026-12-08/html5lib-failures.log`.
 
 ## Unicode conformance (`tools/ucd_conformance.py`)
 
