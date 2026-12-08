@@ -687,6 +687,13 @@ fn is_background_component(tok: const u8[:]) -> bool {
        find_ci(tok, "cross-fade(") == 0 || find_ci(tok, "element(") == 0 {
         return true;
     }
+    // Position/size functions are valid components even though they are not
+    // colors and carry no numeric prefix.
+    if find_ci(tok, "calc(") == 0 || find_ci(tok, "min(") == 0 ||
+       find_ci(tok, "max(") == 0 || find_ci(tok, "clamp(") == 0 ||
+       find_ci(tok, "inset(") == 0 || find_ci(tok, "var(") == 0 {
+        return true;
+    }
     // Numeric lengths and percentages are position or size components.
     let t = trim_ws(tok);
     guard t.len > 0 else { return false; }
@@ -694,11 +701,16 @@ fn is_background_component(tok: const u8[:]) -> bool {
     (c == 43 || c == 45 || c == 46 || (c >= 48 && c <= 57))
 }
 
+// Sentinel returned by parse_background_color for a `currentcolor` component.
+// The caller resolves it from the element's own `color` property.
+const CURRENT_COLOR: u64 = 2 as u64 << 32;
+
 // Finds the color of the final background layer, keeping functions intact.
 //
 // Returns 0 when any layer has an unknown component or more than one color:
 // CSS Backgrounds §2.3 then makes the whole declaration invalid.
-// `has_color` reports whether a color token was present.
+// `has_color` reports whether a color token was present. A `currentcolor`
+// component returns CURRENT_COLOR so the caller can resolve it from `color`.
 fn parse_background_color(raw: const u8[:], has_color: bool&) -> u64 {
     var starts: i64[16] = [0; 16];
     var ends: i64[16] = [0; 16];
@@ -708,17 +720,21 @@ fn parse_background_color(raw: const u8[:], has_color: bool&) -> u64 {
     var li: i64 = 0;
     while li < layers {
         let layer = raw[starts[li]..ends[li]];
-        let parts = css_split_value_tokens(layer, starts, ends);
+        // Separate bounds: css_split_value_tokens overwrites its outputs, and
+        // reusing the comma bounds would corrupt the next layer's slice.
+        var t_starts: i64[16] = [0; 16];
+        var t_ends: i64[16] = [0; 16];
+        let parts = css_split_value_tokens(layer, t_starts, t_ends);
         guard parts > 0 else { return 0; }
         var i: i64 = 0;
         while i < parts {
-            let tok = layer[starts[i]..ends[i]];
+            let tok = layer[t_starts[i]..t_ends[i]];
             let candidate = parse_color(tok);
             if candidate != 0 || ascii_ieq(tok, "currentcolor") {
                 // CSS Backgrounds §2.3: only the final layer may carry a color.
                 guard li + 1 == layers && !found else { return 0; }
                 found = true;
-                color = candidate;
+                color = if ascii_ieq(tok, "currentcolor") { CURRENT_COLOR } else { candidate };
             } else {
                 guard is_background_component(tok) else { return 0; }
             }
@@ -939,7 +955,9 @@ fn apply_declaration_value(st: Style&, prop: const u8[:], val: const u8[:], pare
         var has_color = false;
         let c = parse_background_color(val, has_color);
         guard c != 0 else { return; }   // unknown component: keep the previous value
-        if has_color { st.bg_color = (c & 4294967295) as u32; }
+        if has_color {
+            st.bg_color = if c == CURRENT_COLOR { st.color } else { (c & 4294967295) as u32 };
+        }
         if find_ci(val, "url(") >= 0 { set_bg_image_url(st, val); }
         if find_ci(val, "no-repeat") >= 0 { st.bg_repeat = 0; st.bg_repeat_y = 0; }
         else if find_ci(val, "repeat-x") >= 0 { st.bg_repeat = 1; st.bg_repeat_y = 0; }

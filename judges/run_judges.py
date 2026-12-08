@@ -165,19 +165,34 @@ def test_background_shorthand_color():
       .first { background: rgb(255,0,0) no-repeat }
       .last { background: no-repeat rgb(0, 0, 255) }
       .guard { background-color: rgb(0,128,0); background: red nonsense }
-    </style><div class="first"></div><div class="last"></div><div class="guard"></div>"""
+      .multi { background: url(missing.png) no-repeat, rgb(0, 0, 255) }
+      .badmulti { background-color: rgb(0,128,0); background: url(missing.png) no-repeat, nonsense }
+      .cur { color: rgb(0, 0, 255); background: currentcolor url(missing.png) no-repeat }
+      .calcpos { background: calc(10px) center rgb(255, 0, 0) }
+    </style><div class="first"></div><div class="last"></div><div class="guard"></div>
+    <div class="multi"></div><div class="badmulti"></div><div class="cur"></div>
+    <div class="calcpos"></div>"""
     with tempfile.TemporaryDirectory() as tmp:
         page = Path(tmp) / "background.html"
         image = Path(tmp) / "background.ppm"
         page.write_text(html, encoding="utf-8")
-        run(["--render-ppm", str(page), str(image), "--width", "80", "--height", "80"])
-        header = b"P6\n80 80\n255\n"
+        run(["--render-ppm", str(page), str(image), "--width", "80", "--height", "160"])
+        header = b"P6\n80 160\n255\n"
         raw = image.read_bytes()
         assert raw.startswith(header), "invalid PPM header"
         pixels = raw[len(header):]
         # An unknown shorthand component invalidates the declaration, so the
-        # earlier background-color must survive.
-        for y, expected in [(10, b"\xff\x00\x00"), (30, b"\x00\x00\xff"), (50, b"\x00\x80\x00")]:
+        # earlier background-color must survive. Multi-layer bounds must not be
+        # overwritten by the per-layer token split.
+        for y, expected in [
+            (10, b"\xff\x00\x00"),
+            (30, b"\x00\x00\xff"),
+            (50, b"\x00\x80\x00"),
+            (70, b"\x00\x00\xff"),
+            (90, b"\x00\x80\x00"),
+            (110, b"\x00\x00\xff"),
+            (130, b"\xff\x00\x00"),
+        ]:
             offset = (y * 80 + 10) * 3
             actual = pixels[offset:offset + 3]
             assert actual == expected, f"background pixel at y={y}: {actual.hex()} != {expected.hex()}"
