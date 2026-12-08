@@ -71,10 +71,16 @@ static double backend_now_ms(void) {
 // missing file must be caught here, before the first wgpu* call.
 static int tier1_runtime_present(char *why, size_t why_len) {
 #ifdef _WIN32
-    // Search only the exe directory and System32, never the working directory
-    // or PATH: a planted DLL there must not be loaded. Kept loaded for the
-    // process, so the delay-load helper resolves to this module.
-    if (LoadLibraryExW(L"wgpu_native.dll", NULL, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)) return 1;
+    // Load by absolute path next to the exe, never via the working directory
+    // or PATH: a planted DLL there must not be loaded. An absolute path works
+    // on every Windows version, unlike LOAD_LIBRARY_SEARCH_* (Win8+). Kept
+    // loaded for the process, so the delay-load helper resolves to it.
+    char path[MAX_PATH + 32];
+    DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH);
+    char *slash = (n > 0 && n < MAX_PATH) ? strrchr(path, '\\') : NULL;
+    if (!slash) { snprintf(why, why_len, "gpu: exe path unavailable"); return 0; }
+    strcpy(slash + 1, "wgpu_native.dll");
+    if (LoadLibraryA(path)) return 1;
     snprintf(why, why_len, "gpu: wgpu_native.dll not loadable (error %lu)",
              (unsigned long)GetLastError());
     return 0;
