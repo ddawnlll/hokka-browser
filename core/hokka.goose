@@ -50,6 +50,7 @@ import css_keywords;
 import css_style_types;
 import css_shorthands;
 import form;
+import tags;
 
 extern fn hokka_monotonic_us() -> f64;
 
@@ -415,6 +416,7 @@ export fn hokka_dom_node_count() -> u32 {
 // Returns the new node's 64-bit generational handle.
 export fn hokka_dom_create_element(parent_h: u64, tag: u16) -> u64 {
     let dense = alloc_node(NODE_ELEMENT, tag);
+    eng.nodes[dense].html_tag = lookup_html_tag(tag_name(tag));
     if parent_h != 0 {
         let p = resolve_handle(parent_h);
         if p != NONE_U32 { append_child(p, dense); }
@@ -464,6 +466,7 @@ export fn hokka_dom_query_selector(sel: const u8[:]) -> u64 {
 export fn hokka_dom_create_by_name(tag_str: const u8[:]) -> u64 {
     let tag = lookup_tag(tag_str);
     let dense = alloc_node(NODE_ELEMENT, tag);
+    eng.nodes[dense].html_tag = lookup_html_tag(tag_str);
     node_handle(dense)
 }
 
@@ -506,7 +509,7 @@ export fn hokka_dom_get_attr(h: u64, name: const u8[:]) -> const u8[:] {
 export fn hokka_dom_set_attr(h: u64, name: const u8[:], val: const u8[:]) -> u32 {
     let d = resolve_handle(h);
     guard d != NONE_U32 else { return 0; }
-    if set_attr(d, name, val) { 1 } else { 0 }
+    if set_attr(d, name, val, lookup_atom(eng, name)) { 1 } else { 0 }
 }
 
 // Returns the tag name string for handle `h` [M:M3].

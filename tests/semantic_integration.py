@@ -25,13 +25,19 @@ def main():
         ("button", "Self reference"),
         ("button", ""),
         ("link", "Meaningful child"),
+        ("group", ""),
+        ("button", "In legend"),
+        ("button", "In disabled fieldset"),
     ]
     assert actual == expected, actual
     assert nodes[2]["level"] == 3
-    assert nodes[-1]["href"] == "#target"
+    link = next(node for node in nodes if "href" in node)
+    assert link["href"] == "#target"
     assert snapshot["ref_epoch"] > 0
+    # The disabled fieldset suppresses only the outside control's ref; the
+    # first legend keeps its button actionable.
     refs = [node["ref"] for node in nodes if "ref" in node]
-    assert len(set(refs)) == len(refs) == 8
+    assert len(set(refs)) == len(refs) == 9
     assert all(ref.startswith("e") and ref[1:].isdigit() for ref in refs)
     print("PASS Semantic IR roles, names, hidden subtrees and refs")
 

@@ -34,6 +34,7 @@ import css;
 import css_values;
 import html_dom;
 import semantic_names;
+import selector_matcher;
 import tags;
 
 // Appends a JSON-escaped string (including surrounding quotes) into `out`.
@@ -58,7 +59,11 @@ fn append_json_str(out: u8[>..]&, s: const u8[:]) {
 }
 
 // Projects one visible DOM element, retaining only an IR record and name span.
-fn project_semantic_element(dense: u32, parent: u32, labels: const u32[:]) -> u32 {
+fn project_semantic_element(
+    dense: u32, parent: u32,
+    ids: const dictionary<const u8[:], u32>&, heads: const dictionary<u32, u32>&,
+    labels: const SemanticLabel[:],
+) -> u32 {
     let node .= eng.nodes[dense];
     let fallback = if node.html_tag == HtmlTag.Unknown && node.tag != TAG_UNKNOWN {
         lookup_html_tag(tag_name(node.tag))
@@ -68,9 +73,9 @@ fn project_semantic_element(dense: u32, parent: u32, labels: const u32[:]) -> u3
     let tab, has_tab = parse_tabindex_attr(eng, dense);
     let focusable = a11y_role_is_interactive(role) || (has_tab && tab >= 0);
     let start = eng.sem_text.len;
-    append_semantic_accessible_name(dense, role, labels, start);
+    append_semantic_accessible_name(ids, heads, labels, dense, role, start);
     if role == A11yRole.Generic && !focusable && start == eng.sem_text.len { return parent; }
-    let disabled = has_attr(dense, "disabled") || ascii_ieq(
+    let disabled = sel_is_disabled_elem(eng, dense) || has_attr(dense, "disabled") || ascii_ieq(
         css_trim_ws(attr_value_slice(eng, find_attr(dense, "aria-disabled"))), "true");
     let href = if role == A11yRole.Link { find_attr(dense, "href") } else { Attr { .. } };
     let index = eng.semantic.len as u32;
@@ -84,17 +89,21 @@ fn project_semantic_element(dense: u32, parent: u32, labels: const u32[:]) -> u3
 }
 
 // Walks DOM preorder, preserving visible descendants of visibility:hidden nodes.
-recursive fn build_semantic_walk(dense: u32, parent: u32, depth: u32, labels: const u32[:]) {
+recursive fn build_semantic_walk(
+    dense: u32, parent: u32, depth: u32,
+    ids: const dictionary<const u8[:], u32>&, heads: const dictionary<u32, u32>&,
+    labels: const SemanticLabel[:],
+) {
     guard depth < MAX_TREE_DEPTH && (eng.nodes[dense].flags & NODE_FLAG_DEAD) == 0 else { return; }
     guard eng.semantic.len < eng.limits.max_nodes && !semantic_prunes(dense) else { return; }
     let kind = eng.nodes[dense].kind;
     guard kind == NODE_ELEMENT || kind == NODE_DOCUMENT else { return; }
     let next_parent = if dense == eng.doc_root || semantic_visibility_hidden(dense) {
         parent
-    } else { project_semantic_element(dense, parent, labels) };
+    } else { project_semantic_element(dense, parent, ids, heads, labels) };
     var child = eng.nodes[dense].first_child;
     while child != NONE_U32 {
-        build_semantic_walk(child, next_parent, depth + 1, labels);
+        build_semantic_walk(child, next_parent, depth + 1, ids, heads, labels);
         child = eng.nodes[child].next_sibling;
     }
 }
@@ -114,9 +123,13 @@ fn ensure_semantic() {
         role: A11yRole.Engine, dom_slot: eng.nodes[eng.doc_root].slot_id,
         name_off: eng.doc_meta.title_off, name_len: eng.doc_meta.title_len,
     });
-    var labels: u32[>..] = [];
-    index_semantic_labels(eng.doc_root, labels, 0);
-    build_semantic_walk(eng.doc_root, 0, 0, labels[..]);
+    var ids = dictionary<const u8[:], u32> {};
+    var heads = dictionary<u32, u32> {};
+    var labels: SemanticLabel[>..] = [];
+    var visited: u32 = 0;
+    index_semantic_names(eng.doc_root, NONE_U32, 0, visited, ids, labels);
+    link_semantic_labels(ids, heads, labels);
+    build_semantic_walk(eng.doc_root, 0, 0, ids, heads, labels);
 }
 
 // Keeps the #62 role vocabulary for existing clients with specialized ARIA

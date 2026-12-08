@@ -65,6 +65,26 @@ int main(void) {
     hokka_load_html(slice(html), 900.0f);
     assert(hokka_dom_get_by_id(slice("b")) == button);
     assert(hokka_semantic_resolve_ref(epoch, button) == 0);
+
+    /* A disabled ancestor fieldset removes actionability, except inside its
+     * first legend; re-enabling the fieldset restores the outside control. */
+    const char *form =
+        "<fieldset id='fs' disabled><legend><button id='legendb'>L</button></legend>"
+        "<button id='outsideb'>O</button></fieldset>";
+    hokka_load_html(slice(form), 900.0f);
+    uint64_t fieldset = hokka_dom_get_by_id(slice("fs"));
+    uint64_t legend_button = hokka_dom_get_by_id(slice("legendb"));
+    uint64_t outside_button = hokka_dom_get_by_id(slice("outsideb"));
+    assert(fieldset && legend_button && outside_button);
+    json = snapshot();
+    epoch_field = strstr(json, "\"ref_epoch\": ");
+    assert(epoch_field);
+    uint64_t form_epoch = strtoull(epoch_field + strlen("\"ref_epoch\": "), NULL, 10);
+    free(json);
+    assert(hokka_semantic_resolve_ref(form_epoch, outside_button) == 0);
+    assert(hokka_semantic_resolve_ref(form_epoch, legend_button) == legend_button);
+    assert(hokka_dom_attr_mut(1, fieldset, slice("disabled")) == 1);
+    assert(hokka_semantic_resolve_ref(form_epoch, outside_button) == outside_button);
     goose_exit();
     puts("PASS Semantic IR ref stability and invalidation");
     return 0;

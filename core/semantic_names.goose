@@ -9,6 +9,7 @@
 import a11y_roles;
 import atoms;
 import css_values;
+import dictionary;
 import dom;
 import html_dom;
 import tags;
@@ -16,6 +17,13 @@ import types;
 import utf8;
 
 const MAX_SEMANTIC_LABEL_REFS: i64 = 64;
+
+// Snapshot-local indexes. ID keys borrow DOM text; links borrow DOM indices.
+struct SemanticLabel {
+    node: u32,
+    control: u32 = NONE_U32,
+    next: u32 = NONE_U32,
+}
 
 // True for a subtree excluded by markup or computed display.
 fn semantic_prunes(node: u32) -> bool {
@@ -132,39 +140,90 @@ fn collect_semantic_name(node: u32, skip: u32, start: i64, include_hidden: bool)
     collect_semantic_name_text(node, skip, start, include_hidden, 0, space);
 }
 
-// Indexes reachable native labels once in tree order using local scratch.
-recursive fn index_semantic_labels(cur: u32, labels: u32[>..]&, depth: u32) {
-    guard depth < MAX_TREE_DEPTH && labels.len < eng.limits.max_nodes else { return; }
-    guard !semantic_prunes(cur) else { return; }
-    if eng.nodes[cur].html_tag == HtmlTag.Label { labels.push(cur); }
+// Restricts native label associations to HTML labelable controls.
+fn semantic_labelable(node: u32) -> bool {
+    let nd .= eng.nodes[node];
+    guard nd.ns == Namespace.Html else { return false; }
+    if nd.tag == TAG_INPUT {
+        let _, hidden = a11y_input_role(eng, node);
+        return !hidden;
+    }
+    nd.tag == TAG_TEXTAREA || nd.tag == TAG_BUTTON || nd.html_tag == HtmlTag.Select
+}
+
+// Indexes the first element for each ID and the first labelable descendant of
+// each implicit label. Visit hidden elements too: IDREF lookup is independent
+// of the visibility of the target.
+recursive fn index_semantic_names(
+    cur: u32, enclosing: u32, depth: u32, visited: u32&,
+    ids: dictionary<const u8[:], u32>&, labels: SemanticLabel[>..]&,
+) {
+    guard depth < MAX_TREE_DEPTH && visited < eng.limits.max_nodes else { return; }
+    visited += 1;
+    let node .= eng.nodes[cur];
+    var enclosing_label = enclosing;
+    if node.kind == NODE_ELEMENT {
+        let id, _ = semantic_attr(eng, cur, ATTR_ID);
+        if id.len > 0 { let _ = ids.get_or_insert(id, cur); }
+        if enclosing != NONE_U32 && labels[enclosing].control == NONE_U32 && semantic_labelable(cur) {
+            labels[enclosing].control = cur;
+        }
+        if node.ns == Namespace.Html && node.html_tag == HtmlTag.Label {
+            enclosing_label = labels.len as u32;
+            labels.push(SemanticLabel { node: cur, .. });
+        }
+    }
     var child = eng.nodes[cur].first_child;
     while child != NONE_U32 {
-        index_semantic_labels(child, labels, depth + 1);
+        index_semantic_names(child, enclosing_label, depth + 1, visited, ids, labels);
         child = eng.nodes[child].next_sibling;
     }
 }
 
-// Reads associated native labels, including wrapping labels without `for`.
-fn collect_semantic_labels(labels: const u32[:], control: u32, id: const u8[:], start: i64) {
-    for label in labels {
+// Associates each label once. Prepending in reverse DOM order preserves
+// ordering when collecting multiple labels for one control.
+fn link_semantic_labels(
+    ids: dictionary<const u8[:], u32>&, heads: dictionary<u32, u32>&,
+    labels: SemanticLabel[>..]&,
+) {
+    for offset in labels.len {
+        let i = (labels.len - 1 - offset) as u32;
+        let label = labels[i].node;
         let target, explicit = semantic_attr(eng, label, ATTR_FOR);
-        var matches = explicit && id.len > 0 && target == id;
-        if !explicit {
-            var ancestor = eng.nodes[control].parent;
-            for _ in MAX_TREE_DEPTH {
-                if ancestor == NONE_U32 { break; }
-                if ancestor == label { matches = true; break; }
-                ancestor = eng.nodes[ancestor].parent;
-            }
+        var control = labels[i].control;
+        if explicit {
+            control = NONE_U32;
+            let found_control = ids.get(target);
+            if found_control { control = found_control; }
         }
-        if matches { collect_semantic_name(label, control, start, false); }
+        if control != NONE_U32 && semantic_labelable(control) && !semantic_name_hidden(label) {
+            var next_label = NONE_U32;
+            let head = heads.get(control);
+            if head { next_label = head; }
+            labels[i].next = next_label;
+            let _ = heads.insert(control, i);
+        }
+    }
+}
+
+// Reads only the labels already associated with this control.
+fn collect_semantic_labels(
+    heads: const dictionary<u32, u32>&, labels: const SemanticLabel[:],
+    control: u32, start: i64,
+) {
+    var label = NONE_U32;
+    let head = heads.get(control);
+    if head { label = head; }
+    while label != NONE_U32 {
+        collect_semantic_name(labels[label].node, control, start, false);
+        label = labels[label].next;
     }
 }
 
 // Resolves IDREFs once (including self-reference), in the supplied order.
 // A hidden target includes its subtree; hidden descendants of visible targets
 // stay excluded. Returns true even for an empty name if a target was valid.
-fn append_semantic_idrefs(node: u32, start: i64) -> bool {
+fn append_semantic_idrefs(ids: const dictionary<const u8[:], u32>&, node: u32, start: i64) -> bool {
     let refs, _ = semantic_attr(eng, node, ATTR_ARIA_LABELLEDBY);
     var i: i64 = 0;
     var found = false;
@@ -173,7 +232,9 @@ fn append_semantic_idrefs(node: u32, start: i64) -> bool {
         if i == refs.len { break; }
         let first = i;
         while i < refs.len && !is_ascii_whitespace(refs[i]) { i += 1; }
-        let target = resolve_handle(find_element_by_id(refs[first..i]));
+        var target = NONE_U32;
+        let found_target = ids.get(refs[first..i]);
+        if found_target { target = found_target; }
         if target != NONE_U32 {
             found = true;
             collect_semantic_name(target, NONE_U32, start, semantic_name_hidden(target));
@@ -183,18 +244,19 @@ fn append_semantic_idrefs(node: u32, start: i64) -> bool {
 }
 
 // Applies donor ACCNAME precedence with Hokka's existing content folding.
-fn append_semantic_accessible_name(node: u32, role: A11yRole, labels: const u32[:], start: i64) {
-    if append_semantic_idrefs(node, start) { return; }
+fn append_semantic_accessible_name(
+    ids: const dictionary<const u8[:], u32>&, heads: const dictionary<u32, u32>&,
+    labels: const SemanticLabel[:], node: u32, role: A11yRole, start: i64,
+) {
+    if append_semantic_idrefs(ids, node, start) { return; }
     let label, _ = semantic_attr(eng, node, ATTR_ARIA_LABEL);
     append_semantic_name(label, start);
     if eng.sem_text.len > start { return; }
 
     let nd .= eng.nodes[node];
     let input = nd.tag == TAG_INPUT;
-    let labelable = input || nd.tag == TAG_TEXTAREA || nd.tag == TAG_BUTTON || nd.html_tag == HtmlTag.Select;
-    if labelable {
-        let id, _ = semantic_attr(eng, node, ATTR_ID);
-        collect_semantic_labels(labels, node, id, start);
+    if semantic_labelable(node) {
+        collect_semantic_labels(heads, labels, node, start);
     }
     if eng.sem_text.len > start { return; }
     if role == A11yRole.Img || (input && role == A11yRole.Button) {
