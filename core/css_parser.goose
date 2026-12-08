@@ -702,6 +702,7 @@ struct CondFrame {
     acc:     bool = true,
     has_acc: bool = false,
     op_or:   bool = false,
+    op_mask: u8   = 0, // 1=seen `and`, 2=seen `or`; both at one level is invalid
     neg_nxt: bool = false,
     neg_all: bool = false,
 }
@@ -711,7 +712,8 @@ fn cond_is_keyword(s: const u8[:], pos: i64, end: i64, kw: const u8[:]) -> bool 
     guard ascii_eq_ignore_case(s[pos..pos + kw.len], kw) else { return false; }
     if pos + kw.len < end {
         let nb = s[pos + kw.len];
-        if is_ascii_alnum(nb) || nb == '-' || nb == '_' { return false; }
+        // `not(x)` is a function token, not the `not` keyword.
+        if is_ascii_alnum(nb) || nb == '-' || nb == '_' || nb == '(' { return false; }
     }
     return true;
 }
@@ -759,11 +761,15 @@ fn cond_step_keywords(s: const u8[:], frames: CondFrame[..16]&) -> i32 {
         return 0;
     }
     if cond_is_keyword(s, pos, fend, "and") {
+        if (frames[top].op_mask & 2) != 0 { return -2; }
+        frames[top].op_mask |= 1;
         frames[top].op_or = false;
         frames[top].pos = pos + 3;
         return 0;
     }
     if cond_is_keyword(s, pos, fend, "or") {
+        if (frames[top].op_mask & 1) != 0 { return -2; }
+        frames[top].op_mask |= 2;
         frames[top].op_or = true;
         frames[top].pos = pos + 2;
         return 0;
@@ -824,6 +830,19 @@ fn eval_media_cond_expr(raw: const u8[:], vp: Viewport) -> bool {
         let fend = frames[top].end;
         let pos = frames[top].pos;
         guard pos >= 0 && pos < fend && fend <= n else { return false; }
+        // CSS Conditional §3.1: an unknown function is general-enclosed and
+        // evaluates to false (so `not unknown()` is true).
+        if s[pos] != 40 {
+            var q = pos;
+            while q < fend && (is_ascii_alnum(s[q]) || s[q] == '-' || s[q] == '_') { q += 1; }
+            if q > pos && q < fend && s[q] == 40 {
+                let fclose, fok = css_find_matching_delim(s[0..fend], q + 1, '(', ')');
+                guard fok && fclose <= fend else { return false; }
+                frames[top].pos = fclose + 1;
+                cond_combine(frames[top], false);
+                continue;
+            }
+        }
         guard s[pos] == '(' else { return false; }
         let close_p, ok = css_find_matching_delim(s[0..fend], pos + 1, '(', ')');
         guard ok && close_p >= pos + 1 && close_p <= fend else { return false; }
@@ -837,6 +856,114 @@ fn eval_media_cond_expr(raw: const u8[:], vp: Viewport) -> bool {
         cond_combine(frames[top], media_eval_feature(inner, vp));
     }
     return false;
+}
+
+// True for the single, unquoted font-format keywords the renderer can load.
+fn support_font_format_known(raw: const u8[:]) -> bool {
+    guard raw.len > 0 && raw[0] != 34 && raw[0] != 39 else { return false; }
+    for i in raw.len {
+        if raw[i] == 44 || raw[i] == 32 || raw[i] == 9 || raw[i] == 34 || raw[i] == 39 { return false; }
+    }
+    for known in ["opentype", "truetype", "woff", "woff2", "collection", "embedded-opentype"] {
+        if ascii_eq_ignore_case(raw, known) { return true; }
+    }
+    false
+}
+
+// True for the single font technology keywords HarfBuzz/FreeType can provide.
+fn support_font_tech_known(raw: const u8[:]) -> bool {
+    guard raw.len > 0 && raw[0] != 34 && raw[0] != 39 else { return false; }
+    for i in raw.len {
+        if raw[i] == 44 || raw[i] == 32 || raw[i] == 9 || raw[i] == 34 || raw[i] == 39 { return false; }
+    }
+    for known in ["features-opentype", "features-truetype", "color-COLRv0", "color-COLRv1"] {
+        if ascii_eq_ignore_case(raw, known) { return true; }
+    }
+    false
+}
+
+// True if `raw` names an at-rule Hokka recognises, for `@supports at-rule(@name)`.
+// Accepts a leading '@' and CSS hex escapes in the name.
+fn support_at_rule_known(raw: const u8[:]) -> bool {
+    var name: u8[>..] = [];
+    var i: i64 = 0;
+    if raw.len > 0 && raw[0] == 64 { i = 1; }
+    while i < raw.len {
+        var b = raw[i];
+        if b == 92 && i + 1 < raw.len {
+            var cp: u32 = 0;
+            var digs: i64 = 0;
+            i += 1;
+            while i < raw.len && digs < 6 && is_ascii_hex_digit(raw[i]) {
+                cp = (cp << 4) | hex_digit_val(raw[i]);
+                i += 1;
+                digs += 1;
+            }
+            if digs == 0 {
+                b = raw[i];
+                i += 1;
+            } else {
+                if i < raw.len && is_ascii_whitespace(raw[i]) { i += 1; }
+                b = if cp < 128 { cp as u8 } else { 63 };
+            }
+        } else {
+            i += 1;
+        }
+        if b >= 65 && b <= 90 { b += 32; }
+        name.push(b);
+    }
+    let n = name[..];
+    for known in ["supports", "media", "font-face", "keyframes", "layer", "container",
+                  "import", "charset", "namespace", "page", "property", "counter-style",
+                  "font-feature-values", "viewport"] {
+        if ascii_eq_ignore_case(n, known) { return true; }
+    }
+    false
+}
+
+// True when no `!` remains after stripping a valid `!important`.
+fn val_has_no_bang(val: const u8[:]) -> bool {
+    for i in val.len { if val[i] == 33 { return false; } }
+    true
+}
+
+// Rejects values that cannot be a single declaration value: stray brackets,
+// top-level `and`/`or`, a second colon, or statement punctuation.
+fn supports_value_sane(val: const u8[:]) -> bool {
+    var paren: i64 = 0;
+    var brack: i64 = 0;
+    var quote: u8 = 0;
+    var i: i64 = 0;
+    while i < val.len {
+        let b = val[i];
+        if quote != 0 {
+            if b == quote { quote = 0; }
+            i += 1;
+            continue;
+        }
+        if b == 34 || b == 39 { quote = b; i += 1; continue; }
+        if b == 40 { paren += 1; }
+        else if b == 41 { if paren == 0 { return false; } paren -= 1; }
+        else if b == 91 { brack += 1; }
+        else if b == 93 { if brack == 0 { return false; } brack -= 1; }
+        else if paren == 0 && brack == 0 {
+            if b == 59 || b == 123 || b == 125 { return false; }
+            if b == 58 { return false; }
+            if b == 33 { return false; }
+            if i >= 1 && is_ascii_whitespace(val[i - 1]) {
+                if i + 2 < val.len && is_ascii_whitespace(val[i + 2]) &&
+                   ascii_eq_ignore_case(val[i..i + 2], "or") {
+                    return false;
+                }
+                if i + 3 < val.len && is_ascii_whitespace(val[i + 3]) &&
+                   ascii_eq_ignore_case(val[i..i + 3], "and") {
+                    return false;
+                }
+            }
+        }
+        i += 1;
+    }
+    quote == 0 && paren == 0 && brack == 0
 }
 
 fn eval_supports_cond_with_sels(raw: const u8[:], sels: SelectorList&) -> bool {
@@ -855,11 +982,41 @@ fn eval_supports_cond_with_sels(raw: const u8[:], sels: SelectorList&) -> bool {
         let fend = frames[top].end;
         let pos = frames[top].pos;
         guard pos >= 0 && pos < fend && fend <= n else { return false; }
+        if pos + 12 <= fend && ascii_eq_ignore_case(s[pos..pos + 12], "font-format(") {
+            let close_p, ok = css_find_matching_delim(s[0..fend], pos + 12, '(', ')');
+            guard ok && close_p >= pos + 12 && close_p <= fend else { return false; }
+            frames[top].pos = close_p + 1;
+            cond_combine(frames[top], support_font_format_known(css_trim_ws(s[pos + 12..close_p])));
+            continue;
+        }
+        if pos + 10 <= fend && ascii_eq_ignore_case(s[pos..pos + 10], "font-tech(") {
+            let close_p, ok = css_find_matching_delim(s[0..fend], pos + 10, '(', ')');
+            guard ok && close_p >= pos + 10 && close_p <= fend else { return false; }
+            frames[top].pos = close_p + 1;
+            cond_combine(frames[top], support_font_tech_known(css_trim_ws(s[pos + 10..close_p])));
+            continue;
+        }
+        if pos + 8 <= fend && ascii_eq_ignore_case(s[pos..pos + 8], "at-rule(") {
+            let close_p, ok = css_find_matching_delim(s[0..fend], pos + 8, '(', ')');
+            guard ok && close_p >= pos + 8 && close_p <= fend else { return false; }
+            frames[top].pos = close_p + 1;
+            cond_combine(frames[top], support_at_rule_known(css_trim_ws(s[pos + 8..close_p])));
+            continue;
+        }
         if pos + 9 <= fend && ascii_eq_ignore_case(s[pos..pos + 9], "selector(") {
             let close_p, ok = css_find_matching_delim(s[0..fend], pos + 9, '(', ')');
             guard ok && close_p >= pos + 9 && close_p <= fend else { return false; }
             frames[top].pos = close_p + 1;
-            cond_combine(frames[top], is_valid_selector_in(sels, s[pos + 9..close_p]));
+            // `selector()` accepts one complex selector, not a list.
+            let arg = s[pos + 9..close_p];
+            var pdepth: i64 = 0;
+            var comma = false;
+            for ai in arg.len {
+                if arg[ai] == 40 || arg[ai] == 91 { pdepth += 1; }
+                else if (arg[ai] == 41 || arg[ai] == 93) && pdepth > 0 { pdepth -= 1; }
+                else if arg[ai] == 44 && pdepth == 0 { comma = true; break; }
+            }
+            cond_combine(frames[top], !comma && is_valid_selector_in(sels, arg));
             continue;
         }
         guard s[pos] == '(' else { return false; }
@@ -880,7 +1037,12 @@ fn eval_supports_cond_with_sels(raw: const u8[:], sels: SelectorList&) -> bool {
         if cpos > 0 {
             let pname = css_trim_ws(inner[0..cpos]);
             let pval, _ = css_strip_important(css_trim_ws(inner[cpos + 1..inner.len]));
-            leaf_ok = is_supported_css_decl(lookup_css_prop(pname), pval);
+            let prop = lookup_css_prop(pname);
+            leaf_ok = if prop == CssProp.Custom {
+                val_has_no_bang(pval)
+            } else {
+                supports_value_sane(pval) && is_supported_css_decl(prop, pval)
+            };
         }
         cond_combine(frames[top], leaf_ok);
     }
