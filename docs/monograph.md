@@ -1276,12 +1276,21 @@ qj_status qj_isolate_dispose(qj_id isolate);
 
 This tiering does **not** reverse the 0.5.0 desktop V8 decision (§3): 64-bit desktop builds ship V8 by default, and QuickJS-ng is scoped strictly to targets where V8 cannot run or fit. Because `hokka_js_abi.h` sits entirely behind the trampoline, Goose exports (`hokka_*`) and DOM handle semantics do not change across JS tiers.
 
-*(0.7.0 addendum, owner direction 2026-12-08; pending monograph-owner review)* **The engine follows the system, not the machine's memory.** Each binary links exactly one engine: **V8 wherever V8 supports the OS/ISA** (a maintained V8 build exists and passes the §4.3 smoke run), **QuickJS-ng everywhere else** (e.g. Windows 95–8.1, 32-bit x86, Haiku, Redox, and any port without V8). There is no runtime switch between engines and no "low-memory" downgrade to QuickJS on a V8 system; the only runtime choice is engine or `--no-js`. A 64-bit Windows machine too old for the V8 build runs the win-x86 binary. Facts that make this cheap:
+*(0.7.0 addendum, owner direction 2026-12-08; pending monograph-owner review)* **The engine follows the system, chosen by a startup probe, and the faster engine wins.** The JS engine is a tier waterfall like `hokka_backend.h` (§4.2): **V8 → QuickJS-ng → `--no-js`**.
+
+- QuickJS-ng is built into every binary (≈1 MB code). V8 ships beside it as an optional module (`hokka_v8.dll` / `libhokka_v8.so` / `.dylib`) that the probe loads at runtime; it is never a hard import (§4.3).
+- If the V8 module loads and initialises on this system, V8 runs; otherwise QuickJS-ng. Examples: 32-bit Windows 10 → V8 (ia32 build); Windows 95/XP → V8 module fails to load → QuickJS-ng; 64-bit Windows 7 → V8's Windows 10 imports fail → QuickJS-ng; Haiku, Redox → no V8 module → QuickJS-ng.
+- Selection is by what the system can run, never by free memory: no "low-memory" downgrade from V8 to QuickJS-ng. `--js=quickjs` exists for tests; `--no-js` stays the user's off switch, and the JS-off default (#19) is unchanged.
+- One binary per OS/ISA still holds (§4.3); a V8 module is shipped only for OS/ISA pairs where a V8 build exists.
+- "V8 is faster" is an expectation, not evidence: it is verified per target class with the same workloads on both engines (#66, E3); where QuickJS-ng measures faster, the probe order for that target changes.
+
+Facts that make this cheap:
 
 - The DOM is already engine-neutral JavaScript (`host/v8-host/src/dom_api.js`) over 24 native primitives (`__hk_*`) that wrap `hokka_dom_*` exports with 64-bit BigInt handles. Both engines run the same `dom_api.js`.
 - The primitive bodies, CORS/origin checks and module-specifier resolution move into shared C (`host/js_prims.c`), so security-relevant logic exists once for both engines (#19). Each engine adapter only converts values.
 - QuickJS-ng is built from its engine core only (no `quickjs-libc`): per-realm `JS_SetMemoryLimit` feeds the ledger (§6.3), `JS_SetInterruptHandler` replaces the V8 watchdog thread, `JS_ExecutePendingJob` drains microtasks. No JIT, no WebAssembly, no `Intl` on QuickJS targets.
-- For development, a build flag may link QuickJS-ng into a V8-capable platform to test the QuickJS path with existing judges; such builds are never shipped.
+- Because QuickJS-ng is in every binary, its path is testable on any development machine with `--js=quickjs` and the existing judges.
+- Cost: V8 moves from a static library to a probed module behind `hokka_js_abi.h`, and ia32 Windows needs a V8 build Hokka produces itself (`rusty_v8` ships no prebuilt for it).
 
 ### 9.3. The event loop: one owner, many task sources
 
