@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>R07 Dynamic DOM</title>
+<style>
+body { margin: 16px; font-family: sans-serif; }
+.node { display: inline-block; width: 24px; height: 24px; margin: 2px; background: #4a90d9; }
+</style>
+</head>
+<body>
+<div id="status">init</div><div id="root"></div>
+<script>
+const root = document.getElementById('root'); const status = document.getElementById('status');
+for (let i = 0; i < 200; i++) { const d = document.createElement('div'); d.className = 'node'; root.appendChild(d); }
+window.__runDynamicBench = function(iters) {
+  const t0 = performance.now();
+  const children = root.children;
+  for (let k = 0; k < iters; k++) {
+    children[k % children.length].style.background = (k % 2 === 0) ? '#e74c3c' : '#2ecc71';
+  }
+  const t1 = performance.now();
+  status.textContent = 'done:' + iters + ':' + (t1 - t0).toFixed(2) + 'ms';
+  return t1 - t0;
+};
+</script>
+</body>
+</html>

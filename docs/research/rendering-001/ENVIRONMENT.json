@@ -1,0 +1,60 @@
+{
+  "experiment_id": "rendering-001",
+  "date_utc": "2026-12-07T01:26:00+03:00",
+  "commit_sha": "accb4a324da7b9e91dd0f87969f090500bd20cab",
+  "branch": "research/rendering-001",
+  "machine": {
+    "model": "MacBook Pro (Apple M3 Pro)",
+    "chip": "Apple M3 Pro",
+    "cpu_cores": 11,
+    "gpu_cores": 14,
+    "gpu_vendor": "Apple (0x106b)",
+    "metal_support": "Metal 4",
+    "physical_memory_bytes": 19327352832,
+    "physical_memory_gib": 18.0
+  },
+  "os": {
+    "name": "macOS",
+    "version": "26.1",
+    "build": "25B78",
+    "arch": "arm64"
+  },
+  "display": {
+    "panel": "Built-in Liquid Retina XDR Display",
+    "native_resolution_px": "3024x1964",
+    "backing_scale_factor": 2.0,
+    "refresh_rate_hz": 120,
+    "pro_motion": true
+  },
+  "power_and_thermals": {
+    "power_source": "Battery Power (32% at start)",
+    "low_power_mode": 1,
+    "note": "Low Power Mode active at baseline; recorded honestly as measured condition"
+  },
+  "browsers": {
+    "hokka_app": {
+      "version": "0.6.2-dev (commit accb4a3)",
+      "core": "Goose v2026.5",
+      "js_engine": "V8 136.0.0",
+      "gpu_backend": "wgpu-native v29.0.1.1 (Metal) + CoreGraphics/CoreText CPU raster bridge",
+      "security_config": "JS OFF by default; single-process (no per-site/GPU process isolation yet, #19); ad-hoc signed",
+      "cli_binary": "build/hokka",
+      "gui_bundle": "build/Hokka.app"
+    },
+    "google_chrome": {
+      "version": "158.0.8127.108",
+      "app_path": "/Applications/Google Chrome.app",
+      "security_config": "Default multi-process site isolation + GPU process + sandbox enabled"
+    },
+    "firefox": {
+      "version": "161.0",
+      "app_path": "/Applications/Firefox.app",
+      "security_config": "Default Fission multi-process + GPU/WebRender + sandbox enabled"
+    },
+    "safari": {
+      "version": "26.1",
+      "app_path": "/Applications/Safari.app",
+      "security_config": "Default WebContent + GPU + Networking multi-process sandbox enabled"
+    }
+  }
+}
