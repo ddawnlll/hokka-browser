@@ -1435,11 +1435,25 @@
       // Minimal safe fragment parser for common test HTML snippets (<tag attr="v">text</tag>).
       const doc = this._ownerDoc || mainDoc;
       const stack = [this];
-      const re = /<!--([\s\S]*?)-->|<\/([A-Za-z0-9_-]+)\s*>|<([A-Za-z0-9_-]+)([^>]*?)(\/?)>|([^<]+)/g;
+      const re = /<!--([\s\S]*?)-->|<\/([A-Za-z0-9_-]+)\s*>|<([A-Za-z0-9_-]+)([^>]*?)(\/?)>|([^<]+)|<\?([\s\S]*?)>/g;
       let m;
       while ((m = re.exec(s)) !== null) {
         const cur = stack[stack.length - 1];
-        if (m[1] !== undefined) {
+        if (m[7] !== undefined) {
+          // Processing instruction, matching the core tokenizer's rules. A
+          // reserved target or bad delimiter becomes a bogus comment.
+          const raw = m[7];
+          const body = raw.endsWith('?') ? raw.slice(0, -1) : raw;
+          const tm = /^([A-Za-z_][A-Za-z0-9_-]*)([\s\S]*)$/.exec(body);
+          const rest = tm ? tm[2] : '';
+          const valid = tm && !/^xml(-stylesheet)?$/i.test(tm[1]) &&
+            (rest === '' || /^\s/.test(rest) || rest.startsWith('?'));
+          if (valid) {
+            cur.appendChild(doc.createProcessingInstruction(tm[1], rest.trim()));
+          } else {
+            cur.appendChild(doc.createComment('?' + raw));
+          }
+        } else if (m[1] !== undefined) {
           cur.appendChild(doc.createComment(m[1]));
         } else if (m[2] !== undefined) {
           if (stack.length > 1) stack.pop();
@@ -1464,6 +1478,7 @@
       for (const ch of this._childNodesArray()) {
         if (ch.nodeType === 3) out += ch.data;
         else if (ch.nodeType === 8) out += '<!--' + ch.data + '-->';
+        else if (ch.nodeType === 7) out += '<?' + ch.target + (ch.data ? ' ' + ch.data : '') + '?>';
         else if (ch.nodeType === 1) out += ch.outerHTML;
       }
       return out;

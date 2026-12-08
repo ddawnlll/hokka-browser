@@ -131,6 +131,26 @@ def test_watchdog_termination():
     print("[PASS] M3-3: Watchdog TerminateExecution safely interrupted runaway document <script>")
 
 
+def test_innerhtml_processing_instruction_roundtrip():
+    html = """<!doctype html><html><body><div id="host"></div><script>
+      const host = document.getElementById('host');
+      host.innerHTML = '<?xml-stylesheet href="a.css"?><?pi  data ?>text';
+      const kids = Array.from(host.childNodes);
+      if (kids.length !== 3) throw new Error('child count: ' + kids.length);
+      if (kids[0].nodeType !== 8 || kids[0].data !== '?xml-stylesheet href="a.css"?')
+        throw new Error('reserved target should be a bogus comment: ' + kids[0].nodeType + ' ' + kids[0].data);
+      if (kids[1].nodeType !== 7 || kids[1].target !== 'pi' || kids[1].data !== 'data')
+        throw new Error('PI parse: ' + JSON.stringify([kids[1].nodeType, kids[1].target, kids[1].data]));
+      const out = host.innerHTML;
+      const expected = '<!--?xml-stylesheet href="a.css"?--><?pi data?>text';
+      if (out !== expected) throw new Error('round trip: ' + out);
+      host.innerHTML = out;
+      if (host.innerHTML !== expected) throw new Error('second round trip: ' + host.innerHTML);
+    </script></body></html>"""
+    run_js_html(html, "--scene")
+    print("[PASS] M3-9: innerHTML processing instructions round-trip")
+
+
 def test_flexbox_row_layout():
     html = """<!doctype html><html><head><style>
       .row { display: flex; gap: 20px; width: 620px; }
@@ -456,6 +476,7 @@ def main() -> int:
     test_wrapper_identity_mutation_cssom_and_detached()
     test_events_promises_timers_and_wasm()
     test_watchdog_termination()
+    test_innerhtml_processing_instruction_roundtrip()
     test_flexbox_row_layout()
     test_es_modules_and_fetch_cors()
     test_mutation_observer_cssom_and_raf()
