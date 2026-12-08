@@ -45,7 +45,7 @@ HB_LIBS="$(pkg-config --libs harfbuzz freetype2)"
 PNG_LIBS="$(pkg-config --libs libpng 2>/dev/null || true)"
 
 CC="${CC:-cc}"
-"$CC" -O2 -Wall -Wextra -std=c11 \
+"$CC" -O2 -Wall -Wextra -std=c11 -D_XOPEN_SOURCE=700 \
     -I"$BUILD_DIR" \
     -I"$ROOT_DIR/core" \
     -I"$ROOT_DIR/host" \

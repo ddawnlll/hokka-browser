@@ -733,7 +733,7 @@ int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels, uint
     wgpuBufferMapAsync(s->staging_buf[slot], WGPUMapMode_Write, 0, s->staging_bytes, mcb);
     s->staging_idx = (slot + 1) % STAGING_SLOTS;
 
-    wgpuSurfacePresent(s->surface);
+    WGPUStatus presented = wgpuSurfacePresent(s->surface);
     hokka_wgpu_poll(s);
 
     wgpuCommandBufferRelease(cmd);
@@ -741,6 +741,7 @@ int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels, uint
     wgpuTextureViewRelease(targetView);
     wgpuTextureRelease(stex.texture);
 
+    if (presented != WGPUStatus_Success) return 0;
     s->frames_presented += 1;
     return 1;
 }
@@ -842,7 +843,7 @@ int hokka_wgpu_present_ar_scc(HokkaWgpuSurface *s, const ArSccPlan *plan, float 
     wgpuQueueOnSubmittedWorkDone(s->queue, wcb);
     double t3 = wgpu_now_us();
 
-    wgpuSurfacePresent(s->surface);
+    WGPUStatus presented = wgpuSurfacePresent(s->surface);
     hokka_wgpu_poll(s);
     double t4 = wgpu_now_us();
 
@@ -851,6 +852,7 @@ int hokka_wgpu_present_ar_scc(HokkaWgpuSurface *s, const ArSccPlan *plan, float 
     wgpuTextureViewRelease(targetView);
     wgpuTextureRelease(stex.texture);
 
+    if (presented != WGPUStatus_Success) return 0;
     s->frames_presented += 1;
     s->frames_ar_scc += 1;
     if (timing_out) {
