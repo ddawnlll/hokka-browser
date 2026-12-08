@@ -180,28 +180,28 @@
           "ref": "css/CSS2/generated-content/after-content-display-012-ref.xht",
           "rel": "match",
           "status": "FAIL",
-          "diff_pixels": 807,
+          "diff_pixels": 30576,
           "max_ch_diff": 255,
           "fuzzy": [
             0,
             0
           ],
           "blank_false_positive": false,
-          "diff_pct": 0.168
+          "diff_pct": 6.37
         },
         {
           "file": "css/CSS2/generated-content/after-content-display-013.xht",
           "ref": "css/CSS2/generated-content/after-content-display-012-ref.xht",
           "rel": "match",
           "status": "FAIL",
-          "diff_pixels": 807,
+          "diff_pixels": 30576,
           "max_ch_diff": 255,
           "fuzzy": [
             0,
             0
           ],
           "blank_false_positive": false,
-          "diff_pct": 0.168
+          "diff_pct": 6.37
         },
         {
           "file": "css/CSS2/generated-content/after-content-display-014.xht",
@@ -339,14 +339,14 @@
           "ref": "css/CSS2/generated-content/before-after-011-ref.xht",
           "rel": "match",
           "status": "FAIL",
-          "diff_pixels": 104526,
+          "diff_pixels": 74176,
           "max_ch_diff": 255,
           "fuzzy": [
             0,
             0
           ],
           "blank_false_positive": false,
-          "diff_pct": 21.776
+          "diff_pct": 15.453
         },
         {
           "file": "css/CSS2/generated-content/before-after-display-types-001.xht",
@@ -647,28 +647,28 @@
           "ref": "css/CSS2/generated-content/after-content-display-012-ref.xht",
           "rel": "match",
           "status": "FAIL",
-          "diff_pixels": 1420,
+          "diff_pixels": 30940,
           "max_ch_diff": 255,
           "fuzzy": [
             0,
             0
           ],
           "blank_false_positive": false,
-          "diff_pct": 0.296
+          "diff_pct": 6.446
         },
         {
           "file": "css/CSS2/generated-content/before-content-display-013.xht",
           "ref": "css/CSS2/generated-content/after-content-display-012-ref.xht",
           "rel": "match",
           "status": "FAIL",
-          "diff_pixels": 1420,
+          "diff_pixels": 30940,
           "max_ch_diff": 255,
           "fuzzy": [
             0,
             0
           ],
           "blank_false_positive": false,
-          "diff_pct": 0.296
+          "diff_pct": 6.446
         },
         {
           "file": "css/CSS2/generated-content/before-content-display-014.xht",
@@ -2411,14 +2411,14 @@
           "ref": "css/CSS2/generated-content/content-171-ref.xht",
           "rel": "match",
           "status": "FAIL",
-          "diff_pixels": 7575,
+          "diff_pixels": 3792,
           "max_ch_diff": 255,
           "fuzzy": [
             0,
             0
           ],
           "blank_false_positive": false,
-          "diff_pct": 1.578
+          "diff_pct": 0.79
         },
         {
           "file": "css/CSS2/generated-content/content-172.xht",
