@@ -517,6 +517,33 @@ flowchart TD
 
 All three backend tiers sit behind `hokka_backend.h` on the trampoline/leaf C side of the boundary, so Goose emits the same platform-agnostic `Scene IR` regardless of tier and Y8 remains intact (§9.2, §10b).
 
+### 4.3. Portability floor: Hokka runs everywhere (0.7.0 addendum)
+
+`ARCH_DECISION` (owner direction, 2026-12-08; pending monograph-owner review). The answer to "does it run Hokka?" must be "yes" on **any** operating system that meets the floor below — not a fixed list. Windows 95, Haiku, OpenBSD, FreeBSD, Redox OS or a hobby Linux distribution are examples, never the boundary. The waterfall of §4.2 is therefore not only a GPU fallback: **every platform dependency has a portable fallback whose floor is plain C, and a new OS is reached by a port, not by a redesign.**
+
+**The floor (what an OS must provide).** A C compiler or cross-compiler for it; 32-bit flat memory; a way to put a pixel buffer on screen (window blit or framebuffer); keyboard and pointer input; a clock. Sockets are needed only to load remote pages. Threads, dynamic loading, a GPU, a font system and an HTTP stack are all optional.
+
+**The porting contract.** Everything an OS must supply goes through one small platform layer: surface + blit, input events, clock, file read, sockets, and (optional) dynamic loading. A port implements that layer and nothing else; the Goose core, Scene IR, the rasteriser, text, images, TLS and the JS floor are shared C. A Linux distribution, whatever its name, is the Linux port; a POSIX system without a dedicated port starts from the generic-POSIX shim.
+
+| Dependency | Best path | Portable floor |
+|---|---|---|
+| Presentation | `webgpu.h` (Tier 1) | CPU framebuffer blit through the platform layer: e.g. GDI `SetDIBitsToDevice` (Win95+), `BBitmap` (Haiku), X11, `/dev/fb0`, Orbital (Redox), SDL (Tier 3) |
+| Rasterisation | Compiled Composition on GPU (§10b) | Pure-C rasteriser over Scene IR |
+| Text | Platform shaper (DirectWrite, CoreText, HarfBuzz) | `stb_truetype.h` + bundled font |
+| Images | Platform codecs (WIC, ImageIO) | Bundled C decoders (PNG/JPEG/GIF) |
+| Network | OS HTTP stack | BSD/Winsock sockets + bundled TLS (old systems lack TLS 1.2) |
+| JavaScript | V8 (§9.2c) | QuickJS-ng, then `--no-js` |
+| Runtime | Goose runtime on modern OS APIs | Goose runtime floor: oldest Win32 (no Vista+ calls) and a generic-POSIX branch for any POSIX-like OS |
+
+Rules:
+- **One binary per OS/ISA, not per feature level.** x64 Windows and x86 Windows (95 → 11) are separate binaries because Windows 95 runs only 32-bit code; inside each binary the probe picks the path.
+- **No hard import of an optional component.** Anything newer than the target floor is loaded at runtime (`LoadLibrary`/`dlopen` or delay-load) and probed; a missing component degrades, never prevents start-up.
+- **"Runs on X" is evidence, not a claim.** A platform counts as supported only with a recorded smoke run (start, load a page, render, scroll, quit) on that OS, in a VM or on hardware. Without it the platform is `BLOCKED`, as in the release contract.
+- **Support levels describe evidence, not permission.** *Release-gated:* Windows 10/11 x64, macOS, Linux — full gates every release. *Smoke-gated:* every other OS with a recorded smoke run (examples above). *Ported, not yet smoked:* builds exist, status `BLOCKED` until a run is recorded. Any OS meeting the floor may move up; no OS is excluded by design.
+- **A new port must stay small.** If reaching an OS needs changes outside the platform layer, the shared code has a hidden platform dependency: fix that, don't fork.
+
+What this does not promise: the same speed or feature set everywhere. On the floor, effects degrade (§10b), JS may be off, and modern TLS may be the only reason a site works at all.
+
 ### Why Goose?
 
 `LITERATURE` (the project's own statements) [11]:
@@ -1248,6 +1275,22 @@ qj_status qj_isolate_dispose(qj_id isolate);
 | Ultra-constrained environments | **Disabled JS (`--no-js`)** | Zero JS runtime allocation; HTML/CSS parsing, layout, `Scene IR`, and `Semantic IR` only. |
 
 This tiering does **not** reverse the 0.5.0 desktop V8 decision (§3): 64-bit desktop builds ship V8 by default, and QuickJS-ng is scoped strictly to targets where V8 cannot run or fit. Because `hokka_js_abi.h` sits entirely behind the trampoline, Goose exports (`hokka_*`) and DOM handle semantics do not change across JS tiers.
+
+*(0.7.0 addendum, owner direction 2026-12-08; pending monograph-owner review)* **The engine follows the system, chosen by a startup probe, and the faster engine wins.** The JS engine is a tier waterfall like `hokka_backend.h` (§4.2): **V8 → QuickJS-ng → `--no-js`**.
+
+- QuickJS-ng is built into every binary (≈1 MB code). V8 ships beside it as an optional module (`hokka_v8.dll` / `libhokka_v8.so` / `.dylib`) that the probe loads at runtime; it is never a hard import (§4.3).
+- If the V8 module loads and initialises on this system, V8 runs; otherwise QuickJS-ng. Examples: 32-bit Windows 10 → V8 (ia32 build); Windows 95/XP → V8 module fails to load → QuickJS-ng; 64-bit Windows 7 → V8's Windows 10 imports fail → QuickJS-ng; Haiku, Redox → no V8 module → QuickJS-ng.
+- Selection is by what the system can run, never by free memory: no "low-memory" downgrade from V8 to QuickJS-ng. `--js=quickjs` exists for tests; `--no-js` stays the user's off switch, and the JS-off default (#19) is unchanged.
+- One binary per OS/ISA still holds (§4.3); a V8 module is shipped only for OS/ISA pairs where a V8 build exists.
+- "V8 is faster" is an expectation, not evidence: it is verified per target class with the same workloads on both engines (#66, E3); where QuickJS-ng measures faster, the probe order for that target changes.
+
+Facts that make this cheap:
+
+- The DOM is already engine-neutral JavaScript (`host/v8-host/src/dom_api.js`) over 24 native primitives (`__hk_*`) that wrap `hokka_dom_*` exports with 64-bit BigInt handles. Both engines run the same `dom_api.js`.
+- The primitive bodies, CORS/origin checks and module-specifier resolution move into shared C (`host/js_prims.c`), so security-relevant logic exists once for both engines (#19). Each engine adapter only converts values.
+- QuickJS-ng is built from its engine core only (no `quickjs-libc`): per-realm `JS_SetMemoryLimit` feeds the ledger (§6.3), `JS_SetInterruptHandler` replaces the V8 watchdog thread, `JS_ExecutePendingJob` drains microtasks. No JIT, no WebAssembly, no `Intl` on QuickJS targets.
+- Because QuickJS-ng is in every binary, its path is testable on any development machine with `--js=quickjs` and the existing judges.
+- Cost: V8 moves from a static library to a probed module behind `hokka_js_abi.h`, and ia32 Windows needs a V8 build Hokka produces itself (`rusty_v8` ships no prebuilt for it).
 
 ### 9.3. The event loop: one owner, many task sources
 
@@ -2663,6 +2706,7 @@ At the end of every milestone, memory is measured and written into this document
 37. *(0.7.0)* **Compiled Composition and shader budgets.** Measure VRAM bandwidth savings, SDF Uber-Shader cost, and Dual Kawase Blur latency (<0.2 ms target at 4K) against multi-target compositing under E7.
 38. *(0.7.0)* **Startup probe and Tier 2/Tier 3 fallback targets.** Verify the ~2 ms `hokka_backend.h` hardware probe, graceful `dlopen`/`LoadLibrary` fallback without crashing, and Tier 3 CPU framebuffer performance (60 FPS under ~25 MB total RSS target) on legacy and zero-GPU hosts.
 39. *(0.7.0)* **`hokka_js_abi.h` parity on QuickJS-ng.** Measure QuickJS-ng's ~1–2 MB RAM overhead target and DOM-binding parity on 32-bit/legacy OS targets (NetBSD, Win95/XP) against V8's `libhokka_v8.a` baseline.
+40. *(0.7.0)* **The portability floor in practice (§4.3).** Can the Goose runtime start on the oldest Win32 and on any POSIX-like OS through a generic branch (today it calls `SRWLOCK` and `GetTickCount64`, Vista+, and has only Linux/macOS POSIX branches)? How small can the platform layer be? Which toolchain builds a Win95-compatible x86 binary? What is Hokka's RSS on the floor (no GPU, no JS, bundled TLS), and does it fit a 32–64 MB machine?
 
 ---
 

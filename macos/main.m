@@ -53,6 +53,9 @@
 #include "page_menu.h"
 #include "wgpu_renderer.h"
 
+// --backend <auto|gpu|gl|cpu>: forced presentation tier for tests [M:0.7.0§4.2].
+static HokkaBackendTier g_backend_want = HOKKA_TIER_AUTO;
+
 #import "HokkaTheme.h"
 #import "HokkaSidebar.h"
 #import "HokkaCommandLine.h"
@@ -168,6 +171,7 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
     NSTrackingArea *_hoverTrackingArea;
 }
 @property (nonatomic, assign) HokkaRenderer *renderer;
+@property (nonatomic, assign) BOOL rendererFailed;
 @property (nonatomic, assign) float scrollX;
 @property (nonatomic, assign) float scrollY;
 @property (nonatomic, assign) float zoomFactor;
@@ -229,14 +233,21 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
 }
 
 - (void)ensureRenderer {
-    if (self.renderer) return;
+    if (self.renderer || self.rendererFailed) return;  // probe once, never per frame
     CAMetalLayer *ml = (CAMetalLayer *)self.layer;
     if (![ml isKindOfClass:[CAMetalLayer class]]) return;
     CGFloat scale = self.window ? self.window.backingScaleFactor : 2.0;
     ml.contentsScale = scale;
     uint32_t wpx = (uint32_t)fmax(1.0, self.bounds.size.width * scale);
     uint32_t hpx = (uint32_t)fmax(1.0, self.bounds.size.height * scale);
-    self.renderer = hokka_renderer_create(ml, wpx, hpx);
+    self.renderer = hokka_renderer_create(ml, wpx, hpx, g_backend_want);
+    if (!self.renderer) {
+        self.rendererFailed = YES;
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = @"Hokka sayfayı gösteremiyor: kullanılabilir bir çizim katmanı yok.";
+        [alert addButtonWithTitle:@"Tamam"];
+        [alert runModal];
+    }
 }
 
 // Authoritative viewport coordinate model (#14):
@@ -1658,7 +1669,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         [self syncDevToolsState];
         break;
     case HOKKA_DT_ACT_SET_WINDOW_MODE:
-        self.devToolsUI.window_mode = (HokkaDevToolsWindowMode)act.int_arg;
+        _devToolsUI.window_mode = (HokkaDevToolsWindowMode)act.int_arg;
         [self layoutWindowSubviews];
         [self refreshDevToolsViews];
         if (self.devToolsUI.window_mode == HOKKA_DT_WIN_WINDOW) {
@@ -1672,7 +1683,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         if (self.devTools->ortam.color_scheme == HOKKA_DT_SCHEME_SYSTEM) {
             isDark = HKIsDarkAppearance(NSApp.effectiveAppearance) ? 1 : 0;
         }
-        self.devToolsUI.dark = isDark;
+        _devToolsUI.dark = isDark;
         hokka_set_preferred_dark((uint8_t)isDark);
         if (hokka_dom_node_count() > 0) {
             hokka_recompute_and_layout((float)fmax(320.0, self.canvasView.bounds.size.width));
@@ -1687,7 +1698,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         int isDark = (self.devTools->ortam.color_scheme == HOKKA_DT_SCHEME_DARK) ? 1
                    : (self.devTools->ortam.color_scheme == HOKKA_DT_SCHEME_LIGHT) ? 0
                    : (HKIsDarkAppearance(NSApp.effectiveAppearance) ? 1 : 0);
-        self.devToolsUI.dark = isDark;
+        _devToolsUI.dark = isDark;
         hokka_set_preferred_dark((uint8_t)isDark);
         if (hokka_dom_node_count() > 0) {
             float vw = self.devTools->ortam.viewport_w > 64
@@ -1785,7 +1796,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 }
 
 - (void)openDevToolsPanel:(HokkaDevToolsPanel)panel {
-    self.devToolsUI.panel = panel;
+    _devToolsUI.panel = panel;
     self.devToolsOpen = YES;
     [self syncDevToolsState];
     [self layoutWindowSubviews];
@@ -2605,6 +2616,8 @@ int main(int argc, char **argv) {
         for (int i = 1; i < argc; i++) {
             if (strcmp(argv[i], "--url") == 0 && i + 1 < argc) {
                 delegate.initialURLArg = [NSString stringWithUTF8String:argv[++i]];
+            } else if (strcmp(argv[i], "--backend") == 0 && i + 1 < argc) {
+                g_backend_want = hokka_backend_parse_tier(argv[++i]);
             } else if (strcmp(argv[i], "--appearance") == 0 && i + 1 < argc) {
                 const char *ap = argv[++i];
                 if (strcmp(ap, "dark") == 0) {

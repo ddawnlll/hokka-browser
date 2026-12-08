@@ -1,29 +1,29 @@
 // ============================================================================
-// macos/wgpu_renderer.m — macOS CoreGraphics/CoreText rasterizer + wgpu_present
+// macos/wgpu_renderer.m — macOS CoreGraphics/CoreText rasterizer + hokka_backend
 // ============================================================================
 //
 // WHY
 //   Binds a macOS CAMetalLayer to Hokka's portable host bridge
-//   (host/wgpu_present.c + host/scene_painter.c) and implements only the
+//   (host/hokka_backend.c + host/scene_painter.c) and implements only the
 //   7 CoreGraphics/CoreText leaf drawing callbacks [M:I9] [M:Y5] [M:0.5.2§10b].
+//   The presentation tier comes from the startup probe [M:0.7.0§4.2].
 //
 // WHAT
-//   1. Creates WGPUInstance + CAMetalLayer WGPUSurface and hands them to
-//      hokka_wgpu_create().
+//   1. Opens a HokkaBackend over the CAMetalLayer (probe picks the tier).
 //   2. Maintains the CPU BGRA8 CGBitmapContext and a bounded CGImageRef cache.
 //   3. Calls hokka_paint_visible_scene() with CG/CT leaf callbacks, then
-//      delegates upload, blit, bounded staging, and present to wgpu_present.
+//      delegates upload, blit, bounded staging, and present to the backend.
 //
 // WHERE
 //   macos/main.m ──calls──▶ macos/wgpu_renderer.m (this file)
 //                            ├──calls──▶ host/scene_painter.c (Scene IR walk)
-//                            └──calls──▶ host/wgpu_present.c  (webgpu.h)
+//                            └──calls──▶ host/hokka_backend.c (tiers → webgpu.h)
 //
 // INVARIANTS
 //   - Strictly draw-on-demand: zero frames submitted when nothing changed.
 //   - Never calls back into Goose from a WebGPU callback [M:Y8].
 //
-// MONOGRAPH   [M:I9] [M:Y5] [M:Y8] [M:0.5.2§10b] [M:M1c]
+// MONOGRAPH   [M:I9] [M:Y5] [M:Y8] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c]
 // ============================================================================
 
 #import <Cocoa/Cocoa.h>
@@ -34,11 +34,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "webgpu/webgpu.h"
 #include "shaper.h"
 #include "scene_painter.h"
 #include "ar_scc.h"
-#include "wgpu_present.h"
+#include "hokka_backend.h"
 #include "wgpu_renderer.h"
 
 #define IMG_CACHE_CAP 128
@@ -52,7 +51,8 @@ typedef struct {
 } ImgCacheEntry;
 
 struct HokkaRenderer {
-    HokkaWgpuSurface *wgpu;
+    HokkaBackend *backend;     // probe-chosen presentation tier [M:0.7.0§4.2]
+    HokkaBackendProbe probe;
     uint32_t width_px;
     uint32_t height_px;
     uint8_t *pixel_buf;
@@ -64,7 +64,8 @@ struct HokkaRenderer {
     int use_ar_scc;
 };
 
-// Rebuilds the CPU CGBitmapContext matching `r->wgpu`'s aligned row stride.
+// Rebuilds the CPU CGBitmapContext at the backend's preferred row stride,
+// so presenting needs no repack.
 static void rebuild_cpu_bitmap(HokkaRenderer *r, uint32_t w, uint32_t h) {
     if (w < 1) w = 1;
     if (h < 1) h = 1;
@@ -75,8 +76,8 @@ static void rebuild_cpu_bitmap(HokkaRenderer *r, uint32_t w, uint32_t h) {
     free(r->pixel_buf);
     r->pixel_buf = NULL;
 
-    uint32_t bpr = hokka_wgpu_bytes_per_row(r->wgpu);
-    size_t bytes = hokka_wgpu_frame_bytes(r->wgpu);
+    uint32_t bpr = hokka_backend_row_stride(r->backend);
+    size_t bytes = (size_t)bpr * (size_t)h;
     if (bpr == 0 || bytes == 0) return;
 
     r->pixel_buf = (uint8_t *)calloc(bytes, 1);
@@ -87,23 +88,16 @@ static void rebuild_cpu_bitmap(HokkaRenderer *r, uint32_t w, uint32_t h) {
     }
 }
 
-HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px, uint32_t height_px) {
+HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px, uint32_t height_px,
+                                     HokkaBackendTier want) {
     HokkaRenderer *r = (HokkaRenderer *)calloc(1, sizeof(HokkaRenderer));
     if (!r) return NULL;
 
-    WGPUInstanceDescriptor idesc = WGPU_INSTANCE_DESCRIPTOR_INIT;
-    WGPUInstance instance = wgpuCreateInstance(&idesc);
-    if (!instance) { free(r); return NULL; }
-
-    WGPUSurfaceSourceMetalLayer metalSrc = WGPU_SURFACE_SOURCE_METAL_LAYER_INIT;
-    metalSrc.layer = (__bridge void *)metalLayer;
-    WGPUSurfaceDescriptor sdesc = WGPU_SURFACE_DESCRIPTOR_INIT;
-    sdesc.nextInChain = &metalSrc.chain;
-    WGPUSurface surface = wgpuInstanceCreateSurface(instance, &sdesc);
-    if (!surface) { wgpuInstanceRelease(instance); free(r); return NULL; }
-
-    r->wgpu = hokka_wgpu_create(instance, surface, width_px, height_px);
-    if (!r->wgpu) { free(r); return NULL; }
+    HokkaBackendTarget target = { HOKKA_SURFACE_METAL_LAYER, NULL, (__bridge void *)metalLayer };
+    r->backend = hokka_backend_open(&target, width_px, height_px, want, &r->probe);
+    fprintf(stderr, "[hokka-backend] tier=%s probe_ms=%.3f reason=%s\n",
+            hokka_backend_tier_name(r->probe.tier), r->probe.probe_ms, r->probe.reason);
+    if (!r->backend) { free(r); return NULL; }
 
     r->profile_render = (getenv("HOKKA_PROFILE_RENDER") != NULL) ? 1 : 0;
     r->use_ar_scc = (getenv("HOKKA_AR_SCC") != NULL && getenv("HOKKA_AR_SCC")[0] == '1') ? 1 : 0;
@@ -112,9 +106,9 @@ HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px
 }
 
 void hokka_renderer_resize(HokkaRenderer *r, uint32_t width_px, uint32_t height_px) {
-    if (!r || !r->wgpu) return;
+    if (!r || !r->backend) return;
     if (width_px == r->width_px && height_px == r->height_px) return;
-    hokka_wgpu_resize(r->wgpu, width_px, height_px);
+    hokka_backend_resize(r->backend, width_px, height_px);
     rebuild_cpu_bitmap(r, width_px, height_px);
 }
 
@@ -369,26 +363,27 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_x, float sc
 }
 
 void hokka_renderer_poll(HokkaRenderer *r) {
-    if (r && r->wgpu) hokka_wgpu_poll(r->wgpu);
+    if (r) hokka_backend_poll(r->backend);
 }
 
 uint32_t hokka_renderer_in_flight(const HokkaRenderer *r) {
-    return (r && r->wgpu) ? hokka_wgpu_in_flight(r->wgpu) : 0;
+    return r ? hokka_backend_in_flight(r->backend) : 0;
 }
 
 int hokka_renderer_draw_at(HokkaRenderer *r, float scroll_x, float scroll_y, float scale) {
-    if (!r || !r->wgpu || !r->pixel_buf) return 0;
-    if (!hokka_wgpu_can_present(r->wgpu)) return 0;
+    if (!r || !r->backend || !r->pixel_buf) return 0;
+    if (!hokka_backend_can_present(r->backend)) return 0;
 
     CFAbsoluteTime t0 = r->profile_render ? CFAbsoluteTimeGetCurrent() : 0.0;
     rasterize_scene_to_buffer(r, scroll_x, scroll_y, scale);
     CFAbsoluteTime t1 = r->profile_render ? CFAbsoluteTimeGetCurrent() : 0.0;
 
-    int ok = hokka_wgpu_present_pixels(r->wgpu, r->pixel_buf);
+    int ok = hokka_backend_present_bgra(r->backend, r->pixel_buf,
+                                        hokka_backend_row_stride(r->backend), 0);
     if (ok && r->profile_render) {
         CFAbsoluteTime t2 = CFAbsoluteTimeGetCurrent();
         fprintf(stderr, "[hokka-render] frame=%llu %ux%u@%.1fx raster=%.2fms upload+present=%.2fms total=%.2fms\n",
-                (unsigned long long)hokka_wgpu_frame_count(r->wgpu), r->width_px, r->height_px, scale,
+                (unsigned long long)hokka_backend_frame_count(r->backend), r->width_px, r->height_px, scale,
                 (t1 - t0) * 1000.0, (t2 - t1) * 1000.0, (t2 - t0) * 1000.0);
     }
     return ok;
@@ -399,7 +394,7 @@ int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale) {
 }
 
 uint64_t hokka_renderer_frame_count(const HokkaRenderer *r) {
-    return (r && r->wgpu) ? hokka_wgpu_frame_count(r->wgpu) : 0;
+    return r ? hokka_backend_frame_count(r->backend) : 0;
 }
 
 void hokka_renderer_destroy(HokkaRenderer *r) {
@@ -408,6 +403,6 @@ void hokka_renderer_destroy(HokkaRenderer *r) {
     if (r->bitmap_ctx) CGContextRelease(r->bitmap_ctx);
     if (r->color_space) CGColorSpaceRelease(r->color_space);
     free(r->pixel_buf);
-    if (r->wgpu) hokka_wgpu_destroy(r->wgpu);
+    hokka_backend_destroy(r->backend);
     free(r);
 }
