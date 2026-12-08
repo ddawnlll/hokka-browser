@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>R09 Layer Explosion</title>
+<style>
+body { margin: 16px; }
+.wrap { position: relative; width: 400px; height: 400px; }
+.layer { position: absolute; width: 200px; height: 200px; opacity: 0.95; border: 1px solid #000; }
+</style>
+</head>
+<body>
+<div class="wrap"><div class="layer" style="top:0px;left:0px;z-index:0;background:rgb(0,0,180);">L0</div>
+<div class="layer" style="top:6px;left:8px;z-index:1;background:rgb(17,31,180);">L1</div>
+<div class="layer" style="top:12px;left:16px;z-index:2;background:rgb(34,62,180);">L2</div>
+<div class="layer" style="top:18px;left:24px;z-index:3;background:rgb(51,93,180);">L3</div>
+<div class="layer" style="top:24px;left:32px;z-index:4;background:rgb(68,124,180);">L4</div>
+<div class="layer" style="top:30px;left:40px;z-index:5;background:rgb(85,155,180);">L5</div>
+<div class="layer" style="top:36px;left:48px;z-index:6;background:rgb(102,186,180);">L6</div>
+<div class="layer" style="top:42px;left:56px;z-index:7;background:rgb(119,217,180);">L7</div>
+<div class="layer" style="top:48px;left:64px;z-index:8;background:rgb(136,248,180);">L8</div>
+<div class="layer" style="top:54px;left:72px;z-index:9;background:rgb(153,24,180);">L9</div>
+<div class="layer" style="top:60px;left:80px;z-index:10;background:rgb(170,55,180);">L10</div>
+<div class="layer" style="top:66px;left:88px;z-index:11;background:rgb(187,86,180);">L11</div>
+<div class="layer" style="top:72px;left:96px;z-index:12;background:rgb(204,117,180);">L12</div>
+<div class="layer" style="top:78px;left:104px;z-index:13;background:rgb(221,148,180);">L13</div>
+<div class="layer" style="top:84px;left:112px;z-index:14;background:rgb(238,179,180);">L14</div>
+<div class="layer" style="top:90px;left:120px;z-index:15;background:rgb(0,210,180);">L15</div>
+<div class="layer" style="top:96px;left:128px;z-index:16;background:rgb(17,241,180);">L16</div>
+<div class="layer" style="top:102px;left:136px;z-index:17;background:rgb(34,17,180);">L17</div>
+<div class="layer" style="top:108px;left:144px;z-index:18;background:rgb(51,48,180);">L18</div>
+<div class="layer" style="top:114px;left:152px;z-index:19;background:rgb(68,79,180);">L19</div>
+<div class="layer" style="top:0px;left:0px;z-index:20;background:rgb(85,110,180);">L20</div>
+<div class="layer" style="top:6px;left:8px;z-index:21;background:rgb(102,141,180);">L21</div>
+<div class="layer" style="top:12px;left:16px;z-index:22;background:rgb(119,172,180);">L22</div>
+<div class="layer" style="top:18px;left:24px;z-index:23;background:rgb(136,203,180);">L23</div>
+<div class="layer" style="top:24px;left:32px;z-index:24;background:rgb(153,234,180);">L24</div>
+<div class="layer" style="top:30px;left:40px;z-index:25;background:rgb(170,10,180);">L25</div>
+<div class="layer" style="top:36px;left:48px;z-index:26;background:rgb(187,41,180);">L26</div>
+<div class="layer" style="top:42px;left:56px;z-index:27;background:rgb(204,72,180);">L27</div>
+<div class="layer" style="top:48px;left:64px;z-index:28;background:rgb(221,103,180);">L28</div>
+<div class="layer" style="top:54px;left:72px;z-index:29;background:rgb(238,134,180);">L29</div>
+<div class="layer" style="top:60px;left:80px;z-index:30;background:rgb(0,165,180);">L30</div>
+<div class="layer" style="top:66px;left:88px;z-index:31;background:rgb(17,196,180);">L31</div>
+<div class="layer" style="top:72px;left:96px;z-index:32;background:rgb(34,227,180);">L32</div>
+<div class="layer" style="top:78px;left:104px;z-index:33;background:rgb(51,3,180);">L33</div>
+<div class="layer" style="top:84px;left:112px;z-index:34;background:rgb(68,34,180);">L34</div>
+<div class="layer" style="top:90px;left:120px;z-index:35;background:rgb(85,65,180);">L35</div>
+<div class="layer" style="top:96px;left:128px;z-index:36;background:rgb(102,96,180);">L36</div>
+<div class="layer" style="top:102px;left:136px;z-index:37;background:rgb(119,127,180);">L37</div>
+<div class="layer" style="top:108px;left:144px;z-index:38;background:rgb(136,158,180);">L38</div>
+<div class="layer" style="top:114px;left:152px;z-index:39;background:rgb(153,189,180);">L39</div>
+<div class="layer" style="top:0px;left:0px;z-index:40;background:rgb(170,220,180);">L40</div>
+<div class="layer" style="top:6px;left:8px;z-index:41;background:rgb(187,251,180);">L41</div>
+<div class="layer" style="top:12px;left:16px;z-index:42;background:rgb(204,27,180);">L42</div>
+<div class="layer" style="top:18px;left:24px;z-index:43;background:rgb(221,58,180);">L43</div>
+<div class="layer" style="top:24px;left:32px;z-index:44;background:rgb(238,89,180);">L44</div>
+<div class="layer" style="top:30px;left:40px;z-index:45;background:rgb(0,120,180);">L45</div>
+<div class="layer" style="top:36px;left:48px;z-index:46;background:rgb(17,151,180);">L46</div>
+<div class="layer" style="top:42px;left:56px;z-index:47;background:rgb(34,182,180);">L47</div>
+<div class="layer" style="top:48px;left:64px;z-index:48;background:rgb(51,213,180);">L48</div>
+<div class="layer" style="top:54px;left:72px;z-index:49;background:rgb(68,244,180);">L49</div>
+<div class="layer" style="top:60px;left:80px;z-index:50;background:rgb(85,20,180);">L50</div>
+<div class="layer" style="top:66px;left:88px;z-index:51;background:rgb(102,51,180);">L51</div>
+<div class="layer" style="top:72px;left:96px;z-index:52;background:rgb(119,82,180);">L52</div>
+<div class="layer" style="top:78px;left:104px;z-index:53;background:rgb(136,113,180);">L53</div>
+<div class="layer" style="top:84px;left:112px;z-index:54;background:rgb(153,144,180);">L54</div>
+<div class="layer" style="top:90px;left:120px;z-index:55;background:rgb(170,175,180);">L55</div>
+<div class="layer" style="top:96px;left:128px;z-index:56;background:rgb(187,206,180);">L56</div>
+<div class="layer" style="top:102px;left:136px;z-index:57;background:rgb(204,237,180);">L57</div>
+<div class="layer" style="top:108px;left:144px;z-index:58;background:rgb(221,13,180);">L58</div>
+<div class="layer" style="top:114px;left:152px;z-index:59;background:rgb(238,44,180);">L59</div>
+<div class="layer" style="top:0px;left:0px;z-index:60;background:rgb(0,75,180);">L60</div>
+<div class="layer" style="top:6px;left:8px;z-index:61;background:rgb(17,106,180);">L61</div>
+<div class="layer" style="top:12px;left:16px;z-index:62;background:rgb(34,137,180);">L62</div>
+<div class="layer" style="top:18px;left:24px;z-index:63;background:rgb(51,168,180);">L63</div>
+<div class="layer" style="top:24px;left:32px;z-index:64;background:rgb(68,199,180);">L64</div>
+<div class="layer" style="top:30px;left:40px;z-index:65;background:rgb(85,230,180);">L65</div>
+<div class="layer" style="top:36px;left:48px;z-index:66;background:rgb(102,6,180);">L66</div>
+<div class="layer" style="top:42px;left:56px;z-index:67;background:rgb(119,37,180);">L67</div>
+<div class="layer" style="top:48px;left:64px;z-index:68;background:rgb(136,68,180);">L68</div>
+<div class="layer" style="top:54px;left:72px;z-index:69;background:rgb(153,99,180);">L69</div>
+<div class="layer" style="top:60px;left:80px;z-index:70;background:rgb(170,130,180);">L70</div>
+<div class="layer" style="top:66px;left:88px;z-index:71;background:rgb(187,161,180);">L71</div>
+<div class="layer" style="top:72px;left:96px;z-index:72;background:rgb(204,192,180);">L72</div>
+<div class="layer" style="top:78px;left:104px;z-index:73;background:rgb(221,223,180);">L73</div>
+<div class="layer" style="top:84px;left:112px;z-index:74;background:rgb(238,254,180);">L74</div>
+<div class="layer" style="top:90px;left:120px;z-index:75;background:rgb(0,30,180);">L75</div>
+<div class="layer" style="top:96px;left:128px;z-index:76;background:rgb(17,61,180);">L76</div>
+<div class="layer" style="top:102px;left:136px;z-index:77;background:rgb(34,92,180);">L77</div>
+<div class="layer" style="top:108px;left:144px;z-index:78;background:rgb(51,123,180);">L78</div>
+<div class="layer" style="top:114px;left:152px;z-index:79;background:rgb(68,154,180);">L79</div>
+<div class="layer" style="top:0px;left:0px;z-index:80;background:rgb(85,185,180);">L80</div>
+<div class="layer" style="top:6px;left:8px;z-index:81;background:rgb(102,216,180);">L81</div>
+<div class="layer" style="top:12px;left:16px;z-index:82;background:rgb(119,247,180);">L82</div>
+<div class="layer" style="top:18px;left:24px;z-index:83;background:rgb(136,23,180);">L83</div>
+<div class="layer" style="top:24px;left:32px;z-index:84;background:rgb(153,54,180);">L84</div>
+<div class="layer" style="top:30px;left:40px;z-index:85;background:rgb(170,85,180);">L85</div>
+<div class="layer" style="top:36px;left:48px;z-index:86;background:rgb(187,116,180);">L86</div>
+<div class="layer" style="top:42px;left:56px;z-index:87;background:rgb(204,147,180);">L87</div>
+<div class="layer" style="top:48px;left:64px;z-index:88;background:rgb(221,178,180);">L88</div>
+<div class="layer" style="top:54px;left:72px;z-index:89;background:rgb(238,209,180);">L89</div>
+<div class="layer" style="top:60px;left:80px;z-index:90;background:rgb(0,240,180);">L90</div>
+<div class="layer" style="top:66px;left:88px;z-index:91;background:rgb(17,16,180);">L91</div>
+<div class="layer" style="top:72px;left:96px;z-index:92;background:rgb(34,47,180);">L92</div>
+<div class="layer" style="top:78px;left:104px;z-index:93;background:rgb(51,78,180);">L93</div>
+<div class="layer" style="top:84px;left:112px;z-index:94;background:rgb(68,109,180);">L94</div>
+<div class="layer" style="top:90px;left:120px;z-index:95;background:rgb(85,140,180);">L95</div>
+<div class="layer" style="top:96px;left:128px;z-index:96;background:rgb(102,171,180);">L96</div>
+<div class="layer" style="top:102px;left:136px;z-index:97;background:rgb(119,202,180);">L97</div>
+<div class="layer" style="top:108px;left:144px;z-index:98;background:rgb(136,233,180);">L98</div>
+<div class="layer" style="top:114px;left:152px;z-index:99;background:rgb(153,9,180);">L99</div>
+<div class="layer" style="top:0px;left:0px;z-index:100;background:rgb(170,40,180);">L100</div>
+<div class="layer" style="top:6px;left:8px;z-index:101;background:rgb(187,71,180);">L101</div>
+<div class="layer" style="top:12px;left:16px;z-index:102;background:rgb(204,102,180);">L102</div>
+<div class="layer" style="top:18px;left:24px;z-index:103;background:rgb(221,133,180);">L103</div>
+<div class="layer" style="top:24px;left:32px;z-index:104;background:rgb(238,164,180);">L104</div>
+<div class="layer" style="top:30px;left:40px;z-index:105;background:rgb(0,195,180);">L105</div>
+<div class="layer" style="top:36px;left:48px;z-index:106;background:rgb(17,226,180);">L106</div>
+<div class="layer" style="top:42px;left:56px;z-index:107;background:rgb(34,2,180);">L107</div>
+<div class="layer" style="top:48px;left:64px;z-index:108;background:rgb(51,33,180);">L108</div>
+<div class="layer" style="top:54px;left:72px;z-index:109;background:rgb(68,64,180);">L109</div>
+<div class="layer" style="top:60px;left:80px;z-index:110;background:rgb(85,95,180);">L110</div>
+<div class="layer" style="top:66px;left:88px;z-index:111;background:rgb(102,126,180);">L111</div>
+<div class="layer" style="top:72px;left:96px;z-index:112;background:rgb(119,157,180);">L112</div>
+<div class="layer" style="top:78px;left:104px;z-index:113;background:rgb(136,188,180);">L113</div>
+<div class="layer" style="top:84px;left:112px;z-index:114;background:rgb(153,219,180);">L114</div>
+<div class="layer" style="top:90px;left:120px;z-index:115;background:rgb(170,250,180);">L115</div>
+<div class="layer" style="top:96px;left:128px;z-index:116;background:rgb(187,26,180);">L116</div>
+<div class="layer" style="top:102px;left:136px;z-index:117;background:rgb(204,57,180);">L117</div>
+<div class="layer" style="top:108px;left:144px;z-index:118;background:rgb(221,88,180);">L118</div>
+<div class="layer" style="top:114px;left:152px;z-index:119;background:rgb(238,119,180);">L119</div>
+<div class="layer" style="top:0px;left:0px;z-index:120;background:rgb(0,150,180);">L120</div>
+<div class="layer" style="top:6px;left:8px;z-index:121;background:rgb(17,181,180);">L121</div>
+<div class="layer" style="top:12px;left:16px;z-index:122;background:rgb(34,212,180);">L122</div>
+<div class="layer" style="top:18px;left:24px;z-index:123;background:rgb(51,243,180);">L123</div>
+<div class="layer" style="top:24px;left:32px;z-index:124;background:rgb(68,19,180);">L124</div>
+<div class="layer" style="top:30px;left:40px;z-index:125;background:rgb(85,50,180);">L125</div>
+<div class="layer" style="top:36px;left:48px;z-index:126;background:rgb(102,81,180);">L126</div>
+<div class="layer" style="top:42px;left:56px;z-index:127;background:rgb(119,112,180);">L127</div>
+<div class="layer" style="top:48px;left:64px;z-index:128;background:rgb(136,143,180);">L128</div>
+<div class="layer" style="top:54px;left:72px;z-index:129;background:rgb(153,174,180);">L129</div>
+<div class="layer" style="top:60px;left:80px;z-index:130;background:rgb(170,205,180);">L130</div>
+<div class="layer" style="top:66px;left:88px;z-index:131;background:rgb(187,236,180);">L131</div>
+<div class="layer" style="top:72px;left:96px;z-index:132;background:rgb(204,12,180);">L132</div>
+<div class="layer" style="top:78px;left:104px;z-index:133;background:rgb(221,43,180);">L133</div>
+<div class="layer" style="top:84px;left:112px;z-index:134;background:rgb(238,74,180);">L134</div>
+<div class="layer" style="top:90px;left:120px;z-index:135;background:rgb(0,105,180);">L135</div>
+<div class="layer" style="top:96px;left:128px;z-index:136;background:rgb(17,136,180);">L136</div>
+<div class="layer" style="top:102px;left:136px;z-index:137;background:rgb(34,167,180);">L137</div>
+<div class="layer" style="top:108px;left:144px;z-index:138;background:rgb(51,198,180);">L138</div>
+<div class="layer" style="top:114px;left:152px;z-index:139;background:rgb(68,229,180);">L139</div>
+<div class="layer" style="top:0px;left:0px;z-index:140;background:rgb(85,5,180);">L140</div>
+<div class="layer" style="top:6px;left:8px;z-index:141;background:rgb(102,36,180);">L141</div>
+<div class="layer" style="top:12px;left:16px;z-index:142;background:rgb(119,67,180);">L142</div>
+<div class="layer" style="top:18px;left:24px;z-index:143;background:rgb(136,98,180);">L143</div>
+<div class="layer" style="top:24px;left:32px;z-index:144;background:rgb(153,129,180);">L144</div>
+<div class="layer" style="top:30px;left:40px;z-index:145;background:rgb(170,160,180);">L145</div>
+<div class="layer" style="top:36px;left:48px;z-index:146;background:rgb(187,191,180);">L146</div>
+<div class="layer" style="top:42px;left:56px;z-index:147;background:rgb(204,222,180);">L147</div>
+<div class="layer" style="top:48px;left:64px;z-index:148;background:rgb(221,253,180);">L148</div>
+<div class="layer" style="top:54px;left:72px;z-index:149;background:rgb(238,29,180);">L149</div></div>
+
+</body>
+</html>

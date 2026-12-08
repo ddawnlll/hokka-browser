@@ -58,6 +58,22 @@ fn main() {
             println!("cargo:rustc-link-lib=harfbuzz");
             println!("cargo:rustc-link-lib=freetype");
         }
+        if std::process::Command::new("pkg-config")
+            .args(["--exists", "libpng16"])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+        {
+            println!("cargo:rustc-link-lib=png16");
+        }
+        if std::process::Command::new("pkg-config")
+            .args(["--exists", "libjpeg"])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+        {
+            println!("cargo:rustc-link-lib=jpeg");
+        }
     }
     #[cfg(target_os = "windows")]
     {

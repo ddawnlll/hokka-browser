@@ -45,6 +45,15 @@ int hokka_renderer_draw(HokkaRenderer *r, float scroll_y, float scale);
 // Returns total WebGPU frames presented by this renderer (proves draw-on-demand).
 uint64_t hokka_renderer_frame_count(const HokkaRenderer *r);
 
+// Returns total frames rendered via the live GPU AR-SCC WGSL shader path.
+uint64_t hokka_renderer_gpu_ar_scc_frames(const HokkaRenderer *r);
+
+// Returns total frames that fell back to the CoreGraphics CPU rasterizer.
+uint64_t hokka_renderer_fallback_frames(const HokkaRenderer *r);
+
+// Prints a single-line summary of backend usage and fallback counts to stderr.
+void hokka_renderer_print_summary(const HokkaRenderer *r);
+
 // Polls WebGPU/Metal non-blockingly to retire completed GPU submissions and staging buffers.
 void hokka_renderer_poll(HokkaRenderer *r);
 

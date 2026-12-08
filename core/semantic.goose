@@ -117,6 +117,10 @@ recursive fn build_semantic_walk(dense: u32, sem_parent: u32) {
         next_parent = idx;
     } else {
         let tag = eng.nodes[dense].tag;
+        let ah = find_attr(dense, "aria-hidden");
+        if (ah.val_len > 0 && ascii_ieq(eng.text_buf[(ah.val_off as i64)..((ah.val_off + ah.val_len) as i64)], "true")) || has_attr(dense, "hidden") {
+            return;
+        }
         var role: u8 = 255;
         var level: u8 = 0;
         var flags: u8 = 0;
@@ -124,8 +128,31 @@ recursive fn build_semantic_walk(dense: u32, sem_parent: u32) {
         var href_len: u32 = 0;
         var want_name = false;
 
-        if tag == TAG_HEADER || tag == TAG_MAIN || tag == TAG_NAV ||
-           tag == TAG_FOOTER || tag == TAG_SECTION || tag == TAG_ARTICLE {
+        let erole = find_attr(dense, "role");
+        if erole.val_len > 0 {
+            let rv = eng.text_buf[(erole.val_off as i64)..((erole.val_off + erole.val_len) as i64)];
+            if ascii_ieq(rv, "presentation") || ascii_ieq(rv, "none") {
+                role = 255;
+            } else if ascii_ieq(rv, "button") {
+                role = ROLE_BUTTON; flags = SEM_FLAG_FOCUSABLE; want_name = true;
+            } else if ascii_ieq(rv, "link") {
+                role = ROLE_LINK; flags = SEM_FLAG_FOCUSABLE; want_name = true;
+            } else if ascii_ieq(rv, "textbox") || ascii_ieq(rv, "searchbox") || ascii_ieq(rv, "combobox") {
+                role = ROLE_INPUT; flags = SEM_FLAG_FOCUSABLE; want_name = true;
+            } else if ascii_ieq(rv, "heading") {
+                role = ROLE_HEADING; level = 2; want_name = true;
+            } else if ascii_ieq(rv, "img") {
+                role = ROLE_IMAGE; want_name = true;
+            } else if ascii_ieq(rv, "navigation") || ascii_ieq(rv, "main") || ascii_ieq(rv, "banner") || ascii_ieq(rv, "contentinfo") || ascii_ieq(rv, "region") {
+                role = ROLE_LANDMARK;
+            } else if ascii_ieq(rv, "list") {
+                role = ROLE_LIST;
+            } else if ascii_ieq(rv, "listitem") {
+                role = ROLE_LISTITEM; want_name = true;
+            }
+        }
+        if erole.val_len == 0 && (tag == TAG_HEADER || tag == TAG_MAIN || tag == TAG_NAV ||
+           tag == TAG_FOOTER || tag == TAG_SECTION || tag == TAG_ARTICLE) {
             role = ROLE_LANDMARK;
         } else if tag >= TAG_H1 && tag <= TAG_H6 {
             role = ROLE_HEADING;
@@ -159,11 +186,11 @@ recursive fn build_semantic_walk(dense: u32, sem_parent: u32) {
         } else if tag == TAG_IMG {
             role = ROLE_IMAGE;
             want_name = true;
-        } else if tag == TAG_INPUT {
+        } else if tag == TAG_INPUT || tag == TAG_TEXTAREA {
             let ta = find_attr(dense, "type");
             let tval = eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)];
-            if !(ta.val_len > 0 && ascii_ieq(tval, "hidden")) {
-                role = if ta.val_len > 0 && (ascii_ieq(tval, "submit") || ascii_ieq(tval, "button") || ascii_ieq(tval, "reset")) {
+            if !(tag == TAG_INPUT && ta.val_len > 0 && ascii_ieq(tval, "hidden")) {
+                role = if tag == TAG_INPUT && ta.val_len > 0 && (ascii_ieq(tval, "submit") || ascii_ieq(tval, "button") || ascii_ieq(tval, "reset")) {
                     ROLE_BUTTON
                 } else {
                     ROLE_INPUT
@@ -179,13 +206,34 @@ recursive fn build_semantic_walk(dense: u32, sem_parent: u32) {
             var noff: u32 = 0;
             var nlen: u32 = 0;
             if want_name {
-                // AccName §4.3.2: check aria-label, then element-specific attrs (alt/placeholder/value), then subtree text.
+                // AccName 1.2: aria-labelledby -> aria-label -> element attrs (alt/placeholder/value/title) -> subtree text.
+                let alb = find_attr(dense, "aria-labelledby");
                 let al = find_attr(dense, "aria-label");
-                if al.val_len > 0 {
+                if alb.val_len > 0 {
+                    noff = eng.sem_text.len as u32;
+                    let refs = eng.text_buf[(alb.val_off as i64)..((alb.val_off + alb.val_len) as i64)];
+                    var p: i64 = 0;
+                    while p < refs.len {
+                        while p < refs.len && refs[p] <= 32 { p += 1; }
+                        let q = p;
+                        while p < refs.len && refs[p] > 32 { p += 1; }
+                        if p > q {
+                            let rh = find_element_by_id(refs[q..p]);
+                            let rd = resolve_handle(rh);
+                            if rd != NONE_U32 {
+                                var st0 = false; var pw0 = false;
+                                collect_subtree_text(rd, st0, pw0);
+                            }
+                        }
+                    }
+                    if eng.sem_text.len > (noff as i64) && eng.sem_text[eng.sem_text.len - 1] == 32 { eng.sem_text.pop(); }
+                    nlen = (eng.sem_text.len as u32) - noff;
+                }
+                if nlen == 0 && al.val_len > 0 {
                     noff = eng.sem_text.len as u32;
                     eng.sem_text.append(eng.text_buf[(al.val_off as i64)..((al.val_off + al.val_len) as i64)]);
                     nlen = al.val_len;
-                } else if tag == TAG_IMG {
+                } else if nlen == 0 && tag == TAG_IMG {
                     let aa = find_attr(dense, "alt");
                     let srca = if aa.val_len > 0 { aa } else { find_attr(dense, "title") };
                     if srca.val_len > 0 {
@@ -193,16 +241,17 @@ recursive fn build_semantic_walk(dense: u32, sem_parent: u32) {
                         eng.sem_text.append(eng.text_buf[(srca.val_off as i64)..((srca.val_off + srca.val_len) as i64)]);
                         nlen = srca.val_len;
                     }
-                } else if tag == TAG_INPUT {
+                } else if nlen == 0 && (tag == TAG_INPUT || tag == TAG_TEXTAREA) {
                     let va = find_attr(dense, "value");
                     let pa = find_attr(dense, "placeholder");
-                    let srca = if va.val_len > 0 { va } else { pa };
+                    let ta_a = find_attr(dense, "title");
+                    let srca = if va.val_len > 0 { va } else if pa.val_len > 0 { pa } else { ta_a };
                     if srca.val_len > 0 {
                         noff = eng.sem_text.len as u32;
                         eng.sem_text.append(eng.text_buf[(srca.val_off as i64)..((srca.val_off + srca.val_len) as i64)]);
                         nlen = srca.val_len;
                     }
-                } else {
+                } else if nlen == 0 {
                     noff = eng.sem_text.len as u32;
                     var started = false;
                     var prev_ws = false;
@@ -396,6 +445,8 @@ fn tag_name(tag: u16) -> const u8[:] {
     if tag == TAG_DL { return "dl"; }
     if tag == TAG_DT { return "dt"; }
     if tag == TAG_DD { return "dd"; }
+    if tag == TAG_FORM { return "form"; }
+    if tag == TAG_TEXTAREA { return "textarea"; }
     "elem"
 }
 
@@ -429,4 +480,35 @@ fn dom_to_text() {
         return;
     }
     dom_dump_walk(eng.doc_root, 0);
+}
+
+// Appends a node in html5lib tree-construction format (`| <tag>`, `| "text"`).
+recursive fn html5lib_tree_walk(dense: u32, depth: i32) {
+    guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
+    guard depth < 256 else { return; }
+    let n .= eng.nodes[dense];
+    if n.kind != NODE_DOCUMENT {
+        eng.out_buf.append("| ");
+        for _ in depth { eng.out_buf.append("  "); }
+        if n.kind == NODE_ELEMENT {
+            format(eng.out_buf, "<", tag_name(n.tag), ">\n");
+        } else {
+            eng.out_buf.append("\"");
+            eng.out_buf.append(eng.text_buf[(n.text_off as i64)..((n.text_off + n.text_len) as i64)]);
+            eng.out_buf.append("\"\n");
+        }
+    }
+    let child_depth = if n.kind == NODE_DOCUMENT { 0 } else { depth + 1 };
+    var ch = n.first_child;
+    while ch != NONE_U32 {
+        html5lib_tree_walk(ch, child_depth);
+        ch = eng.nodes[ch].next_sibling;
+    }
+}
+
+// Formats the Indexed DOM into eng.out_buf in html5lib tree-construction format (#96).
+fn dom_to_html5lib_tree() {
+    eng.out_buf.clear();
+    guard eng.doc_root != NONE_U32 else { return; }
+    html5lib_tree_walk(eng.doc_root, 0);
 }

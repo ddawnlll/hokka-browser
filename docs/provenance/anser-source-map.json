@@ -1,0 +1,593 @@
+{
+  "donor": "https://github.com/ddawnlll/anser",
+  "sha": "85c13db8757725d0ff38fe6c52f4c09fa806e843",
+  "license": "Apache-2.0",
+  "goose_version": "v2026.5",
+  "transitive_deps": {
+    "core_modules": [
+      "std (Goose v2026.5 stdlib only; no C/Rust/external packages)"
+    ],
+    "test_harness": [
+      "github.com/Lemon4ksan/goose-lit@v0.1.0 (dev/test only)"
+    ]
+  },
+  "files": [
+    {
+      "src": "LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "target": "third_party/anser/LICENSE"
+    },
+    {
+      "src": "NOTICE",
+      "sha256": "4096e43628836373ad29527e1bcbe061023d18a7e9e28218b33158d3845b772d",
+      "target": "third_party/anser/NOTICE"
+    },
+    {
+      "src": "anser.build",
+      "sha256": "454ee6d70a6e326c35e85b1e0e57af0edd67c7a0f0f86a52f6cfec191b275b79",
+      "target": "reference-only"
+    },
+    {
+      "src": "anser.goose",
+      "sha256": "9830d6abd62fa70d082ac3007f9465039a2805baaac79826436978a8ad21584c",
+      "target": "reference-only"
+    },
+    {
+      "src": "Justfile",
+      "sha256": "e4f76b678b6c6f87e5b0a5bb0112b77372ca61bc99454fb4f5ce614e418995da",
+      "target": "reference-only"
+    },
+    {
+      "src": "html/entities.goose",
+      "sha256": "43067da6108a9acc577dcbdce9a59953ab60dd08736501457e8bfab16cdfad8c",
+      "wave": "v0.7.0",
+      "target_hint": "core/html_*.goose"
+    },
+    {
+      "src": "html/foreign.goose",
+      "sha256": "c5b6a2ac7d08c5f522a9522beb11a487686533c2cd52f6dec54015595ec2e09f",
+      "wave": "v0.7.0",
+      "target_hint": "core/html_*.goose"
+    },
+    {
+      "src": "html/tb_state.goose",
+      "sha256": "f1fe26f72f94dbfbbd76d40f9d2f54bee82d4bbed74025977862255182f44428",
+      "wave": "v0.7.0",
+      "target_hint": "core/html_*.goose"
+    },
+    {
+      "src": "html/tokenizer.goose",
+      "sha256": "781b8a08ff18729524b2e3359835264054e4e447108e2ffed44181d987de9e41",
+      "wave": "v0.7.0",
+      "target_hint": "core/html_*.goose"
+    },
+    {
+      "src": "html/tree_builder.goose",
+      "sha256": "5c12ad0d3955ba10dedabcde07c1d2cc841edff52d01e2a00b6857bca3ed8491",
+      "wave": "v0.7.0",
+      "target_hint": "core/html_*.goose"
+    },
+    {
+      "src": "dom/atoms.goose",
+      "sha256": "964a6dcf6da651001257d364957a0a0f69c18870b8b0003a5b75ed09d39994ea",
+      "wave": "v0.7.0",
+      "target_hint": "core/dom_*.goose (adapt to Hokka Indexed DOM)"
+    },
+    {
+      "src": "dom/bytes.goose",
+      "sha256": "a945361aac01ea0b87395fc482a9464f1eab51e41617f2973703b7469687263b",
+      "wave": "v0.7.0",
+      "target_hint": "core/dom_*.goose (adapt to Hokka Indexed DOM)"
+    },
+    {
+      "src": "dom/document.goose",
+      "sha256": "ce307d813ee0b3cdee301f25067d93ef896edfc0812eb69f22e55be6d550cde9",
+      "wave": "v0.7.0",
+      "target_hint": "core/dom_*.goose (adapt to Hokka Indexed DOM)"
+    },
+    {
+      "src": "dom/dump.goose",
+      "sha256": "d7b4197485ac0874e09c4ee66879bcc4a0a0e7d82958cf5a54d249802567967a",
+      "wave": "v0.7.0",
+      "target_hint": "core/dom_*.goose (adapt to Hokka Indexed DOM)"
+    },
+    {
+      "src": "dom/limits.goose",
+      "sha256": "8851565ed9d5c156d14671f4fd9f46b184cd9f1e32951f4905f3182c5897f7b2",
+      "wave": "v0.7.0",
+      "target_hint": "core/dom_*.goose (adapt to Hokka Indexed DOM)"
+    },
+    {
+      "src": "dom/policy.goose",
+      "sha256": "fce6ac809122c57263b82398a2e758d9c0cb2abb2509c21547e085ca669a410d",
+      "wave": "v0.7.0",
+      "target_hint": "core/dom_*.goose (adapt to Hokka Indexed DOM)"
+    },
+    {
+      "src": "dom/tags.goose",
+      "sha256": "36b005c054b0c5b5cc8ff37ba97812c7d42eb23a1e2327a893eff706a06a00c0",
+      "wave": "v0.7.0",
+      "target_hint": "core/dom_*.goose (adapt to Hokka Indexed DOM)"
+    },
+    {
+      "src": "dom/utf8.goose",
+      "sha256": "fd80468919ca5b5e70160434763b162fed684d0914d7a89a5095c1d50b229780",
+      "wave": "v0.7.0",
+      "target_hint": "core/dom_*.goose (adapt to Hokka Indexed DOM)"
+    },
+    {
+      "src": "css/apply.goose",
+      "sha256": "3ed4d93111a3a107be820db0089a4f17009fe28a49db03e8666249757bdf2983",
+      "wave": "v0.7.1",
+      "target_hint": "core/css_*.goose"
+    },
+    {
+      "src": "css/color.goose",
+      "sha256": "3f41d26c77413a4b4e9b5e2198ab3e96a79543d7a06fb9f5c181d807f2ab8691",
+      "wave": "v0.7.1",
+      "target_hint": "core/css_*.goose"
+    },
+    {
+      "src": "css/keywords.goose",
+      "sha256": "1bace91dfb9d5872b910d4ad1e33625fc7cce6242037245e166ccc9e4e99364a",
+      "wave": "v0.7.1",
+      "target_hint": "core/css_*.goose"
+    },
+    {
+      "src": "css/length.goose",
+      "sha256": "8d4f16ce8d15ebe72924e91b7e4e77082f4555a7de2a0fcaa7844cdf3986601b",
+      "wave": "v0.7.1",
+      "target_hint": "core/css_*.goose"
+    },
+    {
+      "src": "css/parser.goose",
+      "sha256": "c46dc5c88ad1f30caeb8755afbebfa6507c81296d02578be716f4e0c0e269d7f",
+      "wave": "v0.7.1",
+      "target_hint": "core/css_*.goose"
+    },
+    {
+      "src": "css/shorthands.goose",
+      "sha256": "6760f9fa8a12fe83abdd51f4b26c452db8d3eea885e3d0e337b600386b10be2f",
+      "wave": "v0.7.1",
+      "target_hint": "core/css_*.goose"
+    },
+    {
+      "src": "css/style.goose",
+      "sha256": "c224b91158a3471889c7c0f2e2d0606d2b1812fff2fc43f6f3b656971706dcea",
+      "wave": "v0.7.1",
+      "target_hint": "core/css_*.goose"
+    },
+    {
+      "src": "css/style_types.goose",
+      "sha256": "10b1e831252c08b3bd5670b3fab747f3c6182b54eef36935aeba4d7a31fca6b2",
+      "wave": "v0.7.1",
+      "target_hint": "core/css_*.goose"
+    },
+    {
+      "src": "css/tokens.goose",
+      "sha256": "5f12555cb13a38be7d56468a3434290b49336902bd7871e5d65a9070644ba198",
+      "wave": "v0.7.1",
+      "target_hint": "core/css_*.goose"
+    },
+    {
+      "src": "css/values.goose",
+      "sha256": "58b4d824b8cbe7be3d03808941643cbfe08f2cd86ea239f957a351ff306e7c89",
+      "wave": "v0.7.1",
+      "target_hint": "core/css_*.goose"
+    },
+    {
+      "src": "selector/matcher.goose",
+      "sha256": "220102db1ea11ece0fcb7674a75e2e5f75bcd56d142e5bb50e5030d333316ca7",
+      "wave": "v0.7.1",
+      "target_hint": "core/selector_*.goose"
+    },
+    {
+      "src": "selector/parser.goose",
+      "sha256": "8698881e4dd685b71c3a3a305402fc3e96049f32df4e6fff1e0621d0d9cca6d2",
+      "wave": "v0.7.1",
+      "target_hint": "core/selector_*.goose"
+    },
+    {
+      "src": "layout/bfc.goose",
+      "sha256": "9462f397ddc2da57ab315e51e3299a5eecc0a0a1f33eac77fbe1e3ac963a1932",
+      "wave": "v0.7.2",
+      "target_hint": "core/layout_*.goose (adapt to Hokka Scene IR)"
+    },
+    {
+      "src": "layout/box_tree.goose",
+      "sha256": "905c297c75e1b7ccc31a505922e8555d6c9a00ee70fd072c71b935375617843a",
+      "wave": "v0.7.2",
+      "target_hint": "core/layout_*.goose (adapt to Hokka Scene IR)"
+    },
+    {
+      "src": "layout/engine.goose",
+      "sha256": "f9dbfabda5c0f91d4212cb17ca55e9b19e62c439654a1e0911db1d8b42467c78",
+      "wave": "v0.7.2",
+      "target_hint": "core/layout_*.goose (adapt to Hokka Scene IR)"
+    },
+    {
+      "src": "layout/flex.goose",
+      "sha256": "f3bf1f32dbafb76069ca9ce05922871505939d503e4596755c4b9cdaae30a153",
+      "wave": "v0.7.2",
+      "target_hint": "core/layout_*.goose (adapt to Hokka Scene IR)"
+    },
+    {
+      "src": "layout/grid.goose",
+      "sha256": "669b07f9f9361290d7ef0bdf47d7c2ac4af915285ca227fb3fcf15aec8babc1a",
+      "wave": "v0.7.2",
+      "target_hint": "core/layout_*.goose (adapt to Hokka Scene IR)"
+    },
+    {
+      "src": "layout/ifc.goose",
+      "sha256": "fbed9d9c4ba23203d12c2b49dc8b2672f691d97fd52fb4cf13f3733afa289619",
+      "wave": "v0.7.2",
+      "target_hint": "core/layout_*.goose (adapt to Hokka Scene IR)"
+    },
+    {
+      "src": "layout/json_dump.goose",
+      "sha256": "7a678981dd4094108aadc8224998ecf2f5e627ac489482fcf33fbdf864f55e4e",
+      "wave": "v0.7.2",
+      "target_hint": "core/layout_*.goose (adapt to Hokka Scene IR)"
+    },
+    {
+      "src": "layout/media_helpers.goose",
+      "sha256": "22b747a3e1d13af75fde13c45fda0718c83e50c1b9abb0d1d578dddb8afce0fe",
+      "wave": "v0.7.2",
+      "target_hint": "core/layout_*.goose (adapt to Hokka Scene IR)"
+    },
+    {
+      "src": "layout/paint.goose",
+      "sha256": "026793c25d0705c60c0fb37af0761b7f47ab7e6953d26e2724f1e98e7ac5bf53",
+      "wave": "v0.7.2",
+      "target_hint": "core/layout_*.goose (adapt to Hokka Scene IR)"
+    },
+    {
+      "src": "layout/table.goose",
+      "sha256": "eac18c87ac933562890b7e6d7fb2c009f02b081b149238daa6fb8b6d0dbad9f3",
+      "wave": "v0.7.2",
+      "target_hint": "core/layout_*.goose (adapt to Hokka Scene IR)"
+    },
+    {
+      "src": "layout/types.goose",
+      "sha256": "a9f23e7a279cf2711e9a88bf780fbfc2be0218ab62dfefc8036c33799cb08e9a",
+      "wave": "v0.7.2",
+      "target_hint": "core/layout_*.goose (adapt to Hokka Scene IR)"
+    },
+    {
+      "src": "a11y/format.goose",
+      "sha256": "a2f066ebc098e45ca36ec9f0a0b000e18ee7c185d388af139939e7ae82ae6a3e",
+      "wave": "v0.7.4",
+      "target_hint": "core/semantic_*.goose"
+    },
+    {
+      "src": "a11y/roles.goose",
+      "sha256": "4d2ae9892443294421cd4a2e64f9cd5eaee2d401396e1682d02c87e16dce1e1a",
+      "wave": "v0.7.4",
+      "target_hint": "core/semantic_*.goose"
+    },
+    {
+      "src": "a11y/tree.goose",
+      "sha256": "4778ab64a0d74ef63e193327d73d4566df4a57e32bc74fff91a6c6e419fb4f08",
+      "wave": "v0.7.4",
+      "target_hint": "core/semantic_*.goose"
+    },
+    {
+      "src": "tools/clutch_cc.sh",
+      "sha256": "256f704373fcd3808bec6bbd4ae9dd8b2dee68fa337b47b95baa606ef35e0de7",
+      "wave": "other",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/compat_probe.py",
+      "sha256": "c6fa946445cdc58b8ee1452ae3315f0538e516daccd33976fa7189f7954206d1",
+      "wave": "other",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/fetch_fonts.py",
+      "sha256": "8b241460e17e3b139d9cf031ec02ad8706639a481f1751633b3314f48fc76778",
+      "wave": "other",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/fetch_raven.py",
+      "sha256": "f4377674fd20e658519428e1b03409fec03a412574462e51acbfad42082408ea",
+      "wave": "other",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/font_fuzz_target.goose",
+      "sha256": "d4fbc9793b8b1739fe8afa0b12b427a1cbb7dff0eb54afb71891ad60fa1be6b5",
+      "wave": "v0.7.0",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/fuzz_font.py",
+      "sha256": "aa4c694cfed833a48786ef47da2c0fc2684717509c0318c74b1967562d8ced81",
+      "wave": "v0.7.0",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/gcc_noavx.cmd",
+      "sha256": "0d850c00aa2b342d64e68e7359181eb21aa91f7d06f84c516034190fe906d5c8",
+      "wave": "other",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/gen_entities.py",
+      "sha256": "33205ec4f37799f4ace600344eaf6f9b77fbbf8f1cb352f2a68743f9900dff35",
+      "wave": "v0.7.0",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/gen_ucd_tables.py",
+      "sha256": "138776373fbbf764f6d22b11bff808ac496275ea8d74ce56969604f4dd9e85af",
+      "wave": "v0.7.0",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/goose_evolve.py",
+      "sha256": "d82b4b632d7cd0ce4d86d17ffc0eed2b18ec17c1fa4a6c1d3da9c23a71ea317e",
+      "wave": "other",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/html5lib.py",
+      "sha256": "dbbf1b6a6661f732db36276a0c307e4bbd00b6d32058b080c5bc1c7d18cc45f6",
+      "wave": "v0.7.0",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/licensing.py",
+      "sha256": "5632e2d5deba571b97fb06287b2677e6633e90a3243e3433f3e3a0f7790a454f",
+      "wave": "other",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/parity_diff.py",
+      "sha256": "b12563098ecc3f24c34372eab2f1edc3b6f14c11242b9430c1d1cf5593cfbbc9",
+      "wave": "other",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/parity_runner.goose",
+      "sha256": "c0b1b3baa4955e2cd965996499963d2b0d5b7a3ff65689c195a4fe050559e2f1",
+      "wave": "other",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/real_web_corpus.py",
+      "sha256": "5f7358b8f4a2dc38aef902f31997a9769155a8712cbd001b6be900a12dfbb5fb",
+      "wave": "other",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/ucd_conformance.py",
+      "sha256": "cee7a4081042031cfd04c0ab2b069c48db00a990a014e6ee158e47000af404c9",
+      "wave": "v0.7.0",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/ucd_runner.goose",
+      "sha256": "a4bf8a5911e6bfe5a0fc759520022de5f2b400a4fdf8cde4b23b188f530bbe15",
+      "wave": "v0.7.0",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tools/wpt_runner.py",
+      "sha256": "c4badec6c79ba34d3f034e525ce47fff7819535df8246f8b8dd9c14a6e5c9de3",
+      "wave": "other",
+      "target_hint": "judges/ or tools/"
+    },
+    {
+      "src": "tests/a11y_test.goose",
+      "sha256": "1d3baa993eb9c9613f0bd2ac8053fdb9f5f289388da2ff294e08ec102e3e0007",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/async_loader_test.goose",
+      "sha256": "41093bc5c1cd24144e6314edb860f04994d47b46ddaadcd77d45fa5d25045134",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/cli_smoke_test.goose",
+      "sha256": "c2a3b5ede757fe77f7ac63d0b28348796d445e54d2f5d53f0ee821312023f086",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/cookies_login_e2e_test.goose",
+      "sha256": "902e627f2a155c605d4bd5a186afce3fc3a82dee2c68d75aaf68307ce4968019",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/css_cascade_test.goose",
+      "sha256": "9a3da0d9157fe3f191b05607c2038b29cdffc3b5b633efba65f053c1e078fea4",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/css_parser_test.goose",
+      "sha256": "56e294c5c31612824c316344835169888d993242f97e3aa5ce4de4fd53d9b7ef",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/css_values_test.goose",
+      "sha256": "d36ba9b587c91b8d172b2e1e14532d5d1dd9cc0654f2e87ddbf07aec82d72da3",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/display_list_test.goose",
+      "sha256": "468a98db9bb4069354c4e0e5cda1077b6f59f4650b91129bcee3b0fa3bbf59cb",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/dom_test.goose",
+      "sha256": "10f62f98d62d13ae17055083dbe74cd4679fd6f1ea8a9a5eb0461b2bcb3ce6c4",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/entities_test.goose",
+      "sha256": "131d200fe96a5d576c332bde3f9b11ec417a160bd3852665b18457516857502b",
+      "wave": "v0.7.0",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/esm_importmap_test.goose",
+      "sha256": "4c89be22049b42ccb8748e3fda4fc4ca245a8dd3314ced578e6b06ca8b08de1f",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/execution_policy_test.goose",
+      "sha256": "24e468265929c9214937cf7e369c3f93fdc77d7e9435fee147f3eef1d95460dc",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/fixtures/extra.css",
+      "sha256": "d30100f198e63d8318c9dfa46c346f2d81182bd7b32dfeaa2c3106611add8036",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/fixtures/smoke.html",
+      "sha256": "6afaf6779f53016b90eb1d58cb062ba273266c119b0929836892fa22d760a7e1",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/font_opentype_test.goose",
+      "sha256": "5c0db4ee5dd9b5c13bf698740bcc5ba3cc244873ab40d6297249457315446530",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/font_woff_test.goose",
+      "sha256": "961f059519c500324b4b5ceec2a7c8c01e1e1274ee7ba14c2b9db7fe8067bc9b",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/gfx_raven_test.goose",
+      "sha256": "484ce2e8d48100abdac250f51ad2ee5d25ac27e57389b574a35e1eb1aa585195",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/ipc_codec_test.goose",
+      "sha256": "77bfa180a1ad182ffeb6a5a31d646fad66b02fb4a0c4914586e26344205abdd8",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/ipc_proc_test.goose",
+      "sha256": "255148b1907709d406dc4fd01adc69cf24a227390333f44338adc11b78ce6240",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/layout_test.goose",
+      "sha256": "877e38324e7e6801e615c8b4fdfd4050f354a1a658b13354a8e50744b0252f6b",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/multiprocess_isolation_test.goose",
+      "sha256": "20e6fb419a5ea0630495b3e6f6d1538f6e03e716fd44c78cade0ad7013442157",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/net_fetch_test.goose",
+      "sha256": "eb6f48e54a8b859282cad56e38433aafc07ca387eb021b83d58557eb8c93f954",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/observers_sse_test.goose",
+      "sha256": "88872edd19c3e1273888ed36a2b5364a48089a50a1e2a855368d4d91f3eb072e",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/renderer_media_test.goose",
+      "sha256": "bc1c7619bd89246a170b10faf1c05c32fbb69c45cf014c6ffe31f7cdb8d3cd62",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/runtime_js_wasm_test.goose",
+      "sha256": "1a248f016736f63351d6d7acbd1d67310d4795519a4aac659d9e2e84c3c34756",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/sans_io_runtime_test.goose",
+      "sha256": "bb5580924c98f6d565d7dadce32444910f58b1dc3e4deaa424c44902eb27788b",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/selector_test.goose",
+      "sha256": "15625c98aec5b412c6d4add14ba53f218c3505eb5eff5a5af900a3c35858e582",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/task_manager_ui_test.goose",
+      "sha256": "a3e4b5b69ffcb8d54c7bcc26aad8adec9ba3631a2a5be639c164be5971b8a531",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/tokenizer_test.goose",
+      "sha256": "c43e4187b4c51b916724dd529dd3c63b8c0edd620ae64feb933a94f076c90583",
+      "wave": "v0.7.0",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/tree_builder_test.goose",
+      "sha256": "8938d5de1b13947380ecdf13a7dff0f6bd6df78bd235179b6c44475d44d9a48a",
+      "wave": "v0.7.0",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/ui_shell_test.goose",
+      "sha256": "539b973c4cdbe3714d3aa35d4ec13d4b23ac345a9372f5da58353b7adacb1c70",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/ui_widgets_test.goose",
+      "sha256": "1973f5fcb197f368b47b2920a5029a0273d106217f6200d84a68f6a252167c42",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/webapi_full_test.goose",
+      "sha256": "0991a4f5079f1a78a5356bbab4429b55a9c8dfc83b0c4b820259b033d83b6690",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/webgl_runtime_test.goose",
+      "sha256": "88a7dfc3a758e3ca64ffd9c4ef503a33a1ddee4afa151326304b5f40bbe8d2de",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    },
+    {
+      "src": "tests/websocket_iframe_test.goose",
+      "sha256": "ed693d2d57722ba8f880c8cc4932724a40bba09917d92c864b7a95ee8c3620ce",
+      "wave": "other",
+      "target_hint": "judges/ or tests/"
+    }
+  ]
+}

@@ -36,6 +36,20 @@ import semantic;
 import url;
 import lifecycle;
 import pointer;
+import limits;
+import tokenizer;
+import encoding;
+import html_dom;
+import html_dump;
+import tree_builder;
+import css_tokens;
+import css_values;
+import css_length;
+import css_color;
+import css_keywords;
+import css_style_types;
+import css_shorthands;
+import form;
 
 extern fn hokka_monotonic_us() -> f64;
 
@@ -61,12 +75,36 @@ export fn hokka_set_doc_charset(charset: const u8[:]) {
     }
 }
 
+// Sets whether JS is enabled for <noscript> parsing mode.
+export fn hokka_set_js_enabled(enabled: u8) {
+    eng.js_enabled = enabled;
+}
+
+fn parse_html_into_eng(src: const u8[:]) -> u32 {
+    decode_html_to_utf8(src, eng.doc_charset[..], eng.decoded_html);
+    eng.doc_charset.clear();
+    var utf8_in: u8[>..] = [];
+    for i in 0..eng.decoded_html.len {
+        utf8_in.push(eng.decoded_html[i]);
+    }
+    let _ = init_document(eng, SandboxLimits { .. });
+    let smode = if eng.js_enabled != 0 { ScriptingMode.Enabled } else { ScriptingMode.Disabled };
+    let _ = parse_html(eng, utf8_in[..], smode);
+    collect_html_resources();
+    eng.nodes.len as u32
+}
+
+// Parses HTML bytes only (no CSS or layout) using WHATWG HTML5 parser (#96, #99).
+export fn hokka_parse_html_only(src: const u8[:]) -> u32 {
+    parse_html_into_eng(src)
+}
+
 // Parses HTML bytes, computes styles, and lays out the document for `viewport_w`.
 // Returns the number of Scene IR items emitted [M:M1c].
 export fn hokka_load_html(src: const u8[:], viewport_w: f32) -> u32 {
     eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 }; // @media needs the width before styling
     let t0 = hokka_monotonic_us();
-    let _ = html_parse(src);
+    let _ = parse_html_into_eng(src);
     let t1 = hokka_monotonic_us();
     css_compute_styles();
     let t2 = hokka_monotonic_us();
@@ -325,6 +363,30 @@ export fn hokka_dom_dump() -> const u8[:] {
     eng.out_buf[..]
 }
 
+// Returns Indexed DOM in html5lib tree-construction format (#96, #99).
+export fn hokka_html5lib_tree_dump() -> const u8[:] {
+    eng.out_buf.clear();
+    let _ = format_html5lib_tree(eng, eng.out_buf);
+    eng.out_buf[..]
+}
+
+// Runs the WHATWG HTML5 tokenizer and writes html5lib JSON array into eng.out_buf (#98).
+// state_id: 0=data, 1=rcdata, 2=rawtext, 3=script, 4=plaintext, 5=cdata.
+export fn hokka_html5lib_tokens(src: const u8[:], state_id: u32, last_tag: const u8[:]) -> const u8[:] {
+    eng.out_buf.clear();
+    let st = if state_id == 1 { TokState.RcData }
+        else if state_id == 2 { TokState.RawText }
+        else if state_id == 3 { TokState.ScriptData }
+        else if state_id == 4 { TokState.Plaintext }
+        else if state_id == 5 { TokState.CdataSection }
+        else { TokState.Data };
+    let err = format_html5lib_tokens(src, st, last_tag, eng.out_buf);
+    if err != AnserError.Ok {
+        eng.out_buf.clear();
+    }
+    eng.out_buf[..]
+}
+
 // Returns shared style table size (for deduplication verification) [M:I6].
 export fn hokka_style_count() -> u32 {
     eng.styles.len as u32
@@ -448,6 +510,10 @@ export fn hokka_dom_tag_name(h: u64) -> const u8[:] {
         let s = eng.nodes[d].text_off as i64;
         let e = (eng.nodes[d].text_off + eng.nodes[d].text_len) as i64;
         if e <= eng.text_buf.len { return eng.text_buf[s..e]; }
+    }
+    if eng.nodes[d].kind == NODE_ELEMENT && eng.nodes[d].tag == TAG_UNKNOWN
+        && (eng.nodes[d].html_tag != HtmlTag.Unknown || eng.nodes[d].tag_atom != ATOM_NONE) {
+        return node_tag_name(eng, d);
     }
     tag_name(eng.nodes[d].tag)
 }

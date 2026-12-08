@@ -1,0 +1,16 @@
+{
+  "timestamp_utc": "2026-12-07T14:15:27Z",
+  "git_sha": "35a15245e76b14e6864fb561734b402f339ac1b8",
+  "git_branch": "research/rendering-004",
+  "macos_version": "26.1",
+  "macos_build": "25B78",
+  "cpu_brand": "Apple M3 Pro",
+  "mem_bytes": "19327352832",
+  "power_source": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=6881379)\t86%; charging; 0:44 remaining present: true",
+  "low_power_mode": "System-wide power settings:\n SleepDisabled\t\t0\nCurrently in use:\n standby              1\n Sleep On Power Button 1\n hibernatefile        /var/vm/sleepimage\n powernap             1\n networkoversleep     0\n disksleep            10\n sleep                1 (sleep prevented by powerd, caffeinate, caffeinate, WhatsApp)\n hibernatemode        3\n ttyskeepawake        1\n displaysleep         10 (display sleep prevented by caffeinate)\n tcpkeepalive         1\n lowpowermode         0\n womp                 1",
+  "display_refresh_and_scale": null,
+  "clang_version": "Homebrew clang version 23.1.1\nTarget: arm64-apple-darwin25.1.0\nThread model: posix\nInstalledDir: /opt/homebrew/Cellar/llvm/23.1.1/bin\nConfiguration file: /opt/homebrew/Cellar/llvm/23.1.1/etc/clang/arm64-apple-darwin25.cfg",
+  "safari_version": "26.1",
+  "chrome_version": "Google Chrome 158.0.8127.108",
+  "firefox_version": "Mozilla Firefox 161.0"
+}

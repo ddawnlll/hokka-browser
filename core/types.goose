@@ -27,6 +27,9 @@
 
 import std;
 import os;
+import limits;
+import tags;
+import atoms;
 
 const NONE_U32: u32 = 4294967295;
 const MAX_TREE_DEPTH: u32 = 256; // Cap recursive DOM/layout/semantic depth against stack overflow [M:0.5.2§12.1].
@@ -86,6 +89,8 @@ const TAG_TH:         u16 = 41;
 const TAG_DL:         u16 = 42;
 const TAG_DT:         u16 = 43;
 const TAG_DD:         u16 = 44;
+const TAG_FORM:       u16 = 45;
+const TAG_TEXTAREA:   u16 = 46;
 
 // CSS display values.
 const DISPLAY_BLOCK:        u8 = 0;
@@ -94,6 +99,9 @@ const DISPLAY_NONE:         u8 = 2;
 const DISPLAY_FLEX:         u8 = 3;
 const DISPLAY_INLINE_BLOCK: u8 = 4;
 const DISPLAY_CONTENTS:     u8 = 5;
+const DISPLAY_INLINE_FLEX:  u8 = 6;
+const DISPLAY_GRID:         u8 = 7;
+const DISPLAY_INLINE_GRID:  u8 = 8;
 
 const POS_STATIC:   u8 = 0;
 const POS_RELATIVE: u8 = 1;
@@ -155,6 +163,13 @@ struct Node {
     tag:          u16 = 0,
     kind:         u8  = 0,
     flags:        u8  = 0,
+    ns:           Namespace = Namespace.Html,
+    html_tag:     HtmlTag = HtmlTag.Unknown,
+    tag_atom:     u32 = 4294967295,
+    template_contents: u32 = 4294967295,
+    before_style: u32 = 4294967295,
+    after_style:  u32 = 4294967295,
+    doctype_idx:  u32 = 4294967295,
 }
 
 // Node flag bits.
@@ -170,10 +185,22 @@ struct Slot {
 
 // Element attribute stored as offsets into eng.text_buf [M:I6].
 struct Attr {
-    name_off: u32 = 0,
-    name_len: u32 = 0,
-    val_off:  u32 = 0,
-    val_len:  u32 = 0,
+    name_off:  u32 = 0,
+    name_len:  u32 = 0,
+    val_off:   u32 = 0,
+    val_len:   u32 = 0,
+    ns:        AttrNamespace = AttrNamespace.None,
+    name_atom: u32 = 4294967295,
+}
+
+// DOCTYPE metadata for NODE_DOCTYPE nodes (#99).
+struct DoctypeData {
+    name_start: u32 = 0,
+    name_len:   u32 = 0,
+    pub_start:  u32 = 0,
+    pub_len:    u32 = 0,
+    sys_start:  u32 = 0,
+    sys_len:    u32 = 0,
 }
 
 // Shared computed style record [M:I6] [M:0.5.2§5].
@@ -197,6 +224,7 @@ struct Style {
     border_right_c:  u32 = 0,
     border_bottom_c: u32 = 0,
     border_left_c:   u32 = 0,
+    border_c_set:    u8  = 0,    // bitmask: 1=top, 2=right, 4=bottom, 8=left explicitly set
     border_radius: f32 = 0.0,
     margin_top:    f32 = 0.0,
     margin_right:  f32 = 0.0,
@@ -215,6 +243,7 @@ struct Style {
     flex_wrap:       u8  = 0,    // 0=nowrap, 1=wrap, 2=wrap-reverse
     justify:         u8  = 0,    // 0=flex-start, 1=center, 2=space-between, 3=flex-end, 4=space-around
     align_items:     u8  = 0,    // 0=stretch, 1=flex-start, 2=center, 3=flex-end
+    justify_items:   u8  = 0,    // 0=stretch, 1=start, 2=center, 3=end
     gap:             f32 = 0.0,  // column-gap
     row_gap:         f32 = 0.0,  // row-gap
     flex_grow:       f32 = 0.0,
@@ -233,6 +262,20 @@ struct Style {
     contain_paint:   u8  = 0,    // 1=contain: paint/layout/content/strict (blocks body bg propagation)
     position:        u8  = 0,    // 0=static, 1=relative, 2=absolute, 3=fixed
     line_height_px:  u8  = 0,    // 0=multiplier, 1=pixels, 2=em before cascade ends
+    content_off:     u32 = 0,
+    content_len:     u32 = 0,
+    has_content:     u8  = 0,    // 0=none/normal, 1=string
+    white_space:     u8  = 0,    // 0=normal, 1=nowrap, 2=pre
+    align_self:      u8  = 0,    // 0=auto, 1=stretch, 2=flex-start, 3=center, 4=flex-end
+    grid_cols_off:   u32 = 0,
+    grid_cols_len:   u32 = 0,
+    grid_rows_off:   u32 = 0,
+    grid_rows_len:   u32 = 0,
+    grid_col_start:  i16 = 0,    // 1-based line or 0=auto
+    grid_col_span:   i16 = 1,
+    grid_row_start:  i16 = 0,
+    grid_row_span:   i16 = 1,
+    grid_auto_flow:  u8  = 0,    // 0=row, 1=column
     pos_top:         f32 = -1e9, // -1e9 means auto
     pos_left:        f32 = -1e9,
     pos_right:       f32 = -1e9,
@@ -285,15 +328,19 @@ const LEN_PAD_L:      u32 = 1 << 17;
 const LEN_AUTO_R:     u32 = 1 << 18;
 const LEN_AUTO_L:     u32 = 1 << 19;
 const LEN_TEXT_INDENT: u32 = 1 << 20;
+const LEN_AUTO_T:     u32 = 1 << 21;
+const LEN_AUTO_B:     u32 = 1 << 22;
 
 // Parsed CSS selector + declaration range into eng.css_buf.
 struct CssRule {
-    sel_off:  u32 = 0,
-    sel_len:  u32 = 0,
-    decl_off: u32 = 0,
-    decl_len: u32 = 0,
-    spec:     u32 = 0,
-    order:    u32 = 0,
+    sel_off:     u32 = 0,
+    sel_len:     u32 = 0,
+    decl_off:    u32 = 0,
+    decl_len:    u32 = 0,
+    spec:        u32 = 0,
+    order:       u32 = 0,
+    layer_order: u32 = 4294967295, // 0xFFFFFFFF = unlayered
+    pseudo:      u8  = 0,          // 0=none, 1=::before, 2=::after
 }
 
 // Persistent Scene IR record written directly by layout [M:Y5] [M:I9] [M:0.5.2§10b].
@@ -446,6 +493,7 @@ root struct Engine {
     styles:         Style[>..]         = [],
     css_buf:        u8[>..]            = [],
     css_rules:      CssRule[>..]       = [],
+    css_layers:     Attr[>..]          = [],
     ext_css:        Attr[>..]          = [],
     font_faces:     Attr[>..]          = [],
     images:         ImageMeta[>..]     = [],
@@ -491,6 +539,9 @@ root struct Engine {
     sel_focus_item:   u32              = 4294967295,
     sel_focus_off:    u32              = 0,
     sel_rects:        SelRect[>..]     = [],
+    // Form focus: dense index of the editable element with keyboard focus,
+    // or NONE_U32. form.goose owns it; shells only forward keys [M:Y8].
+    focus_dense:     u32              = 4294967295,
     viewport_w:     f32                = 900.0,
     root_font_size: f32                = 16.0,
     viewport_h:     f32                = 700.0,
@@ -507,6 +558,15 @@ root struct Engine {
     tree_depth:     u32                = 0,
     doc_charset:    u8[>..]            = [],
     decoded_html:   u8[>..]            = [],
+    js_enabled:     u8                 = 0,
+    atom_bytes:     u8[>..]            = [],
+    atom_spans:     StrSpan[>..]       = [],
+    atom_buckets:   u32[>..]           = [],
+    base_atom_bytes: i64               = 0,
+    doctypes:       DoctypeData[>..]   = [],
+    quirks:         QuirksMode         = QuirksMode.NoQuirks,
+    scripting:      ScriptingMode      = ScriptingMode.Disabled,
+    limits:         SandboxLimits      = SandboxLimits { .. },
 }
 
 var eng: Engine = Engine { .. };

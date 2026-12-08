@@ -1,15 +1,22 @@
 # Hokka: The Browser That Knows How to Let Go
 
 **Research monograph and architecture design document.**
-Original monograph: Yusuf Ali Karaca (ddawnlll) · Date: 3 December 2026 · Version: 0.7.0 (single-binary adaptive pipeline, compiled composition, and self-hosted UI) · Source repository (at the time of the original monograph): `quill-browser`
+Original monograph: Yusuf Ali Karaca (ddawnlll) · Date: 3 December 2026 · Version: 0.7.0 (research revision, 7 December 2026: algebraic rendering, compiled composition, adaptive pipeline, and self-hosted UI) · Source repository (at the time of the original monograph): `quill-browser`
 
 > **A resource-budgeted, scene-centred browser for the post-document web.**
 >
 > Hokka exists for a new browser architecture, not a new browser UI.
 
+**What changed in the 7 December 2026 revision of 0.7.0: The Algebra of Pixels**
+- **Rendering is a mathematical program.** The Spatial Compositing Compiler (SCC) removes eligible intermediate surfaces; Algebraically Reduced SCC (AR-SCC) additionally simplifies the ordered compositing expression. Exact source-over semantics, isolated group opacity, conditional elimination, partial evaluation and ordered monoid reductions are specified in §10b.
+- **Formal verification is no longer only a question.** Experiment 003 records a Lean 4.19.0 + Mathlib build and 23 audited declarations (no sorryAx or custom domain axioms). Proofs apply to a reference expression language over exact reals, not to the whole browser, C compiler, shader machine code, or IEEE-754 arithmetic.
+- **Measured, not universal, gains.** Selected RGBA32Float fixtures show 1.95–2.30× lower GPU execution times against unreduced SCC; optimized tile-local execution is competitive. Fusion loses against optimized multipass at 1280×800 RGBA8. Dense parametric coefficients consume 125 MiB, so compact spatial representations remain research (§11.3).
+- **Implementation status.** PRs #122 and #123 are merged; #114 is a historical open research PR. The opt-in macOS CPU AR-SCC plan is integrated; standalone Metal kernels are not the live presenter. Actual Scene IR is AoS; authoritative SoA, spatial incremental evaluation, portable GPU execution and numerical certification remain goals.
+- **No silent correctness downgrade.** Capability fallback and cost-based execution may change how the same result is computed, not web-visible semantics. Any optional approximate rendering profile must be explicit, separately tested and excluded from exact-equivalence claims.
+
 **What changed in 0.7.0: single-binary runtime fluidity, compiled composition, and self-hosted UI**
 - **Single-binary runtime capability negotiation.** Hokka does not split into separate "Modern", "Classic", or "Minimal" builds. A single `hokka` binary probes hardware at startup (~2 ms) through a C vtable ABI (`hokka_backend.h`) and cascades down a deterministic waterfall: Tier 1 Modern GPU (`webgpu.h` via `wgpu-native` on Metal/DX12/Vulkan/DRM-KMS), Tier 2 Legacy GPU (OpenGL 2.1/3.3 or legacy DirectX batching), and Tier 3 Portable CPU Framebuffer (`dlopen`/`LoadLibrary` graceful failure into `PlutoVG`/`Pixman` + `stb_truetype.h` over `MiniFB`/`SDL2`/`SDL1.2`/`/dev/fb0`) (§4.2, §10b).
-- **Compiled composition & graceful visual degradation.** Instead of allocating offscreen VRAM render targets per CSS layer (`opacity`, `clip-path`, `border-radius`, `transform`), the rendering compiler fuses compositing into a unified shader pass inspired by Halide loop-fusion. On GPU paths, rounded corners, drop shadows, and translucency run in one SDF Uber-Shader and `backdrop-filter: blur()` uses multi-pass Dual Kawase Blur (<0.2 ms target at 4K); on CPU fallback paths, blurs degrade to translucent solid fills or single-pass box approximations to hold 60 FPS under ~25 MB total RSS (§10b).
+- **Compiled composition and equivalent fallback.** SCC/AR-SCC may fuse eligible pointwise effects, reduce expressions or materialize intermediate surfaces according to semantics and measured cost. Nonlocal filters require a separate implementation and correctness gate. SDF coverage, Dual Kawase blur, <0.2 ms at 4K and 60 FPS / ~25 MB CPU fallback are historical design candidates or targets, not demonstrated product capabilities (§10b).
 - **Adaptive JavaScript engine tiering (`hokka_js_abi.h`).** DOM bindings are decoupled from engine internals behind a unified C ABI (`hokka_js_abi.h`): V8 (`libhokka_v8.a`, `WeakRef`/`FinalizationRegistry`, ES Modules, WASM) remains the default on 64-bit systems, while low-memory, 32-bit, or legacy OS targets (e.g., NetBSD, Win95/XP) use QuickJS-ng (pure C99, ~1–2 MB RAM target, ES2023) or `--no-js` (§9.2c).
 - **Self-hosted `Hokka UI` & thin platform shell.** Zero external GUI frameworks (no GPUI, Slint, Electron, GTK, or Qt). The platform layer only acquires a raw window handle/surface and input events (`Cocoa`, `Win32`, `Wayland/X11/DRM`, or `MiniFB`/`SDL`), while tabs, the `⌘L` command palette, the memory inspector, and settings are written in clean HTML/CSS/JS and rendered on Hokka's own `Scene IR` pipeline (§10f).
 
@@ -94,13 +101,14 @@ Original monograph: Yusuf Ali Karaca (ddawnlll) · Date: 3 December 2026 · Vers
 
 ## Document status and how to read it
 
-> **EVIDENCE-BOUND / PRE-IMPLEMENTATION.**
+> **EVIDENCE-BOUND / PARTIALLY IMPLEMENTED.**
 > - **Inherited measurements.** Parser, DOM and style measurements come from 0.4.0 (M0–M1b, §11).
 > - **0.5.0 reports.** 0.5.0 added three external engine studies. They are reported M3 Pro experiments; they do not mean production Hokka code changed.
 > - **0.5.1 smoke test.** The Goose–V8 boundary of one-way flow was verified by a smoke test on two platforms (§11.1). That does not mean the browser works.
 > - **0.5.2 language benchmark.** Two benchmark rounds with shared sources and checksums settled the core language (§11.2).
 > - **0.7.0 architecture specification.** Single-binary capability negotiation (`hokka_backend.h`), Halide-style compiled composition, adaptive JS tiering (`hokka_js_abi.h`), and self-hosted `Hokka UI` are `ARCH_DECISION`s whose latency, footprint, and frame-rate targets remain subject to I8 measurement.
-> 
+> - **Rendering experiments 001–003.** [R8]–[R10] record investigation, SCC and AR-SCC prototypes, formal audits and limitations (§11.3). They distinguish current native integration from experimental runners and design targets.
+>
 > It is **not yet proven** that Hokka uses less total memory than Chromium, Firefox or Ladybird. Design decisions, reported measurements and verified integrations are kept apart.
 
 > **Name note.** The browser is now named Hokka. Its former name, "Quill", is also the name of a well-known BSD-3 rich-text editor published on npm as `quill` [27]. The original repository and package were named `quill-browser` to avoid confusion. Historical source links and artifact names are preserved for reproducibility.
@@ -119,12 +127,12 @@ Every claim carries one of these labels:
 | `REJECTED` | An option left out of the first version |
 | `UNVERIFIED` | An external claim not yet checked against a primary source |
 | `REPO_EVIDENCE` | Code or records readable at a specific commit *(0.4.0)* |
-| `EXPERIMENT_REPORT` | A local measurement reported in R1–R3; its raw data was not independently audited in this revision |
+| `EXPERIMENT_REPORT` | A reported local measurement (R1–R3, R8–R10); source artifacts may be inspected, but no independent rerun is implied |
 | `ARCH_DECISION` | A direction chosen for the implementation line; implementation and acceptance tests may not exist yet |
 | `V0_EVIDENCE` | A measurement run in the V0 smoke test, with shared sources (§11.1) *(0.5.1)* |
 | `BENCH_EVIDENCE` | A measurement from the language benchmark, with shared sources and checksums (§11.2) *(0.5.2)* |
 
-Historical section and reference numbers are kept. R1–R7 are project research records; [51]–[61] are external technical references. One test passing never proves that another feature works.
+Historical section and reference numbers are kept. R1–R10 are project research records; numerical reference IDs remain stable. ARSC-R1–ARSC-R10 in §10b denote optimizer rules, not research-record IDs. One test passing never proves that another feature works.
 
 ---
 
@@ -168,7 +176,7 @@ Hokka does not rewrite an ECMAScript or WASM compiler; it uses V8. DOM, networki
 
 Goose held its own on speed, won on memory release, and was no harder for an agent to write. The one scaling problem found, export-count-quadratic compile time, is a fixable compiler bug.
 
-**0.7.0 unified deployment, compositing, and UI under the same thesis.** One `hokka` binary adapts at startup through a C vtable (`hokka_backend.h`) from `webgpu.h` down to legacy OpenGL/DX or a zero-GPU CPU framebuffer, compiles CSS layer compositing into fused passes instead of intermediate VRAM targets, tiers JS execution behind `hokka_js_abi.h` (V8 on 64-bit; QuickJS-ng or `--no-js` on 32-bit/legacy targets), and renders its own HTML/CSS/JS browser chrome directly through `Scene IR` over a thin OS window shell.
+**0.7.0 unified deployment, compositing, and UI under the same thesis.** The single-binary capability waterfall, adaptive JS ABI and self-hosted chrome are architecture decisions. The rendering research revision adds a concrete distinction: SCC compiles away eligible intermediate surfaces; AR-SCC compiles away eligible calculations. Its reference algebra has kernel-checked Lean proofs. Geometry, coverage, precision, hardware capabilities and measured resource costs still decide how to execute each region. The opt-in native CPU reduction path and independent Metal runner exist; the portable live GPU renderer is not complete (§10b, §11.3).
 
 Wu wei is not running from hard problems; it is solving them without creating needless complexity. That is why Hokka writes its own browser engine, and does not hide the web behind somebody else's.
 
@@ -217,6 +225,10 @@ The principles below are `LOCKED`. A proposal that changes one of them is not a 
 | **I10** | **Every subsystem has a judge.** | No subsystem merges without a judge measuring its correctness. A judge and its code never change in the same change. *(0.2.0)* |
 
 > 0.2.0 note: "a proposal that changes a principle is a new project" applies to **changing** principles. I9 and I10 change no principle; they apply I1 to rendering and I8 to the agent era.
+
+### Rendering corollary (0.7.0 research revision)
+
+`ARCH_DECISION`: I3, I6, I8, I9, I10 and Y5 jointly imply a proof-aware renderer. The cheapest computation is the one whose absence can be justified. A rewrite must preserve the declared visual semantics and its preconditions; a proof over real numbers is not a proof of the C or GPU implementation. Every retained coefficient, tree node, program, atlas and tile must have an owner, an invalidation event and a measured budget. No optimization may claim a win from omitting required web behavior, disabling security or weakening judges. This is a rendering contract derived from existing locked principles, not a change to them (§10b).
 
 ### Direction rules (0.4.0)
 
@@ -425,7 +437,9 @@ The historical Edge and Apple Lockdown Mode data [5–10] are separate evidence 
 
 ## 4. Architecture
 
-![Hokka v0.7.0 — Single-Binary Adaptive Architecture](charts/architecture-0.7.0.jpg)
+![Historical 0.7.0 single-binary architecture proposal](charts/architecture-0.7.0.jpg)
+
+The historical illustration predates AR-SCC. The following diagram is the target architecture, not a claim that all tiers or self-hosted UI are implemented.
 
 ```mermaid
 flowchart TB
@@ -443,7 +457,7 @@ flowchart TB
         C2["Style and layout"]
         C6["Scene · Scene IR"]
         C8["Meaning · Semantic IR"]
-        C7["Rendering compiler<br/>Compiled Composition"]
+        C7["Rendering compiler<br/>SCC / AR-SCC semantics + intents"]
         C3["Tab lifecycle"]
         C5["Hokka<br/>CPU + GPU"]
         C9["Hokka runtime<br/>Web API · modules · event loop"]
@@ -457,6 +471,10 @@ flowchart TB
         X4["libdatachannel<br/>WebRTC · loaded lazily"]
         X5["ANGLE<br/>WebGL · loaded lazily"]
     end
+    P["Bounded frame plan · semantic checks<br/>Host execution selection"]
+    J["Lean reference proofs · WPT · independent oracle<br/>build/test only"]
+    C6 --> C7 --> P
+    J -.-> C7
     subgraph GPU["Display & graphics · hokka_backend.h waterfall"]
         G1["Tier 1 · Modern GPU<br/>webgpu.h / wgpu-native"]
         G2["Tier 2 · Legacy GPU<br/>OpenGL 2.1/3.3 · Legacy DX"]
@@ -474,7 +492,7 @@ flowchart TB
     TR --> X1
     X1 -->|"bindings · exports"| CORE
     CORE -->|"extern fn"| C
-    CORE -->|"extern fn · C vtable"| GPU
+    P -->|"host trampoline · C vtable"| GPU
     CORE -.->|"only if the user asks"| ESC
     C --> OS
     GPU --> OS
@@ -492,11 +510,12 @@ flowchart TB
 | Execution | `hokka_js_abi.h` (`V8` default; `QuickJS-ng` or `--no-js` fallback) | JS objects, bytecode, JIT (V8) / C99 interpreter (QuickJS-ng), Promises, WASM; no OS authority |
 | Host runtime | Hokka | Web API behaviour, event loop, module fetch, bindings, origin checks |
 | Network | Hokka/gslib or a platform adapter | Fetch policy, cookies, cache, TLS, connections; under broker control |
-| Display & graphics | Hokka compiled compositor + `hokka_backend.h` (Tier 1 `webgpu.h` / Tier 2 GL/DX / Tier 3 CPU framebuffer) + platform codecs | GPU/CPU resources, draw plan, surface lifetimes |
+| Display & graphics | Hokka SCC/AR-SCC + backend bridge (target: `hokka_backend.h` tiers) + platform codecs | Transient frame plan, GPU/CPU resources and fence-retired lifetimes; current CPU CoreGraphics path and experimental Metal runner distinguished in §10b |
+| Rendering correctness | Independent judges; Lean/Mathlib reference model at build/test time | Algebraic rule registry, proof and numerical obligations, WPT and unreduced reference comparison; no Lean runtime in shipping browser |
 
 Same-origin policy, network and semantic access are bound through a central authority registry in the native shell; the renderer's own claims are not trusted. Neither V8 nor QuickJS-ng ever receives broker authority directly. The step from the Goose core to the C ABI is the one ownership boundary that keeps JS engine internals out of the rest of the project.
 
-*(0.5.1)* The boundary has one direction: the outside world calls Goose's exports; Goose does not call the outside world (Y8, §9.2). This section is an architectural proposal. There is no integration yet, only the V0 smoke test (§11.1) and the language benchmark (§11.2).
+*(0.5.1)* The boundary has one direction: the outside world calls Goose's exports; Goose does not call the outside world (Y8, §9.2). The V0 and language measurements are historical evidence; current integration status for graphics is separately recorded in §10b. The complete ownership table remains an architectural target.
 
 ### 4.2. Single-binary runtime fluidity ("Wu Wei" adaptive pipeline) (0.7.0)
 
@@ -509,13 +528,13 @@ Same-origin policy, network and semantic access are bound through a central auth
 ```mermaid
 flowchart TD
     B["Single hokka binary · ~2 ms startup probe"] --> P{"Modern GPU via dlopen/LoadLibrary?<br/>(Metal · DX12 · Vulkan/DRM-KMS)"}
-    P -->|"yes"| T1["Tier 1 · webgpu.h (wgpu-native)<br/>SDF Uber-Shader + Dual Kawase Blur"]
+    P -->|"yes"| T1["Tier 1 · webgpu.h (wgpu-native)<br/>direct / fused / tile / materialized"]
     P -->|"no"| P2{"Legacy GPU available?<br/>(OpenGL 2.1/3.3 · Legacy DX)"}
     P2 -->|"yes"| T2["Tier 2 · Legacy GPU batching"]
     P2 -->|"no (graceful fallback)"| T3["Tier 3 · CPU Framebuffer<br/>PlutoVG/Pixman + stb_truetype.h → MiniFB/SDL/fb0"]
 ```
 
-All three backend tiers sit behind `hokka_backend.h` on the trampoline/leaf C side of the boundary, so Goose emits the same platform-agnostic `Scene IR` regardless of tier and Y8 remains intact (§9.2, §10b).
+All three proposed backend tiers sit behind the host ABI on the trampoline/leaf C side of the boundary. Hardware capability negotiation and per-region execution planning are separate decisions: availability of a GPU does not establish that fusion is cheapest. A backend must preserve the declared semantics or report unsupported behavior; no silent visual degradation. Startup probe and legacy targets remain unverified (§9.2, §10b).
 
 ### Why Goose?
 
@@ -575,6 +594,8 @@ What slowed Ladybird down was human hours: CSS layout, Web API bindings and thou
 **Conclusion:** Hokka's first engineering product is not the engine. It is the judge.
 
 ### Judges
+
+For rendering, proof and execution evidence are complementary. Lean checks the exact reference semantics and permitted rewrites; independent tests must check geometry/preconditions, numerical error, backend lowering and full-image output against an unreduced oracle. A test that evaluates the same already-reduced plan on CPU and GPU does not establish rewrite soundness. Keep the proof/manifest gate and implementation changes independently reviewed (I10); see §10b and §11.3.
 
 | Judge | What it measures | Lane | Status |
 |---|---|---|---|
@@ -829,7 +850,8 @@ E4 measures snapshot cost and time-to-interactive separately. A real BFCache is 
 | JS | Heap used/total, JIT code/metadata, V8 external allocations, backing stores/WASM, workers, process overhead |
 | Core | DOM/style/layout/both IRs, buffers, parser, mods, native allocator capacity |
 | CPU media/network | Decode buffers, TLS, socket buffers, caches, fonts, audio, IPC |
-| GPU | Textures, buffers, surfaces, transient passes, resources awaiting fences, video imports |
+| GPU | Textures, buffers, surfaces, transient passes, resources awaiting fences, video imports, coefficient textures and tile-local backing where observable |
+| Rendering compiler | Authoritative Scene IR capacity (core-owned, counted once), transient frame plans, region indices, symbolic coefficients, reduction trees, cache residency and invalidation metadata |
 | Shell and broker | UI, services, per-process base costs, the borrowed engine and its child processes |
 
 The conceptual formula is `B = P_private + P_shared_unique + G_not_in_P + external_unobserved_estimate`.
@@ -851,7 +873,7 @@ Suggested initial policy thresholds (not a measured product setting):
 | Critical | ≥85% (870.4 MiB) | V8 Critical; move an eligible frozen tab to disk/discarded; defer or refuse large new allocations |
 | Limit | 1,024 MiB target | Safety/active-work reserve; cut the owner growing out of control, admit no new load; report the overrun and its cause |
 
-The percentages are a starting point for experiments and may change with measurement.
+The percentages are a starting point for experiments and may change with measurement. Rendering admission must include live output, scratch, retained data, staging, in-flight resources and driver reserve. A reduction of operation count is not a reduction in physical memory; distinguish logical bytes requested, process physical-footprint delta, and peak live allocations (§10b, §11.3).
 - **Avoiding GC storms.** Hysteresis, cooldown and a recovery interval prevent them; E14 sets their durations.
 - **GC on the active tab** isn't the last resort, but it is bound by the latency/energy budget.
 - **LRU isn't the only measure.** Rebuild cost, user protection, origin and background work are all considered.
@@ -1547,115 +1569,205 @@ This pattern fits Goose's callback-free design naturally: events aren't pushed, 
 
 ---
 
-## 10b. Graphics: a GPU-first scene
+## 10b. Graphics: a GPU-first scene and the algebra of pixels
 
-*(0.2.0)* `LOCKED`, the application of I9. In 0.1.2, M1 planned to draw the layout output into a bitmap on the CPU and hand it to Metal. 0.2.0 abandons that. *(0.7.0)* The Goose core remains completely decoupled from OS windows and graphics APIs, emitting a platform-agnostic **Layout → Scene IR** executed through `hokka_backend.h` (§4.2) with GPU-first compiled composition and a deterministic Tier 2/Tier 3 fallback waterfall when modern GPUs are absent.
+`LOCKED`, the application of I9: the authoritative scene persists; pixels are disposable. `ARCH_DECISION`: rendering is a compiler problem as well as a graphics problem. Hokka retains visual meaning in its Scene IR, removes work only when equivalence is justified, and selects the least costly admissible execution strategy. The 0.2.0 GPU-first direction is retained; the 0.7.0 research revision replaces unconditional fusion with SCC/AR-SCC and explicit fallback.
 
 ### Using the GPU is not a difference by itself
 
-`LITERATURE`: the big engines have modernised too.
-- **Chrome** enabled Graphite, Skia's new rasterisation back end, on Apple Silicon Macs. It uses its own WebGPU implementation, Dawn, as the abstraction layer over the platform's native graphics APIs. It reports about a 15% gain on MotionMark 1.3 on a MacBook Pro M3 [41].
-- **Firefox's WebRender** has drawn web content on the GPU like a game engine for years.
-
-`DESIGN_INFERENCE`: so Hokka's difference can't be "using the GPU". Its difference is **how** drawing data is represented, **when** it is computed and **when** it is released. That is the rendering counterpart of the memory thesis in §2.
+Modern Chromium RenderingNG/Skia, Firefox WebRender, WebKit and GPU vector renderers already optimize compositing, caching and surface lifetimes. Porter–Duff source-over, opacity flattening, pixel-local/tile-local evaluation, segment trees and partial evaluation are prior art. Kulkarni, Whiting and Panchekha's µSkia work [32] is a direct precedent for Lean-based graphics translation validation. Hokka claims a particular integration of known ideas into a resource-budgeted browser, not the invention of GPU rendering or compositing algebra. See [R10]'s PRIOR_ART.md. No first-in-the-world claim is made.
 
 ### The pipeline
 
 ```mermaid
-flowchart LR
-    D["DOM + Style"] --> L["Layout<br/>K2"]
-    L -->|"dirty ranges"| IR["Scene IR<br/>persistent, SoA arrays"]
-    D -.->|"on demand"| SEM["Semantic IR<br/>§10d"]
-    CV["Canvas 2D"] --> IR
-    IR --> P["Rendering compiler<br/>passes + Compiled Composition"]
-    P --> PLAN["Frame plan<br/>fused passes, batches"]
-    PLAN --> B["hokka_backend.h · C vtable"]
-    B --> W["Tier 1 · webgpu.h"]
-    B -.-> GL["Tier 2 · OpenGL / Legacy DX"]
-    B -.-> CPU["Tier 3 · CPU Framebuffer"]
-    V["Video · IOSurface"] -.->|"texture"| IR
-    GL_TEX["WebGL · ANGLE"] -.->|"texture"| IR
-    WG["Page WebGPU"] -.->|"texture"| IR
+flowchart TD
+    D["DOM + style"] --> L["Layout · K2"]
+    L --> IR["Single authoritative Scene IR"]
+    D -.-> SEM["Semantic IR · on demand"]
+    IR --> S["Spatial analysis and dependency validation"]
+    S --> A["AR-SCC · ordered expression reduction"]
+    F["Lean reference semantics<br/>rule proofs + counterexamples"] -.-> A
+    A --> P["Bounded transient frame plan"]
+    P --> C["Capability + resource + cost checks"]
+    C --> X["Direct / fused SCC / reduced SCC"]
+    C --> T["Tile-local / materialized / retained"]
+    C --> K["Parametric or incremental, if admitted"]
+    X --> O["Output / presentation"]
+    T --> O
+    K --> O
+    J["Independent unreduced oracle · WPT · numerical gate"] -.-> O
 ```
 
-- **There is no separate display list** *(0.4.0, Y5)*. In 0.2.0, layout first produced a temporary display list, which was then converted into the Scene IR, so the same items were represented twice. Now layout writes changed ranges straight into the Scene IR. The frame plan is a per-frame scratch space (I5).
-- **The Scene IR persists** (I9): it is the record of what the screen is made of.
-- **Pixels are disposable:** they can be regenerated from the scene at any moment.
-- **Video, WebGL and page WebGPU** produce their own surfaces and join the scene as textures. The renderer doesn't know what is inside them.
+This is the target pipeline. The actual code at the revision baseline is:
+
+| Component | Current evidence / status |
+|---|---|
+| Layout → Scene IR | Goose `core/layout.goose`, `eng.scene` is a contiguous array of SceneItem records (AoS), not the final SoA design. |
+| SCC | `host/scc_compiler.{h,c}`; Experiment 002 standalone Metal execution and opacity-group representation. |
+| AR-SCC | `host/ar_scc.{h,c}`, `ar_scc_compile_scene`, bounded transient `ArSccPlan`; host calls Goose exports under Y8. |
+| Native macOS | `HOKKA_AR_SCC=1` opt-in CPU reduction; eligible plans execute through CoreGraphics in `macos/wgpu_renderer.m` and upload through `host/wgpu_present.c`. Unsupported items or paths use the existing painter. Default path remains available. |
+| Experimental GPU | `research/rendering-003/engine/ar_scc_exec.metal` and `ar_scc_runner.m` implement offscreen fused, fragment/tile-local, parametric and early-exit paths. Not wired to the live swapchain. |
+| Formal | `research/rendering-003/formal/` contains Lean reference models, proofs and audit script. |
+| Future | Authoritative SoA, spatial programs, portable WGSL lowering, live GPU rendering, sparse coefficients, spatial incremental tree, numerical certification and validated planner. |
+
+There is no second persistent display list (Y5). Scratch plans are permitted only with a declared capacity, owner and release event. The scene is authoritative for rendering, not the temporary bytecode. Video, Canvas and external GPU outputs enter as resources with explicit lifetimes; they are not automatically eligible for algebraic reduction.
 
 ### Scene IR
 
-`PROVISIONAL`: the scene is not an object tree but contiguous component arrays (Structure of Arrays). It is the drawing-side twin of §5's indexed DOM (I6).
+`PROVISIONAL`: migrate the single authoritative AoS representation to compact component arrays where independent measurements justify it. The target is SoA or a measured hot/cold hybrid, not AoS plus a permanent mirrored SoA.
 
 ```text
-Scene (conceptual)
-  kind[]       : u8    rect · glyph run · texture · path · gradient · effect
-  bounds[]     : f32x4 box in scene coordinates
-  transform[]  : u32   → transform table (shared)
-  clip[]       : u32   → clip table (shared)
-  layer[]      : u32   → layer: opacity, blend, stacking context
-  payload[]    : u32   → by kind: colour, border, glyph range, texture id, path id
-  dom_slot[]   : u32   → DOM slot (damage and hit-testing)
-  dom_gen[]    : u32   → slot generation; validated against the document epoch
+Scene (target)
+  kind[]       : u8     rect · glyph run · texture · path · gradient · effect · group
+  bounds[]     : f32x4  conservative scene-space ink/support bounds
+  transform[]  : u32    shared transform table
+  clip[]       : u32    shared clip/mask chain
+  layer[]      : u32    paint order, stacking context, isolation, blend
+  payload[]    : u32    typed payload reference
+  dom_slot[]   : u32    DOM identity for damage and hit testing
+  dom_gen[]    : u32    generation, validated with document epoch
 ```
 
-The set of primitives is small:
-- rectangles with rounded corners and borders
-- glyph runs
-- textures (images, video, canvas)
-- vector paths
-- gradients
-- effects: shadow, blur, filter
+Keep group begin/end or explicit hierarchy with validated nesting, paint order, resource generation and dependency versions. Spatial indices point to existing scene records. Tile lists are bounded scratch or versioned, admitted caches, never a second authoritative scene. Bounds queries must include transformed ink, antialiasing, shadows, filters, clips and masks. A layout box is not necessarily a proof of zero coverage. Scroll and transform can alter membership and support; a uniform update alone is not a universal invalidation rule.
 
-Most modern interfaces reduce to these primitives. The hard part is applying clip, blend, stacking-context and CSS filter rules correctly. The judge for that correctness is the Chrome oracle (§4a).
+### The mathematical pixel contract
 
-**Design rule.** The IR's semantics stay simple from the start: there is no implicit canvas state stack, and every item carries its own transform, clip and layer explicitly. The next section explains why.
+`ARCH_DECISION` (reference semantics [R10]): let p=(x,y) be an output sample position and θ the complete relevant environment (time, opacity, scroll/transform, geometry, clip, material, backdrop, resource versions, output format). A pure semantic function evaluates a scene expression E at (p, θ); side effects, allocation, GPU dispatch and scheduling are outside this definition.
 
-### The rendering compiler
+For normalized SDR in a declared compositing color space, an operator is L=(c,τ), with c a three-component premultiplied color and τ=1−α. Its valid domain is 0≤τ≤1 and 0≤cᵢ≤1−τ. This bounded domain is not automatically valid for HDR or extended-gamut values.
 
-`LITERATURE`: Kulkarni, Whiting and Panchekha show that Chrome produces inefficient draw command sequences even on the 100 most-visited sites. The cause is the complex semantics and opaque execution model of rasterisation libraries [32]. Their solution is a formal semantics for Skia, mechanised in Lean (µSkia). The traces of the optimiser they build on it are verified in Lean by translation validation [32].
+The action on a premultiplied backdrop x is T_L(x)=c+τx. The front-over-back composition is:
 
-`DESIGN_INFERENCE`: Hokka is in a position to avoid this problem from the start. We don't write layout output into an opaque API like Skia; we write it straight into our own IR, whose semantics we keep simple. The passes work like a compiler's optimisations:
+$$
+A\circ B=(c_A+\tau_Ac_B,\tau_A\tau_B).
+$$
 
-| Pass | What it does | What it saves |
+This is an affine transmittance monoid in exact real arithmetic: identity I=(0,1); associativity (A∘B)∘C=A∘(B∘C); opaque left absorption τ_A=0 ⇒ A∘B=A. Composition is **not commutative**. The alpha is recoverable from transmittance; RGBA composition follows the same action. For a front-to-back sequence indexed from 1:
+
+$$
+E_c=\sum_{i=1}^{N}c_i\prod_{j<i}\tau_j,\qquad E_\tau=\prod_{i=1}^{N}\tau_i.
+$$
+
+Over an opaque backdrop b, C=E_c+E_τ b. For a transparent backdrop with alpha α_b, output alpha is 1−E_τ(1−α_b). Output encoding, unpremultiplication when required, color conversion, clamp, rounding and dithering are separate explicit operations; define Q for the actual target. Do not assume all CSS color operations use linear RGB or that a real-number identity guarantees identical output bytes.
+
+An isolated opacity group is evaluated internally, then scaled:
+
+$$
+G_a(c,\tau)=(ac,1-a(1-\tau)).
+$$
+
+For a single nested child group with no intervening operation, G_a(G_b(X))=G_{ab}(X). In general G_a(A∘B)≠G_a(A)∘G_a(B). The latter is valid pointwise when one child is identity; geometric disjointness must imply that condition including antialiasing.
+
+#### Geometry, sampling and nonlocal boundaries
+
+For a supported invertible transform M_i(θ), a device point maps to a local coordinate q_i=π(M_i⁻¹[x,y,1]ᵀ). This is a specification sketch, not a complete CSS 3D or singular-transform implementation. Let coverage γ and clip/mask coverage χ be defined by the correct sampling semantics and material have straight color u and alpha a. For a primitive whose declared coverage composition is multiplicative, its sampled transfer is (aγχu, 1−aγχ). Do not replace exact joint coverage by a product of independently averaged masks unless equivalence is established. SDF approximations, glyph atlases, gradients, images and color conversion belong to the sampling contract, not to the algebra proof.
+
+A candidate rounded-rectangle SDF in local coordinates q, with half-extents b and radius r, is d=length(max(abs(q)−b+r,0))+min(max(v_x,v_y),0)−r, where v=abs(q)−b+r. A clamped ramp 0.5−d/w is only a coverage approximation; correct device-space footprint, transformed edges and CSS radius rules require a judge. Vector winding/fill rules and antialias integration, glyph sampling and image interpolation require independent specifications. They are not implied by affine compositing.
+
+Reference expression operators are identity/constant, primitive sample, ordered over, isolated opacity, parameterized opacity and explicit unsupported boundaries. Blend modes dependent on the backdrop cannot generally be represented by a single affine transfer. Spatial filters depend on neighboring positions, not just p; e.g. a normalized convolution kernel acts on premultiplied color and alpha with the specified boundary rules. Preserve the required dependency halo and isolation. For a backdrop-dependent blend function B(s,d) in the appropriate color space, source-over premultiplied output has color τ_d c_s + τ_s c_d + α_s α_d B(c_s/α_s,c_d/α_d) and transmittance τ_s τ_d; zero-alpha cases must avoid undefined division and follow the normative blend behavior. This general operator is not part of the verified affine fragment. A filter may be fused, tiled or materialized only when the full semantics are preserved. Arbitrary CSS effects, nonnormal blend, text and images are outside the current AR-SCC proof/runner fragment.
+
+### SCC and AR-SCC: the rendering compiler
+
+SCC reduces surface traffic by evaluating eligible compositing locally. AR-SCC first reduces the **expression** using the semantics above, then lets the executor choose direct rendering, fused compute, a fragment/tile-local path, retained compositing or tight multipass materialization. The two optimizations are distinct and independently ablatable.
+
+| Rule (stable name within this section) | Transformation / precondition | Status and obligation |
 |---|---|---|
-| Viewport culling | Removes items outside the visible region from the plan | Draw calls, GPU time |
-| Occlusion | Deletes what lies entirely behind an opaque rectangle | Overdraw |
-| Dead-draw elimination | Alpha 0, empty clip, zero size | Draw calls |
-| Layer flattening | Removes layers and offscreen passes that don't change the result | Temporary render targets, GPU memory |
-| Batching | Groups items using the same pipeline into instanced draws | CPU time, driver overhead |
-| Damage tracking | Redraws only the region that changed | Near-zero work when idle and on small changes |
-| Resource lifetime analysis | Marks the last frame a texture is used in | Release candidates, budget information |
+| ARSC-R1 spatial pruning | Replace a sample by I only if its entire support is absent from the region/environment. | Conditional Lean theorem prune_empty_sample; geometry predicate and overflow/AA support not end-to-end proved. |
+| ARSC-R2 identity elimination | I∘X=X; X∘I=X; G₀(X)=I; G₁(X)=X. | Exact real model; validate clamped inputs, scope and isolation. |
+| ARSC-R3 exact occlusion | τ_A=0 everywhere relevant ⇒ A∘B=A. | opaque_absorbs, region_occlusion; coverage and dependencies must be established, not inferred from alpha alone. |
+| ARSC-R4 group reduction | G_a(G_b(X))=G_ab(X); disjoint flatten only if each point has at most one nonidentity child. | opacity_nested, flatten_disjoint, region_flatten; overlap counterexample. Preserve group order, boundaries and isolation. |
+| ARSC-R5 constant folding | Fold adjacent compatible constant transfers by composition. | foldOver_sound, reduce_sound; geometry, coverage, clips and scope must agree. Equal rectangles alone do not justify folding fractional coverage. |
+| ARSC-R6 adaptive execution | Select a semantically legal method under memory/time/capability constraints. | Empirical, not a theorem of optimality. Current heuristic not validated on genuine held-out workloads. |
+| ARSC-R7 certified skip | Equal output codes over a conservative interval; reuse only a valid retained result. | certified_early_exit, quantized_interval; numerical error and output encoding still require certification. |
+| ARSC-R8 partial evaluation | Single varying isolated opacity ⇒ F(a)=K+aV. | parametric_exact; dense K/V experimental, sparse spatial form open. |
+| ARSC-R9 ordered incremental tree | Reassociate without reordering; update affected ancestors only. | treeEval_eq_evalStack; pointwise C tree tested, spatial scalability open. |
+| ARSC-R10 numerical soundness | Relate exact semantics to finite precision, conversion and quantization. | Open; empirical errors are not a machine-level proof. |
 
-`PROVISIONAL`: Hokka's translation validation is more modest. Every pass merges behind a judge that compares two frames, **pass on and pass off**, pixel by pixel (I10). Formal verification remains an `OPEN_QUESTION`.
+The current C compiler exposes separate AR_SCC_* ablation flags; `ArSccPlan` has maximum 1024 ops and 64 group depth. It emits rect and group begin/end operations, tracks counts/reasons and returns a materialized/fallback mode on unsupported input. This is not a verified general bytecode implementation. Validate group balance, all match indices after rewrites, bounds/overflow and resource handles; if a limit is exceeded or validation fails, use the original unreduced painter, not a truncated plan. Text/image and unsupported effects must not disappear. Use conservative support at AA boundaries; same-geometry folding and offscreen group pruning need independent tests against original input, including overflow and fractional geometry. Any suspected implementation mismatch blocks enabling the affected rewrite by default.
 
-#### Compiled Composition and graceful degradation (0.7.0)
+Batching, damage tracking, resource lifetime analysis and direct hardware rendering remain useful; they are not replaced by algebra. Paint order, hit testing, layout observables and semantic IR must not change when a visual optimization removes a contribution.
 
-`ARCH_DECISION`: Instead of allocating separate offscreen VRAM textures for every CSS layer (`opacity`, `clip-path`, `border-radius`, `transform`), the rendering compiler eliminates intermediate render targets by compiling compositing operations into a unified shader pass (inspired by Halide loop-fusion), computing final output pixels directly to minimize VRAM bandwidth and memory footprint:
+#### Certified early exit and invalidation
 
-- **GPU Path (Tier 1 / Tier 2 where supported):** Rounded corners, drop shadows, and translucency are evaluated mathematically in a single **SDF (Signed Distance Field) Uber-Shader**. `backdrop-filter: blur()` uses multi-pass **Dual Kawase Blur** (<0.2 ms design target at 4K).
-- **CPU Fallback Path (Tier 3):** Expensive real-time blurs degrade automatically to translucent solid fills or single-pass box approximations so legacy CPUs target 60 FPS under ~25 MB total RSS.
+For a front-to-back prefix with accumulated scalar channel c, remaining transmittance t≥0 and unknown normalized tail u∈[0,1], the final channel lies in [c,c+t]. If the actual scalar encoding Q is monotone and Q(c)=Q(c+t), every intermediate value has the same code. Lean's certified_early_exit proves this under its assumptions. Test every relevant channel including alpha; if encoding couples channels, use an appropriate conservative multidimensional bound or do not skip. Floating-point error must enlarge the interval safely.
+
+The naive rule t<1/512 is **rejected**: c=0.4995, t=0.001 crosses the UNORM8 midpoint, 127→128. A small error is not proof of identical quantized output. Approximate modes are separate, explicit and never called exact.
+
+A region whose complete dependencies did not change may reuse a retained result; a new swapchain image is not guaranteed to contain previous pixels. Reuse requires buffer age/content validity, damage propagation and fence-safe ownership, otherwise redraw. A skipped internal calculation is not necessarily a skipped presentation.
+
+#### Parametric partial evaluation
+
+For a single varying opacity a of an isolated group G, with static composition A above and static backdrop B below, let α_G=1−τ_G. Then
+
+$$
+F(p,a)=c_A+\tau_A[a c_G+(1-a\alpha_G)B]=K(p)+aV(p),
+$$
+
+$$
+K=c_A+\tau_AB,\qquad V=\tau_A(c_G-\alpha_G B).
+$$
+
+All quantities may depend on p; only a varies across the certified reuse interval. The result follows from parametric_exact. This yields constant arithmetic work per sample after coefficients are ready, not constant total frame cost. For multiple independently occurring opacity variables, expressions may be multilinear; repeated variables, geometry or backdrop changes need another analysis. Avoid exponential polynomial expansion by retaining bounded factored expressions and falling back when cheaper.
+
+The experimental hot path is a vector multiply-add; a portable WGSL sketch (not the live shader):
+
+```wgsl
+fn eval_parametric(k: vec4<f32>, v: vec4<f32>, a: f32) -> vec4<f32> {
+    return fma(vec4<f32>(a), v, k);
+}
+```
+
+Two dense RGBA32Float coefficient textures at 2560×1600 cost 125 MiB logical payload (32 bytes per pixel). Experiment 003 records +129.1 MiB footprint delta. Target: share constant coefficients across exact regions, use analytic/factored functions for supported gradients/geometry, and selectively allocate dense edge/complex tiles only under admission. A region map has its own cost: coefficients + geometry + indices + boundary samples + metadata + transient construction. Invalidation must include scroll/transform, clip, group content, paint order, color space, backdrop and resource generations. No claimed compression ratio before measuring this total. Sparse representation is not implemented yet.
+
+For n frames with unchanged coefficients, the model breaks even only if n(C_base−C_eval)>C_prepass+C_other, where C_other includes compile, upload, retention/invalidation and any additional costs. If the denominator is nonpositive or budget is insufficient, do not use it. The reported GPU-only estimate of four frames is exploratory; the measured baseline did not run the same opacity trajectory.
+
+#### Ordered incremental monoid tree
+
+A balanced tree stores composed transfers in original front-to-back order. Its root equals the sequential fold by associativity (treeEval_eq_evalStack). One leaf update recomputes only ancestors: O(log N) for a balanced tree with cached children. For N=512 the C test records 9 recombinations rather than 511 for full sequential reduction; this is operation count, not a frame speedup. A pointwise tree of 2×512 16-byte transfers occupies 16 KiB excluding metadata; per-pixel copies of the tree would be unacceptable.
+
+Target a bounded per-region or symbolic representation with dirty dependency versions, stable ordering and explicit group boundaries. Rebuild on structure change or when many leaves are dirty and a fresh fold is cheaper. Reassociation can change floating-point rounding. The reported FP32 drift below 1e-5 over 50 random updates is test evidence, not a global bound.
+
+#### Adaptive planner and backend selection
+
+Separate hardware capability tier (which APIs exist) from execution strategy (which valid algorithm costs least). For each region, build a candidate set satisfying semantic, precision, backend and resource preconditions. Choose a measured cost estimate of compilation + invalidation + CPU submission + GPU + presentation subject to peak/retained byte budget; do not blindly prefer fusion. Track expected reuse, format, overlap, group depth, bounds, register pressure, bandwidth and memory retirement. Candidates: direct/fixed-function, original SCC, reduced SCC, tile-local, tight multipass, retained/cache and parametric/incremental. Unknown features and failed checks take a valid fallback or a truthful unsupported result.
+
+A materialized surface is sometimes the cheapest representation. The RGBA8 negative control in §11.3 is binding evidence against a universal fused shader. The current select_exec_mode heuristic and offline comparison are not a validated predictor: eval_planner.py hardcodes four strategy choices and reports 3/4 agreement and 8.3% maximum regret. Evaluate actual planner decisions and overhead against the strongest valid strategy on unseen fixtures before claiming accuracy.
+
+Fallback must not silently replace CSS blur or change blending, text or other page semantics. SDF shaders, Dual Kawase blur and legacy CPU paths remain candidates whose quality, latency and support require verification. Explicit approximation experiments may measure quality separately. No change to #19 security or page GPU exposure follows from this renderer.
+
+### Formal verification and the proof-to-code contract
+
+`REPO_EVIDENCE` [R10]: Lean v4.19.0 + Mathlib, files ARSC/Core.lean, Compiler.lean, Quantization.lean, VectorAndTree.lean. The recorded audit of 23 declarations lists only propext, Classical.choice and Quot.sound, no sorryAx/custom axioms. Formal verification is now a measured part of the reference compiler, not an assertion of end-to-end verified rendering.
+
+| Layer | Required evidence |
+|---|---|
+| Exact algebra | compose_assoc / composeRGBA_assoc, identity and opacity laws, opaque_absorbs, flatten_disjoint, parametric_exact, counterexamples. |
+| Reference compiler | reduce_sound: eval s p (reduce e) = eval s p e; exec_compileExpr: bytecode execution equals reference evaluation. |
+| Incremental and output | treeEval_eq_evalStack, remaining_bounds, quantized_interval, certified_early_exit, half_step_counterexample. |
+| Actual compiler | Conservative executable precondition checker, matching source rule, valid paint order and fallback, independent original-IR oracle. Geometry and implementation equivalence not yet formally verified. |
+| Numerical and backend | FP16/FP32 roundoff bounds, output encoding, FMA/reassociation/quantization and shader lowering; currently empirical, R10 open. |
+| Web behavior | Pinned upstream WPT + independent match/mismatch and full-image tests including dynamic traces; local WPT-style fixtures are not upstream WPT. |
+
+Each rule has a registry entry [R10] with theorem, exact preconditions, code path, positive and adversarial tests and numerical scope. Build proof artifacts with pinned Lean/Mathlib (`lake build`, `bash check.sh`, Audit.lean); reject sorry/admit, sorryAx or undocumented domain axioms. Bind evidence to exact source SHA, theorem assumptions and fixture hashes. An independent reviewer checks preconditions and counterexamples, not merely a successful build. Lean is a research/build-time dependency only; no theorem prover or benchmark agent belongs in the shipped runtime.
+
+No enabled algebraic rule may gain correctness credit from comparing GPU output with CPU evaluation of the same reduced plan. Compare against the unreduced reference across the entire output, all tested dynamic parameter values, original CSS behavior and actual native presentation. Fail closed on unverified eligibility, invalidation or numerical uncertainty. Reference-model theorems do not establish every C rewrite or shader output; keep the distinction visible in every release and article.
 
 ### Draw on demand
 
-`PROVISIONAL`: Hokka draws like a game engine, but doesn't run continuously like a game. If nothing changed, no frame is produced.
+`PROVISIONAL`: no rendering submission when nothing relevant changed. The scene and document state may still be needed for web semantics.
 
-| Event | What runs |
+| Event | Required work (target) |
 |---|---|
-| A button's colour changed | Style → one record in the scene → damage region |
-| The user scrolled | Transform + the newly visible strip |
-| Text changed | Shaping + affected layout |
-| The window resized | Affected layout |
-| A video frame arrived | Texture swap + compositing |
-| Nothing changed | **Nothing** |
+| Color/opacity changes | Invalidate dependent contribution; use valid reduced/parametric plan if eligible. |
+| Scroll or transform | Update parameters, visibility, support, region lists and damage as needed; reuse only verified valid regions. |
+| Text changes | Shaping and affected layout/scene; atlas and dependent regions invalidated. |
+| Window/DPR/format changes | Revalidate geometry, coverage, output resources and coefficient keys. |
+| Video frame/resource generation changes | Update resource handle, dependents and presentation. |
+| Nothing relevant changed | No needless GPU submissions. |
 
 ### Visibility and memory policy
 
-- **Being in the DOM doesn't require being on the GPU.** No pixels are produced for invisible items.
-- **Images are decoded close to their display size.** A 4000×3000 photo doesn't take 48 MB for a 400-pixel thumbnail (§2).
-- **Off-screen textures are the first to go under budget pressure.**
-- **Scrolling is cheap:** the transform updates, and only the newly visible strip is drawn.
-- **One limit:** the *layout* information of invisible items can't always be thrown away. JS can query sizes (`getBoundingClientRect`), and an invisible item can affect the position of a visible one. What gets dropped is pixels, not geometry.
+I3/I5/I6/I9 govern scene and transient plans. Decode images near needed display size when semantics permit; release unneeded outputs under pressure. Keep geometry needed for layout/JS. A frozen/discarded tab releases reconstructible GPU data, coefficients, tree nodes and tile caches; reconstruct lazily on thaw. Never retain raw GPU handles across device loss or epoch changes. Count all allocated capacities, not only used element counts, and account separately for allocated logical payload versus observed physical memory. Use checked arithmetic and fence-based retirement; unknown driver residency requires reserve. Zero intermediate targets is not zero GPU memory. Current live CPU raster plus staging path does not yet achieve the target of transform-only or newly-visible-strip rendering.
 
 ### GPU layer: `webgpu.h`
 
@@ -1688,7 +1800,7 @@ flowchart TB
 
 ### Text, vectors and images
 
-- **Text.** Shaping with HarfBuzz (CoreText as an alternative on macOS). Glyphs live in a GPU atlas, and the atlas counts toward the budget. Rasterisation is done first with CoreText or FreeType.
+- **Text.** Preserve correct native shaping/positioning (CoreText on macOS, HarfBuzz where applicable). A bounded, evictable GPU glyph atlas is a target (#50), not a completed part of AR-SCC. Rasterisation and upload costs, shaping, color glyphs, fallback and clipping must be measured. Text and decoded images currently take the unreduced native path when unsupported by AR-SCC.
 - **Vectors.** `LITERATURE`: Windfoil computes the box-filtered winding number of quadratic Bézier contours in closed form, implemented with WebGPU. Reported results: reference coverage closer than Skia's and Slug's, with performance comparable to Slug [33].
 
   `PROVISIONAL`: as a single WGSL shader, it fits straight into the `webgpu.h` pipeline, so it is the first candidate for SVG paths, CSS shapes and large text. A library like ThorVG or Vello is added only if E9 finds Windfoil insufficient.
@@ -1706,7 +1818,7 @@ flowchart TB
 
 ### GPU memory counts toward the budget
 
-`LOCKED`, an extension of I3: textures, atlases, intermediate render targets and buffers count toward the tab's memory budget (**Hokka** in the UI). When a tab becomes **Frozen**, its scene stays and its textures go (I9). When the user returns, the pixels are regenerated from the scene.
+`LOCKED`, an extension of I3: textures, atlases, intermediate render targets and buffers count toward the tab's memory budget (**Hokka** in the UI). When a tab becomes **Frozen**, its scene stays and reconstructible GPU data go (I9). This includes any retained K/V coefficients, reduction-tree summaries, atlas allocations and tile output belonging solely to that tab; shared resources retain explicit consumers. When the user returns, pixels are regenerated from the scene. Actual GPU lifetime/reclamation must be verified per backend.
 
 ### Deferred
 
@@ -1966,7 +2078,7 @@ Uses:
   - `Wayland` / `X11` / `DRM` on Linux
   - `MiniFB` / `SDL` fallback on zero-GPU, BSD, or legacy OS targets (§4.2)
 - **Self-hosted browser chrome:** Tabs, the `⌘L` command palette, memory inspector, and settings are written in clean HTML/CSS/JS and rendered on top of the web viewport using Hokka's own `Scene IR` pipeline (§10b).
-- **Unified effects and isolation:** Chrome surfaces inherit Compiled Composition (SDF Uber-Shader and Dual Kawase Blur on GPU; translucent solid or single-pass box degradation on Tier 3 CPU) and execute in a privileged shell context separated from untrusted web origins (§4.1, §7). OS accessibility continues to read from Semantic IR (§10d).
+- **Unified effects and isolation (target):** browser chrome may use the same semantics-preserving SCC/AR-SCC execution strategies (§10b), with privileged shell authority separated from untrusted web origins (§4.1, §7). No silent CSS degradation; any explicitly chosen shell theme approximation is distinct from web-content semantics. OS accessibility reads Semantic IR (§10d).
 
 ---
 
@@ -2200,6 +2312,63 @@ Limits, stated plainly:
 
 A regression of more than 1.5× against C on any of W1–W4, or a checksum mismatch, reopens the gate.
 
+### 11.3. The Algebra of Pixels — Rendering experiments 001–003 (0.7.0)
+
+`REPO_EVIDENCE` / `EXPERIMENT_REPORT`: reported local measurements and source audit, not a new independent rerun for this monograph. Preserve original raw artifacts under docs/research/rendering-001/ on the historical #114 branch and docs/research/rendering-002/ and -003/ on the merged research tree. PR #114 head cf524287 is historical; #122 (head b463d3a) and #123 (head 3b6c5da) are merged at this revision. Reported Experiment 003 results were first recorded at 20ea01d; later merge/head changes require fresh exact-SHA acceptance before any release claim.
+
+#### Experiment 001 — Rendering investigation [R8]
+
+The initial investigation recorded 101.47 MiB physical footprint for an empty Hokka window and roughly 287–291 MB peak in short active-scroll tests; the different original units/metrics must not be interchanged. R05 text scroll (8 s) reported 103.20 MB baseline → 288.69 MB peak → 116.52 MB recovery; raster p50 4.95 ms, present p50 11.93 ms. Reported 178 MB unmapped graphics ownership, 25.2–37.9 MB IOSurface and 12.5 MB pixel buffer are attribution observations, not additive categories or an unavoidable driver minimum. The ledger (58–70 MB in the report) did not fully account for GPU/driver allocations. The actual flat scene records were 104 bytes/item, not the proposed persistent SoA; the historic ledger charged 76 bytes/item. The reported 100k-rectangle CLI case used 9.92 MiB scene payload and 239.64 ms layout; these are historical observations, not current guarantees. CPU rasterization, upload staging, native graphics resource attribution and scroll retirement were open costs. Initial cross-browser observations used incomplete feature coverage, unequal security/process architecture and non-equivalent active work. They motivated research, not a product advantage.
+
+#### Experiment 002 — Pixels as Programs [R9]
+
+Apple M3 Pro, 18 GiB, macOS 26.1, battery/Low Power Mode enabled. Seven launches × 30 frames for the stronger Metal comparisons. Selected original SCC runner results (RGBA32Float private, 2560×1600):
+
+| Workload | Multipass GPU ms | Fused GPU ms | Scratch MiB (MP → fused) | Physical-footprint delta MiB (MP → fused) |
+|---|---:|---:|---:|---:|
+| Nested depth 8 | 6.3896 | 2.5890 | 338.17 → 0 | 595.3 → 281.1 |
+| Nested depth 16 | 11.2373 | 4.6340 | 551.39 → 0 | 808.5 → 281.0 |
+
+The reported 314.2/527.5 MiB footprint savings apply to this multipass runner, not a universal baseline or the browser. Stronger two-surface tight multipass at 2560×1600 depth 8 RGBA32Float uses 125 MiB scratch and runs at 7.5043 ms; fused 3.7728 ms and tile-local 3.6983 ms. At 1280×800 depth 8 RGBA8, tight multipass is **faster** (0.2918 vs 0.9380 ms fused); scratch 8.12→0 MiB. RGBA16Float also shows cases where fusion loses. A cache-residency explanation is a hypothesis, not measured bandwidth/energy evidence. SoA compile micro-ablation reports 5.4–7.1 µs AoS vs 3.2–4.6 µs SoA, not an end-to-end authoritative IR migration.
+
+#### Experiment 003 — The Algebra of Pixels [R10]
+
+Apple M3 Pro Mac15,6, 18 GiB, macOS 26.1 (25B78), AC, Low Power Mode disabled. Seven independent launches × 30 measured GPU frames per configuration, rotated order, sampled CPU parity check. Old battery timing and new AC timing are not directly comparable. AC reproduction retains the RGBA8 multipass advantage (0.4151 vs 0.9867 ms fused); depth-8 2560×1600 SCC runner reports 8.6270 vs 3.2601 ms. The 640×400 result flips under changed conditions, a warning about generalization.
+
+| RGBA32Float workload | Original SCC median ms | AR-SCC median ms | Fragment/tile-local ms | Operations before → after | AR-SCC vs original |
+|---|---:|---:|---:|---:|---:|
+| W02 depth 8, 2560×1600 | 5.6211 | 2.8785 | 2.8673 | 48 → 32 | 1.95× |
+| W02 depth 16, 2560×1600 | 11.3226 | 4.9148 | 5.0528 | 96 → 64 | 2.30× |
+| W02 depth 32, 2560×1600 | 7.0797 | 7.1804 | 6.9566 | 128 → 108 | slight regression |
+| W07 occlusion 100, 1280×800 | 5.0000 | 0.1341 | not measured | 101 → 1 | 37.3× |
+| W12 overlap 100, 1280×800 | 4.1416 | 2.7366 | 2.5265 | 102 → 74 | 1.51× |
+
+W02 depths 8/16 deliberately contain reducible nested groups. W07 combines folding and occlusion; it is not a comparison with mature browser occlusion. Tile-local is competitive; depth-16 medians are too close to infer universal superiority. Raw summary includes IQR and p95; for depth 16 AR-SCC median 4.9148 (IQR 0.4010) and tile-local 5.0528 (IQR 0.1848), with reported p95 8.4687 vs 6.2493 ms. Lower median is not necessarily better frame pacing. AR-SCC and original SCC report the same footprint delta at each of these resolutions (305.1 MiB at 2560×1600, 164.2 MiB at 1280×800). Do not attribute Experiment 002's scratch savings to the new algebraic reductions.
+
+Parametric W03: 7.0453→2.1654 ms, 16.553 ms prepass, 125 MiB coefficient payload, +129.1 MiB footprint delta. GPU-only break-even estimate ceil(16.553/(7.0453−2.1654))=4 frames. This is **exploratory**: the conventional path used a constant opacity while parametric varied it; no matched retained-compositor baseline. Spatial coefficient compression remains unimplemented.
+
+Formal proof audit: 23 audited declarations, standard foundational axioms only, exact reals/rational counterexample. Reported 10/10 local WPT-style reftests, 1/1 parametric test, 20/20 seeded differential cases and R7/R9 C tests; 17/17 engine judges and build passed in the research report. These are not full WPT or a verified production GPU renderer. Runner's CPU parity check uses 129 sampled pixels of its compiled plan at the initial opacity; independently compare original input and complete outputs at every dynamic state to close that gap.
+
+#### Browser comparison — exploratory only
+
+| Fixture | Hokka MiB | Safari MiB | Chrome MiB | Firefox MiB |
+|---|---:|---:|---:|---:|
+| Nested opacity | 102.64 | 244.88 | 459.79 | 918.65 |
+| Scrollable opacity page | 103.81 | 409.32 | 481.54 | 836.70 |
+
+Reported seven rotated launches with JS and CPU AR-SCC opt-in. Hokka one process; competitors multi-process with stronger isolation. Source audit of run_browsers_003.py shows no actual controlled scroll injection or equivalent viewport/visual-output gate, different wait times, Safari profile/process attribution limitations and measurement failures representable as zero. These are load/settled footprint observations, not active scroll performance, equivalent-work or security-parity results; do not attribute the difference to GPU AR-SCC. Live shader integration is absent.
+
+#### Evidence limits and next gate
+
+- R1–R5 real-model laws and selected C implementation exist; prove/check real predicates, numerical bridge and original-scene correctness before default enablement.
+- R7 interval theorem exists; exact GPU skip remains conditional on conservative finite precision and output pipeline.
+- R8 factorization proved; dense coefficient experiment is a memory/time tradeoff, not a low-memory victory.
+- R9 pointwise tree validated in model and unit tests; spatial invalidation and cost remain unmeasured.
+- R6 oracle comparison uses hand-selected strategies; no genuine held-out planner validation.
+- Energy, GPU traffic and full native frame times were not established. The research reviewer approved a research-in-progress PR, not a production release. Reported numerical errors (NUMERICAL_ERROR.md): FP32 up to 1.19e-7 within the 1e-4 gate, FP16 0.000486–0.000644 within 5e-3, RGBA8 fused ~0.001960 vs multipass ~0.004062–0.004399. These are sampled empirical observations, not conservative global error bounds.
+
+Primary artifacts: [R8]–[R10]. The research record is complete enough to document the architecture and limits; E7 production gate stays open.
+
 ### E1 · Chromium baseline
 **Question:** does memory really come from policy?
 
@@ -2270,11 +2439,11 @@ A regression of more than 1.5× against C on any of W1–W4, or a checksum misma
 **Output:** p50 and p99 frame time, GPU memory, idle CPU, **the number of frames produced while idle** (target: zero), and pixel difference against Chrome.
 
 ### E7 · Rendering compiler
-**Question:** does each pass really gain anything?
+**Question:** does each legal pass improve total rendering cost while preserving required output?
 
-**Method:** the same pages are drawn with each pass turned off one by one.
+**Method:** §11.3 records Experiments 001–003 as partial evidence. Independently toggle R1–R10 as applicable; compare the same original scene, output format, parameter sequence, viewport and frame count with an independent unreduced reference. Include optimized multipass, retained compositor-only animation, fixed-function hardware and tile-local baselines; select the strongest valid competitor. Run actual native presentation separately from offscreen kernels.
 
-**Output:** the difference in draw calls, overdraw and frame time per pass. The pixel difference must stay within the threshold; if it doesn't, the pass is wrong.
+**Output:** proof audit and rule preconditions, upstream WPT IDs, full-image differences, operation counts, compile/index/invalidation times, GPU time, p95/p99 native frame delivery, resource peaks/recovery and uncertainty. Fail unsupported/invalid work explicitly. R10 and end-to-end E7 remain open. See [R8]–[R10].
 
 ### E8 · Cost of the borrowed engine
 **Question:** how much memory does destroying and rebuilding the system WebView recover, and how long does it take?
@@ -2397,7 +2566,7 @@ The 500–800 LOC shim estimate is measured.
 
 ### Evidence registry and reproduction
 
-R1–R7 are defined in the references. The suggested repository layout, independent of the source reports' local scratch paths:
+R1–R10 are defined in the references. Rendering research is archived in research/rendering-002/, research/rendering-003/ and docs/research/rendering-002/, -003/ on main; Experiment 001 remains in the #114 research branch. The records contain scripts, raw summaries, proof audit and limitations. Preserve these files; new verification runs create new manifests instead of overwriting historical evidence. The suggested repository layout, independent of the source reports' local scratch paths:
 
 ```text
 experiments/js-engine/
@@ -2461,7 +2630,7 @@ In 0.1.2, M1 said "draw on the CPU, hand it to Metal". M1c is instead the first 
 |---|---|---|
 | K1 Parse + DOM | Streaming parse, DOM API contract | `MutationObserver`, Shadow DOM |
 | K2 Style + Layout | E5, block and inline layout | Flexbox, grid |
-| K3 Scene + Render | M1c | Rendering compiler passes (E7), Windfoil (E9) |
+| K3 Scene + Render | M1c | SCC/AR-SCC integration, proof/precondition and numerical gates, bounded GPU resources, spatial partial evaluation (E7), Windfoil (E9) |
 | K4 JS + bindings | V0: prebuilt V8 embedding, narrow ABI, E18 smoke | E3/E15/E19, the real DOM after unlink/destroy, modules/event loop/GC |
 | K5 Network | Fetch interface; gslib or Network.framework behind it (§10) | HTTP/3, WebSocket |
 | K6 Media | E10, V8 WASM smoke | MSE path, V8 WASM Web API, libdatachannel |
@@ -2491,6 +2660,19 @@ How to read the gates:
 - **The calendar narrows scope, not evidence.** For a one-month calendar, every lane can move in parallel, but no unproven milestone is marked complete; delivery scope can narrow instead.
 - **The first release never skips the security gate.**
 - **This document doesn't change the repository.** None of these stages is accomplished in the repo just because it is written here.
+
+### 12.1a. Rendering research-to-production gates (0.7.0 revision)
+
+`ARCH_DECISION`: maintain independent correctness and rendering workstreams. The Anser-derived HTML/CSS/layout migration (#93) may reuse compatible algorithms and tests with provenance; it must preserve Hokka's authoritative DOM, Scene IR and rendering semantics, not import a second retained paint tree or replace AR-SCC wholesale. Existing standards work, native gates and #19 are not displaced by research.
+
+| Proposed release wave | Rendering acceptance |
+|---|---|
+| 0.6.2/0.7.0–0.7.4 correctness | Preserve existing release contracts, #60 scroll peak test, #50 typography prerequisites, #65/#68 WPT/gates; keep experimental flags opt-in. |
+| 0.7.5 integration | Verify rewrite preconditions and fail-closed plan; independent upstream CSS compositing/full-image reference; live WebGPU/Metal presentation vertical slice; bounded resources; independently measure SoA versus AoS. |
+| 0.7.6 incremental | Compact spatial K/V representation; dependency-aware scroll/transform invalidation; region tree with measured overhead; actual adaptive planner on held-out data. Each optional and independently ablatable. |
+| 0.8.0 validation | Numerical bridge and backend equivalence, same-machine equivalent-work Chrome/Firefox/Safari comparison, GPU traffic/energy if available, long-running stability, #113 integrated profile. |
+
+These are proposed version groupings, not completed milestones or a change to issue state. Use dependency ordering rather than calendar pressure. A minimum slice can ship only when its own gates pass and unsupported features are explicit. Never trade correctness, accessibility or security for RAM. For new rendering PRs require exact base/head, rule/proof registry and precondition mapping, negative tests, unchanged upstream expectations, full-image original-versus-optimized output, same native workload and memory/time series; separate independent judge and implementation review (I10).
 
 ### 12.2. The implementation contract for agents
 
@@ -2570,7 +2752,7 @@ At the end of every milestone, memory is measured and written into this document
 | One `export fn` per Web IDL attribute *(0.5.2)* | Hits the export-count-quadratic compile time today [61], and spreads ABI surface for no gain; bindings multiplex through family exports (§9.2) |
 | Separate "Modern", "Classic", or "Minimal" builds *(0.7.0)* | Replaced by one `hokka` binary that probes hardware at startup (~2 ms) and cascades down `hokka_backend.h` and `hokka_js_abi.h` (§4.2, §9.2c) |
 | External GUI frameworks (GPUI, Slint, Electron, GTK, Qt) *(0.7.0)* | Violates Y4/Y5/I1; replaced by a thin OS window/input shell and self-hosted HTML/CSS/JS chrome on `Scene IR` (§10f) |
-| Per-layer offscreen VRAM render targets as default compositing *(0.7.0)* | Allocates avoidable VRAM bandwidth and footprint; replaced by Halide-style Compiled Composition, SDF Uber-Shader, and Dual Kawase Blur (§10b) |
+| Unconditional per-layer offscreen targets **or** unconditional fusion *(0.7.0 research revision)* | Both can waste resources. Use legal algebraic reductions and cost-based direct, fused, tile-local or materialized execution. RGBA8 negative control rejects universal fusion; nonlocal effects remain separate (§10b, §11.3). |
 
 > WebRTC and WebAssembly, rejected in 0.1, were brought into scope in 0.1.1.
 >
@@ -2634,7 +2816,7 @@ At the end of every milestone, memory is measured and written into this document
 8. When JS restarts, can the DOM read from disk be handed to the page, or only the image? (§6, E4)
 9. How much slower is the style layer than Chrome? (E5)
 10. Is Windfoil enough for vectors and text? (E9)
-11. Is pixel comparison sufficient validation for the rendering-compiler passes, or is a formal semantics needed? (§10b, E7)
+11. Partly answered: a Lean exact compositing/reference compiler semantics now exists; how do we certify actual geometry predicates, finite precision and shader execution, with independent full-image tests? (§10b, E7, R10)
 12. Is the indirection cost of generational handles measurable on pages that access the DOM heavily? (E2)
 13. How do Hokka's dynamic pressure thresholds/hysteresis balance energy and p99 loss in real-time apps? (E14)
 14. Are V8 WASM streaming and linear-memory accounting correct? Do host mods need a separate fuel runtime? (§10a, E17)
@@ -2660,9 +2842,15 @@ At the end of every milestone, memory is measured and written into this document
 34. *(0.5.2)* **Agent productivity at scale.** The gate tested 300–450-line programs written by one agent. Do Goose's error messages, missing LSP/debugger, and debugging through generated C slow a fleet down on 10k+ line modules and cross-module refactors? Measure with a second model and on real M1c/M3 work, and log attempts the way `AGENT_LOG.md` does.
 35. *(0.5.2)* **Callbacks in the current Goose.** Re-verify whether the current Goose version has function values or escaping closures. If it does, mod hooks and parser/layout visitors may be simpler than §8 and §10a assume.
 36. *(0.5.2)* **The platform allocator inside Hokka.** The language gate showed macOS libmalloc keeping freed large blocks dirty. V8, HarfBuzz, wgpu/Dawn, the Rust bindings and other C/C++ components in Hokka all allocate through it. How much of Hokka's ledger is "freed but dirty" malloc memory, and does a zone choice, `madvise`, or a custom allocator for those components fix it? (E14)
-37. *(0.7.0)* **Compiled Composition and shader budgets.** Measure VRAM bandwidth savings, SDF Uber-Shader cost, and Dual Kawase Blur latency (<0.2 ms target at 4K) against multi-target compositing under E7.
+37. *(0.7.0 revision)* **Compiled composition and shader budgets.** SCC/AR-SCC runner evidence exists; complete live GPU execution, measure GPU traffic/energy and compare precision-aware strong baselines. Blur latency and CPU fallback targets are unverified. (§10b, E7)
 38. *(0.7.0)* **Startup probe and Tier 2/Tier 3 fallback targets.** Verify the ~2 ms `hokka_backend.h` hardware probe, graceful `dlopen`/`LoadLibrary` fallback without crashing, and Tier 3 CPU framebuffer performance (60 FPS under ~25 MB total RSS target) on legacy and zero-GPU hosts.
 39. *(0.7.0)* **`hokka_js_abi.h` parity on QuickJS-ng.** Measure QuickJS-ng's ~1–2 MB RAM overhead target and DOM-binding parity on 32-bit/legacy OS targets (NetBSD, Win95/XP) against V8's `libhokka_v8.a` baseline.
+40. **Spatial coefficients:** can K/V remain compact including region metadata, boundary coverage, dynamic invalidation and construction cost?
+41. **Incremental monoid tree:** can pointwise logarithmic updates scale to spatial scenes without dense retained images or unacceptable FP drift?
+42. **Proof-to-code:** are geometry/coverage, group boundaries, unsupported paths, precision and output quantization conservatively enforced in the actual compiler and backend?
+43. **Planner:** can measured choices beat a strong retained/tile-local baseline on genuinely held-out workloads, including compilation and memory?
+44. **Live integration:** do portable GPU kernels reduce active-scroll peak and native frame latency without incomplete painting or weakening #19? (#60, E7)
+45. **Authoritative SoA:** does migrating the actual scene, without a duplicate persistent representation, improve whole-pipeline time and memory?
 
 ---
 
@@ -2699,7 +2887,11 @@ The first steps are taken: tokenizer, array, styles. The next step is small too:
 
 The language is no longer an assumption of the project. It is one of its measurements.
 
-0.7.0 applies the same economy to deployment, compositing, and browser chrome: one binary probes the host in ~2 ms and cascades through `hokka_backend.h` from `webgpu.h` down to legacy OpenGL/DirectX or a portable CPU framebuffer; the rendering compiler fuses CSS layer compositing instead of allocating per-layer VRAM render targets; `hokka_js_abi.h` keeps V8 as the 64-bit default while fitting QuickJS-ng or `--no-js` onto 32-bit and legacy systems; and `Hokka UI` runs as HTML/CSS/JS on `Scene IR` over a thin platform window shell.
+0.7.0 proposes the same economy for deployment, JS tiering and browser chrome. The rendering revision adds a measured direction: the algebra of pixels. SCC removes eligible intermediate surfaces; AR-SCC removes eligible computations; partial evaluation and ordered reduction trees explore reuse. Lean checks the modeled exact semantics. Measurements also show fusion losses, dense-coefficient costs and open integration gaps. No single execution path is sacred; only correctness and the resource contract are.
+
+> Compose algebraically. Compile spatially. Evaluate incrementally. Verify formally.
+
+The implementation must earn each of those verbs. Prove what can be proven; measure what must be measured.
 
 > Know what you won't do. The rest stays simple by itself.
 
@@ -2858,6 +3050,10 @@ R1–R3 are texts shared by the user. The harness/JSON sources behind their `fil
   - **Agent report and files:** `goose/bench.goose`, `rust/bench.rs`, `results/results.md`, `results/results-before-shimfix.md`, `results/scale.md`, `results/goose-compile-profile.md`, `results/ISSUE_DRAFT.md`, `AGENT_LOG.md`. Raw output is on the user's Mac, under `quill-browser/quill-langbench/`.
 - **[R7]** *Quill language benchmark, round 2: a re-entrant dispatch core*, 3 December 2026. `quill-langbench/round2/`: `host.c`, `core.goose` (324 lines), `core.rs` (433 lines), `AGENT_LOG.md`, plus the `footprint`/`vmmap` investigation of W5. Same Mac environment as R6.
 
+- **[R8]** *Rendering Investigation (Experiment 001)*, PR [#114](https://github.com/ddawnlll/hokka-browser/pull/114), head cf5242878647229547a1c51e78e43a64a83401ac. [Results](https://github.com/ddawnlll/hokka-browser/blob/cf5242878647229547a1c51e78e43a64a83401ac/docs/research/rendering-001/RESULTS.md), raw measurements and limitations in that research tree.
+- **[R9]** *Pixels as Programs (Experiment 002)*, PR [#122](https://github.com/ddawnlll/hokka-browser/pull/122), head b463d3a3be9808f08189458f4fd6337c1b505843. [RESULTS](research/rendering-002/RESULTS.md), [LIMITATIONS](research/rendering-002/LIMITATIONS.md), [REVIEW](research/rendering-002/REVIEW.md).
+- **[R10]** *The Algebra of Pixels (Experiment 003)*, PR [#123](https://github.com/ddawnlll/hokka-browser/pull/123), first report head 20ea01de50db378c933751ebe766a193a3aeb5d0; merged head 3b6c5dab1913ccd660010803b9335b2ba97fba4a. [Mathematical specification](research/rendering-003/MATHEMATICAL_SPECIFICATION.md), [rule registry](research/rendering-003/RULE_REGISTRY.md), [theorems](research/rendering-003/THEOREMS.md), [proof audit](research/rendering-003/PROOF_AUDIT.md), [raw proof log](research/rendering-003/raw/proof-audit.txt), [results](research/rendering-003/RESULTS.md), [raw benchmark summary](research/rendering-003/raw/bench_003_summary.txt), [numerical error](research/rendering-003/NUMERICAL_ERROR.md), [prior art](research/rendering-003/PRIOR_ART.md), [limitations](research/rendering-003/LIMITATIONS.md), [independent review](research/rendering-003/INDEPENDENT_REVIEW.md), [reproduction](research/rendering-003/REPRODUCE.md). Reference proofs: [formal source](../research/rendering-003/formal/ARSC/). Implementation: [C compiler](../host/ar_scc.c), [Metal runner](../research/rendering-003/engine/ar_scc_runner.m), [browser harness](../research/rendering-003/browser/run_browsers_003.py), [planner evaluation](../research/rendering-003/benchmarks/eval_planner.py). Raw source records are authoritative for historic measurements; this revision did not independently rerun them.
+
 ### Technical references (0.5.0 onwards)
 
 51. V8, the `v8::Isolate` API reference. https://v8.github.io/api/head/classv8_1_1Isolate.html (for API existence; the pinned crate version is verified separately).
@@ -2899,8 +3095,9 @@ CI checks that every `[M:…]` in the code resolves against this document. A bro
 | Experiments | E1–E19 | §11 |
 | Gates | H0, V0, LANG_GATE, M1c, M2–M7 | §12.1 |
 | Lanes | K1–K8 | §4a |
-| Research records | R1–R7 | References |
+| Research records | R1–R10 | References |
 | Evidence labels | LITERATURE, DESIGN_INFERENCE, PROVISIONAL, LOCKED, OPEN_QUESTION, REJECTED, UNVERIFIED, REPO_EVIDENCE, EXPERIMENT_REPORT, ARCH_DECISION, V0_EVIDENCE, BENCH_EVIDENCE | Document status |
+| Rendering rule registry | ARSC-R1–ARSC-R10 | §10b (rule IDs, distinct from R1–R10 research records) |
 | Named contracts | EXPORT_CONTRACT (§9.2), EXPORT_BUDGET (§9.2), TRAMPOLINE (§9.2), DISPATCH_SM (§9.2), HANDLE (§5), HOKKA_LEDGER (§6.3) | as listed |
 
 Tags are never reused. A retired rule keeps its tag, marked retired, so old citations still resolve to an explanation.

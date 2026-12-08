@@ -1,0 +1,21 @@
+[hokka-render] frame=1 2040x1600@2.0x raster=1.57ms upload+present=8.23ms total=9.81ms
+[hokka-render] frame=2 2040x1600@2.0x raster=1.77ms upload+present=4.04ms total=5.81ms
+[scroll-bench] BASELINE fp=102.05MB rss=131.11MB ledger=24.90MB maxScroll=0.0 frames=2
+[scroll-bench] SCROLL t=0.25s scrollY=0.0 fp=102.05MB peak_fp=102.05MB rss=131.11MB frames=2
+[scroll-bench] SCROLL t=0.51s scrollY=0.0 fp=101.95MB peak_fp=102.05MB rss=131.02MB frames=2
+[scroll-bench] SCROLL t=0.77s scrollY=0.0 fp=101.95MB peak_fp=102.05MB rss=126.62MB frames=2
+[scroll-bench] SCROLL t=1.03s scrollY=0.0 fp=101.95MB peak_fp=102.05MB rss=126.62MB frames=2
+[scroll-bench] SCROLL t=1.28s scrollY=0.0 fp=101.95MB peak_fp=102.05MB rss=126.61MB frames=2
+[scroll-bench] SCROLL t=1.53s scrollY=0.0 fp=101.95MB peak_fp=102.05MB rss=126.41MB frames=2
+[scroll-bench] SCROLL t=1.78s scrollY=0.0 fp=101.95MB peak_fp=102.05MB rss=126.41MB frames=2
+[scroll-bench] RECOVERY t=0.50s fp=101.95MB rss=121.38MB ledger=24.90MB frames=2
+[scroll-bench] RECOVERY t=1.00s fp=101.95MB rss=121.38MB ledger=24.90MB frames=2
+[scroll-bench] RECOVERY t=1.50s fp=101.95MB rss=121.38MB ledger=24.90MB frames=2
+[scroll-bench] RECOVERY t=2.00s fp=101.95MB rss=121.38MB ledger=24.90MB frames=2
+[scroll-bench] RECOVERY t=2.50s fp=101.95MB rss=121.38MB ledger=24.90MB frames=2
+[scroll-bench] RECOVERY t=3.00s fp=101.95MB rss=100.16MB ledger=24.90MB frames=2
+[scroll-bench] RECOVERY t=3.50s fp=101.95MB rss=100.16MB ledger=24.90MB frames=2
+[scroll-bench] RECOVERY t=4.00s fp=101.95MB rss=100.16MB ledger=24.90MB frames=2
+[scroll-bench] RECOVERY t=4.50s fp=101.95MB rss=100.16MB ledger=24.90MB frames=2
+[scroll-bench] RECOVERY t=5.00s fp=101.95MB rss=100.16MB ledger=24.90MB frames=2
+[scroll-bench] SUMMARY base_fp=102.05MB peak_fp=102.05MB rec_fp=101.95MB base_rss=131.11MB peak_rss=131.11MB rec_rss=100.16MB frames_delta=0 p50=0.00ms p95=0.00ms max=0.00ms

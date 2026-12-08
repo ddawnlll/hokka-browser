@@ -1,3 +1,4 @@
+
 # ============================================================================
 # Makefile — Reproducible build, test, and benchmark entry point for Hokka
 # ============================================================================
@@ -21,6 +22,7 @@ else
   else
     $(error harfbuzz and freetype2 are required for native Linux builds (#46))
   endif
+
   PNG_CFLAGS := $(shell pkg-config --cflags libpng 2>/dev/null)
   PNG_LIBS   := $(shell pkg-config --libs libpng 2>/dev/null)
   ifneq ($(PNG_LIBS),)
@@ -30,6 +32,7 @@ else
     IMAGE_CFLAGS :=
     IMAGE_LIBS   :=
   endif
+
   JPEG_CFLAGS := $(shell pkg-config --cflags libjpeg 2>/dev/null)
   JPEG_LIBS   := $(shell pkg-config --libs libjpeg 2>/dev/null)
   ifneq ($(JPEG_LIBS),)
@@ -48,7 +51,13 @@ else
   V8_SYS_LIBS := -lstdc++ -lpthread -ldl
 endif
 
-.PHONY: all core v8-lib cli v8-judge memory-history-test pointer-selection-test h0 test run benchmark citations image-mem-judge image-mem-charts image-display-judge image-display-charts clean macos-app linux-app
+.PHONY: all core v8-lib cli v8-judge \
+        memory-history-test pointer-selection-test \
+        form-input-test image-transient-test \
+        h0 test run benchmark citations \
+        image-mem-judge image-mem-charts \
+        image-display-judge image-display-charts \
+        clean macos-app linux-app ucd-conformance fuzz-font
 
 all: core v8-lib cli
 
@@ -103,9 +112,20 @@ pointer-selection-test: $(BUILD_DIR)/pointer_selection_test
 
 $(BUILD_DIR)/pointer_selection_test: judges/pointer_selection_judge.c host/page_pointer.c host/page_pointer.h $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) judges/pointer_selection_judge.c host/page_pointer.c $(BUILD_DIR)/hokka_core.o -lm -o $(BUILD_DIR)/pointer_selection_test
+	$(CC) $(CFLAGS) judges/pointer_selection_judge.c host/page_pointer.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/pointer_selection_test
 
-test: all citations memory-history-test pointer-selection-test
+form-input-test: $(BUILD_DIR)/form_input_test
+	./$(BUILD_DIR)/form_input_test
+
+$(BUILD_DIR)/form_input_test: judges/form_input_judge.c $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) judges/form_input_judge.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/form_input_test
+
+image-transient-test: core
+	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Icore judges/image_transient_test.c core/image.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lpthread -o $(BUILD_DIR)/image_transient_test
+	./$(BUILD_DIR)/image_transient_test
+
+test: all citations memory-history-test pointer-selection-test form-input-test image-transient-test
 	python3 judges/run_judges.py
 	python3 judges/h0_runner.py
 	python3 judges/m2_net_judge.py
@@ -138,6 +158,12 @@ macos-app: core v8-lib
 
 linux-app: core v8-lib
 	./linux/build-linux-app.sh
+
+ucd-conformance:
+	python3 tools/ucd_conformance.py
+
+fuzz-font: core
+	python3 tools/fuzz_font.py --max-iters 1000
 
 clean:
 	rm -rf $(BUILD_DIR)

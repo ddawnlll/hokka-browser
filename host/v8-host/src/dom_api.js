@@ -799,6 +799,10 @@
       return cur.nodeType === 9;
     }
     get baseURI() { return g.document ? g.document.URL : 'about:blank'; }
+    get referrer() { return ''; }
+    get characterSet() { return 'UTF-8'; }
+    get charset() { return 'UTF-8'; }
+    get compatMode() { return 'CSS1Compat'; }
     hasChildNodes() { return __hk_node_info(this.__h, 2) !== 0n; }
     getRootNode() {
       let cur = this;
@@ -2178,6 +2182,10 @@
     userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
     language: 'en-US',
     languages: Object.freeze(['en-US', 'en']),
+    platform: 'MacIntel',
+    vendor: 'Google Inc.',
+    cookieEnabled: true,
+    hardwareConcurrency: 4,
     doNotTrack: null,
     onLine: true,
     browserLanguage: 'en-US',
@@ -2592,6 +2600,38 @@
   g.TextEncoder = TextEncoder;
   g.TextDecoder = TextDecoder;
 
+  // --- Element.dataset (WHATWG HTML §3.2.6.6) ---
+  Object.defineProperty(Element.prototype, 'dataset', {
+    get() {
+      const el = this;
+      const obj = Object.create(null);
+      if (el.attributes) {
+        for (let i = 0; i < el.attributes.length; i++) {
+          const a = el.attributes[i];
+          if (a && a.name && a.name.startsWith('data-')) {
+            const camel = a.name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+            obj[camel] = a.value;
+          }
+        }
+      }
+      return new Proxy(obj, {
+        set(t, k, v) {
+          const attr = 'data-' + String(k).replace(/[A-Z]/g, m => '-' + m.toLowerCase());
+          el.setAttribute(attr, String(v));
+          t[k] = String(v);
+          return true;
+        },
+        deleteProperty(t, k) {
+          const attr = 'data-' + String(k).replace(/[A-Z]/g, m => '-' + m.toLowerCase());
+          el.removeAttribute(attr);
+          delete t[k];
+          return true;
+        },
+      });
+    },
+    configurable: true,
+  });
+
   // --- Element.classList, geometry, focus/blur, getComputedStyle [M:M3] ---
   Object.defineProperty(Element.prototype, 'classList', {
     get() {
@@ -2824,5 +2864,234 @@
         }));
       });
     });
+  };
+
+  // --- Performance, Screen, History, matchMedia, Observers, Cookie, XHR (#108, #109) ---
+  const _perfOrigin = Date.now();
+  const _perfEntries = [];
+  g.performance = {
+    timeOrigin: _perfOrigin,
+    now() { return Date.now() - _perfOrigin; },
+    mark(name) {
+      const e = { name: String(name), entryType: 'mark', startTime: Date.now() - _perfOrigin, duration: 0 };
+      if (_perfEntries.length < 1024) _perfEntries.push(e);
+      return e;
+    },
+    measure(name, startMark, endMark) {
+      const s = _perfEntries.findLast ? _perfEntries.findLast(x => x.name === startMark) : null;
+      const e = _perfEntries.findLast ? _perfEntries.findLast(x => x.name === endMark) : null;
+      const st = s ? s.startTime : 0;
+      const et = e ? e.startTime : (Date.now() - _perfOrigin);
+      const m = { name: String(name), entryType: 'measure', startTime: st, duration: Math.max(0, et - st) };
+      if (_perfEntries.length < 1024) _perfEntries.push(m);
+      return m;
+    },
+    clearMarks(name) {
+      if (name === undefined) { _perfEntries.length = 0; return; }
+      for (let i = _perfEntries.length - 1; i >= 0; i--) {
+        if (_perfEntries[i].entryType === 'mark' && _perfEntries[i].name === String(name)) _perfEntries.splice(i, 1);
+      }
+    },
+    clearMeasures(name) {
+      for (let i = _perfEntries.length - 1; i >= 0; i--) {
+        if (_perfEntries[i].entryType === 'measure' && (name === undefined || _perfEntries[i].name === String(name))) _perfEntries.splice(i, 1);
+      }
+    },
+    getEntries() { return _perfEntries.slice(); },
+    getEntriesByName(name, type) {
+      return _perfEntries.filter(e => e.name === String(name) && (!type || e.entryType === type));
+    },
+    getEntriesByType(type) { return _perfEntries.filter(e => e.entryType === String(type)); },
+    timing: Object.freeze({ navigationStart: _perfOrigin }),
+  };
+
+  g.innerWidth = 1280;
+  g.innerHeight = 800;
+  g.outerWidth = 1280;
+  g.outerHeight = 800;
+  g.devicePixelRatio = 1;
+  g.scrollX = 0;
+  g.scrollY = 0;
+  g.pageXOffset = 0;
+  g.pageYOffset = 0;
+  g.scrollTo = function() {};
+  g.scrollBy = function() {};
+  g.screen = Object.freeze({
+    width: 1280, height: 800, availWidth: 1280, availHeight: 800, colorDepth: 24, pixelDepth: 24,
+  });
+
+  let _histState = null;
+  let _histLen = 1;
+  g.history = {
+    get length() { return _histLen; },
+    get state() { return _histState; },
+    pushState(state, _title, url) {
+      _histState = state === undefined ? null : state;
+      _histLen += 1;
+      if (url !== undefined && url !== null && g.location) {
+        try {
+          const u = new g.URL(String(url), g.location.href);
+          g.location.href = u.href; g.location.pathname = u.pathname;
+          g.location.search = u.search; g.location.hash = u.hash;
+        } catch (_e) {}
+      }
+    },
+    replaceState(state, _title, url) {
+      _histState = state === undefined ? null : state;
+      if (url !== undefined && url !== null && g.location) {
+        try {
+          const u = new g.URL(String(url), g.location.href);
+          g.location.href = u.href; g.location.pathname = u.pathname;
+          g.location.search = u.search; g.location.hash = u.hash;
+        } catch (_e) {}
+      }
+    },
+    back() {}, forward() {}, go() {},
+  };
+
+  g.matchMedia = function(q) {
+    const qs = String(q || '').toLowerCase();
+    let matches = false;
+    const minM = qs.match(/min-width\s*:\s*([0-9.]+)px/);
+    const maxM = qs.match(/max-width\s*:\s*([0-9.]+)px/);
+    if (minM) matches = g.innerWidth >= parseFloat(minM[1]);
+    else if (maxM) matches = g.innerWidth <= parseFloat(maxM[1]);
+    else if (qs.includes('prefers-color-scheme: light')) matches = true;
+    return {
+      media: String(q || ''), matches,
+      onchange: null,
+      addListener() {}, removeListener() {},
+      addEventListener() {}, removeEventListener() {},
+      dispatchEvent() { return true; },
+    };
+  };
+
+  g.ResizeObserver = class ResizeObserver {
+    constructor(cb) { this._cb = cb; this._targets = new Set(); }
+    observe(target) {
+      this._targets.add(target);
+      const r = target && target.getBoundingClientRect ? target.getBoundingClientRect() : { width: 0, height: 0, top: 0, left: 0, bottom: 0, right: 0 };
+      const cb = this._cb;
+      Promise.resolve().then(() => {
+        if (this._targets.has(target) && typeof cb === 'function') {
+          cb([{ target, contentRect: r }], this);
+        }
+      });
+    }
+    unobserve(target) { this._targets.delete(target); }
+    disconnect() { this._targets.clear(); }
+  };
+
+  g.IntersectionObserver = class IntersectionObserver {
+    constructor(cb) { this._cb = cb; this._targets = new Set(); }
+    observe(target) {
+      this._targets.add(target);
+      const r = target && target.getBoundingClientRect ? target.getBoundingClientRect() : { width: 0, height: 0, top: 0, left: 0, bottom: 0, right: 0 };
+      const cb = this._cb;
+      Promise.resolve().then(() => {
+        if (this._targets.has(target) && typeof cb === 'function') {
+          cb([{ target, boundingClientRect: r, intersectionRect: r, isIntersecting: r.width > 0 && r.height > 0, intersectionRatio: 1 }], this);
+        }
+      });
+    }
+    unobserve(target) { this._targets.delete(target); }
+    disconnect() { this._targets.clear(); }
+    takeRecords() { return []; }
+  };
+
+  const _cookies = new Map();
+  if (g.Document && g.Document.prototype && !Object.getOwnPropertyDescriptor(g.Document.prototype, 'cookie')) {
+    Object.defineProperty(g.Document.prototype, 'cookie', {
+      get() {
+        const parts = [];
+        for (const [k, v] of _cookies.entries()) parts.push(`${k}=${v}`);
+        return parts.join('; ');
+      },
+      set(val) {
+        const first = String(val).split(';')[0];
+        const eq = first.indexOf('=');
+        if (eq > 0) {
+          const k = first.slice(0, eq).trim();
+          const v = first.slice(eq + 1).trim();
+          if (k) _cookies.set(k, v);
+        }
+      },
+      configurable: true,
+    });
+  }
+
+  g.XMLHttpRequest = class XMLHttpRequest extends EventTarget {
+    constructor() {
+      super();
+      this.readyState = 0;
+      this.status = 0;
+      this.statusText = '';
+      this.responseText = '';
+      this.response = '';
+      this.responseType = '';
+      this.onreadystatechange = null;
+      this.onload = null;
+      this.onerror = null;
+      this.onabort = null;
+      this._method = 'GET';
+      this._url = '';
+      this._headers = new Headers();
+      this._respHeaders = new Headers();
+      this._ctrl = null;
+    }
+    open(method, url) {
+      this._method = String(method || 'GET').toUpperCase();
+      this._url = String(url || '');
+      this.readyState = 1;
+      this._fireState();
+    }
+    setRequestHeader(k, v) { this._headers.set(String(k), String(v)); }
+    getResponseHeader(k) { return this._respHeaders.get(String(k)); }
+    getAllResponseHeaders() {
+      let s = '';
+      for (const [k, v] of this._respHeaders.entries()) s += `${k}: ${v}\r\n`;
+      return s;
+    }
+    abort() {
+      if (this._ctrl) this._ctrl.abort();
+      this.readyState = 0;
+      const ev = new Event('abort');
+      if (typeof this.onabort === 'function') this.onabort(ev);
+      this.dispatchEvent(ev);
+    }
+    _fireState() {
+      const ev = new Event('readystatechange');
+      if (typeof this.onreadystatechange === 'function') this.onreadystatechange(ev);
+      this.dispatchEvent(ev);
+    }
+    send(body) {
+      this._ctrl = new AbortController();
+      const opts = { method: this._method, headers: this._headers, signal: this._ctrl.signal };
+      if (body !== undefined && body !== null && this._method !== 'GET' && this._method !== 'HEAD') {
+        opts.body = String(body);
+      }
+      g.fetch(this._url, opts).then(resp => {
+        this.status = resp.status;
+        this.statusText = resp.statusText;
+        this._respHeaders = resp.headers;
+        this.readyState = 2;
+        this._fireState();
+        return resp.text();
+      }).then(txt => {
+        this.responseText = txt;
+        this.response = this.responseType === 'json' ? JSON.parse(txt) : txt;
+        this.readyState = 4;
+        this._fireState();
+        const ev = new Event('load');
+        if (typeof this.onload === 'function') this.onload(ev);
+        this.dispatchEvent(ev);
+      }).catch(_err => {
+        this.readyState = 4;
+        this._fireState();
+        const ev = new Event('error');
+        if (typeof this.onerror === 'function') this.onerror(ev);
+        this.dispatchEvent(ev);
+      });
+    }
   };
 })(globalThis);

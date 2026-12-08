@@ -55,17 +55,28 @@ uint32_t hokka_image_decode_bytes_sized(const uint8_t *data, size_t len,
                                         uint32_t target_w, uint32_t target_h,
                                         uint32_t *out_w, uint32_t *out_h);
 
+// Atomically reserves a decoded-image allocation against the shared 64 MiB budget.
+// Returns false when the reservation would exceed the remaining budget.
+bool hokka_image_reserve(size_t bytes);
+// Returns a decoded buffer's reservation to the shared budget. 0 is a no-op.
+void hokka_image_release_reservation(size_t bytes);
+
+// Tracks transient encoded buffer, decoder scratch, and GPU staging bytes.
+void hokka_image_track_encoded(int64_t delta);
+void hokka_image_track_scratch(int64_t delta);
+void hokka_image_track_staging(int64_t delta);
+
+// Byte-limited decode queue admission (replaces unbounded job-count concurrency).
+// Returns false if `*cancel` becomes true while waiting.
+bool hokka_image_queue_acquire(size_t est_bytes, const volatile int *cancel);
+void hokka_image_queue_release(size_t est_bytes);
+
 #if defined(__APPLE__) || defined(_WIN32)
 // Stateless platform decode and allocation, safe on any thread. If a decoded buffer
 // would exceed the shared 64 MiB image reservation budget, it frees it and returns NULL.
 // Otherwise the caller owns it and must pass it to hokka_image_adopt() or free it.
 uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
                                  uint32_t *out_w, uint32_t *out_h);
-// Atomically reserves a decoded-image allocation against the shared 64 MiB budget.
-// Return false when the reservation would exceed the remaining budget.
-bool hokka_image_reserve(size_t bytes);
-// Returns a decoded buffer's reservation to the shared budget. NULL is a no-op.
-void hokka_image_release_reservation(size_t bytes);
 // Registers a decoded buffer on the engine thread; frees it and returns 0 if
 // the fixed-size table is full or its actual allocation exceeds the budget.
 uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h);
@@ -73,6 +84,15 @@ uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h);
 
 // Returns a read-only pointer to RGBA8 pixels for `img_id`, or NULL if invalid.
 const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *out_h);
+
+// Pins `img_id`'s CPU pixel buffer so it cannot be freed until `hokka_image_unpin_pixels`.
+// Used by borrowed CGImageRef / GPU upload staging [M:I1].
+const uint8_t *hokka_image_pin_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *out_h,
+                                      void **out_token);
+void hokka_image_unpin_pixels(void *token);
+
+// Releases unused CPU pixel backing after GPU upload completion when no CPU consumer remains.
+bool hokka_image_release_cpu(uint32_t img_id);
 
 // Frees one decoded buffer but keeps its table slot and metadata valid.
 // The host must re-decode and hokka_image_replace_rgba() before painting it.
@@ -107,6 +127,15 @@ typedef struct {
     uint64_t total_encoded_bytes;  // cumulative encoded bytes submitted
     uint64_t reserved_bytes;       // shared budget reservation (macOS/Windows)
     uint64_t budget_bytes;         // HOKKA_MAX_IMG_TOTAL_BYTES
+    uint64_t encoded_inflight_bytes; // encoded bytes currently held by workers
+    uint64_t encoded_peak_bytes;     // peak concurrent encoded bytes
+    uint64_t scratch_inflight_bytes; // decoder scratch (e.g. ImageIO CGImage) in flight
+    uint64_t scratch_peak_bytes;     // peak decoder scratch
+    uint64_t staging_bytes;          // GPU upload staging / retired bytes
+    uint64_t staging_peak_bytes;     // peak GPU staging bytes
+    uint64_t freed_bytes;            // cumulative CPU RGBA bytes freed
+    uint32_t queue_waits;            // times byte-limited decode queue throttled
+    uint8_t uma_unified;             // 1 on Apple Silicon UMA (no CPU+GPU double-count)
 } HokkaImageStats;
 
 // Copies the current image-memory ledger snapshot into `out`. NULL is a no-op.
@@ -117,6 +146,12 @@ void hokka_image_stats(HokkaImageStats *out);
 // attribution stays exact [M:I1]. The caller remains responsible for releasing
 // any platform reservation before calling this.
 void hokka_image_discard(uint8_t *rgba, uint32_t w, uint32_t h);
+
+// Leaf SVG path rasterizer into bounded RGBA8 image table (#107).
+void hokka_svg_begin(uint32_t w, uint32_t h);
+void hokka_svg_path(const uint8_t *d, int64_t d_len, float ox, float oy, float sx, float sy,
+                    uint32_t argb_color, uint8_t evenodd);
+uint32_t hokka_svg_finish(void);
 
 #ifdef __cplusplus
 }
