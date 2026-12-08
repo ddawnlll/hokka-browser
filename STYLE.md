@@ -19,28 +19,21 @@ Use explicit `return` for non-void Goose functions, including the successful res
 Avoid:
 
 ```goose
-fn resolve_handle(h: u64) -> u32 {
-    guard h != 0 else { return NONE_U32; }
-    let sid = handle_slot(h);
-    guard (sid as i64) < eng.slots.len else { return NONE_U32; }
-    eng.slots[sid as i64].dense
+fn node_has_parent(i: u32) -> bool {
+    guard (i as i64) < eng.nodes.len else { return false; }
+    eng.nodes[i as i64].parent != NONE_U32
 }
 ```
 
-Prefer (illustration of syntax only, not a complete handle validator):
+Prefer:
 
 ```goose
-fn resolve_handle(handle: u64) -> u32 {
-    if handle == 0 {
-        return NONE_U32;
+fn node_has_parent(node_index: u32) -> bool {
+    if (node_index as i64) >= eng.nodes.len {
+        return false;
     }
 
-    let slot_id = handle_slot(handle);
-    if (slot_id as i64) >= eng.slots.len {
-        return NONE_U32;
-    }
-
-    return eng.slots[slot_id as i64].dense;
+    return eng.nodes[node_index as i64].parent != NONE_U32;
 }
 ```
 
