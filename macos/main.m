@@ -53,6 +53,9 @@
 #include "page_menu.h"
 #include "wgpu_renderer.h"
 
+// --backend <auto|gpu|gl|cpu>: forced presentation tier for tests [M:0.7.0§4.2].
+static HokkaBackendTier g_backend_want = HOKKA_TIER_AUTO;
+
 #import "HokkaTheme.h"
 #import "HokkaSidebar.h"
 #import "HokkaCommandLine.h"
@@ -236,7 +239,7 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
     ml.contentsScale = scale;
     uint32_t wpx = (uint32_t)fmax(1.0, self.bounds.size.width * scale);
     uint32_t hpx = (uint32_t)fmax(1.0, self.bounds.size.height * scale);
-    self.renderer = hokka_renderer_create(ml, wpx, hpx);
+    self.renderer = hokka_renderer_create(ml, wpx, hpx, g_backend_want);
 }
 
 // Authoritative viewport coordinate model (#14):
@@ -2605,6 +2608,8 @@ int main(int argc, char **argv) {
         for (int i = 1; i < argc; i++) {
             if (strcmp(argv[i], "--url") == 0 && i + 1 < argc) {
                 delegate.initialURLArg = [NSString stringWithUTF8String:argv[++i]];
+            } else if (strcmp(argv[i], "--backend") == 0 && i + 1 < argc) {
+                g_backend_want = hokka_backend_parse_tier(argv[++i]);
             } else if (strcmp(argv[i], "--appearance") == 0 && i + 1 < argc) {
                 const char *ap = argv[++i];
                 if (strcmp(ap, "dark") == 0) {

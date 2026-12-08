@@ -96,6 +96,8 @@ void hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
 int hokka_win_renderer_save_png_ex(HokkaWinRenderer *r, float scroll_y, const wchar_t *png_path,
                                    HokkaFramePlanStats *out_stats, float *out_raster_ms);
 
+static void report_backend_failure(const HokkaWinRenderer *r);
+
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "dwmapi.lib")
@@ -256,6 +258,7 @@ struct AppState {
     float dpi_scale = 1.0f;
     bool headless_mode = false;
     bool js_enabled = false;
+    HokkaBackendTier backend_want = HOKKA_TIER_AUTO;   // --backend [M:0.7.0§4.2]
     bool closing = false;
     bool mouse_tracking = false;
     bool canvas_mouse_tracking = false;   // TME_LEAVE armed for the page child window
@@ -2915,7 +2918,9 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             uint32_t cw = static_cast<uint32_t>((std::max)(1L, crc.right - crc.left));
             uint32_t ch = static_cast<uint32_t>((std::max)(1L, crc.bottom - crc.top));
             if (g_app.canvas_hwnd) {
-                g_app.renderer = hokka_win_renderer_create(g_app.canvas_hwnd, cw, ch, g_app.dpi_scale);
+                g_app.renderer = hokka_win_renderer_create(g_app.canvas_hwnd, cw, ch, g_app.dpi_scale,
+                                                           g_app.backend_want);
+                report_backend_failure(g_app.renderer);
             }
             layout_children();
             if (g_app.ui_state.devtools_open && g_app.ui_state.devtools_mode == HOKKA_DT_WIN_WINDOW) {
@@ -3433,6 +3438,38 @@ static bool load_page_sync_for_screenshot(const std::string &url, float vw_dip) 
     return true;
 }
 
+// Tells the user why no presentation tier opened instead of showing a blank
+// page [M:0.7.0§4.2]. Silent when a tier opened.
+static void report_backend_failure(const HokkaWinRenderer *r) {
+    HokkaBackendProbe p = {};
+    hokka_win_renderer_probe(r, &p);
+    if (p.tier != HOKKA_TIER_NONE) return;
+    std::wstring msg = L"Hokka sayfayı gösteremiyor: kullanılabilir bir çizim katmanı yok.\n\n";
+    msg += utf8_to_wide(p.reason);
+    MessageBoxW(nullptr, msg.c_str(), L"Hokka", MB_OK | MB_ICONERROR);
+}
+
+// --probe-backend <out.txt>: opens a hidden window, runs the startup probe
+// once and writes "tier=<name> probe_ms=<ms> reason=<text>". Exit 0 when a
+// tier opened, 2 when none did. Used to measure the probe cost (#143).
+static int run_probe_backend(HINSTANCE hinst, const std::wstring &out_path) {
+    HWND hwnd = CreateWindowExW(0, kCanvasWindowClass, nullptr, WS_POPUP,
+                                0, 0, 640, 480, nullptr, nullptr, hinst, nullptr);
+    if (!hwnd) return 1;
+    HokkaWinRenderer *r = hokka_win_renderer_create(hwnd, 640, 480, 1.0f, g_app.backend_want);
+    HokkaBackendProbe p = {};
+    hokka_win_renderer_probe(r, &p);
+    hokka_win_renderer_destroy(r);
+    DestroyWindow(hwnd);
+
+    FILE *f = _wfopen(out_path.c_str(), L"w");
+    if (!f) return 1;
+    fprintf(f, "tier=%s probe_ms=%.3f reason=%s\n",
+            hokka_backend_tier_name(p.tier), p.probe_ms, p.reason);
+    fclose(f);
+    return p.tier == HOKKA_TIER_NONE ? 2 : 0;
+}
+
 // Captures a full composite PNG (chrome + page card) without showing a window.
 static int run_screenshot(const std::wstring &out_png_w, const std::string &target_url) {
     const uint32_t win_w = 1280, win_h = 800;
@@ -3479,7 +3516,7 @@ static int run_screenshot(const std::wstring &out_png_w, const std::string &targ
     uint32_t page_bg = hokka_canvas_bg_color();
     g_app.ui_state.page_bg_argb = (page_bg >> 24) ? page_bg : 0xFFFFFFFFu;
 
-    HokkaWinRenderer *hr = hokka_win_renderer_create(nullptr, cw, ch, dpi);
+    HokkaWinRenderer *hr = hokka_win_renderer_create(nullptr, cw, ch, dpi, HOKKA_TIER_AUTO);
     if (!hr) {
         hokka_win_ui_destroy(g_app.ui);
         g_app.ui = nullptr;
@@ -3560,7 +3597,7 @@ static int run_capture_devtools(const std::wstring &out_png_w, const std::string
     uint32_t page_bg = hokka_canvas_bg_color();
     g_app.ui_state.page_bg_argb = (page_bg >> 24) ? page_bg : 0xFFFFFFFFu;
 
-    HokkaWinRenderer *hr = hokka_win_renderer_create(nullptr, cw, ch, dpi);
+    HokkaWinRenderer *hr = hokka_win_renderer_create(nullptr, cw, ch, dpi, HOKKA_TIER_AUTO);
     if (!hr) {
         hokka_win_ui_destroy(g_app.ui);
         g_app.ui = nullptr;
@@ -3752,6 +3789,7 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     std::wstring smoke_path;
     std::wstring screenshot_path;
     std::wstring capture_devtools_path;
+    std::wstring probe_backend_path;
     for (size_t i = 1; i < utf8_args.size(); i++) {
         const std::string &a = utf8_args[i];
         if (a == "--smoke-check" && i + 1 < utf8_args.size()) {
@@ -3801,6 +3839,10 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
             const std::string &ap = utf8_args[++i];
             if (ap == "light") g_app.ui_state.theme = 0;
             else if (ap == "dark") g_app.ui_state.theme = 1;
+        } else if (a == "--backend" && i + 1 < utf8_args.size()) {
+            g_app.backend_want = hokka_backend_parse_tier(utf8_args[++i].c_str());
+        } else if (a == "--probe-backend" && i + 1 < utf8_args.size()) {
+            probe_backend_path = utf8_to_wide(utf8_args[++i]);
         } else if (a == "--overlay" && i + 1 < utf8_args.size()) {
             g_app.ui_state.overlay = parse_overlay_arg(utf8_args[++i]);
         }
@@ -3821,6 +3863,15 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
         g_app.dt = nullptr;
         goose_exit();
         return 1;
+    }
+
+    if (!probe_backend_path.empty()) {
+        int rc = run_probe_backend(hinst, probe_backend_path);
+        hokka_net_set_observer(nullptr, nullptr);
+        hokka_devtools_destroy(g_app.dt);
+        g_app.dt = nullptr;
+        goose_exit();
+        return rc;
     }
 
     if (!capture_devtools_path.empty()) {

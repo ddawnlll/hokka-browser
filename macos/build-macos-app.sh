@@ -10,7 +10,7 @@
 #
 # WHAT
 #   1. Downloads pinned wgpu-native v29.0.1.1 for the host macOS arch.
-#   2. Compiles macos/wgpu_renderer.m and macos/main.m, linking build/libhokka_core.a
+#   2. Compiles macos/wgpu_renderer.m, host/hokka_backend.c and macos/main.m, linking build/libhokka_core.a
 #      and libwgpu_native.a.
 #   3. Assembles build/Hokka.app with Info.plist and Resources/welcome.html.
 #   4. Ad-hoc signs Hokka.app (non-notarized) and verifies codesign + Mach-O.
@@ -67,6 +67,7 @@ xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     -I"$WGPU_DIR/include" \
     "$ROOT_DIR/macos/wgpu_renderer.m" \
     "$ROOT_DIR/host/wgpu_present.c" \
+    "$ROOT_DIR/host/hokka_backend.c" \
     "$ROOT_DIR/host/scene_painter.c" \
     "$ROOT_DIR/host/devtools_core.c" \
     "$ROOT_DIR/host/devtools_ui.c" \

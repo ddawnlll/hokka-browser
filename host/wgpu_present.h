@@ -13,15 +13,16 @@
 //   2-slot MapWrite|CopySrc staging buffers, and on-demand presentation.
 //
 // WHERE
-//   macos/wgpu_renderer.m (or windows/) ──calls──▶ host/wgpu_present.c
+//   host/hokka_backend.c (Tier 1) ──calls──▶ host/wgpu_present.c
 //
 // INVARIANTS
 //   - Zero OS-specific headers (pure C + webgpu.h / wgpu.h).
 //   - Strictly draw-on-demand: zero idle GPU frames.
-//   - Bounded to at most 2 in-flight GPU frames; never blocks per frame.
+//   - Bounded to at most 2 in-flight GPU frames; blocks only when a caller
+//     asks via hokka_wgpu_wait_slot().
 //   - Never calls back into Goose from WebGPU callbacks [M:Y8].
 //
-// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:M1c]
+// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c]
 // ============================================================================
 
 #pragma once
@@ -52,9 +53,13 @@ size_t hokka_wgpu_frame_bytes(const HokkaWgpuSurface *s);
 // Returns 1 if a staging slot is free and in-flight frames < 2; 0 otherwise.
 int hokka_wgpu_can_present(HokkaWgpuSurface *s);
 
-// Copies `bgra_pixels` into the next mapped staging slot, blits, and presents.
-// Returns 1 on success, 0 if skipped (queue full / surface unavailable).
-int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels);
+// Copies `bgra_pixels` (`src_stride` bytes per row) into the next mapped
+// staging slot, blits, and presents. Returns 1 on success, 0 if skipped
+// (queue full / surface unavailable).
+int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels, uint32_t src_stride);
+
+// Blocks on the GPU (bounded) until a staging slot is free.
+void hokka_wgpu_wait_slot(HokkaWgpuSurface *s);
 
 // Polls WebGPU non-blockingly to retire completed GPU submissions and staging maps.
 void hokka_wgpu_poll(HokkaWgpuSurface *s);

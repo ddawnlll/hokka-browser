@@ -5,7 +5,8 @@
 // WHY
 //   Implements Hokka's draw-on-demand WebGPU presentation with a bounded
 //   2-slot persistent staging ring and non-blocking wgpuDevicePoll retirement,
-//   shared across macOS (Metal) and Windows (DX12/Vulkan) native shells.
+//   shared across macOS (Metal) and Windows (DX12/Vulkan) native shells. It is
+//   the Tier 1 implementation behind hokka_backend.h.
 //
 // WHAT
 //   1. Requests WGPUAdapter/WGPUDevice and builds the fullscreen BGRA8 blit
@@ -14,14 +15,14 @@
 //   3. Uploads via wgpuCommandEncoderCopyBufferToTexture, renders, and presents.
 //
 // WHERE
-//   macos/wgpu_renderer.m (or windows/) ──calls──▶ host/wgpu_present.c
+//   host/hokka_backend.c (Tier 1) ──calls──▶ host/wgpu_present.c
 //
 // INVARIANTS
 //   - Zero OS-specific headers; only webgpu.h and wgpu.h.
 //   - Bounded to STAGING_SLOTS (2) in-flight GPU submissions.
 //   - Callbacks are pure C and never call into Goose [M:Y8].
 //
-// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:M1c]
+// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c]
 // ============================================================================
 
 #include <stdbool.h>
@@ -346,13 +347,32 @@ int hokka_wgpu_can_present(HokkaWgpuSurface *s) {
     return (s->staging_buf[slot] && s->staging_mapped[slot]) ? 1 : 0;
 }
 
-int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels) {
+// Blocks on the GPU (bounded) until a staging slot is free; used by shells
+// that must not drop a frame, e.g. Win32 WM_PAINT.
+void hokka_wgpu_wait_slot(HokkaWgpuSurface *s) {
+    for (int i = 0; i < 4 && s && s->device && !hokka_wgpu_can_present(s); i++) {
+        wgpuDevicePoll(s->device, true, NULL);
+        if (s->instance) wgpuInstanceProcessEvents(s->instance);
+    }
+}
+
+int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels, uint32_t src_stride) {
     if (!bgra_pixels || !hokka_wgpu_can_present(s)) return 0;
     uint32_t slot = s->staging_idx;
 
     void *mapped = wgpuBufferGetMappedRange(s->staging_buf[slot], 0, s->staging_bytes);
     if (!mapped) return 0;
-    memcpy(mapped, bgra_pixels, s->staging_bytes);
+    // 1. Copy into the 256-byte-aligned staging rows; repack only when strides differ.
+    if (src_stride == s->bytes_per_row) {
+        memcpy(mapped, bgra_pixels, s->staging_bytes);
+    } else {
+        size_t row = (size_t)s->width_px * 4u;
+        if (src_stride < row) row = src_stride;
+        for (uint32_t y = 0; y < s->height_px; y++) {
+            memcpy((uint8_t *)mapped + (size_t)y * s->bytes_per_row,
+                   (const uint8_t *)bgra_pixels + (size_t)y * src_stride, row);
+        }
+    }
     wgpuBufferUnmap(s->staging_buf[slot]);
     s->staging_mapped[slot] = 0;
 
