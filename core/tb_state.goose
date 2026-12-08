@@ -32,8 +32,6 @@ enum InsertionMode {
     InTableBody,
     InRow,
     InCell,
-    InSelect,
-    InSelectInTable,
     InTemplate,
     AfterBody,
     InFrameset,
@@ -47,7 +45,6 @@ enum ScopeKind {
     ListItem,
     Button,
     Table,
-    Select,
 }
 
 enum TbStep {
@@ -184,10 +181,6 @@ fn tb_remove_open_at(tb: TreeBuilder&, idx: i64) {
 fn tb_is_scope_boundary(doc: const Engine&, node_id: u32, scope: ScopeKind) -> bool {
     guard node_id < doc.nodes.len else { return true; }
     let nd = doc.nodes[node_id];
-    if scope == ScopeKind.Select {
-        return !(nd.ns == Namespace.Html
-            && (nd.html_tag == HtmlTag.Optgroup || nd.html_tag == HtmlTag.Option));
-    }
     if scope == ScopeKind.Table {
         return nd.ns == Namespace.Html
             && (nd.html_tag == HtmlTag.Html || nd.html_tag == HtmlTag.Table || nd.html_tag == HtmlTag.Template);
@@ -195,7 +188,8 @@ fn tb_is_scope_boundary(doc: const Engine&, node_id: u32, scope: ScopeKind) -> b
     if nd.ns == Namespace.Html {
         if nd.html_tag == HtmlTag.Applet || nd.html_tag == HtmlTag.Caption || nd.html_tag == HtmlTag.Html
             || nd.html_tag == HtmlTag.Table || nd.html_tag == HtmlTag.Td || nd.html_tag == HtmlTag.Th
-            || nd.html_tag == HtmlTag.Marquee || nd.html_tag == HtmlTag.Object || nd.html_tag == HtmlTag.Template
+            || nd.html_tag == HtmlTag.Marquee || nd.html_tag == HtmlTag.Object
+            || nd.html_tag == HtmlTag.Select || nd.html_tag == HtmlTag.Template
         {
             return true;
         }
@@ -343,13 +337,21 @@ fn tb_insert_text(tb: const TreeBuilder&, doc: Engine&, text: const u8[:]) -> An
     return AnserError.Ok;
 }
 
-fn tb_insert_comment(
+// Inserts a comment or PI using the current insertion location unless the
+// insertion mode supplies an explicit parent. Returns any DOM allocation error.
+fn tb_insert_comment_or_pi(
     tb:     const TreeBuilder&,
     doc:    Engine&,
-    text:   const u8[:],
+    tok:    const Tokenizer&,
     target: u32 = NONE_U32,
 ) -> AnserError {
-    let cid, err = create_comment(doc, text);
+    var cid = NONE_U32;
+    var err = AnserError.Ok;
+    if tok.kind == TokKind.ProcessingInstruction {
+        cid, err = create_processing_instruction(doc, tok.name_buf[..], tok.text_buf[..]);
+    } else {
+        cid, err = create_comment(doc, tok.text_buf[..]);
+    }
     guard err == AnserError.Ok else { return err; }
     if target != NONE_U32 {
         tb_append_child(doc, target, cid);
@@ -831,20 +833,6 @@ fn tb_reset_insertion_mode(tb: TreeBuilder&, doc: const Engine&) {
         }
         if eff_ns == Namespace.Html {
             match eff_tag {
-                Select => {
-                    var anc = i;
-                    while anc > 0 {
-                        anc -= 1;
-                        let an = doc.nodes[tb.open_elements[anc]];
-                        if an.ns == Namespace.Html && an.html_tag == HtmlTag.Template { break; }
-                        if an.ns == Namespace.Html && an.html_tag == HtmlTag.Table {
-                            tb.mode = InsertionMode.InSelectInTable;
-                            return;
-                        }
-                    }
-                    tb.mode = InsertionMode.InSelect;
-                    return;
-                },
                 Td, Th => {
                     if !last {
                         tb.mode = InsertionMode.InCell;

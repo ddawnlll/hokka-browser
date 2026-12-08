@@ -502,10 +502,11 @@ export fn hokka_dom_set_attr(h: u64, name: const u8[:], val: const u8[:]) -> u32
     if set_attr(d, name, val) { 1 } else { 0 }
 }
 
-// Returns the tag name string for handle `h` [M:M3].
+// Returns the element tag name or processing instruction target for handle `h` [M:M3].
 export fn hokka_dom_tag_name(h: u64) -> const u8[:] {
     let d = resolve_handle(h);
     guard d != NONE_U32 else { return ""; }
+    if eng.nodes[d].kind == NODE_PI { return node_tag_name(eng, d); }
     if eng.nodes[d].kind == NODE_ELEMENT && eng.nodes[d].text_len > 0 {
         let s = eng.nodes[d].text_off as i64;
         let e = (eng.nodes[d].text_off + eng.nodes[d].text_len) as i64;

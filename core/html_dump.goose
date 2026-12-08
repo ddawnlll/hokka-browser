@@ -165,6 +165,13 @@ fn format_html5lib_tree(doc: const Engine&, out: u8[>..]&) -> AnserError {
                 out.append(node_text_slice(doc, nid));
                 out.append(" -->\n");
             },
+            NODE_PI => {
+                out.append("<?");
+                out.append(node_tag_name(doc, nid));
+                out.push(' ');
+                out.append(node_text_slice(doc, nid));
+                out.append("?>\n");
+            },
             NODE_TEXT => {
                 out.push('"');
                 out.append(node_text_slice(doc, nid));

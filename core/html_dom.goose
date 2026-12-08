@@ -355,6 +355,22 @@ fn create_comment(doc: Engine&, text: const u8[:]) -> u32, AnserError {
     });
 }
 
+// Stores a PI on the Indexed DOM with an interned, case-preserving target [M:I6].
+// Returns the dense node index or a resource-limit error before linking it.
+fn create_processing_instruction(doc: Engine&, target: const u8[:], data: const u8[:]) -> u32, AnserError {
+    guard doc.nodes.len < doc.limits.max_nodes else { return NONE_U32, AnserError.NodeLimitExceeded; }
+    let atom, atom_err = intern_atom(doc, target);
+    guard atom_err == AnserError.Ok else { return NONE_U32, atom_err; }
+    let start, len, text_err = push_text_bytes(doc, data);
+    guard text_err == AnserError.Ok else { return NONE_U32, text_err; }
+    return alloc_dom_node(doc, Node {
+        kind: NODE_PI,
+        tag_atom: atom,
+        text_off: start,
+        text_len: len,
+    });
+}
+
 fn create_doctype(
     doc:    Engine&,
     name:   const u8[:],
@@ -607,7 +623,7 @@ fn attr_value_slice(doc: const Engine&, attr: Attr) -> const u8[:] {
 fn node_text_slice(doc: const Engine&, node_id: u32) -> const u8[:] {
     guard node_id < doc.nodes.len else { return ""; }
     let nd = doc.nodes[node_id];
-    guard nd.kind == NODE_TEXT || nd.kind == NODE_COMMENT else { return ""; }
+    guard nd.kind == NODE_TEXT || nd.kind == NODE_COMMENT || nd.kind == NODE_PI else { return ""; }
     let s: i64 = nd.text_off;
     let e = s + nd.text_len;
     guard s >= 0 && s <= e && e <= doc.text_buf.len else { return ""; }
