@@ -42,6 +42,13 @@
     }
   },
   "reftests": {
+    "css_media_types": {
+      "label": "WPT CSS Conditional Rules media type matching",
+      "files": [
+        "css/css-conditional/at-media-001.html",
+        "css/css-conditional/at-media-002.html"
+      ]
+    },
     "css_selector_rendering": {
       "label": "WPT CSS selector specificity in rendering",
       "files": [
