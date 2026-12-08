@@ -24,6 +24,7 @@
 // ============================================================================
 
 import types;
+import utf8;
 
 const ENC_UNKNOWN:    u8 = 0;
 const ENC_UTF8:       u8 = 1;
@@ -269,49 +270,18 @@ fn decode_utf16(src: const u8[:], little_endian: bool, out: u8[>..]&) {
     if i < src.len { push_fffd(out); } // trailing odd byte
 }
 
-// Validates UTF-8 bytes and replaces invalid byte sequences with U+FFFD.
+// Validates UTF-8 and replaces each invalid maximal subpart with U+FFFD.
+// Uses the imported donor decoder (#97) so the browser and the tokenizer share
+// one UTF-8 state machine.
 fn decode_utf8_validated(src: const u8[:], out: u8[>..]&) {
     var i: i64 = 0;
     while i < src.len {
-        let b0 = src[i];
-        if b0 < 0x80 {
-            out.push(b0);
-            i += 1;
-            continue;
+        let cp, ok = decode_utf8(src, i);
+        if ok {
+            append_utf8(out, cp);
+        } else {
+            push_fffd(out);
         }
-        if b0 >= 0xC2 && b0 <= 0xDF && i + 1 < src.len {
-            let b1 = src[i + 1];
-            if (b1 & 0xC0) == 0x80 {
-                out.push(b0); out.push(b1);
-                i += 2;
-                continue;
-            }
-        } else if b0 >= 0xE0 && b0 <= 0xEF && i + 2 < src.len {
-            let b1 = src[i + 1];
-            let b2 = src[i + 2];
-            let ok = (b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80 &&
-                     !(b0 == 0xE0 && b1 < 0xA0) &&
-                     !(b0 == 0xED && b1 >= 0xA0); // reject UTF-16 surrogates
-            if ok {
-                out.push(b0); out.push(b1); out.push(b2);
-                i += 3;
-                continue;
-            }
-        } else if b0 >= 0xF0 && b0 <= 0xF4 && i + 3 < src.len {
-            let b1 = src[i + 1];
-            let b2 = src[i + 2];
-            let b3 = src[i + 3];
-            let ok = (b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80 && (b3 & 0xC0) == 0x80 &&
-                     !(b0 == 0xF0 && b1 < 0x90) &&
-                     !(b0 == 0xF4 && b1 >= 0x90);
-            if ok {
-                out.push(b0); out.push(b1); out.push(b2); out.push(b3);
-                i += 4;
-                continue;
-            }
-        }
-        push_fffd(out);
-        i += 1;
     }
 }
 
