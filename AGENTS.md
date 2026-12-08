@@ -12,6 +12,10 @@ tells you how to write code that fits that design.
 Our philosophy is **wu wei** (無為): do what fits the nature of the thing,
 and nothing more. Simplicity is a result, not a lack.
 
+Read [STYLE.md](STYLE.md) (Hokka Normal Form), [DESIGN.md](DESIGN.md), and
+[CONTRIBUTING.md](CONTRIBUTING.md). They apply to humans and agents alike;
+the monograph and existing safety and acceptance rules remain authoritative.
+
 ---
 
 ## Execution policy — local-first, maximum throughput
@@ -133,7 +137,9 @@ line. Exports and non-trivial functions get the full contract:
 // Cost        O(tree depth).
 // See         [M:0.5.1§9.2]
 export fn hokka_dispatch_begin(target: u32, kind: u32) -> u32 {
-    guard node_alive(target) else { return 0; }
+    if !node_alive(target) {
+        return 0;
+    }
 
     // 1. Freeze the path, target → root, before any listener can run.
     let start = eng.path.len;
@@ -141,11 +147,13 @@ export fn hokka_dispatch_begin(target: u32, kind: u32) -> u32 {
 
     // 2. Push the frame that next() will walk.
     eng.frames.push(Frame { path_start: start, kind: kind, cursor: 0, .. });
-    eng.frames.len
+    return eng.frames.len;
 }
 
 // True if `id` names a node that has not been removed.
-fn node_alive(id: u32) -> bool { id < eng.nodes.len && !eng.nodes[id].dead }
+fn node_alive(id: u32) -> bool {
+    return id < eng.nodes.len && !eng.nodes[id].dead;
+}
 ```
 
 Inside a function, comment **steps** (`// 1. …`, `// 2. …`) and **reasons**
@@ -169,12 +177,12 @@ Mark deliberate shortcuts so the next reader knows they are on purpose:
 
 **Shape**
 
-- It fits on one screen (≈ 40 lines). If it doesn't, it does two things.
-- Guards come first, then the work, then the result.
-  Use `guard … else { return …; }` to keep the happy path flat.
-- Nesting goes at most three levels deep.
-- The last expression is the result. Use an early `return` only for
-  guards and errors.
+- Follow [Hokka Normal Form](STYLE.md). Aim for one screen (≈ 40 lines)
+  and shallow nesting; do not fragment a coherent algorithm to meet a quota.
+- Preconditions come first, then the work, then the result. Prefer ordinary
+  `if` and early returns; use `guard` where narrowing or clarity warrants it.
+- Use explicit `return` for non-void functions, including the final result.
+- Prefer meaningful names, consistent casts and visible memory costs.
 
 **Names**
 
@@ -222,14 +230,18 @@ fn invoke_all(inv: Invoker&, ev: Event) { inv.strategy.run(inv, ev); }
 ```goose
 // ✓  One function, one array, one loop
 // Returns the next listener to run in the top frame, or null when done.
-fn next_listener(f: Frame&) -> u32? {
-    while f.cursor < f.limit {
-        let l .= eng.listeners[f.cursor];
-        f.cursor++;
-        if l.removed { continue; }   // removed mid-dispatch: skip
-        if l.kind == f.kind { return l.id; }
+fn next_listener(frame: Frame&) -> u32? {
+    while frame.cursor < frame.limit {
+        let listener .= eng.listeners[frame.cursor];
+        frame.cursor += 1;
+        if listener.removed {
+            continue;
+        }
+        if listener.kind == frame.kind {
+            return listener.id;
+        }
     }
-    null
+    return null;
 }
 ```
 
@@ -290,7 +302,8 @@ fn test_added_listener_is_not_invoked() { … assert(ran == 1); }
 ## 9 · Done means
 
 - [ ] It builds, and applicable local acceptance tests pass; unresolved required evidence stays BLOCKED.
-- [ ] Every new file has a header; every new function has a comment.
+- [ ] Every new source file has a header; every new function has a comment.
+- [ ] New and meaningfully modified code follows Hokka Normal Form; no unrelated style churn.
 - [ ] No comment is now false.
 - [ ] Every `[M:…]` citation resolves.
 - [ ] No `extern fn` calls back into Goose [M:Y8].
