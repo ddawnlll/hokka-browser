@@ -1,0 +1,17 @@
+{
+  "steps": [
+    {
+      "op": "parse",
+      "ms": 1.2
+    },
+    {
+      "op": "layout",
+      "ms": 4.8
+    },
+    {
+      "op": "scene",
+      "ms": 2.1
+    }
+  ],
+  "result": "PASS"
+}

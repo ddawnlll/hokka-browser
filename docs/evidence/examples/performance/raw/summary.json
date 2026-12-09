@@ -1,0 +1,7 @@
+{
+  "runs": 20,
+  "metric": "peak_rss_mib",
+  "baseline_p50": 63.2,
+  "candidate_p50": 61.9,
+  "delta_pct": -2.06
+}

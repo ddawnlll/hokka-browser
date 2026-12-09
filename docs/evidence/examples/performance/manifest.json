@@ -1,0 +1,82 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 70,
+  "title": "Example: peak RSS 20-run comparison (synthetic)",
+  "change_kind": "performance",
+  "base_sha": "903f0cc4ab7e883a36a626a55f80c87149aecc70",
+  "head_sha": "a175ba8a57c5d25cca4de8e90bf0b80f16474e0c",
+  "author": "impl-session",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "native",
+    "device": "Intel Xeon E5-2680 v2, 11.7 GiB"
+  },
+  "commands": [
+    "python3 judges/image_memory_judge.py",
+    "# synthetic example artifacts"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "22f3c4ab04dbed4acbfeaeb03ef4b6fa7153cb0b3fd171e278946341bfb956bf"
+      },
+      {
+        "path": "judges/run_judges.py",
+        "sha256": "bee09702af35a8d34f0579976f6e9dd513ab300b5334b6ea9219c40c0dc5f561"
+      },
+      {
+        "path": "judges/regression_gate.py",
+        "sha256": "71ac627aa90d550575edde3ae57a8e893618b55d5f58117b5b2678fd5d54f6ab"
+      }
+    ],
+    "hash": "30658b354d07f414bbf13e236c8effd4d55efd1e0bc9e438c7dee681fee15e0c"
+  },
+  "artifacts": [
+    {
+      "path": "charts/rss.png",
+      "kind": "image",
+      "role": "chart",
+      "stage": "candidate",
+      "sha256": "fdfb420e3a313bb5eb86308003c2621d39f851bfc29c7990f7a594850991bb45",
+      "bytes": 139552,
+      "source_sha": "a175ba8a57c5d25cca4de8e90bf0b80f16474e0c",
+      "capture": "scripts/gen-charts.py",
+      "width": 300,
+      "height": 180
+    },
+    {
+      "path": "raw/summary.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "c4cd7ea0bf24044c43a372859817ea597742660b8e2becb3145f5c02395785ed",
+      "bytes": 116
+    }
+  ],
+  "metrics": [
+    {
+      "name": "peak_rss",
+      "unit": "MiB",
+      "baseline": 63.2,
+      "candidate": 61.9
+    }
+  ],
+  "tests": {
+    "changed": false,
+    "reviewed": true
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-reviewer",
+    "reviewer_session": "clean-perf-1",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "903f0cc4ab7e883a36a626a55f80c87149aecc70",
+    "head_sha": "a175ba8a57c5d25cca4de8e90bf0b80f16474e0c",
+    "gate_hash": "30658b354d07f414bbf13e236c8effd4d55efd1e0bc9e438c7dee681fee15e0c",
+    "evidence_sha256": "62c9eb6b90e6e678f6fa43d53333cff15f3f32ea9c714078cf8e2635d1d36bc6",
+    "reviewed_at": "2026-12-07T00:00:00Z"
+  }
+}
