@@ -64,7 +64,11 @@ def pr_state(number: int, runner) -> dict:
 
 
 # Checks the signed manifest's verdict and head binding; returns the reviewed SHA.
-def check_review(manifest: dict, pr: dict, reviewer: str) -> str:
+def check_review(manifest, pr: dict, reviewer: str, number: int) -> str:
+    if not isinstance(manifest, dict):
+        raise ReleaseError("review manifest must be a JSON object")
+    if manifest.get("pr") != number:
+        raise ReleaseError(f"review manifest is not bound to PR #{number}")
     if manifest.get("verdict") != "PASS":
         raise ReleaseError("review verdict is not PASS")
     reviewed = manifest.get("head")
@@ -103,7 +107,7 @@ def main(argv=None, runner=default_runner) -> int:
         raw = args.manifest.read_bytes()
         release_coordinator.verify_signature(args.manifest, args.reviewer,
                                              args.allowed_signers, args.repo, raw)
-        reviewed = check_review(json.loads(raw), pr, args.reviewer)
+        reviewed = check_review(json.loads(raw), pr, args.reviewer, args.pr)
         if args.dry_run:
             print(f"DRY-RUN: PR #{args.pr} would merge exact head {reviewed}")
             return 0

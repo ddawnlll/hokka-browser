@@ -55,7 +55,7 @@ class MergeGuardTest(unittest.TestCase):
 
     def manifest(self, doc=None, sign=True):
         """Writes a manifest, signs it when asked, and returns its path."""
-        doc = doc if doc is not None else {"verdict": "PASS", "head": HEAD, "author": "impl"}
+        doc = doc if doc is not None else {"pr": 180, "verdict": "PASS", "head": HEAD, "author": "impl"}
         bundle = self.tmp / "bundle"
         bundle.mkdir(exist_ok=True)
         path = bundle / "manifest.json"
@@ -89,7 +89,7 @@ class MergeGuardTest(unittest.TestCase):
     def test_non_pass_verdict_refused(self):
         """A FAIL verdict never merges, even with a valid signature."""
         runner, calls = fake_gh(self.pr)
-        doc = {"verdict": "FAIL", "head": HEAD, "author": "impl"}
+        doc = {"pr": 180, "verdict": "FAIL", "head": HEAD, "author": "impl"}
         self.assertEqual(self.run_guard(runner, self.manifest(doc)), 1)
         self.assertEqual(merges(calls), [])
 
@@ -102,22 +102,35 @@ class MergeGuardTest(unittest.TestCase):
     def test_self_review_refused(self):
         """The author cannot be the accepting reviewer."""
         runner, calls = fake_gh(self.pr)
-        doc = {"verdict": "PASS", "head": HEAD, "author": "reviewer"}
+        doc = {"pr": 180, "verdict": "PASS", "head": HEAD, "author": "reviewer"}
         self.assertEqual(self.run_guard(runner, self.manifest(doc)), 1)
         self.assertEqual(merges(calls), [])
 
     def test_manifest_author_must_match_pr_author(self):
         """A manifest naming a different author than the PR is refused."""
         runner, calls = fake_gh(self.pr)
-        doc = {"verdict": "PASS", "head": HEAD, "author": "someone-else"}
+        doc = {"pr": 180, "verdict": "PASS", "head": HEAD, "author": "someone-else"}
         self.assertEqual(self.run_guard(runner, self.manifest(doc)), 1)
         self.assertEqual(merges(calls), [])
 
     def test_reviewer_equal_to_pr_author_refused(self):
         """A reviewer whose principal equals the PR author login is refused."""
         runner, calls = fake_gh(dict(self.pr, author={"login": "reviewer"}))
-        doc = {"verdict": "PASS", "head": HEAD, "author": "reviewer"}
+        doc = {"pr": 180, "verdict": "PASS", "head": HEAD, "author": "reviewer"}
         self.assertEqual(self.run_guard(runner, self.manifest(doc)), 1)
+        self.assertEqual(merges(calls), [])
+
+    def test_manifest_bound_to_other_pr_refused(self):
+        """A PASS signed for PR #99 cannot merge PR #180 even with the same head."""
+        runner, calls = fake_gh(self.pr)
+        doc = {"pr": 99, "verdict": "PASS", "head": HEAD, "author": "impl"}
+        self.assertEqual(self.run_guard(runner, self.manifest(doc)), 1)
+        self.assertEqual(merges(calls), [])
+
+    def test_non_object_manifest_fails_closed(self):
+        """A JSON list instead of an object is refused, not a traceback."""
+        runner, calls = fake_gh(self.pr)
+        self.assertEqual(self.run_guard(runner, self.manifest(["PASS"])), 1)
         self.assertEqual(merges(calls), [])
 
     def test_closed_or_non_main_pr_refused(self):
