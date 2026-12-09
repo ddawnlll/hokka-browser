@@ -71,6 +71,23 @@ class IssueDedupeTest(unittest.TestCase):
         iss = [issue(4, "OPEN", FID)]
         self.assertEqual(dd.plan(rep, iss), dd.plan(rep, iss))
 
+    def test_marker_variants_still_match(self):
+        """Uppercase hex, no-space markers and title-only markers all match, so no duplicate."""
+        variants = [
+            {"number": 5, "state": "OPEN", "title": "x", "body": f"<!--hokka-finding:{FID.upper()}-->"},
+            {"number": 6, "state": "OPEN", "title": f"<!-- hokka-finding:{FID} --> title", "body": ""},
+        ]
+        plan = dd.plan(report(("c1", "finding", FID)), variants)
+        self.assertEqual(plan[0]["action"], "update")
+        self.assertEqual(plan[0]["issue"], 5)
+
+    def test_non_dict_case_and_non_text_body_fail_with_dedupe_error(self):
+        """Malformed case or body types raise DedupeError, never AttributeError or TypeError."""
+        with self.assertRaises(dd.DedupeError):
+            dd.plan({"cases": ["oops"]}, [])
+        with self.assertRaises(dd.DedupeError):
+            dd.plan(report(("c1", "finding", FID)), [{"number": 1, "state": "OPEN", "body": 5}])
+
     def test_malformed_inputs_fail_closed(self):
         """Bad report or snapshot shapes raise DedupeError; nothing is planned."""
         with self.assertRaises(dd.DedupeError):

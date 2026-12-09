@@ -33,7 +33,7 @@ import re
 import sys
 from pathlib import Path
 
-MARKER = re.compile(r"<!-- hokka-finding:([0-9a-f]{16,64}) -->")
+MARKER = re.compile(r"<!--\s*hokka-finding:\s*([0-9a-fA-F]{16,64})\s*-->")
 FILED = {"finding", "dimension-mismatch"}
 
 
@@ -52,7 +52,13 @@ def index_issues(issues: list) -> dict[str, list[dict]]:
         state = issue.get("state")
         if state not in ("OPEN", "CLOSED"):
             raise DedupeError(f"issue #{issue['number']} has an unknown state")
-        for fid in MARKER.findall(issue.get("body") or ""):
+        text = []
+        for field in ("title", "body"):
+            value = issue.get(field) or ""
+            if not isinstance(value, str):
+                raise DedupeError(f"issue #{issue['number']} {field} must be text")
+            text.append(value)
+        for fid in {m.lower() for m in MARKER.findall("\n".join(text))}:
             found.setdefault(fid, []).append(issue)
     for matches in found.values():
         matches.sort(key=lambda item: item["number"])
@@ -75,9 +81,10 @@ def plan(report, issues) -> list[dict]:
         raise DedupeError("report must be an object with a cases list")
     index = index_issues(issues)
     actions = []
-    for case in sorted(report["cases"], key=lambda c: str(c.get("id"))):
+    for case in report["cases"]:
         if not isinstance(case, dict):
             raise DedupeError("each case must be an object")
+    for case in sorted(report["cases"], key=lambda c: str(c.get("id"))):
         verdict = case.get("verdict")
         if verdict == "uncertain":
             actions.append({"case": case.get("id"), "action": "queue", "issue": None})
