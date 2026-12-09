@@ -62,6 +62,20 @@ def test_wrapper_identity_mutation_cssom_and_detached():
 
       // 4. createElement + appendChild
       const created = document.createElement('p');
+      // Sequential additions extend the tail. Interleaving another node
+      // forces relocation without changing either node's attributes.
+      created.setAttribute('data-first', 'one');
+      created.setAttribute('data-second', 'two');
+      d.setAttribute('data-other', 'other');
+      created.setAttribute('data-third', 'three');
+      created.setAttribute('data-fourth', 'four');
+      created.setAttribute('data-second', 'updated');
+      if (created.getAttribute('data-first') !== 'one' ||
+          created.getAttribute('data-second') !== 'updated' ||
+          created.getAttribute('data-third') !== 'three' ||
+          created.getAttribute('data-fourth') !== 'four' ||
+          d.getAttribute('data-other') !== 'other')
+        throw new Error('attribute range ownership failed');
       created.textContent = 'CreatedElement';
       document.body.appendChild(created);
     </script></body></html>"""

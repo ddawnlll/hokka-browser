@@ -694,6 +694,12 @@ Node (target: 32 bytes)
 
 `PROVISIONAL`: the target is 32 bytes per node. Tag and attribute names are interned. Elements with the same computed style share one style record.
 
+### Compact data representation
+
+`DESIGN_INFERENCE`: minimize persistent record widths, not the machine word size. Keep 32-bit tree indices, text offsets and lengths, and the existing 64-bit generational handle across the JS/native boundary (§5.1). Use 8- or 16-bit fields only when the complete value domain fits, including sentinels. Do not impose a 65,535-node or 64 KiB text limit. Avoid dual-width DOM storage unless representative measurements justify the extra complexity.
+
+Measure actual generated record sizes and alignment for Node, Slot, Attr, Style and SceneItem with the pinned Goose compiler. Measure live versus retained array bytes, allocation growth, peak RSS and mutation/layout time before proposing narrower fields. Reuse existing contiguous storage first: extend an attribute range in place when it owns the array tail, relocate only when necessary. Reclaim abandoned attribute and text ranges only after auditing all offset owners and live references; do not invalidate detached nodes, JS wrappers or derived IR. Smaller theoretical records are not proof of lower RSS.
+
 ### The real hard problem: long-lived pages
 
 A Discord tab stays open for hours and keeps adding and removing nodes. If the array isn't kept clean, holes pile up.
