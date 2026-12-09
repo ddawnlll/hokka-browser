@@ -14,9 +14,9 @@ The manifest binds a review to a **full base SHA, full head SHA, and hashes of t
 
 ```sh
 ssh-keygen -Y sign -f "$REVIEWER_KEY" -n hokka-evidence "$BUNDLE/manifest.json"
-python3 judges/evidence_manifest.py "$BUNDLE/manifest.json" \
-  --base "$BASE" --head "$HEAD" --platform Linux --platform Darwin \
-  --reviewer "$REVIEWER" --allowed-signers "$ALLOWED_SIGNERS"
 ```
+
+The signed-manifest validator and merge guard were retired in v0.6.3 (see the
+simplification PR). The signature is a record of review, not an enforced gate.
 
 The manifest must be signed after public-safe redaction. Hashes detect substitutions, not fabricated evidence. Do not sign a blocked platform or mark a manual visual inspection complete based on a decoder check. Stage and archive the complete signed bundle locally by the SHA-256 of `manifest.json`; publish only reviewed public-safe artifacts to the authorized durable evidence location. No CI or automatic release is needed. On failure retain raw measurements, replace only stale/missing artifacts, regenerate the manifest and obtain a fresh review. Never copy the signing key into the bundle.
