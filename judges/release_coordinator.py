@@ -202,7 +202,7 @@ def validate_spec(spec) -> None:
     if not isinstance(acceptance, dict):
         raise ReleaseError("spec.user_acceptance must be an object of issue -> status")
     for key, status in acceptance.items():
-        if not (key.isdigit() and key == str(int(key)) and int(key) > 0):
+        if not (key.isascii() and key.isdecimal() and key == str(int(key)) and int(key) > 0):
             raise ReleaseError(f"spec.user_acceptance key {key!r} is not a positive issue number")
         if status not in ("accepted", "pending"):
             raise ReleaseError(f"spec.user_acceptance[{key}] must be 'accepted' or 'pending'")

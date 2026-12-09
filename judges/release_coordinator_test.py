@@ -150,7 +150,7 @@ class ReleaseCoordinatorTest(unittest.TestCase):
 
     def test_malformed_user_acceptance_rejected(self):
         """Null status, list shape and non-numeric keys fail closed, never pass."""
-        for bad in ({"70": None}, ["70"], {"abc": "pending"}, {"70": "maybe"}):
+        for bad in ({"70": None}, ["70"], {"abc": "pending"}, {"70": "maybe"}, {"\u00b2": "accepted"}):
             self.spec["user_acceptance"] = bad
             with self.assertRaises(rc.ReleaseError):
                 rc.validate_spec(self.spec)
