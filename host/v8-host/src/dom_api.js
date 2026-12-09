@@ -2218,13 +2218,22 @@
     set onmessage(fn) { this._onmessage = fn; this.start(); }
     postMessage(message, transfer) {
       if (arguments.length < 1) throw new TypeError("Failed to execute 'postMessage' on 'MessagePort': 1 argument required");
+      if (transfer !== undefined && transfer !== null &&
+          typeof transfer[Symbol.iterator] !== 'function') {
+        throw new TypeError("Failed to execute 'postMessage' on 'MessagePort': transfer is not iterable");
+      }
+      // Validate and clone before detaching anything: a clone error must leave
+      // the caller's buffers intact. Each original is detached only after success.
       const moving = transfer === undefined || transfer === null ? [] : Array.from(transfer);
       const memo = new Map();
       for (const b of moving) {
-        if (!(b instanceof ArrayBuffer) || memo.has(b)) throw dataCloneError('transfer list entry');
-        memo.set(b, b.transfer());
+        if (!(b instanceof ArrayBuffer) || memo.has(b) || b.detached) throw dataCloneError('transfer list entry');
+        const copy = new ArrayBuffer(b.byteLength);
+        new Uint8Array(copy).set(new Uint8Array(b));
+        memo.set(b, copy);
       }
       const data = structuredCopy(message, memo);
+      for (const b of moving) b.transfer();
       const target = this._other;
       if (this._closed || !target || target._closed) return;
       target._queue.push(data);
@@ -2243,11 +2252,12 @@
     _schedule() {
       if (this._scheduled || this._queue.length === 0) return;
       this._scheduled = true;
+      // One message per task (HTML §9.4.3): later messages wait for a new task.
       g.setTimeout(() => {
         this._scheduled = false;
-        while (this._started && !this._closed && this._queue.length > 0) {
-          this.dispatchEvent(new MessageEvent('message', { data: this._queue.shift() }));
-        }
+        if (!this._started || this._closed || this._queue.length === 0) return;
+        this.dispatchEvent(new MessageEvent('message', { data: this._queue.shift() }));
+        this._schedule();
       }, 0);
     }
   }
