@@ -171,6 +171,7 @@ image-transient-test: core
 
 test: all citations entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test
 	python3 judges/run_judges.py
+	python3 judges/select_control_judge.py
 	python3 judges/h0_runner.py
 	python3 judges/m2_net_judge.py
 	python3 judges/m3_live_dom_judge.py
