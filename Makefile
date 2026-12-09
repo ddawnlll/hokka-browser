@@ -51,7 +51,7 @@ else
   V8_SYS_LIBS := -lstdc++ -lpthread -ldl
 endif
 
-.PHONY: all core v8-lib cli v8-judge \
+.PHONY: all core v8-lib cli v8-judge encoding-lexbor-test \
         memory-history-test pointer-selection-test \
         form-input-test image-transient-test \
         h0 test run benchmark citations evidence-validate \
@@ -63,14 +63,35 @@ all: core v8-lib cli
 
 core: $(BUILD_DIR)/libhokka_core.a
 
-$(BUILD_DIR)/libhokka_core.a: $(CORE_SRCS) core/shaper.c core/image.c toolchain/goose-version.txt
+# Vendored Lexbor Encoding (#176, pinned in third_party/lexbor/PIN) + Hokka's leaf bridge.
+LEXBOR_CFLAGS := -O2 -std=c99 -w -Ithird_party/lexbor/source
+LEXBOR_SRCS   := $(wildcard third_party/lexbor/source/lexbor/encoding/*.c) \
+                 third_party/lexbor/source/lexbor/core/shs.c \
+                 third_party/lexbor/compat/lexbor_str_compat.c
+LEXBOR_OBJS   := $(addprefix $(BUILD_DIR)/lexbor/,$(notdir $(LEXBOR_SRCS:.c=.o)))
+
+$(BUILD_DIR)/lexbor/%.o: third_party/lexbor/source/lexbor/encoding/%.c
+	@mkdir -p $(BUILD_DIR)/lexbor
+	$(CC) $(LEXBOR_CFLAGS) -c $< -o $@
+$(BUILD_DIR)/lexbor/%.o: third_party/lexbor/source/lexbor/core/%.c
+	@mkdir -p $(BUILD_DIR)/lexbor
+	$(CC) $(LEXBOR_CFLAGS) -c $< -o $@
+$(BUILD_DIR)/lexbor/%.o: third_party/lexbor/compat/%.c
+	@mkdir -p $(BUILD_DIR)/lexbor
+	$(CC) $(LEXBOR_CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/encoding_lexbor.o: core/encoding_lexbor.c third_party/lexbor/PIN
+	@mkdir -p $(BUILD_DIR)
+	$(CC) -O2 -Wall -Wextra -Ithird_party/lexbor/source -c core/encoding_lexbor.c -o $@
+
+$(BUILD_DIR)/libhokka_core.a: $(CORE_SRCS) core/shaper.c core/image.c core/encoding_lexbor.c $(LEXBOR_SRCS) $(LEXBOR_OBJS) $(BUILD_DIR)/encoding_lexbor.o toolchain/goose-version.txt
 	@mkdir -p $(BUILD_DIR)
 	@GOOSE="$$(./scripts/install-goose.sh)" && \
 	 "$$GOOSE" --standalone --header $(BUILD_DIR)/hokka_core.h -o $(BUILD_DIR)/hokka_core.c core/hokka.goose
 	$(CC) -O2 -c $(BUILD_DIR)/hokka_core.c -o $(BUILD_DIR)/hokka_core.o
 	$(CC) -O2 -Wall -Wextra $(SHAPER_CFLAGS) -c core/shaper.c -o $(BUILD_DIR)/shaper.o
 	$(CC) -O2 -Wall -Wextra $(IMAGE_CFLAGS) -c core/image.c -o $(BUILD_DIR)/image.o
-	ar rcs $(BUILD_DIR)/libhokka_core.a $(BUILD_DIR)/hokka_core.o $(BUILD_DIR)/shaper.o $(BUILD_DIR)/image.o
+	ar rcs $(BUILD_DIR)/libhokka_core.a $(BUILD_DIR)/hokka_core.o $(BUILD_DIR)/shaper.o $(BUILD_DIR)/image.o $(BUILD_DIR)/encoding_lexbor.o $(LEXBOR_OBJS)
 
 v8-lib: $(V8_LIB)
 
@@ -123,6 +144,13 @@ entities-test: core
 	 "$$GOOSE" build -O1 -o $(BUILD_DIR)/entities_test core/entities_test.goose
 	$(BUILD_DIR)/entities_test
 
+encoding-lexbor-test: $(BUILD_DIR)/encoding_lexbor_test
+	./$(BUILD_DIR)/encoding_lexbor_test
+
+$(BUILD_DIR)/encoding_lexbor_test: tests/encoding_lexbor_test.c $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) -O1 -Wall -Wextra tests/encoding_lexbor_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/encoding_lexbor_test
+
 encoding-transport-test: $(BUILD_DIR)/encoding_transport_test
 	./$(BUILD_DIR)/encoding_transport_test
 
@@ -141,7 +169,7 @@ image-transient-test: core
 	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Icore judges/image_transient_test.c core/image.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lpthread -o $(BUILD_DIR)/image_transient_test
 	./$(BUILD_DIR)/image_transient_test
 
-test: all citations entities-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test
+test: all citations entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test
 	python3 judges/run_judges.py
 	python3 judges/h0_runner.py
 	python3 judges/m2_net_judge.py

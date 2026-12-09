@@ -31,10 +31,49 @@ ROOT = Path(__file__).resolve().parent.parent
 CLI = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build" / "hokka"
 
 # Hokka's supported labels, mapped to the Python codec used to build fixtures.
+# Every label Hokka resolves through the pinned Lexbor module (#176). The Python
+# codec only builds fixtures; WHATWG decoding is checked by the CLI.
 SUPPORTED = {
     "windows-1252": "cp1252",
     "utf-8": "utf-8",
+    "windows-1251": "cp1251",
+    "windows-1254": "cp1254",
+    "iso-8859-9": "iso8859_9",
+    "iso-8859-15": "iso8859_15",
+    "shift_jis": "shift_jis",
+    "euc-jp": "euc_jp",
+    "iso-2022-jp": "iso2022_jp",
+    "gbk": "gbk",
+    "gb18030": "gb18030",
+    "big5": "big5",
+    "euc-kr": "euc_kr",
+    "koi8-r": "koi8_r",
+    "koi8-u": "koi8_u",
+    "ibm866": "cp866",
+    "windows-1250": "cp1250",
+    "windows-1253": "cp1253",
+    "windows-1255": "cp1255",
+    "windows-1256": "cp1256",
+    "windows-1257": "cp1257",
+    "windows-1258": "cp1258",
+    "windows-874": "cp874",
+    "macintosh": "mac_roman",
+    "x-mac-cyrillic": "mac_cyrillic",
+    "iso-8859-2": "iso8859_2",
+    "iso-8859-3": "iso8859_3",
+    "iso-8859-4": "iso8859_4",
+    "iso-8859-5": "iso8859_5",
+    "iso-8859-6": "iso8859_6",
+    "iso-8859-7": "iso8859_7",
+    "iso-8859-8": "iso8859_8",
+    "iso-8859-10": "iso8859_10",
+    "iso-8859-13": "iso8859_13",
+    "iso-8859-14": "iso8859_14",
+    "iso-8859-16": "iso8859_16",
 }
+
+# Marker candidates; the first one the fixture codec can encode is used.
+MARKERS = ["\u20ac", "\u4e9c", "\u015e", "\u0416", "\u05d0", "\u0627", "\u03b1"]
 
 
 def run_cli(mode: str, payload: bytes) -> str:
@@ -59,6 +98,14 @@ def semantic_names(payload: bytes) -> list[str]:
     return [n.get("name", "") for n in sem["nodes"]]
 
 
+def _encodable(text: str, codec: str) -> bool:
+    try:
+        text.encode(codec)
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
 def check_text(payload: bytes, expected: str, label: str) -> None:
     texts = scene_texts(payload)
     assert expected in texts, f"{label}: {expected!r} not in {texts!r}"
@@ -80,9 +127,10 @@ def test_matrix() -> int:
         check_text(payload, expected, f"meta {enc}")
         checks += 1
 
-    # Windows-1254 maps 0x80 to the euro sign; ISO-8859-9 keeps U+0080.
+    # WHATWG maps the iso-8859-9 label to windows-1254, so 0x80 is the euro
+    # sign for both labels (the old hand-written table kept U+0080; #176).
     check_text(b'<meta charset="windows-1254"><p>\x80</p>', "\u20ac", "win1254 C1")
-    check_text(b'<meta charset="iso-8859-9"><p>\x80</p>', "\u0080", "8859-9 C1")
+    check_text(b'<meta charset="iso-8859-9"><p>\x80</p>', "\u20ac", "8859-9 C1 (WHATWG = 1254)")
     checks += 2
 
     # 2. BOM beats a conflicting meta declaration.
@@ -117,6 +165,25 @@ def test_matrix() -> int:
     assert "&copy=2" in names, f"attribute entity ambiguity: {names!r}"
     assert "\u00a9=2" in names, f"semicolon entity in attribute: {names!r}"
     checks += 2
+
+    # 7. CJK and other Lexbor-backed legacy encodings, declared by <meta>.
+    cjk = [
+        ("shift_jis", b"\x82\xA0", "\u3042"),
+        ("euc-jp", b"\xA4\xA2", "\u3042"),
+        ("gbk", b"\xC4\xE3", "\u4F60"),
+        ("gb18030", b"\x81\x30\x81\x30", "\u0080"),
+        ("big5", b"\xA4\x40", "\u4E00"),
+        ("euc-kr", b"\xB0\xA1", "\uAC00"),
+        ("iso-2022-jp", b"\x1B$B0!\x1B(B", "\u4E9C"),
+    ]
+    for enc, raw, expected in cjk:
+        payload = b'<meta charset="' + enc.encode() + b'"><p>' + raw + b"</p>"
+        check_text(payload, expected, f"meta {enc}")
+        checks += 1
+
+    # Malformed Shift_JIS lead: U+FFFD, and the following ASCII byte survives.
+    check_text(b'<meta charset="shift_jis"><p>\x81 x</p>', "\uFFFD x", "sjis malformed")
+    checks += 1
 
     print(f"[PASS] encoding/entity matrix ({checks} checks)")
     return checks
@@ -165,15 +232,22 @@ def test_html5lib_corpus() -> tuple[int, int, int]:
             if enc == "windows-1252" and not any(a in data.lower() for a in win1252_aliases):
                 skipped += 1
                 continue
-            marker = "\u20ac"
+            marker = next(m for m in MARKERS if _encodable(m, codec))
             marker_bytes = marker.encode(codec)
-            # Keep a leading BOM at byte 0 so sniffing still sees it.
+            # The marker goes after the corpus data so the <meta> stays at its
+            # corpus offset inside the 1024-byte prescan window. A leading BOM
+            # stays at byte 0 so sniffing still sees it.
             bom = b"\xEF\xBB\xBF"
             if data.startswith(bom):
-                payload = bom + b"<p>" + marker_bytes + b"</p>" + data[len(bom):]
+                payload = bom + data[len(bom):] + b"<p>" + marker_bytes + b"</p>"
             else:
-                payload = b"<p>" + marker_bytes + b"</p>" + data
+                payload = data + b"<p>" + marker_bytes + b"</p>"
             texts = scene_texts(payload)
+            # WHATWG sniffs <meta> only within the first 1024 bytes. Corpus cases
+            # whose declaration lies beyond that window are not decided by it.
+            if 0 <= data.lower().find(b"<meta") >= 1024:
+                skipped += 1
+                continue
             if marker not in texts:
                 failed += 1
                 print(f"[FAIL] {path.name} expected {enc}: marker decoded to {texts[:3]!r}")
@@ -181,7 +255,7 @@ def test_html5lib_corpus() -> tuple[int, int, int]:
                 passed += 1
     print(
         f"[{'PASS' if failed == 0 else 'FAIL'}] html5lib encoding corpus: "
-        f"{passed} passed, {skipped} skipped (unsupported encoding or UTF-8 default), {failed} failed"
+        f"{passed} passed, {skipped} skipped (unsupported encoding, UTF-8 default, or <meta> beyond 1024 bytes), {failed} failed"
     )
     assert failed == 0, f"{failed} supported html5lib encoding cases failed"
     return passed, skipped, failed

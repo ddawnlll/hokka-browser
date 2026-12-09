@@ -82,15 +82,13 @@ export fn hokka_set_js_enabled(enabled: u8) {
 }
 
 fn parse_html_into_eng(src: const u8[:]) -> u32 {
-    decode_html_to_utf8(src, eng.doc_charset[..], eng.decoded_html);
+    // Valid UTF-8 is parsed straight from `src` with no copy; other encodings from the decoded buffer (#176).
+    let borrowed = decode_html_to_utf8(src, eng.doc_charset[..], eng.decoded_html);
     eng.doc_charset.clear();
-    var utf8_in: u8[>..] = [];
-    for i in 0..eng.decoded_html.len {
-        utf8_in.push(eng.decoded_html[i]);
-    }
+    let text: const u8[:] = if borrowed >= 0 { src[borrowed..src.len] } else { eng.decoded_html[..] };
     let _ = init_document(eng, SandboxLimits { .. });
     let smode = if eng.js_enabled != 0 { ScriptingMode.Enabled } else { ScriptingMode.Disabled };
-    let _ = parse_html(eng, utf8_in[..], smode);
+    let _ = parse_html(eng, text, smode);
     collect_html_resources();
     eng.nodes.len as u32
 }
