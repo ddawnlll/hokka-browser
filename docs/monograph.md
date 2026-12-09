@@ -638,6 +638,10 @@ flowchart LR
 5. **Every lane comes with its budget.** If the memory or time budget is exceeded, the gate is red.
 6. **Every lane follows `AGENTS.md`.** *(0.5.2)* File headers, function comments, `[M:…]` citations and the Ponytail ladder (Appendix A).
 
+### Simplification (v0.6.3)
+
+`LOCKED` (0.6.3): Hokka does not carry its own agent coordination. The judge-queue coordinator, release planner, merge guard, issue-dedupe planner, manifest validator and Pi adapter were retired. Agent orchestration belongs to OpenCode, source control to git, issues to GitHub, and project memory to AvenoxBeyin. The judges that remain are the ones that test the browser: WPT and regression runners, the html5lib and CSS parsing tests, the screenshot comparison in `judges/discovery.py`, and the memory and performance judges. The lanes above describe how the work is divided; they are not running infrastructure. Releases are verified locally with `make test` and published by hand.
+
 ### Costs
 
 - **The oracle isn't perfect.** The Chrome oracle counts Chrome's bugs as correct too. Where the spec and Chrome disagree, WPT takes precedence.

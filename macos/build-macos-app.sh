@@ -112,7 +112,7 @@ file "$APP_DIR/Contents/MacOS/Hokka"
 otool -L "$APP_DIR/Contents/MacOS/Hokka"
 "$APP_DIR/Contents/MacOS/Hokka" --smoke-check "$APP_DIR/Contents/Resources/welcome.html"
 
-ZIP_NAME="Hokka-v0.6.1-macos-${PKG_ARCH}.zip"
+ZIP_NAME="Hokka-v0.6.3-macos-${PKG_ARCH}.zip"
 (cd "$BUILD_DIR" && ditto -c -k --sequesterRsrc --keepParent "Hokka.app" "$ZIP_NAME")
 (cd "$BUILD_DIR" && shasum -a 256 "$ZIP_NAME" > "${ZIP_NAME}.sha256")
 cat "$BUILD_DIR/${ZIP_NAME}.sha256"

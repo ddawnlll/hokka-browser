@@ -1,0 +1,18 @@
+# v0.6.3 measurements, Linux x86_64, single runs (not a 20-run benchmark)
+# binary sizes:
+/home/quant/src/hokka-v062 70543832 bytes
+/home/quant/src/hokka-release 72437640 bytes
+v062 render fixtures/welcome.html: rc=0 wall=0.125s peak_rss=18.5MiB
+v062 render fixtures/wikipedia_portal.html: rc=0 wall=0.455s peak_rss=20.2MiB
+v062 render fixtures/text_tr_utf8.html: rc=0 wall=0.071s peak_rss=19.3MiB
+v062 scroll offscreen_many 10: rc=0 wall=3.079s peak_rss=73.9MiB
+v062 scroll hero_jpeg 10: rc=0 wall=0.154s peak_rss=21.1MiB
+v063 render fixtures/welcome.html: rc=0 wall=0.168s peak_rss=19.4MiB
+v063 render fixtures/wikipedia_portal.html: rc=0 wall=0.458s peak_rss=20.9MiB
+v063 render fixtures/text_tr_utf8.html: rc=0 wall=0.054s peak_rss=19.7MiB
+v063 scroll offscreen_many 10: rc=0 wall=1.974s peak_rss=74.5MiB
+v063 scroll hero_jpeg 10: rc=0 wall=0.168s peak_rss=21.8MiB
+# pixel comparison, wikipedia_portal.html, v0.6.2 (reference) vs v0.6.3:
+differing_pixels=3900 of 630000 bbox=(20,20)-(799,699)
+# select_control.html, v0.6.2 vs v0.6.3:
+differing_pixels=8 of 630000 bbox=(8,8)-(181,45)
