@@ -48,11 +48,54 @@ class ReleaseCoordinatorTest(unittest.TestCase):
         self.assertEqual(plan["previous_good"]["tag"], "v0.6.2")
         self.assertIn("never rewrite a tag", plan["previous_good"]["rollback"])
 
-    def test_malformed_version_rejected(self):
-        """A non-semver version cannot become a tag."""
-        self.spec["version"] = "0.6"
-        with self.assertRaisesRegex(rc.ReleaseError, "malformed version"):
-            self.plan()
+    def test_version_is_canonical_semver(self):
+        """Only canonical ASCII semver spells a tag; aliases are rejected."""
+        for bad in ("0.6", "0.6.3\n", "00.6.3", "0.06.3", "0.6.3--", "0.6.3-...",
+                    "0.6.3-01", "v0.6.3", "0.6.3+", "٠.6.3"):
+            with self.assertRaises(rc.ReleaseError, msg=repr(bad)):
+                rc.tag_for(bad)
+        self.assertEqual(rc.tag_for("0.6.3"), "v0.6.3")
+        self.assertEqual(rc.tag_for("0.6.3-rc.1"), "v0.6.3-rc.1")
+        self.assertEqual(rc.tag_for("0.6.3-0"), "v0.6.3-0")
+
+    def test_plan_release_validates_spec_shape(self):
+        """The planner itself refuses malformed specs, not only the loader."""
+        for mutate in (
+            lambda s: s.update(promotion="Production"),
+            lambda s: s.update(promotion="bogus"),
+            lambda s: s.update(platforms=["linux"]),
+            lambda s: s.update(issues=[70, 70]),
+            lambda s: s.update(previous_good_tag=12345),
+        ):
+            spec = dict(self.spec)
+            mutate(spec)
+            with self.assertRaises(rc.ReleaseError):
+                rc.plan_release(spec, issue_states=self.closed, tags=set())
+
+    def test_load_spec_shape(self):
+        """Loader rejects duplicates/garbage and accepts a digit-only SHA."""
+        def load(mutated):
+            with tempfile.TemporaryDirectory() as td:
+                path = Path(td) / "spec.json"
+                spec = dict(self.spec)
+                spec.update(mutated)
+                path.write_text(json.dumps(spec))
+                return rc.load_spec(path)
+        with self.assertRaises(rc.ReleaseError):
+            load({"platforms": ["Linux", "Linux"]})
+        with self.assertRaises(rc.ReleaseError):
+            load({"previous_good_tag": 12345})
+        mutated = dict(self.spec)
+        del mutated["previous_good_tag"]
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "spec.json"
+            path.write_text(json.dumps(mutated))
+            with self.assertRaises(rc.ReleaseError):
+                rc.load_spec(path)
+        with self.assertRaises(rc.ReleaseError):
+            load({"issues": 71})
+        loaded = load({"base": "1" * 40})
+        self.assertEqual(loaded["base"], "1" * 40)
 
     def test_duplicate_tag_rejected(self):
         """An existing tag refuses the plan instead of being rewritten."""
@@ -119,6 +162,28 @@ class ReleaseCoordinatorTest(unittest.TestCase):
             with self.assertRaisesRegex(rc.ReleaseError, "refusing to overwrite"):
                 rc.write_plan(state, other)
 
+    def test_write_plan_tampered_prior_rejected(self):
+        """A prior plan with forged body fields is refused, never replayed."""
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td) / "plan.json"
+            plan = self.plan()
+            rc.write_plan(state, plan)
+            forged = json.loads(state.read_text())
+            forged["publish"] = True
+            forged["action"] = "create-production"
+            state.write_text(json.dumps(forged))
+            with self.assertRaises(rc.ReleaseError):
+                rc.write_plan(state, plan)
+            state.write_text("[]\n")
+            with self.assertRaises(rc.ReleaseError):
+                rc.write_plan(state, plan)
+
+    def test_bundle_binding(self):
+        """Evidence minted for another issue set cannot bind this spec."""
+        rc.check_bundle_binding({"issues": [70, 69, 71, 59]}, self.spec)
+        with self.assertRaisesRegex(rc.ReleaseError, "do not match the frozen spec"):
+            rc.check_bundle_binding({"issues": [999]}, self.spec)
+
     def bundle(self, root: Path, gate_sha: str) -> dict:
         """Builds one synthetic signed-bundle-shaped manifest on disk."""
         def record(name, text):
@@ -176,6 +241,8 @@ class ReleaseCoordinatorTest(unittest.TestCase):
                             "-n", "hokka-evidence", str(manifest)],
                            check=True, capture_output=True)
             rc.verify_signature(manifest, "reviewer", signers, repo)
+            with self.assertRaisesRegex(rc.ReleaseError, "signature verification failed"):
+                rc.verify_signature(manifest, "reviewer", signers, repo, b'{"head": "c"}\n')
             manifest.write_bytes(b'{"head": "c"}\n')
             with self.assertRaisesRegex(rc.ReleaseError, "signature verification failed"):
                 rc.verify_signature(manifest, "reviewer", signers, repo)
