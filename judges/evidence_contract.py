@@ -38,6 +38,7 @@ import argparse
 import hashlib
 import json
 import struct
+import subprocess
 import sys
 import tempfile
 import zlib
@@ -73,6 +74,11 @@ def is_sha(value) -> bool:
         and len(value) in (40, 64)
         and set(value) <= HEX_SHA
     )
+
+
+def is_commit_sha(value) -> bool:
+    """True for a 40-character lowercase hex commit identifier."""
+    return isinstance(value, str) and len(value) == 40 and set(value) <= HEX_SHA
 
 
 def canonical_hash(value) -> str:
@@ -115,8 +121,8 @@ def read_png(path: Path) -> dict:
         elif kind == b"IEND":
             saw_iend = True
             break
-    if ihdr is None or not idat or not saw_iend:
-        raise EvidenceError(f"{path.name}: missing IHDR, IDAT or IEND")
+    if ihdr is None or len(ihdr) != 13 or not idat or not saw_iend:
+        raise EvidenceError(f"{path.name}: missing or malformed IHDR, IDAT or IEND")
     width, height, depth, color, _comp, _filter, interlace = struct.unpack(
         ">IIBBBBB", ihdr
     )
@@ -190,7 +196,12 @@ def check_artifact_entry(entry: dict, evidence_dir: Path) -> dict:
     path = Path(entry["path"])
     if path.is_absolute() or ".." in path.parts:
         raise EvidenceError(f"artifact path escapes evidence dir: {entry['path']}")
-    full = evidence_dir / path
+    if entry["kind"] not in ("image", "data"):
+        raise EvidenceError(f"{entry['path']}: unknown kind {entry['kind']!r}")
+    root = evidence_dir.resolve()
+    full = (root / path).resolve()
+    if not full.is_relative_to(root):
+        raise EvidenceError(f"artifact path escapes evidence dir: {entry['path']}")
     if not full.is_file():
         raise EvidenceError(f"artifact not found: {entry['path']}")
     if entry["role"] not in ROLES:
@@ -243,6 +254,15 @@ def check_crop(entry: dict, info: dict, by_path: dict) -> None:
             f"{entry['path']}: crop is {info['png']['width']}x{info['png']['height']}, "
             f"region is {w}x{h}; original-resolution crops must not be scaled"
         )
+    src_png, crop_png = src["png"], info["png"]
+    if src_png["channels"] != crop_png["channels"]:
+        raise EvidenceError(f"{entry['path']}: crop channels differ from source")
+    schn = src_png["channels"]
+    for row in range(h):
+        src_row = ((y + row) * src_png["width"] + x) * schn
+        crop_row = row * w * schn
+        if crop_png["pixels"][crop_row:crop_row + w * schn] != src_png["pixels"][src_row:src_row + w * schn]:
+            raise EvidenceError(f"{entry['path']}: crop pixels do not match the source region")
 
 
 def check_sources(doc: dict, infos: list[dict]) -> None:
@@ -257,7 +277,7 @@ def check_sources(doc: dict, infos: list[dict]) -> None:
         if entry["role"] not in ("full", "chart"):
             continue
         source = entry.get("source_sha")
-        if not is_sha(source):
+        if not is_commit_sha(source):
             raise EvidenceError(f"{entry['path']}: full image needs source_sha")
         expected = {
             "before": doc["base_sha"],
@@ -288,15 +308,25 @@ def check_gate(doc: dict, repo: Path) -> str:
     gate = doc.get("gate")
     if not isinstance(gate, dict) or not gate.get("inputs"):
         raise EvidenceError("missing gate.inputs; evidence must bind the test/gate files")
+    root = repo.resolve()
+    has_judges = False
     for item in gate["inputs"]:
         path = item.get("path")
         if not path or not is_sha(item.get("sha256")):
             raise EvidenceError("gate input needs path and sha256")
-        target = repo / path
+        rel = Path(path)
+        if rel.is_absolute() or ".." in rel.parts:
+            raise EvidenceError(f"gate input escapes repository: {path}")
+        has_judges = has_judges or rel.parts[:1] == ("judges",)
+        target = (root / rel).resolve()
+        if not target.is_relative_to(root):
+            raise EvidenceError(f"gate input escapes repository: {path}")
         if not target.is_file():
             raise EvidenceError(f"gate input not found: {path}")
         if sha256_file(target) != item["sha256"]:
             raise EvidenceError(f"gate input changed after review: {path}")
+    if not has_judges:
+        raise EvidenceError("gate.inputs must bind at least one judges/ file")
     digest = gate_digest(gate["inputs"])
     if gate.get("hash") != digest:
         raise EvidenceError("gate hash mismatch; test/gate inputs changed after review")
@@ -398,8 +428,36 @@ def check_kind(doc: dict, artifacts: list[dict]) -> None:
             raise EvidenceError("nonvisual change needs a trace, log or machine-readable data artifact")
 
 
-def validate(doc: dict, evidence_dir: Path, repo: Path, require_review: bool = True) -> None:
-    """Runs every contract check for one manifest, raising the first failure."""
+def check_commits(base: str, head: str, repo: Path) -> None:
+    """Requires base/head to be real commits in this repository.
+
+    A manifest can declare any 40-hex string; only a commit object proves the
+    named revision exists. That a PNG was truly rendered at that commit is
+    capture provenance beyond this validator (the signed #160/#71 bundle is
+    the strong path for releases); existence is the floor, not the ceiling.
+    """
+    for label, sha in (("base", base), ("head", head)):
+        try:
+            got = subprocess.run(
+                ["git", "-C", str(repo), "cat-file", "-t", sha],
+                capture_output=True, text=True, timeout=10,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise EvidenceError(f"cannot verify {label}_sha: {exc}") from exc
+        if got.returncode != 0 or got.stdout.strip() != "commit":
+            raise EvidenceError(f"{label}_sha {sha} is not a commit in this repository")
+
+
+def validate(
+    doc: dict, evidence_dir: Path, repo: Path, require_review: bool = True, commit_repo=None
+) -> None:
+    """Runs every contract check for one manifest, raising the first failure.
+
+    `commit_repo` defaults to `repo`; pass False only from the self-test
+    fallback that runs outside a checkout (the CLI always verifies commits).
+    """
+    if not isinstance(doc, dict):
+        raise EvidenceError("manifest must be a JSON object")
     if doc.get("schema") != SCHEMA:
         raise EvidenceError(f"schema must be {SCHEMA!r}")
     if not isinstance(doc.get("issue"), int) or doc["issue"] <= 0:
@@ -407,16 +465,20 @@ def validate(doc: dict, evidence_dir: Path, repo: Path, require_review: bool = T
     if not doc.get("title"):
         raise EvidenceError("missing title")
     base, head = doc.get("base_sha"), doc.get("head_sha")
-    if not is_sha(base) or not is_sha(head):
-        raise EvidenceError("missing or malformed base_sha/head_sha")
+    if not is_commit_sha(base) or not is_commit_sha(head):
+        raise EvidenceError("missing or malformed base_sha/head_sha (40 lowercase hex)")
     if base == head:
         raise EvidenceError("base_sha and head_sha are identical")
+    if commit_repo is not False:
+        check_commits(base, head, repo if commit_repo is None else commit_repo)
     author = doc.get("author")
     if not isinstance(author, str) or not author.strip():
         raise EvidenceError("missing author")
     check_platform(doc)
     if not isinstance(doc.get("commands"), list) or not doc["commands"]:
         raise EvidenceError("missing reproduction commands")
+    if not all(isinstance(c, str) and c.strip() for c in doc["commands"]):
+        raise EvidenceError("every command must be a non-empty string")
     gate_hash = check_gate(doc, repo)
     check_tests(doc, author)
 
@@ -425,6 +487,8 @@ def validate(doc: dict, evidence_dir: Path, repo: Path, require_review: bool = T
         raise EvidenceError("missing artifacts")
     by_path, infos = {}, []
     for entry in artifacts:
+        if not isinstance(entry, dict):
+            raise EvidenceError("artifact entries must be JSON objects")
         if entry.get("path") in by_path:
             raise EvidenceError(f"duplicate artifact path: {entry.get('path')}")
         info = check_artifact_entry(entry, evidence_dir)
@@ -454,17 +518,25 @@ def validate_file(manifest: Path, repo: Path, require_review: bool) -> list[str]
         validate(doc, manifest.parent, repo, require_review)
     except EvidenceError as exc:
         return [f"{manifest}: {exc}"]
+    except Exception as exc:  # malformed manifests fail closed, per file
+        return [f"{manifest}: rejected ({type(exc).__name__}: {exc})"]
     return []
 
 
 def discover(paths: list[Path]) -> list[Path]:
-    """Finds manifest.json files under files or directories, sorted."""
+    """Finds manifest.json files under files or directories, sorted.
+
+    A requested path that does not exist is an error, never silently skipped:
+    validating a typo must not pass because other paths were valid.
+    """
     found = []
     for path in paths:
         if path.is_dir():
             found.extend(sorted(path.rglob("manifest.json")))
         elif path.is_file():
             found.append(path)
+        else:
+            raise EvidenceError(f"requested path does not exist: {path}")
     return found
 
 
@@ -472,13 +544,18 @@ def discover(paths: list[Path]) -> list[Path]:
 # Self-test: synthesises minimal evidence and checks that each defence fires.
 # ---------------------------------------------------------------------------
 
-def _synth_png(width: int, height: int, offset: int = 0) -> bytes:
-    """Builds a deterministic non-flat 8-bit RGB PNG for the self-test."""
+def _synth_png(width: int, height: int, offset: int = 0, x0: int = 0, y0: int = 0) -> bytes:
+    """Builds a deterministic non-flat 8-bit RGB PNG for the self-test.
+
+    `x0`/`y0` shift the pixel field so a crop can be synthesised as an exact
+    region of a larger frame (the crop case at (10, 10) relies on it).
+    """
     rows = bytearray()
     for y in range(height):
         rows.append(0)  # filter: none
         for x in range(width):
-            rows += bytes(((x * 7 + offset) & 0xFF, (y * 5) & 0xFF, (x + y) & 0xFF))
+            rows += bytes((((x0 + x) * 7 + offset) & 0xFF, ((y0 + y) * 5) & 0xFF,
+                           ((x0 + x) + (y0 + y)) & 0xFF))
     def chunk(kind: bytes, body: bytes) -> bytes:
         crc = zlib.crc32(kind + body) & 0xFFFFFFFF
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", crc)
@@ -486,8 +563,26 @@ def _synth_png(width: int, height: int, offset: int = 0) -> bytes:
     return PNG_SIG + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b"")
 
 
+def _real_shas() -> tuple[str, str, bool]:
+    """Returns real (base, head) commits from this checkout for synthetics.
+
+    Falls back to fake SHAs with commit verification skipped only when this
+    file runs outside a git checkout (the CLI path always verifies commits).
+    """
+    try:
+        root = Path(__file__).resolve().parent.parent
+        head = subprocess.check_output(
+            ["git", "-C", str(root), "rev-parse", "HEAD"], text=True, timeout=10).strip()
+        base = subprocess.check_output(
+            ["git", "-C", str(root), "rev-parse", "HEAD~1"], text=True, timeout=10).strip()
+        return base, head, False
+    except Exception:
+        return "a" * 40, "b" * 40, True
+
+
 def _manifest(evidence_dir: Path, *, kind: str = "visual") -> dict:
     """Builds a valid manifest in `evidence_dir` with real files on disk."""
+    base_sha, head_sha, _skip = _real_shas()
     def put(name: str, body: bytes, **extra) -> dict:
         (evidence_dir / name).parent.mkdir(parents=True, exist_ok=True)
         (evidence_dir / name).write_bytes(body)
@@ -499,31 +594,32 @@ def _manifest(evidence_dir: Path, *, kind: str = "visual") -> dict:
         return entry
 
     before = put("raw/before.png", _synth_png(200, 120, 0), stage="before", width=200,
-                 height=120, source_sha="a" * 40)
+                 height=120, source_sha=base_sha)
     after = put("raw/after.png", _synth_png(200, 120, 37), stage="after", width=200,
-                height=120, source_sha="b" * 40)
-    crop_body = _synth_png(40, 30, 0)
+                height=120, source_sha=head_sha)
+    crop_body = _synth_png(40, 30, 0, 10, 10)
     crop = put("crops/before.png", crop_body, role="crop", stage="before", width=40, height=30,
                source="raw/before.png", crop={"x": 10, "y": 10, "w": 40, "h": 30})
     data = put("raw/summary.json", b'{"result":"ok"}\n', kind="data", role="data",
                stage="candidate")
-    gate_path = evidence_dir / "gate.txt"
+    gate_path = evidence_dir / "judges" / "gate.txt"
+    gate_path.parent.mkdir(parents=True, exist_ok=True)
     gate_path.write_text("gate\n")
-    gate_hash = gate_digest([{"path": "gate.txt", "sha256": sha256_file(gate_path)}])
+    gate_hash = gate_digest([{"path": "judges/gate.txt", "sha256": sha256_file(gate_path)}])
     artifacts = [before, after, crop, data]
     return {
         "schema": SCHEMA, "issue": 70, "title": "self-test", "change_kind": kind,
-        "base_sha": "a" * 40, "head_sha": "b" * 40, "author": "impl-agent",
+        "base_sha": base_sha, "head_sha": head_sha, "author": "impl-agent",
         "platform": {"os": "linux", "arch": "x86_64", "runtime": "native"},
         "commands": ["make evidence-validate"],
-        "gate": {"inputs": [{"path": "gate.txt", "sha256": sha256_file(gate_path)}],
+        "gate": {"inputs": [{"path": "judges/gate.txt", "sha256": sha256_file(gate_path)}],
                  "hash": gate_hash},
         "artifacts": artifacts,
         "tests": {"changed": False, "reviewed": True},
         "review": {
             "verdict": "PASS", "reviewer": "independent-agent", "reviewer_session": "clean-1",
             "independent_of_author": True, "permissions": "read-only",
-            "base_sha": "a" * 40, "head_sha": "b" * 40,
+            "base_sha": base_sha, "head_sha": head_sha,
             "gate_hash": gate_hash, "evidence_sha256": evidence_digest(artifacts),
             "vision_read": [before["path"], after["path"], crop["path"]],
             "reviewed_at": "2026-12-07T00:00:00Z",
@@ -548,7 +644,9 @@ def run_self_test() -> int:
             doc = _manifest(d, kind=kind)
             mutate(doc, d)
             try:
-                validate(doc, d, d, require_review)
+                validate(doc, d, d, require_review,
+                         commit_repo=False if _real_shas()[2]
+                         else Path(__file__).resolve().parent.parent)
                 cases.append((label, not reject))
             except EvidenceError:
                 cases.append((label, reject))
@@ -558,7 +656,7 @@ def run_self_test() -> int:
         expect("missing platform rejected", lambda doc, d: doc.pop("platform"))
         expect("generic platform rejected", lambda doc, d: doc.update(platform={"os": "any", "arch": "x64", "runtime": "native"}))
         expect("missing gate rejected", lambda doc, d: doc.pop("gate"))
-        expect("stale gate sha rejected", lambda doc, d: (d / "gate.txt").write_text("changed\n"))
+        expect("stale gate sha rejected", lambda doc, d: (d / "judges" / "gate.txt").write_text("changed\n"))
         expect("unreviewed test change rejected", lambda doc, d: doc.update(tests={"changed": True, "reviewed": False}))
 
         def stale_head(doc, d):
@@ -643,6 +741,54 @@ def run_self_test() -> int:
         expect("pre-review evidence allowed with --no-review", pre_review_ok,
                require_review=False, reject=False)
 
+        def symlink_escape(doc, d):
+            outside = d.parent / "outside-after.png"
+            outside.write_bytes((d / "raw/after.png").read_bytes())
+            (d / "raw/after.png").unlink()
+            (d / "raw/after.png").symlink_to(outside)
+        expect("symlinked artifact escape rejected", symlink_escape)
+
+        def gate_escape(doc, d):
+            (d.parent / "outside-gate.txt").write_text("gate\n")
+            item = {"path": "../outside-gate.txt",
+                    "sha256": hashlib.sha256(b"gate\n").hexdigest()}
+            doc["gate"] = {"inputs": [item], "hash": gate_digest([item])}
+            doc["review"]["gate_hash"] = doc["gate"]["hash"]
+        expect("gate input outside repository rejected", gate_escape)
+
+        def gate_without_judges(doc, d):
+            (d / "gate.txt").write_text("gate\n")
+            item = {"path": "gate.txt", "sha256": hashlib.sha256(b"gate\n").hexdigest()}
+            doc["gate"] = {"inputs": [item], "hash": gate_digest([item])}
+            doc["review"]["gate_hash"] = doc["gate"]["hash"]
+        expect("gate without judges file rejected", gate_without_judges)
+
+        def wrong_crop_pixels(doc, d):
+            body = _synth_png(40, 30, 99)
+            (d / "crops/before.png").write_bytes(body)
+            for a in doc["artifacts"]:
+                if a["path"] == "crops/before.png":
+                    a["sha256"], a["bytes"] = hashlib.sha256(body).hexdigest(), len(body)
+            doc["review"]["evidence_sha256"] = evidence_digest(doc["artifacts"])
+        expect("crop with unrelated pixels rejected", wrong_crop_pixels)
+
+        if not _real_shas()[2]:
+            def fake_commits(doc, d):
+                doc["base_sha"], doc["head_sha"] = "a" * 40, "b" * 40
+                for a in doc["artifacts"]:
+                    if a["stage"] == "before" and a.get("source_sha"):
+                        a["source_sha"] = "a" * 40
+                    elif a.get("source_sha"):
+                        a["source_sha"] = "b" * 40
+                doc["review"]["base_sha"], doc["review"]["head_sha"] = "a" * 40, "b" * 40
+            expect("base/head that are not commits rejected", fake_commits)
+
+        try:
+            discover([base_dir / "does-not-exist"])
+            cases.append(("missing requested path rejected", False))
+        except EvidenceError:
+            cases.append(("missing requested path rejected", True))
+
     failed = [label for label, ok in cases if not ok]
     for label, ok in cases:
         print(("[PASS] " if ok else "[FAIL] ") + label)
@@ -667,7 +813,11 @@ def main() -> int:
     args = parser.parse_args()
     if args.self_test:
         return run_self_test()
-    targets = discover([Path(p) for p in (args.all_paths or args.paths)])
+    try:
+        targets = discover([Path(p) for p in (args.all_paths or args.paths)])
+    except EvidenceError as exc:
+        print(f"[FAIL] {exc}")
+        return 1
     if not targets:
         print("[FAIL] no manifests found")
         return 1

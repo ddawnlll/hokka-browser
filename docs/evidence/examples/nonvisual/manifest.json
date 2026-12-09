@@ -19,7 +19,7 @@
     "inputs": [
       {
         "path": "judges/evidence_contract.py",
-        "sha256": "22f3c4ab04dbed4acbfeaeb03ef4b6fa7153cb0b3fd171e278946341bfb956bf"
+        "sha256": "ab06eab51896edfa14f2b34a3d93c356ef924b0cd14376f11dc250a981fbe602"
       },
       {
         "path": "judges/run_judges.py",
@@ -30,7 +30,7 @@
         "sha256": "71ac627aa90d550575edde3ae57a8e893618b55d5f58117b5b2678fd5d54f6ab"
       }
     ],
-    "hash": "30658b354d07f414bbf13e236c8effd4d55efd1e0bc9e438c7dee681fee15e0c"
+    "hash": "d82f95ed5fd4704c2c12a317446b5f41a3756a6ec29ceb8d4462476b3d937cb0"
   },
   "artifacts": [
     {
@@ -64,7 +64,7 @@
     "permissions": "read-only",
     "base_sha": "903f0cc4ab7e883a36a626a55f80c87149aecc70",
     "head_sha": "a175ba8a57c5d25cca4de8e90bf0b80f16474e0c",
-    "gate_hash": "30658b354d07f414bbf13e236c8effd4d55efd1e0bc9e438c7dee681fee15e0c",
+    "gate_hash": "d82f95ed5fd4704c2c12a317446b5f41a3756a6ec29ceb8d4462476b3d937cb0",
     "evidence_sha256": "9b8359100c5ea0479ab5aeb0c6e473deed3f641df23a323f0c1782dc7c8d6211",
     "reviewed_at": "2026-12-07T00:00:00Z"
   }

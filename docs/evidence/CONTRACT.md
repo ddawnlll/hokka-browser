@@ -5,8 +5,8 @@ or merged. It turns the old conventions into files a validator can check.
 
 ```sh
 make evidence-validate          # self-test + all committed examples
-python3 judges/evidence_contract.py docs/evidence/issue-70
-python3 judges/evidence_contract.py --no-review docs/evidence/issue-70
+python3 judges/evidence_contract.py docs/evidence/issue-<n>
+python3 judges/evidence_contract.py --no-review docs/evidence/issue-<n>
 ```
 
 The validator exits `0` only when every manifest is accepted. It never edits
@@ -113,13 +113,20 @@ a fresh review instead.
 
 ### What the validator rejects
 
-- missing or malformed `base_sha` / `head_sha`, or base equal to head;
-- missing/generic platform, missing commands, missing gate binding;
-- any artifact whose file is missing, has a different size or SHA-256;
+- missing or malformed `base_sha` / `head_sha`, base equal to head, or either
+  one not a commit object in this repository;
+- missing/generic platform, missing commands, missing gate binding, a gate
+  input outside the repository (including via symlink), or a gate that binds
+  no `judges/` file;
+- any artifact whose file is missing, has a different size or SHA-256, or
+  resolves outside its evidence directory (absolute, `..`, or symlink);
 - a full image whose `source_sha` is not the matching base/head (stale or
   copied-forward screenshot);
 - a flat, all-one-colour placeholder image;
-- a crop that is scaled, outside its source bounds, or from another stage;
+- a crop that is scaled, outside its source bounds, from another stage, or
+  whose pixels do not match the claimed source region;
+- a requested manifest path that does not exist (never silently skipped);
+  malformed manifests fail closed, one `[FAIL]` line per file;
 - a visual change with identical before/after images;
 - a performance change without measured metrics;
 - an unreviewed test change;
@@ -149,9 +156,12 @@ count.
   call before publishing a mirror artifact; #70 itself does not modify CI.
 - **Durable route:** commit evidence under `docs/evidence/issue-<n>/` in the
   PR. This is the source of truth and is content-addressed by the manifest.
-- **Mirror route:** the owner's manual cross-platform workflow uploads the
-  same directory as a build artifact. A mirror is convenience only; a PR is
-  not accepted because an ephemeral artifact link exists.
+- **Mirror route:** the owner's manual-only cross-platform workflow uploads
+  evidence directories as build artifacts, but its paths are hardcoded today
+  (`docs/evidence/issue-126` and `docs/evidence/issue-127` in
+  `.github/workflows/ci.yml`). To mirror a new issue, add its directory to
+  the workflow's upload steps in the same PR. A mirror is convenience only;
+  a PR is not accepted because an ephemeral artifact link exists.
 - **Redaction:** never commit credentials, cookies, tokens, personal data or
   private page content. Crop or redact before hashing, then record the
   redaction in `commands` or a note.
