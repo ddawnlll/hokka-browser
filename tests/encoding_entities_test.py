@@ -181,6 +181,19 @@ def test_matrix() -> int:
         check_text(payload, expected, f"meta {enc}")
         checks += 1
 
+    # WHATWG prescan rules (§13.2.3.2). Shift_JIS bytes 82 A0 are invalid UTF-8,
+    # so they decode to two U+FFFD when no declaration applies.
+    sjis = b"\x82\xA0"
+    fffd2 = "\uFFFD\uFFFD"
+    check_text(b"<!--<meta charset=shift_jis>--><p>" + sjis + b"</p>", fffd2, "meta in comment")
+    check_text(b'<a title="<meta charset=shift_jis>"><p>' + sjis + b"</p>", fffd2, "meta in attribute")
+    check_text(b'<meta content="text/html; charset=shift_jis"><p>' + sjis + b"</p>", fffd2,
+               "content without http-equiv")
+    check_text(b'<meta http-equiv="Content-Type" content="text/html; charset=shift_jis"><p>'
+               + sjis + b"</p>", "\u3042", "http-equiv content-type applies")
+    check_text(b"<meta charset=shift_jis><p>" + sjis + b"</p>", "\u3042", "unquoted charset applies")
+    checks += 5
+
     # Malformed Shift_JIS lead: U+FFFD, and the following ASCII byte survives.
     check_text(b'<meta charset="shift_jis"><p>\x81 x</p>', "\uFFFD x", "sjis malformed")
     checks += 1
@@ -243,10 +256,17 @@ def test_html5lib_corpus() -> tuple[int, int, int]:
             else:
                 payload = data + b"<p>" + marker_bytes + b"</p>"
             texts = scene_texts(payload)
-            # WHATWG sniffs <meta> only within the first 1024 bytes. Corpus cases
-            # whose declaration lies beyond that window are not decided by it.
-            if 0 <= data.lower().find(b"<meta") >= 1024:
-                skipped += 1
+            # WHATWG prescans only the first 1024 bytes. The corpus expects some
+            # declarations past that window to apply; the normative behaviour is
+            # that they do not, so assert the spec outcome instead of skipping.
+            beyond_window = 0 <= data.lower().find(b"<meta") >= 1024
+            if beyond_window:
+                texts = scene_texts(payload)
+                if marker in texts:
+                    failed += 1
+                    print(f"[FAIL] {path.name} meta beyond 1024 bytes applied: {enc}")
+                else:
+                    passed += 1
                 continue
             if marker not in texts:
                 failed += 1
@@ -255,7 +275,7 @@ def test_html5lib_corpus() -> tuple[int, int, int]:
                 passed += 1
     print(
         f"[{'PASS' if failed == 0 else 'FAIL'}] html5lib encoding corpus: "
-        f"{passed} passed, {skipped} skipped (unsupported encoding, UTF-8 default, or <meta> beyond 1024 bytes), {failed} failed"
+        f"{passed} passed, {skipped} skipped (unsupported encoding or UTF-8 default), {failed} failed"
     )
     assert failed == 0, f"{failed} supported html5lib encoding cases failed"
     return passed, skipped, failed

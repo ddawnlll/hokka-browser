@@ -92,38 +92,131 @@ fn extract_charset_param(ct: const u8[:]) -> i32 {
     ENC_UNKNOWN
 }
 
-// Prescans up to 1024 bytes for <meta charset=...> or <meta http-equiv="content-type" content="...">.
-fn prescan_meta_encoding(src: const u8[:]) -> i32 {
-    let limit = if src.len < 1024 { src.len } else { 1024 };
-    var i: i64 = 0;
-    while i + 5 < limit {
-        if src[i] == 60 { // '<'
-            // Skip HTML comments <!-- ... -->
-            if i + 3 < limit && src[i + 1] == 33 && src[i + 2] == 45 && src[i + 3] == 45 {
-                i += 4;
-                while i + 2 < limit && !(src[i] == 45 && src[i + 1] == 45 && src[i + 2] == 62) {
-                    i += 1;
-                }
-                i += 3;
-                continue;
-            }
-            if i + 5 < limit && ascii_ieq(src[(i + 1)..(i + 5)], "meta") &&
-               (src[i + 5] <= 32 || src[i + 5] == 47 || src[i + 5] == 62) {
-                let tag_start = i + 5;
-                var tag_end = tag_start;
-                while tag_end < limit && src[tag_end] != 62 { tag_end += 1; }
-                let tag_body = src[tag_start..tag_end];
-                let enc = extract_charset_param(tag_body);
-                if enc != ENC_UNKNOWN {
-                    // WHATWG §13.2.3.2: <meta> utf-16 labels map to utf-8.
-                    if enc == ENC_UTF16LE || enc == ENC_UTF16BE { return ENC_UTF8; }
-                    return enc;
-                }
-                i = tag_end + 1;
-                continue;
+// State gathered from one <meta> tag while prescanning (WHATWG §13.2.3.2).
+// need_pragma: -1 = null, 0 = false (charset attribute), 1 = true (content attribute).
+struct MetaScan {
+    got_pragma:  bool = false,
+    need_pragma: i32 = -1,
+    charset:     i32 = ENC_UNKNOWN,
+}
+
+fn is_html_ws(b: u8) -> bool {
+    return b == 9 || b == 10 || b == 12 || b == 13 || b == 32;
+}
+
+// Returns the index just past the next '>' at or after `pos`, or src.len.
+fn skip_past_gt(src: const u8[:], pos: i64) -> i64 {
+    var p = pos;
+    while p < src.len && src[p] != 62 { p += 1; }
+    if p < src.len { return p + 1; }
+    src.len
+}
+
+// Applies one <meta> attribute to `ms` (http-equiv=content-type, content=..., charset=...).
+fn apply_meta_attr(name: const u8[:], value: const u8[:], ms: MetaScan&) {
+    if ascii_ieq(name, "http-equiv") && ascii_ieq(value, "content-type") {
+        ms.got_pragma = true;
+    }
+    if ascii_ieq(name, "content") && ms.charset == ENC_UNKNOWN {
+        let enc = extract_charset_param(value);
+        if enc != ENC_UNKNOWN {
+            ms.charset = enc;
+            ms.need_pragma = 1;
+        }
+    }
+    if ascii_ieq(name, "charset") {
+        ms.charset = resolve_enc_label(value);
+        ms.need_pragma = 0;
+    }
+}
+
+// Reads the attributes of the tag whose name ended at `pos`, up to its '>' (not consumed).
+// Quoted values may contain '>'. `ms` is updated only when `is_meta` is true.
+fn scan_tag_attrs(src: const u8[:], pos: i64&, is_meta: bool, ms: MetaScan&) {
+    while pos < src.len {
+        while pos < src.len && (is_html_ws(src[pos]) || src[pos] == 47) { pos += 1; }
+        if pos >= src.len || src[pos] == 62 { return; }
+        // Attribute name: at least one byte, then up to '=', whitespace, '/' or '>'.
+        let ns = pos;
+        pos += 1;
+        while pos < src.len && src[pos] != 61 && !is_html_ws(src[pos]) &&
+              src[pos] != 47 && src[pos] != 62 {
+            pos += 1;
+        }
+        let ne = pos;
+        while pos < src.len && is_html_ws(src[pos]) { pos += 1; }
+        var vs: i64 = pos;
+        var ve: i64 = pos;
+        if pos < src.len && src[pos] == 61 { // '='
+            pos += 1;
+            while pos < src.len && is_html_ws(src[pos]) { pos += 1; }
+            if pos < src.len && (src[pos] == 34 || src[pos] == 39) {
+                let q = src[pos];
+                pos += 1;
+                vs = pos;
+                while pos < src.len && src[pos] != q { pos += 1; }
+                ve = pos;
+                if pos < src.len { pos += 1; }
+            } else {
+                vs = pos;
+                while pos < src.len && !is_html_ws(src[pos]) && src[pos] != 62 { pos += 1; }
+                ve = pos;
             }
         }
-        i += 1;
+        if is_meta {
+            apply_meta_attr(src[ns..ne], src[vs..ve], ms);
+        }
+    }
+}
+
+// Prescans the first 1024 bytes for a <meta> charset declaration (WHATWG §13.2.3.2).
+// Comments and bogus markup are skipped; other tags are skipped with their attributes,
+// so a `<meta` inside a quoted attribute value is not read as a declaration.
+fn prescan_meta_encoding(src: const u8[:]) -> i32 {
+    let window = if src.len < 1024 { src.len } else { 1024 };
+    let s = src[0..window];
+    var pos: i64 = 0;
+    while pos < s.len {
+        if s[pos] != 60 { // '<'
+            pos += 1;
+            continue;
+        }
+        // "<!--" ... "-->"
+        if pos + 3 < s.len && s[pos + 1] == 33 && s[pos + 2] == 45 && s[pos + 3] == 45 {
+            var e = pos + 4;
+            var found = false;
+            while e + 2 < s.len {
+                if s[e] == 45 && s[e + 1] == 45 && s[e + 2] == 62 {
+                    found = true;
+                    break;
+                }
+                e += 1;
+            }
+            if !found { return ENC_UNKNOWN; }
+            pos = e + 3;
+            continue;
+        }
+        // "</", "<!", "<?": bogus comment or end tag, skip to '>'.
+        if pos + 1 < s.len && (s[pos + 1] == 47 || s[pos + 1] == 33 || s[pos + 1] == 63) {
+            pos = skip_past_gt(s, pos + 2);
+            continue;
+        }
+        if pos + 1 < s.len && is_ascii_alpha(s[pos + 1]) {
+            var p = pos + 1;
+            let is_meta = pos + 5 < s.len && ascii_ieq(s[(pos + 1)..(pos + 5)], "meta") &&
+                          (is_html_ws(s[pos + 5]) || s[pos + 5] == 47);
+            var ms = MetaScan { .. };
+            scan_tag_attrs(s, p, is_meta, ms);
+            if is_meta && ms.charset != ENC_UNKNOWN && ms.need_pragma != -1 &&
+               (ms.need_pragma == 0 || ms.got_pragma) {
+                // WHATWG §13.2.3.2: utf-16 declarations are treated as utf-8.
+                if ms.charset == ENC_UTF16LE || ms.charset == ENC_UTF16BE { return ENC_UTF8; }
+                return ms.charset;
+            }
+            pos = skip_past_gt(s, p);
+            continue;
+        }
+        pos += 1;
     }
     ENC_UNKNOWN
 }
