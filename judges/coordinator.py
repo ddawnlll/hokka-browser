@@ -10,6 +10,7 @@
 import argparse
 import hashlib
 from pathlib import Path
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -21,6 +22,10 @@ TIMEOUT = 15
 LEASE = 30
 ATTEMPTS = 2
 JUDGES = {"gate-self-test": [sys.executable, "judges/regression_gate.py", "--self-test"]}
+# Each judge runs in its own user cgroup with a hard memory cap; no cap, no run (#69).
+MEMORY_MAX = "1G"
+CGROUP = ["systemd-run", "--user", "--scope", "-q", f"-pMemoryMax={MEMORY_MAX}",
+          "-pMemorySwapMax=0", f"-pRuntimeMaxSec={TIMEOUT}", "--"]
 
 
 # Opens the local state store and initializes its schema without external writes.
@@ -31,7 +36,7 @@ def connect(path):
         CREATE TABLE IF NOT EXISTS jobs (
             id INTEGER PRIMARY KEY, sha TEXT NOT NULL, kind TEXT NOT NULL,
             state TEXT NOT NULL DEFAULT 'queued', attempts INTEGER NOT NULL DEFAULT 0,
-            token TEXT, expiry INTEGER, returncode INTEGER, digest TEXT,
+            token TEXT, expiry INTEGER, returncode INTEGER, digest TEXT, peak_bytes INTEGER,
             UNIQUE(sha, kind)
         );
         CREATE TABLE IF NOT EXISTS control (paused INTEGER NOT NULL);
@@ -70,16 +75,27 @@ def claim(db, sha, now):
         return job_id, kind, token
 
 
+# Splits the wrapper's final peak marker from the judge output; no marker, no peak.
+def split_peak(raw: bytes) -> tuple[bytes, int | None]:
+    mark = b"@@HOKKA-PEAK@@ "
+    idx = raw.rfind(mark)
+    if idx == -1:
+        return raw, None
+    value = raw[idx + len(mark):].strip()
+    body = raw[:idx]
+    return body, (int(value) if value.isdigit() else None)
+
+
 # Only the unexpired lease owner can record completion. Failures retry at most once.
-def finish(db, job_id, token, now, rc, raw):
+def finish(db, job_id, token, now, rc, raw, peak=None):
     digest = hashlib.sha256(raw).hexdigest()
     with db:
         changed = db.execute("""
             UPDATE jobs SET state=CASE WHEN ?=0 THEN 'passed'
                                       WHEN attempts >= ? THEN 'failed' ELSE 'queued' END,
-                 token=NULL, expiry=NULL, returncode=?, digest=?
+                 token=NULL, expiry=NULL, returncode=?, digest=?, peak_bytes=?
             WHERE id=? AND token=? AND state='running' AND expiry>?
-        """, (rc, ATTEMPTS, rc, digest, job_id, token, now)).rowcount
+        """, (rc, ATTEMPTS, rc, digest, peak, job_id, token, now)).rowcount
         if changed:
             db.execute("INSERT OR IGNORE INTO artifacts VALUES (?, ?)", (digest, raw))
             return digest
@@ -88,18 +104,28 @@ def finish(db, job_id, token, now, rc, raw):
 
 # Runs one allowlisted fixture judge and saves its exact output by content hash.
 def run_one(db, sha):
+    if not shutil.which(CGROUP[0]):
+        print("Refusing to run: systemd-run is required for the memory cap.", file=sys.stderr)
+        return 1
     lease = claim(db, sha, int(time.time()))
     if not lease:
         print("No queued job for this revision, or queue paused/busy.")
         return 0
     job_id, kind, token = lease
+    unit = f"hokka-judge-{token}"
+    wrapped = CGROUP[:-1] + [f"--unit={unit}", "--"] + [
+        sys.executable, str(ROOT / "judges/cgroup_peak.py"), "--"] + JUDGES[kind]
     try:
-        result = subprocess.run(JUDGES[kind], cwd=ROOT, stdout=subprocess.PIPE,
+        result = subprocess.run(wrapped, cwd=ROOT, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, timeout=TIMEOUT)
         raw, rc = result.stdout, result.returncode
     except subprocess.TimeoutExpired as error:
+        # Killing the client is not enough: stop the scope so the judge cannot outlive its lease.
+        subprocess.run(["systemctl", "--user", "stop", f"{unit}.scope"],
+                       capture_output=True, timeout=20)
         raw, rc = (error.stdout or b"") + b"\njudge timed out\n", 124
-    digest = finish(db, job_id, token, int(time.time()), rc, raw)
+    raw, peak = split_peak(raw)
+    digest = finish(db, job_id, token, int(time.time()), rc, raw, peak)
     if not digest:
         print("Lease expired; no completion accepted.", file=sys.stderr)
         return 1

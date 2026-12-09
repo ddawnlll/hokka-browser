@@ -5,10 +5,13 @@
 # network calls. The one integration case runs a real subprocess that times out.
 # MONOGRAPH: [M:I8] [M:I10]
 # ============================================================================
+import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+import uuid
+from unittest import mock
 from pathlib import Path
 
 import coordinator
@@ -137,6 +140,60 @@ class CoordinatorTest(unittest.TestCase):
         with self.db:
             self.db.execute("UPDATE control SET paused=0")
         self.assertIsNotNone(coordinator.claim(self.db, SHA, 0))
+
+    def test_memory_cap_kills_judge_and_bounds_retries(self):
+        """A judge over its cgroup cap fails; the peak is recorded only when measured."""
+        coordinator.JUDGES["hog"] = [sys.executable, "-c", "x = b\"x\" * (200 * 1024 * 1024)"]
+        self.addCleanup(coordinator.JUDGES.pop, "hog", None)
+        old_cgroup = coordinator.CGROUP
+        coordinator.CGROUP = [arg.replace("MemoryMax=1G", "MemoryMax=64M") for arg in old_cgroup]
+        self.addCleanup(setattr, coordinator, "CGROUP", old_cgroup)
+        coordinator.enqueue(self.db, SHA, "hog")
+        self.assertNotEqual(coordinator.run_one(self.db, SHA), 0)
+        self.assertEqual(self.rows()[0][1], "queued")
+        self.assertNotEqual(coordinator.run_one(self.db, SHA), 0)
+        self.assertEqual(self.rows()[0][1], "failed")
+
+    def test_peak_recorded_for_a_real_judge(self):
+        """A small measured run stores a positive cgroup peak in the job row."""
+        coordinator.JUDGES["small"] = [sys.executable, "-c", "x = b\"x\" * (30 * 1024 * 1024)"]
+        self.addCleanup(coordinator.JUDGES.pop, "small", None)
+        coordinator.enqueue(self.db, SHA, "small")
+        self.assertEqual(coordinator.run_one(self.db, SHA), 0)
+        peak = self.db.execute("SELECT peak_bytes FROM jobs").fetchone()[0]
+        self.assertIsNotNone(peak)
+        self.assertGreater(peak, 20 * 1024 * 1024)
+
+    def test_judge_cannot_forge_peak(self):
+        """A judge printing a fake peak marker does not set the recorded peak."""
+        coordinator.JUDGES["forger"] = [sys.executable, "-c",
+            "print('@@HOKKA-PEAK@@ 1'); x = b'x' * (30 * 1024 * 1024)"]
+        self.addCleanup(coordinator.JUDGES.pop, "forger", None)
+        coordinator.enqueue(self.db, SHA, "forger")
+        self.assertEqual(coordinator.run_one(self.db, SHA), 0)
+        peak = self.db.execute("SELECT peak_bytes FROM jobs").fetchone()[0]
+        self.assertGreater(peak, 20 * 1024 * 1024)
+
+    def test_timeout_stops_the_judge_scope(self):
+        """A timed-out judge is killed with its scope; no process survives its lease."""
+        probe = f"hokka-orphan-probe-{uuid.uuid4().hex}"
+        coordinator.JUDGES["orphan"] = [sys.executable, "-c",
+            f"import time; time.sleep(60); print('{probe}')"]
+        self.addCleanup(coordinator.JUDGES.pop, "orphan", None)
+        old_timeout = coordinator.TIMEOUT
+        coordinator.TIMEOUT = 1
+        self.addCleanup(setattr, coordinator, "TIMEOUT", old_timeout)
+        coordinator.enqueue(self.db, SHA, "orphan")
+        self.assertEqual(coordinator.run_one(self.db, SHA), 124)
+        leftover = subprocess.run(["pgrep", "-f", probe], capture_output=True).returncode
+        self.assertEqual(leftover, 1, "judge process survived its timeout")
+
+    def test_refuses_to_run_without_systemd_run(self):
+        """Without systemd-run the queue refuses before claiming any job."""
+        coordinator.enqueue(self.db, SHA, "gate-self-test")
+        with mock.patch("coordinator.shutil.which", return_value=None):
+            self.assertEqual(coordinator.run_one(self.db, SHA), 1)
+        self.assertEqual(self.rows()[0][1], "queued")
 
     def test_timeout_retries_once_then_fails(self):
         """A hanging judge is bounded by timeout and the attempt budget."""
