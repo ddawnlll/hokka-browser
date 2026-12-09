@@ -34,7 +34,7 @@ class ReleaseCoordinatorTest(unittest.TestCase):
 
     def plan(self, **overrides):
         """Plans with closed states and no tags unless overridden."""
-        call = {"issue_states": self.closed, "tags": set()}
+        call = {"issue_states": self.closed, "tags": set(), "milestone_open": 0}
         call.update(overrides)
         return rc.plan_release(self.spec, **call)
 
@@ -70,7 +70,7 @@ class ReleaseCoordinatorTest(unittest.TestCase):
             spec = dict(self.spec)
             mutate(spec)
             with self.assertRaises(rc.ReleaseError):
-                rc.plan_release(spec, issue_states=self.closed, tags=set())
+                rc.plan_release(spec, issue_states=self.closed, tags=set(), milestone_open=0)
 
     def test_load_spec_shape(self):
         """Loader rejects duplicates/garbage and accepts a digit-only SHA."""
@@ -137,6 +137,68 @@ class ReleaseCoordinatorTest(unittest.TestCase):
         with self.assertRaisesRegex(rc.ReleaseError, "evidence gate failed"):
             self.plan(evidence_check=broken)
 
+    def test_open_milestone_blocker_rejected(self):
+        """Any open issue on the release milestone blocks planning."""
+        with self.assertRaisesRegex(rc.ReleaseError, "open milestone blocker"):
+            self.plan(milestone_open=1)
+
+    def test_user_acceptance_pending_rejected(self):
+        """A required user-feature acceptance still pending blocks planning."""
+        self.spec["user_acceptance"] = {"70": "accepted", "69": "pending"}
+        with self.assertRaisesRegex(rc.ReleaseError, "user-feature acceptance pending: #69"):
+            self.plan()
+
+    def test_malformed_user_acceptance_rejected(self):
+        """Null status, list shape and non-numeric keys fail closed, never pass."""
+        for bad in ({"70": None}, ["70"], {"abc": "pending"}, {"70": "maybe"}, {"\u00b2": "accepted"}):
+            self.spec["user_acceptance"] = bad
+            with self.assertRaises(rc.ReleaseError):
+                rc.validate_spec(self.spec)
+
+    def test_unevaluated_milestone_gate_rejected(self):
+        """A missing or non-integer milestone count is never treated as clear."""
+        for bad in (None, "0", False):
+            with self.assertRaisesRegex(rc.ReleaseError, "milestone gate not evaluated"):
+                self.plan(milestone_open=bad)
+
+    def test_milestone_resolution_fails_closed(self):
+        """No milestone for the version, a failed lookup, or a bad count refuse planning."""
+        def no_match(argv):
+            return 0, '[{"title": "0.1.0", "open_issues": 0}]'
+        with self.assertRaisesRegex(rc.ReleaseError, "no GitHub milestone named 0.6.3"):
+            rc.resolve_milestone("0.6.3", runner=no_match)
+        with self.assertRaisesRegex(rc.ReleaseError, "partial API failure resolving milestones"):
+            rc.resolve_milestone("0.6.3", runner=lambda argv: (1, "boom"))
+        def bad(argv):
+            return 0, '[{"title": "0.6.3", "open_issues": "2"}]'
+        with self.assertRaisesRegex(rc.ReleaseError, "unparsable open count"):
+            rc.resolve_milestone("0.6.3", runner=bad)
+        def clear(argv):
+            return 0, '[{"title": "0.6.3", "open_issues": 0}]'
+        self.assertEqual(rc.resolve_milestone("0.6.3", runner=clear), 0)
+
+    def test_checksum_mismatch_rejected(self):
+        """An artifact whose bytes no longer match the manifest digest is refused."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            manifest = self.bundle(root, "b" * 40)
+            (root / "after").write_bytes(b"tampered")
+            def check():
+                evidence_manifest.validate(root, manifest, "a" * 40, "b" * 40, ["Linux"], False)
+            with self.assertRaisesRegex(rc.ReleaseError, "evidence gate failed"):
+                self.plan(evidence_check=check)
+
+    def test_missing_screenshot_rejected(self):
+        """A manifest that names an artifact absent from the bundle is refused."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            manifest = self.bundle(root, "b" * 40)
+            (root / "after").unlink()
+            def check():
+                evidence_manifest.validate(root, manifest, "a" * 40, "b" * 40, ["Linux"], False)
+            with self.assertRaisesRegex(rc.ReleaseError, "evidence gate failed"):
+                self.plan(evidence_check=check)
+
     def test_expected_head_mismatch_rejected(self):
         """A candidate that moved after freezing cannot inherit the plan."""
         with self.assertRaisesRegex(rc.ReleaseError, "head freeze mismatch"):
@@ -158,7 +220,7 @@ class ReleaseCoordinatorTest(unittest.TestCase):
             rc.write_plan(state, self.plan())
             self.assertEqual(state.read_bytes(), first)
             moved = dict(self.spec, head="c" * 40)
-            other = rc.plan_release(moved, issue_states=self.closed, tags=set())
+            other = rc.plan_release(moved, issue_states=self.closed, tags=set(), milestone_open=0)
             with self.assertRaisesRegex(rc.ReleaseError, "refusing to overwrite"):
                 rc.write_plan(state, other)
 
