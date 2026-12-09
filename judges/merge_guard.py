@@ -80,7 +80,7 @@ def check_review(manifest, pr: dict, reviewer: str, number: int) -> str:
     author = (pr.get("author") or {}).get("login") or ""
     if not author or manifest.get("author") != author:
         raise ReleaseError("manifest author does not match the PR author")
-    if reviewer == author:
+    if reviewer.lower() == author.lower():
         raise ReleaseError("reviewer is the author; review must be independent")
     return reviewed
 

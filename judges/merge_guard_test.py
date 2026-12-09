@@ -133,6 +133,13 @@ class MergeGuardTest(unittest.TestCase):
         self.assertEqual(self.run_guard(runner, self.manifest(["PASS"])), 1)
         self.assertEqual(merges(calls), [])
 
+    def test_reviewer_matching_author_case_insensitively_refused(self):
+        """A principal differing only in case from the PR author is still self-review."""
+        runner, calls = fake_gh(dict(self.pr, author={"login": "Reviewer"}))
+        doc = {"pr": 180, "verdict": "PASS", "head": HEAD, "author": "Reviewer"}
+        self.assertEqual(self.run_guard(runner, self.manifest(doc)), 1)
+        self.assertEqual(merges(calls), [])
+
     def test_closed_or_non_main_pr_refused(self):
         """Closed PRs and PRs into other branches are refused."""
         for fields in (dict(self.pr, state="MERGED"), dict(self.pr, baseRefName="dev")):
