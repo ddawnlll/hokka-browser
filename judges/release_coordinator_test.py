@@ -148,6 +148,13 @@ class ReleaseCoordinatorTest(unittest.TestCase):
         with self.assertRaisesRegex(rc.ReleaseError, "user-feature acceptance pending: #69"):
             self.plan()
 
+    def test_malformed_user_acceptance_rejected(self):
+        """Null status, list shape and non-numeric keys fail closed, never pass."""
+        for bad in ({"70": None}, ["70"], {"abc": "pending"}, {"70": "maybe"}):
+            self.spec["user_acceptance"] = bad
+            with self.assertRaises(rc.ReleaseError):
+                rc.validate_spec(self.spec)
+
     def test_milestone_resolution_fails_closed(self):
         """No milestone for the version, a failed lookup, or a bad count refuse planning."""
         def no_match(argv):

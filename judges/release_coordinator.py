@@ -198,6 +198,14 @@ def validate_spec(spec) -> None:
         raise ReleaseError("spec.platforms contains duplicates")
     if spec["promotion"] not in ("prerelease", "production"):
         raise ReleaseError("spec.promotion must be 'prerelease' or 'production'")
+    acceptance = spec.get("user_acceptance", {})
+    if not isinstance(acceptance, dict):
+        raise ReleaseError("spec.user_acceptance must be an object of issue -> status")
+    for key, status in acceptance.items():
+        if not (key.isdigit() and key == str(int(key)) and int(key) > 0):
+            raise ReleaseError(f"spec.user_acceptance key {key!r} is not a positive issue number")
+        if status not in ("accepted", "pending"):
+            raise ReleaseError(f"spec.user_acceptance[{key}] must be 'accepted' or 'pending'")
     previous = spec["previous_good_tag"]
     if previous is not None:
         if not isinstance(previous, str) or not previous.startswith("v"):
@@ -265,7 +273,7 @@ def plan_release(
             f"open milestone blocker: {milestone_open} issue(s) still open on {spec['version']}")
     passed.append("milestone-clear")
 
-    pending = sorted(int(i) for i, status in (spec.get("user_acceptance") or {}).items()
+    pending = sorted(int(i) for i, status in spec.get("user_acceptance", {}).items()
                      if status == "pending")
     if pending:
         raise ReleaseError("user-feature acceptance pending: " + ", ".join(f"#{i}" for i in pending))
