@@ -39,7 +39,7 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WPT_DIR = ROOT / ".toolchain" / "wpt"
+WPT_DIR = (ROOT / ".toolchain" / "wpt").resolve()
 MANIFEST_PATH = ROOT / "judges" / "wpt_manifest.json"
 CLI = ROOT / "build" / "hokka"
 OUT_JSON = ROOT / "build" / "wpt-report.json"

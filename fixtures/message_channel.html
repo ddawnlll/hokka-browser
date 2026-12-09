@@ -1,0 +1,26 @@
+<!doctype html><html><body><p id="out"></p>
+<script>
+var out = document.getElementById("out");
+function show(s) { out.appendChild(document.createTextNode(s + "|")); }
+var ch = new MessageChannel();
+ch.port1.onmessage = function (e) {
+  var d = e.data;
+  show("got:" + (d instanceof ArrayBuffer ? "AB" + d.byteLength : Array.isArray(d) ? JSON.stringify(d) : typeof d === "object" ? JSON.stringify(d) : d));
+};
+ch.port2.postMessage("one");
+ch.port2.postMessage({ n: 2 });
+ch.port2.postMessage([3, "x"]);
+var buf = new ArrayBuffer(8);
+ch.port2.postMessage(buf, [buf]);
+show("detached:" + buf.byteLength);
+var bad = new ArrayBuffer(8), threw = false;
+try { ch.port2.postMessage({ f: function () {} }, [bad]); } catch (x) { threw = true; }
+show("clone-error:" + threw + ":" + bad.byteLength);
+var held = new MessageChannel();
+held.port2.postMessage("queued-before-start");
+held.port1.onmessage = function (e) { show("held:" + e.data); };
+var pp = new MessageChannel(), hops = 0;
+pp.port1.onmessage = function (e) { hops = e.data; if (hops < 200) pp.port2.postMessage(hops + 1); else show("pingpong:" + hops); };
+pp.port2.onmessage = function (e) { pp.port1.postMessage(e.data); };
+pp.port2.postMessage(0);
+</script></body></html>
