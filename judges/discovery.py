@@ -155,6 +155,9 @@ def walk_manifests(root: Path) -> list[Path]:
         except OSError as exc:
             raise DiscoveryError(f"unreadable evidence directory {directory}: {exc}") from exc
         for entry in entries:
+            if entry.is_symlink():
+                # Fail closed: a symlink may point outside the evidence root, so it is never followed.
+                raise DiscoveryError(f"symlink refused in evidence tree: {entry}")
             if entry.is_dir():
                 real = entry.resolve()
                 if real in seen:

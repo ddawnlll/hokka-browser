@@ -288,6 +288,17 @@ class DiscoveryTest(unittest.TestCase):
             "--out", str(self.out)]), 1)
         self.assertFalse(self.out.exists())
 
+    def test_manifest_mode_symlink_dir_refused(self):
+        """A symlinked directory under the evidence root is refused, not followed."""
+        root = self.root / "walk-evidence"
+        outside = self.root / "walk-outside"
+        (outside / "case").mkdir(parents=True)
+        (outside / "case" / "manifest.json").write_text("{}")
+        root.mkdir()
+        (root / "linked").symlink_to(outside, target_is_directory=True)
+        with self.assertRaisesRegex(discovery.DiscoveryError, "symlink refused"):
+            discovery.walk_manifests(root)
+
     def test_tmp_symlink_not_followed(self):
         """A pre-planted .tmp symlink cannot redirect the report write."""
         victim = self.root / "victim.txt"
