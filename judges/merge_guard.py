@@ -72,7 +72,11 @@ def check_review(manifest: dict, pr: dict, reviewer: str) -> str:
         raise ReleaseError("manifest head is not a full SHA")
     if reviewed != pr["headRefOid"]:
         raise ReleaseError(f"PR head {pr['headRefOid']} is not the reviewed head {reviewed}")
-    if reviewer == (manifest.get("author") or ""):
+    # Binds the manifest to this PR's author and refuses self-review.
+    author = (pr.get("author") or {}).get("login") or ""
+    if not author or manifest.get("author") != author:
+        raise ReleaseError("manifest author does not match the PR author")
+    if reviewer == author:
         raise ReleaseError("reviewer is the author; review must be independent")
     return reviewed
 

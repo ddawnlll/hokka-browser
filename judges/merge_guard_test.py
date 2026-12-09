@@ -106,6 +106,20 @@ class MergeGuardTest(unittest.TestCase):
         self.assertEqual(self.run_guard(runner, self.manifest(doc)), 1)
         self.assertEqual(merges(calls), [])
 
+    def test_manifest_author_must_match_pr_author(self):
+        """A manifest naming a different author than the PR is refused."""
+        runner, calls = fake_gh(self.pr)
+        doc = {"verdict": "PASS", "head": HEAD, "author": "someone-else"}
+        self.assertEqual(self.run_guard(runner, self.manifest(doc)), 1)
+        self.assertEqual(merges(calls), [])
+
+    def test_reviewer_equal_to_pr_author_refused(self):
+        """A reviewer whose principal equals the PR author login is refused."""
+        runner, calls = fake_gh(dict(self.pr, author={"login": "reviewer"}))
+        doc = {"verdict": "PASS", "head": HEAD, "author": "reviewer"}
+        self.assertEqual(self.run_guard(runner, self.manifest(doc)), 1)
+        self.assertEqual(merges(calls), [])
+
     def test_closed_or_non_main_pr_refused(self):
         """Closed PRs and PRs into other branches are refused."""
         for fields in (dict(self.pr, state="MERGED"), dict(self.pr, baseRefName="dev")):
