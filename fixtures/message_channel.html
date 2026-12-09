@@ -1,0 +1,16 @@
+<!doctype html><html><body><p id="out"></p>
+<script>
+var out = document.getElementById("out");
+function show(s) { out.appendChild(document.createTextNode(s + " ")); }
+var ch = new MessageChannel();
+ch.port1.onmessage = function (e) { show("got:" + e.data); };
+ch.port2.postMessage("one");
+ch.port2.postMessage({ n: 2 });
+ch.port2.postMessage([3, "x"]);
+var buf = new ArrayBuffer(8);
+ch.port2.postMessage(buf, [buf]);
+show("detached:" + buf.byteLength);
+var held = new MessageChannel();
+held.port2.postMessage("queued-before-start");
+held.port1.onmessage = function (e) { show("held:" + e.data); };
+</script></body></html>

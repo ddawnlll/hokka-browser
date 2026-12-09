@@ -2146,6 +2146,124 @@
   g.UIEvent = UIEvent;
   g.MouseEvent = MouseEvent;
   g.EventTarget = EventTarget;
+  // --- MessageChannel / MessagePort / MessageEvent (HTML §9.4) ---
+  // Delivery is a task (setTimeout 0) after start(). Transferred ArrayBuffers
+  // are detached synchronously at postMessage, as the spec requires.
+  class MessageEvent extends Event {
+    constructor(type, init) {
+      super(type, init);
+      const o = init || {};
+      this.data = 'data' in o ? o.data : null;
+      this.origin = o.origin !== undefined ? String(o.origin) : '';
+      this.lastEventId = o.lastEventId !== undefined ? String(o.lastEventId) : '';
+      this.source = o.source !== undefined ? o.source : null;
+      this.ports = o.ports ? Array.from(o.ports) : [];
+    }
+  }
+
+  function dataCloneError(what) {
+    return new DOMException(`Failed to execute 'postMessage': ${what} could not be cloned.`, 'DataCloneError');
+  }
+
+  // Structured clone of the common cases: primitives, arrays, plain objects,
+  // Date, Map, Set, ArrayBuffer and views. `memo` keeps shared identity and
+  // maps transferred buffers to their moved replacements.
+  function structuredCopy(value, memo) {
+    if (value === null || (typeof value !== 'object' && typeof value !== 'function')) {
+      if (typeof value === 'symbol') throw dataCloneError('symbol');
+      return value;
+    }
+    if (typeof value === 'function') throw dataCloneError('function');
+    if (memo.has(value)) return memo.get(value);
+    let out;
+    if (value instanceof ArrayBuffer) {
+      out = value.slice(0);
+      memo.set(value, out);
+    } else if (ArrayBuffer.isView(value)) {
+      const buf = structuredCopy(value.buffer, memo);
+      out = value instanceof DataView
+        ? new DataView(buf, value.byteOffset, value.byteLength)
+        : new value.constructor(buf, value.byteOffset, value.length);
+      memo.set(value, out);
+    } else if (value instanceof Date) {
+      out = new Date(value.getTime());
+      memo.set(value, out);
+    } else if (value instanceof Map) {
+      out = new Map();
+      memo.set(value, out);
+      for (const [k, v] of value) out.set(structuredCopy(k, memo), structuredCopy(v, memo));
+    } else if (value instanceof Set) {
+      out = new Set();
+      memo.set(value, out);
+      for (const v of value) out.add(structuredCopy(v, memo));
+    } else {
+      out = Array.isArray(value) ? [] : {};
+      memo.set(value, out);
+      for (const k of Object.keys(value)) out[k] = structuredCopy(value[k], memo);
+    }
+    return out;
+  }
+
+  class MessagePort extends EventTarget {
+    constructor() {
+      super();
+      this._other = null;
+      this._queue = [];
+      this._started = false;
+      this._closed = false;
+      this._scheduled = false;
+      this._onmessage = null;
+    }
+    get onmessage() { return this._onmessage; }
+    set onmessage(fn) { this._onmessage = fn; this.start(); }
+    postMessage(message, transfer) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'postMessage' on 'MessagePort': 1 argument required");
+      const moving = transfer === undefined || transfer === null ? [] : Array.from(transfer);
+      const memo = new Map();
+      for (const b of moving) {
+        if (!(b instanceof ArrayBuffer) || memo.has(b)) throw dataCloneError('transfer list entry');
+        memo.set(b, b.transfer());
+      }
+      const data = structuredCopy(message, memo);
+      const target = this._other;
+      if (this._closed || !target || target._closed) return;
+      target._queue.push(data);
+      if (target._started) target._schedule();
+    }
+    start() {
+      if (this._closed) return;
+      this._started = true;
+      this._schedule();
+    }
+    close() {
+      this._closed = true;
+      if (this._other) this._other._other = null;
+      this._other = null;
+    }
+    _schedule() {
+      if (this._scheduled || this._queue.length === 0) return;
+      this._scheduled = true;
+      g.setTimeout(() => {
+        this._scheduled = false;
+        while (this._started && !this._closed && this._queue.length > 0) {
+          this.dispatchEvent(new MessageEvent('message', { data: this._queue.shift() }));
+        }
+      }, 0);
+    }
+  }
+
+  class MessageChannel {
+    constructor() {
+      this.port1 = new MessagePort();
+      this.port2 = new MessagePort();
+      this.port1._other = this.port2;
+      this.port2._other = this.port1;
+    }
+  }
+
+  g.MessageEvent = MessageEvent;
+  g.MessagePort = MessagePort;
+  g.MessageChannel = MessageChannel;
   g.Node = Node;
   g.CharacterData = CharacterData;
   g.Text = Text;
