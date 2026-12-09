@@ -512,7 +512,7 @@ def validate_file(manifest: Path, repo: Path, require_review: bool) -> list[str]
     """Validates one manifest file; returns a list of human-readable errors."""
     try:
         doc = json.loads(manifest.read_text())
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         return [f"{manifest}: unreadable manifest ({exc})"]
     try:
         validate(doc, manifest.parent, repo, require_review)
