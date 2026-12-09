@@ -155,6 +155,12 @@ class ReleaseCoordinatorTest(unittest.TestCase):
             with self.assertRaises(rc.ReleaseError):
                 rc.validate_spec(self.spec)
 
+    def test_unevaluated_milestone_gate_rejected(self):
+        """A missing or non-integer milestone count is never treated as clear."""
+        for bad in (None, "0", False):
+            with self.assertRaisesRegex(rc.ReleaseError, "milestone gate not evaluated"):
+                self.plan(milestone_open=bad)
+
     def test_milestone_resolution_fails_closed(self):
         """No milestone for the version, a failed lookup, or a bad count refuse planning."""
         def no_match(argv):

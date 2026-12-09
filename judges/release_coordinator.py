@@ -268,6 +268,8 @@ def plan_release(
             raise ReleaseError("head freeze mismatch: candidate moved after the spec was frozen")
         passed.append("head-frozen")
 
+    if not isinstance(milestone_open, int) or isinstance(milestone_open, bool):
+        raise ReleaseError("milestone gate not evaluated; refusing to plan")
     if milestone_open:
         raise ReleaseError(
             f"open milestone blocker: {milestone_open} issue(s) still open on {spec['version']}")
