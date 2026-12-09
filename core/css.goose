@@ -2047,6 +2047,23 @@ fn match_selector(dense: u32, sel: const u8[:]) -> bool {
 }
 
 // Produces the default UA Style for element `dense`, inheriting inheritable fields from `parent_st`.
+// Element name for UA defaults: the HTML tree name when the tree builder set one,
+// else the legacy stored text. Without this, known tags like <bdi> lose their defaults.
+fn element_name(dense: u32) -> const u8[:] {
+    let nd .= eng.nodes[dense];
+    if nd.html_tag != HtmlTag.Unknown || nd.text_len == 0 { return html_tag_name(nd.html_tag); }
+    return eng.text_buf[(nd.text_off as i64)..((nd.text_off + nd.text_len) as i64)];
+}
+
+// User-agent box for a <select> control: inline-block, bordered, fixed size (HTML §4.10.7).
+fn ua_select_style(st: Style&) {
+    st.display = DISPLAY_INLINE_BLOCK;
+    st.width = 160.0; st.height = 28.0;
+    set_ua_border(st, 1.0, 0xFF94A3B8); st.border_radius = 4.0;
+    st.bg_color = 0xFFFFFFFF;
+    st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 6.0; st.pad_right = 6.0;
+}
+
 fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
     var st = Style {
         display: DISPLAY_BLOCK,
@@ -2146,9 +2163,8 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
     } else if tag == TAG_TD {
         st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 8.0; st.pad_right = 8.0;
     } else if tag == TAG_UNKNOWN {
-        let nd .= eng.nodes[dense];
-        if nd.text_len > 0 {
-            let tn = eng.text_buf[(nd.text_off as i64)..((nd.text_off + nd.text_len) as i64)];
+        let tn = element_name(dense);
+        if tn.len > 0 {
             if ascii_ieq(tn, "svg") {
                 st.display = DISPLAY_INLINE_BLOCK;
                 let sw = parse_html_dim_attr(dense, "width");
@@ -2166,11 +2182,7 @@ fn ua_default_style(dense: u32, tag: u16, parent_st: Style) -> Style {
                 st.bg_color = 0xFFFFFFFF;
                 st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 6.0; st.pad_right = 6.0;
             } else if ascii_ieq(tn, "select") {
-                st.display = DISPLAY_INLINE_BLOCK;
-                st.width = 160.0; st.height = 28.0;
-                set_ua_border(st, 1.0, 0xFF94A3B8); st.border_radius = 4.0;
-                st.bg_color = 0xFFFFFFFF;
-                st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 6.0; st.pad_right = 6.0;
+                ua_select_style(st);
             } else if ascii_ieq(tn, "label") {
                 st.display = DISPLAY_INLINE;
             } else if ascii_ieq(tn, "address") {

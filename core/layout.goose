@@ -1590,12 +1590,10 @@ fn is_float_elem(dense: u32) -> bool {
             || eng.styles[eng.nodes[dense].style_idx].float == 2)
 }
 
-// Returns true if `dense` is a <select> element (unknown tag named "select").
+// Returns true if `dense` is a <select> element (HTML §4.10.7), by its HTML tree tag.
 fn is_select_elem(dense: u32) -> bool {
     if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
-    let nd .= eng.nodes[dense];
-    if nd.tag != TAG_UNKNOWN || nd.text_len == 0 { return false; }
-    ascii_ieq(eng.text_buf[(nd.text_off as i64)..((nd.text_off + nd.text_len) as i64)], "select")
+    return eng.nodes[dense].html_tag == HtmlTag.Select;
 }
 
 // Returns the selected <option> of a <select> (HTML §4.10.12), or the first.
@@ -1604,12 +1602,9 @@ fn selected_option(select_dense: u32) -> u32 {
     var ch = eng.nodes[select_dense].first_child;
     while ch != NONE_U32 {
         let nd .= eng.nodes[ch];
-        if nd.kind == NODE_ELEMENT && nd.tag == TAG_UNKNOWN && nd.text_len > 0 {
-            let tn = eng.text_buf[(nd.text_off as i64)..((nd.text_off + nd.text_len) as i64)];
-            if ascii_ieq(tn, "option") {
-                if first == NONE_U32 { first = ch; }
-                if has_attr(ch, "selected") { return ch; }
-            }
+        if nd.kind == NODE_ELEMENT && nd.html_tag == HtmlTag.Option {
+            if first == NONE_U32 { first = ch; }
+            if has_attr(ch, "selected") { return ch; }
         }
         ch = eng.nodes[ch].next_sibling;
     }
