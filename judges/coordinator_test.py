@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+# ============================================================================
+# coordinator_test.py — coordinator state transitions under crash/failure (#69)
+# Uses a temporary SQLite store and synthetic instants; no GitHub, model or
+# network calls. The one integration case runs a real subprocess that times out.
+# MONOGRAPH: [M:I8] [M:I10]
+# ============================================================================
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+import coordinator
+
+SHA = "a" * 40
+
+
+# One coordinator test sharing a fresh temporary store per case.
+class CoordinatorTest(unittest.TestCase):
+    """Exercises lease fencing, expiry recovery, bounded retry and pause."""
+
+    def setUp(self):
+        """Creates an isolated state store."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "jobs.sqlite"
+        self.db = coordinator.connect(self.path)
+        self.addCleanup(self.db.close)
+
+    def rows(self):
+        """Returns all job rows in insertion order."""
+        return self.db.execute(
+            "SELECT kind, state, attempts, token, expiry, returncode, digest FROM jobs ORDER BY id"
+        ).fetchall()
+
+    def test_duplicate_enqueue_is_idempotent(self):
+        """The same (sha, kind) enqueued twice stays one queued job."""
+        coordinator.enqueue(self.db, SHA, "gate-self-test")
+        coordinator.enqueue(self.db, SHA, "gate-self-test")
+        rows = self.rows()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][1], "queued")
+
+    def test_single_active_lease(self):
+        """A running lease blocks every other claim for the revision."""
+        coordinator.enqueue(self.db, SHA, "gate-self-test")
+        coordinator.enqueue(self.db, SHA, "other-kind")
+        first = coordinator.claim(self.db, SHA, 100)
+        self.assertIsNotNone(first)
+        self.assertIsNone(coordinator.claim(self.db, SHA, 100))
+
+    def test_concurrent_duplicate_claim_one_winner(self):
+        """Two racing claims on one store produce exactly one lease."""
+        coordinator.enqueue(self.db, SHA, "gate-self-test")
+        results = []
+
+        def grab():
+            """Claims once on its own connection and records the outcome."""
+            db = coordinator.connect(self.path)
+            results.append(coordinator.claim(db, SHA, 100))
+            db.close()
+
+        threads = [threading.Thread(target=grab) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(sum(result is not None for result in results), 1)
+
+    def test_wrong_token_cannot_finish(self):
+        """Only the lease owner token can record completion."""
+        coordinator.enqueue(self.db, SHA, "gate-self-test")
+        job_id, _, token = coordinator.claim(self.db, SHA, 100)
+        self.assertIsNone(coordinator.finish(self.db, job_id, "bogus", 100, 0, b"out"))
+        self.assertEqual(self.rows()[0][1], "running")
+
+    def test_stale_lease_rejected_then_recovered(self):
+        """An expired lease cannot finish; the next claim recovers the job."""
+        coordinator.enqueue(self.db, SHA, "gate-self-test")
+        job_id, _, token = coordinator.claim(self.db, SHA, 100)
+        self.assertIsNone(coordinator.finish(self.db, job_id, token, 100 + coordinator.LEASE + 1, 0, b"out"))
+        recovered = coordinator.claim(self.db, SHA, 100 + coordinator.LEASE + 2)
+        self.assertIsNotNone(recovered)
+        self.assertEqual(self.rows()[0][2], 2)
+
+    def test_expired_attempts_fail_bounded(self):
+        """Work abandoned twice is failed, never retried forever."""
+        coordinator.enqueue(self.db, SHA, "gate-self-test")
+        coordinator.claim(self.db, SHA, 0)
+        coordinator.claim(self.db, SHA, coordinator.LEASE + 1)
+        self.assertIsNone(coordinator.claim(self.db, SHA, 2 * coordinator.LEASE + 2))
+        self.assertEqual(self.rows()[0][1], "failed")
+
+    def test_failed_judge_retries_once_then_fails(self):
+        """A nonzero judge gets exactly one retry before failing."""
+        coordinator.enqueue(self.db, SHA, "gate-self-test")
+        job_id, _, token = coordinator.claim(self.db, SHA, 0)
+        self.assertIsNotNone(coordinator.finish(self.db, job_id, token, 1, 1, b"bad"))
+        self.assertEqual(self.rows()[0][1], "queued")
+        job_id, _, token = coordinator.claim(self.db, SHA, 2)
+        self.assertIsNotNone(coordinator.finish(self.db, job_id, token, 3, 1, b"bad"))
+        self.assertEqual(self.rows()[0][1], "failed")
+
+    def test_pass_stores_artifact_and_never_reruns(self):
+        """A pass is content-addressed and terminal for that revision."""
+        coordinator.enqueue(self.db, SHA, "gate-self-test")
+        job_id, _, token = coordinator.claim(self.db, SHA, 0)
+        digest = coordinator.finish(self.db, job_id, token, 1, 0, b"evidence")
+        self.assertIsNotNone(digest)
+        self.assertEqual(self.db.execute("SELECT output FROM artifacts WHERE digest=?", (digest,)).fetchone()[0], b"evidence")
+        self.assertIsNone(coordinator.claim(self.db, SHA, 2))
+
+    def test_pause_is_a_kill_switch(self):
+        """While paused nothing is claimed; resuming re-enables work."""
+        coordinator.enqueue(self.db, SHA, "gate-self-test")
+        with self.db:
+            self.db.execute("UPDATE control SET paused=1")
+        self.assertIsNone(coordinator.claim(self.db, SHA, 0))
+        with self.db:
+            self.db.execute("UPDATE control SET paused=0")
+        self.assertIsNotNone(coordinator.claim(self.db, SHA, 0))
+
+    def test_timeout_retries_once_then_fails(self):
+        """A hanging judge is bounded by timeout and the attempt budget."""
+        coordinator.JUDGES["slow-fixture"] = [sys.executable, "-c", "import time; time.sleep(5)"]
+        old_timeout = coordinator.TIMEOUT
+        coordinator.TIMEOUT = 1
+        self.addCleanup(setattr, coordinator, "TIMEOUT", old_timeout)
+        coordinator.enqueue(self.db, SHA, "slow-fixture")
+        self.assertEqual(coordinator.run_one(self.db, SHA), 124)
+        self.assertEqual(self.rows()[0][1], "queued")
+        self.assertEqual(coordinator.run_one(self.db, SHA), 124)
+        self.assertEqual(self.rows()[0][1], "failed")
+
+
+if __name__ == "__main__":
+    unittest.main()
