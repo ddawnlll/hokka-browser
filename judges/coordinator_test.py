@@ -42,6 +42,23 @@ class CoordinatorTest(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0][1], "queued")
 
+    def test_crash_mid_run_restart_recovers_once(self):
+        """A worker that dies holding a lease is recovered once after restart, not duplicated."""
+        coordinator.enqueue(self.db, SHA, "gate-self-test")
+        lease = coordinator.claim(self.db, SHA, 1000)
+        self.assertIsNotNone(lease)
+        self.db.close()  # simulated crash: the lease is never finished
+        db = coordinator.connect(self.path)
+        self.addCleanup(db.close)
+        # Restart after expiry: the job returns to queued and is claimed once more.
+        second = coordinator.claim(db, SHA, 1000 + coordinator.LEASE + 1)
+        self.assertIsNotNone(second)
+        self.assertEqual(second[0], lease[0])
+        self.assertIsNone(coordinator.claim(db, SHA, 1000 + coordinator.LEASE + 1))
+        self.assertEqual(db.execute("SELECT attempts FROM jobs").fetchone()[0], 2)
+        # The crashed holder's token can no longer complete the job.
+        self.assertIsNone(coordinator.finish(db, lease[0], lease[2], 1001, 0, b"late"))
+
     def test_single_active_lease(self):
         """A running lease blocks every other claim for the revision."""
         coordinator.enqueue(self.db, SHA, "gate-self-test")
