@@ -465,12 +465,20 @@ fn set_attr(dense: u32, name: const u8[:], val: const u8[:], name_atom: u32 = NO
             return true;
         }
     }
-    // Copy existing attrs to tail of eng.attrs so this element's attr slice stays contiguous.
-    let new_start = eng.attrs.len as u32;
-    for i in start..(start + count) {
-        if i < eng.attrs.len {
-            let copy_a = eng.attrs[i];
-            eng.attrs.push(copy_a);
+    // Extend the existing range when it already owns the array tail.
+    // Empty ranges can start at the current tail without copying.
+    var new_start = eng.attrs.len as u32;
+    if count != 0 {
+        if start + count == eng.attrs.len {
+            new_start = start as u32;
+        } else {
+            // Relocate only when another range follows this one.
+            for i in start..(start + count) {
+                if i < eng.attrs.len {
+                    let copy_a = eng.attrs[i];
+                    eng.attrs.push(copy_a);
+                }
+            }
         }
     }
     let name_off = append_text_bytes(name);
