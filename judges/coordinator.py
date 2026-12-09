@@ -75,6 +75,17 @@ def claim(db, sha, now):
         return job_id, kind, token
 
 
+# Splits the wrapper's final peak marker from the judge output; no marker, no peak.
+def split_peak(raw: bytes) -> tuple[bytes, int | None]:
+    mark = b"@@HOKKA-PEAK@@ "
+    idx = raw.rfind(mark)
+    if idx == -1:
+        return raw, None
+    value = raw[idx + len(mark):].strip()
+    body = raw[:idx]
+    return body, (int(value) if value.isdigit() else None)
+
+
 # Only the unexpired lease owner can record completion. Failures retry at most once.
 def finish(db, job_id, token, now, rc, raw, peak=None):
     digest = hashlib.sha256(raw).hexdigest()
@@ -101,18 +112,19 @@ def run_one(db, sha):
         print("No queued job for this revision, or queue paused/busy.")
         return 0
     job_id, kind, token = lease
-    peak_file = ROOT / "build/coordinator" / f"peak-{job_id}-{token}"
-    peak_file.parent.mkdir(parents=True, exist_ok=True)
-    wrapped = CGROUP + [sys.executable, str(ROOT / "judges/cgroup_peak.py"),
-                        "--peak-file", str(peak_file), "--"] + JUDGES[kind]
+    unit = f"hokka-judge-{token}"
+    wrapped = CGROUP[:-1] + [f"--unit={unit}", "--"] + [
+        sys.executable, str(ROOT / "judges/cgroup_peak.py"), "--"] + JUDGES[kind]
     try:
         result = subprocess.run(wrapped, cwd=ROOT, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, timeout=TIMEOUT)
         raw, rc = result.stdout, result.returncode
     except subprocess.TimeoutExpired as error:
+        # Killing the client is not enough: stop the scope so the judge cannot outlive its lease.
+        subprocess.run(["systemctl", "--user", "stop", f"{unit}.scope"],
+                       capture_output=True, timeout=20)
         raw, rc = (error.stdout or b"") + b"\njudge timed out\n", 124
-    peak = int(peak_file.read_text()) if peak_file.is_file() else None
-    peak_file.unlink(missing_ok=True)
+    raw, peak = split_peak(raw)
     digest = finish(db, job_id, token, int(time.time()), rc, raw, peak)
     if not digest:
         print("Lease expired; no completion accepted.", file=sys.stderr)

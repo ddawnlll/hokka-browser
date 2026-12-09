@@ -5,10 +5,12 @@
 # network calls. The one integration case runs a real subprocess that times out.
 # MONOGRAPH: [M:I8] [M:I10]
 # ============================================================================
+import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+import uuid
 from unittest import mock
 from pathlib import Path
 
@@ -161,6 +163,30 @@ class CoordinatorTest(unittest.TestCase):
         peak = self.db.execute("SELECT peak_bytes FROM jobs").fetchone()[0]
         self.assertIsNotNone(peak)
         self.assertGreater(peak, 20 * 1024 * 1024)
+
+    def test_judge_cannot_forge_peak(self):
+        """A judge printing a fake peak marker does not set the recorded peak."""
+        coordinator.JUDGES["forger"] = [sys.executable, "-c",
+            "print('@@HOKKA-PEAK@@ 1'); x = b'x' * (30 * 1024 * 1024)"]
+        self.addCleanup(coordinator.JUDGES.pop, "forger", None)
+        coordinator.enqueue(self.db, SHA, "forger")
+        self.assertEqual(coordinator.run_one(self.db, SHA), 0)
+        peak = self.db.execute("SELECT peak_bytes FROM jobs").fetchone()[0]
+        self.assertGreater(peak, 20 * 1024 * 1024)
+
+    def test_timeout_stops_the_judge_scope(self):
+        """A timed-out judge is killed with its scope; no process survives its lease."""
+        probe = f"hokka-orphan-probe-{uuid.uuid4().hex}"
+        coordinator.JUDGES["orphan"] = [sys.executable, "-c",
+            f"import time; time.sleep(60); print('{probe}')"]
+        self.addCleanup(coordinator.JUDGES.pop, "orphan", None)
+        old_timeout = coordinator.TIMEOUT
+        coordinator.TIMEOUT = 1
+        self.addCleanup(setattr, coordinator, "TIMEOUT", old_timeout)
+        coordinator.enqueue(self.db, SHA, "orphan")
+        self.assertEqual(coordinator.run_one(self.db, SHA), 124)
+        leftover = subprocess.run(["pgrep", "-f", probe], capture_output=True).returncode
+        self.assertEqual(leftover, 1, "judge process survived its timeout")
 
     def test_refuses_to_run_without_systemd_run(self):
         """Without systemd-run the queue refuses before claiming any job."""
