@@ -1,0 +1,117 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 70,
+  "title": "Example: CSS panel before/after (synthetic)",
+  "change_kind": "visual",
+  "base_sha": "903f0cc4ab7e883a36a626a55f80c87149aecc70",
+  "head_sha": "a175ba8a57c5d25cca4de8e90bf0b80f16474e0c",
+  "author": "impl-session",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless"
+  },
+  "commands": [
+    "python3 judges/h0_runner.py",
+    "# synthetic example artifacts"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "0091956182e17b6751351f3fadce75b7566cd37a2f6e6094bd2ad882cf935537"
+      },
+      {
+        "path": "judges/run_judges.py",
+        "sha256": "bee09702af35a8d34f0579976f6e9dd513ab300b5334b6ea9219c40c0dc5f561"
+      },
+      {
+        "path": "judges/regression_gate.py",
+        "sha256": "71ac627aa90d550575edde3ae57a8e893618b55d5f58117b5b2678fd5d54f6ab"
+      }
+    ],
+    "hash": "50f5c7a3a16ee78f988ba4d10365a19f4de59ae497d65fa2b4b78e1a5fcda291"
+  },
+  "artifacts": [
+    {
+      "path": "raw/before.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "14345b65fbae70f703790d5d482585922d151af361a8ff89764bdbc20484339f",
+      "bytes": 180745,
+      "source_sha": "903f0cc4ab7e883a36a626a55f80c87149aecc70",
+      "capture": "hokka --render-ppm; synthetic example",
+      "width": 320,
+      "height": 240
+    },
+    {
+      "path": "raw/after.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "d2bb60072f8acdb2f0a70d58571c56efe98f1b76dee6864ca6f4747ee41b4c90",
+      "bytes": 180367,
+      "source_sha": "a175ba8a57c5d25cca4de8e90bf0b80f16474e0c",
+      "capture": "hokka --render-ppm; synthetic example",
+      "width": 320,
+      "height": 240
+    },
+    {
+      "path": "crops/before-panel.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "before",
+      "sha256": "99d887fdf9b8ccfdf306856d981cab75963f7bcbe0d718d5a9f58f27e62d60de",
+      "bytes": 17030,
+      "source": "raw/before.png",
+      "crop": {
+        "x": 60,
+        "y": 40,
+        "w": 100,
+        "h": 60
+      },
+      "width": 100,
+      "height": 60
+    },
+    {
+      "path": "crops/after-panel.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "after",
+      "sha256": "7d9f55d8100006b0de69e88322b05072d0da9461103006e54bd35aadfb184d46",
+      "bytes": 16640,
+      "source": "raw/after.png",
+      "crop": {
+        "x": 60,
+        "y": 40,
+        "w": 100,
+        "h": 60
+      },
+      "width": 100,
+      "height": 60
+    }
+  ],
+  "tests": {
+    "changed": false,
+    "reviewed": true
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-reviewer",
+    "reviewer_session": "clean-visual-1",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "903f0cc4ab7e883a36a626a55f80c87149aecc70",
+    "head_sha": "a175ba8a57c5d25cca4de8e90bf0b80f16474e0c",
+    "gate_hash": "50f5c7a3a16ee78f988ba4d10365a19f4de59ae497d65fa2b4b78e1a5fcda291",
+    "evidence_sha256": "c3c21a45b786b1e07ed6e0d29d321fcd3e2202e30202717faa5c9045b3a67b2c",
+    "vision_read": [
+      "raw/before.png",
+      "raw/after.png",
+      "crops/before-panel.png",
+      "crops/after-panel.png"
+    ],
+    "reviewed_at": "2026-12-07T00:00:00Z"
+  }
+}

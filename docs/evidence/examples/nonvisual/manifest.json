@@ -1,0 +1,71 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 70,
+  "title": "Example: parser trace and judge log (synthetic)",
+  "change_kind": "nonvisual",
+  "base_sha": "903f0cc4ab7e883a36a626a55f80c87149aecc70",
+  "head_sha": "a175ba8a57c5d25cca4de8e90bf0b80f16474e0c",
+  "author": "impl-session",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless"
+  },
+  "commands": [
+    "make test",
+    "# synthetic example artifacts"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "0091956182e17b6751351f3fadce75b7566cd37a2f6e6094bd2ad882cf935537"
+      },
+      {
+        "path": "judges/run_judges.py",
+        "sha256": "bee09702af35a8d34f0579976f6e9dd513ab300b5334b6ea9219c40c0dc5f561"
+      },
+      {
+        "path": "judges/regression_gate.py",
+        "sha256": "71ac627aa90d550575edde3ae57a8e893618b55d5f58117b5b2678fd5d54f6ab"
+      }
+    ],
+    "hash": "50f5c7a3a16ee78f988ba4d10365a19f4de59ae497d65fa2b4b78e1a5fcda291"
+  },
+  "artifacts": [
+    {
+      "path": "raw/trace.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "46d7ff8655c09c1e2e1839eef06625539db3e1dd5a49360e25336e8b9886b6c3",
+      "bytes": 191
+    },
+    {
+      "path": "raw/judge.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "de1b6de4350ab3ec249c9548b1c841dcfc7b3a28ced7c194446ea021e7f607fd",
+      "bytes": 50
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "test-auditor",
+    "note": "assertion tightened; no denominator change"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-reviewer",
+    "reviewer_session": "clean-nonvisual-1",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "903f0cc4ab7e883a36a626a55f80c87149aecc70",
+    "head_sha": "a175ba8a57c5d25cca4de8e90bf0b80f16474e0c",
+    "gate_hash": "50f5c7a3a16ee78f988ba4d10365a19f4de59ae497d65fa2b4b78e1a5fcda291",
+    "evidence_sha256": "9b8359100c5ea0479ab5aeb0c6e473deed3f641df23a323f0c1782dc7c8d6211",
+    "reviewed_at": "2026-12-07T00:00:00Z"
+  }
+}

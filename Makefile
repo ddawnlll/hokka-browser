@@ -54,7 +54,7 @@ endif
 .PHONY: all core v8-lib cli v8-judge \
         memory-history-test pointer-selection-test \
         form-input-test image-transient-test \
-        h0 test run benchmark citations \
+        h0 test run benchmark citations evidence-validate \
         image-mem-judge image-mem-charts \
         image-display-judge image-display-charts \
         clean macos-app linux-app ucd-conformance fuzz-font
@@ -93,6 +93,10 @@ $(BUILD_DIR)/hokka: $(BUILD_DIR)/libhokka_core.a $(V8_LIB) cli/hokka_cli.c host/
 
 citations:
 	python3 scripts/check-citations.py
+
+evidence-validate:
+	python3 judges/evidence_contract.py --self-test
+	python3 judges/evidence_contract.py --all docs/evidence/examples
 
 h0: all
 	python3 judges/h0_runner.py
