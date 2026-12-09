@@ -5,6 +5,7 @@
 # network calls. The one integration case runs a real subprocess that times out.
 # MONOGRAPH: [M:I8] [M:I10]
 # ============================================================================
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -187,6 +188,19 @@ class CoordinatorTest(unittest.TestCase):
         self.assertEqual(coordinator.run_one(self.db, SHA), 124)
         leftover = subprocess.run(["pgrep", "-f", probe], capture_output=True).returncode
         self.assertEqual(leftover, 1, "judge process survived its timeout")
+
+    @unittest.skipUnless(shutil.which("opencode"), "opencode provider CLI unavailable")
+    def test_real_provider_outage_is_bounded(self):
+        """A real provider call to an unavailable model fails, retries once, then stays failed."""
+        coordinator.JUDGES["provider-outage"] = [
+            "opencode", "run", "-m", "opencode/hokka-no-such-model", "Reply OK"]
+        self.addCleanup(coordinator.JUDGES.pop, "provider-outage", None)
+        coordinator.enqueue(self.db, SHA, "provider-outage")
+        self.assertNotEqual(coordinator.run_one(self.db, SHA), 0)
+        self.assertEqual(self.rows()[0][1], "queued")
+        self.assertNotEqual(coordinator.run_one(self.db, SHA), 0)
+        self.assertEqual(self.rows()[0][1], "failed")
+        self.assertIsNone(coordinator.claim(self.db, SHA, 10**9))
 
     def test_refuses_to_run_without_systemd_run(self):
         """Without systemd-run the queue refuses before claiming any job."""
