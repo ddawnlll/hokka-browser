@@ -107,6 +107,25 @@ def resolve_issue_states(issue_ids: list[int], runner=default_runner) -> dict[in
     return states
 
 
+# Counts open issues on the GitHub milestone named after the version; no milestone fails closed.
+def resolve_milestone(version: str, runner=default_runner) -> int:
+    """Returns the milestone's open-issue count, or raises ReleaseError."""
+    rc, out = runner(["gh", "api", "repos/{owner}/{repo}/milestones?state=all&per_page=100"])
+    if rc != 0:
+        raise ReleaseError("partial API failure resolving milestones; refusing to plan")
+    try:
+        milestones = json.loads(out)
+    except ValueError as exc:
+        raise ReleaseError("unparsable GitHub milestone list") from exc
+    for milestone in milestones if isinstance(milestones, list) else []:
+        if isinstance(milestone, dict) and milestone.get("title") == version:
+            count = milestone.get("open_issues")
+            if not isinstance(count, int) or isinstance(count, bool):
+                raise ReleaseError(f"unparsable open count for milestone {version}")
+            return count
+    raise ReleaseError(f"no GitHub milestone named {version}; milestone wiring is required")
+
+
 # Lists existing tags read-only so a duplicate can be refused before planning.
 def existing_tags(runner=default_runner) -> set[str]:
     """Returns the repository tag set, or raises ReleaseError."""
@@ -211,6 +230,7 @@ def plan_release(
     tags: set[str],
     expected_head: str | None = None,
     evidence_check=None,
+    milestone_open: int,
 ) -> dict:
     """Proves gates in order; raises ReleaseError on the first failure."""
     validate_spec(spec)
@@ -239,6 +259,17 @@ def plan_release(
         if expected_head != spec["head"]:
             raise ReleaseError("head freeze mismatch: candidate moved after the spec was frozen")
         passed.append("head-frozen")
+
+    if milestone_open:
+        raise ReleaseError(
+            f"open milestone blocker: {milestone_open} issue(s) still open on {spec['version']}")
+    passed.append("milestone-clear")
+
+    pending = sorted(int(i) for i, status in (spec.get("user_acceptance") or {}).items()
+                     if status == "pending")
+    if pending:
+        raise ReleaseError("user-feature acceptance pending: " + ", ".join(f"#{i}" for i in pending))
+    passed.append("user-acceptance-complete")
 
     if evidence_check is not None:
         try:
@@ -376,6 +407,7 @@ def main() -> int:
             spec,
             issue_states=resolve_issue_states(wanted),
             tags=existing_tags(),
+            milestone_open=resolve_milestone(spec["version"]),
             expected_head=args.head,
             evidence_check=evidence_check,
         )
