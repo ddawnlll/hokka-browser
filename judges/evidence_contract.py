@@ -171,6 +171,7 @@ def read_png(path: Path) -> dict:
         "width": width,
         "height": height,
         "channels": channels,
+        "color_type": color,
         "pixels": pixels,
         "colors": count_colors(pixels, channels),
     }
