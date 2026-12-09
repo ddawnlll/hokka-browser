@@ -22,18 +22,21 @@ for this release.
   belongs to OpenCode, issues to GitHub, and source control to git.
 
 ### Known limitations
-- The Wikipedia portal fixture still differs from v0.6.2 by small horizontal
-  text offsets (about 3,900 of 630,000 pixels); the counter and language
-  control now match.
+- The Wikipedia portal fixture still differs from v0.6.2 in 3,900 of 630,000
+  pixels, from small horizontal text offsets; the counter and language control
+  now match. See `docs/evidence/v0.6.3/measurements.txt`.
 - #19 (unsafe web execution) remains open: JavaScript is not enabled for
   untrusted pages in daily use.
 - Live pinned-site captures on native workers were not built (#59 narrowed).
 
-### Measured (Linux, single runs, not a 20-run benchmark)
+### Measured
+Linux x86_64, single runs, not a 20-run benchmark; raw output and commands are in
+`docs/evidence/v0.6.3/measurements.txt`. Wall time varies run to run.
+
 | Metric | v0.6.2 | v0.6.3 |
 |---|---|---|
-| Binary size | 70.5 MB | 72.4 MB |
-| Welcome page render | 0.115 s, 19.1 MiB | 0.137 s, 19.3 MiB |
-| Wikipedia portal render | 0.328 s, 20.1 MiB | 0.389 s, 20.7 MiB |
-| Scroll peak, 10 offscreen images | 73.8 MiB | 74.4 MiB |
-| Hero JPEG scroll | 21.0 MiB | 21.8 MiB |
+| Binary size | 70,543,832 bytes | 72,437,640 bytes |
+| Welcome page render | 0.125 s, 18.5 MiB | 0.168 s, 19.4 MiB |
+| Wikipedia portal render | 0.455 s, 20.2 MiB | 0.458 s, 20.9 MiB |
+| Scroll peak, 10 offscreen images | 73.9 MiB | 74.5 MiB |
+| Hero JPEG scroll | 21.1 MiB | 21.8 MiB |
