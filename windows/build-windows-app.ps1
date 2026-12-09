@@ -227,13 +227,29 @@ $ImageObj     = Join-Path $BuildDir 'image.obj'
 $ImageWinObj  = Join-Path $BuildDir 'image_win.obj'
 $CoreLib      = Join-Path $BuildDir 'hokka_core.lib'
 
+# Vendored Lexbor Encoding (#176, third_party/lexbor/PIN) and Hokka's leaf bridge.
+$LexborSrc     = Join-Path $RootDir 'third_party\lexbor\source'
+$LexborCompat  = Join-Path $RootDir 'third_party\lexbor\compat\lexbor_str_compat.c'
+$LexborSources = @(Get-ChildItem -Path (Join-Path $LexborSrc 'lexbor\encoding') -Filter '*.c' | ForEach-Object { $_.FullName })
+$LexborSources += (Join-Path $LexborSrc 'lexbor\core\shs.c')
+$LexborSources += $LexborCompat
+$LexborObjs = @()
+foreach ($src in $LexborSources) {
+    $obj = Join-Path $BuildDir ('lexbor_' + [IO.Path]::GetFileNameWithoutExtension($src) + '.obj')
+    $LexborObjs += $obj
+    Invoke-Native 'cl.exe' @('/nologo', '/O2', '/MT', '/std:c11', "/I$LexborSrc", '/c', $src, "/Fo$obj")
+}
+$EncodingLexborObj = Join-Path $BuildDir 'encoding_lexbor.obj'
+$LexborObjs += $EncodingLexborObj
+Invoke-Native 'cl.exe' @('/nologo', '/O2', '/MT', '/std:c11', "/I$LexborSrc", '/c', (Join-Path $CoreDir 'encoding_lexbor.c'), "/Fo$EncodingLexborObj")
+
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', $CoreC, "/Fo$CoreObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'shaper.c'), "/Fo$ShaperObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'shaper_win.cpp'), "/Fo$ShaperWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'image.c'), "/Fo$ImageObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'image_win.cpp'), "/Fo$ImageWinObj"))
 
-Invoke-Native 'lib.exe' @('/NOLOGO', "/OUT:$CoreLib", $CoreObj, $ShaperObj, $ShaperWinObj, $ImageObj, $ImageWinObj)
+Invoke-Native 'lib.exe' (@('/NOLOGO', "/OUT:$CoreLib", $CoreObj, $ShaperObj, $ShaperWinObj, $ImageObj, $ImageWinObj) + $LexborObjs)
 
 # 5. Resolve prebuilt V8 via scripts/install-v8.ps1 and produce build/hokka_v8.lib.
 $InstallV8 = Join-Path $RootDir 'scripts\install-v8.ps1'

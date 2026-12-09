@@ -1,0 +1,8 @@
+donor=https://github.com/lexbor/lexbor
+sha=c78ea52653240bd2ccd08c7c54b37433342ac872
+license=Apache-2.0
+scope=source/lexbor/encoding/* (all .c/.h); source/lexbor/core/shs.c; headers base.h def.h types.h lexbor.h shs.h str.h str_res.h mraw.h mem.h bst.h dobject.h array.h utils.h (unmodified)
+compat=compat/lexbor_str_compat.c (Hokka: the three str helpers shs.c calls, copied from upstream str.c; no other core code)
+modifications=none to upstream files
+build=Makefile LEXBOR_SRCS; windows/build-windows-app.ps1 $LexborSources
+goose=v2026.5

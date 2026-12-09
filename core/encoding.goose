@@ -1,103 +1,65 @@
 // ============================================================================
-// core/encoding.goose — WHATWG HTML character encoding sniffing & transcoding
+// core/encoding.goose — WHATWG HTML encoding sniffing & decoding policy
 // ============================================================================
 //
 // WHY
-//   HTML documents arrive in UTF-8, UTF-16LE/BE, Windows-1252, Windows-1254,
-//   ISO-8859-9, and other legacy encodings declared via BOM, HTTP Content-Type,
-//   or <meta charset>. Decoding to valid UTF-8 before tokenization prevents
-//   mojibake (e.g. Turkish characters) [M:0.5.2§10d].
+//   HTML documents arrive in UTF-8, UTF-16 and many legacy encodings
+//   declared via BOM, HTTP Content-Type, or <meta charset>. The label table
+//   and the legacy codecs are large and must match WHATWG exactly, so they
+//   come from the pinned Lexbor Encoding module (#176) through a leaf C
+//   bridge. Hokka keeps only the sniffing policy, which is browser-specific.
 //
 // WHAT
-//   Implements WHATWG HTML §13.2.3.2 encoding sniffing (BOM -> transport ->
-//   1024-byte <meta> prescan -> UTF-8 default) and transcoding to valid UTF-8.
+//   1. BOM -> transport charset -> <meta> prescan -> UTF-8 (WHATWG §13.2.3.2).
+//   2. Valid UTF-8 is borrowed from the input without a copy.
+//   3. Other input is decoded by Lexbor into a bounded output buffer sized
+//      3*n+4, the proven upper bound for every WHATWG decoder.
 //
 // WHERE
-//   core/html.goose ──calls──▶ decode_html_to_utf8() (this file)
+//   core/hokka.goose ──calls──▶ decode_html_to_utf8() (this file)
+//                                │ extern fn (leaf)
+//                                ▼
+//                              core/encoding_lexbor.c ──calls──▶ third_party/lexbor
+//                                │ UTF-8 validation uses core/utf8.goose
 //
 // INVARIANTS
-//   - Invalid UTF-8 sequences and unpaired UTF-16 surrogates emit U+FFFD.
-//   - <meta> declarations of utf-16/utf-16le/utf-16be map to UTF-8 per WHATWG.
-//   - Output buffer is always valid UTF-8.
+//   - Lexbor is the only label and codec table. No ad hoc mapping lives here.
+//   - ENC_* values mirror lxb_encoding_t in third_party/lexbor (PIN). Lexbor
+//     returns -1 for unknown labels; the policy treats that as "not declared".
+//   - The borrowed path returns the body offset in the input. The decoded
+//     path fills `out` and returns -1, so the caller reads the right buffer.
+//   - Malformed bytes become U+FFFD; decoding never fails on input data.
 //
-// MONOGRAPH   [M:0.5.2§10d] [M:K1]
+// MONOGRAPH   [M:0.5.2§10d] [M:K1] [M:Y8]
 // ============================================================================
 
 import types;
 import utf8;
 
-const ENC_UNKNOWN:    u8 = 0;
-const ENC_UTF8:       u8 = 1;
-const ENC_UTF16LE:    u8 = 2;
-const ENC_UTF16BE:    u8 = 3;
-const ENC_WIN1252:    u8 = 4;
-const ENC_WIN1254:    u8 = 5;
-const ENC_ISO8859_9:  u8 = 6;
-const ENC_ISO8859_15: u8 = 7;
-const ENC_WIN1251:    u8 = 8;
+// Leaf C functions from core/encoding_lexbor.c. Neither calls back into Goose [M:Y8].
+extern fn hokka_encoding_lookup(label: const u8&, len: i64) -> i32;
+extern fn hokka_encoding_decode_utf8(enc: i32, src: const u8&, n: i64,
+                                     out: u8&, cap: i64) -> i64;
 
-// Appends Unicode codepoint `cp` as UTF-8 bytes into `out`.
-fn push_utf8_cp(out: u8[>..]&, cp: u32) {
-    if cp < 0x80 {
-        out.push(cp as u8);
-    } else if cp < 0x800 {
-        out.push((0xC0 | (cp >> 6)) as u8);
-        out.push((0x80 | (cp & 0x3F)) as u8);
-    } else if cp < 0x10000 {
-        out.push((0xE0 | (cp >> 12)) as u8);
-        out.push((0x80 | ((cp >> 6) & 0x3F)) as u8);
-        out.push((0x80 | (cp & 0x3F)) as u8);
-    } else if cp <= 0x10FFFF {
-        out.push((0xF0 | (cp >> 18)) as u8);
-        out.push((0x80 | ((cp >> 12) & 0x3F)) as u8);
-        out.push((0x80 | ((cp >> 6) & 0x3F)) as u8);
-        out.push((0x80 | (cp & 0x3F)) as u8);
-    } else {
-        out.push(0xEF); out.push(0xBF); out.push(0xBD);
-    }
-}
+// Values mirror lxb_encoding_t in third_party/lexbor/source/lexbor/encoding/const.h.
+const ENC_UNKNOWN: i32 = -1;
+const ENC_UTF16BE: i32 = 0x19;
+const ENC_UTF16LE: i32 = 0x1a;
+const ENC_UTF8:    i32 = 0x1b;
 
-// Appends U+FFFD replacement character in UTF-8.
-fn push_fffd(out: u8[>..]&) {
-    out.push(0xEF); out.push(0xBF); out.push(0xBD);
-}
-
-// Maps an ASCII encoding label (trimmed) to an ENC_* constant per WHATWG Encoding §4.2.
-fn resolve_enc_label(raw: const u8[:]) -> u8 {
+// Maps a charset label to a Lexbor encoding id, or ENC_UNKNOWN.
+// Trims ASCII whitespace; Lexbor performs the case-insensitive WHATWG lookup.
+fn resolve_enc_label(raw: const u8[:]) -> i32 {
     var s: i64 = 0;
     var e = raw.len;
     while s < e && (raw[s] <= 32) { s += 1; }
     while e > s && (raw[e - 1] <= 32) { e -= 1; }
     if e <= s { return ENC_UNKNOWN; }
-    let lbl = raw[s..e];
-    if ascii_ieq(lbl, "utf-8") || ascii_ieq(lbl, "utf8") || ascii_ieq(lbl, "unicode-1-1-utf-8") {
-        return ENC_UTF8;
-    }
-    if ascii_ieq(lbl, "utf-16le") || ascii_ieq(lbl, "utf-16") { return ENC_UTF16LE; }
-    if ascii_ieq(lbl, "utf-16be") { return ENC_UTF16BE; }
-    if ascii_ieq(lbl, "windows-1252") || ascii_ieq(lbl, "iso-8859-1") || ascii_ieq(lbl, "iso_8859-1") ||
-       ascii_ieq(lbl, "latin1") || ascii_ieq(lbl, "l1") || ascii_ieq(lbl, "us-ascii") ||
-       ascii_ieq(lbl, "ascii") || ascii_ieq(lbl, "cp1252") || ascii_ieq(lbl, "x-cp1252") {
-        return ENC_WIN1252;
-    }
-    if ascii_ieq(lbl, "windows-1254") || ascii_ieq(lbl, "cp1254") || ascii_ieq(lbl, "x-cp1254") {
-        return ENC_WIN1254;
-    }
-    if ascii_ieq(lbl, "iso-8859-9") || ascii_ieq(lbl, "iso_8859-9") || ascii_ieq(lbl, "latin5") ||
-       ascii_ieq(lbl, "l5") || ascii_ieq(lbl, "csisolatin5") {
-        return ENC_ISO8859_9;
-    }
-    if ascii_ieq(lbl, "iso-8859-15") || ascii_ieq(lbl, "iso_8859-15") || ascii_ieq(lbl, "latin9") {
-        return ENC_ISO8859_15;
-    }
-    if ascii_ieq(lbl, "windows-1251") || ascii_ieq(lbl, "cp1251") || ascii_ieq(lbl, "x-cp1251") {
-        return ENC_WIN1251;
-    }
-    ENC_UNKNOWN
+    return hokka_encoding_lookup(raw[s], e - s);
 }
 
 // Extracts `charset=...` from a Content-Type string (e.g. "text/html; charset=windows-1254").
-fn extract_charset_param(ct: const u8[:]) -> u8 {
+fn extract_charset_param(ct: const u8[:]) -> i32 {
     var i: i64 = 0;
     while i + 7 < ct.len {
         if (ct[i] == 99 || ct[i] == 67) && ascii_ieq(ct[i..(i + 7)], "charset") {
@@ -131,7 +93,7 @@ fn extract_charset_param(ct: const u8[:]) -> u8 {
 }
 
 // Prescans up to 1024 bytes for <meta charset=...> or <meta http-equiv="content-type" content="...">.
-fn prescan_meta_encoding(src: const u8[:]) -> u8 {
+fn prescan_meta_encoding(src: const u8[:]) -> i32 {
     let limit = if src.len < 1024 { src.len } else { 1024 };
     var i: i64 = 0;
     while i + 5 < limit {
@@ -166,131 +128,22 @@ fn prescan_meta_encoding(src: const u8[:]) -> u8 {
     ENC_UNKNOWN
 }
 
-// Maps Windows-1252 0x80..0x9F byte to Unicode codepoint (WHATWG Encoding §10).
-fn win1252_c1(b: u8) -> u32 {
-    if b == 0x80 { return 0x20AC; }
-    if b == 0x82 { return 0x201A; }
-    if b == 0x83 { return 0x0192; }
-    if b == 0x84 { return 0x201E; }
-    if b == 0x85 { return 0x2026; }
-    if b == 0x86 { return 0x2020; }
-    if b == 0x87 { return 0x2021; }
-    if b == 0x88 { return 0x02C6; }
-    if b == 0x89 { return 0x2030; }
-    if b == 0x8A { return 0x0160; }
-    if b == 0x8B { return 0x2039; }
-    if b == 0x8C { return 0x0152; }
-    if b == 0x8E { return 0x017D; }
-    if b == 0x91 { return 0x2018; }
-    if b == 0x92 { return 0x2019; }
-    if b == 0x93 { return 0x201C; }
-    if b == 0x94 { return 0x201D; }
-    if b == 0x95 { return 0x2022; }
-    if b == 0x96 { return 0x2013; }
-    if b == 0x97 { return 0x2014; }
-    if b == 0x98 { return 0x02DC; }
-    if b == 0x99 { return 0x2122; }
-    if b == 0x9A { return 0x0161; }
-    if b == 0x9B { return 0x203A; }
-    if b == 0x9C { return 0x0153; }
-    if b == 0x9E { return 0x017E; }
-    if b == 0x9F { return 0x0178; }
-    b as u32
-}
-
-// Decodes a single-byte legacy encoding (win1252, win1254, iso-8859-9, iso-8859-15, win1251) to UTF-8.
-fn decode_single_byte(src: const u8[:], enc: u8, out: u8[>..]&) {
-    for i in 0..src.len {
-        let b = src[i];
-        if b < 0x80 {
-            out.push(b);
-            continue;
-        }
-        var cp: u32 = b as u32;
-        if enc == ENC_WIN1252 {
-            cp = win1252_c1(b);
-        } else if enc == ENC_WIN1254 || enc == ENC_ISO8859_9 {
-            if enc == ENC_WIN1254 && b < 0xA0 {
-                cp = win1252_c1(b);
-            } else if b == 0xD0 { cp = 0x011E; }      // Ğ
-            else if b == 0xDD { cp = 0x0130; }        // İ
-            else if b == 0xDE { cp = 0x015E; }        // Ş
-            else if b == 0xF0 { cp = 0x011F; }        // ğ
-            else if b == 0xFD { cp = 0x0131; }        // ı
-            else if b == 0xFE { cp = 0x015F; }        // ş
-        } else if enc == ENC_ISO8859_15 {
-            if b == 0xA4 { cp = 0x20AC; }
-            else if b == 0xA6 { cp = 0x0160; }
-            else if b == 0xA8 { cp = 0x0161; }
-            else if b == 0xB4 { cp = 0x017D; }
-            else if b == 0xB8 { cp = 0x017E; }
-            else if b == 0xBC { cp = 0x0152; }
-            else if b == 0xBD { cp = 0x0153; }
-            else if b == 0xBE { cp = 0x0178; }
-        } else if enc == ENC_WIN1251 {
-            if b >= 0xC0 { cp = 0x0410 + ((b - 0xC0) as u32); }
-            else if b == 0xA8 { cp = 0x0401; }
-            else if b == 0xB8 { cp = 0x0451; }
-        }
-        push_utf8_cp(out, cp);
+// True if `b` is well-formed UTF-8 under the WHATWG decoder in core/utf8.goose.
+fn utf8_is_valid(b: const u8[:]) -> bool {
+    var pos: i64 = 0;
+    while pos < b.len {
+        let _cp, ok = decode_utf8(b, pos);
+        if !ok { return false; }
     }
+    true
 }
 
-// Decodes UTF-16LE or UTF-16BE bytes into UTF-8 with surrogate pair & U+FFFD handling.
-fn decode_utf16(src: const u8[:], little_endian: bool, out: u8[>..]&) {
-    var i: i64 = 0;
-    while i + 1 < src.len {
-        let u1: u32 = if little_endian {
-            (src[i] as u32) | ((src[i + 1] as u32) << 8)
-        } else {
-            ((src[i] as u32) << 8) | (src[i + 1] as u32)
-        };
-        i += 2;
-        if u1 >= 0xD800 && u1 <= 0xDBFF {
-            if i + 1 < src.len {
-                let u2: u32 = if little_endian {
-                    (src[i] as u32) | ((src[i + 1] as u32) << 8)
-                } else {
-                    ((src[i] as u32) << 8) | (src[i + 1] as u32)
-                };
-                if u2 >= 0xDC00 && u2 <= 0xDFFF {
-                    i += 2;
-                    let cp = 0x10000 + (((u1 - 0xD800) << 10) | (u2 - 0xDC00));
-                    push_utf8_cp(out, cp);
-                    continue;
-                }
-            }
-            push_fffd(out);
-        } else if u1 >= 0xDC00 && u1 <= 0xDFFF {
-            push_fffd(out);
-        } else {
-            push_utf8_cp(out, u1);
-        }
-    }
-    if i < src.len { push_fffd(out); } // trailing odd byte
-}
-
-// Validates UTF-8 and replaces each invalid maximal subpart with U+FFFD.
-// Uses the imported donor decoder (#97) so the browser and the tokenizer share
-// one UTF-8 state machine.
-fn decode_utf8_validated(src: const u8[:], out: u8[>..]&) {
-    var i: i64 = 0;
-    while i < src.len {
-        let cp, ok = decode_utf8(src, i);
-        if ok {
-            append_utf8(out, cp);
-        } else {
-            push_fffd(out);
-        }
-    }
-}
-
-// Sniffs HTML document encoding (BOM -> transport -> <meta> prescan -> UTF-8) and
-// decodes `raw` into valid UTF-8 in `out` [M:0.5.2§10d].
-fn decode_html_to_utf8(raw: const u8[:], transport_charset: const u8[:], out: u8[>..]&) {
-    out.clear();
+// Decodes `raw` to UTF-8 with the sniffed encoding [M:0.5.2§10d].
+// Returns the body offset in `raw` when the body is already valid UTF-8 and
+// is borrowed as-is (no copy). Otherwise fills `out` and returns -1.
+fn decode_html_to_utf8(raw: const u8[:], transport_charset: const u8[:], out: u8[>..]&) -> i64 {
     var skip: i64 = 0;
-    var enc: u8 = ENC_UNKNOWN;
+    var enc: i32 = ENC_UNKNOWN;
 
     // 1. BOM sniffing (highest precedence, WHATWG §13.2.3.2).
     if raw.len >= 3 && raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF {
@@ -319,13 +172,18 @@ fn decode_html_to_utf8(raw: const u8[:], transport_charset: const u8[:], out: u8
     if enc == ENC_UNKNOWN { enc = ENC_UTF8; }
 
     let body = raw[skip..raw.len];
-    if enc == ENC_UTF8 {
-        decode_utf8_validated(body, out);
-    } else if enc == ENC_UTF16LE {
-        decode_utf16(body, true, out);
-    } else if enc == ENC_UTF16BE {
-        decode_utf16(body, false, out);
-    } else {
-        decode_single_byte(body, enc, out);
+    out.clear();
+    if body.len == 0 { return skip; }
+    if enc == ENC_UTF8 && utf8_is_valid(body) { return skip; }
+
+    // Output is at most 3 bytes per input byte plus one U+FFFD (see encoding_lexbor.c).
+    let cap: i64 = body.len * 3 + 4;
+    out.resize(cap, 0);
+    let written = hokka_encoding_decode_utf8(enc, body[0], body.len, out[0], cap);
+    if written < 0 {
+        out.clear();
+        return -1;
     }
+    out.resize(written);
+    -1
 }

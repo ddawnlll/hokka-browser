@@ -23,3 +23,4 @@ when to add it. Remove the line when the shortcut is gone.
 |---|---|---|
 | `host/net_broker.c` | WinHTTP gives no DNS/TLS phase timings; send/receive marks approximate them. | Network panel timing must be exact. |
 | `windows/image_win.cpp` | EXIF orientation is not applied. | Rotated photos show up. |
+| `core/encoding.goose` | `<meta>` prescan is not the full WHATWG algorithm: it sees the first 1024 bytes only in a simplified form and ignores attribute-level details. Corpus cases beyond the window are skipped in `tests/encoding_entities_test.py`. | The WHATWG prescan rewrite (#176). |
