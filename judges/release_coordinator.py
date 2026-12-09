@@ -38,14 +38,14 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import evidence_manifest
 
-VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
 PLATFORMS = ("Linux", "Darwin", "Windows")
 SECURITY_GATE_ISSUE = 19
 
@@ -56,9 +56,29 @@ class ReleaseError(Exception):
 
 # Maps a version string to its immutable release tag.
 def tag_for(version: str) -> str:
-    """Returns the tag for a strict semver version, or raises ReleaseError."""
-    if not isinstance(version, str) or not VERSION_RE.match(version):
+    """Returns the tag for a strict ASCII semver version, or raises.
+
+    Canonical form only: three numeric components without leading zeroes,
+    optional prerelease of dot-separated non-empty ASCII identifiers
+    (numeric identifiers likewise without leading zeroes). Aliases such as
+    "00.6.3" or a trailing newline are rejected so a spec can never smuggle
+    a second spelling of an existing tag past the duplicate check.
+    """
+    if not isinstance(version, str) or not version or not version.isascii():
         raise ReleaseError(f"malformed version: {version!r}")
+    core, dash, prerelease = version.partition("-")
+    parts = core.split(".")
+    if len(parts) != 3 or any(
+        not p.isdigit() or (len(p) > 1 and p.startswith("0")) for p in parts
+    ):
+        raise ReleaseError(f"malformed version: {version!r}")
+    if dash:
+        for ident in prerelease.split("."):
+            if (not ident or not any(c.isalnum() for c in ident)
+                    or not all(c.isalnum() or c == "-" for c in ident)):
+                raise ReleaseError(f"malformed version: {version!r}")
+            if ident.isdigit() and len(ident) > 1 and ident.startswith("0"):
+                raise ReleaseError(f"malformed version: {version!r}")
     return f"v{version}"
 
 
@@ -97,8 +117,15 @@ def existing_tags(runner=default_runner) -> set[str]:
 
 
 # Verifies the detached SSH signature over the exact manifest bytes.
-def verify_signature(manifest: Path, reviewer: str, allowed_signers: Path, repo: Path) -> None:
-    """Trust anchor must live outside the candidate checkout and bundle."""
+def verify_signature(
+    manifest: Path, reviewer: str, allowed_signers: Path, repo: Path, raw: bytes | None = None
+) -> None:
+    """Trust anchor must live outside the candidate checkout and bundle.
+
+    `raw` is the exact byte string the caller will validate: signature and
+    validation must cover one read, never two (a swap between reads would
+    verify one manifest and plan from another).
+    """
     signers = allowed_signers.resolve()
     bundle = manifest.resolve().parent
     checkout = repo.resolve()
@@ -106,13 +133,63 @@ def verify_signature(manifest: Path, reviewer: str, allowed_signers: Path, repo:
         raise ReleaseError("review trust file must be outside the checkout and evidence bundle")
     if not manifest.is_file():
         raise ReleaseError(f"evidence manifest not found: {manifest}")
-    got = subprocess.run(
-        ["ssh-keygen", "-Y", "verify", "-f", str(signers), "-I", reviewer,
-         "-n", "hokka-evidence", "-s", f"{manifest}.sig"],
-        input=manifest.read_bytes(), capture_output=True, timeout=20,
-    )
+    try:
+        got = subprocess.run(
+            ["ssh-keygen", "-Y", "verify", "-f", str(signers), "-I", reviewer,
+             "-n", "hokka-evidence", "-s", f"{manifest}.sig"],
+            input=raw if raw is not None else manifest.read_bytes(),
+            capture_output=True, timeout=20,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ReleaseError(f"signature verification could not run: {exc}") from exc
     if got.returncode != 0:
         raise ReleaseError("evidence signature verification failed")
+
+
+# Shape-checks a parsed release spec; shared by the loader and the planner.
+def validate_spec(spec) -> None:
+    """Enforces the frozen-spec shape; every deviation fails closed."""
+    if not isinstance(spec, dict):
+        raise ReleaseError("release spec must be a JSON object")
+    for key in ("version", "issues", "base", "head", "platforms", "promotion",
+                "previous_good_tag"):
+        if key not in spec:
+            raise ReleaseError(f"release spec missing {key!r}")
+    tag_for(spec["version"])  # canonical spelling or ReleaseError
+    if not isinstance(spec["issues"], list) or not spec["issues"] or not all(
+        isinstance(i, int) and not isinstance(i, bool) and i > 0 for i in spec["issues"]
+    ):
+        raise ReleaseError("spec.issues must be a non-empty list of positive integers")
+    if len(set(spec["issues"])) != len(spec["issues"]):
+        raise ReleaseError("spec.issues contains duplicates")
+    if len(spec["issues"]) > 32:
+        raise ReleaseError("spec.issues exceeds the frozen-manifest bound (32)")
+    for key in ("base", "head"):
+        value = spec[key]
+        if not (isinstance(value, str) and len(value) == 40
+                and all(c in "0123456789abcdef" for c in value)):
+            raise ReleaseError(f"spec.{key} must be a 40-char lowercase hex SHA")
+    if spec["base"] == spec["head"]:
+        raise ReleaseError("spec.base and spec.head are identical")
+    if not isinstance(spec["platforms"], list) or not spec["platforms"] or any(
+        p not in PLATFORMS for p in spec["platforms"]
+    ):
+        raise ReleaseError(f"spec.platforms must be a non-empty subset of {list(PLATFORMS)}")
+    if len(set(spec["platforms"])) != len(spec["platforms"]):
+        raise ReleaseError("spec.platforms contains duplicates")
+    if spec["promotion"] not in ("prerelease", "production"):
+        raise ReleaseError("spec.promotion must be 'prerelease' or 'production'")
+    previous = spec["previous_good_tag"]
+    if previous is not None:
+        if not isinstance(previous, str) or not previous.startswith("v"):
+            raise ReleaseError("spec.previous_good_tag must be null or a canonical v<semver> tag")
+        try:
+            canonical = tag_for(previous[1:])
+        except ReleaseError as exc:
+            raise ReleaseError(
+                f"spec.previous_good_tag is not a canonical tag: {previous!r}") from exc
+        if canonical != previous:
+            raise ReleaseError("spec.previous_good_tag is not a canonical tag")
 
 
 # Loads and shape-checks the frozen release spec.
@@ -122,28 +199,7 @@ def load_spec(path: Path) -> dict:
         spec = json.loads(path.read_text())
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ReleaseError(f"unreadable release spec ({exc})") from exc
-    if not isinstance(spec, dict):
-        raise ReleaseError("release spec must be a JSON object")
-    for key in ("version", "issues", "base", "head", "platforms", "promotion"):
-        if key not in spec:
-            raise ReleaseError(f"release spec missing {key!r}")
-    if not spec["issues"] or not all(
-        isinstance(i, int) and not isinstance(i, bool) and i > 0 for i in spec["issues"]
-    ):
-        raise ReleaseError("spec.issues must be a non-empty list of positive integers")
-    if len(spec["issues"]) > 32:
-        raise ReleaseError("spec.issues exceeds the frozen-manifest bound (32)")
-    for key in ("base", "head"):
-        value = spec[key]
-        if not (isinstance(value, str) and len(value) == 40 and value.islower()
-                and all(c in "0123456789abcdef" for c in value)):
-            raise ReleaseError(f"spec.{key} must be a 40-char lowercase hex SHA")
-    if spec["base"] == spec["head"]:
-        raise ReleaseError("spec.base and spec.head are identical")
-    if not spec["platforms"] or any(p not in PLATFORMS for p in spec["platforms"]):
-        raise ReleaseError(f"spec.platforms must be a non-empty subset of {list(PLATFORMS)}")
-    if spec["promotion"] not in ("prerelease", "production"):
-        raise ReleaseError("spec.promotion must be 'prerelease' or 'production'")
+    validate_spec(spec)
     return spec
 
 
@@ -157,6 +213,7 @@ def plan_release(
     evidence_check=None,
 ) -> dict:
     """Proves gates in order; raises ReleaseError on the first failure."""
+    validate_spec(spec)
     tag = tag_for(spec["version"])
     passed = []
     if tag in tags:
@@ -178,9 +235,10 @@ def plan_release(
             "frozen issues still open: " + ", ".join(f"#{i}" for i in open_issues))
     passed.append("issues-closed")
 
-    if expected_head is not None and expected_head != spec["head"]:
-        raise ReleaseError("head freeze mismatch: candidate moved after the spec was frozen")
-    passed.append("head-frozen")
+    if expected_head is not None:
+        if expected_head != spec["head"]:
+            raise ReleaseError("head freeze mismatch: candidate moved after the spec was frozen")
+        passed.append("head-frozen")
 
     if evidence_check is not None:
         try:
@@ -189,7 +247,7 @@ def plan_release(
             raise
         except Exception as exc:  # bundle gates fail closed, whatever they raise
             raise ReleaseError(f"evidence gate failed: {exc}") from exc
-    passed.append("evidence-verified")
+        passed.append("evidence-verified")
 
     if spec["promotion"] == "production":
         if issue_states.get(SECURITY_GATE_ISSUE) != "CLOSED":
@@ -217,35 +275,64 @@ def plan_release(
     }
 
 
-# Writes the plan idempotently: same tag+head replays, anything else refuses.
+# Writes the plan idempotently: an identical prior plan replays, else refuses.
 def write_plan(state_path: Path, plan: dict) -> None:
-    """Persists the plan atomically; a conflicting state file fails closed."""
+    """Persists the plan atomically; a conflicting state file fails closed.
+
+    The temp file is unique (mkstemp) and publication is os.link, which
+    refuses to clobber an existing state file — concurrent writers or a
+    pre-planted symlink can never silently replace another frozen plan.
+    Replay requires the whole prior plan to equal this one, not merely
+    matching tag+head fields.
+    """
+    blob = json.dumps(plan, sort_keys=True, indent=2) + "\n"
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    if state_path.is_file():
+    fd, tmp_name = tempfile.mkstemp(dir=state_path.parent, suffix=".tmp")
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            stream.write(blob)
+        try:
+            os.link(tmp, state_path)
+            return
+        except FileExistsError:
+            pass
         try:
             prior = json.loads(state_path.read_text())
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ReleaseError(f"unreadable release state ({exc})") from exc
-        if prior.get("tag") == plan["tag"] and prior.get("head") == plan["head"]:
-            return  # idempotent replay: identical frozen release already planned
+        if not isinstance(prior, dict):
+            raise ReleaseError("release state is not a plan object; refusing to overwrite")
+        if prior == plan:
+            return  # idempotent replay of the identical frozen plan
         raise ReleaseError(
             f"state file already plans {prior.get('tag')} at {prior.get('head')}; "
             "refusing to overwrite a frozen release")
-    blob = json.dumps(plan, sort_keys=True, indent=2) + "\n"
-    tmp = state_path.with_suffix(".tmp")
-    tmp.write_text(blob)
-    tmp.replace(state_path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 # Computes whether judge/fixture files changed between the frozen revisions.
 def tests_changed(repo: Path, base: str, head: str) -> bool:
     """Mirrors the signed-bundle rule: changed judges/fixtures need review."""
-    got = subprocess.run(
-        ["git", "-C", str(repo), "diff", "--name-only", base, head, "--", "judges", "fixtures"],
-        capture_output=True, text=True, timeout=30)
+    try:
+        got = subprocess.run(
+            ["git", "-C", str(repo), "diff", "--name-only", base, head, "--", "judges", "fixtures"],
+            capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ReleaseError(f"cannot diff frozen revisions for judge/fixture changes: {exc}") from exc
     if got.returncode != 0:
         raise ReleaseError("cannot diff frozen revisions for judge/fixture changes")
     return bool(got.stdout.strip())
+
+
+# Binds the signed bundle to this spec: the same frozen issue set, nothing wider.
+def check_bundle_binding(manifest, spec: dict) -> None:
+    """Refuses evidence minted for a different issue set than the spec."""
+    if not isinstance(manifest, dict):
+        raise ReleaseError("evidence manifest must be a JSON object")
+    if set(manifest.get("issues") or []) != set(spec["issues"]):
+        raise ReleaseError("evidence manifest issues do not match the frozen spec")
 
 
 # CLI entry: verify the signed bundle, then plan (never publish).
@@ -270,13 +357,15 @@ def main() -> int:
             raise ReleaseError("operator-supplied base/head do not match the frozen spec")
         if set(args.platform) != set(spec["platforms"]):
             raise ReleaseError("operator-supplied platforms do not match the frozen spec")
-        verify_signature(args.manifest, args.reviewer, args.allowed_signers, args.repo)
+        raw = args.manifest.read_bytes()
+        verify_signature(args.manifest, args.reviewer, args.allowed_signers, args.repo, raw)
         bundle = args.manifest.resolve().parent
-        manifest = json.loads(args.manifest.read_text())
+        manifest = json.loads(raw)
         changed = tests_changed(args.repo, args.base, args.head)
 
         def evidence_check():
             """Runs the signed bundle's content gates for the frozen SHAs."""
+            check_bundle_binding(manifest, spec)
             evidence_manifest.validate(bundle, manifest, args.base, args.head,
                                        list(args.platform), changed)
 
