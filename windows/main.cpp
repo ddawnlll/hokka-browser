@@ -241,6 +241,7 @@ struct AppState {
     bool chrome_loaded = false;
     float chrome_band = 0.0f;           // logical px reserved above the page
     std::string chrome_addr;            // address the chrome strip shows now
+    bool chrome_mem_open = false;       // Hokka UI memory panel is open (#198)
     HWND main_hwnd = nullptr;
     HWND canvas_hwnd = nullptr;
     HWND ir_hwnd = nullptr;
@@ -304,6 +305,7 @@ static void refresh_chrome_ui(void);
 static void layout_children(void);
 static void sync_hokka_chrome(uint32_t canvas_w_px);
 static void sync_hokka_chrome_address(void);
+static void sync_hokka_memory_panel(void);
 static void sync_canvas_region(void);
 static void apply_theme_and_mica(void);
 static void show_semantic_ir_window(const char *highlight_url);
@@ -658,6 +660,8 @@ static float max_scroll_y(void) {
     get_canvas_metrics(nullptr, &hpx, nullptr);
     float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
     float vh = (std::max)(1.0f, static_cast<float>(hpx) / scale);
+    // The page viewport is the canvas minus the Hokka UI chrome band (#197 #198).
+    vh = (std::max)(1.0f, vh - g_app.chrome_band);
     float ms = hokka_content_height() - vh;
     return (ms > 0.0f) ? ms : 0.0f;
 }
@@ -963,6 +967,7 @@ static void refresh_chrome_ui(void) {
         if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Bellek b\u00fct\u00e7esinin y\u00fczde 70\u2019i doldu");
     }
     g_app.was_over_seventy = over70;
+    if (g_app.chrome_mem_open) sync_hokka_memory_panel();
 
     if (g_app.main_hwnd) {
         ShellTab *act = active_tab_ptr();
@@ -1551,9 +1556,48 @@ static void sync_hokka_chrome_address(void) {
     hokka_chrome_doc_set_address(url.c_str(), (std::max)(320.0f, static_cast<float>(wpx) / scale));
 }
 
+// Fills the Hokka UI memory panel from g_app.ui_state, the data the native
+// panel draws, so both show the same numbers (#198). Returns the strip height.
+static float fill_hokka_memory_panel(float vw) {
+    if (!g_app.chrome_mem_open) return hokka_chrome_doc_show_memory(nullptr, vw);
+    const HokkaUiState &st = g_app.ui_state;
+    int n = (std::min)(st.tab_count, HOKKA_UI_MAX_TABS);
+    std::vector<std::string> titles(static_cast<size_t>(n)), reasons(static_cast<size_t>(n));
+    std::vector<HokkaChromeMemTab> rows(static_cast<size_t>(n));
+    for (int i = 0; i < n; i++) {
+        const HokkaUiTabInfo &t = st.tabs[i];
+        titles[i] = wide_to_utf8(t.title[0] ? t.title : t.host, wcsnlen(t.title[0] ? t.title : t.host, 128));
+        reasons[i] = wide_to_utf8(t.reason, wcsnlen(t.reason, 128));
+        rows[i] = { titles[i].c_str(), reasons[i].c_str(), t.mb, t.state,
+                    static_cast<uint8_t>(t.live ? 1 : 0), static_cast<uint8_t>(i == st.active_tab ? 1 : 0) };
+    }
+    HokkaChromeMemView v = { st.used_bytes, st.budget_bytes, rows.data(), n };
+    return hokka_chrome_doc_show_memory(&v, vw);
+}
+
+// Re-fills the open memory panel and applies the new strip height (#198).
+static void sync_hokka_memory_panel(void) {
+    if (!g_app.hokka_ui || !g_app.chrome_loaded) return;
+    float vw = 320.0f;
+    get_canvas_metrics(nullptr, nullptr, &vw);
+    g_app.chrome_band = fill_hokka_memory_panel(vw);
+    if (g_app.renderer) hokka_win_renderer_set_chrome_band(g_app.renderer, g_app.chrome_band);
+}
+
+static void sleep_background_tabs(void);
+
 // Runs an allowlisted chrome command; commands only ever come from the chrome engine.
 static void run_chrome_command(HokkaChromeCmd cmd) {
     switch (cmd) {
+        case HOKKA_CHROME_CMD_MEMORY:
+            g_app.chrome_mem_open = !g_app.chrome_mem_open;
+            refresh_chrome_ui();      // fresh numbers for the panel
+            sync_hokka_memory_panel();
+            render_page();
+            break;
+        case HOKKA_CHROME_CMD_SLEEP_BACKGROUND:
+            sleep_background_tabs();
+            break;
         case HOKKA_CHROME_CMD_BACK:    navigate_history(-1); break;
         case HOKKA_CHROME_CMD_FORWARD: navigate_history(1); break;
         case HOKKA_CHROME_CMD_RELOAD:  reload_current(); break;
@@ -3662,6 +3706,13 @@ static int run_screenshot(const std::wstring &out_png_w, const std::string &targ
         float cvw = (std::max)(320.0f, static_cast<float>(cw) / dpi);
         float band = hokka_chrome_doc_load(kHokkaChromeHtml, sizeof(kHokkaChromeHtml), cvw);
         hokka_chrome_doc_set_address(url.c_str(), cvw);
+        if (g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY) {
+            // --overlay memory under --hokka-ui shows the chrome memory panel
+            // instead of the native flyout, for side-by-side parity (#198).
+            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
+            g_app.chrome_mem_open = true;
+            band = fill_hokka_memory_panel(cvw);
+        }
         hokka_win_renderer_set_chrome_band(hr, band);
     }
 

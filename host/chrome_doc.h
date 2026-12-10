@@ -9,8 +9,8 @@
 //
 // WHAT
 //   Load the bundled chrome HTML into the chrome engine, keep its address
-//   text current, and turn a hit on the chrome strip into an allowlisted
-//   command. Every call selects the chrome engine and restores the caller's
+//   text current, fill or close the memory panel (#198) from a plain data
+//   view, and turn a hit on the chrome strip into an allowlisted command. Every call selects the chrome engine and restores the caller's
 //   selection before returning.
 //
 // WHERE
@@ -39,8 +39,31 @@ typedef enum {
     HOKKA_CHROME_CMD_BACK,
     HOKKA_CHROME_CMD_FORWARD,
     HOKKA_CHROME_CMD_RELOAD,
-    HOKKA_CHROME_CMD_HOME
+    HOKKA_CHROME_CMD_HOME,
+    HOKKA_CHROME_CMD_MEMORY,            // toggle the memory panel (#198)
+    HOKKA_CHROME_CMD_SLEEP_BACKGROUND   // "Arka plandakileri şimdi uyut"
 } HokkaChromeCmd;
+
+// Tab residency as the memory panel shows it (same values as the native UI).
+enum { HOKKA_CHROME_TAB_AWAKE = 0, HOKKA_CHROME_TAB_ASLEEP = 1, HOKKA_CHROME_TAB_ONDISK = 2 };
+
+// One tab row of the memory panel. Strings are UTF-8; `reason` may be empty.
+typedef struct {
+    const char *title;      // title, or host when the title is empty
+    const char *reason;     // core sleep reason; "" uses the default text
+    uint32_t    mb;         // resident MB, the number the native panel shows
+    uint8_t     state;      // HOKKA_CHROME_TAB_*
+    uint8_t     live;       // live connection, kept awake in background
+    uint8_t     active;     // the foreground tab
+} HokkaChromeMemTab;
+
+// The memory panel's whole input: the same numbers the native panel reads.
+typedef struct {
+    uint64_t used_bytes;            // process memory
+    uint64_t budget_bytes;          // 0 -> 1024 MB
+    const HokkaChromeMemTab *tabs;
+    int      tab_count;
+} HokkaChromeMemView;
 
 // Loads `html` into the chrome engine at width `vw`; returns the strip height
 // in logical px, or 0 when nothing rendered.
@@ -57,6 +80,13 @@ HokkaChromeCmd hokka_chrome_doc_command_at(float x, float y);
 
 // Maps a data-hokka-cmd value to a command; unknown names are NONE.
 HokkaChromeCmd hokka_chrome_cmd_from_name(const uint8_t *name, int64_t len);
+
+// Fills the memory panel from `v`, or empties it when `v` is NULL, then
+// re-lays out at `vw`. Returns the new strip height (panel included).
+float hokka_chrome_doc_show_memory(const HokkaChromeMemView *v, float vw);
+
+// Formats bytes the way the native chip and panel do ("46 MB", "3.2 MB", "12 KB").
+void hokka_chrome_format_mb(uint64_t bytes, char *buf, size_t cap);
 
 #ifdef __cplusplus
 }

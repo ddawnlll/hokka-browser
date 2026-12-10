@@ -4,7 +4,9 @@
 
   WHY    Browser chrome is one HTML/CSS document rendered on Scene IR by every
          shell, instead of per-OS native code [M:HOKKA_UI].
-  WHAT   The toolbar strip: back, forward, reload, home and the address.
+  WHAT   The toolbar strip: back, forward, reload, home, the address and the
+         memory button; below it the memory panel (#198), whose rows the host
+         fills into #mem from the same tab/ledger data the native panel uses.
          Commands are declarative (data-hokka-cmd); the host maps them through
          an allowlist in host/chrome_doc.c. No script: works on --no-js.
   WHERE  Bundled into the binary at build time; loaded only into the chrome
@@ -21,6 +23,19 @@
   nav { display: flex; align-items: center; padding: 6px 8px; border-bottom: 1px solid #dadce0; }
   .cmd { display: inline-block; padding: 4px 10px; margin-right: 4px; border-radius: 6px; background: #e8eaed; }
   #addr { display: inline-block; margin-left: 8px; padding: 4px 12px; border-radius: 14px; background: #ffffff; color: #3c4043; }
+  #memchip { margin-left: 8px; }
+  .panel { padding: 10px 16px 12px 16px; border-bottom: 1px solid #dadce0; background: #ffffff; }
+  .panel h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .sub { color: #5f6368; font-size: 12px; margin-bottom: 6px; }
+  .row { border-top: 1px solid #dadce0; padding: 6px 0 4px 0; }
+  .head { display: flex; }
+  .name { flex: 1; overflow: hidden; white-space: nowrap; }
+  .mb { color: #5f6368; font-size: 12px; margin-left: 10px; }
+  .track { height: 4px; border-radius: 2px; background: #e8eaed; margin: 4px 0; }
+  .fill { height: 4px; border-radius: 2px; background: #3c4043; }
+  .fill.on { background: #1a7f5a; }
+  .why { color: #5f6368; font-size: 12px; }
+  .sleep { display: block; margin-top: 8px; padding: 6px 0; border-radius: 4px; text-align: center; background: #1a7f5a; color: #ffffff; }
 </style>
 </head>
 <body>
@@ -30,6 +45,8 @@
   <span class="cmd" data-hokka-cmd="reload">&#8635;</span>
   <span class="cmd" data-hokka-cmd="home">&#8962;</span>
   <span id="addr">about:blank</span>
+  <span class="cmd" id="memchip" data-hokka-cmd="memory">Bellek</span>
 </nav>
+<section id="mem"></section>
 </body>
 </html>
