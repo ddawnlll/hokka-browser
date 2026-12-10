@@ -55,7 +55,7 @@
 
 // --backend <auto|gpu|gl|cpu>: forced presentation tier for tests [M:HOKKA_BACKEND].
 static HokkaBackendTier g_backend_want = HOKKA_TIER_AUTO;
-// --no-js: this process never starts a JS engine [M:0.7.0§9.2c].
+// --no-js: this process never starts a JS engine [M:JS_ABI].
 static int g_no_js = 0;
 
 #import "HokkaTheme.h"
@@ -2718,7 +2718,7 @@ int main(int argc, char **argv) {
                 g_no_js = 1;
             }
         }
-        // The JS engine starts only without --no-js [M:0.7.0§9.2c].
+        // The JS engine starts only without --no-js [M:JS_ABI].
         if (!g_no_js) hokka_js_init();
         app.delegate = delegate;
         [app run];

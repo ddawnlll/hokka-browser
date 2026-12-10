@@ -23,7 +23,7 @@
 //     no shadow DOM exists on the V8 side [M:HANDLE].
 //   - Watchdog TerminateExecution guarantees runaway scripts cannot hang host.
 //
-// MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:0.5.2§6.3] [M:0.5.2§6.4] [M:0.5.2§9.2] [M:0.5.2§9.6] [M:0.7.0§9.2c]
+// MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:0.5.2§6.3] [M:0.5.2§6.4] [M:0.5.2§9.2] [M:0.5.2§9.6] [M:JS_ABI]
 // ============================================================================
 
 #pragma once
@@ -32,7 +32,7 @@
 #include <stdint.h>
 
 // Shared data types come from the engine-neutral ABI; shells include that
-// header, not this one [M:0.7.0§9.2c].
+// header, not this one [M:JS_ABI].
 #include "hokka_js_abi.h"
 
 #ifdef __cplusplus

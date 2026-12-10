@@ -1141,7 +1141,7 @@ int main(int argc, char **argv) {
         if (enable_js) {
 #ifdef HOKKA_WITH_V8
             g_v8_net_policy = policy;
-            hokka_js_init();  // engine starts only on --js [M:0.7.0§9.2c]
+            hokka_js_init();  // engine starts only on --js [M:JS_ABI]
             hokka_js_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
             hokka_js_set_document_url(base_url, strlen(base_url));
             char jerr[256] = {0};
@@ -1554,7 +1554,7 @@ int main(int argc, char **argv) {
             if (enable_js) {
                 double tj0 = now_us();
                 g_v8_net_policy = policy;
-                hokka_js_init();  // engine starts only on --js [M:0.7.0§9.2c]
+                hokka_js_init();  // engine starts only on --js [M:JS_ABI]
                 hokka_js_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
                 hokka_js_set_document_url(b_url, strlen(b_url));
                 char jerr[256] = {0};
@@ -1626,7 +1626,7 @@ int main(int argc, char **argv) {
     if (is_wpt) {
 #ifdef HOKKA_WITH_V8
         g_v8_net_policy = policy;
-        hokka_js_init();  // engine starts only on --js [M:0.7.0§9.2c]
+        hokka_js_init();  // engine starts only on --js [M:JS_ABI]
         hokka_js_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
         hokka_js_set_document_url(base_url, strlen(base_url));
         char js_err[1024] = {0};
@@ -1662,7 +1662,7 @@ int main(int argc, char **argv) {
     if (enable_js) {
 #ifdef HOKKA_WITH_V8
         g_v8_net_policy = policy;
-        hokka_js_init();  // engine starts only on --js [M:0.7.0§9.2c]
+        hokka_js_init();  // engine starts only on --js [M:JS_ABI]
         hokka_js_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
         hokka_js_set_document_url(base_url, strlen(base_url));
         char js_err[256] = {0};

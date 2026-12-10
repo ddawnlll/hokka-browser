@@ -3287,7 +3287,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 // ---- CLI --smoke-check & --screenshot headless modes ------------------------
 
 // Runs headless HTML + Scene + Semantic IR + V8 DOM mutation validation for CI.
-// With --no-js, checks instead that no JS engine was created [M:0.7.0§9.2c].
+// With --no-js, checks instead that no JS engine was created [M:JS_ABI].
 static int run_smoke_check(const std::wstring &html_path_w) {
     std::string url = starts_with_ci(wide_to_utf8(html_path_w), "file://")
         ? wide_to_utf8(html_path_w)
@@ -3881,7 +3881,7 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     }
 
     // The JS engine starts only without --no-js; --no-js wins over --js and
-    // HOKKA_JS=1 and keeps HTML/CSS/layout/Scene/Semantic IR running [M:0.7.0§9.2c].
+    // HOKKA_JS=1 and keeps HTML/CSS/layout/Scene/Semantic IR running [M:JS_ABI].
     if (g_app.no_js) {
         g_app.js_enabled = false;
         g_app.ui_state.js_enabled = false;

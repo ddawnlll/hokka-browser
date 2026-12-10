@@ -1457,7 +1457,7 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
 
 // Runs headless smoke check matching macos/main.m and windows/main.cpp.
 // With `no_js`, the V8 step is replaced by a check that no JS engine exists
-// [M:0.7.0§9.2c].
+// [M:JS_ABI].
 static int lx_run_smoke_check(const char *html_path, int no_js) {
     char url[4096];
     char *abs = realpath(html_path, NULL);
@@ -1595,7 +1595,7 @@ int main(int argc, char **argv) {
     app.win_w = win_w;
     app.win_h = win_h;
     app.js_enabled = enable_js;
-    // --no-js: never start the JS engine; HTML/CSS/layout/IR still run [M:0.7.0§9.2c].
+    // --no-js: never start the JS engine; HTML/CSS/layout/IR still run [M:JS_ABI].
     if (enable_js) hokka_js_init();
     app.devtools_open = init_dt;
     app.running = 1;

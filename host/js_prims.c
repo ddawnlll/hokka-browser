@@ -6,7 +6,7 @@
 //   The `__hk_*` primitive bodies, CORS/origin checks and ES module-specifier
 //   resolution used to live inside the Rust V8 adapter. They do not depend on
 //   any engine, so they move here, once, in plain C, ready for any adapter
-//   behind `hokka_js_abi.h` [M:0.7.0§9.2c]. Security logic that exists once
+//   behind `hokka_js_abi.h` [M:JS_ABI]. Security logic that exists once
 //   cannot drift between engines (#19).
 //
 // WHAT
@@ -34,7 +34,7 @@
 //     declared below rather than including its header, to keep the build
 //     independent of the crate's source path [M:0.7.0§4.3].
 //
-// MONOGRAPH   [M:0.7.0§9.2c] [M:0.7.0§4.3] [M:Y8] [M:HANDLE] [M:M2] [M:M3]
+// MONOGRAPH   [M:JS_ABI] [M:0.7.0§4.3] [M:Y8] [M:HANDLE] [M:M2] [M:M3]
 // ============================================================================
 
 #include "js_prims.h"

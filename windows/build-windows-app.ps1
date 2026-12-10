@@ -20,7 +20,7 @@
 #      ($env:RUSTY_V8_ARCHIVE), or copies $env:HOKKA_V8_PREBUILT_LIB directly
 #      when set (skipping Cargo), producing build/hokka_v8.lib. Cargo's
 #      host/v8-host/build.rs compiles the shared JS primitives
-#      host/js_prims.c into that library [M:0.7.0§9.2c].
+#      host/js_prims.c into that library [M:JS_ABI].
 #   6. Compiles host/net_broker.c, host/{scene_painter,page_pointer}.c, host/devtools_{core,host}.c,
 #      host/devtools_ui.c, host/{hokka_backend,wgpu_present}.c and
 #      windows/{devtools_win,wgpu_renderer,hokka_ui,main}.cpp, then links
@@ -28,7 +28,7 @@
 #      (the backend probe loads it) and required Windows SDK libraries.
 #   7. Copies wgpu_native.dll and fixtures/welcome.html into build/, runs
 #      `build/Hokka.exe --smoke-check fixtures/welcome.html` and the same
-#      with `--no-js` (no JS engine created [M:0.7.0§9.2c]) (unless
+#      with `--no-js` (no JS engine created [M:JS_ABI]) (unless
 #      -SkipSmokeTest is set), and packages build/Hokka-v0.6.3-windows-x64.zip
 #      alongside its .sha256 file.
 #

@@ -3,7 +3,7 @@
 // ============================================================================
 //
 // WHY
-//   Shells talk to one engine-neutral ABI [M:0.7.0§9.2c]. V8 is the only
+//   Shells talk to one engine-neutral ABI [M:JS_ABI]. V8 is the only
 //   engine today, so this file maps hokka_js_* onto hokka_v8_*, and owns the
 //   `--no-js` guarantee: until hokka_js_init() runs, nothing reaches V8, so no
 //   isolate, platform or heap is ever created.
@@ -22,7 +22,7 @@
 //   - Epoch functions forward unconditionally: they only touch an atomic
 //     counter and never start V8.
 //
-// MONOGRAPH   [M:0.7.0§9.2c] [M:0.7.0§4.3] [M:Y8] [M:M3]
+// MONOGRAPH   [M:JS_ABI] [M:0.7.0§4.3] [M:Y8] [M:M3]
 // ============================================================================
 
 #include "hokka_js_abi.h"

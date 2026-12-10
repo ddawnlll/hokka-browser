@@ -32,9 +32,9 @@
 //     bounded execution/inspection calls on the owner thread.
 //   - Engine-neutral logic (the `__hk_*` primitive bodies, #19 CORS/origin
 //     policy, module-specifier resolution) lives in host/js_prims.c; this
-//     file only converts V8 values and holds V8-bound state [M:0.7.0§9.2c].
+//     file only converts V8 values and holds V8-bound state [M:JS_ABI].
 //
-// MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:DISPATCH_SM] [M:0.5.2§6.1] [M:0.5.2§6.3] [M:0.5.2§6.4] [M:0.5.2§9.2] [M:0.7.0§9.2c]
+// MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:DISPATCH_SM] [M:0.5.2§6.1] [M:0.5.2§6.3] [M:0.5.2§6.4] [M:0.5.2§9.2] [M:JS_ABI]
 // ============================================================================
 
 mod url_api;
@@ -65,7 +65,7 @@ extern "C" {
 }
 
 // Engine-neutral primitives and #19 security policy, shared C in
-// host/js_prims.c [M:0.7.0§9.2c]. This adapter only converts V8 values.
+// host/js_prims.c [M:JS_ABI]. This adapter only converts V8 values.
 const HK_JS_OK: i32 = 0;
 const HK_JS_LEVEL_WARN: u32 = 1;
 const HK_JS_LEVEL_ERROR: u32 = 2;
@@ -191,7 +191,7 @@ struct BrokerResponse {
 }
 
 // Checks same-origin / CORS and blocks remote http(s) -> file:// transitions
-// via the shared C policy (#19) [M:M2] [M:M3] [M:0.7.0§9.2c].
+// via the shared C policy (#19) [M:M2] [M:M3] [M:JS_ABI].
 fn check_cors_and_origin(doc_url: &str, req_url: &str, resp_headers: &str) -> Result<(), String> {
     let (st, msg) = prim_text_call(|out, cap, need| unsafe {
         hk_js_check_cors(

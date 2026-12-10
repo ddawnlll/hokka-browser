@@ -3,7 +3,7 @@
 // ============================================================================
 //
 // WHY
-//   Hokka's JS engine is replaceable [M:0.7.0§9.2c]. The `__hk_*` primitive
+//   Hokka's JS engine is replaceable [M:JS_ABI]. The `__hk_*` primitive
 //   bodies, the CORS/origin checks and the ES module-specifier resolution are
 //   engine-neutral, so they live once, in C, instead of inside the V8 adapter.
 //   Security logic that exists once cannot drift between engines (#19).
@@ -33,7 +33,7 @@
 //     each function returns [M:0.7.0§4.3].
 //   - Explicit integer widths; only standard C headers [M:0.7.0§4.3].
 //
-// MONOGRAPH   [M:0.7.0§9.2c] [M:0.7.0§4.3] [M:Y8] [M:HANDLE] [M:M2] [M:M3]
+// MONOGRAPH   [M:JS_ABI] [M:0.7.0§4.3] [M:Y8] [M:HANDLE] [M:M2] [M:M3]
 // ============================================================================
 
 #pragma once

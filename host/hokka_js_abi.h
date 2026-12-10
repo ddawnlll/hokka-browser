@@ -3,7 +3,7 @@
 // ============================================================================
 //
 // WHY
-//   Shells must not know which JS engine runs a page [M:0.7.0§9.2c]. They call
+//   Shells must not know which JS engine runs a page [M:JS_ABI]. They call
 //   this narrow surface only; the engine behind it is replaceable. Today the
 //   only engine is V8 (host/hokka_js_v8.c → host/hokka_v8.h); QuickJS-ng is a
 //   future, separately gated candidate and is not implemented. `--no-js` is the
@@ -24,12 +24,12 @@
 // INVARIANTS
 //   - Every function runs on the goose_init thread.
 //   - Before hokka_js_init(): no engine allocation; calls return the documented
-//     "unavailable" value (0, empty output, nonzero status) [M:0.7.0§9.2c].
+//     "unavailable" value (0, empty output, nonzero status) [M:JS_ABI].
 //   - The engine never calls back into a shell; Goose never calls the engine
 //     [M:Y8]. Errors are status codes, never unwinding.
 //   - Explicit integer widths; standard C headers only [M:0.7.0§4.3].
 //
-// MONOGRAPH   [M:0.7.0§9.2c] [M:0.7.0§4.3] [M:Y8] [M:M3] [M:0.5.2§6.1] [M:0.5.2§6.4]
+// MONOGRAPH   [M:JS_ABI] [M:0.7.0§4.3] [M:Y8] [M:M3] [M:0.5.2§6.1] [M:0.5.2§6.4]
 // ============================================================================
 
 #pragma once

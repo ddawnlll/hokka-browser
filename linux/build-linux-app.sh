@@ -13,7 +13,7 @@
 #   3. Compiles linux/hokka_linux.c + host/{net_broker,scene_painter,
 #      devtools_core,devtools_ui}.c into build/hokka-linux.
 #   4. Runs build/hokka-linux --smoke-check fixtures/welcome.html, with and
-#      without --no-js (no JS engine created [M:0.7.0§9.2c]).
+#      without --no-js (no JS engine created [M:JS_ABI]).
 #
 # MONOGRAPH   [M:Y5] [M:I9] [M:0.5.2§10b]
 # ============================================================================

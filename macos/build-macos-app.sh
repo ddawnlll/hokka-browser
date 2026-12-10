@@ -15,7 +15,7 @@
 #   3. Assembles build/Hokka.app with Info.plist and Resources/welcome.html.
 #   4. Ad-hoc signs Hokka.app (non-notarized) and verifies codesign + Mach-O.
 #   5. Runs Hokka.app/Contents/MacOS/Hokka --smoke-check on Resources/welcome.html,
-#      with and without --no-js (no JS engine created [M:0.7.0§9.2c]).
+#      with and without --no-js (no JS engine created [M:JS_ABI]).
 #   6. Packages build/Hokka-v0.1.0-macos-<arch>.zip + .sha256.
 #
 # MONOGRAPH   [M:I9] [M:0.5.2§10b] [M:M1c]

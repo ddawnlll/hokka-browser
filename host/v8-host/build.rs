@@ -11,7 +11,7 @@
 //   rerun whenever libhokka_core.a (Unix) or hokka_core.lib (Windows) changes.
 //   Compiles the engine-neutral primitives host/js_prims.c and the shells'
 //   JS ABI implementation host/hokka_js_v8.c into this crate's static
-//   library, so every shell linking hokka_v8 also links them [M:0.7.0§9.2c].
+//   library, so every shell linking hokka_v8 also links them [M:JS_ABI].
 //   On Windows also links the system libraries the WinHTTP broker and
 //   DirectWrite/Direct2D rendering need.
 //
@@ -22,7 +22,7 @@
 // INVARIANTS
 //   - build/libhokka_core.a must be built before cargo build/test.
 //
-// MONOGRAPH   [M:Y8] [M:0.5.2§9.6] [M:V0] [M:0.7.0§9.2c] [M:0.7.0§4.3]
+// MONOGRAPH   [M:Y8] [M:0.5.2§9.6] [M:V0] [M:JS_ABI] [M:0.7.0§4.3]
 // ============================================================================
 
 use std::path::PathBuf;
