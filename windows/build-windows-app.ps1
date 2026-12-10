@@ -416,6 +416,13 @@ $OutWelcome = Join-Path $BuildDir 'welcome.html'
 Copy-Item -LiteralPath $WgpuDll -Destination $OutDll -Force
 Copy-Item -LiteralPath (Join-Path $RootDir 'fixtures\welcome.html') -Destination $OutWelcome -Force
 
+# Chrome document judge (#197): pages cannot reach chrome or hokka: resources.
+$ChromeDocTestExe = Join-Path $BuildDir 'chrome_doc_test.exe'
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
+    (Join-Path $RootDir 'judges\chrome_doc\chrome_doc_test.c'), $ChromeDocObj, $NetObj, $CoreLib,
+    "/Fe$ChromeDocTestExe", "/Fo$BuildDir\") + $WinSdkLibs)
+Invoke-Native $ChromeDocTestExe @((Join-Path $RootDir 'ui\chrome\chrome.html'))
+
 # Multi-document judge (#206): page and chrome engines stay independent.
 $TwoDocsExe = Join-Path $BuildDir 'two_docs_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
