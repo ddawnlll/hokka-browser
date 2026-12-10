@@ -17,6 +17,8 @@
 //   3. On each draw, rasterizes visible SceneItem records (rects, borders,
 //      rounded corners, DirectWrite glyph runs, images) into an IWICBitmap
 //      (32bppPBGRA) and presents it from the locked WIC memory.
+//   4. With a chrome band set (--hokka-ui, #197), paints the page below the
+//      band and the chrome document inside it, in the same frame.
 //
 // WHERE
 //   windows main shell ──calls──▶ windows/wgpu_renderer.cpp (this file)
@@ -73,6 +75,7 @@ struct HokkaWinRenderer {
     uint32_t height_px;
     float dpi_scale;       // logical -> physical
     BOOL co_inited;        // we called CoInitializeEx and must balance it
+    float chrome_band;     // logical px of Hokka UI chrome above the page; 0 = none (#197)
 };
 
 // Converts a Hokka 0xAARRGGBB color to a D2D1_COLOR_F.
@@ -238,8 +241,23 @@ static void rasterize_scene_to_target(HokkaWinRenderer *r, float scroll_y,
     painter.draw_rect    = sp_draw_rect;
     painter.draw_text    = sp_draw_text;
     painter.draw_image   = sp_draw_image;
-    // The scene painter also draws the core text-selection highlight [M:0.5.2§9.2].
-    hokka_paint_visible_scene_ex(&painter, vw, vh, scroll_y, out_stats);
+
+    // 1. The page, below the chrome band when Hokka UI is on. The scene
+    //    painter also draws the core text-selection highlight [M:0.5.2§9.2].
+    float band = (r->chrome_band > 0.0f && r->chrome_band < vh) ? r->chrome_band : 0.0f;
+    rt->SetTransform(D2D1::Matrix3x2F::Translation(0.0f, band) * D2D1::Matrix3x2F::Scale(dpi, dpi));
+    hokka_paint_visible_scene_ex(&painter, vw, vh - band, scroll_y, out_stats);
+
+    // 2. The chrome document in the band, in the same frame: one presented
+    //    image, no second retained paint tree [M:Y5] [M:HOKKA_UI].
+    if (band > 0.0f) {
+        rt->SetTransform(D2D1::Matrix3x2F::Scale(dpi, dpi));
+        rt->PushAxisAlignedClip(D2D1::RectF(0.0f, 0.0f, vw, band), D2D1_ANTIALIAS_MODE_ALIASED);
+        uint32_t prev = hokka_doc_select(1);
+        hokka_paint_visible_scene_ex(&painter, vw, band, 0.0f, nullptr);
+        hokka_doc_select(prev);
+        rt->PopAxisAlignedClip();
+    }
 
     rt->SetTransform(D2D1::Matrix3x2F::Identity());
     rt->EndDraw();
@@ -312,6 +330,11 @@ void hokka_win_renderer_probe(const HokkaWinRenderer *r, HokkaBackendProbe *out)
 }
 
 // Resizes the WIC raster target and, when windowed, the backend surface.
+// Reserves `band_px` logical px at the top of each frame for the chrome document.
+void hokka_win_renderer_set_chrome_band(HokkaWinRenderer *r, float band_px) {
+    if (r) r->chrome_band = band_px > 0.0f ? band_px : 0.0f;
+}
+
 void hokka_win_renderer_resize(HokkaWinRenderer *r, uint32_t width, uint32_t height, float dpi_scale) {
     if (!r || width < 1 || height < 1) return;
     if (width == r->width_px && height == r->height_px &&

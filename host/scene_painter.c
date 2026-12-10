@@ -141,7 +141,8 @@ static void paint_scene(const HokkaScenePainter *p, float vw, float vh,
                          0.0f, 0x593373F2u, 0.0f, 0u);
         }
     }
-    if (p && p->draw_rect && g_hl_w > 0.0f && g_hl_h > 0.0f)
+    // The DevTools highlight belongs to the page document, never the chrome (#197).
+    if (p && p->draw_rect && g_hl_w > 0.0f && g_hl_h > 0.0f && hokka_doc_current() == 0)
         p->draw_rect(p->ctx, g_hl_x - scroll_x, g_hl_y - scroll_y, g_hl_w, g_hl_h,
                      0.0f, 0x4D5C8DF6u, 1.5f, 0xFF3D74E8u);
 }

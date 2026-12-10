@@ -3095,6 +3095,39 @@ fn layout_document(eng: Engine&, viewport_w: f32) -> u32 {
     eng.scene.len as u32
 }
 
+// Hit-tests `(x, y)` against Scene IR in reverse paint order and returns the value
+// of attribute `name` on the hit element or its nearest ancestor that has it, or "".
+// Used by hosts to read declarative chrome commands (data-hokka-cmd) [M:HOKKA_UI].
+fn hit_test_attr(eng: Engine&, x: f32, y: f32, name: const u8[:]) -> const u8[:] {
+    var i = eng.scene.len - 1;
+    while i >= 0 {
+        let it .= eng.scene[i];
+        let in_clip = it.clip_w < 0.0 ||
+                      (it.clip_w > 0.0 && it.clip_h > 0.0 &&
+                       x >= it.clip_x && x < it.clip_x + it.clip_w &&
+                       y >= it.clip_y && y < it.clip_y + it.clip_h);
+        if in_clip && x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h
+                && it.dom_slot < eng.slots.len && eng.slots[it.dom_slot].alive {
+            // The topmost hit decides: walk its ancestors, then stop.
+            var cur = eng.slots[it.dom_slot].dense;
+            var hops: i32 = 0;
+            while cur != NONE_U32 && cur < eng.nodes.len && hops < 128 {
+                if eng.nodes[cur].kind == NODE_ELEMENT {
+                    let a = find_attr(eng, cur, name);
+                    if a.val_len > 0 {
+                        return eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)];
+                    }
+                }
+                cur = eng.nodes[cur].parent;
+                hops += 1;
+            }
+            return "";
+        }
+        i -= 1;
+    }
+    return "";
+}
+
 // Hit-tests `(x, y)` against Scene IR in reverse paint order, returning the enclosing
 // `<a href="...">` value slice if the hit node is inside a link [M:0.5.2§10d] [M:M2].
 fn hit_test_href(eng: Engine&, x: f32, y: f32) -> const u8[:] {

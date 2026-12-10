@@ -294,6 +294,20 @@ fn hokka_hit_test_href__doc(eng: Engine&, x: f32, y: f32) -> const u8[:] {
     hit_test_href(eng, x, y)
 }
 
+// Returns attribute `name` of the element under `(x, y)` (or its nearest ancestor
+// carrying it) in the selected document, or "" — e.g. chrome's data-hokka-cmd.
+//
+// Called by   host input routing for the chrome document (#197).
+// Returns     a slice valid until the next Goose call; "" when nothing matches.
+// Cost        O(scene items + tree depth).
+// See         [M:HOKKA_UI]
+export fn hokka_hit_test_attr(x: f32, y: f32, name: const u8[:]) -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hit_test_attr(eng_chrome, x, y, name);
+    }
+    return hit_test_attr(eng_page, x, y, name);
+}
+
 // Resolves relative URL `rel` against `base` into eng.out_buf [M:M2].
 export fn hokka_url_resolve(base: const u8[:], rel: const u8[:]) -> const u8[:] {
     if doc_cur == DOC_CHROME {
