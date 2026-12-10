@@ -407,6 +407,14 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $Incl
     "/Fe$TwoDocsExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
 Invoke-Native $TwoDocsExe @((Join-Path $RootDir 'fixtures\welcome.html'))
 
+# Input contract judge (#196): the Win32 translator must reproduce the
+# shared golden trace byte for byte.
+$TraceTestExe = Join-Path $BuildDir 'input_trace_win_test.exe'
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
+    (Join-Path $RootDir 'judges\input_trace\input_trace_win_test.c'), $InputWinObj, $ShellInObj,
+    "/Fe$TraceTestExe", "/Fo$BuildDir\"))
+Invoke-Native $TraceTestExe @((Join-Path $RootDir 'judges\input_trace\script.golden'), (Join-Path $BuildDir 'input_trace_win.txt'))
+
 if (-not $SkipSmokeTest) {
     Write-Host '--- Running Hokka.exe smoke-check ---'
     Invoke-Native $ExePath @('--smoke-check', (Join-Path $RootDir 'fixtures\welcome.html'))
