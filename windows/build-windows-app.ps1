@@ -6,7 +6,7 @@
 #   Builds the native Windows application on MSVC x64 using pinned Goose
 #   v2026.5 + wgpu-native v29.0.1.1 (DX12) + Direct2D/DirectWrite + integrated
 #   V8 staticlib, verifies it via --smoke-check, and produces a release ZIP +
-#   SHA-256 checksum [M:I9] [M:0.5.2§10b] [M:M1c].
+#   SHA-256 checksum [M:I9] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c].
 #
 # WHAT
 #   1. Resolves pinned goose.exe via scripts/install-goose.ps1.
@@ -20,9 +20,10 @@
 #      ($env:RUSTY_V8_ARCHIVE), or copies $env:HOKKA_V8_PREBUILT_LIB directly
 #      when set (skipping Cargo), producing build/hokka_v8.lib.
 #   6. Compiles host/net_broker.c, host/{scene_painter,page_pointer}.c, host/devtools_{core,host}.c,
-#      host/devtools_ui.c, and windows/{devtools_win,wgpu_renderer,hokka_ui,main}.cpp,
-#      then links build/Hokka.exe (/SUBSYSTEM:WINDOWS) with wgpu_native.dll.lib
-#      and required Windows SDK libraries.
+#      host/devtools_ui.c, host/{hokka_backend,wgpu_present}.c and
+#      windows/{devtools_win,wgpu_renderer,hokka_ui,main}.cpp, then links
+#      build/Hokka.exe (/SUBSYSTEM:WINDOWS) with wgpu_native.dll delay-loaded
+#      (the backend probe loads it) and required Windows SDK libraries.
 #   7. Copies wgpu_native.dll and fixtures/welcome.html into build/, runs
 #      `build/Hokka.exe --smoke-check fixtures/welcome.html` (unless
 #      -SkipSmokeTest is set), and packages build/Hokka-v0.6.3-windows-x64.zip
@@ -305,8 +306,11 @@ $PointerObj  = Join-Path $BuildDir 'page_pointer.obj'
 $DtCoreObj   = Join-Path $BuildDir 'devtools_core.obj'
 $DtUiObj     = Join-Path $BuildDir 'devtools_ui.obj'
 $DtHostObj   = Join-Path $BuildDir 'devtools_host.obj'
+$PageMenuObj = Join-Path $BuildDir 'page_menu.obj'
 $DtWinObj    = Join-Path $BuildDir 'devtools_win.obj'
 $RendererObj = Join-Path $BuildDir 'wgpu_renderer.obj'
+$BackendObj  = Join-Path $BuildDir 'hokka_backend.obj'
+$PresentObj  = Join-Path $BuildDir 'wgpu_present.obj'
 $UiObj       = Join-Path $BuildDir 'hokka_ui.obj'
 $MainObj     = Join-Path $BuildDir 'main.obj'
 $MainCpp     = Join-Path $WinDir 'main.cpp'
@@ -317,6 +321,9 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_core.c'), "/Fo$DtCoreObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_ui.c'), "/Fo$DtUiObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_host.c'), "/Fo$DtHostObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'page_menu.c'), "/Fo$PageMenuObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'hokka_backend.c'), "/Fo$BackendObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'wgpu_present.c'), "/Fo$PresentObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'devtools_win.cpp'), "/Fo$DtWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'wgpu_renderer.cpp'), "/Fo$RendererObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'hokka_ui.cpp'), "/Fo$UiObj"))
@@ -366,14 +373,18 @@ $LinkArgs = @(
     $PainterObj, $PointerObj,
     $DtCoreObj,
     $DtUiObj,
-    $DtHostObj,
+    $DtHostObj, $PageMenuObj,
     $DtWinObj,
-    $RendererObj,
+    $RendererObj, $BackendObj, $PresentObj,
     $UiObj,
     $MainObj,
     $V8Lib,
     $CoreLib,
-    $WgpuLib
+    $WgpuLib,
+    # Delay-load wgpu so a missing DLL becomes a probe result, not a loader
+    # failure before WinMain [M:0.7.0§4.2].
+    '/DELAYLOAD:wgpu_native.dll',
+    'delayimp.lib'
 ) + $WinSdkLibs
 
 Invoke-Native 'link.exe' $LinkArgs

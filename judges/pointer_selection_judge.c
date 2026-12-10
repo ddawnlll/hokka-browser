@@ -137,6 +137,19 @@ int main(void) {
     CHECK(len == 11 && strcmp(buf, "Hello world") == 0, "triple-click selects whole section 'Hello world'");
     hokka_selection_clear();
 
+    // "Select all" takes every text run; only an <img> counts as an image.
+    CHECK(hokka_selection_all() == 1, "select all reports a selection");
+    len = 0;
+    txt = hokka_selection_text(&len);
+    memset(buf, 0, sizeof(buf));
+    if (len > 0 && len < 511) memcpy(buf, txt, (size_t)len);
+    CHECK(strncmp(buf, "Hello world", 11) == 0 && strstr(buf, "Second line") && strstr(buf, "next"),
+          "select all returns the whole page text");
+    len = -1;
+    (void)hokka_hit_test_image(a.x_g + 1.0f, a.y_g + 1.0f, &len);
+    CHECK(len == 0, "text is not an image");
+    hokka_selection_clear();
+
     goose_exit();
     printf(failures ? "RESULT: %d failure(s)\n" : "RESULT: all checks passed\n", failures);
     return failures ? 1 : 0;

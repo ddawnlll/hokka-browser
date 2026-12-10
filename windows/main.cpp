@@ -89,12 +89,14 @@
 #include "wgpu_renderer.h"
 
 // Extended frame-timing entry points implemented in windows/wgpu_renderer.cpp.
-void hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
+bool hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
                                 HokkaFramePlanStats *out_stats,
                                 float *out_raster_ms, float *out_upload_ms,
                                 float *out_gpu_ms, float *out_total_ms);
 int hokka_win_renderer_save_png_ex(HokkaWinRenderer *r, float scroll_y, const wchar_t *png_path,
                                    HokkaFramePlanStats *out_stats, float *out_raster_ms);
+
+static void report_backend_failure(const HokkaWinRenderer *r);
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")
@@ -256,6 +258,7 @@ struct AppState {
     float dpi_scale = 1.0f;
     bool headless_mode = false;
     bool js_enabled = false;
+    HokkaBackendTier backend_want = HOKKA_TIER_AUTO;   // --backend [M:0.7.0§4.2]
     bool closing = false;
     bool mouse_tracking = false;
     bool canvas_mouse_tracking = false;   // TME_LEAVE armed for the page child window
@@ -275,6 +278,7 @@ struct AppState {
     std::vector<ShellTab> tabs;
     int active_tab = 0;
     std::string context_link_url;
+    std::string context_image_url;
     float context_doc_x = 0.0f;
     float context_doc_y = 0.0f;
     std::string initial_url;
@@ -284,7 +288,7 @@ static AppState g_app;
 
 // Forward declarations for mutually-referencing shell helpers.
 static void navigate_to(const std::string &raw_input, bool push_history);
-static void render_page(void);
+static void render_page(bool allow_retry = true);
 static void refresh_chrome_ui(void);
 static void layout_children(void);
 static void sync_canvas_region(void);
@@ -297,6 +301,8 @@ static void note_devtools_resource(const std::string &page_url, bool css, const 
 static void toggle_devtools(void);
 static void close_devtools(void);
 static void inspect_element_at(float doc_x, float doc_y);
+static void run_page_menu(int cmd);
+static void open_page_menu(float doc_x, float doc_y, int client_x, int client_y);
 static void execute_devtools_action(const HokkaDevToolsAction &act);
 
 // ---- String & slice helpers -------------------------------------------------
@@ -700,16 +706,22 @@ static std::string selection_text_utf8(void) {
     return std::string(reinterpret_cast<const char *>(p), static_cast<size_t>(len));
 }
 
-// Presents the current Scene IR once on demand via HokkaWinRenderer [M:I9].
-static void render_page(void) {
+static constexpr UINT_PTR kPagePresentRetryTimer = 1; // owned by the canvas HWND
+
+// Presents on demand; an unsuccessful present can schedule one delayed retry [M:I9].
+static void render_page(bool allow_retry) {
     if (!g_app.renderer || !g_app.canvas_hwnd) return;
     if (!IsWindowVisible(g_app.canvas_hwnd)) return;
     ShellTab *t = active_tab_ptr();
     float sy = clamp_scroll_y(t ? t->scroll_y : 0.0f);
     HokkaFramePlanStats pstats = {};
     float raster_ms = 0.0f, upload_ms = 0.0f, gpu_ms = 0.0f, total_ms = 0.0f;
-    hokka_win_renderer_draw_ex(g_app.renderer, sy, &pstats,
-                               &raster_ms, &upload_ms, &gpu_ms, &total_ms);
+    KillTimer(g_app.canvas_hwnd, kPagePresentRetryTimer);
+    if (!hokka_win_renderer_draw_ex(g_app.renderer, sy, &pstats,
+                                    &raster_ms, &upload_ms, &gpu_ms, &total_ms)) {
+        if (allow_retry) SetTimer(g_app.canvas_hwnd, kPagePresentRetryTimer, 16, nullptr);
+        return;
+    }
 
     if (g_app.dt) {
         HokkaDtFrameSample s = make_dt_frame_sample(
@@ -1526,6 +1538,30 @@ static void toggle_js(void) {
     reload_current();
 }
 
+// "Farklı kaydet": asks where, then fetches and writes off the UI thread.
+static void save_url_as(const std::string &url, bool is_page) {
+    ShellTab *t = active_tab_ptr();
+    std::string page = t ? tab_current_url(*t) : std::string();
+    if (url.empty() || !subresource_allowed(page, url)) return;
+    char name[160];
+    hokka_page_save_name(url.c_str(), is_page ? 1 : 0, name, sizeof(name));
+    wchar_t path[4096] = {};
+    wcsncpy_s(path, utf8_to_wide(name).c_str(), _TRUNCATE);
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = g_app.main_hwnd;
+    ofn.lpstrFilter = L"All Files (*.*)\0*.*\0";
+    ofn.lpstrFile = path;
+    ofn.nMaxFile = 4096;
+    ofn.Flags = OFN_NOCHANGEDIR | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
+    if (!GetSaveFileNameW(&ofn)) return;
+    std::string dest = wide_to_utf8(std::wstring(path));
+    std::thread([page, url, dest]() {
+        if (!hokka_page_save(page.c_str(), url.c_str(), dest.c_str()))
+            MessageBoxW(nullptr, L"Dosya kaydedilemedi.", L"Hokka", MB_OK | MB_ICONWARNING);
+    }).detach();
+}
+
 // Opens a Win32 file picker and navigates to the chosen HTML file.
 static void open_local_file_dialog(void) {
     wchar_t path[4096] = {};
@@ -1766,6 +1802,91 @@ static bool devtools_char_allowed(void) {
     bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     bool alt  = (GetKeyState(VK_MENU) & 0x8000) != 0;
     return !ctrl || alt;
+}
+
+// Opens `url` in a new foreground tab, freezing the one left behind.
+static void open_in_new_tab(const std::string &url) {
+    ShellTab *prev = active_tab_ptr();
+    std::string from = prev ? tab_current_url(*prev) : std::string();
+    if (url.empty() || !subresource_allowed(from, url)) return;
+    if (prev && hokka_tab_state(prev->tab_id) == CORE_TAB_ACTIVE) {
+        hokka_tab_transition(prev->tab_id, CORE_TAB_FROZEN);
+        hokka_tab_set_reason(prev->tab_id, CORE_REASON_SWITCHED);
+    }
+    g_app.active_tab = create_tab(url, false);
+    navigate_to(url, false);
+}
+
+// Right click on the page: notes what is under the pointer and shows the menu.
+static void open_page_menu(float doc_x, float doc_y, int client_x, int client_y) {
+    ShellTab *tab = active_tab_ptr();
+    std::string base = tab ? tab_current_url(*tab) : std::string();
+    int64_t n = 0;
+    const uint8_t *p = hokka_hit_test_href(doc_x, doc_y, &n);
+    g_app.context_link_url = (p && n > 0)
+        ? resolve_url(std::string(reinterpret_cast<const char *>(p), static_cast<size_t>(n)), base) : std::string();
+    p = hokka_hit_test_image(doc_x, doc_y, &n);
+    g_app.context_image_url = (p && n > 0)
+        ? resolve_url(std::string(reinterpret_cast<const char *>(p), static_cast<size_t>(n)), base) : std::string();
+    g_app.context_doc_x = doc_x;
+    g_app.context_doc_y = doc_y;
+
+    HokkaPageContext ctx = {};
+    ctx.has_link = !g_app.context_link_url.empty();
+    ctx.has_image = !g_app.context_image_url.empty();
+    ctx.has_selection = !selection_text_utf8().empty();
+    ctx.can_back = tab && tab->history_index > 0;
+    ctx.can_forward = tab && static_cast<size_t>(tab->history_index + 1) < tab->history.size();
+    g_app.ui_state.ctx_count = hokka_page_menu_build(&ctx, g_app.ui_state.ctx_items, HOKKA_PAGE_MENU_MAX);
+    g_app.ui_state.context_x = client_x;
+    g_app.ui_state.context_y = client_y;
+    g_app.ui_state.overlay = HOKKA_OVERLAY_CONTEXT;
+    sync_canvas_region();
+    InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+}
+
+// Runs a page menu command; shortcuts (Ctrl+S, Ctrl+A, Ctrl+U) land here too.
+static void run_page_menu(int cmd) {
+    ShellTab *tab = active_tab_ptr();
+    std::string page = tab ? tab_current_url(*tab) : std::string();
+    const std::string link = g_app.context_link_url, image = g_app.context_image_url;
+    switch (cmd) {
+        case HOKKA_PM_BACK:      navigate_history(-1); break;
+        case HOKKA_PM_FORWARD:   navigate_history(1); break;
+        case HOKKA_PM_RELOAD:    reload_current(); break;
+        case HOKKA_PM_SAVE_PAGE: save_url_as(page, true); break;
+        case HOKKA_PM_SELECT_ALL:
+            hokka_selection_all();
+            render_page();
+            break;
+        case HOKKA_PM_VIEW_SOURCE:
+            open_devtools();
+            hokka_devtools_ui_view_source(&g_app.dt_ui, g_app.dt);
+            invalidate_devtools();
+            break;
+        case HOKKA_PM_COPY_PAGE_URL:  copy_text_to_clipboard(page); break;
+        case HOKKA_PM_COPY:           copy_text_to_clipboard(selection_text_utf8()); break;
+        case HOKKA_PM_SEARCH:
+            open_in_new_tab("https://duckduckgo.com/html/?q=" + url_encode_query(selection_text_utf8()));
+            break;
+        case HOKKA_PM_LINK_NEW_TAB:   open_in_new_tab(link); break;
+        case HOKKA_PM_LINK_SLEEPING_TAB:
+            if (!link.empty() && subresource_allowed(page, link)) {
+                create_tab(link, true);
+                refresh_chrome_ui();
+                if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Ba\u011flant\u0131 uyuyan bir sekmede a\u00e7\u0131ld\u0131");
+            }
+            break;
+        case HOKKA_PM_LINK_SAVE:      save_url_as(link, true); break;
+        case HOKKA_PM_LINK_COPY:      copy_text_to_clipboard(link); break;
+        case HOKKA_PM_LINK_AGENT:     show_semantic_ir_window(link.c_str()); break;
+        case HOKKA_PM_IMAGE_NEW_TAB:  open_in_new_tab(image); break;
+        case HOKKA_PM_IMAGE_SAVE:     save_url_as(image, false); break;
+        case HOKKA_PM_IMAGE_COPY_URL: copy_text_to_clipboard(image); break;
+        case HOKKA_PM_INSPECT:        inspect_element_at(g_app.context_doc_x, g_app.context_doc_y); break;
+        case HOKKA_PM_SHOW_IR:        show_semantic_ir_window(link.empty() ? nullptr : link.c_str()); break;
+        default: break;
+    }
 }
 
 // Reads the clipboard as UTF-8 (empty when it holds no text).
@@ -2439,46 +2560,9 @@ static void execute_ui_action(const HokkaUiAction &act) {
         case HOKKA_UI_ACTION_JS_TOGGLE:
             toggle_js();
             break;
-        case HOKKA_UI_ACTION_CONTEXT_NEW_TAB:
+        case HOKKA_UI_ACTION_PAGE_MENU:
             g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
-            if (!g_app.context_link_url.empty()) {
-                if (ShellTab *prev = active_tab_ptr()) {
-                    if (hokka_tab_state(prev->tab_id) == CORE_TAB_ACTIVE) {
-                        hokka_tab_transition(prev->tab_id, CORE_TAB_FROZEN);
-                        hokka_tab_set_reason(prev->tab_id, CORE_REASON_SWITCHED);
-                    }
-                }
-                g_app.active_tab = create_tab(g_app.context_link_url, false);
-                navigate_to(g_app.context_link_url, false);
-            }
-            break;
-        case HOKKA_UI_ACTION_CONTEXT_SLEEPING_TAB:
-            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
-            if (!g_app.context_link_url.empty()) {
-                create_tab(g_app.context_link_url, true);
-                refresh_chrome_ui();
-                if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Ba\u011flant\u0131 uyuyan bir sekmede a\u00e7\u0131ld\u0131");
-            }
-            break;
-        case HOKKA_UI_ACTION_CONTEXT_COPY_LINK:
-        case HOKKA_UI_ACTION_CONTEXT_SHARE: {
-            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
-            ShellTab *act_tab = active_tab_ptr();
-            std::string u = !g_app.context_link_url.empty()
-                ? g_app.context_link_url
-                : (act_tab ? tab_current_url(*act_tab) : std::string());
-            copy_text_to_clipboard(u);
-            if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Ba\u011flant\u0131 kopyaland\u0131");
-            break;
-        }
-        case HOKKA_UI_ACTION_CONTEXT_ASK_AGENT:
-        case HOKKA_UI_ACTION_CONTEXT_SHOW_IR:
-            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
-            show_semantic_ir_window(g_app.context_link_url.empty() ? nullptr : g_app.context_link_url.c_str());
-            break;
-        case HOKKA_UI_ACTION_CONTEXT_INSPECT:
-            g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
-            inspect_element_at(g_app.context_doc_x, g_app.context_doc_y);
+            run_page_menu(act.value);
             break;
         case HOKKA_UI_ACTION_DEVTOOLS_TOGGLE:
             g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
@@ -2546,6 +2630,13 @@ static bool handle_keydown(WPARAM vk) {
 
     if (alt && vk == VK_LEFT)  { navigate_history(-1); return true; }
     if (alt && vk == VK_RIGHT) { navigate_history(1); return true; }
+
+    // Page shortcuts, when no overlay or command bar is open.
+    if (ctrl && !shift && !alt && g_app.ui_state.overlay == HOKKA_OVERLAY_NONE &&
+        (vk == 'S' || vk == 'A' || vk == 'U')) {
+        run_page_menu(vk == 'S' ? HOKKA_PM_SAVE_PAGE : vk == 'A' ? HOKKA_PM_SELECT_ALL : HOKKA_PM_VIEW_SOURCE);
+        return true;
+    }
 
     // Ctrl+C copies the page selection when no overlay or command bar is open.
     if (ctrl && !shift && vk == 'C' && g_app.ui_state.overlay == HOKKA_OVERLAY_NONE) {
@@ -2657,6 +2748,13 @@ static bool picking_element(void) {
 
 static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
+        case WM_TIMER:
+            if (wParam == kPagePresentRetryTimer) {
+                KillTimer(hwnd, kPagePresentRetryTimer);
+                render_page(false);
+                return 0;
+            }
+            break;
         case WM_ERASEBKGND:
             return 1;
         case WM_PAINT: {
@@ -2765,31 +2863,11 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         }
         case WM_RBUTTONUP: {
             SetFocus(g_app.main_hwnd);
-            float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
-            ShellTab *tab = active_tab_ptr();
-            int cx = GET_X_LPARAM(lParam);
-            int cy = GET_Y_LPARAM(lParam);
-            float doc_x = static_cast<float>(cx) / scale;
-            float doc_y = static_cast<float>(cy) / scale + (tab ? tab->scroll_y : 0.0f);
-            int64_t hlen = 0;
-            const uint8_t *href = hokka_hit_test_href(doc_x, doc_y, &hlen);
-            if (href && hlen > 0) {
-                std::string base = tab ? tab_current_url(*tab) : std::string();
-                g_app.context_link_url = resolve_url(
-                    std::string(reinterpret_cast<const char *>(href), static_cast<size_t>(hlen)), base);
-            } else {
-                g_app.context_link_url.clear();
-            }
-            POINT pt = { cx, cy };
+            float doc_x = 0.0f, doc_y = 0.0f;
+            canvas_doc_point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), &doc_x, &doc_y);
+            POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
             MapWindowPoints(hwnd, g_app.main_hwnd, &pt, 1);
-            g_app.context_doc_x = doc_x;
-            g_app.context_doc_y = doc_y;
-            g_app.ui_state.context_x = pt.x;
-            g_app.ui_state.context_y = pt.y;
-            g_app.ui_state.context_has_link = !g_app.context_link_url.empty();
-            g_app.ui_state.overlay = HOKKA_OVERLAY_CONTEXT;
-            sync_canvas_region();
-            InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+            open_page_menu(doc_x, doc_y, pt.x, pt.y);
             return 0;
         }
         case WM_KEYDOWN:
@@ -2853,7 +2931,9 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             uint32_t cw = static_cast<uint32_t>((std::max)(1L, crc.right - crc.left));
             uint32_t ch = static_cast<uint32_t>((std::max)(1L, crc.bottom - crc.top));
             if (g_app.canvas_hwnd) {
-                g_app.renderer = hokka_win_renderer_create(g_app.canvas_hwnd, cw, ch, g_app.dpi_scale);
+                g_app.renderer = hokka_win_renderer_create(g_app.canvas_hwnd, cw, ch, g_app.dpi_scale,
+                                                           g_app.backend_want);
+                report_backend_failure(g_app.renderer);
             }
             layout_children();
             if (g_app.ui_state.devtools_open && g_app.ui_state.devtools_mode == HOKKA_DT_WIN_WINDOW) {
@@ -3371,6 +3451,38 @@ static bool load_page_sync_for_screenshot(const std::string &url, float vw_dip) 
     return true;
 }
 
+// Tells the user why no presentation tier opened instead of showing a blank
+// page [M:0.7.0§4.2]. Silent when a tier opened.
+static void report_backend_failure(const HokkaWinRenderer *r) {
+    HokkaBackendProbe p = {};
+    hokka_win_renderer_probe(r, &p);
+    if (p.tier != HOKKA_TIER_NONE) return;
+    std::wstring msg = L"Hokka sayfayı gösteremiyor: kullanılabilir bir çizim katmanı yok.\n\n";
+    msg += utf8_to_wide(p.reason);
+    MessageBoxW(nullptr, msg.c_str(), L"Hokka", MB_OK | MB_ICONERROR);
+}
+
+// --probe-backend <out.txt>: opens a hidden window, runs the startup probe
+// once and writes "tier=<name> probe_ms=<ms> reason=<text>". Exit 0 when a
+// tier opened, 2 when none did. Used to measure the probe cost (#143).
+static int run_probe_backend(HINSTANCE hinst, const std::wstring &out_path) {
+    HWND hwnd = CreateWindowExW(0, kCanvasWindowClass, nullptr, WS_POPUP,
+                                0, 0, 640, 480, nullptr, nullptr, hinst, nullptr);
+    if (!hwnd) return 1;
+    HokkaWinRenderer *r = hokka_win_renderer_create(hwnd, 640, 480, 1.0f, g_app.backend_want);
+    HokkaBackendProbe p = {};
+    hokka_win_renderer_probe(r, &p);
+    hokka_win_renderer_destroy(r);
+    DestroyWindow(hwnd);
+
+    FILE *f = _wfopen(out_path.c_str(), L"w");
+    if (!f) return 1;
+    fprintf(f, "tier=%s probe_ms=%.3f reason=%s\n",
+            hokka_backend_tier_name(p.tier), p.probe_ms, p.reason);
+    fclose(f);
+    return p.tier == HOKKA_TIER_NONE ? 2 : 0;
+}
+
 // Captures a full composite PNG (chrome + page card) without showing a window.
 static int run_screenshot(const std::wstring &out_png_w, const std::string &target_url) {
     const uint32_t win_w = 1280, win_h = 800;
@@ -3393,7 +3505,9 @@ static int run_screenshot(const std::wstring &out_png_w, const std::string &targ
         g_app.ui_state.context_x == 0 && g_app.ui_state.context_y == 0) {
         g_app.ui_state.context_x = 480;
         g_app.ui_state.context_y = 260;
-        g_app.ui_state.context_has_link = true;   // the design frame shows the link menu
+        HokkaPageContext demo = {};
+        demo.has_link = 1;                        // the design frame shows the link menu
+        g_app.ui_state.ctx_count = hokka_page_menu_build(&demo, g_app.ui_state.ctx_items, HOKKA_PAGE_MENU_MAX);
     }
     bool dark = resolve_dark_mode(g_app.ui_state.theme);
     hokka_set_preferred_dark(dark ? 1 : 0);
@@ -3415,7 +3529,7 @@ static int run_screenshot(const std::wstring &out_png_w, const std::string &targ
     uint32_t page_bg = hokka_canvas_bg_color();
     g_app.ui_state.page_bg_argb = (page_bg >> 24) ? page_bg : 0xFFFFFFFFu;
 
-    HokkaWinRenderer *hr = hokka_win_renderer_create(nullptr, cw, ch, dpi);
+    HokkaWinRenderer *hr = hokka_win_renderer_create(nullptr, cw, ch, dpi, HOKKA_TIER_AUTO);
     if (!hr) {
         hokka_win_ui_destroy(g_app.ui);
         g_app.ui = nullptr;
@@ -3496,7 +3610,7 @@ static int run_capture_devtools(const std::wstring &out_png_w, const std::string
     uint32_t page_bg = hokka_canvas_bg_color();
     g_app.ui_state.page_bg_argb = (page_bg >> 24) ? page_bg : 0xFFFFFFFFu;
 
-    HokkaWinRenderer *hr = hokka_win_renderer_create(nullptr, cw, ch, dpi);
+    HokkaWinRenderer *hr = hokka_win_renderer_create(nullptr, cw, ch, dpi, HOKKA_TIER_AUTO);
     if (!hr) {
         hokka_win_ui_destroy(g_app.ui);
         g_app.ui = nullptr;
@@ -3688,6 +3802,7 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     std::wstring smoke_path;
     std::wstring screenshot_path;
     std::wstring capture_devtools_path;
+    std::wstring probe_backend_path;
     for (size_t i = 1; i < utf8_args.size(); i++) {
         const std::string &a = utf8_args[i];
         if (a == "--smoke-check" && i + 1 < utf8_args.size()) {
@@ -3737,6 +3852,10 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
             const std::string &ap = utf8_args[++i];
             if (ap == "light") g_app.ui_state.theme = 0;
             else if (ap == "dark") g_app.ui_state.theme = 1;
+        } else if (a == "--backend" && i + 1 < utf8_args.size()) {
+            g_app.backend_want = hokka_backend_parse_tier(utf8_args[++i].c_str());
+        } else if (a == "--probe-backend" && i + 1 < utf8_args.size()) {
+            probe_backend_path = utf8_to_wide(utf8_args[++i]);
         } else if (a == "--overlay" && i + 1 < utf8_args.size()) {
             g_app.ui_state.overlay = parse_overlay_arg(utf8_args[++i]);
         }
@@ -3757,6 +3876,15 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
         g_app.dt = nullptr;
         goose_exit();
         return 1;
+    }
+
+    if (!probe_backend_path.empty()) {
+        int rc = run_probe_backend(hinst, probe_backend_path);
+        hokka_net_set_observer(nullptr, nullptr);
+        hokka_devtools_destroy(g_app.dt);
+        g_app.dt = nullptr;
+        goose_exit();
+        return rc;
     }
 
     if (!capture_devtools_path.empty()) {

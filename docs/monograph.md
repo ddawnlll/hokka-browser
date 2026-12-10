@@ -536,6 +536,33 @@ flowchart TD
 
 All three proposed backend tiers sit behind the host ABI on the trampoline/leaf C side of the boundary. Hardware capability negotiation and per-region execution planning are separate decisions: availability of a GPU does not establish that fusion is cheapest. A backend must preserve the declared semantics or report unsupported behavior; no silent visual degradation. Startup probe and legacy targets remain unverified (§9.2, §10b).
 
+### 4.3. Portability floor: Hokka runs everywhere (0.7.0 addendum)
+
+`ARCH_DECISION` (owner direction, 2026-12-08; pending monograph-owner review). The answer to "does it run Hokka?" must be "yes" on **any** operating system that meets the floor below — not a fixed list. Windows 95, Haiku, OpenBSD, FreeBSD, Redox OS or a hobby Linux distribution are examples, never the boundary. The waterfall of §4.2 is therefore not only a GPU fallback: **every platform dependency has a portable fallback whose floor is plain C, and a new OS is reached by a port, not by a redesign.**
+
+**The floor (what an OS must provide).** A C compiler or cross-compiler for it; 32-bit flat memory; a way to put a pixel buffer on screen (window blit or framebuffer); keyboard and pointer input; a clock. Sockets are needed only to load remote pages. Threads, dynamic loading, a GPU, a font system and an HTTP stack are all optional.
+
+**The porting contract.** Everything an OS must supply goes through one small platform layer: surface + blit, input events, clock, file read, sockets, and (optional) dynamic loading. A port implements that layer and nothing else; the Goose core, Scene IR, the rasteriser, text, images, TLS and the JS floor are shared C. A Linux distribution, whatever its name, is the Linux port; a POSIX system without a dedicated port starts from the generic-POSIX shim.
+
+| Dependency | Best path | Portable floor |
+|---|---|---|
+| Presentation | `webgpu.h` (Tier 1) | CPU framebuffer blit through the platform layer: e.g. GDI `SetDIBitsToDevice` (Win95+), `BBitmap` (Haiku), X11, `/dev/fb0`, Orbital (Redox), SDL (Tier 3) |
+| Rasterisation | Compiled Composition on GPU (§10b) | Pure-C rasteriser over Scene IR |
+| Text | Platform shaper (DirectWrite, CoreText, HarfBuzz) | `stb_truetype.h` + bundled font |
+| Images | Platform codecs (WIC, ImageIO) | Bundled C decoders (PNG/JPEG/GIF) |
+| Network | OS HTTP stack | BSD/Winsock sockets + bundled TLS (old systems lack TLS 1.2) |
+| JavaScript | V8 (§9.2c) | QuickJS-ng, then `--no-js` |
+| Runtime | Goose runtime on modern OS APIs | Goose runtime floor: oldest Win32 (no Vista+ calls) and a generic-POSIX branch for any POSIX-like OS |
+
+Rules:
+- **One binary per OS/ISA, not per feature level.** x64 Windows and x86 Windows (95 → 11) are separate binaries because Windows 95 runs only 32-bit code; inside each binary the probe picks the path.
+- **No hard import of an optional component.** Anything newer than the target floor is loaded at runtime (`LoadLibrary`/`dlopen` or delay-load) and probed; a missing component degrades, never prevents start-up.
+- **"Runs on X" is evidence, not a claim.** A platform counts as supported only with a recorded smoke run (start, load a page, render, scroll, quit) on that OS, in a VM or on hardware. Without it the platform is `BLOCKED`, as in the release contract.
+- **Support levels describe evidence, not permission.** *Release-gated:* Windows 10/11 x64, macOS, Linux — full gates every release. *Smoke-gated:* every other OS with a recorded smoke run (examples above). *Ported, not yet smoked:* builds exist, status `BLOCKED` until a run is recorded. Any OS meeting the floor may move up; no OS is excluded by design.
+- **A new port must stay small.** If reaching an OS needs changes outside the platform layer, the shared code has a hidden platform dependency: fix that, don't fork.
+
+What this does not promise: the same speed or feature set everywhere. On the floor, effects degrade (§10b), JS may be off, and modern TLS may be the only reason a site works at all.
+
 ### Why Goose?
 
 `LITERATURE` (the project's own statements) [11]:
@@ -2861,6 +2888,7 @@ At the end of every milestone, memory is measured and written into this document
 43. **Planner:** can measured choices beat a strong retained/tile-local baseline on genuinely held-out workloads, including compilation and memory?
 44. **Live integration:** do portable GPU kernels reduce active-scroll peak and native frame latency without incomplete painting or weakening #19? (#60, E7)
 45. **Authoritative SoA:** does migrating the actual scene, without a duplicate persistent representation, improve whole-pipeline time and memory?
+46. *(0.7.0)* **The portability floor in practice (§4.3).** Can the Goose runtime start on the oldest Win32 and on any POSIX-like OS through a generic branch (today it calls `SRWLOCK` and `GetTickCount64`, Vista+, and has only Linux/macOS POSIX branches)? How small can the platform layer be? Which toolchain builds a Win95-compatible x86 binary? What is Hokka's RSS on the floor (no GPU, no JS, bundled TLS), and does it fit a 32–64 MB machine?
 
 ---
 

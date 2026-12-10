@@ -52,6 +52,7 @@
 #include "devtools_host.h"
 #include "page_pointer.h"
 #include "devtools_ui.h"
+#include "page_menu.h"
 #include "hokka_core.h"
 #include "hokka_v8.h"
 #include "image.h"
@@ -536,6 +537,13 @@ typedef struct {
     HokkaDevTools  *dt;
     HokkaDevToolsUI dt_ui;
     LxDtCairoCtx    dt_ctx;
+    HokkaPageMenuItem menu[HOKKA_PAGE_MENU_MAX];  // page right-click menu
+    int             menu_count;      // 0 = closed
+    int             menu_hover;
+    float           menu_x, menu_y;  // window corner
+    float           menu_doc_x, menu_doc_y;
+    char            menu_link[4096];
+    char            menu_image[4096];
 } LxApp;
 
 // Bridges V8 fetch() / ES modules to host/net_broker.c [M:M2] [M:M3].
@@ -778,6 +786,23 @@ static int lx_load_target(LxApp *app, const char *target, float viewport_w) {
 // ----------------------------------------------------------------------------
 
 // Renders page Scene IR + DevTools onto a Cairo surface of size [W x H].
+// The DevTools painter over `app->dt_ctx`; also draws the page menu.
+static HokkaDevToolsPainter lx_painter(LxApp *app) {
+    HokkaDevToolsPainter dp = {
+        .ctx = &app->dt_ctx,
+        .fill_rect = lx_dt_fill_rect,
+        .fill_rounded_rect = lx_dt_fill_rrect,
+        .stroke_rounded_rect = lx_dt_stroke_rrect,
+        .draw_line = lx_dt_draw_line,
+        .draw_text = lx_dt_draw_text,
+        .measure_text = lx_dt_measure_text,
+        .push_clip = lx_dt_push_clip,
+        .pop_clip = lx_dt_pop_clip,
+        .draw_icon = lx_dt_draw_icon,
+    };
+    return dp;
+}
+
 static void lx_render_into_surface(LxApp *app, cairo_surface_t *surf, int W, int H, int render_dt_only) {
     cairo_t *cr = cairo_create(surf);
     if (!render_dt_only) {
@@ -870,6 +895,13 @@ static void lx_render_into_surface(LxApp *app, cairo_surface_t *surf, int W, int
             .draw_icon = lx_dt_draw_icon,
         };
         hokka_devtools_ui_render(&app->dt_ui, app->dt, &dp, (float)W, (float)H, app->dt_ui.dark);
+        app->dt_ctx.cr = NULL;
+    }
+    if (!render_dt_only && app->menu_count > 0) {
+        app->dt_ctx.cr = cr;
+        HokkaDevToolsPainter mp = lx_painter(app);
+        hokka_page_menu_draw(&mp, app->menu, app->menu_count, app->menu_x, app->menu_y,
+                             app->menu_hover, app->dt_ui.dark);
         app->dt_ctx.cr = NULL;
     }
     cairo_destroy(cr);
@@ -1209,6 +1241,125 @@ static void lx_follow_link(LxApp *app, float x, float y) {
     lx_redraw_all(app);
 }
 
+// Resolves `n` bytes found on the page against its URL, or empties `out`.
+static void lx_resolve_slice(LxApp *app, const uint8_t *p, int64_t n, char *out, size_t cap) {
+    char rel[2048];
+    out[0] = '\0';
+    if (!p || n <= 0 || (size_t)n >= sizeof(rel)) return;
+    memcpy(rel, p, (size_t)n);
+    rel[n] = '\0';
+    if (!lx_resolve_url(app->current_url, rel, out, cap)) out[0] = '\0';
+}
+
+// Copies the page selection to the clipboard; returns 0 when there is none.
+static int lx_copy_selection(LxApp *app) {
+    int64_t n = 0;
+    const uint8_t *sel = hokka_selection_text(&n);
+    char *z = (sel && n > 0) ? (char *)malloc((size_t)n + 1) : NULL;
+    if (!z) return 0;
+    memcpy(z, sel, (size_t)n);
+    z[n] = '\0';
+    lx_copy_to_clipboard(app, z);
+    free(z);
+    return 1;
+}
+
+// "Farklı kaydet": into ~/Downloads under a name that is still free.
+// SKIP: no save dialog on X11, and the fetch blocks the window.
+static void lx_save_url(LxApp *app, const char *url, int is_page) {
+    const char *home = getenv("HOME");
+    if (!home || !url[0]) return;
+    char name[160], dest[4096];
+    hokka_page_save_name(url, is_page, name, sizeof(name));
+    for (int i = 0; i < 100; i++) {
+        if (i == 0) snprintf(dest, sizeof(dest), "%s/Downloads/%s", home, name);
+        else snprintf(dest, sizeof(dest), "%s/Downloads/%d-%s", home, i, name);
+        FILE *f = fopen(dest, "rb");
+        if (!f) {
+            if (!hokka_page_save(app->current_url, url, dest)) fprintf(stderr, "hokka: kaydedilemedi: %s\n", dest);
+            else fprintf(stderr, "hokka: kaydedildi: %s\n", dest);
+            return;
+        }
+        fclose(f);
+    }
+}
+
+// Loads a link or search result in this window (the X11 shell has one tab).
+static void lx_open_url(LxApp *app, const char *url) {
+    char next[4096];
+    snprintf(next, sizeof(next), "%s", url);
+    hokka_page_pointer_reset(&app->page_pt);
+    lx_load_target(app, next, lx_page_viewport_w(app));
+    app->scroll_y = 0.0f;
+}
+
+// Right click on the page: builds the menu for what is under the pointer.
+static void lx_open_page_menu(LxApp *app, float x, float y) {
+    int64_t n = 0;
+    app->menu_doc_x = x;
+    app->menu_doc_y = y + app->scroll_y;
+    const uint8_t *p = hokka_hit_test_href(app->menu_doc_x, app->menu_doc_y, &n);
+    lx_resolve_slice(app, p, n, app->menu_link, sizeof(app->menu_link));
+    p = hokka_hit_test_image(app->menu_doc_x, app->menu_doc_y, &n);
+    lx_resolve_slice(app, p, n, app->menu_image, sizeof(app->menu_image));
+    int64_t sel = 0;
+    (void)hokka_selection_text(&sel);
+    HokkaPageContext ctx = { app->menu_link[0] != 0, app->menu_image[0] != 0, sel > 0, 0, 0 };
+    app->menu_count = hokka_page_menu_build(&ctx, app->menu, HOKKA_PAGE_MENU_MAX);
+    // SKIP: one window, one tab and no history here, so those entries stay grey.
+    for (int i = 0; i < app->menu_count; i++) {
+        int cmd = app->menu[i].cmd;
+        if (cmd == HOKKA_PM_LINK_SLEEPING_TAB || cmd == HOKKA_PM_LINK_AGENT || cmd == HOKKA_PM_SHOW_IR)
+            app->menu[i].enabled = 0;
+        if (cmd == HOKKA_PM_LINK_NEW_TAB) app->menu[i].label = "Bağlantıyı aç";
+        if (cmd == HOKKA_PM_IMAGE_NEW_TAB) app->menu[i].label = "Resmi aç";
+    }
+    float h = hokka_page_menu_height(app->menu, app->menu_count);
+    app->menu_x = x + HOKKA_PAGE_MENU_W > (float)app->win_w ? (float)app->win_w - HOKKA_PAGE_MENU_W : x;
+    app->menu_y = y + h > (float)app->win_h ? (float)app->win_h - h : y;
+    app->menu_hover = -1;
+    lx_redraw_all(app);
+}
+
+// Runs a page menu command; Ctrl+S, Ctrl+A and Ctrl+U land here too.
+static void lx_run_page_menu(LxApp *app, int cmd) {
+    switch (cmd) {
+        case HOKKA_PM_RELOAD:         lx_open_url(app, app->current_url); break;
+        case HOKKA_PM_SAVE_PAGE:      lx_save_url(app, app->current_url, 1); break;
+        case HOKKA_PM_SELECT_ALL:     hokka_selection_all(); break;
+        case HOKKA_PM_VIEW_SOURCE:
+            if (!app->devtools_open) lx_toggle_devtools(app);
+            else lx_sync_devtools(app);
+            hokka_devtools_ui_view_source(&app->dt_ui, app->dt);
+            break;
+        case HOKKA_PM_COPY_PAGE_URL:  lx_copy_to_clipboard(app, app->current_url); break;
+        case HOKKA_PM_COPY:           (void)lx_copy_selection(app); break;
+        case HOKKA_PM_SEARCH: {
+            int64_t n = 0;
+            const uint8_t *sel = hokka_selection_text(&n);
+            char url[4096] = "https://duckduckgo.com/html/?q=";
+            size_t at = strlen(url);
+            for (int64_t i = 0; sel && i < n && at + 4 < sizeof(url); i++)
+                at += (size_t)snprintf(url + at, sizeof(url) - at, "%%%02X", sel[i]);
+            lx_open_url(app, url);
+            break;
+        }
+        case HOKKA_PM_LINK_NEW_TAB:   lx_open_url(app, app->menu_link); break;
+        case HOKKA_PM_LINK_SAVE:      lx_save_url(app, app->menu_link, 1); break;
+        case HOKKA_PM_LINK_COPY:      lx_copy_to_clipboard(app, app->menu_link); break;
+        case HOKKA_PM_IMAGE_NEW_TAB:  lx_open_url(app, app->menu_image); break;
+        case HOKKA_PM_IMAGE_SAVE:     lx_save_url(app, app->menu_image, 0); break;
+        case HOKKA_PM_IMAGE_COPY_URL: lx_copy_to_clipboard(app, app->menu_image); break;
+        case HOKKA_PM_INSPECT:
+            if (!app->devtools_open) lx_toggle_devtools(app);
+            else lx_sync_devtools(app);
+            hokka_devtools_ui_inspect(&app->dt_ui, app->dt, app->menu_doc_x, app->menu_doc_y);
+            break;
+        default: break;
+    }
+    lx_redraw_all(app);
+}
+
 // Handles X11 KeyPress on either main window or detached DevTools window.
 static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
     char buf[32] = {0};
@@ -1217,20 +1368,22 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
 
     int ctrl = (kev->state & ControlMask) != 0;
     int shift = (kev->state & ShiftMask) != 0;
+    if (app->menu_count > 0) {                   // any key closes the page menu
+        app->menu_count = 0;
+        lx_redraw_all(app);
+        if (ks == XK_Escape) return;
+    }
     if (ks == XK_F12 || (ctrl && shift && (ks == XK_I || ks == XK_i))) {
         lx_toggle_devtools(app);
         return;
     }
-    if (ctrl && (ks == XK_c || ks == XK_C) && !in_dt_win && !app->dt_ui.code_focused &&
-        !app->dt_ui.repl_focused && !app->dt_ui.query_focused) {
-        int64_t n = 0;
-        const uint8_t *sel = hokka_selection_text(&n);
-        char *z = (sel && n > 0) ? (char *)malloc((size_t)n + 1) : NULL;
-        if (z) {
-            memcpy(z, sel, (size_t)n);
-            z[n] = '\0';
-            lx_copy_to_clipboard(app, z);
-            free(z);
+    if (ctrl && !shift && !in_dt_win && !app->dt_ui.code_focused && !app->dt_ui.repl_focused &&
+        !app->dt_ui.query_focused) {
+        if ((ks == XK_c || ks == XK_C) && lx_copy_selection(app)) return;
+        int cmd = (ks == XK_s) ? HOKKA_PM_SAVE_PAGE : (ks == XK_a) ? HOKKA_PM_SELECT_ALL
+                : (ks == XK_u) ? HOKKA_PM_VIEW_SOURCE : 0;
+        if (cmd) {
+            lx_run_page_menu(app, cmd);
             return;
         }
     }
@@ -1557,6 +1710,16 @@ int main(int argc, char **argv) {
                 }
                 if (hokka_devtools_ui_on_mouse_move(&app.dt_ui, -1.0f, -1.0f)) lx_redraw_all(&app);
             }
+            if (!is_dt_win && app.menu_count > 0) {
+                int hit = hokka_page_menu_hit(app.menu, app.menu_count, (float)ev.xmotion.x - app.menu_x,
+                                              (float)ev.xmotion.y - app.menu_y);
+                XDefineCursor(app.dpy, app.main_win, app.cursors[HOKKA_CURSOR_ARROW]);
+                if (hit != app.menu_hover) {
+                    app.menu_hover = hit;
+                    lx_redraw_all(&app);
+                }
+                break;
+            }
             if (!is_dt_win && app.devtools_open && app.dt_ui.pick_mode) {
                 XDefineCursor(app.dpy, app.main_win, app.pick_cursor);
                 if (hokka_devtools_ui_pick_move(&app.dt_ui, app.dt, (float)ev.xmotion.x,
@@ -1574,6 +1737,16 @@ int main(int argc, char **argv) {
             int dt_x = (app.dt_ui.window_mode == HOKKA_DT_WIN_MAX) ? 0 : (app.win_w - lx_side_dt_width(&app));
             int over_dt = is_dt_win || (app.devtools_open && app.dt_ui.window_mode != HOKKA_DT_WIN_WINDOW && bx >= (float)dt_x);
             float local_x = is_dt_win ? bx : (bx - (float)dt_x);
+
+            if (app.menu_count > 0) {            // a press picks from the menu, or closes it
+                int hit = is_dt_win ? -1 : hokka_page_menu_hit(app.menu, app.menu_count,
+                                                               bx - app.menu_x, by - app.menu_y);
+                int cmd = hit >= 0 ? app.menu[hit].cmd : 0;
+                app.menu_count = 0;
+                if (cmd && ev.xbutton.button == Button1) lx_run_page_menu(&app, cmd);
+                else lx_redraw_all(&app);
+                break;
+            }
 
             int side = ev.xbutton.button == 6 || ev.xbutton.button == 7;
             if (over_dt && (side || ((ev.xbutton.state & ShiftMask) &&
@@ -1596,11 +1769,7 @@ int main(int argc, char **argv) {
                 lx_handle_dt_action(&app, hokka_devtools_ui_on_context(&app.dt_ui, app.dt, local_x, by));
                 lx_redraw_all(&app);
             } else if (ev.xbutton.button == Button3 && !is_dt_win) {
-                // SKIP: the X11 shell has no page context menu, so a right click inspects directly.
-                if (!app.devtools_open) lx_toggle_devtools(&app);
-                else lx_sync_devtools(&app);
-                hokka_devtools_ui_inspect(&app.dt_ui, app.dt, bx, by + app.scroll_y);
-                lx_redraw_all(&app);
+                lx_open_page_menu(&app, bx, by);
             } else if (ev.xbutton.button == Button1) {
                 app.dt_dragging = 0;
                 if (over_dt) {

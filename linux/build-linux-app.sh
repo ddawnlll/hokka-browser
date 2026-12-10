@@ -43,9 +43,10 @@ X11_CAIRO_CFLAGS="$(pkg-config --cflags x11 cairo)"
 X11_CAIRO_LIBS="$(pkg-config --libs x11 cairo)"
 HB_LIBS="$(pkg-config --libs harfbuzz freetype2)"
 PNG_LIBS="$(pkg-config --libs libpng 2>/dev/null || true)"
+JPEG_LIBS="$(pkg-config --libs libjpeg 2>/dev/null || true)"
 
 CC="${CC:-cc}"
-"$CC" -O2 -Wall -Wextra -std=c11 \
+"$CC" -O2 -Wall -Wextra -std=c11 -D_XOPEN_SOURCE=700 \
     -I"$BUILD_DIR" \
     -I"$ROOT_DIR/core" \
     -I"$ROOT_DIR/host" \
@@ -56,12 +57,14 @@ CC="${CC:-cc}"
     "$ROOT_DIR/host/devtools_core.c" \
     "$ROOT_DIR/host/devtools_ui.c" \
     "$ROOT_DIR/host/devtools_host.c" \
+    "$ROOT_DIR/host/page_menu.c" \
     "$ROOT_DIR/host/page_pointer.c" \
     "$BUILD_DIR/libhokka_v8.a" \
     "$BUILD_DIR/libhokka_core.a" \
     $X11_CAIRO_LIBS \
     $HB_LIBS \
     $PNG_LIBS \
+    $JPEG_LIBS \
     -lcurl \
     -lstdc++ \
     -lpthread \

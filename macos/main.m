@@ -50,7 +50,11 @@
 #include "scene_painter.h"
 #include "devtools_core.h"
 #include "devtools_ui.h"
+#include "page_menu.h"
 #include "wgpu_renderer.h"
+
+// --backend <auto|gpu|gl|cpu>: forced presentation tier for tests [M:0.7.0§4.2].
+static HokkaBackendTier g_backend_want = HOKKA_TIER_AUTO;
 
 #import "HokkaTheme.h"
 #import "HokkaSidebar.h"
@@ -167,6 +171,7 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
     NSTrackingArea *_hoverTrackingArea;
 }
 @property (nonatomic, assign) HokkaRenderer *renderer;
+@property (nonatomic, assign) BOOL rendererFailed;
 @property (nonatomic, assign) float scrollX;
 @property (nonatomic, assign) float scrollY;
 @property (nonatomic, assign) float zoomFactor;
@@ -229,14 +234,21 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
 }
 
 - (void)ensureRenderer {
-    if (self.renderer) return;
+    if (self.renderer || self.rendererFailed) return;  // probe once, never per frame
     CAMetalLayer *ml = (CAMetalLayer *)self.layer;
     if (![ml isKindOfClass:[CAMetalLayer class]]) return;
     CGFloat scale = self.window ? self.window.backingScaleFactor : 2.0;
     ml.contentsScale = scale;
     uint32_t wpx = (uint32_t)fmax(1.0, self.bounds.size.width * scale);
     uint32_t hpx = (uint32_t)fmax(1.0, self.bounds.size.height * scale);
-    self.renderer = hokka_renderer_create(ml, wpx, hpx);
+    self.renderer = hokka_renderer_create(ml, wpx, hpx, g_backend_want);
+    if (!self.renderer) {
+        self.rendererFailed = YES;
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = @"Hokka sayfayı gösteremiyor: kullanılabilir bir çizim katmanı yok.";
+        [alert addButtonWithTitle:@"Tamam"];
+        [alert runModal];
+    }
 }
 
 // Authoritative viewport coordinate model (#14):
@@ -493,6 +505,12 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
     [pb setString:str forType:NSPasteboardTypeString];
 }
 
+// Edit → Select All (Cmd+A) and the page menu entry.
+- (void)selectAll:(id)sender {
+    (void)sender;
+    if (hokka_selection_all()) [self renderNow];
+}
+
 // Native NSMenu on right-click (macOS 26 renders it with glass automatically).
 - (NSMenu *)menuForEvent:(NSEvent *)event {
     NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
@@ -663,6 +681,7 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
 @property (nonatomic, copy) NSString *initialURLArg;
 @property (nonatomic, assign) double scrollBenchSeconds;
 @property (nonatomic, copy) NSString *contextLinkURL;
+@property (nonatomic, copy) NSString *contextImageURL;
 @property (nonatomic, assign) NSPoint contextViewPoint;
 @property (nonatomic, assign) uint64_t navEpoch;
 @property (nonatomic, assign) uint64_t resourceLayoutEpoch; // epoch with a queued relayout, 0 = none
@@ -1854,7 +1873,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     [self refreshDevToolsViews];
 }
 
-// ---- Context Menu Actions (Goal 2) ----
+// ---- Page context menu ----
 
 - (void)ctxOpenNewTab:(id)sender {
     (void)sender;
@@ -1877,96 +1896,132 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     [self refreshChromeUI];
 }
 
-- (void)ctxCopyLink:(id)sender {
-    (void)sender;
-    NSString *u = self.contextLinkURL.length > 0 ? self.contextLinkURL : [[self activeTab] currentURL];
-    if (u.length == 0) return;
+// Puts `text` on the clipboard.
+- (void)copyText:(NSString *)text {
+    if (text.length == 0) return;
     NSPasteboard *pb = [NSPasteboard generalPasteboard];
     [pb clearContents];
-    [pb setString:u forType:NSPasteboardTypeString];
+    [pb setString:text forType:NSPasteboardTypeString];
 }
 
-- (void)ctxAskAgentLink:(id)sender {
-    (void)sender;
-    [self showSemanticIRWithFilter:self.contextLinkURL];
+// The core's selected text, or "".
+- (NSString *)selectionText {
+    int64_t len = 0;
+    const uint8_t *utf8 = hokka_selection_text(&len);
+    if (!utf8 || len <= 0) return @"";
+    return [[NSString alloc] initWithBytes:utf8 length:(NSUInteger)len encoding:NSUTF8StringEncoding] ?: @"";
 }
 
-- (void)ctxShowLinkSemantic:(id)sender {
-    (void)sender;
-    [self showSemanticIRWithFilter:self.contextLinkURL];
+// "Farklı kaydet": asks where, then fetches and writes off the main thread.
+- (void)saveURLAs:(NSString *)url isPage:(BOOL)isPage {
+    NSString *page = [[self activeTab] currentURL] ?: @"";
+    if (url.length == 0 || !HKSubresourceAllowed(page, url)) return;
+    char name[160];
+    hokka_page_save_name(url.UTF8String, isPage, name, sizeof(name));
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.nameFieldStringValue = [NSString stringWithUTF8String:name] ?: @"sayfa.html";
+    if ([panel runModal] != NSModalResponseOK || !panel.URL.path) return;
+    NSString *dest = panel.URL.path;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        if (hokka_page_save(page.UTF8String, url.UTF8String, dest.UTF8String)) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSAlert *alert = [[NSAlert alloc] init];
+            alert.messageText = @"Dosya kaydedilemedi.";
+            [alert runModal];
+        });
+    });
 }
 
-- (void)ctxShareLink:(id)sender {
+// File → "Farklı kaydet…" (Cmd+S).
+- (void)savePageAction:(id)sender {
     (void)sender;
-    NSString *uStr = self.contextLinkURL.length > 0 ? self.contextLinkURL : [[self activeTab] currentURL];
-    NSURL *u = [NSURL URLWithString:uStr];
-    NSArray *items = u ? @[u] : (uStr.length > 0 ? @[uStr] : @[]);
-    if (items.count == 0) return;
-    NSSharingServicePicker *picker = [[NSSharingServicePicker alloc] initWithItems:items];
-    NSRect r = NSMakeRect(self.contextViewPoint.x, self.contextViewPoint.y, 2, 2);
-    [picker showRelativeToRect:r ofView:self.canvasView preferredEdge:NSRectEdgeMinY];
+    [self saveURLAs:[[self activeTab] currentURL] isPage:YES];
+}
+
+// File → "Sayfa kaynağını görüntüle" (Cmd+Option+U).
+- (void)viewSourceAction:(id)sender {
+    (void)sender;
+    [self openDevToolsPanel:HOKKA_DT_PANEL_KOD];
+    if (!self.devTools) return;
+    hokka_devtools_ui_view_source(&_devToolsUI, self.devTools);
+    [self refreshDevToolsViews];
+}
+
+// Opens `url` in a new foreground tab.
+- (void)openInNewTab:(NSString *)url {
+    if (url.length == 0 || !HKSubresourceAllowed([[self activeTab] currentURL], url)) return;
+    self.contextLinkURL = url;
+    [self ctxOpenNewTab:nil];
+}
+
+// Runs the chosen entry; the item's tag is the HokkaPageMenuCmd.
+- (void)pageMenuCommand:(NSMenuItem *)sender {
+    NSString *link = self.contextLinkURL ?: @"";
+    NSString *image = self.contextImageURL ?: @"";
+    switch (sender.tag) {
+        case HOKKA_PM_BACK:           [self backAction:nil]; break;
+        case HOKKA_PM_FORWARD:        [self forwardAction:nil]; break;
+        case HOKKA_PM_RELOAD:         [self reloadAction:nil]; break;
+        case HOKKA_PM_SAVE_PAGE:      [self savePageAction:nil]; break;
+        case HOKKA_PM_SELECT_ALL:     [self.canvasView selectAll:nil]; break;
+        case HOKKA_PM_VIEW_SOURCE:    [self viewSourceAction:nil]; break;
+        case HOKKA_PM_COPY_PAGE_URL:  [self copyText:[[self activeTab] currentURL]]; break;
+        case HOKKA_PM_COPY:           [self copyText:[self selectionText]]; break;
+        case HOKKA_PM_SEARCH: {
+            NSString *q = [[self selectionText]
+                stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet alphanumericCharacterSet]];
+            [self openInNewTab:[@"https://duckduckgo.com/html/?q=" stringByAppendingString:q ?: @""]];
+            break;
+        }
+        case HOKKA_PM_LINK_NEW_TAB:   [self openInNewTab:link]; break;
+        case HOKKA_PM_LINK_SLEEPING_TAB: [self ctxOpenSleepingTab:nil]; break;
+        case HOKKA_PM_LINK_SAVE:      [self saveURLAs:link isPage:YES]; break;
+        case HOKKA_PM_LINK_COPY:      [self copyText:link]; break;
+        case HOKKA_PM_LINK_AGENT:     [self showSemanticIRWithFilter:link]; break;
+        case HOKKA_PM_IMAGE_NEW_TAB:  [self openInNewTab:image]; break;
+        case HOKKA_PM_IMAGE_SAVE:     [self saveURLAs:image isPage:NO]; break;
+        case HOKKA_PM_IMAGE_COPY_URL: [self copyText:image]; break;
+        case HOKKA_PM_INSPECT:        [self inspectElementAction:nil]; break;
+        case HOKKA_PM_SHOW_IR:        [self showSemanticIRWithFilter:link.length > 0 ? link : nil]; break;
+        default: break;
+    }
 }
 
 - (NSMenu *)buildContextMenuForHref:(nullable NSString *)rawHref atPoint:(NSPoint)pt {
     self.contextViewPoint = pt;
+    HokkaTab *tab = [self activeTab];
+    NSString *base = [tab currentURL];
+    float z = [self.canvasView effectiveZoom];
+    int64_t n = 0;
+    const uint8_t *src = hokka_hit_test_image(self.canvasView.scrollX + (float)pt.x / z,
+        (float)(self.canvasView.bounds.size.height - pt.y) / z + self.canvasView.scrollY, &n);
+    NSString *rawImage = (src && n > 0)
+        ? [[NSString alloc] initWithBytes:src length:(NSUInteger)n encoding:NSUTF8StringEncoding] : nil;
+    self.contextLinkURL = rawHref.length > 0 ? [self resolveURL:rawHref againstBase:base] : nil;
+    self.contextImageURL = rawImage.length > 0 ? [self resolveURL:rawImage againstBase:base] : nil;
+
+    HokkaPageContext ctx = {
+        .has_link = self.contextLinkURL.length > 0,
+        .has_image = self.contextImageURL.length > 0,
+        .has_selection = [self selectionText].length > 0,
+        .can_back = tab && tab.historyIndex > 0,
+        .can_forward = tab && tab.historyIndex + 1 < (NSInteger)tab.history.count,
+    };
+    HokkaPageMenuItem items[HOKKA_PAGE_MENU_MAX];
+    int count = hokka_page_menu_build(&ctx, items, HOKKA_PAGE_MENU_MAX);
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Context"];
-
-    if (rawHref.length > 0) {
-        self.contextLinkURL = [self resolveURL:rawHref againstBase:[[self activeTab] currentURL]];
-
-        NSMenuItem *openNew = [menu addItemWithTitle:@"Open Link in New Tab" action:@selector(ctxOpenNewTab:) keyEquivalent:@"\r"];
-        openNew.target = self;
-        openNew.keyEquivalentModifierMask = NSEventModifierFlagCommand;
-        if (@available(macOS 11.0, *)) openNew.image = [NSImage imageWithSystemSymbolName:@"arrow.up.right.square" accessibilityDescription:nil];
-
-        NSMenuItem *openSleep = [menu addItemWithTitle:@"Open in a Sleeping Tab" action:@selector(ctxOpenSleepingTab:) keyEquivalent:@"\r"];
-        openSleep.target = self;
-        openSleep.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
-        if (@available(macOS 11.0, *)) openSleep.image = [NSImage imageWithSystemSymbolName:@"moon" accessibilityDescription:nil];
-
-        NSMenuItem *copy = [menu addItemWithTitle:@"Copy Link" action:@selector(ctxCopyLink:) keyEquivalent:@"c"];
-        copy.target = self;
-        copy.keyEquivalentModifierMask = NSEventModifierFlagCommand;
-        if (@available(macOS 11.0, *)) copy.image = [NSImage imageWithSystemSymbolName:@"doc.on.doc" accessibilityDescription:nil];
-
-        [menu addItem:[NSMenuItem separatorItem]];
-
-        NSMenuItem *agent = [menu addItemWithTitle:@"Ask an Agent About This Link" action:@selector(ctxAskAgentLink:) keyEquivalent:@""];
-        agent.target = self;
-        if (@available(macOS 11.0, *)) agent.image = [NSImage imageWithSystemSymbolName:@"person.crop.circle" accessibilityDescription:nil];
-
-        NSMenuItem *sem = [menu addItemWithTitle:@"Show in Semantic IR" action:@selector(ctxShowLinkSemantic:) keyEquivalent:@"i"];
-        sem.target = self;
-        sem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagShift;
-        if (@available(macOS 11.0, *)) sem.image = [NSImage imageWithSystemSymbolName:@"list.bullet.indent" accessibilityDescription:nil];
-
-        NSMenuItem *inspect = [menu addItemWithTitle:@"Öğeyi incele" action:@selector(inspectElementAction:) keyEquivalent:@"i"];
-        inspect.target = self;
-        inspect.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
-        if (@available(macOS 11.0, *)) inspect.image = [NSImage imageWithSystemSymbolName:@"wrench.and.screwdriver" accessibilityDescription:nil];
-
-        [menu addItem:[NSMenuItem separatorItem]];
-
-        NSMenuItem *share = [menu addItemWithTitle:@"Share…" action:@selector(ctxShareLink:) keyEquivalent:@""];
-        share.target = self;
-        if (@available(macOS 11.0, *)) share.image = [NSImage imageWithSystemSymbolName:@"square.and.arrow.up" accessibilityDescription:nil];
-    } else {
-        self.contextLinkURL = nil;
-        NSMenuItem *back = [menu addItemWithTitle:@"Back" action:@selector(backAction:) keyEquivalent:@"["];
-        back.target = self;
-        NSMenuItem *fwd = [menu addItemWithTitle:@"Forward" action:@selector(forwardAction:) keyEquivalent:@"]"];
-        fwd.target = self;
-        NSMenuItem *rel = [menu addItemWithTitle:@"Reload" action:@selector(reloadAction:) keyEquivalent:@"r"];
-        rel.target = self;
-        [menu addItem:[NSMenuItem separatorItem]];
-        NSMenuItem *inspect = [menu addItemWithTitle:@"Öğeyi incele" action:@selector(inspectElementAction:) keyEquivalent:@"i"];
-        inspect.target = self;
-        inspect.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
-        NSMenuItem *sem = [menu addItemWithTitle:@"Show Page in Semantic IR" action:@selector(showSemanticIRAction:) keyEquivalent:@"i"];
-        sem.target = self;
-        sem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagShift;
-        NSMenuItem *copy = [menu addItemWithTitle:@"Copy Address" action:@selector(ctxCopyLink:) keyEquivalent:@""];
-        copy.target = self;
+    menu.autoenablesItems = NO;
+    for (int i = 0; i < count; i++) {
+        if (items[i].cmd == HOKKA_PM_SEPARATOR) {
+            [menu addItem:[NSMenuItem separatorItem]];
+            continue;
+        }
+        NSMenuItem *item = [menu addItemWithTitle:[NSString stringWithUTF8String:items[i].label]
+                                           action:@selector(pageMenuCommand:)
+                                    keyEquivalent:@""];
+        item.target = self;
+        item.tag = items[i].cmd;
+        item.enabled = items[i].enabled != 0;
     }
     return menu;
 }
@@ -2017,6 +2072,9 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     NSMenu *fileMenu = [[NSMenu alloc] initWithTitle:@"File"];
     [fileMenu addItemWithTitle:@"New Tab" action:@selector(newTabAction:) keyEquivalent:@"t"];
     [fileMenu addItemWithTitle:@"Open Local File…" action:@selector(openDocumentAction:) keyEquivalent:@"o"];
+    [fileMenu addItemWithTitle:@"Farklı kaydet…" action:@selector(savePageAction:) keyEquivalent:@"s"];
+    NSMenuItem *viewSource = [fileMenu addItemWithTitle:@"Sayfa kaynağını görüntüle" action:@selector(viewSourceAction:) keyEquivalent:@"u"];
+    viewSource.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
     [fileMenu addItemWithTitle:@"Open Welcome Page" action:@selector(openWelcomeAction:) keyEquivalent:@"0"];
     [fileMenu addItem:[NSMenuItem separatorItem]];
     [fileMenu addItemWithTitle:@"Close Tab" action:@selector(closeTabAction:) keyEquivalent:@"w"];
@@ -2616,6 +2674,8 @@ int main(int argc, char **argv) {
         for (int i = 1; i < argc; i++) {
             if (strcmp(argv[i], "--url") == 0 && i + 1 < argc) {
                 delegate.initialURLArg = [NSString stringWithUTF8String:argv[++i]];
+            } else if (strcmp(argv[i], "--backend") == 0 && i + 1 < argc) {
+                g_backend_want = hokka_backend_parse_tier(argv[++i]);
             } else if (strcmp(argv[i], "--appearance") == 0 && i + 1 < argc) {
                 const char *ap = argv[++i];
                 if (strcmp(ap, "dark") == 0) {

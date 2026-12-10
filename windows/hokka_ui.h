@@ -39,6 +39,7 @@
 #include <dwrite.h>
 #include "devtools_core.h"
 #include "devtools_ui.h"
+#include "../host/page_menu.h"
 
 struct HokkaDevToolsWin;
 
@@ -86,7 +87,8 @@ struct HokkaUiState {
     wchar_t  command_text[256]; // typed into the command bar while COMMAND
     int      context_x;         // context menu anchor, PHYSICAL client px
     int      context_y;
-    bool     context_has_link;  // false: only the page entries are listed
+    HokkaPageMenuItem ctx_items[HOKKA_PAGE_MENU_MAX];  // from hokka_page_menu_build
+    int      ctx_count;
     uint32_t page_bg_argb;      // page canvas color (ARGB); alpha 0 -> theme page color.
                                 // Fills the card edge and the page holes so they match the page.
     bool     devtools_open;     // true when native DevTools is visible
@@ -111,13 +113,7 @@ enum HokkaUiActionKind {
     HOKKA_UI_ACTION_SLEEP_BACKGROUND,
     HOKKA_UI_ACTION_AGENT_OPEN,
     HOKKA_UI_ACTION_JS_TOGGLE,
-    HOKKA_UI_ACTION_CONTEXT_NEW_TAB,
-    HOKKA_UI_ACTION_CONTEXT_SLEEPING_TAB,
-    HOKKA_UI_ACTION_CONTEXT_COPY_LINK,
-    HOKKA_UI_ACTION_CONTEXT_ASK_AGENT,
-    HOKKA_UI_ACTION_CONTEXT_SHOW_IR,
-    HOKKA_UI_ACTION_CONTEXT_INSPECT,
-    HOKKA_UI_ACTION_CONTEXT_SHARE,
+    HOKKA_UI_ACTION_PAGE_MENU,         // value = HokkaPageMenuCmd
     HOKKA_UI_ACTION_THEME_SET,         // value = -1 / 0 / 1
     HOKKA_UI_ACTION_SHOW_IR,
     HOKKA_UI_ACTION_DEVTOOLS_TOGGLE,

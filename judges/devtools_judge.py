@@ -327,6 +327,7 @@ def _run_c11_unit_test_fallback() -> None:
 #include "devtools_core.h"
 #include "devtools_ui.h"
 #include "devtools_host.h"
+#include "page_menu.h"
 #include "net_broker.h"
 #include <stdlib.h>
 
@@ -617,6 +618,39 @@ static void t_dom(HokkaDevTools *dt) {
         snprintf(n->tag, sizeof(n->tag), "%s", tag[i]);
     }
     snprintf(dt->dom_nodes[2].id_attr, sizeof(dt->dom_nodes[2].id_attr), "t");
+}
+
+// The right-click menu: entries per target, hit-testing, safe file names.
+static void test_page_menu(void) {
+    HokkaPageMenuItem it[HOKKA_PAGE_MENU_MAX];
+    HokkaPageContext page = {0, 0, 0, 0, 1};
+    int n = hokka_page_menu_build(&page, it, HOKKA_PAGE_MENU_MAX);
+    assert(it[0].cmd == HOKKA_PM_BACK && !it[0].enabled && it[1].cmd == HOKKA_PM_FORWARD && it[1].enabled);
+    assert(hokka_page_menu_hit(it, n, 10.0f, 10.0f) == -1);        // Back is grey
+    assert(hokka_page_menu_hit(it, n, 10.0f, 40.0f) == 1);
+    assert(hokka_page_menu_hit(it, n, -1.0f, 40.0f) == -1);
+    assert(hokka_page_menu_hit(it, n, 10.0f, hokka_page_menu_height(it, n) + 1.0f) == -1);
+    HokkaPageContext all = {1, 1, 1, 1, 1};
+    n = hokka_page_menu_build(&all, it, HOKKA_PAGE_MENU_MAX);
+    assert(n < HOKKA_PAGE_MENU_MAX && it[0].cmd == HOKKA_PM_LINK_NEW_TAB && it[n - 2].cmd == HOKKA_PM_INSPECT);
+    for (int i = 0; i < n; i++) assert(it[i].cmd != HOKKA_PM_SAVE_PAGE);
+
+    char name[160];
+    hokka_page_save_name("https://a.example/b/rapor.pdf?x=1#y", 0, name, sizeof(name));
+    assert(strcmp(name, "rapor.pdf") == 0);
+    hokka_page_save_name("https://a.example", 1, name, sizeof(name));
+    assert(strcmp(name, "sayfa.html") == 0);
+    hokka_page_save_name("https://a.example/yazi", 1, name, sizeof(name));
+    assert(strcmp(name, "yazi.html") == 0);
+    hokka_page_save_name("https://a.example/..%2f..%2fx", 0, name, sizeof(name));
+    assert(name[0] != '.' && !strchr(name, '/') && !strchr(name, '%'));
+    hokka_page_save_name("https://a.example/a%20b.png", 0, name, sizeof(name));
+    assert(strcmp(name, "a b.png") == 0);
+    hokka_page_save_name("file:///C:/d/a<b>.png", 0, name, sizeof(name));
+    assert(strcmp(name, "a_b_.png") == 0);
+
+    // A remote page must not copy a local file out.
+    assert(hokka_page_save("https://a.example/", "file:///etc/passwd", "x") == 0);
 }
 
 // Page point <-> element <-> source position, the picker, and the highlight.
@@ -1001,6 +1035,7 @@ int main(void) {
     test_apply();
     test_editor_tools(&painter);
     test_inspect();
+    test_page_menu();
     test_resize(&painter);
     test_element_edit();
     test_menu(&painter);
@@ -1076,7 +1111,7 @@ int main(void) {
                 f'@echo off\r\n'
                 f'call "{vcvars}" >nul || exit /b 1\r\n'
                 f'cl.exe /nologo /O2 /MT /W3 /std:c11 /I"{inc_dir}" /I"{ROOT / "core"}" /I"{ROOT / "host"}" '
-                f'"{test_c}" "{ROOT / "host" / "devtools_core.c"}" "{ROOT / "host" / "devtools_host.c"}" "{ROOT / "host" / "devtools_ui.c"}" "{ROOT / "host" / "scene_painter.c"}" '
+                f'"{test_c}" "{ROOT / "host" / "devtools_core.c"}" "{ROOT / "host" / "devtools_host.c"}" "{ROOT / "host" / "devtools_ui.c"}" "{ROOT / "host" / "scene_painter.c"}" "{ROOT / "host" / "page_menu.c"}" '
                 f'/Fe:"{exe}" /Fo:"{tdp}\\\\" || exit /b 1\r\n'
                 f'"{exe}" || exit /b 1\r\n',
                 encoding="utf-8",
@@ -1097,6 +1132,7 @@ int main(void) {
                 str(ROOT / "host" / "devtools_host.c"),
                 str(ROOT / "host" / "devtools_ui.c"),
                 str(ROOT / "host" / "scene_painter.c"),
+                str(ROOT / "host" / "page_menu.c"),
                 "-lm", "-o", str(exe),
             ]
             c_res = subprocess.run(cmd, capture_output=True, text=True)
