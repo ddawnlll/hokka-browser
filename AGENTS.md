@@ -16,6 +16,8 @@ Read [STYLE.md](STYLE.md) (Hokka Normal Form), [DESIGN.md](DESIGN.md), and
 [CONTRIBUTING.md](CONTRIBUTING.md). They apply to humans and agents alike;
 the monograph and existing safety and acceptance rules remain authoritative.
 
+**Mandatory human readability:** STYLE.md §3 (Names) applies to every first-party language, not only Goose. Agents must use descriptive identifiers and reject avoidable abbreviations (e.g. `smd`, `bgld`, `rpd`, `stex`, `wcb`, `ctx`, or `s` for a surface). Use the full meaningful name; preserve external APIs and ABI. Conventional mathematical names and established domain terms remain allowed as specified in STYLE.md. Do not sacrifice correctness, memory or performance for aesthetics.
+
 ---
 
 ## Execution policy — local-first, maximum throughput
@@ -30,6 +32,7 @@ the monograph and existing safety and acceptance rules remain authoritative.
 - **Integration loop:** group compatible fixes by root cause or subsystem, retain issue IDs in commits, run affected regression/WPT tests and a concise independent diff review for the batch, then locally integrate. Reuse evidence for identical relevant source/build/fixture inputs; invalidate it when dependencies change. Do not re-run a passing test just to obtain another PASS. Separate independent worktrees for concurrent writers; one integration owner.
 - **Acceptance/release loop:** run the mandatory full regression gate once on the integrated candidate per release wave, plus issue-specific benchmarks/visual/native tests where required. A 20-run benchmark is required only for issues whose acceptance explicitly requires it, not every commit or unrelated issue. Run it once per relevant baseline/candidate configuration, serialize physical-memory measurements, preserve raw results, and rerun only when relevant changes invalidate evidence. Generate existing charts once if required. Do not relax acceptance or claim PASS from a smoke test.
 - Bundle related issues into a small number of PRs instead of one PR per micro-fix. Keep PR notes short: issue IDs, exact SHA, tests/results, evidence path, genuine gaps. Attach required before/after/reference evidence for visual changes; no redundant prose or artifacts. No waiting on GitHub CI.
+- **Proof of work (mandatory):** When opening an issue or PR, use `.github/ISSUE_TEMPLATE/evidence-change.md` or `.github/pull_request_template.md` respectively, including when creating them through `gh` or the API. Include actual comparable before/after screenshots for visual changes, logs/tests/metrics for nonvisual changes, or a diff for documentation-only changes. At issue creation, After may be pending; before closure or merge, attach or link actual required evidence. Never fabricate evidence or claim PASS when required proof is missing; mark it BLOCKED. Reuse existing valid evidence; no new judge or redundant reporting is required.
 - A missing macOS/Windows runtime is BLOCKED for that platform, not PASS. Continue local implementation and independent later waves whenever their technical dependencies are ready. Native acceptance may be reconciled later on authorized native machines; blocked validation cannot be silently converted into closure or full release approval.
 - Start with one persistent implementation worker for sequential core changes and one independent worker if there is disjoint work. Increase to at most four active worker/reviewer slots only when useful and RAM permits; retain at least 3 GiB MemAvailable before dispatch. Avoid agents that only relay messages or write reports. No recursive swarms. Keep independent review risk-proportionate; batch it rather than spawning one agent per trivial commit.
 - Read relevant AvenoxBeyin notes from ~/Beyin once per subsystem using the installed skill or documented CLI. Coordinator writes one short checkpoint per completed batch or blocker, with issue IDs, SHA, evidence and next action; no redundant memory writes. Use Ponytail continuously, not a long ritual.
@@ -182,7 +185,7 @@ Mark deliberate shortcuts so the next reader knows they are on purpose:
 - Preconditions come first, then the work, then the result. Prefer ordinary
   `if` and early returns; use `guard` where narrowing or clarity warrants it.
 - Use explicit `return` for non-void functions, including the final result.
-- Prefer meaningful names, consistent casts and visible memory costs.
+- Use meaningful names as required by STYLE.md §3, consistent casts and visible memory costs.
 
 **Names**
 
@@ -304,6 +307,8 @@ fn test_added_listener_is_not_invoked() { … assert(ran == 1); }
 - [ ] It builds, and applicable local acceptance tests pass; unresolved required evidence stays BLOCKED.
 - [ ] Every new source file has a header; every new function has a comment.
 - [ ] New and meaningfully modified code follows Hokka Normal Form; no unrelated style churn.
+- [ ] Human readability gate: no avoidable ambiguous abbreviations; names expose intent and units/ownership where relevant; control flow, allocation and resource lifetime are visible; no gratuitous abstraction. Reject violations during existing review before integration.
+- [ ] Readability-only refactors preserve behavior, public ABI and safety invariants, with applicable before/after evidence.
 - [ ] No comment is now false.
 - [ ] Every `[M:…]` citation resolves.
 - [ ] No `extern fn` calls back into Goose [M:Y8].
