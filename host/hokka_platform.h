@@ -23,7 +23,7 @@
 //      probe simply skips that tier).
 //   7. Shell services — clipboard, cursor shape, IME caret rect, window drag
 //      regions, file-open dialog, accessibility notify. The thin shell owns
-//      these and nothing else of the chrome (#196, [M:0.7.0§10f]).
+//      these and nothing else of the chrome (#196, [M:SHELL_CONTRACT]).
 //
 //   Everything else — tabs, palette, panels, menus, focus, caret, editing —
 //   is Hokka UI, not the port (#148). Shell-side translation of native input
@@ -217,7 +217,7 @@ void hokka_window_set_regions(const HokkaRegion *r, uint32_t n);
 // user chose a file, 0 if cancelled or unavailable.
 int hokka_file_dialog_open(char *path_out, size_t cap);
 // Tells the OS accessibility bridge that `doc_id`'s Semantic IR changed; the
-// bridge re-reads it on its own schedule [M:0.7.0§10f].
+// bridge re-reads it on its own schedule [M:SHELL_CONTRACT].
 void hokka_a11y_changed(uint32_t doc_id);
 
 #ifdef __cplusplus

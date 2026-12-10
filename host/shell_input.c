@@ -18,7 +18,7 @@
 //   - The canonical line format is the judge's contract: changing it changes
 //     every golden file under judges/input_trace/ in the same commit.
 //
-// MONOGRAPH   [M:0.7.0§10f] [M:0.7.0§4.3] [M:Y8]
+// MONOGRAPH   [M:SHELL_CONTRACT] [M:0.7.0§4.3] [M:Y8]
 // ============================================================================
 #define _CRT_SECURE_NO_WARNINGS   // MSVC: plain fopen is the portable choice here
 #include "shell_input.h"

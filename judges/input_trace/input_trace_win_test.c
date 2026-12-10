@@ -23,7 +23,7 @@
 //   - Judge and implementation change in separate commits [M:I10].
 //   - Exit code 0 = PASS; any mismatch prints the first differing line.
 //
-// MONOGRAPH   [M:I10] [M:0.7.0§10f]
+// MONOGRAPH   [M:I10] [M:SHELL_CONTRACT]
 // ============================================================================
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>

@@ -5,7 +5,7 @@
 // WHY
 //   Every shell must turn its native input into the same HokkaEvent stream
 //   (host/hokka_platform.h group 2), or Hokka UI would behave differently per
-//   OS [M:0.7.0§10f]. The text/IME conversions and the canonical trace that
+//   OS [M:SHELL_CONTRACT]. The text/IME conversions and the canonical trace that
 //   proves "same stream" are written once here instead of once per shell.
 //
 // WHAT
@@ -23,7 +23,7 @@
 //   - Caller-owned buffers; no allocation except the trace FILE.
 //   - Truncation happens only at a UTF-8 code point boundary.
 //
-// MONOGRAPH   [M:0.7.0§10f] [M:0.7.0§4.3] [M:Y8]
+// MONOGRAPH   [M:SHELL_CONTRACT] [M:0.7.0§4.3] [M:Y8]
 // ============================================================================
 #pragma once
 

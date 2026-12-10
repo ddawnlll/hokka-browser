@@ -4,7 +4,7 @@
 //
 // WHY / WHAT / WHERE / INVARIANTS: see windows/input_win.h.
 //
-// MONOGRAPH   [M:0.7.0§10f] [M:0.7.0§4.3] [M:Y8]
+// MONOGRAPH   [M:SHELL_CONTRACT] [M:0.7.0§4.3] [M:Y8]
 // ============================================================================
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>

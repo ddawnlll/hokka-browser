@@ -24,7 +24,7 @@
 //   - AltGr is reported as HOKKA_MOD_ALTGR alone; Windows' fake LCtrl that
 //     precedes it is never emitted.
 //
-// MONOGRAPH   [M:0.7.0§10f] [M:0.7.0§4.3] [M:Y8]
+// MONOGRAPH   [M:SHELL_CONTRACT] [M:0.7.0§4.3] [M:Y8]
 // ============================================================================
 #pragma once
 
