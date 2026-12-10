@@ -546,6 +546,8 @@ HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
     s->sampler = wgpuDeviceCreateSampler(s->device, &smp);
 
     // Build live GPU AR-SCC WGSL pipeline and persistent bounded buffers.
+    // SKIP: built eagerly; on D3D12 its FXC compile is ~half of the 175 ms
+    // pipeline step (E20). Make it lazy when the D3D12 path matters.
     WGPUShaderSourceWGSL arWgsl = WGPU_SHADER_SOURCE_WGSL_INIT;
     arWgsl.code = wgpu_str(kArSccWGSL);
     WGPUShaderModuleDescriptor arSmd = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;

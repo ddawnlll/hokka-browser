@@ -345,6 +345,7 @@ static void *tier2_gl_create(const HokkaBackendTarget *t, uint32_t w, uint32_t h
         snprintf(why, why_len, "gl: no HWND target");
         return NULL;
     }
+    // SKIP: the driver profile picks the GPU (the dGPU on Optimus laptops).
     // 1. Runtime by absolute system path (no planting via cwd/PATH).
     char path[MAX_PATH + 16];
     UINT n = GetSystemDirectoryA(path, MAX_PATH);

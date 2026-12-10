@@ -25,3 +25,10 @@ when to add it. Remove the line when the shortcut is gone.
 |---|---|---|
 | `host/net_broker.c` | WinHTTP gives no DNS/TLS phase timings; send/receive marks approximate them. | Network panel timing must be exact. |
 | `windows/image_win.cpp` | EXIF orientation is not applied. | Rotated photos show up. |
+
+## Presentation backends
+
+| Where | Shortcut | Add when |
+|---|---|---|
+| `host/wgpu_present.c` | The experimental AR-SCC pipeline is built at device creation (~150 ms of FXC on the D3D12 fallback, E20). | The D3D12 path matters in the field. |
+| `host/hokka_backend.c` | Tier 2 (WGL) uses whatever GPU the driver profile picks (the dGPU on Optimus laptops). | Tier 2 RAM/power on hybrid laptops matters. |
