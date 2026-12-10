@@ -3581,6 +3581,15 @@ static int run_tier_bench(HINSTANCE hinst, const std::wstring &prefix) {
     hokka_win_renderer_probe(r, &p);
     if (!r || p.tier == HOKKA_TIER_NONE) { hokka_win_renderer_destroy(r); DestroyWindow(hwnd); return 2; }
 
+    // Process start → backend open, the startup cost the prewarm overlaps (E20).
+    FILETIME created, unused1, unused2, unused3, now_ft;
+    GetProcessTimes(GetCurrentProcess(), &created, &unused1, &unused2, &unused3);
+    GetSystemTimePreciseAsFileTime(&now_ft);
+    ULARGE_INTEGER c0, c1;
+    c0.LowPart = created.dwLowDateTime; c0.HighPart = created.dwHighDateTime;
+    c1.LowPart = now_ft.dwLowDateTime;  c1.HighPart = now_ft.dwHighDateTime;
+    double since_start_ms = (double)(c1.QuadPart - c0.QuadPart) / 10000.0;
+
     // 3. First frame, then capture the screen under the window once DWM shows it.
     hokka_win_renderer_draw(r, 0.0f);
     pump(400);
@@ -3636,6 +3645,7 @@ static int run_tier_bench(HINSTANCE hinst, const std::wstring &prefix) {
                 url.substr(url.find_last_of('/') + 1).c_str(), cw, ch, kFrames,
                 (unsigned long long)hokka_win_renderer_frame_count(r));
         fprintf(f, "content_h=%.1f max_scroll=%.1f\n", (double)hokka_content_height(), (double)max_scroll);
+        fprintf(f, "probe_ms=%.3f backend_ready_since_start_ms=%.1f\n", p.probe_ms, since_start_ms);
         double f50 = tier_bench_pct(total, 0.5), f95 = tier_bench_pct(total, 0.95);
         double fmax = total.empty() ? 0.0 : total.back();   // sorted by tier_bench_pct
         fprintf(f, "frame_ms p50=%.3f p95=%.3f max=%.3f\n", f50, f95, fmax);
@@ -3947,6 +3957,22 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     if (argv_ptrs.empty()) {
         utf8_args.push_back("hokka");
         argv_ptrs.push_back(&utf8_args.back()[0]);
+    }
+
+    // Tier 1's runtime + first instance build on a worker while Goose, V8
+    // and the first page start (E20). Only in modes that open a windowed
+    // backend; --no-prewarm keeps the old serial order for measurement.
+    {
+        bool windowed = true, prewarm = true;
+        HokkaBackendTier want = HOKKA_TIER_AUTO;
+        for (size_t i = 1; i < utf8_args.size(); i++) {
+            const std::string &a = utf8_args[i];
+            if (a == "--smoke-check" || a == "--screenshot" || a == "--capture-devtools" ||
+                a == "--probe-backend") windowed = false;
+            if (a == "--no-prewarm") prewarm = false;
+            if (a == "--backend" && i + 1 < utf8_args.size()) want = hokka_backend_parse_tier(utf8_args[i + 1].c_str());
+        }
+        if (windowed && prewarm) hokka_backend_prewarm(want);
     }
 
     goose_init(static_cast<int>(argv_ptrs.size()), argv_ptrs.data());

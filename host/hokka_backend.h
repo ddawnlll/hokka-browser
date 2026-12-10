@@ -104,6 +104,14 @@ const char *hokka_backend_tier_name(HokkaBackendTier tier);
 HokkaBackend *hokka_backend_open(const HokkaBackendTarget *t, uint32_t w, uint32_t h,
                                  HokkaBackendTier want, HokkaBackendProbe *out);
 
+// Starts Tier 1's window-independent setup (runtime + first instance) on a
+// worker so it overlaps the shell's startup; hokka_backend_open() joins it.
+// No-op for a forced gl/cpu tier and outside Windows. Call once, early.
+void hokka_backend_prewarm(HokkaBackendTier want);
+
+// Joins an unused prewarm and frees it (when no backend will be opened).
+void hokka_backend_prewarm_cancel(void);
+
 // Per-frame dispatch; every helper tolerates NULL.
 HokkaBackendTier hokka_backend_tier(const HokkaBackend *b);
 void hokka_backend_resize(HokkaBackend *b, uint32_t w, uint32_t h);

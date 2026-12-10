@@ -30,5 +30,5 @@ when to add it. Remove the line when the shortcut is gone.
 
 | Where | Shortcut | Add when |
 |---|---|---|
-| `host/wgpu_present.c` | The experimental AR-SCC pipeline is built at device creation (~150 ms of FXC on the D3D12 fallback, E20). | The D3D12 path matters in the field. |
+| `host/hokka_backend.c` | The Tier 1 prewarm worker exists only on Windows; other shells probe inline. | A macOS/Linux shell is measured (E20). |
 | `host/hokka_backend.c` | Tier 2 (WGL) uses whatever GPU the driver profile picks (the dGPU on Optimus laptops). | Tier 2 RAM/power on hybrid laptops matters. |

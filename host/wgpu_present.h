@@ -61,11 +61,19 @@ typedef struct {
 // Phases of the most recent hokka_wgpu_create() call (zeros before any call).
 void hokka_wgpu_create_phases(HokkaWgpuCreatePhases *out);
 
+// Opens an adapter of `power` preference without a surface, and its device
+// (prewarm, any thread). Returns 1 with both handles set, 0 with none.
+int hokka_wgpu_open_device(WGPUInstance instance, WGPUPowerPreference power,
+                           WGPUAdapter *adapter, WGPUDevice *device);
+
 // Creates a presenter taking ownership of `instance` and `surface`, asking for
-// an adapter of `power` preference. Returns NULL on failure.
+// an adapter of `power` preference — or adopting a prewarmed `adapter` +
+// `device` pair (both or NULL; owned from here, also on failure).
+// Returns NULL on failure.
 HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
                                     uint32_t width_px, uint32_t height_px,
-                                    WGPUPowerPreference power);
+                                    WGPUPowerPreference power,
+                                    WGPUAdapter adapter, WGPUDevice device);
 
 // Resizes the swapchain surface, viewport texture, and 2-slot staging buffers.
 void hokka_wgpu_resize(HokkaWgpuSurface *s, uint32_t width_px, uint32_t height_px);

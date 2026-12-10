@@ -16,6 +16,9 @@
 //      Windows then tries one native API at a time (Vulkan, then D3D12;
 //      kTier1Apis) instead of all at once, which cut the probe ~4x (E20).
 //      The chosen tier's step times go into HokkaBackendProbe.detail.
+//      hokka_backend_prewarm() builds the runtime, instance, adapter and
+//      device on a worker during shell startup; the probe joins it and only
+//      the window-bound steps remain (~7 ms, E20).
 //   3. Tier 2 on Windows (#145): OpenGL >= 2.1 through WGL, opengl32.dll
 //      loaded from the system directory at probe time, frame drawn 1:1.
 //   4. Tier 3 on Windows (#144): Windows GDI presentation fallback —
@@ -29,7 +32,8 @@
 //   shells ──calls──▶ hokka_backend_* (this file) ──calls──▶ host/wgpu_present.c
 //
 // INVARIANTS
-//   - Leaf C; no Goose export is ever called from here [M:Y8].
+//   - Leaf C; no Goose export is ever called from here [M:Y8], also not
+//     from the prewarm worker, which touches no window and no shell state.
 //   - The waterfall never retries a tier that failed in this probe.
 //   - Probe time is measured around the whole waterfall and reported.
 //
@@ -193,8 +197,114 @@ static const Tier1Api kTier1Apis[] = {
 };
 #endif
 
+// Creates an instance restricted to `api`, or NULL when that API is
+// unusable. wgpu-native aborts the process when a surface is created on an
+// instance whose only API failed to initialise (a Vulkan loader without
+// drivers, a GL without a usable driver), so a guarded API is rejected here
+// when it has no adapter. D3D12 initialises wherever wgpu-native runs
+// (Windows 10+), so it skips this second enumeration, which would double its
+// ~350 ms cost. Safe on any thread (wgpu instances are thread-safe).
+static WGPUInstance tier1_instance(const Tier1Api *api) {
+    WGPUInstanceExtras ix;
+    memset(&ix, 0, sizeof(ix));
+    ix.chain.sType = (WGPUSType)WGPUSType_InstanceExtras;
+    ix.backends = api->api;
+    ix.flags = WGPUInstanceFlag_Default;
+    WGPUInstanceDescriptor idesc = WGPU_INSTANCE_DESCRIPTOR_INIT;
+    idesc.nextInChain = &ix.chain;
+    WGPUInstance inst = wgpuCreateInstance(&idesc);
+    if (inst && api->guard && wgpuInstanceEnumerateAdapters(inst, NULL, NULL) == 0) {
+        wgpuInstanceRelease(inst);
+        return NULL;
+    }
+    return inst;
+}
+
+#ifdef _WIN32
+// ---- Tier 1 prewarm: overlap the runtime + first instance with startup ----
+// The worker only loads wgpu_native.dll and builds the first API's instance
+// (the ~150 ms Vulkan loader, E20); it calls no Goose export [M:Y8] and
+// touches no window. The probe joins it and adopts the instance.
+static HANDLE g_prewarm_thread;
+static WGPUInstance g_prewarm_inst;
+static WGPUAdapter g_prewarm_adapter;   // with g_prewarm_device, or both NULL
+static WGPUDevice g_prewarm_device;
+static int g_prewarm_api;               // kTier1Apis index the above belong to
+
+// Worker body: runtime, then per kTier1Apis entry in order an instance and
+// a surface-less adapter + device of its power preference; stops at the
+// first API that yields a device (g_prewarm_api), else keeps nothing.
+static DWORD WINAPI prewarm_main(LPVOID unused) {
+    (void)unused;
+    char why[96];
+    if (!tier1_runtime_present(why, sizeof(why))) return 0;
+    for (int i = 0; i < (int)(sizeof(kTier1Apis) / sizeof(kTier1Apis[0])); i++) {
+        WGPUInstance inst = tier1_instance(&kTier1Apis[i]);
+        if (!inst) continue;
+        if (hokka_wgpu_open_device(inst, kTier1Apis[i].power, &g_prewarm_adapter, &g_prewarm_device)) {
+            g_prewarm_inst = inst;
+            g_prewarm_api = i;
+            return 0;
+        }
+        wgpuInstanceRelease(inst);
+    }
+    return 0;
+}
+
+// Joins the prewarm worker, if any, and hands over what it built: the
+// instance, adapter and device of kTier1Apis[*api] (or NULLs).
+static WGPUInstance prewarm_take(int *was_started, WGPUAdapter *adapter, WGPUDevice *device,
+                                 int *api) {
+    *was_started = g_prewarm_thread != NULL;
+    *adapter = NULL;
+    *device = NULL;
+    if (!g_prewarm_thread) return NULL;
+    WaitForSingleObject(g_prewarm_thread, INFINITE);
+    CloseHandle(g_prewarm_thread);
+    g_prewarm_thread = NULL;
+    WGPUInstance inst = g_prewarm_inst;
+    *adapter = g_prewarm_adapter;
+    *device = g_prewarm_device;
+    *api = g_prewarm_api;
+    g_prewarm_inst = NULL;
+    g_prewarm_adapter = NULL;
+    g_prewarm_device = NULL;
+    return inst;
+}
+#endif
+
+// Starts Tier 1's slow, window-independent setup in the background.
+//
+// Called by   a shell, once, as early as possible and only in modes that
+//             will open a windowed backend (an unused prewarm is joined by
+//             hokka_backend_prewarm_cancel()).
+// See         [M:HOKKA_BACKEND] [M:TIER1], E20
+void hokka_backend_prewarm(HokkaBackendTier want) {
+#ifdef _WIN32
+    if (g_prewarm_thread || (want != HOKKA_TIER_AUTO && want != HOKKA_TIER_GPU)) return;
+    g_prewarm_thread = CreateThread(NULL, 0, prewarm_main, NULL, 0, NULL);
+#else
+    (void)want;   // SKIP: no worker thread outside Windows yet; the probe runs inline.
+#endif
+}
+
+// Joins an unused prewarm and releases what it built.
+void hokka_backend_prewarm_cancel(void) {
+#ifdef _WIN32
+    int started = 0;
+    WGPUAdapter adapter;
+    WGPUDevice device;
+    int api = 0;
+    WGPUInstance inst = prewarm_take(&started, &adapter, &device, &api);
+    if (device) wgpuDeviceRelease(device);
+    if (adapter) wgpuAdapterRelease(adapter);
+    if (inst) wgpuInstanceRelease(inst);
+#endif
+}
+
 // Opens Tier 1: runtime, then per API instance, surface, adapter, device,
-// blit pipeline and swapchain; the first API that opens wins.
+// blit pipeline and swapchain; the first API that opens wins. The first
+// API's instance comes from the prewarm worker when one ran.
 //
 // Fails      NULL with the cause in `why`; every attempt's resources are
 //            released before the next one starts.
@@ -202,42 +312,45 @@ static const Tier1Api kTier1Apis[] = {
 // See        [M:HOKKA_BACKEND] [M:TIER1]
 static void *tier1_create(const HokkaBackendTarget *t, uint32_t w, uint32_t h,
                           char *why, size_t why_len) {
-    // 1. Runtime library.
+    // 1. Prewarmed instance (joins the worker), then the runtime library.
     double t0 = backend_now_ms();
+    int prewarmed = 0;
+    WGPUInstance warm = NULL;
+    WGPUAdapter warm_adapter = NULL;
+    WGPUDevice warm_device = NULL;
+    int warm_api = 0;
+#ifdef _WIN32
+    warm = prewarm_take(&prewarmed, &warm_adapter, &warm_device, &warm_api);
+#endif
+    const char *prewarm_label = !prewarmed ? "off" : warm_device ? "device" : "empty";
     if (!tier1_runtime_present(why, why_len)) return NULL;
     double t_dll = backend_now_ms();
 
     char tried[64] = {0};
-    for (size_t i = 0; i < sizeof(kTier1Apis) / sizeof(kTier1Apis[0]); i++) {
+    for (int i = 0; i < (int)(sizeof(kTier1Apis) / sizeof(kTier1Apis[0])); i++) {
         // 2. Instance restricted to one API, and the window surface.
         double ta = backend_now_ms();
-        WGPUInstanceExtras ix;
-        memset(&ix, 0, sizeof(ix));
-        ix.chain.sType = (WGPUSType)WGPUSType_InstanceExtras;
         const Tier1Api *api = &kTier1Apis[i];
-        ix.backends = api->api;
-        ix.flags = WGPUInstanceFlag_Default;
-        WGPUInstanceDescriptor idesc = WGPU_INSTANCE_DESCRIPTOR_INIT;
-        idesc.nextInChain = &ix.chain;
-        WGPUInstance inst = wgpuCreateInstance(&idesc);
+        // The worker already found the APIs before warm_api unusable.
+        if (prewarmed && warm && i < warm_api) {
+            size_t u = strlen(tried);
+            snprintf(tried + u, sizeof(tried) - u, "%s%s", u ? "," : "", api->name);
+            continue;
+        }
+        int use_warm = (prewarmed && warm && i == warm_api);
+        WGPUInstance inst = use_warm ? warm : tier1_instance(api);
         size_t used = strlen(tried);
         snprintf(tried + used, sizeof(tried) - used, "%s%s", used ? "," : "",
                  api->name);
         if (!inst) continue;
-        // wgpu-native aborts the process when a surface is created on an
-        // instance whose only API failed to initialise (a Vulkan loader
-        // without drivers, a GL without a usable driver), so such an API is
-        // skipped when it has no adapter. D3D12 initialises wherever
-        // wgpu-native runs (Windows 10+), so it skips this second
-        // enumeration, which would double its ~350 ms cost.
-        if (api->guard && wgpuInstanceEnumerateAdapters(inst, NULL, NULL) == 0) {
-            wgpuInstanceRelease(inst);
-            continue;
-        }
         double t_inst = backend_now_ms();
 
         WGPUSurface surf = tier1_surface(inst, t);
         if (!surf) {
+            if (use_warm && warm_device) {
+                wgpuDeviceRelease(warm_device);
+                wgpuAdapterRelease(warm_adapter);
+            }
             wgpuInstanceRelease(inst);
             snprintf(why, why_len, "gpu: no surface for target kind %d", (int)t->kind);
             return NULL;   // the target kind itself is wrong; no API will do
@@ -246,15 +359,24 @@ static void *tier1_create(const HokkaBackendTarget *t, uint32_t w, uint32_t h,
 
         // 3. Adapter, device, pipeline, swapchain; owns instance + surface
         //    from here, also on failure.
-        HokkaWgpuSurface *s = hokka_wgpu_create(inst, surf, w, h, api->power);
+        HokkaWgpuSurface *s = hokka_wgpu_create(inst, surf, w, h, api->power,
+                                                use_warm ? warm_adapter : NULL,
+                                                use_warm ? warm_device : NULL);
+        if (!s && use_warm && warm_device) {
+            // The surface-less prewarmed adapter could not drive this window:
+            // retry the same API the serial way (it is all released by now).
+            prewarmed = 0;
+            i--;
+            continue;
+        }
         if (!s) continue;
 
         HokkaWgpuCreatePhases ph;
         hokka_wgpu_create_phases(&ph);
         snprintf(g_tier_detail, sizeof(g_tier_detail),
-                 "tried=%s dll=%.1f before=%.1f instance=%.1f surface=%.1f adapter=%.1f "
+                 "prewarm=%s tried=%s dll=%.1f before=%.1f instance=%.1f surface=%.1f adapter=%.1f "
                  "device=%.1f caps=%.1f pipeline=%.1f swapchain=%.1f adapter_name=\"%s\"",
-                 tried, t_dll - t0, ta - t_dll, t_inst - ta, t_surf - t_inst,
+                 prewarm_label, tried, t_dll - t0, ta - t_dll, t_inst - ta, t_surf - t_inst,
                  ph.adapter_ms, ph.device_ms, ph.caps_ms, ph.pipeline_ms,
                  ph.resources_ms, ph.device);
         return s;
@@ -283,6 +405,12 @@ static const HokkaBackendOps kTier1 = {
     tier1_can_present, tier1_present, tier1_poll, tier1_in_flight,
     tier1_frames, tier1_destroy,
 };
+#else
+// Without Tier 1 there is nothing to prewarm.
+void hokka_backend_prewarm(HokkaBackendTier want) { (void)want; }
+
+// Without Tier 1 there is nothing to cancel.
+void hokka_backend_prewarm_cancel(void) {}
 #endif  // HOKKA_NO_WGPU
 
 #ifdef _WIN32
@@ -584,6 +712,7 @@ HokkaBackend *hokka_backend_open(const HokkaBackendTarget *t, uint32_t w, uint32
     }
     if (b && p->reason[0] == '\0') snprintf(p->reason, sizeof(p->reason), "ok");
     if (b) snprintf(p->detail, sizeof(p->detail), "%s", g_tier_detail);
+    hokka_backend_prewarm_cancel();   // a prewarm Tier 1 never took (forced lower tier)
     p->probe_ms = backend_now_ms() - t0;
     return b;
 }
