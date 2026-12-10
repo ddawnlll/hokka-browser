@@ -34,8 +34,10 @@ Review for correctness first, then clarity, architecture, memory cost and eviden
 ## Readability checklist
 
 - [ ] Control flow and returns are explicit; any special syntax earns its place.
-- [ ] Names and constants reveal intent; casts are necessary and consistent.
+- [ ] Names and constants reveal intent; casts are necessary and consistent. All first-party languages follow mandatory STYLE.md §3; no avoidable ambiguous abbreviations or single-letter object names in new or meaningfully modified code.
 - [ ] No avoidable repetition, gratuitous abstraction or hidden allocation.
 - [ ] Comments explain contracts and reasons; module headers and monograph references remain true.
 - [ ] Behavior, lifetime, validation and safety invariants remain intact.
 - [ ] Applicable local evidence is attached; missing validation is disclosed.
+
+The human readability checklist is an integration requirement, not optional feedback. Reject violations in changed code. Apply it through the existing review process; do not introduce a new judge or linter solely for this policy.
