@@ -1,0 +1,12 @@
+tier=cpu
+reason=ok
+detail=
+page=select_control.html
+size=1024x768
+frames=300 presented=301
+content_h=54.0 max_scroll=0.0
+frame_ms p50=0.525 p95=0.837 max=2.069
+raster_ms p50=0.278 p95=0.391
+present_ms p50=0.231 p95=0.494
+idle_ws_kib=67660 idle_private_kib=93824
+peak_ws_kib=70728 end_ws_kib=68652 end_private_kib=94976
