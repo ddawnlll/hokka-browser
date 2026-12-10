@@ -423,6 +423,13 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $Incl
     "/Fe$ChromeDocTestExe", "/Fo$BuildDir\") + $WinSdkLibs)
 Invoke-Native $ChromeDocTestExe @((Join-Path $RootDir 'ui\chrome\chrome.html'))
 
+# Memory panel judge (#198): Hokka UI panel shows the native numbers (E23 cost).
+$MemPanelExe = Join-Path $BuildDir 'memory_panel_test.exe'
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
+    (Join-Path $RootDir 'judges\memory_panel\memory_panel_test.c'), $ChromeDocObj, $CoreLib,
+    "/Fe$MemPanelExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
+Invoke-Native $MemPanelExe @((Join-Path $RootDir 'ui\chrome\chrome.html'))
+
 # Multi-document judge (#206): page and chrome engines stay independent.
 $TwoDocsExe = Join-Path $BuildDir 'two_docs_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
