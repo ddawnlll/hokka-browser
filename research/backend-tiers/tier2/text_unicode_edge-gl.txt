@@ -5,8 +5,9 @@ page=text_unicode_edge.html
 size=1024x768
 frames=300 presented=301
 content_h=243.6 max_scroll=0.0
-frame_ms p50=6.920 p95=8.037 max=71.576
-raster_ms p50=3.942 p95=4.599
-present_ms p50=2.938 p95=4.153
-idle_ws_kib=113768 idle_private_kib=162840
-peak_ws_kib=123116 end_ws_kib=122120 end_private_kib=171896
+probe_ms=116.748 backend_ready_since_start_ms=615.8
+frame_ms p50=6.911 p95=7.885 max=64.252
+raster_ms p50=3.895 p95=4.376
+present_ms p50=3.020 p95=4.015
+idle_ws_kib=115896 idle_private_kib=166156
+peak_ws_kib=123228 end_ws_kib=122232 end_private_kib=173036

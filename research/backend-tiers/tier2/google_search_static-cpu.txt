@@ -5,8 +5,9 @@ page=google_search_static.html
 size=1024x768
 frames=300 presented=301
 content_h=289.6 max_scroll=0.0
-frame_ms p50=0.532 p95=0.824 max=1.740
-raster_ms p50=0.304 p95=0.416
-present_ms p50=0.205 p95=0.430
-idle_ws_kib=68496 idle_private_kib=101396
-peak_ws_kib=71568 end_ws_kib=69916 end_private_kib=103164
+probe_ms=0.003 backend_ready_since_start_ms=551.8
+frame_ms p50=0.530 p95=0.799 max=2.124
+raster_ms p50=0.319 p95=0.457
+present_ms p50=0.207 p95=0.319
+idle_ws_kib=68496 idle_private_kib=102152
+peak_ws_kib=71568 end_ws_kib=69444 end_private_kib=103168

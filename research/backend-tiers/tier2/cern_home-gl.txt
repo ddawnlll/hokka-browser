@@ -5,8 +5,9 @@ page=cern_home.html
 size=1024x768
 frames=300 presented=301
 content_h=217.3 max_scroll=0.0
-frame_ms p50=6.962 p95=7.993 max=74.022
-raster_ms p50=0.837 p95=1.072
-present_ms p50=6.112 p95=7.191
-idle_ws_kib=106376 idle_private_kib=149792
-peak_ws_kib=115744 end_ws_kib=115744 end_private_kib=160264
+probe_ms=118.612 backend_ready_since_start_ms=665.8
+frame_ms p50=6.934 p95=7.937 max=76.040
+raster_ms p50=0.683 p95=0.981
+present_ms p50=6.223 p95=7.214
+idle_ws_kib=106288 idle_private_kib=148988
+peak_ws_kib=115480 end_ws_kib=115480 end_private_kib=159092

@@ -5,8 +5,9 @@ page=wikipedia_wu_wei.html
 size=1024x768
 frames=300 presented=301
 content_h=1253.0 max_scroll=485.0
-frame_ms p50=1.849 p95=3.129 max=4.134
-raster_ms p50=1.512 p95=2.566
-present_ms p50=0.306 p95=0.622
-idle_ws_kib=69984 idle_private_kib=102268
-peak_ws_kib=73056 end_ws_kib=72624 end_private_kib=104844
+probe_ms=0.003 backend_ready_since_start_ms=518.2
+frame_ms p50=1.843 p95=2.767 max=3.884
+raster_ms p50=1.576 p95=2.398
+present_ms p50=0.253 p95=0.466
+idle_ws_kib=69968 idle_private_kib=102288
+peak_ws_kib=73040 end_ws_kib=71936 end_private_kib=104136

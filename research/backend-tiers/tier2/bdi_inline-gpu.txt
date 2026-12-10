@@ -1,12 +1,13 @@
 tier=gpu
 reason=ok
-detail=tried=vulkan dll=2.7 before=0.0 instance=155.1 surface=0.1 adapter=10.4 device=37.1 caps=0.1 pipeline=2.6 swapchain=4.7 adapter_name="AMD Radeon(TM) Graphics"
+detail=prewarm=device tried=vulkan dll=0.1 before=0.0 instance=0.0 surface=0.1 adapter=0.0 device=0.0 caps=0.1 pipeline=1.3 swapchain=5.2 adapter_name="AMD Radeon(TM) Graphics"
 page=bdi_inline.html
 size=1024x768
 frames=300 presented=301
 content_h=51.2 max_scroll=0.0
-frame_ms p50=6.986 p95=7.489 max=23.579
-raster_ms p50=0.607 p95=0.751
-present_ms p50=6.372 p95=6.931
-idle_ws_kib=123284 idle_private_kib=403588
-peak_ws_kib=126352 end_ws_kib=118724 end_private_kib=405004
+probe_ms=6.821 backend_ready_since_start_ms=570.7
+frame_ms p50=6.970 p95=7.573 max=37.160
+raster_ms p50=0.535 p95=0.657
+present_ms p50=6.440 p95=7.052
+idle_ws_kib=120616 idle_private_kib=368528
+peak_ws_kib=123684 end_ws_kib=121524 end_private_kib=369680

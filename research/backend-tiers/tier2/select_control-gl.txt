@@ -5,8 +5,9 @@ page=select_control.html
 size=1024x768
 frames=300 presented=301
 content_h=54.0 max_scroll=0.0
-frame_ms p50=6.936 p95=7.537 max=79.486
-raster_ms p50=0.775 p95=0.908
-present_ms p50=6.149 p95=6.861
-idle_ws_kib=108896 idle_private_kib=151980
-peak_ws_kib=116408 end_ws_kib=116408 end_private_kib=161064
+probe_ms=121.404 backend_ready_since_start_ms=647.4
+frame_ms p50=6.933 p95=8.050 max=79.890
+raster_ms p50=0.408 p95=0.607
+present_ms p50=6.498 p95=7.648
+idle_ws_kib=108912 idle_private_kib=152236
+peak_ws_kib=115856 end_ws_kib=115856 end_private_kib=160152

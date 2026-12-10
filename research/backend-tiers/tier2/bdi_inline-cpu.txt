@@ -5,8 +5,9 @@ page=bdi_inline.html
 size=1024x768
 frames=300 presented=301
 content_h=51.2 max_scroll=0.0
-frame_ms p50=0.477 p95=0.808 max=1.049
-raster_ms p50=0.245 p95=0.324
-present_ms p50=0.230 p95=0.484
-idle_ws_kib=66704 idle_private_kib=89908
-peak_ws_kib=69772 end_ws_kib=61560 end_private_kib=90576
+probe_ms=0.003 backend_ready_since_start_ms=527.0
+frame_ms p50=0.469 p95=0.752 max=1.279
+raster_ms p50=0.253 p95=0.375
+present_ms p50=0.212 p95=0.385
+idle_ws_kib=66792 idle_private_kib=89056
+peak_ws_kib=69864 end_ws_kib=67348 end_private_kib=89712
