@@ -1,0 +1,12 @@
+tier=cpu
+reason=ok
+detail=
+page=bdi_inline.html
+size=1024x768
+frames=300 presented=301
+content_h=51.2 max_scroll=0.0
+frame_ms p50=0.477 p95=0.808 max=1.049
+raster_ms p50=0.245 p95=0.324
+present_ms p50=0.230 p95=0.484
+idle_ws_kib=66704 idle_private_kib=89908
+peak_ws_kib=69772 end_ws_kib=61560 end_private_kib=90576

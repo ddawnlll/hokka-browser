@@ -1,0 +1,1287 @@
+{
+  "gates": "TIER3 (#144), TIER2 (#145)",
+  "platform": "windows",
+  "tiers": [
+    "gpu",
+    "gl",
+    "cpu"
+  ],
+  "overall": "PASS",
+  "unsupported_on_tier3": [
+    {
+      "effect": "AR-SCC direct GPU path (hokka_wgpu_present_ar_scc)",
+      "status": "not wired in the Windows shell; both tiers use the CPU raster"
+    }
+  ],
+  "fixtures": [
+    {
+      "fixture": "welcome.html",
+      "verdict": "PASS",
+      "notes": [],
+      "gpu": {
+        "exit": 0,
+        "record": {
+          "tier": "gpu",
+          "reason": "ok",
+          "detail": "tried=vulkan",
+          "dll": "7.7",
+          "before": "0.0",
+          "instance": "122.8",
+          "surface": "0.1",
+          "adapter": "11.0",
+          "device": "38.4",
+          "caps": "0.1",
+          "pipeline": "3.2",
+          "swapchain": "5.8",
+          "adapter_name": "\"AMD",
+          "page": "welcome.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "1287.8",
+          "max_scroll": "519.8",
+          "p50": "6.947",
+          "p95": "7.613",
+          "max": "44.757",
+          "frame_ms": {
+            "p50": "6.947",
+            "p95": "7.613",
+            "max": "44.757"
+          },
+          "raster_ms": {
+            "p50": "1.965",
+            "p95": "2.433"
+          },
+          "present_ms": {
+            "p50": "4.906",
+            "p95": "5.682"
+          },
+          "idle_ws_kib": "127256",
+          "idle_private_kib": "417032",
+          "peak_ws_kib": "130328",
+          "end_ws_kib": "130180",
+          "end_private_kib": "419724"
+        }
+      },
+      "gl": {
+        "exit": 0,
+        "record": {
+          "tier": "gl",
+          "reason": "ok",
+          "detail": "gl_version=\"4.6.0",
+          "renderer": "\"NVIDIA",
+          "page": "welcome.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "1287.8",
+          "max_scroll": "519.8",
+          "p50": "6.960",
+          "p95": "8.166",
+          "max": "77.160",
+          "frame_ms": {
+            "p50": "6.960",
+            "p95": "8.166",
+            "max": "77.160"
+          },
+          "raster_ms": {
+            "p50": "1.652",
+            "p95": "2.167"
+          },
+          "present_ms": {
+            "p50": "5.299",
+            "p95": "6.517"
+          },
+          "idle_ws_kib": "109040",
+          "idle_private_kib": "157692",
+          "peak_ws_kib": "120364",
+          "end_ws_kib": "120364",
+          "end_private_kib": "169908"
+        }
+      },
+      "cpu": {
+        "exit": 0,
+        "record": {
+          "tier": "cpu",
+          "reason": "ok",
+          "detail": "",
+          "page": "welcome.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "1287.8",
+          "max_scroll": "519.8",
+          "p50": "1.695",
+          "p95": "2.468",
+          "max": "2.910",
+          "frame_ms": {
+            "p50": "1.695",
+            "p95": "2.468",
+            "max": "2.910"
+          },
+          "raster_ms": {
+            "p50": "1.447",
+            "p95": "2.087"
+          },
+          "present_ms": {
+            "p50": "0.251",
+            "p95": "0.431"
+          },
+          "idle_ws_kib": "70052",
+          "idle_private_kib": "100720",
+          "peak_ws_kib": "73124",
+          "end_ws_kib": "72536",
+          "end_private_kib": "103100"
+        }
+      },
+      "gpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gl_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "cpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_gl_capture": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_cpu_capture": {
+        "diff_px": 0,
+        "first": null
+      }
+    },
+    {
+      "fixture": "layout_box_model.html",
+      "verdict": "PASS",
+      "notes": [],
+      "gpu": {
+        "exit": 0,
+        "record": {
+          "tier": "gpu",
+          "reason": "ok",
+          "detail": "tried=vulkan",
+          "dll": "1.7",
+          "before": "0.0",
+          "instance": "117.3",
+          "surface": "0.1",
+          "adapter": "10.3",
+          "device": "40.7",
+          "caps": "0.1",
+          "pipeline": "2.7",
+          "swapchain": "6.4",
+          "adapter_name": "\"AMD",
+          "page": "layout_box_model.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "436.0",
+          "max_scroll": "0.0",
+          "p50": "6.921",
+          "p95": "7.487",
+          "max": "30.003",
+          "frame_ms": {
+            "p50": "6.921",
+            "p95": "7.487",
+            "max": "30.003"
+          },
+          "raster_ms": {
+            "p50": "0.983",
+            "p95": "1.273"
+          },
+          "present_ms": {
+            "p50": "5.923",
+            "p95": "6.527"
+          },
+          "idle_ws_kib": "126220",
+          "idle_private_kib": "412456",
+          "peak_ws_kib": "129288",
+          "end_ws_kib": "127964",
+          "end_private_kib": "414468"
+        }
+      },
+      "gl": {
+        "exit": 0,
+        "record": {
+          "tier": "gl",
+          "reason": "ok",
+          "detail": "gl_version=\"4.6.0",
+          "renderer": "\"NVIDIA",
+          "page": "layout_box_model.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "436.0",
+          "max_scroll": "0.0",
+          "p50": "6.958",
+          "p95": "7.986",
+          "max": "134.528",
+          "frame_ms": {
+            "p50": "6.958",
+            "p95": "7.986",
+            "max": "134.528"
+          },
+          "raster_ms": {
+            "p50": "0.864",
+            "p95": "1.276"
+          },
+          "present_ms": {
+            "p50": "6.083",
+            "p95": "7.208"
+          },
+          "idle_ws_kib": "108048",
+          "idle_private_kib": "159076",
+          "peak_ws_kib": "118400",
+          "end_ws_kib": "118400",
+          "end_private_kib": "170532"
+        }
+      },
+      "cpu": {
+        "exit": 0,
+        "record": {
+          "tier": "cpu",
+          "reason": "ok",
+          "detail": "",
+          "page": "layout_box_model.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "436.0",
+          "max_scroll": "0.0",
+          "p50": "1.071",
+          "p95": "1.588",
+          "max": "2.500",
+          "frame_ms": {
+            "p50": "1.071",
+            "p95": "1.588",
+            "max": "2.500"
+          },
+          "raster_ms": {
+            "p50": "0.752",
+            "p95": "1.068"
+          },
+          "present_ms": {
+            "p50": "0.309",
+            "p95": "0.620"
+          },
+          "idle_ws_kib": "69560",
+          "idle_private_kib": "101680",
+          "peak_ws_kib": "72632",
+          "end_ws_kib": "66132",
+          "end_private_kib": "104176"
+        }
+      },
+      "gpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gl_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "cpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_gl_capture": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_cpu_capture": {
+        "diff_px": 0,
+        "first": null
+      }
+    },
+    {
+      "fixture": "bdi_inline.html",
+      "verdict": "PASS",
+      "notes": [],
+      "gpu": {
+        "exit": 0,
+        "record": {
+          "tier": "gpu",
+          "reason": "ok",
+          "detail": "tried=vulkan",
+          "dll": "2.7",
+          "before": "0.0",
+          "instance": "155.1",
+          "surface": "0.1",
+          "adapter": "10.4",
+          "device": "37.1",
+          "caps": "0.1",
+          "pipeline": "2.6",
+          "swapchain": "4.7",
+          "adapter_name": "\"AMD",
+          "page": "bdi_inline.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "51.2",
+          "max_scroll": "0.0",
+          "p50": "6.986",
+          "p95": "7.489",
+          "max": "23.579",
+          "frame_ms": {
+            "p50": "6.986",
+            "p95": "7.489",
+            "max": "23.579"
+          },
+          "raster_ms": {
+            "p50": "0.607",
+            "p95": "0.751"
+          },
+          "present_ms": {
+            "p50": "6.372",
+            "p95": "6.931"
+          },
+          "idle_ws_kib": "123284",
+          "idle_private_kib": "403588",
+          "peak_ws_kib": "126352",
+          "end_ws_kib": "118724",
+          "end_private_kib": "405004"
+        }
+      },
+      "gl": {
+        "exit": 0,
+        "record": {
+          "tier": "gl",
+          "reason": "ok",
+          "detail": "gl_version=\"4.6.0",
+          "renderer": "\"NVIDIA",
+          "page": "bdi_inline.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "51.2",
+          "max_scroll": "0.0",
+          "p50": "6.930",
+          "p95": "7.850",
+          "max": "95.760",
+          "frame_ms": {
+            "p50": "6.930",
+            "p95": "7.850",
+            "max": "95.760"
+          },
+          "raster_ms": {
+            "p50": "0.438",
+            "p95": "0.676"
+          },
+          "present_ms": {
+            "p50": "6.506",
+            "p95": "7.442"
+          },
+          "idle_ws_kib": "106020",
+          "idle_private_kib": "146252",
+          "peak_ws_kib": "115608",
+          "end_ws_kib": "115608",
+          "end_private_kib": "157284"
+        }
+      },
+      "cpu": {
+        "exit": 0,
+        "record": {
+          "tier": "cpu",
+          "reason": "ok",
+          "detail": "",
+          "page": "bdi_inline.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "51.2",
+          "max_scroll": "0.0",
+          "p50": "0.477",
+          "p95": "0.808",
+          "max": "1.049",
+          "frame_ms": {
+            "p50": "0.477",
+            "p95": "0.808",
+            "max": "1.049"
+          },
+          "raster_ms": {
+            "p50": "0.245",
+            "p95": "0.324"
+          },
+          "present_ms": {
+            "p50": "0.230",
+            "p95": "0.484"
+          },
+          "idle_ws_kib": "66704",
+          "idle_private_kib": "89908",
+          "peak_ws_kib": "69772",
+          "end_ws_kib": "61560",
+          "end_private_kib": "90576"
+        }
+      },
+      "gpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gl_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "cpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_gl_capture": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_cpu_capture": {
+        "diff_px": 0,
+        "first": null
+      }
+    },
+    {
+      "fixture": "text_unicode_edge.html",
+      "verdict": "PASS",
+      "notes": [],
+      "gpu": {
+        "exit": 0,
+        "record": {
+          "tier": "gpu",
+          "reason": "ok",
+          "detail": "tried=vulkan",
+          "dll": "2.4",
+          "before": "0.0",
+          "instance": "118.9",
+          "surface": "0.1",
+          "adapter": "11.5",
+          "device": "42.9",
+          "caps": "0.1",
+          "pipeline": "3.8",
+          "swapchain": "6.9",
+          "adapter_name": "\"AMD",
+          "page": "text_unicode_edge.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "243.6",
+          "max_scroll": "0.0",
+          "p50": "6.915",
+          "p95": "7.641",
+          "max": "26.378",
+          "frame_ms": {
+            "p50": "6.915",
+            "p95": "7.641",
+            "max": "26.378"
+          },
+          "raster_ms": {
+            "p50": "4.966",
+            "p95": "5.790"
+          },
+          "present_ms": {
+            "p50": "1.981",
+            "p95": "3.098"
+          },
+          "idle_ws_kib": "130520",
+          "idle_private_kib": "419648",
+          "peak_ws_kib": "133464",
+          "end_ws_kib": "125200",
+          "end_private_kib": "420000"
+        }
+      },
+      "gl": {
+        "exit": 0,
+        "record": {
+          "tier": "gl",
+          "reason": "ok",
+          "detail": "gl_version=\"4.6.0",
+          "renderer": "\"NVIDIA",
+          "page": "text_unicode_edge.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "243.6",
+          "max_scroll": "0.0",
+          "p50": "6.920",
+          "p95": "8.037",
+          "max": "71.576",
+          "frame_ms": {
+            "p50": "6.920",
+            "p95": "8.037",
+            "max": "71.576"
+          },
+          "raster_ms": {
+            "p50": "3.942",
+            "p95": "4.599"
+          },
+          "present_ms": {
+            "p50": "2.938",
+            "p95": "4.153"
+          },
+          "idle_ws_kib": "113768",
+          "idle_private_kib": "162840",
+          "peak_ws_kib": "123116",
+          "end_ws_kib": "122120",
+          "end_private_kib": "171896"
+        }
+      },
+      "cpu": {
+        "exit": 0,
+        "record": {
+          "tier": "cpu",
+          "reason": "ok",
+          "detail": "",
+          "page": "text_unicode_edge.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "243.6",
+          "max_scroll": "0.0",
+          "p50": "4.327",
+          "p95": "5.184",
+          "max": "6.120",
+          "frame_ms": {
+            "p50": "4.327",
+            "p95": "5.184",
+            "max": "6.120"
+          },
+          "raster_ms": {
+            "p50": "3.935",
+            "p95": "4.706"
+          },
+          "present_ms": {
+            "p50": "0.362",
+            "p95": "0.674"
+          },
+          "idle_ws_kib": "75532",
+          "idle_private_kib": "108892",
+          "peak_ws_kib": "78604",
+          "end_ws_kib": "75036",
+          "end_private_kib": "107940"
+        }
+      },
+      "gpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gl_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "cpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_gl_capture": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_cpu_capture": {
+        "diff_px": 0,
+        "first": null
+      }
+    },
+    {
+      "fixture": "text_tr_utf8.html",
+      "verdict": "PASS",
+      "notes": [],
+      "gpu": {
+        "exit": 0,
+        "record": {
+          "tier": "gpu",
+          "reason": "ok",
+          "detail": "tried=vulkan",
+          "dll": "1.4",
+          "before": "0.0",
+          "instance": "118.3",
+          "surface": "0.1",
+          "adapter": "10.6",
+          "device": "39.0",
+          "caps": "0.1",
+          "pipeline": "2.8",
+          "swapchain": "4.9",
+          "adapter_name": "\"AMD",
+          "page": "text_tr_utf8.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "403.0",
+          "max_scroll": "0.0",
+          "p50": "6.933",
+          "p95": "7.513",
+          "max": "40.253",
+          "frame_ms": {
+            "p50": "6.933",
+            "p95": "7.513",
+            "max": "40.253"
+          },
+          "raster_ms": {
+            "p50": "1.617",
+            "p95": "2.016"
+          },
+          "present_ms": {
+            "p50": "5.241",
+            "p95": "5.957"
+          },
+          "idle_ws_kib": "124456",
+          "idle_private_kib": "411828",
+          "peak_ws_kib": "127524",
+          "end_ws_kib": "125676",
+          "end_private_kib": "413072"
+        }
+      },
+      "gl": {
+        "exit": 0,
+        "record": {
+          "tier": "gl",
+          "reason": "ok",
+          "detail": "gl_version=\"4.6.0",
+          "renderer": "\"NVIDIA",
+          "page": "text_tr_utf8.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "403.0",
+          "max_scroll": "0.0",
+          "p50": "6.926",
+          "p95": "7.806",
+          "max": "78.502",
+          "frame_ms": {
+            "p50": "6.926",
+            "p95": "7.806",
+            "max": "78.502"
+          },
+          "raster_ms": {
+            "p50": "1.405",
+            "p95": "1.993"
+          },
+          "present_ms": {
+            "p50": "5.506",
+            "p95": "6.498"
+          },
+          "idle_ws_kib": "106852",
+          "idle_private_kib": "169084",
+          "peak_ws_kib": "116432",
+          "end_ws_kib": "116328",
+          "end_private_kib": "179300"
+        }
+      },
+      "cpu": {
+        "exit": 0,
+        "record": {
+          "tier": "cpu",
+          "reason": "ok",
+          "detail": "",
+          "page": "text_tr_utf8.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "403.0",
+          "max_scroll": "0.0",
+          "p50": "1.416",
+          "p95": "1.962",
+          "max": "2.736",
+          "frame_ms": {
+            "p50": "1.416",
+            "p95": "1.962",
+            "max": "2.736"
+          },
+          "raster_ms": {
+            "p50": "1.147",
+            "p95": "1.640"
+          },
+          "present_ms": {
+            "p50": "0.251",
+            "p95": "0.455"
+          },
+          "idle_ws_kib": "67804",
+          "idle_private_kib": "98648",
+          "peak_ws_kib": "70872",
+          "end_ws_kib": "63208",
+          "end_private_kib": "99600"
+        }
+      },
+      "gpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gl_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "cpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_gl_capture": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_cpu_capture": {
+        "diff_px": 0,
+        "first": null
+      }
+    },
+    {
+      "fixture": "select_control.html",
+      "verdict": "PASS",
+      "notes": [],
+      "gpu": {
+        "exit": 0,
+        "record": {
+          "tier": "gpu",
+          "reason": "ok",
+          "detail": "tried=vulkan",
+          "dll": "1.7",
+          "before": "0.0",
+          "instance": "135.0",
+          "surface": "0.1",
+          "adapter": "14.0",
+          "device": "42.3",
+          "caps": "0.1",
+          "pipeline": "2.9",
+          "swapchain": "6.7",
+          "adapter_name": "\"AMD",
+          "page": "select_control.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "54.0",
+          "max_scroll": "0.0",
+          "p50": "6.909",
+          "p95": "7.539",
+          "max": "38.777",
+          "frame_ms": {
+            "p50": "6.909",
+            "p95": "7.539",
+            "max": "38.777"
+          },
+          "raster_ms": {
+            "p50": "0.812",
+            "p95": "0.935"
+          },
+          "present_ms": {
+            "p50": "6.095",
+            "p95": "6.744"
+          },
+          "idle_ws_kib": "124616",
+          "idle_private_kib": "410904",
+          "peak_ws_kib": "127684",
+          "end_ws_kib": "126096",
+          "end_private_kib": "413136"
+        }
+      },
+      "gl": {
+        "exit": 0,
+        "record": {
+          "tier": "gl",
+          "reason": "ok",
+          "detail": "gl_version=\"4.6.0",
+          "renderer": "\"NVIDIA",
+          "page": "select_control.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "54.0",
+          "max_scroll": "0.0",
+          "p50": "6.936",
+          "p95": "7.537",
+          "max": "79.486",
+          "frame_ms": {
+            "p50": "6.936",
+            "p95": "7.537",
+            "max": "79.486"
+          },
+          "raster_ms": {
+            "p50": "0.775",
+            "p95": "0.908"
+          },
+          "present_ms": {
+            "p50": "6.149",
+            "p95": "6.861"
+          },
+          "idle_ws_kib": "108896",
+          "idle_private_kib": "151980",
+          "peak_ws_kib": "116408",
+          "end_ws_kib": "116408",
+          "end_private_kib": "161064"
+        }
+      },
+      "cpu": {
+        "exit": 0,
+        "record": {
+          "tier": "cpu",
+          "reason": "ok",
+          "detail": "",
+          "page": "select_control.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "54.0",
+          "max_scroll": "0.0",
+          "p50": "0.571",
+          "p95": "1.126",
+          "max": "2.173",
+          "frame_ms": {
+            "p50": "0.571",
+            "p95": "1.126",
+            "max": "2.173"
+          },
+          "raster_ms": {
+            "p50": "0.291",
+            "p95": "0.478"
+          },
+          "present_ms": {
+            "p50": "0.283",
+            "p95": "0.669"
+          },
+          "idle_ws_kib": "68012",
+          "idle_private_kib": "95968",
+          "peak_ws_kib": "71080",
+          "end_ws_kib": "69116",
+          "end_private_kib": "97244"
+        }
+      },
+      "gpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gl_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "cpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_gl_capture": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_cpu_capture": {
+        "diff_px": 0,
+        "first": null
+      }
+    },
+    {
+      "fixture": "cern_home.html",
+      "verdict": "PASS",
+      "notes": [],
+      "gpu": {
+        "exit": 0,
+        "record": {
+          "tier": "gpu",
+          "reason": "ok",
+          "detail": "tried=vulkan",
+          "dll": "1.4",
+          "before": "0.0",
+          "instance": "127.5",
+          "surface": "0.1",
+          "adapter": "12.4",
+          "device": "42.2",
+          "caps": "0.1",
+          "pipeline": "3.2",
+          "swapchain": "5.1",
+          "adapter_name": "\"AMD",
+          "page": "cern_home.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "217.3",
+          "max_scroll": "0.0",
+          "p50": "6.920",
+          "p95": "7.545",
+          "max": "31.459",
+          "frame_ms": {
+            "p50": "6.920",
+            "p95": "7.545",
+            "max": "31.459"
+          },
+          "raster_ms": {
+            "p50": "1.023",
+            "p95": "1.210"
+          },
+          "present_ms": {
+            "p50": "5.909",
+            "p95": "6.537"
+          },
+          "idle_ws_kib": "124172",
+          "idle_private_kib": "406648",
+          "peak_ws_kib": "127240",
+          "end_ws_kib": "125332",
+          "end_private_kib": "408100"
+        }
+      },
+      "gl": {
+        "exit": 0,
+        "record": {
+          "tier": "gl",
+          "reason": "ok",
+          "detail": "gl_version=\"4.6.0",
+          "renderer": "\"NVIDIA",
+          "page": "cern_home.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "217.3",
+          "max_scroll": "0.0",
+          "p50": "6.962",
+          "p95": "7.993",
+          "max": "74.022",
+          "frame_ms": {
+            "p50": "6.962",
+            "p95": "7.993",
+            "max": "74.022"
+          },
+          "raster_ms": {
+            "p50": "0.837",
+            "p95": "1.072"
+          },
+          "present_ms": {
+            "p50": "6.112",
+            "p95": "7.191"
+          },
+          "idle_ws_kib": "106376",
+          "idle_private_kib": "149792",
+          "peak_ws_kib": "115744",
+          "end_ws_kib": "115744",
+          "end_private_kib": "160264"
+        }
+      },
+      "cpu": {
+        "exit": 0,
+        "record": {
+          "tier": "cpu",
+          "reason": "ok",
+          "detail": "",
+          "page": "cern_home.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "217.3",
+          "max_scroll": "0.0",
+          "p50": "0.762",
+          "p95": "1.097",
+          "max": "1.543",
+          "frame_ms": {
+            "p50": "0.762",
+            "p95": "1.097",
+            "max": "1.543"
+          },
+          "raster_ms": {
+            "p50": "0.512",
+            "p95": "0.735"
+          },
+          "present_ms": {
+            "p50": "0.244",
+            "p95": "0.467"
+          },
+          "idle_ws_kib": "67280",
+          "idle_private_kib": "92528",
+          "peak_ws_kib": "70352",
+          "end_ws_kib": "68240",
+          "end_private_kib": "93404"
+        }
+      },
+      "gpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gl_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "cpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_gl_capture": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_cpu_capture": {
+        "diff_px": 0,
+        "first": null
+      }
+    },
+    {
+      "fixture": "google_search_static.html",
+      "verdict": "PASS",
+      "notes": [],
+      "gpu": {
+        "exit": 0,
+        "record": {
+          "tier": "gpu",
+          "reason": "ok",
+          "detail": "tried=vulkan",
+          "dll": "1.3",
+          "before": "0.0",
+          "instance": "120.8",
+          "surface": "0.1",
+          "adapter": "13.1",
+          "device": "37.6",
+          "caps": "0.1",
+          "pipeline": "2.5",
+          "swapchain": "4.3",
+          "adapter_name": "\"AMD",
+          "page": "google_search_static.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "289.6",
+          "max_scroll": "0.0",
+          "p50": "6.955",
+          "p95": "7.455",
+          "max": "36.269",
+          "frame_ms": {
+            "p50": "6.955",
+            "p95": "7.455",
+            "max": "36.269"
+          },
+          "raster_ms": {
+            "p50": "0.738",
+            "p95": "0.896"
+          },
+          "present_ms": {
+            "p50": "6.215",
+            "p95": "6.739"
+          },
+          "idle_ws_kib": "125244",
+          "idle_private_kib": "415340",
+          "peak_ws_kib": "128312",
+          "end_ws_kib": "126604",
+          "end_private_kib": "417300"
+        }
+      },
+      "gl": {
+        "exit": 0,
+        "record": {
+          "tier": "gl",
+          "reason": "ok",
+          "detail": "gl_version=\"4.6.0",
+          "renderer": "\"NVIDIA",
+          "page": "google_search_static.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "289.6",
+          "max_scroll": "0.0",
+          "p50": "6.973",
+          "p95": "8.169",
+          "max": "68.638",
+          "frame_ms": {
+            "p50": "6.973",
+            "p95": "8.169",
+            "max": "68.638"
+          },
+          "raster_ms": {
+            "p50": "0.527",
+            "p95": "0.758"
+          },
+          "present_ms": {
+            "p50": "6.423",
+            "p95": "7.634"
+          },
+          "idle_ws_kib": "107456",
+          "idle_private_kib": "155588",
+          "peak_ws_kib": "116592",
+          "end_ws_kib": "116592",
+          "end_private_kib": "165824"
+        }
+      },
+      "cpu": {
+        "exit": 0,
+        "record": {
+          "tier": "cpu",
+          "reason": "ok",
+          "detail": "",
+          "page": "google_search_static.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "289.6",
+          "max_scroll": "0.0",
+          "p50": "0.532",
+          "p95": "0.824",
+          "max": "1.740",
+          "frame_ms": {
+            "p50": "0.532",
+            "p95": "0.824",
+            "max": "1.740"
+          },
+          "raster_ms": {
+            "p50": "0.304",
+            "p95": "0.416"
+          },
+          "present_ms": {
+            "p50": "0.205",
+            "p95": "0.430"
+          },
+          "idle_ws_kib": "68496",
+          "idle_private_kib": "101396",
+          "peak_ws_kib": "71568",
+          "end_ws_kib": "69916",
+          "end_private_kib": "103164"
+        }
+      },
+      "gpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gl_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "cpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_gl_capture": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_cpu_capture": {
+        "diff_px": 0,
+        "first": null
+      }
+    },
+    {
+      "fixture": "wikipedia_wu_wei.html",
+      "verdict": "PASS",
+      "notes": [],
+      "gpu": {
+        "exit": 0,
+        "record": {
+          "tier": "gpu",
+          "reason": "ok",
+          "detail": "tried=vulkan",
+          "dll": "2.6",
+          "before": "0.0",
+          "instance": "128.0",
+          "surface": "0.1",
+          "adapter": "13.7",
+          "device": "40.1",
+          "caps": "0.1",
+          "pipeline": "2.7",
+          "swapchain": "5.5",
+          "adapter_name": "\"AMD",
+          "page": "wikipedia_wu_wei.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "1253.0",
+          "max_scroll": "485.0",
+          "p50": "6.976",
+          "p95": "7.594",
+          "max": "41.362",
+          "frame_ms": {
+            "p50": "6.976",
+            "p95": "7.594",
+            "max": "41.362"
+          },
+          "raster_ms": {
+            "p50": "1.918",
+            "p95": "2.726"
+          },
+          "present_ms": {
+            "p50": "5.071",
+            "p95": "5.927"
+          },
+          "idle_ws_kib": "127120",
+          "idle_private_kib": "418296",
+          "peak_ws_kib": "130192",
+          "end_ws_kib": "129604",
+          "end_private_kib": "420968"
+        }
+      },
+      "gl": {
+        "exit": 0,
+        "record": {
+          "tier": "gl",
+          "reason": "ok",
+          "detail": "gl_version=\"4.6.0",
+          "renderer": "\"NVIDIA",
+          "page": "wikipedia_wu_wei.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "1253.0",
+          "max_scroll": "485.0",
+          "p50": "6.963",
+          "p95": "7.923",
+          "max": "93.300",
+          "frame_ms": {
+            "p50": "6.963",
+            "p95": "7.923",
+            "max": "93.300"
+          },
+          "raster_ms": {
+            "p50": "1.624",
+            "p95": "2.252"
+          },
+          "present_ms": {
+            "p50": "5.363",
+            "p95": "6.493"
+          },
+          "idle_ws_kib": "111632",
+          "idle_private_kib": "161252",
+          "peak_ws_kib": "114704",
+          "end_ws_kib": "114100",
+          "end_private_kib": "170208"
+        }
+      },
+      "cpu": {
+        "exit": 0,
+        "record": {
+          "tier": "cpu",
+          "reason": "ok",
+          "detail": "",
+          "page": "wikipedia_wu_wei.html",
+          "size": "1024x768",
+          "frames": "300",
+          "presented": "301",
+          "content_h": "1253.0",
+          "max_scroll": "485.0",
+          "p50": "1.849",
+          "p95": "3.129",
+          "max": "4.134",
+          "frame_ms": {
+            "p50": "1.849",
+            "p95": "3.129",
+            "max": "4.134"
+          },
+          "raster_ms": {
+            "p50": "1.512",
+            "p95": "2.566"
+          },
+          "present_ms": {
+            "p50": "0.306",
+            "p95": "0.622"
+          },
+          "idle_ws_kib": "69984",
+          "idle_private_kib": "102268",
+          "peak_ws_kib": "73056",
+          "end_ws_kib": "72624",
+          "end_private_kib": "104844"
+        }
+      },
+      "gpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gl_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "cpu_capture_vs_frame": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_gl_capture": {
+        "diff_px": 0,
+        "first": null
+      },
+      "gpu_vs_cpu_capture": {
+        "diff_px": 0,
+        "first": null
+      }
+    }
+  ]
+}

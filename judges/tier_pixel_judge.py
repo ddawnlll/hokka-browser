@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 # ============================================================================
-# judges/tier_pixel_judge.py — TIER3 gate: Tier 1 vs Tier 3 pixel equality
+# judges/tier_pixel_judge.py — TIER3/TIER2 gates: pixel equality across tiers
 # ============================================================================
 #
 # WHY
 #   The TIER3 gate (#144) passes only if the CPU framebuffer tier puts the
 #   same pixels on screen as Tier 1 on the rendering fixtures, and reports
 #   unsupported effects instead of approximating them [M:TIER3] [M:0.5.2§10b].
+#   The TIER2 gate (#145) uses the same fixtures for the OpenGL tier [M:TIER2].
 #   It is the independent judge of the gate (I10): it reads only what
 #   Hokka.exe wrote and decides PASS / FAIL / BLOCKED.
 #
 # WHAT
-#   For each fixture and tier (gpu, cpu) runs
+#   For each fixture and tier (--tiers, default gpu gl cpu) runs
 #     Hokka.exe --backend <tier> --url <fixture> --tier-bench <prefix>
 #   which writes <prefix>.capture.bmp (screen under the window),
 #   <prefix>.frame.bmp (CPU frame handed to the tier) and <prefix>.txt.
@@ -19,7 +20,7 @@
 #     1. each run opened the tier it was asked for (else BLOCKED, not PASS);
 #     2. the frame is not blank (at least 2 colours);
 #     3. capture == frame on each tier (the presenter changed nothing);
-#     4. gpu capture == cpu capture (the gate itself).
+#     4. every tier's capture == the first tier's capture (the gates).
 #   Writes <out>/report.json and <out>/report.md; exit 0 only on PASS.
 #
 # WHERE
@@ -31,7 +32,7 @@
 #   - A tier that did not open is BLOCKED; BLOCKED never turns into PASS.
 #   - Needs an interactive, unlocked desktop (it captures the screen).
 #
-# MONOGRAPH   [M:TIER3] [M:TIER1] [M:HOKKA_BACKEND] [M:0.5.2§10b]
+# MONOGRAPH   [M:TIER3] [M:TIER2] [M:TIER1] [M:HOKKA_BACKEND] [M:0.5.2§10b]
 # ============================================================================
 
 import argparse
@@ -113,12 +114,12 @@ def run_tier(exe, fixture, tier, prefix):
 
 
 # Judges one fixture; returns its verdict dict.
-def judge_fixture(exe, out, name):
+def judge_fixture(exe, out, name, tiers):
     fixture = ROOT / "fixtures" / name
     stem = Path(name).stem
     v = {"fixture": name, "verdict": "PASS", "notes": []}
     imgs = {}
-    for tier in ("gpu", "cpu"):
+    for tier in tiers:
         prefix = out / f"{stem}-{tier}"
         rc, rec = run_tier(exe, fixture, tier, prefix)
         v[tier] = {"exit": rc, "record": rec}
@@ -133,28 +134,30 @@ def judge_fixture(exe, out, name):
         return v
 
     # 2. Non-blank guard: equal blank images must not pass.
-    first_row = imgs["cpu"][1][2][0]
-    blank = all(row == first_row for row in imgs["cpu"][1][2]) and \
+    ref = imgs[tiers[0]][1]
+    first_row = ref[2][0]
+    blank = all(row == first_row for row in ref[2]) and \
         len({first_row[i:i + 3] for i in range(0, len(first_row), 3)}) < 2
     if blank:
         v["verdict"] = "FAIL"
         v["notes"].append("frame is blank")
     # 3. Each presenter shows exactly the frame it was handed.
-    for tier in ("gpu", "cpu"):
+    for tier in tiers:
         n, first = diff_pixels(imgs[tier][0], imgs[tier][1])
         v[f"{tier}_capture_vs_frame"] = {"diff_px": n, "first": first}
         if n:
             v["verdict"] = "FAIL"
-    # 4. The gate: Tier 1 and Tier 3 put the same pixels on screen.
-    n, first = diff_pixels(imgs["gpu"][0], imgs["cpu"][0])
-    v["gpu_vs_cpu_capture"] = {"diff_px": n, "first": first}
-    if n:
-        v["verdict"] = "FAIL"
-        # Name the cause; a raster difference still fails the gate.
-        nf, _ = diff_pixels(imgs["gpu"][1], imgs["cpu"][1])
-        v["notes"].append("the CPU frames handed to the tiers already differ "
-                          f"({nf} px): raster nondeterminism, not the presenter"
-                          if nf == n else "presenter changed pixels")
+    # 4. The gates: every tier puts the first tier's pixels on screen.
+    for tier in tiers[1:]:
+        n, first = diff_pixels(imgs[tiers[0]][0], imgs[tier][0])
+        v[f"{tiers[0]}_vs_{tier}_capture"] = {"diff_px": n, "first": first}
+        if n:
+            v["verdict"] = "FAIL"
+            # Name the cause; a raster difference still fails the gate.
+            nf, _ = diff_pixels(imgs[tiers[0]][1], imgs[tier][1])
+            v["notes"].append(f"{tier}: the CPU frames handed to the tiers already "
+                              f"differ ({nf} px): raster nondeterminism, not the presenter"
+                              if nf == n else f"{tier}: presenter changed pixels")
     # Images are kept only as failure evidence (2.3 MB each).
     if v["verdict"] == "PASS":
         for p in out.glob(f"{stem}-*.bmp"):
@@ -168,36 +171,44 @@ def main():
     ap.add_argument("--exe", default=str(ROOT / "build" / "Hokka.exe"))
     ap.add_argument("--out", default=str(ROOT / "research" / "backend-tiers" / "tier3"))
     ap.add_argument("--fixtures", nargs="*", default=DEFAULT_FIXTURES)
+    ap.add_argument("--tiers", nargs="+", default=["gpu", "gl", "cpu"])
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    results = [judge_fixture(Path(args.exe), out, f) for f in args.fixtures]
+    tiers = args.tiers
+    results = [judge_fixture(Path(args.exe), out, f, tiers) for f in args.fixtures]
     verdicts = {r["verdict"] for r in results}
     overall = "FAIL" if "FAIL" in verdicts else "BLOCKED" if "BLOCKED" in verdicts else "PASS"
-    report = {"gate": "TIER3 (#144)", "platform": "windows", "overall": overall,
-              "unsupported_on_tier3": UNSUPPORTED_ON_TIER3, "fixtures": results}
+    report = {"gates": "TIER3 (#144), TIER2 (#145)", "platform": "windows", "tiers": tiers,
+              "overall": overall, "unsupported_on_tier3": UNSUPPORTED_ON_TIER3,
+              "fixtures": results}
     (out / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
-    lines = [f"# TIER3 pixel judge — windows — {overall}", "",
-             "| fixture | verdict | gpu cap≠frame | cpu cap≠frame | gpu≠cpu | "
-             "frame ms p50 gpu/cpu | idle WS KiB gpu/cpu | peak WS KiB gpu/cpu |",
-             "|---|---|---:|---:|---:|---|---|---|"]
+    # Returns `key` of the record of `tier` in fixture result `r`, or "-".
+    def rec(r, tier, key, sub=None):
+        val = ((r.get(tier) or {}).get("record") or {}).get(key, "-")
+        return val.get(sub, "-") if sub and isinstance(val, dict) else val
+
+    slash = "/".join(tiers)
+    lines = [f"# Tier pixel judge — windows — tiers {slash} — {overall}", "",
+             "| fixture | verdict | cap≠frame " + slash + " | " +
+             " | ".join(f"{tiers[0]}≠{t}" for t in tiers[1:]) +
+             f" | frame ms p50 {slash} | idle WS KiB {slash} | peak WS KiB {slash} |",
+             "|---|---|---|" + "---:|" * (len(tiers) - 1) + "---|---|---|"]
     for r in results:
-        g, c = (r.get("gpu") or {}).get("record") or {}, (r.get("cpu") or {}).get("record") or {}
-        lines.append("| {} | {} | {} | {} | {} | {}/{} | {}/{} | {}/{} |".format(
-            r["fixture"], r["verdict"],
-            r.get("gpu_capture_vs_frame", {}).get("diff_px", "-"),
-            r.get("cpu_capture_vs_frame", {}).get("diff_px", "-"),
-            r.get("gpu_vs_cpu_capture", {}).get("diff_px", "-"),
-            g.get("frame_ms", {}).get("p50", "-"), c.get("frame_ms", {}).get("p50", "-"),
-            g.get("idle_ws_kib", "-"), c.get("idle_ws_kib", "-"),
-            g.get("peak_ws_kib", "-"), c.get("peak_ws_kib", "-")))
+        cells = [r["fixture"], r["verdict"],
+                 "/".join(str(r.get(f"{t}_capture_vs_frame", {}).get("diff_px", "-")) for t in tiers)]
+        cells += [str(r.get(f"{tiers[0]}_vs_{t}_capture", {}).get("diff_px", "-")) for t in tiers[1:]]
+        cells += ["/".join(str(rec(r, t, "frame_ms", "p50")) for t in tiers),
+                  "/".join(str(rec(r, t, "idle_ws_kib")) for t in tiers),
+                  "/".join(str(rec(r, t, "peak_ws_kib")) for t in tiers)]
+        lines.append("| " + " | ".join(cells) + " |")
     lines += ["", "Unsupported on Tier 3 (reported, never approximated):"]
     lines += [f"- {u['effect']}: {u['status']}" for u in UNSUPPORTED_ON_TIER3]
     (out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
-    print(f"\nTIER3 pixel judge: {overall}")
+    print(f"\nTier pixel judge: {overall}")
     return 0 if overall == "PASS" else 1
 
 

@@ -1,0 +1,12 @@
+tier=gpu
+reason=ok
+detail=tried=vulkan dll=1.7 before=0.0 instance=117.3 surface=0.1 adapter=10.3 device=40.7 caps=0.1 pipeline=2.7 swapchain=6.4 adapter_name="AMD Radeon(TM) Graphics"
+page=layout_box_model.html
+size=1024x768
+frames=300 presented=301
+content_h=436.0 max_scroll=0.0
+frame_ms p50=6.921 p95=7.487 max=30.003
+raster_ms p50=0.983 p95=1.273
+present_ms p50=5.923 p95=6.527
+idle_ws_kib=126220 idle_private_kib=412456
+peak_ws_kib=129288 end_ws_kib=127964 end_private_kib=414468
