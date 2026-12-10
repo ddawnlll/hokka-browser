@@ -238,11 +238,11 @@ $LexborObjs = @()
 foreach ($src in $LexborSources) {
     $obj = Join-Path $BuildDir ('lexbor_' + [IO.Path]::GetFileNameWithoutExtension($src) + '.obj')
     $LexborObjs += $obj
-    Invoke-Native 'cl.exe' @('/nologo', '/O2', '/MT', '/std:c11', "/I$LexborSrc", '/c', $src, "/Fo$obj")
+    Invoke-Native 'cl.exe' @('/nologo', '/O2', '/MT', '/std:c11', '/DLEXBOR_STATIC', "/I$LexborSrc", '/c', $src, "/Fo$obj")
 }
 $EncodingLexborObj = Join-Path $BuildDir 'encoding_lexbor.obj'
 $LexborObjs += $EncodingLexborObj
-Invoke-Native 'cl.exe' @('/nologo', '/O2', '/MT', '/std:c11', "/I$LexborSrc", '/c', (Join-Path $CoreDir 'encoding_lexbor.c'), "/Fo$EncodingLexborObj")
+Invoke-Native 'cl.exe' @('/nologo', '/O2', '/MT', '/std:c11', '/DLEXBOR_STATIC', "/I$LexborSrc", '/c', (Join-Path $CoreDir 'encoding_lexbor.c'), "/Fo$EncodingLexborObj")
 
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', $CoreC, "/Fo$CoreObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'shaper.c'), "/Fo$ShaperObj"))
