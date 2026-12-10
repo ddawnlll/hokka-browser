@@ -310,6 +310,8 @@ $PageMenuObj = Join-Path $BuildDir 'page_menu.obj'
 $DtWinObj    = Join-Path $BuildDir 'devtools_win.obj'
 $RendererObj = Join-Path $BuildDir 'wgpu_renderer.obj'
 $BackendObj  = Join-Path $BuildDir 'hokka_backend.obj'
+$InputWinObj = Join-Path $BuildDir 'input_win.obj'
+$ShellInObj  = Join-Path $BuildDir 'shell_input.obj'
 $PresentObj  = Join-Path $BuildDir 'wgpu_present.obj'
 $UiObj       = Join-Path $BuildDir 'hokka_ui.obj'
 $MainObj     = Join-Path $BuildDir 'main.obj'
@@ -324,6 +326,8 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'page_menu.c'), "/Fo$PageMenuObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'hokka_backend.c'), "/Fo$BackendObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'wgpu_present.c'), "/Fo$PresentObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'input_win.c'), "/Fo$InputWinObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'shell_input.c'), "/Fo$ShellInObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'devtools_win.cpp'), "/Fo$DtWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'wgpu_renderer.cpp'), "/Fo$RendererObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'hokka_ui.cpp'), "/Fo$UiObj"))
@@ -339,6 +343,7 @@ if ($MainSrc -match '\bWinMain\s*\(' -and $MainSrc -notmatch '\bwWinMain\s*\(') 
 }
 
 $WinSdkLibs = @(
+    'imm32.lib',
     'dwrite.lib',
     'd2d1.lib',
     'dwmapi.lib',
@@ -375,7 +380,7 @@ $LinkArgs = @(
     $DtUiObj,
     $DtHostObj, $PageMenuObj,
     $DtWinObj,
-    $RendererObj, $BackendObj, $PresentObj,
+    $RendererObj, $BackendObj, $PresentObj, $InputWinObj, $ShellInObj,
     $UiObj,
     $MainObj,
     $V8Lib,

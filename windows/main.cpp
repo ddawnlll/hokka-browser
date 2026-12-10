@@ -53,6 +53,7 @@
 #include <windowsx.h>
 #include <commdlg.h>
 #include <dwmapi.h>
+#include <imm.h>
 #include <fcntl.h>
 #include <io.h>
 #include <psapi.h>
@@ -87,6 +88,8 @@
 #include "devtools_host.h"
 #include "shaper.h"
 #include "wgpu_renderer.h"
+#include "input_win.h"
+#include "shell_input.h"
 
 // Extended frame-timing entry points implemented in windows/wgpu_renderer.cpp.
 bool hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
@@ -2746,7 +2749,51 @@ static bool picking_element(void) {
     return g_app.dt && g_app.ui_state.devtools_open && g_app.dt_ui.pick_mode;
 }
 
+// Win32 input state for the shell input contract; only fed while a trace runs.
+static HokkaWinInput g_input_state;
+
+// Appends one window message to the --trace-input file as HokkaEvents (#196).
+// Observes only: existing handlers still act on the native message. Pointer
+// coordinates are mapped into the main window's client space.
+static void trace_input(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (!hokka_input_trace_active()) return;
+    bool main = (hwnd == g_app.main_hwnd);
+    if (!main && (msg == WM_SIZE || msg == WM_SETFOCUS || msg == WM_KILLFOCUS || msg == WM_CLOSE)) return;
+
+    // 1. IME: the preedit string needs the window's input context.
+    if (msg == WM_IME_COMPOSITION && (lParam & GCS_COMPSTR)) {
+        HIMC imc = ImmGetContext(hwnd);
+        if (!imc) return;
+        uint16_t buf[64];
+        LONG bytes = ImmGetCompositionStringW(imc, GCS_COMPSTR, buf, sizeof(buf));
+        LONG caret = ImmGetCompositionStringW(imc, GCS_CURSORPOS, nullptr, 0);
+        ImmReleaseContext(hwnd, imc);
+        HokkaEvent pe;
+        size_t units = bytes > 0 ? static_cast<size_t>(bytes) / 2 : 0;
+        hokka_input_preedit_event(buf, units, caret > 0 ? static_cast<size_t>(caret) : 0, &pe);
+        hokka_input_trace_event(&pe);
+        return;   // the committed text arrives later as WM_CHAR
+    }
+    if (msg == WM_IME_ENDCOMPOSITION) {
+        HokkaEvent pe;
+        hokka_input_preedit_event(nullptr, 0, 0, &pe);
+        hokka_input_trace_event(&pe);
+        return;
+    }
+
+    // 2. Everything else goes through the pure translator.
+    POINT o = { 0, 0 };
+    if (!main) MapWindowPoints(hwnd, g_app.main_hwnd, &o, 1);
+    float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+    g_input_state.scroll_px_per_notch = kWheelScrollStep * scale;
+    HokkaEvent ev[2];
+    int n = hokka_win_input_translate(&g_input_state, msg, wParam, lParam,
+                                      static_cast<uint32_t>(GetMessageTime()), o.x, o.y, ev);
+    for (int i = 0; i < n; i++) hokka_input_trace_event(&ev[i]);
+}
+
 static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    trace_input(hwnd, msg, wParam, lParam);
     switch (msg) {
         case WM_TIMER:
             if (wParam == kPagePresentRetryTimer) {
@@ -2897,6 +2944,7 @@ static LRESULT caption_button_at(HWND hwnd, int sx, int sy) {
 
 // Main frameless window procedure: Mica chrome, hit-testing, input, and worker posts.
 static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    trace_input(hwnd, msg, wParam, lParam);
     // The caption buttons are Windows' own, drawn by DWM on the extended frame;
     // DWM must see hit-tests and mouse input first so they hover, press and
     // offer Snap Layouts like any other window.
@@ -3856,6 +3904,11 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
             g_app.backend_want = hokka_backend_parse_tier(utf8_args[++i].c_str());
         } else if (a == "--probe-backend" && i + 1 < utf8_args.size()) {
             probe_backend_path = utf8_to_wide(utf8_args[++i]);
+        } else if (a == "--trace-input" && i + 1 < utf8_args.size()) {
+            // Writes every input event as a canonical HokkaEvent line (#196).
+            if (!hokka_input_trace_open(utf8_args[++i].c_str())) {
+                std::fprintf(stderr, "hokka: cannot open --trace-input file\n");
+            }
         } else if (a == "--overlay" && i + 1 < utf8_args.size()) {
             g_app.ui_state.overlay = parse_overlay_arg(utf8_args[++i]);
         }
@@ -3938,6 +3991,7 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
             render_page();
     }
 
+    hokka_input_trace_close();
     hokka_net_set_observer(nullptr, nullptr);
     hokka_devtools_destroy(g_app.dt);
     g_app.dt = nullptr;
