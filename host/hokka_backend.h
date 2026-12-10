@@ -44,7 +44,7 @@ extern "C" {
 typedef enum {
     HOKKA_TIER_AUTO       = 0,  // probe: highest working tier
     HOKKA_TIER_GPU        = 1,  // webgpu.h (Metal / DX12 / Vulkan)
-    HOKKA_TIER_LEGACY_GPU = 2,  // OpenGL 2.1/3.3 (#145, not built yet)
+    HOKKA_TIER_LEGACY_GPU = 2,  // OpenGL >= 2.1 (#145; Windows WGL so far)
     HOKKA_TIER_CPU        = 3,  // CPU framebuffer (#144; Windows GDI so far)
     HOKKA_TIER_NONE       = 4   // nothing could present
 } HokkaBackendTier;

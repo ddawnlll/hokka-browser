@@ -1,5 +1,5 @@
 // ============================================================================
-// host/hokka_backend.c — Startup probe, tier waterfall, Tier 1 and Tier 3 (GDI)
+// host/hokka_backend.c — Startup probe, tier waterfall, Tiers 1 (wgpu), 2 (GL), 3 (GDI)
 // ============================================================================
 //
 // WHY
@@ -9,19 +9,21 @@
 //   a crash (#143).
 //
 // WHAT
-//   1. kTiers[]: the waterfall, highest first. Tier 2 (#145) slots in later.
+//   1. kTiers[]: the waterfall, highest first.
 //   2. Tier 1 ops over host/wgpu_present.c. On Windows wgpu_native.dll is
 //      delay-loaded, so the probe loads it explicitly first and skips the
 //      tier when it is absent instead of letting the loader kill the process.
-//      Windows then tries one native API at a time (Vulkan, D3D12, GL;
+//      Windows then tries one native API at a time (Vulkan, then D3D12;
 //      kTier1Apis) instead of all at once, which cut the probe ~4x (E20).
 //      The chosen tier's step times go into HokkaBackendProbe.detail.
-//   3. Tier 3 on Windows (#144): Windows GDI presentation fallback —
+//   3. Tier 2 on Windows (#145): OpenGL >= 2.1 through WGL, opengl32.dll
+//      loaded from the system directory at probe time, frame drawn 1:1.
+//   4. Tier 3 on Windows (#144): Windows GDI presentation fallback —
 //      SetDIBitsToDevice of the shell's CPU frame, Windows 95 API only, the
 //      presentation path of the Win95 legacy experiment [M:0.7.0§4.3]. Not a
 //      general portable rasterizer. Other
 //      OSes get their Tier 3 presenter through the platform layer (#155).
-//   4. Thin NULL-tolerant dispatch helpers.
+//   5. Thin NULL-tolerant dispatch helpers.
 //
 // WHERE
 //   shells ──calls──▶ hokka_backend_* (this file) ──calls──▶ host/wgpu_present.c
@@ -31,7 +33,7 @@
 //   - The waterfall never retries a tier that failed in this probe.
 //   - Probe time is measured around the whole waterfall and reported.
 //
-// MONOGRAPH   [M:HOKKA_BACKEND] [M:0.7.0§4.3] [M:Y8] [M:I9]
+// MONOGRAPH   [M:HOKKA_BACKEND] [M:TIER1] [M:TIER2] [M:TIER3] [M:0.7.0§4.3] [M:Y8] [M:I9]
 // ============================================================================
 
 #include <stdio.h>
@@ -177,14 +179,13 @@ typedef struct {
 // coverage is the same as "all" [M:TIER1]. Vulkan asks for low power: the
 // integrated GPU drives the panel and a blit presenter never needs more.
 // D3D12 keeps the runtime default, which measured faster than low power.
-// GL stays last; it becomes Tier 2's job once #145 lands.
+// OpenGL is not tried here: it is Tier 2 (#145), below this tier.
 // `api` values are wgpu.h's WGPUInstanceBackend_* bits spelled as literals,
 // because C does not accept a `static const` object as an initializer.
 #ifdef _WIN32
 static const Tier1Api kTier1Apis[] = {
     { 1u << 0, "vulkan", 1, WGPUPowerPreference_LowPower },   // _Vulkan
     { 1u << 3, "dx12",   0, WGPUPowerPreference_Undefined },  // _DX12
-    { 1u << 1, "gl",     1, WGPUPowerPreference_Undefined },  // _GL
 };
 #else
 static const Tier1Api kTier1Apis[] = {
@@ -285,6 +286,157 @@ static const HokkaBackendOps kTier1 = {
 #endif  // HOKKA_NO_WGPU
 
 #ifdef _WIN32
+// ---- Tier 2 (Windows): legacy GPU over OpenGL >= 2.1 via WGL (#145) --------
+// opengl32.dll is loaded at probe time from the system directory, never
+// imported, so its absence is a probe result and not a loader failure
+// [M:TIER2]. The frame is drawn 1:1 with glDrawPixels, which keeps the
+// pixels exact (TIER3 judge) and needs no shader. Microsoft's software
+// "GDI Generic" GL 1.1 is rejected: Tier 3 does that job without a context.
+
+typedef const unsigned char *(WINAPI *GlGetStringFn)(unsigned int);
+typedef void (WINAPI *GlViewportFn)(int, int, int, int);
+typedef void (WINAPI *GlPixelStoreiFn)(unsigned int, int);
+typedef void (WINAPI *GlRasterPos2iFn)(int, int);
+typedef void (WINAPI *GlPixelZoomFn)(float, float);
+typedef void (WINAPI *GlDrawPixelsFn)(int, int, unsigned int, unsigned int, const void *);
+typedef HGLRC (WINAPI *WglCreateContextFn)(HDC);
+typedef BOOL (WINAPI *WglMakeCurrentFn)(HDC, HGLRC);
+typedef BOOL (WINAPI *WglDeleteContextFn)(HGLRC);
+
+#define HK_GL_RENDERER           0x1F01
+#define HK_GL_VERSION            0x1F02
+#define HK_GL_UNSIGNED_BYTE      0x1401
+#define HK_GL_BGRA_EXT           0x80E1
+#define HK_GL_UNPACK_ROW_LENGTH  0x0CF2
+#define HK_GL_UNPACK_ALIGNMENT   0x0CF5
+
+typedef struct {
+    HWND hwnd;
+    HDC dc;
+    HGLRC rc;
+    uint32_t w, h;
+    uint64_t frames;
+    GlViewportFn viewport;
+    GlPixelStoreiFn pixel_store;
+    GlRasterPos2iFn raster_pos;
+    GlPixelZoomFn pixel_zoom;
+    GlDrawPixelsFn draw_pixels;
+    WglMakeCurrentFn make_current;
+    WglDeleteContextFn delete_context;
+} Tier2Gl;
+
+// Releases the context and the window DC; tolerates a half-built state.
+static void tier2_gl_destroy(void *p) {
+    Tier2Gl *g = (Tier2Gl *)p;
+    if (!g) return;
+    if (g->rc) {
+        g->make_current(NULL, NULL);
+        g->delete_context(g->rc);
+    }
+    if (g->dc) ReleaseDC(g->hwnd, g->dc);
+    free(g);
+}
+
+// Opens Tier 2: system opengl32.dll, a double-buffered pixel format on the
+// window, a context, and a GL >= 2.1 hardware driver check.
+static void *tier2_gl_create(const HokkaBackendTarget *t, uint32_t w, uint32_t h,
+                             char *why, size_t why_len) {
+    if (t->kind != HOKKA_SURFACE_WIN32_HWND || !IsWindow((HWND)t->window)) {
+        snprintf(why, why_len, "gl: no HWND target");
+        return NULL;
+    }
+    // 1. Runtime by absolute system path (no planting via cwd/PATH).
+    char path[MAX_PATH + 16];
+    UINT n = GetSystemDirectoryA(path, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) { snprintf(why, why_len, "gl: no system directory"); return NULL; }
+    strcpy(path + n, "\\opengl32.dll");
+    HMODULE gl = LoadLibraryA(path);
+    if (!gl) { snprintf(why, why_len, "gl: opengl32.dll not loadable (error %lu)", (unsigned long)GetLastError()); return NULL; }
+
+    Tier2Gl *g = (Tier2Gl *)calloc(1, sizeof(Tier2Gl));
+    if (!g) { snprintf(why, why_len, "gl: out of memory"); return NULL; }
+    g->hwnd = (HWND)t->window;
+    g->w = w;
+    g->h = h;
+    WglCreateContextFn create_context = (WglCreateContextFn)(void *)GetProcAddress(gl, "wglCreateContext");
+    GlGetStringFn get_string = (GlGetStringFn)(void *)GetProcAddress(gl, "glGetString");
+    g->make_current = (WglMakeCurrentFn)(void *)GetProcAddress(gl, "wglMakeCurrent");
+    g->delete_context = (WglDeleteContextFn)(void *)GetProcAddress(gl, "wglDeleteContext");
+    g->viewport = (GlViewportFn)(void *)GetProcAddress(gl, "glViewport");
+    g->pixel_store = (GlPixelStoreiFn)(void *)GetProcAddress(gl, "glPixelStorei");
+    g->raster_pos = (GlRasterPos2iFn)(void *)GetProcAddress(gl, "glRasterPos2i");
+    g->pixel_zoom = (GlPixelZoomFn)(void *)GetProcAddress(gl, "glPixelZoom");
+    g->draw_pixels = (GlDrawPixelsFn)(void *)GetProcAddress(gl, "glDrawPixels");
+    if (!create_context || !get_string || !g->make_current || !g->delete_context || !g->viewport ||
+        !g->pixel_store || !g->raster_pos || !g->pixel_zoom || !g->draw_pixels) {
+        free(g);
+        snprintf(why, why_len, "gl: opengl32.dll lacks a required entry point");
+        return NULL;
+    }
+
+    // 2. Pixel format and context. A window's pixel format is set once; a
+    //    failure here leaves the window usable for Tier 3 (GDI).
+    g->dc = GetDC(g->hwnd);
+    PIXELFORMATDESCRIPTOR pfd;
+    memset(&pfd, 0, sizeof(pfd));
+    pfd.nSize = sizeof(pfd);
+    pfd.nVersion = 1;
+    pfd.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
+    pfd.iPixelType = PFD_TYPE_RGBA;
+    pfd.cColorBits = 32;
+    pfd.iLayerType = PFD_MAIN_PLANE;
+    int fmt = g->dc ? ChoosePixelFormat(g->dc, &pfd) : 0;
+    if (!fmt || !SetPixelFormat(g->dc, fmt, &pfd) || !(g->rc = create_context(g->dc)) ||
+        !g->make_current(g->dc, g->rc)) {
+        snprintf(why, why_len, "gl: no pixel format or context (error %lu)", (unsigned long)GetLastError());
+        tier2_gl_destroy(g);
+        return NULL;
+    }
+
+    // 3. A hardware driver of GL 2.1 or newer [M:TIER2].
+    const char *ver = (const char *)get_string(HK_GL_VERSION);
+    const char *ren = (const char *)get_string(HK_GL_RENDERER);
+    int major = 0, minor = 0;
+    if (!ver || sscanf(ver, "%d.%d", &major, &minor) != 2 || major * 10 + minor < 21 ||
+        (ren && strstr(ren, "GDI Generic"))) {
+        snprintf(why, why_len, "gl: driver too old (%.24s, %.24s)", ver ? ver : "?", ren ? ren : "?");
+        tier2_gl_destroy(g);
+        return NULL;
+    }
+    snprintf(g_tier_detail, sizeof(g_tier_detail), "gl_version=\"%.40s\" renderer=\"%.60s\"", ver, ren ? ren : "?");
+    return g;
+}
+
+static void tier2_gl_resize(void *p, uint32_t w, uint32_t h) { Tier2Gl *g = (Tier2Gl *)p; g->w = w; g->h = h; }
+static uint32_t tier2_gl_stride(const void *p) { return ((const Tier2Gl *)p)->w * 4u; }
+static int tier2_gl_can_present(void *p) { (void)p; return 1; }   // SwapBuffers is synchronous
+static void tier2_gl_poll(void *p) { (void)p; }
+static uint32_t tier2_gl_in_flight(const void *p) { (void)p; return 0; }
+static uint64_t tier2_gl_frames(const void *p) { return ((const Tier2Gl *)p)->frames; }
+
+// Draws a top-down BGRA8 frame 1:1 at the window's top-left and swaps.
+static int tier2_gl_present(void *p, const void *px, uint32_t stride, int block) {
+    (void)block;
+    Tier2Gl *g = (Tier2Gl *)p;
+    if (!px || g->w == 0 || g->h == 0 || stride < g->w * 4u || (stride & 3u)) return 0;
+    if (!g->make_current(g->dc, g->rc)) return 0;
+    g->viewport(0, 0, (int)g->w, (int)g->h);
+    g->pixel_store(HK_GL_UNPACK_ROW_LENGTH, (int)(stride / 4u));
+    g->pixel_store(HK_GL_UNPACK_ALIGNMENT, 4);
+    g->raster_pos(-1, 1);          // top-left corner in clip space
+    g->pixel_zoom(1.0f, -1.0f);    // rows go down: the frame is top-down
+    g->draw_pixels((int)g->w, (int)g->h, HK_GL_BGRA_EXT, HK_GL_UNSIGNED_BYTE, px);
+    if (!SwapBuffers(g->dc)) return 0;
+    g->frames += 1;
+    return 1;
+}
+
+static const HokkaBackendOps kTier2Gl = {
+    HOKKA_TIER_LEGACY_GPU, "gl", tier2_gl_create, tier2_gl_resize, tier2_gl_stride,
+    tier2_gl_can_present, tier2_gl_present, tier2_gl_poll, tier2_gl_in_flight,
+    tier2_gl_frames, tier2_gl_destroy,
+};
+
 // ---- Tier 3 (Windows): Windows GDI presentation fallback (#144) ------------
 // Only GDI32/USER32 calls that exist since Windows 95, so modern Windows and
 // the Win95 legacy experiment can both present through it [M:0.7.0§4.3]. This is the
@@ -353,12 +505,13 @@ static const HokkaBackendOps kTier3Gdi = {
 };
 #endif  // _WIN32
 
-// The waterfall, highest tier first. Tier 2 (#145) slots in before Tier 3.
+// The waterfall, highest tier first [M:HOKKA_BACKEND].
 static const HokkaBackendOps *const kTiers[] = {
 #ifndef HOKKA_NO_WGPU
     &kTier1,
 #endif
 #ifdef _WIN32
+    &kTier2Gl,
     &kTier3Gdi,
 #endif
     NULL,
