@@ -9,11 +9,14 @@
 //
 // WHAT
 //   Imports all core Goose modules and exports the host-callable API for
-//   document loading, HTML/CSS/layout, Scene IR queries, Semantic IR JSON,
+//   document selection (page / chrome engine, #206), document loading, HTML/CSS/layout, Scene IR queries, Semantic IR JSON,
 //   DOM/handles, V0 resumable event dispatch, and memory compaction/trim.
 //
 // WHERE
 //   C CLI / Rust V8 host / macOS AppKit ──calls──▶ core/hokka.goose (this file)
+//                                                   │ each export dispatches to
+//                                                   │ its *__doc body with the
+//                                                   │ engine doc_cur selects
 //                                                   │ calls dom, dispatch,
 //                                                   │ html, css, layout, semantic
 //
@@ -56,20 +59,67 @@ extern fn hokka_monotonic_us() -> f64;
 
 // Initializes default style table on goose_init startup.
 fn main() {
-    if eng.styles.len == 0 {
-        eng.styles.push(Style { .. });
+    // Every document engine starts with the default style slot 0; the chrome
+    // engine tags its handles so they never resolve in the page engine.
+    eng_chrome.doc_tag = DOC_CHROME_TAG;
+    if eng_page.styles.len == 0 {
+        eng_page.styles.push(Style { .. });
     }
+    if eng_chrome.styles.len == 0 {
+        eng_chrome.styles.push(Style { .. });
+    }
+}
+
+// --- Document selection (#206) ---
+
+// Selects which document engine every later export acts on.
+//
+// Called by   host trampoline, between documents; never mid-dispatch.
+// Returns     the previously selected document, or NONE_U32 (and no change)
+//             when `doc` is not DOC_PAGE or DOC_CHROME.
+// Cost        O(1). Selection is not a copy: each document owns its Engine.
+// See         [M:I9] [M:HOKKA_UI]
+export fn hokka_doc_select(doc: u32) -> u32 {
+    if doc >= DOC_COUNT {
+        return NONE_U32;
+    }
+    let prev = doc_cur;
+    doc_cur = doc;
+    return prev;
+}
+
+// Returns the document engine exports currently act on.
+export fn hokka_doc_current() -> u32 {
+    return doc_cur;
 }
 
 // --- Document lifecycle & parsing ---
 
-// Resets all document state and trims freed pages back to the OS [M:I1].
+// Resets the selected document (closes it) and trims its freed pages back to the OS [M:I1].
 export fn hokka_doc_reset() {
-    dom_reset();
+    if doc_cur == DOC_CHROME {
+        hokka_doc_reset__doc(eng_chrome);
+        return;
+    }
+    hokka_doc_reset__doc(eng_page);
+}
+
+// Per-document body of hokka_doc_reset; `eng` is the selected document's engine [M:I1].
+fn hokka_doc_reset__doc(eng: Engine&) {
+    dom_reset(eng);
 }
 
 // Sets transport Content-Type / charset hint for the next hokka_load_html() call [M:0.5.2§10d].
 export fn hokka_set_doc_charset(charset: const u8[:]) {
+    if doc_cur == DOC_CHROME {
+        hokka_set_doc_charset__doc(eng_chrome, charset);
+        return;
+    }
+    hokka_set_doc_charset__doc(eng_page, charset);
+}
+
+// Per-document body of hokka_set_doc_charset; `eng` is the selected document's engine [M:I1].
+fn hokka_set_doc_charset__doc(eng: Engine&, charset: const u8[:]) {
     eng.doc_charset.clear();
     if charset.len > 0 {
         eng.doc_charset.append(charset);
@@ -78,36 +128,61 @@ export fn hokka_set_doc_charset(charset: const u8[:]) {
 
 // Sets whether JS is enabled for <noscript> parsing mode.
 export fn hokka_set_js_enabled(enabled: u8) {
+    if doc_cur == DOC_CHROME {
+        hokka_set_js_enabled__doc(eng_chrome, enabled);
+        return;
+    }
+    hokka_set_js_enabled__doc(eng_page, enabled);
+}
+
+// Per-document body of hokka_set_js_enabled; `eng` is the selected document's engine [M:I1].
+fn hokka_set_js_enabled__doc(eng: Engine&, enabled: u8) {
     eng.js_enabled = enabled;
 }
 
-fn parse_html_into_eng(src: const u8[:]) -> u32 {
+fn parse_html_into_eng(eng: Engine&, src: const u8[:]) -> u32 {
     // Valid UTF-8 is parsed straight from `src` with no copy; other encodings from the decoded buffer (#176).
     let borrowed = decode_html_to_utf8(src, eng.doc_charset[..], eng.decoded_html);
     eng.doc_charset.clear();
     let text: const u8[:] = if borrowed >= 0 { src[borrowed..src.len] } else { eng.decoded_html[..] };
-    let _ = init_document(eng, SandboxLimits { .. });
+    let _ = init_document(eng, eng, SandboxLimits { .. });
     let smode = if eng.js_enabled != 0 { ScriptingMode.Enabled } else { ScriptingMode.Disabled };
-    let _ = parse_html(eng, text, smode);
-    collect_html_resources();
+    let _ = parse_html(eng, eng, text, smode);
+    collect_html_resources(eng);
     eng.nodes.len as u32
 }
 
 // Parses HTML bytes only (no CSS or layout) using WHATWG HTML5 parser (#96, #99).
 export fn hokka_parse_html_only(src: const u8[:]) -> u32 {
-    parse_html_into_eng(src)
+    if doc_cur == DOC_CHROME {
+        return hokka_parse_html_only__doc(eng_chrome, src);
+    }
+    return hokka_parse_html_only__doc(eng_page, src);
+}
+
+// Per-document body of hokka_parse_html_only; `eng` is the selected document's engine [M:I1].
+fn hokka_parse_html_only__doc(eng: Engine&, src: const u8[:]) -> u32 {
+    parse_html_into_eng(eng, src)
 }
 
 // Parses HTML bytes, computes styles, and lays out the document for `viewport_w`.
 // Returns the number of Scene IR items emitted [M:M1c].
 export fn hokka_load_html(src: const u8[:], viewport_w: f32) -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_load_html__doc(eng_chrome, src, viewport_w);
+    }
+    return hokka_load_html__doc(eng_page, src, viewport_w);
+}
+
+// Per-document body of hokka_load_html; `eng` is the selected document's engine [M:I1].
+fn hokka_load_html__doc(eng: Engine&, src: const u8[:], viewport_w: f32) -> u32 {
     eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 }; // @media needs the width before styling
     let t0 = hokka_monotonic_us();
-    let _ = parse_html_into_eng(src);
+    let _ = parse_html_into_eng(eng, src);
     let t1 = hokka_monotonic_us();
-    css_compute_styles();
+    css_compute_styles(eng);
     let t2 = hokka_monotonic_us();
-    let n = layout_document(viewport_w);
+    let n = layout_document(eng, viewport_w);
     let t3 = hokka_monotonic_us();
     eng.timings.html_parse_us = t1 - t0;
     eng.timings.css_compute_us = t2 - t1;
@@ -117,38 +192,87 @@ export fn hokka_load_html(src: const u8[:], viewport_w: f32) -> u32 {
 
 // Re-runs layout for a new viewport width without re-parsing HTML or CSS [M:0.5.2§9.2].
 export fn hokka_layout(viewport_w: f32) -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_layout__doc(eng_chrome, viewport_w);
+    }
+    return hokka_layout__doc(eng_page, viewport_w);
+}
+
+// Per-document body of hokka_layout; `eng` is the selected document's engine [M:I1].
+fn hokka_layout__doc(eng: Engine&, viewport_w: f32) -> u32 {
     let vw = if viewport_w > 64.0 { viewport_w } else { 900.0 };
     if !eng.scene_dirty && vw == eng.viewport_w && eng.styles.len > 0 {
         return eng.scene.len as u32;
     }
     let t0 = hokka_monotonic_us();
-    let n = layout_document(viewport_w);
+    let n = layout_document(eng, viewport_w);
     eng.timings.layout_us += hokka_monotonic_us() - t0;
     n
 }
 
 // Returns the last recorded core stage timings in microseconds.
 export fn hokka_stage_timings() -> StageTimings {
+    if doc_cur == DOC_CHROME {
+        return hokka_stage_timings__doc(eng_chrome);
+    }
+    return hokka_stage_timings__doc(eng_page);
+}
+
+// Per-document body of hokka_stage_timings; `eng` is the selected document's engine [M:I1].
+fn hokka_stage_timings__doc(eng: Engine&) -> StageTimings {
     eng.timings
 }
 
 // Returns the document title extracted during HTML parsing [M:0.5.2§10d].
 export fn hokka_doc_title() -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hokka_doc_title__doc(eng_chrome);
+    }
+    return hokka_doc_title__doc(eng_page);
+}
+
+// Per-document body of hokka_doc_title; `eng` is the selected document's engine [M:I1].
+fn hokka_doc_title__doc(eng: Engine&) -> const u8[:] {
     eng.text_buf[(eng.doc_meta.title_off as i64)..((eng.doc_meta.title_off + eng.doc_meta.title_len) as i64)]
 }
 
 // Returns total laid-out document content height in pixels.
 export fn hokka_content_height() -> f32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_content_height__doc(eng_chrome);
+    }
+    return hokka_content_height__doc(eng_page);
+}
+
+// Per-document body of hokka_content_height; `eng` is the selected document's engine [M:I1].
+fn hokka_content_height__doc(eng: Engine&) -> f32 {
     eng.content_height
 }
 
 // Returns the resolved ARGB viewport canvas background color (CSS Backgrounds §2.11.2) [M:0.5.2§10b].
 export fn hokka_canvas_bg_color() -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_canvas_bg_color__doc(eng_chrome);
+    }
+    return hokka_canvas_bg_color__doc(eng_page);
+}
+
+// Per-document body of hokka_canvas_bg_color; `eng` is the selected document's engine [M:I1].
+fn hokka_canvas_bg_color__doc(eng: Engine&) -> u32 {
     eng.canvas_bg
 }
 
 // Sets host dark-appearance hint used only when a page opts into `color-scheme: light dark`.
 export fn hokka_set_preferred_dark(is_dark: u8) {
+    if doc_cur == DOC_CHROME {
+        hokka_set_preferred_dark__doc(eng_chrome, is_dark);
+        return;
+    }
+    hokka_set_preferred_dark__doc(eng_page, is_dark);
+}
+
+// Per-document body of hokka_set_preferred_dark; `eng` is the selected document's engine [M:I1].
+fn hokka_set_preferred_dark__doc(eng: Engine&, is_dark: u8) {
     let next: u8 = if is_dark != 0 { 1 } else { 0 };
     if eng.preferred_dark != next {
         eng.preferred_dark = next;
@@ -159,22 +283,54 @@ export fn hokka_set_preferred_dark(is_dark: u8) {
 
 // Hit-tests `(x, y)` against Scene IR and returns the enclosing link href, or empty [M:M2].
 export fn hokka_hit_test_href(x: f32, y: f32) -> const u8[:] {
-    hit_test_href(x, y)
+    if doc_cur == DOC_CHROME {
+        return hokka_hit_test_href__doc(eng_chrome, x, y);
+    }
+    return hokka_hit_test_href__doc(eng_page, x, y);
+}
+
+// Per-document body of hokka_hit_test_href; `eng` is the selected document's engine [M:I1].
+fn hokka_hit_test_href__doc(eng: Engine&, x: f32, y: f32) -> const u8[:] {
+    hit_test_href(eng, x, y)
 }
 
 // Resolves relative URL `rel` against `base` into eng.out_buf [M:M2].
 export fn hokka_url_resolve(base: const u8[:], rel: const u8[:]) -> const u8[:] {
-    url_resolve(base, rel);
+    if doc_cur == DOC_CHROME {
+        return hokka_url_resolve__doc(eng_chrome, base, rel);
+    }
+    return hokka_url_resolve__doc(eng_page, base, rel);
+}
+
+// Per-document body of hokka_url_resolve; `eng` is the selected document's engine [M:I1].
+fn hokka_url_resolve__doc(eng: Engine&, base: const u8[:], rel: const u8[:]) -> const u8[:] {
+    url_resolve(eng, base, rel);
     eng.out_buf[..]
 }
 
 // Returns the number of external <link rel="stylesheet"> hrefs discovered during parse [M:M2].
 export fn hokka_ext_css_count() -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_ext_css_count__doc(eng_chrome);
+    }
+    return hokka_ext_css_count__doc(eng_page);
+}
+
+// Per-document body of hokka_ext_css_count; `eng` is the selected document's engine [M:I1].
+fn hokka_ext_css_count__doc(eng: Engine&) -> u32 {
     eng.ext_css.len as u32
 }
 
 // Returns the href slice for external stylesheet `idx`.
 export fn hokka_ext_css_href(idx: u32) -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hokka_ext_css_href__doc(eng_chrome, idx);
+    }
+    return hokka_ext_css_href__doc(eng_page, idx);
+}
+
+// Per-document body of hokka_ext_css_href; `eng` is the selected document's engine [M:I1].
+fn hokka_ext_css_href__doc(eng: Engine&, idx: u32) -> const u8[:] {
     guard idx < eng.ext_css.len else { return ""; }
     let a .= eng.ext_css[idx];
     eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)]
@@ -182,15 +338,23 @@ export fn hokka_ext_css_href(idx: u32) -> const u8[:] {
 
 // Appends fetched external CSS bytes, recomputes styles, and re-layouts for `viewport_w` [M:M2].
 export fn hokka_append_css(css: const u8[:], viewport_w: f32) -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_append_css__doc(eng_chrome, css, viewport_w);
+    }
+    return hokka_append_css__doc(eng_page, css, viewport_w);
+}
+
+// Per-document body of hokka_append_css; `eng` is the selected document's engine [M:I1].
+fn hokka_append_css__doc(eng: Engine&, css: const u8[:], viewport_w: f32) -> u32 {
     eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 };
     if css.len > 0 {
         eng.css_buf.append(css);
         eng.css_buf.push(10);
         let t0 = hokka_monotonic_us();
-        css_compute_styles();
+        css_compute_styles(eng);
         eng.semantic_dirty = true;
         let t1 = hokka_monotonic_us();
-        let n = layout_document(viewport_w);
+        let n = layout_document(eng, viewport_w);
         let t2 = hokka_monotonic_us();
         eng.timings.css_compute_us += t1 - t0;
         eng.timings.layout_us += t2 - t1;
@@ -202,6 +366,15 @@ export fn hokka_append_css(css: const u8[:], viewport_w: f32) -> u32 {
 // Appends fetched external CSS bytes WITHOUT restyling; call hokka_recompute_and_layout once
 // after the last sheet so big sheets (e.g. Wikipedia) are cascaded one time, not per sheet [M:M2].
 export fn hokka_css_add(css: const u8[:]) {
+    if doc_cur == DOC_CHROME {
+        hokka_css_add__doc(eng_chrome, css);
+        return;
+    }
+    hokka_css_add__doc(eng_page, css);
+}
+
+// Per-document body of hokka_css_add; `eng` is the selected document's engine [M:I1].
+fn hokka_css_add__doc(eng: Engine&, css: const u8[:]) {
     if css.len > 0 {
         eng.css_buf.append(css);
         eng.css_buf.push(10);
@@ -212,17 +385,41 @@ export fn hokka_css_add(css: const u8[:]) {
 
 // Returns the number of <script> entries captured during HTML parsing [M:M3].
 export fn hokka_script_count() -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_script_count__doc(eng_chrome);
+    }
+    return hokka_script_count__doc(eng_page);
+}
+
+// Per-document body of hokka_script_count; `eng` is the selected document's engine [M:I1].
+fn hokka_script_count__doc(eng: Engine&) -> u32 {
     eng.scripts.len as u32
 }
 
 // Returns 1 if script `idx` was declared with `type="module"`, else 0 [M:M3].
 export fn hokka_script_is_module(idx: u32) -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_script_is_module__doc(eng_chrome, idx);
+    }
+    return hokka_script_is_module__doc(eng_page, idx);
+}
+
+// Per-document body of hokka_script_is_module; `eng` is the selected document's engine [M:I1].
+fn hokka_script_is_module__doc(eng: Engine&, idx: u32) -> u32 {
     guard idx < eng.script_flags.len else { return 0; }
     eng.script_flags[idx]
 }
 
 // Returns external src URL of script `idx` (empty for inline scripts).
 export fn hokka_script_src(idx: u32) -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hokka_script_src__doc(eng_chrome, idx);
+    }
+    return hokka_script_src__doc(eng_page, idx);
+}
+
+// Per-document body of hokka_script_src; `eng` is the selected document's engine [M:I1].
+fn hokka_script_src__doc(eng: Engine&, idx: u32) -> const u8[:] {
     guard idx < eng.scripts.len else { return ""; }
     let a .= eng.scripts[idx];
     if a.name_len == 0 { return ""; }
@@ -231,6 +428,14 @@ export fn hokka_script_src(idx: u32) -> const u8[:] {
 
 // Returns inline or populated external source code of script `idx`.
 export fn hokka_script_code(idx: u32) -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hokka_script_code__doc(eng_chrome, idx);
+    }
+    return hokka_script_code__doc(eng_page, idx);
+}
+
+// Per-document body of hokka_script_code; `eng` is the selected document's engine [M:I1].
+fn hokka_script_code__doc(eng: Engine&, idx: u32) -> const u8[:] {
     guard idx < eng.scripts.len else { return ""; }
     let a .= eng.scripts[idx];
     if a.val_len == 0 { return ""; }
@@ -239,6 +444,14 @@ export fn hokka_script_code(idx: u32) -> const u8[:] {
 
 // Populates fetched external <script src> source code for script `idx` [M:M3].
 export fn hokka_script_set_code(idx: u32, code: const u8[:]) -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_script_set_code__doc(eng_chrome, idx, code);
+    }
+    return hokka_script_set_code__doc(eng_page, idx, code);
+}
+
+// Per-document body of hokka_script_set_code; `eng` is the selected document's engine [M:I1].
+fn hokka_script_set_code__doc(eng: Engine&, idx: u32, code: const u8[:]) -> u32 {
     guard idx < eng.scripts.len else { return 0; }
     let off = eng.text_buf.len as u32;
     eng.text_buf.append(code);
@@ -251,17 +464,41 @@ export fn hokka_script_set_code(idx: u32, code: const u8[:]) -> u32 {
 
 // Returns the number of persistent Scene IR items [M:I9] [M:0.5.2§10b].
 export fn hokka_scene_count() -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_scene_count__doc(eng_chrome);
+    }
+    return hokka_scene_count__doc(eng_page);
+}
+
+// Per-document body of hokka_scene_count; `eng` is the selected document's engine [M:I1].
+fn hokka_scene_count__doc(eng: Engine&) -> u32 {
     eng.scene.len as u32
 }
 
 // Returns Scene IR item `idx` by value (or an empty item if out of range).
 export fn hokka_scene_item(idx: u32) -> SceneItem {
+    if doc_cur == DOC_CHROME {
+        return hokka_scene_item__doc(eng_chrome, idx);
+    }
+    return hokka_scene_item__doc(eng_page, idx);
+}
+
+// Per-document body of hokka_scene_item; `eng` is the selected document's engine [M:I1].
+fn hokka_scene_item__doc(eng: Engine&, idx: u32) -> SceneItem {
     guard idx < eng.scene.len else { return SceneItem { .. }; }
     eng.scene[idx]
 }
 
 // Returns the UTF-8 text slice referenced by Scene IR item `idx`.
 export fn hokka_scene_text(idx: u32) -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hokka_scene_text__doc(eng_chrome, idx);
+    }
+    return hokka_scene_text__doc(eng_page, idx);
+}
+
+// Per-document body of hokka_scene_text; `eng` is the selected document's engine [M:I1].
+fn hokka_scene_text__doc(eng: Engine&, idx: u32) -> const u8[:] {
     guard idx < eng.scene.len else { return ""; }
     let it .= eng.scene[idx];
     if it.text_len == 0 { return ""; }
@@ -273,6 +510,14 @@ export fn hokka_scene_text(idx: u32) -> const u8[:] {
 
 // Returns the CSS font-family list slice for Scene IR item `idx` [M:0.5.2§10b].
 export fn hokka_scene_font_family(idx: u32) -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hokka_scene_font_family__doc(eng_chrome, idx);
+    }
+    return hokka_scene_font_family__doc(eng_page, idx);
+}
+
+// Per-document body of hokka_scene_font_family; `eng` is the selected document's engine [M:I1].
+fn hokka_scene_font_family__doc(eng: Engine&, idx: u32) -> const u8[:] {
     guard idx < eng.scene.len else { return ""; }
     let it .= eng.scene[idx];
     if it.font_family_len == 0 { return ""; }
@@ -284,11 +529,27 @@ export fn hokka_scene_font_family(idx: u32) -> const u8[:] {
 
 // Returns the number of @font-face declarations parsed in the current document [M:0.5.2§10b].
 export fn hokka_font_face_count() -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_font_face_count__doc(eng_chrome);
+    }
+    return hokka_font_face_count__doc(eng_page);
+}
+
+// Per-document body of hokka_font_face_count; `eng` is the selected document's engine [M:I1].
+fn hokka_font_face_count__doc(eng: Engine&) -> u32 {
     eng.font_faces.len as u32
 }
 
 // Returns the family name for @font-face entry `idx`.
 export fn hokka_font_face_family(idx: u32) -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hokka_font_face_family__doc(eng_chrome, idx);
+    }
+    return hokka_font_face_family__doc(eng_page, idx);
+}
+
+// Per-document body of hokka_font_face_family; `eng` is the selected document's engine [M:I1].
+fn hokka_font_face_family__doc(eng: Engine&, idx: u32) -> const u8[:] {
     guard idx < eng.font_faces.len else { return ""; }
     let a .= eng.font_faces[idx];
     eng.text_buf[(a.name_off as i64)..((a.name_off + a.name_len) as i64)]
@@ -296,6 +557,14 @@ export fn hokka_font_face_family(idx: u32) -> const u8[:] {
 
 // Returns the src URL for @font-face entry `idx`.
 export fn hokka_font_face_src(idx: u32) -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hokka_font_face_src__doc(eng_chrome, idx);
+    }
+    return hokka_font_face_src__doc(eng_page, idx);
+}
+
+// Per-document body of hokka_font_face_src; `eng` is the selected document's engine [M:I1].
+fn hokka_font_face_src__doc(eng: Engine&, idx: u32) -> const u8[:] {
     guard idx < eng.font_faces.len else { return ""; }
     let a .= eng.font_faces[idx];
     eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)]
@@ -303,11 +572,27 @@ export fn hokka_font_face_src(idx: u32) -> const u8[:] {
 
 // Returns the number of <img> elements with src discovered during HTML parsing [M:M1c].
 export fn hokka_image_count() -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_image_count__doc(eng_chrome);
+    }
+    return hokka_image_count__doc(eng_page);
+}
+
+// Per-document body of hokka_image_count; `eng` is the selected document's engine [M:I1].
+fn hokka_image_count__doc(eng: Engine&) -> u32 {
     eng.images.len as u32
 }
 
 // Returns the src URL slice for discovered <img> entry `idx`.
 export fn hokka_image_src(idx: u32) -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hokka_image_src__doc(eng_chrome, idx);
+    }
+    return hokka_image_src__doc(eng_page, idx);
+}
+
+// Per-document body of hokka_image_src; `eng` is the selected document's engine [M:I1].
+fn hokka_image_src__doc(eng: Engine&, idx: u32) -> const u8[:] {
     guard idx < eng.images.len else { return ""; }
     let im .= eng.images[idx];
     eng.text_buf[(im.src_off as i64)..((im.src_off + im.src_len) as i64)]
@@ -316,6 +601,16 @@ export fn hokka_image_src(idx: u32) -> const u8[:] {
 // Records decoded image id, intrinsic dimensions and decoded variant dimensions
 // (or failed=1) from the host decoder [M:Y8] [M:M1c].
 export fn hokka_image_set_meta_decoded(idx: u32, img_id: u32, nat_w: u32, nat_h: u32,
+                                       dec_w: u32, dec_h: u32, failed: u8) {
+    if doc_cur == DOC_CHROME {
+        hokka_image_set_meta_decoded__doc(eng_chrome, idx, img_id, nat_w, nat_h, dec_w, dec_h, failed);
+        return;
+    }
+    hokka_image_set_meta_decoded__doc(eng_page, idx, img_id, nat_w, nat_h, dec_w, dec_h, failed);
+}
+
+// Per-document body of hokka_image_set_meta_decoded; `eng` is the selected document's engine [M:I1].
+fn hokka_image_set_meta_decoded__doc(eng: Engine&, idx: u32, img_id: u32, nat_w: u32, nat_h: u32,
                                        dec_w: u32, dec_h: u32, failed: u8) {
     guard idx < eng.images.len else { return; }
     let im .= eng.images[idx];
@@ -334,43 +629,100 @@ export fn hokka_image_set_meta_decoded(idx: u32, img_id: u32, nat_w: u32, nat_h:
 
 // Back-compat wrapper: old hosts decode at intrinsic size.
 export fn hokka_image_set_meta(idx: u32, img_id: u32, nat_w: u32, nat_h: u32, failed: u8) {
-    hokka_image_set_meta_decoded(idx, img_id, nat_w, nat_h, nat_w, nat_h, failed);
+    if doc_cur == DOC_CHROME {
+        hokka_image_set_meta__doc(eng_chrome, idx, img_id, nat_w, nat_h, failed);
+        return;
+    }
+    hokka_image_set_meta__doc(eng_page, idx, img_id, nat_w, nat_h, failed);
+}
+
+// Per-document body of hokka_image_set_meta; `eng` is the selected document's engine [M:I1].
+fn hokka_image_set_meta__doc(eng: Engine&, idx: u32, img_id: u32, nat_w: u32, nat_h: u32, failed: u8) {
+    hokka_image_set_meta_decoded__doc(eng, idx, img_id, nat_w, nat_h, nat_w, nat_h, failed);
 }
 
 // --- Semantic IR & diagnostic dumps ---
 
 // Builds Semantic IR on demand and returns the semantic node count [M:0.5.2§10d].
 export fn hokka_semantic_count() -> u32 {
-    ensure_semantic();
+    if doc_cur == DOC_CHROME {
+        return hokka_semantic_count__doc(eng_chrome);
+    }
+    return hokka_semantic_count__doc(eng_page);
+}
+
+// Per-document body of hokka_semantic_count; `eng` is the selected document's engine [M:I1].
+fn hokka_semantic_count__doc(eng: Engine&) -> u32 {
+    ensure_semantic(eng);
     eng.semantic.len as u32
 }
 
 // Resolves an eN ref (N passed as a 64-bit handle) with its snapshot's
 // ref_epoch. Returns 0 for hidden, detached, disabled, or obsolete refs.
 export fn hokka_semantic_resolve_ref(epoch: u64, handle: u64) -> u64 {
-    resolve_semantic_ref(epoch, handle)
+    if doc_cur == DOC_CHROME {
+        return hokka_semantic_resolve_ref__doc(eng_chrome, epoch, handle);
+    }
+    return hokka_semantic_resolve_ref__doc(eng_page, epoch, handle);
+}
+
+// Per-document body of hokka_semantic_resolve_ref; `eng` is the selected document's engine [M:I1].
+fn hokka_semantic_resolve_ref__doc(eng: Engine&, epoch: u64, handle: u64) -> u64 {
+    resolve_semantic_ref(eng, epoch, handle)
 }
 
 // Returns Semantic IR + Document record serialized as UTF-8 JSON [M:M1c].
 export fn hokka_semantic_json() -> const u8[:] {
-    semantic_to_json();
+    if doc_cur == DOC_CHROME {
+        return hokka_semantic_json__doc(eng_chrome);
+    }
+    return hokka_semantic_json__doc(eng_page);
+}
+
+// Per-document body of hokka_semantic_json; `eng` is the selected document's engine [M:I1].
+fn hokka_semantic_json__doc(eng: Engine&) -> const u8[:] {
+    semantic_to_json(eng);
     eng.out_buf[..]
 }
 
 // Returns Scene IR serialized as UTF-8 JSON.
 export fn hokka_scene_json() -> const u8[:] {
-    scene_to_json();
+    if doc_cur == DOC_CHROME {
+        return hokka_scene_json__doc(eng_chrome);
+    }
+    return hokka_scene_json__doc(eng_page);
+}
+
+// Per-document body of hokka_scene_json; `eng` is the selected document's engine [M:I1].
+fn hokka_scene_json__doc(eng: Engine&) -> const u8[:] {
+    scene_to_json(eng);
     eng.out_buf[..]
 }
 
 // Returns human-readable Indexed DOM dump.
 export fn hokka_dom_dump() -> const u8[:] {
-    dom_to_text();
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_dump__doc(eng_chrome);
+    }
+    return hokka_dom_dump__doc(eng_page);
+}
+
+// Per-document body of hokka_dom_dump; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_dump__doc(eng: Engine&) -> const u8[:] {
+    dom_to_text(eng);
     eng.out_buf[..]
 }
 
 // Returns Indexed DOM in html5lib tree-construction format (#96, #99).
 export fn hokka_html5lib_tree_dump() -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hokka_html5lib_tree_dump__doc(eng_chrome);
+    }
+    return hokka_html5lib_tree_dump__doc(eng_page);
+}
+
+// Per-document body of hokka_html5lib_tree_dump; `eng` is the selected document's engine [M:I1].
+fn hokka_html5lib_tree_dump__doc(eng: Engine&) -> const u8[:] {
     eng.out_buf.clear();
     let _ = format_html5lib_tree(eng, eng.out_buf);
     eng.out_buf[..]
@@ -379,6 +731,14 @@ export fn hokka_html5lib_tree_dump() -> const u8[:] {
 // Runs the WHATWG HTML5 tokenizer and writes html5lib JSON array into eng.out_buf (#98).
 // state_id: 0=data, 1=rcdata, 2=rawtext, 3=script, 4=plaintext, 5=cdata.
 export fn hokka_html5lib_tokens(src: const u8[:], state_id: u32, last_tag: const u8[:]) -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hokka_html5lib_tokens__doc(eng_chrome, src, state_id, last_tag);
+    }
+    return hokka_html5lib_tokens__doc(eng_page, src, state_id, last_tag);
+}
+
+// Per-document body of hokka_html5lib_tokens; `eng` is the selected document's engine [M:I1].
+fn hokka_html5lib_tokens__doc(eng: Engine&, src: const u8[:], state_id: u32, last_tag: const u8[:]) -> const u8[:] {
     eng.out_buf.clear();
     let st = if state_id == 1 { TokState.RcData }
         else if state_id == 2 { TokState.RawText }
@@ -395,11 +755,27 @@ export fn hokka_html5lib_tokens(src: const u8[:], state_id: u32, last_tag: const
 
 // Returns shared style table size (for deduplication verification) [M:I6].
 export fn hokka_style_count() -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_style_count__doc(eng_chrome);
+    }
+    return hokka_style_count__doc(eng_page);
+}
+
+// Per-document body of hokka_style_count; `eng` is the selected document's engine [M:I1].
+fn hokka_style_count__doc(eng: Engine&) -> u32 {
     eng.styles.len as u32
 }
 
 // Returns parsed CSS rule count.
 export fn hokka_css_rule_count() -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_css_rule_count__doc(eng_chrome);
+    }
+    return hokka_css_rule_count__doc(eng_page);
+}
+
+// Per-document body of hokka_css_rule_count; `eng` is the selected document's engine [M:I1].
+fn hokka_css_rule_count__doc(eng: Engine&) -> u32 {
     eng.css_rules.len as u32
 }
 
@@ -407,54 +783,110 @@ export fn hokka_css_rule_count() -> u32 {
 
 // Returns the number of node slots currently in eng.nodes.
 export fn hokka_dom_node_count() -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_node_count__doc(eng_chrome);
+    }
+    return hokka_dom_node_count__doc(eng_page);
+}
+
+// Per-document body of hokka_dom_node_count; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_node_count__doc(eng: Engine&) -> u32 {
     eng.nodes.len as u32
 }
 
 // Creates a new element node with `tag` and appends it to `parent_h` (0 for root).
 // Returns the new node's 64-bit generational handle.
 export fn hokka_dom_create_element(parent_h: u64, tag: u16) -> u64 {
-    let dense = alloc_node(NODE_ELEMENT, tag);
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_create_element__doc(eng_chrome, parent_h, tag);
+    }
+    return hokka_dom_create_element__doc(eng_page, parent_h, tag);
+}
+
+// Per-document body of hokka_dom_create_element; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_create_element__doc(eng: Engine&, parent_h: u64, tag: u16) -> u64 {
+    let dense = alloc_node(eng, NODE_ELEMENT, tag);
     eng.nodes[dense].html_tag = lookup_html_tag(tag_name(tag));
     if parent_h != 0 {
-        let p = resolve_handle(parent_h);
-        if p != NONE_U32 { append_child(p, dense); }
+        let p = resolve_handle(eng, parent_h);
+        if p != NONE_U32 { append_child(eng, p, dense); }
     } else if eng.doc_root == NONE_U32 {
         eng.doc_root = dense;
     }
-    node_handle(dense)
+    node_handle(eng, dense)
 }
 
 // Detaches a node from its parent while keeping its generational handle valid [M:0.5.2§5].
 export fn hokka_dom_unlink(h: u64) -> u32 {
-    let dense = resolve_handle(h);
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_unlink__doc(eng_chrome, h);
+    }
+    return hokka_dom_unlink__doc(eng_page, h);
+}
+
+// Per-document body of hokka_dom_unlink; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_unlink__doc(eng: Engine&, h: u64) -> u32 {
+    let dense = resolve_handle(eng, h);
     guard dense != NONE_U32 else { return 0; }
-    if unlink_node(dense) { 1 } else { 0 }
+    if unlink_node(eng, dense) { 1 } else { 0 }
 }
 
 // Destroys a node and bumps its slot generation so stale handles fail [M:HANDLE].
 export fn hokka_dom_destroy(h: u64) -> u32 {
-    let dense = resolve_handle(h);
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_destroy__doc(eng_chrome, h);
+    }
+    return hokka_dom_destroy__doc(eng_page, h);
+}
+
+// Per-document body of hokka_dom_destroy; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_destroy__doc(eng: Engine&, h: u64) -> u32 {
+    let dense = resolve_handle(eng, h);
     guard dense != NONE_U32 else { return 0; }
-    if destroy_node(dense) { 1 } else { 0 }
+    if destroy_node(eng, dense) { 1 } else { 0 }
 }
 
 // Returns 1 if generational handle `h` still refers to a live node, else 0.
 export fn hokka_dom_is_alive(h: u64) -> u32 {
-    if resolve_handle(h) != NONE_U32 { 1 } else { 0 }
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_is_alive__doc(eng_chrome, h);
+    }
+    return hokka_dom_is_alive__doc(eng_page, h);
+}
+
+// Per-document body of hokka_dom_is_alive; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_is_alive__doc(eng: Engine&, h: u64) -> u32 {
+    if resolve_handle(eng, h) != NONE_U32 { 1 } else { 0 }
 }
 
 // Finds first live element by `id` attribute; returns generational handle or 0 [M:M3].
 export fn hokka_dom_get_by_id(id: const u8[:]) -> u64 {
-    find_element_by_id(id)
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_get_by_id__doc(eng_chrome, id);
+    }
+    return hokka_dom_get_by_id__doc(eng_page, id);
+}
+
+// Per-document body of hokka_dom_get_by_id; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_get_by_id__doc(eng: Engine&, id: const u8[:]) -> u64 {
+    find_element_by_id(eng, id)
 }
 
 // Finds first live element matching CSS selector (`#id`, `.class`, or `tag`); returns handle or 0 [M:M3].
 export fn hokka_dom_query_selector(sel: const u8[:]) -> u64 {
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_query_selector__doc(eng_chrome, sel);
+    }
+    return hokka_dom_query_selector__doc(eng_page, sel);
+}
+
+// Per-document body of hokka_dom_query_selector; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_query_selector__doc(eng: Engine&, sel: const u8[:]) -> u64 {
     for i in eng.nodes.len {
         if eng.nodes[i].kind != NODE_ELEMENT { continue; }
         if (eng.nodes[i].flags & (NODE_FLAG_DEAD | NODE_FLAG_DETACHED)) != 0 { continue; }
-        if match_selector(i as u32, sel) {
-            return node_handle(i as u32);
+        if match_selector(eng, i as u32, sel) {
+            return node_handle(eng, i as u32);
         }
     }
     0
@@ -462,57 +894,113 @@ export fn hokka_dom_query_selector(sel: const u8[:]) -> u64 {
 
 // Creates a new element node by tag name string (e.g. "div", "p") and returns its handle [M:M3].
 export fn hokka_dom_create_by_name(tag_str: const u8[:]) -> u64 {
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_create_by_name__doc(eng_chrome, tag_str);
+    }
+    return hokka_dom_create_by_name__doc(eng_page, tag_str);
+}
+
+// Per-document body of hokka_dom_create_by_name; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_create_by_name__doc(eng: Engine&, tag_str: const u8[:]) -> u64 {
     let tag = lookup_tag(tag_str);
-    let dense = alloc_node(NODE_ELEMENT, tag);
+    let dense = alloc_node(eng, NODE_ELEMENT, tag);
     eng.nodes[dense].html_tag = lookup_html_tag(tag_str);
-    node_handle(dense)
+    node_handle(eng, dense)
 }
 
 // Appends `child_h` as the last child of `parent_h` (unlinking from any old parent first) [M:M3].
 export fn hokka_dom_append_child(parent_h: u64, child_h: u64) -> u32 {
-    let p = resolve_handle(parent_h);
-    let c = resolve_handle(child_h);
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_append_child__doc(eng_chrome, parent_h, child_h);
+    }
+    return hokka_dom_append_child__doc(eng_page, parent_h, child_h);
+}
+
+// Per-document body of hokka_dom_append_child; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_append_child__doc(eng: Engine&, parent_h: u64, child_h: u64) -> u32 {
+    let p = resolve_handle(eng, parent_h);
+    let c = resolve_handle(eng, child_h);
     guard p != NONE_U32 && c != NONE_U32 && p != c else { return 0; }
-    if eng.nodes[c].parent != NONE_U32 { let _ = unlink_node(c); }
-    append_child(p, c);
+    if eng.nodes[c].parent != NONE_U32 { let _ = unlink_node(eng, c); }
+    append_child(eng, p, c);
     1
 }
 
 // Returns the textContent of handle `h` in eng.out_buf [M:M3].
 export fn hokka_dom_get_text(h: u64) -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_get_text__doc(eng_chrome, h);
+    }
+    return hokka_dom_get_text__doc(eng_page, h);
+}
+
+// Per-document body of hokka_dom_get_text; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_get_text__doc(eng: Engine&, h: u64) -> const u8[:] {
     eng.out_buf.clear();
-    let d = resolve_handle(h);
+    let d = resolve_handle(eng, h);
     guard d != NONE_U32 else { return ""; }
-    collect_raw_text(d);
+    collect_raw_text(eng, d);
     eng.out_buf[..]
 }
 
 // Sets the textContent of handle `h`, invalidating layout and Semantic IR [M:M3].
 export fn hokka_dom_set_text(h: u64, txt: const u8[:]) -> u32 {
-    let d = resolve_handle(h);
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_set_text__doc(eng_chrome, h, txt);
+    }
+    return hokka_dom_set_text__doc(eng_page, h, txt);
+}
+
+// Per-document body of hokka_dom_set_text; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_set_text__doc(eng: Engine&, h: u64, txt: const u8[:]) -> u32 {
+    let d = resolve_handle(eng, h);
     guard d != NONE_U32 else { return 0; }
-    if set_node_text(d, txt) { 1 } else { 0 }
+    if set_node_text(eng, d, txt) { 1 } else { 0 }
 }
 
 // Gets attribute `name` on handle `h` (exact match) [M:M3].
 export fn hokka_dom_get_attr(h: u64, name: const u8[:]) -> const u8[:] {
-    let d = resolve_handle(h);
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_get_attr__doc(eng_chrome, h, name);
+    }
+    return hokka_dom_get_attr__doc(eng_page, h, name);
+}
+
+// Per-document body of hokka_dom_get_attr; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_get_attr__doc(eng: Engine&, h: u64, name: const u8[:]) -> const u8[:] {
+    let d = resolve_handle(eng, h);
     guard d != NONE_U32 else { return ""; }
-    let a = find_attr_exact(d, name);
+    let a = find_attr_exact(eng, d, name);
     if a.val_len == 0 { return ""; }
     eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)]
 }
 
 // Sets attribute `name` to `val` on handle `h`, invalidating style/layout [M:M3].
 export fn hokka_dom_set_attr(h: u64, name: const u8[:], val: const u8[:]) -> u32 {
-    let d = resolve_handle(h);
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_set_attr__doc(eng_chrome, h, name, val);
+    }
+    return hokka_dom_set_attr__doc(eng_page, h, name, val);
+}
+
+// Per-document body of hokka_dom_set_attr; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_set_attr__doc(eng: Engine&, h: u64, name: const u8[:], val: const u8[:]) -> u32 {
+    let d = resolve_handle(eng, h);
     guard d != NONE_U32 else { return 0; }
-    if set_attr(d, name, val, lookup_atom(eng, name)) { 1 } else { 0 }
+    if set_attr(eng, d, name, val, lookup_atom(eng, name)) { 1 } else { 0 }
 }
 
 // Returns the element tag name or processing instruction target for handle `h` [M:M3].
 export fn hokka_dom_tag_name(h: u64) -> const u8[:] {
-    let d = resolve_handle(h);
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_tag_name__doc(eng_chrome, h);
+    }
+    return hokka_dom_tag_name__doc(eng_page, h);
+}
+
+// Per-document body of hokka_dom_tag_name; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_tag_name__doc(eng: Engine&, h: u64) -> const u8[:] {
+    let d = resolve_handle(eng, h);
     guard d != NONE_U32 else { return ""; }
     if eng.nodes[d].kind == NODE_PI { return node_tag_name(eng, d); }
     if eng.nodes[d].kind == NODE_ELEMENT && eng.nodes[d].text_len > 0 {
@@ -529,85 +1017,141 @@ export fn hokka_dom_tag_name(h: u64) -> const u8[:] {
 
 // Returns the generational handle of the parsed document root node, or 0 [M:I6].
 export fn hokka_dom_doc_root() -> u64 {
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_doc_root__doc(eng_chrome);
+    }
+    return hokka_dom_doc_root__doc(eng_page);
+}
+
+// Per-document body of hokka_dom_doc_root; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_doc_root__doc(eng: Engine&) -> u64 {
     if eng.doc_root == NONE_U32 { return 0; }
-    node_handle(eng.doc_root)
+    node_handle(eng, eng.doc_root)
 }
 
 // Creates any DOM node kind (Document/Element/Text/Comment/Doctype/Fragment/PI) [M:I6].
 export fn hokka_dom_create_node(kind: u32, name: const u8[:], data: const u8[:]) -> u64 {
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_create_node__doc(eng_chrome, kind, name, data);
+    }
+    return hokka_dom_create_node__doc(eng_page, kind, name, data);
+}
+
+// Per-document body of hokka_dom_create_node; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_create_node__doc(eng: Engine&, kind: u32, name: const u8[:], data: const u8[:]) -> u64 {
     let k = kind as u8;
     var tag: u16 = TAG_UNKNOWN;
     if k == NODE_ELEMENT {
         tag = lookup_tag(name);
     }
-    let dense = alloc_node(k, tag);
+    let dense = alloc_node(eng, k, tag);
     if k == NODE_ELEMENT {
-        if name.len > 0 { let _ = set_node_data(dense, name); }
+        if name.len > 0 { let _ = set_node_data(eng, dense, name); }
     } else if k == NODE_PI || k == NODE_TEXT || k == NODE_COMMENT {
-        if data.len > 0 { let _ = set_node_data(dense, data); }
+        if data.len > 0 { let _ = set_node_data(eng, dense, data); }
     } else if data.len > 0 {
-        let _ = set_node_data(dense, data);
+        let _ = set_node_data(eng, dense, data);
     } else if name.len > 0 {
-        let _ = set_node_data(dense, name);
+        let _ = set_node_data(eng, dense, name);
     }
-    node_handle(dense)
+    node_handle(eng, dense)
 }
 
 // Multiplexed DOM node metadata query (op: 0=kind, 1=parent, 2=first, 3=last, 4=prev, 5=next, 6=attr_count).
 export fn hokka_dom_node_info(h: u64, op: u32) -> u64 {
-    let d = resolve_handle(h);
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_node_info__doc(eng_chrome, h, op);
+    }
+    return hokka_dom_node_info__doc(eng_page, h, op);
+}
+
+// Per-document body of hokka_dom_node_info; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_node_info__doc(eng: Engine&, h: u64, op: u32) -> u64 {
+    let d = resolve_handle(eng, h);
     guard d != NONE_U32 else { return 0; }
     let n .= eng.nodes[d];
     if op == 0 { return n.kind as u64; }
-    if op == 1 { return if n.parent == NONE_U32 { 0 } else { node_handle(n.parent) }; }
-    if op == 2 { return if n.first_child == NONE_U32 { 0 } else { node_handle(n.first_child) }; }
-    if op == 3 { return if n.last_child == NONE_U32 { 0 } else { node_handle(n.last_child) }; }
-    if op == 4 { return if n.prev_sibling == NONE_U32 { 0 } else { node_handle(n.prev_sibling) }; }
-    if op == 5 { return if n.next_sibling == NONE_U32 { 0 } else { node_handle(n.next_sibling) }; }
+    if op == 1 { return if n.parent == NONE_U32 { 0 } else { node_handle(eng, n.parent) }; }
+    if op == 2 { return if n.first_child == NONE_U32 { 0 } else { node_handle(eng, n.first_child) }; }
+    if op == 3 { return if n.last_child == NONE_U32 { 0 } else { node_handle(eng, n.last_child) }; }
+    if op == 4 { return if n.prev_sibling == NONE_U32 { 0 } else { node_handle(eng, n.prev_sibling) }; }
+    if op == 5 { return if n.next_sibling == NONE_U32 { 0 } else { node_handle(eng, n.next_sibling) }; }
     if op == 6 { return n.attr_count as u64; }
     0
 }
 
 // Multiplexed DOM tree mutation (op: 0=insert_before, 1=remove_child, 2=contains).
 export fn hokka_dom_tree_op(op: u32, parent_h: u64, child_h: u64, ref_h: u64) -> u32 {
-    let p = resolve_handle(parent_h);
-    let c = resolve_handle(child_h);
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_tree_op__doc(eng_chrome, op, parent_h, child_h, ref_h);
+    }
+    return hokka_dom_tree_op__doc(eng_page, op, parent_h, child_h, ref_h);
+}
+
+// Per-document body of hokka_dom_tree_op; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_tree_op__doc(eng: Engine&, op: u32, parent_h: u64, child_h: u64, ref_h: u64) -> u32 {
+    let p = resolve_handle(eng, parent_h);
+    let c = resolve_handle(eng, child_h);
     guard p != NONE_U32 && c != NONE_U32 else { return 0; }
     if op == 0 {
-        let r = if ref_h == 0 { NONE_U32 } else { resolve_handle(ref_h) };
+        let r = if ref_h == 0 { NONE_U32 } else { resolve_handle(eng, ref_h) };
         if ref_h != 0 && r == NONE_U32 { return 0; }
-        return if insert_before_node(p, c, r) { 1 } else { 0 };
+        return if insert_before_node(eng, p, c, r) { 1 } else { 0 };
     }
     if op == 1 {
         if eng.nodes[c].parent != p { return 0; }
-        return if unlink_node(c) { 1 } else { 0 };
+        return if unlink_node(eng, c) { 1 } else { 0 };
     }
     if op == 2 {
-        return if contains_node(p, c) { 1 } else { 0 };
+        return if contains_node(eng, p, c) { 1 } else { 0 };
     }
     0
 }
 
 // Tree-order case-sensitive getElementById rooted at `root_h` (Document or DocumentFragment).
 export fn hokka_dom_find_by_id_in(root_h: u64, id: const u8[:]) -> u64 {
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_find_by_id_in__doc(eng_chrome, root_h, id);
+    }
+    return hokka_dom_find_by_id_in__doc(eng_page, root_h, id);
+}
+
+// Per-document body of hokka_dom_find_by_id_in; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_find_by_id_in__doc(eng: Engine&, root_h: u64, id: const u8[:]) -> u64 {
     if id.len == 0 { return 0; }
-    let r = resolve_handle(root_h);
+    let r = resolve_handle(eng, root_h);
     guard r != NONE_U32 else { return 0; }
-    find_element_by_id_in(r, id)
+    find_element_by_id_in(eng, r, id)
 }
 
 // Multiplexed attribute presence/removal (op: 0=has_attr, 1=remove_attr).
 export fn hokka_dom_attr_mut(op: u32, h: u64, name: const u8[:]) -> u32 {
-    let d = resolve_handle(h);
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_attr_mut__doc(eng_chrome, op, h, name);
+    }
+    return hokka_dom_attr_mut__doc(eng_page, op, h, name);
+}
+
+// Per-document body of hokka_dom_attr_mut; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_attr_mut__doc(eng: Engine&, op: u32, h: u64, name: const u8[:]) -> u32 {
+    let d = resolve_handle(eng, h);
     guard d != NONE_U32 else { return 0; }
-    if op == 0 { return if has_attr(d, name) { 1 } else { 0 }; }
-    if op == 1 { return if remove_attr(d, name) { 1 } else { 0 }; }
+    if op == 0 { return if has_attr(eng, d, name) { 1 } else { 0 }; }
+    if op == 1 { return if remove_attr(eng, d, name) { 1 } else { 0 }; }
     0
 }
 
 // Multiplexed attribute enumeration (op: 0=name at idx, 1=val at idx).
 export fn hokka_dom_attr_at(op: u32, h: u64, idx: u32) -> const u8[:] {
-    let d = resolve_handle(h);
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_attr_at__doc(eng_chrome, op, h, idx);
+    }
+    return hokka_dom_attr_at__doc(eng_page, op, h, idx);
+}
+
+// Per-document body of hokka_dom_attr_at; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_attr_at__doc(eng: Engine&, op: u32, h: u64, idx: u32) -> const u8[:] {
+    let d = resolve_handle(eng, h);
     guard d != NONE_U32 else { return ""; }
     guard idx < eng.nodes[d].attr_count else { return ""; }
     let pos = (eng.nodes[d].attr_start + idx) as i64;
@@ -624,18 +1168,26 @@ export fn hokka_dom_attr_at(op: u32, h: u64, idx: u32) -> const u8[:] {
 // Multiplexed node data & layout/style query (op: 0=get data, 1=set data,
 // 2=get Scene IR bounding rect "x,y,w,h", 3=get computed style summary) [M:M3].
 export fn hokka_dom_data_op(op: u32, h: u64, data: const u8[:]) -> const u8[:] {
-    let d = resolve_handle(h);
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_data_op__doc(eng_chrome, op, h, data);
+    }
+    return hokka_dom_data_op__doc(eng_page, op, h, data);
+}
+
+// Per-document body of hokka_dom_data_op; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_data_op__doc(eng: Engine&, op: u32, h: u64, data: const u8[:]) -> const u8[:] {
+    let d = resolve_handle(eng, h);
     guard d != NONE_U32 else { return ""; }
     if op == 1 {
-        let _ = set_node_data(d, data);
+        let _ = set_node_data(eng, d, data);
         return "";
     }
     if op == 2 {
         // Recompute styles & layout if scene is empty, then find bounding box for `d`.
         if eng.scene.len == 0 {
-            css_compute_styles();
+            css_compute_styles(eng);
             eng.semantic_dirty = true;
-            let _ = layout_document(eng.viewport_w);
+            let _ = layout_document(eng, eng.viewport_w);
         }
         var found = false;
         var min_x: f32 = 1e9;
@@ -699,22 +1251,38 @@ export fn hokka_dom_data_op(op: u32, h: u64, data: const u8[:]) -> const u8[:] {
 // Recomputes CSS styles and re-runs layout for `viewport_w` after JS DOM mutations [M:M3].
 // Coalesces redundant calls when neither DOM/CSS styles nor viewport changed.
 export fn hokka_recompute_and_layout(viewport_w: f32) -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_recompute_and_layout__doc(eng_chrome, viewport_w);
+    }
+    return hokka_recompute_and_layout__doc(eng_page, viewport_w);
+}
+
+// Per-document body of hokka_recompute_and_layout; `eng` is the selected document's engine [M:I1].
+fn hokka_recompute_and_layout__doc(eng: Engine&, viewport_w: f32) -> u32 {
     let vw = if viewport_w > 64.0 { viewport_w } else { 900.0 };
     let vp_changed = vw != eng.viewport_w;
     eng.viewport_w = vw;
     if eng.style_dirty || vp_changed || eng.styles.len == 0 {
-        css_compute_styles();
+        css_compute_styles(eng);
         eng.semantic_dirty = true;
     }
     if eng.scene_dirty || vp_changed {
-        return layout_document(viewport_w);
+        return layout_document(eng, viewport_w);
     }
     eng.scene.len as u32
 }
 
 // Compacts dead holes out of eng.nodes and returns the number of removed slots.
 export fn hokka_compact() -> u32 {
-    compact_nodes()
+    if doc_cur == DOC_CHROME {
+        return hokka_compact__doc(eng_chrome);
+    }
+    return hokka_compact__doc(eng_page);
+}
+
+// Per-document body of hokka_compact; `eng` is the selected document's engine [M:I1].
+fn hokka_compact__doc(eng: Engine&) -> u32 {
+    compact_nodes(eng)
 }
 
 // Trims unused pages from all Goose data stacks back to the OS [M:0.5.2§9.2].
@@ -725,6 +1293,14 @@ export fn hokka_trim() -> u32 {
 // Allocates `n_bytes` into eng.stress_buf (or clears it when n_bytes == 0) for
 // memory-reclamation judges [M:V0_EVIDENCE].
 export fn hokka_stress_alloc(n_bytes: u32) -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_stress_alloc__doc(eng_chrome, n_bytes);
+    }
+    return hokka_stress_alloc__doc(eng_page, n_bytes);
+}
+
+// Per-document body of hokka_stress_alloc; `eng` is the selected document's engine [M:I1].
+fn hokka_stress_alloc__doc(eng: Engine&, n_bytes: u32) -> u32 {
     if n_bytes == 0 {
         eng.stress_buf.clear();
         return 0;
@@ -742,71 +1318,187 @@ export fn hokka_stress_alloc(n_bytes: u32) -> u32 {
 
 // Adds a listener on handle `h`. Returns listener ID, or 0 on invalid handle.
 export fn hokka_listener_add(h: u64, kind: u32, capture: u32, once: u32) -> u32 {
-    listener_add(h, kind, capture != 0, once != 0)
+    if doc_cur == DOC_CHROME {
+        return hokka_listener_add__doc(eng_chrome, h, kind, capture, once);
+    }
+    return hokka_listener_add__doc(eng_page, h, kind, capture, once);
+}
+
+// Per-document body of hokka_listener_add; `eng` is the selected document's engine [M:I1].
+fn hokka_listener_add__doc(eng: Engine&, h: u64, kind: u32, capture: u32, once: u32) -> u32 {
+    listener_add(eng, h, kind, capture != 0, once != 0)
 }
 
 // Removes listener `lid`. Returns 1 if removed, 0 if not found.
 export fn hokka_listener_remove(lid: u32) -> u32 {
-    if listener_remove(lid) { 1 } else { 0 }
+    if doc_cur == DOC_CHROME {
+        return hokka_listener_remove__doc(eng_chrome, lid);
+    }
+    return hokka_listener_remove__doc(eng_page, lid);
+}
+
+// Per-document body of hokka_listener_remove; `eng` is the selected document's engine [M:I1].
+fn hokka_listener_remove__doc(eng: Engine&, lid: u32) -> u32 {
+    if listener_remove(eng, lid) { 1 } else { 0 }
 }
 
 // Begins an event dispatch on `target_h`. Returns frame_id, or 0 on invalid target [M:DISPATCH_SM].
 export fn hokka_dispatch_begin(target_h: u64, kind: u32) -> u32 {
-    dispatch_begin(target_h, kind)
+    if doc_cur == DOC_CHROME {
+        return hokka_dispatch_begin__doc(eng_chrome, target_h, kind);
+    }
+    return hokka_dispatch_begin__doc(eng_page, target_h, kind);
+}
+
+// Per-document body of hokka_dispatch_begin; `eng` is the selected document's engine [M:I1].
+fn hokka_dispatch_begin__doc(eng: Engine&, target_h: u64, kind: u32) -> u32 {
+    dispatch_begin(eng, target_h, kind)
 }
 
 // Returns the next listener ID for `frame_id`, or 0 when dispatch is complete [M:DISPATCH_SM].
 export fn hokka_dispatch_next(frame_id: u32) -> u32 {
-    dispatch_next(frame_id)
+    if doc_cur == DOC_CHROME {
+        return hokka_dispatch_next__doc(eng_chrome, frame_id);
+    }
+    return hokka_dispatch_next__doc(eng_page, frame_id);
+}
+
+// Per-document body of hokka_dispatch_next; `eng` is the selected document's engine [M:I1].
+fn hokka_dispatch_next__doc(eng: Engine&, frame_id: u32) -> u32 {
+    dispatch_next(eng, frame_id)
 }
 
 // Ends `frame_id` normally; returns 1 if default action ran, 0 if canceled.
 export fn hokka_dispatch_end(frame_id: u32) -> u32 {
-    dispatch_end(frame_id)
+    if doc_cur == DOC_CHROME {
+        return hokka_dispatch_end__doc(eng_chrome, frame_id);
+    }
+    return hokka_dispatch_end__doc(eng_page, frame_id);
+}
+
+// Per-document body of hokka_dispatch_end; `eng` is the selected document's engine [M:I1].
+fn hokka_dispatch_end__doc(eng: Engine&, frame_id: u32) -> u32 {
+    dispatch_end(eng, frame_id)
 }
 
 // Tears down all dispatch frames above `saved_depth` on abnormal exit [M:Y8].
 export fn hokka_dispatch_abort_to(saved_depth: u32) {
-    dispatch_abort_to(saved_depth);
+    if doc_cur == DOC_CHROME {
+        hokka_dispatch_abort_to__doc(eng_chrome, saved_depth);
+        return;
+    }
+    hokka_dispatch_abort_to__doc(eng_page, saved_depth);
+}
+
+// Per-document body of hokka_dispatch_abort_to; `eng` is the selected document's engine [M:I1].
+fn hokka_dispatch_abort_to__doc(eng: Engine&, saved_depth: u32) {
+    dispatch_abort_to(eng, saved_depth);
 }
 
 // Returns current dispatch stack depth.
 export fn hokka_dispatch_depth() -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_dispatch_depth__doc(eng_chrome);
+    }
+    return hokka_dispatch_depth__doc(eng_page);
+}
+
+// Per-document body of hokka_dispatch_depth; `eng` is the selected document's engine [M:I1].
+fn hokka_dispatch_depth__doc(eng: Engine&) -> u32 {
     eng.frames.len as u32
 }
 
 // Stops propagation of the top dispatch frame.
 export fn hokka_dispatch_stop() {
-    dispatch_stop();
+    if doc_cur == DOC_CHROME {
+        hokka_dispatch_stop__doc(eng_chrome);
+        return;
+    }
+    hokka_dispatch_stop__doc(eng_page);
+}
+
+// Per-document body of hokka_dispatch_stop; `eng` is the selected document's engine [M:I1].
+fn hokka_dispatch_stop__doc(eng: Engine&) {
+    dispatch_stop(eng);
 }
 
 // Prevents default action of the top dispatch frame.
 export fn hokka_dispatch_cancel() {
-    dispatch_cancel();
+    if doc_cur == DOC_CHROME {
+        hokka_dispatch_cancel__doc(eng_chrome);
+        return;
+    }
+    hokka_dispatch_cancel__doc(eng_page);
+}
+
+// Per-document body of hokka_dispatch_cancel; `eng` is the selected document's engine [M:I1].
+fn hokka_dispatch_cancel__doc(eng: Engine&) {
+    dispatch_cancel(eng);
 }
 
 // Returns the count of protocol-error orphan frame polls.
 export fn hokka_dispatch_orphans() -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_dispatch_orphans__doc(eng_chrome);
+    }
+    return hokka_dispatch_orphans__doc(eng_page);
+}
+
+// Per-document body of hokka_dispatch_orphans; `eng` is the selected document's engine [M:I1].
+fn hokka_dispatch_orphans__doc(eng: Engine&) -> u32 {
     eng.orphan_frames
 }
 
 // Returns the count of completed default actions.
 export fn hokka_dispatch_default_runs() -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_dispatch_default_runs__doc(eng_chrome);
+    }
+    return hokka_dispatch_default_runs__doc(eng_page);
+}
+
+// Per-document body of hokka_dispatch_default_runs; `eng` is the selected document's engine [M:I1].
+fn hokka_dispatch_default_runs__doc(eng: Engine&) -> u32 {
     eng.default_runs
 }
 
 // Queues an intent for the blind trampoline [M:TRAMPOLINE].
 export fn hokka_step_queue(kind: u32, arg: u64) {
-    queue_intent(kind, arg);
+    if doc_cur == DOC_CHROME {
+        hokka_step_queue__doc(eng_chrome, kind, arg);
+        return;
+    }
+    hokka_step_queue__doc(eng_page, kind, arg);
+}
+
+// Per-document body of hokka_step_queue; `eng` is the selected document's engine [M:I1].
+fn hokka_step_queue__doc(eng: Engine&, kind: u32, arg: u64) {
+    queue_intent(eng, kind, arg);
 }
 
 // Returns the next trampoline intent [M:Y8] [M:TRAMPOLINE].
 export fn hokka_step() -> u32 {
-    step_next()
+    if doc_cur == DOC_CHROME {
+        return hokka_step__doc(eng_chrome);
+    }
+    return hokka_step__doc(eng_page);
+}
+
+// Per-document body of hokka_step; `eng` is the selected document's engine [M:I1].
+fn hokka_step__doc(eng: Engine&) -> u32 {
+    step_next(eng)
 }
 
 // Returns the argument associated with the last queued intent.
 export fn hokka_step_arg() -> u64 {
+    if doc_cur == DOC_CHROME {
+        return hokka_step_arg__doc(eng_chrome);
+    }
+    return hokka_step_arg__doc(eng_page);
+}
+
+// Per-document body of hokka_step_arg; `eng` is the selected document's engine [M:I1].
+fn hokka_step_arg__doc(eng: Engine&) -> u64 {
     eng.pending_arg
 }
 
@@ -814,51 +1506,131 @@ export fn hokka_step_arg() -> u64 {
 
 // Registers a tab in Active state with its initial GPU surface byte estimate [M:HOKKA_LEDGER].
 export fn hokka_tab_register(gpu_surface_bytes: u64) -> u32 {
-    tab_register(gpu_surface_bytes)
+    if doc_cur == DOC_CHROME {
+        return hokka_tab_register__doc(eng_chrome, gpu_surface_bytes);
+    }
+    return hokka_tab_register__doc(eng_page, gpu_surface_bytes);
+}
+
+// Per-document body of hokka_tab_register; `eng` is the selected document's engine [M:I1].
+fn hokka_tab_register__doc(eng: Engine&, gpu_surface_bytes: u64) -> u32 {
+    tab_register(eng, gpu_surface_bytes)
 }
 
 // Transitions `tab_id` to `new_state` (0=Active, 1=KeepAlive, 2=Frozen, 3=OnDisk, 4=Discarded) [M:M4].
 export fn hokka_tab_transition(tab_id: u32, new_state: u8) -> u32 {
-    tab_transition(tab_id, new_state)
+    if doc_cur == DOC_CHROME {
+        return hokka_tab_transition__doc(eng_chrome, tab_id, new_state);
+    }
+    return hokka_tab_transition__doc(eng_page, tab_id, new_state);
+}
+
+// Per-document body of hokka_tab_transition; `eng` is the selected document's engine [M:I1].
+fn hokka_tab_transition__doc(eng: Engine&, tab_id: u32, new_state: u8) -> u32 {
+    tab_transition(eng, tab_id, new_state)
 }
 
 // Returns the current lifecycle state of `tab_id` [M:M4].
 export fn hokka_tab_state(tab_id: u32) -> u8 {
-    tab_get_state(tab_id)
+    if doc_cur == DOC_CHROME {
+        return hokka_tab_state__doc(eng_chrome, tab_id);
+    }
+    return hokka_tab_state__doc(eng_page, tab_id);
+}
+
+// Per-document body of hokka_tab_state; `eng` is the selected document's engine [M:I1].
+fn hokka_tab_state__doc(eng: Engine&, tab_id: u32) -> u8 {
+    tab_get_state(eng, tab_id)
 }
 
 // Returns the human-readable lifecycle reason for `tab_id` [M:M4].
 export fn hokka_tab_reason(tab_id: u32) -> const u8[:] {
-    tab_get_reason(tab_id)
+    if doc_cur == DOC_CHROME {
+        return hokka_tab_reason__doc(eng_chrome, tab_id);
+    }
+    return hokka_tab_reason__doc(eng_page, tab_id);
+}
+
+// Per-document body of hokka_tab_reason; `eng` is the selected document's engine [M:I1].
+fn hokka_tab_reason__doc(eng: Engine&, tab_id: u32) -> const u8[:] {
+    tab_get_reason(eng, tab_id)
 }
 
 // Sets a specific lifecycle reason code on `tab_id` [M:M4].
 export fn hokka_tab_set_reason(tab_id: u32, reason: u8) -> u32 {
-    tab_set_reason(tab_id, reason)
+    if doc_cur == DOC_CHROME {
+        return hokka_tab_set_reason__doc(eng_chrome, tab_id, reason);
+    }
+    return hokka_tab_set_reason__doc(eng_page, tab_id, reason);
+}
+
+// Per-document body of hokka_tab_set_reason; `eng` is the selected document's engine [M:I1].
+fn hokka_tab_set_reason__doc(eng: Engine&, tab_id: u32, reason: u8) -> u32 {
+    tab_set_reason(eng, tab_id, reason)
 }
 
 // Returns accounted GPU surface bytes for `tab_id` [M:HOKKA_LEDGER].
 export fn hokka_tab_gpu_bytes(tab_id: u32) -> u64 {
-    tab_get_gpu_bytes(tab_id)
+    if doc_cur == DOC_CHROME {
+        return hokka_tab_gpu_bytes__doc(eng_chrome, tab_id);
+    }
+    return hokka_tab_gpu_bytes__doc(eng_page, tab_id);
+}
+
+// Per-document body of hokka_tab_gpu_bytes; `eng` is the selected document's engine [M:I1].
+fn hokka_tab_gpu_bytes__doc(eng: Engine&, tab_id: u32) -> u64 {
+    tab_get_gpu_bytes(eng, tab_id)
 }
 
 // Sets accounted GPU surface bytes for `tab_id` [M:HOKKA_LEDGER].
 export fn hokka_tab_set_gpu_bytes(tab_id: u32, bytes: u64) -> u32 {
-    tab_set_gpu_bytes(tab_id, bytes)
+    if doc_cur == DOC_CHROME {
+        return hokka_tab_set_gpu_bytes__doc(eng_chrome, tab_id, bytes);
+    }
+    return hokka_tab_set_gpu_bytes__doc(eng_page, tab_id, bytes);
+}
+
+// Per-document body of hokka_tab_set_gpu_bytes; `eng` is the selected document's engine [M:I1].
+fn hokka_tab_set_gpu_bytes__doc(eng: Engine&, tab_id: u32, bytes: u64) -> u32 {
+    tab_set_gpu_bytes(eng, tab_id, bytes)
 }
 
 // Transitions all background Active tabs to Frozen, leaving active_tab_id and KeepAlive awake [M:M4].
 export fn hokka_tabs_sleep_background(active_tab_id: u32) -> u32 {
-    tabs_sleep_background(active_tab_id)
+    if doc_cur == DOC_CHROME {
+        return hokka_tabs_sleep_background__doc(eng_chrome, active_tab_id);
+    }
+    return hokka_tabs_sleep_background__doc(eng_page, active_tab_id);
+}
+
+// Per-document body of hokka_tabs_sleep_background; `eng` is the selected document's engine [M:I1].
+fn hokka_tabs_sleep_background__doc(eng: Engine&, active_tab_id: u32) -> u32 {
+    tabs_sleep_background(eng, active_tab_id)
 }
 
 // Returns total accounted core + GPU bytes in Hokka's ledger [M:HOKKA_LEDGER].
 export fn hokka_ledger_total_bytes() -> u64 {
-    ledger_total_bytes()
+    if doc_cur == DOC_CHROME {
+        return hokka_ledger_total_bytes__doc(eng_chrome);
+    }
+    return hokka_ledger_total_bytes__doc(eng_page);
+}
+
+// Per-document body of hokka_ledger_total_bytes; `eng` is the selected document's engine [M:I1].
+fn hokka_ledger_total_bytes__doc(eng: Engine&) -> u64 {
+    ledger_total_bytes(eng)
 }
 
 // Returns the live Hokka Resource Ledger serialized as JSON [M:HOKKA_LEDGER].
 export fn hokka_ledger_json() -> const u8[:] {
-    ledger_to_json();
+    if doc_cur == DOC_CHROME {
+        return hokka_ledger_json__doc(eng_chrome);
+    }
+    return hokka_ledger_json__doc(eng_page);
+}
+
+// Per-document body of hokka_ledger_json; `eng` is the selected document's engine [M:I1].
+fn hokka_ledger_json__doc(eng: Engine&) -> const u8[:] {
+    ledger_to_json(eng);
     eng.out_buf[..]
 }
