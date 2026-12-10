@@ -95,7 +95,7 @@ $(BUILD_DIR)/libhokka_core.a: $(CORE_SRCS) core/shaper.c core/image.c core/encod
 
 v8-lib: $(V8_LIB)
 
-$(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/url_api.rs host/v8-host/Cargo.toml toolchain/v8-version.txt | $(BUILD_DIR)/libhokka_core.a
+$(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/url_api.rs host/js_prims.c host/js_prims.h host/v8-host/build.rs host/v8-host/Cargo.toml toolchain/v8-version.txt | $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
 	@if [ -n "$$HOKKA_V8_PREBUILT_LIB" ]; then \
 	  ./scripts/install-v8.sh >/dev/null; \

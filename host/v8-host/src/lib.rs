@@ -20,6 +20,8 @@
 // WHERE
 //   C CLI / macOS Hokka.app / Windows Hokka.exe
 //     ──calls──▶ libhokka_v8.a / hokka_v8.lib (this file)
+//                  ├──calls──▶ hk_js_* (host/js_prims.c: DOM primitives,
+//                  │            CORS/origin, module specifiers, broker call)
 //                  └──one-way──▶ hokka_* (libhokka_core.a / hokka_core.lib)
 //
 // INVARIANTS
@@ -28,15 +30,18 @@
 //   - Watchdog TerminateExecution guarantees runaway scripts cannot hang host.
 //   - ActiveVm is always stored exited when idle in TLS and entered only for
 //     bounded execution/inspection calls on the owner thread.
+//   - Engine-neutral logic (the `__hk_*` primitive bodies, #19 CORS/origin
+//     policy, module-specifier resolution) lives in host/js_prims.c; this
+//     file only converts V8 values and holds V8-bound state [M:0.7.0§9.2c].
 //
-// MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:DISPATCH_SM] [M:0.5.2§6.1] [M:0.5.2§6.3] [M:0.5.2§6.4] [M:0.5.2§9.2]
+// MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:DISPATCH_SM] [M:0.5.2§6.1] [M:0.5.2§6.3] [M:0.5.2§6.4] [M:0.5.2§9.2] [M:0.7.0§9.2c]
 // ============================================================================
 
 mod url_api;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::ffi::{c_char, c_int, CStr, CString};
+use std::ffi::{c_char, c_int, CStr};
 use std::sync::{
     atomic::{AtomicBool, AtomicU64, Ordering},
     Arc, Mutex, Once, OnceLock,
@@ -52,28 +57,84 @@ pub struct SlU8 {
 }
 
 extern "C" {
-    fn hokka_doc_title(out_len: *mut i64) -> *const u8;
     fn hokka_script_count() -> u32;
     fn hokka_script_is_module(idx: u32) -> u32;
     fn hokka_script_src(idx: u32, out_len: *mut i64) -> *const u8;
     fn hokka_script_code(idx: u32, out_len: *mut i64) -> *const u8;
     fn hokka_recompute_and_layout(viewport_w: f32) -> u32;
+}
 
-    fn hokka_dom_doc_root() -> u64;
-    fn hokka_dom_create_node(kind: u32, name: SlU8, data: SlU8) -> u64;
-    fn hokka_dom_node_info(h: u64, op: u32) -> u64;
-    fn hokka_dom_tree_op(op: u32, parent_h: u64, child_h: u64, ref_h: u64) -> u32;
-    fn hokka_dom_find_by_id_in(root_h: u64, id: SlU8) -> u64;
-    fn hokka_dom_get_text(h: u64, out_len: *mut i64) -> *const u8;
-    fn hokka_dom_set_text(h: u64, txt: SlU8) -> u32;
-    fn hokka_dom_get_attr(h: u64, name: SlU8, out_len: *mut i64) -> *const u8;
-    fn hokka_dom_set_attr(h: u64, name: SlU8, val: SlU8) -> u32;
-    fn hokka_dom_attr_mut(op: u32, h: u64, name: SlU8) -> u32;
-    fn hokka_dom_attr_at(op: u32, h: u64, idx: u32, out_len: *mut i64) -> *const u8;
-    fn hokka_dom_data_op(op: u32, h: u64, data: SlU8, out_len: *mut i64) -> *const u8;
-    fn hokka_dom_tag_name(h: u64, out_len: *mut i64) -> *const u8;
-    fn hokka_dom_is_alive(h: u64) -> u32;
-    fn hokka_dom_destroy(h: u64) -> u32;
+// Engine-neutral primitives and #19 security policy, shared C in
+// host/js_prims.c [M:0.7.0§9.2c]. This adapter only converts V8 values.
+const HK_JS_OK: i32 = 0;
+const HK_JS_LEVEL_WARN: u32 = 1;
+const HK_JS_LEVEL_ERROR: u32 = 2;
+
+extern "C" {
+    fn hk_js_status_text(status: i32) -> *const c_char;
+
+    fn hk_js_doc_root() -> u64;
+    fn hk_js_create_node(kind: u32, name: *const u8, name_len: u64, data: *const u8, data_len: u64) -> u64;
+    fn hk_js_node_info(h: u64, op: u32) -> u64;
+    fn hk_js_tree_op(op: u32, parent_h: u64, child_h: u64, ref_h: u64) -> u32;
+    fn hk_js_find_by_id_in(root_h: u64, id: *const u8, id_len: u64) -> u64;
+    fn hk_js_doc_title(out_len: *mut u64) -> *const u8;
+    fn hk_js_tag_name(h: u64, out_len: *mut u64) -> *const u8;
+    fn hk_js_get_text(h: u64, out_len: *mut u64) -> *const u8;
+    fn hk_js_set_text(h: u64, txt: *const u8, txt_len: u64) -> u32;
+    fn hk_js_get_attr(h: u64, name: *const u8, name_len: u64, out_len: *mut u64) -> *const u8;
+    fn hk_js_set_attr(h: u64, name: *const u8, name_len: u64, val: *const u8, val_len: u64) -> u32;
+    fn hk_js_attr_mut(op: u32, h: u64, name: *const u8, name_len: u64) -> u32;
+    fn hk_js_attr_at(op: u32, h: u64, idx: u32, out_len: *mut u64) -> *const u8;
+    fn hk_js_data_op(op: u32, h: u64, data: *const u8, data_len: u64, out_len: *mut u64) -> *const u8;
+    fn hk_js_is_alive(h: u64) -> u32;
+    fn hk_js_destroy_node(h: u64) -> u32;
+    fn hk_js_recompute_layout(viewport_w: f32) -> u32;
+
+    fn hk_js_timer_admit(queued: u64, next_id: *mut u32, out_id: *mut u32) -> u32;
+    fn hk_js_console_level(raw: *const u8, raw_len: u64) -> u32;
+    fn hk_js_epoch_stale(realm_epoch: u64, current_epoch: u64) -> u32;
+
+    fn hk_js_resolve_fetch_url(raw: *const u8, raw_len: u64, doc_url: *const u8, doc_len: u64,
+                               out: *mut u8, cap: u64, out_len: *mut u64) -> i32;
+    fn hk_js_resolve_module_specifier(spec: *const u8, spec_len: u64, referrer: *const u8, ref_len: u64,
+                                      out: *mut u8, cap: u64, out_len: *mut u64) -> i32;
+    fn hk_js_check_cors(doc_url: *const u8, doc_len: u64, req_url: *const u8, req_len: u64,
+                        resp_headers: *const u8, hdr_len: u64,
+                        out: *mut u8, cap: u64, out_len: *mut u64) -> i32;
+    fn hk_js_is_js_mime(content_type: *const u8, ct_len: u64, url: *const u8, url_len: u64) -> u32;
+    fn hk_js_broker_fetch(fetch_fn: Option<HokkaV8FetchFn>, doc_url: *const u8, doc_len: u64,
+                          method: *const u8, method_len: u64, url: *const u8, url_len: u64,
+                          req_headers: *const u8, hdr_len: u64, body: *const u8, body_len: u64,
+                          redirect_mode: i32, out: *mut HokkaV8FetchResp) -> i32;
+}
+
+// Calls a js_prims text function with a growing caller-owned buffer and
+// returns (status, text). The C functions are pure, so a retry is safe.
+fn prim_text_call(mut f: impl FnMut(*mut u8, u64, *mut u64) -> i32) -> (i32, String) {
+    let mut buf = vec![0u8; 512];
+    loop {
+        let mut need: u64 = 0;
+        let st = f(buf.as_mut_ptr(), buf.len() as u64, &mut need);
+        if need as usize <= buf.len() {
+            buf.truncate(need as usize);
+            return (st, String::from_utf8_lossy(&buf).into_owned());
+        }
+        buf.resize(need as usize, 0);
+    }
+}
+
+// Copies a js_prims text result (Goose-owned bytes) into a String.
+unsafe fn prim_str(ptr: *const u8, len: u64) -> String {
+    if ptr.is_null() || len == 0 {
+        return String::new();
+    }
+    String::from_utf8_lossy(std::slice::from_raw_parts(ptr, len as usize)).into_owned()
+}
+
+// Fixed js_prims status message as a String.
+fn prim_status_text(status: i32) -> String {
+    unsafe { CStr::from_ptr(hk_js_status_text(status)).to_string_lossy().into_owned() }
 }
 
 static V8_INIT: Once = Once::new();
@@ -129,60 +190,30 @@ struct BrokerResponse {
     error: String,
 }
 
-fn origin_of(url_str: &str) -> Option<String> {
-    let u = ada_url::Url::parse(url_str, None).ok()?;
-    let proto = u.protocol();
-    if proto == "http:" || proto == "https:" {
-        let host = u.host();
-        let port = u.port();
-        if port.is_empty() {
-            Some(format!("{proto}//{host}"))
-        } else {
-            Some(format!("{proto}//{host}:{port}"))
-        }
-    } else if proto == "file:" {
-        Some("file://".to_string())
-    } else {
-        None
-    }
-}
-
-fn header_value(raw_headers: &str, name_lower: &str) -> Option<String> {
-    for line in raw_headers.lines() {
-        if let Some((k, v)) = line.split_once(':') {
-            if k.trim().eq_ignore_ascii_case(name_lower) {
-                return Some(v.trim().to_string());
-            }
-        }
-    }
-    None
-}
-
-// Checks same-origin / CORS and blocks remote http(s) -> file:// transitions [M:M2] [M:M3].
+// Checks same-origin / CORS and blocks remote http(s) -> file:// transitions
+// via the shared C policy (#19) [M:M2] [M:M3] [M:0.7.0§9.2c].
 fn check_cors_and_origin(doc_url: &str, req_url: &str, resp_headers: &str) -> Result<(), String> {
-    let doc_is_remote = doc_url.starts_with("http://") || doc_url.starts_with("https://");
-    if doc_is_remote && req_url.starts_with("file://") {
-        return Err("blocked cross-scheme fetch from remote origin to file://".into());
-    }
-    let doc_orig = origin_of(doc_url);
-    let req_orig = origin_of(req_url);
-    if doc_orig.is_some() && doc_orig == req_orig {
-        return Ok(());
-    }
-    // Cross-origin: require Access-Control-Allow-Origin matching '*' or document origin.
-    if let Some(acao) = header_value(resp_headers, "access-control-allow-origin") {
-        if acao == "*" || doc_orig.as_deref() == Some(acao.as_str()) {
-            return Ok(());
-        }
-    }
-    if doc_url.is_empty() {
-        return Ok(());
-    }
-    Err(format!(
-        "CORS blocked cross-origin request to {req_url}"
-    ))
+    let (st, msg) = prim_text_call(|out, cap, need| unsafe {
+        hk_js_check_cors(
+            doc_url.as_ptr(), doc_url.len() as u64,
+            req_url.as_ptr(), req_url.len() as u64,
+            resp_headers.as_ptr(), resp_headers.len() as u64,
+            out, cap, need,
+        )
+    });
+    if st == HK_JS_OK { Ok(()) } else { Err(msg) }
 }
 
+// NUL-terminated copy of `s` for js_prims slices the broker reads as C strings.
+fn nul_terminated(s: &str) -> Vec<u8> {
+    let mut v = Vec::with_capacity(s.len() + 1);
+    v.extend_from_slice(s.as_bytes());
+    v.push(0);
+    v
+}
+
+// Fetches through the registered host broker; argument policy lives in
+// js_prims.c (hk_js_broker_fetch). This side only copies the response.
 fn broker_fetch(
     method: &str,
     url: &str,
@@ -191,46 +222,8 @@ fn broker_fetch(
     redirect_mode: i32,
 ) -> BrokerResponse {
     let doc_url = DOC_URL.with(|u| u.borrow().clone());
-    let doc_is_remote = doc_url.starts_with("http://") || doc_url.starts_with("https://");
-    if doc_is_remote && url.starts_with("file://") {
-        return BrokerResponse {
-            ok: false,
-            status: 0,
-            body: Vec::new(),
-            final_url: url.to_string(),
-            content_type: String::new(),
-            resp_headers: String::new(),
-            error: "blocked cross-scheme fetch to file://".into(),
-        };
-    }
     let cb = FETCH_CB.lock().ok().and_then(|g| *g);
-    let Some((fetch_fn, free_fn)) = cb else {
-        return BrokerResponse {
-            ok: false,
-            status: 0,
-            body: Vec::new(),
-            final_url: url.to_string(),
-            content_type: String::new(),
-            resp_headers: String::new(),
-            error: "network broker not registered".into(),
-        };
-    };
-    let c_method = CString::new(method).unwrap_or_else(|_| CString::new("GET").unwrap());
-    let c_url = match CString::new(url) {
-        Ok(s) => s,
-        Err(_) => {
-            return BrokerResponse {
-                ok: false,
-                status: 0,
-                body: Vec::new(),
-                final_url: url.to_string(),
-                content_type: String::new(),
-                resp_headers: String::new(),
-                error: "invalid URL containing NUL byte".into(),
-            }
-        }
-    };
-    let c_hdrs = CString::new(req_headers).unwrap_or_else(|_| CString::new("").unwrap());
+    let (c_method, c_url, c_hdrs) = (nul_terminated(method), nul_terminated(url), nul_terminated(req_headers));
     let mut raw = HokkaV8FetchResp {
         ok: 0,
         status_code: 0,
@@ -241,15 +234,29 @@ fn broker_fetch(
         resp_headers: std::ptr::null_mut(),
         error: [0; 256],
     };
-    fetch_fn(
-        c_method.as_ptr(),
-        c_url.as_ptr(),
-        c_hdrs.as_ptr(),
-        if body.is_empty() { std::ptr::null() } else { body.as_ptr() },
-        body.len(),
-        redirect_mode,
-        &mut raw,
-    );
+    let st = unsafe {
+        hk_js_broker_fetch(
+            cb.map(|(f, _)| f),
+            doc_url.as_ptr(), doc_url.len() as u64,
+            c_method.as_ptr(), method.len() as u64,
+            c_url.as_ptr(), url.len() as u64,
+            c_hdrs.as_ptr(), req_headers.len() as u64,
+            body.as_ptr(), body.len() as u64,
+            redirect_mode,
+            &mut raw,
+        )
+    };
+    let Some((_, free_fn)) = cb.filter(|_| st == HK_JS_OK) else {
+        return BrokerResponse {
+            ok: false,
+            status: 0,
+            body: Vec::new(),
+            final_url: url.to_string(),
+            content_type: String::new(),
+            resp_headers: String::new(),
+            error: prim_status_text(st),
+        };
+    };
     let out = unsafe {
         let body_vec = if !raw.body.is_null() && raw.body_len > 0 {
             std::slice::from_raw_parts(raw.body, raw.body_len).to_vec()
@@ -665,6 +672,8 @@ pub extern "C" fn hokka_v8_take_wpt_report(out_buf: *mut i8, out_cap: usize) -> 
     })
 }
 
+// Goose slice view of `s` (tests load HTML through it).
+#[cfg(test)]
 fn to_sl(s: &[u8]) -> SlU8 {
     SlU8 {
         data: s.as_ptr(),
@@ -688,8 +697,8 @@ fn arg_u64(scope: &mut v8::HandleScope, val: v8::Local<v8::Value>) -> u64 {
 
 fn cb_doc_title(scope: &mut v8::HandleScope, _a: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
     let s = unsafe {
-        let mut len: i64 = 0;
-        from_goose_str(hokka_doc_title(&mut len), len)
+        let mut len: u64 = 0;
+        prim_str(hk_js_doc_title(&mut len), len)
     };
     rv.set(v8::String::new(scope, &s).unwrap().into());
 }
@@ -719,9 +728,9 @@ fn cb_record_null_origin(scope: &mut v8::HandleScope, args: v8::FunctionCallback
 
 fn cb_console_log(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
     let raw_level = args.get(0).to_rust_string_lossy(scope);
-    let level = match raw_level.as_str() {
-        "warn" => "warn",
-        "error" => "error",
+    let level = match unsafe { hk_js_console_level(raw_level.as_ptr(), raw_level.len() as u64) } {
+        HK_JS_LEVEL_WARN => "warn",
+        HK_JS_LEVEL_ERROR => "error",
         _ => "info",
     }
     .to_string();
@@ -748,7 +757,7 @@ fn cb_console_log(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgumen
 }
 
 fn cb_doc_root(scope: &mut v8::HandleScope, _a: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
-    let h = unsafe { hokka_dom_doc_root() };
+    let h = unsafe { hk_js_doc_root() };
     rv.set(v8::BigInt::new_from_u64(scope, h).into());
 }
 
@@ -756,14 +765,16 @@ fn cb_create_node(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgumen
     let kind = args.get(0).uint32_value(scope).unwrap_or(0);
     let name = args.get(1).to_rust_string_lossy(scope);
     let data = args.get(2).to_rust_string_lossy(scope);
-    let h = unsafe { hokka_dom_create_node(kind, to_sl(name.as_bytes()), to_sl(data.as_bytes())) };
+    let h = unsafe {
+        hk_js_create_node(kind, name.as_ptr(), name.len() as u64, data.as_ptr(), data.len() as u64)
+    };
     rv.set(v8::BigInt::new_from_u64(scope, h).into());
 }
 
 fn cb_node_info(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
     let h = arg_u64(scope, args.get(0));
     let op = args.get(1).uint32_value(scope).unwrap_or(0);
-    let res = unsafe { hokka_dom_node_info(h, op) };
+    let res = unsafe { hk_js_node_info(h, op) };
     rv.set(v8::BigInt::new_from_u64(scope, res).into());
 }
 
@@ -772,22 +783,22 @@ fn cb_tree_op(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, 
     let ph = arg_u64(scope, args.get(1));
     let ch = arg_u64(scope, args.get(2));
     let rh = arg_u64(scope, args.get(3));
-    let res = unsafe { hokka_dom_tree_op(op, ph, ch, rh) };
+    let res = unsafe { hk_js_tree_op(op, ph, ch, rh) };
     rv.set_uint32(res);
 }
 
 fn cb_find_by_id_in(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
     let rh = arg_u64(scope, args.get(0));
     let id = args.get(1).to_rust_string_lossy(scope);
-    let h = unsafe { hokka_dom_find_by_id_in(rh, to_sl(id.as_bytes())) };
+    let h = unsafe { hk_js_find_by_id_in(rh, id.as_ptr(), id.len() as u64) };
     rv.set(v8::BigInt::new_from_u64(scope, h).into());
 }
 
 fn cb_tag_name(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
     let h = arg_u64(scope, args.get(0));
     let s = unsafe {
-        let mut len: i64 = 0;
-        from_goose_str(hokka_dom_tag_name(h, &mut len), len)
+        let mut len: u64 = 0;
+        prim_str(hk_js_tag_name(h, &mut len), len)
     };
     rv.set(v8::String::new(scope, &s).unwrap().into());
 }
@@ -795,8 +806,8 @@ fn cb_tag_name(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments,
 fn cb_get_text(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
     let h = arg_u64(scope, args.get(0));
     let s = unsafe {
-        let mut len: i64 = 0;
-        from_goose_str(hokka_dom_get_text(h, &mut len), len)
+        let mut len: u64 = 0;
+        prim_str(hk_js_get_text(h, &mut len), len)
     };
     rv.set(v8::String::new(scope, &s).unwrap().into());
 }
@@ -804,15 +815,15 @@ fn cb_get_text(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments,
 fn cb_set_text(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
     let h = arg_u64(scope, args.get(0));
     let txt = args.get(1).to_rust_string_lossy(scope);
-    unsafe { hokka_dom_set_text(h, to_sl(txt.as_bytes())) };
+    unsafe { hk_js_set_text(h, txt.as_ptr(), txt.len() as u64) };
 }
 
 fn cb_get_attr(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
     let h = arg_u64(scope, args.get(0));
     let name = args.get(1).to_rust_string_lossy(scope);
     let s = unsafe {
-        let mut len: i64 = 0;
-        from_goose_str(hokka_dom_get_attr(h, to_sl(name.as_bytes()), &mut len), len)
+        let mut len: u64 = 0;
+        prim_str(hk_js_get_attr(h, name.as_ptr(), name.len() as u64, &mut len), len)
     };
     rv.set(v8::String::new(scope, &s).unwrap().into());
 }
@@ -821,14 +832,14 @@ fn cb_set_attr(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments,
     let h = arg_u64(scope, args.get(0));
     let name = args.get(1).to_rust_string_lossy(scope);
     let val = args.get(2).to_rust_string_lossy(scope);
-    unsafe { hokka_dom_set_attr(h, to_sl(name.as_bytes()), to_sl(val.as_bytes())) };
+    unsafe { hk_js_set_attr(h, name.as_ptr(), name.len() as u64, val.as_ptr(), val.len() as u64) };
 }
 
 fn cb_attr_mut(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
     let op = args.get(0).uint32_value(scope).unwrap_or(0);
     let h = arg_u64(scope, args.get(1));
     let name = args.get(2).to_rust_string_lossy(scope);
-    let res = unsafe { hokka_dom_attr_mut(op, h, to_sl(name.as_bytes())) };
+    let res = unsafe { hk_js_attr_mut(op, h, name.as_ptr(), name.len() as u64) };
     rv.set_uint32(res);
 }
 
@@ -837,8 +848,8 @@ fn cb_attr_at(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, 
     let h = arg_u64(scope, args.get(1));
     let idx = args.get(2).uint32_value(scope).unwrap_or(0);
     let s = unsafe {
-        let mut len: i64 = 0;
-        from_goose_str(hokka_dom_attr_at(op, h, idx, &mut len), len)
+        let mut len: u64 = 0;
+        prim_str(hk_js_attr_at(op, h, idx, &mut len), len)
     };
     rv.set(v8::String::new(scope, &s).unwrap().into());
 }
@@ -848,25 +859,25 @@ fn cb_data_op(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, 
     let h = arg_u64(scope, args.get(1));
     let data = args.get(2).to_rust_string_lossy(scope);
     let s = unsafe {
-        let mut len: i64 = 0;
-        from_goose_str(hokka_dom_data_op(op, h, to_sl(data.as_bytes()), &mut len), len)
+        let mut len: u64 = 0;
+        prim_str(hk_js_data_op(op, h, data.as_ptr(), data.len() as u64, &mut len), len)
     };
     rv.set(v8::String::new(scope, &s).unwrap().into());
 }
 
 fn cb_is_alive(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
     let h = arg_u64(scope, args.get(0));
-    rv.set_uint32(unsafe { hokka_dom_is_alive(h) });
+    rv.set_uint32(unsafe { hk_js_is_alive(h) });
 }
 
 fn cb_destroy_node(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
     let h = arg_u64(scope, args.get(0));
-    rv.set_uint32(unsafe { hokka_dom_destroy(h) });
+    rv.set_uint32(unsafe { hk_js_destroy_node(h) });
 }
 
 fn cb_recompute_layout(_scope: &mut v8::HandleScope, _args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
     let vw = REALM.with(|r| r.borrow().as_ref().map(|s| s.viewport_w).unwrap_or(900.0));
-    unsafe { hokka_recompute_and_layout(vw) };
+    unsafe { hk_js_recompute_layout(vw) };
 }
 
 fn cb_net_fetch(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
@@ -890,7 +901,7 @@ fn cb_net_fetch(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments
 
     // Check document navigation epoch so stale requests never complete into a new document [M:0.5.2§6.1].
     let expected_epoch = REALM.with(|r| r.borrow().as_ref().map(|s| s.doc_epoch).unwrap_or(0));
-    if expected_epoch != 0 && DOC_EPOCH.load(Ordering::SeqCst) != expected_epoch {
+    if unsafe { hk_js_epoch_stale(expected_epoch, DOC_EPOCH.load(Ordering::SeqCst)) } != 0 {
         set_i32(scope, "status", 0);
         set_str(scope, "error", "navigation cancelled fetch");
         rv.set(obj.into());
@@ -898,13 +909,10 @@ fn cb_net_fetch(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments
     }
 
     let doc_url = DOC_URL.with(|u| u.borrow().clone());
-    let resolved = if !doc_url.is_empty() {
-        ada_url::Url::parse(&raw_url, Some(&doc_url))
-            .map(|u| u.as_str().to_string())
-            .unwrap_or_else(|_| raw_url.clone())
-    } else {
-        raw_url
-    };
+    let (_, resolved) = prim_text_call(|out, cap, need| unsafe {
+        hk_js_resolve_fetch_url(raw_url.as_ptr(), raw_url.len() as u64,
+                                doc_url.as_ptr(), doc_url.len() as u64, out, cap, need)
+    });
 
     let resp = broker_fetch(&method, &resolved, &req_headers, body_str.as_bytes(), redir_mode);
     if resp.status == 0 && !resp.error.is_empty() {
@@ -930,34 +938,20 @@ fn cb_net_fetch(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments
     rv.set(obj.into());
 }
 
+// JavaScript MIME check (shared C policy, js_prims.c).
 fn is_valid_js_mime(content_type: &str, url: &str) -> bool {
-    let ct = content_type.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
-    if ct == "text/javascript"
-        || ct == "application/javascript"
-        || ct == "text/ecmascript"
-        || ct == "application/ecmascript"
-        || ct == "application/x-javascript"
-    {
-        return true;
+    unsafe {
+        hk_js_is_js_mime(content_type.as_ptr(), content_type.len() as u64, url.as_ptr(), url.len() as u64) != 0
     }
-    // Local file:// broker returns text/html default; allow .js/.mjs extensions on file://.
-    if url.starts_with("file://") && (url.ends_with(".js") || url.ends_with(".mjs")) {
-        return true;
-    }
-    false
 }
 
+// ES module specifier resolution (shared C policy, js_prims.c).
 fn resolve_module_specifier(spec: &str, referrer_url: &str) -> Result<String, String> {
-    if spec.starts_with("./") || spec.starts_with("../") || spec.starts_with('/')
-        || spec.starts_with("http://") || spec.starts_with("https://") || spec.starts_with("file://")
-    {
-        let base = if referrer_url.is_empty() { None } else { Some(referrer_url) };
-        ada_url::Url::parse(spec, base)
-            .map(|u| u.as_str().to_string())
-            .map_err(|_| format!("invalid module specifier: {spec}"))
-    } else {
-        Err(format!("bare module specifier '{spec}' requires relative or URL path"))
-    }
+    let (st, text) = prim_text_call(|out, cap, need| unsafe {
+        hk_js_resolve_module_specifier(spec.as_ptr(), spec.len() as u64,
+                                       referrer_url.as_ptr(), referrer_url.len() as u64, out, cap, need)
+    });
+    if st == HK_JS_OK { Ok(text) } else { Err(text) }
 }
 
 fn compile_and_cache_module<'s>(
@@ -1111,9 +1105,8 @@ fn cb_set_timeout(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgumen
         }
         let id = REALM.with(|r| {
             if let Some(st) = r.borrow_mut().as_mut() {
-                if st.timers.len() < 4096 {
-                    let id = st.next_timer_id;
-                    st.next_timer_id += 1;
+                let mut id: u32 = 0;
+                if unsafe { hk_js_timer_admit(st.timers.len() as u64, &mut st.next_timer_id, &mut id) } != 0 {
                     st.timers.push(TimerEntry {
                         id,
                         delay_ms,
@@ -1779,6 +1772,184 @@ mod tests {
         fn goose_init(argc: c_int, argv: *mut *mut c_char);
         fn hokka_doc_reset();
         fn hokka_load_html(src: SlU8, viewport_w: f32) -> u32;
+    }
+
+    // ---- #147 step 1: the pre-move Rust policy, kept verbatim as an oracle ----
+
+    fn legacy_origin_of(url_str: &str) -> Option<String> {
+        let u = ada_url::Url::parse(url_str, None).ok()?;
+        let proto = u.protocol();
+        if proto == "http:" || proto == "https:" {
+            let host = u.host();
+            let port = u.port();
+            if port.is_empty() {
+                Some(format!("{proto}//{host}"))
+            } else {
+                Some(format!("{proto}//{host}:{port}"))
+            }
+        } else if proto == "file:" {
+            Some("file://".to_string())
+        } else {
+            None
+        }
+    }
+
+    fn legacy_header_value(raw_headers: &str, name_lower: &str) -> Option<String> {
+        for line in raw_headers.lines() {
+            if let Some((k, v)) = line.split_once(':') {
+                if k.trim().eq_ignore_ascii_case(name_lower) {
+                    return Some(v.trim().to_string());
+                }
+            }
+        }
+        None
+    }
+
+    fn legacy_check_cors(doc_url: &str, req_url: &str, resp_headers: &str) -> Result<(), String> {
+        let doc_is_remote = doc_url.starts_with("http://") || doc_url.starts_with("https://");
+        if doc_is_remote && req_url.starts_with("file://") {
+            return Err("blocked cross-scheme fetch from remote origin to file://".into());
+        }
+        let doc_orig = legacy_origin_of(doc_url);
+        let req_orig = legacy_origin_of(req_url);
+        if doc_orig.is_some() && doc_orig == req_orig {
+            return Ok(());
+        }
+        if let Some(acao) = legacy_header_value(resp_headers, "access-control-allow-origin") {
+            if acao == "*" || doc_orig.as_deref() == Some(acao.as_str()) {
+                return Ok(());
+            }
+        }
+        if doc_url.is_empty() {
+            return Ok(());
+        }
+        Err(format!("CORS blocked cross-origin request to {req_url}"))
+    }
+
+    fn legacy_is_valid_js_mime(content_type: &str, url: &str) -> bool {
+        let ct = content_type.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+        if ct == "text/javascript"
+            || ct == "application/javascript"
+            || ct == "text/ecmascript"
+            || ct == "application/ecmascript"
+            || ct == "application/x-javascript"
+        {
+            return true;
+        }
+        url.starts_with("file://") && (url.ends_with(".js") || url.ends_with(".mjs"))
+    }
+
+    fn legacy_resolve_module_specifier(spec: &str, referrer_url: &str) -> Result<String, String> {
+        if spec.starts_with("./") || spec.starts_with("../") || spec.starts_with('/')
+            || spec.starts_with("http://") || spec.starts_with("https://") || spec.starts_with("file://")
+        {
+            let base = if referrer_url.is_empty() { None } else { Some(referrer_url) };
+            ada_url::Url::parse(spec, base)
+                .map(|u| u.as_str().to_string())
+                .map_err(|_| format!("invalid module specifier: {spec}"))
+        } else {
+            Err(format!("bare module specifier '{spec}' requires relative or URL path"))
+        }
+    }
+
+    fn legacy_resolve_fetch_url(raw_url: &str, doc_url: &str) -> String {
+        if !doc_url.is_empty() {
+            ada_url::Url::parse(raw_url, Some(doc_url))
+                .map(|u| u.as_str().to_string())
+                .unwrap_or_else(|_| raw_url.to_string())
+        } else {
+            raw_url.to_string()
+        }
+    }
+
+    const URLS: &[&str] = &[
+        "", "http://a.test/", "http://a.test:8080/x", "https://a.test/", "https://a.test:443/",
+        "http://A.TEST/p?q#f", "http://127.0.0.1:5000/", "http://[::1]:81/", "file:///tmp/x.js",
+        "file:///C:/dir/m.mjs", "data:text/plain,hi", "about:blank", "blob:http://a.test/u",
+        "not a url", "http://", "http://b.test/", "https://xn--bcher-kva.example/", "http://ä.test/",
+        "ftp://a.test/", "./rel.js", "../up.mjs", "/abs.js", "bare-pkg", "http://a.test/%zz",
+        "file://", "https://a.test:8443/deep/path.js",
+    ];
+    const HEADERS: &[&str] = &[
+        "",
+        "Access-Control-Allow-Origin: *",
+        "access-control-allow-origin:http://a.test",
+        "ACCESS-CONTROL-ALLOW-ORIGIN : http://a.test:8080:8080\r\nX: y",
+        "Content-Type: text/html\r\nAccess-Control-Allow-Origin:\u{a0} https://a.test \u{3000}\r\n",
+        "X-No-Colon\nAccess-Control-Allow-Origin: http://b.test\nAccess-Control-Allow-Origin: *",
+        "\u{2003}access-control-allow-origin\u{2003}: *\u{85}",
+        "Access-Control-Allow-Origin: file://",
+        "Access-Control-Allow-Origin: null",
+        "access-control-allow-origin-x: *",
+    ];
+    const MIMES: &[&str] = &[
+        "", "text/javascript", "TEXT/JavaScript; charset=utf-8", " application/javascript ",
+        "\u{a0}text/ecmascript\u{2009};x", "application/ecmascript", "application/x-javascript",
+        "text/html", "text/javascriptx", "application/json", "text/jav\u{e4}script",
+    ];
+
+    // Every shared C policy function agrees byte-for-byte with the pre-move Rust
+    // (#147 step 1, #19 negative cases: remote→file, missing/foreign ACAO, bare specifiers).
+    #[test]
+    fn test_js_prims_policy_matches_legacy_rust() {
+        let mut n = 0;
+        for doc in URLS {
+            for req in URLS {
+                for hdr in HEADERS {
+                    assert_eq!(check_cors_and_origin(doc, req, hdr), legacy_check_cors(doc, req, hdr),
+                               "cors doc={doc:?} req={req:?} hdr={hdr:?}");
+                    n += 1;
+                }
+                assert_eq!(resolve_module_specifier(req, doc), legacy_resolve_module_specifier(req, doc),
+                           "spec={req:?} ref={doc:?}");
+                let (_, got) = prim_text_call(|out, cap, need| unsafe {
+                    hk_js_resolve_fetch_url(req.as_ptr(), req.len() as u64, doc.as_ptr(), doc.len() as u64, out, cap, need)
+                });
+                assert_eq!(got, legacy_resolve_fetch_url(req, doc), "fetch url={req:?} doc={doc:?}");
+            }
+            for ct in MIMES {
+                assert_eq!(is_valid_js_mime(ct, doc), legacy_is_valid_js_mime(ct, doc), "mime ct={ct:?} url={doc:?}");
+            }
+        }
+        assert!(n > 6000);
+        // A long URL forces the caller-owned buffer to grow and retry.
+        let long = format!("http://a.test/{}", "p".repeat(5000));
+        assert_eq!(check_cors_and_origin("http://b.test/", &long, ""), legacy_check_cors("http://b.test/", &long, ""));
+        assert_eq!(resolve_module_specifier(&long, ""), legacy_resolve_module_specifier(&long, ""));
+    }
+
+    // Broker argument policy: remote→file:// is blocked before any I/O, a missing
+    // broker and NUL URLs fail with the pre-move messages (#19).
+    #[test]
+    fn test_js_prims_broker_policy() {
+        let call = |doc: &str, url: &str| -> i32 {
+            let mut raw = HokkaV8FetchResp {
+                ok: 0, status_code: 0, body: std::ptr::null_mut(), body_len: 0,
+                final_url: std::ptr::null_mut(), content_type: std::ptr::null_mut(),
+                resp_headers: std::ptr::null_mut(), error: [0; 256],
+            };
+            let (m, u, h) = (nul_terminated("GET"), nul_terminated(url), nul_terminated(""));
+            unsafe {
+                hk_js_broker_fetch(None, doc.as_ptr(), doc.len() as u64, m.as_ptr(), 3,
+                                   u.as_ptr(), url.len() as u64, h.as_ptr(), 0,
+                                   std::ptr::null(), 0, 0, &mut raw)
+            }
+        };
+        assert_eq!(prim_status_text(call("https://a.test/", "file:///etc/passwd")), "blocked cross-scheme fetch to file://");
+        assert_eq!(prim_status_text(call("http://a.test/", "http://a.test/x")), "network broker not registered");
+        assert_eq!(prim_status_text(call("", "file:///x")), "network broker not registered");
+        let mut sink = 0u32;
+        let mut next = 7u32;
+        assert_eq!(unsafe { hk_js_timer_admit(4095, &mut next, &mut sink) }, 1);
+        assert_eq!((sink, next), (7, 8));
+        assert_eq!(unsafe { hk_js_timer_admit(4096, &mut next, &mut sink) }, 0);
+        assert_eq!(next, 8);
+        assert_eq!(unsafe { hk_js_epoch_stale(0, 9) }, 0);
+        assert_eq!(unsafe { hk_js_epoch_stale(3, 3) }, 0);
+        assert_eq!(unsafe { hk_js_epoch_stale(3, 4) }, 1);
+        for (raw, lvl) in [("warn", 1), ("error", 2), ("log", 0), ("WARN", 0), ("", 0)] {
+            assert_eq!(unsafe { hk_js_console_level(raw.as_ptr(), raw.len() as u64) }, lvl);
+        }
     }
 
     #[test]

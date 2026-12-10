@@ -18,7 +18,9 @@
 #      (windows/shaper_win.cpp, windows/image_win.cpp), into build/hokka_core.lib.
 #   5. Resolves & SHA-256 verifies pinned prebuilt V8 via scripts/install-v8.ps1
 #      ($env:RUSTY_V8_ARCHIVE), or copies $env:HOKKA_V8_PREBUILT_LIB directly
-#      when set (skipping Cargo), producing build/hokka_v8.lib.
+#      when set (skipping Cargo), producing build/hokka_v8.lib. Cargo's
+#      host/v8-host/build.rs compiles the shared JS primitives
+#      host/js_prims.c into that library [M:0.7.0§9.2c].
 #   6. Compiles host/net_broker.c, host/{scene_painter,page_pointer}.c, host/devtools_{core,host}.c,
 #      host/devtools_ui.c, host/{hokka_backend,wgpu_present}.c and
 #      windows/{devtools_win,wgpu_renderer,hokka_ui,main}.cpp, then links
