@@ -26,7 +26,7 @@ STABLE_TAGS = {
     *[f"I{i}" for i in range(1, 11)],
     *[f"Y{i}" for i in range(1, 9)],
     # Experiments
-    *[f"E{i}" for i in range(1, 20)],
+    *[f"E{i}" for i in range(1, 24)],
     # Gates & lanes
     "H0", "V0", "LANG_GATE", "M1c", *[f"M{i}" for i in range(2, 8)],
     *[f"K{i}" for i in range(1, 9)],
@@ -41,6 +41,9 @@ STABLE_TAGS = {
     # Named contracts
     "EXPORT_CONTRACT", "EXPORT_BUDGET", "TRAMPOLINE", "DISPATCH_SM",
     "HANDLE", "HOKKA_LEDGER",
+    "PORTABILITY", "DEPENDENCY_CONTRACT", "ENCODING_GATE",
+    # 0.7.0 architecture (§12.1b)
+    "HOKKA_BACKEND", "TIER1", "TIER2", "TIER3", "JS_ABI", "SHELL_CONTRACT", "HOKKA_UI",
 }
 
 SCAN_DIRS = ["core", "host", "cli", "macos", "windows", "judges", "scripts"]

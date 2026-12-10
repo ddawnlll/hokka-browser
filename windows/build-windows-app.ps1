@@ -6,7 +6,7 @@
 #   Builds the native Windows application on MSVC x64 using pinned Goose
 #   v2026.5 + wgpu-native v29.0.1.1 (DX12) + Direct2D/DirectWrite + integrated
 #   V8 staticlib, verifies it via --smoke-check, and produces a release ZIP +
-#   SHA-256 checksum [M:I9] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c].
+#   SHA-256 checksum [M:I9] [M:0.5.2§10b] [M:HOKKA_BACKEND] [M:M1c].
 #
 # WHAT
 #   1. Resolves pinned goose.exe via scripts/install-goose.ps1.
@@ -382,7 +382,7 @@ $LinkArgs = @(
     $CoreLib,
     $WgpuLib,
     # Delay-load wgpu so a missing DLL becomes a probe result, not a loader
-    # failure before WinMain [M:0.7.0§4.2].
+    # failure before WinMain [M:HOKKA_BACKEND].
     '/DELAYLOAD:wgpu_native.dll',
     'delayimp.lib'
 ) + $WinSdkLibs

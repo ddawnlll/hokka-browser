@@ -3,7 +3,7 @@
 // ============================================================================
 //
 // WHY
-//   Implements hokka_backend.h [M:0.7.0§4.2]: the shell asks for a backend,
+//   Implements hokka_backend.h [M:HOKKA_BACKEND]: the shell asks for a backend,
 //   this file tries each compiled-in tier from the highest down and keeps the
 //   first that opens. A missing GPU runtime or adapter costs a log line, not
 //   a crash (#143).
@@ -28,7 +28,7 @@
 //   - The waterfall never retries a tier that failed in this probe.
 //   - Probe time is measured around the whole waterfall and reported.
 //
-// MONOGRAPH   [M:0.7.0§4.2] [M:0.7.0§4.3] [M:Y8] [M:I9]
+// MONOGRAPH   [M:HOKKA_BACKEND] [M:0.7.0§4.3] [M:Y8] [M:I9]
 // ============================================================================
 
 #include <stdio.h>
@@ -275,7 +275,7 @@ static void reason_append(HokkaBackendProbe *p, const char *msg) {
 // Called by   shell renderer create, once per window surface.
 // Returns     backend, or NULL when no tier works (`out->tier` = NONE).
 // Cost        Tier 1 adapter/device request dominates; measured into probe_ms.
-// See         [M:0.7.0§4.2]
+// See         [M:HOKKA_BACKEND]
 HokkaBackend *hokka_backend_open(const HokkaBackendTarget *t, uint32_t w, uint32_t h,
                                  HokkaBackendTier want, HokkaBackendProbe *out) {
     HokkaBackendProbe local;

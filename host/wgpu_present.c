@@ -22,7 +22,7 @@
 //   - Bounded to STAGING_SLOTS (2) in-flight GPU submissions.
 //   - Callbacks are pure C and never call into Goose [M:Y8].
 //
-// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c]
+// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:HOKKA_BACKEND] [M:M1c]
 // ============================================================================
 
 #include <stdbool.h>
@@ -450,7 +450,7 @@ HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
 
     s->queue = wgpuDeviceGetQueue(s->device);
     // Surface capability probe: a surface we can't configure is not a working
-    // tier, no matter that an adapter answered [M:0.7.0§4.2].
+    // tier, no matter that an adapter answered [M:HOKKA_BACKEND].
     if (!probe_surface_format(s->surface, s->adapter, &s->surface_fmt)) {
         hokka_wgpu_destroy(s); return NULL;
     }

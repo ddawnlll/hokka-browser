@@ -53,7 +53,7 @@
 #include "page_menu.h"
 #include "wgpu_renderer.h"
 
-// --backend <auto|gpu|gl|cpu>: forced presentation tier for tests [M:0.7.0§4.2].
+// --backend <auto|gpu|gl|cpu>: forced presentation tier for tests [M:HOKKA_BACKEND].
 static HokkaBackendTier g_backend_want = HOKKA_TIER_AUTO;
 
 #import "HokkaTheme.h"

@@ -2160,6 +2160,20 @@ Uses:
 - **Self-hosted browser chrome:** Tabs, the `⌘L` command palette, memory inspector, and settings are written in clean HTML/CSS/JS and rendered on top of the web viewport using Hokka's own `Scene IR` pipeline (§10b).
 - **Unified effects and isolation (target):** browser chrome may use the same semantics-preserving SCC/AR-SCC execution strategies (§10b), with privileged shell authority separated from untrusted web origins (§4.1, §7). No silent CSS degradation; any explicitly chosen shell theme approximation is distinct from web-content semantics. OS accessibility reads Semantic IR (§10d).
 
+#### HOKKA_UI — one UI path (owner decision, 10 December 2026)
+
+`ARCH_DECISION`: Hokka UI is the **only** path for browser chrome. New chrome features (tabs, address bar, command palette, memory inspector, settings, downloads, history, context menus, DevTools) are built once in Hokka UI. Native per-OS chrome (`macos/Hokka*.m`, `windows/hokka_ui.cpp`, the Linux shell's chrome) receives bug fixes only and is deleted surface by surface as each Hokka UI replacement passes E23. Until that happens the native chrome stays the shipped UI; the decision does not claim the migration is done.
+
+#### SHELL_CONTRACT — what a shell owns
+
+The shell side is declared in `host/hokka_platform.h` (shared with the porting kit, §4.3); there is no second header. A shell owns only:
+
+- window, surface and device-pixel ratio; resize and close;
+- input translated to `HokkaEvent`: keys as HID usages of the physical key, committed text as Unicode scalars (`TEXT`), IME composition (`PREEDIT`), pointer, wheel, focus; AltGr is its own modifier, never Ctrl+Alt;
+- OS services Hokka UI asks for by intent: clipboard, cursor shape, IME caret rectangle, window drag/button regions, file dialogs, accessibility notifications from Semantic IR (§10d).
+
+Everything else (layout, painting, focus order, text editing, menus) is Hokka UI. Acceptance: every shell emits the byte-identical canonical input trace for the same scripted action (`judges/input_trace/script.golden`), and the privileged chrome document is unreachable from web origins (§7, #19).
+
 ---
 
 ## 10g. Character encoding: reuse a conformant decoder
@@ -2676,6 +2690,34 @@ The 500–800 LOC shim estimate is measured.
 
 **Output:** API and scenario coverage; console errors, visual/semantic differences, user latency, resource use. Escape-hatch results are reported separately and never added to the success rate as if they were the native engine.
 
+### E20 · Startup probe and tier fallback *(0.7.0)*
+**Question:** what does the `hokka_backend.h` probe cost, and does every missing dependency fall through to the next tier without a crash? (open question 38)
+
+**Method:** 20 cold starts per platform with `--probe-backend`; runs with the Tier 1 library removed, corrupted and planted in the working directory; forced `--backend` per tier.
+
+**Output:** p50/p95 probe time against the ~2 ms historical target, chosen tier and reason per run, failure modes. First Windows evidence: probe ≈ 0.7–1.4 s, far above target.
+
+### E21 · Tier 3 cost *(0.7.0)*
+**Question:** what do RSS and frame time cost on the CPU framebuffer tier compared with Tier 1 on the same workload?
+
+**Method:** the rendering fixtures and the #60 scroll test on Tier 1 and Tier 3, same machine, same build; scalar and SIMD paths separately.
+
+**Output:** idle and peak RSS, frame time distribution, list of effects reported unsupported.
+
+### E22 · QuickJS-ng parity *(0.7.0, only if separately approved)*
+**Question:** does QuickJS-ng behind `hokka_js_abi.h` meet its ~1–2 MB RAM target and DOM-binding parity with V8? (open question 39)
+
+**Method:** the V0 judge and DOM binding tests on both engines; Test262 subset; memory on equal workloads. Not scheduled: QuickJS-ng is a future gated candidate (§9.2c).
+
+**Output:** RAM, pass/fail per binding, performance ratio.
+
+### E23 · Hokka UI versus native chrome *(0.7.0)*
+**Question:** does a Hokka UI surface match the native surface it replaces?
+
+**Method:** per migrated surface (first: the memory inspector, #198), same workload on native and Hokka UI builds; screen reader walk-through on every OS; input latency from `HokkaEvent` to presented frame.
+
+**Output:** RSS delta, open/close latency, input latency, accessibility parity, and same numbers shown. A surface whose E23 fails keeps its native implementation.
+
 ### Evidence registry and reproduction
 
 R1–R10 are defined in the references. Rendering research is archived in research/rendering-002/, research/rendering-003/ and docs/research/rendering-002/, -003/ on main; Experiment 001 remains in the #114 research branch. The records contain scripts, raw summaries, proof audit and limitations. Preserve these files; new verification runs create new manifests instead of overwriting historical evidence. The suggested repository layout, independent of the source reports' local scratch paths:
@@ -2786,6 +2828,20 @@ How to read the gates:
 
 These are proposed version groupings, not completed milestones or a change to issue state. Use dependency ordering rather than calendar pressure. A minimum slice can ship only when its own gates pass and unsupported features are explicit. Never trade correctness, accessibility or security for RAM. For new rendering PRs require exact base/head, rule/proof registry and precondition mapping, negative tests, unchanged upstream expectations, full-image original-versus-optimized output, same native workload and memory/time series; separate independent judge and implementation review (I10).
 
+### 12.1b. 0.7.0 architecture gates
+
+Each row names its independent judge (I10). A gate passes per platform; a platform that was not run is BLOCKED, never PASS.
+
+| Gate | Minimum vertical slice | Judge / evidence to pass |
+|---|---|---|
+| HOKKA_BACKEND / TIER1 (#143) | `hokka_backend.h` vtable, startup probe, Tier 1 over `webgpu.h` | `--probe-backend` record per platform; missing library → next tier without crash; E20 |
+| TIER3 (#144) | CPU framebuffer presenter, scalar reference path | Pixel equality against Tier 1 on the rendering fixtures; E21; unsupported effects reported, never approximated silently (§10b) |
+| TIER2 (#145) | OpenGL presenter | Same fixtures as TIER3; E20 fallback order |
+| JS_ABI (#147) | `host/js_prims.c`, `hokka_js_abi.h`, `--no-js` on every shell | V0 judge and smoke checks unchanged with V8; `--no-js` smoke run with no JS allocation; E22 only if QuickJS-ng is separately approved |
+| SHELL_CONTRACT (#196) | `HokkaEvent` text/IME/focus, shell services | `judges/input_trace`: identical trace and hash on every shell |
+| HOKKA_UI (#148, #197–#201) | Privileged chrome document, then one migrated surface at a time | E23 per surface; #19 security review of the chrome origin; native surface deleted only after parity |
+| PORTABILITY (#149, #150–#155) | Portable profile per §4.3 | E18 portable evidence; per-target records (NetBSD, OpenBSD, Win95 experiment) |
+
 ### 12.2. The implementation contract for agents
 
 - **Start small.** First the relevant section and its judge; then the smallest working vertical slice. Don't lose existing measurements. For a new dependency, show a reason and its release event.
@@ -2839,7 +2895,7 @@ At the end of every milestone, memory is measured and written into this document
 | Declaring a ratio over Chromium before measuring | Violates I8; the 1 GiB engineering target is not a result (§11) |
 | Direct Vulkan *(0.2.0)* | macOS has no native Vulkan, only MoltenVK translation, and pages already need WebGPU. It would rewrite what `webgpu.h` gives for free (§10b) |
 | A direct Metal + Vulkan dual back end *(0.2.0)* | `webgpu.h` already provides that abstraction; native paths only if measurement demands (§10b) |
-| SDL3 GPU *(0.2.0)* | Modern and simple, but not WebGPU: pages would need a second GPU stack (§10b) |
+| SDL3 GPU *(0.2.0)* | Modern and simple, but not WebGPU: pages would need a second GPU stack (§10b). Using SDL only for window and input on Tier 3 targets is not this rejection; it still needs a DEPENDENCY_CONTRACT record (§4.3) |
 | Skia *(0.2.0)* | Heavy; its opaque semantics conflict with the rendering-compiler idea [32] (§10b) |
 | Building our renderer on WebGL *(0.2.0)* | Limited access to modern GPU features (§10b) |
 | A WPE WebKit base *(0.2.0)* | The result would be another WebKit browser, and Hokka's question would never be asked. WPE is for embedded Linux; development happens on Mac |
@@ -2956,8 +3012,8 @@ At the end of every milestone, memory is measured and written into this document
 35. *(0.5.2)* **Callbacks in the current Goose.** Re-verify whether the current Goose version has function values or escaping closures. If it does, mod hooks and parser/layout visitors may be simpler than §8 and §10a assume.
 36. *(0.5.2)* **The platform allocator inside Hokka.** The language gate showed macOS libmalloc keeping freed large blocks dirty. V8, HarfBuzz, wgpu/Dawn, the Rust bindings and other C/C++ components in Hokka all allocate through it. How much of Hokka's ledger is "freed but dirty" malloc memory, and does a zone choice, `madvise`, or a custom allocator for those components fix it? (E14)
 37. *(0.7.0 revision)* **Compiled composition and shader budgets.** SCC/AR-SCC runner evidence exists; complete live GPU execution, measure GPU traffic/energy and compare precision-aware strong baselines. Blur latency and CPU fallback targets are unverified. (§10b, E7)
-38. *(0.7.0)* **Startup probe and Tier 2/Tier 3 fallback targets.** Verify the ~2 ms `hokka_backend.h` hardware probe, graceful `dlopen`/`LoadLibrary` fallback without crashing, and Tier 3 CPU framebuffer performance (60 FPS under ~25 MB total RSS target) on legacy and zero-GPU hosts.
-39. *(0.7.0)* **`hokka_js_abi.h` parity on QuickJS-ng.** If separately approved, measure QuickJS-ng's ~1–2 MB RAM overhead target and DOM-binding parity against V8 where comparable. NetBSD, OpenBSD and Win95 are independent porting gates; no JS runtime is presumed.
+38. *(0.7.0)* **Startup probe and Tier 2/Tier 3 fallback targets. (E20, E21)** Verify the ~2 ms `hokka_backend.h` hardware probe, graceful `dlopen`/`LoadLibrary` fallback without crashing, and Tier 3 CPU framebuffer performance (60 FPS under ~25 MB total RSS target) on legacy and zero-GPU hosts.
+39. *(0.7.0)* **`hokka_js_abi.h` parity on QuickJS-ng. (E22)** If separately approved, measure QuickJS-ng's ~1–2 MB RAM overhead target and DOM-binding parity against V8 where comparable. NetBSD, OpenBSD and Win95 are independent porting gates; no JS runtime is presumed.
 40. **Spatial coefficients:** can K/V remain compact including region metadata, boundary coverage, dynamic invalidation and construction cost?
 41. **Incremental monoid tree:** can pointwise logarithmic updates scale to spatial scenes without dense retained images or unacceptable FP drift?
 42. **Proof-to-code:** are geometry/coverage, group boundaries, unsupported paths, precision and output quantization conservatively enforced in the actual compiler and backend?
@@ -3206,8 +3262,9 @@ CI checks that every `[M:…]` in the code resolves against this document. A bro
 |---|---|---|
 | Locked principles | I1–I10 | §1 |
 | Direction rules | Y1–Y8 | §1 |
-| Experiments | E1–E19 | §11 |
+| Experiments | E1–E23 | §11 |
 | Gates | H0, V0, LANG_GATE, M1c, M2–M7 | §12.1 |
+| 0.7.0 architecture | HOKKA_BACKEND, TIER1–TIER3, JS_ABI, SHELL_CONTRACT, HOKKA_UI | §12.1b, §4.2, §9.2c, §10f |
 | Lanes | K1–K8 | §4a |
 | Research records | R1–R10 | References |
 | Evidence labels | LITERATURE, DESIGN_INFERENCE, PROVISIONAL, LOCKED, OPEN_QUESTION, REJECTED, UNVERIFIED, REPO_EVIDENCE, EXPERIMENT_REPORT, ARCH_DECISION, V0_EVIDENCE, BENCH_EVIDENCE | Document status |

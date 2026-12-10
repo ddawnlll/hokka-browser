@@ -18,7 +18,7 @@
 //   - Never runs a continuous display link; draws only when explicitly invoked.
 //   - All calls run on the main AppKit / goose_init thread [M:EXPORT_CONTRACT].
 //
-// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c]
+// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:HOKKA_BACKEND] [M:M1c]
 // ============================================================================
 
 #pragma once
@@ -31,7 +31,7 @@
 typedef struct HokkaRenderer HokkaRenderer;
 
 // Creates a renderer bound to `metalLayer`; the startup probe picks the
-// presentation tier, `want` forces one (--backend) [M:0.7.0§4.2]. Logs the
+// presentation tier, `want` forces one (--backend) [M:HOKKA_BACKEND]. Logs the
 // probe result to stderr. Returns NULL when no tier opens.
 HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px, uint32_t height_px,
                                      HokkaBackendTier want);

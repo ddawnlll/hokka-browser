@@ -22,7 +22,7 @@
 //     asks via hokka_wgpu_wait_slot().
 //   - Never calls back into Goose from WebGPU callbacks [M:Y8].
 //
-// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c]
+// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:HOKKA_BACKEND] [M:M1c]
 // ============================================================================
 
 #pragma once
