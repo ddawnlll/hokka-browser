@@ -51,6 +51,7 @@
 
 - [ ] Goose `v2026.5`; no Y8 re-entry; no new runtime dependency
 - [ ] Tests added or changed are reviewed; no test weakening
+- [ ] Human readability gate: changed first-party code follows STYLE.md §3 (descriptive names, no ambiguous abbreviations), with explicit control flow, visible ownership/cost and no gratuitous abstraction; readability-only refactors preserve behavior and ABI (N/A for docs-only changes)
 - [ ] Comparable before/after proof is visible in the PR; missing required evidence remains BLOCKED
 - [ ] Evidence validates: `python3 judges/evidence_contract.py docs/evidence/issue-<n>`
 - [ ] Deliberate skips are marked `SKIP:` and added to the debt ledger

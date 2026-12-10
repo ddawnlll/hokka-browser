@@ -16,6 +16,8 @@ Read [STYLE.md](STYLE.md) (Hokka Normal Form), [DESIGN.md](DESIGN.md), and
 [CONTRIBUTING.md](CONTRIBUTING.md). They apply to humans and agents alike;
 the monograph and existing safety and acceptance rules remain authoritative.
 
+**Mandatory human readability:** STYLE.md §3 (Names) applies to every first-party language, not only Goose. Agents must use descriptive identifiers and reject avoidable abbreviations (e.g. `smd`, `bgld`, `rpd`, `stex`, `wcb`, `ctx`, or `s` for a surface). Use the full meaningful name; preserve external APIs and ABI. Conventional mathematical names and established domain terms remain allowed as specified in STYLE.md. Do not sacrifice correctness, memory or performance for aesthetics.
+
 ---
 
 ## Execution policy — local-first, maximum throughput
@@ -183,7 +185,7 @@ Mark deliberate shortcuts so the next reader knows they are on purpose:
 - Preconditions come first, then the work, then the result. Prefer ordinary
   `if` and early returns; use `guard` where narrowing or clarity warrants it.
 - Use explicit `return` for non-void functions, including the final result.
-- Prefer meaningful names, consistent casts and visible memory costs.
+- Use meaningful names as required by STYLE.md §3, consistent casts and visible memory costs.
 
 **Names**
 
@@ -305,6 +307,8 @@ fn test_added_listener_is_not_invoked() { … assert(ran == 1); }
 - [ ] It builds, and applicable local acceptance tests pass; unresolved required evidence stays BLOCKED.
 - [ ] Every new source file has a header; every new function has a comment.
 - [ ] New and meaningfully modified code follows Hokka Normal Form; no unrelated style churn.
+- [ ] Human readability gate: no avoidable ambiguous abbreviations; names expose intent and units/ownership where relevant; control flow, allocation and resource lifetime are visible; no gratuitous abstraction. Reject violations during existing review before integration.
+- [ ] Readability-only refactors preserve behavior, public ABI and safety invariants, with applicable before/after evidence.
 - [ ] No comment is now false.
 - [ ] Every `[M:…]` citation resolves.
 - [ ] No `extern fn` calls back into Goose [M:Y8].
