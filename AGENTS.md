@@ -75,7 +75,7 @@ change: stop and ask.
 | `Y8` | **Goose never calls the outside world. The outside world calls Goose.** | A C function called from Goose may not re-enter a Goose export (Goose spec §7.11). |
 | —    | `extern fn` is for **leaf** C functions only: they compute and return, and never call back. | Same reason as Y8. |
 | —    | The C/Rust **trampoline** drives everything: `hokka_step` returns an *intent*, and the host does it. | Keeps control flow one-way and testable. |
-| —    | Persistent state lives in global `root struct`s. Multiple documents share arrays and are told apart by `doc_id`. | A root struct cannot be an array element. |
+| —    | Persistent state lives in global `root struct`s. Each fixed document (page, chrome) owns a whole `Engine`; exports act on the one `doc_cur` selects and internal code receives it as `eng: Engine&`. A variable number of documents (iframes, `DOMParser`) will be records in shared arrays told apart by `doc_id`. | A root struct cannot be an array element; separate engines keep documents from naming each other's nodes (#206). |
 | —    | Every export is called on the `goose_init` thread. | Runtime contract. |
 | —    | Errors cross the boundary as **status codes**, never as unwinding. | C cannot catch Goose unwinding. |
 | —    | Memory goes back to the OS by **compacting, then `trim_memory()`**. A process exit is the strongest release. | Trim frees only pages past the stack tops. |
