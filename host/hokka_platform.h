@@ -3,8 +3,9 @@
 // ============================================================================
 //
 // WHY
-//   Monograph §4.3: Hokka must run on any OS meeting the floor, and a new OS
-//   is reached by a port, not a redesign. Today each shell (windows/main.cpp
+//   Monograph §4.3 (PORTABILITY): one core, many hosts — a port changes the
+//   host, not the engine. OS-facing surfaces, input, clocks, files and
+//   sockets belong to platform adapters. Today each shell (windows/main.cpp
 //   ~3.9k lines, macos/main.m ~2.6k, linux/hokka_linux.c ~1.9k) re-implements
 //   surface creation, input routing and the event pump per OS, so a new OS
 //   means writing a whole browser shell (#155). This header is the boundary:
@@ -12,11 +13,11 @@
 //   above them is shared C (hokka_backend, scene_painter, net_broker, JS abi).
 //
 // WHAT
-//   1. Surface create/resize + BGRA8 blit — the presentation floor.
+//   1. Surface create/resize + BGRA8 blit — the presentation adapter.
 //   2. Input event pump — keyboard + pointer events to the shared shell core.
 //   3. Clock — monotonic nanoseconds for frame deadlines.
 //   4. File read — bytes for a path (resources, local pages).
-//   5. Sockets — connect/read/write/close for the network broker floor.
+//   5. Sockets — connect/read/write/close for the network broker.
 //   6. Dynamic loading — dlopen/LoadLibrary + dlsym/GetProcAddress (optional;
 //      the engine/backend probes use it; a port may return NULL and the
 //      probe simply skips that tier).
@@ -112,11 +113,11 @@ void hokka_sleep_ms(uint32_t ms);   // yields the thread; ms may be 0
 size_t hokka_file_read(const char *path, uint8_t *buf, size_t cap);
 
 // ---------------------------------------------------------------------------
-// 5. Sockets (optional — absent on the floor)
+// 5. Sockets (optional — some portable targets have none)
 // ---------------------------------------------------------------------------
-// Minimal TCP for the portable network floor (#153). The port returns -1
-// everywhere when sockets are unavailable; net_broker then has no floor and
-// the port simply cannot load remote pages (local/file:// still works).
+// Minimal TCP for the portable network path (#153). The port returns -1
+// everywhere when sockets are unavailable; the target then cannot load
+// remote pages (local/file:// still works).
 
 typedef struct HokkaSocket HokkaSocket;
 

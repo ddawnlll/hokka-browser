@@ -7,6 +7,11 @@ Original monograph: Yusuf Ali Karaca (ddawnlll) · Date: 3 December 2026 · Vers
 >
 > Hokka exists for a new browser architecture, not a new browser UI.
 
+**What changed in the 8 December 2026 architecture revision of 0.7.0: portable core and measured reuse**
+- **One engine, many target binaries.** Modern and portable build profiles share the Goose core and semantic contracts. Runtime negotiation only selects capabilities actually compiled for a target (§4.2–§4.3).
+- **Reuse correctness, invent efficiency.** Prefer maintained, standards-oriented portable C libraries for solved leaf problems. Lexbor Encoding is the first migration candidate (§10g).
+- **Portability is a design requirement, not a support claim.** NetBSD, OpenBSD and Windows 95 are explicit porting targets. Legacy support begins with local HTML and a scalar framebuffer, not modern GPU, JS or secure web access (§4.3, E18).
+
 **What changed in the 7 December 2026 revision of 0.7.0: The Algebra of Pixels**
 - **Rendering is a mathematical program.** The Spatial Compositing Compiler (SCC) removes eligible intermediate surfaces; Algebraically Reduced SCC (AR-SCC) additionally simplifies the ordered compositing expression. Exact source-over semantics, isolated group opacity, conditional elimination, partial evaluation and ordered monoid reductions are specified in §10b.
 - **Formal verification is no longer only a question.** Experiment 003 records a Lean 4.19.0 + Mathlib build and 23 audited declarations (no sorryAx or custom domain axioms). Proofs apply to a reference expression language over exact reals, not to the whole browser, C compiler, shader machine code, or IEEE-754 arithmetic.
@@ -15,9 +20,9 @@ Original monograph: Yusuf Ali Karaca (ddawnlll) · Date: 3 December 2026 · Vers
 - **No silent correctness downgrade.** Capability fallback and cost-based execution may change how the same result is computed, not web-visible semantics. Any optional approximate rendering profile must be explicit, separately tested and excluded from exact-equivalence claims.
 
 **What changed in 0.7.0: single-binary runtime fluidity, compiled composition, and self-hosted UI**
-- **Single-binary runtime capability negotiation.** Hokka does not split into separate "Modern", "Classic", or "Minimal" builds. A single `hokka` binary probes hardware at startup (~2 ms) through a C vtable ABI (`hokka_backend.h`) and cascades down a deterministic waterfall: Tier 1 Modern GPU (`webgpu.h` via `wgpu-native` on Metal/DX12/Vulkan/DRM-KMS), Tier 2 Legacy GPU (OpenGL 2.1/3.3 or legacy DirectX batching), and Tier 3 Portable CPU Framebuffer (`dlopen`/`LoadLibrary` graceful failure into `PlutoVG`/`Pixman` + `stb_truetype.h` over `MiniFB`/`SDL2`/`SDL1.2`/`/dev/fb0`) (§4.2, §10b).
+- **Single-binary runtime capability negotiation.** Hokka does not split into separate engines. Within each target-compatible build profile, a `hokka` binary probes available hardware at startup (~2 ms historical target) through a C vtable ABI (`hokka_backend.h`) and cascades down a deterministic waterfall: Tier 1 Modern GPU (`webgpu.h` via `wgpu-native` on Metal/DX12/Vulkan/DRM-KMS), Tier 2 Legacy GPU (OpenGL 2.1/3.3 or legacy DirectX batching), and Tier 3 Portable CPU Framebuffer (`dlopen`/`LoadLibrary` graceful failure into `PlutoVG`/`Pixman` + `stb_truetype.h` over `MiniFB`/`SDL2`/`SDL1.2`/`/dev/fb0`) (§4.2, §10b).
 - **Compiled composition and equivalent fallback.** SCC/AR-SCC may fuse eligible pointwise effects, reduce expressions or materialize intermediate surfaces according to semantics and measured cost. Nonlocal filters require a separate implementation and correctness gate. SDF coverage, Dual Kawase blur, <0.2 ms at 4K and 60 FPS / ~25 MB CPU fallback are historical design candidates or targets, not demonstrated product capabilities (§10b).
-- **Adaptive JavaScript engine tiering (`hokka_js_abi.h`).** DOM bindings are decoupled from engine internals behind a unified C ABI (`hokka_js_abi.h`): V8 (`libhokka_v8.a`, `WeakRef`/`FinalizationRegistry`, ES Modules, WASM) remains the default on 64-bit systems, while low-memory, 32-bit, or legacy OS targets (e.g., NetBSD, Win95/XP) use QuickJS-ng (pure C99, ~1–2 MB RAM target, ES2023) or `--no-js` (§9.2c).
+- **Adaptive JavaScript engine tiering (`hokka_js_abi.h`).** DOM bindings are decoupled from engine internals behind a unified C ABI (`hokka_js_abi.h`): V8 (`libhokka_v8.a`, `WeakRef`/`FinalizationRegistry`, ES Modules, WASM) remains the default on 64-bit systems, while targets without V8 may use `--no-js`; QuickJS-ng remains a separately gated future candidate (§9.2c).
 - **Self-hosted `Hokka UI` & thin platform shell.** Zero external GUI frameworks (no GPUI, Slint, Electron, GTK, or Qt). The platform layer only acquires a raw window handle/surface and input events (`Cocoa`, `Win32`, `Wayland/X11/DRM`, or `MiniFB`/`SDL`), while tabs, the `⌘L` command palette, the memory inspector, and settings are written in clean HTML/CSS/JS and rendered on Hokka's own `Scene IR` pipeline (§10f).
 
 **What changed in 0.5.2: the language gate, and English**
@@ -107,6 +112,7 @@ Original monograph: Yusuf Ali Karaca (ddawnlll) · Date: 3 December 2026 · Vers
 > - **0.5.1 smoke test.** The Goose–V8 boundary of one-way flow was verified by a smoke test on two platforms (§11.1). That does not mean the browser works.
 > - **0.5.2 language benchmark.** Two benchmark rounds with shared sources and checksums settled the core language (§11.2).
 > - **0.7.0 architecture specification.** Single-binary capability negotiation (`hokka_backend.h`), Halide-style compiled composition, adaptive JS tiering (`hokka_js_abi.h`), and self-hosted `Hokka UI` are `ARCH_DECISION`s whose latency, footprint, and frame-rate targets remain subject to I8 measurement.
+> - **Portable-core revision (8 December 2026).** §4.3 and §10g are `ARCH_DECISION`s, not evidence of implemented Lexbor integration or verified legacy ports.
 > - **Rendering experiments 001–003.** [R8]–[R10] record investigation, SCC and AR-SCC prototypes, formal audits and limitations (§11.3). They distinguish current native integration from experimental runners and design targets.
 >
 > It is **not yet proven** that Hokka uses less total memory than Chromium, Firefox or Ladybird. Design decisions, reported measurements and verified integrations are kept apart.
@@ -176,7 +182,7 @@ Hokka does not rewrite an ECMAScript or WASM compiler; it uses V8. DOM, networki
 
 Goose held its own on speed, won on memory release, and was no harder for an agent to write. The one scaling problem found, export-count-quadratic compile time, is a fixable compiler bug.
 
-**0.7.0 unified deployment, compositing, and UI under the same thesis.** The single-binary capability waterfall, adaptive JS ABI and self-hosted chrome are architecture decisions. The rendering research revision adds a concrete distinction: SCC compiles away eligible intermediate surfaces; AR-SCC compiles away eligible calculations. Its reference algebra has kernel-checked Lean proofs. Geometry, coverage, precision, hardware capabilities and measured resource costs still decide how to execute each region. The opt-in native CPU reduction path and independent Metal runner exist; the portable live GPU renderer is not complete (§10b, §11.3).
+**0.7.0 unified deployment, compositing, and UI under the same thesis.** The target-native capability waterfall (§4.2–§4.3), adaptive JS ABI and self-hosted chrome are architecture decisions. The rendering research revision adds a concrete distinction: SCC compiles away eligible intermediate surfaces; AR-SCC compiles away eligible calculations. Its reference algebra has kernel-checked Lean proofs. Geometry, coverage, precision, hardware capabilities and measured resource costs still decide how to execute each region. The opt-in native CPU reduction path and independent Metal runner exist; the portable live GPU renderer is not complete (§10b, §11.3).
 
 Wu wei is not running from hard problems; it is solving them without creating needless complexity. That is why Hokka writes its own browser engine, and does not hide the web behind somebody else's.
 
@@ -229,6 +235,10 @@ The principles below are `LOCKED`. A proposal that changes one of them is not a 
 ### Rendering corollary (0.7.0 research revision)
 
 `ARCH_DECISION`: I3, I6, I8, I9, I10 and Y5 jointly imply a proof-aware renderer. The cheapest computation is the one whose absence can be justified. A rewrite must preserve the declared visual semantics and its preconditions; a proof over real numbers is not a proof of the C or GPU implementation. Every retained coefficient, tree node, program, atlas and tile must have an owner, an invalidation event and a measured budget. No optimization may claim a win from omitting required web behavior, disabling security or weakening judges. This is a rendering contract derived from existing locked principles, not a change to them (§10b).
+
+### Portability and reuse corollary (0.7.0, 8 December 2026)
+
+`ARCH_DECISION`: I3, I8, I10, Y1, Y4, Y5 and Y8 imply a portable core, bounded ownership and evidence-based reuse. Hokka owns the architecture, not every algorithm. Prefer mature leaf libraries to partial local implementations when they pass the semantic, resource and portability gates. C alone does not guarantee correctness, low memory or old-OS compatibility (§4.3, §10g).
 
 ### Direction rules (0.4.0)
 
@@ -306,7 +316,7 @@ flowchart TB
 ---
 ## 3. Evidence audit: the engine and JIT decision
 
-`ARCH_DECISION`: **V8 + optimising JIT + a Hokka-native host runtime.** Full JIT is the default for the first integration. A Maglev top-tier configuration is measured, and E3 decides between them. This supersedes 0.4.0's interpreter-only QuickJS-ng decision. *(0.7.0)* V8 remains the default 64-bit production engine, while QuickJS-ng is scoped strictly to low-memory, 32-bit, or legacy OS targets behind `hokka_js_abi.h` (§9.2c).
+`ARCH_DECISION`: **V8 + optimising JIT + a Hokka-native host runtime.** Full JIT is the default for the first integration. A Maglev top-tier configuration is measured, and E3 decides between them. This supersedes 0.4.0's interpreter-only QuickJS-ng decision. *(0.7.0)* V8 remains the default 64-bit production engine, while QuickJS-ng remains a future candidate for targets without supported V8; the initial portable alternative is no-JS (§9.2c).
 
 ### 3.1. Method and limits of the three studies
 
@@ -466,8 +476,8 @@ flowchart TB
         N1["HTTP, TLS, WebSocket, QUIC"]
     end
     subgraph C["C layer · hokka_js_abi.h & leaf libs"]
-        X1["JS tiering · hokka_js_abi.h<br/>V8 (64-bit) · QuickJS-ng (32-bit/legacy) · --no-js"]
-        X2["HarfBuzz, font and<br/>image decoders"]
+        X1["JS ABI · hokka_js_abi.h<br/>V8 where supported · --no-js · future candidate tier"]
+        X2["Portable leaf libraries<br/>encoding · HarfBuzz · font/image decoders"]
         X4["libdatachannel<br/>WebRTC · loaded lazily"]
         X5["ANGLE<br/>WebGL · loaded lazily"]
     end
@@ -506,8 +516,9 @@ flowchart TB
 | Thin platform shell and separate broker | Hokka + `Cocoa` / `Win32` / `Wayland/X11/DRM` / `MiniFB`/`SDL` adapter | Raw window handles/surfaces, input events, user permissions, tab registry, profile data (zero external GUI frameworks) |
 | Self-hosted `Hokka UI` *(0.7.0)* | Hokka HTML/CSS/JS chrome on `Scene IR` | Tabs, `⌘L` command palette, memory inspector, settings; privileged shell surface isolated from untrusted origins |
 | Trampoline *(0.5.1)* | Thin C/Rust driver | No decisions. It carries out the intent Goose returns (run JS via `hokka_js_abi.h`, microtasks, backend submit, wait on OS) and cleans up dispatch on every exit path. |
-| Content core | Goose | HTML/CSS, DOM, layout, document epoch, Scene IR, Semantic IR |
-| Execution | `hokka_js_abi.h` (`V8` default; `QuickJS-ng` or `--no-js` fallback) | JS objects, bytecode, JIT (V8) / C99 interpreter (QuickJS-ng), Promises, WASM; no OS authority |
+| Content core | Goose | HTML/CSS, DOM, layout, document epoch, Scene IR, Semantic IR; encoding decision and input ownership (§10g) |
+| Portable leaf dependencies | C ABI, independently gated | Standards-oriented decoding/shaping/codecs; bounded state, no host authority (§4.3) |
+| Execution | `hokka_js_abi.h` (`V8` default where supported; `--no-js` portable; QuickJS-ng future candidate) | JS objects, bytecode, JIT (V8) / C99 interpreter (QuickJS-ng), Promises, WASM; no OS authority |
 | Host runtime | Hokka | Web API behaviour, event loop, module fetch, bindings, origin checks |
 | Network | Hokka/gslib or a platform adapter | Fetch policy, cookies, cache, TLS, connections; under broker control |
 | Display & graphics | Hokka SCC/AR-SCC + backend bridge (target: `hokka_backend.h` tiers) + platform codecs | Transient frame plan, GPU/CPU resources and fence-retired lifetimes; current CPU CoreGraphics path and experimental Metal runner distinguished in §10b |
@@ -517,9 +528,9 @@ Same-origin policy, network and semantic access are bound through a central auth
 
 *(0.5.1)* The boundary has one direction: the outside world calls Goose's exports; Goose does not call the outside world (Y8, §9.2). The V0 and language measurements are historical evidence; current integration status for graphics is separately recorded in §10b. The complete ownership table remains an architectural target.
 
-### 4.2. Single-binary runtime fluidity ("Wu Wei" adaptive pipeline) (0.7.0)
+### 4.2. Target-native runtime fluidity ("Wu Wei" adaptive pipeline) (0.7.0)
 
-`ARCH_DECISION`: Hokka does **not** split into separate "Modern", "Classic", or "Minimal" builds. A single `hokka` binary adapts at startup (~2 ms hardware probe) via a C vtable ABI (`hokka_backend.h`), cascading down a deterministic waterfall based on available hardware and OS capabilities:
+`ARCH_DECISION` (revised 8 December 2026): **One core, not one universal executable.** A target-native `hokka` binary links only supported backends and adapts at startup via the C vtable ABI (`hokka_backend.h`). The ~2 ms probe is a historical, unverified target. Portable builds may contain only the scalar framebuffer path. The waterfall selects among available compiled capabilities:
 
 1. **Tier 1 — Modern GPU Path:** `webgpu.h` (`wgpu-native`) targeting native Metal (macOS), DirectX 12 (Windows), and Vulkan / DRM-KMS (Linux).
 2. **Tier 2 — Legacy GPU Path:** OpenGL 2.1 / 3.3 or legacy DirectX batching for older GPUs without Vulkan, Metal, or DX12.
@@ -527,7 +538,7 @@ Same-origin policy, network and semantic access are bound through a central auth
 
 ```mermaid
 flowchart TD
-    B["Single hokka binary · ~2 ms startup probe"] --> P{"Modern GPU via dlopen/LoadLibrary?<br/>(Metal · DX12 · Vulkan/DRM-KMS)"}
+    B["Target-native hokka binary · compiled capabilities"] --> P{"Modern GPU via dlopen/LoadLibrary?<br/>(Metal · DX12 · Vulkan/DRM-KMS)"}
     P -->|"yes"| T1["Tier 1 · webgpu.h (wgpu-native)<br/>direct / fused / tile / materialized"]
     P -->|"no"| P2{"Legacy GPU available?<br/>(OpenGL 2.1/3.3 · Legacy DX)"}
     P2 -->|"yes"| T2["Tier 2 · Legacy GPU batching"]
@@ -536,32 +547,62 @@ flowchart TD
 
 All three proposed backend tiers sit behind the host ABI on the trampoline/leaf C side of the boundary. Hardware capability negotiation and per-region execution planning are separate decisions: availability of a GPU does not establish that fusion is cheapest. A backend must preserve the declared semantics or report unsupported behavior; no silent visual degradation. Startup probe and legacy targets remain unverified (§9.2, §10b).
 
-### 4.3. Portability floor: Hokka runs everywhere (0.7.0 addendum)
+### 4.3. Portable core and dependency contract (0.7.0, 8 December 2026)
 
-`ARCH_DECISION` (owner direction, 2026-12-08; pending monograph-owner review). The answer to "does it run Hokka?" must be "yes" on **any** operating system that meets the floor below — not a fixed list. Windows 95, Haiku, OpenBSD, FreeBSD, Redox OS or a hobby Linux distribution are examples, never the boundary. The waterfall of §4.2 is therefore not only a GPU fallback: **every platform dependency has a portable fallback whose floor is plain C, and a new OS is reached by a port, not by a redesign.**
+`ARCH_DECISION` — **one core, many hosts; reuse correctness, invent efficiency, minimise ownership.**
 
-**The floor (what an OS must provide).** A C compiler or cross-compiler for it; 32-bit flat memory; a way to put a pixel buffer on screen (window blit or framebuffer); keyboard and pointer input; a clock. Sockets are needed only to load remote pages. Threads, dynamic loading, a GPU, a font system and an HTTP stack are all optional.
+A port changes the host, not HTML semantics or Hokka's authoritative data structures. Goose remains the core language (v2026.5 compiler pin). Portable C is preferred for leaf dependencies because it simplifies the existing ABI and avoids new mandatory language toolchains. Existing violations of the following boundaries are migration debt, not completed work.
 
-**The porting contract.** Everything an OS must supply goes through one small platform layer: surface + blit, input events, clock, file read, sockets, and (optional) dynamic loading. A port implements that layer and nothing else; the Goose core, Scene IR, the rasteriser, text, images, TLS and the JS floor are shared C. A Linux distribution, whatever its name, is the Linux port; a POSIX system without a dedicated port starts from the generic-POSIX shim.
+```mermaid
+flowchart TD
+    H["Shared Goose core · DOM · HTML/CSS · layout · IRs · memory policy"]
+    L["Portable C leaves · encoding · shaping · codecs · scalar math"]
+    T["C ABI / Y8 trampoline"]
+    P["Platform adapters · allocation · files · clock · input · display · network"]
+    H -->|"non-reentrant leaf calls"| L
+    T -->|"events / exports"| H
+    H -.->|"intents"| T
+    T --> P
+    P --> M["Modern OS · GPU / V8 where supported"]
+    P --> B["NetBSD / OpenBSD · target-native backend"]
+    P --> W["Windows 95 candidate · Win32/GDI + scalar framebuffer"]
+```
 
-| Dependency | Best path | Portable floor |
+#### PORTABILITY — boundary rules
+
+- Core algorithms must not depend directly on POSIX, Win32, Cocoa, DRM, dynamic loaders, system fonts or graphics APIs. OS-facing allocation, files, clocks, events, windows, display, networking and entropy belong to adapters; policies, scheduling, authority and budgets remain Hokka's.
+- Preserve Y8: Goose calls only non-reentrant leaf functions. Callback-capable or OS-facing operations execute through the trampoline and return results/events. No second scheduler, retained scene tree, DOM or authority registry.
+- Use explicit integer widths, checked size conversions, explicit byte order and defined alignment. Test 32/64-bit and little/big-endian independently; never assume SIMD, unaligned access or pointer width.
+- Require a scalar CPU reference path, bounded viewport/band work and explicit lifetimes; SIMD is optional and compared against scalar output. No retained full-document surface. Capability selection is separate from SCC/AR-SCC cost selection; fallback cannot silently weaken exact semantics.
+- Portable builds can omit unsupported threads, atomics, dynamic loaders, JS and GPU dependencies. Missing mandatory imports cannot be repaired by runtime probing. Unsupported features are explicit; never ship public-internet mode without §7.1 security gates.
+
+#### Target profiles
+
+| Profile | Capabilities | Verification |
 |---|---|---|
-| Presentation | `webgpu.h` (Tier 1) | CPU framebuffer blit through the platform layer: e.g. GDI `SetDIBitsToDevice` (Win95+), `BBitmap` (Haiku), X11, `/dev/fb0`, Orbital (Redox), SDL (Tier 3) |
-| Rasterisation | Compiled Composition on GPU (§10b) | Pure-C rasteriser over Scene IR |
-| Text | Platform shaper (DirectWrite, CoreText, HarfBuzz) | `stb_truetype.h` + bundled font |
-| Images | Platform codecs (WIC, ImageIO) | Bundled C decoders (PNG/JPEG/GIF) |
-| Network | OS HTTP stack | BSD/Winsock sockets + bundled TLS (old systems lack TLS 1.2) |
-| JavaScript | V8 (§9.2c) | QuickJS-ng, then `--no-js` |
-| Runtime | Goose runtime on modern OS APIs | Goose runtime floor: oldest Win32 (no Vista+ calls) and a generic-POSIX branch for any POSIX-like OS |
+| Modern | V8 and modern GPU where supported; available fallback backends | Native build, ABI, WPT, resource and security gates |
+| Portable | Same Goose core, portable C leaves, scalar framebuffer, optional verified SIMD, initially no JS where V8 unavailable | Native/guest local HTML, rendering and encoding tests; no mandatory Rust/Cargo or modern GPU runtime |
+| Legacy experiment | Portable profile on Windows 95; local documents and Win32/GDI presentation first | Actual Win95 guest/hardware run, toolchain/runtime/CRT/import checks, 32-bit ABI and multilingual scalar fixtures |
 
-Rules:
-- **One binary per OS/ISA, not per feature level.** x64 Windows and x86 Windows (95 → 11) are separate binaries because Windows 95 runs only 32-bit code; inside each binary the probe picks the path.
-- **No hard import of an optional component.** Anything newer than the target floor is loaded at runtime (`LoadLibrary`/`dlopen` or delay-load) and probed; a missing component degrades, never prevents start-up.
-- **"Runs on X" is evidence, not a claim.** A platform counts as supported only with a recorded smoke run (start, load a page, render, scroll, quit) on that OS, in a VM or on hardware. Without it the platform is `BLOCKED`, as in the release contract.
-- **Support levels describe evidence, not permission.** *Release-gated:* Windows 10/11 x64, macOS, Linux — full gates every release. *Smoke-gated:* every other OS with a recorded smoke run (examples above). *Ported, not yet smoked:* builds exist, status `BLOCKED` until a run is recorded. Any OS meeting the floor may move up; no OS is excluded by design.
-- **A new port must stay small.** If reaching an OS needs changes outside the platform layer, the shared code has a hidden platform dependency: fix that, don't fork.
+Linux, macOS and modern Windows remain modern targets. NetBSD and OpenBSD are explicit porting targets, not synonyms for 32-bit or obsolete systems. Modern features may be enabled there only when verified. Windows 95 is a portability stress target, not a promise of evergreen web access. No modern V8, WebGPU, TLS, sandbox or internet safety is presumed. Goose code generation and runtime/CRT compatibility remain open gates even if C libraries compile. A cross-build alone is not a port.
 
-What this does not promise: the same speed or feature set everywhere. On the floor, effects degrade (§10b), JS may be off, and modern TLS may be the only reason a site works at all.
+Profiles are configurations of the same engine, not forks. Retain V8 as the modern default; no new JS implementation is authorised here.
+
+#### DEPENDENCY_CONTRACT — admission rules
+
+| Criterion | Requirement |
+|---|---|
+| Correctness | Relevant standards, upstream maintenance and tests; independent fixtures/fuzzing |
+| Language / ABI | Portable C preferred, C99 baseline and C89 where feasible; narrow C ABI, no new mandatory toolchain in portable builds |
+| Portability | Verify compiler, CRT, imports, widths, endian/alignment and scalar baseline; no unconditional modern OS calls |
+| Ownership | Caller-controlled or explicitly released buffers; bounded allocations and lifetimes; no hidden unbounded cache or mandatory background thread |
+| Build | Pin source/version/checksum/licence/patches; offline reproducible build, only required modules, static linking where supported; unchanged vendor code is not rebuilt on every edit |
+| Cost | Before/after idle RSS/PSS where available, private/peak memory, allocations, throughput, mapped/touched tables, binary size and clean/incremental build times |
+| Security | Provenance, licence obligations, advisories, update path, malformed input and fail-closed behavior |
+
+A larger archive does not prove higher RSS, and read-only tables are not free. Measure cold/warm working sets on equal workloads and charge all library resources to I3. Prefer upstream fixes to permanent forks. Do not import another browser under the guise of a leaf library.
+
+Encoding, Unicode algorithms, shaping, TLS/cryptography and image codecs are reuse candidates. Hokka retains HTML/CSS/DOM ownership, layout, Scene/Semantic IR, lifecycle, rendering planner, Algebra of Pixels and authority policy. [NetSurf](https://www.netsurf-browser.org/) is a useful portable-frontend design reference, not an imported engine or proof of Win95 compatibility.
 
 ### Why Goose?
 
@@ -1091,7 +1132,7 @@ Mods that add hooks without adding exports don't hit it.
 ---
 ## 9. The JavaScript engine: V8 and a Hokka-native host
 
-`ARCH_DECISION`: V8 is the default 64-bit production JS/WASM engine; in `0.7.0`, the unified `hokka_js_abi.h` C ABI also allows QuickJS-ng on low-memory, 32-bit, or legacy OS targets and `--no-js` for ultra-constrained environments (§9.2c).
+`ARCH_DECISION`: V8 is the default 64-bit production JS/WASM engine; in `0.7.0`, the unified `hokka_js_abi.h` C ABI permits a future separately verified QuickJS-ng integration; `--no-js` is the initial portable scope where V8 is unavailable (§9.2c).
 - *(0.5.1)* **The JS engine is not embedded in Goose.** Both sit at the ends of a thin trampoline, and Goose is entered only through exports, while the Goose stack is empty (Y8, §9.2).
 - **Packaging.** The preferred 64-bit candidate is prebuilt `rusty_v8` (the Rust crate `v8` + a static native archive, packaged as `libhokka_v8.a`). A C++ shim only if it has a measured distribution advantage.
 - **What the product doesn't contain:** Node.js, Bun, Deno, Chromium, WebKit or a JS compiler of our own. The optional system WebView is a separate shell feature.
@@ -1303,10 +1344,12 @@ qj_status qj_isolate_dispose(qj_id isolate);
 | Target class | Runtime | Characteristics |
 |---|---|---|
 | Default / 64-bit systems | **V8** (`libhokka_v8.a`) | Optimising JIT, `WeakRef` + `FinalizationRegistry` GC reclamation, ES Modules, WASM (§3, §9.1–§9.2b). |
-| Low-memory / 32-bit / legacy OS targets (e.g., NetBSD, Win95/XP) | **QuickJS-ng** | Pure C99, ~1–2 MB RAM overhead (design target), ES2023 compliant; selected when V8 is unavailable or exceeds platform memory/ISA limits. |
+| Targets without verified V8 support | **QuickJS-ng (future candidate only)** | C99 candidate; ~1–2 MB RAM remains a historical unverified target. Compiler, OS, ABI, semantics and resource gates must pass before adoption. |
 | Ultra-constrained environments | **Disabled JS (`--no-js`)** | Zero JS runtime allocation; HTML/CSS parsing, layout, `Scene IR`, and `Semantic IR` only. |
 
-This tiering does **not** reverse the 0.5.0 desktop V8 decision (§3): 64-bit desktop builds ship V8 by default, and QuickJS-ng is scoped strictly to targets where V8 cannot run or fit. Because `hokka_js_abi.h` sits entirely behind the trampoline, Goose exports (`hokka_*`) and DOM handle semantics do not change across JS tiers.
+This tiering does **not** reverse the 0.5.0 desktop V8 decision (§3): supported modern builds retain V8. The initial portable/legacy profile is explicitly no-JS where V8 cannot run; QuickJS-ng remains a separately gated future candidate, not a claim of BSD or Win95 support. Because `hokka_js_abi.h` sits entirely behind the trampoline, Goose exports (`hokka_*`) and DOM handle semantics do not change across JS tiers.
+
+*(8 December 2026)* A probed **V8 → QuickJS-ng → `--no-js`** waterfall (#147) is a proposal under this gate, not a decision. Until QuickJS-ng passes the gates above and §4.3's DEPENDENCY_CONTRACT, the only authorised steps change no engine: move the `__hk_*` primitive bodies, CORS/origin checks and module-specifier resolution into shared C (`host/js_prims.c`), and put the shells behind `hokka_js_abi.h` with `--no-js` on every target.
 
 ### 9.3. The event loop: one owner, many task sources
 
@@ -1377,7 +1420,7 @@ R3's roughly 15 API families are the first vertical slice, not a quantified perc
 | macOS arm64, x64 if needed | Prebuilt static archive (`libhokka_v8.a`); thin `Cocoa` shell; hardened runtime/JIT entitlement | A signed, working artifact; JIT/sandbox build evidence |
 | Linux x64, arm64 | Supported ABI archive (`libhokka_v8.a`); thin `Wayland/X11/DRM` shell (or `MiniFB`/`SDL` fallback) | glibc/musl target verified per release; sandbox and library dependencies |
 | Windows x64, arm64 if needed | Compatible prebuilt archive (`libhokka_v8.a`); thin `Win32` shell | MSVC/CRT, import libs, sandbox, signing, CI smoke |
-| Low-memory / 32-bit / BSD / legacy OS *(0.7.0)* | `QuickJS-ng` (C99) or `--no-js` via `hokka_js_abi.h`; CPU framebuffer via `MiniFB` / `SDL` / `/dev/fb0` | Target toolchain build + `hokka_js_abi.h` smoke test |
+| Constrained / unsupported V8 targets *(0.7.0)* | Portable profile, initially `--no-js`; scalar framebuffer through target adapter; QuickJS-ng separately gated | Toolchain, runtime/CRT and native/guest execution (§4.3); JS ABI tests only if included |
 
 - **Lock manifest.** It records the library version, crate, V8 commit, flags, target triple, checksum, licence/NOTICE and build features. The prebuilt archive's pointer-compression and V8 Sandbox support are checked separately.
 - **Missing artifacts.** If no artifact exists for a target, the packaging blocker is reported. Forcing every developer through a GN/Ninja source build is not the default.
@@ -1399,7 +1442,7 @@ In M3, K4 completes this slice with the real Hokka DOM: `eval + DOM get/set + ES
 - **Configurations.** JIT Full is the starting configuration; Maglev is an experimental configuration only.
 - **Separate judges.** Test262 language behaviour, WPT host behaviour, IPC/ABI fuzzing, Hokka measurements and real-site fixtures are each a separate judge.
 - **Failure is never hidden.**
-- **Engine choice later.** The narrow `hokka_js_abi.h` ABI keeps DOM bindings decoupled from engine internals: V8 (`libhokka_v8.a`) runs on 64-bit systems, while QuickJS-ng and `--no-js` run on constrained or legacy targets without duplicating bindings.
+- **Engine choice later.** The narrow `hokka_js_abi.h` ABI keeps DOM bindings decoupled from engine internals: V8 (`libhokka_v8.a`) remains the supported-modern default, while `--no-js` is the initial portable scope; any future QuickJS-ng integration must be separately verified without duplicating bindings.
 
 ---
 ## 10. The web platform: an honest scope
@@ -2119,6 +2162,37 @@ Uses:
 
 ---
 
+## 10g. Character encoding: reuse a conformant decoder
+
+`ARCH_DECISION` — first application of DEPENDENCY_CONTRACT (§4.3). The existing hand-written `core/encoding.goose` is a partial decoder, not the specification. Adding individual language patches is not the migration strategy.
+
+The reviewed implementation recognises a limited label set, lacks Shift_JIS, EUC-JP, ISO-2022-JP, GBK, GB18030, Big5 and EUC-KR, maps ISO-8859-9 separately from Windows-1254, has an incomplete Windows-1251 table and consumes malformed UTF-8 byte-by-byte. Its meta scan can misread arbitrary content attributes as charset declarations. These are inspection findings, not a passing test.
+
+**Preferred candidate:** [Lexbor Encoding](https://github.com/lexbor/lexbor) (C). Evaluate only its encoding module and necessary common/port sources, pinned and reviewed. Do not import its HTML, DOM or CSS engine. encoding_rs is an independent test oracle, not a new shipping Rust dependency. Existing V8 bindings are unaffected. If Lexbor fails the gates, report that and evaluate a conformant alternative.
+
+```
+raw bytes -> HTML encoding decision -> canonical encoding ID
+             | selected, valid UTF-8 -> borrowed UTF-8 view
+             | otherwise             -> bounded C decoder -> UTF-8
+          -> Hokka tokenizer -> DOM
+```
+
+Hokka owns HTML sniffing, confidence, parser restart policy and input lifetimes. Implement [WHATWG HTML](https://html.spec.whatwg.org/multipage/parsing.html) sniffing (BOM, transport MIME parameters, meta prescan with attribute/pragma rules, applicable fallback and confidence transitions); use [WHATWG Encoding](https://encoding.spec.whatwg.org/) for canonical labels, state machines, indexes and error semantics. Valid UTF-8 bytes alone do not prove UTF-8 was selected. No universal hard-coded fallback is claimed as conformance.
+
+The adapter must be a narrow non-reentrant C leaf or run through the trampoline (Y8). Borrow selected valid UTF-8 only while the input owner guarantees its lifetime and BOM handling; otherwise use caller-controlled bounded output/chunk buffers and persistent decoder state. Preserve state across chunks and flush end-of-stream. Bound and account for retained raw bytes needed for sniffing/restart and tokenizer retention. Do not copy the whole document merely to cross the ABI. No global mutable decoder cache or mandatory threads. OOM must be observable, not silent truncation.
+
+#### ENCODING_GATE — acceptance
+
+- Relevant upstream WHATWG/WPT tests pass without altered expectations. Cover every canonical label and alias, all single-byte tables, multibyte/stateful encodings, conflicting BOM/HTTP/meta, pragma/duplicate attributes, late declarations, malformed and truncated input, every streaming split point in fixtures. Differential-test with an established independent oracle; fuzz bytes and chunk boundaries.
+- Include Turkish, Japanese, simplified/traditional Chinese, Korean, Cyrillic, Arabic, Hebrew, emoji and combining marks. Verify decoded code points separately from font fallback, BiDi, shaping and line breaking. Malformed UTF-8 E2 82 41 must produce one U+FFFD then A; ISO-8859-9 label plus byte 80 must produce the euro sign. Screenshots do not replace byte tests.
+- Compare base/head on the same target and equivalent UTF-8/legacy workloads. Proposed budgets, not measurements: no extra document-sized allocation on the validated borrowed path; no mandatory threads; aim for at most 64 KiB transient decoder scratch per active stream (input/output/shared tables separately accounted) and 512 KiB incremental idle resident footprint where measurable. Report peak allocations, RSS, table costs, throughput, binary size and build times. Budget deviations require explicit measured review.
+- Verify modern and portable targets when available; report blocked targets individually. Linux results do not certify NetBSD, OpenBSD or Windows 95. An encoding pass does not certify rendering.
+- Keep independent judges and implementation changes separate (I10). Attach exact base/head, reproducible before/after logs and compiler flags; visual multilingual integration evidence is separate.
+
+This gate belongs to the HTML foundation workstream. No library integration, issue closure or release status is implied by this design revision.
+
+---
+
 ## 11. Experiments
 
 Every experiment answers a question, and its result is written back into this document.
@@ -2576,12 +2650,13 @@ Primary artifacts: [R8]–[R10]. The research record is complete enough to docum
 **Output:** authority, fault isolation, worst-case termination, start-up and dependency cost. Without evidence, no second engine is added to the web runtime.
 
 ### E18 · Cross-platform release and maintenance (0.5.0)
-**Question:** can three secure platforms be produced from prebuilt V8, without source builds?
+**Question:** can three secure modern platforms be produced from prebuilt V8 without source builds, and can the same core run on portable targets without V8? (§4.3)
 
 **Method:**
 - Pinned crate + artifact checksum; native macOS/Linux/Windows builds.
 - ABI smoke, WASM, watchdog, sandbox, signing, ICU/licences and update rollback.
 - An ARM64/x64 support matrix, in which only targets that actually ran pass.
+- Portable evidence: native/guest NetBSD and OpenBSD runs, 32-bit and big-endian checks where available, Win95 guest local-document smoke, runtime/CRT/import checks, scalar and encoding fixtures, memory/build logs. Distinguish compile-only, runtime-verified, feature-verified, security-approved and blocked. No public-internet support claim for legacy systems.
 
 **Output:**
 - artifact size and clean/incremental build time;
@@ -2714,6 +2789,7 @@ These are proposed version groupings, not completed milestones or a change to is
 ### 12.2. The implementation contract for agents
 
 - **Start small.** First the relevant section and its judge; then the smallest working vertical slice. Don't lose existing measurements. For a new dependency, show a reason and its release event.
+- **Dependency and portability changes** follow PORTABILITY and DEPENDENCY_CONTRACT (§4.3); encoding changes follow ENCODING_GATE (§10g). Evidence is target-specific; documentation changes do not prove savings.
 - **Every PR explains:**
   - what it owns;
   - when it allocates and disposes;
@@ -2722,7 +2798,7 @@ These are proposed version groupings, not completed milestones or a change to is
   - its memory/CPU/GPU delta.
   
   If there is no measurement, it is left as an `OPEN_QUESTION`.
-- **Settled questions stay settled.** V8 remains the default 64-bit engine (while `hokka_js_abi.h` scopes QuickJS-ng / `--no-js` strictly to low-memory, 32-bit, or legacy targets, §9.2c). Our own JS/WASM compiler, a Bun/Node runtime, an automatic WebView, separate Modern/Classic/Minimal builds, external GUI frameworks, and a dual-engine architecture come back only with new evidence. Changing the Full/Maglev start-up config is an experiment decision; live Hokka control uses supported APIs only.
+- **Settled questions stay settled.** V8 remains the default on supported modern targets; `--no-js` is the initial portable scope and QuickJS-ng a future gated candidate (§9.2c). Our own JS/WASM compiler, a Bun/Node runtime, an automatic WebView, separate Modern/Classic/Minimal engine forks (target-specific profiles are permitted by §4.3), external GUI frameworks, and a dual-engine architecture come back only with new evidence. Changing the Full/Maglev start-up config is an experiment decision; live Hokka control uses supported APIs only.
 - *(0.5.1)* **Every `extern fn` added to Goose** comes with a written reason why it "doesn't call back". A call that touches the outside world moves to the trampoline (Y8). Every new exit path of the trampoline includes dispatch teardown.
 - *(0.5.2)* **The core is Goose.** Moving a core subsystem to another language needs a failing language gate, not a preference. New `export fn`s count against the export budget (§9.2).
 - *(0.5.2)* **Code follows `AGENTS.md`** (Appendix A):
@@ -2741,7 +2817,7 @@ At the end of every milestone, memory is measured and written into this document
 | Option | Why it was rejected |
 |---|---|
 | Our own JIT | V8's optimising tiers are a solved problem; our own compiler would be a maintenance and security burden (§3) |
-| QuickJS-ng / interpreter-only | Remains rejected as the default 64-bit production engine (0.5.0); in `0.7.0` scoped strictly to low-memory, 32-bit, or legacy OS targets behind `hokka_js_abi.h` (§3, §9.2c) |
+| QuickJS-ng / interpreter-only | Remains rejected as the default production engine (0.5.0); in `0.7.0` a future, separately gated candidate behind `hokka_js_abi.h` for targets without verified V8 support (§3, §9.2c) |
 | A Baseline-only production path | In R1, a heavy compute/energy penalty in exchange for a small memory advantage |
 | JavaScriptCore / SpiderMonkey | R1–R3. JSC has a light-tab/WASM advantage, but lacks public host controls and has the churn problem. SpiderMonkey: R1's overall results |
 | Bun as a complete runtime | CLI/embedding, privileged APIs, and conflict over event loop/network ownership; performance isn't the only reason |
@@ -2881,14 +2957,14 @@ At the end of every milestone, memory is measured and written into this document
 36. *(0.5.2)* **The platform allocator inside Hokka.** The language gate showed macOS libmalloc keeping freed large blocks dirty. V8, HarfBuzz, wgpu/Dawn, the Rust bindings and other C/C++ components in Hokka all allocate through it. How much of Hokka's ledger is "freed but dirty" malloc memory, and does a zone choice, `madvise`, or a custom allocator for those components fix it? (E14)
 37. *(0.7.0 revision)* **Compiled composition and shader budgets.** SCC/AR-SCC runner evidence exists; complete live GPU execution, measure GPU traffic/energy and compare precision-aware strong baselines. Blur latency and CPU fallback targets are unverified. (§10b, E7)
 38. *(0.7.0)* **Startup probe and Tier 2/Tier 3 fallback targets.** Verify the ~2 ms `hokka_backend.h` hardware probe, graceful `dlopen`/`LoadLibrary` fallback without crashing, and Tier 3 CPU framebuffer performance (60 FPS under ~25 MB total RSS target) on legacy and zero-GPU hosts.
-39. *(0.7.0)* **`hokka_js_abi.h` parity on QuickJS-ng.** Measure QuickJS-ng's ~1–2 MB RAM overhead target and DOM-binding parity on 32-bit/legacy OS targets (NetBSD, Win95/XP) against V8's `libhokka_v8.a` baseline.
+39. *(0.7.0)* **`hokka_js_abi.h` parity on QuickJS-ng.** If separately approved, measure QuickJS-ng's ~1–2 MB RAM overhead target and DOM-binding parity against V8 where comparable. NetBSD, OpenBSD and Win95 are independent porting gates; no JS runtime is presumed.
 40. **Spatial coefficients:** can K/V remain compact including region metadata, boundary coverage, dynamic invalidation and construction cost?
 41. **Incremental monoid tree:** can pointwise logarithmic updates scale to spatial scenes without dense retained images or unacceptable FP drift?
 42. **Proof-to-code:** are geometry/coverage, group boundaries, unsupported paths, precision and output quantization conservatively enforced in the actual compiler and backend?
 43. **Planner:** can measured choices beat a strong retained/tile-local baseline on genuinely held-out workloads, including compilation and memory?
 44. **Live integration:** do portable GPU kernels reduce active-scroll peak and native frame latency without incomplete painting or weakening #19? (#60, E7)
 45. **Authoritative SoA:** does migrating the actual scene, without a duplicate persistent representation, improve whole-pipeline time and memory?
-46. *(0.7.0)* **The portability floor in practice (§4.3).** Can the Goose runtime start on the oldest Win32 and on any POSIX-like OS through a generic branch (today it calls `SRWLOCK` and `GetTickCount64`, Vista+, and has only Linux/macOS POSIX branches)? How small can the platform layer be? Which toolchain builds a Win95-compatible x86 binary? What is Hokka's RSS on the floor (no GPU, no JS, bundled TLS), and does it fit a 32–64 MB machine?
+46. *(0.7.0)* **The portable profile in practice (§4.3).** Can the Goose runtime and CRT run on NetBSD/OpenBSD and in the Windows 95 legacy experiment (today it calls `SRWLOCK` and `GetTickCount64`, Vista+, and has only Linux/macOS POSIX branches)? How small can the platform adapters stay, which toolchain builds a Win95-compatible x86 binary, and what is the portable profile's RSS (scalar framebuffer, no GPU, no JS)?
 
 ---
 
@@ -3136,7 +3212,7 @@ CI checks that every `[M:…]` in the code resolves against this document. A bro
 | Research records | R1–R10 | References |
 | Evidence labels | LITERATURE, DESIGN_INFERENCE, PROVISIONAL, LOCKED, OPEN_QUESTION, REJECTED, UNVERIFIED, REPO_EVIDENCE, EXPERIMENT_REPORT, ARCH_DECISION, V0_EVIDENCE, BENCH_EVIDENCE | Document status |
 | Rendering rule registry | ARSC-R1–ARSC-R10 | §10b (rule IDs, distinct from R1–R10 research records) |
-| Named contracts | EXPORT_CONTRACT (§9.2), EXPORT_BUDGET (§9.2), TRAMPOLINE (§9.2), DISPATCH_SM (§9.2), HANDLE (§5), HOKKA_LEDGER (§6.3) | as listed |
+| Named contracts | EXPORT_CONTRACT (§9.2), EXPORT_BUDGET (§9.2), TRAMPOLINE (§9.2), DISPATCH_SM (§9.2), HANDLE (§5), HOKKA_LEDGER (§6.3), PORTABILITY (§4.3), DEPENDENCY_CONTRACT (§4.3), ENCODING_GATE (§10g) | as listed |
 
 Tags are never reused. A retired rule keeps its tag, marked retired, so old citations still resolve to an explanation.
 
