@@ -13,7 +13,7 @@
 //   notification, and DOM storage snapshot).
 //
 // WHERE
-//   cli/hokka_cli.c / macos/main.m / windows/main.cpp
+//   shells ──calls──▶ hokka_js_* (host/hokka_js_abi.h, host/hokka_js_v8.c)
 //     ──calls──▶ libhokka_v8.a / hokka_v8.lib (host/v8-host/src/lib.rs)
 //                  └──calls──▶ hokka_* (Goose core)
 //
@@ -23,13 +23,17 @@
 //     no shadow DOM exists on the V8 side [M:HANDLE].
 //   - Watchdog TerminateExecution guarantees runaway scripts cannot hang host.
 //
-// MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:0.5.2§6.3] [M:0.5.2§6.4] [M:0.5.2§9.2] [M:0.5.2§9.6]
+// MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:0.5.2§6.3] [M:0.5.2§6.4] [M:0.5.2§9.2] [M:0.5.2§9.6] [M:0.7.0§9.2c]
 // ============================================================================
 
 #pragma once
 
 #include <stddef.h>
 #include <stdint.h>
+
+// Shared data types come from the engine-neutral ABI; shells include that
+// header, not this one [M:0.7.0§9.2c].
+#include "hokka_js_abi.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -47,23 +51,9 @@ uint64_t hokka_v8_doc_epoch(void);
 uint64_t hokka_v8_bump_doc_epoch(void);
 
 // Host-provided network fetch response for ES modules and fetch() [M:M2] [M:M3].
-typedef struct {
-    int32_t  ok;
-    int32_t  status_code;
-    uint8_t *body;
-    size_t   body_len;
-    char    *final_url;
-    char    *content_type;
-    char    *resp_headers;
-    char     error[256];
-} HokkaV8FetchResp;
-
-typedef void (*HokkaV8FetchFn)(
-    const char *method, const char *url,
-    const char *req_headers, const uint8_t *body, size_t body_len,
-    int32_t redirect_mode, HokkaV8FetchResp *out_resp);
-
-typedef void (*HokkaV8FetchFreeFn)(HokkaV8FetchResp *resp);
+typedef HokkaJsFetchResp   HokkaV8FetchResp;
+typedef HokkaJsFetchFn     HokkaV8FetchFn;
+typedef HokkaJsFetchFreeFn HokkaV8FetchFreeFn;
 
 // Registers the central network broker callback used by V8 ES modules and fetch().
 void hokka_v8_set_fetch_callback(HokkaV8FetchFn fetch_fn, HokkaV8FetchFreeFn free_fn);
@@ -89,14 +79,7 @@ int hokka_whatwg_url_resolve(const char *base, size_t base_len,
 // Real V8 isolate heap statistics snapshot [M:M3] [M:0.5.2§6.3] [M:0.5.2§6.4].
 #define HOKKA_V8_HAS_DEVTOOLS 1
 
-typedef struct {
-    uint64_t total_heap_bytes;
-    uint64_t used_heap_bytes;
-    uint64_t heap_limit_bytes;
-    uint64_t external_memory_bytes;
-    uint64_t malloced_bytes;
-    uint64_t peak_malloced_bytes;
-} HokkaV8HeapStats;
+typedef HokkaJsHeapStats HokkaV8HeapStats;
 
 // Copies the JSON array of captured console messages and uncaught exceptions
 // (persisting across hokka_v8_run_document_scripts until cleared or next run)

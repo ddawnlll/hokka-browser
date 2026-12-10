@@ -28,7 +28,7 @@
 //     ──calls──▶ hokka_win_ui_* (windows/hokka_ui.h)
 //     ──calls──▶ hokka_win_renderer_* (windows/wgpu_renderer.h)
 //     ──calls──▶ hokka_net_fetch_ex (host/net_broker.h, worker threads OK)
-//     ──calls──▶ hokka_v8_* (host/hokka_v8.h, UI thread only)
+//     ──calls──▶ hokka_js_* (host/hokka_js_abi.h, UI thread only; none with --no-js)
 //
 // INVARIANTS
 //   - Every Goose export runs exclusively on the UI / goose_init thread.
@@ -76,7 +76,7 @@
 #include "hokka_core.h"
 #include "hokka_theme.h"
 #include "hokka_ui.h"
-#include "hokka_v8.h"
+#include "hokka_js_abi.h"
 #include "devtools_core.h"
 #include "devtools_ui.h"
 #include "devtools_win.h"
@@ -258,6 +258,7 @@ struct AppState {
     float dpi_scale = 1.0f;
     bool headless_mode = false;
     bool js_enabled = false;
+    bool no_js = false;          // --no-js: no JS engine for this process [M:JS_ABI]
     HokkaBackendTier backend_want = HOKKA_TIER_AUTO;   // --backend [M:HOKKA_BACKEND]
     bool closing = false;
     bool mouse_tracking = false;
@@ -465,7 +466,7 @@ static void init_stdio_handles(void) {
 // Bridges V8 ES module and fetch() requests to net_broker [M:M2] [M:M3] [M:Y8].
 static void win_v8_fetch(const char *method, const char *url,
                          const char *req_headers, const uint8_t *body, size_t body_len,
-                         int32_t redirect_mode, HokkaV8FetchResp *out) {
+                         int32_t redirect_mode, HokkaJsFetchResp *out) {
     memset(out, 0, sizeof(*out));
     HokkaFetchRequest req = {};
     req.url = url;
@@ -489,7 +490,7 @@ static void win_v8_fetch(const char *method, const char *url,
 }
 
 // Releases buffers allocated by win_v8_fetch.
-static void win_v8_fetch_free(HokkaV8FetchResp *resp) {
+static void win_v8_fetch_free(HokkaJsFetchResp *resp) {
     if (!resp) return;
     free(resp->body);
     free(resp->final_url);
@@ -1207,7 +1208,7 @@ static void handle_doc_ready(std::unique_ptr<DocReadyMsg> msg) {
         final_url = path_to_file_url(final_url);
     }
 
-    hokka_v8_bump_doc_epoch();
+    hokka_js_bump_doc_epoch();
     ShellTab *tab = active_tab_ptr();
     if (tab) {
         tab->loaded_once = true;
@@ -1347,12 +1348,12 @@ static void handle_script_ready(std::unique_ptr<ScriptReadyMsg> msg) {
         }
     }
 
-    hokka_v8_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
-    hokka_v8_set_document_url(msg->final_url.c_str(), msg->final_url.size());
+    hokka_js_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
+    hokka_js_set_document_url(msg->final_url.c_str(), msg->final_url.size());
     float vw = 900.0f;
     get_canvas_metrics(nullptr, nullptr, &vw);
     char err[256] = {};
-    (void)hokka_v8_run_document_scripts(effective_layout_vw(vw), 500, err, sizeof(err));
+    (void)hokka_js_run_document_scripts(effective_layout_vw(vw), 500, err, sizeof(err));
     render_page();
     refresh_chrome_ui();
     refresh_devtools_data(msg->final_url);
@@ -1529,6 +1530,11 @@ static void sleep_background_tabs(void) {
 
 // Toggles JavaScript execution and reloads the current tab.
 static void toggle_js(void) {
+    if (g_app.no_js) {
+        // --no-js: the process has no JS engine, so there is nothing to enable.
+        if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"JavaScript --no-js ile kapal\u0131");
+        return;
+    }
     g_app.js_enabled = !g_app.js_enabled;
     g_app.ui_state.js_enabled = g_app.js_enabled;
     if (g_app.ui) {
@@ -1643,7 +1649,7 @@ static void refresh_devtools_data(const std::string &doc_url) {
     if (!g_app.dt) return;
     if (g_app.js_enabled || g_app.v8_console_active) {
         std::vector<char> cbuf(65536);
-        size_t clen = hokka_v8_console_json(cbuf.data(), cbuf.size());
+        size_t clen = hokka_js_console_json(cbuf.data(), cbuf.size());
         if (clen > 0) {
             std::string cjson(cbuf.data(), clen);
             if (cjson != g_app.last_v8_console_json) {
@@ -1652,14 +1658,14 @@ static void refresh_devtools_data(const std::string &doc_url) {
                 hokka_devtools_ingest_v8_console_json(g_app.dt, cjson.data(), cjson.size());
             }
         }
-        HokkaV8HeapStats hs = {};
-        if (hokka_v8_heap_stats(&hs) == 0) {
+        HokkaJsHeapStats hs = {};
+        if (hokka_js_heap_stats(&hs) == 0) {
             hokka_devtools_ingest_v8_heap_stats(
                 g_app.dt, hs.total_heap_bytes, hs.used_heap_bytes, hs.heap_limit_bytes,
                 hs.external_memory_bytes, hs.malloced_bytes, hs.peak_malloced_bytes);
         }
         std::vector<char> sbuf(32768);
-        size_t slen = hokka_v8_storage_json(sbuf.data(), sbuf.size());
+        size_t slen = hokka_js_storage_json(sbuf.data(), sbuf.size());
         if (slen > 0) {
             hokka_devtools_ingest_v8_storage_json(g_app.dt, sbuf.data(), slen);
         }
@@ -2047,24 +2053,24 @@ static void execute_devtools_action(const HokkaDevToolsAction &act) {
         case HOKKA_DT_ACT_RECLAIM_MEMORY:
             hokka_compact();
             hokka_trim();
-            hokka_v8_low_memory_notification();
+            hokka_js_low_memory_notification();
             refresh_chrome_ui();
             refresh_devtools_data(std::string());
             if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Bellek temizlendi");
             break;
         case HOKKA_DT_ACT_EVAL_CONSOLE: {
             if (!g_app.js_enabled && !g_app.v8_console_active) {
-                hokka_v8_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
+                hokka_js_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
                 std::string cur_url;
                 if (ShellTab *t = active_tab_ptr()) cur_url = tab_current_url(*t);
                 if (!cur_url.empty()) {
-                    hokka_v8_set_document_url(cur_url.c_str(), cur_url.size());
+                    hokka_js_set_document_url(cur_url.c_str(), cur_url.size());
                 }
             }
             g_app.v8_console_active = true;
             std::vector<char> out(4096);
             int is_err = 0;
-            int rc = hokka_v8_eval_console(act.text, strlen(act.text), out.data(), out.size(), &is_err);
+            int rc = hokka_js_eval_console(act.text, strlen(act.text), out.data(), out.size(), &is_err);
             if (rc != 0 && out[0] == '\0') {
                 snprintf(out.data(), out.size(), "JS calistirici hazir degil");
                 is_err = 1;
@@ -2079,7 +2085,7 @@ static void execute_devtools_action(const HokkaDevToolsAction &act) {
             reload_current();
             break;
         case HOKKA_DT_ACT_CLEAR_CONSOLE:
-            hokka_v8_console_clear();
+            hokka_js_console_clear();
             hokka_devtools_clear_console(g_app.dt);
             g_app.last_v8_console_json.clear();
             hokka_devtools_rebuild_issues(g_app.dt);
@@ -2090,7 +2096,7 @@ static void execute_devtools_action(const HokkaDevToolsAction &act) {
                 char dummy[256] = {};
                 int is_err = 0;
                 const char *clr = "localStorage.clear();sessionStorage.clear();";
-                hokka_v8_eval_console(clr, strlen(clr), dummy, sizeof(dummy), &is_err);
+                hokka_js_eval_console(clr, strlen(clr), dummy, sizeof(dummy), &is_err);
             }
             g_app.dt->storage_count = 0;
             refresh_devtools_data(std::string());
@@ -3281,6 +3287,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 // ---- CLI --smoke-check & --screenshot headless modes ------------------------
 
 // Runs headless HTML + Scene + Semantic IR + V8 DOM mutation validation for CI.
+// With --no-js, checks instead that no JS engine was created [M:0.7.0§9.2c].
 static int run_smoke_check(const std::wstring &html_path_w) {
     std::string url = starts_with_ci(wide_to_utf8(html_path_w), "file://")
         ? wide_to_utf8(html_path_w)
@@ -3313,13 +3320,26 @@ static int run_smoke_check(const std::wstring &html_path_w) {
            static_cast<int>(tlen), reinterpret_cast<const char *>(title),
            nodes, scene_n, sem_n, static_cast<double>(hokka_content_height()));
 
+    if (g_app.no_js) {
+        if (hokka_js_ready()) {
+            fprintf(stderr, "Hokka Win32 --no-js smoke-check FAILED: JS engine initialised\n");
+            fflush(stderr);
+            return 1;
+        }
+        printf("Hokka Win32 --no-js smoke-check PASS: js_engine=%s working_set_kib=%llu\n",
+               hokka_js_engine_name(),
+               static_cast<unsigned long long>(query_process_working_set() / 1024));
+        fflush(stdout);
+        return 0;
+    }
+
     const char *js_doc = "<!doctype html><html><body><p id='t'>Before</p>"
                          "<script>document.getElementById('t').textContent='V8InHokkaApp';</script></body></html>";
     hokka_selection_clear();
     hokka_load_html(make_slice(reinterpret_cast<const uint8_t *>(js_doc), strlen(js_doc)), 800.0f);
-    hokka_v8_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
+    hokka_js_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
     char jerr[256] = {};
-    if (hokka_v8_run_document_scripts(800.0f, 500, jerr, sizeof(jerr)) != 0) {
+    if (hokka_js_run_document_scripts(800.0f, 500, jerr, sizeof(jerr)) != 0) {
         fprintf(stderr, "Hokka Win32 V8 smoke-check FAILED: %s\n", jerr);
         fflush(stderr);
         return 1;
@@ -3338,7 +3358,9 @@ static int run_smoke_check(const std::wstring &html_path_w) {
         return 1;
     }
 
-    printf("Hokka Win32 integrated V8 DOM smoke-check PASS\n");
+    printf("Hokka Win32 integrated V8 DOM smoke-check PASS: js_engine=%s working_set_kib=%llu\n",
+           hokka_js_engine_name(),
+           static_cast<unsigned long long>(query_process_working_set() / 1024));
     fflush(stdout);
     return 0;
 }
@@ -3438,9 +3460,9 @@ static bool load_page_sync_for_screenshot(const std::string &url, float vw_dip) 
             }
             hokka_net_free(&js);
         }
-        hokka_v8_set_document_url(final_url.c_str(), final_url.size());
+        hokka_js_set_document_url(final_url.c_str(), final_url.size());
         char err[256] = {};
-        (void)hokka_v8_run_document_scripts(vw_dip, 500, err, sizeof(err));
+        (void)hokka_js_run_document_scripts(vw_dip, 500, err, sizeof(err));
     }
 
     if (ShellTab *t = active_tab_ptr()) {
@@ -3778,8 +3800,6 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     }
 
     goose_init(static_cast<int>(argv_ptrs.size()), argv_ptrs.data());
-    hokka_v8_init();
-    hokka_v8_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
 
     g_app.ui_thread_id = GetCurrentThreadId();
     g_app.dt = hokka_devtools_create();
@@ -3832,8 +3852,7 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
             g_app.js_enabled = true;
             g_app.ui_state.js_enabled = true;
         } else if (a == "--no-js") {
-            g_app.js_enabled = false;
-            g_app.ui_state.js_enabled = false;
+            g_app.no_js = true;
         } else if (a == "--width" && i + 1 < utf8_args.size()) {
             int v = atoi(utf8_args[++i].c_str());
             if (v >= 480 && v <= 4096) {
@@ -3859,6 +3878,16 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
         } else if (a == "--overlay" && i + 1 < utf8_args.size()) {
             g_app.ui_state.overlay = parse_overlay_arg(utf8_args[++i]);
         }
+    }
+
+    // The JS engine starts only without --no-js; --no-js wins over --js and
+    // HOKKA_JS=1 and keeps HTML/CSS/layout/Scene/Semantic IR running [M:0.7.0§9.2c].
+    if (g_app.no_js) {
+        g_app.js_enabled = false;
+        g_app.ui_state.js_enabled = false;
+    } else {
+        hokka_js_init();
+        hokka_js_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
     }
 
     if (!smoke_path.empty()) {

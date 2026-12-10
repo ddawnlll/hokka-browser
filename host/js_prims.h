@@ -41,6 +41,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "hokka_js_abi.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -132,22 +134,9 @@ uint32_t hk_js_is_js_mime(const uint8_t *content_type, uint64_t ct_len,
 
 // ---- network broker call ------------------------------------------------
 
-// Response filled by the host broker; layout matches HokkaV8FetchResp.
-typedef struct {
-    int32_t  ok;
-    int32_t  status_code;
-    uint8_t *body;
-    size_t   body_len;
-    char    *final_url;
-    char    *content_type;
-    char    *resp_headers;
-    char     error[256];
-} HkJsFetchResp;
-
-typedef void (*HkJsFetchFn)(
-    const char *method, const char *url,
-    const char *req_headers, const uint8_t *body, size_t body_len,
-    int32_t redirect_mode, HkJsFetchResp *out_resp);
+// Response filled by the host broker (one definition, in hokka_js_abi.h).
+typedef HokkaJsFetchResp HkJsFetchResp;
+typedef HokkaJsFetchFn   HkJsFetchFn;
 
 // Calls the broker for one request. `method`, `url` and `req_headers` are
 // byte slices that the caller NUL-terminates (byte [len] == 0); a method

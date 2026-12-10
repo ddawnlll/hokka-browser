@@ -27,7 +27,8 @@
 #      build/Hokka.exe (/SUBSYSTEM:WINDOWS) with wgpu_native.dll delay-loaded
 #      (the backend probe loads it) and required Windows SDK libraries.
 #   7. Copies wgpu_native.dll and fixtures/welcome.html into build/, runs
-#      `build/Hokka.exe --smoke-check fixtures/welcome.html` (unless
+#      `build/Hokka.exe --smoke-check fixtures/welcome.html` and the same
+#      with `--no-js` (no JS engine created [M:0.7.0§9.2c]) (unless
 #      -SkipSmokeTest is set), and packages build/Hokka-v0.6.3-windows-x64.zip
 #      alongside its .sha256 file.
 #
@@ -400,6 +401,8 @@ Copy-Item -LiteralPath (Join-Path $RootDir 'fixtures\welcome.html') -Destination
 if (-not $SkipSmokeTest) {
     Write-Host '--- Running Hokka.exe smoke-check ---'
     Invoke-Native $ExePath @('--smoke-check', (Join-Path $RootDir 'fixtures\welcome.html'))
+    Write-Host '--- Running Hokka.exe --no-js smoke-check ---'
+    Invoke-Native $ExePath @('--smoke-check', (Join-Path $RootDir 'fixtures\welcome.html'), '--no-js')
 }
 
 $ZipName = 'Hokka-v0.6.3-windows-x64.zip'

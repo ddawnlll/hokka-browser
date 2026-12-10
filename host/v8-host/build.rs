@@ -9,15 +9,15 @@
 // WHAT
 //   Instructs Cargo to search ../../build for static library hokka_core and
 //   rerun whenever libhokka_core.a (Unix) or hokka_core.lib (Windows) changes.
-//   Compiles the engine-neutral primitives host/js_prims.c into this crate's
-//   static library, so every shell linking hokka_v8 also links them
-//   [M:0.7.0§9.2c].
+//   Compiles the engine-neutral primitives host/js_prims.c and the shells'
+//   JS ABI implementation host/hokka_js_v8.c into this crate's static
+//   library, so every shell linking hokka_v8 also links them [M:0.7.0§9.2c].
 //   On Windows also links the system libraries the WinHTTP broker and
 //   DirectWrite/Direct2D rendering need.
 //
 // WHERE
 //   cargo build ──runs──▶ build.rs ──links──▶ build/libhokka_core.a
-//                                  └─compiles─▶ host/js_prims.c (cc crate)
+//                                  └─compiles─▶ host/js_prims.c, host/hokka_js_v8.c (cc crate)
 //
 // INVARIANTS
 //   - build/libhokka_core.a must be built before cargo build/test.
@@ -44,14 +44,17 @@ fn main() {
     let build_dir = PathBuf::from(build_dir.to_string_lossy().trim_start_matches(r"\\?\").to_string());
     // Shared JS primitives first: they reference hokka_core, so single-pass
     // linkers must see them before it.
-    let js_prims = manifest_dir.join("../js_prims.c");
+    // hokka_js_v8.c implements the shells' engine-neutral ABI on top of V8.
+    let host_dir = manifest_dir.join("..");
     cc::Build::new()
-        .file(&js_prims)
-        .include(manifest_dir.join(".."))
+        .file(host_dir.join("js_prims.c"))
+        .file(host_dir.join("hokka_js_v8.c"))
+        .include(&host_dir)
         .warnings(true)
         .compile("hokka_js_prims");
-    println!("cargo:rerun-if-changed={}", js_prims.display());
-    println!("cargo:rerun-if-changed={}", manifest_dir.join("../js_prims.h").display());
+    for f in ["js_prims.c", "js_prims.h", "hokka_js_v8.c", "hokka_js_abi.h", "hokka_v8.h"] {
+        println!("cargo:rerun-if-changed={}", host_dir.join(f).display());
+    }
 
     println!("cargo:rustc-link-search=native={}", build_dir.display());
     println!("cargo:rustc-link-lib=static:-bundle=hokka_core");

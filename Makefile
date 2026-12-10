@@ -95,7 +95,7 @@ $(BUILD_DIR)/libhokka_core.a: $(CORE_SRCS) core/shaper.c core/image.c core/encod
 
 v8-lib: $(V8_LIB)
 
-$(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/url_api.rs host/js_prims.c host/js_prims.h host/v8-host/build.rs host/v8-host/Cargo.toml toolchain/v8-version.txt | $(BUILD_DIR)/libhokka_core.a
+$(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/url_api.rs host/js_prims.c host/js_prims.h host/hokka_js_v8.c host/hokka_js_abi.h host/hokka_v8.h host/v8-host/build.rs host/v8-host/Cargo.toml toolchain/v8-version.txt | $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
 	@if [ -n "$$HOKKA_V8_PREBUILT_LIB" ]; then \
 	  ./scripts/install-v8.sh >/dev/null; \
@@ -109,7 +109,7 @@ $(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/
 
 cli: $(BUILD_DIR)/hokka
 
-$(BUILD_DIR)/hokka: $(BUILD_DIR)/libhokka_core.a $(V8_LIB) cli/hokka_cli.c host/net_broker.c host/net_broker.h host/scene_painter.c host/scene_painter.h host/devtools_core.c host/devtools_core.h host/devtools_ui.c host/devtools_ui.h host/hokka_v8.h
+$(BUILD_DIR)/hokka: $(BUILD_DIR)/libhokka_core.a $(V8_LIB) cli/hokka_cli.c host/net_broker.c host/net_broker.h host/scene_painter.c host/scene_painter.h host/devtools_core.c host/devtools_core.h host/devtools_ui.c host/devtools_ui.h host/hokka_v8.h host/hokka_js_abi.h
 	$(CC) $(CFLAGS) $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 cli/hokka_cli.c host/net_broker.c host/scene_painter.c host/devtools_core.c host/devtools_ui.c $(V8_LIB) $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/hokka
 
 citations:
