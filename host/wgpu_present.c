@@ -329,6 +329,9 @@ static int probe_surface_format(WGPUSurface surface, WGPUAdapter adapter,
     return 1;
 }
 
+// Step times of the last hokka_wgpu_create(); one probe runs at a time.
+static HokkaWgpuCreatePhases g_create_phases;
+
 // Rebuilds swapchain configuration, viewport texture, bind group, and 2-slot staging buffers.
 static void rebuild_resources(HokkaWgpuSurface *s, uint32_t w, uint32_t h) {
     if (w < 1) w = 1;
@@ -401,9 +404,20 @@ static void rebuild_resources(HokkaWgpuSurface *s, uint32_t w, uint32_t h) {
     }
 }
 
+// Copies the step times of the most recent hokka_wgpu_create() call.
+void hokka_wgpu_create_phases(HokkaWgpuCreatePhases *out) {
+    if (out) *out = g_create_phases;
+}
+
+// Opens adapter (of `power` preference), device, blit pipeline and swapchain
+// for `surface`.
+// Each step's wall time goes into g_create_phases for the E20 breakdown.
 HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
-                                    uint32_t width_px, uint32_t height_px) {
+                                    uint32_t width_px, uint32_t height_px,
+                                    WGPUPowerPreference power) {
+    memset(&g_create_phases, 0, sizeof(g_create_phases));
     if (!instance || !surface) return NULL;
+    double t = wgpu_now_us();
     HokkaWgpuSurface *s = (HokkaWgpuSurface *)calloc(1, sizeof(HokkaWgpuSurface));
     if (!s) return NULL;
     s->instance = instance;
@@ -413,6 +427,7 @@ HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
     if (!aw) { hokka_wgpu_destroy(s); return NULL; }
     WGPURequestAdapterOptions aopts = WGPU_REQUEST_ADAPTER_OPTIONS_INIT;
     aopts.compatibleSurface = s->surface;
+    aopts.powerPreference = power;
     WGPURequestAdapterCallbackInfo acb = WGPU_REQUEST_ADAPTER_CALLBACK_INFO_INIT;
     acb.mode = WGPUCallbackMode_AllowProcessEvents;
     acb.callback = on_adapter;
@@ -425,9 +440,22 @@ HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
         hokka_wgpu_destroy(s);
         return NULL;
     }
+    g_create_phases.adapter_ms = (wgpu_now_us() - t) / 1000.0;
+    t = wgpu_now_us();
     s->adapter = aw->adapter;
     free(aw);
     if (!s->adapter) { hokka_wgpu_destroy(s); return NULL; }
+
+    // Which adapter answered, for the probe record (E20).
+    WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
+    if (wgpuAdapterGetInfo(s->adapter, &info) == WGPUStatus_Success) {
+        size_t n = info.device.length == WGPU_STRLEN ? strlen(info.device.data) : info.device.length;
+        if (!info.device.data) n = 0;
+        if (n >= sizeof(g_create_phases.device)) n = sizeof(g_create_phases.device) - 1;
+        memcpy(g_create_phases.device, info.device.data, n);
+        g_create_phases.device[n] = 0;
+        wgpuAdapterInfoFreeMembers(info);
+    }
 
     DeviceWait *dw = calloc(1, sizeof(*dw));
     if (!dw) { hokka_wgpu_destroy(s); return NULL; }
@@ -444,6 +472,8 @@ HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
         hokka_wgpu_destroy(s);
         return NULL;
     }
+    g_create_phases.device_ms = (wgpu_now_us() - t) / 1000.0;
+    t = wgpu_now_us();
     s->device = dw->device;
     free(dw);
     if (!s->device) { hokka_wgpu_destroy(s); return NULL; }
@@ -454,6 +484,8 @@ HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
     if (!probe_surface_format(s->surface, s->adapter, &s->surface_fmt)) {
         hokka_wgpu_destroy(s); return NULL;
     }
+    g_create_phases.caps_ms = (wgpu_now_us() - t) / 1000.0;
+    t = wgpu_now_us();
 
     WGPUShaderSourceWGSL wgsl = WGPU_SHADER_SOURCE_WGSL_INIT;
     wgsl.code = wgpu_str(kBlitWGSL);
@@ -593,7 +625,10 @@ HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
     s->ar_bind_group = wgpuDeviceCreateBindGroup(s->device, &arBgd);
     s->ar_ops_scratch = (ArSccOpGPU *)calloc(AR_SCC_MAX_OPS, sizeof(ArSccOpGPU));
 
+    g_create_phases.pipeline_ms = (wgpu_now_us() - t) / 1000.0;
+    t = wgpu_now_us();
     rebuild_resources(s, width_px, height_px);
+    g_create_phases.resources_ms = (wgpu_now_us() - t) / 1000.0;
     return s;
 }
 

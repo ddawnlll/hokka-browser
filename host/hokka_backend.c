@@ -13,6 +13,9 @@
 //   2. Tier 1 ops over host/wgpu_present.c. On Windows wgpu_native.dll is
 //      delay-loaded, so the probe loads it explicitly first and skips the
 //      tier when it is absent instead of letting the loader kill the process.
+//      Windows then tries one native API at a time (Vulkan, D3D12, GL;
+//      kTier1Apis) instead of all at once, which cut the probe ~4x (E20).
+//      The chosen tier's step times go into HokkaBackendProbe.detail.
 //   3. Tier 3 on Windows (#144): Windows GDI presentation fallback —
 //      SetDIBitsToDevice of the shell's CPU frame, Windows 95 API only, the
 //      presentation path of the Win95 legacy experiment [M:0.7.0§4.3]. Not a
@@ -46,6 +49,7 @@
 
 #ifndef HOKKA_NO_WGPU
 #include "webgpu/webgpu.h"
+#include "webgpu/wgpu.h"
 #include "wgpu_present.h"
 #endif
 
@@ -68,8 +72,32 @@ static double backend_now_ms(void) {
 #endif
 }
 
+// Step times written by the last tier create(); copied into the probe (E20).
+static char g_tier_detail[256];
+
 #ifndef HOKKA_NO_WGPU
 // ---- Tier 1: webgpu.h over host/wgpu_present.c -----------------------------
+
+#ifdef _WIN32
+// True when `path` starts with a DOS header whose e_lfanew points at "PE\0\0".
+// Rejecting a missing or corrupt file here is a 1-page read; LoadLibrary on
+// the same file maps and scans it first (~0.3-1.5 s, E20). LoadLibrary still
+// validates everything else.
+static int tier1_looks_like_pe(const char *path) {
+    HANDLE f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    unsigned char hdr[512];
+    DWORD got = 0;
+    BOOL ok = ReadFile(f, hdr, sizeof(hdr), &got, NULL);
+    CloseHandle(f);
+    if (!ok || got < 64 || hdr[0] != 'M' || hdr[1] != 'Z') return 0;
+    uint32_t lfanew = (uint32_t)hdr[60] | ((uint32_t)hdr[61] << 8) |
+                      ((uint32_t)hdr[62] << 16) | ((uint32_t)hdr[63] << 24);
+    if (lfanew > got - 4) return 0;   // headers beyond the first page: not ours
+    return memcmp(hdr + lfanew, "PE\0\0", 4) == 0;
+}
+#endif
 
 // True when the wgpu runtime can be called. Windows delay-loads the DLL, so a
 // missing file must be caught here, before the first wgpu* call.
@@ -84,7 +112,19 @@ static int tier1_runtime_present(char *why, size_t why_len) {
     char *slash = (n > 0 && n < MAX_PATH) ? strrchr(path, '\\') : NULL;
     if (!slash) { snprintf(why, why_len, "gpu: exe path unavailable"); return 0; }
     strcpy(slash + 1, "wgpu_native.dll");
-    if (LoadLibraryA(path)) return 1;
+    if (!tier1_looks_like_pe(path)) {
+        snprintf(why, why_len, "gpu: wgpu_native.dll missing or not a PE image");
+        return 0;
+    }
+    // A PE-shaped but broken DLL makes the loader show a modal "Bad Image"
+    // box (0xc000012f) that blocks the fallback; suppress it for this load.
+    // SetErrorMode exists since Windows 95 (SetThreadErrorMode is Win7+).
+    UINT old_mode = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX);
+    HMODULE m = LoadLibraryA(path);
+    DWORD err = GetLastError();
+    SetErrorMode(old_mode);
+    if (m) return 1;
+    SetLastError(err);
     snprintf(why, why_len, "gpu: wgpu_native.dll not loadable (error %lu)",
              (unsigned long)GetLastError());
     return 0;
@@ -121,25 +161,105 @@ static WGPUSurface tier1_surface(WGPUInstance inst, const HokkaBackendTarget *t)
     return wgpuInstanceCreateSurface(inst, &sd);
 }
 
-// Opens Tier 1: runtime, instance, surface, adapter, device, blit pipeline.
+// One native API attempt inside Tier 1.
+typedef struct {
+    WGPUInstanceBackend api;     // a wgpu.h WGPUInstanceBackend_* bit, or 0 = all
+    const char *name;            // for the probe record
+    int guard;                   // 1: skip when the API has no adapter (see below)
+    WGPUPowerPreference power;   // adapter preference for this API
+} Tier1Api;
+
+// Native APIs inside Tier 1, in order. Windows asks for one API at a time:
+// asking for all of them initialises and enumerates every API (D3D12 device
+// creation per adapter, ~350 ms here) and lets the runtime pick the discrete
+// GPU, whose cross-adapter Vulkan swapchain costs ~300 ms (E20). A later API
+// is tried only when an earlier one yields no adapter/device/surface, so the
+// coverage is the same as "all" [M:TIER1]. Vulkan asks for low power: the
+// integrated GPU drives the panel and a blit presenter never needs more.
+// D3D12 keeps the runtime default, which measured faster than low power.
+// GL stays last; it becomes Tier 2's job once #145 lands.
+// `api` values are wgpu.h's WGPUInstanceBackend_* bits spelled as literals,
+// because C does not accept a `static const` object as an initializer.
+#ifdef _WIN32
+static const Tier1Api kTier1Apis[] = {
+    { 1u << 0, "vulkan", 1, WGPUPowerPreference_LowPower },   // _Vulkan
+    { 1u << 3, "dx12",   0, WGPUPowerPreference_Undefined },  // _DX12
+    { 1u << 1, "gl",     1, WGPUPowerPreference_Undefined },  // _GL
+};
+#else
+static const Tier1Api kTier1Apis[] = {
+    { 0u, "all", 0, WGPUPowerPreference_Undefined },          // _All
+};
+#endif
+
+// Opens Tier 1: runtime, then per API instance, surface, adapter, device,
+// blit pipeline and swapchain; the first API that opens wins.
+//
+// Fails      NULL with the cause in `why`; every attempt's resources are
+//            released before the next one starts.
+// Cost       E20: step times go into g_tier_detail.
+// See        [M:HOKKA_BACKEND] [M:TIER1]
 static void *tier1_create(const HokkaBackendTarget *t, uint32_t w, uint32_t h,
                           char *why, size_t why_len) {
+    // 1. Runtime library.
+    double t0 = backend_now_ms();
     if (!tier1_runtime_present(why, why_len)) return NULL;
+    double t_dll = backend_now_ms();
 
-    WGPUInstanceDescriptor idesc = WGPU_INSTANCE_DESCRIPTOR_INIT;
-    WGPUInstance inst = wgpuCreateInstance(&idesc);
-    if (!inst) { snprintf(why, why_len, "gpu: wgpuCreateInstance failed"); return NULL; }
+    char tried[64] = {0};
+    for (size_t i = 0; i < sizeof(kTier1Apis) / sizeof(kTier1Apis[0]); i++) {
+        // 2. Instance restricted to one API, and the window surface.
+        double ta = backend_now_ms();
+        WGPUInstanceExtras ix;
+        memset(&ix, 0, sizeof(ix));
+        ix.chain.sType = (WGPUSType)WGPUSType_InstanceExtras;
+        const Tier1Api *api = &kTier1Apis[i];
+        ix.backends = api->api;
+        ix.flags = WGPUInstanceFlag_Default;
+        WGPUInstanceDescriptor idesc = WGPU_INSTANCE_DESCRIPTOR_INIT;
+        idesc.nextInChain = &ix.chain;
+        WGPUInstance inst = wgpuCreateInstance(&idesc);
+        size_t used = strlen(tried);
+        snprintf(tried + used, sizeof(tried) - used, "%s%s", used ? "," : "",
+                 api->name);
+        if (!inst) continue;
+        // wgpu-native aborts the process when a surface is created on an
+        // instance whose only API failed to initialise (a Vulkan loader
+        // without drivers, a GL without a usable driver), so such an API is
+        // skipped when it has no adapter. D3D12 initialises wherever
+        // wgpu-native runs (Windows 10+), so it skips this second
+        // enumeration, which would double its ~350 ms cost.
+        if (api->guard && wgpuInstanceEnumerateAdapters(inst, NULL, NULL) == 0) {
+            wgpuInstanceRelease(inst);
+            continue;
+        }
+        double t_inst = backend_now_ms();
 
-    WGPUSurface surf = tier1_surface(inst, t);
-    if (!surf) {
-        wgpuInstanceRelease(inst);
-        snprintf(why, why_len, "gpu: no surface for target kind %d", (int)t->kind);
-        return NULL;
+        WGPUSurface surf = tier1_surface(inst, t);
+        if (!surf) {
+            wgpuInstanceRelease(inst);
+            snprintf(why, why_len, "gpu: no surface for target kind %d", (int)t->kind);
+            return NULL;   // the target kind itself is wrong; no API will do
+        }
+        double t_surf = backend_now_ms();
+
+        // 3. Adapter, device, pipeline, swapchain; owns instance + surface
+        //    from here, also on failure.
+        HokkaWgpuSurface *s = hokka_wgpu_create(inst, surf, w, h, api->power);
+        if (!s) continue;
+
+        HokkaWgpuCreatePhases ph;
+        hokka_wgpu_create_phases(&ph);
+        snprintf(g_tier_detail, sizeof(g_tier_detail),
+                 "tried=%s dll=%.1f before=%.1f instance=%.1f surface=%.1f adapter=%.1f "
+                 "device=%.1f caps=%.1f pipeline=%.1f swapchain=%.1f adapter_name=\"%s\"",
+                 tried, t_dll - t0, ta - t_dll, t_inst - ta, t_surf - t_inst,
+                 ph.adapter_ms, ph.device_ms, ph.caps_ms, ph.pipeline_ms,
+                 ph.resources_ms, ph.device);
+        return s;
     }
-    // hokka_wgpu_create owns instance + surface from here, also on failure.
-    HokkaWgpuSurface *s = hokka_wgpu_create(inst, surf, w, h);
-    if (!s) snprintf(why, why_len, "gpu: no compatible adapter or device");
-    return s;
+    snprintf(why, why_len, "gpu: no compatible adapter or device (%s)", tried);
+    return NULL;
 }
 
 static void tier1_resize(void *p, uint32_t w, uint32_t h) { hokka_wgpu_resize((HokkaWgpuSurface *)p, w, h); }
@@ -285,7 +405,17 @@ HokkaBackend *hokka_backend_open(const HokkaBackendTarget *t, uint32_t w, uint32
     if (!t) { snprintf(p->reason, sizeof(p->reason), "no target"); return NULL; }
 
     double t0 = backend_now_ms();
+    g_tier_detail[0] = 0;
     HokkaBackend *b = NULL;
+    int want_built = (want == HOKKA_TIER_AUTO);
+    for (size_t i = 0; kTiers[i]; i++) want_built |= (kTiers[i]->tier == want);
+    if (!want_built) {
+        // A forced tier that is not compiled in is named, then the waterfall
+        // continues below it (`want` is a floor).
+        char msg[64];
+        snprintf(msg, sizeof(msg), "%s: tier not built", hokka_backend_tier_name(want));
+        reason_append(p, msg);
+    }
     for (size_t i = 0; kTiers[i] && !b; i++) {
         const HokkaBackendOps *ops = kTiers[i];
         if (want != HOKKA_TIER_AUTO && ops->tier < want) continue;  // forced lower tier
@@ -298,12 +428,8 @@ HokkaBackend *hokka_backend_open(const HokkaBackendTarget *t, uint32_t w, uint32
         b->impl = impl;
         p->tier = ops->tier;
     }
-    if (!b && want != HOKKA_TIER_AUTO && p->reason[0] == '\0') {
-        char msg[64];
-        snprintf(msg, sizeof(msg), "tier '%s' is not built", hokka_backend_tier_name(want));
-        reason_append(p, msg);
-    }
     if (b && p->reason[0] == '\0') snprintf(p->reason, sizeof(p->reason), "ok");
+    if (b) snprintf(p->detail, sizeof(p->detail), "%s", g_tier_detail);
     p->probe_ms = backend_now_ms() - t0;
     return b;
 }

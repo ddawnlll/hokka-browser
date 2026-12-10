@@ -3477,8 +3477,8 @@ static int run_probe_backend(HINSTANCE hinst, const std::wstring &out_path) {
 
     FILE *f = _wfopen(out_path.c_str(), L"w");
     if (!f) return 1;
-    fprintf(f, "tier=%s probe_ms=%.3f reason=%s\n",
-            hokka_backend_tier_name(p.tier), p.probe_ms, p.reason);
+    fprintf(f, "tier=%s probe_ms=%.3f reason=%s detail=%s\n",
+            hokka_backend_tier_name(p.tier), p.probe_ms, p.reason, p.detail);
     fclose(f);
     return p.tier == HOKKA_TIER_NONE ? 2 : 0;
 }

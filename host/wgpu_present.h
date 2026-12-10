@@ -48,9 +48,24 @@ typedef struct {
     uint32_t gpu_ops_uploaded;
 } HokkaWgpuFrameTiming;
 
-// Creates a presenter taking ownership of `instance` and `surface`. Returns NULL on failure.
+// Wall time of each hokka_wgpu_create() step, for the E20 probe breakdown.
+typedef struct {
+    double adapter_ms;    // wgpuInstanceRequestAdapter + wait
+    double device_ms;     // wgpuAdapterRequestDevice + wait
+    double caps_ms;       // surface capability query
+    double pipeline_ms;   // blit shader + pipeline + sampler
+    double resources_ms;  // swapchain configure, viewport texture, staging ring
+    char device[48];      // adapter device name, truncated
+} HokkaWgpuCreatePhases;
+
+// Phases of the most recent hokka_wgpu_create() call (zeros before any call).
+void hokka_wgpu_create_phases(HokkaWgpuCreatePhases *out);
+
+// Creates a presenter taking ownership of `instance` and `surface`, asking for
+// an adapter of `power` preference. Returns NULL on failure.
 HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
-                                    uint32_t width_px, uint32_t height_px);
+                                    uint32_t width_px, uint32_t height_px,
+                                    WGPUPowerPreference power);
 
 // Resizes the swapchain surface, viewport texture, and 2-slot staging buffers.
 void hokka_wgpu_resize(HokkaWgpuSurface *s, uint32_t width_px, uint32_t height_px);

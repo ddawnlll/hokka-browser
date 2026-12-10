@@ -67,6 +67,7 @@ typedef struct {
     HokkaBackendTier tier;   // chosen tier, or HOKKA_TIER_NONE
     double probe_ms;         // wall time of the whole waterfall
     char reason[160];        // why higher tiers were skipped, or "ok"
+    char detail[256];        // chosen tier's step times (E20), or ""
 } HokkaBackendProbe;
 
 // The vtable one tier implements. `impl` is the tier's own state.
