@@ -19,6 +19,14 @@ when to add it. Remove the line when the shortcut is gone.
 | `host/page_menu.c` | No "copy image" and no printing. | A shell can put bitmaps on the clipboard / print. |
 | `linux/hokka_linux.c` | Chunked (INCR) clipboard transfers are ignored (paste over ~4 MB). | Someone pastes that much. |
 
+## Hokka UI (#148)
+
+| Where | Shortcut | Add when |
+|---|---|---|
+| `host/chrome_doc.c` | Each real memory-panel rebuild appends ~1.4 KiB to the chrome engine's text buffer; only nodes are compacted. | The core gets text-buffer compaction, or long sessions show the growth. |
+| `windows/chrome_uia.cpp` | Only the chrome document has a UIA tree; page content is read through announcements only. | Page accessibility moves to Semantic IR on Windows. |
+| `windows/main.cpp` | Native chrome surfaces stay next to Hokka UI behind `--hokka-ui`. | Hokka UI becomes the default shell (#198 switch-over removes the native panel). |
+
 ## Build
 
 | Where | Shortcut | Add when |

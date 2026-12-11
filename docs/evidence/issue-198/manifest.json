@@ -1,0 +1,159 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 198,
+  "title": "Memory panel as a Hokka UI chrome surface: native numbers, screen reader, E23",
+  "change_kind": "visual",
+  "base_sha": "d541c3c233ca939c8fe0342a0a5f201ca0e4d52b",
+  "head_sha": "52532500d240017838d56953ca6da69146899d30",
+  "author": "claude-impl-session-902e5a12",
+  "platform": {
+    "os": "windows",
+    "arch": "x86_64",
+    "runtime": "native",
+    "device": "Windows 11 IoT Enterprise LTSC 2024 10.0.26100"
+  },
+  "commands": [
+    "pwsh windows/build-windows-app.ps1   # builds and runs chrome_doc, memory_panel, two_docs, input_trace judges + smoke checks",
+    "build/Hokka.exe --overlay memory --screenshot before.png --width 1100 --height 700   # at base_sha",
+    "build/Hokka.exe --hokka-ui --overlay memory --screenshot after.png --width 1100 --height 700   # at head_sha",
+    "build/Hokka.exe --bench-panel e23.txt   # live window, 50 open/close cycles per panel",
+    "powershell -File uia_probe.ps1   # .NET UIAutomationClient walks the chrome tree, Invoke(Bellek)"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/memory_panel/memory_panel_test.c",
+        "sha256": "f0f0c585da183b1ddbfa4a582b616aa381d2fa5ee6a9eb49a7c11de1e566dd30"
+      },
+      {
+        "path": "judges/chrome_doc/chrome_doc_test.c",
+        "sha256": "48e4596ca8e6b56b334eff9828203842cd4dca7e7dbf7cacfd96857438646d48"
+      },
+      {
+        "path": "judges/multidoc/two_docs_test.c",
+        "sha256": "3e596fb5a032a931a85a210176600943e222be3d2a48b448b47c3f7bbbc3024d"
+      },
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "c412a63e4c1eb8d4b581844721b8d301662c8ae1f19b0f34319a2cece0b54d89"
+      },
+      {
+        "path": "windows/build-windows-app.ps1",
+        "sha256": "bad29f500095afac73b3231aef577c04d2fffa3c76474351a58d290a7d8ff509"
+      }
+    ],
+    "hash": "74e0aca5a31fc8cc4a2d71687386a2a8d85bb61d23e302c6d451e166cdb1cb5a"
+  },
+  "artifacts": [
+    {
+      "path": "raw/before-native-panel.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "2f9ac52138cb82dedd3d23f2e519598a534c1e1e4ccce130dbda2373afb0083c",
+      "bytes": 83845,
+      "source_sha": "d541c3c233ca939c8fe0342a0a5f201ca0e4d52b",
+      "capture": "Hokka.exe --screenshot (offscreen, 1100x700 at 1.0 DPI)",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "path": "raw/after-hokka-ui-panel.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "a798969dfd8a87eb28e2b7b3617bf75867e71e70636233d29204b897858ec6b0",
+      "bytes": 70168,
+      "source_sha": "52532500d240017838d56953ca6da69146899d30",
+      "capture": "Hokka.exe --screenshot (offscreen, 1100x700 at 1.0 DPI)",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "path": "crops/before-native-panel.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "before",
+      "sha256": "3a9a2787fd4730259ec6ad39f5f573b0723a7eca6d44ae2dbdc06dbcde523e33",
+      "bytes": 5317,
+      "source_sha": "d541c3c233ca939c8fe0342a0a5f201ca0e4d52b",
+      "capture": "Hokka.exe --screenshot (offscreen, 1100x700 at 1.0 DPI)",
+      "width": 380,
+      "height": 176,
+      "source": "raw/before-native-panel.png",
+      "crop": {
+        "x": 888,
+        "y": 56,
+        "w": 380,
+        "h": 176
+      }
+    },
+    {
+      "path": "crops/after-hokka-ui-panel.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "after",
+      "sha256": "f5ec25086e48549ba2d09589d6f8f7605fd3551a18e77fcf859553d2bbbf9250",
+      "bytes": 9267,
+      "source_sha": "52532500d240017838d56953ca6da69146899d30",
+      "capture": "Hokka.exe --screenshot (offscreen, 1100x700 at 1.0 DPI)",
+      "width": 1008,
+      "height": 188,
+      "source": "raw/after-hokka-ui-panel.png",
+      "crop": {
+        "x": 272,
+        "y": 48,
+        "w": 1008,
+        "h": 188
+      }
+    },
+    {
+      "path": "raw/judges.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "fb29dcf89389939b8881d2fe4fde3863877de752827fd1889ae0df6d1dbdcc7d",
+      "bytes": 660
+    },
+    {
+      "path": "raw/e23-bench-panel.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "39e481d544435c4e89307f7f87185b8fe7b61345653b9cc85c1ae2806bb70928",
+      "bytes": 254
+    },
+    {
+      "path": "raw/uia-probe.txt",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "7494daa94cb3685bc1189de63b3c204f1c82a8fac50045361bfa387bb5c9a16f",
+      "bytes": 1102
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "independent-reviewer-a7e4",
+    "note": "memory_panel judge: exact native strings/numbers, formatter cases, a11y snapshot roles/names/commands, strip restore, dead-node count after 400+ cycles, unchanged-refresh cost. Gap noted: no check that a changed view refreshes an open panel."
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-reviewer-a7e4",
+    "reviewer_session": "subagent a7e4 (read-only, no implementation role)",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "d541c3c233ca939c8fe0342a0a5f201ca0e4d52b",
+    "head_sha": "52532500d240017838d56953ca6da69146899d30",
+    "gate_hash": "74e0aca5a31fc8cc4a2d71687386a2a8d85bb61d23e302c6d451e166cdb1cb5a",
+    "evidence_sha256": "ac798d6bb319c51a3e8287361baa24a9da28615c9453a01defba3f73cb216cda",
+    "vision_read": [
+      "raw/before-native-panel.png",
+      "raw/after-hokka-ui-panel.png",
+      "crops/before-native-panel.png",
+      "crops/after-hokka-ui-panel.png"
+    ],
+    "reviewed_at": "2026-12-11T00:00:00Z"
+  }
+}

@@ -1,0 +1,4 @@
+E23 memory panel, Windows, 50 open/close cycles, live window
+native   open 6.211 ms  close 7.694 ms  ws(open-closed) 0 KiB
+hokka-ui open 7.540 ms  close 6.536 ms  ws(open-closed) -4 KiB
+working set growth: native run +876 KiB, hokka-ui run +7360 KiB
