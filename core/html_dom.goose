@@ -234,8 +234,8 @@ fn seed_well_known_atoms(doc: Engine&) -> AnserError {
     return AnserError.Ok;
 }
 
-fn init_document(doc: Engine&, limits: SandboxLimits = SandboxLimits { .. }) -> AnserError {
-    dom_reset();
+fn init_document(eng: Engine&, doc: Engine&, limits: SandboxLimits = SandboxLimits { .. }) -> AnserError {
+    dom_reset(eng);
     doc.limits = limits;
     doc.quirks = QuirksMode.NoQuirks;
     doc.scripting = ScriptingMode.Disabled;
@@ -249,7 +249,7 @@ fn init_document(doc: Engine&, limits: SandboxLimits = SandboxLimits { .. }) -> 
     guard aerr == AnserError.Ok else { return aerr; }
     doc.base_atom_bytes = doc.atom_bytes.len;
 
-    doc.doc_root = alloc_node(NODE_DOCUMENT, TAG_UNKNOWN);
+    doc.doc_root = alloc_node(eng, NODE_DOCUMENT, TAG_UNKNOWN);
     doc.nodes[doc.doc_root].text_off = NONE_U32;
     return AnserError.Ok;
 }
@@ -266,7 +266,7 @@ fn push_text_bytes(doc: Engine&, data: const u8[:]) -> u32, u32, AnserError {
     return start, data.len as! u32, AnserError.Ok;
 }
 
-fn alloc_dom_node(doc: Engine&, node: Node) -> u32, AnserError {
+fn alloc_dom_node(eng: Engine&, doc: Engine&, node: Node) -> u32, AnserError {
     let max_nodes: i64 = doc.limits.max_nodes;
     guard doc.nodes.len < max_nodes else {
         return NONE_U32, AnserError.NodeLimitExceeded;
@@ -276,7 +276,7 @@ fn alloc_dom_node(doc: Engine&, node: Node) -> u32, AnserError {
     } else {
         TAG_UNKNOWN
     };
-    let id = alloc_node(node.kind, htag);
+    let id = alloc_node(eng, node.kind, htag);
     doc.nodes[id].ns = node.ns;
     doc.nodes[id].html_tag = node.html_tag;
     doc.nodes[id].tag_atom = node.tag_atom;
@@ -285,8 +285,8 @@ fn alloc_dom_node(doc: Engine&, node: Node) -> u32, AnserError {
     return id, AnserError.Ok;
 }
 
-fn create_fragment(doc: Engine&) -> u32, AnserError {
-    return alloc_dom_node(doc, Node {
+fn create_fragment(eng: Engine&, doc: Engine&) -> u32, AnserError {
+    return alloc_dom_node(eng, doc, Node {
         kind:       NODE_FRAGMENT,
         ns:         Namespace.Html,
         html_tag: HtmlTag.Unknown,
@@ -294,7 +294,7 @@ fn create_fragment(doc: Engine&) -> u32, AnserError {
     });
 }
 
-fn create_element(
+fn create_element(eng: Engine&, 
     doc:         Engine&,
     tag:         HtmlTag,
     ns:          Namespace,
@@ -317,12 +317,12 @@ fn create_element(
 
     var tmpl_frag = NONE_U32;
     if is_html_tmpl {
-        let fid, ferr = create_fragment(doc);
+        let fid, ferr = create_fragment(eng, doc);
         guard ferr == AnserError.Ok else { return NONE_U32, ferr; }
         tmpl_frag = fid;
     }
 
-    return alloc_dom_node(doc, Node {
+    return alloc_dom_node(eng, doc, Node {
         kind:       NODE_ELEMENT,
         ns:         ns,
         html_tag: tag,
@@ -331,24 +331,24 @@ fn create_element(
     });
 }
 
-fn create_text(doc: Engine&, text: const u8[:]) -> u32, AnserError {
+fn create_text(eng: Engine&, doc: Engine&, text: const u8[:]) -> u32, AnserError {
     let max_nodes: i64 = doc.limits.max_nodes;
     guard doc.nodes.len < max_nodes else { return NONE_U32, AnserError.NodeLimitExceeded; }
     let start, tlen, err = push_text_bytes(doc, text);
     guard err == AnserError.Ok else { return NONE_U32, err; }
-    return alloc_dom_node(doc, Node {
+    return alloc_dom_node(eng, doc, Node {
         kind:       NODE_TEXT,
         text_off: start,
         text_len:   tlen,
     });
 }
 
-fn create_comment(doc: Engine&, text: const u8[:]) -> u32, AnserError {
+fn create_comment(eng: Engine&, doc: Engine&, text: const u8[:]) -> u32, AnserError {
     let max_nodes: i64 = doc.limits.max_nodes;
     guard doc.nodes.len < max_nodes else { return NONE_U32, AnserError.NodeLimitExceeded; }
     let start, tlen, err = push_text_bytes(doc, text);
     guard err == AnserError.Ok else { return NONE_U32, err; }
-    return alloc_dom_node(doc, Node {
+    return alloc_dom_node(eng, doc, Node {
         kind:       NODE_COMMENT,
         text_off: start,
         text_len:   tlen,
@@ -357,13 +357,13 @@ fn create_comment(doc: Engine&, text: const u8[:]) -> u32, AnserError {
 
 // Stores a PI on the Indexed DOM with an interned, case-preserving target [M:I6].
 // Returns the dense node index or a resource-limit error before linking it.
-fn create_processing_instruction(doc: Engine&, target: const u8[:], data: const u8[:]) -> u32, AnserError {
+fn create_processing_instruction(eng: Engine&, doc: Engine&, target: const u8[:], data: const u8[:]) -> u32, AnserError {
     guard doc.nodes.len < doc.limits.max_nodes else { return NONE_U32, AnserError.NodeLimitExceeded; }
     let atom, atom_err = intern_atom(doc, target);
     guard atom_err == AnserError.Ok else { return NONE_U32, atom_err; }
     let start, len, text_err = push_text_bytes(doc, data);
     guard text_err == AnserError.Ok else { return NONE_U32, text_err; }
-    return alloc_dom_node(doc, Node {
+    return alloc_dom_node(eng, doc, Node {
         kind: NODE_PI,
         tag_atom: atom,
         text_off: start,
@@ -371,7 +371,7 @@ fn create_processing_instruction(doc: Engine&, target: const u8[:], data: const 
     });
 }
 
-fn create_doctype(
+fn create_doctype(eng: Engine&, 
     doc:    Engine&,
     name:   const u8[:],
     pub_id: const u8[:],
@@ -398,7 +398,7 @@ fn create_doctype(
         sys_start:  ss,
         sys_len:    sl,
     });
-    return alloc_dom_node(doc, Node {
+    return alloc_dom_node(eng, doc, Node {
         kind:       NODE_DOCTYPE,
         text_off: dt_idx,
     });
@@ -751,7 +751,7 @@ struct DomClonePair {
     depth: u32 = 0,
 }
 
-fn clone_single_dom_node(doc: Engine&, src_id: u32, scratch: u8[>..]&) -> u32, AnserError {
+fn clone_single_dom_node(eng: Engine&, doc: Engine&, src_id: u32, scratch: u8[>..]&) -> u32, AnserError {
     guard src_id < doc.nodes.len else { return NONE_U32, AnserError.Ok; }
     let nd = doc.nodes[src_id];
     match nd.kind {
@@ -759,16 +759,16 @@ fn clone_single_dom_node(doc: Engine&, src_id: u32, scratch: u8[>..]&) -> u32, A
             if scratch.len > 0 { scratch.clear(); }
             let txt = node_text_slice(doc, src_id);
             if txt.len > 0 { scratch.append(txt); }
-            return create_text(doc, scratch[..]);
+            return create_text(eng, doc, scratch[..]);
         },
         NODE_COMMENT => {
             if scratch.len > 0 { scratch.clear(); }
             let txt = node_text_slice(doc, src_id);
             if txt.len > 0 { scratch.append(txt); }
-            return create_comment(doc, scratch[..]);
+            return create_comment(eng, doc, scratch[..]);
         },
         NODE_FRAGMENT => {
-            return create_fragment(doc);
+            return create_fragment(eng, doc);
         },
         NODE_ELEMENT => {
             let tname = node_tag_name(doc, src_id);
@@ -776,7 +776,7 @@ fn clone_single_dom_node(doc: Engine&, src_id: u32, scratch: u8[>..]&) -> u32, A
             for b in tname {
                 if tcopy.len < 128 { tcopy.push(b); }
             }
-            let cid, cerr = create_element(doc, nd.html_tag, nd.ns, tcopy[..]);
+            let cid, cerr = create_element(eng, doc, nd.html_tag, nd.ns, tcopy[..]);
             guard cerr == AnserError.Ok else { return NONE_U32, cerr; }
             let astart: i64 = doc.nodes[src_id].attr_start;
             let alen:   i64 = doc.nodes[src_id].attr_count;
@@ -799,10 +799,10 @@ fn clone_single_dom_node(doc: Engine&, src_id: u32, scratch: u8[>..]&) -> u32, A
 // Clones `src_id` within `doc` (shallow when `deep == false`, iterative deep
 // subtree clone including Element, Text, Comment, DocumentFragment, and
 // `<template>` content when `deep == true`). Enforces `SandboxLimits`.
-fn clone_dom_node(doc: Engine&, src_id: u32, deep: bool) -> u32, AnserError {
+fn clone_dom_node(eng: Engine&, doc: Engine&, src_id: u32, deep: bool) -> u32, AnserError {
     guard src_id < doc.nodes.len else { return NONE_U32, AnserError.Ok; }
     var scratch: u8[>..] = [];
-    let root_clone, rerr = clone_single_dom_node(doc, src_id, scratch);
+    let root_clone, rerr = clone_single_dom_node(eng, doc, src_id, scratch);
     guard rerr == AnserError.Ok else { return NONE_U32, rerr; }
     if !deep || root_clone == NONE_U32 {
         return root_clone, AnserError.Ok;
@@ -835,7 +835,7 @@ fn clone_dom_node(doc: Engine&, src_id: u32, deep: bool) -> u32, AnserError {
         let batch_start = work.len;
         var ch = doc.nodes[pair.src].first_child;
         while ch != NONE_U32 {
-            let cclone, cerr = clone_single_dom_node(doc, ch, scratch);
+            let cclone, cerr = clone_single_dom_node(eng, doc, ch, scratch);
             guard cerr == AnserError.Ok else { return NONE_U32, cerr; }
             if cclone != NONE_U32 {
                 tb_append_child(doc, pair.dst, cclone);

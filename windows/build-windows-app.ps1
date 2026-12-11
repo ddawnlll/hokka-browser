@@ -398,6 +398,13 @@ $OutWelcome = Join-Path $BuildDir 'welcome.html'
 Copy-Item -LiteralPath $WgpuDll -Destination $OutDll -Force
 Copy-Item -LiteralPath (Join-Path $RootDir 'fixtures\welcome.html') -Destination $OutWelcome -Force
 
+# Multi-document judge (#206): page and chrome engines stay independent.
+$TwoDocsExe = Join-Path $BuildDir 'two_docs_test.exe'
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
+    (Join-Path $RootDir 'judges\multidoc\two_docs_test.c'), $CoreLib,
+    "/Fe$TwoDocsExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
+Invoke-Native $TwoDocsExe @((Join-Path $RootDir 'fixtures\welcome.html'))
+
 if (-not $SkipSmokeTest) {
     Write-Host '--- Running Hokka.exe smoke-check ---'
     Invoke-Native $ExePath @('--smoke-check', (Join-Path $RootDir 'fixtures\welcome.html'))

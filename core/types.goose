@@ -5,22 +5,27 @@
 // WHY
 //   Hokka stores DOM nodes, generational handles, styles, CSS rules, Scene IR
 //   items, Semantic IR records, and event dispatch state in flat contiguous
-//   arrays inside one global `root struct`, never in scattered heap objects.
+//   arrays inside one `root struct Engine` per document, never in scattered
+//   heap objects.
 //
 // WHAT
-//   Defines all core structs, constants, and the single global `eng: Engine`
-//   root struct whose fields each live on their own growable Goose data stack.
+//   Defines all core structs, constants, and the fixed document engines
+//   (`eng_page`, `eng_chrome`) plus `doc_cur`, the one exports act on. Each
+//   Engine field lives on its own growable Goose data stack (#206).
 //
 // WHERE
 //   core/hokka.goose ──imports──▶ core/types.goose   (this file)
+//   core/hokka.goose exports ──select──▶ eng_page | eng_chrome by doc_cur
 //   core/dom.goose, dispatch.goose, html.goose, css.goose, layout.goose,
-//   semantic.goose ──read/write──▶ eng.*
+//   semantic.goose ──read/write──▶ eng.* (an `eng: Engine&` parameter)
 //
 // INVARIANTS
 //   - All cross-structure references use u32 indices or (slot_id, gen) handles,
 //     never stored references into growable arrays.
 //   - NONE_U32 (0xFFFFFFFF) is the sentinel for "no node / no index".
 //   - Every array in `eng` can be cleared and reclaimed via `os::trim_memory()`.
+//   - Documents never share storage: no index from one Engine is valid in
+//     another, so a page cannot name a chrome node [M:I9].
 //
 // MONOGRAPH   [M:I1] [M:I6] [M:I9] [M:Y5] [M:HANDLE] [M:EXPORT_CONTRACT]
 // ============================================================================
@@ -598,6 +603,16 @@ root struct Engine {
     quirks:         QuirksMode         = QuirksMode.NoQuirks,
     scripting:      ScriptingMode      = ScriptingMode.Disabled,
     limits:         SandboxLimits      = SandboxLimits { .. },
+    doc_tag:        u32                = 0, // handle tag: 0 page, DOC_CHROME_TAG chrome (#206)
 }
 
-var eng: Engine = Engine { .. };
+// Document engines [M:I1]. Each fixed document owns a whole Engine, so documents
+// never share node arrays and closing one returns all of its pages (#206).
+// Exports act on the engine `doc_cur` selects; internal code gets it as `eng`.
+const DOC_PAGE: u32 = 0;
+const DOC_CHROME: u32 = 1;
+const DOC_COUNT: u32 = 2;
+const DOC_CHROME_TAG: u32 = 2147483648; // top bit of a handle's generation field
+var eng_page: Engine = Engine { .. };
+var eng_chrome: Engine = Engine { .. };
+var doc_cur: u32 = 0;

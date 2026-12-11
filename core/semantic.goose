@@ -59,7 +59,7 @@ fn append_json_str(out: u8[>..]&, s: const u8[:]) {
 }
 
 // Projects one visible DOM element, retaining only an IR record and name span.
-fn project_semantic_element(
+fn project_semantic_element(eng: Engine&, 
     dense: u32, parent: u32,
     ids: const dictionary<const u8[:], u32>&, heads: const dictionary<u32, u32>&,
     labels: const SemanticLabel[:],
@@ -73,11 +73,11 @@ fn project_semantic_element(
     let tab, has_tab = parse_tabindex_attr(eng, dense);
     let focusable = a11y_role_is_interactive(role) || (has_tab && tab >= 0);
     let start = eng.sem_text.len;
-    append_semantic_accessible_name(ids, heads, labels, dense, role, start);
+    append_semantic_accessible_name(eng, ids, heads, labels, dense, role, start);
     if role == A11yRole.Generic && !focusable && start == eng.sem_text.len { return parent; }
-    let disabled = sel_is_disabled_elem(eng, dense) || has_attr(dense, "disabled") || ascii_ieq(
-        css_trim_ws(attr_value_slice(eng, find_attr(dense, "aria-disabled"))), "true");
-    let href = if role == A11yRole.Link { find_attr(dense, "href") } else { Attr { .. } };
+    let disabled = sel_is_disabled_elem(eng, dense) || has_attr(eng, dense, "disabled") || ascii_ieq(
+        css_trim_ws(attr_value_slice(eng, find_attr(eng, dense, "aria-disabled"))), "true");
+    let href = if role == A11yRole.Link { find_attr(eng, dense, "href") } else { Attr { .. } };
     let index = eng.semantic.len as u32;
     eng.semantic.push(SemanticNode {
         role: role, level: level, dom_slot: node.slot_id, parent: parent,
@@ -89,29 +89,29 @@ fn project_semantic_element(
 }
 
 // Walks DOM preorder, preserving visible descendants of visibility:hidden nodes.
-recursive fn build_semantic_walk(
+recursive fn build_semantic_walk(eng: Engine&, 
     dense: u32, parent: u32, depth: u32,
     ids: const dictionary<const u8[:], u32>&, heads: const dictionary<u32, u32>&,
     labels: const SemanticLabel[:],
 ) {
     guard depth < MAX_TREE_DEPTH && (eng.nodes[dense].flags & NODE_FLAG_DEAD) == 0 else { return; }
-    guard eng.semantic.len < eng.limits.max_nodes && !semantic_prunes(dense) else { return; }
+    guard eng.semantic.len < eng.limits.max_nodes && !semantic_prunes(eng, dense) else { return; }
     let kind = eng.nodes[dense].kind;
     guard kind == NODE_ELEMENT || kind == NODE_DOCUMENT else { return; }
-    let next_parent = if dense == eng.doc_root || semantic_visibility_hidden(dense) {
+    let next_parent = if dense == eng.doc_root || semantic_visibility_hidden(eng, dense) {
         parent
-    } else { project_semantic_element(dense, parent, ids, heads, labels) };
+    } else { project_semantic_element(eng, dense, parent, ids, heads, labels) };
     var child = eng.nodes[dense].first_child;
     while child != NONE_U32 {
-        build_semantic_walk(child, next_parent, depth + 1, ids, heads, labels);
+        build_semantic_walk(eng, child, next_parent, depth + 1, ids, heads, labels);
         child = eng.nodes[child].next_sibling;
     }
 }
 
 // Refreshes styles and rebuilds the one Semantic IR when a consumer asks.
-fn ensure_semantic() {
+fn ensure_semantic(eng: Engine&) {
     if eng.style_dirty && eng.doc_root != NONE_U32 {
-        css_compute_styles();
+        css_compute_styles(eng);
         eng.semantic_dirty = true;
     }
     guard eng.semantic_dirty else { return; }
@@ -127,9 +127,9 @@ fn ensure_semantic() {
     var heads = dictionary<u32, u32> {};
     var labels: SemanticLabel[>..] = [];
     var visited: u32 = 0;
-    index_semantic_names(eng.doc_root, NONE_U32, 0, visited, ids, labels);
-    link_semantic_labels(ids, heads, labels);
-    build_semantic_walk(eng.doc_root, 0, 0, ids, heads, labels);
+    index_semantic_names(eng, eng.doc_root, NONE_U32, 0, visited, ids, labels);
+    link_semantic_labels(eng, ids, heads, labels);
+    build_semantic_walk(eng, eng.doc_root, 0, 0, ids, heads, labels);
 }
 
 // Keeps the #62 role vocabulary for existing clients with specialized ARIA
@@ -144,9 +144,9 @@ fn semantic_export_role(role: A11yRole) -> const u8[:] {
 }
 
 // Resolves only current, interactive semantic members of this document epoch.
-fn resolve_semantic_ref(epoch: u64, handle: u64) -> u64 {
-    guard epoch == eng.semantic_epoch && resolve_handle(handle) != NONE_U32 else { return 0; }
-    ensure_semantic();
+fn resolve_semantic_ref(eng: Engine&, epoch: u64, handle: u64) -> u64 {
+    guard epoch == eng.semantic_epoch && resolve_handle(eng, handle) != NONE_U32 else { return 0; }
+    ensure_semantic(eng);
     let slot = handle_slot(handle);
     for node in eng.semantic {
         if node.dom_slot == slot && (node.flags & SEM_FLAG_FOCUSABLE) != 0 { return handle; }
@@ -155,8 +155,8 @@ fn resolve_semantic_ref(epoch: u64, handle: u64) -> u64 {
 }
 
 // Serializes the Semantic IR + Document record into eng.out_buf as JSON [M:M1c].
-fn semantic_to_json() {
-    ensure_semantic();
+fn semantic_to_json(eng: Engine&) {
+    ensure_semantic(eng);
     eng.out_buf.clear();
     eng.out_buf.append("{\n  \"document\": {\n    \"title\": ");
     append_json_str(eng.out_buf, eng.text_buf[(eng.doc_meta.title_off as i64)..((eng.doc_meta.title_off + eng.doc_meta.title_len) as i64)]);
@@ -179,7 +179,7 @@ fn semantic_to_json() {
         append_json_str(eng.out_buf, a11y_role_name(sn.role));
         format(eng.out_buf, ", \"level\": ", sn.level, ", \"dom_slot\": ", sn.dom_slot);
         if (sn.flags & SEM_FLAG_FOCUSABLE) != 0 {
-            let handle = make_handle(sn.dom_slot, eng.slots[sn.dom_slot].gen);
+            let handle = make_handle(eng, sn.dom_slot, eng.slots[sn.dom_slot].gen);
             format(eng.out_buf, ", \"ref\": \"e", handle, "\"");
         }
         if sn.role == A11yRole.Engine {
@@ -199,7 +199,7 @@ fn semantic_to_json() {
 }
 
 // Serializes the Scene IR into eng.out_buf as JSON for diagnostics and judges.
-fn scene_to_json() {
+fn scene_to_json(eng: Engine&) {
     eng.out_buf.clear();
     format(eng.out_buf, "{\n  \"viewport_w\": ", eng.viewport_w as i32,
            ",\n  \"content_height\": ", eng.content_height as i32,
@@ -292,7 +292,7 @@ fn tag_name(tag: u16) -> const u8[:] {
 }
 
 // Appends a human-readable indented DOM tree into eng.out_buf.
-recursive fn dom_dump_walk(dense: u32, depth: i32) {
+recursive fn dom_dump_walk(eng: Engine&, dense: u32, depth: i32) {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
     guard depth < 256 else { return; }
     for _ in depth { eng.out_buf.append("  "); }
@@ -308,23 +308,23 @@ recursive fn dom_dump_walk(dense: u32, depth: i32) {
     }
     var ch = n.first_child;
     while ch != NONE_U32 {
-        dom_dump_walk(ch, depth + 1);
+        dom_dump_walk(eng, ch, depth + 1);
         ch = eng.nodes[ch].next_sibling;
     }
 }
 
 // Formats the full DOM diagnostic dump into eng.out_buf.
-fn dom_to_text() {
+fn dom_to_text(eng: Engine&) {
     eng.out_buf.clear();
     guard eng.doc_root != NONE_U32 else {
         eng.out_buf.append("(empty document)\n");
         return;
     }
-    dom_dump_walk(eng.doc_root, 0);
+    dom_dump_walk(eng, eng.doc_root, 0);
 }
 
 // Appends a node in html5lib tree-construction format (`| <tag>`, `| "text"`).
-recursive fn html5lib_tree_walk(dense: u32, depth: i32) {
+recursive fn html5lib_tree_walk(eng: Engine&, dense: u32, depth: i32) {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
     guard depth < 256 else { return; }
     let n .= eng.nodes[dense];
@@ -342,14 +342,14 @@ recursive fn html5lib_tree_walk(dense: u32, depth: i32) {
     let child_depth = if n.kind == NODE_DOCUMENT { 0 } else { depth + 1 };
     var ch = n.first_child;
     while ch != NONE_U32 {
-        html5lib_tree_walk(ch, child_depth);
+        html5lib_tree_walk(eng, ch, child_depth);
         ch = eng.nodes[ch].next_sibling;
     }
 }
 
 // Formats the Indexed DOM into eng.out_buf in html5lib tree-construction format (#96).
-fn dom_to_html5lib_tree() {
+fn dom_to_html5lib_tree(eng: Engine&) {
     eng.out_buf.clear();
     guard eng.doc_root != NONE_U32 else { return; }
-    html5lib_tree_walk(eng.doc_root, 0);
+    html5lib_tree_walk(eng, eng.doc_root, 0);
 }

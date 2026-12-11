@@ -36,13 +36,13 @@ fn tb_is_comment_or_pi(kind: TokKind) -> bool {
     return kind == TokKind.Comment || kind == TokKind.ProcessingInstruction;
 }
 
-fn tb_enter_raw_element(
+fn tb_enter_raw_element(eng: Engine&, 
     tb:       TreeBuilder&,
     doc:      Engine&,
     tok:      Tokenizer&,
     raw_mode: TokState,
 ) -> TbStep, AnserError {
-    let _, err = tb_insert_html_element_tok(tb, doc, tok);
+    let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
     guard err == AnserError.Ok else { return TbStep.Stop, err; }
     set_tokenizer_state(tok, raw_mode);
     tb.orig_mode = tb.mode;
@@ -50,7 +50,7 @@ fn tb_enter_raw_element(
     return TbStep.Done, AnserError.Ok;
 }
 
-fn mode_initial(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_initial(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
         let ws = leading_ws_len(rem);
@@ -60,11 +60,11 @@ fn mode_initial(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Anse
         }
     }
     if tb_is_comment_or_pi(tok.kind) {
-        let err = tb_insert_comment_or_pi(tb, doc, tok, doc.doc_root);
+        let err = tb_insert_comment_or_pi(eng, tb, doc, tok, doc.doc_root);
         return TbStep.Done, err;
     }
     if tok.kind == TokKind.Doctype {
-        let dt_id, err = create_doctype(doc, tok.name_buf[..], tok.pub_id_buf[..], tok.sys_id_buf[..]);
+        let dt_id, err = create_doctype(eng, doc, tok.name_buf[..], tok.pub_id_buf[..], tok.sys_id_buf[..]);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         tb_append_child(doc, doc.doc_root, dt_id);
         doc.quirks = tb_quirks_for_doctype(tok);
@@ -76,10 +76,10 @@ fn mode_initial(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Anse
     return TbStep.Reprocess, AnserError.Ok;
 }
 
-fn mode_before_html(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_before_html(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tb_is_comment_or_pi(tok.kind) {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok, doc.doc_root);
+        return TbStep.Done, tb_insert_comment_or_pi(eng, tb, doc, tok, doc.doc_root);
     }
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
@@ -88,7 +88,7 @@ fn mode_before_html(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, 
         if tb.char_offset >= tok.text_buf.len { return TbStep.Done, AnserError.Ok; }
     }
     if tok.kind == TokKind.StartTag && lookup_html_tag(tok.name_buf[..]) == HtmlTag.Html {
-        let nid, err = tb_create_element_from_tok(doc, tok, Namespace.Html);
+        let nid, err = tb_create_element_from_tok(eng, doc, tok, Namespace.Html);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         tb_append_child(doc, doc.doc_root, nid);
         let perr = tb_push_open(tb, doc, nid);
@@ -102,7 +102,7 @@ fn mode_before_html(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, 
             return TbStep.Done, AnserError.Ok;
         }
     }
-    let hid, err = create_element(doc, HtmlTag.Html, Namespace.Html);
+    let hid, err = create_element(eng, doc, HtmlTag.Html, Namespace.Html);
     guard err == AnserError.Ok else { return TbStep.Stop, err; }
     tb_append_child(doc, doc.doc_root, hid);
     let perr = tb_push_open(tb, doc, hid);
@@ -111,7 +111,7 @@ fn mode_before_html(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, 
     return TbStep.Reprocess, AnserError.Ok;
 }
 
-fn mode_before_head(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_before_head(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
         let ws = leading_ws_len(rem);
@@ -119,14 +119,14 @@ fn mode_before_head(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, 
         if tb.char_offset >= tok.text_buf.len { return TbStep.Done, AnserError.Ok; }
     }
     if tb_is_comment_or_pi(tok.kind) {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
+        return TbStep.Done, tb_insert_comment_or_pi(eng, tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.StartTag {
         let t = lookup_html_tag(tok.name_buf[..]);
         if t == HtmlTag.Html { return TbStep.DelegateBody, AnserError.Ok; }
         if t == HtmlTag.Head {
-            let nid, err = tb_insert_html_element_tok(tb, doc, tok);
+            let nid, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb.head_element = nid;
             tb.mode = InsertionMode.InHead;
@@ -139,26 +139,26 @@ fn mode_before_head(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, 
             return TbStep.Done, AnserError.Ok;
         }
     }
-    let hid, err = tb_insert_html_element_tag(tb, doc, HtmlTag.Head);
+    let hid, err = tb_insert_html_element_tag(eng, tb, doc, HtmlTag.Head);
     guard err == AnserError.Ok else { return TbStep.Stop, err; }
     tb.head_element = hid;
     tb.mode = InsertionMode.InHead;
     return TbStep.Reprocess, AnserError.Ok;
 }
 
-fn mode_in_head(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_in_head(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
         let ws = leading_ws_len(rem);
         if ws > 0 {
-            let err = tb_insert_text(tb, doc, rem[0..ws]);
+            let err = tb_insert_text(eng, tb, doc, rem[0..ws]);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb.char_offset += ws;
         }
         if tb.char_offset >= tok.text_buf.len { return TbStep.Done, AnserError.Ok; }
     }
     if tb_is_comment_or_pi(tok.kind) {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
+        return TbStep.Done, tb_insert_comment_or_pi(eng, tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.StartTag {
@@ -167,29 +167,29 @@ fn mode_in_head(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Anse
         if t == HtmlTag.Base || t == HtmlTag.Basefont || t == HtmlTag.Bgsound
             || t == HtmlTag.Link || t == HtmlTag.Meta
         {
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
+            let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             let _ = tb_pop_open(tb);
             return TbStep.Done, AnserError.Ok;
         }
-        if t == HtmlTag.Title { return tb_enter_raw_element(tb, doc, tok, TokState.RcData); }
+        if t == HtmlTag.Title { return tb_enter_raw_element(eng, tb, doc, tok, TokState.RcData); }
         if t == HtmlTag.Noframes || t == HtmlTag.Style {
-            return tb_enter_raw_element(tb, doc, tok, TokState.RawText);
+            return tb_enter_raw_element(eng, tb, doc, tok, TokState.RawText);
         }
         if t == HtmlTag.Noscript {
             if tb.scripting == ScriptingMode.Enabled {
-                return tb_enter_raw_element(tb, doc, tok, TokState.RawText);
+                return tb_enter_raw_element(eng, tb, doc, tok, TokState.RawText);
             }
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
+            let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb.mode = InsertionMode.InHeadNoscript;
             return TbStep.Done, AnserError.Ok;
         }
         if t == HtmlTag.Script {
-            return tb_enter_raw_element(tb, doc, tok, TokState.ScriptData);
+            return tb_enter_raw_element(eng, tb, doc, tok, TokState.ScriptData);
         }
         if t == HtmlTag.Template {
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
+            let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb_push_afe_marker(tb);
             tb.frameset_ok = false;
@@ -224,14 +224,14 @@ fn mode_in_head(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Anse
     return TbStep.Reprocess, AnserError.Ok;
 }
 
-fn mode_in_head_noscript(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_in_head_noscript(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tb_is_comment_or_pi(tok.kind) { return TbStep.DelegateHead, AnserError.Ok; }
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
         let ws = leading_ws_len(rem);
         if ws > 0 {
-            let err = tb_insert_text(tb, doc, rem[0..ws]);
+            let err = tb_insert_text(eng, tb, doc, rem[0..ws]);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb.char_offset += ws;
         }
@@ -261,33 +261,33 @@ fn mode_in_head_noscript(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbS
     return TbStep.Reprocess, AnserError.Ok;
 }
 
-fn mode_after_head(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_after_head(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
         let ws = leading_ws_len(rem);
         if ws > 0 {
-            let err = tb_insert_text(tb, doc, rem[0..ws]);
+            let err = tb_insert_text(eng, tb, doc, rem[0..ws]);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb.char_offset += ws;
         }
         if tb.char_offset >= tok.text_buf.len { return TbStep.Done, AnserError.Ok; }
     }
     if tb_is_comment_or_pi(tok.kind) {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
+        return TbStep.Done, tb_insert_comment_or_pi(eng, tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.StartTag {
         let t = lookup_html_tag(tok.name_buf[..]);
         if t == HtmlTag.Html { return TbStep.DelegateBody, AnserError.Ok; }
         if t == HtmlTag.Body {
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
+            let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb.frameset_ok = false;
             tb.mode = InsertionMode.InBody;
             return TbStep.Done, AnserError.Ok;
         }
         if t == HtmlTag.Frameset {
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
+            let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb.mode = InsertionMode.InFrameset;
             return TbStep.Done, AnserError.Ok;
@@ -300,7 +300,7 @@ fn mode_after_head(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, A
                 let perr = tb_push_open(tb, doc, tb.head_element);
                 guard perr == AnserError.Ok else { return TbStep.Stop, perr; }
             }
-            let step, err = mode_in_head(tb, doc, tok);
+            let step, err = mode_in_head(eng, tb, doc, tok);
             if tb.head_element != NONE_U32 {
                 let hi = tb_open_index(tb, tb.head_element);
                 if hi >= 0 { tb_remove_open_at(tb, hi); }
@@ -316,13 +316,13 @@ fn mode_after_head(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, A
             return TbStep.Done, AnserError.Ok;
         }
     }
-    let _, err = tb_insert_html_element_tag(tb, doc, HtmlTag.Body);
+    let _, err = tb_insert_html_element_tag(eng, tb, doc, HtmlTag.Body);
     guard err == AnserError.Ok else { return TbStep.Stop, err; }
     tb.mode = InsertionMode.InBody;
     return TbStep.Reprocess, AnserError.Ok;
 }
 
-fn tb_insert_body_chars(tb: TreeBuilder&, doc: Engine&, text: const u8[:]) -> AnserError {
+fn tb_insert_body_chars(eng: Engine&, tb: TreeBuilder&, doc: Engine&, text: const u8[:]) -> AnserError {
     // Strip NUL bytes per WHATWG 13.2.6.4.7; update `frameset_ok` on non-whitespace.
     var has_nul = false;
     var has_non_ws = false;
@@ -333,31 +333,31 @@ fn tb_insert_body_chars(tb: TreeBuilder&, doc: Engine&, text: const u8[:]) -> An
             has_non_ws = true;
         }
     }
-    let rerr = tb_reconstruct_afe(tb, doc);
+    let rerr = tb_reconstruct_afe(eng, tb, doc);
     guard rerr == AnserError.Ok else { return rerr; }
     if has_non_ws {
         tb.frameset_ok = false;
     }
     if !has_nul {
-        return tb_insert_text(tb, doc, text);
+        return tb_insert_text(eng, tb, doc, text);
     }
     var seg_start: i64 = 0;
     for i in text.len {
         if text[i] == 0 {
             if i > seg_start {
-                let err = tb_insert_text(tb, doc, text[seg_start..i]);
+                let err = tb_insert_text(eng, tb, doc, text[seg_start..i]);
                 guard err == AnserError.Ok else { return err; }
             }
             seg_start = i + 1;
         }
     }
     if seg_start < text.len {
-        return tb_insert_text(tb, doc, text[seg_start..text.len]);
+        return tb_insert_text(eng, tb, doc, text[seg_start..text.len]);
     }
     return AnserError.Ok;
 }
 
-fn mode_in_body_start_tag_block(
+fn mode_in_body_start_tag_block(eng: Engine&, 
     tb:  TreeBuilder&,
     doc: Engine&,
     tok: Tokenizer&,
@@ -392,7 +392,7 @@ fn mode_in_body_start_tag_block(
         }
         tb_remove_node(doc, tb.open_elements[1]);
         while tb.open_elements.len > 1 { let _ = tb_pop_open(tb); }
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err, true; }
         tb.mode = InsertionMode.InFrameset;
         return TbStep.Done, AnserError.Ok, true;
@@ -406,7 +406,7 @@ fn mode_in_body_start_tag_block(
         || t == HtmlTag.Ul
     {
         tb_close_p_if_in_button_scope(tb, doc);
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         return TbStep.Done, err, true;
     }
     if tag_is_heading(t) {
@@ -417,12 +417,12 @@ fn mode_in_body_start_tag_block(
         {
             let _ = tb_pop_open(tb);
         }
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         return TbStep.Done, err, true;
     }
     if t == HtmlTag.Pre || t == HtmlTag.Listing {
         tb_close_p_if_in_button_scope(tb, doc);
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         tb.skip_next_lf = true;
         tb.frameset_ok = false;
         return TbStep.Done, err, true;
@@ -433,7 +433,7 @@ fn mode_in_body_start_tag_block(
             return TbStep.Done, AnserError.Ok, true;
         }
         tb_close_p_if_in_button_scope(tb, doc);
-        let nid, err = tb_insert_html_element_tok(tb, doc, tok);
+        let nid, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err, true; }
         if !in_tmpl { tb.form_element = nid; }
         return TbStep.Done, AnserError.Ok, true;
@@ -457,7 +457,7 @@ fn mode_in_body_start_tag_block(
             i -= 1;
         }
         tb_close_p_if_in_button_scope(tb, doc);
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         return TbStep.Done, err, true;
     }
     if t == HtmlTag.Dd || t == HtmlTag.Dt {
@@ -484,13 +484,13 @@ fn mode_in_body_start_tag_block(
             i -= 1;
         }
         tb_close_p_if_in_button_scope(tb, doc);
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         return TbStep.Done, err, true;
     }
     return TbStep.Done, AnserError.Ok, false;
 }
 
-fn mode_in_body_start_tag_inline(
+fn mode_in_body_start_tag_inline(eng: Engine&, 
     tb:  TreeBuilder&,
     doc: Engine&,
     tok: Tokenizer&,
@@ -498,7 +498,7 @@ fn mode_in_body_start_tag_inline(
 ) -> TbStep, AnserError {
     if t == HtmlTag.Plaintext {
         tb_close_p_if_in_button_scope(tb, doc);
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         set_tokenizer_state(tok, TokState.Plaintext);
         return TbStep.Done, err;
     }
@@ -507,9 +507,9 @@ fn mode_in_body_start_tag_inline(
             tb_generate_implied_end_tags(tb, doc);
             tb_pop_until_tag(tb, doc, HtmlTag.Button);
         }
-        let rerr = tb_reconstruct_afe(tb, doc);
+        let rerr = tb_reconstruct_afe(eng, tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         tb.frameset_ok = false;
         return TbStep.Done, err;
     }
@@ -517,36 +517,36 @@ fn mode_in_body_start_tag_inline(
         let prev_a = tb_find_afe_by_tag(tb, doc, HtmlTag.A);
         if prev_a >= 0 {
             let prev_id = tb.active_formatting[prev_a].node_id;
-            let aerr = tb_run_adoption_agency(tb, doc, HtmlTag.A);
+            let aerr = tb_run_adoption_agency(eng, tb, doc, HtmlTag.A);
             guard aerr == AnserError.Ok else { return TbStep.Stop, aerr; }
             let still_afe = tb_find_afe_by_node(tb, prev_id);
             if still_afe >= 0 { tb_remove_afe_at(tb, still_afe); }
             let still_open = tb_open_index(tb, prev_id);
             if still_open >= 0 { tb_remove_open_at(tb, still_open); }
         }
-        let rerr = tb_reconstruct_afe(tb, doc);
+        let rerr = tb_reconstruct_afe(eng, tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
-        let nid, err = tb_insert_html_element_tok(tb, doc, tok);
+        let nid, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         tb_push_afe(tb, doc, nid);
         return TbStep.Done, AnserError.Ok;
     }
     if tag_is_formatting(t) && t != HtmlTag.A {
         if t == HtmlTag.Nobr && tb_in_scope_tag(tb, doc, HtmlTag.Nobr, ScopeKind.Default) {
-            let aerr = tb_run_adoption_agency(tb, doc, HtmlTag.Nobr);
+            let aerr = tb_run_adoption_agency(eng, tb, doc, HtmlTag.Nobr);
             guard aerr == AnserError.Ok else { return TbStep.Stop, aerr; }
         }
-        let rerr = tb_reconstruct_afe(tb, doc);
+        let rerr = tb_reconstruct_afe(eng, tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
-        let nid, err = tb_insert_html_element_tok(tb, doc, tok);
+        let nid, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         tb_push_afe(tb, doc, nid);
         return TbStep.Done, AnserError.Ok;
     }
     if t == HtmlTag.Applet || t == HtmlTag.Marquee || t == HtmlTag.Object {
-        let rerr = tb_reconstruct_afe(tb, doc);
+        let rerr = tb_reconstruct_afe(eng, tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         tb_push_afe_marker(tb);
         tb.frameset_ok = false;
@@ -556,7 +556,7 @@ fn mode_in_body_start_tag_inline(
         if doc.quirks != QuirksMode.Quirks {
             tb_close_p_if_in_button_scope(tb, doc);
         }
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         tb.frameset_ok = false;
         tb.mode = InsertionMode.InTable;
@@ -565,9 +565,9 @@ fn mode_in_body_start_tag_inline(
     if t == HtmlTag.Unknown && tok.name_buf[..] == "image" {
         tok.name_buf.clear();
         tok.name_buf.append("img");
-        let rerr = tb_reconstruct_afe(tb, doc);
+        let rerr = tb_reconstruct_afe(eng, tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         let _ = tb_pop_open(tb);
         tb.frameset_ok = false;
@@ -584,9 +584,9 @@ fn mode_in_body_start_tag_inline(
                 tb_pop_until_tag(tb, doc, HtmlTag.Select);
             }
         }
-        let rerr = tb_reconstruct_afe(tb, doc);
+        let rerr = tb_reconstruct_afe(eng, tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
-        let nid, err = tb_insert_html_element_tok(tb, doc, tok);
+        let nid, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         let _ = tb_pop_open(tb);
         if t == HtmlTag.Input {
@@ -600,7 +600,7 @@ fn mode_in_body_start_tag_inline(
         return TbStep.Done, AnserError.Ok;
     }
     if t == HtmlTag.Param || t == HtmlTag.Source || t == HtmlTag.Track {
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         let _ = tb_pop_open(tb);
         return TbStep.Done, AnserError.Ok;
@@ -610,14 +610,14 @@ fn mode_in_body_start_tag_inline(
         if tb_in_scope_tag(tb, doc, HtmlTag.Select, ScopeKind.Default) {
             tb_generate_implied_end_tags(tb, doc);
         }
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         let _ = tb_pop_open(tb);
         tb.frameset_ok = false;
         return TbStep.Done, AnserError.Ok;
     }
     if t == HtmlTag.Textarea {
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         tb.skip_next_lf = true;
         set_tokenizer_state(tok, TokState.RcData);
@@ -628,16 +628,16 @@ fn mode_in_body_start_tag_inline(
     }
     if t == HtmlTag.Xmp {
         tb_close_p_if_in_button_scope(tb, doc);
-        let rerr = tb_reconstruct_afe(tb, doc);
+        let rerr = tb_reconstruct_afe(eng, tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
         tb.frameset_ok = false;
-        return tb_enter_raw_element(tb, doc, tok, TokState.RawText);
+        return tb_enter_raw_element(eng, tb, doc, tok, TokState.RawText);
     }
     if t == HtmlTag.Iframe || t == HtmlTag.Noembed
         || (t == HtmlTag.Noscript && tb.scripting == ScriptingMode.Enabled)
     {
         if t == HtmlTag.Iframe { tb.frameset_ok = false; }
-        return tb_enter_raw_element(tb, doc, tok, TokState.RawText);
+        return tb_enter_raw_element(eng, tb, doc, tok, TokState.RawText);
     }
     if t == HtmlTag.Select {
         if tb.is_fragment && tb.fragment_ctx_ns == Namespace.Html && tb.fragment_ctx_tag == HtmlTag.Select {
@@ -647,9 +647,9 @@ fn mode_in_body_start_tag_inline(
             tb_pop_until_tag(tb, doc, HtmlTag.Select);
             return TbStep.Done, AnserError.Ok;
         }
-        let rerr = tb_reconstruct_afe(tb, doc);
+        let rerr = tb_reconstruct_afe(eng, tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         tb.frameset_ok = false;
         return TbStep.Done, AnserError.Ok;
@@ -664,35 +664,35 @@ fn mode_in_body_start_tag_inline(
         } else if tb_is_html_tag(doc, tb_current_node(tb), HtmlTag.Option) {
             let _ = tb_pop_open(tb);
         }
-        let rerr = tb_reconstruct_afe(tb, doc);
+        let rerr = tb_reconstruct_afe(eng, tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         return TbStep.Done, err;
     }
     if t == HtmlTag.Rb || t == HtmlTag.Rtc {
         if tb_in_scope_tag(tb, doc, HtmlTag.Ruby, ScopeKind.Default) {
             tb_generate_implied_end_tags(tb, doc);
         }
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         return TbStep.Done, err;
     }
     if t == HtmlTag.Rp || t == HtmlTag.Rt {
         if tb_in_scope_tag(tb, doc, HtmlTag.Ruby, ScopeKind.Default) {
             tb_generate_implied_end_tags(tb, doc, HtmlTag.Rtc);
         }
-        let _, err = tb_insert_html_element_tok(tb, doc, tok);
+        let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
         return TbStep.Done, err;
     }
     if t == HtmlTag.Math {
-        let rerr = tb_reconstruct_afe(tb, doc);
+        let rerr = tb_reconstruct_afe(eng, tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
-        let _, err = tb_insert_foreign_element_tok(tb, doc, tok, Namespace.MathMl);
+        let _, err = tb_insert_foreign_element_tok(eng, tb, doc, tok, Namespace.MathMl);
         return TbStep.Done, err;
     }
     if t == HtmlTag.Svg {
-        let rerr = tb_reconstruct_afe(tb, doc);
+        let rerr = tb_reconstruct_afe(eng, tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
-        let _, err = tb_insert_foreign_element_tok(tb, doc, tok, Namespace.Svg);
+        let _, err = tb_insert_foreign_element_tok(eng, tb, doc, tok, Namespace.Svg);
         return TbStep.Done, err;
     }
     if t == HtmlTag.Caption || t == HtmlTag.Col || t == HtmlTag.Colgroup || t == HtmlTag.Frame
@@ -701,13 +701,13 @@ fn mode_in_body_start_tag_inline(
     {
         return TbStep.Done, AnserError.Ok;
     }
-    let rerr = tb_reconstruct_afe(tb, doc);
+    let rerr = tb_reconstruct_afe(eng, tb, doc);
     guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
-    let _, err = tb_insert_html_element_tok(tb, doc, tok);
+    let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
     return TbStep.Done, err;
 }
 
-fn mode_in_body_end_tag(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_in_body_end_tag(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     let raw = tok.name_buf[..];
     let t = lookup_html_tag(raw);
     if t == HtmlTag.Template { return TbStep.DelegateHead, AnserError.Ok; }
@@ -761,7 +761,7 @@ fn mode_in_body_end_tag(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbSt
     }
     if t == HtmlTag.P {
         if !tb_in_scope_tag(tb, doc, HtmlTag.P, ScopeKind.Button) {
-            let _, err = tb_insert_html_element_tag(tb, doc, HtmlTag.P);
+            let _, err = tb_insert_html_element_tag(eng, tb, doc, HtmlTag.P);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
         }
         tb_generate_implied_end_tags(tb, doc, HtmlTag.P);
@@ -796,7 +796,7 @@ fn mode_in_body_end_tag(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbSt
         return TbStep.Done, AnserError.Ok;
     }
     if tag_is_formatting(t) {
-        return TbStep.Done, tb_run_adoption_agency(tb, doc, t);
+        return TbStep.Done, tb_run_adoption_agency(eng, tb, doc, t);
     }
     if t == HtmlTag.Applet || t == HtmlTag.Marquee || t == HtmlTag.Object {
         if !tb_in_scope_tag(tb, doc, t, ScopeKind.Default) {
@@ -808,9 +808,9 @@ fn mode_in_body_end_tag(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbSt
         return TbStep.Done, AnserError.Ok;
     }
     if t == HtmlTag.Br {
-        let rerr = tb_reconstruct_afe(tb, doc);
+        let rerr = tb_reconstruct_afe(eng, tb, doc);
         guard rerr == AnserError.Ok else { return TbStep.Stop, rerr; }
-        let _, err = tb_insert_html_element_tag(tb, doc, HtmlTag.Br);
+        let _, err = tb_insert_html_element_tag(eng, tb, doc, HtmlTag.Br);
         guard err == AnserError.Ok else { return TbStep.Stop, err; }
         let _ = tb_pop_open(tb);
         tb.frameset_ok = false;
@@ -836,18 +836,18 @@ fn mode_in_body_end_tag(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbSt
     return TbStep.Done, AnserError.Ok;
 }
 
-fn mode_in_body(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_in_body(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
         if rem.len > 0 {
-            let err = tb_insert_body_chars(tb, doc, rem);
+            let err = tb_insert_body_chars(eng, tb, doc, rem);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
         }
         tb.char_offset = tok.text_buf.len;
         return TbStep.Done, AnserError.Ok;
     }
     if tb_is_comment_or_pi(tok.kind) {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
+        return TbStep.Done, tb_insert_comment_or_pi(eng, tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.Eof {
@@ -858,17 +858,17 @@ fn mode_in_body(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Anse
     }
     if tok.kind == TokKind.StartTag {
         let t = lookup_html_tag(tok.name_buf[..]);
-        let st, err, handled = mode_in_body_start_tag_block(tb, doc, tok, t);
+        let st, err, handled = mode_in_body_start_tag_block(eng, tb, doc, tok, t);
         if handled { return st, err; }
-        return mode_in_body_start_tag_inline(tb, doc, tok, t);
+        return mode_in_body_start_tag_inline(eng, tb, doc, tok, t);
     }
-    return mode_in_body_end_tag(tb, doc, tok);
+    return mode_in_body_end_tag(eng, tb, doc, tok);
 }
 
-fn mode_text(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_text(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
-        let err = tb_insert_text(tb, doc, rem);
+        let err = tb_insert_text(eng, tb, doc, rem);
         tb.char_offset = tok.text_buf.len;
         return TbStep.Done, err;
     }
@@ -922,7 +922,7 @@ fn tb_clear_stack_back_to_table_row_context(tb: TreeBuilder&, doc: const Engine&
     }
 }
 
-fn mode_in_table(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_in_table(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character && tb_is_table_foster_target(doc, tb_current_node(tb)) {
         if tb.pending_table_chars.len > 0 { tb.pending_table_chars.clear(); }
         tb.orig_mode = tb.mode;
@@ -930,7 +930,7 @@ fn mode_in_table(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Ans
         return TbStep.Reprocess, AnserError.Ok;
     }
     if tb_is_comment_or_pi(tok.kind) {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
+        return TbStep.Done, tb_insert_comment_or_pi(eng, tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.Eof { return TbStep.DelegateBody, AnserError.Ok; }
@@ -939,32 +939,32 @@ fn mode_in_table(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Ans
         if t == HtmlTag.Caption {
             tb_clear_stack_back_to_table_context(tb, doc);
             tb_push_afe_marker(tb);
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
+            let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             tb.mode = InsertionMode.InCaption;
             return TbStep.Done, err;
         }
         if t == HtmlTag.Colgroup {
             tb_clear_stack_back_to_table_context(tb, doc);
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
+            let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             tb.mode = InsertionMode.InColumnGroup;
             return TbStep.Done, err;
         }
         if t == HtmlTag.Col {
             tb_clear_stack_back_to_table_context(tb, doc);
-            let _, err = tb_insert_html_element_tag(tb, doc, HtmlTag.Colgroup);
+            let _, err = tb_insert_html_element_tag(eng, tb, doc, HtmlTag.Colgroup);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb.mode = InsertionMode.InColumnGroup;
             return TbStep.Reprocess, AnserError.Ok;
         }
         if t == HtmlTag.Tbody || t == HtmlTag.Tfoot || t == HtmlTag.Thead {
             tb_clear_stack_back_to_table_context(tb, doc);
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
+            let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             tb.mode = InsertionMode.InTableBody;
             return TbStep.Done, err;
         }
         if t == HtmlTag.Td || t == HtmlTag.Th || t == HtmlTag.Tr {
             tb_clear_stack_back_to_table_context(tb, doc);
-            let _, err = tb_insert_html_element_tag(tb, doc, HtmlTag.Tbody);
+            let _, err = tb_insert_html_element_tag(eng, tb, doc, HtmlTag.Tbody);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb.mode = InsertionMode.InTableBody;
             return TbStep.Reprocess, AnserError.Ok;
@@ -983,7 +983,7 @@ fn mode_in_table(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Ans
         if t == HtmlTag.Input {
             let tv, ok = tok_find_attr_val(tok, "type");
             if ok && ascii_eq_ignore_case(tv, "hidden") {
-                let nid, err = tb_create_element_from_tok(doc, tok, Namespace.Html);
+                let nid, err = tb_create_element_from_tok(eng, doc, tok, Namespace.Html);
                 guard err == AnserError.Ok else { return TbStep.Stop, err; }
                 let loc = tb_insert_loc(tb, doc);
                 tb_insert_node_at(doc, loc, nid);
@@ -995,7 +995,7 @@ fn mode_in_table(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Ans
             if tb.form_element != NONE_U32 || tb_has_open_tag(tb, doc, HtmlTag.Template) {
                 return TbStep.Done, AnserError.Ok;
             }
-            let nid, err = tb_insert_html_element_tok(tb, doc, tok);
+            let nid, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb.form_element = nid;
             let _ = tb_pop_open(tb);
@@ -1022,9 +1022,9 @@ fn mode_in_table(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Ans
     }
     // Anything else: process in InBody with foster parenting enabled.
     tb.foster_parenting = true;
-    var st, err = mode_in_body(tb, doc, tok);
+    var st, err = mode_in_body(eng, tb, doc, tok);
     if st == TbStep.DelegateHead && err == AnserError.Ok {
-        let hs, herr = mode_in_head(tb, doc, tok);
+        let hs, herr = mode_in_head(eng, tb, doc, tok);
         st = hs;
         err = herr;
     }
@@ -1032,7 +1032,7 @@ fn mode_in_table(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, Ans
     return st, err;
 }
 
-fn mode_in_table_text(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_in_table_text(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
         for b in rem {
@@ -1053,11 +1053,11 @@ fn mode_in_table_text(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep
     if tb.pending_table_chars.len > 0 {
         if has_non_ws {
             tb.foster_parenting = true;
-            let err = tb_insert_body_chars(tb, doc, tb.pending_table_chars[..]);
+            let err = tb_insert_body_chars(eng, tb, doc, tb.pending_table_chars[..]);
             tb.foster_parenting = false;
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
         } else {
-            let err = tb_insert_text(tb, doc, tb.pending_table_chars[..]);
+            let err = tb_insert_text(eng, tb, doc, tb.pending_table_chars[..]);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
         }
         tb.pending_table_chars.clear();
@@ -1115,19 +1115,19 @@ fn mode_in_caption(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, A
     return TbStep.DelegateBody, AnserError.Ok;
 }
 
-fn mode_in_colgroup(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_in_colgroup(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
         let ws = leading_ws_len(rem);
         if ws > 0 {
-            let err = tb_insert_text(tb, doc, rem[0..ws]);
+            let err = tb_insert_text(eng, tb, doc, rem[0..ws]);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb.char_offset += ws;
         }
         if tb.char_offset >= tok.text_buf.len { return TbStep.Done, AnserError.Ok; }
     }
     if tb_is_comment_or_pi(tok.kind) {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
+        return TbStep.Done, tb_insert_comment_or_pi(eng, tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.Eof { return TbStep.DelegateBody, AnserError.Ok; }
@@ -1135,7 +1135,7 @@ fn mode_in_colgroup(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, 
         let t = lookup_html_tag(tok.name_buf[..]);
         if t == HtmlTag.Html { return TbStep.DelegateBody, AnserError.Ok; }
         if t == HtmlTag.Col {
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
+            let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             let _ = tb_pop_open(tb);
             return TbStep.Done, AnserError.Ok;
@@ -1163,18 +1163,18 @@ fn mode_in_colgroup(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, 
     return TbStep.Reprocess, AnserError.Ok;
 }
 
-fn mode_in_table_body(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_in_table_body(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.StartTag {
         let t = lookup_html_tag(tok.name_buf[..]);
         if t == HtmlTag.Tr {
             tb_clear_stack_back_to_table_body_context(tb, doc);
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
+            let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             tb.mode = InsertionMode.InRow;
             return TbStep.Done, err;
         }
         if t == HtmlTag.Th || t == HtmlTag.Td {
             tb_clear_stack_back_to_table_body_context(tb, doc);
-            let _, err = tb_insert_html_element_tag(tb, doc, HtmlTag.Tr);
+            let _, err = tb_insert_html_element_tag(eng, tb, doc, HtmlTag.Tr);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb.mode = InsertionMode.InRow;
             return TbStep.Reprocess, AnserError.Ok;
@@ -1226,12 +1226,12 @@ fn mode_in_table_body(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep
     return TbStep.DelegateTable, AnserError.Ok;
 }
 
-fn mode_in_row(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_in_row(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.StartTag {
         let t = lookup_html_tag(tok.name_buf[..]);
         if t == HtmlTag.Th || t == HtmlTag.Td {
             tb_clear_stack_back_to_table_row_context(tb, doc);
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
+            let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             tb.mode = InsertionMode.InCell;
             tb_push_afe_marker(tb);
             return TbStep.Done, err;
@@ -1392,19 +1392,19 @@ fn mode_in_template(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, 
     return TbStep.Reprocess, AnserError.Ok;
 }
 
-fn mode_after_body(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_after_body(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
         let ws = leading_ws_len(rem);
         if ws > 0 {
-            let err = tb_insert_text(tb, doc, rem[0..ws]);
+            let err = tb_insert_text(eng, tb, doc, rem[0..ws]);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             tb.char_offset += ws;
         }
         if tb.char_offset >= tok.text_buf.len { return TbStep.Done, AnserError.Ok; }
     }
     if tb_is_comment_or_pi(tok.kind) && tb.open_elements.len > 0 {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok, tb.open_elements[0]);
+        return TbStep.Done, tb_insert_comment_or_pi(eng, tb, doc, tok, tb.open_elements[0]);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.Eof { return TbStep.Stop, AnserError.Ok; }
@@ -1419,7 +1419,7 @@ fn mode_after_body(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, A
     return TbStep.Reprocess, AnserError.Ok;
 }
 
-fn tb_insert_ascii_ws_only(tb: TreeBuilder&, doc: Engine&, tok: const Tokenizer&) -> AnserError {
+fn tb_insert_ascii_ws_only(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: const Tokenizer&) -> AnserError {
     let rem = tb_remaining_text(tb, tok);
     if tb.scratch_text.len > 0 { tb.scratch_text.clear(); }
     for b in rem {
@@ -1429,17 +1429,17 @@ fn tb_insert_ascii_ws_only(tb: TreeBuilder&, doc: Engine&, tok: const Tokenizer&
     }
     tb.char_offset = tok.text_buf.len;
     if tb.scratch_text.len > 0 {
-        return tb_insert_text(tb, doc, tb.scratch_text[..]);
+        return tb_insert_text(eng, tb, doc, tb.scratch_text[..]);
     }
     return AnserError.Ok;
 }
 
-fn mode_in_frameset(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_in_frameset(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character {
-        return TbStep.Done, tb_insert_ascii_ws_only(tb, doc, tok);
+        return TbStep.Done, tb_insert_ascii_ws_only(eng, tb, doc, tok);
     }
     if tb_is_comment_or_pi(tok.kind) {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
+        return TbStep.Done, tb_insert_comment_or_pi(eng, tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype || tok.kind == TokKind.Eof {
         return if tok.kind == TokKind.Eof { TbStep.Stop } else { TbStep.Done }, AnserError.Ok;
@@ -1448,11 +1448,11 @@ fn mode_in_frameset(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, 
         let t = lookup_html_tag(tok.name_buf[..]);
         if t == HtmlTag.Html { return TbStep.DelegateBody, AnserError.Ok; }
         if t == HtmlTag.Frameset {
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
+            let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             return TbStep.Done, err;
         }
         if t == HtmlTag.Frame {
-            let _, err = tb_insert_html_element_tok(tb, doc, tok);
+            let _, err = tb_insert_html_element_tok(eng, tb, doc, tok);
             guard err == AnserError.Ok else { return TbStep.Stop, err; }
             let _ = tb_pop_open(tb);
             return TbStep.Done, AnserError.Ok;
@@ -1470,12 +1470,12 @@ fn mode_in_frameset(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, 
     return TbStep.Done, AnserError.Ok;
 }
 
-fn mode_after_frameset(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_after_frameset(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character {
-        return TbStep.Done, tb_insert_ascii_ws_only(tb, doc, tok);
+        return TbStep.Done, tb_insert_ascii_ws_only(eng, tb, doc, tok);
     }
     if tb_is_comment_or_pi(tok.kind) {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
+        return TbStep.Done, tb_insert_comment_or_pi(eng, tb, doc, tok);
     }
     if tok.kind == TokKind.Eof { return TbStep.Stop, AnserError.Ok; }
     if tok.kind == TokKind.StartTag {
@@ -1489,9 +1489,9 @@ fn mode_after_frameset(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbSte
     return TbStep.Done, AnserError.Ok;
 }
 
-fn mode_after_after_body(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_after_after_body(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tb_is_comment_or_pi(tok.kind) {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok, doc.doc_root);
+        return TbStep.Done, tb_insert_comment_or_pi(eng, tb, doc, tok, doc.doc_root);
     }
     if tok.kind == TokKind.Doctype || tok.kind == TokKind.Eof {
         return if tok.kind == TokKind.Eof { TbStep.Stop } else { TbStep.Done }, AnserError.Ok;
@@ -1500,7 +1500,7 @@ fn mode_after_after_body(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbS
         let rem = tb_remaining_text(tb, tok);
         let ws = leading_ws_len(rem);
         if ws == rem.len {
-            let err = tb_insert_text(tb, doc, rem);
+            let err = tb_insert_text(eng, tb, doc, rem);
             tb.char_offset = tok.text_buf.len;
             return TbStep.Done, err;
         }
@@ -1512,12 +1512,12 @@ fn mode_after_after_body(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbS
     return TbStep.Reprocess, AnserError.Ok;
 }
 
-fn mode_after_after_frameset(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn mode_after_after_frameset(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character {
-        return TbStep.Done, tb_insert_ascii_ws_only(tb, doc, tok);
+        return TbStep.Done, tb_insert_ascii_ws_only(eng, tb, doc, tok);
     }
     if tb_is_comment_or_pi(tok.kind) {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok, doc.doc_root);
+        return TbStep.Done, tb_insert_comment_or_pi(eng, tb, doc, tok, doc.doc_root);
     }
     if tok.kind == TokKind.Eof { return TbStep.Stop, AnserError.Ok; }
     if tok.kind == TokKind.StartTag {
@@ -1558,7 +1558,7 @@ fn tb_should_use_foreign(tb: const TreeBuilder&, doc: const Engine&, tok: const 
     return true;
 }
 
-fn tb_process_foreign(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
+fn tb_process_foreign(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep, AnserError {
     if tok.kind == TokKind.Character {
         let rem = tb_remaining_text(tb, tok);
         if tb.scratch_text.len > 0 { tb.scratch_text.clear(); }
@@ -1571,10 +1571,10 @@ fn tb_process_foreign(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep
             }
         }
         tb.char_offset = tok.text_buf.len;
-        return TbStep.Done, tb_insert_text(tb, doc, tb.scratch_text[..]);
+        return TbStep.Done, tb_insert_text(eng, tb, doc, tb.scratch_text[..]);
     }
     if tb_is_comment_or_pi(tok.kind) {
-        return TbStep.Done, tb_insert_comment_or_pi(tb, doc, tok);
+        return TbStep.Done, tb_insert_comment_or_pi(eng, tb, doc, tok);
     }
     if tok.kind == TokKind.Doctype { return TbStep.Done, AnserError.Ok; }
     if tok.kind == TokKind.StartTag {
@@ -1592,7 +1592,7 @@ fn tb_process_foreign(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep
         }
         if breakout {
             if tb.is_fragment && tb.open_elements.len == 1 {
-                let _, err = tb_insert_foreign_element_tok(tb, doc, tok, doc.nodes[adj].ns);
+                let _, err = tb_insert_foreign_element_tok(eng, tb, doc, tok, doc.nodes[adj].ns);
                 return TbStep.Done, err;
             }
             while tb.open_elements.len > 0 {
@@ -1607,7 +1607,7 @@ fn tb_process_foreign(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep
             }
             return TbStep.Reprocess, AnserError.Ok;
         }
-        let _, err = tb_insert_foreign_element_tok(tb, doc, tok, doc.nodes[adj].ns);
+        let _, err = tb_insert_foreign_element_tok(eng, tb, doc, tok, doc.nodes[adj].ns);
         return TbStep.Done, err;
     }
     // EndTag in foreign content.
@@ -1642,38 +1642,38 @@ fn tb_process_foreign(tb: TreeBuilder&, doc: Engine&, tok: Tokenizer&) -> TbStep
     return TbStep.Done, AnserError.Ok;
 }
 
-fn tb_run_mode(
+fn tb_run_mode(eng: Engine&, 
     tb:   TreeBuilder&,
     doc:  Engine&,
     tok:  Tokenizer&,
     mode: InsertionMode,
 ) -> TbStep, AnserError {
     match mode {
-        Initial => { return mode_initial(tb, doc, tok); },
-        BeforeHtml => { return mode_before_html(tb, doc, tok); },
-        BeforeHead => { return mode_before_head(tb, doc, tok); },
-        InHead => { return mode_in_head(tb, doc, tok); },
-        InHeadNoscript => { return mode_in_head_noscript(tb, doc, tok); },
-        AfterHead => { return mode_after_head(tb, doc, tok); },
-        InBody => { return mode_in_body(tb, doc, tok); },
-        Text => { return mode_text(tb, doc, tok); },
-        InTable => { return mode_in_table(tb, doc, tok); },
-        InTableText => { return mode_in_table_text(tb, doc, tok); },
+        Initial => { return mode_initial(eng, tb, doc, tok); },
+        BeforeHtml => { return mode_before_html(eng, tb, doc, tok); },
+        BeforeHead => { return mode_before_head(eng, tb, doc, tok); },
+        InHead => { return mode_in_head(eng, tb, doc, tok); },
+        InHeadNoscript => { return mode_in_head_noscript(eng, tb, doc, tok); },
+        AfterHead => { return mode_after_head(eng, tb, doc, tok); },
+        InBody => { return mode_in_body(eng, tb, doc, tok); },
+        Text => { return mode_text(eng, tb, doc, tok); },
+        InTable => { return mode_in_table(eng, tb, doc, tok); },
+        InTableText => { return mode_in_table_text(eng, tb, doc, tok); },
         InCaption => { return mode_in_caption(tb, doc, tok); },
-        InColumnGroup => { return mode_in_colgroup(tb, doc, tok); },
-        InTableBody => { return mode_in_table_body(tb, doc, tok); },
-        InRow => { return mode_in_row(tb, doc, tok); },
+        InColumnGroup => { return mode_in_colgroup(eng, tb, doc, tok); },
+        InTableBody => { return mode_in_table_body(eng, tb, doc, tok); },
+        InRow => { return mode_in_row(eng, tb, doc, tok); },
         InCell => { return mode_in_cell(tb, doc, tok); },
         InTemplate => { return mode_in_template(tb, doc, tok); },
-        AfterBody => { return mode_after_body(tb, doc, tok); },
-        InFrameset => { return mode_in_frameset(tb, doc, tok); },
-        AfterFrameset => { return mode_after_frameset(tb, doc, tok); },
-        AfterAfterBody => { return mode_after_after_body(tb, doc, tok); },
-        AfterAfterFrameset => { return mode_after_after_frameset(tb, doc, tok); },
+        AfterBody => { return mode_after_body(eng, tb, doc, tok); },
+        InFrameset => { return mode_in_frameset(eng, tb, doc, tok); },
+        AfterFrameset => { return mode_after_frameset(eng, tb, doc, tok); },
+        AfterAfterBody => { return mode_after_after_body(eng, tb, doc, tok); },
+        AfterAfterFrameset => { return mode_after_after_frameset(eng, tb, doc, tok); },
     }
 }
 
-fn tb_run_loop(
+fn tb_run_loop(eng: Engine&, 
     tb:    TreeBuilder&,
     doc:   Engine&,
     tok:   Tokenizer&,
@@ -1705,7 +1705,7 @@ fn tb_run_loop(
             var step = TbStep.Done;
             var err = AnserError.Ok;
             if !force_html && tb_should_use_foreign(tb, doc, tok) {
-                let fs, fe = tb_process_foreign(tb, doc, tok);
+                let fs, fe = tb_process_foreign(eng, tb, doc, tok);
                 step = fs;
                 err = fe;
                 if step == TbStep.Reprocess {
@@ -1714,7 +1714,7 @@ fn tb_run_loop(
                     continue;
                 }
             } else {
-                let ms, me = tb_run_mode(tb, doc, tok, use_mode);
+                let ms, me = tb_run_mode(eng, tb, doc, tok, use_mode);
                 step = ms;
                 err = me;
             }
@@ -1753,13 +1753,13 @@ fn tb_run_loop(
 
 // Parses a complete UTF-8 HTML5 document into `doc` using WHATWG 13.2.5/13.2.6.
 // Fails closed with `AnserError` on any `SandboxLimits` violation.
-fn parse_html(
+fn parse_html(eng: Engine&, 
     doc:       Engine&,
     input:     const u8[:],
     scripting: ScriptingMode = ScriptingMode.Disabled,
 ) -> AnserError {
     if doc.nodes.len == 0 {
-        let ierr = init_document(doc, doc.limits);
+        let ierr = init_document(eng, doc, doc.limits);
         guard ierr == AnserError.Ok else { return ierr; }
     }
     doc.scripting = scripting;
@@ -1769,7 +1769,7 @@ fn parse_html(
     var tb = TreeBuilder { .. };
     tb_init(tb, scripting);
 
-    return tb_run_loop(tb, doc, tok, input);
+    return tb_run_loop(eng, tb, doc, tok, input);
 }
 
 // Parses an HTML5 fragment in the context of `(context_tag, context_ns)` per
@@ -1816,7 +1816,7 @@ fn html_fast_frag_decode_entity(markup: const u8[:], pos: i64) -> u8, i64 {
 //
 // Example:
 //   markup = "hello &amp; world</p>", pos = 0 -> appends "hello & world", pos = 17, true, Ok
-fn html_fast_frag_append_text(
+fn html_fast_frag_append_text(eng: Engine&, 
     doc:    Engine&,
     parent: u32,
     markup: const u8[:],
@@ -1835,7 +1835,7 @@ fn html_fast_frag_append_text(
     pos = p;
     if p <= start { return true, AnserError.Ok; }
     if !has_amp {
-        let tid, terr = create_text(doc, markup[start..p]);
+        let tid, terr = create_text(eng, doc, markup[start..p]);
         guard terr == AnserError.Ok else { return false, terr; }
         tb_append_child(doc, parent, tid);
         return true, AnserError.Ok;
@@ -1854,7 +1854,7 @@ fn html_fast_frag_append_text(
         dec.push(markup[k]);
         k += 1;
     }
-    let tid, terr = create_text(doc, dec[..]);
+    let tid, terr = create_text(eng, doc, dec[..]);
     guard terr == AnserError.Ok else { return false, terr; }
     tb_append_child(doc, parent, tid);
     return true, AnserError.Ok;
@@ -1972,7 +1972,7 @@ fn html_fast_frag_read_tag(markup: const u8[:], pos: i64&) -> HtmlTag, bool {
 //
 // Example:
 //   markup = "span class=\"a\">", pos = 0 -> appends <span>, pushes to open_nodes, pos = 15
-fn html_fast_frag_step_tag(
+fn html_fast_frag_step_tag(eng: Engine&, 
     doc:        Engine&,
     cur_parent: u32,
     markup:     const u8[:],
@@ -2006,7 +2006,7 @@ fn html_fast_frag_step_tag(
     {
         return false, AnserError.Ok;
     }
-    let el_id, cerr = create_element(doc, stag, Namespace.Html);
+    let el_id, cerr = create_element(eng, doc, stag, Namespace.Html);
     guard cerr == AnserError.Ok else { return false, cerr; }
     var is_sc = false;
     let aok, aerr = html_fast_frag_parse_attrs(doc, el_id, markup, p, is_sc);
@@ -2028,7 +2028,7 @@ fn html_fast_frag_step_tag(
 //
 // Example:
 //   markup = "<li data-id=\"1\"><label>Task</label></li>" -> appends under target_parent, true, Ok
-fn html_try_parse_simple_fragment(
+fn html_try_parse_simple_fragment(eng: Engine&, 
     doc:           Engine&,
     target_parent: u32,
     context_tag:   HtmlTag,
@@ -2062,13 +2062,13 @@ fn html_try_parse_simple_fragment(
     while p < n {
         let cur_parent = if open_nodes.len > 0 { open_nodes[open_nodes.len - 1] } else { target_parent };
         if markup[p] != '<' {
-            let tok_ok, terr = html_fast_frag_append_text(doc, cur_parent, markup, p);
+            let tok_ok, terr = html_fast_frag_append_text(eng, doc, cur_parent, markup, p);
             guard terr == AnserError.Ok else { return false, terr; }
             guard tok_ok else { return false, AnserError.Ok; }
             continue;
         }
         p += 1;
-        let tag_ok, terr = html_fast_frag_step_tag(doc, cur_parent, markup, p, open_nodes, open_tags);
+        let tag_ok, terr = html_fast_frag_step_tag(eng, doc, cur_parent, markup, p, open_nodes, open_tags);
         guard terr == AnserError.Ok else { return false, terr; }
         guard tag_ok else { return false, AnserError.Ok; }
     }
@@ -2081,7 +2081,7 @@ fn html_try_parse_simple_fragment(
 //
 // Example:
 //   context_tag = HtmlTag.Tr, markup = "<td>1</td>" -> appends <td> under root_id, returns Ok
-fn parse_html_fragment_slow(
+fn parse_html_fragment_slow(eng: Engine&, 
     doc:         Engine&,
     context_tag: HtmlTag,
     context_ns:  Namespace,
@@ -2091,7 +2091,7 @@ fn parse_html_fragment_slow(
 ) -> AnserError {
     var ctx_node = NONE_U32;
     if context_ns != Namespace.Html {
-        let cn, cerr = create_element(doc, context_tag, context_ns);
+        let cn, cerr = create_element(eng, doc, context_tag, context_ns);
         guard cerr == AnserError.Ok else { return cerr; }
         ctx_node = cn;
     }
@@ -2125,7 +2125,7 @@ fn parse_html_fragment_slow(
         tb.template_modes.push(InsertionMode.InTemplate);
     }
     tb_reset_insertion_mode(tb, doc);
-    return tb_run_loop(tb, doc, tok, markup);
+    return tb_run_loop(eng, tb, doc, tok, markup);
 }
 
 // Parses HTML fragment `markup` directly into `target_parent` using the zero-stack
@@ -2133,7 +2133,7 @@ fn parse_html_fragment_slow(
 //
 // Example:
 //   context_tag = HtmlTag.Ul, markup = "<li>a</li><li>b</li>" -> appends 2 `<li>` children
-fn parse_html_fragment_into(
+fn parse_html_fragment_into(eng: Engine&, 
     doc:           Engine&,
     target_parent: u32,
     context_tag:   HtmlTag,
@@ -2141,13 +2141,13 @@ fn parse_html_fragment_into(
     markup:        const u8[:],
     scripting:     ScriptingMode = ScriptingMode.Disabled,
 ) -> AnserError {
-    let fast_ok, ferr = html_try_parse_simple_fragment(
+    let fast_ok, ferr = html_try_parse_simple_fragment(eng, 
         doc, target_parent, context_tag, context_ns, markup,
     );
     guard ferr == AnserError.Ok else { return ferr; }
     if fast_ok { return AnserError.Ok; }
     var frag_root = NONE_U32;
-    let perr = parse_html_fragment(doc, context_tag, context_ns, markup, frag_root, scripting);
+    let perr = parse_html_fragment(eng, doc, context_tag, context_ns, markup, frag_root, scripting);
     guard perr == AnserError.Ok else { return perr; }
     if frag_root != NONE_U32 {
         while doc.nodes[frag_root].first_child != NONE_U32 {
@@ -2162,7 +2162,7 @@ fn parse_html_fragment_into(
 // Example:
 //   context_tag = HtmlTag.Tr, markup = "<td>1</td><td>2</td>"
 //   -> out_root has children [<td>"1"</td>, <td>"2"</td>]
-fn parse_html_fragment(
+fn parse_html_fragment(eng: Engine&, 
     doc:         Engine&,
     context_tag: HtmlTag,
     context_ns:  Namespace,
@@ -2172,7 +2172,7 @@ fn parse_html_fragment(
 ) -> AnserError {
     out_root = NONE_U32;
     if doc.nodes.len == 0 {
-        let ierr = init_document(doc, doc.limits);
+        let ierr = init_document(eng, doc, doc.limits);
         guard ierr == AnserError.Ok else { return ierr; }
     }
     let saved_quirks = doc.quirks;
@@ -2182,16 +2182,16 @@ fn parse_html_fragment(
         doc.scripting = saved_scripting;
     };
 
-    let root_id, rerr = create_element(doc, HtmlTag.Html, Namespace.Html);
+    let root_id, rerr = create_element(eng, doc, HtmlTag.Html, Namespace.Html);
     guard rerr == AnserError.Ok else { return rerr; }
 
-    let fast_ok, ferr = html_try_parse_simple_fragment(doc, root_id, context_tag, context_ns, markup);
+    let fast_ok, ferr = html_try_parse_simple_fragment(eng, doc, root_id, context_tag, context_ns, markup);
     guard ferr == AnserError.Ok else { return ferr; }
     if fast_ok {
         out_root = root_id;
         return AnserError.Ok;
     }
-    let serr = parse_html_fragment_slow(doc, context_tag, context_ns, markup, root_id, scripting);
+    let serr = parse_html_fragment_slow(eng, doc, context_tag, context_ns, markup, root_id, scripting);
     guard serr == AnserError.Ok else { return serr; }
     out_root = root_id;
     return AnserError.Ok;

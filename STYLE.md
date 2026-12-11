@@ -43,10 +43,24 @@ Split compound conditions when their checks represent distinct steps or require 
 
 ## 3. Names
 
-- Use snake_case for Goose functions and variables, PascalCase for types, and UPPER_SNAKE_CASE for constants.
-- Keep existing public ABI names; exports follow `hokka_<area>_<verb>`.
-- Prefer `slot_id`, `generation`, `node_index`, `parent`, `first_child` over `sid`, `gen`, `dense`, `p`, `fc` when the longer name clarifies meaning. Retain established technical terms and distinguish dense indices from stable handles.
-- Short conventional names (`i` for a loop index, `x` and `y` for coordinates, `id` in clear context) are fine. Avoid verbose names that restate their entire context.
+These mandatory rules apply to all first-party source code, including Goose, C, Rust, WGSL and Python. Human and agent contributions follow the same rules.
+
+- Names must reveal purpose without requiring the reader to decode abbreviations. Do not shorten ordinary words merely to reduce typing or line length.
+- Use `snake_case` for internal functions, variables, parameters and struct members; PascalCase for types and UPPER_SNAKE_CASE for constants where the language permits. Preserve external API names, public ABI, shader interface contracts and language-required naming conventions; exports follow `hokka_<area>_<verb>`.
+- Established domain terms such as GPU, DOM, HTML, CSS, URL, RGB and ID are acceptable when used in their conventional sense. Local shorthands invented for convenience are not.
+- Single-letter names are allowed only for conventional loop indices, coordinates and clearly scoped mathematical expressions. Do not shorten object or resource names to single letters. Avoid names that needlessly restate their context.
+- Make units, ownership, state, resource lifetimes and distinctions such as dense indices versus stable handles explicit where they matter.
+
+| Avoid | Use (when it describes the actual object) |
+| --- | --- |
+| `sid`, `gen`, `dense`, `p`, `fc` | `slot_id`, `generation`, `node_index`, `parent`, `first_child` |
+| `smd`, `sm` | `shader_module_descriptor`, `shader_module` |
+| `bgld`, `bglEntries` | `bind_group_layout_descriptor`, `bind_group_layout_entries` |
+| `rpd`, `pl` | `render_pipeline_descriptor`, `pipeline_layout` |
+| `stex`, `wcb`, `ctx` | `surface_texture`, `work_done_callback`, `context` |
+| `s`, `targetView` | `surface`, `target_view` |
+
+Reviewers must reject new or meaningfully modified code that contains avoidable ambiguous abbreviations. Optimize for reading, not typing.
 - Use verbs that expose intent and cost: find, allocate, append, copy, unlink, destroy, compact. Boolean predicates should read as questions or facts.
 - Make important semantic distinctions visible, such as exact versus ASCII case-insensitive matching. Renaming must not change matching behavior or public APIs.
 
@@ -100,6 +114,6 @@ Document ownership, lifetime, ordering, bounds, units and intentional limitation
 
 ## 7. Adoption
 
-Apply HNF to new and meaningfully modified code. Do not bulk-reformat unrelated code, generated files or vendored dependencies. Keep behavior-preserving style changes separate from bug fixes and feature changes. Where existing syntax is required by the toolchain or a measured hot path, document the exception briefly. Review clarity rather than enforcing a line-count target.
+Apply HNF to new and meaningfully modified code. Do not bulk-reformat unrelated code, generated files or vendored dependencies. Keep behavior-preserving style changes separate from bug fixes and feature changes. Where existing syntax is required by the toolchain or a measured hot path, document the exception briefly. Review clarity rather than enforcing a line-count target. Naming and readability failures in changed code block integration; existing violations may be removed in focused, behavior-preserving subsystem refactors. Do not add tooling or layers merely to enforce this rule.
 
 See [DESIGN.md](DESIGN.md) for engineering principles, [CONTRIBUTING.md](CONTRIBUTING.md) for validation and [AGENTS.md](AGENTS.md) for the shared execution contract.

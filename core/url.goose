@@ -96,7 +96,7 @@ fn normalize_path(path: const u8[:], out: u8[>..]&) {
 }
 
 // Resolves `rel` against `base` and writes the resulting URL into `eng.out_buf` [M:M2].
-fn url_resolve(base_raw: const u8[:], rel_raw: const u8[:]) {
+fn url_resolve(eng: Engine&, base_raw: const u8[:], rel_raw: const u8[:]) {
     eng.out_buf.clear();
     // Trim leading/trailing whitespace.
     var rs: i64 = 0; var re = rel_raw.len;
