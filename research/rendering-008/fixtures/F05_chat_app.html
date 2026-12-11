@@ -1,0 +1,18 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>F05 Chat App</title>
+<style>body{margin:0;font-family:-apple-system,sans-serif;background:#ffffff;color:#111}
+.side{position:fixed;left:0;top:0;width:220px;height:900px;background:#1e293b;color:#e2e8f0;padding:16px}
+.main{margin-left:240px;padding:16px}
+.composer{margin:12px 20px;padding:10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;width:680px}</style></head>
+<body>
+<div class="side"><h3>Channels</h3><p># rendering</p><p># formal-proofs</p><p># benchmarks</p></div>
+<div class="main">
+  <div id="feed"><div style="margin:6px 16px;padding:8px 12px;border-radius:8px;background:#eef2ff;max-width:640px;font-size:13px"><b>User1</b>: Message #1 discussing conservative damage propagation bounds.</div><div style="margin:6px 16px;padding:8px 12px;border-radius:8px;background:#f3f4f6;max-width:640px;font-size:13px"><b>User2</b>: Message #2 discussing conservative damage propagation bounds.</div><div style="margin:6px 16px;padding:8px 12px;border-radius:8px;background:#eef2ff;max-width:640px;font-size:13px"><b>User3</b>: Message #3 discussing conservative damage propagation bounds.</div><div style="margin:6px 16px;padding:8px 12px;border-radius:8px;background:#f3f4f6;max-width:640px;font-size:13px"><b>User4</b>: Message #4 discussing conservative damage propagation bounds.</div><div style="margin:6px 16px;padding:8px 12px;border-radius:8px;background:#eef2ff;max-width:640px;font-size:13px"><b>User1</b>: Message #5 discussing conservative damage propagation bounds.</div><div style="margin:6px 16px;padding:8px 12px;border-radius:8px;background:#f3f4f6;max-width:640px;font-size:13px"><b>User2</b>: Message #6 discussing conservative damage propagation bounds.</div><div style="margin:6px 16px;padding:8px 12px;border-radius:8px;background:#eef2ff;max-width:640px;font-size:13px"><b>User3</b>: Message #7 discussing conservative damage propagation bounds.</div><div style="margin:6px 16px;padding:8px 12px;border-radius:8px;background:#f3f4f6;max-width:640px;font-size:13px"><b>User4</b>: Message #8 discussing conservative damage propagation bounds.</div><div style="margin:6px 16px;padding:8px 12px;border-radius:8px;background:#eef2ff;max-width:640px;font-size:13px"><b>User1</b>: Message #9 discussing conservative damage propagation bounds.</div><div style="margin:6px 16px;padding:8px 12px;border-radius:8px;background:#f3f4f6;max-width:640px;font-size:13px"><b>User2</b>: Message #10 discussing conservative damage propagation bounds.</div></div>
+  <div id="typing" class="composer">User2 is typing... (frame 0)</div>
+</div>
+<script>
+window.__hokka_step = function(n) {
+  const el = document.getElementById('typing');
+  if (el) el.textContent = 'User' + ((n % 4) + 1) + ' is typing' + '.'.repeat((n % 3) + 1) + ' (frame ' + n + ')';
+};
+</script></body></html>

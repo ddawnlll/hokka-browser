@@ -1,0 +1,26 @@
+{
+  "seed": "0xE008202612345678",
+  "total_transitions": 14000,
+  "total_mismatches": 0,
+  "soundness_violations": 0,
+  "negative_oracle_caught": 5,
+  "negative_oracle_total": 5,
+  "classes": [
+    {"name": "movement", "transitions": 807, "mismatches": 0, "actual_pct": 3.095, "computed_pct": 5.196, "overest_ratio": 1.679},
+    {"name": "insertion", "transitions": 808, "mismatches": 0, "actual_pct": 3.310, "computed_pct": 21.027, "overest_ratio": 6.352},
+    {"name": "deletion", "transitions": 783, "mismatches": 0, "actual_pct": 2.130, "computed_pct": 19.335, "overest_ratio": 9.075},
+    {"name": "color_opacity", "transitions": 773, "mismatches": 0, "actual_pct": 2.331, "computed_pct": 3.224, "overest_ratio": 1.383},
+    {"name": "transparent_overlap", "transitions": 839, "mismatches": 0, "actual_pct": 4.154, "computed_pct": 6.027, "overest_ratio": 1.451},
+    {"name": "z_order", "transitions": 834, "mismatches": 0, "actual_pct": 0.568, "computed_pct": 5.567, "overest_ratio": 9.802},
+    {"name": "clip_change", "transitions": 778, "mismatches": 0, "actual_pct": 1.498, "computed_pct": 3.831, "overest_ratio": 2.558},
+    {"name": "int_scroll", "transitions": 833, "mismatches": 0, "actual_pct": 90.535, "computed_pct": 90.535, "overest_ratio": 1.000},
+    {"name": "frac_scroll", "transitions": 762, "mismatches": 0, "actual_pct": 8.062, "computed_pct": 83.642, "overest_ratio": 10.375},
+    {"name": "sticky_fixed_scroll", "transitions": 803, "mismatches": 0, "actual_pct": 29.214, "computed_pct": 29.243, "overest_ratio": 1.001},
+    {"name": "image_replace", "transitions": 782, "mismatches": 0, "actual_pct": 0.664, "computed_pct": 0.792, "overest_ratio": 1.193},
+    {"name": "text_font_load", "transitions": 762, "mismatches": 0, "actual_pct": 2.911, "computed_pct": 4.833, "overest_ratio": 1.660},
+    {"name": "resize_dpr", "transitions": 790, "mismatches": 0, "actual_pct": 79.306, "computed_pct": 87.514, "overest_ratio": 1.104},
+    {"name": "surface_loss", "transitions": 798, "mismatches": 0, "actual_pct": 100.000, "computed_pct": 100.000, "overest_ratio": 1.000},
+    {"name": "gpu_backpressure", "transitions": 848, "mismatches": 0, "actual_pct": 2.741, "computed_pct": 6.547, "overest_ratio": 2.388},
+    {"name": "adversarial_heldout", "transitions": 2000, "mismatches": 0, "actual_pct": 16.862, "computed_pct": 59.850, "overest_ratio": 3.549}
+  ]
+}

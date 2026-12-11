@@ -1,0 +1,29 @@
+'HokkaDamage.damage_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.incremental_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.damage_monotone' does not depend on any axioms
+'HokkaDamage.full_repaint_sound' does not depend on any axioms
+'HokkaDamage.damage_union_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.pointwise_propagation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.cache_generation_sound' does not depend on any axioms
+'HokkaDamage.rect_union_contains' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.rect_inter_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.rect_dilate_contains' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.rgba8_over_not_associative' does not depend on any axioms
+'HokkaDamage.evalPaintOrder_congr' does not depend on any axioms
+'HokkaDamage.move_damage_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.insert_damage_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.delete_damage_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.zorder_swap_damage_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.clip_change_damage_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.local_filter_propagation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.backdrop_propagation_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.scroll_reuse_sound' depends on axioms: [propext]
+'HokkaDamage.fixed_overlay_scroll_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.new_bounds_only_counterexample' depends on axioms: [propext, Quot.sound]
+'HokkaDamage.missing_deleted_object_counterexample' depends on axioms: [propext, Quot.sound]
+'HokkaDamage.incorrect_occlusion_counterexample' depends on axioms: [propext, Quot.sound]
+'HokkaDamage.blur_without_expansion_counterexample' depends on axioms: [propext]
+'HokkaDamage.fractional_scroll_counterexample' depends on axioms: [propext, Quot.sound]
+'HokkaDamage.changed_backdrop_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HokkaDamage.stale_cached_resource_counterexample' does not depend on any axioms
+'HokkaDamage.invalid_swapchain_counterexample' does not depend on any axioms

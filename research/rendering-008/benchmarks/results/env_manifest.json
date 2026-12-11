@@ -1,0 +1,14 @@
+{
+  "timestamp_utc": "2026-12-11T01:43:40Z",
+  "git_sha": "d541c3c233ca939c8fe0342a0a5f201ca0e4d52b",
+  "git_branch": "research/rendering-008",
+  "macos_version": "26.1",
+  "macos_build": "25B78",
+  "cpu_brand": "Apple M3 Pro",
+  "mem_bytes": "19327352832",
+  "power_source": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=6881379)\t66%; charging; 1:10 remaining present: true",
+  "clang_version": "Homebrew clang version 23.1.1\nTarget: arm64-apple-darwin25.1.0\nThread model: posix\nInstalledDir: /opt/homebrew/Cellar/llvm/23.1.1/bin\nConfiguration file: /opt/homebrew/Cellar/llvm/23.1.1/etc/clang/arm64-apple-darwin25.cfg",
+  "safari_version": "26.1",
+  "chrome_version": "Google Chrome 158.0.8127.109",
+  "firefox_version": "Mozilla Firefox 161.0"
+}

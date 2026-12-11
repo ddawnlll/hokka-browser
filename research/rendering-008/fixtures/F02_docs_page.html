@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Hokka Large Docs Benchmark (40 Sections)</title>
+<style>
+  body { background: #faf9f5; color: #1a1a23; margin: 24px 32px; max-width: 840px; font-size: 15px; line-height: 1.5; }
+  .doc-sec { background: #ffffff; border: 1px solid #d6d3cb; padding: 14px 18px; margin-bottom: 14px; }
+  h1 { font-size: 28px; color: #1e293b; }
+  h2 { font-size: 19px; color: #1e3a8a; }
+  a { color: #2563eb; }
+</style></head><body>
+<header><h1>Hokka Technical Documentation Benchmark</h1><p>40-section, ~1,200-node static HTML/CSS document.</p></header>
+<main>
+    <section class="doc-sec" id="sec-1">
+      <h2>Section 1: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#1</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-2">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 1.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_1(n: u32) -> u32 { return n * 2 + 1; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-2">
+      <h2>Section 2: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#2</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-3">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 2.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_2(n: u32) -> u32 { return n * 2 + 2; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-3">
+      <h2>Section 3: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#3</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-4">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 3.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_3(n: u32) -> u32 { return n * 2 + 3; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-4">
+      <h2>Section 4: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#4</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-5">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 4.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_4(n: u32) -> u32 { return n * 2 + 4; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-5">
+      <h2>Section 5: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#5</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-6">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 5.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_5(n: u32) -> u32 { return n * 2 + 5; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-6">
+      <h2>Section 6: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#6</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-7">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 6.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_6(n: u32) -> u32 { return n * 2 + 6; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-7">
+      <h2>Section 7: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#7</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-8">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 7.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_7(n: u32) -> u32 { return n * 2 + 7; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-8">
+      <h2>Section 8: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#8</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-9">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 8.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_8(n: u32) -> u32 { return n * 2 + 8; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-9">
+      <h2>Section 9: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#9</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-10">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 9.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_9(n: u32) -> u32 { return n * 2 + 9; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-10">
+      <h2>Section 10: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#10</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-11">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 10.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_10(n: u32) -> u32 { return n * 2 + 10; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-11">
+      <h2>Section 11: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#11</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-12">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 11.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_11(n: u32) -> u32 { return n * 2 + 11; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-12">
+      <h2>Section 12: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#12</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-13">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 12.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_12(n: u32) -> u32 { return n * 2 + 12; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-13">
+      <h2>Section 13: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#13</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-14">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 13.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_13(n: u32) -> u32 { return n * 2 + 13; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-14">
+      <h2>Section 14: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#14</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-15">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 14.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_14(n: u32) -> u32 { return n * 2 + 14; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-15">
+      <h2>Section 15: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#15</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-16">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 15.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_15(n: u32) -> u32 { return n * 2 + 15; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-16">
+      <h2>Section 16: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#16</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-17">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 16.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_16(n: u32) -> u32 { return n * 2 + 16; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-17">
+      <h2>Section 17: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#17</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-18">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 17.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_17(n: u32) -> u32 { return n * 2 + 17; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-18">
+      <h2>Section 18: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#18</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-19">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 18.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_18(n: u32) -> u32 { return n * 2 + 18; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-19">
+      <h2>Section 19: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#19</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-20">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 19.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_19(n: u32) -> u32 { return n * 2 + 19; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-20">
+      <h2>Section 20: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#20</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-21">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 20.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_20(n: u32) -> u32 { return n * 2 + 20; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-21">
+      <h2>Section 21: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#21</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-22">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 21.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_21(n: u32) -> u32 { return n * 2 + 21; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-22">
+      <h2>Section 22: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#22</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-23">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 22.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_22(n: u32) -> u32 { return n * 2 + 22; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-23">
+      <h2>Section 23: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#23</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-24">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 23.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_23(n: u32) -> u32 { return n * 2 + 23; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-24">
+      <h2>Section 24: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#24</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-25">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 24.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_24(n: u32) -> u32 { return n * 2 + 24; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-25">
+      <h2>Section 25: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#25</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-26">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 25.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_25(n: u32) -> u32 { return n * 2 + 25; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-26">
+      <h2>Section 26: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#26</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-27">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 26.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_26(n: u32) -> u32 { return n * 2 + 26; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-27">
+      <h2>Section 27: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#27</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-28">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 27.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_27(n: u32) -> u32 { return n * 2 + 27; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-28">
+      <h2>Section 28: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#28</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-29">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 28.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_28(n: u32) -> u32 { return n * 2 + 28; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-29">
+      <h2>Section 29: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#29</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-30">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 29.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_29(n: u32) -> u32 { return n * 2 + 29; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-30">
+      <h2>Section 30: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#30</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-31">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 30.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_30(n: u32) -> u32 { return n * 2 + 30; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-31">
+      <h2>Section 31: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#31</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-32">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 31.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_31(n: u32) -> u32 { return n * 2 + 31; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-32">
+      <h2>Section 32: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#32</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-33">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 32.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_32(n: u32) -> u32 { return n * 2 + 32; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-33">
+      <h2>Section 33: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#33</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-34">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 33.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_33(n: u32) -> u32 { return n * 2 + 33; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-34">
+      <h2>Section 34: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#34</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-35">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 34.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_34(n: u32) -> u32 { return n * 2 + 34; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-35">
+      <h2>Section 35: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#35</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-36">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 35.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_35(n: u32) -> u32 { return n * 2 + 35; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-36">
+      <h2>Section 36: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#36</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-37">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 36.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_36(n: u32) -> u32 { return n * 2 + 36; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-37">
+      <h2>Section 37: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#37</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-38">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 37.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_37(n: u32) -> u32 { return n * 2 + 37; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-38">
+      <h2>Section 38: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#38</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-39">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 38.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_38(n: u32) -> u32 { return n * 2 + 38; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-39">
+      <h2>Section 39: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#39</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-40">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 39.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_39(n: u32) -> u32 { return n * 2 + 39; }</pre>
+    </section>
+    <section class="doc-sec" id="sec-40">
+      <h2>Section 40: Memory-Bounded Subsystems</h2>
+      <p>Subsystem <strong>#40</strong> stores contiguous records in flat arrays with <code>u32</code> indices rather than scattered heap pointers. Read <a href="#sec-1">next section</a> for details.</p>
+      <ul>
+        <li>Contiguous storage reduces cache misses for layout pass 40.</li>
+        <li>Shared style deduplication merges identical computed styles across siblings.</li>
+        <li>On-demand Semantic IR avoids work when no accessibility or agent consumer is attached.</li>
+      </ul>
+      <pre>fn pass_40(n: u32) -> u32 { return n * 2 + 40; }</pre>
+    </section></main>
+</body></html>

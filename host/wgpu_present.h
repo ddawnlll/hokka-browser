@@ -31,6 +31,7 @@
 #include <stdint.h>
 #include "webgpu/webgpu.h"
 #include "ar_scc.h"
+#include "damage.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -69,6 +70,15 @@ int hokka_wgpu_can_present(HokkaWgpuSurface *s);
 // (queue full / surface unavailable).
 int hokka_wgpu_present_pixels(HokkaWgpuSurface *s, const void *bgra_pixels, uint32_t src_stride);
 
+// Uploads only `rects[0..rect_count-1]` (when `rect_count > 0` and retained `page_tex`
+// is valid) into the persistent `page_tex`, then blits full `page_tex` to the freshly
+// acquired swapchain image (never assuming swapchain preservation). Records exact
+// uploaded bytes in `out_upload_bytes` when non-NULL.
+int hokka_wgpu_present_pixels_damaged(HokkaWgpuSurface *surface, const void *bgra_pixels,
+                                      uint32_t source_stride,
+                                      const HokkaDamageRect *rects, uint32_t rect_count,
+                                      uint64_t *out_upload_bytes);
+
 // Blocks on the GPU (bounded) until a staging slot is free.
 void hokka_wgpu_wait_slot(HokkaWgpuSurface *s);
 
@@ -77,6 +87,13 @@ void hokka_wgpu_wait_slot(HokkaWgpuSurface *s);
 // Returns 1 on success, 0 on skip/error.
 int hokka_wgpu_present_ar_scc(HokkaWgpuSurface *s, const ArSccPlan *plan, float scale,
                               HokkaWgpuFrameTiming *timing_out);
+
+// Executes `plan` into retained `page_tex` clipped to `rects[0..rect_count-1]` via
+// hardware scissor rects (`WGPULoadOp_Load` when `page_tex` is valid), then blits
+// `page_tex` to the freshly acquired swapchain image.
+int hokka_wgpu_present_ar_scc_damaged(HokkaWgpuSurface *surface, const ArSccPlan *plan, float scale,
+                                      const HokkaDamageRect *rects, uint32_t rect_count,
+                                      HokkaWgpuFrameTiming *timing_out);
 
 // Returns total frames presented via the native GPU AR-SCC shader path.
 uint64_t hokka_wgpu_ar_scc_frame_count(const HokkaWgpuSurface *s);

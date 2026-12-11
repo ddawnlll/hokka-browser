@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>F13 Fullscreen Animation</title>
+<style>body{margin:0;overflow:hidden}</style></head>
+<body>
+<div id="bg" style="width:1440px;height:900px;background:#223344"></div>
+<script>
+const cols = ['#223344','#283c52','#314761','#264054','#1d2f40'];
+window.__hokka_step = function(i) {
+  const el = document.getElementById('bg');
+  if (el) el.style.background = cols[i % cols.length];
+};
+</script></body></html>

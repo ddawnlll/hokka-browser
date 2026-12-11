@@ -39,11 +39,27 @@ void hokka_paint_set_highlight(float x, float y, float w, float h) {
     g_hl_x = x; g_hl_y = y; g_hl_w = w; g_hl_h = h;
 }
 
-// One walk over the Scene IR: culls, optionally counts into `st`, and draws
-// through `p` when given. Counting and drawing share the visibility rules.
-static void paint_scene(const HokkaScenePainter *p, float vw, float vh,
-                        float scroll_x, float scroll_y, HokkaFramePlanStats *st) {
+int hokka_paint_get_highlight(float *out_x, float *out_y, float *out_w, float *out_h) {
+    if (out_x) *out_x = g_hl_x;
+    if (out_y) *out_y = g_hl_y;
+    if (out_w) *out_w = g_hl_w;
+    if (out_h) *out_h = g_hl_h;
+    return (g_hl_w > 0.0f && g_hl_h > 0.0f) ? 1 : 0;
+}
+
+// One walk over the Scene IR: culls against `[rx0, rx1] x [ry0, ry1]`, optionally
+// counts into `st`, and draws through `p` when given. Counting and drawing share
+// identical visibility and canonical paint-order rules.
+static void paint_scene_region(const HokkaScenePainter *p, float vw, float vh,
+                               float scroll_x, float scroll_y,
+                               float rx0, float ry0, float rx1, float ry1,
+                               int apply_outer_clip,
+                               HokkaFramePlanStats *st) {
     if (p && !p->clear_canvas) p = NULL;
+    int pushed_outer = (apply_outer_clip && p && p->push_clip && p->pop_clip);
+    if (pushed_outer) {
+        p->push_clip(p->ctx, rx0, ry0, rx1 - rx0, ry1 - ry0);
+    }
     if (p) {
         uint32_t canvas_bg = hokka_canvas_bg_color();
         if ((canvas_bg >> 24) == 0) canvas_bg = 0xFFFFFFFFu;
@@ -58,7 +74,9 @@ static void paint_scene(const HokkaScenePainter *p, float vw, float vh,
         float y = it.y_g - scroll_y;
         if (it.kind_g == SCENE_GROUP_BEGIN) {
             if (skip_group_depth > 0) { skip_group_depth++; continue; }
-            if (it.opacity_g <= 0.0f || y + it.h_g < -4.0f || y > vh + 4.0f) {
+            if (it.opacity_g <= 0.0f ||
+                y + it.h_g < ry0 - 4.0f || y > ry1 + 4.0f ||
+                x + it.w_g < rx0 - 4.0f || x > rx1 + 4.0f) {
                 skip_group_depth = 1;
                 continue;
             }
@@ -71,13 +89,15 @@ static void paint_scene(const HokkaScenePainter *p, float vw, float vh,
             continue;
         }
         if (st) st->total_items++;
-        // Dead-draw elimination for empty overflow:hidden clips, then viewport
+        // Dead-draw elimination for empty overflow:hidden clips, then region/viewport
         // culling (text keeps a wider margin for glyph overhang) [M:0.5.2§10b].
         int clipped = (it.clip_w_g >= 0.0f && it.clip_h_g >= 0.0f);
-        float pad = it.kind_g == SCENE_TEXT ? 32.0f : 4.0f;
+        float pad_x = it.kind_g == SCENE_TEXT ? 32.0f : (4.0f + it.border_width_g);
+        float pad_y = 4.0f + it.border_width_g;
         if (skip_group_depth > 0 ||
             (it.clip_w_g >= 0.0f && it.clip_w_g <= 0.0f) || (it.clip_h_g >= 0.0f && it.clip_h_g <= 0.0f) ||
-            y + it.h_g < -4.0f || y > vh + 4.0f || x + it.w_g < -pad || x > vw + pad ||
+            y + it.h_g < ry0 - pad_y || y > ry1 + pad_y ||
+            x + it.w_g < rx0 - pad_x || x > rx1 + pad_x ||
             (it.kind_g != SCENE_RECT && it.kind_g != SCENE_TEXT && it.kind_g != SCENE_IMAGE)) {
             if (st) st->culled_items++;
             continue;
@@ -144,17 +164,20 @@ static void paint_scene(const HokkaScenePainter *p, float vw, float vh,
     if (p && p->draw_rect && g_hl_w > 0.0f && g_hl_h > 0.0f)
         p->draw_rect(p->ctx, g_hl_x - scroll_x, g_hl_y - scroll_y, g_hl_w, g_hl_h,
                      0.0f, 0x4D5C8DF6u, 1.5f, 0xFF3D74E8u);
+    if (pushed_outer) {
+        p->pop_clip(p->ctx);
+    }
 }
 
 void hokka_paint_visible_scene_offset(const HokkaScenePainter *p,
                                       float vw, float vh,
                                       float scroll_x, float scroll_y) {
-    paint_scene(p, vw, vh, scroll_x, scroll_y, NULL);
+    paint_scene_region(p, vw, vh, scroll_x, scroll_y, 0.0f, 0.0f, vw, vh, 0, NULL);
 }
 
 void hokka_paint_visible_scene(const HokkaScenePainter *p,
                                float vw, float vh, float scroll_y) {
-    paint_scene(p, vw, vh, 0.0f, scroll_y, NULL);
+    paint_scene_region(p, vw, vh, 0.0f, scroll_y, 0.0f, 0.0f, vw, vh, 0, NULL);
 }
 
 // Paints through `p` if given and fills `out_stats` (the DevTools Zaman/Sahne
@@ -163,6 +186,20 @@ void hokka_paint_visible_scene_ex(const HokkaScenePainter *p,
                                   float vw, float vh, float scroll_y,
                                   HokkaFramePlanStats *out_stats) {
     HokkaFramePlanStats st = {0, 0, 0, 0, 0, 0, 0, 0};
-    paint_scene(p, vw, vh, 0.0f, scroll_y, out_stats ? &st : NULL);
+    paint_scene_region(p, vw, vh, 0.0f, scroll_y, 0.0f, 0.0f, vw, vh, 0, out_stats ? &st : NULL);
+    if (out_stats) *out_stats = st;
+}
+
+void hokka_paint_scene_clipped(const HokkaScenePainter *p,
+                               float vw, float vh,
+                               float scroll_x, float scroll_y,
+                               float clip_x, float clip_y,
+                               float clip_w, float clip_h,
+                               HokkaFramePlanStats *out_stats) {
+    if (clip_w <= 0.0f || clip_h <= 0.0f) return;
+    HokkaFramePlanStats st = {0, 0, 0, 0, 0, 0, 0, 0};
+    paint_scene_region(p, vw, vh, scroll_x, scroll_y,
+                       clip_x, clip_y, clip_x + clip_w, clip_y + clip_h,
+                       1, out_stats ? &st : NULL);
     if (out_stats) *out_stats = st;
 }

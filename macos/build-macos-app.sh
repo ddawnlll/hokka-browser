@@ -74,6 +74,7 @@ xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     "$ROOT_DIR/host/devtools_host.c" \
     "$ROOT_DIR/host/page_menu.c" \
     "$ROOT_DIR/host/ar_scc.c" \
+    "$ROOT_DIR/host/damage.c" \
     "$ROOT_DIR/host/page_pointer.c" \
     "$ROOT_DIR/macos/HokkaSidebar.m" \
     "$ROOT_DIR/macos/HokkaCommandLine.m" \

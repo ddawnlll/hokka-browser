@@ -1,0 +1,96 @@
+{
+  "viewport": {"w": 1440, "h": 900, "pixels": 1296000},
+  "iterations": 2000,
+  "metadata_bytes": {
+    "A_full": 12,
+    "B_bbox": 28,
+    "C_list_8": 152,
+    "C_list_16": 280,
+    "C_list_32": 536,
+    "D_bitset_64px": 72,
+    "D_bitset_32px": 192
+  },
+  "allocations_per_frame": 0,
+  "workloads": [
+    {
+      "name": "caret_blink", "input_rects": 1, "exact_px": 40, "exact_q": 0.000031,
+      "A_full": {"px": 1296000, "q": 1.000000, "overest": 32400.000, "cpu_ns": 5.0, "avoided_pct": 0.00},
+      "B_bbox": {"px": 40, "q": 0.000031, "overest": 1.000, "cpu_ns": 5.5, "avoided_pct": 100.00},
+      "C_list_8": {"px": 40, "q": 0.000031, "overest": 1.000, "cpu_ns": 7.0, "rects": 1, "merges": 0, "avoided_pct": 100.00},
+      "C_list_16": {"px": 40, "q": 0.000031, "overest": 1.000, "cpu_ns": 6.5, "rects": 1, "merges": 0, "avoided_pct": 100.00},
+      "C_list_32": {"px": 40, "q": 0.000031, "overest": 1.000, "cpu_ns": 6.5, "rects": 1, "merges": 0, "avoided_pct": 100.00},
+      "D_bitset_64px": {"px": 8192, "q": 0.006321, "overest": 204.800, "cpu_ns": 23.5, "runs": 2, "avoided_pct": 99.37},
+      "D_bitset_32px": {"px": 2048, "q": 0.001580, "overest": 51.200, "cpu_ns": 48.0, "runs": 2, "avoided_pct": 99.84}
+    },
+    {
+      "name": "hover_pair", "input_rects": 2, "exact_px": 10080, "exact_q": 0.007778,
+      "A_full": {"px": 1296000, "q": 1.000000, "overest": 128.571, "cpu_ns": 9.0, "avoided_pct": 0.00},
+      "B_bbox": {"px": 11760, "q": 0.009074, "overest": 1.167, "cpu_ns": 14.0, "avoided_pct": 99.09},
+      "C_list_8": {"px": 10080, "q": 0.007778, "overest": 1.000, "cpu_ns": 15.5, "rects": 2, "merges": 0, "avoided_pct": 99.22},
+      "C_list_16": {"px": 10080, "q": 0.007778, "overest": 1.000, "cpu_ns": 15.5, "rects": 2, "merges": 0, "avoided_pct": 99.22},
+      "C_list_32": {"px": 10080, "q": 0.007778, "overest": 1.000, "cpu_ns": 15.0, "rects": 2, "merges": 0, "avoided_pct": 99.22},
+      "D_bitset_64px": {"px": 32768, "q": 0.025284, "overest": 3.251, "cpu_ns": 55.5, "runs": 2, "avoided_pct": 97.47},
+      "D_bitset_32px": {"px": 18432, "q": 0.014222, "overest": 1.829, "cpu_ns": 99.5, "runs": 3, "avoided_pct": 98.58}
+    },
+    {
+      "name": "opposite_corners", "input_rects": 2, "exact_px": 7136, "exact_q": 0.005506,
+      "A_full": {"px": 1296000, "q": 1.000000, "overest": 181.614, "cpu_ns": 9.0, "avoided_pct": 0.00},
+      "B_bbox": {"px": 1222144, "q": 0.943012, "overest": 171.265, "cpu_ns": 14.0, "avoided_pct": 5.70},
+      "C_list_8": {"px": 7136, "q": 0.005506, "overest": 1.000, "cpu_ns": 15.5, "rects": 2, "merges": 0, "avoided_pct": 99.45},
+      "C_list_16": {"px": 7136, "q": 0.005506, "overest": 1.000, "cpu_ns": 15.0, "rects": 2, "merges": 0, "avoided_pct": 99.45},
+      "C_list_32": {"px": 7136, "q": 0.005506, "overest": 1.000, "cpu_ns": 15.5, "rects": 2, "merges": 0, "avoided_pct": 99.45},
+      "D_bitset_64px": {"px": 18432, "q": 0.014222, "overest": 2.583, "cpu_ns": 36.0, "runs": 2, "avoided_pct": 98.58},
+      "D_bitset_32px": {"px": 14336, "q": 0.011062, "overest": 2.009, "cpu_ns": 65.0, "runs": 4, "avoided_pct": 98.89}
+    },
+    {
+      "name": "scroll_sticky_nav", "input_rects": 3, "exact_px": 218880, "exact_q": 0.168889,
+      "A_full": {"px": 1296000, "q": 1.000000, "overest": 5.921, "cpu_ns": 13.0, "avoided_pct": 0.00},
+      "B_bbox": {"px": 1296000, "q": 1.000000, "overest": 5.921, "cpu_ns": 24.0, "avoided_pct": 0.00},
+      "C_list_8": {"px": 218880, "q": 0.168889, "overest": 1.000, "cpu_ns": 32.0, "rects": 2, "merges": 1, "avoided_pct": 83.11},
+      "C_list_16": {"px": 218880, "q": 0.168889, "overest": 1.000, "cpu_ns": 32.0, "rects": 2, "merges": 1, "avoided_pct": 83.11},
+      "C_list_32": {"px": 218880, "q": 0.168889, "overest": 1.000, "cpu_ns": 32.5, "rects": 2, "merges": 1, "avoided_pct": 83.11},
+      "D_bitset_64px": {"px": 282240, "q": 0.217778, "overest": 1.289, "cpu_ns": 481.5, "runs": 4, "avoided_pct": 78.22},
+      "D_bitset_32px": {"px": 282240, "q": 0.217778, "overest": 1.289, "cpu_ns": 1222.5, "runs": 7, "avoided_pct": 78.22}
+    },
+    {
+      "name": "chat_append", "input_rects": 4, "exact_px": 59920, "exact_q": 0.046235,
+      "A_full": {"px": 1296000, "q": 1.000000, "overest": 21.629, "cpu_ns": 9.0, "avoided_pct": 0.00},
+      "B_bbox": {"px": 76880, "q": 0.059321, "overest": 1.283, "cpu_ns": 17.5, "avoided_pct": 94.07},
+      "C_list_8": {"px": 59920, "q": 0.046235, "overest": 1.000, "cpu_ns": 24.0, "rects": 3, "merges": 1, "avoided_pct": 95.38},
+      "C_list_16": {"px": 59920, "q": 0.046235, "overest": 1.000, "cpu_ns": 24.5, "rects": 3, "merges": 1, "avoided_pct": 95.38},
+      "C_list_32": {"px": 59920, "q": 0.046235, "overest": 1.000, "cpu_ns": 23.0, "rects": 3, "merges": 1, "avoided_pct": 95.38},
+      "D_bitset_64px": {"px": 118784, "q": 0.091654, "overest": 1.982, "cpu_ns": 109.5, "runs": 3, "avoided_pct": 90.83},
+      "D_bitset_32px": {"px": 98304, "q": 0.075852, "overest": 1.641, "cpu_ns": 406.0, "runs": 5, "avoided_pct": 92.41}
+    },
+    {
+      "name": "moderate_12_cells", "input_rects": 12, "exact_px": 29568, "exact_q": 0.022815,
+      "A_full": {"px": 1296000, "q": 1.000000, "overest": 43.831, "cpu_ns": 37.5, "avoided_pct": 0.00},
+      "B_bbox": {"px": 574304, "q": 0.443136, "overest": 19.423, "cpu_ns": 83.5, "avoided_pct": 55.69},
+      "C_list_8": {"px": 55552, "q": 0.042864, "overest": 1.879, "cpu_ns": 995.0, "rects": 8, "merges": 4, "avoided_pct": 95.71},
+      "C_list_16": {"px": 29568, "q": 0.022815, "overest": 1.000, "cpu_ns": 123.5, "rects": 12, "merges": 0, "avoided_pct": 97.72},
+      "C_list_32": {"px": 29568, "q": 0.022815, "overest": 1.000, "cpu_ns": 125.0, "rects": 12, "merges": 0, "avoided_pct": 97.72},
+      "D_bitset_64px": {"px": 147456, "q": 0.113778, "overest": 4.987, "cpu_ns": 73.0, "runs": 12, "avoided_pct": 88.62},
+      "D_bitset_32px": {"px": 98304, "q": 0.075852, "overest": 3.325, "cpu_ns": 91.5, "runs": 24, "avoided_pct": 92.41}
+    },
+    {
+      "name": "adversarial_64_scattered", "input_rects": 64, "exact_px": 9156, "exact_q": 0.007065,
+      "A_full": {"px": 1296000, "q": 1.000000, "overest": 141.547, "cpu_ns": 55.0, "avoided_pct": 0.00},
+      "B_bbox": {"px": 1208880, "q": 0.932778, "overest": 132.031, "cpu_ns": 160.0, "avoided_pct": 6.72},
+      "C_list_8": {"px": 1208880, "q": 0.932778, "overest": 132.031, "cpu_ns": 3011.0, "rects": 1, "merges": 63, "avoided_pct": 6.72},
+      "C_list_16": {"px": 1151435, "q": 0.888453, "overest": 125.757, "cpu_ns": 12558.0, "rects": 2, "merges": 62, "avoided_pct": 11.15},
+      "C_list_32": {"px": 73160, "q": 0.056451, "overest": 7.990, "cpu_ns": 42164.0, "rects": 32, "merges": 32, "avoided_pct": 94.35},
+      "D_bitset_64px": {"px": 274432, "q": 0.211753, "overest": 29.973, "cpu_ns": 163.5, "runs": 49, "avoided_pct": 78.82},
+      "D_bitset_32px": {"px": 106496, "q": 0.082173, "overest": 11.631, "cpu_ns": 197.0, "runs": 70, "avoided_pct": 91.78}
+    },
+    {
+      "name": "heavy_200_rects", "input_rects": 200, "exact_px": 433959, "exact_q": 0.334845,
+      "A_full": {"px": 1296000, "q": 1.000000, "overest": 2.986, "cpu_ns": 196.5, "avoided_pct": 0.00},
+      "B_bbox": {"px": 1254379, "q": 0.967885, "overest": 2.891, "cpu_ns": 561.0, "avoided_pct": 3.21},
+      "C_list_8": {"px": 1254379, "q": 0.967885, "overest": 2.891, "cpu_ns": 2979.5, "rects": 1, "merges": 199, "avoided_pct": 3.21},
+      "C_list_16": {"px": 1254379, "q": 0.967885, "overest": 2.891, "cpu_ns": 9127.5, "rects": 1, "merges": 199, "avoided_pct": 3.21},
+      "C_list_32": {"px": 1254379, "q": 0.967885, "overest": 2.891, "cpu_ns": 46994.0, "rects": 1, "merges": 199, "avoided_pct": 3.21},
+      "D_bitset_64px": {"px": 1157120, "q": 0.892840, "overest": 2.666, "cpu_ns": 926.5, "runs": 28, "avoided_pct": 10.72},
+      "D_bitset_32px": {"px": 883712, "q": 0.681877, "overest": 2.036, "cpu_ns": 1377.0, "runs": 116, "avoided_pct": 31.81}
+    }
+  ]
+}

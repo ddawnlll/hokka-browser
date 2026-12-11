@@ -39,6 +39,7 @@
 #include "shaper.h"
 #include "scene_painter.h"
 #include "ar_scc.h"
+#include "damage.h"
 #include "hokka_backend.h"
 #include "wgpu_present.h"
 #include "wgpu_renderer.h"
@@ -81,6 +82,7 @@ static double renderer_cpu_us(void) {
 
 typedef struct {
     uint32_t img_id;
+    uint64_t generation;
     const uint8_t *rgba_ptr;
     uint32_t w;
     uint32_t h;
@@ -100,10 +102,18 @@ struct HokkaRenderer {
     int profile_render;
     int trace_render;
     int use_ar_scc;
+    int enable_damage;
+    int cpu_buf_stale;
     HokkaRenderMode render_mode;
     ArSccBandCache band_cache;
+    HokkaDamageTracker damage_tracker;
     uint64_t gpu_ar_scc_frames;
     uint64_t cg_fallback_frames;
+    uint64_t damage_partial_frames;
+    uint64_t damage_full_frames;
+    uint64_t damage_noop_frames;
+    uint64_t total_upload_bytes;
+    uint64_t total_raster_px;
     uint64_t fb_reason_counts[6]; // 0=none,1=disabled,2=unsupported,3=depth,4=ops,5=scroll_x
     uint64_t total_cache_hits;
     uint64_t total_cache_misses;
@@ -148,6 +158,15 @@ HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px
     r->profile_render = (getenv("HOKKA_PROFILE_RENDER") != NULL) ? 1 : 0;
     r->trace_render   = (getenv("HOKKA_TRACE_RENDER") != NULL && getenv("HOKKA_TRACE_RENDER")[0] == '1') ? 1 : 0;
     r->use_ar_scc     = (getenv("HOKKA_AR_SCC") != NULL && getenv("HOKKA_AR_SCC")[0] == '1') ? 1 : 0;
+    r->enable_damage  = (getenv("HOKKA_DAMAGE") != NULL && getenv("HOKKA_DAMAGE")[0] == '1') ? 1 : 0;
+    hokka_damage_tracker_init(&r->damage_tracker);
+    const char *damage_threshold_env = getenv("HOKKA_DAMAGE_THRESHOLD");
+    if (damage_threshold_env) {
+        float threshold_value = (float)atof(damage_threshold_env);
+        if (threshold_value > 0.0f && threshold_value <= 1.0f) {
+            r->damage_tracker.fallback_ratio = threshold_value;
+        }
+    }
     r->render_mode    = r->use_ar_scc ? HOKKA_RMODE_CG_ARSCC : HOKKA_RMODE_CG;
     const char *rm = getenv("HOKKA_RENDER_MODE");
     if (rm) {
@@ -169,6 +188,7 @@ HokkaRenderer *hokka_renderer_create(CAMetalLayer *metalLayer, uint32_t width_px
 void hokka_renderer_resize(HokkaRenderer *r, uint32_t width_px, uint32_t height_px) {
     if (!r || !r->backend) return;
     if (width_px == r->width_px && height_px == r->height_px) return;
+    hokka_damage_tracker_invalidate(&r->damage_tracker);
     hokka_backend_resize(r->backend, width_px, height_px);
     rebuild_cpu_bitmap(r, width_px, height_px);
 }
@@ -192,12 +212,14 @@ static void cg_release_pinned_pixels(void *info, const void *data, size_t size) 
     if (info) hokka_image_unpin_pixels(info);
 }
 
-// Returns a borrowed CGImageRef for `img_id` (cached on `r` until navigation).
+// Returns a borrowed CGImageRef for `img_id` (validated by monotonic generation counter).
 static CGImageRef cached_cg_image(HokkaRenderer *r, uint32_t img_id,
                                   const uint8_t *rgba, uint32_t iw, uint32_t ih) {
+    uint64_t cur_gen = hokka_image_generation(img_id);
     for (uint32_t i = 0; i < IMG_CACHE_CAP; i++) {
         ImgCacheEntry *e = &r->img_cache[i];
-        if (e->cg_img && e->img_id == img_id && e->rgba_ptr == rgba && e->w == iw && e->h == ih) {
+        if (e->cg_img && e->img_id == img_id && e->generation == cur_gen &&
+            e->rgba_ptr == rgba && e->w == iw && e->h == ih) {
             return e->cg_img;
         }
     }
@@ -223,6 +245,7 @@ static CGImageRef cached_cg_image(HokkaRenderer *r, uint32_t img_id,
     r->img_cache_next = (r->img_cache_next + 1) % IMG_CACHE_CAP;
     if (slot->cg_img) CGImageRelease(slot->cg_img);
     slot->img_id = img_id;
+    slot->generation = cur_gen;
     slot->rgba_ptr = rgba;
     slot->w = iw;
     slot->h = ih;
@@ -232,12 +255,14 @@ static CGImageRef cached_cg_image(HokkaRenderer *r, uint32_t img_id,
 
 void hokka_renderer_clear_image_cache(HokkaRenderer *r) {
     if (!r) return;
+    hokka_damage_tracker_invalidate(&r->damage_tracker);
     for (uint32_t i = 0; i < IMG_CACHE_CAP; i++) {
         if (r->img_cache[i].cg_img) {
             CGImageRelease(r->img_cache[i].cg_img);
             r->img_cache[i].cg_img = NULL;
         }
         r->img_cache[i].img_id = 0;
+        r->img_cache[i].generation = 0;
         r->img_cache[i].rgba_ptr = NULL;
     }
     r->img_cache_next = 0;
@@ -438,6 +463,53 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_x, float sc
     CGContextRestoreGState(ctx);
 }
 
+// Rasterizes only the damaged physical rectangles into `r->pixel_buf` in canonical
+// paint order after optional in-place integer scroll shift.
+static void rasterize_damaged_scene_to_buffer(HokkaRenderer *r, float scroll_x, float scroll_y,
+                                              float scale, const HokkaDamagePlan *plan) {
+    if (!r->bitmap_ctx || !r->pixel_buf || r->width_px == 0 || r->height_px == 0 || !plan) return;
+    if (scale < 0.25f) scale = 0.25f;
+
+    if (plan->can_reuse_scroll) {
+        hokka_damage_scroll_shift_bgra(r->pixel_buf, r->width_px, r->height_px,
+                                       hokka_backend_row_stride(r->backend),
+                                       plan->scroll_delta_x_px, plan->scroll_delta_y_px);
+    }
+
+    CGContextRef ctx = r->bitmap_ctx;
+    CGContextSaveGState(ctx);
+    @autoreleasepool {
+        float vw = (float)r->width_px / scale;
+        float vh = (float)r->height_px / scale;
+        CGContextScaleCTM(ctx, scale, scale);
+        CGContextTranslateCTM(ctx, 0.0, vh);
+        CGContextScaleCTM(ctx, 1.0, -1.0);
+
+        HokkaScenePainter painter = {
+            .ctx = r,
+            .clear_canvas = cg_clear_canvas,
+            .push_clip = cg_push_clip,
+            .pop_clip = cg_pop_clip,
+            .draw_rect = cg_draw_rect,
+            .draw_text = cg_draw_text,
+            .draw_image = cg_draw_image,
+            .begin_group = cg_begin_group,
+            .end_group = cg_end_group,
+        };
+        float inv_scale = 1.0f / scale;
+        for (uint32_t index = 0; index < plan->region.count; index++) {
+            HokkaDamageRect damage_rect = plan->region.rects[index];
+            float logical_x = (float)damage_rect.x0 * inv_scale;
+            float logical_y = (float)damage_rect.y0 * inv_scale;
+            float logical_w = (float)(damage_rect.x1 - damage_rect.x0) * inv_scale;
+            float logical_h = (float)(damage_rect.y1 - damage_rect.y0) * inv_scale;
+            hokka_paint_scene_clipped(&painter, vw, vh, scroll_x, scroll_y,
+                                      logical_x, logical_y, logical_w, logical_h, NULL);
+        }
+    }
+    CGContextRestoreGState(ctx);
+}
+
 void hokka_renderer_poll(HokkaRenderer *r) {
     if (r) hokka_backend_poll(r->backend);
 }
@@ -481,11 +553,44 @@ int hokka_renderer_draw_at(HokkaRenderer *r, float scroll_x, float scroll_y, flo
         }
 
         if (compiled && !plan.has_unsupported && scroll_x == 0.0f) {
-            HokkaWgpuFrameTiming wt;
-            memset(&wt, 0, sizeof(wt));
-            int ok = hokka_wgpu_present_ar_scc(wgpu, &plan, scale, &wt);
+            HokkaDamagePlan damage_plan;
+            memset(&damage_plan, 0, sizeof(damage_plan));
+            int use_gpu_damage = 0;
+            if (r->enable_damage) {
+                hokka_damage_analyze_scene(&r->damage_tracker, (int32_t)r->width_px, (int32_t)r->height_px,
+                                           scale, scroll_x, scroll_y, 1, &damage_plan);
+                if (damage_plan.is_no_op) {
+                    r->damage_noop_frames++;
+                    return 1;
+                }
+                if (!damage_plan.is_full_repaint && !damage_plan.can_reuse_scroll) {
+                    use_gpu_damage = 1;
+                }
+            }
+            HokkaWgpuFrameTiming frame_timing;
+            memset(&frame_timing, 0, sizeof(frame_timing));
+            int ok = 0;
+            if (r->enable_damage) {
+                HokkaDamageRect full_viewport_rect = {0, 0, (int32_t)r->width_px, (int32_t)r->height_px};
+                ok = hokka_wgpu_present_ar_scc_damaged(
+                    wgpu, &plan, scale,
+                    use_gpu_damage ? damage_plan.region.rects : &full_viewport_rect,
+                    use_gpu_damage ? damage_plan.region.count : 0u,
+                    &frame_timing);
+            } else {
+                ok = hokka_wgpu_present_ar_scc(wgpu, &plan, scale, &frame_timing);
+            }
+            if (!ok && r->enable_damage) {
+                hokka_damage_tracker_invalidate(&r->damage_tracker);
+            }
             if (ok) {
+                r->cpu_buf_stale = 1;
                 r->gpu_ar_scc_frames++;
+                if (r->enable_damage) {
+                    if (use_gpu_damage) r->damage_partial_frames++;
+                    else r->damage_full_frames++;
+                    r->total_raster_px += (uint64_t)(use_gpu_damage ? damage_plan.damaged_pixels : (int64_t)r->width_px * r->height_px);
+                }
                 r->total_cache_hits += plan.cache_hits;
                 r->total_cache_misses += plan.cache_misses;
                 r->total_cache_evictions += plan.cache_evictions;
@@ -497,31 +602,40 @@ int hokka_renderer_draw_at(HokkaRenderer *r, float scroll_x, float scroll_y, flo
                             "scroll_y=%.2f in_ops=%u out_ops=%u pruned=%u id=%u occ=%u flat=%u fold=%u "
                             "compile_wall_us=%.1f compile_cpu_us=%.1f idx_us=%.1f lk_us=%.1f "
                             "upload_us=%.1f acquire_us=%.1f encode_us=%.1f submit_us=%.1f present_us=%.1f gpu_exec_us=%.1f "
-                            "wall_us=%.1f cpu_us=%.1f hit=%u miss=%u evict=%u recomp=%u new_px=%llu cache_b=%llu\n",
+                            "wall_us=%.1f cpu_us=%.1f hit=%u miss=%u evict=%u recomp=%u new_px=%llu cache_b=%llu "
+                            "dmg_en=%d dmg_part=%d dmg_us=%.1f dmg_q=%.4f dmg_rects=%u dmg_fb=%d\n",
                             (unsigned long long)hokka_backend_frame_count(r->backend),
                             render_mode_name(r->render_mode), scroll_y,
                             plan.input_items, plan.op_count, plan.pruned_count, plan.identity_elim_count,
                             plan.occluded_count, plan.flattened_count, plan.folded_count,
                             plan.compile_wall_us, plan.compile_cpu_us, plan.spatial_index_us, plan.cache_lookup_us,
-                            wt.upload_us, wt.acquire_us, wt.encode_us, wt.submit_us, wt.present_us, wt.last_gpu_exec_us,
+                            frame_timing.upload_us, frame_timing.acquire_us, frame_timing.encode_us,
+                            frame_timing.submit_us, frame_timing.present_us, frame_timing.last_gpu_exec_us,
                             wall_tot, cpu_tot, plan.cache_hits, plan.cache_misses, plan.cache_evictions,
                             plan.recomputed_regions, (unsigned long long)plan.newly_visible_px,
-                            (unsigned long long)plan.cache_bytes);
+                            (unsigned long long)plan.cache_bytes,
+                            r->enable_damage, use_gpu_damage, damage_plan.analysis_wall_us, damage_plan.coverage_ratio,
+                            damage_plan.region.count, (int)damage_plan.fallback_reason);
                 }
             }
             return ok;
         }
 
         // Fail closed to CoreGraphics for unsupported ops (text/image/limits/scroll_x).
+        // Always invalidate damage_tracker so returning to GPU AR-SCC never diffs against a stale frame.
         uint32_t fb_code = (scroll_x != 0.0f) ? 5u : (plan.fallback_reason ? plan.fallback_reason : 2u);
         if (fb_code > 5u) fb_code = 2u;
         if (!hokka_backend_can_present(r->backend)) return 0;
+        if (r->enable_damage) {
+            hokka_damage_tracker_invalidate(&r->damage_tracker);
+        }
         double cg0 = renderer_wall_us();
         rasterize_scene_to_buffer(r, scroll_x, scroll_y, scale);
         double cg1 = renderer_wall_us();
         int ok = hokka_backend_present_bgra(r->backend, r->pixel_buf,
                                            hokka_backend_row_stride(r->backend), 0);
         if (ok) {
+            r->cpu_buf_stale = 0;
             r->cg_fallback_frames++;
             r->fb_reason_counts[fb_code]++;
             if (r->trace_render) {
@@ -551,25 +665,75 @@ int hokka_renderer_draw_at(HokkaRenderer *r, float scroll_x, float scroll_y, flo
 
     if (!hokka_backend_can_present(r->backend)) return 0;
 
+    HokkaDamagePlan damage_plan;
+    memset(&damage_plan, 0, sizeof(damage_plan));
+    int did_partial = 0;
+    uint64_t upload_bytes = (uint64_t)hokka_backend_row_stride(r->backend) * (uint64_t)r->height_px;
+    int64_t raster_px = (int64_t)r->width_px * (int64_t)r->height_px;
+    int damage_active = (r->enable_damage && !r->use_ar_scc);
+
+    if (damage_active) {
+        if (r->cpu_buf_stale) {
+            hokka_damage_tracker_invalidate(&r->damage_tracker);
+            r->cpu_buf_stale = 0;
+        }
+        hokka_damage_analyze_scene(&r->damage_tracker, (int32_t)r->width_px, (int32_t)r->height_px,
+                                   scale, scroll_x, scroll_y, 1, &damage_plan);
+        if (damage_plan.is_no_op) {
+            r->damage_noop_frames++;
+            return 1;
+        }
+    }
+
     double t0 = renderer_wall_us();
-    rasterize_scene_to_buffer(r, scroll_x, scroll_y, scale);
+    if (damage_active && !damage_plan.is_full_repaint) {
+        rasterize_damaged_scene_to_buffer(r, scroll_x, scroll_y, scale, &damage_plan);
+        did_partial = 1;
+        raster_px = damage_plan.damaged_pixels;
+    } else {
+        rasterize_scene_to_buffer(r, scroll_x, scroll_y, scale);
+    }
     double t1 = renderer_wall_us();
 
-    int ok = hokka_backend_present_bgra(r->backend, r->pixel_buf,
-                                       hokka_backend_row_stride(r->backend), 0);
+    int ok = 0;
+    if (wgpu && damage_active && did_partial && !damage_plan.can_reuse_scroll) {
+        ok = hokka_wgpu_present_pixels_damaged(wgpu, r->pixel_buf,
+                                               hokka_backend_row_stride(r->backend),
+                                               damage_plan.region.rects, damage_plan.region.count,
+                                               &upload_bytes);
+    } else if (wgpu) {
+        ok = hokka_wgpu_present_pixels_damaged(wgpu, r->pixel_buf,
+                                               hokka_backend_row_stride(r->backend),
+                                               NULL, 0, &upload_bytes);
+    } else {
+        ok = hokka_backend_present_bgra(r->backend, r->pixel_buf,
+                                        hokka_backend_row_stride(r->backend), 0);
+    }
+    if (!ok && damage_active) {
+        hokka_damage_tracker_invalidate(&r->damage_tracker);
+    }
     if (ok) {
         r->cg_fallback_frames++;
         r->fb_reason_counts[1]++;
+        if (did_partial) r->damage_partial_frames++;
+        else r->damage_full_frames++;
+        r->total_upload_bytes += upload_bytes;
+        r->total_raster_px += (uint64_t)raster_px;
         if (r->trace_render) {
             double wall_tot = renderer_wall_us() - wall0;
             double cpu_tot  = renderer_cpu_us() - cpu0;
             fprintf(stderr,
                     "[hokka-trace] frame=%llu mode=%s backend=cg_baseline fallback=0 reason=cg_mode "
-                    "scroll_y=%.2f cg_raster_us=%.1f upload_present_us=%.1f gpu_exec_us=%.1f wall_us=%.1f cpu_us=%.1f\n",
+                    "scroll_y=%.2f cg_raster_us=%.1f upload_present_us=%.1f gpu_exec_us=%.1f wall_us=%.1f cpu_us=%.1f "
+                    "dmg_en=%d dmg_part=%d dmg_scroll=%d dmg_us=%.1f dmg_q=%.4f dmg_rects=%u dmg_fb=%d "
+                    "raster_px=%lld upload_b=%llu\n",
                     (unsigned long long)hokka_backend_frame_count(r->backend),
                     render_mode_name(r->render_mode), scroll_y,
                     (t1 - t0), (wall0 + wall_tot - t1),
-                    (wgpu ? hokka_wgpu_last_gpu_exec_us(wgpu) : -1.0), wall_tot, cpu_tot);
+                    (wgpu ? hokka_wgpu_last_gpu_exec_us(wgpu) : -1.0), wall_tot, cpu_tot,
+                    damage_active, did_partial, (int)damage_plan.can_reuse_scroll,
+                    damage_plan.analysis_wall_us, damage_plan.coverage_ratio, damage_plan.region.count,
+                    (int)damage_plan.fallback_reason, (long long)raster_px, (unsigned long long)upload_bytes);
         } else if (r->profile_render) {
             double t2 = renderer_wall_us();
             fprintf(stderr, "[hokka-render] frame=%llu %ux%u@%.1fx raster=%.2fms upload+present=%.2fms total=%.2fms\n",
@@ -601,7 +765,9 @@ void hokka_renderer_print_summary(const HokkaRenderer *r) {
     fprintf(stderr,
             "[hokka-backend-summary] mode=%s total_frames=%llu gpu_ar_scc_frames=%llu cg_frames=%llu "
             "fb_disabled=%llu fb_unsupported=%llu fb_depth=%llu fb_ops=%llu fb_scroll_x=%llu "
-            "cache_hits=%llu cache_misses=%llu cache_evictions=%llu cache_bytes=%llu\n",
+            "cache_hits=%llu cache_misses=%llu cache_evictions=%llu cache_bytes=%llu "
+            "dmg_en=%d dmg_partial=%llu dmg_full=%llu dmg_noop=%llu dmg_meta_b=%zu "
+            "total_raster_px=%llu total_upload_b=%llu\n",
             render_mode_name(r->render_mode),
             (unsigned long long)hokka_renderer_frame_count(r),
             (unsigned long long)r->gpu_ar_scc_frames,
@@ -614,7 +780,14 @@ void hokka_renderer_print_summary(const HokkaRenderer *r) {
             (unsigned long long)r->total_cache_hits,
             (unsigned long long)r->total_cache_misses,
             (unsigned long long)r->total_cache_evictions,
-            (unsigned long long)r->band_cache.used_bytes);
+            (unsigned long long)r->band_cache.used_bytes,
+            r->enable_damage,
+            (unsigned long long)r->damage_partial_frames,
+            (unsigned long long)r->damage_full_frames,
+            (unsigned long long)r->damage_noop_frames,
+            sizeof(HokkaDamageTracker),
+            (unsigned long long)r->total_raster_px,
+            (unsigned long long)r->total_upload_bytes);
     fflush(stderr);
 }
 
