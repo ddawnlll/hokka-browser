@@ -317,6 +317,7 @@ $UiObj       = Join-Path $BuildDir 'hokka_ui.obj'
 $MainObj     = Join-Path $BuildDir 'main.obj'
 $MainCpp     = Join-Path $WinDir 'main.cpp'
 $ChromeDocObj = Join-Path $BuildDir 'chrome_doc.obj'
+$ChromeUiaObj = Join-Path $BuildDir 'chrome_uia.obj'
 
 # Bundle the Hokka UI chrome document into the binary (#197): it is never
 # fetched, so build/hokka_chrome_html.h carries its bytes as a C array.
@@ -342,6 +343,7 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'hokka_backend.c'), "/Fo$BackendObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'wgpu_present.c'), "/Fo$PresentObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'chrome_doc.c'), "/Fo$ChromeDocObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'chrome_uia.cpp'), "/Fo$ChromeUiaObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'input_win.c'), "/Fo$InputWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'shell_input.c'), "/Fo$ShellInObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'devtools_win.cpp'), "/Fo$DtWinObj"))
@@ -396,7 +398,7 @@ $LinkArgs = @(
     $DtUiObj,
     $DtHostObj, $PageMenuObj,
     $DtWinObj,
-    $RendererObj, $BackendObj, $PresentObj, $InputWinObj, $ShellInObj, $ChromeDocObj,
+    $RendererObj, $BackendObj, $PresentObj, $InputWinObj, $ShellInObj, $ChromeDocObj, $ChromeUiaObj,
     $UiObj,
     $MainObj,
     $V8Lib,

@@ -9,11 +9,14 @@
 #include "chrome_doc.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "hokka_core.h"
 
 #define DOC_CHROME 1u
+
+static uint64_t g_mem_hash = 0;   // memory panel's view fingerprint now (0 = closed)
 
 // Allowlist of chrome commands. A name not listed here does nothing.
 static const struct { const char *name; HokkaChromeCmd cmd; } kCommands[] = {
@@ -45,6 +48,7 @@ float hokka_chrome_doc_load(const uint8_t *html, size_t len, float vw) {
     if (!html || len == 0) return 0.0f;
     uint32_t prev = hokka_doc_select(DOC_CHROME);
     hokka_doc_reset();
+    g_mem_hash = 0;     // a fresh document has an empty panel
     sl_u8 s = { (uint8_t *)html, (int64_t)len };
     hokka_load_html(s, vw);
     float h = strip_height();
@@ -120,9 +124,9 @@ static const char *tab_why(const HokkaChromeMemTab *t) {
     return "Diske al\xC4\xB1nd\xC4\xB1 \xC2\xB7 uzun s\xC3\xBCredir bak\xC4\xB1lmad\xC4\xB1";
 }
 
-// Builds one tab row (name, MB, bar, why-line) under `panel`; `max_mb` scales the bar.
+// Builds one tab row <li> (name, MB, bar, why-line) under `panel`; `max_mb` scales the bar.
 static void add_tab_row(uint64_t panel, const HokkaChromeMemTab *t, uint32_t max_mb) {
-    uint64_t row = add_el(panel, "div", "row", NULL);
+    uint64_t row = add_el(panel, "li", "row", NULL);
     uint64_t head = add_el(row, "div", "head", NULL);
     char mb[32];
     if (t->state == HOKKA_CHROME_TAB_ONDISK) snprintf(mb, sizeof mb, "diskte");
@@ -140,36 +144,76 @@ static void add_tab_row(uint64_t panel, const HokkaChromeMemTab *t, uint32_t max
         hokka_dom_set_attr(fill, str_slice("style"), str_slice(style));
     }
     add_el(row, "div", "why", tab_why(t));
+
+    // Screen readers get "name, MB, why" with separators (content folding
+    // would run the parts together).
+    char label[HOKKA_CHROME_A11Y_NAME];
+    snprintf(label, sizeof label, "%s, %s, %s",
+             (t->title && t->title[0]) ? t->title : "Yeni sekme", mb, tab_why(t));
+    hokka_dom_set_attr(row, str_slice("aria-label"), str_slice(label));
+}
+
+// FNV-1a over `n` bytes, continuing from `h`.
+static uint64_t fnv(uint64_t h, const void *p, size_t n) {
+    const unsigned char *b = (const unsigned char *)p;
+    for (size_t i = 0; i < n; i++) { h ^= b[i]; h *= 1099511628211ULL; }
+    return h;
+}
+
+// Fingerprint of everything the panel shows; 0 means closed.
+static uint64_t view_hash(const HokkaChromeMemView *v) {
+    if (!v) return 0;
+    uint64_t h = fnv(1469598103934665603ULL, &v->used_bytes, sizeof v->used_bytes);
+    h = fnv(h, &v->budget_bytes, sizeof v->budget_bytes);
+    for (int i = 0; i < v->tab_count; i++) {
+        const HokkaChromeMemTab *t = &v->tabs[i];
+        h = fnv(h, &t->mb, sizeof t->mb);
+        uint8_t flags[3] = { t->state, t->live, t->active };
+        h = fnv(h, flags, sizeof flags);
+        if (t->title) h = fnv(h, t->title, strlen(t->title) + 1);
+        if (t->reason) h = fnv(h, t->reason, strlen(t->reason) + 1);
+    }
+    return h | 1;   // never 0
 }
 
 // Fills or empties the memory panel and re-lays out (see chrome_doc.h).
-// SKIP: set_text/create append to the chrome engine's text buffer, which only
-// compaction reclaims (~1.4 KiB per open/close, judges/memory_panel); patch
-// rows in place or compact the chrome engine when it shows up in use.
+// An unchanged view is a no-op beyond returning the strip height.
+// SKIP: rebuilt panel text and attributes append to the chrome engine's text
+// buffer, which nothing compacts yet (~1.4 KiB per rebuild, judges/memory_panel).
+// Unchanged views are not rebuilt; add text-buffer compaction to the core when
+// long sessions show it.
 float hokka_chrome_doc_show_memory(const HokkaChromeMemView *v, float vw) {
     uint32_t prev = hokka_doc_select(DOC_CHROME);
-    uint64_t mem = hokka_dom_get_by_id(str_slice("mem"));
+    uint64_t want = view_hash(v);
+    uint64_t mem = (want == g_mem_hash) ? 0 : hokka_dom_get_by_id(str_slice("mem"));
     if (mem != 0) {
-        // 1. Clear the old panel; NULL leaves it closed.
-        hokka_dom_set_text(mem, (sl_u8){ (uint8_t *)"", 0 });
+        g_mem_hash = want;
+        // 1. Destroy the old panel (host-owned nodes) and compact the chrome
+        //    engine, so open/close cycles do not pile up dead nodes that every
+        //    restyle walks. NULL leaves it closed.
+        if (hokka_dom_destroy_children(mem) > 0) hokka_compact();
         if (v) {
             // 2. Header: title and "used · budget", as the native flyout.
             uint64_t panel = add_el(mem, "div", "panel", NULL);
+            hokka_dom_set_attr(panel, str_slice("role"), str_slice("region"));
+            hokka_dom_set_attr(panel, str_slice("aria-label"), str_slice("Bellek paneli"));
             add_el(panel, "h2", NULL, "Bellek");
             char used[32], bud[32], sub[96];
             hokka_chrome_format_mb(v->used_bytes, used, sizeof used);
             hokka_chrome_format_mb(v->budget_bytes ? v->budget_bytes : 1024ULL * 1024ULL * 1024ULL,
                                    bud, sizeof bud);
             snprintf(sub, sizeof sub, "%s kullan\xC4\xB1l\xC4\xB1yor \xC2\xB7 b\xC3\xBCt\xC3\xA7" "e %s", used, bud);
-            add_el(panel, "div", "sub", sub);
+            add_el(panel, "p", "sub", sub);
 
             // 3. One row per tab, then the sleep command.
             uint32_t max_mb = 160;
             for (int i = 0; i < v->tab_count; i++) {
                 if (v->tabs[i].mb > max_mb) max_mb = v->tabs[i].mb;
             }
-            for (int i = 0; i < v->tab_count; i++) add_tab_row(panel, &v->tabs[i], max_mb);
+            uint64_t list = add_el(panel, "ul", NULL, NULL);
+            for (int i = 0; i < v->tab_count; i++) add_tab_row(list, &v->tabs[i], max_mb);
             uint64_t btn = add_el(panel, "span", "sleep", "Arka plandakileri \xC5\x9Fimdi uyut");
+            hokka_dom_set_attr(btn, str_slice("role"), str_slice("button"));
             hokka_dom_set_attr(btn, str_slice("data-hokka-cmd"), str_slice("sleep-background"));
         }
         hokka_recompute_and_layout(vw);
@@ -177,4 +221,56 @@ float hokka_chrome_doc_show_memory(const HokkaChromeMemView *v, float vw) {
     float h = strip_height();
     hokka_doc_select(prev);
     return h;
+}
+
+// Copies the field [p, end) into dst (cap bytes, NUL-terminated), cutting at a
+// UTF-8 character boundary.
+static void copy_field(char *dst, size_t cap, const char *p, const char *end) {
+    size_t n = (size_t)(end - p);
+    if (n >= cap) {
+        n = cap - 1;
+        while (n > 0 && ((unsigned char)p[n] & 0xC0) == 0x80) n--;
+    }
+    memcpy(dst, p, n);
+    dst[n] = 0;
+}
+
+// Snapshots the chrome Semantic IR (see chrome_doc.h). Parses the core's
+// tab-separated table: role, parent, x, y, w, h, focusable, cmd, name.
+int hokka_chrome_doc_a11y(HokkaChromeA11yNode *out, int cap) {
+    if (!out || cap <= 0) return 0;
+    uint32_t prev = hokka_doc_select(DOC_CHROME);
+    int64_t len = 0;
+    const char *t = (const char *)hokka_semantic_table(str_slice("data-hokka-cmd"), &len);
+    const char *end = t + (len > 0 ? len : 0);
+    int n = 0;
+    while (t && t < end && n < cap) {
+        const char *eol = memchr(t, '\n', (size_t)(end - t));
+        if (!eol) eol = end;
+        const char *f[9];
+        const char *q = t;
+        int k = 0;
+        f[k++] = q;
+        while (k < 9 && q < eol) {
+            if (*q == '\t') f[k++] = q + 1;
+            q++;
+        }
+        if (k == 9) {
+            HokkaChromeA11yNode *o = &out[n];
+            memset(o, 0, sizeof *o);
+            copy_field(o->role, sizeof o->role, f[0], f[1] - 1);
+            o->parent = (int32_t)strtol(f[1], NULL, 10);
+            o->x = strtof(f[2], NULL);
+            o->y = strtof(f[3], NULL);
+            o->w = strtof(f[4], NULL);
+            o->h = strtof(f[5], NULL);
+            o->focusable = (uint8_t)(f[6][0] == '1');
+            o->cmd = hokka_chrome_cmd_from_name((const uint8_t *)f[7], (int64_t)(f[8] - 1 - f[7]));
+            copy_field(o->name, sizeof o->name, f[8], eol);
+            n++;
+        }
+        t = eol + 1;
+    }
+    hokka_doc_select(prev);
+    return n;
 }

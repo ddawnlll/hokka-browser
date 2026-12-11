@@ -10,7 +10,8 @@
 // WHAT
 //   Load the bundled chrome HTML into the chrome engine, keep its address
 //   text current, fill or close the memory panel (#198) from a plain data
-//   view, and turn a hit on the chrome strip into an allowlisted command. Every call selects the chrome engine and restores the caller's
+//   view, turn a hit on the chrome strip into an allowlisted command, and
+//   snapshot its Semantic IR for the platform screen-reader bridge. Every call selects the chrome engine and restores the caller's
 //   selection before returning.
 //
 // WHERE
@@ -84,6 +85,24 @@ HokkaChromeCmd hokka_chrome_cmd_from_name(const uint8_t *name, int64_t len);
 // Fills the memory panel from `v`, or empties it when `v` is NULL, then
 // re-lays out at `vw`. Returns the new strip height (panel included).
 float hokka_chrome_doc_show_memory(const HokkaChromeMemView *v, float vw);
+
+#define HOKKA_CHROME_A11Y_NAME 192
+
+// One Semantic IR node of the chrome document, copied out for a platform
+// accessibility bridge (UIA, AX, AT-SPI) so the bridge never calls the core
+// off the goose_init thread.
+typedef struct {
+    char     role[24];     // ARIA role name ("button", "heading", "listitem", ...)
+    int32_t  parent;       // index in the same array; -1 for the document node
+    float    x, y, w, h;   // chrome document px; w == 0 when it paints nothing
+    uint8_t  focusable;
+    HokkaChromeCmd cmd;    // allowlisted command of the node or an ancestor
+    char     name[HOKKA_CHROME_A11Y_NAME];  // accessible name, UTF-8, may be cut
+} HokkaChromeA11yNode;
+
+// Copies up to `cap` chrome Semantic IR nodes into `out`, in tree preorder
+// (parents first). Returns the count. Call on the goose_init thread.
+int hokka_chrome_doc_a11y(HokkaChromeA11yNode *out, int cap);
 
 // Formats bytes the way the native chip and panel do ("46 MB", "3.2 MB", "12 KB").
 void hokka_chrome_format_mb(uint64_t bytes, char *buf, size_t cap);

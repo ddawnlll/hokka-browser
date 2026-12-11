@@ -222,6 +222,33 @@ fn destroy_node(eng: Engine&, dense: u32) -> bool {
     true
 }
 
+// Destroys every descendant of `dense`, leaving it empty; returns how many died.
+// For host-owned subtrees only (chrome UI): handles into it go stale, unlike
+// set_node_text, which detaches so script references survive [M:HANDLE].
+// Iterative (explicit stack), so tree depth cannot overflow the call stack.
+fn destroy_children(eng: Engine&, dense: u32) -> u32 {
+    guard dense < eng.nodes.len else { return 0; }
+    var stack: u32[>..] = [];
+    var ch = eng.nodes[dense].first_child;
+    while ch != NONE_U32 {
+        stack.push(ch);
+        ch = eng.nodes[ch].next_sibling;
+    }
+    var n: u32 = 0;
+    while stack.len > 0 {
+        let cur = stack[stack.len - 1];
+        stack.pop();
+        // Queue the children first: destroy_node unlinks `cur` only.
+        var c = eng.nodes[cur].first_child;
+        while c != NONE_U32 {
+            stack.push(c);
+            c = eng.nodes[c].next_sibling;
+        }
+        if destroy_node(eng, cur) { n += 1; }
+    }
+    n
+}
+
 // Compacts dead holes out of eng.nodes, remapping tree links and slot_to_dense [M:0.5.2§5].
 // Returns the number of dead nodes removed.
 fn compact_nodes(eng: Engine&) -> u32 {

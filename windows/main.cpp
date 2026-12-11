@@ -21,7 +21,8 @@
 //     pressure InfoBar, keyboard shortcuts, Semantic IR viewer, Narrator cues
 //   - CLI modes: --smoke-check, --screenshot, --capture-devtools, --devtools*,
 //     --url, --appearance, --overlay, --width, --height, --js / --no-js,
-//     --hokka-ui (Hokka UI chrome document above the page, #197)
+//     --hokka-ui (Hokka UI chrome document above the page, #197),
+//     --bench-panel <file> (E23: native vs Hokka UI memory panel, #198)
 //
 // WHERE
 //   Win32 messages & worker posts (this file)
@@ -90,6 +91,7 @@
 #include "shaper.h"
 #include "wgpu_renderer.h"
 #include "chrome_doc.h"
+#include "chrome_uia.h"
 #include "hokka_chrome_html.h"
 #include "input_win.h"
 #include "shell_input.h"
@@ -130,6 +132,7 @@ enum {
     WM_HOKKA_IMG_READY    = WM_APP + 4,
     WM_HOKKA_SCRIPT_READY = WM_APP + 5,
     WM_HOKKA_NET_EVENT    = WM_APP + 6,
+    WM_HOKKA_CHROME_CMD   = WM_APP + 7,   // wParam = HokkaChromeCmd, from the UIA bridge (#198)
 };
 
 // Goose core lifecycle state/reason values matching core/lifecycle.goose [M:M4].
@@ -242,11 +245,12 @@ struct AppState {
     float chrome_band = 0.0f;           // logical px reserved above the page
     std::string chrome_addr;            // address the chrome strip shows now
     bool chrome_mem_open = false;       // Hokka UI memory panel is open (#198)
-    std::string chrome_mem_sig;         // contents last written to the panel (#204)
     // Which side owns the current mouse press until its release (#204).
     enum class PointerOwner { None, Chrome, Page };
     PointerOwner ptr_owner = PointerOwner::None;
     HokkaChromeCmd chrome_press_cmd = HOKKA_CHROME_CMD_NONE;   // command under the press
+    HokkaChromeUia *chrome_uia = nullptr;  // screen-reader tree of the chrome (#198)
+    std::wstring bench_panel_path;      // --bench-panel: E23 report file (#198)
     HWND main_hwnd = nullptr;
     HWND canvas_hwnd = nullptr;
     HWND ir_hwnd = nullptr;
@@ -1533,6 +1537,16 @@ static void reload_current(void) {
     if (!url.empty()) navigate_to(url, false);
 }
 
+// Re-snapshots the chrome Semantic IR for the UIA bridge (#198). UI thread only.
+static void sync_hokka_chrome_a11y(void) {
+    if (!g_app.hokka_ui || !g_app.chrome_loaded || !g_app.canvas_hwnd) return;
+    if (!g_app.chrome_uia) g_app.chrome_uia = hokka_chrome_uia_create(g_app.canvas_hwnd, WM_HOKKA_CHROME_CMD);
+    static HokkaChromeA11yNode nodes[256];
+    int n = hokka_chrome_doc_a11y(nodes, 256);
+    float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+    hokka_chrome_uia_update(g_app.chrome_uia, nodes, n, scale);
+}
+
 // Loads or re-lays out the chrome document at the canvas width and reserves
 // its strip in the renderer (#197). No-op unless --hokka-ui.
 static void sync_hokka_chrome(uint32_t canvas_w_px) {
@@ -1541,12 +1555,12 @@ static void sync_hokka_chrome(uint32_t canvas_w_px) {
     float vw = (std::max)(320.0f, static_cast<float>(canvas_w_px) / scale);
     if (!g_app.chrome_loaded) {
         g_app.chrome_band = hokka_chrome_doc_load(kHokkaChromeHtml, sizeof(kHokkaChromeHtml), vw);
-        g_app.chrome_mem_sig.clear();   // a fresh document has no panel yet (#204)
         g_app.chrome_loaded = g_app.chrome_band > 0.0f;
     } else {
         g_app.chrome_band = hokka_chrome_doc_relayout(vw);
     }
     if (g_app.renderer) hokka_win_renderer_set_chrome_band(g_app.renderer, g_app.chrome_band);
+    sync_hokka_chrome_a11y();
 }
 
 // Shows the active tab's URL in the chrome strip when it changed (#197).
@@ -1560,34 +1574,26 @@ static void sync_hokka_chrome_address(void) {
     get_canvas_metrics(&wpx, &hpx, nullptr);
     float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
     hokka_chrome_doc_set_address(url.c_str(), (std::max)(320.0f, static_cast<float>(wpx) / scale));
+    sync_hokka_chrome_a11y();
 }
 
 // Fills the Hokka UI memory panel from g_app.ui_state, the data the native
 // panel draws, so both show the same numbers (#198). Returns the strip height.
 static float fill_hokka_memory_panel(float vw) {
-    if (!g_app.chrome_mem_open) {
-        g_app.chrome_mem_sig.clear();
-        return hokka_chrome_doc_show_memory(nullptr, vw);
-    }
+    if (!g_app.chrome_mem_open) return hokka_chrome_doc_show_memory(nullptr, vw);
     const HokkaUiState &st = g_app.ui_state;
     int n = (std::min)(st.tab_count, HOKKA_UI_MAX_TABS);
     std::vector<std::string> titles(static_cast<size_t>(n)), reasons(static_cast<size_t>(n));
     std::vector<HokkaChromeMemTab> rows(static_cast<size_t>(n));
-    // Signature of everything the panel shows; unchanged contents skip the
-    // DOM rewrite and the chrome relayout (#204). Bounded by HOKKA_UI_MAX_TABS.
-    std::string sig = std::to_string(st.used_bytes) + "/" + std::to_string(st.budget_bytes) + "/" +
-                      std::to_string(vw) + "/" + std::to_string(st.active_tab);
     for (int i = 0; i < n; i++) {
         const HokkaUiTabInfo &t = st.tabs[i];
         titles[i] = wide_to_utf8(t.title[0] ? t.title : t.host, wcsnlen(t.title[0] ? t.title : t.host, 128));
         reasons[i] = wide_to_utf8(t.reason, wcsnlen(t.reason, 128));
         rows[i] = { titles[i].c_str(), reasons[i].c_str(), t.mb, t.state,
                     static_cast<uint8_t>(t.live ? 1 : 0), static_cast<uint8_t>(i == st.active_tab ? 1 : 0) };
-        sig += "|" + titles[i] + "\x1f" + reasons[i] + "\x1f" + std::to_string(t.mb) + "\x1f" +
-               std::to_string(t.state) + "\x1f" + std::to_string(t.live ? 1 : 0);
     }
-    if (sig == g_app.chrome_mem_sig) return g_app.chrome_band;   // unchanged: nothing to redo
-    g_app.chrome_mem_sig = sig;
+    // Unchanged contents are skipped inside hokka_chrome_doc_show_memory (view
+    // fingerprint in host/chrome_doc.c), so every shell gets it, not only Windows.
     HokkaChromeMemView v = { st.used_bytes, st.budget_bytes, rows.data(), n };
     return hokka_chrome_doc_show_memory(&v, vw);
 }
@@ -1599,6 +1605,7 @@ static void sync_hokka_memory_panel(void) {
     get_canvas_metrics(nullptr, nullptr, &vw);
     g_app.chrome_band = fill_hokka_memory_panel(vw);
     if (g_app.renderer) hokka_win_renderer_set_chrome_band(g_app.renderer, g_app.chrome_band);
+    sync_hokka_chrome_a11y();
 }
 
 static void sleep_background_tabs(void);
@@ -2956,6 +2963,20 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         if (in_chrome && g_app.ptr_owner != AppState::PointerOwner::Page) return 0;
         lParam = MAKELPARAM(px, py - band_px);
     }
+    if (g_app.chrome_uia) {
+        LRESULT uia = 0;
+        if (msg == WM_GETOBJECT && hokka_chrome_uia_get_object(g_app.chrome_uia, wParam, lParam, &uia)) return uia;
+        if (msg == WM_HOKKA_CHROME_CMD) {
+            // Screen-reader Invoke: re-checked against the allowlist enum range.
+            HokkaChromeCmd cmd = static_cast<HokkaChromeCmd>(wParam);
+            if (cmd > HOKKA_CHROME_CMD_NONE && cmd <= HOKKA_CHROME_CMD_SLEEP_BACKGROUND) run_chrome_command(cmd);
+            return 0;
+        }
+        if (msg == WM_DESTROY) {
+            hokka_chrome_uia_destroy(g_app.chrome_uia);
+            g_app.chrome_uia = nullptr;
+        }
+    }
     switch (msg) {
         case WM_TIMER:
             if (wParam == kPagePresentRetryTimer) {
@@ -3750,7 +3771,6 @@ static int run_screenshot(const std::wstring &out_png_w, const std::string &targ
         // The chrome document rides in the same frame as the page (#197).
         float cvw = (std::max)(320.0f, static_cast<float>(cw) / dpi);
         float band = hokka_chrome_doc_load(kHokkaChromeHtml, sizeof(kHokkaChromeHtml), cvw);
-        g_app.chrome_mem_sig.clear();   // a fresh document has no panel yet (#204)
         hokka_chrome_doc_set_address(url.c_str(), cvw);
         if (g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY) {
             // --overlay memory under --hokka-ui shows the chrome memory panel
@@ -3980,6 +4000,71 @@ static bool register_window_classes(HINSTANCE hinst) {
 }
 
 // Win32 GUI entry point: initializes Goose, V8, CLI modes, or interactive window.
+// Times `cycles` open/close pairs of one memory panel in the live window and
+// returns {open ms, close ms, working-set bytes open minus closed}.
+struct PanelBench { double open_ms, close_ms; int64_t open_ws_delta; };
+static PanelBench bench_panel(bool hokka, int cycles) {
+    LARGE_INTEGER f, t0, t1, t2;
+    QueryPerformanceFrequency(&f);
+    auto ms = [&](LARGE_INTEGER a, LARGE_INTEGER b) {
+        return static_cast<double>(b.QuadPart - a.QuadPart) * 1000.0 / static_cast<double>(f.QuadPart);
+    };
+    // Native: the same steps as its toggle (overlay, refresh, paint now).
+    // Hokka UI: the chrome command path (refresh, rebuild, render now).
+    auto toggle = [&](bool open) {
+        if (hokka) {
+            run_chrome_command(HOKKA_CHROME_CMD_MEMORY);
+        } else {
+            g_app.ui_state.overlay = open ? HOKKA_OVERLAY_MEMORY : HOKKA_OVERLAY_NONE;
+            if (open) refresh_chrome_ui();
+            RedrawWindow(g_app.main_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+        }
+    };
+    PanelBench b = {};
+    toggle(true); toggle(false);            // warm caches and lazily built objects
+    for (int i = 0; i < cycles; i++) {
+        QueryPerformanceCounter(&t0);
+        toggle(true);
+        QueryPerformanceCounter(&t1);
+        toggle(false);
+        QueryPerformanceCounter(&t2);
+        b.open_ms += ms(t0, t1);
+        b.close_ms += ms(t1, t2);
+    }
+    b.open_ms /= cycles;
+    b.close_ms /= cycles;
+    uint64_t closed_ws = query_process_working_set();
+    toggle(true);
+    b.open_ws_delta = static_cast<int64_t>(query_process_working_set()) - static_cast<int64_t>(closed_ws);
+    toggle(false);
+    return b;
+}
+
+// --bench-panel: measures native vs Hokka UI memory panel (E23, #198), writes
+// the report and closes the app. Runs from a timer once the page has loaded.
+static void CALLBACK run_panel_bench(HWND, UINT, UINT_PTR id, DWORD) {
+    KillTimer(nullptr, id);
+    const int cycles = 50;
+    uint64_t ws_start = query_process_working_set();
+    PanelBench nat = bench_panel(false, cycles);
+    uint64_t ws_mid = query_process_working_set();
+    PanelBench hok = bench_panel(true, cycles);
+    uint64_t ws_end = query_process_working_set();
+    FILE *out = _wfopen(g_app.bench_panel_path.c_str(), L"w");
+    if (out) {
+        fprintf(out, "E23 memory panel, Windows, %d open/close cycles, live window\n", cycles);
+        fprintf(out, "native   open %.3f ms  close %.3f ms  ws(open-closed) %lld KiB\n",
+                nat.open_ms, nat.close_ms, static_cast<long long>(nat.open_ws_delta / 1024));
+        fprintf(out, "hokka-ui open %.3f ms  close %.3f ms  ws(open-closed) %lld KiB\n",
+                hok.open_ms, hok.close_ms, static_cast<long long>(hok.open_ws_delta / 1024));
+        fprintf(out, "working set growth: native run %+lld KiB, hokka-ui run %+lld KiB\n",
+                static_cast<long long>((static_cast<int64_t>(ws_mid) - static_cast<int64_t>(ws_start)) / 1024),
+                static_cast<long long>((static_cast<int64_t>(ws_end) - static_cast<int64_t>(ws_mid)) / 1024));
+        fclose(out);
+    }
+    PostMessageW(g_app.main_hwnd, WM_CLOSE, 0, 0);
+}
+
 int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     init_stdio_handles();
@@ -4081,6 +4166,10 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
             g_app.backend_want = hokka_backend_parse_tier(utf8_args[++i].c_str());
         } else if (a == "--probe-backend" && i + 1 < utf8_args.size()) {
             probe_backend_path = utf8_to_wide(utf8_args[++i]);
+        } else if (a == "--bench-panel" && i + 1 < utf8_args.size()) {
+            // E23 measurement for #198: native vs Hokka UI memory panel.
+            g_app.bench_panel_path = utf8_to_wide(utf8_args[++i]);
+            g_app.hokka_ui = true;
         } else if (a == "--hokka-ui") {
             // Shows the Hokka UI chrome document above the page (#197, experimental).
             g_app.hokka_ui = true;
@@ -4162,6 +4251,7 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
 
     std::string start_url = g_app.initial_url.empty() ? bundled_welcome_url() : g_app.initial_url;
     navigate_to(start_url, true);
+    if (!g_app.bench_panel_path.empty()) SetTimer(nullptr, 0, 3000, run_panel_bench);
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
