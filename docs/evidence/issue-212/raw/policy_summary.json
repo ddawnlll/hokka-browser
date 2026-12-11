@@ -1,0 +1,40 @@
+{
+  "seed": 20260811,
+  "instances": 300,
+  "tabs": 12,
+  "summary": {
+    "lru": {
+      "n_feasible": 294,
+      "infeasible": 0,
+      "optimal_hits": 173,
+      "mean_regret_pct": 38.242,
+      "p95_regret_pct": 183.754,
+      "max_regret_pct": 1131.402,
+      "median_regret_pct": 0.0,
+      "mean_abs_regret_kib": 22021.5,
+      "median_abs_regret_kib": 0.0
+    },
+    "threshold10min": {
+      "n_feasible": 294,
+      "infeasible": 0,
+      "optimal_hits": 8,
+      "mean_regret_pct": 90.206,
+      "p95_regret_pct": 346.363,
+      "max_regret_pct": 2039.962,
+      "median_regret_pct": 31.356,
+      "mean_abs_regret_kib": 70643.5,
+      "median_abs_regret_kib": 48983.5
+    },
+    "density": {
+      "n_feasible": 294,
+      "infeasible": 0,
+      "optimal_hits": 173,
+      "mean_regret_pct": 31.77,
+      "p95_regret_pct": 162.561,
+      "max_regret_pct": 1131.402,
+      "median_regret_pct": 0.0,
+      "mean_abs_regret_kib": 22886.3,
+      "median_abs_regret_kib": 0.0
+    }
+  }
+}
