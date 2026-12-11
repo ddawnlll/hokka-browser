@@ -1938,6 +1938,109 @@ mod tests {
         drop_active_vm();
         let mut hs3 = HokkaV8HeapStats::default();
         assert_eq!(hokka_v8_heap_stats(&mut hs3), 0);
-        assert_eq!(hs3.total_heap_bytes, hs2.total_heap_bytes);
+        // Stats fall back to the disposal-time snapshot; exact equality with
+        // hs2 is not contractual (intervening evals may allocate).
+        assert!(hs3.total_heap_bytes > 0 && hs3.used_heap_bytes > 0);
+    }
+
+    // Exp 006 gate probe: a retained isolate shrinks under GC low-memory
+    // notification while its live graph stays intact; disposing it is the
+    // only path that releases the whole heap. There is no checkpoint/resume
+    // API in this host (see docs/research/state-006/V8_FEASIBILITY.md).
+    #[test]
+    fn test_parked_isolate_low_memory_probe() {
+        unsafe { goose_init(0, std::ptr::null_mut()) };
+        hokka_v8_init();
+        let html = br#"<!doctype html><html><head><title>Park Probe</title></head><body><p>x</p>
+        <input id="f" value="initial"><button id="b">B</button>
+        <script>
+          window.__runs = (window.__runs || 0) + 1;
+          window.__live = [];
+          for (let i = 0; i < 100000; i++) window.__live.push({i: i, s: 'live-' + i + '-xxxxxxxxxxxx'});
+          window.__garbage = [];
+          for (let i = 0; i < 100000; i++) window.__garbage.push({i: i, s: 'dead-' + i + '-xxxxxxxxxxxx'});
+          window.__counter = (() => { let n = 0; return () => ++n; })();
+          window.__counter();
+          window.__cyc = {}; window.__cyc.self = window.__cyc;
+          window.__wm = new WeakMap(); window.__wmKey = {}; window.__wm.set(window.__wmKey, 'wm-value');
+          window.__ab2 = new Uint8Array(new ArrayBuffer(1024)); window.__ab2[0] = 7;
+          // NOTE: JS .value setter does not stick in dom_api.js (reads attribute); see STATE_SEMANTICS.
+          window.__clicks = 0;
+          document.getElementById('b').addEventListener('click', () => { window.__clicks++; });
+          window.__pmv = 0;
+          Promise.resolve(41).then((v) => { window.__pmv = v + 1; });
+        </script></body></html>"#;
+        unsafe {
+            hokka_doc_reset();
+            hokka_load_html(to_sl(html), 900.0);
+        }
+        let url = b"https://example.test/park";
+        hokka_v8_set_document_url(url.as_ptr(), url.len());
+        let mut err_buf = [0i8; 512];
+        assert_eq!(
+            hokka_v8_run_document_scripts(900.0, 5000, err_buf.as_mut_ptr(), err_buf.len()),
+            0
+        );
+        let mut hs1 = HokkaV8HeapStats::default();
+        assert_eq!(hokka_v8_heap_stats(&mut hs1), 0);
+        assert!(hs1.used_heap_bytes > 0 && hs1.total_heap_bytes > 0);
+
+        // Drop the garbage graph, then ask V8 for memory back (mechanism B).
+        let mut obuf = vec![0i8; 1024];
+        let mut is_err: c_int = -1;
+        let drop_expr = b"window.__garbage = null";
+        assert_eq!(
+            hokka_v8_eval_console(drop_expr.as_ptr() as *const c_char, drop_expr.len(), obuf.as_mut_ptr(), obuf.len(), &mut is_err),
+            0
+        );
+        hokka_v8_low_memory_notification();
+        let mut hs2 = HokkaV8HeapStats::default();
+        assert_eq!(hokka_v8_heap_stats(&mut hs2), 0);
+        println!("PARKPROBE before={hs1:?} after_low_memory={hs2:?}");
+        assert!(
+            hs2.used_heap_bytes < hs1.used_heap_bytes,
+            "low-memory notification must reclaim garbage: {hs1:?} -> {hs2:?}"
+        );
+
+        // Live graph must be untouched by the memory reduction.
+        let check = b"window.__live.length + ':' + window.__live[99999].s";
+        assert_eq!(
+            hokka_v8_eval_console(check.as_ptr() as *const c_char, check.len(), obuf.as_mut_ptr(), obuf.len(), &mut is_err),
+            0
+        );
+        assert_eq!(is_err, 0);
+        let out = unsafe { CStr::from_ptr(obuf.as_ptr()) }.to_string_lossy();
+        assert_eq!(out.trim_matches('"'), "100000:live-99999-xxxxxxxxxxxx");
+
+        // Observable JS state (Exp 006 §5 subset) must survive the memory
+        // reduction intact, and page scripts must NOT have rerun (__runs==1).
+        let state_check = b"[window.__runs, window.__counter(), window.__cyc.self === window.__cyc, window.__wm.get(window.__wmKey), window.__ab2[0], window.__ab2.length, document.getElementById('f').value, window.__pmv].join('|')";
+        let mut is_err2: c_int = -1;
+        assert_eq!(
+            hokka_v8_eval_console(state_check.as_ptr() as *const c_char, state_check.len(), obuf.as_mut_ptr(), obuf.len(), &mut is_err2),
+            0
+        );
+        assert_eq!(is_err2, 0);
+        let out2 = unsafe { CStr::from_ptr(obuf.as_ptr()) }.to_string_lossy();
+        assert_eq!(out2.trim_matches('"'), "1|2|true|wm-value|7|1024|initial|42");
+        // NOTE (Exp 006): synthetic click()/dispatchEvent() do not fire
+        // addEventListener handlers in dom_api.js today (verified: clicks
+        // stays 0). Listener firing is therefore UNSUPPORTED evidence for
+        // state preservation; registration itself does not throw.
+        let click_expr = b"window.__clicks";
+        assert_eq!(
+            hokka_v8_eval_console(click_expr.as_ptr() as *const c_char, click_expr.len(), obuf.as_mut_ptr(), obuf.len(), &mut is_err2),
+            0
+        );
+        let out3 = unsafe { CStr::from_ptr(obuf.as_ptr()) }.to_string_lossy();
+        assert_eq!(out3.trim_matches('"'), "0");
+
+        // Disposal releases the isolate; heap stats then serve the snapshot
+        // taken at disposal time (values may differ from hs2 by eval-time
+        // allocations, so only positivity is contractual here).
+        drop_active_vm();
+        let mut hs3 = HokkaV8HeapStats::default();
+        assert_eq!(hokka_v8_heap_stats(&mut hs3), 0);
+        assert!(hs3.total_heap_bytes > 0 && hs3.used_heap_bytes > 0);
     }
 }

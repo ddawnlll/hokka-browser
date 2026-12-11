@@ -20,6 +20,8 @@
 //
 // INVARIANTS
 //   - Freezing drops GPU pixel estimates while preserving Scene IR [M:I9].
+//   - Parking (Freeze) also releases derived semantic caches; they rebuild
+//     on demand from the retained DOM (Experiment 006, PARKED state).
 //   - Discarding clears document buffers and invokes trim_memory() [M:I1].
 //   - Budget accounting is deterministic and visible to the shell/CLI.
 //
@@ -91,6 +93,11 @@ fn tab_transition(eng: Engine&, tid: u32, new_state: u8) -> u32 {
         eng.tabs[idx].reason = REASON_SWITCHED;
         // Pixels are disposable: release off-screen GPU textures first [M:I9].
         eng.tabs[idx].gpu_bytes = 0;
+        // PARKED (Exp 006): semantic tree/text are derived from the retained
+        // DOM, so release them and rebuild on demand via semantic_dirty.
+        eng.semantic.clear();
+        eng.sem_text.clear();
+        eng.semantic_dirty = true;
     } else if new_state == TAB_ONDISK || new_state == TAB_DISCARDED {
         eng.tabs[idx].reason = REASON_ONDISK;
         eng.tabs[idx].gpu_bytes = 0;
@@ -151,6 +158,9 @@ fn tab_set_gpu_bytes(eng: Engine&, tid: u32, bytes: u64) -> u32 {
 }
 
 // Freezes all background TAB_ACTIVE tabs (except `active_tid` and KeepAlive tabs) [M:I1] [M:M4].
+// NOTE (Exp 006): this path does NOT release semantic caches. The single Engine
+// currently holds the active tab's document, so clearing derived caches here
+// would release the foreground document's data, not a background tab's.
 // Returns the number of tabs transitioned to Frozen.
 fn tabs_sleep_background(eng: Engine&, active_tid: u32) -> u32 {
     var count: u32 = 0;
