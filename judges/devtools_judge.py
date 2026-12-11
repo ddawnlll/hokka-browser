@@ -336,6 +336,7 @@ static const uint8_t g_empty[1] = {0};
 void goose_init(int argc, char **argv) { (void)argc; (void)argv; }
 void goose_exit(void) {}
 uint32_t hokka_dom_node_count(void) { return 4; }
+uint32_t hokka_doc_current(void) { return 0; }   /* page document; scene_painter.c guard (#197) */
 const uint8_t *hokka_dom_dump(int64_t *out_len) {
     static const char *d = "#document\n  <html>\n    <body>\n      <h1>Hello</h1>\n";
     if (out_len) *out_len = (int64_t)strlen(d);
