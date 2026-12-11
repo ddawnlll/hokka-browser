@@ -130,7 +130,7 @@ v8-lib: $(V8_LIB)
 
 # No dependency on libhokka_core.a: the staticlib links it with -bundle off, so cargo can
 # build in parallel with the Goose core under `make -j`.
-$(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/url_api.rs host/v8-host/build.rs host/v8-host/Cargo.toml toolchain/v8-version.txt
+$(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/url_api.rs host/js_prims.c host/js_prims.h host/hokka_js_v8.c host/hokka_js_abi.h host/hokka_v8.h host/v8-host/build.rs host/v8-host/Cargo.toml toolchain/v8-version.txt
 	@mkdir -p $(BUILD_DIR)
 	@if [ -n "$$HOKKA_V8_PREBUILT_LIB" ]; then \
 	  ./scripts/install-v8.sh >/dev/null; \
