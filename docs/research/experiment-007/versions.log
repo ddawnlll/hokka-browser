@@ -1,0 +1,7 @@
+Linux x86_64
+gcc (Debian 14.2.0-19) 14.2.0
+Debian clang version 19.1.7 (3+b1)
+qbe [OPTIONS] {file.ssa, -}
+d1c53ddf56571573a7025324c8dd5c6d547a4d1f
+e083ccb251bb27bb1c427294b6dd31749dea811d924d36b98d5cc2223593a75d  hokka_core.c
+70ab5c1ce9efaad140853f575d0259914ca8708b6a1a74dd02b861deda4f2e57  hokka_core.h
