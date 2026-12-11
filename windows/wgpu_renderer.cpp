@@ -245,6 +245,8 @@ static void rasterize_scene_to_target(HokkaWinRenderer *r, float scroll_y,
     // 1. The page, below the chrome band when Hokka UI is on. The scene
     //    painter also draws the core text-selection highlight [M:0.5.2§9.2].
     float band = (r->chrome_band > 0.0f && r->chrome_band < vh) ? r->chrome_band : 0.0f;
+    // Snap to whole device px, as the pointer routing does (main.cpp chrome_band_px) [#204].
+    if (band > 0.0f) band = static_cast<float>(static_cast<int>(band * dpi + 0.5f)) / dpi;
     rt->SetTransform(D2D1::Matrix3x2F::Translation(0.0f, band) * D2D1::Matrix3x2F::Scale(dpi, dpi));
     hokka_paint_visible_scene_ex(&painter, vw, vh - band, scroll_y, out_stats);
 

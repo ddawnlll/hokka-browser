@@ -242,6 +242,11 @@ struct AppState {
     float chrome_band = 0.0f;           // logical px reserved above the page
     std::string chrome_addr;            // address the chrome strip shows now
     bool chrome_mem_open = false;       // Hokka UI memory panel is open (#198)
+    std::string chrome_mem_sig;         // contents last written to the panel (#204)
+    // Which side owns the current mouse press until its release (#204).
+    enum class PointerOwner { None, Chrome, Page };
+    PointerOwner ptr_owner = PointerOwner::None;
+    HokkaChromeCmd chrome_press_cmd = HOKKA_CHROME_CMD_NONE;   // command under the press
     HWND main_hwnd = nullptr;
     HWND canvas_hwnd = nullptr;
     HWND ir_hwnd = nullptr;
@@ -1536,6 +1541,7 @@ static void sync_hokka_chrome(uint32_t canvas_w_px) {
     float vw = (std::max)(320.0f, static_cast<float>(canvas_w_px) / scale);
     if (!g_app.chrome_loaded) {
         g_app.chrome_band = hokka_chrome_doc_load(kHokkaChromeHtml, sizeof(kHokkaChromeHtml), vw);
+        g_app.chrome_mem_sig.clear();   // a fresh document has no panel yet (#204)
         g_app.chrome_loaded = g_app.chrome_band > 0.0f;
     } else {
         g_app.chrome_band = hokka_chrome_doc_relayout(vw);
@@ -1559,18 +1565,29 @@ static void sync_hokka_chrome_address(void) {
 // Fills the Hokka UI memory panel from g_app.ui_state, the data the native
 // panel draws, so both show the same numbers (#198). Returns the strip height.
 static float fill_hokka_memory_panel(float vw) {
-    if (!g_app.chrome_mem_open) return hokka_chrome_doc_show_memory(nullptr, vw);
+    if (!g_app.chrome_mem_open) {
+        g_app.chrome_mem_sig.clear();
+        return hokka_chrome_doc_show_memory(nullptr, vw);
+    }
     const HokkaUiState &st = g_app.ui_state;
     int n = (std::min)(st.tab_count, HOKKA_UI_MAX_TABS);
     std::vector<std::string> titles(static_cast<size_t>(n)), reasons(static_cast<size_t>(n));
     std::vector<HokkaChromeMemTab> rows(static_cast<size_t>(n));
+    // Signature of everything the panel shows; unchanged contents skip the
+    // DOM rewrite and the chrome relayout (#204). Bounded by HOKKA_UI_MAX_TABS.
+    std::string sig = std::to_string(st.used_bytes) + "/" + std::to_string(st.budget_bytes) + "/" +
+                      std::to_string(vw) + "/" + std::to_string(st.active_tab);
     for (int i = 0; i < n; i++) {
         const HokkaUiTabInfo &t = st.tabs[i];
         titles[i] = wide_to_utf8(t.title[0] ? t.title : t.host, wcsnlen(t.title[0] ? t.title : t.host, 128));
         reasons[i] = wide_to_utf8(t.reason, wcsnlen(t.reason, 128));
         rows[i] = { titles[i].c_str(), reasons[i].c_str(), t.mb, t.state,
                     static_cast<uint8_t>(t.live ? 1 : 0), static_cast<uint8_t>(i == st.active_tab ? 1 : 0) };
+        sig += "|" + titles[i] + "\x1f" + reasons[i] + "\x1f" + std::to_string(t.mb) + "\x1f" +
+               std::to_string(t.state) + "\x1f" + std::to_string(t.live ? 1 : 0);
     }
+    if (sig == g_app.chrome_mem_sig) return g_app.chrome_band;   // unchanged: nothing to redo
+    g_app.chrome_mem_sig = sig;
     HokkaChromeMemView v = { st.used_bytes, st.budget_bytes, rows.data(), n };
     return hokka_chrome_doc_show_memory(&v, vw);
 }
@@ -2894,21 +2911,49 @@ static void trace_input(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     for (int i = 0; i < n; i++) hokka_input_trace_event(&ev[i]);
 }
 
+// Chrome strip height in device px, rounded the same way the renderer snaps
+// it (wgpu_renderer.cpp), so drawing and pointer routing never disagree (#204).
+static int chrome_band_px(float scale) {
+    return static_cast<int>(g_app.chrome_band * scale + 0.5f);
+}
+
 static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     trace_input(hwnd, msg, wParam, lParam);
-    // Hokka UI input routing (#197): the chrome strip is hit-tested first; a
-    // pointer below it reaches the page with the strip height removed.
+    // Hokka UI input routing (#197, #204). The press decides the owner until
+    // its release. A chrome press runs its command only when the release is on
+    // the same command. A page press keeps the page even if the pointer crosses
+    // the strip, and its release over the strip never clicks a link.
     if (g_app.hokka_ui && g_app.chrome_band > 0.0f && is_canvas_pointer_msg(msg)) {
         float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
-        int band_px = static_cast<int>(g_app.chrome_band * scale + 0.5f);
+        int band_px = chrome_band_px(scale);
         int px = GET_X_LPARAM(lParam), py = GET_Y_LPARAM(lParam);
-        if (py < band_px) {
-            if (msg == WM_LBUTTONUP) {
-                run_chrome_command(hokka_chrome_doc_command_at(static_cast<float>(px) / scale,
-                                                               static_cast<float>(py) / scale));
+        bool in_chrome = py < band_px;
+        HokkaChromeCmd here = in_chrome ? hokka_chrome_doc_command_at(static_cast<float>(px) / scale,
+                                                                       static_cast<float>(py) / scale)
+                                        : HOKKA_CHROME_CMD_NONE;
+        if (msg == WM_LBUTTONDOWN) {
+            g_app.ptr_owner = in_chrome ? AppState::PointerOwner::Chrome : AppState::PointerOwner::Page;
+            g_app.chrome_press_cmd = here;
+        } else if (msg == WM_LBUTTONUP) {
+            AppState::PointerOwner owner = g_app.ptr_owner;
+            HokkaChromeCmd pressed = g_app.chrome_press_cmd;
+            g_app.ptr_owner = AppState::PointerOwner::None;
+            g_app.chrome_press_cmd = HOKKA_CHROME_CMD_NONE;
+            if (owner == AppState::PointerOwner::Chrome) {
+                if (pressed != HOKKA_CHROME_CMD_NONE && here == pressed) run_chrome_command(pressed);
+                return 0;
             }
-            return 0;
+            if (owner != AppState::PointerOwner::Page) return 0;   // no press we own
+            if (in_chrome) {
+                // Page press released over the strip: end the drag, no click.
+                (void)hokka_page_pointer_up(&g_app.page_pt);
+                ReleaseCapture();
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
         }
+        // Hover or other messages over the strip belong to the chrome, not the page.
+        if (in_chrome && g_app.ptr_owner != AppState::PointerOwner::Page) return 0;
         lParam = MAKELPARAM(px, py - band_px);
     }
     switch (msg) {
@@ -3705,6 +3750,7 @@ static int run_screenshot(const std::wstring &out_png_w, const std::string &targ
         // The chrome document rides in the same frame as the page (#197).
         float cvw = (std::max)(320.0f, static_cast<float>(cw) / dpi);
         float band = hokka_chrome_doc_load(kHokkaChromeHtml, sizeof(kHokkaChromeHtml), cvw);
+        g_app.chrome_mem_sig.clear();   // a fresh document has no panel yet (#204)
         hokka_chrome_doc_set_address(url.c_str(), cvw);
         if (g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY) {
             // --overlay memory under --hokka-ui shows the chrome memory panel
