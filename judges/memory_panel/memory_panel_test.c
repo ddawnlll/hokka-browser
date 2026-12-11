@@ -12,6 +12,8 @@
 //   - the panel's text holds every native string and number;
 //   - the MB formatter matches windows/hokka_theme.h hokka_win_format_mb;
 //   - the sleep button is an allowlisted command; closing restores the strip;
+//   - the Semantic IR snapshot for screen readers has the roles and names;
+//   - unchanged refreshes rebuild nothing; closed panels leave no dead nodes;
 //   - it prints open/close latency and private-bytes growth over 200 cycles.
 //
 // WHERE
@@ -134,6 +136,25 @@ int main(int argc, char **argv) {
     check(hokka_chrome_cmd_from_name((const uint8_t *)"memory", 6) == HOKKA_CHROME_CMD_MEMORY,
           "memory is an allowlisted command");
 
+    // 4b. Screen readers get the panel through Semantic IR: the snapshot the
+    //     platform bridges (UIA today) read carries roles, names and commands.
+    static HokkaChromeA11yNode ax[256];
+    int axn = hokka_chrome_doc_a11y(ax, 256);
+    int saw_back = 0, saw_region = 0, saw_row = 0, saw_sleep = 0, parents_ok = 1;
+    for (int i = 0; i < axn; i++) {
+        if (ax[i].parent >= i) parents_ok = 0;
+        if (!strcmp(ax[i].role, "button") && !strcmp(ax[i].name, "Geri") && ax[i].cmd == HOKKA_CHROME_CMD_BACK) saw_back = 1;
+        if (!strcmp(ax[i].role, "region") && !strcmp(ax[i].name, "Bellek paneli")) saw_region = 1;
+        if (!strcmp(ax[i].role, "listitem") &&
+            !strcmp(ax[i].name, "chat.example, 31 MB, Canl\xC4\xB1 ba\xC4\x9Flant\xC4\xB1 \xC2\xB7 uyan\xC4\xB1k tutuluyor")) saw_row = 1;
+        if (!strcmp(ax[i].role, "button") && ax[i].cmd == HOKKA_CHROME_CMD_SLEEP_BACKGROUND && ax[i].w > 0.0f) saw_sleep = 1;
+    }
+    check(parents_ok, "a11y snapshot is in preorder (parent before child)");
+    check(saw_back, "a11y: Geri button carries the back command");
+    check(saw_region, "a11y: panel is a region named Bellek paneli");
+    check(saw_row, "a11y: tab row is a listitem named \"title, MB, why\"");
+    check(saw_sleep, "a11y: sleep button is invocable and on screen");
+
     // 5. Closing empties the panel and restores the strip.
     float closed_h = hokka_chrome_doc_show_memory(NULL, 1024.0f);
     check(closed_h == strip, "closing restores the strip height");
@@ -160,10 +181,28 @@ int main(int argc, char **argv) {
     int64_t growth = (int64_t)private_bytes() - (int64_t)before;
     check(growth < 1024 * 1024, "200 open/close cycles grow private bytes < 1 MiB");
 
+    // 7. Refreshing an open panel with unchanged data rebuilds nothing.
+    hokka_chrome_doc_show_memory(&v, 1024.0f);
+    uint64_t steady = private_bytes();
+    QueryPerformanceCounter(&t0);
+    for (int i = 0; i < cycles; i++) hokka_chrome_doc_show_memory(&v, 1024.0f);
+    QueryPerformanceCounter(&t1);
+    double same_ms = (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)f.QuadPart / cycles;
+    int64_t same_growth = (int64_t)private_bytes() - (int64_t)steady;
+    check(same_growth < 16 * 1024, "unchanged-view refreshes grow private bytes < 16 KiB");
+    check(same_ms < 0.1, "unchanged-view refresh costs < 0.1 ms");
+
+    // 8. Open/close cycles must not pile up dead nodes (they are destroyed and compacted).
+    hokka_chrome_doc_show_memory(NULL, 1024.0f);
+    hokka_doc_select(1);
+    uint32_t closed_nodes = hokka_dom_node_count();
+    hokka_doc_select(0);
+    check(closed_nodes < 64, "closed chrome document keeps no dead panel nodes");
+
     free(chrome);
     if (g_fail) return 1;
     printf("memory_panel (#198) PASS: native strings/numbers match, open %.3f ms, close %.3f ms, "
-           "growth %lld KiB over %d cycles\n",
-           open_ms / cycles, close_ms / cycles, (long long)(growth / 1024), cycles);
+           "growth %lld KiB over %d cycles, unchanged refresh %.4f ms, %u chrome nodes closed\n",
+           open_ms / cycles, close_ms / cycles, (long long)(growth / 1024), cycles, same_ms, closed_nodes);
     return 0;
 }
