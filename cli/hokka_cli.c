@@ -62,7 +62,8 @@
 #include "../core/image.h"
 #include "../core/shaper.h"
 #ifdef HOKKA_WITH_V8
-#include "hokka_v8.h"
+#include "hokka_js_abi.h"
+#include "hokka_v8.h"  // hokka_whatwg_url_resolve only
 #endif
 
 #define SCENE_RECT  1
@@ -757,7 +758,7 @@ static HokkaNetPolicy g_v8_net_policy = HOKKA_NET_LOCAL_ONLY;
 // Bridges V8 ES module / fetch() requests to the central libcurl net_broker [M:M2] [M:M3].
 static void cli_v8_fetch(const char *method, const char *url,
                          const char *req_headers, const uint8_t *body, size_t body_len,
-                         int32_t redirect_mode, HokkaV8FetchResp *out) {
+                         int32_t redirect_mode, HokkaJsFetchResp *out) {
     memset(out, 0, sizeof(*out));
     HokkaFetchRequest req;
     memset(&req, 0, sizeof(req));
@@ -781,7 +782,7 @@ static void cli_v8_fetch(const char *method, const char *url,
     memcpy(out->error, r.error, sizeof(out->error));
 }
 
-static void cli_v8_fetch_free(HokkaV8FetchResp *resp) {
+static void cli_v8_fetch_free(HokkaJsFetchResp *resp) {
     if (!resp) return;
     free(resp->body);
     free(resp->final_url);
@@ -1140,26 +1141,27 @@ int main(int argc, char **argv) {
         if (enable_js) {
 #ifdef HOKKA_WITH_V8
             g_v8_net_policy = policy;
-            hokka_v8_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
-            hokka_v8_set_document_url(base_url, strlen(base_url));
+            hokka_js_init();  // engine starts only on --js [M:JS_ABI]
+            hokka_js_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
+            hokka_js_set_document_url(base_url, strlen(base_url));
             char jerr[256] = {0};
-            if (hokka_v8_run_document_scripts((float)width, 500, jerr, sizeof(jerr)) != 0 && jerr[0]) {
+            if (hokka_js_run_document_scripts((float)width, 500, jerr, sizeof(jerr)) != 0 && jerr[0]) {
                 hokka_devtools_add_log(dt, HOKKA_DT_LOG_ERROR, jerr, base_url, 0, NULL);
             }
-#ifdef HOKKA_V8_HAS_DEVTOOLS
-            // Ingest live V8 console, heap stats, and storage snapshots added in host/hokka_v8.h:
-            //   hokka_v8_console_json, hokka_v8_heap_stats, hokka_v8_storage_json.
+#ifdef HOKKA_JS_HAS_DEVTOOLS
+            // Ingest live V8 console, heap stats, and storage snapshots from host/hokka_js_abi.h:
+            //   hokka_js_console_json, hokka_js_heap_stats, hokka_js_storage_json.
             {
                 char v8buf[65536];
-                size_t cn = hokka_v8_console_json(v8buf, sizeof(v8buf));
+                size_t cn = hokka_js_console_json(v8buf, sizeof(v8buf));
                 if (cn > 0) hokka_devtools_ingest_v8_console_json(dt, v8buf, cn);
-                HokkaV8HeapStats hs;
-                if (hokka_v8_heap_stats(&hs) == 0) {
+                HokkaJsHeapStats hs;
+                if (hokka_js_heap_stats(&hs) == 0) {
                     hokka_devtools_ingest_v8_heap_stats(dt, hs.total_heap_bytes, hs.used_heap_bytes,
                                                         hs.heap_limit_bytes, hs.external_memory_bytes,
                                                         hs.malloced_bytes, hs.peak_malloced_bytes);
                 }
-                size_t sn = hokka_v8_storage_json(v8buf, sizeof(v8buf));
+                size_t sn = hokka_js_storage_json(v8buf, sizeof(v8buf));
                 if (sn > 0) hokka_devtools_ingest_v8_storage_json(dt, v8buf, sn);
             }
 #endif
@@ -1552,10 +1554,11 @@ int main(int argc, char **argv) {
             if (enable_js) {
                 double tj0 = now_us();
                 g_v8_net_policy = policy;
-                hokka_v8_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
-                hokka_v8_set_document_url(b_url, strlen(b_url));
+                hokka_js_init();  // engine starts only on --js [M:JS_ABI]
+                hokka_js_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
+                hokka_js_set_document_url(b_url, strlen(b_url));
                 char jerr[256] = {0};
-                if (hokka_v8_run_document_scripts((float)width, 500, jerr, sizeof(jerr)) != 0) {
+                if (hokka_js_run_document_scripts((float)width, 500, jerr, sizeof(jerr)) != 0) {
                     free(frts); free(cpus); goose_exit(); return 3;
                 }
                 s_n = hokka_scene_count();
@@ -1623,13 +1626,14 @@ int main(int argc, char **argv) {
     if (is_wpt) {
 #ifdef HOKKA_WITH_V8
         g_v8_net_policy = policy;
-        hokka_v8_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
-        hokka_v8_set_document_url(base_url, strlen(base_url));
+        hokka_js_init();  // engine starts only on --js [M:JS_ABI]
+        hokka_js_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
+        hokka_js_set_document_url(base_url, strlen(base_url));
         char js_err[1024] = {0};
-        int jrc = hokka_v8_run_document_scripts((float)width, 8000, js_err, sizeof(js_err));
+        int jrc = hokka_js_run_document_scripts((float)width, 8000, js_err, sizeof(js_err));
         size_t rcap = 1024 * 1024;
         char *rbuf = (char *)malloc(rcap);
-        size_t rlen = rbuf ? hokka_v8_take_wpt_report(rbuf, rcap) : 0;
+        size_t rlen = rbuf ? hokka_js_take_wpt_report(rbuf, rcap) : 0;
         if (rlen > 0) {
             fwrite(rbuf, 1, rlen, stdout);
             fputc('\n', stdout);
@@ -1658,10 +1662,11 @@ int main(int argc, char **argv) {
     if (enable_js) {
 #ifdef HOKKA_WITH_V8
         g_v8_net_policy = policy;
-        hokka_v8_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
-        hokka_v8_set_document_url(base_url, strlen(base_url));
+        hokka_js_init();  // engine starts only on --js [M:JS_ABI]
+        hokka_js_set_fetch_callback(cli_v8_fetch, cli_v8_fetch_free);
+        hokka_js_set_document_url(base_url, strlen(base_url));
         char js_err[256] = {0};
-        int jrc = hokka_v8_run_document_scripts((float)width, 500, js_err, sizeof(js_err));
+        int jrc = hokka_js_run_document_scripts((float)width, 500, js_err, sizeof(js_err));
         if (jrc != 0) {
             fprintf(stderr, "error: V8 script execution failed (code %d): %s\n", jrc, js_err);
             goose_exit();

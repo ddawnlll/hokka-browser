@@ -1,0 +1,12 @@
+tier=cpu
+reason=ok
+detail=
+page=google_search_static.html
+size=1024x768
+frames=300 presented=301
+content_h=289.6 max_scroll=0.0
+frame_ms p50=0.616 p95=0.889 max=2.042
+raster_ms p50=0.352 p95=0.499
+present_ms p50=0.252 p95=0.414
+idle_ws_kib=68484 idle_private_kib=102492
+peak_ws_kib=71552 end_ws_kib=69308 end_private_kib=103348

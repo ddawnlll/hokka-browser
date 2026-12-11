@@ -12,7 +12,8 @@
 #   2. Ensures build/libhokka_core.a and build/libhokka_v8.a are built.
 #   3. Compiles linux/hokka_linux.c + host/{net_broker,scene_painter,
 #      devtools_core,devtools_ui}.c into build/hokka-linux.
-#   4. Runs build/hokka-linux --smoke-check fixtures/welcome.html.
+#   4. Runs build/hokka-linux --smoke-check fixtures/welcome.html, with and
+#      without --no-js (no JS engine created [M:JS_ABI]).
 #
 # MONOGRAPH   [M:Y5] [M:I9] [M:0.5.2§10b]
 # ============================================================================
@@ -73,4 +74,5 @@ CC="${CC:-cc}"
     -o "$BUILD_DIR/hokka-linux"
 
 "$BUILD_DIR/hokka-linux" --smoke-check "$ROOT_DIR/fixtures/welcome.html"
+"$BUILD_DIR/hokka-linux" --smoke-check "$ROOT_DIR/fixtures/welcome.html" --no-js
 ls -lh "$BUILD_DIR/hokka-linux"

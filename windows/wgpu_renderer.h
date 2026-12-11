@@ -62,5 +62,13 @@ uint64_t hokka_win_renderer_frame_count(HokkaWinRenderer *r);
 // Returns 0 on success, non-zero on failure. Works windowed and headless.
 int hokka_win_renderer_save_png(HokkaWinRenderer *r, float scroll_y, const wchar_t *png_path);
 
+// Copies the last rasterised BGRA8 frame into `dst` (`dst_stride` bytes per
+// row, at least width*4, height rows). Returns 1 on success. Used by the
+// Tier 1/Tier 3 pixel judge (#144) as the reference frame.
+int hokka_win_renderer_copy_frame(HokkaWinRenderer *r, void *dst, uint32_t dst_stride);
+
+// Size of the raster target in physical pixels.
+void hokka_win_renderer_size(const HokkaWinRenderer *r, uint32_t *w, uint32_t *h);
+
 // Releases the backend and all WIC and Direct2D objects.
 void hokka_win_renderer_destroy(HokkaWinRenderer *r);

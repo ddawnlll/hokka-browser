@@ -20,7 +20,7 @@
 //   linux/hokka_linux.c ──calls──▶ hokka_* (Goose core)
 //                       ──calls──▶ host/net_broker.c, host/scene_painter.c
 //                       ──calls──▶ host/devtools_core.c, host/devtools_ui.c
-//                       ──calls──▶ host/hokka_v8.h (libhokka_v8.a)
+//                       ──calls──▶ host/hokka_js_abi.h (libhokka_v8.a; none with --no-js)
 //
 // INVARIANTS
 //   - Strictly leaf C callbacks for ScenePainter, DevToolsPainter, and
@@ -54,7 +54,7 @@
 #include "devtools_ui.h"
 #include "page_menu.h"
 #include "hokka_core.h"
-#include "hokka_v8.h"
+#include "hokka_js_abi.h"
 #include "image.h"
 #include "net_broker.h"
 #include "scene_painter.h"
@@ -549,7 +549,7 @@ typedef struct {
 // Bridges V8 fetch() / ES modules to host/net_broker.c [M:M2] [M:M3].
 static void lx_v8_fetch(const char *method, const char *url,
                         const char *req_headers, const uint8_t *body, size_t body_len,
-                        int32_t redirect_mode, HokkaV8FetchResp *out) {
+                        int32_t redirect_mode, HokkaJsFetchResp *out) {
     memset(out, 0, sizeof(*out));
     HokkaFetchRequest req;
     memset(&req, 0, sizeof(req));
@@ -574,7 +574,7 @@ static void lx_v8_fetch(const char *method, const char *url,
 }
 
 // Releases buffers allocated by lx_v8_fetch().
-static void lx_v8_fetch_free(HokkaV8FetchResp *resp) {
+static void lx_v8_fetch_free(HokkaJsFetchResp *resp) {
     if (!resp) return;
     free(resp->body);
     free(resp->final_url);
@@ -604,18 +604,18 @@ static int lx_resolve_url(const char *base, const char *rel, char *out, size_t c
 // Synchronizes V8 console/heap/storage snapshots and Goose core state into HokkaDevTools.
 static void lx_sync_devtools(LxApp *app) {
     if (!app || !app->dt) return;
-#ifdef HOKKA_V8_HAS_DEVTOOLS
+#ifdef HOKKA_JS_HAS_DEVTOOLS
     char *v8buf = (char *)malloc(65536);
     if (v8buf) {
-        size_t cn = hokka_v8_console_json(v8buf, 65536);
+        size_t cn = hokka_js_console_json(v8buf, 65536);
         if (cn > 0) hokka_devtools_ingest_v8_console_json(app->dt, v8buf, cn);
-        HokkaV8HeapStats hs;
-        if (hokka_v8_heap_stats(&hs) == 0) {
+        HokkaJsHeapStats hs;
+        if (hokka_js_heap_stats(&hs) == 0) {
             hokka_devtools_ingest_v8_heap_stats(app->dt,
                 hs.total_heap_bytes, hs.used_heap_bytes, hs.heap_limit_bytes,
                 hs.external_memory_bytes, hs.malloced_bytes, hs.peak_malloced_bytes);
         }
-        size_t sn = hokka_v8_storage_json(v8buf, 65536);
+        size_t sn = hokka_js_storage_json(v8buf, 65536);
         if (sn > 0) hokka_devtools_ingest_v8_storage_json(app->dt, v8buf, sn);
         free(v8buf);
     }
@@ -671,7 +671,7 @@ static int lx_load_target(LxApp *app, const char *target, float viewport_w) {
         snprintf(app->current_url, sizeof(app->current_url), "%s", fetch_url);
     }
 
-    hokka_v8_bump_doc_epoch();
+    hokka_js_bump_doc_epoch();
     hokka_devtools_reset_document(app->dt, app->current_url, 1);
     hokka_image_clear_all();
     if (doc.content_type && doc.content_type[0]) {
@@ -758,10 +758,10 @@ static int lx_load_target(LxApp *app, const char *target, float viewport_w) {
             hokka_net_free(&js);
         }
         if (sc_n > 0) {
-            hokka_v8_set_fetch_callback(lx_v8_fetch, lx_v8_fetch_free);
-            hokka_v8_set_document_url(app->current_url, strlen(app->current_url));
+            hokka_js_set_fetch_callback(lx_v8_fetch, lx_v8_fetch_free);
+            hokka_js_set_document_url(app->current_url, strlen(app->current_url));
             char jerr[256] = {0};
-            if (hokka_v8_run_document_scripts(viewport_w, 500, jerr, sizeof(jerr)) != 0 && jerr[0]) {
+            if (hokka_js_run_document_scripts(viewport_w, 500, jerr, sizeof(jerr)) != 0 && jerr[0]) {
                 hokka_devtools_add_log(app->dt, HOKKA_DT_LOG_ERROR, jerr, app->current_url, 0, NULL);
             }
         }
@@ -1076,12 +1076,12 @@ static void lx_handle_dt_action(LxApp *app, HokkaDevToolsAction act) {
     case HOKKA_DT_ACT_EVAL_CONSOLE: {
         char res[8192] = {0};
         int is_err = 0;
-#ifdef HOKKA_V8_HAS_DEVTOOLS
-        hokka_v8_set_fetch_callback(lx_v8_fetch, lx_v8_fetch_free);
+#ifdef HOKKA_JS_HAS_DEVTOOLS
+        hokka_js_set_fetch_callback(lx_v8_fetch, lx_v8_fetch_free);
         if (app->current_url[0]) {
-            hokka_v8_set_document_url(app->current_url, strlen(app->current_url));
+            hokka_js_set_document_url(app->current_url, strlen(app->current_url));
         }
-        int rc = hokka_v8_eval_console(act.text, strlen(act.text), res, sizeof(res), &is_err);
+        int rc = hokka_js_eval_console(act.text, strlen(act.text), res, sizeof(res), &is_err);
         if (rc != 0 && res[0] == '\0') {
             snprintf(res, sizeof(res), "V8 eval failed (%d)", rc);
             is_err = 1;
@@ -1097,14 +1097,14 @@ static void lx_handle_dt_action(LxApp *app, HokkaDevToolsAction act) {
     case HOKKA_DT_ACT_RECLAIM_MEMORY:
         hokka_compact();
         hokka_trim();
-#ifdef HOKKA_V8_HAS_DEVTOOLS
-        hokka_v8_low_memory_notification();
+#ifdef HOKKA_JS_HAS_DEVTOOLS
+        hokka_js_low_memory_notification();
 #endif
         lx_sync_devtools(app);
         break;
     case HOKKA_DT_ACT_CLEAR_CONSOLE:
-#ifdef HOKKA_V8_HAS_DEVTOOLS
-        hokka_v8_console_clear();
+#ifdef HOKKA_JS_HAS_DEVTOOLS
+        hokka_js_console_clear();
 #endif
         hokka_devtools_clear_console(app->dt);
         break;
@@ -1456,7 +1456,9 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
 // ----------------------------------------------------------------------------
 
 // Runs headless smoke check matching macos/main.m and windows/main.cpp.
-static int lx_run_smoke_check(const char *html_path) {
+// With `no_js`, the V8 step is replaced by a check that no JS engine exists
+// [M:JS_ABI].
+static int lx_run_smoke_check(const char *html_path, int no_js) {
     char url[4096];
     char *abs = realpath(html_path, NULL);
     snprintf(url, sizeof(url), "file://%.3900s", abs ? abs : html_path);
@@ -1487,12 +1489,24 @@ static int lx_run_smoke_check(const char *html_path) {
     }
     printf("hokka-linux smoke-check PASS: nodes=%u scene=%u semantic=%u\n", nodes, scene_n, sem_n);
 
+    if (no_js) {
+        hokka_net_set_observer(NULL, NULL);
+        hokka_devtools_destroy(dt);
+        if (hokka_js_ready()) {
+            fprintf(stderr, "hokka-linux --no-js smoke-check FAILED: JS engine initialised\n");
+            return 1;
+        }
+        printf("hokka-linux --no-js smoke-check PASS: js_engine=%s rss_kib=%llu\n",
+               hokka_js_engine_name(), (unsigned long long)(lx_rss_bytes() / 1024));
+        return 0;
+    }
+
     const char *js_doc = "<!doctype html><html><body><p id='t'>Before</p>"
                          "<script>document.getElementById('t').textContent='V8InHokkaLinux';</script></body></html>";
     sl_u8 jsrc = { (uint8_t *)js_doc, (int64_t)strlen(js_doc) };
     hokka_load_html(jsrc, 800.0f);
     char jerr[256] = {0};
-    if (hokka_v8_run_document_scripts(800.0f, 500, jerr, sizeof(jerr)) != 0) {
+    if (hokka_js_run_document_scripts(800.0f, 500, jerr, sizeof(jerr)) != 0) {
         fprintf(stderr, "hokka-linux V8 smoke-check FAILED: %s\n", jerr);
         hokka_net_set_observer(NULL, NULL);
         hokka_devtools_destroy(dt);
@@ -1529,7 +1543,10 @@ int main(int argc, char **argv) {
     goose_init(argc, argv);
 
     if (argc >= 3 && strcmp(argv[1], "--smoke-check") == 0) {
-        int rc = lx_run_smoke_check(argv[2]);
+        // `--smoke-check <file> --no-js` runs without any JS engine.
+        int no_js = argc >= 4 && strcmp(argv[3], "--no-js") == 0;
+        if (!no_js) hokka_js_init();
+        int rc = lx_run_smoke_check(argv[2], no_js);
         goose_exit();
         return rc;
     }
@@ -1578,6 +1595,8 @@ int main(int argc, char **argv) {
     app.win_w = win_w;
     app.win_h = win_h;
     app.js_enabled = enable_js;
+    // --no-js: never start the JS engine; HTML/CSS/layout/IR still run [M:JS_ABI].
+    if (enable_js) hokka_js_init();
     app.devtools_open = init_dt;
     app.running = 1;
     app.dt = hokka_devtools_create();

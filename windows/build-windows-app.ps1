@@ -18,14 +18,17 @@
 #      (windows/shaper_win.cpp, windows/image_win.cpp), into build/hokka_core.lib.
 #   5. Resolves & SHA-256 verifies pinned prebuilt V8 via scripts/install-v8.ps1
 #      ($env:RUSTY_V8_ARCHIVE), or copies $env:HOKKA_V8_PREBUILT_LIB directly
-#      when set (skipping Cargo), producing build/hokka_v8.lib.
+#      when set (skipping Cargo), producing build/hokka_v8.lib. Cargo's
+#      host/v8-host/build.rs compiles the shared JS primitives
+#      host/js_prims.c into that library [M:JS_ABI].
 #   6. Compiles host/net_broker.c, host/{scene_painter,page_pointer}.c, host/devtools_{core,host}.c,
 #      host/devtools_ui.c, host/{hokka_backend,wgpu_present}.c and
 #      windows/{devtools_win,wgpu_renderer,hokka_ui,main}.cpp, then links
 #      build/Hokka.exe (/SUBSYSTEM:WINDOWS) with wgpu_native.dll delay-loaded
 #      (the backend probe loads it) and required Windows SDK libraries.
 #   7. Copies wgpu_native.dll and fixtures/welcome.html into build/, runs
-#      `build/Hokka.exe --smoke-check fixtures/welcome.html` (unless
+#      `build/Hokka.exe --smoke-check fixtures/welcome.html` and the same
+#      with `--no-js` (no JS engine created [M:JS_ABI]) (unless
 #      -SkipSmokeTest is set), and packages build/Hokka-v0.6.3-windows-x64.zip
 #      alongside its .sha256 file.
 #
@@ -450,6 +453,8 @@ Invoke-Native $TraceTestExe @((Join-Path $RootDir 'judges\input_trace\script.gol
 if (-not $SkipSmokeTest) {
     Write-Host '--- Running Hokka.exe smoke-check ---'
     Invoke-Native $ExePath @('--smoke-check', (Join-Path $RootDir 'fixtures\welcome.html'))
+    Write-Host '--- Running Hokka.exe --no-js smoke-check ---'
+    Invoke-Native $ExePath @('--smoke-check', (Join-Path $RootDir 'fixtures\welcome.html'), '--no-js')
 }
 
 $ZipName = 'Hokka-v0.6.3-windows-x64.zip'

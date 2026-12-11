@@ -1,0 +1,12 @@
+tier=cpu
+reason=ok
+detail=
+page=cern_home.html
+size=1024x768
+frames=300 presented=301
+content_h=217.3 max_scroll=0.0
+frame_ms p50=0.801 p95=1.146 max=1.404
+raster_ms p50=0.533 p95=0.747
+present_ms p50=0.245 p95=0.423
+idle_ws_kib=67272 idle_private_kib=93168
+peak_ws_kib=70340 end_ws_kib=68144 end_private_kib=93952
