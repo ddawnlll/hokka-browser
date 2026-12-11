@@ -124,6 +124,18 @@ static const char *tab_why(const HokkaChromeMemTab *t) {
     return "Diske al\xC4\xB1nd\xC4\xB1 \xC2\xB7 uzun s\xC3\xBCredir bak\xC4\xB1lmad\xC4\xB1";
 }
 
+// Drops a UTF-8 sequence cut off at the end of `s` by truncation, so a
+// screen reader never gets half a character (U+FFFD).
+static void trim_partial_utf8(char *s) {
+    size_t n = strlen(s);
+    size_t lead = n;
+    while (lead > 0 && ((unsigned char)s[lead - 1] & 0xC0) == 0x80) lead--;
+    if (lead == 0) return;
+    unsigned char c = (unsigned char)s[lead - 1];
+    size_t need = (c >= 0xF0) ? 4 : (c >= 0xE0) ? 3 : (c >= 0xC0) ? 2 : 1;
+    if (n - (lead - 1) < need) s[lead - 1] = 0;
+}
+
 // Builds one tab row <li> (name, MB, bar, why-line) under `panel`; `max_mb` scales the bar.
 static void add_tab_row(uint64_t panel, const HokkaChromeMemTab *t, uint32_t max_mb) {
     uint64_t row = add_el(panel, "li", "row", NULL);
@@ -148,8 +160,9 @@ static void add_tab_row(uint64_t panel, const HokkaChromeMemTab *t, uint32_t max
     // Screen readers get "name, MB, why" with separators (content folding
     // would run the parts together).
     char label[HOKKA_CHROME_A11Y_NAME];
-    snprintf(label, sizeof label, "%s, %s, %s",
-             (t->title && t->title[0]) ? t->title : "Yeni sekme", mb, tab_why(t));
+    int n = snprintf(label, sizeof label, "%s, %s, %s",
+                     (t->title && t->title[0]) ? t->title : "Yeni sekme", mb, tab_why(t));
+    if (n >= (int)sizeof label) trim_partial_utf8(label);
     hokka_dom_set_attr(row, str_slice("aria-label"), str_slice(label));
 }
 
@@ -165,13 +178,17 @@ static uint64_t view_hash(const HokkaChromeMemView *v) {
     if (!v) return 0;
     uint64_t h = fnv(1469598103934665603ULL, &v->used_bytes, sizeof v->used_bytes);
     h = fnv(h, &v->budget_bytes, sizeof v->budget_bytes);
+    h = fnv(h, &v->tab_count, sizeof v->tab_count);
     for (int i = 0; i < v->tab_count; i++) {
         const HokkaChromeMemTab *t = &v->tabs[i];
         h = fnv(h, &t->mb, sizeof t->mb);
         uint8_t flags[3] = { t->state, t->live, t->active };
         h = fnv(h, flags, sizeof flags);
-        if (t->title) h = fnv(h, t->title, strlen(t->title) + 1);
-        if (t->reason) h = fnv(h, t->reason, strlen(t->reason) + 1);
+        // A NULL string hashes as one marker byte, so a NULL/"x" swap between
+        // title and reason still changes the fingerprint.
+        static const unsigned char kNull = 0xFF;
+        h = t->title ? fnv(h, t->title, strlen(t->title) + 1) : fnv(h, &kNull, 1);
+        h = t->reason ? fnv(h, t->reason, strlen(t->reason) + 1) : fnv(h, &kNull, 1);
     }
     return h | 1;   // never 0
 }

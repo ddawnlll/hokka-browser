@@ -274,11 +274,13 @@ public:
         if (pick >= 0) *o = make_element(st_, pick, gen_);
         return S_OK;
     }
+    // Runtime id = (snapshot generation, index): unique across snapshots, so a
+    // client never mistakes an element of a rebuilt tree for an old one.
     HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY **o) override {
-        int id[2] = { UiaAppendRuntimeId, idx_ + 1 };
-        *o = SafeArrayCreateVector(VT_I4, 0, 2);
+        int id[3] = { UiaAppendRuntimeId, static_cast<int>(gen_), idx_ + 1 };
+        *o = SafeArrayCreateVector(VT_I4, 0, 3);
         if (!*o) return E_OUTOFMEMORY;
-        for (LONG i = 0; i < 2; i++) SafeArrayPutElement(*o, &i, &id[i]);
+        for (LONG i = 0; i < 3; i++) SafeArrayPutElement(*o, &i, &id[i]);
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE get_BoundingRectangle(UiaRect *r) override {
@@ -320,6 +322,7 @@ private:
     unsigned gen_;
 };
 
+// Creates the provider for node `i` of generation `gen` (nullptr on OOM).
 static IRawElementProviderFragment *make_element(const StatePtr &st, int i, unsigned gen) {
     return new (std::nothrow) Element(st, i, gen);
 }

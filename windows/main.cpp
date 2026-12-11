@@ -250,6 +250,7 @@ struct AppState {
     PointerOwner ptr_owner = PointerOwner::None;
     HokkaChromeCmd chrome_press_cmd = HOKKA_CHROME_CMD_NONE;   // command under the press
     HokkaChromeUia *chrome_uia = nullptr;  // screen-reader tree of the chrome (#198)
+    bool chrome_uia_closed = false;     // canvas destroyed: never recreate the bridge
     std::wstring bench_panel_path;      // --bench-panel: E23 report file (#198)
     HWND main_hwnd = nullptr;
     HWND canvas_hwnd = nullptr;
@@ -1539,7 +1540,7 @@ static void reload_current(void) {
 
 // Re-snapshots the chrome Semantic IR for the UIA bridge (#198). UI thread only.
 static void sync_hokka_chrome_a11y(void) {
-    if (!g_app.hokka_ui || !g_app.chrome_loaded || !g_app.canvas_hwnd) return;
+    if (!g_app.hokka_ui || !g_app.chrome_loaded || !g_app.canvas_hwnd || g_app.chrome_uia_closed) return;
     if (!g_app.chrome_uia) g_app.chrome_uia = hokka_chrome_uia_create(g_app.canvas_hwnd, WM_HOKKA_CHROME_CMD);
     static HokkaChromeA11yNode nodes[256];
     int n = hokka_chrome_doc_a11y(nodes, 256);
@@ -2975,6 +2976,7 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         if (msg == WM_DESTROY) {
             hokka_chrome_uia_destroy(g_app.chrome_uia);
             g_app.chrome_uia = nullptr;
+            g_app.chrome_uia_closed = true;
         }
     }
     switch (msg) {
