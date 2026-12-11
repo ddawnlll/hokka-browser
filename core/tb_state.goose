@@ -319,7 +319,7 @@ fn tb_insert_node_at(doc: Engine&, loc: InsertLoc, child: u32) {
     }
 }
 
-fn tb_insert_text(tb: const TreeBuilder&, doc: Engine&, text: const u8[:]) -> AnserError {
+fn tb_insert_text(eng: Engine&, tb: const TreeBuilder&, doc: Engine&, text: const u8[:]) -> AnserError {
     guard text.len > 0 else { return AnserError.Ok; }
     let loc = tb_insert_loc(tb, doc);
     if loc.parent == doc.doc_root { return AnserError.Ok; }
@@ -331,7 +331,7 @@ fn tb_insert_text(tb: const TreeBuilder&, doc: Engine&, text: const u8[:]) -> An
     if prev != NONE_U32 && doc.nodes[prev].kind == NODE_TEXT {
         return append_text_to_node(doc, prev, text);
     }
-    let tid, err = create_text(doc, text);
+    let tid, err = create_text(eng, doc, text);
     guard err == AnserError.Ok else { return err; }
     tb_insert_node_at(doc, loc, tid);
     return AnserError.Ok;
@@ -339,7 +339,7 @@ fn tb_insert_text(tb: const TreeBuilder&, doc: Engine&, text: const u8[:]) -> An
 
 // Inserts a comment or PI using the current insertion location unless the
 // insertion mode supplies an explicit parent. Returns any DOM allocation error.
-fn tb_insert_comment_or_pi(
+fn tb_insert_comment_or_pi(eng: Engine&, 
     tb:     const TreeBuilder&,
     doc:    Engine&,
     tok:    const Tokenizer&,
@@ -348,9 +348,9 @@ fn tb_insert_comment_or_pi(
     var cid = NONE_U32;
     var err = AnserError.Ok;
     if tok.kind == TokKind.ProcessingInstruction {
-        cid, err = create_processing_instruction(doc, tok.name_buf[..], tok.text_buf[..]);
+        cid, err = create_processing_instruction(eng, doc, tok.name_buf[..], tok.text_buf[..]);
     } else {
-        cid, err = create_comment(doc, tok.text_buf[..]);
+        cid, err = create_comment(eng, doc, tok.text_buf[..]);
     }
     guard err == AnserError.Ok else { return err; }
     if target != NONE_U32 {
@@ -391,7 +391,7 @@ fn tb_copy_tok_attrs(
     return AnserError.Ok;
 }
 
-fn tb_create_element_from_tok(
+fn tb_create_element_from_tok(eng: Engine&, 
     doc: Engine&,
     tok: const Tokenizer&,
     ns:  Namespace,
@@ -403,22 +403,22 @@ fn tb_create_element_from_tok(
     if ns == Namespace.Html {
         tag = lookup_html_tag(raw);
         if tag == HtmlTag.Unknown {
-            let n, e = create_element(doc, tag, ns, raw);
+            let n, e = create_element(eng, doc, tag, ns, raw);
             nid = n;
             err = e;
         } else {
-            let n, e = create_element(doc, tag, ns);
+            let n, e = create_element(eng, doc, tag, ns);
             nid = n;
             err = e;
         }
     } else if ns == Namespace.Svg {
         let adj = adjust_svg_tag_name(raw);
         let svg_tag = if adj == "svg" { HtmlTag.Svg } else { HtmlTag.Unknown };
-        let n, e = create_element(doc, svg_tag, ns, adj);
+        let n, e = create_element(eng, doc, svg_tag, ns, adj);
         nid = n;
         err = e;
     } else {
-        let n, e = create_element(doc, HtmlTag.Unknown, ns, raw);
+        let n, e = create_element(eng, doc, HtmlTag.Unknown, ns, raw);
         nid = n;
         err = e;
     }
@@ -428,12 +428,12 @@ fn tb_create_element_from_tok(
     return nid, AnserError.Ok;
 }
 
-fn tb_insert_html_element_tok(
+fn tb_insert_html_element_tok(eng: Engine&, 
     tb:  TreeBuilder&,
     doc: Engine&,
     tok: const Tokenizer&,
 ) -> u32, AnserError {
-    let nid, err = tb_create_element_from_tok(doc, tok, Namespace.Html);
+    let nid, err = tb_create_element_from_tok(eng, doc, tok, Namespace.Html);
     guard err == AnserError.Ok else { return NONE_U32, err; }
     let loc = tb_insert_loc(tb, doc);
     tb_insert_node_at(doc, loc, nid);
@@ -442,12 +442,12 @@ fn tb_insert_html_element_tok(
     return nid, AnserError.Ok;
 }
 
-fn tb_insert_html_element_tag(
+fn tb_insert_html_element_tag(eng: Engine&, 
     tb:  TreeBuilder&,
     doc: Engine&,
     tag: HtmlTag,
 ) -> u32, AnserError {
-    let nid, err = create_element(doc, tag, Namespace.Html);
+    let nid, err = create_element(eng, doc, tag, Namespace.Html);
     guard err == AnserError.Ok else { return NONE_U32, err; }
     let loc = tb_insert_loc(tb, doc);
     tb_insert_node_at(doc, loc, nid);
@@ -456,13 +456,13 @@ fn tb_insert_html_element_tag(
     return nid, AnserError.Ok;
 }
 
-fn tb_insert_foreign_element_tok(
+fn tb_insert_foreign_element_tok(eng: Engine&, 
     tb:  TreeBuilder&,
     doc: Engine&,
     tok: const Tokenizer&,
     ns:  Namespace,
 ) -> u32, AnserError {
-    let nid, err = tb_create_element_from_tok(doc, tok, ns);
+    let nid, err = tb_create_element_from_tok(eng, doc, tok, ns);
     guard err == AnserError.Ok else { return NONE_U32, err; }
     let loc = tb_insert_loc(tb, doc);
     tb_insert_node_at(doc, loc, nid);
@@ -614,10 +614,10 @@ fn tb_push_afe(tb: TreeBuilder&, doc: const Engine&, node_id: u32) {
     tb.active_formatting.push(FormattingEntry { is_marker: false, node_id: node_id });
 }
 
-fn tb_clone_element_shallow(doc: Engine&, src_id: u32) -> u32, AnserError {
+fn tb_clone_element_shallow(eng: Engine&, doc: Engine&, src_id: u32) -> u32, AnserError {
     let nd = doc.nodes[src_id];
     let cname = if nd.tag_atom != ATOM_NONE { atom_slice(doc, nd.tag_atom) } else { "" };
-    let cid, err = create_element(doc, nd.html_tag, nd.ns, cname);
+    let cid, err = create_element(eng, doc, nd.html_tag, nd.ns, cname);
     guard err == AnserError.Ok else { return NONE_U32, err; }
     let astart: i64 = nd.attr_start;
     let alen:   i64 = nd.attr_count;
@@ -630,7 +630,7 @@ fn tb_clone_element_shallow(doc: Engine&, src_id: u32) -> u32, AnserError {
     return cid, AnserError.Ok;
 }
 
-fn tb_reconstruct_afe(tb: TreeBuilder&, doc: Engine&) -> AnserError {
+fn tb_reconstruct_afe(eng: Engine&, tb: TreeBuilder&, doc: Engine&) -> AnserError {
     guard tb.active_formatting.len > 0 else { return AnserError.Ok; }
     let last_idx = tb.active_formatting.len - 1;
     let last = tb.active_formatting[last_idx];
@@ -648,7 +648,7 @@ fn tb_reconstruct_afe(tb: TreeBuilder&, doc: Engine&) -> AnserError {
     let afe_n = tb.active_formatting.len;
     while idx < afe_n {
         let entry = tb.active_formatting[idx];
-        let clone_id, err = tb_clone_element_shallow(doc, entry.node_id);
+        let clone_id, err = tb_clone_element_shallow(eng, doc, entry.node_id);
         guard err == AnserError.Ok else { return err; }
         let loc = tb_insert_loc(tb, doc);
         tb_insert_node_at(doc, loc, clone_id);
@@ -695,7 +695,7 @@ fn tb_insert_open_at(tb: TreeBuilder&, doc: const Engine&, idx: i64, node_id: u3
 }
 
 // WHATWG 13.2.6.4.7 Adoption Agency Algorithm (capped at 8 outer / 3 inner iterations).
-fn tb_run_adoption_agency(tb: TreeBuilder&, doc: Engine&, tag: HtmlTag) -> AnserError {
+fn tb_run_adoption_agency(eng: Engine&, tb: TreeBuilder&, doc: Engine&, tag: HtmlTag) -> AnserError {
     let cur = tb_current_node(tb);
     if tb_is_html_tag(doc, cur, tag) && tb_find_afe_by_node(tb, cur) < 0 {
         let _ = tb_pop_open(tb);
@@ -774,7 +774,7 @@ fn tb_run_adoption_agency(tb: TreeBuilder&, doc: Engine&, tag: HtmlTag) -> Anser
                 tb_remove_open_at(tb, node_open_idx);
                 continue;
             }
-            let clone_id, cerr = tb_clone_element_shallow(doc, node);
+            let clone_id, cerr = tb_clone_element_shallow(eng, doc, node);
             guard cerr == AnserError.Ok else { return cerr; }
             tb.active_formatting[node_afe_idx].node_id = clone_id;
             tb.open_elements[node_open_idx] = clone_id;
@@ -790,7 +790,7 @@ fn tb_run_adoption_agency(tb: TreeBuilder&, doc: Engine&, tag: HtmlTag) -> Anser
         let ins_loc = tb_insert_loc(tb, doc, common_ancestor);
         tb_insert_node_at(doc, ins_loc, last_node);
 
-        let new_fmt, ferr = tb_clone_element_shallow(doc, fmt_el);
+        let new_fmt, ferr = tb_clone_element_shallow(eng, doc, fmt_el);
         guard ferr == AnserError.Ok else { return ferr; }
         reparent_children(doc, fb, new_fmt);
         tb_append_child(doc, fb, new_fmt);

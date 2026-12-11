@@ -4,7 +4,7 @@
 //
 // WHY
 //   One `hokka` binary must adapt to the host at startup instead of shipping
-//   separate Modern / Classic / Minimal builds [M:0.7.0§4.2]. Shells therefore
+//   separate Modern / Classic / Minimal builds [M:HOKKA_BACKEND]. Shells therefore
 //   never call a GPU API directly: they open a backend here, and the probe
 //   picks the highest tier that actually works, without crashing when a GPU
 //   runtime or adapter is missing (#143).
@@ -28,7 +28,7 @@
 //   - A tier that is not compiled in or fails its probe is skipped, never fatal.
 //   - Draw on demand: a backend presents only when the shell asks [M:I9].
 //
-// MONOGRAPH   [M:0.7.0§4.2] [M:Y8] [M:I9]
+// MONOGRAPH   [M:HOKKA_BACKEND] [M:Y8] [M:I9]
 // ============================================================================
 
 #pragma once
@@ -40,7 +40,7 @@
 extern "C" {
 #endif
 
-// Tier numbers follow the monograph waterfall [M:0.7.0§4.2].
+// Tier numbers follow the monograph waterfall [M:HOKKA_BACKEND].
 typedef enum {
     HOKKA_TIER_AUTO       = 0,  // probe: highest working tier
     HOKKA_TIER_GPU        = 1,  // webgpu.h (Metal / DX12 / Vulkan)

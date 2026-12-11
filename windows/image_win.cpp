@@ -414,6 +414,16 @@ uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
     return hokka_image_decode_rgba_sized(data, len, 0, 0, out_w, out_h);
 }
 
+// Moves `delta` bytes into (+) or out of (-) the transient set; used by the
+// shared SVG rasterizer in core/image.c (#107).
+void hokka_image_win_track_pending(int64_t delta) {
+    if (delta >= 0) stats_pending_add(size_t(delta));
+    else stats_pending_sub(size_t(-delta));
+}
+
+// Records one raster produced outside WIC (SVG, core/image.c).
+void hokka_image_win_track_decoded(size_t bytes) { stats_decoded(bytes); }
+
 // Takes ownership of `rgba` on the engine thread, enforcing count and byte budgets. Frees it on refusal.
 uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h) {
     size_t byte_sz = size_t(w) * h * 4;

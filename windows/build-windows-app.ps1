@@ -6,7 +6,7 @@
 #   Builds the native Windows application on MSVC x64 using pinned Goose
 #   v2026.5 + wgpu-native v29.0.1.1 (DX12) + Direct2D/DirectWrite + integrated
 #   V8 staticlib, verifies it via --smoke-check, and produces a release ZIP +
-#   SHA-256 checksum [M:I9] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c].
+#   SHA-256 checksum [M:I9] [M:0.5.2§10b] [M:HOKKA_BACKEND] [M:M1c].
 #
 # WHAT
 #   1. Resolves pinned goose.exe via scripts/install-goose.ps1.
@@ -238,11 +238,11 @@ $LexborObjs = @()
 foreach ($src in $LexborSources) {
     $obj = Join-Path $BuildDir ('lexbor_' + [IO.Path]::GetFileNameWithoutExtension($src) + '.obj')
     $LexborObjs += $obj
-    Invoke-Native 'cl.exe' @('/nologo', '/O2', '/MT', '/std:c11', "/I$LexborSrc", '/c', $src, "/Fo$obj")
+    Invoke-Native 'cl.exe' @('/nologo', '/O2', '/MT', '/std:c11', '/DLEXBOR_STATIC', "/I$LexborSrc", '/c', $src, "/Fo$obj")
 }
 $EncodingLexborObj = Join-Path $BuildDir 'encoding_lexbor.obj'
 $LexborObjs += $EncodingLexborObj
-Invoke-Native 'cl.exe' @('/nologo', '/O2', '/MT', '/std:c11', "/I$LexborSrc", '/c', (Join-Path $CoreDir 'encoding_lexbor.c'), "/Fo$EncodingLexborObj")
+Invoke-Native 'cl.exe' @('/nologo', '/O2', '/MT', '/std:c11', '/DLEXBOR_STATIC', "/I$LexborSrc", '/c', (Join-Path $CoreDir 'encoding_lexbor.c'), "/Fo$EncodingLexborObj")
 
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', $CoreC, "/Fo$CoreObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'shaper.c'), "/Fo$ShaperObj"))
@@ -382,7 +382,7 @@ $LinkArgs = @(
     $CoreLib,
     $WgpuLib,
     # Delay-load wgpu so a missing DLL becomes a probe result, not a loader
-    # failure before WinMain [M:0.7.0§4.2].
+    # failure before WinMain [M:HOKKA_BACKEND].
     '/DELAYLOAD:wgpu_native.dll',
     'delayimp.lib'
 ) + $WinSdkLibs
@@ -394,6 +394,13 @@ $OutDll     = Join-Path $BuildDir 'wgpu_native.dll'
 $OutWelcome = Join-Path $BuildDir 'welcome.html'
 Copy-Item -LiteralPath $WgpuDll -Destination $OutDll -Force
 Copy-Item -LiteralPath (Join-Path $RootDir 'fixtures\welcome.html') -Destination $OutWelcome -Force
+
+# Multi-document judge (#206): page and chrome engines stay independent.
+$TwoDocsExe = Join-Path $BuildDir 'two_docs_test.exe'
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
+    (Join-Path $RootDir 'judges\multidoc\two_docs_test.c'), $CoreLib,
+    "/Fe$TwoDocsExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
+Invoke-Native $TwoDocsExe @((Join-Path $RootDir 'fixtures\welcome.html'))
 
 if (-not $SkipSmokeTest) {
     Write-Host '--- Running Hokka.exe smoke-check ---'

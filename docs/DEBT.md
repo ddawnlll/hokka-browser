@@ -19,6 +19,12 @@ when to add it. Remove the line when the shortcut is gone.
 | `host/page_menu.c` | No "copy image" and no printing. | A shell can put bitmaps on the clipboard / print. |
 | `linux/hokka_linux.c` | Chunked (INCR) clipboard transfers are ignored (paste over ~4 MB). | Someone pastes that much. |
 
+## Build
+
+| Where | Shortcut | Add when |
+|---|---|---|
+| `Makefile` (core rule) | `-fno-ipa-sra` on the generated `hokka_core.c`: GCC 14.2 ICEs in ipa-sra.cc:3898 after #206. | GCC is upgraded or the generated file changes shape; then drop the flag and re-check. |
+
 ## Other
 
 | Where | Shortcut | Add when |

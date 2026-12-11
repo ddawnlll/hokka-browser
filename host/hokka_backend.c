@@ -3,7 +3,7 @@
 // ============================================================================
 //
 // WHY
-//   Implements hokka_backend.h [M:0.7.0§4.2]: the shell asks for a backend,
+//   Implements hokka_backend.h [M:HOKKA_BACKEND]: the shell asks for a backend,
 //   this file tries each compiled-in tier from the highest down and keeps the
 //   first that opens. A missing GPU runtime or adapter costs a log line, not
 //   a crash (#143).
@@ -14,8 +14,9 @@
 //      delay-loaded, so the probe loads it explicitly first and skips the
 //      tier when it is absent instead of letting the loader kill the process.
 //   3. Tier 3 on Windows (#144): Windows GDI presentation fallback —
-//      SetDIBitsToDevice of the shell's CPU frame, Windows 95 API only,
-//      the floor of [M:0.7.0§4.3]. Not a general portable rasterizer. Other
+//      SetDIBitsToDevice of the shell's CPU frame, Windows 95 API only, the
+//      presentation path of the Win95 legacy experiment [M:0.7.0§4.3]. Not a
+//      general portable rasterizer. Other
 //      OSes get their Tier 3 presenter through the platform layer (#155).
 //   4. Thin NULL-tolerant dispatch helpers.
 //
@@ -27,7 +28,7 @@
 //   - The waterfall never retries a tier that failed in this probe.
 //   - Probe time is measured around the whole waterfall and reported.
 //
-// MONOGRAPH   [M:0.7.0§4.2] [M:0.7.0§4.3] [M:Y8] [M:I9]
+// MONOGRAPH   [M:HOKKA_BACKEND] [M:0.7.0§4.3] [M:Y8] [M:I9]
 // ============================================================================
 
 #include <stdio.h>
@@ -165,8 +166,8 @@ static const HokkaBackendOps kTier1 = {
 
 #ifdef _WIN32
 // ---- Tier 3 (Windows): Windows GDI presentation fallback (#144) ------------
-// Only GDI32/USER32 calls that exist since Windows 95, so this is the floor
-// every Windows version can present through [M:0.7.0§4.3]. This is the
+// Only GDI32/USER32 calls that exist since Windows 95, so modern Windows and
+// the Win95 legacy experiment can both present through it [M:0.7.0§4.3]. This is the
 // Windows GDI presentation fallback, not a full legacy-portable rasterizer:
 // the CPU framebuffer is rasterised by Direct2D/WIC elsewhere and blitted
 // here via SetDIBitsToDevice. Other OSes get their own panel via #155.
@@ -274,7 +275,7 @@ static void reason_append(HokkaBackendProbe *p, const char *msg) {
 // Called by   shell renderer create, once per window surface.
 // Returns     backend, or NULL when no tier works (`out->tier` = NONE).
 // Cost        Tier 1 adapter/device request dominates; measured into probe_ms.
-// See         [M:0.7.0§4.2]
+// See         [M:HOKKA_BACKEND]
 HokkaBackend *hokka_backend_open(const HokkaBackendTarget *t, uint32_t w, uint32_t h,
                                  HokkaBackendTier want, HokkaBackendProbe *out) {
     HokkaBackendProbe local;

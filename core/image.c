@@ -1383,6 +1383,35 @@ uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
 
 #endif  // !_WIN32
 
+#ifdef _WIN32
+// The SVG rasterizer below is shared. On Windows the image table and its
+// ledger live in windows/image_win.cpp (WIC) and are reached only through
+// these leaf calls, so the SVG canvas is charged to the same budget (#107).
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include "image.h"
+#define HOKKA_MAX_IMG_TOTAL_BYTES (64u * 1024u * 1024u)
+void hokka_image_win_track_pending(int64_t delta);   // windows/image_win.cpp
+void hokka_image_win_track_decoded(size_t bytes);    // windows/image_win.cpp
+
+// Records an SVG canvas entering the transient (not-yet-adopted) set.
+static void stats_pending_add(size_t b) { hokka_image_win_track_pending((int64_t)b); }
+// Removes an SVG canvas from the transient set.
+static void stats_pending_sub(size_t b) { hokka_image_win_track_pending(-(int64_t)b); }
+// Records one finished SVG raster.
+static void stats_decoded(size_t b) { hokka_image_win_track_decoded(b); }
+// Hands a finished canvas to the Windows image table (frees it on refusal).
+static uint32_t adopt_decoded_rgba(uint8_t *rgba, uint32_t w, uint32_t h) {
+    return hokka_image_adopt(rgba, w, h);
+}
+// Bytes resident in the Windows image table.
+static size_t svg_table_bytes(void) { return hokka_image_total_bytes(); }
+#else
+// Bytes resident in the image table.
+static size_t svg_table_bytes(void) { return g_image_total_bytes; }
+#endif  // _WIN32
+
 // --- Leaf SVG <path> rasterizer (4x supersampled scanline fill) (#107) ------
 static uint8_t *g_svg_buf = NULL;
 static uint32_t g_svg_w = 0;
@@ -1400,7 +1429,7 @@ void hokka_svg_begin(uint32_t w, uint32_t h) {
     g_svg_w = 0; g_svg_h = 0; g_svg_drawn = 0;
     if (w == 0 || h == 0 || w > 1024 || h > 1024) return;
     size_t sz = (size_t)w * h * 4;
-    if (g_image_total_bytes + sz > HOKKA_MAX_IMG_TOTAL_BYTES) return;
+    if (svg_table_bytes() + sz > HOKKA_MAX_IMG_TOTAL_BYTES) return;
     if (!hokka_image_reserve(sz)) return;
     g_svg_buf = (uint8_t *)calloc(1, sz);
     if (g_svg_buf) {

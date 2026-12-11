@@ -5,7 +5,7 @@
 // WHY
 //   Rasterises the persistent Goose Scene IR with DirectWrite/Direct2D and
 //   hands the frame to the presentation tier the startup probe chose
-//   [M:0.7.0§4.2], on demand with zero idle frames [M:I9]. This file no
+//   [M:HOKKA_BACKEND], on demand with zero idle frames [M:I9]. This file no
 //   longer owns any GPU objects: Tier 1 (webgpu.h -> DX12) lives in
 //   host/hokka_backend.c + host/wgpu_present.c, shared with macOS.
 //
@@ -35,7 +35,7 @@
 //   - Direct2D y-axis already points down, matching Goose Scene IR's
 //     top-left origin, so no coordinate flip is needed (unlike CoreGraphics).
 //
-// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c]
+// MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b] [M:HOKKA_BACKEND] [M:M1c]
 // ============================================================================
 
 #include <math.h>
@@ -57,7 +57,7 @@
 
 struct HokkaWinRenderer {
     // Presentation backend chosen by the startup probe (NULL when headless
-    // or when no tier could open) [M:0.7.0§4.2].
+    // or when no tier could open) [M:HOKKA_BACKEND].
     HokkaBackend *backend;
     HokkaBackendProbe probe;
 
@@ -294,7 +294,7 @@ HokkaWinRenderer *hokka_win_renderer_create(HWND hwnd, uint32_t width, uint32_t 
     // 2. Headless: WIC + D2D only, no presentation backend.
     if (!hwnd) return r;
 
-    // 3. Windowed: the startup probe picks the presentation tier [M:0.7.0§4.2].
+    // 3. Windowed: the startup probe picks the presentation tier [M:HOKKA_BACKEND].
     //    A failed probe keeps the raster side alive (PNG capture still works)
     //    and records why, so the shell can report it instead of a blank page.
     HokkaBackendTarget target = { HOKKA_SURFACE_WIN32_HWND,

@@ -66,7 +66,7 @@ fn tab_reason_text(reason: u8) -> const u8[:] {
 }
 
 // Registers a new tab in Active state and returns its tab_id (1-based).
-fn tab_register(gpu_surface_bytes: u64) -> u32 {
+fn tab_register(eng: Engine&, gpu_surface_bytes: u64) -> u32 {
     let tid = (eng.tabs.len as u32) + 1;
     eng.tabs.push(TabRecord {
         id: tid,
@@ -79,7 +79,7 @@ fn tab_register(gpu_surface_bytes: u64) -> u32 {
 
 // Transitions tab `tid` to `new_state`, applying Hokka's release policy [M:I1] [M:I9].
 // Returns 1 on valid transition, 0 if `tid` is unknown.
-fn tab_transition(tid: u32, new_state: u8) -> u32 {
+fn tab_transition(eng: Engine&, tid: u32, new_state: u8) -> u32 {
     guard tid >= 1 && tid <= eng.tabs.len else { return 0; }
     let idx = (tid - 1) as i64;
     eng.tabs[idx].state = new_state;
@@ -119,32 +119,32 @@ fn tab_transition(tid: u32, new_state: u8) -> u32 {
 }
 
 // Returns current lifecycle state of `tid`, or TAB_DISCARDED if unknown.
-fn tab_get_state(tid: u32) -> u8 {
+fn tab_get_state(eng: Engine&, tid: u32) -> u8 {
     guard tid >= 1 && tid <= eng.tabs.len else { return TAB_DISCARDED; }
     eng.tabs[(tid - 1) as i64].state
 }
 
 // Returns current lifecycle reason text of `tid`.
-fn tab_get_reason(tid: u32) -> const u8[:] {
+fn tab_get_reason(eng: Engine&, tid: u32) -> const u8[:] {
     guard tid >= 1 && tid <= eng.tabs.len else { return ""; }
     tab_reason_text(eng.tabs[(tid - 1) as i64].reason)
 }
 
 // Updates the reason code for `tid` (e.g., REASON_IDLE or REASON_OPENED_ASLEEP).
-fn tab_set_reason(tid: u32, reason: u8) -> u32 {
+fn tab_set_reason(eng: Engine&, tid: u32, reason: u8) -> u32 {
     guard tid >= 1 && tid <= eng.tabs.len else { return 0; }
     eng.tabs[(tid - 1) as i64].reason = reason;
     1
 }
 
 // Returns accounted GPU bytes for `tid`.
-fn tab_get_gpu_bytes(tid: u32) -> u64 {
+fn tab_get_gpu_bytes(eng: Engine&, tid: u32) -> u64 {
     guard tid >= 1 && tid <= eng.tabs.len else { return 0; }
     eng.tabs[(tid - 1) as i64].gpu_bytes
 }
 
 // Updates accounted GPU bytes for `tid`.
-fn tab_set_gpu_bytes(tid: u32, bytes: u64) -> u32 {
+fn tab_set_gpu_bytes(eng: Engine&, tid: u32, bytes: u64) -> u32 {
     guard tid >= 1 && tid <= eng.tabs.len else { return 0; }
     eng.tabs[(tid - 1) as i64].gpu_bytes = bytes;
     1
@@ -152,7 +152,7 @@ fn tab_set_gpu_bytes(tid: u32, bytes: u64) -> u32 {
 
 // Freezes all background TAB_ACTIVE tabs (except `active_tid` and KeepAlive tabs) [M:I1] [M:M4].
 // Returns the number of tabs transitioned to Frozen.
-fn tabs_sleep_background(active_tid: u32) -> u32 {
+fn tabs_sleep_background(eng: Engine&, active_tid: u32) -> u32 {
     var count: u32 = 0;
     for i in eng.tabs.len {
         let tid = eng.tabs[i].id;
@@ -171,7 +171,7 @@ fn tabs_sleep_background(active_tid: u32) -> u32 {
 // SKIP: in-flight reservations (reserved, not yet adopted on macOS) live only
 // in core/image.c and are not visible here; adopted bytes are the stable,
 // auditable figure the ledger can count without a new export [M:Y8].
-fn adopted_image_bytes() -> u64 {
+fn adopted_image_bytes(eng: Engine&) -> u64 {
     var b: u64 = 0;
     for i in eng.images.len {
         let im .= eng.images[i];
@@ -183,22 +183,22 @@ fn adopted_image_bytes() -> u64 {
 }
 
 // Computes total accounted core + GPU bytes across the active engine and tabs [M:HOKKA_LEDGER].
-fn ledger_total_bytes() -> u64 {
+fn ledger_total_bytes(eng: Engine&) -> u64 {
     let dom_b = (eng.nodes.len as u64) * 56 + (eng.slots.len as u64) * 12 + (eng.attrs.len as u64) * 16;
     let txt_b = (eng.text_buf.len as u64) + (eng.css_buf.len as u64) + (eng.sem_text.len as u64);
     let ir_b  = (eng.scene.len as u64) * 76 + (eng.semantic.len as u64) * 32 + (eng.styles.len as u64) * 88;
-    let img_b = adopted_image_bytes();
+    let img_b = adopted_image_bytes(eng);
     var gpu_b: u64 = 0;
     for i in eng.tabs.len { gpu_b += eng.tabs[i].gpu_bytes; }
     dom_b + txt_b + ir_b + img_b + gpu_b
 }
 
 // Serializes the live Hokka Resource Ledger into eng.out_buf as JSON [M:HOKKA_LEDGER].
-fn ledger_to_json() {
+fn ledger_to_json(eng: Engine&) {
     let dom_b = (eng.nodes.len as u64) * 56 + (eng.slots.len as u64) * 12 + (eng.attrs.len as u64) * 16;
     let txt_b = (eng.text_buf.len as u64) + (eng.css_buf.len as u64) + (eng.sem_text.len as u64);
     let ir_b  = (eng.scene.len as u64) * 76 + (eng.semantic.len as u64) * 32 + (eng.styles.len as u64) * 88;
-    let img_b = adopted_image_bytes();
+    let img_b = adopted_image_bytes(eng);
     var gpu_b: u64 = 0;
     for i in eng.tabs.len { gpu_b += eng.tabs[i].gpu_bytes; }
     let total = dom_b + txt_b + ir_b + img_b + gpu_b;

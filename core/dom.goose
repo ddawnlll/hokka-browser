@@ -17,7 +17,9 @@
 //                                                            │         eng.text_buf, eng.attrs
 //
 // INVARIANTS
-//   - Handle layout: (u64(gen) << 32) | u64(slot_id). Invalid handle is 0.
+//   - Handle layout: (u64(doc_tag | gen31) << 32) | u64(slot_id). Invalid is 0.
+//     The top bit names the document engine (#206), so a page handle never
+//     resolves in the chrome engine even when slot and generation coincide.
 //   - unlink_node detaches from the tree while keeping slot identity alive.
 //   - destroy_node increments slot generation so stale handles never alias.
 //   - compact_nodes repacks live nodes and updates eng.slots[slot_id].dense.
@@ -28,9 +30,13 @@
 
 import types;
 
-// Packs a (slot_id, gen) pair into a 64-bit generational handle [M:HANDLE].
-fn make_handle(slot_id: u32, gen: u32) -> u64 {
-    ((gen as u64) << 32) | (slot_id as u64)
+// Low 31 bits of a handle's generation field; the top bit is the document tag.
+const HANDLE_GEN_MASK: u32 = 2147483647;
+
+// Packs (slot_id, gen) of this document into a 64-bit generational handle [M:HANDLE].
+fn make_handle(eng: Engine&, slot_id: u32, gen: u32) -> u64 {
+    let tagged = (gen & HANDLE_GEN_MASK) | eng.doc_tag;
+    ((tagged as u64) << 32) | (slot_id as u64)
 }
 
 // Extracts the slot_id from a 64-bit generational handle.
@@ -40,37 +46,38 @@ fn handle_slot(h: u64) -> u32 { (h & 4294967295) as u32 }
 fn handle_gen(h: u64) -> u32 { (h >> 32) as u32 }
 
 // Resolves a generational handle to a live dense node index, or NONE_U32 if stale.
-fn resolve_handle(h: u64) -> u32 {
+fn resolve_handle(eng: Engine&, h: u64) -> u32 {
     if h == 0 { return NONE_U32; }
     let sid = handle_slot(h);
     let gen = handle_gen(h);
     guard (sid as i64) < eng.slots.len else { return NONE_U32; }
     let s .= eng.slots[sid as i64];
-    if !s.alive || s.gen != gen { return NONE_U32; }
+    // A handle minted by another document engine never resolves here [M:I9].
+    if !s.alive || ((s.gen & HANDLE_GEN_MASK) | eng.doc_tag) != gen { return NONE_U32; }
     if s.dense == NONE_U32 || (s.dense as i64) >= eng.nodes.len { return NONE_U32; }
     if (eng.nodes[s.dense as i64].flags & NODE_FLAG_DEAD) != 0 { return NONE_U32; }
     s.dense
 }
 
 // Returns the generational handle for a live dense node index, or 0.
-fn node_handle(dense: u32) -> u64 {
+fn node_handle(eng: Engine&, dense: u32) -> u64 {
     guard (dense as i64) < eng.nodes.len else { return 0; }
     let sid = eng.nodes[dense as i64].slot_id;
     guard (sid as i64) < eng.slots.len else { return 0; }
     let s .= eng.slots[sid as i64];
     if !s.alive { return 0; }
-    make_handle(sid, s.gen)
+    make_handle(eng, sid, s.gen)
 }
 
 // Appends raw UTF-8 bytes into eng.text_buf and returns the starting offset.
-fn append_text_bytes(s: const u8[:]) -> u32 {
+fn append_text_bytes(eng: Engine&, s: const u8[:]) -> u32 {
     let off = eng.text_buf.len as u32;
     eng.text_buf.append(s);
     off
 }
 
 // Allocates a new node in eng.nodes and binds it to a generational slot.
-fn alloc_node(kind: u8, tag: u16) -> u32 {
+fn alloc_node(eng: Engine&, kind: u8, tag: u16) -> u32 {
     let dense = eng.nodes.len as u32;
     var sid: u32 = 0;
     if eng.free_slots.len > 0 {
@@ -101,10 +108,10 @@ fn alloc_node(kind: u8, tag: u16) -> u32 {
 }
 
 // Links `child` as the last child of `parent` (both dense indices).
-fn append_child(parent: u32, child: u32) {
+fn append_child(eng: Engine&, parent: u32, child: u32) {
     guard (parent as i64) < eng.nodes.len && (child as i64) < eng.nodes.len else { return; }
     if eng.nodes[child as i64].parent != NONE_U32 {
-        let _ = unlink_node(child);
+        let _ = unlink_node(eng, child);
     }
     let last = eng.nodes[parent as i64].last_child;
     eng.nodes[child as i64].parent = parent;
@@ -123,16 +130,16 @@ fn append_child(parent: u32, child: u32) {
 }
 
 // Inserts `child` into `parent` immediately before `ref_child` (or at end if NONE_U32).
-fn insert_before_node(parent: u32, child: u32, ref_child: u32) -> bool {
+fn insert_before_node(eng: Engine&, parent: u32, child: u32, ref_child: u32) -> bool {
     guard parent < eng.nodes.len && child < eng.nodes.len else { return false; }
     if ref_child == NONE_U32 {
-        append_child(parent, child);
+        append_child(eng, parent, child);
         return true;
     }
     guard ref_child < eng.nodes.len && eng.nodes[ref_child].parent == parent else { return false; }
     if child == ref_child { return true; }
     if eng.nodes[child].parent != NONE_U32 {
-        let _ = unlink_node(child);
+        let _ = unlink_node(eng, child);
     }
     let prev = eng.nodes[ref_child].prev_sibling;
     eng.nodes[child].parent = parent;
@@ -152,7 +159,7 @@ fn insert_before_node(parent: u32, child: u32, ref_child: u32) -> bool {
 }
 
 // Returns true if `anc` is an inclusive ancestor of `desc` in the Indexed DOM.
-fn contains_node(anc: u32, desc: u32) -> bool {
+fn contains_node(eng: Engine&, anc: u32, desc: u32) -> bool {
     guard anc < eng.nodes.len && desc < eng.nodes.len else { return false; }
     var cur = desc;
     var hops: u32 = 0;
@@ -165,7 +172,7 @@ fn contains_node(anc: u32, desc: u32) -> bool {
 }
 
 // Detaches a node from its parent while keeping its generational handle alive [M:0.5.2§5].
-fn unlink_node(dense: u32) -> bool {
+fn unlink_node(eng: Engine&, dense: u32) -> bool {
     guard (dense as i64) < eng.nodes.len else { return false; }
     let p = eng.nodes[dense as i64].parent;
     if p == NONE_U32 { return false; }
@@ -192,11 +199,11 @@ fn unlink_node(dense: u32) -> bool {
 }
 
 // Ends a node's lifetime: bumps slot generation so stale handles fail [M:HANDLE] [M:0.5.2§5].
-fn destroy_node(dense: u32) -> bool {
+fn destroy_node(eng: Engine&, dense: u32) -> bool {
     guard (dense as i64) < eng.nodes.len else { return false; }
     if (eng.nodes[dense as i64].flags & NODE_FLAG_DEAD) != 0 { return false; }
     if eng.nodes[dense as i64].parent != NONE_U32 {
-        unlink_node(dense);
+        unlink_node(eng, dense);
     }
     let sid = eng.nodes[dense as i64].slot_id;
     eng.nodes[dense as i64].flags = eng.nodes[dense as i64].flags | NODE_FLAG_DEAD;
@@ -217,7 +224,7 @@ fn destroy_node(dense: u32) -> bool {
 
 // Compacts dead holes out of eng.nodes, remapping tree links and slot_to_dense [M:0.5.2§5].
 // Returns the number of dead nodes removed.
-fn compact_nodes() -> u32 {
+fn compact_nodes(eng: Engine&) -> u32 {
     let old_len = eng.nodes.len;
     if old_len == 0 { return 0; }
 
@@ -268,7 +275,7 @@ fn compact_nodes() -> u32 {
 }
 
 // Clears all document state and returns freed pages to the OS [M:I1] [M:0.5.2§9.2].
-fn dom_reset() {
+fn dom_reset(eng: Engine&) {
     eng.nodes.clear();
     eng.slots.clear();
     eng.free_slots.clear();
@@ -351,7 +358,7 @@ fn ascii_ieq(a: const u8[:], b: const u8[:]) -> bool {
 
 // True if `dense` is the hovered node or one of its ancestors (CSS :hover [M:0.5.2§9.2]).
 // Walks parent links from eng.hover_dense; bounded by 4096 hops against corrupt trees.
-fn in_hover_chain(dense: u32) -> bool {
+fn in_hover_chain(eng: Engine&, dense: u32) -> bool {
     var cur = eng.hover_dense;
     var hops: i32 = 0;
     while cur != NONE_U32 && cur < eng.nodes.len && hops < 4096 {
@@ -363,7 +370,7 @@ fn in_hover_chain(dense: u32) -> bool {
 }
 
 // Returns true if `dense` has an attribute named `name` (even if value is empty).
-fn has_attr(dense: u32, name: const u8[:]) -> bool {
+fn has_attr(eng: Engine&, dense: u32, name: const u8[:]) -> bool {
     guard dense < eng.nodes.len else { return false; }
     let start = eng.nodes[dense].attr_start as i64;
     let count = eng.nodes[dense].attr_count as i64;
@@ -379,7 +386,7 @@ fn has_attr(dense: u32, name: const u8[:]) -> bool {
 }
 
 // Removes attribute `name` from `dense` while keeping remaining attrs contiguous.
-fn remove_attr(dense: u32, name: const u8[:]) -> bool {
+fn remove_attr(eng: Engine&, dense: u32, name: const u8[:]) -> bool {
     guard dense < eng.nodes.len else { return false; }
     let start = eng.nodes[dense].attr_start as i64;
     let count = eng.nodes[dense].attr_count as i64;
@@ -414,7 +421,7 @@ fn remove_attr(dense: u32, name: const u8[:]) -> bool {
 }
 
 // Looks up an attribute value slice range on element `dense`; returns (off, len) or (0, 0).
-fn find_attr(dense: u32, name: const u8[:]) -> Attr {
+fn find_attr(eng: Engine&, dense: u32, name: const u8[:]) -> Attr {
     guard (dense as i64) < eng.nodes.len else { return Attr { .. }; }
     let start = eng.nodes[dense as i64].attr_start as i64;
     let count = eng.nodes[dense as i64].attr_count as i64;
@@ -430,7 +437,7 @@ fn find_attr(dense: u32, name: const u8[:]) -> Attr {
 }
 
 // Looks up an attribute by exact byte match on element `dense`.
-fn find_attr_exact(dense: u32, name: const u8[:]) -> Attr {
+fn find_attr_exact(eng: Engine&, dense: u32, name: const u8[:]) -> Attr {
     guard dense < eng.nodes.len else { return Attr { .. }; }
     let start = eng.nodes[dense].attr_start as i64;
     let count = eng.nodes[dense].attr_count as i64;
@@ -446,11 +453,11 @@ fn find_attr_exact(dense: u32, name: const u8[:]) -> Attr {
 }
 
 // Updates an existing attribute on `dense`, or appends a new attribute if absent [M:M3].
-fn set_attr(dense: u32, name: const u8[:], val: const u8[:], name_atom: u32 = NONE_U32) -> bool {
+fn set_attr(eng: Engine&, dense: u32, name: const u8[:], val: const u8[:], name_atom: u32 = NONE_U32) -> bool {
     guard dense < eng.nodes.len else { return false; }
     let start = eng.nodes[dense].attr_start as i64;
     let count = eng.nodes[dense].attr_count as i64;
-    let val_off = append_text_bytes(val);
+    let val_off = append_text_bytes(eng, val);
     let val_len = val.len as u32;
     for i in start..(start + count) {
         if i >= eng.attrs.len { break; }
@@ -481,7 +488,7 @@ fn set_attr(dense: u32, name: const u8[:], val: const u8[:], name_atom: u32 = NO
             }
         }
     }
-    let name_off = append_text_bytes(name);
+    let name_off = append_text_bytes(eng, name);
     eng.attrs.push(Attr {
         name_off: name_off,
         name_len: name.len as u32,
@@ -498,16 +505,16 @@ fn set_attr(dense: u32, name: const u8[:], val: const u8[:], name_atom: u32 = NO
 }
 
 // Tree-order, case-sensitive getElementById walk rooted at `root` [M:M3].
-recursive fn find_element_by_id_in(root: u32, want_id: const u8[:]) -> u64 {
+recursive fn find_element_by_id_in(eng: Engine&, root: u32, want_id: const u8[:]) -> u64 {
     guard root != NONE_U32 && root < eng.nodes.len else { return 0; }
     guard eng.tree_depth < MAX_TREE_DEPTH else { return 0; }
     if (eng.nodes[root].flags & NODE_FLAG_DEAD) != 0 { return 0; }
     if eng.nodes[root].kind == NODE_ELEMENT {
-        let a = find_attr(root, "id");
+        let a = find_attr(eng, root, "id");
         if a.val_len > 0 {
             let v = eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)];
             if bytes_eq(v, want_id) {
-                return node_handle(root);
+                return node_handle(eng, root);
             }
         }
     }
@@ -515,7 +522,7 @@ recursive fn find_element_by_id_in(root: u32, want_id: const u8[:]) -> u64 {
     var ch = eng.nodes[root].first_child;
     var hit: u64 = 0;
     while ch != NONE_U32 {
-        hit = find_element_by_id_in(ch, want_id);
+        hit = find_element_by_id_in(eng, ch, want_id);
         if hit != 0 { break; }
         ch = eng.nodes[ch].next_sibling;
     }
@@ -524,19 +531,19 @@ recursive fn find_element_by_id_in(root: u32, want_id: const u8[:]) -> u64 {
 }
 
 // Finds the first live element in eng.doc_root whose `id` attribute matches `want_id`.
-fn find_element_by_id(want_id: const u8[:]) -> u64 {
+fn find_element_by_id(eng: Engine&, want_id: const u8[:]) -> u64 {
     if want_id.len == 0 || eng.doc_root == NONE_U32 { return 0; }
-    find_element_by_id_in(eng.doc_root, want_id)
+    find_element_by_id_in(eng, eng.doc_root, want_id)
 }
 
 // Updates raw text_buf slice on a node (CharacterData, DocumentType, PI, or custom tag).
-fn set_node_data(dense: u32, data: const u8[:]) -> bool {
+fn set_node_data(eng: Engine&, dense: u32, data: const u8[:]) -> bool {
     guard dense < eng.nodes.len else { return false; }
     if data.len == 0 {
         eng.nodes[dense].text_off = 0;
         eng.nodes[dense].text_len = 0;
     } else {
-        eng.nodes[dense].text_off = append_text_bytes(data);
+        eng.nodes[dense].text_off = append_text_bytes(eng, data);
         eng.nodes[dense].text_len = data.len as u32;
     }
     eng.style_dirty = true;
@@ -546,18 +553,18 @@ fn set_node_data(dense: u32, data: const u8[:]) -> bool {
 }
 
 // Finds the first live element with tag `want_tag` (e.g. TAG_BODY); returns its handle or 0.
-fn find_element_by_tag(want_tag: u16) -> u64 {
+fn find_element_by_tag(eng: Engine&, want_tag: u16) -> u64 {
     for i in eng.nodes.len {
         if eng.nodes[i].kind == NODE_ELEMENT && eng.nodes[i].tag == want_tag &&
            (eng.nodes[i].flags & (NODE_FLAG_DEAD | NODE_FLAG_DETACHED)) == 0 {
-            return node_handle(i as u32);
+            return node_handle(eng, i as u32);
         }
     }
     0
 }
 
 // Collects all descendant text bytes of `dense` into `eng.out_buf`.
-recursive fn collect_raw_text(dense: u32) {
+recursive fn collect_raw_text(eng: Engine&, dense: u32) {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
     guard eng.tree_depth < MAX_TREE_DEPTH else { return; }
     if eng.nodes[dense].kind == NODE_TEXT {
@@ -569,27 +576,27 @@ recursive fn collect_raw_text(dense: u32) {
     eng.tree_depth += 1;
     var ch = eng.nodes[dense].first_child;
     while ch != NONE_U32 {
-        collect_raw_text(ch);
+        collect_raw_text(eng, ch);
         ch = eng.nodes[ch].next_sibling;
     }
     eng.tree_depth -= 1;
 }
 
 // Replaces all children of `dense` with a single text node containing `txt` [M:M3].
-fn set_node_text(dense: u32, txt: const u8[:]) -> bool {
+fn set_node_text(eng: Engine&, dense: u32, txt: const u8[:]) -> bool {
     guard dense < eng.nodes.len else { return false; }
     var ch = eng.nodes[dense].first_child;
     while ch != NONE_U32 {
         let nxt = eng.nodes[ch].next_sibling;
-        let _ = unlink_node(ch);
+        let _ = unlink_node(eng, ch);
         ch = nxt;
     }
     if txt.len > 0 {
-        let off = append_text_bytes(txt);
-        let tn = alloc_node(NODE_TEXT, TAG_UNKNOWN);
+        let off = append_text_bytes(eng, txt);
+        let tn = alloc_node(eng, NODE_TEXT, TAG_UNKNOWN);
         eng.nodes[tn].text_off = off;
         eng.nodes[tn].text_len = txt.len as u32;
-        append_child(dense, tn);
+        append_child(eng, dense, tn);
     }
     eng.style_dirty = true;
     eng.scene_dirty = true;

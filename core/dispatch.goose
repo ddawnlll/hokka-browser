@@ -36,8 +36,8 @@ import types;
 import dom;
 
 // Registers a listener on generational handle `h`. Returns listener ID, or 0 if invalid.
-fn listener_add(h: u64, kind: u32, capture: bool, once: bool) -> u32 {
-    let dense = resolve_handle(h);
+fn listener_add(eng: Engine&, h: u64, kind: u32, capture: bool, once: bool) -> u32 {
+    let dense = resolve_handle(eng, h);
     guard dense != NONE_U32 else { return 0; }
     let sid = eng.nodes[dense as i64].slot_id;
     let lid = eng.next_lis_id;
@@ -54,7 +54,7 @@ fn listener_add(h: u64, kind: u32, capture: bool, once: bool) -> u32 {
 }
 
 // Marks listener `lid` as removed so active dispatches skip it immediately [M:0.5.2§9.2].
-fn listener_remove(lid: u32) -> bool {
+fn listener_remove(eng: Engine&, lid: u32) -> bool {
     for i in eng.listeners.len {
         if eng.listeners[i].id == lid && !eng.listeners[i].removed {
             eng.listeners[i].removed = true;
@@ -65,7 +65,7 @@ fn listener_remove(lid: u32) -> bool {
 }
 
 // Freezes the ancestor path (target → root) into eng.dispatch_path as slot IDs.
-fn freeze_path(target_dense: u32) -> u32 {
+fn freeze_path(eng: Engine&, target_dense: u32) -> u32 {
     let start = eng.dispatch_path.len as u32;
     var cur = target_dense;
     var hops: u32 = 0;
@@ -78,11 +78,11 @@ fn freeze_path(target_dense: u32) -> u32 {
 }
 
 // Starts a resumable dispatch on handle `target_h`. Returns frame_id, or 0 on invalid target.
-fn dispatch_begin(target_h: u64, kind: u32) -> u32 {
-    let dense = resolve_handle(target_h);
+fn dispatch_begin(eng: Engine&, target_h: u64, kind: u32) -> u32 {
+    let dense = resolve_handle(eng, target_h);
     guard dense != NONE_U32 else { return 0; }
     let pstart = eng.dispatch_path.len as u32;
-    let plen = freeze_path(dense);
+    let plen = freeze_path(eng, dense);
     guard plen > 0 else { return 0; }
 
     let fid = eng.next_frame_id;
@@ -114,7 +114,7 @@ fn dispatch_begin(target_h: u64, kind: u32) -> u32 {
 }
 
 // Advances the top dispatch frame to the next matching listener ID, or 0 when done.
-fn dispatch_next(frame_id: u32) -> u32 {
+fn dispatch_next(eng: Engine&, frame_id: u32) -> u32 {
     guard eng.frames.len > 0 else { return 0; }
     let top_i = eng.frames.len - 1;
     if eng.frames[top_i].frame_id != frame_id {
@@ -181,7 +181,7 @@ fn dispatch_next(frame_id: u32) -> u32 {
 
 // Completes a normal dispatch frame and records default action unless canceled.
 // Returns 1 if default action ran, 0 if canceled or protocol mismatch.
-fn dispatch_end(frame_id: u32) -> u32 {
+fn dispatch_end(eng: Engine&, frame_id: u32) -> u32 {
     guard eng.frames.len > 0 else { return 0; }
     let top_i = eng.frames.len - 1;
     if eng.frames[top_i].frame_id != frame_id {
@@ -200,7 +200,7 @@ fn dispatch_end(frame_id: u32) -> u32 {
 }
 
 // Tears down all dispatch frames above `saved_depth` without running default actions [M:Y8].
-fn dispatch_abort_to(saved_depth: u32) {
+fn dispatch_abort_to(eng: Engine&, saved_depth: u32) {
     while (eng.frames.len as u32) > saved_depth {
         let top_i = eng.frames.len - 1;
         let pstart = eng.frames[top_i].path_start;
@@ -210,25 +210,25 @@ fn dispatch_abort_to(saved_depth: u32) {
 }
 
 // Stops further propagation of the active top dispatch frame.
-fn dispatch_stop() {
+fn dispatch_stop(eng: Engine&) {
     guard eng.frames.len > 0 else { return; }
     eng.frames[eng.frames.len - 1].stopped = true;
 }
 
 // Marks the active top dispatch frame as default-prevented.
-fn dispatch_cancel() {
+fn dispatch_cancel(eng: Engine&) {
     guard eng.frames.len > 0 else { return; }
     eng.frames[eng.frames.len - 1].canceled = true;
 }
 
 // Queues an intent for the blind trampoline to execute on the next hokka_step [M:TRAMPOLINE].
-fn queue_intent(kind: u32, arg: u64) {
+fn queue_intent(eng: Engine&, kind: u32, arg: u64) {
     eng.pending_intent = kind;
     eng.pending_arg = arg;
 }
 
 // Returns the next intent for the blind trampoline and resets it to ACT_IDLE [M:Y8].
-fn step_next() -> u32 {
+fn step_next(eng: Engine&) -> u32 {
     let act = eng.pending_intent;
     eng.pending_intent = ACT_IDLE;
     if act != ACT_IDLE { return act; }

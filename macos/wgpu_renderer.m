@@ -6,7 +6,7 @@
 //   Binds a macOS CAMetalLayer to Hokka's portable host bridge
 //   (host/hokka_backend.c + host/scene_painter.c) and implements only the
 //   7 CoreGraphics/CoreText leaf drawing callbacks [M:I9] [M:Y5] [M:0.5.2§10b].
-//   The presentation tier comes from the startup probe [M:0.7.0§4.2].
+//   The presentation tier comes from the startup probe [M:HOKKA_BACKEND].
 //
 // WHAT
 //   1. Opens a HokkaBackend over the CAMetalLayer (probe picks the tier).
@@ -23,7 +23,7 @@
 //   - Strictly draw-on-demand: zero frames submitted when nothing changed.
 //   - Never calls back into Goose from a WebGPU callback [M:Y8].
 //
-// MONOGRAPH   [M:I9] [M:Y5] [M:Y8] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c]
+// MONOGRAPH   [M:I9] [M:Y5] [M:Y8] [M:0.5.2§10b] [M:HOKKA_BACKEND] [M:M1c]
 // ============================================================================
 
 #import <Cocoa/Cocoa.h>
@@ -88,7 +88,7 @@ typedef struct {
 } ImgCacheEntry;
 
 struct HokkaRenderer {
-    HokkaBackend *backend;     // probe-chosen presentation tier [M:0.7.0§4.2]
+    HokkaBackend *backend;     // probe-chosen presentation tier [M:HOKKA_BACKEND]
     HokkaBackendProbe probe;
     uint32_t width_px;
     uint32_t height_px;

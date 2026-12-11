@@ -5,7 +5,7 @@
 // WHY
 //   Encapsulates Scene IR rasterisation and presentation over a Win32 HWND so
 //   the Win32 shell stays thin and draw-on-demand [M:I9] [M:0.5.2§10b]. The
-//   presentation tier comes from hokka_backend.h [M:0.7.0§4.2].
+//   presentation tier comes from hokka_backend.h [M:HOKKA_BACKEND].
 //
 // WHAT
 //   Declares HokkaWinRenderer lifecycle, resize, on-demand Scene IR draw,
@@ -21,7 +21,7 @@
 //   - All calls run on the main / goose_init thread [M:EXPORT_CONTRACT].
 //   - No callback ever re-enters Goose [M:Y8].
 //
-// MONOGRAPH   [M:I9] [M:0.5.2§10b] [M:0.7.0§4.2] [M:M1c]
+// MONOGRAPH   [M:I9] [M:0.5.2§10b] [M:HOKKA_BACKEND] [M:M1c]
 // ============================================================================
 
 #pragma once

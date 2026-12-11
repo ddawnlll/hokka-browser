@@ -258,7 +258,7 @@ struct AppState {
     float dpi_scale = 1.0f;
     bool headless_mode = false;
     bool js_enabled = false;
-    HokkaBackendTier backend_want = HOKKA_TIER_AUTO;   // --backend [M:0.7.0§4.2]
+    HokkaBackendTier backend_want = HOKKA_TIER_AUTO;   // --backend [M:HOKKA_BACKEND]
     bool closing = false;
     bool mouse_tracking = false;
     bool canvas_mouse_tracking = false;   // TME_LEAVE armed for the page child window
@@ -3452,7 +3452,7 @@ static bool load_page_sync_for_screenshot(const std::string &url, float vw_dip) 
 }
 
 // Tells the user why no presentation tier opened instead of showing a blank
-// page [M:0.7.0§4.2]. Silent when a tier opened.
+// page [M:HOKKA_BACKEND]. Silent when a tier opened.
 static void report_backend_failure(const HokkaWinRenderer *r) {
     HokkaBackendProbe p = {};
     hokka_win_renderer_probe(r, &p);
