@@ -1960,9 +1960,59 @@ static HokkaUiAction action_from_cmd_row(const HokkaUiState *st, const CmdRow &r
     return a;
 }
 
+// Public icon of an internal icon kind (HokkaUiIcon order) for the Hokka UI shell.
+static int public_icon(IconKind kind) {
+    switch (kind) {
+    case CMD_IC_TAB:    return HOKKA_UI_ICON_TAB;
+    case CMD_IC_LINK:   return HOKKA_UI_ICON_LINK;
+    case CMD_IC_SEARCH: return HOKKA_UI_ICON_SEARCH;
+    case CMD_IC_MOON:   return HOKKA_UI_ICON_MOON;
+    case CMD_IC_AGENT:  return HOKKA_UI_ICON_AGENT;
+    case CMD_IC_CODE:   return HOKKA_UI_ICON_CODE;
+    case IC_OPEN:       return HOKKA_UI_ICON_OPEN;
+    case IC_COPY:       return HOKKA_UI_ICON_COPY;
+    case IC_TREE:       return HOKKA_UI_ICON_TREE;
+    case IC_SHARE:      return HOKKA_UI_ICON_SHARE;
+    default:            return HOKKA_UI_ICON_NONE;
+    }
+}
+
 // ============================================================================
 // Public C ABI entry points (windows/hokka_ui.h)
 // ============================================================================
+
+int hokka_win_ui_command_rows(const HokkaWinUi *ui, const HokkaUiState *st,
+                              HokkaUiCommandRow *out, int cap, int *selected) {
+    if (selected) *selected = ui ? ui->cmd_sel : 0;
+    if (!st || !out || cap <= 0) return 0;
+    CmdRow rows[16];
+    int n = build_command_rows(st, rows, 16);
+    if (n > cap) n = cap;
+    for (int i = 0; i < n; ++i) {
+        out[i].header = rows[i].kind == CMD_ROW_HEADER;
+        out[i].icon = out[i].header ? HOKKA_UI_ICON_NONE : public_icon(rows[i].icon);
+        wcs_copy(out[i].title, 256, rows[i].title);
+        wcs_copy(out[i].sub, 256, rows[i].sub);
+        wcs_copy(out[i].kbd, 32, rows[i].kbd);
+    }
+    return n;
+}
+
+HokkaUiAction hokka_win_ui_command_row_action(const HokkaUiState *st, int index) {
+    if (!st) return make_action(HOKKA_UI_ACTION_NONE);
+    CmdRow rows[16];
+    int n = build_command_rows(st, rows, 16);
+    if (index < 0 || index >= n) return make_action(HOKKA_UI_ACTION_NONE);
+    return action_from_cmd_row(st, rows[index]);
+}
+
+int hokka_win_ui_menu_selected(const HokkaWinUi *ui) {
+    return ui ? ui->ctx_sel : -1;
+}
+
+int hokka_win_ui_menu_icon(int cmd) {
+    return public_icon(ctx_icon(cmd));
+}
 
 // Creates the chrome for `hwnd` (physical size, dpi_scale maps DIP -> px).
 // Enables DWM Mica (full-client sheet of glass) when the OS supports it.

@@ -33,6 +33,7 @@
 
 #include <pthread.h>
 #include <stdatomic.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1387,6 +1388,8 @@ uint32_t hokka_image_decode_bytes(const uint8_t *data, size_t len,
 // The SVG rasterizer below is shared. On Windows the image table and its
 // ledger live in windows/image_win.cpp (WIC) and are reached only through
 // these leaf calls, so the SVG canvas is charged to the same budget (#107).
+#include <math.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1485,6 +1488,54 @@ static void svg_push_cubic(SvgEdge *edges, int *ne, int cap,
         float nx = u*u*u*x0 + 3*u*u*t*x1 + 3*u*t*t*x2 + t*t*t*x3;
         float ny = u*u*u*y0 + 3*u*u*t*y1 + 3*u*t*t*y2 + t*t*t*y3;
         svg_push_edge(edges, ne, cap, px, py, nx, ny);
+        px = nx; py = ny;
+    }
+}
+
+// Flattens an SVG elliptical arc from user point (x0, y0) to (x1, y1) into
+// edges, via the endpoint-to-center conversion of SVG 1.1 §F.6.5-F.6.6.
+// Zero radii draw a line; too-small radii are scaled up as the spec says.
+static void svg_arc_edges(SvgEdge *edges, int *ne, int cap, float ox, float oy, float sx, float sy,
+                          float x0, float y0, float rx, float ry, float rot_deg,
+                          bool large_arc, bool sweep, float x1, float y1) {
+    rx = fabsf(rx);
+    ry = fabsf(ry);
+    if (rx == 0.0f || ry == 0.0f || (x0 == x1 && y0 == y1)) {
+        svg_push_edge(edges, ne, cap, ox + x0 * sx, oy + y0 * sy, ox + x1 * sx, oy + y1 * sy);
+        return;
+    }
+    const float pi = 3.14159265358979f;
+    float phi = rot_deg * pi / 180.0f, cos_phi = cosf(phi), sin_phi = sinf(phi);
+    // 1. (x1', y1'): the midpoint difference in the ellipse's own axes.
+    float dx = (x0 - x1) * 0.5f, dy = (y0 - y1) * 0.5f;
+    float x1p = cos_phi * dx + sin_phi * dy, y1p = -sin_phi * dx + cos_phi * dy;
+    // 2. Scale radii up when no ellipse reaches both points (F.6.6).
+    float lambda = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+    if (lambda > 1.0f) { float s = sqrtf(lambda); rx *= s; ry *= s; }
+    // 3. Center in ellipse axes, then in user space.
+    float num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
+    float den = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
+    float coef = (den > 0.0f && num > 0.0f) ? sqrtf(num / den) : 0.0f;
+    if (large_arc == sweep) coef = -coef;
+    float cxp = coef * rx * y1p / ry, cyp = -coef * ry * x1p / rx;
+    float ccx = cos_phi * cxp - sin_phi * cyp + (x0 + x1) * 0.5f;
+    float ccy = sin_phi * cxp + cos_phi * cyp + (y0 + y1) * 0.5f;
+    // 4. Start angle and signed sweep.
+    float theta1 = atan2f((y1p - cyp) / ry, (x1p - cxp) / rx);
+    float theta2 = atan2f((-y1p - cyp) / ry, (-x1p - cxp) / rx);
+    float delta = theta2 - theta1;
+    if (sweep && delta < 0.0f) delta += 2.0f * pi;
+    if (!sweep && delta > 0.0f) delta -= 2.0f * pi;
+    // 5. About one segment per 10 degrees, at least 4; the last lands exactly.
+    int steps = (int)(fabsf(delta) / (pi / 18.0f)) + 1;
+    if (steps < 4) steps = 4;
+    float px = x0, py = y0;
+    for (int k = 1; k <= steps; k++) {
+        float a = theta1 + delta * (float)k / (float)steps;
+        float ex = rx * cosf(a), ey = ry * sinf(a);
+        float nx = (k == steps) ? x1 : cos_phi * ex - sin_phi * ey + ccx;
+        float ny = (k == steps) ? y1 : sin_phi * ex + cos_phi * ey + ccy;
+        svg_push_edge(edges, ne, cap, ox + px * sx, oy + py * sy, ox + nx * sx, oy + ny * sy);
         px = nx; py = ny;
     }
 }
@@ -1595,11 +1646,14 @@ void hokka_svg_path(const uint8_t *d, int64_t d_len, float ox, float oy, float s
             svg_push_quad(edges, &ne, CAP, ox + cx*sx, oy + cy*sy, ox + ax1*sx, oy + ay1*sy, ox + ax*sx, oy + ay*sy);
             px = ax1; py = ay1; cx = ax; cy = ay;
         } else if (uc == 'A') {
-            for (int k = 0; k < 5; k++) (void)svg_next_num(d, &i, d_len, &ok);
+            float rx = svg_next_num(d, &i, d_len, &ok), ry = svg_next_num(d, &i, d_len, &ok);
+            float rot = svg_next_num(d, &i, d_len, &ok);
+            float large = svg_next_num(d, &i, d_len, &ok), sweep = svg_next_num(d, &i, d_len, &ok);
             float x = svg_next_num(d, &i, d_len, &ok), y = svg_next_num(d, &i, d_len, &ok);
             if (!ok) break;
             float nx = rel ? cx + x : x, ny = rel ? cy + y : y;
-            svg_push_edge(edges, &ne, CAP, ox + cx * sx, oy + cy * sy, ox + nx * sx, oy + ny * sy);
+            svg_arc_edges(edges, &ne, CAP, ox, oy, sx, sy, cx, cy, rx, ry, rot,
+                          large != 0.0f, sweep != 0.0f, nx, ny);
             cx = nx; cy = ny;
         } else break;
         prev_cmd = uc;

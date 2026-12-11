@@ -10,6 +10,8 @@
 // WHAT
 //   Implements hokka_paint_visible_scene() directly over Goose Scene IR.
 //   hokka_paint_visible_scene_ex() also counts the frame plan for DevTools.
+//   hokka_paint_scene_range() paints a slice of items, so the Hokka UI shell
+//   can paint chrome below the page and its floating layer above it (#148).
 //
 // WHERE
 //   macos/wgpu_renderer.m (or windows/ / linux/) ──calls──▶ host/scene_painter.c
@@ -22,6 +24,7 @@
 // ============================================================================
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include "hokka_core.h"
 #include "image.h"
@@ -39,20 +42,24 @@ void hokka_paint_set_highlight(float x, float y, float w, float h) {
     g_hl_x = x; g_hl_y = y; g_hl_w = w; g_hl_h = h;
 }
 
-// One walk over the Scene IR: culls, optionally counts into `st`, and draws
-// through `p` when given. Counting and drawing share the visibility rules.
-static void paint_scene(const HokkaScenePainter *p, float vw, float vh,
-                        float scroll_x, float scroll_y, HokkaFramePlanStats *st) {
+// One walk over Scene IR items [first, end): culls, optionally counts into
+// `st`, and draws through `p` when given. Counting and drawing share the
+// visibility rules. `whole` is a full-document paint: it clears the canvas and
+// draws the selection and DevTools highlight; a slice draws items only.
+static void paint_items(const HokkaScenePainter *p, float vw, float vh,
+                        float scroll_x, float scroll_y, HokkaFramePlanStats *st,
+                        uint32_t first, uint32_t end, int whole) {
     if (p && !p->clear_canvas) p = NULL;
-    if (p) {
+    if (p && whole) {
         uint32_t canvas_bg = hokka_canvas_bg_color();
         if ((canvas_bg >> 24) == 0) canvas_bg = 0xFFFFFFFFu;
         p->clear_canvas(p->ctx, canvas_bg, vw, vh);
     }
 
     uint32_t count = hokka_scene_count();
+    if (end > count) end = count;
     int skip_group_depth = 0;
-    for (uint32_t i = 0; i < count; i++) {
+    for (uint32_t i = first; i < end; i++) {
         SceneItem_g it = hokka_scene_item(i);
         float x = it.x_g - scroll_x;
         float y = it.y_g - scroll_y;
@@ -127,6 +134,7 @@ static void paint_scene(const HokkaScenePainter *p, float vw, float vh,
         }
     }
 
+    if (!whole) return;
     // Selection highlight rectangles in document coordinates [M:0.5.2§9.2].
     if (p && p->draw_rect) {
         uint32_t sel_n = hokka_selection_rect_count();
@@ -145,6 +153,19 @@ static void paint_scene(const HokkaScenePainter *p, float vw, float vh,
     if (p && p->draw_rect && g_hl_w > 0.0f && g_hl_h > 0.0f && hokka_doc_current() == 0)
         p->draw_rect(p->ctx, g_hl_x - scroll_x, g_hl_y - scroll_y, g_hl_w, g_hl_h,
                      0.0f, 0x4D5C8DF6u, 1.5f, 0xFF3D74E8u);
+}
+
+// Full-document walk: every item, canvas clear, selection and highlight.
+static void paint_scene(const HokkaScenePainter *p, float vw, float vh,
+                        float scroll_x, float scroll_y, HokkaFramePlanStats *st) {
+    paint_items(p, vw, vh, scroll_x, scroll_y, st, 0u, UINT32_MAX, 1);
+}
+
+// Paints Scene IR items [first, end) through `p` with no canvas clear, no
+// selection and no highlight (see scene_painter.h).
+void hokka_paint_scene_range(const HokkaScenePainter *p, float vw, float vh,
+                             uint32_t first, uint32_t end) {
+    paint_items(p, vw, vh, 0.0f, 0.0f, NULL, first, end, 0);
 }
 
 void hokka_paint_visible_scene_offset(const HokkaScenePainter *p,

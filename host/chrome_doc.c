@@ -26,16 +26,56 @@ static const struct { const char *name; HokkaChromeCmd cmd; } kCommands[] = {
     { "home",    HOKKA_CHROME_CMD_HOME },
     { "memory",  HOKKA_CHROME_CMD_MEMORY },
     { "sleep-background", HOKKA_CHROME_CMD_SLEEP_BACKGROUND },
+    { "tab",       HOKKA_CHROME_CMD_TAB },
+    { "new-tab",   HOKKA_CHROME_CMD_NEW_TAB },
+    { "settings",  HOKKA_CHROME_CMD_SETTINGS },
+    { "command",   HOKKA_CHROME_CMD_COMMAND },
+    { "cmd-row",   HOKKA_CHROME_CMD_COMMAND_ROW },
+    { "menu",      HOKKA_CHROME_CMD_MENU },
+    { "theme",     HOKKA_CHROME_CMD_THEME },
+    { "show-ir",   HOKKA_CHROME_CMD_SHOW_IR },
+    { "js-toggle", HOKKA_CHROME_CMD_JS_TOGGLE },
+    { "devtools",  HOKKA_CHROME_CMD_DEVTOOLS },
+    { "info-close", HOKKA_CHROME_CMD_INFO_CLOSE },
+    { "minimize",  HOKKA_CHROME_CMD_MINIMIZE },
+    { "maximize",  HOKKA_CHROME_CMD_MAXIMIZE },
+    { "close",     HOKKA_CHROME_CMD_CLOSE },
 };
 
-// Maps a data-hokka-cmd value to a command; unknown names are NONE.
+// Length of the command name in a "name" or "name:arg" value.
+static int64_t cmd_name_len(const uint8_t *value, int64_t len) {
+    for (int64_t i = 0; i < len; i++) if (value[i] == ':') return i;
+    return len;
+}
+
+// Maps a data-hokka-cmd value ("name" or "name:arg") to a command; unknown
+// names are NONE.
 HokkaChromeCmd hokka_chrome_cmd_from_name(const uint8_t *name, int64_t len) {
     if (!name || len <= 0) return HOKKA_CHROME_CMD_NONE;
+    len = cmd_name_len(name, len);
     for (size_t i = 0; i < sizeof(kCommands) / sizeof(kCommands[0]); i++) {
         size_t n = strlen(kCommands[i].name);
         if ((int64_t)n == len && memcmp(kCommands[i].name, name, n) == 0) return kCommands[i].cmd;
     }
     return HOKKA_CHROME_CMD_NONE;
+}
+
+// The integer after ':' in a "name:arg" value: optional '-' and up to 9
+// digits. Returns -1 when there is none or it is malformed.
+int32_t hokka_chrome_cmd_arg(const uint8_t *value, int64_t len) {
+    if (!value || len <= 0) return -1;
+    int64_t i = cmd_name_len(value, len);
+    if (i >= len) return -1;
+    i++;
+    int negative = i < len && value[i] == '-';
+    if (negative) i++;
+    if (i >= len || len - i > 9) return -1;
+    int32_t n = 0;
+    for (; i < len; i++) {
+        if (value[i] < '0' || value[i] > '9') return -1;
+        n = n * 10 + (int32_t)(value[i] - '0');
+    }
+    return negative ? -n : n;
 }
 
 // Strip height of the laid-out chrome document; caller has it selected.
@@ -283,6 +323,7 @@ int hokka_chrome_doc_a11y(HokkaChromeA11yNode *out, int cap) {
             o->h = strtof(f[5], NULL);
             o->focusable = (uint8_t)(f[6][0] == '1');
             o->cmd = hokka_chrome_cmd_from_name((const uint8_t *)f[7], (int64_t)(f[8] - 1 - f[7]));
+            o->arg = hokka_chrome_cmd_arg((const uint8_t *)f[7], (int64_t)(f[8] - 1 - f[7]));
             copy_field(o->name, sizeof o->name, f[8], eol);
             n++;
         }

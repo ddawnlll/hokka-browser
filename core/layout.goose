@@ -1945,6 +1945,11 @@ fn layout_flex_row(eng: Engine&, dense: u32, st: Style, inner_x: f32, inner_w: f
                     let dy = if eff_align == 2 { slack * 0.5 } else { slack };
                     for k in scene_starts[i]..scene_ends[i] {
                         eng.scene[k].y += dy;
+                        // The item's own overflow clip moves with it; an
+                        // ancestor's clip (above the row) stays put.
+                        if eng.scene[k].clip_h >= 0.0 && eng.scene[k].clip_y >= row_top {
+                            eng.scene[k].clip_y += dy;
+                        }
                     }
                 }
             }
@@ -2209,7 +2214,10 @@ fn layout_grid_container(eng: Engine&, dense: u32, st: Style, inner_x: f32, inne
             }
             if rh > ih && (st.align_items == 2 || st.align_items == 3) {
                 let dy = if st.align_items == 2 { (rh - ih) * 0.5 } else { rh - ih };
-                for k in s0..s1 { eng.scene[k].y += dy; }
+                for k in s0..s1 {
+                    eng.scene[k].y += dy;
+                    if eng.scene[k].clip_h >= 0.0 && eng.scene[k].clip_y >= ry { eng.scene[k].clip_y += dy; }
+                }
             }
         }
         row_h[r] = rh;
@@ -2398,8 +2406,20 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
             st.margin_top = 0.0; st.margin_bottom = 0.0;
             layout_img_inline(eng, dense, st, ic, dummy_y, oof_clip);
         }
+        // An out-of-flow flex row lays its items out as a flex row too
+        // (CSS Flexbox §3 applies to every block-level flex container); its
+        // own out-of-flow children then go through the loop below.
+        let abs_flex_row = (st.display == DISPLAY_FLEX || st.display == DISPLAY_INLINE_FLEX) && st.flex_dir == 0;
+        if abs_flex_row {
+            layout_flex_row(eng, dense, st, ix, iw, dummy_y, in_pre, oof_clip);
+            ic.y = dummy_y; ic.x = ix; ic.line_start_idx = eng.scene.len;
+        }
         var ch = eng.nodes[dense].first_child;
         while ch != NONE_U32 {
+            if abs_flex_row && !is_out_of_flow(eng, ch) {
+                ch = eng.nodes[ch].next_sibling;
+                continue;
+            }
             if is_block_elem(eng, ch) {
                 flush_inline(eng, ic, dummy_y);
                 ic.pending_indent = 0.0;

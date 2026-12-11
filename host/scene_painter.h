@@ -74,6 +74,12 @@ void hokka_paint_visible_scene_offset(const HokkaScenePainter *painter,
                                       float vw, float vh,
                                       float scroll_x, float scroll_y);
 
+// Paints Scene IR items [first, end) of the selected document, unscrolled,
+// without clearing the canvas and without selection or DevTools highlight.
+// The Hokka UI shell uses it to paint chrome below and above the page (#148).
+void hokka_paint_scene_range(const HokkaScenePainter *painter, float vw, float vh,
+                             uint32_t first, uint32_t end);
+
 // Walks visible Scene IR items in [0, vw] x [0, vh] at `scroll_y` and invokes `painter`.
 void hokka_paint_visible_scene(const HokkaScenePainter *painter,
                                float vw, float vh, float scroll_y);

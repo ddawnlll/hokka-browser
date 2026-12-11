@@ -128,6 +128,23 @@ struct HokkaUiAction {
 
 struct HokkaWinUi;
 
+// Icons of command rows and menu entries; same order as host/chrome_shell.h
+// HOKKA_SHELL_ICON_*, so the Hokka UI shell shows what this chrome shows (#148).
+enum HokkaUiIcon {
+    HOKKA_UI_ICON_NONE = 0, HOKKA_UI_ICON_TAB, HOKKA_UI_ICON_LINK, HOKKA_UI_ICON_SEARCH,
+    HOKKA_UI_ICON_MOON, HOKKA_UI_ICON_AGENT, HOKKA_UI_ICON_CODE, HOKKA_UI_ICON_OPEN,
+    HOKKA_UI_ICON_COPY, HOKKA_UI_ICON_TREE, HOKKA_UI_ICON_SHARE,
+};
+
+// One command-flyout row as this chrome lists it (#148).
+struct HokkaUiCommandRow {
+    bool    header;
+    int     icon;          // HokkaUiIcon
+    wchar_t title[256];
+    wchar_t sub[256];
+    wchar_t kbd[32];
+};
+
 // Creates the chrome for `hwnd` (physical size, dpi_scale maps DIP -> px).
 // Enables DWM Mica (full-client sheet of glass) when the OS supports it.
 // Returns NULL on failure.
@@ -176,6 +193,21 @@ HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, b
 
 // Character input (WM_CHAR) while the command overlay is open.
 HokkaUiAction hokka_win_ui_on_char(HokkaWinUi *ui, HokkaUiState *st, wchar_t ch);
+
+// Lists the command-flyout rows for `st` (the rows this chrome draws) into
+// `out`; `selected` gets the keyboard cursor among non-header rows. Returns
+// the count. Lets the Hokka UI shell show the same palette (#148).
+int hokka_win_ui_command_rows(const HokkaWinUi *ui, const HokkaUiState *st,
+                              HokkaUiCommandRow *out, int cap, int *selected);
+
+// The action of command row `index` (as listed by hokka_win_ui_command_rows).
+HokkaUiAction hokka_win_ui_command_row_action(const HokkaUiState *st, int index);
+
+// Keyboard cursor of the open context menu (-1 when none).
+int hokka_win_ui_menu_selected(const HokkaWinUi *ui);
+
+// Icon (HokkaUiIcon) of page-menu command `cmd`.
+int hokka_win_ui_menu_icon(int cmd);
 
 // Raises a Narrator notification (UiaRaiseNotificationEvent). Best effort:
 // silently does nothing when UI Automation is unavailable [SPEC.md · Geri bildirim].

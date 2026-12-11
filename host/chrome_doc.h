@@ -42,7 +42,23 @@ typedef enum {
     HOKKA_CHROME_CMD_RELOAD,
     HOKKA_CHROME_CMD_HOME,
     HOKKA_CHROME_CMD_MEMORY,            // toggle the memory panel (#198)
-    HOKKA_CHROME_CMD_SLEEP_BACKGROUND   // "Arka plandakileri şimdi uyut"
+    HOKKA_CHROME_CMD_SLEEP_BACKGROUND,  // "Arka plandakileri şimdi uyut"
+    // Window shell commands (#148); `arg` is the number after "name:".
+    HOKKA_CHROME_CMD_TAB,               // select tab `arg`
+    HOKKA_CHROME_CMD_NEW_TAB,
+    HOKKA_CHROME_CMD_SETTINGS,          // toggle the settings popover
+    HOKKA_CHROME_CMD_COMMAND,           // toggle the command bar
+    HOKKA_CHROME_CMD_COMMAND_ROW,       // run command-flyout row `arg`
+    HOKKA_CHROME_CMD_MENU,              // run page-menu command `arg`
+    HOKKA_CHROME_CMD_THEME,             // appearance `arg`: -1 system, 0 light, 1 dark
+    HOKKA_CHROME_CMD_SHOW_IR,
+    HOKKA_CHROME_CMD_JS_TOGGLE,
+    HOKKA_CHROME_CMD_DEVTOOLS,
+    HOKKA_CHROME_CMD_INFO_CLOSE,        // dismiss the memory-pressure InfoBar
+    HOKKA_CHROME_CMD_MINIMIZE,
+    HOKKA_CHROME_CMD_MAXIMIZE,
+    HOKKA_CHROME_CMD_CLOSE,
+    HOKKA_CHROME_CMD_LAST = HOKKA_CHROME_CMD_CLOSE
 } HokkaChromeCmd;
 
 // Tab residency as the memory panel shows it (same values as the native UI).
@@ -79,8 +95,12 @@ void hokka_chrome_doc_set_address(const char *url, float vw);
 // Maps a hit at chrome coordinates (x, y) to an allowlisted command.
 HokkaChromeCmd hokka_chrome_doc_command_at(float x, float y);
 
-// Maps a data-hokka-cmd value to a command; unknown names are NONE.
+// Maps a data-hokka-cmd value ("name" or "name:arg") to a command; unknown
+// names are NONE. Only names in the allowlist of chrome_doc.c ever run.
 HokkaChromeCmd hokka_chrome_cmd_from_name(const uint8_t *name, int64_t len);
+
+// The argument of a "name:arg" command value; -1 when none or malformed.
+int32_t hokka_chrome_cmd_arg(const uint8_t *value, int64_t len);
 
 // Fills the memory panel from `v`, or empties it when `v` is NULL, then
 // re-lays out at `vw`. Returns the new strip height (panel included).
@@ -97,6 +117,7 @@ typedef struct {
     float    x, y, w, h;   // chrome document px; w == 0 when it paints nothing
     uint8_t  focusable;
     HokkaChromeCmd cmd;    // allowlisted command of the node or an ancestor
+    int32_t  arg;          // its argument ("tab:3" -> 3); -1 when none
     char     name[HOKKA_CHROME_A11Y_NAME];  // accessible name, UTF-8, may be cut
 } HokkaChromeA11yNode;
 

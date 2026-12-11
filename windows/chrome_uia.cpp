@@ -305,7 +305,8 @@ public:
         if (!live()) return UIA_E_ELEMENTNOTAVAILABLE;
         HokkaChromeCmd cmd = node().cmd;
         if (cmd == HOKKA_CHROME_CMD_NONE) return UIA_E_INVALIDOPERATION;
-        PostMessageW(st_->canvas, st_->invoke_msg, static_cast<WPARAM>(cmd), 0);
+        PostMessageW(st_->canvas, st_->invoke_msg, static_cast<WPARAM>(cmd),
+                     static_cast<LPARAM>(node().arg));
         return S_OK;
     }
 
