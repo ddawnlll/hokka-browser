@@ -1,0 +1,9 @@
+'representation_correctness' does not depend on any axioms
+'reconstruction_correctness' does not depend on any axioms
+'parked_lossy_when_invalid' does not depend on any axioms
+'parked_cost_le_full' does not depend on any axioms
+'accepted_fits_budget' depends on axioms: [propext]
+'refused_keeps_old' does not depend on any axioms
+'accepted_only_if_beneficial' does not depend on any axioms
+'thaw_blocks_immediate_refreeze' does not depend on any axioms
+'refreeze_eventually_allowed' does not depend on any axioms
