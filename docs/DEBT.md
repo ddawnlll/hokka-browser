@@ -57,5 +57,5 @@ when to add it. Remove the line when the shortcut is gone.
 | `host/chrome_shell.c` | Text is centered with flex, not `line-height`: the painter draws text at the line top and ignores half-leading. | The painter honours CSS half-leading. |
 | `host/chrome_shell.c` | Flyouts open without the native pop animation. | Motion parity is required (#200). |
 | `host/chrome_shell.c` | Bare text in a flex box is wrapped in `<span>`: the engine makes no anonymous flex items. | Anonymous flex items land in layout. |
-| `windows/main.cpp` | Docked DevTools stay native and show through a hole in the canvas. | DevTools moves to Hokka UI (#201). |
+| `windows/main.cpp` | DevTools panels are the shared `devtools_ui.c` drawn by the D2D painter in the shell frame, not chrome HTML; no Semantic IR a11y yet. | DevTools panels move to HTML (#201). |
 | `windows/main.cpp` | Caption-button hover is DWM's; the chrome draws only the glyphs. | Custom caption hover is wanted. |

@@ -837,8 +837,8 @@ static void pointer_refresh_page(void) {
 // Positions canvas_hwnd to hokka_win_ui_canvas_rect and resizes the GPU surface.
 static void layout_children(void) {
     if (!g_app.ui || !g_app.canvas_hwnd) return;
-    // Under --hokka-ui the canvas stays: a docked or full-screen DevTools pane
-    // shows through a hole in it (sync_shell_devtools_hole, #201).
+    // Under --hokka-ui the canvas stays: the renderer draws a docked or
+    // full-screen DevTools pane itself (sync_shell_devtools, #201).
     bool cover_page = !g_app.hokka_ui && g_app.ui_state.devtools_open &&
                       g_app.ui_state.devtools_mode == HOKKA_DT_WIN_MAX;
     ShowWindow(g_app.canvas_hwnd, cover_page ? SW_HIDE : SW_SHOWNA);
@@ -1689,30 +1689,33 @@ static void fill_shell_view(HokkaShellView &v, uint32_t win_w, uint32_t win_h) {
     }
 }
 
-// Docked and full-screen DevTools stay native (#201): the Hokka UI canvas gets
-// a hole where the DevTools pane is, and the main window paints the pane
-// through it. Only touches the window region when the pane rect changes.
-static void sync_shell_devtools_hole(void) {
-    static RECT last = {};
-    static bool had_hole = false;
-    if (!g_app.canvas_hwnd || !g_app.ui) return;
+// Docks the shared DevTools UI (host/devtools_ui.c) into the Hokka UI frame
+// (#201): the renderer paints it between the page and the chrome's floating
+// layer, and CanvasWndProc hands its pointer input to the main window, which
+// already drives DevTools. No native paint and no window-region hole.
+static void sync_shell_devtools(void) {
+    if (!g_app.renderer || !g_app.ui) return;
     RECT dt = {};
-    bool hole = hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &dt);
-    if (hole == had_hole && (!hole || EqualRect(&dt, &last))) return;
-    had_hole = hole;
-    last = dt;
-    if (!hole) {
-        SetWindowRgn(g_app.canvas_hwnd, nullptr, TRUE);
+    if (!g_app.dt || !hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &dt)) {
+        hokka_win_renderer_set_devtools(g_app.renderer, nullptr, nullptr, 0, 0, 0, 0, -1.0f, 0, 0);
         return;
     }
-    RECT cl = {};
-    GetClientRect(g_app.main_hwnd, &cl);
-    HRGN region = CreateRectRgn(0, 0, cl.right, cl.bottom);
-    HRGN pane = CreateRectRgnIndirect(&dt);
-    CombineRgn(region, region, pane, RGN_DIFF);
-    DeleteObject(pane);
-    SetWindowRgn(g_app.canvas_hwnd, region, TRUE);   // the window owns `region` now
-    InvalidateRect(g_app.main_hwnd, &dt, FALSE);
+    float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+    HokkaTheme t = hokka_theme_resolve(g_app.ui_state.theme);
+    float x = static_cast<float>(dt.left) / scale, y = static_cast<float>(dt.top) / scale;
+    // The side pane has a hairline on its left edge, 1 DIP before the pane.
+    float divider = g_app.ui_state.devtools_mode == HOKKA_DT_WIN_SIDE ? x - 1.0f : -1.0f;
+    hokka_win_renderer_set_devtools(g_app.renderer, &g_app.dt_ui, g_app.dt, x, y,
+                                    static_cast<float>(dt.right - dt.left) / scale,
+                                    static_cast<float>(dt.bottom - dt.top) / scale,
+                                    divider, colorf_argb(t.line), t.dark ? 1 : 0);
+}
+
+// True when (x, y) in main-window client px is on the docked DevTools pane.
+static bool shell_point_on_devtools(int x, int y) {
+    RECT dt = {};
+    POINT p = { x, y };
+    return g_app.ui && g_app.dt && hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &dt) && PtInRect(&dt, p);
 }
 
 // Rebuilds the Hokka UI chrome document from the native chrome state when it
@@ -1734,7 +1737,7 @@ static void sync_hokka_shell(void) {
         sync_hokka_chrome_a11y();
         if (g_app.canvas_hwnd) InvalidateRect(g_app.canvas_hwnd, nullptr, FALSE);
     }
-    sync_shell_devtools_hole();
+    sync_shell_devtools();
 }
 
 static void sleep_background_tabs(void);
@@ -3099,6 +3102,27 @@ static RECT shell_page_rect(void) {
 
 static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     trace_input(hwnd, msg, wParam, lParam);
+    // Docked DevTools under Hokka UI (#201): the main window's DevTools input
+    // code owns the pane. The canvas sits at the main window's client origin,
+    // so client coordinates pass through unchanged; wheel and cursor messages
+    // carry screen coordinates or none and are checked at the cursor.
+    if (g_app.hokka_ui && g_app.ui_state.devtools_open) {
+        bool pointer = is_canvas_pointer_msg(msg) || msg == WM_RBUTTONUP || msg == WM_RBUTTONDOWN ||
+                       msg == WM_LBUTTONDBLCLK;
+        bool at_cursor = msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL || msg == WM_SETCURSOR;
+        POINT at = {};
+        if (pointer) {
+            at.x = GET_X_LPARAM(lParam);
+            at.y = GET_Y_LPARAM(lParam);
+        } else if (at_cursor) {
+            GetCursorPos(&at);
+            ScreenToClient(g_app.main_hwnd, &at);
+        }
+        if ((pointer || at_cursor) && (g_app.dt_dragging || shell_point_on_devtools(at.x, at.y))) {
+            if (msg == WM_SETCURSOR) wParam = reinterpret_cast<WPARAM>(g_app.main_hwnd);
+            return SendMessageW(g_app.main_hwnd, msg, wParam, lParam);
+        }
+    }
     // Hokka UI input routing (#148, #204). The canvas is the whole window: a
     // point belongs to the page inside the page rect unless the chrome's
     // floating layer is painted there. The press decides the owner until its
@@ -3465,14 +3489,12 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         case WM_PAINT: {
             PAINTSTRUCT ps;
             BeginPaint(hwnd, &ps);
-            // Under --hokka-ui the chrome document draws the window (#148);
-            // the native renderer still paints a docked DevTools pane, which
-            // shows through the canvas's hole (#201).
+            // Under --hokka-ui the chrome document draws the window (#148).
             if (g_app.hokka_ui) {
                 sync_hokka_shell();
-                RECT dt = {};
-                if (g_app.ui && hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &dt))
-                    hokka_win_ui_render(g_app.ui, &g_app.ui_state);
+                // DevTools code invalidates the main window; the pane is drawn
+                // on the canvas, so pass the repaint on (#201).
+                if (g_app.ui_state.devtools_open && g_app.canvas_hwnd) InvalidateRect(g_app.canvas_hwnd, nullptr, FALSE);
             } else if (g_app.ui) {
                 hokka_win_ui_render(g_app.ui, &g_app.ui_state);
             }
