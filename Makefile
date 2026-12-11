@@ -6,6 +6,12 @@
 CC        ?= cc
 UNAME_S   := $(shell uname -s)
 BUILD_DIR := build
+
+# Pure build goals compile in parallel by default; test/judge goals stay serial because
+# their prerequisites run binaries and memory measurements that must not overlap.
+ifeq ($(filter-out all core v8-lib cli,$(or $(MAKECMDGOALS),all)),)
+  MAKEFLAGS += -j$(shell nproc 2>/dev/null || sysctl -n hw.ncpu)
+endif
 CORE_SRCS := $(wildcard core/*.goose)
 
 ifeq ($(UNAME_S),Darwin)
@@ -42,6 +48,9 @@ else
 endif
 
 CFLAGS ?= -O2 -Wall -Wextra -I$(BUILD_DIR) -Ihost -Icore
+# SKIP: -fno-ipa-sra works around a GCC 14.2 internal compiler error (ipa-sra.cc:3898)
+# on the Goose-generated file after the per-document Engine change (#206); clang rejects it.
+IPA_SRA_FLAG := $(shell $(CC) -fno-ipa-sra -x c -c /dev/null -o /dev/null 2>/dev/null && echo -fno-ipa-sra)
 NET_LIBS := -lcurl
 V8_LIB := $(BUILD_DIR)/libhokka_v8.a
 
@@ -84,20 +93,44 @@ $(BUILD_DIR)/encoding_lexbor.o: core/encoding_lexbor.c third_party/lexbor/PIN
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O2 -Wall -Wextra -Ithird_party/lexbor/source -c core/encoding_lexbor.c -o $@
 
-$(BUILD_DIR)/libhokka_core.a: $(CORE_SRCS) core/shaper.c core/image.c core/encoding_lexbor.c $(LEXBOR_SRCS) $(LEXBOR_OBJS) $(BUILD_DIR)/encoding_lexbor.o toolchain/goose-version.txt
+# One rule per object so an edit rebuilds only what it touches; `make -j` runs them in parallel.
+# -MMD writes header dependencies to .d files, included at the end of this file.
+CORE_OBJS := $(BUILD_DIR)/hokka_core.o $(BUILD_DIR)/shaper.o $(BUILD_DIR)/image.o $(BUILD_DIR)/encoding_lexbor.o $(LEXBOR_OBJS)
+
+$(BUILD_DIR)/libhokka_core.a: $(CORE_OBJS)
+	rm -f $@
+	ar rcs $@ $(CORE_OBJS)
+
+# Goose output is deterministic: the stamp replaces hokka_core.c/.h only when they change,
+# so comment-only Goose edits skip the ~12 s C compile of the generated file.
+$(BUILD_DIR)/hokka_core.stamp: $(CORE_SRCS) toolchain/goose-version.txt
 	@mkdir -p $(BUILD_DIR)
 	@GOOSE="$$(./scripts/install-goose.sh)" && \
-	 "$$GOOSE" --standalone --header $(BUILD_DIR)/hokka_core.h -o $(BUILD_DIR)/hokka_core.c core/hokka.goose
-	# SKIP: -fno-ipa-sra works around a GCC 14.2 internal compiler error (ipa-sra.cc:3898)
-	# on the Goose-generated file after the per-document Engine change (#206).
-	$(CC) -O2 -fno-ipa-sra -c $(BUILD_DIR)/hokka_core.c -o $(BUILD_DIR)/hokka_core.o
-	$(CC) -O2 -Wall -Wextra $(SHAPER_CFLAGS) -c core/shaper.c -o $(BUILD_DIR)/shaper.o
-	$(CC) -O2 -Wall -Wextra $(IMAGE_CFLAGS) -c core/image.c -o $(BUILD_DIR)/image.o
-	ar rcs $(BUILD_DIR)/libhokka_core.a $(BUILD_DIR)/hokka_core.o $(BUILD_DIR)/shaper.o $(BUILD_DIR)/image.o $(BUILD_DIR)/encoding_lexbor.o $(LEXBOR_OBJS)
+	 "$$GOOSE" --standalone --header $(BUILD_DIR)/hokka_core.h.new -o $(BUILD_DIR)/hokka_core.c.new core/hokka.goose
+	@for f in hokka_core.c hokka_core.h; do \
+	  cmp -s $(BUILD_DIR)/$$f.new $(BUILD_DIR)/$$f && rm $(BUILD_DIR)/$$f.new || mv $(BUILD_DIR)/$$f.new $(BUILD_DIR)/$$f; \
+	done
+	@touch $@
+
+$(BUILD_DIR)/hokka_core.c $(BUILD_DIR)/hokka_core.h: $(BUILD_DIR)/hokka_core.stamp
+	@:
+
+$(BUILD_DIR)/hokka_core.o: $(BUILD_DIR)/hokka_core.c
+	$(CC) -O2 $(IPA_SRA_FLAG) -c $< -o $@
+
+$(BUILD_DIR)/shaper.o: core/shaper.c
+	@mkdir -p $(BUILD_DIR)
+	$(CC) -O2 -Wall -Wextra -MMD -MP $(SHAPER_CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/image.o: core/image.c
+	@mkdir -p $(BUILD_DIR)
+	$(CC) -O2 -Wall -Wextra -MMD -MP $(IMAGE_CFLAGS) -c $< -o $@
 
 v8-lib: $(V8_LIB)
 
-$(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/url_api.rs host/js_prims.c host/js_prims.h host/hokka_js_v8.c host/hokka_js_abi.h host/hokka_v8.h host/v8-host/build.rs host/v8-host/Cargo.toml toolchain/v8-version.txt | $(BUILD_DIR)/libhokka_core.a
+# No dependency on libhokka_core.a: the staticlib links it with -bundle off, so cargo can
+# build in parallel with the Goose core under `make -j`.
+$(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/url_api.rs host/js_prims.c host/js_prims.h host/hokka_js_v8.c host/hokka_js_abi.h host/hokka_v8.h host/v8-host/build.rs host/v8-host/Cargo.toml toolchain/v8-version.txt
 	@mkdir -p $(BUILD_DIR)
 	@if [ -n "$$HOKKA_V8_PREBUILT_LIB" ]; then \
 	  ./scripts/install-v8.sh >/dev/null; \
@@ -111,8 +144,18 @@ $(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/
 
 cli: $(BUILD_DIR)/hokka
 
-$(BUILD_DIR)/hokka: $(BUILD_DIR)/libhokka_core.a $(V8_LIB) cli/hokka_cli.c host/net_broker.c host/net_broker.h host/scene_painter.c host/scene_painter.h host/devtools_core.c host/devtools_core.h host/devtools_ui.c host/devtools_ui.h host/hokka_v8.h host/hokka_js_abi.h
-	$(CC) $(CFLAGS) $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 cli/hokka_cli.c host/net_broker.c host/scene_painter.c host/devtools_core.c host/devtools_ui.c $(V8_LIB) $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/hokka
+CLI_OBJS := $(addprefix $(BUILD_DIR)/cli/,hokka_cli.o net_broker.o scene_painter.o devtools_core.o devtools_ui.o)
+
+# Every CLI object waits for the generated header, which some of them include.
+$(BUILD_DIR)/cli/%.o: cli/%.c $(BUILD_DIR)/hokka_core.h
+	@mkdir -p $(BUILD_DIR)/cli
+	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
+$(BUILD_DIR)/cli/%.o: host/%.c $(BUILD_DIR)/hokka_core.h
+	@mkdir -p $(BUILD_DIR)/cli
+	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
+
+$(BUILD_DIR)/hokka: $(CLI_OBJS) $(BUILD_DIR)/libhokka_core.a $(V8_LIB)
+	$(CC) $(CLI_OBJS) $(V8_LIB) $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $@
 
 citations:
 	python3 scripts/check-citations.py
@@ -216,3 +259,5 @@ fuzz-font: core
 
 clean:
 	rm -rf $(BUILD_DIR)
+
+-include $(wildcard $(BUILD_DIR)/*.d $(BUILD_DIR)/cli/*.d)
