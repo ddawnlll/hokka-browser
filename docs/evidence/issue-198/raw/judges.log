@@ -1,6 +1,8 @@
 chrome_doc (#197) PASS: strip 36.6 px, 4 allowlisted commands, hokka: refused, ledger 8958 bytes
-memory_panel (#198) PASS: native strings/numbers match, open 1.057 ms, close 0.271 ms, growth 292 KiB over 200 cycles, unchanged refresh 0.0001 ms, 40 chrome nodes closed
+memory_panel (#198) PASS: native strings/numbers match, open 1.049 ms, close 0.266 ms, growth 268 KiB over 200 cycles, unchanged refresh 0.0002 ms, 40 chrome nodes closed
 two_docs (#206) PASS: page 61 items, chrome 7 items, isolation and close verified
 input_trace (win32) PASS: 35 lines match C:\Users\atakan\Desktop\hokka-browser-main\hokka-browser-main\judges\input_trace\script.golden
 Hokka Win32 smoke-check PASS: title="Hokka v0.6.3 — Developer Preview" nodes=137 scene=61 semantic=22 content_h=1287.8
-Hokka Win32 integrated V8 DOM smoke-check PASS
+Hokka Win32 integrated V8 DOM smoke-check PASS: js_engine=v8 working_set_kib=23200
+Hokka Win32 smoke-check PASS: title="Hokka v0.6.3 — Developer Preview" nodes=137 scene=61 semantic=22 content_h=1287.8
+Hokka Win32 --no-js smoke-check PASS: js_engine=none working_set_kib=15108

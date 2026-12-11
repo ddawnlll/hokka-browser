@@ -1,4 +1,15 @@
+run 1
 E23 memory panel, Windows, 50 open/close cycles, live window
-native   open 6.211 ms  close 7.694 ms  ws(open-closed) 0 KiB
-hokka-ui open 7.540 ms  close 6.536 ms  ws(open-closed) -4 KiB
-working set growth: native run +876 KiB, hokka-ui run +7360 KiB
+native   open 6.353 ms  close 7.545 ms  ws(open-closed) 0 KiB
+hokka-ui open 7.380 ms  close 6.264 ms  ws(open-closed) -4 KiB
+working set growth: native run +1044 KiB, hokka-ui run +5856 KiB
+run 2
+E23 memory panel, Windows, 50 open/close cycles, live window
+native   open 6.452 ms  close 7.441 ms  ws(open-closed) 0 KiB
+hokka-ui open 7.394 ms  close 6.266 ms  ws(open-closed) -8 KiB
+working set growth: native run +936 KiB, hokka-ui run +6252 KiB
+run 3
+E23 memory panel, Windows, 50 open/close cycles, live window
+native   open 6.318 ms  close 7.590 ms  ws(open-closed) 0 KiB
+hokka-ui open 7.471 ms  close 6.208 ms  ws(open-closed) -8 KiB
+working set growth: native run +1064 KiB, hokka-ui run +6048 KiB

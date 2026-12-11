@@ -24,6 +24,7 @@ when to add it. Remove the line when the shortcut is gone.
 | Where | Shortcut | Add when |
 |---|---|---|
 | `host/chrome_doc.c` | Each real memory-panel rebuild appends ~1.4 KiB to the chrome engine's text buffer; only nodes are compacted. | The core gets text-buffer compaction, or long sessions show the growth. |
+| `windows/main.cpp` | Under `--hokka-ui` the first panel toggles grow the working set ~6 MB once (native ~1 MB); flat from 50 to 200 cycles, so not a leak, but the source (first chrome raster / text caches) is not traced. | Hokka UI becomes default or RAM budgets tighten. |
 | `windows/chrome_uia.cpp` | Only the chrome document has a UIA tree; page content is read through announcements only. | Page accessibility moves to Semantic IR on Windows. |
 | `windows/main.cpp` | Native chrome surfaces stay next to Hokka UI behind `--hokka-ui`. | Hokka UI becomes the default shell (#198 switch-over removes the native panel). |
 
