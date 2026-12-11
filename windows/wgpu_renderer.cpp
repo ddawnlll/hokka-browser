@@ -19,11 +19,11 @@
 //      (32bppPBGRA) and presents it from the locked WIC memory.
 //   4. hokka_win_renderer_copy_frame() hands the last frame to the TIER3
 //      pixel judge (--tier-bench) as its reference [M:TIER3].
-//   5. With a chrome band set (--hokka-ui, #197), paints the page below the
-//      band and the chrome document inside it, in the same frame.
-//   6. With the shell set (--hokka-ui, #148), the chrome document is the
-//      whole window: its lower layer, then the page in the page rect, then
-//      its floating layer (command bar, flyouts), all in one frame.
+//   5. With the shell set (#148), the chrome document is the whole window:
+//      its lower layer, then the page in the page rect, the docked DevTools
+//      pane (#201), then its floating layer (command bar, flyouts), all in
+//      one frame. Without it (offscreen bench and judge renders) the page
+//      fills the frame.
 //
 // WHERE
 //   windows main shell ──calls──▶ windows/wgpu_renderer.cpp (this file)
@@ -82,7 +82,6 @@ struct HokkaWinRenderer {
     uint32_t height_px;
     float dpi_scale;       // logical -> physical
     BOOL co_inited;        // we called CoInitializeEx and must balance it
-    float chrome_band;     // logical px of Hokka UI chrome above the page; 0 = none (#197)
     bool  shell_on;        // the chrome document covers the window (#148)
     float page_x, page_y, page_w, page_h;   // page viewport inside it, logical px
     uint32_t over_first;   // first chrome item painted above the page
@@ -310,24 +309,10 @@ static void rasterize_scene_to_target(HokkaWinRenderer *r, float scroll_y,
         return;
     }
 
-    // 1. The page, below the chrome band when Hokka UI is on. The scene
-    //    painter also draws the core text-selection highlight [M:0.5.2§9.2].
-    float band = (r->chrome_band > 0.0f && r->chrome_band < vh) ? r->chrome_band : 0.0f;
-    // Snap to whole device px, as the pointer routing does (main.cpp chrome_band_px) [#204].
-    if (band > 0.0f) band = static_cast<float>(static_cast<int>(band * dpi + 0.5f)) / dpi;
-    rt->SetTransform(D2D1::Matrix3x2F::Translation(0.0f, band) * D2D1::Matrix3x2F::Scale(dpi, dpi));
-    hokka_paint_visible_scene_ex(&painter, vw, vh - band, scroll_y, out_stats);
-
-    // 2. The chrome document in the band, in the same frame: one presented
-    //    image, no second retained paint tree [M:Y5] [M:HOKKA_UI].
-    if (band > 0.0f) {
-        rt->SetTransform(D2D1::Matrix3x2F::Scale(dpi, dpi));
-        rt->PushAxisAlignedClip(D2D1::RectF(0.0f, 0.0f, vw, band), D2D1_ANTIALIAS_MODE_ALIASED);
-        uint32_t prev = hokka_doc_select(1);
-        hokka_paint_visible_scene_ex(&painter, vw, band, 0.0f, nullptr);
-        hokka_doc_select(prev);
-        rt->PopAxisAlignedClip();
-    }
+    // Page only: the scene painter also draws the core text-selection
+    // highlight [M:0.5.2§9.2].
+    rt->SetTransform(D2D1::Matrix3x2F::Scale(dpi, dpi));
+    hokka_paint_visible_scene_ex(&painter, vw, vh, scroll_y, out_stats);
 
     rt->SetTransform(D2D1::Matrix3x2F::Identity());
     rt->EndDraw();
@@ -400,11 +385,6 @@ void hokka_win_renderer_probe(const HokkaWinRenderer *r, HokkaBackendProbe *out)
 }
 
 // Resizes the WIC raster target and, when windowed, the backend surface.
-// Reserves `band_px` logical px at the top of each frame for the chrome document.
-void hokka_win_renderer_set_chrome_band(HokkaWinRenderer *r, float band_px) {
-    if (r) r->chrome_band = band_px > 0.0f ? band_px : 0.0f;
-}
-
 // Makes the chrome document the whole window, with the page inside
 // (x, y, w, h) logical px and chrome items from `over_first` on top (#148).
 void hokka_win_renderer_set_shell(HokkaWinRenderer *r, bool on, float x, float y, float w, float h,

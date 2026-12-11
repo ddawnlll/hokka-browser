@@ -3,30 +3,28 @@
 // ============================================================================
 //
 // WHY
-//   The Win32 shell needs Hokka's WinUI-3-look chrome (48px Mica titlebar with
-//   memory chip, 272px tab sidebar, page card, command bar, memory/context/
-//   settings flyouts, pressure InfoBar) without WinUI 3. Direct2D + DirectWrite
-//   draw it exactly as designed in WinMain.dc.html / SPEC.md.
+//   The Hokka UI chrome document (host/chrome_shell.c) draws the window
+//   (#148). The Win32 shell still needs the Windows-only chrome logic that is
+//   not drawing: Mica, frame hit-testing, page and DevTools layout, the
+//   command palette's rows and keys, and Narrator cues.
 //
 // WHAT
-//   - HokkaUiState: everything the chrome draws (tabs, memory, overlay, theme).
-//   - HokkaUiAction: what a click / key means; the shell executes it.
-//   - Lifecycle, resize, render, hit-test and input entry points, plus
-//     Narrator announcements and composite PNG capture.
+//   - HokkaUiState: what the chrome shows (tabs, memory, overlay, theme);
+//     the shell copies it into the chrome document's view.
+//   - HokkaUiAction: what a chrome command or key means; the shell executes it.
+//   - Lifecycle, resize, layout, hit-test, keys, palette rows, announcements.
 //
 // WHERE
 //   windows main shell ──calls──▶ windows/hokka_ui.cpp (this API)
 //                                  │ reads windows/hokka_theme.h tokens
-//   The shell places the page renderer inside hokka_win_ui_canvas_rect() and
-//   cuts hokka_win_ui_page_holes() out of it, so floating chrome stays on top.
+//   The shell draws the chrome document over the whole client area and the
+//   page inside its page rect; hokka_win_ui_devtools_rect() places DevTools.
 //
 // INVARIANTS
 //   - All calls run on the main / goose_init thread [M:EXPORT_CONTRACT].
 //   - Leaf C++: no callback ever re-enters Goose [M:Y8].
 //   - Input coordinates are PHYSICAL client pixels; canvas_rect is PHYSICAL.
 //     All internal layout is logical (DIP), scaled by dpi_scale.
-//   - Non-high-contrast renders clear to transparent so DWM Mica shows
-//     through the titlebar and sidebar [SPEC.md · Erişilebilirlik].
 //
 // MONOGRAPH   [M:I1] [M:I9] [M:M1c]
 // ============================================================================
@@ -145,47 +143,25 @@ struct HokkaUiCommandRow {
     wchar_t kbd[32];
 };
 
-// Creates the chrome for `hwnd` (physical size, dpi_scale maps DIP -> px).
+// Creates the chrome state for `hwnd` (physical size, dpi_scale maps DIP -> px).
 // Enables DWM Mica (full-client sheet of glass) when the OS supports it.
 // Returns NULL on failure.
 HokkaWinUi *hokka_win_ui_create(HWND hwnd, uint32_t width, uint32_t height, float dpi_scale);
 
-// Releases all Direct2D / DirectWrite / WIC / UIA objects.
+// Releases the Direct2D / DirectWrite / UIA objects.
 void hokka_win_ui_destroy(HokkaWinUi *ui);
 
-// Resizes the render target to the new physical client size.
+// Records the new physical client size and DPI for layout and hit tests.
 void hokka_win_ui_resize(HokkaWinUi *ui, uint32_t width, uint32_t height, float dpi_scale);
 
-// Outputs the page card interior in PHYSICAL pixels: where the shell places
-// the page renderer. Rounded top-left corner is drawn by the chrome.
+// Outputs the page card interior in PHYSICAL pixels; its width is the page
+// layout viewport. The chrome document draws the card around it.
 void hokka_win_ui_canvas_rect(const HokkaWinUi *ui, const HokkaUiState *st, RECT *out);
-
-// Outputs, in PHYSICAL client pixels, where chrome floats over the page card:
-// the command bar, plus the open flyout / menu / popover (shadow included).
-// The shell cuts these out of the page HWND (SetWindowRgn) so the chrome
-// beneath shows through and gets the input. Returns the count written (<= cap).
-int hokka_win_ui_page_holes(const HokkaWinUi *ui, const HokkaUiState *st, RECT *out, int cap);
-
-// True while the last rendered frame was mid-animation (hover fade, flyout
-// pop, sidebar row move). The shell then requests one more frame; vsync paces
-// the loop and it stops by itself when motion ends [M:I9].
-bool hokka_win_ui_animating(const HokkaWinUi *ui);
-
-// Draws the whole chrome in one on-demand pass. Non-high-contrast frames
-// clear to transparent alpha so DWM Mica shows through [SPEC.md].
-void hokka_win_ui_render(HokkaWinUi *ui, const HokkaUiState *st);
 
 // WM_NCHITTEST handler: HTCLIENT on the memory chip and all chrome; HTCAPTION
 // on empty titlebar; resize borders when not maximized. On a live window the
 // caption buttons are Windows' own: the shell must run DwmDefWindowProc first.
 LRESULT hokka_win_ui_nchittest(HokkaWinUi *ui, const HokkaUiState *st, int x, int y);
-
-// Left click at PHYSICAL client (x, y). Returns the action to execute.
-HokkaUiAction hokka_win_ui_on_click(HokkaWinUi *ui, const HokkaUiState *st, int x, int y);
-
-// Mouse move at PHYSICAL client (x, y): updates hover highlight only.
-// The shell should invalidate the window when this returns true (hover changed).
-bool hokka_win_ui_on_mouse_move(HokkaWinUi *ui, const HokkaUiState *st, int x, int y);
 
 // Key input (WM_KEYDOWN). May mutate st->overlay / st->command_text.
 // Handles Ctrl+L, Esc, command-bar editing/selection and menu shortcuts.
@@ -194,9 +170,9 @@ HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, b
 // Character input (WM_CHAR) while the command overlay is open.
 HokkaUiAction hokka_win_ui_on_char(HokkaWinUi *ui, HokkaUiState *st, wchar_t ch);
 
-// Lists the command-flyout rows for `st` (the rows this chrome draws) into
+// Lists the command-palette rows for `st` into
 // `out`; `selected` gets the keyboard cursor among non-header rows. Returns
-// the count. Lets the Hokka UI shell show the same palette (#148).
+// the count. The chrome document draws them (#148).
 int hokka_win_ui_command_rows(const HokkaWinUi *ui, const HokkaUiState *st,
                               HokkaUiCommandRow *out, int cap, int *selected);
 
@@ -213,15 +189,8 @@ int hokka_win_ui_menu_icon(int cmd);
 // silently does nothing when UI Automation is unavailable [SPEC.md · Geri bildirim].
 void hokka_win_ui_announce(HokkaWinUi *ui, const wchar_t *message);
 
-// Renders the chrome onto a WIC bitmap and encodes PNG at `png_path`.
-// When `page_png_path` is non-NULL, that pre-rendered page PNG is composited
-// into the page card first. Mica falls back to the flat theme color in PNGs.
-// Returns 0 on success. Deliberately decoupled from wgpu_renderer.h.
-int hokka_win_ui_save_composite_png(HokkaWinUi *ui, const HokkaUiState *st,
-                                    const wchar_t *png_path, const wchar_t *page_png_path);
-
-// Binds the shell's HokkaDevTools + HokkaDevToolsUI for docked/maximized rendering
-// and composite PNG export. Caller retains ownership of `dt` and `dt_ui`.
+// Binds the shell's HokkaDevTools + HokkaDevToolsUI so the pane layout follows
+// the user's side-panel width. Caller retains ownership of `dt` and `dt_ui`.
 void hokka_win_ui_set_devtools(HokkaWinUi *ui, HokkaDevTools *dt, HokkaDevToolsUI *dt_ui);
 
 // Outputs the PHYSICAL client rect of the docked/maximized DevTools pane inside

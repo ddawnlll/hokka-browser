@@ -24,9 +24,8 @@ when to add it. Remove the line when the shortcut is gone.
 | Where | Shortcut | Add when |
 |---|---|---|
 | `host/chrome_doc.c` | Each real memory-panel rebuild appends ~1.4 KiB to the chrome engine's text buffer; only nodes are compacted. | The core gets text-buffer compaction, or long sessions show the growth. |
-| `windows/main.cpp` | Under `--hokka-ui` the first panel toggles grow the working set ~6 MB once (native ~1 MB); flat from 50 to 200 cycles, so not a leak, but the source (first chrome raster / text caches) is not traced. | Hokka UI becomes default or RAM budgets tighten. |
+| `windows/main.cpp` | The first panel toggles grow the working set ~6 MB once (the removed native chrome grew ~1 MB); flat from 50 to 200 cycles, so not a leak, but the source (first chrome raster / text caches) is not traced. | RAM budgets tighten. |
 | `windows/chrome_uia.cpp` | Only the chrome document has a UIA tree; page content is read through announcements only. | Page accessibility moves to Semantic IR on Windows. |
-| `windows/main.cpp` | Native chrome surfaces stay next to Hokka UI behind `--hokka-ui`. | Hokka UI becomes the default shell (#198 switch-over removes the native panel). |
 
 ## Build
 
@@ -55,7 +54,7 @@ when to add it. Remove the line when the shortcut is gone.
 | `host/chrome_shell.c` | Icons are Segoe Fluent glyphs, not the native stroked vector icons. | A portable icon set lands (#199). |
 | `host/chrome_shell.c` | Ellipsis is cut in C with the core's text measure; the engine has no `text-overflow`. | `text-overflow: ellipsis` lands in layout. |
 | `host/chrome_shell.c` | Text is centered with flex, not `line-height`: the painter draws text at the line top and ignores half-leading. | The painter honours CSS half-leading. |
-| `host/chrome_shell.c` | Flyouts open without the native pop animation. | Motion parity is required (#200). |
+| `host/chrome_shell.c` | Flyouts open without the pop animation the removed native chrome had. | Motion parity is required (#200). |
 | `host/chrome_shell.c` | Bare text in a flex box is wrapped in `<span>`: the engine makes no anonymous flex items. | Anonymous flex items land in layout. |
 | `windows/main.cpp` | DevTools panels are the shared `devtools_ui.c` drawn by the D2D painter in the shell frame, not chrome HTML; no Semantic IR a11y yet. | DevTools panels move to HTML (#201). |
 | `windows/main.cpp` | Caption-button hover is DWM's; the chrome draws only the glyphs. | Custom caption hover is wanted. |
