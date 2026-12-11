@@ -6,9 +6,11 @@
 //   Shells must not know which JS engine runs a page [M:JS_ABI]. They call
 //   this narrow surface only; the engine behind it is replaceable. Today the
 //   only engine is V8 (host/hokka_js_v8.c → host/hokka_v8.h); QuickJS-ng is a
-//   future, separately gated candidate and is not implemented. `--no-js` is the
-//   portable scope: when hokka_js_init() is never called, no engine runtime is
-//   created and every other call here is an inert no-op.
+//   future, separately gated candidate and is not implemented. `--no-js` means
+//   JS initialization is disabled for this process: when hokka_js_init() is never
+//   called, no engine runtime is created and every other call here is an inert
+//   no-op. The binary still links V8. SKIP: a genuinely V8-free build profile is
+//   not provided; it is a separate build target, not this flag.
 //
 // WHAT
 //   Init/readiness, document URL + navigation epoch, network broker callback,
