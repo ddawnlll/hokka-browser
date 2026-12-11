@@ -13,7 +13,8 @@
 //   - the MB formatter matches windows/hokka_theme.h hokka_win_format_mb;
 //   - the sleep button is an allowlisted command; closing restores the strip;
 //   - the Semantic IR snapshot for screen readers has the roles and names;
-//   - unchanged refreshes rebuild nothing; closed panels leave no dead nodes;
+//   - unchanged refreshes rebuild nothing, changed ones always do; closed
+//     panels leave no dead nodes;
 //   - it prints open/close latency and private-bytes growth over 200 cycles.
 //
 // WHERE
@@ -191,6 +192,20 @@ int main(int argc, char **argv) {
     int64_t same_growth = (int64_t)private_bytes() - (int64_t)steady;
     check(same_growth < 16 * 1024, "unchanged-view refreshes grow private bytes < 16 KiB");
     check(same_ms < 0.1, "unchanged-view refresh costs < 0.1 ms");
+
+    // 7b. A changed view refreshes the open panel (the skip only hides no-ops).
+    tabs[1].mb = 37;
+    hokka_chrome_doc_show_memory(&v, 1024.0f);
+    panel_text(text, sizeof text);
+    check(strstr(text, "37 MB") != NULL && strstr(text, "31 MB") == NULL, "changed MB refreshes the open panel");
+    tabs[1].mb = 31;
+    HokkaChromeMemTab swap_a[1] = { { NULL, "x", 5, HOKKA_CHROME_TAB_ASLEEP, 0, 0 } };
+    HokkaChromeMemTab swap_b[1] = { { "x", NULL, 5, HOKKA_CHROME_TAB_ASLEEP, 0, 0 } };
+    HokkaChromeMemView va = { 48234496ULL, 0, swap_a, 1 }, vb = { 48234496ULL, 0, swap_b, 1 };
+    hokka_chrome_doc_show_memory(&va, 1024.0f);
+    hokka_chrome_doc_show_memory(&vb, 1024.0f);
+    panel_text(text, sizeof text);
+    check(strstr(text, "Yeni sekme") == NULL, "NULL title/reason swap is not mistaken for no change");
 
     // 8. Open/close cycles must not pile up dead nodes (they are destroyed and compacted).
     hokka_chrome_doc_show_memory(NULL, 1024.0f);
