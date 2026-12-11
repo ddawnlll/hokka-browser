@@ -1,0 +1,13 @@
+tier=gl
+reason=ok
+detail=gl_version="4.6.0 NVIDIA 621.47" renderer="NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2"
+page=wikipedia_wu_wei.html
+size=1024x768
+frames=300 presented=301
+content_h=1253.0 max_scroll=485.0
+probe_ms=120.158 backend_ready_since_start_ms=659.9
+frame_ms p50=6.930 p95=8.248 max=71.910
+raster_ms p50=1.696 p95=2.444
+present_ms p50=5.204 p95=6.543
+idle_ws_kib=109012 idle_private_kib=157516
+peak_ws_kib=119360 end_ws_kib=119336 end_private_kib=168636

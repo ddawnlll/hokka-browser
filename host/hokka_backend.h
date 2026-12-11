@@ -44,7 +44,7 @@ extern "C" {
 typedef enum {
     HOKKA_TIER_AUTO       = 0,  // probe: highest working tier
     HOKKA_TIER_GPU        = 1,  // webgpu.h (Metal / DX12 / Vulkan)
-    HOKKA_TIER_LEGACY_GPU = 2,  // OpenGL 2.1/3.3 (#145, not built yet)
+    HOKKA_TIER_LEGACY_GPU = 2,  // OpenGL >= 2.1 (#145; Windows WGL so far)
     HOKKA_TIER_CPU        = 3,  // CPU framebuffer (#144; Windows GDI so far)
     HOKKA_TIER_NONE       = 4   // nothing could present
 } HokkaBackendTier;
@@ -67,6 +67,7 @@ typedef struct {
     HokkaBackendTier tier;   // chosen tier, or HOKKA_TIER_NONE
     double probe_ms;         // wall time of the whole waterfall
     char reason[160];        // why higher tiers were skipped, or "ok"
+    char detail[256];        // chosen tier's step times (E20), or ""
 } HokkaBackendProbe;
 
 // The vtable one tier implements. `impl` is the tier's own state.
@@ -102,6 +103,14 @@ const char *hokka_backend_tier_name(HokkaBackendTier tier);
 // Returns NULL if none works.
 HokkaBackend *hokka_backend_open(const HokkaBackendTarget *t, uint32_t w, uint32_t h,
                                  HokkaBackendTier want, HokkaBackendProbe *out);
+
+// Starts Tier 1's window-independent setup (runtime + first instance) on a
+// worker so it overlaps the shell's startup; hokka_backend_open() joins it.
+// No-op for a forced gl/cpu tier and outside Windows. Call once, early.
+void hokka_backend_prewarm(HokkaBackendTier want);
+
+// Joins an unused prewarm and frees it (when no backend will be opened).
+void hokka_backend_prewarm_cancel(void);
 
 // Per-frame dispatch; every helper tolerates NULL.
 HokkaBackendTier hokka_backend_tier(const HokkaBackend *b);

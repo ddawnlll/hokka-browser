@@ -1,0 +1,19 @@
+E20 after  runs/scenario=20  head=af98d3a+dirty  2026-12-10T18:59:30
+auto             tiers=gpux20     exits=0x20   probe p50=   229,4 p95=   244,4 ms  process p50=   396,0 p95=   420,7 ms
+                 reason: ok detail=tried=vulkan dll=2.7 before=0.0 instance=153.7 surface=0.1 adapter=11.0 device=44.0 caps=0.1 pipeline=3.6 swapchain=4.5 adapter_name="AMD Radeon(TM) Graphics"
+dll-corrupt      tiers=cpux20     exits=0x20   probe p50=     0,1 p95=     0,1 ms  process p50=    77,3 p95=   101,3 ms
+                 reason: gpu: wgpu_native.dll missing or not a PE image detail=
+dll-planted-cwd  tiers=cpux20     exits=0x20   probe p50=     0,1 p95=     0,1 ms  process p50=    84,6 p95=    96,5 ms
+                 reason: gpu: wgpu_native.dll missing or not a PE image detail=
+dll-removed      tiers=cpux20     exits=0x20   probe p50=     0,1 p95=     0,1 ms  process p50=    81,6 p95=    91,9 ms
+                 reason: gpu: wgpu_native.dll missing or not a PE image detail=
+dll-truncated    tiers=cpux20     exits=0x20   probe p50=     0,3 p95=     0,4 ms  process p50=    76,7 p95=    96,4 ms
+                 reason: gpu: wgpu_native.dll not loadable (error 193) detail=
+force-cpu        tiers=cpux20     exits=0x20   probe p50=     0,0 p95=     0,0 ms  process p50=    70,7 p95=   108,9 ms
+                 reason: ok detail=
+force-gl         tiers=cpux20     exits=0x20   probe p50=     0,0 p95=     0,0 ms  process p50=    74,1 p95=   103,5 ms
+                 reason: gl: tier not built detail=
+force-gpu        tiers=gpux20     exits=0x20   probe p50=   242,0 p95=   270,4 ms  process p50=   399,6 p95=   435,6 ms
+                 reason: ok detail=tried=vulkan dll=2.3 before=0.0 instance=167.6 surface=0.1 adapter=10.9 device=39.5 caps=0.1 pipeline=3.0 swapchain=4.5 adapter_name="AMD Radeon(TM) Graphics"
+no-vulkan        tiers=gpux20     exits=0x20   probe p50=   805,1 p95=   987,0 ms  process p50= 1.002,9 p95= 1.217,5 ms
+                 reason: ok detail=tried=vulkan,dx12 dll=2.6 before=16.1 instance=3.7 surface=0.0 adapter=374.1 device=202.9 caps=0.0 pipeline=297.9 swapchain=8.6 adapter_name="NVIDIA GeForce RTX 3050 Laptop GPU"

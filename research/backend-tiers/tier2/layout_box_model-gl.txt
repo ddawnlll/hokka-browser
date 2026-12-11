@@ -1,0 +1,13 @@
+tier=gl
+reason=ok
+detail=gl_version="4.6.0 NVIDIA 621.47" renderer="NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2"
+page=layout_box_model.html
+size=1024x768
+frames=300 presented=301
+content_h=436.0 max_scroll=0.0
+probe_ms=118.858 backend_ready_since_start_ms=655.9
+frame_ms p50=6.935 p95=7.982 max=74.736
+raster_ms p50=0.781 p95=1.138
+present_ms p50=6.148 p95=7.159
+idle_ws_kib=108384 idle_private_kib=155296
+peak_ws_kib=117816 end_ws_kib=117816 end_private_kib=165676

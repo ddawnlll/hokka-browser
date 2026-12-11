@@ -20,7 +20,8 @@
 //   - Tab lifecycle (Active / KeepAlive / Frozen / OnDisk), memory chip &
 //     pressure InfoBar, keyboard shortcuts, Semantic IR viewer, Narrator cues
 //   - CLI modes: --smoke-check, --screenshot, --capture-devtools, --devtools*,
-//     --url, --appearance, --overlay, --width, --height, --js / --no-js
+//     --url, --appearance, --overlay, --width, --height, --js / --no-js,
+//     --backend, --probe-backend (E20), --tier-bench (TIER3 judge, E21)
 //
 // WHERE
 //   Win32 messages & worker posts (this file)
@@ -3499,10 +3500,191 @@ static int run_probe_backend(HINSTANCE hinst, const std::wstring &out_path) {
 
     FILE *f = _wfopen(out_path.c_str(), L"w");
     if (!f) return 1;
-    fprintf(f, "tier=%s probe_ms=%.3f reason=%s\n",
-            hokka_backend_tier_name(p.tier), p.probe_ms, p.reason);
+    fprintf(f, "tier=%s probe_ms=%.3f reason=%s detail=%s\n",
+            hokka_backend_tier_name(p.tier), p.probe_ms, p.reason, p.detail);
     fclose(f);
     return p.tier == HOKKA_TIER_NONE ? 2 : 0;
+}
+
+// Writes a top-down 32-bit BGRA buffer as a bottom-up 24-bit BMP.
+static bool write_bmp24(const std::wstring &path, const uint8_t *px, uint32_t w, uint32_t h,
+                        uint32_t stride) {
+    FILE *f = _wfopen(path.c_str(), L"wb");
+    if (!f) return false;
+    uint32_t row = (w * 3u + 3u) & ~3u;
+    BITMAPFILEHEADER fh = {};
+    BITMAPINFOHEADER ih = {};
+    fh.bfType = 0x4D42;
+    fh.bfOffBits = sizeof(fh) + sizeof(ih);
+    fh.bfSize = fh.bfOffBits + row * h;
+    ih.biSize = sizeof(ih);
+    ih.biWidth = (LONG)w;
+    ih.biHeight = (LONG)h;
+    ih.biPlanes = 1;
+    ih.biBitCount = 24;
+    fwrite(&fh, sizeof(fh), 1, f);
+    fwrite(&ih, sizeof(ih), 1, f);
+    std::vector<uint8_t> line(row, 0);
+    for (uint32_t y = h; y-- > 0;) {
+        const uint8_t *src = px + (size_t)y * stride;
+        for (uint32_t x = 0; x < w; x++) memcpy(&line[x * 3u], src + x * 4u, 3);
+        fwrite(line.data(), 1, row, f);
+    }
+    fclose(f);
+    return true;
+}
+
+// Working set, peak working set and private bytes of this process, in KiB.
+static void tier_bench_memory(uint64_t *ws, uint64_t *peak, uint64_t *priv) {
+    PROCESS_MEMORY_COUNTERS_EX pmc = {};
+    pmc.cb = sizeof(pmc);
+    GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&pmc, sizeof(pmc));
+    *ws = pmc.WorkingSetSize / 1024;
+    *peak = pmc.PeakWorkingSetSize / 1024;
+    *priv = pmc.PrivateUsage / 1024;
+}
+
+// Nearest-rank percentile `q` (0..1) of `v` (sorted in place).
+static double tier_bench_pct(std::vector<double> &v, double q) {
+    if (v.empty()) return 0.0;
+    std::sort(v.begin(), v.end());
+    size_t i = (size_t)std::ceil(q * (double)v.size());
+    return v[i ? i - 1 : 0];
+}
+
+// --tier-bench <prefix>: the #144 judge and E21 workload [M:TIER3].
+//
+// WHAT    Loads --url at 1024x768, presents it on the --backend tier in a
+//         visible topmost window and screen-captures what reached the glass
+//         (<prefix>.capture.bmp) next to the CPU frame that was handed to the
+//         tier (<prefix>.frame.bmp). Then scrolls the page through 300
+//         frames and writes tier, frame times, idle/peak RSS to <prefix>.txt.
+// Returns 0 when a tier presented, 2 when none opened, 1 on other failure.
+// See     judges/tier_pixel_judge.py, docs/research/backend-tiers/E21.md
+static int run_tier_bench(HINSTANCE hinst, const std::wstring &prefix) {
+    const uint32_t cw = 1024, ch = 768;
+
+    // 1. Page: the same synchronous load path as --screenshot.
+    g_app.headless_mode = true;
+    HWND ui_hwnd = CreateWindowExW(0, kMainWindowClass, L"Hokka", WS_POPUP, 0, 0,
+                                   (int)cw, (int)ch, nullptr, nullptr, hinst, nullptr);
+    if (!ui_hwnd) return 1;
+    g_app.ui = hokka_win_ui_create(ui_hwnd, cw, ch, 1.0f);
+    if (!g_app.ui) { DestroyWindow(ui_hwnd); return 1; }
+    g_app.dpi_scale = 1.0f;
+    std::string url = g_app.initial_url.empty() ? bundled_welcome_url()
+                                                : normalize_user_url(g_app.initial_url);
+    g_app.active_tab = create_tab(url, false);
+    if (!load_page_sync_for_screenshot(url, (float)cw)) return 1;
+
+    // 2. A bare window: no background brush, so nothing but the tier paints it.
+    WNDCLASSW wc = {};
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = hinst;
+    wc.lpszClassName = L"HokkaTierBench";
+    RegisterClassW(&wc);
+    HWND hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, wc.lpszClassName, L"Hokka tier bench",
+                                WS_POPUP | WS_VISIBLE, 0, 0, (int)cw, (int)ch,
+                                nullptr, nullptr, hinst, nullptr);
+    if (!hwnd) return 1;
+    SetForegroundWindow(hwnd);
+    auto pump = [](DWORD ms) {
+        DWORD end = GetTickCount() + ms;
+        do {
+            MSG m;
+            while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
+            DwmFlush();
+        } while (GetTickCount() < end);
+    };
+    pump(200);
+
+    HokkaWinRenderer *r = hokka_win_renderer_create(hwnd, cw, ch, 1.0f, g_app.backend_want);
+    HokkaBackendProbe p = {};
+    hokka_win_renderer_probe(r, &p);
+    if (!r || p.tier == HOKKA_TIER_NONE) { hokka_win_renderer_destroy(r); DestroyWindow(hwnd); return 2; }
+
+    // Process start → backend open, the startup cost the prewarm overlaps (E20).
+    FILETIME created, unused1, unused2, unused3, now_ft;
+    GetProcessTimes(GetCurrentProcess(), &created, &unused1, &unused2, &unused3);
+    GetSystemTimePreciseAsFileTime(&now_ft);
+    ULARGE_INTEGER c0, c1;
+    c0.LowPart = created.dwLowDateTime; c0.HighPart = created.dwHighDateTime;
+    c1.LowPart = now_ft.dwLowDateTime;  c1.HighPart = now_ft.dwHighDateTime;
+    double since_start_ms = (double)(c1.QuadPart - c0.QuadPart) / 10000.0;
+
+    // 3. First frame, then capture the screen under the window once DWM shows it.
+    hokka_win_renderer_draw(r, 0.0f);
+    pump(400);
+    std::vector<uint8_t> frame((size_t)cw * ch * 4u), shot((size_t)cw * ch * 4u);
+    hokka_win_renderer_copy_frame(r, frame.data(), cw * 4u);
+    POINT org = { 0, 0 };
+    ClientToScreen(hwnd, &org);
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = (LONG)cw;
+    bi.bmiHeader.biHeight = -(LONG)ch;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void *bits = nullptr;
+    HBITMAP dib = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HGDIOBJ old = SelectObject(mem, dib);
+    BitBlt(mem, 0, 0, (int)cw, (int)ch, screen, org.x, org.y, SRCCOPY);
+    GdiFlush();
+    if (bits) memcpy(shot.data(), bits, shot.size());
+    SelectObject(mem, old);
+    DeleteObject(dib);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    write_bmp24(prefix + L".capture.bmp", shot.data(), cw, ch, cw * 4u);
+    write_bmp24(prefix + L".frame.bmp", frame.data(), cw, ch, cw * 4u);
+
+    // 4. Idle RSS with the page on screen, then the scroll workload (E21).
+    uint64_t idle_ws = 0, idle_peak = 0, idle_priv = 0;
+    tier_bench_memory(&idle_ws, &idle_peak, &idle_priv);
+    float max_scroll = (std::max)(0.0f, hokka_content_height() - (float)ch);
+    std::vector<double> total, raster, present;
+    const int kFrames = 300;
+    for (int i = 0; i < kFrames; i++) {
+        float y = max_scroll > 0.0f ? std::fmod(16.0f * (float)i, max_scroll) : 0.0f;
+        HokkaFramePlanStats st = {};
+        float r_ms = 0, u_ms = 0, g_ms = 0, t_ms = 0;
+        hokka_win_renderer_draw_ex(r, y, &st, &r_ms, &u_ms, &g_ms, &t_ms);
+        total.push_back(t_ms);
+        raster.push_back(r_ms);
+        present.push_back(u_ms);
+        MSG m;
+        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
+    }
+    uint64_t ws = 0, peak = 0, priv = 0;
+    tier_bench_memory(&ws, &peak, &priv);
+
+    FILE *f = _wfopen((prefix + L".txt").c_str(), L"w");
+    if (f) {
+        fprintf(f, "tier=%s\nreason=%s\ndetail=%s\npage=%s\nsize=%ux%u\nframes=%d presented=%llu\n",
+                hokka_backend_tier_name(p.tier), p.reason, p.detail,
+                url.substr(url.find_last_of('/') + 1).c_str(), cw, ch, kFrames,
+                (unsigned long long)hokka_win_renderer_frame_count(r));
+        fprintf(f, "content_h=%.1f max_scroll=%.1f\n", (double)hokka_content_height(), (double)max_scroll);
+        fprintf(f, "probe_ms=%.3f backend_ready_since_start_ms=%.1f\n", p.probe_ms, since_start_ms);
+        double f50 = tier_bench_pct(total, 0.5), f95 = tier_bench_pct(total, 0.95);
+        double fmax = total.empty() ? 0.0 : total.back();   // sorted by tier_bench_pct
+        fprintf(f, "frame_ms p50=%.3f p95=%.3f max=%.3f\n", f50, f95, fmax);
+        fprintf(f, "raster_ms p50=%.3f p95=%.3f\n", tier_bench_pct(raster, 0.5), tier_bench_pct(raster, 0.95));
+        fprintf(f, "present_ms p50=%.3f p95=%.3f\n", tier_bench_pct(present, 0.5), tier_bench_pct(present, 0.95));
+        fprintf(f, "idle_ws_kib=%llu idle_private_kib=%llu\n", (unsigned long long)idle_ws,
+                (unsigned long long)idle_priv);
+        fprintf(f, "peak_ws_kib=%llu end_ws_kib=%llu end_private_kib=%llu\n", (unsigned long long)peak,
+                (unsigned long long)ws, (unsigned long long)priv);
+        fclose(f);
+    }
+    hokka_win_renderer_destroy(r);
+    DestroyWindow(hwnd);
+    hokka_win_ui_destroy(g_app.ui);
+    g_app.ui = nullptr;
+    DestroyWindow(ui_hwnd);
+    return 0;
 }
 
 // Captures a full composite PNG (chrome + page card) without showing a window.
@@ -3799,6 +3981,22 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
         argv_ptrs.push_back(&utf8_args.back()[0]);
     }
 
+    // Tier 1's runtime + first instance build on a worker while Goose, V8
+    // and the first page start (E20). Only in modes that open a windowed
+    // backend; --no-prewarm keeps the old serial order for measurement.
+    {
+        bool windowed = true, prewarm = true;
+        HokkaBackendTier want = HOKKA_TIER_AUTO;
+        for (size_t i = 1; i < utf8_args.size(); i++) {
+            const std::string &a = utf8_args[i];
+            if (a == "--smoke-check" || a == "--screenshot" || a == "--capture-devtools" ||
+                a == "--probe-backend") windowed = false;
+            if (a == "--no-prewarm") prewarm = false;
+            if (a == "--backend" && i + 1 < utf8_args.size()) want = hokka_backend_parse_tier(utf8_args[i + 1].c_str());
+        }
+        if (windowed && prewarm) hokka_backend_prewarm(want);
+    }
+
     goose_init(static_cast<int>(argv_ptrs.size()), argv_ptrs.data());
 
     g_app.ui_thread_id = GetCurrentThreadId();
@@ -3823,6 +4021,7 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     std::wstring screenshot_path;
     std::wstring capture_devtools_path;
     std::wstring probe_backend_path;
+    std::wstring tier_bench_prefix;
     for (size_t i = 1; i < utf8_args.size(); i++) {
         const std::string &a = utf8_args[i];
         if (a == "--smoke-check" && i + 1 < utf8_args.size()) {
@@ -3875,6 +4074,8 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
             g_app.backend_want = hokka_backend_parse_tier(utf8_args[++i].c_str());
         } else if (a == "--probe-backend" && i + 1 < utf8_args.size()) {
             probe_backend_path = utf8_to_wide(utf8_args[++i]);
+        } else if (a == "--tier-bench" && i + 1 < utf8_args.size()) {
+            tier_bench_prefix = utf8_to_wide(utf8_args[++i]);
         } else if (a == "--overlay" && i + 1 < utf8_args.size()) {
             g_app.ui_state.overlay = parse_overlay_arg(utf8_args[++i]);
         }
@@ -3905,6 +4106,15 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
         g_app.dt = nullptr;
         goose_exit();
         return 1;
+    }
+
+    if (!tier_bench_prefix.empty()) {
+        int rc = run_tier_bench(hinst, tier_bench_prefix);
+        hokka_net_set_observer(nullptr, nullptr);
+        hokka_devtools_destroy(g_app.dt);
+        g_app.dt = nullptr;
+        goose_exit();
+        return rc;
     }
 
     if (!probe_backend_path.empty()) {

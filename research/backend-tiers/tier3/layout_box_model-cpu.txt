@@ -1,0 +1,12 @@
+tier=cpu
+reason=ok
+detail=
+page=layout_box_model.html
+size=1024x768
+frames=300 presented=301
+content_h=436.0 max_scroll=0.0
+frame_ms p50=0.813 p95=1.168 max=2.934
+raster_ms p50=0.584 p95=0.846
+present_ms p50=0.216 p95=0.391
+idle_ws_kib=69156 idle_private_kib=98144
+peak_ws_kib=72224 end_ws_kib=70576 end_private_kib=99812
