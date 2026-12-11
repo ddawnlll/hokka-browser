@@ -39,13 +39,13 @@ const FORM_MAX_VALUE: u32 = 4096;
 
 // True if `dense` is a single-line editable control (input text/search/etc,
 // or textarea normalised to one line by this core).
-fn is_editable(dense: u32) -> bool {
+fn is_editable(eng: Engine&, dense: u32) -> bool {
     guard dense != NONE_U32 && (dense as i64) < eng.nodes.len else { return false; }
     if eng.nodes[dense].kind != NODE_ELEMENT { return false; }
     let tag = eng.nodes[dense].tag;
     if tag == TAG_TEXTAREA { return true; }
     if tag != TAG_INPUT { return false; }
-    let ta = find_attr(dense, "type");
+    let ta = find_attr(eng, dense, "type");
     if ta.val_len == 0 { return true; }
     let tv = eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)];
     if ascii_ieq(tv, "hidden") || ascii_ieq(tv, "submit") ||
@@ -58,7 +58,7 @@ fn is_editable(dense: u32) -> bool {
 }
 
 // True if `dense` is a live, attached element (focus must survive compact).
-fn is_live(dense: u32) -> bool {
+fn is_live(eng: Engine&, dense: u32) -> bool {
     guard dense != NONE_U32 && (dense as i64) < eng.nodes.len else { return false; }
     if (eng.nodes[dense].flags & NODE_FLAG_DEAD) != 0 { return false; }
     (eng.nodes[dense].flags & NODE_FLAG_DETACHED) == 0
@@ -67,6 +67,14 @@ fn is_live(dense: u32) -> bool {
 // Focuses the editable control under document-space (x, y). Returns 1 when
 // focus moved; a miss clears focus so keys stop editing the page.
 export fn hokka_input_at(x: f32, y: f32) -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_input_at__doc(eng_chrome, x, y);
+    }
+    return hokka_input_at__doc(eng_page, x, y);
+}
+
+// Per-document body of hokka_input_at; `eng` is the selected document's engine [M:I1].
+fn hokka_input_at__doc(eng: Engine&, x: f32, y: f32) -> u32 {
     var i = eng.scene.len - 1;
     while i >= 0 {
         let it .= eng.scene[i];
@@ -79,7 +87,7 @@ export fn hokka_input_at(x: f32, y: f32) -> u32 {
                 var cur = eng.slots[it.dom_slot].dense;
                 var hops: i32 = 0;
                 while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 128 {
-                    if is_editable(cur) {
+                    if is_editable(eng, cur) {
                         eng.focus_dense = cur;
                         eng.scene_dirty = true;
                         return 1;
@@ -99,18 +107,26 @@ export fn hokka_input_at(x: f32, y: f32) -> u32 {
 // uni is the printable character code point; 0 means "no character".
 // Returns the submit URL when Enter submits, else "".
 export fn hokka_input_key(code: u32, uni: u32) -> const u8[:] {
-    guard is_live(eng.focus_dense) && is_editable(eng.focus_dense) else { return ""; }
+    if doc_cur == DOC_CHROME {
+        return hokka_input_key__doc(eng_chrome, code, uni);
+    }
+    return hokka_input_key__doc(eng_page, code, uni);
+}
+
+// Per-document body of hokka_input_key; `eng` is the selected document's engine [M:I1].
+fn hokka_input_key__doc(eng: Engine&, code: u32, uni: u32) -> const u8[:] {
+    guard is_live(eng, eng.focus_dense) && is_editable(eng, eng.focus_dense) else { return ""; }
     let dense = eng.focus_dense;
     if code == 28 || code == 13 {
-        return hokka_form_submit();
+        return hokka_form_submit__doc(eng);
     }
-    let va = find_attr(dense, "value");
+    let va = find_attr(eng, dense, "value");
     if code == 8 {
         guard va.val_len > 0 else { return ""; }
         var end = va.val_off + va.val_len - 1;
         while end > va.val_off && (eng.text_buf[end as i64] & 192) == 128 { end -= 1; }
         let nv = eng.text_buf[(va.val_off as i64)..(end as i64)];
-        set_attr(dense, "value", nv);
+        set_attr(eng, dense, "value", nv);
         return "";
     }
     if uni == 0 || uni == 10 || uni == 13 { return ""; }
@@ -134,14 +150,22 @@ export fn hokka_input_key(code: u32, uni: u32) -> const u8[:] {
     var nv: u8[>..] = [];
     nv.append(eng.text_buf[(va.val_off as i64)..((va.val_off + va.val_len) as i64)]);
     nv.append(ch[..]);
-    set_attr(dense, "value", nv[..]);
+    set_attr(eng, dense, "value", nv[..]);
     ""
 }
 
 // Current value of the focused control, or "" when nothing is focused.
 export fn hokka_input_value() -> const u8[:] {
-    guard is_live(eng.focus_dense) && is_editable(eng.focus_dense) else { return ""; }
-    let va = find_attr(eng.focus_dense, "value");
+    if doc_cur == DOC_CHROME {
+        return hokka_input_value__doc(eng_chrome);
+    }
+    return hokka_input_value__doc(eng_page);
+}
+
+// Per-document body of hokka_input_value; `eng` is the selected document's engine [M:I1].
+fn hokka_input_value__doc(eng: Engine&) -> const u8[:] {
+    guard is_live(eng, eng.focus_dense) && is_editable(eng, eng.focus_dense) else { return ""; }
+    let va = find_attr(eng, eng.focus_dense, "value");
     eng.text_buf[(va.val_off as i64)..((va.val_off + va.val_len) as i64)]
 }
 
@@ -168,22 +192,22 @@ fn form_urlencode_append(out: u8[>..]&, s: const u8[:]) {
 
 // Value from the focused control's document order position to the next
 // successful control is appended; the traversal is by parent chain below.
-recursive fn form_append_control(out: u8[>..]&, dense: u32, submitter: u32) {
+recursive fn form_append_control(eng: Engine&, out: u8[>..]&, dense: u32, submitter: u32) {
     guard (dense as i64) < eng.nodes.len else { return; }
     let n .= eng.nodes[dense];
     if n.kind == NODE_ELEMENT && n.tag == TAG_INPUT {
-        let name_a = find_attr(dense, "name");
+        let name_a = find_attr(eng, dense, "name");
         let name = eng.text_buf[(name_a.val_off as i64)..((name_a.val_off + name_a.val_len) as i64)];
         guard name_a.val_len > 0 else { return; }
-        if has_attr(dense, "disabled") { return; }
-        let ta = find_attr(dense, "type");
+        if has_attr(eng, dense, "disabled") { return; }
+        let ta = find_attr(eng, dense, "type");
         let tv = eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)];
         let is_submit = ta.val_len > 0 && ascii_ieq(tv, "submit");
         if is_submit && dense != submitter { return; }
         if ta.val_len > 0 &&
            (ascii_ieq(tv, "button") || ascii_ieq(tv, "reset") ||
             ascii_ieq(tv, "image") || ascii_ieq(tv, "file")) { return; }
-        let va = find_attr(dense, "value");
+        let va = find_attr(eng, dense, "value");
         let val = eng.text_buf[(va.val_off as i64)..((va.val_off + va.val_len) as i64)];
         if out.len > 0 { out.push(38); }
         form_urlencode_append(out, name);
@@ -193,7 +217,7 @@ recursive fn form_append_control(out: u8[>..]&, dense: u32, submitter: u32) {
     }
     var ch = n.first_child;
     while ch != NONE_U32 {
-        form_append_control(out, ch, submitter);
+        form_append_control(eng, out, ch, submitter);
         ch = eng.nodes[ch].next_sibling;
     }
 }
@@ -202,7 +226,15 @@ recursive fn form_append_control(out: u8[>..]&, dense: u32, submitter: u32) {
 // it is not in a <form> or the form is not GET. `form` attributes are not
 // honoured (no form-owner model). Host resolves relative actions.
 export fn hokka_form_submit() -> const u8[:] {
-    guard is_live(eng.focus_dense) else { return ""; }
+    if doc_cur == DOC_CHROME {
+        return hokka_form_submit__doc(eng_chrome);
+    }
+    return hokka_form_submit__doc(eng_page);
+}
+
+// Per-document body of hokka_form_submit; `eng` is the selected document's engine [M:I1].
+fn hokka_form_submit__doc(eng: Engine&) -> const u8[:] {
+    guard is_live(eng, eng.focus_dense) else { return ""; }
     var form: u32 = NONE_U32;
     var cur = eng.nodes[eng.focus_dense].parent;
     var hops: i32 = 0;
@@ -215,14 +247,14 @@ export fn hokka_form_submit() -> const u8[:] {
         hops += 1;
     }
     guard form != NONE_U32 else { return ""; }
-    let ma = find_attr(form, "method");
+    let ma = find_attr(eng, form, "method");
     if ma.val_len > 0 {
         let mv = eng.text_buf[(ma.val_off as i64)..((ma.val_off + ma.val_len) as i64)];
         guard ascii_ieq(mv, "get") else { return ""; }
     }
     var query: u8[>..] = [];
-    form_append_control(query, form, eng.focus_dense);
-    let act_a = find_attr(form, "action");
+    form_append_control(eng, query, form, eng.focus_dense);
+    let act_a = find_attr(eng, form, "action");
     let action = eng.text_buf[(act_a.val_off as i64)..((act_a.val_off + act_a.val_len) as i64)];
     eng.out_buf.clear();
     if action.len > 0 { eng.out_buf.append(action); }

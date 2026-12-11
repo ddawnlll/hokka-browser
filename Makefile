@@ -88,7 +88,9 @@ $(BUILD_DIR)/libhokka_core.a: $(CORE_SRCS) core/shaper.c core/image.c core/encod
 	@mkdir -p $(BUILD_DIR)
 	@GOOSE="$$(./scripts/install-goose.sh)" && \
 	 "$$GOOSE" --standalone --header $(BUILD_DIR)/hokka_core.h -o $(BUILD_DIR)/hokka_core.c core/hokka.goose
-	$(CC) -O2 -c $(BUILD_DIR)/hokka_core.c -o $(BUILD_DIR)/hokka_core.o
+	# SKIP: -fno-ipa-sra works around a GCC 14.2 internal compiler error (ipa-sra.cc:3898)
+	# on the Goose-generated file after the per-document Engine change (#206).
+	$(CC) -O2 -fno-ipa-sra -c $(BUILD_DIR)/hokka_core.c -o $(BUILD_DIR)/hokka_core.o
 	$(CC) -O2 -Wall -Wextra $(SHAPER_CFLAGS) -c core/shaper.c -o $(BUILD_DIR)/shaper.o
 	$(CC) -O2 -Wall -Wextra $(IMAGE_CFLAGS) -c core/image.c -o $(BUILD_DIR)/image.o
 	ar rcs $(BUILD_DIR)/libhokka_core.a $(BUILD_DIR)/hokka_core.o $(BUILD_DIR)/shaper.o $(BUILD_DIR)/image.o $(BUILD_DIR)/encoding_lexbor.o $(LEXBOR_OBJS)
