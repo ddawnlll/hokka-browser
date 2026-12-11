@@ -1124,7 +1124,7 @@ void hokka_devtools_add_repl(HokkaDevTools *dt, const char *expr, const char *re
     re->is_error = is_error ? 1 : 0;
 }
 
-// Ingests JSON array emitted by hokka_v8_console_json() into Konsol logs.
+// Ingests JSON array emitted by hokka_js_console_json() into Konsol logs.
 void hokka_devtools_ingest_v8_console_json(HokkaDevTools *dt, const char *json, size_t len) {
     if (!dt || !json || len == 0) return;
     JsonCur c = { json, json + len };
@@ -1166,7 +1166,7 @@ void hokka_devtools_ingest_v8_console_json(HokkaDevTools *dt, const char *json, 
     }
 }
 
-// Ingests V8 isolate heap statistics from hokka_v8_heap_stats().
+// Ingests V8 isolate heap statistics from hokka_js_heap_stats().
 void hokka_devtools_ingest_v8_heap_stats(HokkaDevTools *dt,
                                          uint64_t total_heap_bytes,
                                          uint64_t used_heap_bytes,
@@ -1219,7 +1219,7 @@ static void parse_storage_array(HokkaDevTools *dt, JsonCur *c, uint8_t kind) {
     }
 }
 
-// Ingests storage JSON emitted by hokka_v8_storage_json() into Depo records.
+// Ingests storage JSON emitted by hokka_js_storage_json() into Depo records.
 void hokka_devtools_ingest_v8_storage_json(HokkaDevTools *dt, const char *json, size_t len) {
     if (!dt || !json || len == 0) return;
     dt->storage_count = 0;

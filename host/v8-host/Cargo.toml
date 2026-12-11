@@ -11,3 +11,7 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 v8 = "=136.0.0"
 ada-url = "4.0"
+
+[build-dependencies]
+# Compiles host/js_prims.c (shared engine-neutral primitives, #147).
+cc = "1"

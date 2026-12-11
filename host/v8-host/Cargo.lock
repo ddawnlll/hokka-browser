@@ -164,6 +164,7 @@ name = "hokka-v8-host"
 version = "0.2.0"
 dependencies = [
  "ada-url",
+ "cc",
  "v8",
 ]
 
