@@ -584,8 +584,11 @@ HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
     double t = wgpu_now_us();
     HokkaWgpuSurface *s = (HokkaWgpuSurface *)calloc(1, sizeof(HokkaWgpuSurface));
     if (!s) {
+        // Ownership passes in on failure: release everything handed to us.
         if (device) wgpuDeviceRelease(device);
         if (adapter) wgpuAdapterRelease(adapter);
+        wgpuSurfaceRelease(surface);
+        wgpuInstanceRelease(instance);
         return NULL;
     }
     s->instance = instance;

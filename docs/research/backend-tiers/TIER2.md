@@ -18,6 +18,9 @@ Gate: TIER2 [M:TIER2]: the TIER3 fixtures plus the E20 fallback order.
 (tiers gpu, gl, cpu). On every fixture each tier's capture equals its frame,
 and gl equals gpu and cpu with 0 px difference.
 
+This is presentation parity: all three tiers present the same CPU-rasterized frame.
+It is not GPU-native rasterization, which is not measured here.
+
 ## Cost (same 300-frame scroll workload as E21)
 
 | | Tier 1 gpu | Tier 2 gl | Tier 3 cpu |

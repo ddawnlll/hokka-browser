@@ -105,6 +105,17 @@ static int tier1_looks_like_pe(const char *path) {
 }
 #endif
 
+#ifdef _WIN32
+typedef BOOL (WINAPI *SetThreadErrorModeFn)(DWORD mode, LPDWORD old_mode);
+
+// Returns kernel32's SetThreadErrorMode, or NULL on systems that lack it
+// (pre-Win7). Resolved at run time so the binary still starts on Win95.
+static SetThreadErrorModeFn error_mode_thread_fn(void) {
+    HMODULE k32 = GetModuleHandleA("kernel32.dll");
+    return k32 ? (SetThreadErrorModeFn)(void *)GetProcAddress(k32, "SetThreadErrorMode") : NULL;
+}
+#endif
+
 // True when the wgpu runtime can be called. Windows delay-loads the DLL, so a
 // missing file must be caught here, before the first wgpu* call.
 static int tier1_runtime_present(char *why, size_t why_len) {
@@ -124,11 +135,20 @@ static int tier1_runtime_present(char *why, size_t why_len) {
     }
     // A PE-shaped but broken DLL makes the loader show a modal "Bad Image"
     // box (0xc000012f) that blocks the fallback; suppress it for this load.
-    // SetErrorMode exists since Windows 95 (SetThreadErrorMode is Win7+).
-    UINT old_mode = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX);
+    // Thread-local where the OS has it (Win7+), so other threads' error mode
+    // is never touched; Win95-era systems fall back to the process-wide mode.
+    DWORD thread_old = 0;
+    UINT process_old = 0;
+    SetThreadErrorModeFn set_thread_mode = error_mode_thread_fn();
+    if (set_thread_mode) {
+        set_thread_mode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX, &thread_old);
+    } else {
+        process_old = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX);
+    }
     HMODULE m = LoadLibraryA(path);
     DWORD err = GetLastError();
-    SetErrorMode(old_mode);
+    if (set_thread_mode) set_thread_mode(thread_old, NULL);
+    else SetErrorMode(process_old);
     if (m) return 1;
     SetLastError(err);
     snprintf(why, why_len, "gpu: wgpu_native.dll not loadable (error %lu)",
@@ -230,36 +250,73 @@ static WGPUInstance g_prewarm_inst;
 static WGPUAdapter g_prewarm_adapter;   // with g_prewarm_device, or both NULL
 static WGPUDevice g_prewarm_device;
 static int g_prewarm_api;               // kTier1Apis index the above belong to
+// One-shot hand-off between worker and joiner: RUNNING until exactly one of
+// the worker (PUBLISHED) or a joiner that gave up (ABANDONED) claims it.
+#define PREWARM_RUNNING   0
+#define PREWARM_PUBLISHED 1
+#define PREWARM_ABANDONED 2
+static volatile LONG g_prewarm_state;
+// A healthy prewarm takes ~150-300 ms (E20). Past this the joiner builds the
+// Tier 1 path itself, so a stalled GPU driver cannot block the fallback.
+#define PREWARM_JOIN_MS 2000
 
 // Worker body: runtime, then per kTier1Apis entry in order an instance and
 // a surface-less adapter + device of its power preference; stops at the
-// first API that yields a device (g_prewarm_api), else keeps nothing.
+// first API that yields a device. Publishes it unless the joiner gave up,
+// in which case the worker releases what it built.
 static DWORD WINAPI prewarm_main(LPVOID unused) {
     (void)unused;
     char why[96];
-    if (!tier1_runtime_present(why, sizeof(why))) return 0;
-    for (int i = 0; i < (int)(sizeof(kTier1Apis) / sizeof(kTier1Apis[0])); i++) {
-        WGPUInstance inst = tier1_instance(&kTier1Apis[i]);
-        if (!inst) continue;
-        if (hokka_wgpu_open_device(inst, kTier1Apis[i].power, &g_prewarm_adapter, &g_prewarm_device)) {
-            g_prewarm_inst = inst;
-            g_prewarm_api = i;
-            return 0;
+    WGPUInstance inst_r = NULL;
+    WGPUAdapter adapter_r = NULL;
+    WGPUDevice device_r = NULL;
+    int api_r = 0;
+    if (tier1_runtime_present(why, sizeof(why))) {
+        for (int i = 0; i < (int)(sizeof(kTier1Apis) / sizeof(kTier1Apis[0])); i++) {
+            WGPUInstance inst = tier1_instance(&kTier1Apis[i]);
+            if (!inst) continue;
+            if (hokka_wgpu_open_device(inst, kTier1Apis[i].power, &adapter_r, &device_r)) {
+                inst_r = inst;
+                api_r = i;
+                break;
+            }
+            wgpuInstanceRelease(inst);
         }
-        wgpuInstanceRelease(inst);
+    }
+    if (InterlockedCompareExchange(&g_prewarm_state, PREWARM_PUBLISHED, PREWARM_RUNNING) ==
+        PREWARM_RUNNING) {
+        g_prewarm_inst = inst_r;
+        g_prewarm_adapter = adapter_r;
+        g_prewarm_device = device_r;
+        g_prewarm_api = api_r;
+    } else {
+        // The joiner gave up, so nobody takes this result: free it here.
+        if (device_r) wgpuDeviceRelease(device_r);
+        if (adapter_r) wgpuAdapterRelease(adapter_r);
+        if (inst_r) wgpuInstanceRelease(inst_r);
     }
     return 0;
 }
 
 // Joins the prewarm worker, if any, and hands over what it built: the
-// instance, adapter and device of kTier1Apis[*api] (or NULLs).
+// instance, adapter and device of kTier1Apis[*api] (or NULLs). The join is
+// bounded: past PREWARM_JOIN_MS it abandons the worker and returns NULLs.
 static WGPUInstance prewarm_take(int *was_started, WGPUAdapter *adapter, WGPUDevice *device,
                                  int *api) {
     *was_started = g_prewarm_thread != NULL;
     *adapter = NULL;
     *device = NULL;
     if (!g_prewarm_thread) return NULL;
-    WaitForSingleObject(g_prewarm_thread, INFINITE);
+    if (WaitForSingleObject(g_prewarm_thread, PREWARM_JOIN_MS) != WAIT_OBJECT_0) {
+        if (InterlockedCompareExchange(&g_prewarm_state, PREWARM_ABANDONED, PREWARM_RUNNING) ==
+            PREWARM_RUNNING) {
+            CloseHandle(g_prewarm_thread);   // the worker frees its own result
+            g_prewarm_thread = NULL;
+            return NULL;
+        }
+        // The worker published just now; it has nothing left to do but exit.
+        WaitForSingleObject(g_prewarm_thread, INFINITE);
+    }
     CloseHandle(g_prewarm_thread);
     g_prewarm_thread = NULL;
     WGPUInstance inst = g_prewarm_inst;
@@ -282,6 +339,7 @@ static WGPUInstance prewarm_take(int *was_started, WGPUAdapter *adapter, WGPUDev
 void hokka_backend_prewarm(HokkaBackendTier want) {
 #ifdef _WIN32
     if (g_prewarm_thread || (want != HOKKA_TIER_AUTO && want != HOKKA_TIER_GPU)) return;
+    g_prewarm_state = PREWARM_RUNNING;
     g_prewarm_thread = CreateThread(NULL, 0, prewarm_main, NULL, 0, NULL);
 #else
     (void)want;   // SKIP: no worker thread outside Windows yet; the probe runs inline.
@@ -323,7 +381,13 @@ static void *tier1_create(const HokkaBackendTarget *t, uint32_t w, uint32_t h,
     warm = prewarm_take(&prewarmed, &warm_adapter, &warm_device, &warm_api);
 #endif
     const char *prewarm_label = !prewarmed ? "off" : warm_device ? "device" : "empty";
-    if (!tier1_runtime_present(why, why_len)) return NULL;
+    if (!tier1_runtime_present(why, why_len)) {
+        // The prewarmed objects were taken from the worker; free them here.
+        if (warm_device) wgpuDeviceRelease(warm_device);
+        if (warm_adapter) wgpuAdapterRelease(warm_adapter);
+        if (warm) wgpuInstanceRelease(warm);
+        return NULL;
+    }
     double t_dll = backend_now_ms();
 
     char tried[64] = {0};
