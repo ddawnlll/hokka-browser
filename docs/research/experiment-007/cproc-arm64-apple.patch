@@ -1,0 +1,14 @@
+driver.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+--- Changes ---
+
+driver.c
+  @@ -395,6 +395,9 @@ main(int argc, char *argv[])
+  +	} else if (hasprefix(target, "aarch64-apple-")) {
+  +		arch = "aarch64";
+  +		qbearch = "arm64_apple";
+   	} else if (hasprefix(target, "aarch64-")) {
+   		arch = "aarch64";
+   		qbearch = "arm64";
+  +3 -0

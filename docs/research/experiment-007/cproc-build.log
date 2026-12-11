@@ -1,0 +1,64 @@
+cproc: spawning /usr/bin/clang -E -undef -D __STDC_NO_ATOMICS__ -D __STDC_NO_COMPLEX__ -D __extension__= -D __STDC_ENDIAN_LITTLE__=1234 -D __STDC_ENDIAN_BIG__=4321 -D __STDC_ENDIAN_NATIVE__=__STDC_ENDIAN_LITTLE__ -D __ORDER_LITTLE_ENDIAN__=__STDC_ENDIAN_LITTLE__ -D __ORDER_BIG_ENDIAN__=__STDC_ENDIAN_BIG__ -D __BYTE_ORDER__=__STDC_ENDIAN_NATIVE__ -D __FLT_EVAL_METHOD__=1 -D __BITINT_MAXWIDTH__=64 -D __aarch64__ -D __LP64__ -D __SIZEOF_LONG__=8 -D __SIZEOF_POINTER__=8 -D __SIZEOF_SIZE_T__=8 -D __SIZEOF_PTRDIFF_T__=8 -D __APPLE__ -D __unix__ -D _Nullable= -D __compar= -U __BLOCKS__ build/hokka_core.c
+cproc: spawning /tmp/hokka-007-cproc/cproc-qbe -t aarch64 -
+cproc: spawning /opt/homebrew/bin/qbe -t arm64_apple -
+cproc: spawning as -o build/cproc.o -
+In file included from <built-in>:9:
+<command line>:10:9: warning: redefining builtin macro [-Wbuiltin-macro-redefined]
+   10 | #define __FLT_EVAL_METHOD__ 1
+      |         ^
+In file included from build/hokka_core.c:61:
+In file included from /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/stdint.h:56:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/stdint.h:52:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/sys/_types.h:32:
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/sys/cdefs.h:81:2: warning: "Unsupported compiler detected" [-W#warnings]
+   81 | #warning "Unsupported compiler detected"
+      |  ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/sys/cdefs.h:1068:2: error: Unsupported architecture
+ 1068 | #error Unsupported architecture
+      |  ^
+In file included from build/hokka_core.c:61:
+In file included from /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/stdint.h:56:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/stdint.h:52:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/sys/_types.h:33:
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/machine/_types.h:36:2: error: architecture not supported
+   36 | #error architecture not supported
+      |  ^
+In file included from build/hokka_core.c:63:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/string.h:58:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/_string.h:183:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/sys/_types/_ssize_t.h:30:
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/machine/types.h:39:2: error: architecture not supported
+   39 | #error architecture not supported
+      |  ^
+In file included from build/hokka_core.c:65:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/stdlib.h:58:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/_stdlib.h:70:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/sys/wait.h:109:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/sys/signal.h:82:
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/machine/signal.h:36:2: error: architecture not supported
+   36 | #error architecture not supported
+      |  ^
+In file included from build/hokka_core.c:65:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/stdlib.h:58:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/_stdlib.h:70:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/sys/wait.h:109:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/sys/signal.h:146:
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/machine/_mcontext.h:36:2: error: architecture not supported
+   36 | #error architecture not supported
+      |  ^
+In file included from build/hokka_core.c:65:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/stdlib.h:58:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/_stdlib.h:70:
+In file included from /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/sys/wait.h:186:
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/machine/endian.h:39:2: error: architecture not supported
+   39 | #error architecture not supported
+      |  ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/sys/_types.h:67:9: error: declaration has no type specifier
+cproc: compile: process 35816 exited with status 1
+cproc: codegen: process signaled: Terminated: 15
+cproc: assemble: process signaled: Terminated: 15
+In file included from build/hokka_core.c:1344:
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/setjmp.h:80:3: error: Undefined platform for setjmp
+cproc: preprocess: process signaled: Terminated: 15
+   80 | #       error Undefined platform for setjmp
+      |         ^
