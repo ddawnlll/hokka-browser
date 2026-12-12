@@ -21,6 +21,7 @@
 // MONOGRAPH   [M:Y5] [M:0.5.2§10b]
 // ============================================================================
 
+#include <math.h>
 #include <stddef.h>
 
 #include "hokka_core.h"
@@ -45,6 +46,37 @@ int hokka_paint_get_highlight(float *out_x, float *out_y, float *out_w, float *o
     if (out_w) *out_w = g_hl_w;
     if (out_h) *out_h = g_hl_h;
     return (g_hl_w > 0.0f && g_hl_h > 0.0f) ? 1 : 0;
+}
+
+// Largest descendant paint margins of the opacity group beginning at
+// `begin_index`: text needs 32 logical px in X and max(8, 0.40 * font_size)
+// in Y (descender overhang, mirroring host/damage.c footprints), other
+// leaves need 4 + border_width. The group cull uses these instead of a flat
+// 4 px, so a group whose bounds sit above a damage rect is not skipped when
+// a child's ink descends into the rect. Cost O(group size) per group begin.
+//
+// Called by paint_scene_region at SCENE_GROUP_BEGIN.
+static void group_descendant_margins(uint32_t begin_index, uint32_t item_count,
+                                     float *out_pad_x, float *out_pad_y) {
+    float pad_x = 4.0f, pad_y = 4.0f;
+    uint32_t depth = 1;
+    for (uint32_t index = begin_index + 1; index < item_count && depth > 0; index++) {
+        SceneItem_g child = hokka_scene_item(index);
+        if (child.kind_g == SCENE_GROUP_BEGIN) { depth++; continue; }
+        if (child.kind_g == SCENE_GROUP_END) { depth--; continue; }
+        if (child.kind_g == SCENE_TEXT) {
+            float font_size = (child.font_size_g > 4.0f && isfinite(child.font_size_g)) ? child.font_size_g : 16.0f;
+            float child_pad_y = fmaxf(8.0f, font_size * 0.40f);
+            if (32.0f > pad_x) pad_x = 32.0f;
+            if (child_pad_y > pad_y) pad_y = child_pad_y;
+        } else if (child.kind_g == SCENE_RECT || child.kind_g == SCENE_IMAGE) {
+            float margin = 4.0f + child.border_width_g;
+            if (margin > pad_x) pad_x = margin;
+            if (margin > pad_y) pad_y = margin;
+        }
+    }
+    *out_pad_x = pad_x;
+    *out_pad_y = pad_y;
 }
 
 // One walk over the Scene IR: culls against `[rx0, rx1] x [ry0, ry1]`, optionally
@@ -74,9 +106,11 @@ static void paint_scene_region(const HokkaScenePainter *p, float vw, float vh,
         float y = it.y_g - scroll_y;
         if (it.kind_g == SCENE_GROUP_BEGIN) {
             if (skip_group_depth > 0) { skip_group_depth++; continue; }
+            float group_pad_x = 4.0f, group_pad_y = 4.0f;
+            if (it.opacity_g > 0.0f) group_descendant_margins(i, count, &group_pad_x, &group_pad_y);
             if (it.opacity_g <= 0.0f ||
-                y + it.h_g < ry0 - 4.0f || y > ry1 + 4.0f ||
-                x + it.w_g < rx0 - 4.0f || x > rx1 + 4.0f) {
+                y + it.h_g < ry0 - group_pad_y || y > ry1 + group_pad_y ||
+                x + it.w_g < rx0 - group_pad_x || x > rx1 + group_pad_x) {
                 skip_group_depth = 1;
                 continue;
             }
@@ -93,7 +127,14 @@ static void paint_scene_region(const HokkaScenePainter *p, float vw, float vh,
         // culling (text keeps a wider margin for glyph overhang) [M:0.5.2§10b].
         int clipped = (it.clip_w_g >= 0.0f && it.clip_h_g >= 0.0f);
         float pad_x = it.kind_g == SCENE_TEXT ? 32.0f : (4.0f + it.border_width_g);
+        // Text ink descends below the box (CoreText descender overhang):
+        // mirror the damage analyzer's pad so an unchanged run whose ink
+        // enters a damage rect is repainted instead of culled and erased.
         float pad_y = 4.0f + it.border_width_g;
+        if (it.kind_g == SCENE_TEXT) {
+            float font_size = (it.font_size_g > 4.0f && isfinite(it.font_size_g)) ? it.font_size_g : 16.0f;
+            pad_y = fmaxf(8.0f, font_size * 0.40f) + it.border_width_g;
+        }
         if (skip_group_depth > 0 ||
             (it.clip_w_g >= 0.0f && it.clip_w_g <= 0.0f) || (it.clip_h_g >= 0.0f && it.clip_h_g <= 0.0f) ||
             y + it.h_g < ry0 - pad_y || y > ry1 + pad_y ||

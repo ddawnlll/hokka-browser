@@ -5,16 +5,22 @@
 // WHY
 //   Avoids repainting unchanged pixels across frames without duplicating Scene
 //   IR or introducing a persistent tile-based renderer [M:Y5] [M:I1]. Computes
-//   a formally sound conservative damage set D_hat >= D(S, S') in fixed,
-//   bounded memory (< 64 KiB, zero per-frame heap allocations).
+//   a sound conservative damage set D_hat >= D(S, S') in fixed, bounded memory
+//   (< 64 KiB, zero heap allocations).
 //
 // WHAT
 //   1. HokkaDamageRect & HokkaDamageRegion: fixed-capacity (16-rect) integer
-//      damage region with overlap/touch merging and fast conservative fallback.
-//   2. HokkaDamagePlan: per-frame incremental plan distinguishing raster
-//      damage, integer scroll-reuse delta, and explicit fallback reasons.
-//   3. HokkaDamageTracker: bounded snapshot diff over authoritative Goose
-//      Scene IR + monotonic image generations.
+//      damage region; rectangles merge only when the merge wastes few pixels,
+//      and overflow merges the cheapest pair instead of collapsing to one box.
+//   2. HokkaDamageToken: one paint step that touched the viewport (a Scene IR
+//      item, an opacity-group bracket, or a selection/highlight overlay) with
+//      its content key and screen footprint.
+//   3. HokkaDamageTracker: the previous frame's visible tokens. Each frame is
+//      diffed by an order-preserving token match, so insertions and deletions
+//      damage only what was inserted or deleted. With `allow_moves`, content
+//      that slid by an integer offset becomes one pixel copy, not a repaint.
+//   4. HokkaDamagePlan: per-frame plan with raster damage, integer scroll-reuse
+//      delta and an explicit fallback reason.
 //
 // WHERE
 //   macos/wgpu_renderer.m (or portable CPU/GPU harnesses)
@@ -25,8 +31,10 @@
 //   - Zero heap allocations; sizeof(HokkaDamageTracker) <= 64 KiB.
 //   - Conservative fail-closed: any uncertain condition (invalid surface,
 //     resize, DPR change, fractional scroll, canvas background change,
-//     snapshot overflow, or high coverage q >= fallback_ratio) requests
-//     full viewport repaint.
+//     unsupported or unbounded group, visible-token overflow, or coverage
+//     q >= fallback_ratio) requests full viewport repaint.
+//   - Region rectangles may overlap. Every consumer repaints a rectangle
+//     idempotently (clear+redraw, replace-blend GPU pass, or copy).
 //
 // MONOGRAPH   [M:Y5] [M:Y8] [M:I1] [M:I9] [M:0.5.2§10b]
 // ============================================================================
@@ -41,7 +49,10 @@ extern "C" {
 #endif
 
 #define HOKKA_DAMAGE_MAX_RECTS   16u
-#define HOKKA_DAMAGE_SNAP_CAP    1800u
+// Visible paint tokens retained per frame. Only tokens whose footprint touches
+// the viewport are kept, so long documents no longer hit this cap (the densest
+// fixture, F10, shows 324 at 1020x800).
+#define HOKKA_DAMAGE_SNAP_CAP    1000u
 // Empirically calibrated from Phase 008.6 break-even sweep (q* ~ 0.42 on 2880x1800@2x).
 #define HOKKA_DAMAGE_DEFAULT_FALLBACK_RATIO 0.40f
 
@@ -63,6 +74,7 @@ typedef enum {
     HOKKA_DAMAGE_FALLBACK_SNAPSHOT_CAP      = 6,
     HOKKA_DAMAGE_FALLBACK_COVERAGE_THRESH   = 7,
     HOKKA_DAMAGE_FALLBACK_UNSUPPORTED_OP    = 8,
+    // No longer produced: overlays are diffed as tokens. Kept for ABI/log stability.
     HOKKA_DAMAGE_FALLBACK_SELECTION_OR_HIGHLIGHT = 9,
 } HokkaDamageFallbackReason;
 
@@ -76,15 +88,19 @@ typedef struct {
     HokkaDamageRect rects[HOKKA_DAMAGE_MAX_RECTS];
 } HokkaDamageRegion;
 
-// Compact per-primitive snapshot (32 B aligned; 1800 * 32 = 57,600 B < 64 KiB).
+// One retained paint step: content key plus conservative screen footprint
+// (physical pixels, unclipped so that scroll shifts compare exactly). 32 B.
+// `shape_key` hashes everything except the position, plus the sub-pixel phase
+// of the position, so two tokens with equal shape keys paint identical pixels
+// up to an integer translation (0 = token can never be moved).
 typedef struct {
-    uint64_t hash_primary;
-    uint32_t hash_secondary;
+    uint64_t content_key;
+    uint64_t shape_key;
     int32_t screen_x0;
     int32_t screen_y0;
     int32_t screen_x1;
     int32_t screen_y1;
-} HokkaDamageItemSnapshot;
+} HokkaDamageToken;
 
 // Per-frame output of conservative damage analysis.
 typedef struct {
@@ -99,34 +115,51 @@ typedef struct {
     int64_t viewport_pixels;
     float coverage_ratio;
     double analysis_wall_us;
+    uint32_t visible_tokens;   // tokens retained for this frame
+    uint32_t changed_tokens;   // tokens left unmatched (inserted, deleted or changed)
+    // Optional pixel move (only when tracker->allow_moves): content that slid by
+    // an integer offset. The renderer must, after the scroll shift and before
+    // repainting `region`, copy the pixels of `move_dest` shifted by
+    // (-move_dx, -move_dy) into `move_dest` (overlap-safe, see
+    // hokka_damage_move_bgra), and must upload/present `move_dest` as well.
+    uint8_t has_move;
+    int32_t move_dx;
+    int32_t move_dy;
+    HokkaDamageRect move_dest;
+    int64_t moved_pixels;
 } HokkaDamagePlan;
 
-// Stateful tracker holding only the previous presented frame's compact summary.
+// Stateful tracker holding the previous presented frame's visible tokens.
+// Two token buffers alternate: one holds the committed frame, the other is
+// filled by the next analysis and becomes committed on commit.
 typedef struct {
     uint8_t surface_valid;
+    uint8_t snapshot_valid;
+    uint8_t committed_buffer;
+    uint8_t allow_moves;       // set by renderers that implement HokkaDamagePlan moves
+    HokkaDamageFallbackReason snapshot_failure;
     int32_t prev_width_px;
     int32_t prev_height_px;
     float prev_scale;
     float prev_scroll_x;
     float prev_scroll_y;
     uint32_t prev_canvas_bg;
-    uint64_t prev_selection_hash;
-    uint32_t prev_item_count;
+    uint32_t prev_token_count;
     float fallback_ratio;
-    HokkaDamageItemSnapshot prev_items[HOKKA_DAMAGE_SNAP_CAP];
+    HokkaDamageToken tokens[2][HOKKA_DAMAGE_SNAP_CAP];
 } HokkaDamageTracker;
 
 // Initializes a damage region for a viewport of `width` x `height` physical pixels.
 void hokka_damage_region_reset(HokkaDamageRegion *region, int32_t width, int32_t height);
 
 // Conservatively adds integer rectangle `rect` to `region`, clipping to viewport
-// bounds and merging overlapping/touching rectangles. Collapses safely on overflow.
+// bounds. Merges only when cheap; on overflow merges the cheapest pair.
 void hokka_damage_region_add(HokkaDamageRegion *region, HokkaDamageRect rect);
 
 // Marks the entire viewport as damaged.
 void hokka_damage_region_set_full(HokkaDamageRegion *region);
 
-// Returns conservative pixel area covered by `region` (clamped to viewport area).
+// Returns the exact pixel area of the union of `region` (clamped to viewport area).
 int64_t hokka_damage_region_area(const HokkaDamageRegion *region);
 
 // Initializes a damage tracker with default fallback threshold.
@@ -137,15 +170,15 @@ void hokka_damage_tracker_init(HokkaDamageTracker *tracker);
 void hokka_damage_tracker_invalidate(HokkaDamageTracker *tracker);
 
 // Analyzes current authoritative Goose Scene IR against the previously committed
-// frame snapshot, filling `out_plan` conservatively. If `commit_in_place` is non-zero,
-// updates the snapshot in the same single pass (avoiding a second Scene IR walk).
+// frame tokens, filling `out_plan` conservatively. If `commit_in_place` is non-zero,
+// the frame's tokens become the committed state (one Scene IR walk per frame).
 void hokka_damage_analyze_scene(HokkaDamageTracker *tracker,
                                 int32_t width_px, int32_t height_px,
                                 float scale, float scroll_x, float scroll_y,
                                 int commit_in_place,
                                 HokkaDamagePlan *out_plan);
 
-// Commits the current Goose Scene IR snapshot as the valid retained-surface state
+// Commits the current Goose Scene IR tokens as the valid retained-surface state
 // after rasterization succeeds.
 void hokka_damage_tracker_commit(HokkaDamageTracker *tracker,
                                  int32_t width_px, int32_t height_px,
@@ -155,6 +188,12 @@ void hokka_damage_tracker_commit(HokkaDamageTracker *tracker,
 // pixels for exact integer scroll reuse. Returns 1 if shifted, 0 if no shift needed.
 int hokka_damage_scroll_shift_bgra(uint8_t *pixels, uint32_t width_px, uint32_t height_px,
                                    uint32_t row_stride, int32_t scroll_dx, int32_t scroll_dy);
+
+// Applies a plan's pixel move to a BGRA8 buffer: copies `dest` shifted by
+// (-move_dx, -move_dy) into `dest`, overlap-safe. Returns 1 if copied.
+int hokka_damage_move_bgra(uint8_t *pixels, uint32_t width_px, uint32_t height_px,
+                           uint32_t row_stride, HokkaDamageRect dest,
+                           int32_t move_dx, int32_t move_dy);
 
 #ifdef __cplusplus
 }

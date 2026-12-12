@@ -129,12 +129,18 @@ static void cpu_draw_text(void *ctx, float x, float y, float w, float h,
                           float font_size, uint32_t font_weight,
                           uint8_t is_italic, uint8_t is_mono,
                           uint32_t color_argb, uint8_t text_deco) {
-    (void)font_family; (void)ff_len; (void)font_size; (void)font_weight;
+    (void)font_family; (void)ff_len; (void)font_weight;
     (void)is_italic; (void)is_mono; (void)text_deco;
     CpuSurface *surf = (CpuSurface *)ctx;
     HokkaDamageRect c = surf->clip_stack[surf->clip_sp];
     int32_t x0 = (int32_t)floorf(x), y0 = (int32_t)floorf(y);
     int32_t x1 = (int32_t)ceilf(x + w), y1 = (int32_t)ceilf(y + h);
+    // CG-like descender ink: glyphs reach ~0.92em baseline + ~0.25em descent,
+    // below a tight (line-height: 1) line box. Exercising ink below the box
+    // catches cull pads that erase unchanged descenders on partial repaint.
+    float effective_font_size = (font_size > 4.0f && isfinite(font_size)) ? font_size : 16.0f;
+    int32_t ink_y1 = (int32_t)ceilf(y + effective_font_size * 1.17f);
+    if (ink_y1 > y1) y1 = ink_y1;
     uint32_t hash = 2166136261u;
     for (int64_t i = 0; i < len; i++) hash = (hash ^ utf8[i]) * 16777619u;
     int32_t rx0 = x0 < c.x0 ? c.x0 : x0;
@@ -399,6 +405,60 @@ int main(int argc, char **argv) {
                 img_id, (unsigned long long)g1, (unsigned long long)g2, (unsigned long long)g3);
     }
     hokka_image_clear_all();
+
+    // Tight-leading descender regression: a 48px/1.0 text run whose ink
+    // descends ~8px below its box, neighbour 10px below the box recolours.
+    // The incremental repaint must keep the unchanged descenders (the
+    // painter cull pad mirrors the analyzer's text pad; before the fix the
+    // run was culled against the damage rect and its ink rows were erased).
+    const char *descender_html =
+        "<html><body style=\"margin:0;background:#ffffff\">"
+        "<div style=\"font-size:48px;line-height:1;color:#202020\">gypsy passport</div>"
+        "<div id=\"below\" style=\"width:200px;height:20px;background:#e02020;margin-top:10px\"></div>"
+        "</body></html>";
+    hokka_load_html(make_slice(descender_html, strlen(descender_html)), (float)W);
+    HokkaDamagePlan pdescender_first, pdescender_second;
+    hokka_damage_tracker_invalidate(&tracker);
+    paint_incremental(&inc, &tracker, 0.0f, 0.0f, &pdescender_first);
+    paint_full(&ref, 0.0f, 0.0f);
+    total_steps++;
+    if (memcmp(inc.bgra, ref.bgra, bytes) != 0) total_mismatches++;
+    uint64_t below = hokka_dom_get_by_id(make_slice("below", 5));
+    const char *below_style = "width:200px;height:20px;background:#20c040;margin-top:10px";
+    hokka_dom_set_attr(below, make_slice("style", 5), make_slice(below_style, strlen(below_style)));
+    hokka_recompute_and_layout((float)W);
+    paint_incremental(&inc, &tracker, 0.0f, 0.0f, &pdescender_second);
+    paint_full(&ref, 0.0f, 0.0f);
+    total_steps++;
+    if (memcmp(inc.bgra, ref.bgra, bytes) != 0) {
+        total_mismatches++;
+        fprintf(stderr, "DESCENDER REGRESSION: neighbour recolour erased descender ink\n");
+    }
+
+    // f32 scroll-translation regression: a 19.2px tall box at y=12.8 whose
+    // f32 painter edge (ceilf(f32(y-scroll)+h)) flips a row at scroll 28.
+    // The analyzer must refuse scroll reuse for that frame (full repaint),
+    // leaving no stale row outside the damage.
+    const char *edge_html =
+        "<html><body style=\"margin:0;background:#ffffff\">"
+        "<div style=\"width:200px;height:19.2px;background:#e02020;margin-top:12.8px\"></div>"
+        "<div style=\"width:200px;height:30px;background:#2060e0;margin-top:20px\"></div>"
+        "</body></html>";
+    hokka_load_html(make_slice(edge_html, strlen(edge_html)), (float)W);
+    hokka_damage_tracker_invalidate(&tracker);
+    float edge_scroll_seq[] = {0.0f, 28.0f};
+    HokkaDamagePlan pedge;
+    for (int s = 0; s < 2; s++) {
+        paint_incremental(&inc, &tracker, 0.0f, edge_scroll_seq[s], &pedge);
+        paint_full(&ref, 0.0f, edge_scroll_seq[s]);
+        total_steps++;
+        if (memcmp(inc.bgra, ref.bgra, bytes) != 0) {
+            total_mismatches++;
+            fprintf(stderr, "EDGE FLIP REGRESSION: scroll=%.1f full=%d fb=%d can_reuse=%d\n",
+                    edge_scroll_seq[s], (int)pedge.is_full_repaint, (int)pedge.fallback_reason,
+                    (int)pedge.can_reuse_scroll);
+        }
+    }
 
     printf("live_scene_diff: %d steps across %d fixtures + DOM mutation + image gen, %d mismatches, "
            "mut_q=%.4f, avg_analysis_us=%.1f, max_analysis_us=%.1f, tracker_bytes=%zu\n",
