@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- CSS Grid 1 §§7.3, 8: the first child belongs on the right in both grids. -->
+<meta charset="utf-8">
+<style>
+  section { display: grid; grid-template-columns: 200px 600px; }
+  .named { grid-template-areas: "left right"; }
+  .right { grid-area: right; }
+  .left { grid-area: left; }
+  .second { grid-column: 2; grid-row: 1; }
+  .first { grid-column: 1; grid-row: 1; }
+  .blue { background: #0044cc; height: 60px; }
+  .green { background: #009944; height: 60px; }
+</style>
+<section>
+  <div class="second"><div class="blue"></div></div>
+  <div class="first"><div class="green"></div></div>
+</section>
+<section class="named">
+  <div class="right"><div class="blue"></div></div>
+  <div class="left"><div class="green"></div></div>
+</section>
