@@ -48,6 +48,8 @@ extern fn hokka_measure_text_px(first: const u8&, len: i64, font_size: f32,
 extern fn hokka_svg_begin(w: u32, h: u32);
 extern fn hokka_svg_path(d_first: const u8&, d_len: i64, ox: f32, oy: f32, sx: f32, sy: f32,
                          argb_color: u32, evenodd: u8);
+extern fn hokka_svg_stroke(d_first: const u8&, d_len: i64, ox: f32, oy: f32, sx: f32, sy: f32,
+                           argb_color: u32, width_px: f32, linecap: u8);
 extern fn hokka_svg_finish() -> u32;
 
 // Active clip rectangle inherited from overflow:hidden ancestors (w < 0 = unclipped).
@@ -756,34 +758,72 @@ fn svg_intrinsic_dims(eng: Engine&, dense: u32, st: Style, out_w: f32&, out_h: f
     out_h = h;
 }
 
-// Walks <svg> / <g> children recursively and rasterizes <path> shapes (#107).
-recursive fn svg_rasterize_children(eng: Engine&, parent: u32, inh_col: u32, ox: f32, oy: f32, sx: f32, sy: f32, depth: i32) {
+// SVG paint inherited down the <svg> / <g> tree (SVG 1.1 §11.2). A colour
+// with alpha 0 paints nothing; `stroke` starts unset, as the spec says.
+struct SvgPaint {
+    fill:         u32 = 0,
+    stroke:       u32 = 0,
+    stroke_width: f32 = 1.0,   // user units
+    linecap:      u8  = 0,     // 0 butt, 1 round, 2 square
+}
+
+// The value of attribute `name` on `node`, or an empty slice.
+fn svg_attr(eng: Engine&, node: u32, name: const u8[:]) -> const u8[:] {
+    let attr = find_attr(eng, node, name);
+    if attr.val_len == 0 { return eng.text_buf[0..0]; }
+    return eng.text_buf[(attr.val_off as i64)..((attr.val_off + attr.val_len) as i64)];
+}
+
+// Resolves a fill or stroke value: `none` is transparent, `currentColor` is
+// the element colour, an unparsable value keeps `inherited`.
+fn svg_paint_color(eng: Engine&, value: const u8[:], inherited: u32, current: u32) -> u32 {
+    if value.len == 0 { return inherited; }
+    if ascii_ieq(value, "none") { return 0; }
+    if ascii_ieq(value, "currentcolor") { return current; }
+    let parsed = parse_color(eng, value);
+    if (parsed >> 32) != 0 { return (parsed & 4294967295) as u32; }
+    return inherited;
+}
+
+// Applies the presentation attributes of `node` over the inherited paint.
+fn svg_apply_paint(eng: Engine&, node: u32, paint: SvgPaint&, current: u32) {
+    paint.fill = svg_paint_color(eng, svg_attr(eng, node, "fill"), paint.fill, current);
+    paint.stroke = svg_paint_color(eng, svg_attr(eng, node, "stroke"), paint.stroke, current);
+    let width = svg_attr(eng, node, "stroke-width");
+    if width.len > 0 {
+        let w = parse_f32_prefix(width);
+        if w >= 0.0 { paint.stroke_width = w; }
+    }
+    let cap = svg_attr(eng, node, "stroke-linecap");
+    if ascii_ieq(cap, "butt") { paint.linecap = 0; }
+    else if ascii_ieq(cap, "round") { paint.linecap = 1; }
+    else if ascii_ieq(cap, "square") { paint.linecap = 2; }
+}
+
+// Walks <svg> / <g> children recursively and rasterizes <path> fill, then
+// stroke (#107).
+recursive fn svg_rasterize_children(eng: Engine&, parent: u32, inherited: SvgPaint, current: u32,
+                                    ox: f32, oy: f32, sx: f32, sy: f32, depth: i32) {
     guard depth < 8 else { return; }
     var ch = eng.nodes[parent].first_child;
     while ch != NONE_U32 {
         let cn .= eng.nodes[ch];
         if cn.kind == NODE_ELEMENT {
             let tname = node_tag_name(eng, ch);
-            let fa = find_attr(eng, ch, "fill");
-            var col = inh_col;
-            var skip_fill = false;
-            if fa.val_len > 0 {
-                let fval = eng.text_buf[(fa.val_off as i64)..((fa.val_off + fa.val_len) as i64)];
-                if ascii_ieq(fval, "none") { skip_fill = true; }
-                else {
-                    let fc = parse_color(eng, fval);
-                    if (fc >> 32) != 0 { col = (fc & 4294967295) as u32; }
-                }
-            }
-            if tname == "path" && !skip_fill {
+            var paint = inherited;
+            svg_apply_paint(eng, ch, paint, current);
+            if tname == "path" {
                 let da = find_attr(eng, ch, "d");
                 if da.val_len > 0 && (da.val_off as i64) < eng.text_buf.len {
-                    let fr = find_attr(eng, ch, "fill-rule");
-                    let eo: u8 = if fr.val_len > 0 && ascii_ieq(eng.text_buf[(fr.val_off as i64)..((fr.val_off + fr.val_len) as i64)], "evenodd") { 1 } else { 0 };
-                    hokka_svg_path(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy, col, eo);
+                    let eo: u8 = if ascii_ieq(svg_attr(eng, ch, "fill-rule"), "evenodd") { 1 } else { 0 };
+                    hokka_svg_path(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy, paint.fill, eo);
+                    // The stroke scales with the user-space transform.
+                    let width_px = paint.stroke_width * (sx + sy) * 0.5;
+                    hokka_svg_stroke(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy,
+                                     paint.stroke, width_px, paint.linecap);
                 }
             } else if tname == "g" || tname == "svg" {
-                svg_rasterize_children(eng, ch, col, ox, oy, sx, sy, depth + 1);
+                svg_rasterize_children(eng, ch, paint, current, ox, oy, sx, sy, depth + 1);
             }
         }
         ch = cn.next_sibling;
@@ -809,7 +849,10 @@ fn layout_svg_inline(eng: Engine&, dense: u32, st: Style, ic: InlineCursor&, cur
     let pw = if w >= 1.0 { w as u32 } else { 1 };
     let ph = if h >= 1.0 { h as u32 } else { 1 };
     hokka_svg_begin(pw, ph);
-    svg_rasterize_children(eng, dense, st.color, -vx * sx, -vy * sy, sx, sy, 0);
+    // The root <svg>'s own presentation attributes apply to its children.
+    var paint = SvgPaint { fill: st.color, .. };
+    svg_apply_paint(eng, dense, paint, st.color);
+    svg_rasterize_children(eng, dense, paint, st.color, -vx * sx, -vy * sy, sx, sy, 0);
     let img_id = hokka_svg_finish();
     if img_id > 0 {
         emit_image(eng, bx, by, w, h, img_id, dense, clip);

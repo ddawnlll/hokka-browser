@@ -430,6 +430,26 @@ static uint32_t mix_rgb(uint32_t base, uint32_t rgb, float t) {
 // UI lifecycle
 // ----------------------------------------------------------------------------
 
+// Exact SVG paths from devtools.py (viewBox 0 0 16 16) indexed by HokkaDevToolsPanel.
+static const char *const panel_icon_paths[HOKKA_DT_PANEL_COUNT] = {
+    "M2.5 3.5h11v9h-11z M2.5 6h11", // SAYFA
+    "M3 4.5l3 3-3 3 M8 11.5h5", // KONSOL
+    "M2.5 8a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0 M2.5 8h11 M8 2.5c-2.4 2-2.4 9 0 11 M8 2.5c2.4 2 2.4 9 0 11", // AG
+    "M6 4L2.5 8 6 12 M10 4l3.5 4-3.5 4", // KOD
+    "M2.5 8a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0 M8 5v3l2.2 1.6", // ZAMAN
+    "M3.5 5h9v6h-9z M5.5 3v2 M8 3v2 M10.5 3v2 M5.5 11v2 M8 11v2 M10.5 11v2", // BELLEK
+    "M2.5 5.2L8 2.6l5.5 2.6L8 7.8z M2.5 8.2L8 10.8l5.5-2.6 M2.5 11.2L8 13.8l5.5-2.6", // SAHNE
+    "M8 2.5l5 2v3.4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4.5z M5.8 8l1.6 1.6 3-3.2", // DENETIM
+    "M3 4.6c0-1 2.2-1.8 5-1.8s5 .8 5 1.8v6.8c0 1-2.2 1.8-5 1.8s-5-.8-5-1.8z M3 4.6c0 1 2.2 1.8 5 1.8s5-.8 5-1.8 M3 8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8", // DEPO
+};
+
+// The 16x16 SVG path data of panel icon `id`, stroked 1.3 wide with round
+// caps and joins; "" for an unknown id.
+const char *hokka_devtools_icon_path(HokkaDevToolsPanel id) {
+    if ((int)id < 0 || (int)id >= HOKKA_DT_PANEL_COUNT) return "";
+    return panel_icon_paths[id];
+}
+
 // Initializes UI state to defaults (Sayfa, Görsel, Yan mode).
 void hokka_devtools_ui_init(HokkaDevToolsUI *ui) {
     if (!ui) return;

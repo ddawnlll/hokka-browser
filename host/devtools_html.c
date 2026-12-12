@@ -7,12 +7,17 @@
 // MAPPING
 //   fill_rect / fill_rounded_rect   <div> with background (+ border-radius)
 //   stroke_rounded_rect             <div> with a border, centred on the edge
-//   draw_line                       axis-aligned: a thin <div>; diagonal: a
-//                                   run of small square <div>s
+//   draw_line                       axis-aligned: a thin <div>; diagonal: an
+//                                   inline <svg> stroke on a snapped grid
 //   draw_text                       flex-centred nowrap <span>, cut with "…"
 //   push_clip / pop_clip            nested overflow:hidden <div>
-//   draw_icon                       left NULL: devtools_ui.c draws its own
-//                                   geometric icons from rects and lines
+//   draw_icon                       inline <svg> of the shared 16x16 icon
+//                                   path (hokka_devtools_icon_path)
+//
+// Every <svg> becomes an image in the core's global table, freed only on
+// navigation. So SVG boxes sit on whole pixels and their paths on a quarter-
+// pixel grid: a pane rebuilt again yields identical rasters, which the core
+// reuses instead of adding new ones.
 //
 // MONOGRAPH   [M:HOKKA_UI] [M:Y5] [M:Y8]
 // ============================================================================
@@ -29,7 +34,7 @@
 float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size, uint32_t font_weight,
                             uint8_t is_mono, uint8_t is_italic, const uint8_t *font_family, int64_t ff_len);
 
-enum { MAX_CLIP_DEPTH = 32, MAX_LINE_DOTS = 256 };
+enum { MAX_CLIP_DEPTH = 32 };
 
 // Fonts named in the markup and in every measure, so both agree.
 static const char kUiFamily[]   = "Segoe UI Variable Text";
@@ -76,9 +81,8 @@ static void out_fmt(DtHtml *o, const char *fmt, ...) {
 }
 
 // Appends `n` bytes of page-controlled text escaped; control bytes become
-// spaces. Text spans are nowrap (the engine does not pass white-space from a
-// flex container to its items), so a leading space or a space after a space
-// becomes U+00A0 to keep it.
+// spaces. Text boxes are nowrap, which still collapses spaces, so a leading
+// space or a space after a space becomes U+00A0 to keep it.
 static void out_text(DtHtml *o, const char *s, size_t n) {
     size_t run = 0;   // start of the pending plain run
     int keep_space = 1;   // the next space would collapse: write U+00A0
@@ -152,8 +156,26 @@ static void html_stroke_rrect(void *ctx, float x, float y, float w, float h, flo
     out_bytes(o, "\"></div>", 8);
 }
 
+// Rounds `v` to the quarter-pixel grid SVG paths are drawn on.
+static float quarter_px(float v) { return roundf(v * 4.0f) * 0.25f; }
+
+// Opens a positioned <svg> box at whole pixels (x, y) of size (w, h) whose
+// user space is its pixels, with one stroked path; the caller writes the
+// path data and calls out_svg_close.
+static void out_svg_open(DtHtml *o, float x, float y, float w, float h, float sw, uint32_t argb) {
+    out_bytes(o, "<div class=\"dt\" style=\"", 23);
+    out_box(o, x, y, w, h);
+    out_fmt(o, "\"><svg width=\"%.0f\" height=\"%.0f\" viewBox=\"0 0 %.0f %.0f\" fill=\"none\" stroke=\"",
+            w, h, w, h);
+    out_color(o, argb);
+    out_fmt(o, "\" stroke-width=\"%.2f\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"", sw);
+}
+
+// Closes what out_svg_open opened.
+static void out_svg_close(DtHtml *o) { out_bytes(o, "\"/></svg></div>", 15); }
+
 // draw_line callback. Axis-aligned lines (nearly all of them) are one box;
-// a diagonal is a run of sw-sized squares about one px apart.
+// a diagonal is a stroked <svg> path.
 static void html_line(void *ctx, float x1, float y1, float x2, float y2, float sw, uint32_t argb) {
     DtHtml *o = (DtHtml *)ctx;
     if ((argb >> 24) == 0 || sw <= 0.0f) return;
@@ -166,15 +188,29 @@ static void html_line(void *ctx, float x1, float y1, float x2, float y2, float s
         out_fill(o, x1 - sw * 0.5f, fminf(y1, y2), sw, fabsf(dy), 0.0f, argb);
         return;
     }
-    // SKIP: diagonal lines are stepped squares, not anti-aliased strokes;
-    // the engine has no stroked paths yet.
-    float len = sqrtf(dx * dx + dy * dy);
-    int dots = (int)ceilf(len);
-    if (dots > MAX_LINE_DOTS) dots = MAX_LINE_DOTS;
-    for (int i = 0; i <= dots; i++) {
-        float t = dots > 0 ? (float)i / (float)dots : 0.0f;
-        out_fill(o, x1 + dx * t - sw * 0.5f, y1 + dy * t - sw * 0.5f, sw, sw, sw * 0.5f, argb);
-    }
+    // A box one stroke wider than the segment on every side, on whole pixels.
+    float pad = ceilf(sw);
+    float box_x = floorf(fminf(x1, x2) - pad), box_y = floorf(fminf(y1, y2) - pad);
+    float box_w = ceilf(fmaxf(x1, x2) + pad) - box_x, box_h = ceilf(fmaxf(y1, y2) + pad) - box_y;
+    out_svg_open(o, box_x, box_y, box_w, box_h, sw, argb);
+    out_fmt(o, "M%g %gL%g %g", quarter_px(x1 - box_x), quarter_px(y1 - box_y),
+            quarter_px(x2 - box_x), quarter_px(y2 - box_y));
+    out_svg_close(o);
+}
+
+// draw_icon callback: the shared 16x16 icon path, scaled to `size` px.
+static void html_icon(void *ctx, HokkaDevToolsPanel icon_id, float x, float y, float size, uint32_t argb) {
+    DtHtml *o = (DtHtml *)ctx;
+    const char *path = hokka_devtools_icon_path(icon_id);
+    if ((argb >> 24) == 0 || size <= 0.0f || !path[0]) return;
+    float px = roundf(size);
+    out_bytes(o, "<div class=\"dt\" style=\"", 23);
+    out_box(o, roundf(x), roundf(y), px, px);
+    // The path is ours, never page text: it goes out unescaped.
+    out_fmt(o, "\"><svg width=\"%.0f\" height=\"%.0f\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"", px, px);
+    out_color(o, argb);
+    out_fmt(o, "\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"%s", path);
+    out_svg_close(o);
 }
 
 // measure_text callback: the core's measure, in the family the markup names.
@@ -218,7 +254,7 @@ static void html_text(void *ctx, float x, float y, float w, float h, const char 
     if (weight != 400) out_fmt(o, "font-weight:%d;", weight);
     out_bytes(o, "color:", 6);
     out_color(o, argb);
-    out_bytes(o, "\"><span class=\"nw\">", 19);
+    out_bytes(o, "\"><span>", 8);
     if (html_measure(NULL, utf8, len, size, weight, mono) <= w + 0.5f) {
         out_text(o, utf8, len);
     } else {
@@ -262,7 +298,7 @@ const char *hokka_devtools_html(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     o->origin_y[0] = 0.0f;
     HokkaDevToolsPainter painter = {
         o, html_fill_rect, html_fill_rrect, html_stroke_rrect, html_line,
-        html_text, html_measure, html_push_clip, html_pop_clip, NULL,
+        html_text, html_measure, html_push_clip, html_pop_clip, html_icon,
     };
     hokka_devtools_ui_render(ui, dt, &painter, w, h, dark);
     while (o->depth > 0) html_pop_clip(o);     // a render that left clips open

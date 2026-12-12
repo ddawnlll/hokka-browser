@@ -1415,7 +1415,7 @@ static size_t svg_table_bytes(void) { return hokka_image_total_bytes(); }
 static size_t svg_table_bytes(void) { return g_image_total_bytes; }
 #endif  // _WIN32
 
-// --- Leaf SVG <path> rasterizer (4x supersampled scanline fill) (#107) ------
+// --- Leaf SVG <path> rasterizer: fill and stroke, 4x4 supersampled scanline (#107) ---
 static uint8_t *g_svg_buf = NULL;
 static uint32_t g_svg_w = 0;
 static uint32_t g_svg_h = 0;
@@ -1472,36 +1472,74 @@ static float svg_next_num(const uint8_t *s, int64_t *pi, int64_t n, int *ok) {
     return strtof(tmp, NULL);
 }
 
-static void svg_push_edge(SvgEdge *edges, int *ne, int cap, float x0, float y0, float x1, float y1) {
-    if (*ne >= cap || y0 == y1) return;
-    if (y0 < y1) edges[(*ne)++] = (SvgEdge){ x0, y0, x1, y1, 1 };
-    else         edges[(*ne)++] = (SvgEdge){ x1, y1, x0, y0, -1 };
+// A path flattened to device-space points, split into subpaths. Fill and
+// stroke both start from it, so curves and arcs are flattened once.
+enum { SVG_MAX_POINTS = 8192, SVG_MAX_SUBPATHS = 512 };
+typedef struct {
+    float x[SVG_MAX_POINTS], y[SVG_MAX_POINTS];
+    int point_count;
+    int sub_start[SVG_MAX_SUBPATHS];   // first point of each subpath
+    uint8_t sub_closed[SVG_MAX_SUBPATHS];
+    int sub_count;
+} SvgPolyline;
+
+// Starts a subpath at device point (x, y).
+static void svg_move_to(SvgPolyline *poly, float x, float y) {
+    if (poly->sub_count >= SVG_MAX_SUBPATHS || poly->point_count >= SVG_MAX_POINTS) return;
+    poly->sub_start[poly->sub_count] = poly->point_count;
+    poly->sub_closed[poly->sub_count] = 0;
+    poly->sub_count++;
+    poly->x[poly->point_count] = x;
+    poly->y[poly->point_count] = y;
+    poly->point_count++;
 }
 
-static void svg_push_cubic(SvgEdge *edges, int *ne, int cap,
-                           float x0, float y0, float x1, float y1,
-                           float x2, float y2, float x3, float y3) {
-    float px = x0, py = y0;
+// Appends device point (x, y) to the current subpath (starts one if none).
+static void svg_line_to(SvgPolyline *poly, float x, float y) {
+    if (poly->sub_count == 0) { svg_move_to(poly, x, y); return; }
+    if (poly->point_count >= SVG_MAX_POINTS) return;
+    poly->x[poly->point_count] = x;
+    poly->y[poly->point_count] = y;
+    poly->point_count++;
+}
+
+// Points of subpath `s`: [*first, *first + *count).
+static void svg_subpath(const SvgPolyline *poly, int s, int *first, int *count) {
+    *first = poly->sub_start[s];
+    int end = (s + 1 < poly->sub_count) ? poly->sub_start[s + 1] : poly->point_count;
+    *count = end - *first;
+}
+
+// Flattens a cubic Bézier from device (x0, y0) into 8 segments.
+static void svg_cubic_to(SvgPolyline *poly, float x0, float y0, float x1, float y1,
+                         float x2, float y2, float x3, float y3) {
     const int N = 8;
     for (int k = 1; k <= N; k++) {
         float t = (float)k / (float)N, u = 1.0f - t;
-        float nx = u*u*u*x0 + 3*u*u*t*x1 + 3*u*t*t*x2 + t*t*t*x3;
-        float ny = u*u*u*y0 + 3*u*u*t*y1 + 3*u*t*t*y2 + t*t*t*y3;
-        svg_push_edge(edges, ne, cap, px, py, nx, ny);
-        px = nx; py = ny;
+        svg_line_to(poly, u*u*u*x0 + 3*u*u*t*x1 + 3*u*t*t*x2 + t*t*t*x3,
+                          u*u*u*y0 + 3*u*u*t*y1 + 3*u*t*t*y2 + t*t*t*y3);
     }
 }
 
-// Flattens an SVG elliptical arc from user point (x0, y0) to (x1, y1) into
-// edges, via the endpoint-to-center conversion of SVG 1.1 §F.6.5-F.6.6.
-// Zero radii draw a line; too-small radii are scaled up as the spec says.
-static void svg_arc_edges(SvgEdge *edges, int *ne, int cap, float ox, float oy, float sx, float sy,
-                          float x0, float y0, float rx, float ry, float rot_deg,
-                          bool large_arc, bool sweep, float x1, float y1) {
+// Flattens a quadratic Bézier from device (x0, y0) into 6 segments.
+static void svg_quad_to(SvgPolyline *poly, float x0, float y0, float x1, float y1, float x2, float y2) {
+    const int N = 6;
+    for (int k = 1; k <= N; k++) {
+        float t = (float)k / (float)N, u = 1.0f - t;
+        svg_line_to(poly, u*u*x0 + 2*u*t*x1 + t*t*x2, u*u*y0 + 2*u*t*y1 + t*t*y2);
+    }
+}
+
+// Flattens an SVG elliptical arc from user point (x0, y0) to (x1, y1), via
+// the endpoint-to-center conversion of SVG 1.1 §F.6.5-F.6.6. Zero radii draw
+// a line; too-small radii are scaled up as the spec says.
+static void svg_arc_to(SvgPolyline *poly, float ox, float oy, float sx, float sy,
+                       float x0, float y0, float rx, float ry, float rot_deg,
+                       bool large_arc, bool sweep, float x1, float y1) {
     rx = fabsf(rx);
     ry = fabsf(ry);
     if (rx == 0.0f || ry == 0.0f || (x0 == x1 && y0 == y1)) {
-        svg_push_edge(edges, ne, cap, ox + x0 * sx, oy + y0 * sy, ox + x1 * sx, oy + y1 * sy);
+        svg_line_to(poly, ox + x1 * sx, oy + y1 * sy);
         return;
     }
     const float pi = 3.14159265358979f;
@@ -1529,47 +1567,25 @@ static void svg_arc_edges(SvgEdge *edges, int *ne, int cap, float ox, float oy, 
     // 5. About one segment per 10 degrees, at least 4; the last lands exactly.
     int steps = (int)(fabsf(delta) / (pi / 18.0f)) + 1;
     if (steps < 4) steps = 4;
-    float px = x0, py = y0;
     for (int k = 1; k <= steps; k++) {
         float a = theta1 + delta * (float)k / (float)steps;
         float ex = rx * cosf(a), ey = ry * sinf(a);
         float nx = (k == steps) ? x1 : cos_phi * ex - sin_phi * ey + ccx;
         float ny = (k == steps) ? y1 : sin_phi * ex + cos_phi * ey + ccy;
-        svg_push_edge(edges, ne, cap, ox + px * sx, oy + py * sy, ox + nx * sx, oy + ny * sy);
-        px = nx; py = ny;
+        svg_line_to(poly, ox + nx * sx, oy + ny * sy);
     }
 }
 
-static void svg_push_quad(SvgEdge *edges, int *ne, int cap,
-                          float x0, float y0, float x1, float y1, float x2, float y2) {
-    float px = x0, py = y0;
-    const int N = 6;
-    for (int k = 1; k <= N; k++) {
-        float t = (float)k / (float)N, u = 1.0f - t;
-        float nx = u*u*x0 + 2*u*t*x1 + t*t*x2;
-        float ny = u*u*y0 + 2*u*t*y1 + t*t*y2;
-        svg_push_edge(edges, ne, cap, px, py, nx, ny);
-        px = nx; py = ny;
-    }
-}
-
-void hokka_svg_path(const uint8_t *d, int64_t d_len, float ox, float oy, float sx, float sy,
-                    uint32_t argb_color, uint8_t evenodd) {
-    if (!g_svg_buf || !d || d_len <= 0) return;
-    uint8_t sa = (uint8_t)((argb_color >> 24) & 0xFF);
-    if (sa == 0) return;
-    uint8_t sr = (uint8_t)((argb_color >> 16) & 0xFF);
-    uint8_t sg = (uint8_t)((argb_color >> 8) & 0xFF);
-    uint8_t sb = (uint8_t)(argb_color & 0xFF);
-
-    const int CAP = 8192;
-    SvgEdge *edges = (SvgEdge *)malloc(sizeof(SvgEdge) * CAP);
-    if (!edges) return;
-    int ne = 0;
-
+// Parses SVG path data `d` into `poly`, mapping user (x, y) to device
+// (ox + x*sx, oy + y*sy). Stops at the first malformed command, as SVG
+// renders the path up to the error.
+static void svg_flatten(const uint8_t *d, int64_t d_len, float ox, float oy, float sx, float sy,
+                        SvgPolyline *poly) {
     float cx = 0, cy = 0, sx0 = 0, sy0 = 0, px = 0, py = 0;
     uint8_t cmd = 0, prev_cmd = 0;
     int64_t i = 0;
+    #define DEV_X(v) (ox + (v) * sx)
+    #define DEV_Y(v) (oy + (v) * sy)
     while (i < d_len) {
         while (i < d_len && (d[i] <= 32 || d[i] == ',')) i++;
         if (i >= d_len) break;
@@ -1583,67 +1599,67 @@ void hokka_svg_path(const uint8_t *d, int64_t d_len, float ox, float oy, float s
         int rel = (cmd >= 'a' && cmd <= 'z');
         uint8_t uc = rel ? (uint8_t)(cmd - 32) : cmd;
         if (uc == 'Z') {
-            svg_push_edge(edges, &ne, CAP, ox + cx * sx, oy + cy * sy, ox + sx0 * sx, oy + sy0 * sy);
-            cx = sx0; cy = sy0; prev_cmd = uc; continue;
+            if (poly->sub_count > 0) poly->sub_closed[poly->sub_count - 1] = 1;
+            cx = sx0; cy = sy0; prev_cmd = uc;
+            continue;
         }
+        // A command after Z without M starts a new subpath at the start point.
+        if (uc != 'M' && prev_cmd == 'Z') svg_move_to(poly, DEV_X(cx), DEV_Y(cy));
         if (uc == 'M') {
             float x = svg_next_num(d, &i, d_len, &ok), y = svg_next_num(d, &i, d_len, &ok);
             if (!ok) break;
             cx = rel ? cx + x : x; cy = rel ? cy + y : y;
             sx0 = cx; sy0 = cy;
+            svg_move_to(poly, DEV_X(cx), DEV_Y(cy));
         } else if (uc == 'L') {
             float x = svg_next_num(d, &i, d_len, &ok), y = svg_next_num(d, &i, d_len, &ok);
             if (!ok) break;
-            float nx = rel ? cx + x : x, ny = rel ? cy + y : y;
-            svg_push_edge(edges, &ne, CAP, ox + cx * sx, oy + cy * sy, ox + nx * sx, oy + ny * sy);
-            cx = nx; cy = ny;
+            cx = rel ? cx + x : x; cy = rel ? cy + y : y;
+            svg_line_to(poly, DEV_X(cx), DEV_Y(cy));
         } else if (uc == 'H') {
             float x = svg_next_num(d, &i, d_len, &ok);
             if (!ok) break;
-            float nx = rel ? cx + x : x;
-            svg_push_edge(edges, &ne, CAP, ox + cx * sx, oy + cy * sy, ox + nx * sx, oy + cy * sy);
-            cx = nx;
+            cx = rel ? cx + x : x;
+            svg_line_to(poly, DEV_X(cx), DEV_Y(cy));
         } else if (uc == 'V') {
             float y = svg_next_num(d, &i, d_len, &ok);
             if (!ok) break;
-            float ny = rel ? cy + y : y;
-            svg_push_edge(edges, &ne, CAP, ox + cx * sx, oy + cy * sy, ox + cx * sx, oy + ny * sy);
-            cy = ny;
-        } else if (uc == 'C') {
-            float x1 = svg_next_num(d, &i, d_len, &ok), y1 = svg_next_num(d, &i, d_len, &ok);
+            cy = rel ? cy + y : y;
+            svg_line_to(poly, DEV_X(cx), DEV_Y(cy));
+        } else if (uc == 'C' || uc == 'S') {
+            float x1 = 0, y1 = 0;
+            if (uc == 'C') {
+                x1 = svg_next_num(d, &i, d_len, &ok); y1 = svg_next_num(d, &i, d_len, &ok);
+            }
             float x2 = svg_next_num(d, &i, d_len, &ok), y2 = svg_next_num(d, &i, d_len, &ok);
             float x  = svg_next_num(d, &i, d_len, &ok), y  = svg_next_num(d, &i, d_len, &ok);
             if (!ok) break;
-            float ax1 = rel ? cx + x1 : x1, ay1 = rel ? cy + y1 : y1;
+            float ax1, ay1;
+            if (uc == 'C') { ax1 = rel ? cx + x1 : x1; ay1 = rel ? cy + y1 : y1; }
+            else {
+                int smooth = (prev_cmd == 'C' || prev_cmd == 'S');
+                ax1 = smooth ? 2*cx - px : cx; ay1 = smooth ? 2*cy - py : cy;
+            }
             float ax2 = rel ? cx + x2 : x2, ay2 = rel ? cy + y2 : y2;
             float ax  = rel ? cx + x  : x,  ay  = rel ? cy + y  : y;
-            svg_push_cubic(edges, &ne, CAP, ox + cx*sx, oy + cy*sy, ox + ax1*sx, oy + ay1*sy, ox + ax2*sx, oy + ay2*sy, ox + ax*sx, oy + ay*sy);
+            svg_cubic_to(poly, DEV_X(cx), DEV_Y(cy), DEV_X(ax1), DEV_Y(ay1),
+                         DEV_X(ax2), DEV_Y(ay2), DEV_X(ax), DEV_Y(ay));
             px = ax2; py = ay2; cx = ax; cy = ay;
-        } else if (uc == 'S') {
-            float x2 = svg_next_num(d, &i, d_len, &ok), y2 = svg_next_num(d, &i, d_len, &ok);
-            float x  = svg_next_num(d, &i, d_len, &ok), y  = svg_next_num(d, &i, d_len, &ok);
-            if (!ok) break;
-            float ax1 = (prev_cmd == 'C' || prev_cmd == 'S') ? (2*cx - px) : cx;
-            float ay1 = (prev_cmd == 'C' || prev_cmd == 'S') ? (2*cy - py) : cy;
-            float ax2 = rel ? cx + x2 : x2, ay2 = rel ? cy + y2 : y2;
-            float ax  = rel ? cx + x  : x,  ay  = rel ? cy + y  : y;
-            svg_push_cubic(edges, &ne, CAP, ox + cx*sx, oy + cy*sy, ox + ax1*sx, oy + ay1*sy, ox + ax2*sx, oy + ay2*sy, ox + ax*sx, oy + ay*sy);
-            px = ax2; py = ay2; cx = ax; cy = ay;
-        } else if (uc == 'Q') {
-            float x1 = svg_next_num(d, &i, d_len, &ok), y1 = svg_next_num(d, &i, d_len, &ok);
-            float x  = svg_next_num(d, &i, d_len, &ok), y  = svg_next_num(d, &i, d_len, &ok);
-            if (!ok) break;
-            float ax1 = rel ? cx + x1 : x1, ay1 = rel ? cy + y1 : y1;
-            float ax  = rel ? cx + x  : x,  ay  = rel ? cy + y  : y;
-            svg_push_quad(edges, &ne, CAP, ox + cx*sx, oy + cy*sy, ox + ax1*sx, oy + ay1*sy, ox + ax*sx, oy + ay*sy);
-            px = ax1; py = ay1; cx = ax; cy = ay;
-        } else if (uc == 'T') {
+        } else if (uc == 'Q' || uc == 'T') {
+            float x1 = 0, y1 = 0;
+            if (uc == 'Q') {
+                x1 = svg_next_num(d, &i, d_len, &ok); y1 = svg_next_num(d, &i, d_len, &ok);
+            }
             float x = svg_next_num(d, &i, d_len, &ok), y = svg_next_num(d, &i, d_len, &ok);
             if (!ok) break;
-            float ax1 = (prev_cmd == 'Q' || prev_cmd == 'T') ? (2*cx - px) : cx;
-            float ay1 = (prev_cmd == 'Q' || prev_cmd == 'T') ? (2*cy - py) : cy;
-            float ax  = rel ? cx + x : x, ay = rel ? cy + y : y;
-            svg_push_quad(edges, &ne, CAP, ox + cx*sx, oy + cy*sy, ox + ax1*sx, oy + ay1*sy, ox + ax*sx, oy + ay*sy);
+            float ax1, ay1;
+            if (uc == 'Q') { ax1 = rel ? cx + x1 : x1; ay1 = rel ? cy + y1 : y1; }
+            else {
+                int smooth = (prev_cmd == 'Q' || prev_cmd == 'T');
+                ax1 = smooth ? 2*cx - px : cx; ay1 = smooth ? 2*cy - py : cy;
+            }
+            float ax = rel ? cx + x : x, ay = rel ? cy + y : y;
+            svg_quad_to(poly, DEV_X(cx), DEV_Y(cy), DEV_X(ax1), DEV_Y(ay1), DEV_X(ax), DEV_Y(ay));
             px = ax1; py = ay1; cx = ax; cy = ay;
         } else if (uc == 'A') {
             float rx = svg_next_num(d, &i, d_len, &ok), ry = svg_next_num(d, &i, d_len, &ok);
@@ -1652,14 +1668,42 @@ void hokka_svg_path(const uint8_t *d, int64_t d_len, float ox, float oy, float s
             float x = svg_next_num(d, &i, d_len, &ok), y = svg_next_num(d, &i, d_len, &ok);
             if (!ok) break;
             float nx = rel ? cx + x : x, ny = rel ? cy + y : y;
-            svg_arc_edges(edges, &ne, CAP, ox, oy, sx, sy, cx, cy, rx, ry, rot,
-                          large != 0.0f, sweep != 0.0f, nx, ny);
+            svg_arc_to(poly, ox, oy, sx, sy, cx, cy, rx, ry, rot, large != 0.0f, sweep != 0.0f, nx, ny);
             cx = nx; cy = ny;
         } else break;
         prev_cmd = uc;
     }
+    #undef DEV_X
+    #undef DEV_Y
+}
 
-    if (ne == 0) { free(edges); return; }
+// Growable edge list for the scan converter.
+typedef struct { SvgEdge *edges; int count, cap; } SvgEdgeList;
+
+// Adds the edge (x0, y0) → (x1, y1); horizontal edges add nothing.
+static void svg_push_edge(SvgEdgeList *list, float x0, float y0, float x1, float y1) {
+    if (y0 == y1) return;
+    if (list->count >= list->cap) {
+        int cap = list->cap ? list->cap * 2 : 256;
+        if (cap > 262144) return;   // bounds one path's memory
+        SvgEdge *grown = (SvgEdge *)realloc(list->edges, sizeof(SvgEdge) * (size_t)cap);
+        if (!grown) return;
+        list->edges = grown; list->cap = cap;
+    }
+    if (y0 < y1) list->edges[list->count++] = (SvgEdge){ x0, y0, x1, y1, 1 };
+    else         list->edges[list->count++] = (SvgEdge){ x1, y1, x0, y0, -1 };
+}
+
+// Fills the region the edges enclose into the canvas in `argb` with 4x4
+// supersampling; `evenodd` picks the fill rule, nonzero otherwise.
+static void svg_fill_edges(const SvgEdgeList *list, uint32_t argb, uint8_t evenodd) {
+    const SvgEdge *edges = list->edges;
+    int ne = list->count;
+    uint8_t sa = (uint8_t)((argb >> 24) & 0xFF);
+    if (ne == 0 || sa == 0) return;
+    uint8_t sr = (uint8_t)((argb >> 16) & 0xFF);
+    uint8_t sg = (uint8_t)((argb >> 8) & 0xFF);
+    uint8_t sb = (uint8_t)(argb & 0xFF);
     float miny = edges[0].y0, maxy = edges[0].y1;
     for (int e = 1; e < ne; e++) {
         if (edges[e].y0 < miny) miny = edges[e].y0;
@@ -1671,7 +1715,7 @@ void hokka_svg_path(const uint8_t *d, int64_t d_len, float ox, float oy, float s
     typedef struct { float x; int8_t dir; } SvgHit;
     SvgHit hits[512];
     uint8_t *cov = (uint8_t *)malloc(g_svg_w);
-    if (!cov) { free(edges); return; }
+    if (!cov) return;
 
     for (int y = iy0; y < iy1; y++) {
         memset(cov, 0, g_svg_w);
@@ -1715,13 +1759,101 @@ void hokka_svg_path(const uint8_t *d, int64_t d_len, float ox, float oy, float s
         }
     }
     free(cov);
-    free(edges);
+}
+
+void hokka_svg_path(const uint8_t *d, int64_t d_len, float ox, float oy, float sx, float sy,
+                    uint32_t argb_color, uint8_t evenodd) {
+    if (!g_svg_buf || !d || d_len <= 0 || (argb_color >> 24) == 0) return;
+    SvgPolyline *poly = (SvgPolyline *)malloc(sizeof(SvgPolyline));
+    if (!poly) return;
+    poly->point_count = 0; poly->sub_count = 0;
+    svg_flatten(d, d_len, ox, oy, sx, sy, poly);
+    // Every subpath is filled as if closed (SVG 1.1 §11.3).
+    SvgEdgeList list = { NULL, 0, 0 };
+    for (int s = 0; s < poly->sub_count; s++) {
+        int first, count;
+        svg_subpath(poly, s, &first, &count);
+        for (int k = 0; k < count; k++) {
+            int a = first + k, b = first + (k + 1) % count;
+            svg_push_edge(&list, poly->x[a], poly->y[a], poly->x[b], poly->y[b]);
+        }
+    }
+    svg_fill_edges(&list, argb_color, evenodd);
+    free(list.edges);
+    free(poly);
+}
+
+// Adds a disc of radius `r` at (cx, cy), wound the same way as stroke quads.
+static void svg_push_disc(SvgEdgeList *list, float cx, float cy, float r) {
+    int sides = (int)(r * 4.0f);
+    if (sides < 8) sides = 8;
+    if (sides > 32) sides = 32;
+    const float step = -6.28318530718f / (float)sides;   // clockwise, as the quads
+    float px = cx + r, py = cy;
+    for (int k = 1; k <= sides; k++) {
+        float nx = cx + r * cosf(step * (float)k), ny = cy + r * sinf(step * (float)k);
+        svg_push_edge(list, px, py, nx, ny);
+        px = nx; py = ny;
+    }
+}
+
+// Adds segment (x0, y0) → (x1, y1) widened by `half` on both sides; `ext0` /
+// `ext1` lengthen it past its ends (square caps).
+static void svg_push_segment(SvgEdgeList *list, float x0, float y0, float x1, float y1,
+                             float half, float ext0, float ext1) {
+    float dx = x1 - x0, dy = y1 - y0, len = sqrtf(dx * dx + dy * dy);
+    if (len <= 0.0f) return;
+    dx /= len; dy /= len;
+    x0 -= dx * ext0; y0 -= dy * ext0;
+    x1 += dx * ext1; y1 += dy * ext1;
+    float nx = -dy * half, ny = dx * half;
+    svg_push_edge(list, x0 + nx, y0 + ny, x1 + nx, y1 + ny);
+    svg_push_edge(list, x1 + nx, y1 + ny, x1 - nx, y1 - ny);
+    svg_push_edge(list, x1 - nx, y1 - ny, x0 - nx, y0 - ny);
+    svg_push_edge(list, x0 - nx, y0 - ny, x0 + nx, y0 + ny);
+}
+
+void hokka_svg_stroke(const uint8_t *d, int64_t d_len, float ox, float oy, float sx, float sy,
+                      uint32_t argb_color, float width_px, uint8_t linecap) {
+    if (!g_svg_buf || !d || d_len <= 0 || (argb_color >> 24) == 0) return;
+    if (!(width_px > 0.0f) || width_px > 4096.0f) return;
+    SvgPolyline *poly = (SvgPolyline *)malloc(sizeof(SvgPolyline));
+    if (!poly) return;
+    poly->point_count = 0; poly->sub_count = 0;
+    svg_flatten(d, d_len, ox, oy, sx, sy, poly);
+    float half = width_px * 0.5f;
+    // Every piece has the same winding, so nonzero fill paints their union.
+    SvgEdgeList list = { NULL, 0, 0 };
+    for (int s = 0; s < poly->sub_count; s++) {
+        int first, count;
+        svg_subpath(poly, s, &first, &count);
+        int closed = poly->sub_closed[s];
+        int segments = closed ? count : count - 1;
+        for (int k = 0; k < segments; k++) {
+            int a = first + k, b = first + (k + 1) % count;
+            int open_start = !closed && k == 0, open_end = !closed && k == segments - 1;
+            float ext0 = (open_start && linecap == 2) ? half : 0.0f;
+            float ext1 = (open_end && linecap == 2) ? half : 0.0f;
+            svg_push_segment(&list, poly->x[a], poly->y[a], poly->x[b], poly->y[b], half, ext0, ext1);
+        }
+        // Joins are round, and so are round caps.
+        // SKIP: miter and bevel joins draw round; icons use round joins.
+        for (int k = 0; k < count; k++) {
+            int end_point = !closed && (k == 0 || k == count - 1);
+            if (end_point && linecap != 1) continue;
+            if (count == 1 && linecap != 1) continue;
+            svg_push_disc(&list, poly->x[first + k], poly->y[first + k], half);
+        }
+    }
+    svg_fill_edges(&list, argb_color, 0);
+    free(list.edges);
+    free(poly);
 }
 
 // Ids of recently finished SVG rasters, so an unchanged <svg> laid out again
 // (a relayout, a rebuilt chrome document) reuses its image instead of adding
 // one per layout. Checked against the table's pixels, never trusted blindly.
-enum { SVG_REUSE_SLOTS = 16 };
+enum { SVG_REUSE_SLOTS = 64 };   // covers every icon / colour pair of the chrome
 static uint32_t g_svg_recent[SVG_REUSE_SLOTS];
 static uint32_t g_svg_recent_next;
 

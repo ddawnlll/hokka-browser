@@ -57,9 +57,9 @@ when to add it. Remove the line when the shortcut is gone.
 | `host/chrome_shell.c` | Flyouts open without the pop animation the removed native chrome had. | Motion parity is required (#200). |
 | `host/chrome_shell.c` | Bare text in a flex box is wrapped in `<span>`: the engine makes no anonymous flex items. | Anonymous flex items land in layout. |
 | `host/devtools_html.c` | DevTools is the shared `devtools_ui.c` turned into positioned boxes and text, not semantic HTML: its text is in the chrome document, but controls have no roles yet. | DevTools controls need screen-reader roles (#201). |
-| `host/devtools_html.c` | Any DevTools change rebuilds and reloads the whole chrome document (~17 ms for a 72 KB pane on Windows); no incremental update. | Hover or scrolling in DevTools feels slow. |
-| `host/devtools_html.c` | Diagonal lines (icon strokes, charts) are runs of small squares, not anti-aliased strokes. | The engine gets stroked paths. |
-| `host/devtools_html.c` | Text spans carry `white-space:nowrap` themselves: the engine does not pass `white-space` from a flex container to its items. | That inheritance is fixed in layout. |
+| `host/devtools_html.c` | Any DevTools change rebuilds and reloads the whole chrome document; no incremental update. A pane alone costs up to 6.5 ms for the largest panel (27 KB, `devtools_html` judge); on Windows the shell around it reloads too. | Hover or scrolling in DevTools feels slow. |
+| `core/image.c` | SVG strokes draw every join round (miter and bevel joins are not drawn as such). | A page's SVG needs sharp joins. |
+| `core/image.c` | SVG rasters stay in the global image table until navigation; repeated chrome reloads stay bounded only because identical rasters are reused (64 recent ids). | A chrome surface draws many distinct SVGs. |
 | `windows/main.cpp` | Detached Pencere DevTools still uses the Direct2D DevTools painter (`windows/devtools_win.cpp`). | Pencere moves to a Hokka UI window. |
 | `macos/HokkaDevToolsView.m`, `linux/hokka_linux.c` | DevTools draws through the chrome document there too, but neither build nor runtime was checked (no macOS/Linux machine); macOS loses the pane's glass vibrancy. Their window chrome is still native. | BLOCKED: run on macOS and Linux; then move their window chrome to Hokka UI (#148). |
 | `windows/main.cpp` | Caption-button hover is DWM's; the chrome draws only the glyphs. | Custom caption hover is wanted. |

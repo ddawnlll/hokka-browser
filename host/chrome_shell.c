@@ -202,7 +202,7 @@ static void open_panel(Html *h, const HokkaShellView *v, const char *id, float x
 // CSS of the DevTools markup (host/devtools_html.c): boxes and flex-centred text.
 static void put_devtools_style(Html *h) {
     put(h, ".dt{position:absolute}.dtt{position:absolute;display:flex;align-items:center;"
-           "overflow:hidden}.nw{white-space:nowrap}.dtm{font-family:\"Cascadia Mono\",Consolas,monospace}");
+           "overflow:hidden;white-space:nowrap}.dtm{font-family:\"Cascadia Mono\",Consolas,monospace}");
 }
 
 // The CSS shared by every part of the window.
