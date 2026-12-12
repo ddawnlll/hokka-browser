@@ -321,6 +321,7 @@ $MainObj     = Join-Path $BuildDir 'main.obj'
 $MainCpp     = Join-Path $WinDir 'main.cpp'
 $ChromeDocObj = Join-Path $BuildDir 'chrome_doc.obj'
 $ChromeShellObj = Join-Path $BuildDir 'chrome_shell.obj'
+$DtHtmlObj = Join-Path $BuildDir 'devtools_html.obj'
 $ChromeUiaObj = Join-Path $BuildDir 'chrome_uia.obj'
 
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'net_broker.c'), "/Fo$NetObj"))
@@ -334,6 +335,7 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $Incl
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'wgpu_present.c'), "/Fo$PresentObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'chrome_doc.c'), "/Fo$ChromeDocObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'chrome_shell.c'), "/Fo$ChromeShellObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_html.c'), "/Fo$DtHtmlObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'chrome_uia.cpp'), "/Fo$ChromeUiaObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'input_win.c'), "/Fo$InputWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'shell_input.c'), "/Fo$ShellInObj"))
@@ -389,7 +391,7 @@ $LinkArgs = @(
     $DtUiObj,
     $DtHostObj, $PageMenuObj,
     $DtWinObj,
-    $RendererObj, $BackendObj, $PresentObj, $InputWinObj, $ShellInObj, $ChromeDocObj, $ChromeShellObj, $ChromeUiaObj,
+    $RendererObj, $BackendObj, $PresentObj, $InputWinObj, $ShellInObj, $ChromeDocObj, $ChromeShellObj, $DtHtmlObj, $ChromeUiaObj,
     $UiObj,
     $MainObj,
     $V8Lib,
@@ -422,6 +424,13 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $Incl
     (Join-Path $RootDir 'judges\memory_panel\memory_panel_test.c'), $ChromeDocObj, $CoreLib,
     "/Fe$MemPanelExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
 Invoke-Native $MemPanelExe @((Join-Path $RootDir 'ui\chrome\chrome.html'))
+
+# DevTools markup judge (#201): page text in DevTools never becomes chrome markup.
+$DtHtmlExe = Join-Path $BuildDir 'devtools_html_test.exe'
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
+    (Join-Path $RootDir 'judges\devtools_html\devtools_html_test.c'), $DtHtmlObj, $ChromeShellObj, $ChromeDocObj,
+    $DtUiObj, $DtCoreObj, $PainterObj, $NetObj, $CoreLib, "/Fe$DtHtmlExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
+Invoke-Native $DtHtmlExe
 
 # Multi-document judge (#206): page and chrome engines stay independent.
 $TwoDocsExe = Join-Path $BuildDir 'two_docs_test.exe'

@@ -15,7 +15,7 @@
 //   - hokka_chrome_shell_show(): builds the document's HTML from a view and
 //     loads it into the chrome engine when it changed.
 //   - Layers: chrome items before `over_first` paint below the page, the rest
-//     (command bar, flyouts, menus) paint above it.
+//     (docked DevTools, command bar, flyouts, menus) paint above it.
 //   - Commands: the data-hokka-cmd value ("name" or "name:arg") at a point,
 //     mapped through the allowlist of host/chrome_doc.c.
 //
@@ -135,6 +135,12 @@ typedef struct {
     int menu_count;
     int menu_selected;
     HokkaShellMenuItem menu[HOKKA_SHELL_MAX_MENU];
+    // Docked DevTools pane (#201): markup from host/devtools_html.c, drawn
+    // above the page and below the flyouts. devtools_len 0 = closed.
+    const char *devtools_html;
+    size_t devtools_len;
+    float devtools_x, devtools_y, devtools_w, devtools_h;
+    float devtools_divider_x;     // hairline left of a side pane; < 0 = none
 } HokkaShellView;
 
 // Builds the chrome document for `view` and loads it into the chrome engine
@@ -144,6 +150,12 @@ int hokka_chrome_shell_show(const HokkaShellView *view);
 
 // Forgets the loaded document, so the next show() reloads it.
 void hokka_chrome_shell_reset(void);
+
+// Loads a chrome document holding only DevTools `markup` (hokka_devtools_html)
+// on a `w` x `h` DIP page of `bg_argb`, for shells whose window chrome is
+// still their own (macOS, Linux). Paint it by selecting the chrome document
+// (hokka_doc_select(1)) and painting its scene. Returns 1 when it reloaded.
+int hokka_chrome_shell_show_pane(const char *markup, size_t len, float w, float h, uint32_t bg_argb);
 
 // First chrome Scene IR item of the floating layer (paints above the page).
 uint32_t hokka_chrome_shell_over_first(void);

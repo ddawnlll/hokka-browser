@@ -5,9 +5,10 @@
 // WHY / WHAT / WHERE / INVARIANTS: see host/chrome_shell.h.
 //
 // GEOMETRY
-//   Every number below mirrors a layout function of the native Windows chrome
-//   (windows/hokka_ui.cpp), named in the comment beside it, so the Hokka UI
-//   window and the native one line up pixel for pixel. Change both together.
+//   The numbers below come from the removed native Windows chrome, named in
+//   the comment beside each, so the window kept its look. windows/hokka_ui.cpp
+//   still lays out the page and DevTools rects and hit-tests the frame with
+//   the same sizes: change both together.
 //
 // MONOGRAPH   [M:HOKKA_UI] [M:I9] [M:Y8]
 // ============================================================================
@@ -198,6 +199,12 @@ static void open_panel(Html *h, const HokkaShellView *v, const char *id, float x
     put(h, "border-radius:%.2fpx\">", radius);
 }
 
+// CSS of the DevTools markup (host/devtools_html.c): boxes and flex-centred text.
+static void put_devtools_style(Html *h) {
+    put(h, ".dt{position:absolute}.dtt{position:absolute;display:flex;align-items:center;"
+           "overflow:hidden}.nw{white-space:nowrap}.dtm{font-family:\"Cascadia Mono\",Consolas,monospace}");
+}
+
 // The CSS shared by every part of the window.
 static void put_style(Html *h, const HokkaShellView *v) {
     const HokkaShellTheme *c = &v->colors;
@@ -231,6 +238,7 @@ static void put_style(Html *h, const HokkaShellView *v) {
     put(h, "}.capx:hover{background:");
     put_color(h, c->close_hover);
     put(h, ";color:#ffffff}");
+    put_devtools_style(h);
     put(h, ".btn{background:");
     put_color(h, c->btn);
     put(h, ";border:1px solid ");
@@ -708,6 +716,23 @@ static void put_settings(Html *h, const HokkaShellView *v) {
     put(h, "</div>");
 }
 
+// Docked DevTools pane and its hairline, from the shell's markup (#201).
+static void put_devtools(Html *h, const HokkaShellView *v) {
+    if (!v->devtools_html || v->devtools_len == 0) return;
+    if (v->devtools_divider_x >= 0.0f) {
+        put(h, "<div class=\"abs\" style=\"");
+        put_box(h, v->devtools_divider_x, v->devtools_y, 1.0f, v->devtools_h);
+        put(h, "background:");
+        put_color(h, v->colors.line);
+        put(h, "\"></div>");
+    }
+    put(h, "<div id=\"devtools\" class=\"abs\" role=\"region\" aria-label=\"Geliştirici Araçları\" style=\"overflow:hidden;");
+    put_box(h, v->devtools_x, v->devtools_y, v->devtools_w, v->devtools_h);
+    put(h, "\">");
+    put_bytes(h, v->devtools_html, v->devtools_len);   // escaped by devtools_html.c
+    put(h, "</div>");
+}
+
 // Builds the whole document for `v` into `h`.
 static void build_document(Html *h, const HokkaShellView *v) {
     h->len = 0;
@@ -722,6 +747,7 @@ static void build_document(Html *h, const HokkaShellView *v) {
     put_infobar(h, v);
     // 2. Above the page: everything inside #over paints after the page (#148).
     put(h, "<div id=\"over\">");
+    put_devtools(h, v);
     put_command_bar(h, v);
     if (v->overlay == HOKKA_SHELL_OVERLAY_MEMORY)   put_memory_flyout(h, v);
     if (v->overlay == HOKKA_SHELL_OVERLAY_CONTEXT)  put_context_menu(h, v);
@@ -769,19 +795,42 @@ static uint32_t find_over_first(void) {
     return count;
 }
 
-int hokka_chrome_shell_show(const HokkaShellView *view) {
-    if (!view || view->width <= 0.0f || view->height <= 0.0f) return 0;
-    build_document(&g_html, view);
+// Loads g_html into the chrome engine at `width` unless it is the loaded
+// document already. Returns 1 when it (re)loaded.
+static int load_if_changed(float width) {
     if (g_html.failed || g_html.len == 0) return 0;
     uint64_t hash = fnv1a(g_html.data, g_html.len);
     if (hash == g_loaded_hash) return 0;
     g_loaded_hash = hash;
-    g_width = view->width;
-    hokka_chrome_doc_load((const uint8_t *)g_html.data, g_html.len, view->width);
+    g_width = width;
+    hokka_chrome_doc_load((const uint8_t *)g_html.data, g_html.len, width);
     uint32_t prev = hokka_doc_select(DOC_CHROME);
     g_over_first = find_over_first();
     hokka_doc_select(prev);
     return 1;
+}
+
+int hokka_chrome_shell_show(const HokkaShellView *view) {
+    if (!view || view->width <= 0.0f || view->height <= 0.0f) return 0;
+    build_document(&g_html, view);
+    return load_if_changed(view->width);
+}
+
+int hokka_chrome_shell_show_pane(const char *markup, size_t len, float w, float h, uint32_t bg_argb) {
+    if (!markup || len == 0 || w <= 0.0f || h <= 0.0f) return 0;
+    Html *o = &g_html;
+    o->len = 0;
+    o->failed = 0;
+    put(o, "<!DOCTYPE html><html lang=\"tr\"><head><meta charset=\"utf-8\"><title>Hokka</title><style>"
+           "html,body{margin:0;padding:0;overflow:hidden}body{position:relative;width:%.2fpx;height:%.2fpx;"
+           "background:", w, h);
+    put_color(o, bg_argb);
+    put(o, ";font:14px \"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif}");
+    put_devtools_style(o);
+    put(o, "</style></head><body><div id=\"devtools\" role=\"region\" aria-label=\"Geliştirici Araçları\">");
+    put_bytes(o, markup, len);   // escaped by devtools_html.c
+    put(o, "</div></body></html>");
+    return load_if_changed(w);
 }
 
 void hokka_chrome_shell_reset(void) {

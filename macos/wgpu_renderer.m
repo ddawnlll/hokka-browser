@@ -38,6 +38,7 @@
 
 #include "shaper.h"
 #include "scene_painter.h"
+#include "hokka_core.h"
 #include "ar_scc.h"
 #include "hokka_backend.h"
 #include "wgpu_present.h"
@@ -436,6 +437,32 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_x, float sc
         }
     }
     CGContextRestoreGState(ctx);
+}
+
+void hokka_renderer_paint_chrome_cg(CGContextRef cg, float w, float h) {
+    if (!cg || w <= 0.0f || h <= 0.0f) return;
+    // A painter context with no GPU side: the callbacks read only
+    // bitmap_ctx, color_space and the image cache.
+    static HokkaRenderer pane;
+    if (!pane.color_space) pane.color_space = CGColorSpaceCreateDeviceRGB();
+    pane.bitmap_ctx = cg;
+    HokkaScenePainter painter = {
+        .ctx = &pane,
+        .clear_canvas = cg_clear_canvas,
+        .push_clip = cg_push_clip,
+        .pop_clip = cg_pop_clip,
+        .draw_rect = cg_draw_rect,
+        .draw_text = cg_draw_text,
+        .draw_image = cg_draw_image,
+        .begin_group = cg_begin_group,
+        .end_group = cg_end_group,
+    };
+    CGContextSaveGState(cg);
+    uint32_t prev = hokka_doc_select(1);
+    hokka_paint_visible_scene_offset(&painter, w, h, 0.0f, 0.0f);
+    hokka_doc_select(prev);
+    CGContextRestoreGState(cg);
+    pane.bitmap_ctx = NULL;
 }
 
 void hokka_renderer_poll(HokkaRenderer *r) {

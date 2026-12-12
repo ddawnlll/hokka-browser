@@ -1718,17 +1718,36 @@ void hokka_svg_path(const uint8_t *d, int64_t d_len, float ox, float oy, float s
     free(edges);
 }
 
+// Ids of recently finished SVG rasters, so an unchanged <svg> laid out again
+// (a relayout, a rebuilt chrome document) reuses its image instead of adding
+// one per layout. Checked against the table's pixels, never trusted blindly.
+enum { SVG_REUSE_SLOTS = 16 };
+static uint32_t g_svg_recent[SVG_REUSE_SLOTS];
+static uint32_t g_svg_recent_next;
+
+// The id of a resident image equal to `w` x `h` `rgba`, or 0.
+static uint32_t svg_find_equal(const uint8_t *rgba, uint32_t w, uint32_t h) {
+    for (uint32_t i = 0; i < SVG_REUSE_SLOTS; i++) {
+        uint32_t id = g_svg_recent[i], iw = 0, ih = 0;
+        if (id == 0) continue;
+        const uint8_t *px = hokka_image_pixels(id, &iw, &ih);
+        if (px && iw == w && ih == h && memcmp(px, rgba, (size_t)w * h * 4) == 0) return id;
+    }
+    return 0;
+}
+
 uint32_t hokka_svg_finish(void) {
     if (!g_svg_buf) return 0;
     uint8_t *buf = g_svg_buf;
     uint32_t w = g_svg_w, h = g_svg_h;
     g_svg_buf = NULL; g_svg_w = 0; g_svg_h = 0;
     size_t sz = (size_t)w * h * 4;
-    if (!g_svg_drawn) {
+    uint32_t same = g_svg_drawn ? svg_find_equal(buf, w, h) : 0;
+    if (!g_svg_drawn || same) {
         stats_pending_sub(sz);
         hokka_image_release_reservation(sz);
         free(buf);
-        return 0;
+        return same;
     }
     stats_decoded(sz);
 #ifdef __APPLE__
@@ -1737,6 +1756,11 @@ uint32_t hokka_svg_finish(void) {
     free(buf);
     return 0;
 #else
-    return adopt_decoded_rgba(buf, w, h);
+    uint32_t id = adopt_decoded_rgba(buf, w, h);
+    if (id) {
+        g_svg_recent[g_svg_recent_next] = id;
+        g_svg_recent_next = (g_svg_recent_next + 1) % SVG_REUSE_SLOTS;
+    }
+    return id;
 #endif
 }

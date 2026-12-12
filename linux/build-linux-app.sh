@@ -11,7 +11,8 @@
 #   1. Verifies Linux host and `pkg-config --exists x11 cairo`.
 #   2. Ensures build/libhokka_core.a and build/libhokka_v8.a are built.
 #   3. Compiles linux/hokka_linux.c + host/{net_broker,scene_painter,
-#      devtools_core,devtools_ui}.c into build/hokka-linux.
+#      devtools_core,devtools_ui,devtools_html,chrome_doc,chrome_shell}.c
+#      into build/hokka-linux.
 #   4. Runs build/hokka-linux --smoke-check fixtures/welcome.html, with and
 #      without --no-js (no JS engine created [M:JS_ABI]).
 #
@@ -57,6 +58,9 @@ CC="${CC:-cc}"
     "$ROOT_DIR/host/scene_painter.c" \
     "$ROOT_DIR/host/devtools_core.c" \
     "$ROOT_DIR/host/devtools_ui.c" \
+    "$ROOT_DIR/host/devtools_html.c" \
+    "$ROOT_DIR/host/chrome_doc.c" \
+    "$ROOT_DIR/host/chrome_shell.c" \
     "$ROOT_DIR/host/devtools_host.c" \
     "$ROOT_DIR/host/page_menu.c" \
     "$ROOT_DIR/host/page_pointer.c" \

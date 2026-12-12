@@ -72,6 +72,9 @@ xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     "$ROOT_DIR/host/scene_painter.c" \
     "$ROOT_DIR/host/devtools_core.c" \
     "$ROOT_DIR/host/devtools_ui.c" \
+    "$ROOT_DIR/host/devtools_html.c" \
+    "$ROOT_DIR/host/chrome_doc.c" \
+    "$ROOT_DIR/host/chrome_shell.c" \
     "$ROOT_DIR/host/devtools_host.c" \
     "$ROOT_DIR/host/page_menu.c" \
     "$ROOT_DIR/host/ar_scc.c" \

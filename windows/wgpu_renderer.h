@@ -29,7 +29,6 @@
 #include <windows.h>
 
 #include "hokka_backend.h"
-#include "devtools_ui.h"   // HokkaDevToolsUI / HokkaDevTools for the docked pane (#201)
 
 struct HokkaWinRenderer;
 
@@ -53,13 +52,6 @@ void hokka_win_renderer_resize(HokkaWinRenderer *r, uint32_t width, uint32_t hei
 // in logical px. `on` false returns to the page-only frame.
 void hokka_win_renderer_set_shell(HokkaWinRenderer *r, bool on, float x, float y, float w, float h,
                                   uint32_t over_first);
-
-// Docks the shared DevTools UI into the shell frame at (x, y, w, h) logical px
-// (#201), with a 1 DIP divider at `divider_x` (< 0: none). `ui` NULL removes it.
-// Both pointers must outlive the renderer's next frame.
-void hokka_win_renderer_set_devtools(HokkaWinRenderer *r, HokkaDevToolsUI *ui,
-                                     const HokkaDevTools *dt, float x, float y, float w, float h,
-                                     float divider_x, uint32_t line_argb, int dark);
 
 // Renders the current Goose Scene IR at `scroll_y` (logical px) in one pass
 // and presents it (windowed only; no-op headless).

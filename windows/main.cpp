@@ -94,6 +94,7 @@
 #include "wgpu_renderer.h"
 #include "chrome_doc.h"
 #include "chrome_shell.h"
+#include "devtools_html.h"
 #include "chrome_uia.h"
 #include "input_win.h"
 #include "shell_input.h"
@@ -1556,6 +1557,8 @@ static void copy_utf8_cut(const char *src, char *dst, size_t cap) {
     dst[n] = 0;
 }
 
+static void fill_shell_devtools(HokkaShellView &v);
+
 // Fills the Hokka UI view from the native chrome state for a window of
 // win_w x win_h physical px: the same state the native chrome draws (#148).
 static void fill_shell_view(HokkaShellView &v, uint32_t win_w, uint32_t win_h) {
@@ -1649,28 +1652,27 @@ static void fill_shell_view(HokkaShellView &v, uint32_t win_w, uint32_t win_h) {
             copy_utf8_cut(it.shortcut, m.kbd, sizeof(m.kbd));
         }
     }
+
+    // 7. Docked DevTools pane.
+    fill_shell_devtools(v);
 }
 
-// Docks the shared DevTools UI (host/devtools_ui.c) into the Hokka UI frame
-// (#201): the renderer paints it between the page and the chrome's floating
-// layer, and CanvasWndProc hands its pointer input to the main window, which
-// already drives DevTools. No native paint and no window-region hole.
-static void sync_shell_devtools(HokkaWinRenderer *renderer) {
-    if (!renderer || !g_app.ui) return;
+// Puts the docked DevTools pane into `v` as Hokka UI markup (#201): the
+// shared devtools_ui.c rendered by host/devtools_html.c at the pane's DIP
+// size, so its hit boxes match the input the shell forwards to it.
+static void fill_shell_devtools(HokkaShellView &v) {
     RECT dt = {};
-    if (!g_app.dt || !hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &dt)) {
-        hokka_win_renderer_set_devtools(renderer, nullptr, nullptr, 0, 0, 0, 0, -1.0f, 0, 0);
-        return;
-    }
+    if (!g_app.ui || !g_app.dt || !hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &dt)) return;
     float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
     HokkaTheme t = hokka_theme_resolve(g_app.ui_state.theme);
-    float x = static_cast<float>(dt.left) / scale, y = static_cast<float>(dt.top) / scale;
+    v.devtools_x = static_cast<float>(dt.left) / scale;
+    v.devtools_y = static_cast<float>(dt.top) / scale;
+    v.devtools_w = static_cast<float>(dt.right - dt.left) / scale;
+    v.devtools_h = static_cast<float>(dt.bottom - dt.top) / scale;
     // The side pane has a hairline on its left edge, 1 DIP before the pane.
-    float divider = g_app.ui_state.devtools_mode == HOKKA_DT_WIN_SIDE ? x - 1.0f : -1.0f;
-    hokka_win_renderer_set_devtools(renderer, &g_app.dt_ui, g_app.dt, x, y,
-                                    static_cast<float>(dt.right - dt.left) / scale,
-                                    static_cast<float>(dt.bottom - dt.top) / scale,
-                                    divider, colorf_argb(t.line), t.dark ? 1 : 0);
+    v.devtools_divider_x = g_app.ui_state.devtools_mode == HOKKA_DT_WIN_SIDE ? v.devtools_x - 1.0f : -1.0f;
+    v.devtools_html = hokka_devtools_html(&g_app.dt_ui, g_app.dt, v.devtools_w, v.devtools_h,
+                                          t.dark ? 1 : 0, &v.devtools_len);
 }
 
 // True when (x, y) in main-window client px is on the docked DevTools pane.
@@ -1699,7 +1701,6 @@ static void sync_hokka_shell(void) {
         sync_hokka_chrome_a11y();
         if (g_app.canvas_hwnd) InvalidateRect(g_app.canvas_hwnd, nullptr, FALSE);
     }
-    sync_shell_devtools(g_app.renderer);
 }
 
 // Renders one whole Hokka UI frame (chrome, page, docked DevTools) of
@@ -1713,7 +1714,6 @@ static int save_shell_png(uint32_t win_w, uint32_t win_h, float dpi, const wchar
     hokka_chrome_shell_show(&view);
     hokka_win_renderer_set_shell(frame, true, view.page_x, view.page_y, view.page_w, view.page_h,
                                  hokka_chrome_shell_over_first());
-    sync_shell_devtools(frame);
     int rc = hokka_win_renderer_save_png(frame, 0.0f, out_png);
     hokka_win_renderer_destroy(frame);
     return rc;

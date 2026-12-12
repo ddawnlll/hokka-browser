@@ -10,7 +10,9 @@
 //
 // WHAT
 //   - Scene IR -> Cairo rasterizer (rectangles, rounded borders, text, images).
-//   - HokkaDevToolsPainter -> Cairo backend with vector icons for all 9 panels.
+//   - DevTools drawn as Hokka UI markup (host/devtools_html.c) in the chrome
+//     document and painted by the Cairo scene painter (#201); the Cairo
+//     HokkaDevToolsPainter stays for the page menu and an out-of-memory fallback.
 //   - X11 window loop supporting Yan (docked), Pencere (separate X11 window),
 //     and Tam ekran modes, F12 / Ctrl+Shift+I, wheel scroll, mouse & REPL input.
 //   - X11 XA_CLIPBOARD selection owner + xclip fallback for "Ajan için kopyala".
@@ -20,6 +22,7 @@
 //   linux/hokka_linux.c ──calls──▶ hokka_* (Goose core)
 //                       ──calls──▶ host/net_broker.c, host/scene_painter.c
 //                       ──calls──▶ host/devtools_core.c, host/devtools_ui.c
+//                       ──calls──▶ host/devtools_html.c, host/chrome_shell.c
 //                       ──calls──▶ host/hokka_js_abi.h (libhokka_v8.a; none with --no-js)
 //
 // INVARIANTS
@@ -52,6 +55,8 @@
 #include "devtools_host.h"
 #include "page_pointer.h"
 #include "devtools_ui.h"
+#include "devtools_html.h"
+#include "chrome_shell.h"
 #include "page_menu.h"
 #include "hokka_core.h"
 #include "hokka_js_abi.h"
@@ -803,6 +808,37 @@ static HokkaDevToolsPainter lx_painter(LxApp *app) {
     return dp;
 }
 
+// Draws DevTools at the origin of `cr`, `w` x `h` px: the shared UI as Hokka
+// UI markup in the chrome document, painted by the Cairo scene painter
+// (#148 #201). Falls back to the Cairo DevTools painter when the markup
+// cannot be built (out of memory).
+static void lx_paint_devtools(LxApp *app, cairo_t *cr, float w, float h) {
+    size_t len = 0;
+    const char *markup = hokka_devtools_html(&app->dt_ui, app->dt, w, h, app->dt_ui.dark, &len);
+    if (markup) {
+        HokkaDevToolsPalette pal = hokka_devtools_palette(app->dt_ui.dark);
+        hokka_chrome_shell_show_pane(markup, len, w, h, pal.pane);
+        LxSceneCtx sctx = { cr };
+        HokkaScenePainter sp = {
+            .ctx = &sctx,
+            .clear_canvas = lx_scene_clear,
+            .push_clip = lx_scene_push_clip,
+            .pop_clip = lx_scene_pop_clip,
+            .draw_rect = lx_scene_draw_rect,
+            .draw_text = lx_scene_draw_text,
+            .draw_image = lx_scene_draw_image,
+        };
+        uint32_t prev = hokka_doc_select(1);
+        hokka_paint_visible_scene_ex(&sp, w, h, 0.0f, NULL);
+        hokka_doc_select(prev);
+        return;
+    }
+    app->dt_ctx.cr = cr;
+    HokkaDevToolsPainter dp = lx_painter(app);
+    hokka_devtools_ui_render(&app->dt_ui, app->dt, &dp, w, h, app->dt_ui.dark);
+    app->dt_ctx.cr = NULL;
+}
+
 static void lx_render_into_surface(LxApp *app, cairo_surface_t *surf, int W, int H, int render_dt_only) {
     cairo_t *cr = cairo_create(surf);
     if (!render_dt_only) {
@@ -851,23 +887,7 @@ static void lx_render_into_surface(LxApp *app, cairo_surface_t *surf, int W, int
                 cairo_translate(cr, dt_x, 0.0);
                 cairo_rectangle(cr, 0.0, 0.0, dt_w, H);
                 cairo_clip(cr);
-
-                app->dt_ctx.cr = cr;
-                HokkaDevToolsPainter dp = {
-                    .ctx = &app->dt_ctx,
-                    .fill_rect = lx_dt_fill_rect,
-                    .fill_rounded_rect = lx_dt_fill_rrect,
-                    .stroke_rounded_rect = lx_dt_stroke_rrect,
-                    .draw_line = lx_dt_draw_line,
-                    .draw_text = lx_dt_draw_text,
-                    .measure_text = lx_dt_measure_text,
-                    .push_clip = lx_dt_push_clip,
-                    .pop_clip = lx_dt_pop_clip,
-                    .draw_icon = lx_dt_draw_icon,
-                };
-                hokka_devtools_ui_render(&app->dt_ui, app->dt, &dp,
-                                         (float)dt_w, (float)H, app->dt_ui.dark);
-                app->dt_ctx.cr = NULL;
+                lx_paint_devtools(app, cr, (float)dt_w, (float)H);
                 cairo_restore(cr);
 
                 if (app->dt_ui.window_mode == HOKKA_DT_WIN_SIDE) {
@@ -881,21 +901,7 @@ static void lx_render_into_surface(LxApp *app, cairo_surface_t *surf, int W, int
             }
         }
     } else if (app->devtools_open) {
-        app->dt_ctx.cr = cr;
-        HokkaDevToolsPainter dp = {
-            .ctx = &app->dt_ctx,
-            .fill_rect = lx_dt_fill_rect,
-            .fill_rounded_rect = lx_dt_fill_rrect,
-            .stroke_rounded_rect = lx_dt_stroke_rrect,
-            .draw_line = lx_dt_draw_line,
-            .draw_text = lx_dt_draw_text,
-            .measure_text = lx_dt_measure_text,
-            .push_clip = lx_dt_push_clip,
-            .pop_clip = lx_dt_pop_clip,
-            .draw_icon = lx_dt_draw_icon,
-        };
-        hokka_devtools_ui_render(&app->dt_ui, app->dt, &dp, (float)W, (float)H, app->dt_ui.dark);
-        app->dt_ctx.cr = NULL;
+        lx_paint_devtools(app, cr, (float)W, (float)H);
     }
     if (!render_dt_only && app->menu_count > 0) {
         app->dt_ctx.cr = cr;

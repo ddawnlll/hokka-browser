@@ -8,7 +8,10 @@
 //   SF Mono, CoreGraphics vector icons, and macOS 26 glass vibrancy [M:Y5].
 //
 // WHAT
-//   - HokkaDevToolsCanvasView: flipped NSView implementing HokkaDevToolsPainter.
+//   - HokkaDevToolsCanvasView: flipped NSView. It draws DevTools as Hokka UI
+//     markup (host/devtools_html.c) in the chrome document, painted by the
+//     page's CoreGraphics scene painter (#201); its own HokkaDevToolsPainter
+//     is the out-of-memory fallback.
 //   - HokkaDevToolsView: HKMakeGlassView() wrapper managing responder & redraws.
 //
 // WHERE
@@ -25,6 +28,9 @@
 #import "HokkaDevToolsView.h"
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreText/CoreText.h>
+#include "chrome_shell.h"
+#include "devtools_html.h"
+#include "wgpu_renderer.h"
 
 typedef struct {
     CGContextRef cg;
@@ -363,6 +369,16 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
 
     int dark = [self resolvedDark];
     HokkaDevToolsPalette pal = hokka_devtools_palette(dark);
+    // DevTools as Hokka UI markup, painted by the page's scene painter (#201);
+    // the CoreGraphics DevTools painter below is the out-of-memory fallback.
+    float paneW = (float)self.bounds.size.width, paneH = (float)self.bounds.size.height;
+    size_t markupLen = 0;
+    const char *markup = hokka_devtools_html(own.uiState, own.devTools, paneW, paneH, dark, &markupLen);
+    if (markup) {
+        hokka_chrome_shell_show_pane(markup, markupLen, paneW, paneH, pal.pane);
+        hokka_renderer_paint_chrome_cg(cg, paneW, paneH);
+        return;
+    }
     HkDtCgCtx ctx = {
         .cg = cg,
         .viewW = (float)self.bounds.size.width,

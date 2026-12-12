@@ -53,7 +53,6 @@
 #include <objbase.h>
 #include <d2d1.h>
 #include <d2d1helper.h>
-#include <dwrite.h>
 #include <wincodec.h>
 
 #include "hokka_core.h"
@@ -62,7 +61,6 @@
 #include "scene_painter.h"
 #include "hokka_backend.h"
 #include "wgpu_renderer.h"
-#include "devtools_win.h"
 
 struct HokkaWinRenderer {
     // Presentation backend chosen by the startup probe (NULL when headless
@@ -85,16 +83,6 @@ struct HokkaWinRenderer {
     bool  shell_on;        // the chrome document covers the window (#148)
     float page_x, page_y, page_w, page_h;   // page viewport inside it, logical px
     uint32_t over_first;   // first chrome item painted above the page
-    // Docked DevTools pane inside the shell (#201): the shared devtools_ui.c
-    // drawn by the D2D painter on this renderer's factory.
-    HokkaDevToolsWin *dt_win;          // lazily created, owned
-    IDWriteFactory *dt_dwrite;         // owned; dt_win borrows it
-    HokkaDevToolsUI *dt_ui;            // NULL: no pane
-    const HokkaDevTools *dt;
-    float dt_x, dt_y, dt_w, dt_h;      // pane rect, logical px
-    float dt_divider_x;                // x of the 1 DIP divider; < 0 for none
-    uint32_t dt_line_argb;
-    int dt_dark;
 };
 
 // Converts a Hokka 0xAARRGGBB color to a D2D1_COLOR_F.
@@ -236,29 +224,6 @@ static void sp_draw_image(void *ctx, uint32_t img_id, const uint8_t *rgba,
     free(bgra);
 }
 
-// Paints the docked DevTools pane between the page and the chrome's floating
-// layer, the same way the native chrome does (#201). Transform: Scale(dpi).
-static void paint_devtools_pane(HokkaWinRenderer *r) {
-    if (!r->dt_ui || !r->dt || r->dt_w <= 4.0f || r->dt_h <= 4.0f) return;
-    if (!r->dt_win) {
-        if (!r->dt_dwrite &&
-            FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-                                       reinterpret_cast<IUnknown **>(&r->dt_dwrite)))) {
-            r->dt_dwrite = nullptr;
-        }
-        if (!r->dt_dwrite) return;
-        r->dt_win = hokka_devtools_win_create(r->d2d_factory, r->dt_dwrite);   // borrows dt_dwrite
-        if (!r->dt_win) return;
-    }
-    if (r->dt_divider_x >= 0.0f) {
-        r->brush->SetColor(argb_to_colorf(r->dt_line_argb));
-        r->rt->DrawLine(D2D1::Point2F(r->dt_divider_x + 0.5f, r->dt_y - 1.0f),
-                        D2D1::Point2F(r->dt_divider_x + 0.5f, r->dt_y + r->dt_h), r->brush, 1.0f);
-    }
-    hokka_devtools_win_render(r->dt_win, r->dt_ui, r->dt, r->rt,
-                              r->dt_x, r->dt_y, r->dt_w, r->dt_h, r->dt_dark);
-}
-
 // Rasterizes visible Goose Scene IR records into the D2D WIC target at
 // `scroll_y` (logical px) via hokka_paint_visible_scene_ex() [M:Y5].
 static void rasterize_scene_to_target(HokkaWinRenderer *r, float scroll_y,
@@ -300,7 +265,6 @@ static void rasterize_scene_to_target(HokkaWinRenderer *r, float scroll_y,
         rt->PopAxisAlignedClip();
 
         rt->SetTransform(D2D1::Matrix3x2F::Scale(dpi, dpi));
-        paint_devtools_pane(r);
         prev = hokka_doc_select(1);
         hokka_paint_scene_range(&painter, vw, vh, r->over_first, UINT32_MAX);
         hokka_doc_select(prev);
@@ -393,18 +357,6 @@ void hokka_win_renderer_set_shell(HokkaWinRenderer *r, bool on, float x, float y
     r->shell_on = on;
     r->page_x = x; r->page_y = y; r->page_w = w; r->page_h = h;
     r->over_first = over_first;
-}
-
-void hokka_win_renderer_set_devtools(HokkaWinRenderer *r, HokkaDevToolsUI *ui, const HokkaDevTools *dt,
-                                     float x, float y, float w, float h,
-                                     float divider_x, uint32_t line_argb, int dark) {
-    if (!r) return;
-    r->dt_ui = ui;
-    r->dt = dt;
-    r->dt_x = x; r->dt_y = y; r->dt_w = w; r->dt_h = h;
-    r->dt_divider_x = divider_x;
-    r->dt_line_argb = line_argb;
-    r->dt_dark = dark;
 }
 
 void hokka_win_renderer_resize(HokkaWinRenderer *r, uint32_t width, uint32_t height, float dpi_scale) {
@@ -532,8 +484,6 @@ void hokka_win_renderer_size(const HokkaWinRenderer *r, uint32_t *w, uint32_t *h
 // Releases the backend and all WIC and Direct2D objects.
 void hokka_win_renderer_destroy(HokkaWinRenderer *r) {
     if (!r) return;
-    hokka_devtools_win_destroy(r->dt_win);   // its geometries belong to d2d_factory
-    if (r->dt_dwrite)  r->dt_dwrite->Release();
     if (r->brush)      r->brush->Release();
     if (r->rt)         r->rt->Release();
     if (r->d2d_factory) r->d2d_factory->Release();
