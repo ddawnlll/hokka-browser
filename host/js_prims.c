@@ -29,12 +29,12 @@
 //   - Text inputs are UTF-8 byte slices with explicit lengths (NULL ok if 0).
 //   - Text outputs follow (out, cap, *out_len): *out_len is the full length;
 //     at most `cap` bytes are written; no NUL terminator is added.
-//   - Only standard C headers; explicit integer widths [M:0.7.0§4.3].
+//   - Only standard C headers; explicit integer widths [M:PORTABILITY].
 //   - DEPENDENCY: ada (already admitted via the ada-url crate); its C API is
 //     declared below rather than including its header, to keep the build
-//     independent of the crate's source path [M:0.7.0§4.3].
+//     independent of the crate's source path [M:PORTABILITY].
 //
-// MONOGRAPH   [M:JS_ABI] [M:0.7.0§4.3] [M:Y8] [M:HANDLE] [M:M2] [M:M3]
+// MONOGRAPH   [M:JS_ABI] [M:PORTABILITY] [M:Y8] [M:HANDLE] [M:M2] [M:M3]
 // ============================================================================
 
 #include "js_prims.h"

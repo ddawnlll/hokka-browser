@@ -43,7 +43,7 @@
 //   - All buffers are caller-provided; the port takes no ownership.
 //   - Draw on demand: the port presents only when the core asks [M:I9].
 //
-// MONOGRAPH   [M:0.7.0§4.3] [M:HOKKA_BACKEND] [M:Y8] [M:I9]
+// MONOGRAPH   [M:PORTABILITY] [M:HOKKA_BACKEND] [M:Y8] [M:I9]
 // ============================================================================
 
 #pragma once

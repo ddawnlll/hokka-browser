@@ -22,7 +22,7 @@
 // INVARIANTS
 //   - build/libhokka_core.a must be built before cargo build/test.
 //
-// MONOGRAPH   [M:Y8] [M:0.5.2§9.6] [M:V0] [M:JS_ABI] [M:0.7.0§4.3]
+// MONOGRAPH   [M:Y8] [M:0.5.2§9.6] [M:V0] [M:JS_ABI] [M:PORTABILITY]
 // ============================================================================
 
 use std::path::PathBuf;

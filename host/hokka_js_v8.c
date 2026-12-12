@@ -22,7 +22,7 @@
 //   - Epoch functions forward unconditionally: they only touch an atomic
 //     counter and never start V8.
 //
-// MONOGRAPH   [M:JS_ABI] [M:0.7.0§4.3] [M:Y8] [M:M3]
+// MONOGRAPH   [M:JS_ABI] [M:PORTABILITY] [M:Y8] [M:M3]
 // ============================================================================
 
 #include "hokka_js_abi.h"

@@ -23,7 +23,7 @@
 //      loaded from the system directory at probe time, frame drawn 1:1.
 //   4. Tier 3 on Windows (#144): Windows GDI presentation fallback —
 //      SetDIBitsToDevice of the shell's CPU frame, Windows 95 API only, the
-//      presentation path of the Win95 legacy experiment [M:0.7.0§4.3]. Not a
+//      presentation path of the Win95 legacy experiment [M:PORTABILITY]. Not a
 //      general portable rasterizer. Other
 //      OSes get their Tier 3 presenter through the platform layer (#155).
 //   5. Thin NULL-tolerant dispatch helpers.
@@ -37,7 +37,7 @@
 //   - The waterfall never retries a tier that failed in this probe.
 //   - Probe time is measured around the whole waterfall and reported.
 //
-// MONOGRAPH   [M:HOKKA_BACKEND] [M:TIER1] [M:TIER2] [M:TIER3] [M:0.7.0§4.3] [M:Y8] [M:I9]
+// MONOGRAPH   [M:HOKKA_BACKEND] [M:TIER1] [M:TIER2] [M:TIER3] [M:PORTABILITY] [M:Y8] [M:I9]
 // ============================================================================
 
 #include <stdio.h>
@@ -632,7 +632,7 @@ static const HokkaBackendOps kTier2Gl = {
 
 // ---- Tier 3 (Windows): Windows GDI presentation fallback (#144) ------------
 // Only GDI32/USER32 calls that exist since Windows 95, so modern Windows and
-// the Win95 legacy experiment can both present through it [M:0.7.0§4.3]. This is the
+// the Win95 legacy experiment can both present through it [M:PORTABILITY]. This is the
 // Windows GDI presentation fallback, not a full legacy-portable rasterizer:
 // the CPU framebuffer is rasterised by Direct2D/WIC elsewhere and blitted
 // here via SetDIBitsToDevice. Other OSes get their own panel via #155.
