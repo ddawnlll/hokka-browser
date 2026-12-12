@@ -10,6 +10,7 @@
 // WHAT
 //   - Leaf `extern fn hokka_measure_text_px` (HarfBuzz+FreeType / CoreText)
 //   - CSS content-box and border-box width calculations
+//   - Positioned border-box heights and vertical auto margins (CSS 2.2 §10.6.4)
 //   - True inline formatting context: mixed spans/strong/em/a/code flow on
 //     one horizontal line, apply first-line text-indent, wrap word-by-word,
 //     and align boxes per CSS 2.1 §10.8.1 (strut, baseline, middle, top, bottom)
@@ -2386,19 +2387,25 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
             if mw > bw { bw = mw; }
         }
         if bw < horiz_chrome { bw = horiz_chrome; }
+        // CSS 2.2 §10.7: compare border boxes throughout. The minimum wins
+        // when the constraints conflict, even for a content-dependent height.
+        let extra_height = if st.box_sizing == 1 { 0.0 } else { vert_chrome };
+        let minimum_height = st.min_height + extra_height;
+        let maximum_height = st.max_height + extra_height;
         var fixed_h = if st.height >= 0.0 {
             if st.box_sizing == 1 { st.height } else { st.height + vert_chrome }
         } else if top && bottom && !replaced { ref_h - st.pos_top - st.pos_bottom - st.margin_top - st.margin_bottom }
         else { -1.0 };
-        if fixed_h >= 0.0 {
-            if st.max_height >= 0.0 {
-                let mh = if st.box_sizing == 1 { st.max_height } else { st.max_height + vert_chrome };
-                if fixed_h > mh { fixed_h = mh; }
-            }
-            if st.min_height > 0.0 {
-                let minh = if st.box_sizing == 1 { st.min_height } else { st.min_height + vert_chrome };
-                if fixed_h < minh { fixed_h = minh; }
-            }
+        if st.height >= 0.0 || (top && bottom && !replaced) {
+            if st.max_height >= 0.0 && fixed_h > maximum_height { fixed_h = maximum_height; }
+            if fixed_h < minimum_height { fixed_h = minimum_height; }
+            if fixed_h < vert_chrome { fixed_h = vert_chrome; }
+        }
+        // Unlike inline-axis margins, two vertical auto margins share even
+        // negative free space. A single auto top absorbs the whole remainder.
+        if top && bottom && st.height >= 0.0 && (st.box_units & LEN_AUTO_T) != 0 {
+            let remaining = ref_h - st.pos_top - st.pos_bottom - fixed_h - st.margin_bottom;
+            st.margin_top = if (st.box_units & LEN_AUTO_B) != 0 { remaining * 0.5 } else { remaining };
         }
         var bx = if left { base_x + st.pos_left + st.margin_left }
                  else if right { base_x + ref_w - st.pos_right - bw - st.margin_right }
@@ -2420,7 +2427,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
         }
         let children_scene_start = eng.scene.len;
         let init_h = if fixed_h >= 0.0 { fixed_h }
-                     else if st.max_height >= 0.0 && st.min_height <= st.max_height { st.max_height }
+                     else if st.max_height >= 0.0 && st.min_height <= st.max_height { maximum_height }
                      else { 1000000.0 };
         let oof_clip = if st.overflow_hide != 0 {
             intersect_clip(self_clip, ClipRect { x: bx, y: by, w: bw, h: init_h })
@@ -2483,8 +2490,11 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
         flush_inline(eng, ic, dummy_y);
         dummy_y += margin_resolve(dummy_m) + st.pad_bottom + st.border_width;
         var bh = if fixed_h >= 0.0 { fixed_h } else { dummy_y - by };
-        if st.min_height > 0.0 && bh < st.min_height { bh = st.min_height; }
-        if st.max_height >= 0.0 && bh > st.max_height { bh = st.max_height; }
+        if fixed_h < 0.0 {
+            if st.max_height >= 0.0 && bh > maximum_height { bh = maximum_height; }
+            if bh < minimum_height { bh = minimum_height; }
+            if bh < vert_chrome { bh = vert_chrome; }
+        }
         if bg_i >= 0 { eng.scene[bg_i].h = bh; }
         if st.overflow_hide != 0 {
             let final_clip = intersect_clip(self_clip, ClipRect { x: bx, y: by, w: bw, h: bh });
