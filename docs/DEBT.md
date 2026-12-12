@@ -37,6 +37,7 @@ when to add it. Remove the line when the shortcut is gone.
 
 | Where | Shortcut | Add when |
 |---|---|---|
+| `core/css.goose` / `core/layout.goose` | Grid area matching handles unescaped identifiers and declared rectangles within 32 columns, 64 rows and 32 names. | Extend #56 with escaped identifiers, named lines, implicit tracks and fallback placement. |
 | `host/net_broker.c` | WinHTTP gives no DNS/TLS phase timings; send/receive marks approximate them. | Network panel timing must be exact. |
 | `windows/image_win.cpp` | EXIF orientation is not applied. | Rotated photos show up. |
 

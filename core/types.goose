@@ -307,7 +307,11 @@ struct Style {
     grid_cols_len:   u32 = 0,
     grid_rows_off:   u32 = 0,
     grid_rows_len:   u32 = 0,
-    grid_col_start:  i16 = 0,    // 1-based line or 0=auto
+    grid_areas_off:  u32 = 0,
+    grid_areas_len:  u32 = 0,
+    grid_name_off:   u32 = 0,
+    grid_name_len:   u32 = 0,
+    grid_col_start:  i16 = 0,    // 1-based line, 0=auto, -1=named area
     grid_col_span:   i16 = 1,
     grid_row_start:  i16 = 0,
     grid_row_span:   i16 = 1,
@@ -527,6 +531,7 @@ root struct Engine {
     attrs:          Attr[>..]          = [],
     styles:         Style[>..]         = [],
     css_buf:        u8[>..]            = [],
+    grid_text:      u8[>..]            = [], // Track lists and area names; lifetime of styles.
     css_rules:      CssRule[>..]       = [],
     css_layers:     Attr[>..]          = [],
     ext_css:        Attr[>..]          = [],

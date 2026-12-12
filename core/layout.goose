@@ -10,6 +10,7 @@
 // WHAT
 //   - Leaf `extern fn hokka_measure_text_px` (HarfBuzz+FreeType / CoreText)
 //   - CSS content-box and border-box width calculations
+//   - Grid track sizing and numeric, named and automatic item placement
 //   - True inline formatting context: mixed spans/strong/em/a/code flow on
 //     one horizontal line, apply first-line text-indent, wrap word-by-word,
 //     and align boxes per CSS 2.1 §10.8.1 (strut, baseline, middle, top, bottom)
@@ -2024,7 +2025,7 @@ fn grid_parse_tracks(eng: Engine&, st: Style, inner_w: f32, container_h: f32,
     var col_cnt: i64 = 1;
     var auto_rep = CssGridAutoRepeat.None;
     if st.grid_cols_len > 0 {
-        let cs = eng.text_buf[(st.grid_cols_off as i64)..((st.grid_cols_off + st.grid_cols_len) as i64)];
+        let cs = eng.grid_text[st.grid_cols_off..st.grid_cols_off + st.grid_cols_len];
         let _, cnt, rep, ok = css_parse_grid_template(cs, uctx, calc_nodes, col_tracks);
         if ok && cnt > 0 {
             col_cnt = cnt as i64;
@@ -2033,7 +2034,7 @@ fn grid_parse_tracks(eng: Engine&, st: Style, inner_w: f32, container_h: f32,
     }
     var explicit_rows: i64 = 0;
     if st.grid_rows_len > 0 {
-        let rs = eng.text_buf[(st.grid_rows_off as i64)..((st.grid_rows_off + st.grid_rows_len) as i64)];
+        let rs = eng.grid_text[st.grid_rows_off..st.grid_rows_off + st.grid_rows_len];
         let _, cnt, _, ok = css_parse_grid_template(rs, uctx, calc_nodes, row_tracks);
         if ok && cnt > 0 { explicit_rows = cnt as i64; }
     }
@@ -2082,6 +2083,15 @@ fn layout_grid_container(eng: Engine&, dense: u32, st: Style, inner_x: f32, inne
     var row_h: f32[64] = [0.0; 64];
     var explicit_rows: i64 = 0;
     grid_parse_tracks(eng, st, inner_w, container_h, col_kinds, col_vals, col_cnt, row_h, explicit_rows);
+    var areas: GridAreaDef[..32] = [];
+    let template = eng.grid_text[st.grid_areas_off..st.grid_areas_off + st.grid_areas_len];
+    if template.len > 0 {
+        let columns, rows, valid = parse_grid_area_map(template, areas);
+        if valid {
+            if columns > col_cnt { col_cnt = columns; }
+            if rows > explicit_rows { explicit_rows = rows; }
+        }
+    }
 
     var items: u32[64] = [0; 64];
     var item_cs: i64[64] = [0; 64];
@@ -2092,8 +2102,24 @@ fn layout_grid_container(eng: Engine&, dense: u32, st: Style, inner_x: f32, inne
     var gch = eng.nodes[dense].first_child;
     while gch != NONE_U32 && n < 64 {
         if eng.nodes[gch].kind == NODE_ELEMENT {
-            let ist = eng.styles[eng.nodes[gch].style_idx];
+            var ist = eng.styles[eng.nodes[gch].style_idx];
             if ist.display != DISPLAY_NONE && !is_out_of_flow(eng, gch) {
+                // Names resolve against this container, never the shared Style.
+                if ist.grid_name_len > 0 {
+                    let name = eng.grid_text[ist.grid_name_off..ist.grid_name_off + ist.grid_name_len];
+                    let index = grid_area_index(template, areas[..], name);
+                    if index >= 0 {
+                        let area = areas[index];
+                        if ist.grid_col_start == -1 {
+                            ist.grid_col_start = area.col_start as i16;
+                            ist.grid_col_span = area.col_span as i16;
+                        }
+                        if ist.grid_row_start == -1 {
+                            ist.grid_row_start = area.row_start as i16;
+                            ist.grid_row_span = area.row_span as i16;
+                        }
+                    }
+                }
                 items[n] = gch;
                 var cs = (ist.grid_col_start as i64) - 1;
                 var csp = ist.grid_col_span as i64;
@@ -2215,7 +2241,7 @@ fn layout_grid_container(eng: Engine&, dense: u32, st: Style, inner_x: f32, inne
         row_y[r] = ry;
         var rh: f32 = row_h[r];
         for i in 0..n {
-            if item_rs[i] != r { continue; }
+            if item_rs[i] != r || item_cs[i] < 0 || item_cs[i] + item_cspan[i] > col_cnt { continue; }
             let c0 = item_cs[i];
             let csp = item_cspan[i];
             var cw: f32 = 0.0;

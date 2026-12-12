@@ -179,6 +179,8 @@ struct ExternalStyleSheet {
 
 struct GridAreaDef {
     name_hash: u32 = 0,
+    name_offset: u32 = 0, // Relative to the template, for exact name matching.
+    name_length: u32 = 0,
     row_start: u16 = 0,
     row_span:  u16 = 1,
     col_start: u16 = 0,

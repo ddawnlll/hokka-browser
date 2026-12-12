@@ -13,14 +13,15 @@
 //   - Declaration parser: display, color, background(-color), font-size,
 //     font-weight, font-style, font-family, line-height, text-align,
 //     text-indent, margin, padding, border, border-width, border-color,
-//     border-radius, outline, z-index, width, max-width, overflow, max-height
+//     border-radius, outline, z-index, width, max-width, overflow, max-height,
+//     Grid tracks, named areas and numeric placement
 //   - Style inheritance (color, font-size, font-weight, font-style, monospace,
 //     line-height, text-align, text-indent) and shared style table deduplication
 //
 // WHERE
 //   core/hokka.goose ──calls──▶ css_compute_styles() (this file)
 //                                │ reads  eng.nodes, eng.attrs, eng.css_buf
-//                                │ writes eng.css_rules, eng.styles,
+//                                │ writes eng.css_rules, eng.styles, eng.grid_text,
 //                                │        eng.nodes[i].style_idx
 //
 // INVARIANTS
@@ -37,6 +38,7 @@ import css_tokens;
 import css_values;
 import css_color;
 import css_shorthands;
+import css_style_types;
 import selector_parser;
 import selector_matcher;
 import html;
@@ -598,35 +600,24 @@ fn collect_node_css_vars(eng: Engine&, var_start: u32, decls: const u8[:], want_
     }
 }
 
+// Keep resolved Grid values until the next cascade, not for the DOM's lifetime.
+fn store_grid_text(eng: Engine&, value: const u8[:]) -> u32 {
+    let offset = eng.grid_text.len as u32;
+    eng.grid_text.append(value);
+    return offset;
+}
+
 // Parses CSS grid-column / grid-row values: `N`, `span N`, `N / M`, `N / span M` (#56).
 fn parse_grid_placement(val: const u8[:], start_out: i16&, span_out: i16&) {
-    start_out = 0;
-    span_out = 1;
-    let s = trim_ws(val);
-    if s.len == 0 || ascii_ieq(s, "auto") { return; }
-    var slash: i64 = -1;
-    for i in 0..s.len {
-        if s[i] == 47 { slash = i; break; }
-    }
-    let lhs = if slash >= 0 { trim_ws(s[0..slash]) } else { s };
-    if lhs.len >= 4 && ascii_ieq(lhs[0..4], "span") {
-        let n = parse_f32_prefix(trim_ws(lhs[4..lhs.len])) as i32;
-        if n > 0 { span_out = n as i16; }
-    } else if !ascii_ieq(lhs, "auto") {
-        let ln = parse_f32_prefix(lhs) as i32;
-        if ln > 0 { start_out = ln as i16; }
-    }
-    if slash >= 0 {
-        let rhs = trim_ws(s[(slash + 1)..s.len]);
-        if rhs.len >= 4 && ascii_ieq(rhs[0..4], "span") {
-            let n = parse_f32_prefix(trim_ws(rhs[4..rhs.len])) as i32;
-            if n > 0 { span_out = n as i16; }
-        } else if !ascii_ieq(rhs, "auto") {
-            let end_ln = parse_f32_prefix(rhs) as i32;
-            if start_out > 0 && end_ln > (start_out as i32) {
-                span_out = (end_ln - (start_out as i32)) as i16;
-            }
-        }
+    var start: i32 = 0;
+    var end: i32 = 0;
+    var span: u16 = 0;
+    guard css_parse_grid_shorthand(val, start, end, span) else { return; }
+    // The shared parser bounds lines to 10000 and spans to 64.
+    start_out = if start > 0 { start as i16 } else { 0 };
+    span_out = if span > 0 { span as i16 } else { 1 };
+    if start > 0 && end > start {
+        span_out = (end - start) as i16;
     }
 }
 
@@ -1227,11 +1218,68 @@ fn apply_declaration_value(eng: Engine&, st: Style&, prop: const u8[:], val: con
         if ascii_ieq(val, "nowrap") { st.white_space = 1; }
         else if ascii_ieq(val, "pre") || ascii_ieq(val, "pre-wrap") { st.white_space = 2; }
         else { st.white_space = 0; }
+    } else if ascii_ieq(prop, "grid-template") {
+        if ascii_ieq(val, "none") {
+            st.grid_rows_len = 0;
+            st.grid_cols_len = 0;
+            st.grid_areas_len = 0;
+            return;
+        }
+        let slash = css_find_top_level_slash(val);
+        guard slash > 0 else { return; }
+        let rows = trim_ws(val[0..slash]);
+        let columns = trim_ws(val[slash + 1..val.len]);
+        // Validate both sides before resetting any earlier longhands.
+        var tracks: CssLength[>..] = [];
+        var calculations: CalcNode[>..] = [];
+        let _, _, _, valid_rows = css_parse_grid_template(rows, UnitCtx { .. }, calculations, tracks);
+        let _, _, _, valid_columns = css_parse_grid_template(columns, UnitCtx { .. }, calculations, tracks);
+        guard valid_rows && valid_columns else { return; }
+        st.grid_rows_off = store_grid_text(eng, rows);
+        st.grid_rows_len = rows.len as u32;
+        st.grid_cols_off = store_grid_text(eng, columns);
+        st.grid_cols_len = columns.len as u32;
+        st.grid_areas_len = 0;
+    } else if ascii_ieq(prop, "grid-template-areas") {
+        if ascii_ieq(val, "none") || ascii_ieq(val, "initial") || ascii_ieq(val, "unset") {
+            st.grid_areas_len = 0;
+            return;
+        }
+        var areas: GridAreaDef[..32] = [];
+        let _, _, valid = parse_grid_area_map(val, areas);
+        guard valid else { return; }
+        st.grid_areas_off = store_grid_text(eng, val);
+        st.grid_areas_len = val.len as u32;
+    } else if ascii_ieq(prop, "grid-area") {
+        // SKIP: escaped area names and named line fallback need token decoding (#56).
+        guard css_starts_ident(val, 0) else { return; }
+        for byte in val {
+            if !css_is_ident_byte(byte) { return; }
+        }
+        if ascii_ieq(val, "span") || ascii_ieq(val, "default") ||
+           ascii_ieq(val, "revert") || ascii_ieq(val, "revert-layer") { return; }
+        if ascii_ieq(val, "inherit") {
+            st.grid_name_off = parent.grid_name_off;
+            st.grid_name_len = parent.grid_name_len;
+            st.grid_col_start = parent.grid_col_start;
+            st.grid_row_start = parent.grid_row_start;
+            st.grid_col_span = parent.grid_col_span;
+            st.grid_row_span = parent.grid_row_span;
+            return;
+        }
+        let named = !ascii_ieq(val, "auto") && !ascii_ieq(val, "initial") && !ascii_ieq(val, "unset");
+        st.grid_name_len = if named { val.len as u32 } else { 0 };
+        if named { st.grid_name_off = store_grid_text(eng, val); }
+        // Each axis may be independently overridden by grid-row or grid-column.
+        st.grid_col_start = if named { -1 } else { 0 };
+        st.grid_row_start = st.grid_col_start;
+        st.grid_col_span = 1;
+        st.grid_row_span = 1;
     } else if ascii_ieq(prop, "grid-template-columns") {
-        st.grid_cols_off = append_text_bytes(eng, val);
+        st.grid_cols_off = store_grid_text(eng, val);
         st.grid_cols_len = val.len as u32;
     } else if ascii_ieq(prop, "grid-template-rows") {
-        st.grid_rows_off = append_text_bytes(eng, val);
+        st.grid_rows_off = store_grid_text(eng, val);
         st.grid_rows_len = val.len as u32;
     } else if ascii_ieq(prop, "grid-auto-flow") {
         st.grid_auto_flow = if find_ci(val, "column") >= 0 { 1 } else { 0 };
@@ -2315,6 +2363,13 @@ fn ua_default_style(eng: Engine&, dense: u32, tag: u16, parent_st: Style) -> Sty
     st
 }
 
+// Equal CSS text can come from different rules or different inline attributes.
+fn grid_text_equal(eng: Engine&, left: u32, left_length: u32, right: u32, right_length: u32) -> bool {
+    if left_length != right_length { return false; }
+    if left_length == 0 || left == right { return true; }
+    return bytes_eq(eng.grid_text[left..left + left_length], eng.grid_text[right..right + right_length]);
+}
+
 // Returns true if two Style records are field-for-field equal.
 fn style_eq(eng: Engine&, a: Style, b: Style) -> bool {
     a.display == b.display && a.font_weight == b.font_weight &&
@@ -2333,6 +2388,13 @@ fn style_eq(eng: Engine&, a: Style, b: Style) -> bool {
     a.pad_bottom == b.pad_bottom && a.pad_left == b.pad_left &&
     a.width == b.width && a.height == b.height && a.max_width == b.max_width &&
     a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide &&
+    a.grid_col_start == b.grid_col_start && a.grid_col_span == b.grid_col_span &&
+    a.grid_row_start == b.grid_row_start && a.grid_row_span == b.grid_row_span &&
+    a.grid_auto_flow == b.grid_auto_flow &&
+    grid_text_equal(eng, a.grid_cols_off, a.grid_cols_len, b.grid_cols_off, b.grid_cols_len) &&
+    grid_text_equal(eng, a.grid_rows_off, a.grid_rows_len, b.grid_rows_off, b.grid_rows_len) &&
+    grid_text_equal(eng, a.grid_areas_off, a.grid_areas_len, b.grid_areas_off, b.grid_areas_len) &&
+    grid_text_equal(eng, a.grid_name_off, a.grid_name_len, b.grid_name_off, b.grid_name_len) &&
     a.flex_dir == b.flex_dir && a.flex_wrap == b.flex_wrap && a.justify == b.justify && a.align_items == b.align_items && a.justify_items == b.justify_items &&
     a.gap == b.gap && a.row_gap == b.row_gap && a.flex_grow == b.flex_grow && a.flex_shrink == b.flex_shrink &&
     a.flex_basis == b.flex_basis && a.flex_order == b.flex_order && a.outline_width == b.outline_width && a.outline_color == b.outline_color && a.outline_style == b.outline_style &&
@@ -2549,6 +2611,7 @@ fn css_compute_styles(eng: Engine&) {
         eng.css_var_end.push(0);
     }
     eng.styles.clear();
+    eng.grid_text.clear();
     // Pre-scan <meta name="color-scheme"> so root UA CanvasText inherits coherently (#53).
     var meta_cs: u8 = 0;
     for i in eng.nodes.len {

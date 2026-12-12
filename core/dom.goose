@@ -309,6 +309,7 @@ fn dom_reset(eng: Engine&) {
     eng.text_buf.clear();
     eng.attrs.clear();
     eng.styles.clear();
+    eng.grid_text.clear();
     eng.css_buf.clear();
     eng.css_rules.clear();
     eng.css_layers.clear();
