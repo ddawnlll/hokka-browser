@@ -2124,10 +2124,15 @@ fn layout_grid_container(eng: Engine&, dense: u32, st: Style, inner_x: f32, inne
                 var cs = (ist.grid_col_start as i64) - 1;
                 var csp = ist.grid_col_span as i64;
                 if csp < 1 { csp = 1; }
-                if csp > col_cnt { csp = col_cnt; }
+                if csp > 32 { csp = 32; }
+                if cs > 32 - csp { cs = 32 - csp; }
+                if csp > col_cnt { col_cnt = csp; }
+                if cs + csp > col_cnt { col_cnt = cs + csp; }
                 var rs = (ist.grid_row_start as i64) - 1;
                 var rsp = ist.grid_row_span as i64;
                 if rsp < 1 { rsp = 1; }
+                if rsp > 64 { rsp = 64; }
+                if rs > 64 - rsp { rs = 64 - rsp; }
                 item_cs[n] = cs;
                 item_cspan[n] = csp;
                 item_rs[n] = rs;
@@ -2142,55 +2147,68 @@ fn layout_grid_container(eng: Engine&, dense: u32, st: Style, inner_x: f32, inne
     // Occupancy grid (up to 32 cols x 64 rows).
     var occ: bool[2048] = [false; 2048];
     var max_row: i64 = explicit_rows;
-    // 1. Place items with explicit row+col first, then auto-place the rest.
+    // 1. Reserve definite positions before searching for free cells (§8.5).
     for i in 0..n {
         if item_cs[i] >= 0 && item_rs[i] >= 0 {
-            var c0 = item_cs[i];
-            if c0 + item_cspan[i] > col_cnt { c0 = col_cnt - item_cspan[i]; }
-            if c0 < 0 { c0 = 0; }
-            item_cs[i] = c0;
-            let r0 = if item_rs[i] < 64 { item_rs[i] } else { 63 };
-            item_rs[i] = r0;
+            let c0 = item_cs[i];
+            let r0 = item_rs[i];
             for rr in r0..(r0 + item_rspan[i]) {
-                if rr < 64 {
-                    for cc in c0..(c0 + item_cspan[i]) { occ[rr * 32 + cc] = true; }
-                    if rr + 1 > max_row { max_row = rr + 1; }
-                }
+                for cc in c0..(c0 + item_cspan[i]) { occ[rr * 32 + cc] = true; }
+                if rr + 1 > max_row { max_row = rr + 1; }
             }
         }
     }
-    var cur_r: i64 = 0;
-    var cur_c: i64 = 0;
-    for i in 0..n {
-        if item_cs[i] >= 0 && item_rs[i] >= 0 { continue; }
-        let csp = item_cspan[i];
-        let rsp = item_rspan[i];
-        var placed = false;
-        while !placed && cur_r < 64 {
-            let try_c = if item_cs[i] >= 0 { item_cs[i] } else { cur_c };
-            if try_c + csp <= col_cnt {
-                var free_ok = true;
-                for rr in cur_r..(cur_r + rsp) {
-                    if rr >= 64 { free_ok = false; break; }
-                    for cc in try_c..(try_c + csp) {
-                        if occ[rr * 32 + cc] { free_ok = false; break; }
-                    }
-                    if !free_ok { break; }
-                }
-                if free_ok {
-                    item_cs[i] = try_c;
-                    item_rs[i] = cur_r;
-                    for rr in cur_r..(cur_r + rsp) {
-                        for cc in try_c..(try_c + csp) { occ[rr * 32 + cc] = true; }
-                        if rr + 1 > max_row { max_row = rr + 1; }
-                    }
-                    placed = true;
-                    if item_cs[i] < 0 { cur_c = try_c + csp; }
-                    break;
-                }
+    // Row-locked items search independently before the sparse row-flow cursor.
+    var next_column: i64[64] = [0; 64];
+    var cursor_row: i64 = 0;
+    var cursor_column: i64 = 0;
+    for phase in 0..2 {
+        for index in 0..n {
+            let locked_row = item_rs[index] >= 0;
+            let locked_column = item_cs[index] >= 0;
+            if locked_row && locked_column { continue; }
+            if locked_row != (phase == 0) { continue; }
+            let width = item_cspan[index];
+            let height = item_rspan[index];
+            var row = if locked_row { item_rs[index] } else { cursor_row };
+            var column = if locked_row { next_column[row] } else { cursor_column };
+            if locked_column {
+                if item_cs[index] < column { row += 1; }
+                column = item_cs[index];
             }
-            cur_c += 1;
-            if cur_c >= col_cnt || item_cs[i] >= 0 { cur_c = 0; cur_r += 1; }
+            while row + height <= 64 {
+                if column + width > 32 && locked_row { break; }
+                if column + width > col_cnt && !locked_row {
+                    row += 1;
+                    column = 0;
+                    continue;
+                }
+                var free = true;
+                for y in row..row + height {
+                    for x in column..column + width {
+                        if occ[y * 32 + x] { free = false; break; }
+                    }
+                    if !free { break; }
+                }
+                if !free {
+                    if locked_column { row += 1; } else { column += 1; }
+                    continue;
+                }
+                for y in row..row + height {
+                    for x in column..column + width { occ[y * 32 + x] = true; }
+                }
+                item_cs[index] = column;
+                item_rs[index] = row;
+                if column + width > col_cnt { col_cnt = column + width; }
+                if row + height > max_row { max_row = row + height; }
+                if locked_row {
+                    next_column[row] = column + width;
+                } else {
+                    cursor_row = row;
+                    cursor_column = column;
+                }
+                break;
+            }
         }
     }
     if max_row < 1 { max_row = 1; }

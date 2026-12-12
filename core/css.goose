@@ -616,8 +616,12 @@ fn parse_grid_placement(val: const u8[:], start_out: i16&, span_out: i16&) {
     // The shared parser bounds lines to 10000 and spans to 64.
     start_out = if start > 0 { start as i16 } else { 0 };
     span_out = if span > 0 { span as i16 } else { 1 };
-    if start > 0 && end > start {
-        span_out = (end - start) as i16;
+    if start > 0 && end > 0 && start != end {
+        // CSS Grid §8.3.1 swaps reversed lines before resolving the span.
+        start_out = if start < end { start as i16 } else { end as i16 };
+        span_out = if start < end { (end - start) as i16 } else { (start - end) as i16 };
+    } else if start == 0 && end > span_out {
+        start_out = (end - span_out) as i16;
     }
 }
 
