@@ -75,6 +75,24 @@ The fuzzer mutates text, style (colour, integer and fractional sizes, opacity 0 
 
 ## 6. Reproduce
 
+## 7. Post-review fixes (macOS verification, 2026-12-12)
+
+An independent review of this PR (head `0b8c3d3`) found demonstrated correctness holes that the Linux bench cannot see. Fixed in `2f630ab3` (`host/damage.c`, `host/scene_painter.c`, `research/rendering-008/engine/live_scene_diff.c`); the Linux numbers in §2 are unchanged provenance for `0b8c3d3`, and this section is the macOS evidence for `2f630ab3` on top of it:
+
+| Finding | Fix | Demonstration at `0b8c3d3` |
+|---|---|---|
+| Painter text cull pad (`4 + border`) erased unchanged descender ink inside a damage rect below the box | Text `pad_y = max(8, 0.40·font) + border` in `host/scene_painter.c`; groups cull by scanned descendant margins | 48px/1.0 run + neighbour 10px below recolours: incremental ≠ full (descender rows erased) |
+| Analyzer edges in f32: clip edge `275.0` vs real `275.00045` (painter paints row 276, footprint excluded it) | All footprint/uniform/overlay edges in double from f32 inputs, expanded/shrunk by 1 physical pixel; shape phase and `check_reuse` in double | Arithmetic above; f32 clip/edge sums at large offsets |
+| Scroll reuse assumed painter translation invariance; f32 painter edges flip rows (y=12.8, h=19.2, scroll 0→28: `ceilf` edge 32→5, expected 4) | Exact-shift gate: reuse refused (full repaint, tokens still committed) when any visible item's f32 painter-model pixel edges do not translate by exactly the scroll delta | Live harness mismatch at scroll 28 (stale white row vs painted red row) |
+| Group tokens used bounds+4, undercovering child overhang | END/BEGIN footprints are bounds ∪ descendant footprints | Opacity change with matched child at group edge |
+| NaN reaching `(int32_t)floorf(NaN)`; BGRA helper overflow | Double clamps widen on NaN; int64 magnitudes/intervals in BGRA helpers | Latent UB by inspection |
+
+Regression steps for the descender and edge-flip cases are committed in `live_scene_diff.c` (58 steps). Verification on Apple M3 Pro, macOS 26.1 arm64, Apple clang 17.0.0, at `2f630ab3`: `live_scene_diff` 58 steps 0 mismatches; `damage_bench` 21 workloads × {moves off, moves on} 0 mismatches; `damage_fuzz` seeds 101–104, 201–204 (moves), 301–302 (integer), 401 (integer+moves) 0 mismatches; `diff_test` 14,000 transitions 0 mismatches; ASan+UBSan (bench 21 workloads, live 58 steps, fuzz 540 frames) clean on harness+damage objects (core archive uninstrumented); `make citations` PASS (1017). Cost of the gate: scroll workloads with fractional edges take ~1 extra full-repaint frame per 24 (F01/F06/X04 mean painted area 9.0%→12.9%); analysis p50 +0–3 µs (group scans on F10/F15).
+
+Residual limitations, honestly bounded: (1) the gate guarantees pixel-edge translation for hard-edged painters; anti-aliased CoreGraphics coverage can still differ by ≤1/255 on edge pixels when the f32 origin differs from the real origin by ~1e-4 px — invisible, but byte-exactness against CG is not claimed. (2) `damage_bench`/`damage_fuzz` still run scale 1.0 and `scroll_x = 0` only; scale-2 and horizontal reuse are covered by code inspection and the native smoke tests at integration, not by these harnesses. (3) Fuzz seed 402 (integer+moves) aborts on macOS in the pre-existing CoreText shaper (`fatal:` in `core/shaper.c` on a split UTF-8 layout slice, during layout, before any damage code) — recorded as a harness/platform limitation at both `0b8c3d3` and `2f630ab3`, not a damage mismatch. (4) Pixel moves remain disabled in every native renderer (`allow_moves` is set only by the bench/fuzz env gates); native scroll reuse and damage repaint are the only enabled paths. (5) The Lean development still models v1; v2 remains empirical (§5).
+
+---
+
 ```sh
 make core                                  # Linux: needs libharfbuzz-dev, libfreetype-dev, libpng-dev
 cc -O2 -march=native -Ibuild -Ihost -Icore research/rendering-008/engine/damage_bench.c host/damage.c \
