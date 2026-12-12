@@ -2110,6 +2110,7 @@ fn ua_default_style(eng: Engine&, dense: u32, tag: u16, parent_st: Style) -> Sty
         color_scheme: parent_st.color_scheme,
         text_deco: parent_st.text_deco,
         text_indent: parent_st.text_indent,
+        white_space: parent_st.white_space,   // inherited (CSS Text 3 §3)
         box_units: parent_st.box_units & LEN_TEXT_INDENT,
     };
 

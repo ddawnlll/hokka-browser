@@ -1131,7 +1131,10 @@ fn layout_inline_text(eng: Engine&, text_off: u32, text_len: u32, st: Style, ic:
     let run_ascent = font_ascent(st.font_size, line_h);
     var run_descent = line_h - run_ascent;
     if run_descent < 0.0 { run_descent = 0.0; }
-    if preserve_ws || st.white_space >= 1 {
+    // pre keeps every space and breaks only at newlines; nowrap still
+    // collapses spaces across nodes, so it takes the word flow below.
+    let no_wrap = st.white_space == 1;
+    if preserve_ws || st.white_space >= 2 {
         var line_s = start;
         var p = start;
         while p <= end {
@@ -1204,7 +1207,7 @@ fn layout_inline_text(eng: Engine&, text_off: u32, text_len: u32, st: Style, ic:
                 if is_cjk || cp == 45 || cp == 0x200B { break; } // break after CJK, '-', or ZWSP
             }
             let cand_w = measure_text(eng, eng.text_buf[run_start..wend], st);
-            if cand_w <= avail || (!ic.has_content && run_end == run_start) {
+            if cand_w <= avail || no_wrap || (!ic.has_content && run_end == run_start) {
                 run_end = wend;
                 run_w = cand_w;
                 p = wend;
