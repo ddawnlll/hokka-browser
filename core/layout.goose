@@ -10,6 +10,7 @@
 // WHAT
 //   - Leaf `extern fn hokka_measure_text_px` (HarfBuzz+FreeType / CoreText)
 //   - CSS content-box and border-box width calculations
+//   - Bounded HTML table column sizing and row-group span occupancy
 //   - True inline formatting context: mixed spans/strong/em/a/code flow on
 //     one horizontal line, apply first-line text-indent, wrap word-by-word,
 //     and align boxes per CSS 2.1 §10.8.1 (strut, baseline, middle, top, bottom)
@@ -1698,123 +1699,177 @@ fn is_out_of_flow(eng: Engine&, dense: u32) -> bool {
         (st.position == POS_ABSOLUTE || st.position == POS_FIXED)
 }
 
-// Helper: measures all cells in one <tr> row into col_max[0..32] and returns cell count.
-fn measure_table_row(eng: Engine&, tr_dense: u32, col_max: f32[32]&) -> i64 {
-    var c: i64 = 0;
-    var cell = eng.nodes[tr_dense].first_child;
-    while cell != NONE_U32 && c < 32 {
-        if eng.nodes[cell].kind == NODE_ELEMENT {
-            let cst = eng.styles[eng.nodes[cell].style_idx];
-            if cst.display != DISPLAY_NONE {
-                let cw = measure_intrinsic_w(eng, cell);
-                if cw > col_max[c] { col_max[c] = cw; }
-                c += 1;
-            }
-        }
-        cell = eng.nodes[cell].next_sibling;
-    }
-    c
+// Adapted from Anser layout/table.goose (85c13db87577), table_append_row
+// and table_resolve_columns. Copyright (c) 2026 The Anser Contributors,
+// Apache-2.0. Replay the bounded column walk rather than retaining cell boxes.
+struct TableColumns {
+    widths: f32[32] = [0.0; 32],
+    count: i64 = 0,
+    has_colspan: bool = false,
 }
 
-// Helper: lays out one <tr> row using unified col_max[0..ncols] widths.
-fn layout_one_table_row(eng: Engine&, tr_dense: u32, inner_x: f32, col_max: f32[32], ncols: i64,
-                        cur_y: f32&, in_pre: bool, clip: ClipRect) {
-    let row_top = cur_y;
-    var max_bot = row_top;
-    var fx = inner_x;
-    var c: i64 = 0;
-    var cell = eng.nodes[tr_dense].first_child;
-    while cell != NONE_U32 && c < ncols {
-        if eng.nodes[cell].kind == NODE_ELEMENT {
-            let cst = eng.styles[eng.nodes[cell].style_idx];
-            if cst.display != DISPLAY_NONE {
-                var cell_y = row_top;
-                var cell_m = MarginState { .. };
-                layout_block(eng, cell, fx, col_max[c], cell_y, cell_m, in_pre, 0, clip);
-                cell_y += margin_resolve(cell_m);
-                if cell_y > max_bot { max_bot = cell_y; }
-                fx += col_max[c];
-                c += 1;
-            }
-        }
-        cell = eng.nodes[cell].next_sibling;
-    }
-    cur_y = max_bot;
+enum TablePass {
+    Measure,
+    MeasureSpans,
+    Place,
 }
 
-// Lays out a <table> with consistent column widths shared across all rows (#16).
-// Uses fixed-size arrays only (no growable locals across recursive layout_block).
-fn layout_table_contents(eng: Engine&, table_dense: u32, inner_x: f32, inner_w: f32, cur_y: f32&,
-                         in_pre: bool, clip: ClipRect) {
-    var col_max: f32[32] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-                            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-                            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-                            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-    var ncols: i64 = 0;
+// Parse the HTML non-negative integer prefix, stopping at the HTML rowspan
+// limit before multiplication can overflow. Invalid or absent spans mean one.
+fn table_span(eng: Engine&, cell: u32, name: const u8[:]) -> i64 {
+    if eng.nodes[cell].tag != TAG_TD && eng.nodes[cell].tag != TAG_TH {
+        return 1;
+    }
+    let attribute = find_attr(eng, cell, name);
+    if attribute.val_len == 0 {
+        return 1;
+    }
+    let start = attribute.val_off as i64;
+    let value = css_trim_ws(eng.text_buf[start..start + (attribute.val_len as i64)]);
+    var index: i64 = 0;
+    if value.len > 0 && value[0] == '+' {
+        index += 1;
+    }
+    if index == value.len || value[index] < '0' || value[index] > '9' {
+        return 1;
+    }
+    var span: i64 = 0;
+    while index < value.len && value[index] >= '0' && value[index] <= '9' {
+        span = span * 10 + ((value[index] - '0') as i64);
+        if span >= 65534 {
+            return 65534;
+        }
+        index += 1;
+    }
+    return span;
+}
 
-    // 1. Pass 1: measure max intrinsic/explicit width per column across every <tr>.
-    var ch = eng.nodes[table_dense].first_child;
-    while ch != NONE_U32 {
-        if eng.nodes[ch].kind == NODE_ELEMENT {
-            let st = eng.styles[eng.nodes[ch].style_idx];
-            if st.display != DISPLAY_NONE {
-                if eng.nodes[ch].tag == TAG_TR {
-                    let c = measure_table_row(eng, ch, col_max);
-                    if c > ncols { ncols = c; }
-                } else {
-                    var gch = eng.nodes[ch].first_child;
-                    while gch != NONE_U32 {
-                        if eng.nodes[gch].kind == NODE_ELEMENT && eng.nodes[gch].tag == TAG_TR {
-                            let gst = eng.styles[eng.nodes[gch].style_idx];
-                            if gst.display != DISPLAY_NONE {
-                                let c = measure_table_row(eng, gch, col_max);
-                                if c > ncols { ncols = c; }
-                            }
-                        }
-                        gch = eng.nodes[gch].next_sibling;
-                    }
+// Walk visible rows in DOM order for each sizing/placement pass. Occupancy
+// expires at an exclusive row index; zero spans last until the group changes.
+// Only placement writes Scene IR and advances the table's vertical cursor.
+fn walk_table_rows(eng: Engine&, table: u32, columns: TableColumns&, phase: TablePass,
+                   inner_x: f32, cursor_y: f32&, in_pre: bool, clip: ClipRect) {
+    var occupied_until: i64[32] = [0; 32];
+    var row_index: i64 = 0;
+    var row = eng.nodes[table].first_child;
+    while row != NONE_U32 {
+        let parent = eng.nodes[row].parent;
+        let current = row;
+        row = eng.nodes[current].next_sibling;
+        if eng.nodes[current].kind == NODE_ELEMENT &&
+           eng.styles[eng.nodes[current].style_idx].display != DISPLAY_NONE {
+            if eng.nodes[current].tag == TAG_TR {
+                walk_table_row(eng, current, columns, phase, occupied_until,
+                               row_index, inner_x, cursor_y, in_pre, clip);
+                row_index += 1;
+            } else if parent == table && eng.nodes[current].first_child != NONE_U32 {
+                occupied_until = [0; 32];
+                row = eng.nodes[current].first_child;
+            }
+        }
+        if row == NONE_U32 && parent != table {
+            occupied_until = [0; 32];
+            row = eng.nodes[parent].next_sibling;
+        }
+    }
+}
+
+// Assign the same slots in all passes. Each column is visited at most once
+// per row, including columns reserved by earlier rows. Nested tables own
+// independent scratch; no references into Scene IR cross layout_block.
+fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePass,
+                  occupied_until: i64[32]&, row_index: i64, inner_x: f32,
+                  cursor_y: f32&, in_pre: bool, clip: ClipRect) {
+    let row_top = cursor_y;
+    var x = inner_x;
+    var column: i64 = 0;
+    var child = eng.nodes[row].first_child;
+    while child != NONE_U32 {
+        let cell = child;
+        child = eng.nodes[cell].next_sibling;
+        if eng.nodes[cell].kind != NODE_ELEMENT ||
+           eng.styles[eng.nodes[cell].style_idx].display == DISPLAY_NONE {
+            continue;
+        }
+        while column < occupied_until.len && occupied_until[column] > row_index {
+            x += columns.widths[column];
+            column += 1;
+        }
+        if column == occupied_until.len {
+            break;
+        }
+
+        let start = column;
+        var span = table_span(eng, cell, "colspan");
+        if span == 0 {
+            span = 1;
+        }
+        if column + span > occupied_until.len {
+            span = occupied_until.len - column;
+        }
+        let rows = table_span(eng, cell, "rowspan");
+        let end_row = if rows == 0 { NONE_U32 as i64 } else { row_index + rows };
+        var width: f32 = 0.0;
+        for i in start..start + span {
+            if end_row > occupied_until[i] {
+                occupied_until[i] = end_row;
+            }
+            width += columns.widths[i];
+        }
+        column += span;
+
+        if phase == TablePass.Place {
+            var bottom = row_top;
+            var margin = MarginState { .. };
+            layout_block(eng, cell, x, width, bottom, margin, in_pre, 0, clip);
+            bottom += margin_resolve(margin);
+            if bottom > cursor_y {
+                cursor_y = bottom;
+            }
+            x += width;
+        } else if phase == TablePass.Measure && span > 1 {
+            columns.has_colspan = true;
+        } else if phase == TablePass.Measure || span > 1 {
+            let preferred = measure_intrinsic_w(eng, cell);
+            if preferred > width {
+                let extra = (preferred - width) / (span as f32);
+                for i in start..column {
+                    columns.widths[i] += extra;
                 }
             }
         }
-        ch = eng.nodes[ch].next_sibling;
     }
-    if ncols == 0 { return; }
+    if column > columns.count {
+        columns.count = column;
+    }
+}
 
-    // 2. Fit column widths into inner_w proportionally if they exceed available width.
-    var sum_w: f32 = 0.0;
-    for c in ncols {
-        if col_max[c] < 16.0 { col_max[c] = 16.0; }
-        sum_w += col_max[c];
+// Resolve single-column widths before distributing any colspan deficit,
+// then fit the shared tracks to the available width and place cells (#16).
+fn layout_table_contents(eng: Engine&, table: u32, inner_x: f32, inner_w: f32,
+                         cursor_y: f32&, in_pre: bool, clip: ClipRect) {
+    var columns = TableColumns { .. };
+    walk_table_rows(eng, table, columns, TablePass.Measure, inner_x, cursor_y, in_pre, clip);
+    if columns.count == 0 {
+        return;
     }
-    if sum_w > inner_w && sum_w > 0.0 {
-        let scale = inner_w / sum_w;
-        for c in ncols { col_max[c] *= scale; }
+    if columns.has_colspan {
+        walk_table_rows(eng, table, columns, TablePass.MeasureSpans, inner_x, cursor_y, in_pre, clip);
     }
-
-    // 3. Pass 2: lay out every <tr> using the unified column widths.
-    ch = eng.nodes[table_dense].first_child;
-    while ch != NONE_U32 {
-        if eng.nodes[ch].kind == NODE_ELEMENT {
-            let st = eng.styles[eng.nodes[ch].style_idx];
-            if st.display != DISPLAY_NONE {
-                if eng.nodes[ch].tag == TAG_TR {
-                    layout_one_table_row(eng, ch, inner_x, col_max, ncols, cur_y, in_pre, clip);
-                } else {
-                    var gch = eng.nodes[ch].first_child;
-                    while gch != NONE_U32 {
-                        if eng.nodes[gch].kind == NODE_ELEMENT && eng.nodes[gch].tag == TAG_TR {
-                            let gst = eng.styles[eng.nodes[gch].style_idx];
-                            if gst.display != DISPLAY_NONE {
-                                layout_one_table_row(eng, gch, inner_x, col_max, ncols, cur_y, in_pre, clip);
-                            }
-                        }
-                        gch = eng.nodes[gch].next_sibling;
-                    }
-                }
-            }
+    var total: f32 = 0.0;
+    for i in columns.count {
+        if columns.widths[i] < 16.0 {
+            columns.widths[i] = 16.0;
         }
-        ch = eng.nodes[ch].next_sibling;
+        total += columns.widths[i];
     }
+    if total > inner_w {
+        let scale = inner_w / total;
+        for i in columns.count {
+            columns.widths[i] *= scale;
+        }
+    }
+    walk_table_rows(eng, table, columns, TablePass.Place, inner_x, cursor_y, in_pre, clip);
 }
 
 // Lays out a CSS Flexbox row container with flex-basis, flex-grow, flex-shrink,
