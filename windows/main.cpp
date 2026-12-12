@@ -1657,7 +1657,7 @@ static void fill_shell_view(HokkaShellView &v, uint32_t win_w, uint32_t win_h) {
     fill_shell_devtools(v);
 }
 
-// Puts the docked DevTools pane into `v` as Hokka UI markup (#201): the
+// Puts the docked DevTools pane into `view` as Hokka UI markup (#201): the
 // shared devtools_ui.c rendered by host/devtools_html.c at the pane's DIP
 // size, so its hit boxes match the input the shell forwards to it.
 static void fill_shell_devtools(HokkaShellView &view) {

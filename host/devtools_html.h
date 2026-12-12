@@ -27,8 +27,9 @@
 //     never add elements or data-hokka-cmd attributes to the chrome document.
 //   - Icons and diagonal lines are inline <svg> (except on Apple, where the
 //     core keeps no SVG rasters: geometric icons, square-dot diagonals), so
-//     each distinct one is an image in the core's global table until navigation. Their boxes and
-//     paths are snapped so a rebuilt pane repeats rasters the core reuses;
+//     each distinct one is an image in the core's global table until
+//     navigation. Their boxes and paths are snapped so a rebuilt pane
+//     repeats rasters the core reuses;
 //     the devtools_html judge checks the table stays the same over reloads.
 //
 // MONOGRAPH   [M:HOKKA_UI] [M:Y5] [M:Y8]
