@@ -1,0 +1,279 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 56,
+  "title": "Grid numeric and named placement",
+  "change_kind": "visual",
+  "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+  "head_sha": "3bdda3a43f911ea4f070903b0f0df45588634b3d",
+  "author": "ses_d93a007c6ffes9RirYz53qbR3a",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless"
+  },
+  "commands": [
+    "make cli",
+    "build/hokka --scene docs/evidence/issue-56/placement.html --width 900 --height 300",
+    "build/hokka --render-ppm docs/evidence/issue-56/placement.html /tmp/opencode/grid-final.ppm --width 900 --height 300",
+    "chromium --headless --disable-gpu --user-data-dir=/tmp/opencode/grid-chrome --window-size=900,300 --screenshot=\"$PWD/docs/evidence/issue-56/chromium.png\" \"file://$PWD/docs/evidence/issue-56/placement.html\"",
+    "firefox --headless --no-remote --profile \"$(mktemp -d /tmp/opencode/firefox.XXXXXX)\" --window-size 900,300 --screenshot \"$PWD/docs/evidence/issue-56/firefox.png\" \"file://$PWD/docs/evidence/issue-56/placement.html\"",
+    "python3 judges/run_judges.py",
+    "make citations",
+    "python3 -c 'from judges import wpt_runner as runner;import json;print(runner.run_reftest_suite(\"Grid, Cascade and Flexbox\",[case[\"file\"] for case in json.load(open(\"docs/evidence/issue-56/after-wpt.json\"))[\"cases\"]]))' "
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/run_judges.py",
+        "sha256": "252ee2425e7b34792b35a99ebf7059923ae4744e4132689dd544be96b66f6849"
+      },
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "673f861589ff140f76dc01ee8a7986b763d4ab945bb17c4595d6a9fa390b5744"
+      },
+      {
+        "path": "judges/wpt_manifest.json",
+        "sha256": "c7c92796baac76c604bf4d0cbad1865ff2d7e92f2bff0599093064a160ddb276"
+      },
+      {
+        "path": "docs/evidence/issue-56/placement.html",
+        "sha256": "a5bb016893671ad41e104826ebc2456fe85c8007ff2a06e52ba3a8ab63f6000c"
+      }
+    ],
+    "hash": "eaaa0837e64f5250221c36c8c5c1122e7071a56c787f4cad62e1cd777691b35b"
+  },
+  "artifacts": [
+    {
+      "path": "after-crop.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 1001,
+      "sha256": "0ce8de32f578590ab6e2e80ce97bc397fb045823ac42c9a82a8c528d8581ffbd",
+      "width": 360,
+      "height": 280,
+      "source_sha": "3bdda3a43f911ea4f070903b0f0df45588634b3d",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "after.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 280
+      }
+    },
+    {
+      "path": "after-wpt-ref600.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 592,
+      "sha256": "ec78b0d9fad7ea8d4e5498e46116e86e7ee8cf91ee58d6bad20de7c4d4aae257"
+    },
+    {
+      "path": "after-wpt-ref900.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 592,
+      "sha256": "3369e07846d09dc61ddfe2591e1cb95d3f0bac3f4bf266808432b10d820542a9"
+    },
+    {
+      "path": "after-wpt.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 2991,
+      "sha256": "d196fc9dd5f72494f9d22cd29e0de2ee2118c7d6057805fb5ffe0cba864fd658"
+    },
+    {
+      "path": "after-wpt600.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 595,
+      "sha256": "d401f331aa89b84c92e2c4fca85f5221736416e01b67b79ce7feebf7f5d8b290"
+    },
+    {
+      "path": "after-wpt900.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 595,
+      "sha256": "7da49f4a4da3acaaadd1bb81cbabeddbe3a9999c30fbc31c649f138febd288bc"
+    },
+    {
+      "path": "after.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 880,
+      "sha256": "c8f12b3f9241fc397bedf6da82c330c9ae7293bdbf4a9e7c69440f47f182b01f"
+    },
+    {
+      "path": "after.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1595,
+      "sha256": "6147461dd05e38c362747238c3a677aa7d3b94d142920fbf5d6db60727f5ebf1",
+      "width": 900,
+      "height": 300,
+      "source_sha": "3bdda3a43f911ea4f070903b0f0df45588634b3d",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "before-crop.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 955,
+      "sha256": "d5011b6eb44829bea403d5436ba3d26704384760f602a44f2f26c4761598d999",
+      "width": 360,
+      "height": 280,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "before.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 280
+      }
+    },
+    {
+      "path": "before-wpt-ref600.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 592,
+      "sha256": "ec78b0d9fad7ea8d4e5498e46116e86e7ee8cf91ee58d6bad20de7c4d4aae257"
+    },
+    {
+      "path": "before-wpt-ref900.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 592,
+      "sha256": "3369e07846d09dc61ddfe2591e1cb95d3f0bac3f4bf266808432b10d820542a9"
+    },
+    {
+      "path": "before-wpt.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 2991,
+      "sha256": "d196fc9dd5f72494f9d22cd29e0de2ee2118c7d6057805fb5ffe0cba864fd658"
+    },
+    {
+      "path": "before-wpt600.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 594,
+      "sha256": "e41fdf1f0d95a03be1dedce49b0e0fd3a5498f81ffbf5142c30522d713352392"
+    },
+    {
+      "path": "before-wpt900.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 595,
+      "sha256": "7da49f4a4da3acaaadd1bb81cbabeddbe3a9999c30fbc31c649f138febd288bc"
+    },
+    {
+      "path": "before.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 882,
+      "sha256": "deceefee92e700a0a89d41e9773793e1213535777c1787ad226d5de27b296f66"
+    },
+    {
+      "path": "before.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1546,
+      "sha256": "6338eb2b0cdcd9cda69cd3826460d5ad74f1a0343012e5049fba2183d08cd552",
+      "width": 900,
+      "height": 300,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "chromium.png",
+      "stage": "reference",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1595,
+      "sha256": "0186b8a07f0b404c33691479cd4b5c60d0f63fa9642944b4770cd6cf52d8919e",
+      "width": 900,
+      "height": 300,
+      "source_sha": "3bdda3a43f911ea4f070903b0f0df45588634b3d",
+      "capture": "chromium headless screenshot of placement.html"
+    },
+    {
+      "path": "firefox.png",
+      "stage": "reference",
+      "kind": "image",
+      "role": "full",
+      "bytes": 2780,
+      "sha256": "220a9eba99441a250526a052ca1d3a7384f1afa36e340010f30e22f46d14e7bd",
+      "width": 900,
+      "height": 300,
+      "source_sha": "3bdda3a43f911ea4f070903b0f0df45588634b3d",
+      "capture": "firefox headless screenshot of placement.html"
+    },
+    {
+      "path": "placement.html",
+      "stage": "candidate",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1430,
+      "sha256": "a5bb016893671ad41e104826ebc2456fe85c8007ff2a06e52ba3a8ab63f6000c"
+    },
+    {
+      "path": "regression.txt",
+      "stage": "candidate",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1983,
+      "sha256": "3cb1fed811c6952a3022dfeafee29298ec44fce384609a55350e3513d80e70af"
+    },
+    {
+      "path": "integrated-wpt.json",
+      "role": "data",
+      "kind": "data",
+      "stage": "candidate",
+      "bytes": 3184,
+      "sha256": "365b4daedd2610b9ebf6315d088ac372e0469dd3952af1eea417af9d032f4a17"
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "note": "Reduced visual fixture only; no judge or upstream changes.",
+    "reviewer": "ses_d939497c3ffeYUbNcIP0sTdn52"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "ses_d939497c3ffeYUbNcIP0sTdn52",
+    "reviewer_session": "ses_d939497c3ffeYUbNcIP0sTdn52",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+    "head_sha": "3bdda3a43f911ea4f070903b0f0df45588634b3d",
+    "gate_hash": "eaaa0837e64f5250221c36c8c5c1122e7071a56c787f4cad62e1cd777691b35b",
+    "evidence_sha256": "b5f29ca34d0f7ac6619570de98d62528b41334da6df09be381a7ebcd93418965",
+    "vision_read": [
+      "before.png",
+      "after.png",
+      "before-crop.png",
+      "after-crop.png",
+      "chromium.png",
+      "firefox.png"
+    ],
+    "reviewed_at": "2026-12-12T22:49:10.714225+00:00"
+  }
+}
