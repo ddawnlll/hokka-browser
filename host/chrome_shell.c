@@ -8,7 +8,8 @@
 //   The numbers below come from the removed native Windows chrome, named in
 //   the comment beside each, so the window kept its look. windows/hokka_ui.cpp
 //   still lays out the page and DevTools rects and hit-tests the frame with
-//   the same sizes: change both together.
+//   the same sizes, and hokka_chrome_shell_place() lays them out for Linux and
+//   macOS: change all three together.
 //
 // MONOGRAPH   [M:HOKKA_UI] [M:I9] [M:Y8]
 // ============================================================================
@@ -252,15 +253,17 @@ static void put_style(Html *h, const HokkaShellView *v) {
 static void put_titlebar(Html *h, const HokkaShellView *v) {
     const HokkaShellTheme *c = &v->colors;
     // 1. Mark (favicon.svg paths at 16 DIP) and the title.
-    put(h, "<div class=\"abs\" style=\"left:16px;top:16px;width:16px;height:16px\">"
-           "<svg width=\"16\" height=\"16\" viewBox=\"0 0 64 64\"><path fill=\"");
+    float inset = v->title_inset_x > 0.0f ? v->title_inset_x : 0.0f;
+    put(h, "<div class=\"abs\" style=\"left:%.2fpx;top:16px;width:16px;height:16px\">"
+           "<svg width=\"16\" height=\"16\" viewBox=\"0 0 64 64\"><path fill=\"", 16.0f + inset);
     put_color(h, c->ink);
     put(h, "\" d=\"M47.59 13.42A24.25 24.25 0 1 1 27.79 8.12A4.25 4.25 0 0 1 29.27 16.49"
            "A15.75 15.75 0 1 0 42.12 19.93A4.25 4.25 0 0 1 47.59 13.42Z\"/><path fill=\"");
     put_color(h, c->taze);
     put(h, "\" d=\"M40.03 20.53C42.77 27.95 36.46 36.96 29.21 38.59L26.76 36.87C25.82 29.5 32.12 20.49 "
            "40.03 20.53ZM26.96 37.02L29.01 38.45L23.97 43.47Z\"/></svg></div>");
-    put(h, "<div class=\"abs t12\" style=\"left:44px;top:0;height:48px;display:flex;align-items:center\"><span>Hokka</span></div>");
+    put(h, "<div class=\"abs t12\" style=\"left:%.2fpx;top:0;height:48px;display:flex;align-items:center\">"
+           "<span>Hokka</span></div>", 44.0f + inset);
 
     // 2. Memory chip: "Bellek" · 44x4 bar · "X MB", right of it 8 DIP to the buttons.
     uint64_t budget = v->budget_bytes ? v->budget_bytes : (1024ull * 1024ull * 1024ull);
@@ -271,7 +274,9 @@ static void put_titlebar(Html *h, const HokkaShellView *v) {
     if (fill_w < 2.0f) fill_w = 2.0f;
     char mb[32];
     format_mb(v->used_bytes, mb, sizeof(mb));
-    float chip_right = v->width - (v->caption_x - 8.0f);
+    // Without caption buttons (Linux, macOS) the chip sits 8 DIP from the edge.
+    float buttons_left = v->caption_w > 0.0f ? v->caption_x : v->width;
+    float chip_right = v->width - (buttons_left - 8.0f);
     put(h, "<div class=\"abs btn%s\" role=\"button\" aria-label=\"Bellek %s\" data-hokka-cmd=\"memory\" "
            "style=\"right:%.2fpx;top:9px;height:28px;display:flex;align-items:center;padding:0 10px 0 12px\">",
         v->overlay == HOKKA_SHELL_OVERLAY_MEMORY ? " on" : "", mb, chip_right);
@@ -831,6 +836,60 @@ int hokka_chrome_shell_show_pane(const char *markup, size_t len, float w, float 
     put_bytes(document, markup, len);   // escaped by devtools_html.c
     put(document, "</div></body></html>");
     return load_if_changed(w);
+}
+
+// One palette colour as 0xAARRGGBB from 0xRRGGBB and an opacity in [0, 1].
+static uint32_t palette_argb(uint32_t rgb, float opacity) {
+    uint32_t alpha = (uint32_t)(opacity * 255.0f + 0.5f);
+    return (alpha << 24) | (rgb & 0xFFFFFFu);
+}
+
+void hokka_chrome_shell_theme(int dark, HokkaShellTheme *colors) {
+    if (!colors) return;
+    if (dark) {
+        *colors = (HokkaShellTheme){
+            palette_argb(0x202124, 1.0f), palette_argb(0x1F1F1F, 1.0f), palette_argb(0xFFFFFF, 1.0f),
+            palette_argb(0xC5C5C5, 1.0f), palette_argb(0xFFFFFF, 0.08f), palette_argb(0x7C92F7, 1.0f),
+            palette_argb(0x15181C, 1.0f), palette_argb(0x2C2C2C, 0.98f), palette_argb(0xFFFFFF, 0.06f),
+            palette_argb(0xFFFFFF, 0.04f), palette_argb(0xFFFFFF, 0.12f), palette_argb(0x433519, 1.0f),
+            palette_argb(0xFCE100, 1.0f), palette_argb(0xFFFFFF, 0.06f), palette_argb(0xC42B1C, 1.0f),
+        };
+    } else {
+        *colors = (HokkaShellTheme){
+            palette_argb(0xEEF1F5, 1.0f), palette_argb(0xFFFFFF, 1.0f), palette_argb(0x1A1A1A, 1.0f),
+            palette_argb(0x5C5C5C, 1.0f), palette_argb(0x000000, 0.08f), palette_argb(0x20368F, 1.0f),
+            palette_argb(0xFFFFFF, 1.0f), palette_argb(0xF9F9F9, 0.98f), palette_argb(0x000000, 0.055f),
+            palette_argb(0x000000, 0.035f), palette_argb(0x000000, 0.10f), palette_argb(0xFFF4CE, 1.0f),
+            palette_argb(0x9D5D00, 1.0f), palette_argb(0xFFFFFF, 0.80f), palette_argb(0xC42B1C, 1.0f),
+        };
+    }
+}
+
+void hokka_chrome_shell_place(HokkaShellView *view, int devtools, float side_width) {
+    if (!view) return;
+    // 1. The frame: sidebar on the left, titlebar (and InfoBar) on top.
+    float left = view->sidebar_visible ? SIDEBAR_W : 0.0f;
+    float top = TITLEBAR_H + (view->overlay == HOKKA_SHELL_OVERLAY_PRESSURE ? INFO_MARGIN + INFO_BAR_H : 0.0f);
+    // 2. The DevTools pane's left edge (devtools_dip_left).
+    float devtools_left = view->width;
+    if (devtools == HOKKA_SHELL_DEVTOOLS_MAX) devtools_left = left;
+    else if (devtools == HOKKA_SHELL_DEVTOOLS_SIDE && view->width - left > 240.0f) devtools_left = view->width - side_width;
+    // 3. The page card interior, 1 DIP inside its border; a side pane shrinks it.
+    float page_right = devtools == HOKKA_SHELL_DEVTOOLS_SIDE ? devtools_left : view->width;
+    view->page_x = left + 1.0f;
+    view->page_y = top + 1.0f;
+    view->page_w = page_right - view->page_x > 1.0f ? page_right - view->page_x : 1.0f;
+    view->page_h = view->height - view->page_y > 1.0f ? view->height - view->page_y : 1.0f;
+    // 4. The pane itself, and the hairline left of a side pane.
+    view->devtools_divider_x = -1.0f;
+    view->devtools_x = view->devtools_y = view->devtools_w = view->devtools_h = 0.0f;
+    if (devtools_left < view->width) {
+        view->devtools_x = devtools_left + 1.0f;
+        view->devtools_y = top + 1.0f;
+        view->devtools_w = view->width - view->devtools_x;
+        view->devtools_h = view->height - view->devtools_y;
+        if (devtools == HOKKA_SHELL_DEVTOOLS_SIDE) view->devtools_divider_x = devtools_left;
+    }
 }
 
 void hokka_chrome_shell_reset(void) {

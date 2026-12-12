@@ -71,7 +71,10 @@ void hokka_renderer_clear_image_cache(HokkaRenderer *r);
 // Releases all WebGPU objects and buffers.
 void hokka_renderer_destroy(HokkaRenderer *r);
 
-// Paints the chrome document's Scene IR (hokka_doc_select(1)) into `cg`, a
-// y-down context such as a flipped NSView's, over `width` x `height` points, with the
-// same CoreGraphics scene painter as the page. DevTools uses it (#201).
-void hokka_renderer_paint_chrome_cg(CGContextRef cg, float width, float height);
+// Paints chrome Scene IR items [first, end) of the chrome document
+// (hokka_doc_select(1)) into `cg`, a y-down context such as a flipped NSView's,
+// over `width` x `height` points with the page's CoreGraphics scene painter,
+// first filling it with `clear_argb` when its alpha is not 0. The Hokka UI window frame paints its layer below the page
+// and its layer above the page with it (#148).
+void hokka_renderer_paint_chrome_range_cg(CGContextRef cg, float width, float height,
+                                          uint32_t first, uint32_t end, uint32_t clear_argb);

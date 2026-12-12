@@ -84,6 +84,7 @@ xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     "$ROOT_DIR/macos/HokkaMemoryHistory.c" \
     "$ROOT_DIR/macos/HokkaMemoryPanel.m" \
     "$ROOT_DIR/macos/HokkaDevToolsView.m" \
+    "$ROOT_DIR/macos/HokkaShellLayer.m" \
     "$ROOT_DIR/macos/main.m" \
     "$ROOT_DIR/host/net_broker.c" \
     "$BUILD_DIR/libhokka_v8.a" \

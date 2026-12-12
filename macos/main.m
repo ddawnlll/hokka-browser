@@ -9,8 +9,13 @@
 //
 // WHAT
 //   - Full-size content window (1280x800), transparent titlebar, hidden title
-//   - Floating inset glass sidebar (HokkaSidebar), ⌘L command line + palette
-//     (HokkaCommandLine), and Memory panel (HokkaMemoryPanel)
+//   - Window frame drawn by Hokka UI (#148): host/chrome_shell.c builds the
+//     chrome document (titlebar, memory chip, sidebar, card, memory and
+//     settings flyouts, docked DevTools markup) and two HokkaShellLayerViews
+//     paint it below and above the Metal page canvas, as on Windows. The ⌘L
+//     command line (HokkaCommandLine), NSMenu context menus and the traffic
+//     lights stay native. NOT BUILT OR RUN on macOS since this landed: must be
+//     tested on a real Mac (docs/DEBT.md).
 //   - Real core lifecycle states (Active / KeepAlive / Frozen / OnDisk / Discarded)
 //   - Native NSMenu context menus for links & page, NSSharingServicePicker
 //   - NSHapticFeedbackManager at the 4 SPEC.md moments, paired with visual change
@@ -63,10 +68,15 @@ static int g_no_js = 0;
 #import "HokkaCommandLine.h"
 #import "HokkaMemoryPanel.h"
 #import "HokkaDevToolsView.h"
+#import "HokkaShellLayer.h"
+#include "chrome_shell.h"
+#include "devtools_html.h"
 
 static const uint64_t kHokkaBudgetBytes = 1024ULL * 1024ULL * 1024ULL;
-static const CGFloat  kSidebarWidth     = 244.0;
-static const CGFloat  kSidebarInset     = 8.0;
+// Room left of the Hokka mark for the traffic lights (positionTrafficLights).
+static const float    kTrafficLightsWidth = 72.0f;
+// The Hokka UI sidebar width (host/chrome_shell.c SIDEBAR_W).
+static const float    kShellSidebarWidth  = 272.0f;
 
 // Bridges V8 ES module / fetch() requests to the central net_broker in Hokka.app [M:M2] [M:M3].
 static void macos_v8_fetch(const char *method, const char *url,
@@ -667,10 +677,14 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
 
 @interface HokkaAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
 @property (nonatomic, strong) NSWindow *window;
-@property (nonatomic, strong) HokkaSidebarView *sidebar;
+@property (nonatomic, strong) HokkaShellLayerView *shellBack;   // frame below the page canvas
+@property (nonatomic, strong) HokkaShellLayerView *shellFront;  // floating layer above it
+@property (nonatomic, assign) BOOL settingsOpen;               // settings flyout of the frame
+@property (nonatomic, assign) NSInteger themeChoice;           // -1 system, 0 light, 1 dark
+@property (nonatomic, assign) BOOL shellSyncing;               // syncShell is running
+@property (nonatomic, assign) BOOL shellSyncAgain;             // a sync was asked for meanwhile
 @property (nonatomic, strong) HokkaCanvasView *canvasView;
 @property (nonatomic, strong) HokkaCommandLineController *commandLine;
-@property (nonatomic, strong) HokkaMemoryPanelView *memoryPanel;
 @property (nonatomic, strong) NSPopover *linkPreviewPopover;
 @property (nonatomic, strong) NSMutableArray<HokkaTab *> *tabs;
 @property (nonatomic, strong) NSMutableSet<NSString *> *loadedFontURLs;
@@ -697,7 +711,6 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
 @property (nonatomic, assign) BOOL initialDevToolsText;
 @property (nonatomic, assign) BOOL initialDevToolsDark;
 @property (nonatomic, strong) HokkaDevToolsView *devToolsView;
-@property (nonatomic, strong) NSView *devToolsDivider;
 @property (nonatomic, strong) NSWindow *devToolsWindow;
 @property (nonatomic, strong) HokkaDevToolsView *devToolsDetachedView;
 @property (nonatomic, strong) id keyMonitor;
@@ -893,35 +906,170 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     }
     self.wasOverSeventyPercent = overSeventy;
 
-    double ledgerKiB = (double)totalBytes / 1024.0;
-    NSString *tooltip = [NSString stringWithFormat:
-        @"Hokka v0.4.0 (Goose v2026.5 + V8 + webgpu.h)\nTabs: %lu · DOM: %u · Scene: %u\nLedger: %.1f KiB / 1024 MB · GPU frames: %llu",
-        (unsigned long)self.tabs.count,
-        hokka_dom_node_count(),
-        hokka_scene_count(),
-        ledgerKiB,
-        (unsigned long long)hokka_renderer_frame_count(self.canvasView.renderer)];
-
     self.window.title = [NSString stringWithFormat:@"%@ — Hokka", act.title ?: title];
-    [self.sidebar reloadTabs:self.tabs
-                 activeIndex:self.activeTabIndex
-                   usedBytes:totalBytes
-                 budgetBytes:kHokkaBudgetBytes
-                 overSeventy:overSeventy
-                     tooltip:tooltip];
+    [self syncShell];
+}
 
-    if (self.memoryPanelOpen) {
-        CGFloat availH = fmax(260.0, self.window.contentView.bounds.size.height - 28.0);
-        self.memoryPanel.maxPanelHeight = availH;
-        [self.memoryPanel reloadTabs:self.tabs
-                         activeIndex:self.activeTabIndex
-                           usedBytes:totalBytes
-                         budgetBytes:kHokkaBudgetBytes];
-        CGFloat panelX = self.sidebarCollapsed ? 14.0 : (kSidebarInset + kSidebarWidth + 14.0);
-        self.memoryPanel.frame = NSMakeRect(panelX, 14.0,
-                                            self.memoryPanel.frame.size.width,
-                                            self.memoryPanel.frame.size.height);
+// Copies `text` into the UTF-8 field `out` of `capacity` bytes, cut at a whole character.
+static void HKCopyUTF8(NSString *text, char *out, size_t capacity) {
+    out[0] = '\0';
+    const char *utf8 = text.UTF8String;
+    if (!utf8 || capacity == 0) return;
+    size_t length = strlen(utf8);
+    if (length > capacity - 1) {
+        length = capacity - 1;
+        while (length > 0 && ((uint8_t)utf8[length] & 0xC0) == 0x80) length--;
     }
+    memcpy(out, utf8, length);
+    out[length] = '\0';
+}
+
+// The window frame as Hokka UI draws it (#148); ~70 KB, kept off the stack.
+static HokkaShellView g_window_shell;
+
+// True while a flyout of the frame (memory, settings) is open.
+- (BOOL)shellFlyoutOpen {
+    return self.memoryPanelOpen || self.settingsOpen;
+}
+
+// Closes the frame's flyouts (memory, settings) and redraws it.
+- (void)closeShellFlyouts {
+    if (![self shellFlyoutOpen]) return;
+    self.memoryPanelOpen = NO;
+    self.settingsOpen = NO;
+    [self syncShell];
+}
+
+// DevTools is dark when its Ortam scheme forces it, else with the window.
+- (int)devToolsDark {
+    if (self.devTools && self.devTools->ortam.color_scheme == HOKKA_DT_SCHEME_DARK) return 1;
+    if (self.devTools && self.devTools->ortam.color_scheme == HOKKA_DT_SCHEME_LIGHT) return 0;
+    return HKIsDarkAppearance(self.window.effectiveAppearance) ? 1 : 0;
+}
+
+// Fills one sidebar tab of the frame from `tab`.
+static void HKFillShellTab(HokkaTab *tab, HokkaShellTab *entry) {
+    HKCopyUTF8(tab.title, entry->title, sizeof(entry->title));
+    NSString *url = [tab currentURL];
+    NSRange scheme = [url rangeOfString:@"://"];
+    NSString *rest = scheme.location == NSNotFound ? url : [url substringFromIndex:NSMaxRange(scheme)];
+    NSRange slash = [rest rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"/?#"]];
+    NSUInteger host_end = slash.location == NSNotFound ? rest.length : slash.location;
+    HKCopyUTF8([rest substringToIndex:host_end], entry->host, sizeof(entry->host));
+    HKCopyUTF8([rest substringFromIndex:host_end], entry->path, sizeof(entry->path));
+    HKCopyUTF8([tab coreReason], entry->reason, sizeof(entry->reason));
+    entry->mb = (uint32_t)(tab.accountedBytes >> 20);
+    uint8_t state = [tab coreState];
+    entry->state = (state == HOKKA_TAB_ACTIVE || state == HOKKA_TAB_KEEPALIVE) ? HOKKA_SHELL_TAB_AWAKE
+                 : (state == HOKKA_TAB_FROZEN) ? HOKKA_SHELL_TAB_ASLEEP
+                 : HOKKA_SHELL_TAB_ONDISK;
+    entry->live = state == HOKKA_TAB_KEEPALIVE ? 1 : 0;
+}
+
+// Rebuilds the Hokka UI frame from the shell state, loads it when it changed,
+// places the page canvas in its card and the DevTools input layer on its
+// pane, and repaints both frame layers. Resizing the canvas renders the page,
+// which may ask for another sync: that one runs after this one, not inside it.
+- (void)syncShell {
+    NSView *root = self.window.contentView;
+    if (!root) return;
+    if (self.shellSyncing) {
+        self.shellSyncAgain = YES;
+        return;
+    }
+    self.shellSyncing = YES;
+    do {
+        self.shellSyncAgain = NO;
+        HokkaShellView *view = &g_window_shell;
+        memset(view, 0, sizeof(*view));
+        // 1. Frame and flags; the system draws the traffic lights, so no caption buttons.
+        view->width = (float)root.bounds.size.width;
+        view->height = (float)root.bounds.size.height;
+        view->title_inset_x = kTrafficLightsWidth;
+        view->sidebar_visible = self.sidebarCollapsed ? 0 : 1;
+        view->overlay = self.memoryPanelOpen ? HOKKA_SHELL_OVERLAY_MEMORY
+                      : (self.settingsOpen ? HOKKA_SHELL_OVERLAY_SETTINGS : HOKKA_SHELL_OVERLAY_NONE);
+        view->js_enabled = (self.jsEnabled && !g_no_js) ? 1 : 0;
+        view->theme_choice = (int8_t)self.themeChoice;
+        view->dark = HKIsDarkAppearance(self.window.effectiveAppearance) ? 1 : 0;
+        hokka_chrome_shell_theme(view->dark, &view->colors);
+
+        // 2. Tabs and memory.
+        view->tab_count = (int)MIN(self.tabs.count, (NSUInteger)HOKKA_SHELL_MAX_TABS);
+        view->active_tab = (int)self.activeTabIndex;
+        for (int i = 0; i < view->tab_count; i++) HKFillShellTab(self.tabs[(NSUInteger)i], &view->tabs[i]);
+        view->used_bytes = hokka_ledger_total_bytes();
+        view->budget_bytes = kHokkaBudgetBytes;
+
+        // 3. Page card and the docked DevTools pane as markup (#201).
+        int devtools = HOKKA_SHELL_DEVTOOLS_CLOSED;
+        if (self.devToolsOpen && self.devToolsUI.window_mode == HOKKA_DT_WIN_SIDE) devtools = HOKKA_SHELL_DEVTOOLS_SIDE;
+        if (self.devToolsOpen && self.devToolsUI.window_mode == HOKKA_DT_WIN_MAX) devtools = HOKKA_SHELL_DEVTOOLS_MAX;
+        float available = view->width - (view->sidebar_visible ? kShellSidebarWidth : 0.0f);
+        hokka_chrome_shell_place(view, devtools, hokka_devtools_ui_side_width(&_devToolsUI, available));
+        if (view->devtools_w > 0.0f && self.devTools) {
+            view->devtools_html = hokka_devtools_html(&_devToolsUI, self.devTools, view->devtools_w, view->devtools_h,
+                                                      [self devToolsDark], &view->devtools_len);
+        }
+        hokka_chrome_shell_show(view);
+
+        // 4. Views in AppKit coordinates (y up) over the frame's DIPs (y down).
+        CGFloat height = root.bounds.size.height;
+        NSRect page = NSMakeRect(view->page_x, height - view->page_y - view->page_h, view->page_w, view->page_h);
+        if (!NSEqualRects(self.canvasView.frame, page)) self.canvasView.frame = page;
+        [self.commandLine layoutInPageRect:page];
+        self.devToolsView.hidden = view->devtools_w <= 0.0f;
+        if (view->devtools_w > 0.0f) {
+            self.devToolsView.frame = NSMakeRect(view->devtools_x, height - view->devtools_y - view->devtools_h,
+                                                 view->devtools_w, view->devtools_h);
+        }
+        [self.shellBack setNeedsDisplay:YES];
+        [self.shellFront setNeedsDisplay:YES];
+    } while (self.shellSyncAgain);
+    self.shellSyncing = NO;
+}
+
+// Runs a command of the Hokka UI frame (#148).
+// SKIP: command-flyout rows and the page menu never reach here — the ⌘L bar
+//       and NSMenu stay native on macOS (DEBT.md).
+- (void)runChromeCommand:(HokkaChromeCmd)command arg:(int32_t)arg {
+    switch (command) {
+    case HOKKA_CHROME_CMD_BACK:             [self backAction:nil]; break;
+    case HOKKA_CHROME_CMD_FORWARD:          [self forwardAction:nil]; break;
+    case HOKKA_CHROME_CMD_RELOAD:           [self reloadAction:nil]; break;
+    case HOKKA_CHROME_CMD_HOME:             [self openWelcomeAction:nil]; break;
+    case HOKKA_CHROME_CMD_MEMORY:           [self toggleMemoryPanelAction:nil]; break;
+    case HOKKA_CHROME_CMD_SLEEP_BACKGROUND: [self sleepBackgroundTabsAction:nil]; break;
+    case HOKKA_CHROME_CMD_NEW_TAB:          [self newTabAction:nil]; break;
+    case HOKKA_CHROME_CMD_COMMAND:          [self focusLocationAction:nil]; break;
+    case HOKKA_CHROME_CMD_SHOW_IR:          [self showSemanticIRAction:nil]; break;
+    case HOKKA_CHROME_CMD_JS_TOGGLE:        [self toggleJSAction:nil]; break;
+    case HOKKA_CHROME_CMD_DEVTOOLS:         [self toggleDevToolsAction:nil]; break;
+    case HOKKA_CHROME_CMD_INFO_CLOSE:       [self closeShellFlyouts]; break;
+    case HOKKA_CHROME_CMD_MINIMIZE:         [self.window miniaturize:nil]; break;
+    case HOKKA_CHROME_CMD_MAXIMIZE:         [self.window zoom:nil]; break;
+    case HOKKA_CHROME_CMD_CLOSE:            [self.window performClose:nil]; break;
+    case HOKKA_CHROME_CMD_TAB:
+        self.memoryPanelOpen = NO;
+        self.settingsOpen = NO;
+        [self selectTabAtIndex:arg];
+        break;
+    case HOKKA_CHROME_CMD_SETTINGS: {
+        BOOL open = !self.settingsOpen;
+        self.memoryPanelOpen = NO;
+        self.settingsOpen = open;
+        break;
+    }
+    case HOKKA_CHROME_CMD_THEME:
+        self.themeChoice = arg < 0 ? -1 : (arg > 0 ? 1 : 0);
+        NSApp.appearance = self.themeChoice < 0 ? nil
+                         : [NSAppearance appearanceNamed:(self.themeChoice ? NSAppearanceNameDarkAqua
+                                                                           : NSAppearanceNameAqua)];
+        break;
+    default:
+        break;
+    }
+    [self syncShell];
 }
 
 - (void)loadErrorPageWithTitle:(NSString *)title message:(NSString *)message {
@@ -1425,32 +1573,27 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 
 - (void)focusLocationAction:(id)sender {
     (void)sender;
-    [self closeMemoryPanel];
+    [self closeShellFlyouts];
     [self.commandLine focusAndOpenPalette:YES];
 }
 
 - (void)toggleSidebarAction:(id)sender {
     (void)sender;
     self.sidebarCollapsed = !self.sidebarCollapsed;
-    self.sidebar.hidden = self.sidebarCollapsed;
     [self layoutWindowSubviews];
 }
 
+// Opens or closes the memory flyout of the frame.
 - (void)toggleMemoryPanelAction:(id)sender {
     (void)sender;
-    self.memoryPanelOpen = !self.memoryPanelOpen;
-    self.memoryPanel.hidden = !self.memoryPanelOpen;
-    if (self.memoryPanelOpen) {
+    BOOL open = !self.memoryPanelOpen;
+    self.settingsOpen = NO;
+    self.memoryPanelOpen = open;
+    if (open) {
         [self.commandLine closePalette];
         [[HokkaMemorySampler sharedSampler] sampleNow];
-        [self refreshChromeUI];
     }
-}
-
-- (void)closeMemoryPanel {
-    if (!self.memoryPanelOpen) return;
-    self.memoryPanelOpen = NO;
-    self.memoryPanel.hidden = YES;
+    [self refreshChromeUI];
 }
 
 - (void)nextTabAction:(id)sender {
@@ -2131,56 +2274,16 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 
 // ---- Window Layout & Lifecycle ----
 
+// Shows the detached DevTools window in Pencere mode, then lays the frame out.
 - (void)layoutWindowSubviews {
-    NSView *root = self.window.contentView;
-    CGFloat W = root.bounds.size.width;
-    CGFloat H = root.bounds.size.height;
-    CGFloat pageX = self.sidebarCollapsed ? 0.0 : (kSidebarInset + kSidebarWidth + kSidebarInset);
-    CGFloat pageW = fmax(200.0, W - pageX);
-
-    self.sidebar.frame = NSMakeRect(kSidebarInset, kSidebarInset, kSidebarWidth, fmax(200.0, H - kSidebarInset * 2.0));
-
-    CGFloat canvasW = pageW;
-    if (self.devToolsOpen && self.devToolsUI.window_mode == HOKKA_DT_WIN_SIDE) {
-        // The shared UI owns the width (it follows the user's drag of the edge).
-        CGFloat dtW = hokka_devtools_ui_side_width(&_devToolsUI, (float)pageW);
-        canvasW = fmax(240.0, pageW - dtW);
-        self.devToolsDivider.frame = NSMakeRect(pageX + canvasW, 0.0, 1.0, H);
-        self.devToolsDivider.layer.backgroundColor = HKCG(root, HKHairline());
-        self.devToolsDivider.hidden = NO;
-        self.devToolsView.frame = NSMakeRect(pageX + canvasW + 1.0, 0.0, fmax(100.0, dtW - 1.0), H);
-        self.devToolsView.hidden = NO;
-        [self.devToolsWindow orderOut:nil];
-    } else if (self.devToolsOpen && self.devToolsUI.window_mode == HOKKA_DT_WIN_MAX) {
-        self.devToolsDivider.hidden = YES;
-        self.devToolsView.frame = NSMakeRect(0.0, 0.0, W, H);
-        self.devToolsView.hidden = NO;
-        [self.devToolsWindow orderOut:nil];
-    } else if (self.devToolsOpen && self.devToolsUI.window_mode == HOKKA_DT_WIN_WINDOW) {
-        self.devToolsDivider.hidden = YES;
-        self.devToolsView.hidden = YES;
+    if (self.devToolsOpen && self.devToolsUI.window_mode == HOKKA_DT_WIN_WINDOW) {
         [self ensureDetachedDevToolsWindow];
         [self.devToolsWindow makeKeyAndOrderFront:nil];
     } else {
-        self.devToolsDivider.hidden = YES;
-        self.devToolsView.hidden = YES;
         [self.devToolsWindow orderOut:nil];
     }
-
-    self.canvasView.frame = NSMakeRect(pageX, 0.0, canvasW, H);
-    [self.commandLine layoutInPageRect:NSMakeRect(pageX, 0.0, canvasW, H)];
-    if (self.memoryPanelOpen && self.memoryPanel) {
-        self.memoryPanel.maxPanelHeight = fmax(260.0, H - 28.0);
-        [self.memoryPanel reloadTabs:self.tabs
-                         activeIndex:self.activeTabIndex
-                           usedBytes:hokka_ledger_total_bytes()
-                         budgetBytes:kHokkaBudgetBytes];
-        CGFloat panelX = self.sidebarCollapsed ? 14.0 : (kSidebarInset + kSidebarWidth + 14.0);
-        self.memoryPanel.frame = NSMakeRect(panelX, 14.0,
-                                            self.memoryPanel.frame.size.width,
-                                            self.memoryPanel.frame.size.height);
-    }
-    [self refreshDevToolsViews];
+    [self syncShell];
+    [self.devToolsDetachedView refresh];
     [self positionTrafficLights];
 }
 
@@ -2238,15 +2341,17 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     NSView *root = self.window.contentView;
     __weak HokkaAppDelegate *weakSelf = self;
 
-    // 1. Page canvas fills right of sidebar, edge to edge under transparent titlebar.
-    CGFloat initPageX = kSidebarInset + kSidebarWidth + kSidebarInset;
-    self.canvasView = [[HokkaCanvasView alloc] initWithFrame:NSMakeRect(initPageX, 0, 1280.0 - initPageX, 800.0)];
+    // 1. The Hokka UI frame below the page (#148), then the page canvas, which
+    //    syncShell places in the frame's card.
+    self.shellBack = [[HokkaShellLayerView alloc] initWithFrame:root.bounds front:NO];
+    [root addSubview:self.shellBack];
+    self.canvasView = [[HokkaCanvasView alloc] initWithFrame:NSMakeRect(kShellSidebarWidth + 1.0, 0, 1000.0, 750.0)];
     self.canvasView.onStatusChange = ^{ [weakSelf refreshChromeUI]; };
     self.canvasView.onPick = ^BOOL(float docX, float docY, BOOL click) {
         return [weakSelf pickElementAtX:docX y:docY click:click];
     };
     self.canvasView.onCanvasClick = ^{
-        [weakSelf closeMemoryPanel];
+        [weakSelf closeShellFlyouts];
         if (weakSelf.commandLine.paletteOpen) [weakSelf.commandLine closePalette];
     };
     self.canvasView.onFormSubmit = ^(NSString *url) {
@@ -2296,42 +2401,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     };
     [root addSubview:self.canvasView];
 
-    // 2. Floating inset glass sidebar (244 pt wide, 8 pt inset, radius 14).
-    self.sidebar = [[HokkaSidebarView alloc] initWithFrame:NSMakeRect(kSidebarInset, kSidebarInset, kSidebarWidth, 784)];
-    self.sidebar.onSelectTab = ^(NSInteger idx) {
-        [weakSelf closeMemoryPanel];
-        [weakSelf selectTabAtIndex:idx];
-    };
-    self.sidebar.onNewTab = ^{ [weakSelf newTabAction:nil]; };
-    self.sidebar.onToggleMemory = ^{ [weakSelf toggleMemoryPanelAction:nil]; };
-    self.sidebar.onContextMenuTab = ^(NSInteger idx, NSEvent *ev) {
-        HokkaAppDelegate *s = weakSelf;
-        if (!s || idx < 0 || (NSUInteger)idx >= s.tabs.count) return;
-        NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Tab"];
-        NSMenuItem *dtItem = [menu addItemWithTitle:@"Geliştirici Araçları" action:@selector(toggleDevToolsAction:) keyEquivalent:@""];
-        dtItem.target = s;
-        [NSMenu popUpContextMenu:menu withEvent:ev forView:s.sidebar];
-    };
-    // Haptic #1: dragging a tab across the Awake/Asleep boundary -> .alignment + visible state move.
-    self.sidebar.onDragStateChange = ^(NSInteger idx, BOOL makeAwake) {
-        HokkaAppDelegate *s = weakSelf;
-        if (!s || idx < 0 || (NSUInteger)idx >= s.tabs.count) return;
-        HokkaTab *t = s.tabs[(NSUInteger)idx];
-        uint8_t cur = [t coreState];
-        BOOL currentlyAwake = (cur == HOKKA_TAB_ACTIVE || cur == HOKKA_TAB_KEEPALIVE);
-        if (currentlyAwake == makeAwake) return;
-        if (makeAwake) {
-            hokka_tab_transition(t.tabId, (idx == s.activeTabIndex) ? HOKKA_TAB_ACTIVE : HOKKA_TAB_KEEPALIVE);
-        } else if (idx != s.activeTabIndex) {
-            hokka_tab_transition(t.tabId, HOKKA_TAB_FROZEN);
-            hokka_tab_set_reason(t.tabId, HOKKA_REASON_SWITCHED);
-        }
-        [[NSHapticFeedbackManager defaultPerformer]
-            performFeedbackPattern:NSHapticFeedbackPatternAlignment
-                   performanceTime:NSHapticFeedbackPerformanceTimeNow];
-        [s refreshChromeUI];
-    };
-    [root addSubview:self.sidebar positioned:NSWindowAbove relativeTo:self.canvasView];
+    // 2. The sidebar is part of the Hokka UI frame (chrome_shell.c put_sidebar).
 
     // 3. Floating ⌘L command line + palette over bottom-centre of page.
     self.commandLine = [[HokkaCommandLineController alloc] initWithParent:root];
@@ -2371,23 +2441,17 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     [root addSubview:self.commandLine.barView positioned:NSWindowAbove relativeTo:self.canvasView];
     [root addSubview:self.commandLine.paletteView positioned:NSWindowAbove relativeTo:self.commandLine.barView];
 
-    // 4. Floating Memory panel anchored bottom-left over page + shared live sampler (#61).
+    // 4. The memory flyout is part of the frame; the shared sampler (#61)
+    //    refreshes it while it is open.
     HokkaMemorySampler *sampler = [HokkaMemorySampler sharedSampler];
-    self.memoryPanel = [[HokkaMemoryPanelView alloc] initWithFrame:NSMakeRect(kSidebarInset + kSidebarWidth + 14.0, 14.0, 380.0, 360.0)];
-    self.memoryPanel.sampler = sampler;
-    self.memoryPanel.hidden = YES;
-    self.memoryPanel.onSleepBackground = ^{ [weakSelf sleepBackgroundTabsAction:nil]; };
-    [root addSubview:self.memoryPanel positioned:NSWindowAbove relativeTo:self.commandLine.paletteView];
-
     sampler.onSample = ^{
         HokkaAppDelegate *s = weakSelf;
-        if (s && s.memoryPanelOpen && !s.memoryPanel.hidden) {
-            [s.memoryPanel updateLiveMemory];
-        }
+        if (s && s.memoryPanelOpen) [s refreshChromeUI];
     };
     [sampler start];
 
-    // 5. DevTools collector, UI state, split divider, and glass view (Yan / Tam ekran).
+    // 5. DevTools collector, UI state, and the input layer over the docked pane
+    //    (Yan / Tam ekran); the frame draws the pane itself.
     self.devTools = hokka_devtools_create();
     hokka_devtools_ui_init(&_devToolsUI);
     _devToolsUI.native_picker = 1;
@@ -2403,18 +2467,28 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     _devToolsUI.dark = self.initialDevToolsDark ? 1 : (HKIsDarkAppearance(NSApp.effectiveAppearance) ? 1 : 0);
     hokka_net_set_observer(macos_net_observer, self.devTools);
 
-    self.devToolsDivider = [[NSView alloc] initWithFrame:NSZeroRect];
-    self.devToolsDivider.wantsLayer = YES;
-    self.devToolsDivider.hidden = YES;
-    [root addSubview:self.devToolsDivider positioned:NSWindowAbove relativeTo:self.memoryPanel];
-
-    self.devToolsView = [[HokkaDevToolsView alloc] initWithFrame:NSZeroRect cornerRadius:0.0];
+    self.devToolsView = [[HokkaDevToolsView alloc] initInputLayerWithFrame:NSZeroRect
+                                                                   repaint:^{ [weakSelf syncShell]; }];
     self.devToolsView.hidden = YES;
     self.devToolsView.devTools = self.devTools;
     self.devToolsView.uiState = &_devToolsUI;
     self.devToolsView.onAction = ^(HokkaDevToolsAction act) { [weakSelf handleDevToolsAction:act]; };
     self.devToolsView.onPointer = ^{ [weakSelf syncPageHighlight]; };
-    [root addSubview:self.devToolsView positioned:NSWindowAbove relativeTo:self.devToolsDivider];
+    [root addSubview:self.devToolsView positioned:NSWindowAbove relativeTo:self.canvasView];
+
+    // 6. The frame's floating layer on top: flyouts, and clicks on its commands.
+    self.shellFront = [[HokkaShellLayerView alloc] initWithFrame:root.bounds front:YES];
+    [root addSubview:self.shellFront];
+    for (HokkaShellLayerView *layer in @[ self.shellBack, self.shellFront ]) {
+        layer.onCommand = ^(HokkaChromeCmd command, int32_t arg) { [weakSelf runChromeCommand:command arg:arg]; };
+        layer.flyoutOpen = ^BOOL { return [weakSelf shellFlyoutOpen]; };
+        layer.onDismiss = ^{ [weakSelf closeShellFlyouts]; };
+        layer.onHoverChange = ^{
+            [weakSelf.shellBack setNeedsDisplay:YES];
+            [weakSelf.shellFront setNeedsDisplay:YES];
+        };
+        layer.onAppearanceChange = ^{ [weakSelf syncShell]; };
+    }
 
     // Global F12 monitor so DevTools toggles regardless of focused subview.
     self.keyMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown
@@ -2424,6 +2498,10 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                          : 0;
         if (ch == NSF12FunctionKey) {
             [weakSelf toggleDevToolsAction:nil];
+            return nil;
+        }
+        if (ch == 27 && [weakSelf shellFlyoutOpen]) {   // Escape closes the frame's flyout
+            [weakSelf closeShellFlyouts];
             return nil;
         }
         return ev;

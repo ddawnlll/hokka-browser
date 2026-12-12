@@ -1,5 +1,5 @@
 // ============================================================================
-// linux/hokka_linux.c — Native Linux X11 + Cairo desktop shell with DevTools
+// linux/hokka_linux.c — Linux X11 + Cairo desktop shell, window drawn by Hokka UI
 // ============================================================================
 //
 // WHY
@@ -10,9 +10,15 @@
 //
 // WHAT
 //   - Scene IR -> Cairo rasterizer (rectangles, rounded borders, text, images).
-//   - DevTools drawn as Hokka UI markup (host/devtools_html.c) in the chrome
-//     document and painted by the Cairo scene painter (#201); the Cairo
-//     HokkaDevToolsPainter stays for the page menu and an out-of-memory fallback.
+//   - The window frame is Hokka UI (#148): host/chrome_shell.c builds the
+//     chrome document (titlebar, memory chip, sidebar, card, flyouts, page
+//     menu, docked DevTools markup from host/devtools_html.c) and this file
+//     paints it below and above the page, as windows/main.cpp does. Clicks
+//     run its allowlisted data-hokka-cmd commands. The window manager keeps
+//     its own caption buttons; the Cairo HokkaDevToolsPainter draws only the
+//     detached (Pencere) DevTools window.
+//   - NOT BUILT OR RUN on Linux since the Hokka UI frame landed: must be
+//     tested on a real X11 machine (docs/DEBT.md).
 //   - X11 window loop supporting Yan (docked), Pencere (separate X11 window),
 //     and Tam ekran modes, F12 / Ctrl+Shift+I, wheel scroll, mouse & REPL input.
 //   - X11 XA_CLIPBOARD selection owner + xclip fallback for "Ajan için kopyala".
@@ -29,6 +35,8 @@
 //   - Strictly leaf C callbacks for ScenePainter, DevToolsPainter, and
 //     HokkaNetObserverFn: never re-enter Goose [M:Y8].
 //   - Single-threaded main event loop calls all Goose exports [M:EXPORT_CONTRACT].
+//   - Window px are DIPs here (no display scaling); g_shell holds the frame
+//     geometry every input path maps points with.
 //
 // MONOGRAPH   [M:Y1] [M:Y2] [M:Y5] [M:Y8] [M:I9] [M:M2] [M:M3] [M:0.5.2§10b]
 // ============================================================================
@@ -544,11 +552,13 @@ typedef struct {
     LxDtCairoCtx    dt_ctx;
     HokkaPageMenuItem menu[HOKKA_PAGE_MENU_MAX];  // page right-click menu
     int             menu_count;      // 0 = closed
-    int             menu_hover;
     float           menu_x, menu_y;  // window corner
     float           menu_doc_x, menu_doc_y;
     char            menu_link[4096];
     char            menu_image[4096];
+    int             overlay;         // HOKKA_SHELL_OVERLAY_*: open flyout or page menu
+    int             theme_choice;    // -1 system, 0 light, 1 dark (settings pills)
+    int             sidebar_visible;
 } LxApp;
 
 // Bridges V8 fetch() / ES modules to host/net_broker.c [M:M2] [M:M3].
@@ -628,19 +638,129 @@ static void lx_sync_devtools(LxApp *app) {
     hokka_devtools_refresh_from_core(app->dt, app->current_url, 1, lx_rss_bytes());
 }
 
-// Computes the docked DevTools width inside the main window for Yan mode.
-static int lx_side_dt_width(const LxApp *app) {
-    // The shared UI owns the width (it follows the user's drag of the edge).
-    return (int)hokka_devtools_ui_side_width((HokkaDevToolsUI *)&app->dt_ui, (float)app->win_w);
+// The window frame as Hokka UI draws it (#148); ~70 KB, kept off the stack.
+static HokkaShellView g_shell;
+
+// Places the frame for the window size, sidebar, overlay and DevTools mode in
+// g_shell: geometry only, lx_fill_shell adds the content.
+static void lx_layout_shell(const LxApp *app) {
+    memset(&g_shell, 0, sizeof(g_shell));
+    g_shell.width = (float)(app->win_w > 1 ? app->win_w : 1);
+    g_shell.height = (float)(app->win_h > 1 ? app->win_h : 1);
+    g_shell.sidebar_visible = app->sidebar_visible ? 1 : 0;
+    g_shell.overlay = (uint8_t)app->overlay;
+    int devtools = HOKKA_SHELL_DEVTOOLS_CLOSED;
+    if (app->devtools_open && app->dt_ui.window_mode == HOKKA_DT_WIN_SIDE) devtools = HOKKA_SHELL_DEVTOOLS_SIDE;
+    if (app->devtools_open && app->dt_ui.window_mode == HOKKA_DT_WIN_MAX) devtools = HOKKA_SHELL_DEVTOOLS_MAX;
+    // The shared UI owns the side width (it follows the user's drag of the edge).
+    float available = g_shell.width - (app->sidebar_visible ? 272.0f : 0.0f);
+    float side_width = hokka_devtools_ui_side_width((HokkaDevToolsUI *)&app->dt_ui, available);
+    hokka_chrome_shell_place(&g_shell, devtools, side_width);
 }
 
-// Returns the active page viewport width based on DevTools open state and mode.
+// Returns the page viewport width: the card interior of the frame.
 static float lx_page_viewport_w(const LxApp *app) {
-    if (app->devtools_open && app->dt_ui.window_mode == HOKKA_DT_WIN_SIDE) {
-        int pw = app->win_w - lx_side_dt_width(app);
-        return (float)(pw > 200 ? pw : 200);
+    lx_layout_shell(app);
+    return g_shell.page_w;
+}
+
+// Returns the page viewport height: the card interior of the frame.
+static float lx_page_viewport_h(const LxApp *app) {
+    lx_layout_shell(app);
+    return g_shell.page_h;
+}
+
+// True when window point (x, y) is inside the page card.
+static int lx_on_page(float x, float y) {
+    return x >= g_shell.page_x && x < g_shell.page_x + g_shell.page_w &&
+           y >= g_shell.page_y && y < g_shell.page_y + g_shell.page_h;
+}
+
+// True when window point (x, y) is on the docked DevTools pane.
+static int lx_on_devtools(const LxApp *app, float x, float y) {
+    return app->devtools_open && app->dt_ui.window_mode != HOKKA_DT_WIN_WINDOW && g_shell.devtools_w > 0.0f &&
+           x >= g_shell.devtools_x && y >= g_shell.devtools_y;
+}
+
+// True when a flyout or the page menu is open (the InfoBar is not one).
+static int lx_flyout_open(const LxApp *app) {
+    return app->overlay != HOKKA_SHELL_OVERLAY_NONE && app->overlay != HOKKA_SHELL_OVERLAY_PRESSURE;
+}
+
+// Closes the open flyout or page menu.
+static void lx_close_overlay(LxApp *app) {
+    app->overlay = HOKKA_SHELL_OVERLAY_NONE;
+    app->menu_count = 0;
+}
+
+// Opens flyout `overlay`, or closes it when it is the open one.
+static void lx_toggle_overlay(LxApp *app, int overlay) {
+    int was_open = app->overlay == overlay;
+    lx_close_overlay(app);
+    if (!was_open) app->overlay = overlay;
+}
+
+// Splits `url` into its host and the rest (path, query) for the tab row.
+static void lx_split_url(const char *url, char *host, size_t host_cap, char *path, size_t path_cap) {
+    const char *rest = strstr(url, "://");
+    rest = rest ? rest + 3 : url;
+    size_t host_length = strcspn(rest, "/?#");
+    snprintf(host, host_cap, "%.*s", (int)host_length, rest);
+    snprintf(path, path_cap, "%s", rest + host_length);
+}
+
+// Fills g_shell with everything the frame shows: theme, the one tab, memory,
+// the page menu and the docked DevTools markup. The page document must be
+// the selected one (the tab title is read from it).
+static void lx_fill_shell(LxApp *app) {
+    lx_layout_shell(app);
+    // 1. Flags and theme. SKIP: no system dark-mode lookup on X11 yet, so
+    //    "system" is light — DEBT.md.
+    g_shell.js_enabled = app->js_enabled ? 1 : 0;
+    g_shell.theme_choice = (int8_t)app->theme_choice;
+    g_shell.dark = app->dt_ui.dark ? 1 : 0;
+    hokka_chrome_shell_theme(g_shell.dark, &g_shell.colors);
+
+    // 2. The one tab, cut at a whole UTF-8 character, and the memory chip.
+    uint64_t resident_bytes = lx_rss_bytes();
+    HokkaShellTab *tab = &g_shell.tabs[0];
+    int64_t title_length = 0;
+    const uint8_t *title = hokka_doc_title(&title_length);
+    size_t copied = (title && title_length > 0) ? (size_t)title_length : 0;
+    if (copied > sizeof(tab->title) - 1) {
+        copied = sizeof(tab->title) - 1;
+        while (copied > 0 && (title[copied] & 0xC0) == 0x80) copied--;
     }
-    return (float)(app->win_w > 200 ? app->win_w : 200);
+    if (copied) memcpy(tab->title, title, copied);
+    tab->title[copied] = '\0';
+    lx_split_url(app->current_url, tab->host, sizeof(tab->host), tab->path, sizeof(tab->path));
+    tab->mb = (uint32_t)(resident_bytes >> 20);
+    tab->state = HOKKA_SHELL_TAB_AWAKE;
+    g_shell.tab_count = 1;
+    g_shell.active_tab = 0;
+    g_shell.used_bytes = resident_bytes;
+
+    // 3. The page menu, anchored where the right click was.
+    if (app->menu_count > 0) {
+        g_shell.menu_x = app->menu_x;
+        g_shell.menu_y = app->menu_y;
+        g_shell.menu_selected = -1;
+        g_shell.menu_count = app->menu_count < HOKKA_SHELL_MAX_MENU ? app->menu_count : HOKKA_SHELL_MAX_MENU;
+        for (int i = 0; i < g_shell.menu_count; i++) {
+            const HokkaPageMenuItem *item = &app->menu[i];
+            HokkaShellMenuItem *entry = &g_shell.menu[i];
+            entry->cmd = item->cmd == HOKKA_PM_SEPARATOR ? -1 : item->cmd;
+            entry->enabled = item->enabled ? 1 : 0;
+            snprintf(entry->label, sizeof(entry->label), "%s", item->label);
+            snprintf(entry->kbd, sizeof(entry->kbd), "%s", item->shortcut);
+        }
+    }
+
+    // 4. The docked DevTools pane as Hokka UI markup (#201).
+    if (g_shell.devtools_w > 0.0f) {
+        g_shell.devtools_html = hokka_devtools_html(&app->dt_ui, app->dt, g_shell.devtools_w, g_shell.devtools_h,
+                                                    g_shell.dark, &g_shell.devtools_len);
+    }
 }
 
 // Loads a file path or URL via net_broker, Goose HTML/CSS/image, and optional V8.
@@ -778,7 +898,7 @@ static int lx_load_target(LxApp *app, const char *target, float viewport_w) {
     fs.frame_id = app->dt->total_frames_recorded + 1;
     fs.layout_ms = (float)(st.layout_us_g / 1000.0);
     fs.scene_ms = (float)(st.css_compute_us_g / 1000.0);
-    hokka_paint_visible_scene_ex(NULL, viewport_w, (float)app->win_h, app->scroll_y, &fs.plan_stats);
+    hokka_paint_visible_scene_ex(NULL, viewport_w, lx_page_viewport_h(app), app->scroll_y, &fs.plan_stats);
     fs.total_ms = (float)(lx_now_ms() - t0);
     hokka_devtools_record_frame(app->dt, &fs);
 
@@ -808,109 +928,73 @@ static HokkaDevToolsPainter lx_painter(LxApp *app) {
     return dp;
 }
 
-// Draws DevTools at the origin of `cr`, `width` x `height` px: the shared UI as Hokka
-// UI markup in the chrome document, painted by the Cairo scene painter
-// (#148 #201). Falls back to the Cairo DevTools painter when the markup
-// cannot be built (out of memory).
+// Draws DevTools at the origin of `cr`, `width` x `height` px, with the Cairo
+// DevTools painter: the detached (Pencere) window only. The docked pane is
+// markup in the shell document, which a second chrome document would replace.
 static void lx_paint_devtools(LxApp *app, cairo_t *cr, float width, float height) {
-    size_t markup_length = 0;
-    const char *markup = hokka_devtools_html(&app->dt_ui, app->dt, width, height, app->dt_ui.dark,
-                                             &markup_length);
-    if (markup) {
-        HokkaDevToolsPalette palette = hokka_devtools_palette(app->dt_ui.dark);
-        hokka_chrome_shell_show_pane(markup, markup_length, width, height, palette.pane);
-        LxSceneCtx scene_context = { cr };
-        HokkaScenePainter scene_painter = {
-            .ctx = &scene_context,
-            .clear_canvas = lx_scene_clear,
-            .push_clip = lx_scene_push_clip,
-            .pop_clip = lx_scene_pop_clip,
-            .draw_rect = lx_scene_draw_rect,
-            .draw_text = lx_scene_draw_text,
-            .draw_image = lx_scene_draw_image,
-        };
-        uint32_t previous_document = hokka_doc_select(1);
-        hokka_paint_visible_scene_ex(&scene_painter, width, height, 0.0f, NULL);
-        hokka_doc_select(previous_document);
-        return;
-    }
     app->dt_ctx.cr = cr;
-    HokkaDevToolsPainter fallback_painter = lx_painter(app);
-    hokka_devtools_ui_render(&app->dt_ui, app->dt, &fallback_painter, width, height, app->dt_ui.dark);
+    HokkaDevToolsPainter painter = lx_painter(app);
+    hokka_devtools_ui_render(&app->dt_ui, app->dt, &painter, width, height, app->dt_ui.dark);
     app->dt_ctx.cr = NULL;
 }
 
+// Renders a `W` x `H` px window into `surf`: the detached DevTools window when
+// `render_dt_only`, else the main window as Hokka UI does it (#148) — chrome
+// below the page, the page in its card, then the floating layer (docked
+// DevTools, flyouts, page menu) above it.
 static void lx_render_into_surface(LxApp *app, cairo_surface_t *surf, int W, int H, int render_dt_only) {
     cairo_t *cr = cairo_create(surf);
-    if (!render_dt_only) {
-        int draw_page = !app->devtools_open || (app->dt_ui.window_mode != HOKKA_DT_WIN_MAX);
-        int page_w = (app->devtools_open && app->dt_ui.window_mode == HOKKA_DT_WIN_SIDE)
-                         ? (W - lx_side_dt_width(app))
-                         : W;
-        if (draw_page && page_w > 0) {
-            double t0 = lx_now_ms();
-            cairo_save(cr);
-            cairo_rectangle(cr, 0.0, 0.0, page_w, H);
-            cairo_clip(cr);
-
-            LxSceneCtx sctx = { cr };
-            HokkaScenePainter sp = {
-                .ctx = &sctx,
-                .clear_canvas = lx_scene_clear,
-                .push_clip = lx_scene_push_clip,
-                .pop_clip = lx_scene_pop_clip,
-                .draw_rect = lx_scene_draw_rect,
-                .draw_text = lx_scene_draw_text,
-                .draw_image = lx_scene_draw_image,
-            };
-            HokkaFramePlanStats stats = {0};
-            hokka_paint_visible_scene_ex(&sp, (float)page_w, (float)H, app->scroll_y, &stats);
-            cairo_restore(cr);
-
-            double elapsed = lx_now_ms() - t0;
-            StageTimings_g st = hokka_stage_timings();
-            HokkaDtFrameSample fs;
-            memset(&fs, 0, sizeof(fs));
-            fs.frame_id = app->dt->total_frames_recorded + 1;
-            fs.total_ms = (float)elapsed;
-            fs.layout_ms = (float)(st.layout_us_g / 1000.0);
-            fs.scene_ms = (float)(st.css_compute_us_g / 1000.0);
-            fs.raster_ms = (float)elapsed;
-            fs.plan_stats = stats;
-            hokka_devtools_record_frame(app->dt, &fs);
-        }
-
-        if (app->devtools_open && app->dt_ui.window_mode != HOKKA_DT_WIN_WINDOW) {
-            int dt_x = (app->dt_ui.window_mode == HOKKA_DT_WIN_MAX) ? 0 : page_w;
-            int dt_w = W - dt_x;
-            if (dt_w > 0) {
-                cairo_save(cr);
-                cairo_translate(cr, dt_x, 0.0);
-                cairo_rectangle(cr, 0.0, 0.0, dt_w, H);
-                cairo_clip(cr);
-                lx_paint_devtools(app, cr, (float)dt_w, (float)H);
-                cairo_restore(cr);
-
-                if (app->dt_ui.window_mode == HOKKA_DT_WIN_SIDE) {
-                    HokkaDevToolsPalette pal = hokka_devtools_palette(app->dt_ui.dark);
-                    lx_cairo_set_argb(cr, pal.line);
-                    cairo_set_line_width(cr, 1.0);
-                    cairo_move_to(cr, dt_x + 0.5, 0.0);
-                    cairo_line_to(cr, dt_x + 0.5, H);
-                    cairo_stroke(cr);
-                }
-            }
-        }
-    } else if (app->devtools_open) {
-        lx_paint_devtools(app, cr, (float)W, (float)H);
+    if (render_dt_only) {
+        if (app->devtools_open) lx_paint_devtools(app, cr, (float)W, (float)H);
+        cairo_destroy(cr);
+        return;
     }
-    if (!render_dt_only && app->menu_count > 0) {
-        app->dt_ctx.cr = cr;
-        HokkaDevToolsPainter mp = lx_painter(app);
-        hokka_page_menu_draw(&mp, app->menu, app->menu_count, app->menu_x, app->menu_y,
-                             app->menu_hover, app->dt_ui.dark);
-        app->dt_ctx.cr = NULL;
-    }
+    LxSceneCtx scene_context = { cr };
+    HokkaScenePainter scene_painter = {
+        .ctx = &scene_context,
+        .clear_canvas = lx_scene_clear,
+        .push_clip = lx_scene_push_clip,
+        .pop_clip = lx_scene_pop_clip,
+        .draw_rect = lx_scene_draw_rect,
+        .draw_text = lx_scene_draw_text,
+        .draw_image = lx_scene_draw_image,
+    };
+
+    // 1. The frame below the page: titlebar, sidebar, card.
+    lx_fill_shell(app);
+    hokka_chrome_shell_show(&g_shell);
+    uint32_t over_first = hokka_chrome_shell_over_first();
+    uint32_t previous_document = hokka_doc_select(1);
+    uint32_t mica = hokka_canvas_bg_color();
+    lx_scene_clear(&scene_context, (mica >> 24) ? mica : 0xFFFFFFFFu, (float)W, (float)H);
+    hokka_paint_scene_range(&scene_painter, (float)W, (float)H, 0u, over_first);
+    hokka_doc_select(previous_document);
+
+    // 2. The page in its card, timed for the DevTools frame chart.
+    double t0 = lx_now_ms();
+    cairo_save(cr);
+    cairo_translate(cr, g_shell.page_x, g_shell.page_y);
+    cairo_rectangle(cr, 0.0, 0.0, g_shell.page_w, g_shell.page_h);
+    cairo_clip(cr);
+    HokkaFramePlanStats stats = {0};
+    hokka_paint_visible_scene_ex(&scene_painter, g_shell.page_w, g_shell.page_h, app->scroll_y, &stats);
+    cairo_restore(cr);
+    double elapsed = lx_now_ms() - t0;
+    StageTimings_g st = hokka_stage_timings();
+    HokkaDtFrameSample fs;
+    memset(&fs, 0, sizeof(fs));
+    fs.frame_id = app->dt->total_frames_recorded + 1;
+    fs.total_ms = (float)elapsed;
+    fs.layout_ms = (float)(st.layout_us_g / 1000.0);
+    fs.scene_ms = (float)(st.css_compute_us_g / 1000.0);
+    fs.raster_ms = (float)elapsed;
+    fs.plan_stats = stats;
+    hokka_devtools_record_frame(app->dt, &fs);
+
+    // 3. The floating layer above the page.
+    previous_document = hokka_doc_select(1);
+    hokka_paint_scene_range(&scene_painter, (float)W, (float)H, over_first, UINT32_MAX);
+    hokka_doc_select(previous_document);
     cairo_destroy(cr);
 }
 
@@ -1150,7 +1234,7 @@ static void lx_handle_dt_action(LxApp *app, HokkaDevToolsAction act) {
         }
         break;
     case HOKKA_DT_ACT_RUN_SCROLL_BENCH: {
-        float max_s = hokka_content_height() - (float)app->win_h;
+        float max_s = hokka_content_height() - lx_page_viewport_h(app);
         if (max_s < 0.0f) max_s = 0.0f;
         app->dt->scroll_bench_running = 1;
         for (int step = 0; step < 24; step++) {
@@ -1178,7 +1262,7 @@ static void lx_handle_dt_action(LxApp *app, HokkaDevToolsAction act) {
             hokka_recompute_and_layout(lx_page_viewport_w(app));
             lx_sync_detached_window(app);
         }
-        float max_s = hokka_content_height() - (float)app->win_h;
+        float max_s = hokka_content_height() - lx_page_viewport_h(app);
         app->scroll_y = (float)act.int_arg;
         if (app->scroll_y > max_s) app->scroll_y = max_s;
         if (app->scroll_y < 0.0f) app->scroll_y = 0.0f;
@@ -1233,7 +1317,7 @@ static void lx_apply_pointer(LxApp *app, HokkaPointerResult r) {
     if (r.needs_redraw) lx_redraw_all(app);
 }
 
-// Follows the link under window point (x, y), if there is one.
+// Follows the link under page point (x, y), if there is one.
 static void lx_follow_link(LxApp *app, float x, float y) {
     int64_t hlen = 0;
     const uint8_t *href = hokka_hit_test_href(x, y + app->scroll_y, &hlen);
@@ -1300,11 +1384,12 @@ static void lx_open_url(LxApp *app, const char *url) {
     app->scroll_y = 0.0f;
 }
 
-// Right click on the page: builds the menu for what is under the pointer.
+// Right click on the page at window point (x, y): builds the menu for what is
+// under the pointer; the shell document draws it (put_context_menu).
 static void lx_open_page_menu(LxApp *app, float x, float y) {
     int64_t n = 0;
-    app->menu_doc_x = x;
-    app->menu_doc_y = y + app->scroll_y;
+    app->menu_doc_x = x - g_shell.page_x;
+    app->menu_doc_y = y - g_shell.page_y + app->scroll_y;
     const uint8_t *p = hokka_hit_test_href(app->menu_doc_x, app->menu_doc_y, &n);
     lx_resolve_slice(app, p, n, app->menu_link, sizeof(app->menu_link));
     p = hokka_hit_test_image(app->menu_doc_x, app->menu_doc_y, &n);
@@ -1321,10 +1406,9 @@ static void lx_open_page_menu(LxApp *app, float x, float y) {
         if (cmd == HOKKA_PM_LINK_NEW_TAB) app->menu[i].label = "Bağlantıyı aç";
         if (cmd == HOKKA_PM_IMAGE_NEW_TAB) app->menu[i].label = "Resmi aç";
     }
-    float h = hokka_page_menu_height(app->menu, app->menu_count);
-    app->menu_x = x + HOKKA_PAGE_MENU_W > (float)app->win_w ? (float)app->win_w - HOKKA_PAGE_MENU_W : x;
-    app->menu_y = y + h > (float)app->win_h ? (float)app->win_h - h : y;
-    app->menu_hover = -1;
+    app->menu_x = x;                             // the shell keeps the menu inside the window
+    app->menu_y = y;
+    app->overlay = app->menu_count > 0 ? HOKKA_SHELL_OVERLAY_CONTEXT : HOKKA_SHELL_OVERLAY_NONE;
     lx_redraw_all(app);
 }
 
@@ -1367,6 +1451,46 @@ static void lx_run_page_menu(LxApp *app, int cmd) {
     lx_redraw_all(app);
 }
 
+// Runs an allowlisted command of the Hokka UI frame (#148). The X11 shell has
+// one tab, no history and the window manager's caption buttons.
+// SKIP: back/forward, new tab, the command bar, the IR view, the JS switch
+//       and the caption commands do nothing here yet — DEBT.md.
+static void lx_run_chrome_command(LxApp *app, HokkaChromeCmd command, int32_t arg) {
+    switch (command) {
+    case HOKKA_CHROME_CMD_RELOAD:
+        lx_close_overlay(app);
+        lx_open_url(app, app->current_url);
+        break;
+    case HOKKA_CHROME_CMD_HOME:
+        lx_close_overlay(app);
+        lx_open_url(app, "fixtures/welcome.html");
+        break;
+    case HOKKA_CHROME_CMD_MEMORY:   lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_MEMORY); break;
+    case HOKKA_CHROME_CMD_SETTINGS: lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_SETTINGS); break;
+    case HOKKA_CHROME_CMD_THEME:
+        app->theme_choice = arg < 0 ? -1 : (arg > 0 ? 1 : 0);
+        app->dt_ui.dark = app->theme_choice == 1;
+        break;
+    case HOKKA_CHROME_CMD_DEVTOOLS:
+        lx_close_overlay(app);
+        lx_toggle_devtools(app);
+        return;
+    case HOKKA_CHROME_CMD_MENU:
+        lx_close_overlay(app);
+        lx_run_page_menu(app, arg);
+        return;
+    case HOKKA_CHROME_CMD_TAB:
+    case HOKKA_CHROME_CMD_SLEEP_BACKGROUND:    // no background tabs to put to sleep
+    case HOKKA_CHROME_CMD_INFO_CLOSE:
+        lx_close_overlay(app);
+        break;
+    default:
+        return;
+    }
+    hokka_recompute_and_layout(lx_page_viewport_w(app));   // the InfoBar moves the card
+    lx_redraw_all(app);
+}
+
 // Handles X11 KeyPress on either main window or detached DevTools window.
 static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
     char buf[32] = {0};
@@ -1375,8 +1499,8 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
 
     int ctrl = (kev->state & ControlMask) != 0;
     int shift = (kev->state & ShiftMask) != 0;
-    if (app->menu_count > 0) {                   // any key closes the page menu
-        app->menu_count = 0;
+    if (app->menu_count > 0 || (lx_flyout_open(app) && ks == XK_Escape)) {   // keys close the page menu
+        lx_close_overlay(app);
         lx_redraw_all(app);
         if (ks == XK_Escape) return;
     }
@@ -1443,12 +1567,13 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
     }
 
     if (!in_dt_win) {
-        float max_s = hokka_content_height() - (float)app->win_h;
+        float page_height = lx_page_viewport_h(app);
+        float max_s = hokka_content_height() - page_height;
         if (max_s < 0.0f) max_s = 0.0f;
         if (ks == XK_Down) app->scroll_y += 48.0f;
         else if (ks == XK_Up) app->scroll_y -= 48.0f;
-        else if (ks == XK_Page_Down || ks == XK_space) app->scroll_y += (float)app->win_h * 0.85f;
-        else if (ks == XK_Page_Up) app->scroll_y -= (float)app->win_h * 0.85f;
+        else if (ks == XK_Page_Down || ks == XK_space) app->scroll_y += page_height * 0.85f;
+        else if (ks == XK_Page_Up) app->scroll_y -= page_height * 0.85f;
         else if (ks == XK_Home) app->scroll_y = 0.0f;
         else if (ks == XK_End) app->scroll_y = max_s;
         else return;
@@ -1605,6 +1730,8 @@ int main(int argc, char **argv) {
     // --no-js: never start the JS engine; HTML/CSS/layout/IR still run [M:JS_ABI].
     if (enable_js) hokka_js_init();
     app.devtools_open = init_dt;
+    app.sidebar_visible = 1;
+    app.theme_choice = init_dark ? 1 : -1;
     app.running = 1;
     app.dt = hokka_devtools_create();
     if (!app.dt) {
@@ -1711,80 +1838,99 @@ int main(int argc, char **argv) {
                 hokka_recompute_and_layout(lx_page_viewport_w(&app));
             }
             break;
-        case MotionNotify:
+        case MotionNotify: {
+            float mx = (float)ev.xmotion.x;
+            float my = (float)ev.xmotion.y;
             if (app.dt_dragging && (ev.xmotion.state & Button1Mask)) {
-                int drag_x = (is_dt_win || app.dt_ui.window_mode == HOKKA_DT_WIN_MAX)
-                                 ? 0 : (app.win_w - lx_side_dt_width(&app));
-                int moved = hokka_devtools_ui_on_drag(&app.dt_ui, app.dt, (float)(ev.xmotion.x - drag_x),
-                                                      (float)ev.xmotion.y);
+                float origin_x = is_dt_win ? 0.0f : g_shell.devtools_x;
+                float origin_y = is_dt_win ? 0.0f : g_shell.devtools_y;
+                int moved = hokka_devtools_ui_on_drag(&app.dt_ui, app.dt, mx - origin_x, my - origin_y);
                 if (moved == 2) hokka_recompute_and_layout(lx_page_viewport_w(&app));
                 if (moved) lx_redraw_all(&app);
                 break;
             }
             if (is_dt_win) {
-                if (hokka_devtools_ui_on_mouse_move(&app.dt_ui, (float)ev.xmotion.x, (float)ev.xmotion.y)) {
+                if (hokka_devtools_ui_on_mouse_move(&app.dt_ui, mx, my)) {
                     lx_redraw_window(&app, app.dt_win, app.dt_win_w, app.dt_win_h, 1);
                 }
                 XDefineCursor(app.dpy, app.dt_win, lx_dt_cursor(&app));
-            } else if (app.devtools_open && app.dt_ui.window_mode != HOKKA_DT_WIN_WINDOW) {
-                int dt_x = (app.dt_ui.window_mode == HOKKA_DT_WIN_MAX) ? 0 : (app.win_w - lx_side_dt_width(&app));
-                if (ev.xmotion.x >= dt_x) {
-                    if (hokka_devtools_ui_on_mouse_move(&app.dt_ui, (float)(ev.xmotion.x - dt_x), (float)ev.xmotion.y))
-                        lx_redraw_window(&app, app.main_win, app.win_w, app.win_h, 0);
-                    XDefineCursor(app.dpy, app.main_win, lx_dt_cursor(&app));
+                break;
+            }
+            // 1. The frame's :hover, then whatever is on top under the pointer.
+            int repaint = hokka_chrome_shell_hover(mx, my);
+            if (lx_flyout_open(&app) && hokka_chrome_shell_over_hit(mx, my)) {
+                XDefineCursor(app.dpy, app.main_win, app.cursors[HOKKA_CURSOR_ARROW]);
+                if (repaint) lx_redraw_all(&app);
+                break;
+            }
+            if (lx_on_devtools(&app, mx, my)) {
+                if (hokka_devtools_ui_on_mouse_move(&app.dt_ui, mx - g_shell.devtools_x, my - g_shell.devtools_y))
+                    repaint = 1;
+                XDefineCursor(app.dpy, app.main_win, lx_dt_cursor(&app));
+                if (repaint) lx_redraw_all(&app);
+                break;
+            }
+            if (app.devtools_open && app.dt_ui.window_mode != HOKKA_DT_WIN_WINDOW &&
+                hokka_devtools_ui_on_mouse_move(&app.dt_ui, -1.0f, -1.0f)) repaint = 1;
+            // 2. Off the page (frame, or a flyout is open): an arrow, nothing else.
+            if (lx_flyout_open(&app) || !lx_on_page(mx, my)) {
+                XDefineCursor(app.dpy, app.main_win, app.cursors[HOKKA_CURSOR_ARROW]);
+                if (repaint) lx_redraw_all(&app);
+                break;
+            }
+            if (repaint) lx_redraw_all(&app);
+            // 3. The page, in its own coordinates.
+            float page_x = mx - g_shell.page_x;
+            float page_y = my - g_shell.page_y;
+            if (app.devtools_open && app.dt_ui.pick_mode) {
+                XDefineCursor(app.dpy, app.main_win, app.pick_cursor);
+                if (hokka_devtools_ui_pick_move(&app.dt_ui, app.dt, page_x, page_y + app.scroll_y)) lx_redraw_all(&app);
+                break;
+            }
+            lx_apply_pointer(&app, hokka_page_pointer_move(&app.page_pt, page_x, page_y + app.scroll_y, page_x, page_y));
+            break;
+        }
+        case ButtonPress: {
+            float bx = (float)ev.xbutton.x;
+            float by = (float)ev.xbutton.y;
+            if (ev.xbutton.button == Button1) app.dt_dragging = 0;
+
+            // 1. The frame first: its commands, then a press that closes a flyout.
+            if (!is_dt_win && ev.xbutton.button == Button1) {
+                int32_t command_arg = -1;
+                HokkaChromeCmd command = hokka_chrome_shell_command_at(bx, by, &command_arg);
+                if (command != HOKKA_CHROME_CMD_NONE) {
+                    lx_run_chrome_command(&app, command, command_arg);
                     break;
                 }
-                if (hokka_devtools_ui_on_mouse_move(&app.dt_ui, -1.0f, -1.0f)) lx_redraw_all(&app);
             }
-            if (!is_dt_win && app.menu_count > 0) {
-                int hit = hokka_page_menu_hit(app.menu, app.menu_count, (float)ev.xmotion.x - app.menu_x,
-                                              (float)ev.xmotion.y - app.menu_y);
-                XDefineCursor(app.dpy, app.main_win, app.cursors[HOKKA_CURSOR_ARROW]);
-                if (hit != app.menu_hover) {
-                    app.menu_hover = hit;
+            if (!is_dt_win && lx_flyout_open(&app)) {
+                if (!hokka_chrome_shell_over_hit(bx, by)) {
+                    lx_close_overlay(&app);
                     lx_redraw_all(&app);
                 }
                 break;
             }
-            if (!is_dt_win && app.devtools_open && app.dt_ui.pick_mode) {
-                XDefineCursor(app.dpy, app.main_win, app.pick_cursor);
-                if (hokka_devtools_ui_pick_move(&app.dt_ui, app.dt, (float)ev.xmotion.x,
-                                                (float)ev.xmotion.y + app.scroll_y)) lx_redraw_all(&app);
-                break;
-            }
-            if (!is_dt_win)
-                lx_apply_pointer(&app, hokka_page_pointer_move(&app.page_pt, (float)ev.xmotion.x,
-                                                               (float)ev.xmotion.y + app.scroll_y,
-                                                               (float)ev.xmotion.x, (float)ev.xmotion.y));
-            break;
-        case ButtonPress: {
-            float bx = (float)ev.xbutton.x;
-            float by = (float)ev.xbutton.y;
-            int dt_x = (app.dt_ui.window_mode == HOKKA_DT_WIN_MAX) ? 0 : (app.win_w - lx_side_dt_width(&app));
-            int over_dt = is_dt_win || (app.devtools_open && app.dt_ui.window_mode != HOKKA_DT_WIN_WINDOW && bx >= (float)dt_x);
-            float local_x = is_dt_win ? bx : (bx - (float)dt_x);
 
-            if (app.menu_count > 0) {            // a press picks from the menu, or closes it
-                int hit = is_dt_win ? -1 : hokka_page_menu_hit(app.menu, app.menu_count,
-                                                               bx - app.menu_x, by - app.menu_y);
-                int cmd = hit >= 0 ? app.menu[hit].cmd : 0;
-                app.menu_count = 0;
-                if (cmd && ev.xbutton.button == Button1) lx_run_page_menu(&app, cmd);
-                else lx_redraw_all(&app);
-                break;
-            }
+            // 2. DevTools (docked pane or its own window) and page coordinates.
+            int over_dt = is_dt_win || lx_on_devtools(&app, bx, by);
+            int over_page = !is_dt_win && !over_dt && lx_on_page(bx, by);
+            float local_x = is_dt_win ? bx : bx - g_shell.devtools_x;
+            float local_y = is_dt_win ? by : by - g_shell.devtools_y;
+            float page_x = bx - g_shell.page_x;
+            float page_y = by - g_shell.page_y;
 
             int side = ev.xbutton.button == 6 || ev.xbutton.button == 7;
             if (over_dt && (side || ((ev.xbutton.state & ShiftMask) &&
                                      (ev.xbutton.button == Button4 || ev.xbutton.button == Button5)))) {
                 float dx = (ev.xbutton.button == 6 || ev.xbutton.button == Button4) ? -48.0f : 48.0f;
-                if (hokka_devtools_ui_on_hwheel(&app.dt_ui, local_x, by, dx)) lx_redraw_all(&app);
+                if (hokka_devtools_ui_on_hwheel(&app.dt_ui, local_x, local_y, dx)) lx_redraw_all(&app);
             } else if (ev.xbutton.button == Button4 || ev.xbutton.button == Button5) {
                 float delta = (ev.xbutton.button == Button4) ? 48.0f : -48.0f;
                 if (over_dt) {
-                    if (hokka_devtools_ui_on_wheel(&app.dt_ui, local_x, by, delta)) lx_redraw_all(&app);
-                } else {
-                    float max_s = hokka_content_height() - (float)app.win_h;
+                    if (hokka_devtools_ui_on_wheel(&app.dt_ui, local_x, local_y, delta)) lx_redraw_all(&app);
+                } else if (over_page) {
+                    float max_s = hokka_content_height() - g_shell.page_h;
                     if (max_s < 0.0f) max_s = 0.0f;
                     app.scroll_y -= delta;
                     if (app.scroll_y < 0.0f) app.scroll_y = 0.0f;
@@ -1792,12 +1938,11 @@ int main(int argc, char **argv) {
                     lx_redraw_all(&app);
                 }
             } else if (ev.xbutton.button == Button3 && over_dt) {
-                lx_handle_dt_action(&app, hokka_devtools_ui_on_context(&app.dt_ui, app.dt, local_x, by));
+                lx_handle_dt_action(&app, hokka_devtools_ui_on_context(&app.dt_ui, app.dt, local_x, local_y));
                 lx_redraw_all(&app);
-            } else if (ev.xbutton.button == Button3 && !is_dt_win) {
+            } else if (ev.xbutton.button == Button3 && over_page) {
                 lx_open_page_menu(&app, bx, by);
             } else if (ev.xbutton.button == Button1) {
-                app.dt_dragging = 0;
                 if (over_dt) {
                     int again = ev.xbutton.time - app.dt_click_time <= 400 &&
                                 abs(ev.xbutton.x - app.dt_click_x) <= 4 && abs(ev.xbutton.y - app.dt_click_y) <= 4;
@@ -1806,17 +1951,17 @@ int main(int argc, char **argv) {
                     app.dt_click_x = ev.xbutton.x;
                     app.dt_click_y = ev.xbutton.y;
                     int mods = (ev.xbutton.state & ShiftMask) ? HOKKA_DT_MOD_SHIFT : 0;
-                    if (hokka_devtools_ui_on_press(&app.dt_ui, app.dt, local_x, by, mods, app.dt_clicks)) {
+                    if (hokka_devtools_ui_on_press(&app.dt_ui, app.dt, local_x, local_y, mods, app.dt_clicks)) {
                         app.dt_dragging = 1;
                         lx_redraw_all(&app);
                         break;
                     }
-                    HokkaDevToolsAction act = hokka_devtools_ui_on_click(&app.dt_ui, app.dt, local_x, by);
+                    HokkaDevToolsAction act = hokka_devtools_ui_on_click(&app.dt_ui, app.dt, local_x, local_y);
                     if (act.kind != HOKKA_DT_ACT_NONE) {
                         lx_handle_dt_action(&app, act);
                         lx_redraw_all(&app);
                     }
-                } else if (!(app.devtools_open && app.dt_ui.pick_mode)) {   // picking acts on release
+                } else if (over_page && !(app.devtools_open && app.dt_ui.pick_mode)) {   // picking acts on release
                     int again = ev.xbutton.time - app.dt_click_time <= 400 &&
                                 abs(ev.xbutton.x - app.dt_click_x) <= 4 && abs(ev.xbutton.y - app.dt_click_y) <= 4;
                     app.dt_clicks = again ? app.dt_clicks + 1 : 1;
@@ -1824,22 +1969,25 @@ int main(int argc, char **argv) {
                     app.dt_click_x = ev.xbutton.x;
                     app.dt_click_y = ev.xbutton.y;
                     app.dt_ui.code_focused = 0;          // keys belong to the page again
-                    lx_apply_pointer(&app, hokka_page_pointer_down_click(&app.page_pt, bx, by + app.scroll_y,
-                                                                         bx, by, (uint32_t)app.dt_clicks));
+                    lx_apply_pointer(&app, hokka_page_pointer_down_click(&app.page_pt, page_x, page_y + app.scroll_y,
+                                                                         page_x, page_y, (uint32_t)app.dt_clicks));
                 }
             }
             break;
         }
         case ButtonRelease:
             if (ev.xbutton.button == Button1 && !is_dt_win && !app.dt_dragging) {
-                int dt_x = (app.dt_ui.window_mode == HOKKA_DT_WIN_MAX) ? 0 : (app.win_w - lx_side_dt_width(&app));
-                int over_dt = app.devtools_open && app.dt_ui.window_mode != HOKKA_DT_WIN_WINDOW && ev.xbutton.x >= dt_x;
-                if (app.devtools_open && app.dt_ui.pick_mode && !over_dt) {
-                    lx_handle_dt_action(&app, hokka_devtools_ui_pick_click(&app.dt_ui, app.dt, (float)ev.xbutton.x,
-                                                                           (float)ev.xbutton.y + app.scroll_y));
+                float rx = (float)ev.xbutton.x;
+                float ry = (float)ev.xbutton.y;
+                int over_page = !lx_on_devtools(&app, rx, ry) && lx_on_page(rx, ry);
+                float page_x = rx - g_shell.page_x;
+                float page_y = ry - g_shell.page_y;
+                if (app.devtools_open && app.dt_ui.pick_mode && over_page) {
+                    lx_handle_dt_action(&app, hokka_devtools_ui_pick_click(&app.dt_ui, app.dt, page_x,
+                                                                           page_y + app.scroll_y));
                     lx_redraw_all(&app);
-                } else if (!hokka_page_pointer_up(&app.page_pt) && !over_dt)
-                    lx_follow_link(&app, (float)ev.xbutton.x, (float)ev.xbutton.y);
+                } else if (!hokka_page_pointer_up(&app.page_pt) && over_page)
+                    lx_follow_link(&app, page_x, page_y);
             }
             break;
         case KeyPress:

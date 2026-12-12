@@ -16,11 +16,14 @@
 //     loads it into the chrome engine when it changed.
 //   - Layers: chrome items before `over_first` paint below the page, the rest
 //     (docked DevTools, command bar, flyouts, menus) paint above it.
+//   - hokka_chrome_shell_theme() / _place(): the Windows palette and frame
+//     geometry, for shells without their own (Linux, macOS).
 //   - Commands: the data-hokka-cmd value ("name" or "name:arg") at a point,
 //     mapped through the allowlist of host/chrome_doc.c.
 //
 // WHERE
-//   shell (windows/main.cpp) ──fills HokkaShellView──▶ chrome_shell.c (this)
+//   shell (windows/main.cpp, linux/hokka_linux.c, macos/main.m)
+//         ──fills HokkaShellView──▶ chrome_shell.c (this)
 //                                 │ loads HTML through host/chrome_doc.c
 //                                 ▼
 //                             chrome engine (eng_chrome)
@@ -141,7 +144,25 @@ typedef struct {
     size_t devtools_len;
     float devtools_x, devtools_y, devtools_w, devtools_h;
     float devtools_divider_x;     // hairline left of a side pane; < 0 = none
+    // Room left of the Hokka mark for system controls drawn over the
+    // titlebar (macOS traffic lights); 0 on Windows and Linux.
+    float title_inset_x;
 } HokkaShellView;
+
+// Where the shell puts DevTools inside the window frame.
+enum { HOKKA_SHELL_DEVTOOLS_CLOSED = 0, HOKKA_SHELL_DEVTOOLS_SIDE = 1, HOKKA_SHELL_DEVTOOLS_MAX = 2 };
+
+// Writes the Windows 11 light or dark chrome palette (windows/hokka_theme.h)
+// into `colors`, for shells without their own system theme lookup.
+void hokka_chrome_shell_theme(int dark, HokkaShellTheme *colors);
+
+// Places the page card and the docked DevTools pane in `view` from its
+// width, height, sidebar_visible and overlay, with the geometry of
+// windows/hokka_ui.cpp: 48 DIP titlebar, 272 DIP sidebar, 1 DIP card border,
+// the memory-pressure InfoBar above the card. `devtools` is a
+// HOKKA_SHELL_DEVTOOLS_* value; a side pane is `side_width` wide. Sets
+// page_*, devtools_x/y/w/h and devtools_divider_x; leaves the markup alone.
+void hokka_chrome_shell_place(HokkaShellView *view, int devtools, float side_width);
 
 // Builds the chrome document for `view` and loads it into the chrome engine
 // when the HTML differs from the loaded one. Returns 1 if it reloaded.
@@ -152,9 +173,10 @@ int hokka_chrome_shell_show(const HokkaShellView *view);
 void hokka_chrome_shell_reset(void);
 
 // Loads a chrome document holding only DevTools `markup` (hokka_devtools_html)
-// on a `w` x `h` DIP page of `bg_argb`, for shells whose window chrome is
-// still their own (macOS, Linux). Paint it by selecting the chrome document
-// (hokka_doc_select(1)) and painting its scene. Returns 1 when it reloaded.
+// on a `w` x `h` DIP page of `bg_argb`, replacing the window frame; the
+// devtools_html judge measures the pane alone with it. Paint it by selecting
+// the chrome document (hokka_doc_select(1)) and painting its scene. Returns 1
+// when it reloaded.
 int hokka_chrome_shell_show_pane(const char *markup, size_t len, float w, float h, uint32_t bg_argb);
 
 // First chrome Scene IR item of the floating layer (paints above the page).
