@@ -13,6 +13,8 @@
 //   Konsol panel as markup and checks:
 //   - the markup holds the text escaped and no raw tag or command from it;
 //   - loaded as a chrome document, no point of the pane maps to a command;
+//   - every panel rebuilt and reloaded again adds no image to the core's
+//     table (its SVG icons and strokes reuse their rasters);
 //   - it prints the markup size and the load time.
 //
 // WHERE
@@ -31,6 +33,7 @@
 #include <string.h>
 
 #include "hokka_core.h"
+#include "image.h"
 #include "chrome_shell.h"
 #include "devtools_html.h"
 #include "shaper.h"
@@ -92,9 +95,33 @@ int main(int argc, char **argv) {
     }
     check(commands == 0, "a point of the DevTools pane maps to a chrome command");
 
+    // 4. Each panel, built and loaded three times: the third round must find
+    //    every SVG raster already in the image table.
+    uint32_t images_after_round[3] = {0, 0, 0};
+    double slowest_ms = 0.0;
+    size_t largest_len = 0;
+    for (int round = 0; round < 3; round++) {
+        for (int panel = 0; panel < HOKKA_DT_PANEL_COUNT; panel++) {
+            ui.panel = (HokkaDevToolsPanel)panel;
+            size_t panel_len = 0;
+            const char *panel_markup = hokka_devtools_html(&ui, dt, w, h, 1, &panel_len);
+            double started = hokka_monotonic_us();
+            if (panel_markup) hokka_chrome_shell_show_pane(panel_markup, panel_len, w, h, 0xFF202020u);
+            double took_ms = (hokka_monotonic_us() - started) / 1000.0;
+            if (round == 2 && took_ms > slowest_ms) slowest_ms = took_ms;
+            if (panel_len > largest_len) largest_len = panel_len;
+        }
+        HokkaImageStats stats;
+        hokka_image_stats(&stats);
+        images_after_round[round] = stats.table_count;
+    }
+    check(images_after_round[2] == images_after_round[1], "reloading DevTools grows the image table");
+    check(images_after_round[2] > 0, "DevTools icons rasterize as SVG");
+
     hokka_devtools_destroy(dt);
     if (g_failed) return 1;
-    printf("devtools_html (#201) PASS: Konsol markup %zu bytes, escaped page text, no commands, load %.2f ms\n",
-           len, load_ms);
+    printf("devtools_html (#201) PASS: Konsol markup %zu bytes, escaped page text, no commands, load %.2f ms, "
+           "%u images stable over reloads, slowest panel %zu bytes / %.2f ms\n",
+           len, load_ms, images_after_round[2], largest_len, slowest_ms);
     return 0;
 }
