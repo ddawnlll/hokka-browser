@@ -2396,6 +2396,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
             if st.box_sizing == 1 { st.height } else { st.height + vert_chrome }
         } else if top && bottom && !replaced { ref_h - st.pos_top - st.pos_bottom - st.margin_top - st.margin_bottom }
         else { -1.0 };
+        let tentative_height = fixed_h;
         if st.height >= 0.0 || (top && bottom && !replaced) {
             if st.max_height >= 0.0 && fixed_h > maximum_height { fixed_h = maximum_height; }
             if fixed_h < minimum_height { fixed_h = minimum_height; }
@@ -2403,7 +2404,9 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
         }
         // Unlike inline-axis margins, two vertical auto margins share even
         // negative free space. A single auto top absorbs the whole remainder.
-        if top && bottom && st.height >= 0.0 && (st.box_units & LEN_AUTO_T) != 0 {
+        // A clamped stretch size also becomes definite on the §10.7 retry.
+        if top && bottom && (st.height >= 0.0 || fixed_h != tentative_height) &&
+           (st.box_units & LEN_AUTO_T) != 0 {
             let remaining = ref_h - st.pos_top - st.pos_bottom - fixed_h - st.margin_bottom;
             st.margin_top = if (st.box_units & LEN_AUTO_B) != 0 { remaining * 0.5 } else { remaining };
         }
