@@ -33,12 +33,15 @@
 //   - Soundness: a pixel outside the damage sees, in paint order, exactly the
 //     same tokens (equal keys, equal footprints) in both frames, so it is
 //     unchanged. This needs (a) an order-preserving match, (b) a group-end
-//     token whose footprint is its group's bounds, and (c) children painted
-//     inside their group bounds, the same assumption v1 and the painter's
-//     group culling make. Anything else fails closed to a full repaint.
+//     token whose footprint is the union of its bounds and its descendants'
+//     footprints, and (c) children painted inside their group bounds plus
+//     their own paint margins. Anything else fails closed to a full repaint.
 //   - Scroll reuse and moves also need a translation-invariant painter: an
-//     integer pixel shift of an item must shift its pixels exactly (compute
-//     edges in double, not float, see research/rendering-008/engine/damage_bench.c).
+//     integer pixel shift of an item must shift its pixels exactly. All
+//     analyzer edges are computed in double from the f32 inputs (f32 edge
+//     sums lose a whole row at some offsets), and scroll reuse is refused
+//     for a frame when any visible item's f32 painter-model pixel edges do
+//     not translate by exactly the scroll delta (see check_reuse).
 //
 // MONOGRAPH   [M:Y5] [M:Y8] [M:I1] [M:I9] [M:0.5.2§10b]
 // ============================================================================
@@ -68,7 +71,7 @@ _Static_assert(sizeof(HokkaDamageTracker) <= 65536,
 #define SCENE_GROUP_BEGIN 4
 #define SCENE_GROUP_END   5
 
-#define DAMAGE_COORD_CLAMP_LIMIT 1000000.0f
+#define DAMAGE_COORD_CLAMP_LIMIT 1000000.0
 // Deepest opacity-group nesting the tokenizer tracks before failing closed.
 #define DAMAGE_GROUP_DEPTH_MAX   32
 // Tokens searched ahead when the two frames disagree; shrinks after misses.
@@ -150,17 +153,20 @@ static inline int64_t merge_waste_px(HokkaDamageRect first, HokkaDamageRect seco
     return rect_area_px(rect_union(first, second)) - covered;
 }
 
-// Clamps a finite float coordinate into safe integer range to prevent UB on cast/subtraction.
-static inline int32_t clamp_float_to_int32_floor(float value) {
-    if (value < -DAMAGE_COORD_CLAMP_LIMIT) return -(int32_t)DAMAGE_COORD_CLAMP_LIMIT;
-    if (value > DAMAGE_COORD_CLAMP_LIMIT) return (int32_t)DAMAGE_COORD_CLAMP_LIMIT;
-    return (int32_t)floorf(value);
+// Clamps a double coordinate into safe integer range to prevent UB on
+// cast/subtraction. NaN expands to the near clamp on the floor side and the
+// far clamp on the ceil side, so a non-finite edge widens the rectangle
+// instead of casting NaN to int32 (undefined behaviour).
+static inline int32_t clamp_double_to_int32_floor(double value) {
+    if (isnan(value) || value <= -DAMAGE_COORD_CLAMP_LIMIT) return -(int32_t)DAMAGE_COORD_CLAMP_LIMIT;
+    if (value >= DAMAGE_COORD_CLAMP_LIMIT) return (int32_t)DAMAGE_COORD_CLAMP_LIMIT;
+    return (int32_t)floor(value);
 }
 
-static inline int32_t clamp_float_to_int32_ceil(float value) {
-    if (value < -DAMAGE_COORD_CLAMP_LIMIT) return -(int32_t)DAMAGE_COORD_CLAMP_LIMIT;
-    if (value > DAMAGE_COORD_CLAMP_LIMIT) return (int32_t)DAMAGE_COORD_CLAMP_LIMIT;
-    return (int32_t)ceilf(value);
+static inline int32_t clamp_double_to_int32_ceil(double value) {
+    if (isnan(value) || value >= DAMAGE_COORD_CLAMP_LIMIT) return (int32_t)DAMAGE_COORD_CLAMP_LIMIT;
+    if (value <= -DAMAGE_COORD_CLAMP_LIMIT) return -(int32_t)DAMAGE_COORD_CLAMP_LIMIT;
+    return (int32_t)ceil(value);
 }
 
 // ---- Region -------------------------------------------------------------------
@@ -413,10 +419,11 @@ static ItemKeys scene_item_keys(uint32_t index, const SceneItem_g *item,
     int is_clipped = item->clip_w_g >= 0.0f && item->clip_h_g >= 0.0f;
     uint64_t shape = key_mix(state, KEY_SEED_SHAPE);
     shape = key_mix(shape, is_clipped ? float_pair(item->clip_x_g - item->x_g, item->clip_y_g - item->y_g) : 0);
-    // 2. Sub-pixel phase of the physical origin the painter will use: a move
+    // 2. Sub-pixel phase of the physical origin, computed in double from the
+    //    f32 inputs (subtracting in f32 first would round the phase): a move
     //    reuses pixels only if it is an exact integer pixel translation.
-    double origin_x = (double)(item->x_g - scroll_x) * (double)scale;
-    double origin_y = (double)(item->y_g - scroll_y) * (double)scale;
+    double origin_x = ((double)item->x_g - (double)scroll_x) * (double)scale;
+    double origin_y = ((double)item->y_g - (double)scroll_y) * (double)scale;
     shape = key_mix(shape, float_pair((float)(origin_x - floor(origin_x)), (float)(origin_y - floor(origin_y))));
     keys.shape_key = key_finish(shape) | 1u;   // never 0: 0 marks unmovable tokens
     return keys;
@@ -427,25 +434,32 @@ static ItemKeys scene_item_keys(uint32_t index, const SceneItem_g *item,
 // Conservative outward screen footprint of `item` in physical pixels.
 // Matches host/scene_painter.c culling pads (32 logical px X for text, 4 +
 // border_width otherwise) and CoreText descender overhang (0.40 * font_size).
+// Edges are computed in double from the f32 inputs and expanded by one
+// physical pixel: f32 edge sums (e.g. clip_x + clip_w at large document
+// offsets) round across an integer boundary and would otherwise exclude a
+// painted row, and the painter's own f32 origin can differ from the real
+// edge by a fraction of a pixel. The one-pixel expansion is constant, so
+// footprints still compare exactly under integer scroll translation.
 static HokkaDamageRect scene_item_footprint(const SceneItem_g *item,
                                             float scroll_x, float scroll_y, float scale) {
-    float font_size = (item->font_size_g > 4.0f && isfinite(item->font_size_g)) ? item->font_size_g : 16.0f;
-    float border_pad = (item->border_width_g > 0.0f) ? item->border_width_g : 0.0f;
-    float pad_x = (item->kind_g == SCENE_TEXT) ? 32.0f : (4.0f + border_pad);
-    float pad_y = (item->kind_g == SCENE_TEXT) ? fmaxf(8.0f, font_size * 0.40f) : (4.0f + border_pad);
+    double font_size = (item->font_size_g > 4.0f && isfinite(item->font_size_g)) ? (double)item->font_size_g : 16.0;
+    double border_pad = (item->border_width_g > 0.0f) ? (double)item->border_width_g : 0.0;
+    double pad_x = (item->kind_g == SCENE_TEXT) ? 32.0 : (4.0 + border_pad);
+    double pad_y = (item->kind_g == SCENE_TEXT) ? fmax(8.0, font_size * 0.40) : (4.0 + border_pad);
+    double scale_d = (double)scale;
 
-    float screen_x0 = (item->x_g - scroll_x - pad_x) * scale;
-    float screen_y0 = (item->y_g - scroll_y - pad_y) * scale;
-    float screen_x1 = (item->x_g + item->w_g - scroll_x + pad_x) * scale;
-    float screen_y1 = (item->y_g + item->h_g - scroll_y + pad_y) * scale;
+    double screen_x0 = ((double)item->x_g - (double)scroll_x - pad_x) * scale_d;
+    double screen_y0 = ((double)item->y_g - (double)scroll_y - pad_y) * scale_d;
+    double screen_x1 = ((double)item->x_g + (double)item->w_g - (double)scroll_x + pad_x) * scale_d;
+    double screen_y1 = ((double)item->y_g + (double)item->h_g - (double)scroll_y + pad_y) * scale_d;
 
     if (item->clip_w_g >= 0.0f && item->clip_h_g >= 0.0f &&
         isfinite(item->clip_x_g) && isfinite(item->clip_y_g) &&
         isfinite(item->clip_w_g) && isfinite(item->clip_h_g)) {
-        float clip_x0 = (item->clip_x_g - scroll_x) * scale;
-        float clip_y0 = (item->clip_y_g - scroll_y) * scale;
-        float clip_x1 = (item->clip_x_g + item->clip_w_g - scroll_x) * scale;
-        float clip_y1 = (item->clip_y_g + item->clip_h_g - scroll_y) * scale;
+        double clip_x0 = ((double)item->clip_x_g - (double)scroll_x) * scale_d;
+        double clip_y0 = ((double)item->clip_y_g - (double)scroll_y) * scale_d;
+        double clip_x1 = ((double)item->clip_x_g + (double)item->clip_w_g - (double)scroll_x) * scale_d;
+        double clip_y1 = ((double)item->clip_y_g + (double)item->clip_h_g - (double)scroll_y) * scale_d;
         if (clip_x0 > screen_x0) screen_x0 = clip_x0;
         if (clip_y0 > screen_y0) screen_y0 = clip_y0;
         if (clip_x1 < screen_x1) screen_x1 = clip_x1;
@@ -453,8 +467,8 @@ static HokkaDamageRect scene_item_footprint(const SceneItem_g *item,
     }
 
     HokkaDamageRect footprint = {
-        clamp_float_to_int32_floor(screen_x0), clamp_float_to_int32_floor(screen_y0),
-        clamp_float_to_int32_ceil(screen_x1), clamp_float_to_int32_ceil(screen_y1),
+        clamp_double_to_int32_floor(screen_x0) - 1, clamp_double_to_int32_floor(screen_y0) - 1,
+        clamp_double_to_int32_ceil(screen_x1) + 1, clamp_double_to_int32_ceil(screen_y1) + 1,
     };
     return footprint;
 }
@@ -466,34 +480,43 @@ static HokkaDamageRect scene_item_uniform_area(const SceneItem_g *item,
                                                float scroll_x, float scroll_y, float scale) {
     HokkaDamageRect empty = {0, 0, 0, 0};
     if (item->kind_g != SCENE_RECT && item->kind_g != SCENE_GROUP_BEGIN) return empty;
-    float inset = 0.0f;
+    double inset = 0.0;
     if (item->kind_g == SCENE_RECT) {
-        inset = (item->border_width_g > 0.0f ? item->border_width_g : 0.0f) +
-                (item->radius_g > 0.0f ? item->radius_g : 0.0f);
+        inset = (item->border_width_g > 0.0f ? (double)item->border_width_g : 0.0) +
+                (item->radius_g > 0.0f ? (double)item->radius_g : 0.0);
     }
-    float left = item->x_g + inset, top = item->y_g + inset;
-    float right = item->x_g + item->w_g - inset, bottom = item->y_g + item->h_g - inset;
+    double left = (double)item->x_g + inset, top = (double)item->y_g + inset;
+    double right = (double)item->x_g + (double)item->w_g - inset;
+    double bottom = (double)item->y_g + (double)item->h_g - inset;
     if (item->clip_w_g >= 0.0f && item->clip_h_g >= 0.0f) {
-        left = fmaxf(left, item->clip_x_g);
-        top = fmaxf(top, item->clip_y_g);
-        right = fminf(right, item->clip_x_g + item->clip_w_g);
-        bottom = fminf(bottom, item->clip_y_g + item->clip_h_g);
+        left = fmax(left, (double)item->clip_x_g);
+        top = fmax(top, (double)item->clip_y_g);
+        right = fmin(right, (double)item->clip_x_g + (double)item->clip_w_g);
+        bottom = fmin(bottom, (double)item->clip_y_g + (double)item->clip_h_g);
     }
+    // Edges in double, then shrunk by one physical pixel: the uniform claim
+    // must stay inside the area the painter actually fills with one colour,
+    // and f32 rounding can move a painter edge by a fraction of a pixel.
+    double scale_d = (double)scale;
     HokkaDamageRect area = {
-        clamp_float_to_int32_ceil((left - scroll_x) * scale), clamp_float_to_int32_ceil((top - scroll_y) * scale),
-        clamp_float_to_int32_floor((right - scroll_x) * scale), clamp_float_to_int32_floor((bottom - scroll_y) * scale),
+        clamp_double_to_int32_ceil((left - (double)scroll_x) * scale_d) + 1,
+        clamp_double_to_int32_ceil((top - (double)scroll_y) * scale_d) + 1,
+        clamp_double_to_int32_floor((right - (double)scroll_x) * scale_d) - 1,
+        clamp_double_to_int32_floor((bottom - (double)scroll_y) * scale_d) - 1,
     };
     return rect_is_empty(area) ? empty : area;
 }
 
 // Footprint of an overlay rect drawn in document coordinates with `pad` logical px.
+// Edges in double and expanded by one physical pixel, like scene_item_footprint.
 static HokkaDamageRect overlay_footprint(float x, float y, float width, float height, float pad,
                                          float scroll_x, float scroll_y, float scale) {
+    double scale_d = (double)scale;
     HokkaDamageRect footprint = {
-        clamp_float_to_int32_floor((x - scroll_x - pad) * scale),
-        clamp_float_to_int32_floor((y - scroll_y - pad) * scale),
-        clamp_float_to_int32_ceil((x + width - scroll_x + pad) * scale),
-        clamp_float_to_int32_ceil((y + height - scroll_y + pad) * scale),
+        clamp_double_to_int32_floor(((double)x - (double)scroll_x - (double)pad) * scale_d) - 1,
+        clamp_double_to_int32_floor(((double)y - (double)scroll_y - (double)pad) * scale_d) - 1,
+        clamp_double_to_int32_ceil(((double)x + (double)width - (double)scroll_x + (double)pad) * scale_d) + 1,
+        clamp_double_to_int32_ceil(((double)y + (double)height - (double)scroll_y + (double)pad) * scale_d) + 1,
     };
     return footprint;
 }
@@ -512,6 +535,14 @@ typedef struct {
     uint32_t capacity;
     uint32_t count;
     HokkaDamageFallbackReason failure;
+    // Exact-shift gate state (set only when scroll reuse is possible): the
+    // previous frame's scroll and the integer physical delta to this frame.
+    float previous_scroll_x;
+    float previous_scroll_y;
+    int32_t shift_dx_px;
+    int32_t shift_dy_px;
+    uint8_t require_exact_shift;
+    uint8_t shift_inexact;   // a visible item's painter edges do not translate exactly
 } TokenSink;
 
 static inline void emit_token(TokenSink *sink, uint64_t content_key, uint64_t shape_key,
@@ -532,6 +563,93 @@ typedef struct {
     HokkaDamageRect uniform_area;
     uint8_t emitted;   // 0 when the whole group is off-screen (no tokens)
 } OpenGroup;
+
+// True if the painter-model pixel edges of one painted box translate by
+// exactly (`shift_dx_px`, `shift_dy_px`) between the previous and current
+// scroll. The painter model mirrors host/scene_painter.c: f32 origin
+// (coordinate - scroll), f32 origin+size edges, scaled to physical pixels.
+// Scroll reuse shifts the whole buffer, so one flipped edge row (f32 sums
+// rounding across an integer boundary at some offsets) would leave a stale
+// row that no token damage covers; the caller fails closed for the frame.
+//
+// Cost        O(1) per checked box.
+static int painter_edges_translate_exactly(float x, float y, float width, float height,
+                                           int has_clip, float clip_x, float clip_y,
+                                           float clip_w, float clip_h,
+                                           float scroll_x, float scroll_y,
+                                           float previous_scroll_x, float previous_scroll_y,
+                                           int32_t shift_dx_px, int32_t shift_dy_px,
+                                           float scale) {
+    if (!isfinite(scale)) return 0;
+    double scale_d = (double)scale;
+    float origin_x_new = x - scroll_x, origin_x_old = x - previous_scroll_x;
+    float origin_y_new = y - scroll_y, origin_y_old = y - previous_scroll_y;
+    float edge_x_new = origin_x_new + width, edge_x_old = origin_x_old + width;
+    float edge_y_new = origin_y_new + height, edge_y_old = origin_y_old + height;
+    if ((int64_t)clamp_double_to_int32_floor((double)origin_x_new * scale_d) !=
+            (int64_t)clamp_double_to_int32_floor((double)origin_x_old * scale_d) - shift_dx_px ||
+        (int64_t)clamp_double_to_int32_floor((double)origin_y_new * scale_d) !=
+            (int64_t)clamp_double_to_int32_floor((double)origin_y_old * scale_d) - shift_dy_px ||
+        (int64_t)clamp_double_to_int32_ceil((double)edge_x_new * scale_d) !=
+            (int64_t)clamp_double_to_int32_ceil((double)edge_x_old * scale_d) - shift_dx_px ||
+        (int64_t)clamp_double_to_int32_ceil((double)edge_y_new * scale_d) !=
+            (int64_t)clamp_double_to_int32_ceil((double)edge_y_old * scale_d) - shift_dy_px) {
+        return 0;
+    }
+    if (has_clip) {
+        float clip_origin_x_new = clip_x - scroll_x, clip_origin_x_old = clip_x - previous_scroll_x;
+        float clip_origin_y_new = clip_y - scroll_y, clip_origin_y_old = clip_y - previous_scroll_y;
+        float clip_edge_x_new = clip_origin_x_new + clip_w, clip_edge_x_old = clip_origin_x_old + clip_w;
+        float clip_edge_y_new = clip_origin_y_new + clip_h, clip_edge_y_old = clip_origin_y_old + clip_h;
+        if ((int64_t)clamp_double_to_int32_floor((double)clip_origin_x_new * scale_d) !=
+                (int64_t)clamp_double_to_int32_floor((double)clip_origin_x_old * scale_d) - shift_dx_px ||
+            (int64_t)clamp_double_to_int32_floor((double)clip_origin_y_new * scale_d) !=
+                (int64_t)clamp_double_to_int32_floor((double)clip_origin_y_old * scale_d) - shift_dy_px ||
+            (int64_t)clamp_double_to_int32_ceil((double)clip_edge_x_new * scale_d) !=
+                (int64_t)clamp_double_to_int32_ceil((double)clip_edge_x_old * scale_d) - shift_dx_px ||
+            (int64_t)clamp_double_to_int32_ceil((double)clip_edge_y_new * scale_d) !=
+                (int64_t)clamp_double_to_int32_ceil((double)clip_edge_y_old * scale_d) - shift_dy_px) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// Marks the sink shift-inexact when this box's painter edges do not translate
+// exactly under the frame's scroll delta (no-op unless the gate is armed).
+static void sink_check_exact_shift(TokenSink *sink, float x, float y, float width, float height,
+                                   int has_clip, float clip_x, float clip_y, float clip_w, float clip_h,
+                                   float scroll_x, float scroll_y, float scale) {
+    if (!sink->require_exact_shift || sink->shift_inexact) return;
+    if (!painter_edges_translate_exactly(x, y, width, height, has_clip, clip_x, clip_y, clip_w, clip_h,
+                                         scroll_x, scroll_y,
+                                         sink->previous_scroll_x, sink->previous_scroll_y,
+                                         sink->shift_dx_px, sink->shift_dy_px, scale)) {
+        sink->shift_inexact = 1;
+    }
+}
+
+// Union of the footprints of the leaf descendants of the group beginning at
+// `begin_index`, in screen coordinates. Group bounds alone undercover child
+// paint margins (text descenders, border strokes), so group tokens use this
+// union merged with the bounds footprint.
+//
+// Cost        O(group size); called once per visible group begin.
+static HokkaDamageRect group_descendant_union(uint32_t begin_index, uint32_t item_count,
+                                              float scroll_x, float scroll_y, float scale) {
+    HokkaDamageRect united = {0, 0, 0, 0};
+    uint32_t depth = 1;
+    for (uint32_t index = begin_index + 1; index < item_count && depth > 0; index++) {
+        SceneItem_g child = hokka_scene_item(index);
+        if (child.kind_g == SCENE_GROUP_BEGIN) { depth++; continue; }
+        if (child.kind_g == SCENE_GROUP_END) { depth--; continue; }
+        if (child.kind_g != SCENE_RECT && child.kind_g != SCENE_TEXT && child.kind_g != SCENE_IMAGE) continue;
+        if (!isfinite(child.x_g) || !isfinite(child.y_g) || !isfinite(child.w_g) ||
+            !isfinite(child.h_g) || !isfinite(child.border_width_g)) continue;  // the main walk fails closed
+        united = rect_union(united, scene_item_footprint(&child, scroll_x, scroll_y, scale));
+    }
+    return united;
+}
 
 // Walks Scene IR once in paint order and emits a token for every paint step
 // whose footprint touches `viewport`: leaf items, both brackets of each visible
@@ -564,8 +682,17 @@ static void tokenize_scene(TokenSink *sink, HokkaDamageRect viewport,
                 sink->failure = HOKKA_DAMAGE_FALLBACK_UNSUPPORTED_OP;
                 break;
             }
-            OpenGroup group = {0, scene_item_footprint(&item, scroll_x, scroll_y, scale), no_uniform_area, 0};
+            HokkaDamageRect group_footprint = scene_item_footprint(&item, scroll_x, scroll_y, scale);
+            if (hidden_depth == 0) {
+                group_footprint = rect_union(group_footprint,
+                                             group_descendant_union(index, item_count, scroll_x, scroll_y, scale));
+            }
+            OpenGroup group = {0, group_footprint, no_uniform_area, 0};
             if (hidden_depth == 0 && footprint_touches(group.footprint, viewport)) {
+                sink_check_exact_shift(sink, item.x_g, item.y_g, item.w_g, item.h_g,
+                                       item.clip_w_g >= 0.0f && item.clip_h_g >= 0.0f,
+                                       item.clip_x_g, item.clip_y_g, item.clip_w_g, item.clip_h_g,
+                                       scroll_x, scroll_y, scale);
                 group.key = scene_item_keys(index, &item, scroll_x, scroll_y, scale).content_key;
                 group.uniform_area = scene_item_uniform_area(&item, scroll_x, scroll_y, scale);
                 group.emitted = 1;
@@ -602,6 +729,10 @@ static void tokenize_scene(TokenSink *sink, HokkaDamageRect viewport,
         if (item.kind_g != SCENE_RECT && item.kind_g != SCENE_TEXT && item.kind_g != SCENE_IMAGE) continue;
         HokkaDamageRect footprint = scene_item_footprint(&item, scroll_x, scroll_y, scale);
         if (!footprint_touches(footprint, viewport)) continue;
+        sink_check_exact_shift(sink, item.x_g, item.y_g, item.w_g, item.h_g,
+                               item.clip_w_g >= 0.0f && item.clip_h_g >= 0.0f,
+                               item.clip_x_g, item.clip_y_g, item.clip_w_g, item.clip_h_g,
+                               scroll_x, scroll_y, scale);
         ItemKeys keys = scene_item_keys(index, &item, scroll_x, scroll_y, scale);
         HokkaDamageRect uniform_area = sink->uniform_areas
             ? scene_item_uniform_area(&item, scroll_x, scroll_y, scale) : no_uniform_area;
@@ -621,6 +752,8 @@ static void tokenize_scene(TokenSink *sink, HokkaDamageRect viewport,
         HokkaDamageRect footprint = overlay_footprint(selection.x_g, selection.y_g, selection.w_g,
                                                       selection.h_g, 4.0f, scroll_x, scroll_y, scale);
         if (!footprint_touches(footprint, viewport)) continue;
+        sink_check_exact_shift(sink, selection.x_g, selection.y_g, selection.w_g, selection.h_g,
+                               0, 0.0f, 0.0f, 0.0f, 0.0f, scroll_x, scroll_y, scale);
         uint64_t key = key_mix(KEY_SEED_SELECTION, float_pair(selection.x_g, selection.y_g));
         emit_token(sink, key_finish(key_mix(key, float_pair(selection.w_g, selection.h_g))), 0,
                    footprint, no_uniform_area);
@@ -631,6 +764,8 @@ static void tokenize_scene(TokenSink *sink, HokkaDamageRect viewport,
         HokkaDamageRect footprint = overlay_footprint(highlight_x, highlight_y, highlight_w, highlight_h,
                                                       6.0f, scroll_x, scroll_y, scale);
         if (footprint_touches(footprint, viewport)) {
+            sink_check_exact_shift(sink, highlight_x, highlight_y, highlight_w, highlight_h,
+                                   0, 0.0f, 0.0f, 0.0f, 0.0f, scroll_x, scroll_y, scale);
             uint64_t key = key_mix(KEY_SEED_HIGHLIGHT, float_pair(highlight_x, highlight_y));
             emit_token(sink, key_finish(key_mix(key, float_pair(highlight_w, highlight_h))), 0,
                        footprint, no_uniform_area);
@@ -1005,11 +1140,22 @@ static uint32_t current_canvas_bg(void) {
 }
 
 // Tokenizes the current frame into the scratch buffer (never the committed one).
+// `require_exact_shift` arms the painter-edge gate against the previous
+// frame's scroll; it is set only when scroll reuse is otherwise possible.
 static TokenSink tokenize_into_scratch(HokkaDamageTracker *tracker, HokkaDamageRect *uniform_areas,
                                        int32_t width_px, int32_t height_px,
-                                       float scale, float scroll_x, float scroll_y) {
+                                       float scale, float scroll_x, float scroll_y,
+                                       float previous_scroll_x, float previous_scroll_y,
+                                       int32_t shift_dx_px, int32_t shift_dy_px,
+                                       int require_exact_shift) {
     TokenSink sink = {tracker->tokens[tracker->committed_buffer ^ 1u], uniform_areas,
-                      HOKKA_DAMAGE_SNAP_CAP, 0, HOKKA_DAMAGE_FALLBACK_NONE};
+                      HOKKA_DAMAGE_SNAP_CAP, 0, HOKKA_DAMAGE_FALLBACK_NONE,
+                      0.0f, 0.0f, 0, 0, 0, 0};
+    sink.previous_scroll_x = previous_scroll_x;
+    sink.previous_scroll_y = previous_scroll_y;
+    sink.shift_dx_px = shift_dx_px;
+    sink.shift_dy_px = shift_dy_px;
+    sink.require_exact_shift = require_exact_shift ? 1u : 0u;
     HokkaDamageRect viewport = {0, 0, width_px, height_px};
     tokenize_scene(&sink, viewport, scroll_x, scroll_y, scale);
     return sink;
@@ -1066,15 +1212,20 @@ static HokkaDamageFallbackReason check_reuse(const HokkaDamageTracker *tracker,
     if (scroll_x == tracker->prev_scroll_x && scroll_y == tracker->prev_scroll_y) return HOKKA_DAMAGE_FALLBACK_NONE;
 
     // Require exact integer physical scroll coordinates/deltas so subpixel drift
-    // can never accumulate across repeated tiny scroll steps.
-    float current_px_x = scroll_x * scale, current_px_y = scroll_y * scale;
-    float previous_px_x = tracker->prev_scroll_x * scale, previous_px_y = tracker->prev_scroll_y * scale;
-    if (current_px_x != floorf(current_px_x) || current_px_y != floorf(current_px_y) ||
-        previous_px_x != floorf(previous_px_x) || previous_px_y != floorf(previous_px_y)) {
+    // can never accumulate across repeated tiny scroll steps. Products and
+    // the delta are computed in double: in f32, scroll * scale rounds across
+    // an integer boundary at large offsets and would both accept fractional
+    // scrolls and misreport the delta.
+    double current_px_x = (double)scroll_x * (double)scale;
+    double current_px_y = (double)scroll_y * (double)scale;
+    double previous_px_x = (double)tracker->prev_scroll_x * (double)scale;
+    double previous_px_y = (double)tracker->prev_scroll_y * (double)scale;
+    if (current_px_x != floor(current_px_x) || current_px_y != floor(current_px_y) ||
+        previous_px_x != floor(previous_px_x) || previous_px_y != floor(previous_px_y)) {
         return HOKKA_DAMAGE_FALLBACK_FRACTIONAL_SCROLL;
     }
-    float delta_x = current_px_x - previous_px_x, delta_y = current_px_y - previous_px_y;
-    if (fabsf(delta_x) >= (float)width_px || fabsf(delta_y) >= (float)height_px) {
+    double delta_x = current_px_x - previous_px_x, delta_y = current_px_y - previous_px_y;
+    if (fabs(delta_x) >= (double)width_px || fabs(delta_y) >= (double)height_px) {
         return HOKKA_DAMAGE_FALLBACK_LARGE_SCROLL;
     }
     *out_dx = (int32_t)delta_x;
@@ -1116,10 +1267,18 @@ void hokka_damage_analyze_scene(HokkaDamageTracker *tracker,
     HokkaDamageRect uniform_areas_storage[HOKKA_DAMAGE_SNAP_CAP];   // 16 KiB stack, written only with moves
     HokkaDamageRect *uniform_areas = (tracker->allow_moves && reuse == HOKKA_DAMAGE_FALLBACK_NONE)
         ? uniform_areas_storage : NULL;
-    TokenSink sink = tokenize_into_scratch(tracker, uniform_areas, width_px, height_px, scale, scroll_x, scroll_y);
+    int require_exact_shift = (reuse == HOKKA_DAMAGE_FALLBACK_NONE && (scroll_dx != 0 || scroll_dy != 0)) ? 1 : 0;
+    TokenSink sink = tokenize_into_scratch(tracker, uniform_areas, width_px, height_px, scale, scroll_x, scroll_y,
+                                           tracker->prev_scroll_x, tracker->prev_scroll_y,
+                                           scroll_dx, scroll_dy, require_exact_shift);
     out_plan->visible_tokens = sink.count;
     if (reuse == HOKKA_DAMAGE_FALLBACK_NONE && sink.failure != HOKKA_DAMAGE_FALLBACK_NONE) {
         reuse = sink.failure;
+    }
+    if (reuse == HOKKA_DAMAGE_FALLBACK_NONE && sink.shift_inexact) {
+        // Tokens are complete and committable, but the shifted buffer would
+        // not match a repaint for some item: refuse reuse for this frame.
+        reuse = HOKKA_DAMAGE_FALLBACK_FRACTIONAL_SCROLL;
     }
     if (reuse != HOKKA_DAMAGE_FALLBACK_NONE) {
         if (commit_in_place) commit_scratch(tracker, &sink, width_px, height_px, scale, scroll_x, scroll_y, canvas_bg);
@@ -1205,7 +1364,8 @@ void hokka_damage_tracker_commit(HokkaDamageTracker *tracker,
     if (scale < 0.25f) scale = 0.25f;
     if (width_px < 1) width_px = 1;
     if (height_px < 1) height_px = 1;
-    TokenSink sink = tokenize_into_scratch(tracker, NULL, width_px, height_px, scale, scroll_x, scroll_y);
+    TokenSink sink = tokenize_into_scratch(tracker, NULL, width_px, height_px, scale, scroll_x, scroll_y,
+                                           scroll_x, scroll_y, 0, 0, 0);
     commit_scratch(tracker, &sink, width_px, height_px, scale, scroll_x, scroll_y, current_canvas_bg());
 }
 
@@ -1217,10 +1377,12 @@ int hokka_damage_scroll_shift_bgra(uint8_t *pixels, uint32_t width_px, uint32_t 
     if (scroll_dx == 0 && scroll_dy == 0) return 0;
     int32_t width = (int32_t)width_px;
     int32_t height = (int32_t)height_px;
-    if (abs(scroll_dx) >= width || abs(scroll_dy) >= height) return 0;
+    int64_t abs_dx = scroll_dx < 0 ? -(int64_t)scroll_dx : (int64_t)scroll_dx;
+    int64_t abs_dy = scroll_dy < 0 ? -(int64_t)scroll_dy : (int64_t)scroll_dy;
+    if (abs_dx >= width || abs_dy >= height) return 0;
 
-    int32_t copy_width = width - abs(scroll_dx);
-    int32_t copy_height = height - abs(scroll_dy);
+    int32_t copy_width = width - (int32_t)abs_dx;
+    int32_t copy_height = height - (int32_t)abs_dy;
     size_t copy_bytes = (size_t)copy_width * 4u;
     int32_t source_x = scroll_dx > 0 ? scroll_dx : 0;
     int32_t dest_x = scroll_dx > 0 ? 0 : -scroll_dx;
@@ -1249,9 +1411,19 @@ int hokka_damage_move_bgra(uint8_t *pixels, uint32_t width_px, uint32_t height_p
                            uint32_t row_stride, HokkaDamageRect dest,
                            int32_t move_dx, int32_t move_dy) {
     if (!pixels || (move_dx == 0 && move_dy == 0)) return 0;
-    HokkaDamageRect bounds = {0, 0, (int32_t)width_px, (int32_t)height_px};
-    dest = rect_intersection(dest, bounds);
-    dest = rect_intersection(dest, rect_offset(bounds, move_dx, move_dy));
+    // Intersect with the bounds and the shifted bounds in int64, so extreme
+    // caller offsets cannot overflow int32 rect arithmetic.
+    int64_t clipped_x0 = dest.x0, clipped_y0 = dest.y0, clipped_x1 = dest.x1, clipped_y1 = dest.y1;
+    if (clipped_x0 < 0) clipped_x0 = 0;
+    if (clipped_y0 < 0) clipped_y0 = 0;
+    if (clipped_x1 > (int64_t)width_px) clipped_x1 = (int64_t)width_px;
+    if (clipped_y1 > (int64_t)height_px) clipped_y1 = (int64_t)height_px;
+    if (clipped_x0 < (int64_t)move_dx) clipped_x0 = move_dx;
+    if (clipped_y0 < (int64_t)move_dy) clipped_y0 = move_dy;
+    if (clipped_x1 > (int64_t)width_px + move_dx) clipped_x1 = (int64_t)width_px + move_dx;
+    if (clipped_y1 > (int64_t)height_px + move_dy) clipped_y1 = (int64_t)height_px + move_dy;
+    dest = (HokkaDamageRect){(int32_t)clipped_x0, (int32_t)clipped_y0,
+                              (int32_t)clipped_x1, (int32_t)clipped_y1};
     if (rect_is_empty(dest)) return 0;
     size_t row_bytes = (size_t)(dest.x1 - dest.x0) * 4u;
     int32_t rows = dest.y1 - dest.y0;
