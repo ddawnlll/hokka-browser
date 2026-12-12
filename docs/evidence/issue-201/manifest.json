@@ -1,0 +1,169 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 201,
+  "title": "DevTools as Hokka UI markup on every platform; Windows chrome is Hokka UI only",
+  "change_kind": "visual",
+  "base_sha": "2f936172115dfee95628664a40b19e5162496eab",
+  "head_sha": "aa00919940f4712706ec3361192d1af3130a6d97",
+  "author": "claude-impl-session-3f71b2bd",
+  "platform": {
+    "os": "windows",
+    "arch": "x86_64",
+    "runtime": "native",
+    "device": "Windows 11 IoT Enterprise LTSC 2024 10.0.26100"
+  },
+  "blocked": [
+    "macos: not built or run (no macOS machine)",
+    "linux: not built or run (no Linux toolchain)"
+  ],
+  "commands": [
+    "pwsh windows/build-windows-app.ps1   # builds and runs chrome_doc, memory_panel, devtools_html, two_docs, input_trace judges + smoke checks",
+    "build/Hokka.exe --capture-devtools before-devtools-side-d2d.png   # at base_sha (Direct2D pane)",
+    "build/Hokka.exe --capture-devtools before-devtools-max-d2d.png --devtools-mode max   # at base_sha",
+    "build/Hokka.exe --capture-devtools after-devtools-side.png   # at head_sha (Hokka UI markup)",
+    "build/Hokka.exe --capture-devtools after-devtools-max.png --devtools-mode max   # at head_sha",
+    "build/Hokka.exe --devtools + synthetic hover/wheel/click on the canvas, PrintWindow   # at head_sha"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/devtools_html/devtools_html_test.c",
+        "sha256": "d0cd783d487c8bd26fac968e5dd78a500918d8ca904a711f4fe5429945edaf20"
+      },
+      {
+        "path": "judges/chrome_doc/chrome_doc_test.c",
+        "sha256": "48e4596ca8e6b56b334eff9828203842cd4dca7e7dbf7cacfd96857438646d48"
+      },
+      {
+        "path": "judges/memory_panel/memory_panel_test.c",
+        "sha256": "fb7bc11e39cf00d45947abef0dc62f35e8070c20d287df622ce469eb7e456c68"
+      },
+      {
+        "path": "judges/multidoc/two_docs_test.c",
+        "sha256": "3e596fb5a032a931a85a210176600943e222be3d2a48b448b47c3f7bbbc3024d"
+      },
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "c412a63e4c1eb8d4b581844721b8d301662c8ae1f19b0f34319a2cece0b54d89"
+      },
+      {
+        "path": "windows/build-windows-app.ps1",
+        "sha256": "bd3172fe8588696fa4f60734384e9dcdd310d41ab07a639871c58b354551a7ca"
+      }
+    ],
+    "hash": "bfb706c22c66bf5a46a5b15c3e267c5435e6b755c688f1f77bb515115fa7c578"
+  },
+  "artifacts": [
+    {
+      "path": "raw/before-devtools-side-d2d.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "52c661711e9d402324845455ad4d9d3d248df74b7ef741421d8b32ceec299840",
+      "bytes": 164299,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "2f936172115dfee95628664a40b19e5162496eab",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)"
+    },
+    {
+      "path": "raw/before-devtools-max-d2d.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "0718c0b1e6b49872656ff8b5d9104e23c65da3f2356fa829b0d8a1b580eb25bb",
+      "bytes": 150350,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "2f936172115dfee95628664a40b19e5162496eab",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)"
+    },
+    {
+      "path": "raw/after-devtools-side.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "f28b5b5cbff595d6d8f0c63414ed5ba3778310d90b783190f85c50352d4bb389",
+      "bytes": 164075,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "aa00919940f4712706ec3361192d1af3130a6d97",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)"
+    },
+    {
+      "path": "raw/after-devtools-max.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "9db5c08195d985ec4f6b30cd4394cb9013c09be9760173ffcc897a60c1493871",
+      "bytes": 150754,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "aa00919940f4712706ec3361192d1af3130a6d97",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)"
+    },
+    {
+      "path": "raw/after-live-konsol.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "3e6ec1b75f83b49ef7557ec3e93eafdd81fe0351caa272f2daa39076f4f89574",
+      "bytes": 61601,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "aa00919940f4712706ec3361192d1af3130a6d97",
+      "capture": "live window after hover sweep, 5 wheel ticks and a click on Konsol (PrintWindow)"
+    },
+    {
+      "path": "crops/before-devtools-tree.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "before",
+      "sha256": "ff20d34e87b754473cc21af68b38ec135d11e97c76d907cb5eec265305bbc458",
+      "bytes": 18255,
+      "width": 420,
+      "height": 320,
+      "source_sha": "2f936172115dfee95628664a40b19e5162496eab",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)",
+      "source": "raw/before-devtools-side-d2d.png",
+      "crop": {
+        "x": 840,
+        "y": 180,
+        "w": 420,
+        "h": 320
+      }
+    },
+    {
+      "path": "crops/after-devtools-tree.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "after",
+      "sha256": "e445a2d4b4f3167278cac9eaf3e91fe9a8a62e3b833a51ff73f1d7a1b51c048f",
+      "bytes": 18309,
+      "width": 420,
+      "height": 320,
+      "source_sha": "aa00919940f4712706ec3361192d1af3130a6d97",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)",
+      "source": "raw/after-devtools-side.png",
+      "crop": {
+        "x": 840,
+        "y": 180,
+        "w": 420,
+        "h": 320
+      }
+    },
+    {
+      "path": "raw/judges.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "9924708b13e87a729ba9f5f657edb4331a266b9d17ede7b2bf26e656e8546b4a",
+      "bytes": 996
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": false,
+    "note": "new devtools_html judge (6111049): hostile console text stays escaped; no point of the loaded pane maps to a chrome command. Independent review pending."
+  }
+}
