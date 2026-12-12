@@ -9,7 +9,7 @@
 //
 // WHAT
 //   - Leaf `extern fn hokka_measure_text_px` (HarfBuzz+FreeType / CoreText)
-//   - CSS content-box and border-box width calculations
+//   - CSS content-box and border-box width constraints for blocks and inline advance
 //   - True inline formatting context: mixed spans/strong/em/a/code flow on
 //     one horizontal line, apply first-line text-indent, wrap word-by-word,
 //     and align boxes per CSS 2.1 §10.8.1 (strut, baseline, middle, top, bottom)
@@ -1506,6 +1506,18 @@ fn emit_pseudo_content(eng: Engine&, style_idx: u32, ic: InlineCursor&, cur_y: f
     }
 }
 
+// CSS 2.2 §10.4: constrain the same border-box width for line fitting and paint.
+// The minimum takes precedence, even when it exceeds the maximum.
+fn constrain_box_width(style: Style, width: f32, decoration: f32) -> f32 {
+    let extra = if style.box_sizing == 1 { 0.0 } else { decoration };
+    var used = width;
+    if style.max_width >= 0.0 && used > style.max_width + extra {
+        used = style.max_width + extra;
+    }
+    if used < style.min_width + extra { used = style.min_width + extra; }
+    return if used < decoration { decoration } else { used };
+}
+
 // Inner inline layout: all callers route through layout_inline_subtree.
 recursive fn layout_inline_subtree_inner(eng: Engine&, dense: u32, ic: InlineCursor&, cur_y: f32&,
                                    in_pre: bool, clip: ClipRect) {
@@ -1586,10 +1598,11 @@ recursive fn layout_inline_subtree_inner(eng: Engine&, dense: u32, ic: InlineCur
     // last in-flow line box, or its bottom margin edge when it has none.
     if st.display == DISPLAY_INLINE_BLOCK || st.display == DISPLAY_INLINE_FLEX || st.display == DISPLAY_INLINE_GRID || is_select_elem(eng, dense) {
         let max_w = ic.max_x - ic.start_x;
-        let chrome = 2.0 * st.border_width + st.pad_left + st.pad_right;
+        let chrome = st.border_left_w + st.border_right_w + st.pad_left + st.pad_right;
         var ib_w = if st.width < 0.0 { measure_intrinsic_w(eng, dense) }
                    else if st.box_sizing == 1 { st.width } else { st.width + chrome };
         if st.width < 0.0 && ib_w > max_w { ib_w = max_w; } // only shrink-to-fit is clamped
+        ib_w = constrain_box_width(st, ib_w, chrome);
         let total_w = st.margin_left + ib_w + st.margin_right;
         if ic.has_content && (ic.x + total_w) > ic.max_x {
             flush_inline(eng, ic, cur_y);
@@ -2542,15 +2555,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
     } else if st.width >= 0.0 {
         box_w = if st.box_sizing == 1 { st.width } else { st.width + horiz_chrome };
     }
-    if st.max_width >= 0.0 {
-        let mw = if st.box_sizing == 1 { st.max_width } else { st.max_width + horiz_chrome };
-        if mw < box_w { box_w = mw; }
-    }
-    if st.min_width > 0.0 {
-        let minw = if st.box_sizing == 1 { st.min_width } else { st.min_width + horiz_chrome };
-        if minw > box_w { box_w = minw; }
-    }
-    if box_w < 0.0 { box_w = 0.0; }
+    box_w = constrain_box_width(st, box_w, horiz_chrome);
     let free_w = avail_w - st.margin_left - st.margin_right - box_w;
     let auto_offset = if forced_w < 0.0 && free_w > 0.0 && (st.box_units & LEN_AUTO_L) != 0 {
         if (st.box_units & LEN_AUTO_R) != 0 { free_w * 0.5 } else { free_w }
@@ -3006,6 +3011,9 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
                 }
                 ic.y = cur_y;
                 layout_inline_subtree(eng, ch, ic, cur_y, child_pre, child_clip);
+                // With zero collapsed margin the first line still anchors the
+                // block. Otherwise a definite height starts after that line.
+                if ic.has_content && !top_anchored { top_anchored = true; }
             }
             ch = eng.nodes[ch].next_sibling;
         }
