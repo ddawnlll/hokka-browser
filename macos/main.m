@@ -36,6 +36,7 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <mach-o/dyld.h>
 #include <pthread.h>
+#include <libproc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -2460,12 +2461,16 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 - (void)runScrollBench:(double)durationSec {
     uint64_t baseRSS = 0, baseFP = 0;
     HKProcessMemoryBytes(&baseRSS, &baseFP);
+    struct rusage_info_v6 baseRI;
+    memset(&baseRI, 0, sizeof(baseRI));
+    proc_pid_rusage(getpid(), RUSAGE_INFO_V6, (rusage_info_t *)&baseRI);
     uint64_t baseLedger = hokka_ledger_total_bytes();
     uint64_t baseFrames = hokka_renderer_frame_count(self.canvasView.renderer);
     float maxS = [self.canvasView maxScrollY];
-    fprintf(stderr, "[scroll-bench] BASELINE fp=%.2fMB rss=%.2fMB ledger=%.2fMB maxScroll=%.1f frames=%llu\n",
+    fprintf(stderr, "[scroll-bench] BASELINE fp=%.2fMB rss=%.2fMB ledger=%.2fMB maxScroll=%.1f frames=%llu energy_nj=%llu\n",
             baseFP / (1024.0 * 1024.0), baseRSS / (1024.0 * 1024.0),
-            baseLedger / (1024.0 * 1024.0), maxS, (unsigned long long)baseFrames);
+            baseLedger / (1024.0 * 1024.0), maxS, (unsigned long long)baseFrames,
+            (unsigned long long)baseRI.ri_energy_nj);
     fflush(stderr);
 
     __block double tStart = CFAbsoluteTimeGetCurrent();
@@ -2476,7 +2481,9 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     __block double totalScrollDist = 0.0;
     __block uint64_t tickCount = 0;
     const char *deltaEnv = getenv("HOKKA_SCROLL_DELTA");
-    const CGFloat scrollDelta = (deltaEnv && atof(deltaEnv) > 0.0) ? (CGFloat)atof(deltaEnv) : 24.0;
+    const CGFloat scrollDelta = (deltaEnv != NULL) ? (CGFloat)atof(deltaEnv) : 24.0;
+    const char *stepJsEnv = getenv("HOKKA_BENCH_STEP_JS");
+    const int useStepJs = (stepJsEnv && stepJsEnv[0] == '1') ? 1 : 0;
     const char *patEnv = getenv("HOKKA_SCROLL_PATTERN");
     const int isAlternating = (patEnv && strcmp(patEnv, "alternating") == 0) ? 1 : 0;
     NSUInteger maxTicks = (NSUInteger)fmax(1.0, durationSec * 120.0);
@@ -2514,10 +2521,18 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                     double p95 = sorted.count > 0 ? sorted[(NSUInteger)((sorted.count - 1) * 0.95)].doubleValue : 0.0;
                     double p99 = sorted.count > 0 ? sorted[(NSUInteger)((sorted.count - 1) * 0.99)].doubleValue : 0.0;
                     double pmax = sorted.count > 0 ? sorted.lastObject.doubleValue : 0.0;
-                    fprintf(stderr, "[scroll-bench] SUMMARY base_fp=%.2fMB peak_fp=%.2fMB rec_fp=%.2fMB base_rss=%.2fMB peak_rss=%.2fMB rec_rss=%.2fMB frames_delta=%llu p50=%.2fms p95=%.2fms p99=%.2fms max=%.2fms scroll_dist=%.1f\n",
+                    struct rusage_info_v6 endRI;
+                    memset(&endRI, 0, sizeof(endRI));
+                    proc_pid_rusage(getpid(), RUSAGE_INFO_V6, (rusage_info_t *)&endRI);
+                    uint64_t deltaEnergyNj = endRI.ri_energy_nj >= baseRI.ri_energy_nj ? (endRI.ri_energy_nj - baseRI.ri_energy_nj) : 0;
+                    uint64_t deltaUserNs = endRI.ri_user_time >= baseRI.ri_user_time ? (endRI.ri_user_time - baseRI.ri_user_time) : 0;
+                    uint64_t deltaSysNs = endRI.ri_system_time >= baseRI.ri_system_time ? (endRI.ri_system_time - baseRI.ri_system_time) : 0;
+                    uint64_t deltaInstr = endRI.ri_instructions >= baseRI.ri_instructions ? (endRI.ri_instructions - baseRI.ri_instructions) : 0;
+                    fprintf(stderr, "[scroll-bench] SUMMARY base_fp=%.2fMB peak_fp=%.2fMB rec_fp=%.2fMB base_rss=%.2fMB peak_rss=%.2fMB rec_rss=%.2fMB frames_delta=%llu p50=%.2fms p95=%.2fms p99=%.2fms max=%.2fms scroll_dist=%.1f energy_mj=%.3f cpu_ms=%.2f instr=%llu\n",
                             baseFP / (1024.0 * 1024.0), peakFP / (1024.0 * 1024.0), recFP / (1024.0 * 1024.0),
                             baseRSS / (1024.0 * 1024.0), peakRSS / (1024.0 * 1024.0), recRSS / (1024.0 * 1024.0),
-                            (unsigned long long)(fr - baseFrames), p50, p95, p99, pmax, totalScrollDist);
+                            (unsigned long long)(fr - baseFrames), p50, p95, p99, pmax, totalScrollDist,
+                            deltaEnergyNj / 1e6, (deltaUserNs + deltaSysNs) / 1e6, (unsigned long long)deltaInstr);
                     hokka_renderer_print_summary(s.canvasView.renderer);
                     fflush(stderr);
                     [NSApp terminate:nil];
@@ -2533,9 +2548,24 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
             else if (dir > 0.0 && curS <= 1.0f) dir = -1.0;
         }
         tickCount++;
-        if (isAlternating && (tickCount % 30 == 0)) dir = -dir;
-        [s.canvasView applyScrollDeltaY:(dir * scrollDelta)];
-        totalScrollDist += fabs((double)(s.canvasView.scrollY - curS));
+        if (useStepJs) {
+#ifdef HOKKA_V8_HAS_DEVTOOLS
+            char expr[160];
+            snprintf(expr, sizeof(expr),
+                     "(typeof globalThis.__hokka_step==='function')?(globalThis.__hokka_step(%llu),'ok'):('missing:'+typeof window.__hokka_step)",
+                     (unsigned long long)tickCount);
+            char outBuf[128];
+            int isErr = 0;
+            (void)hokka_v8_eval_console(expr, strlen(expr), outBuf, sizeof(outBuf), &isErr);
+            hokka_recompute_and_layout([s.canvasView layoutViewportWidth]);
+            [s.canvasView renderNow];
+#endif
+        }
+        if (scrollDelta > 0.0) {
+            if (isAlternating && (tickCount % 30 == 0)) dir = -dir;
+            [s.canvasView applyScrollDeltaY:(dir * scrollDelta)];
+            totalScrollDist += fabs((double)(s.canvasView.scrollY - curS));
+        }
 
         uint64_t rss = 0, fp = 0;
         HKProcessMemoryBytes(&rss, &fp);

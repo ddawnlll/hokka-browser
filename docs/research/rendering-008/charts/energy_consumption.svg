@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 450" width="1040" height="450" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+  <rect width="1040" height="450" fill="#ffffff" rx="8"/>
+  <rect x="0.5" y="0.5" width="1039" height="449" fill="none" stroke="#e2e8f0" rx="8"/>
+  <text x="28" y="34" font-size="17" font-weight="700" fill="#0f172a">Hardware Energy per Completed Trace (Apple M3 Pro proc_pid_rusage ri_energy_nj)</text>
+  <text x="28" y="54" font-size="12" fill="#475569">Median millijoules (mJ) across 7 independent runs per workload — Full Repaint vs Incremental Damage</text>
+  <rect x="72" y="66" width="12" height="12" rx="2" fill="#ef4444"/>
+  <text x="89" y="76" font-size="11.5" fill="#334155">Full Repaint (mJ)</text>
+  <rect x="225" y="66" width="12" height="12" rx="2" fill="#10b981"/>
+  <text x="242" y="76" font-size="11.5" fill="#334155">Incremental Damage (mJ)</text>
+  <line x1="72" y1="358.0" x2="1012" y2="358.0" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+  <text x="64" y="362.0" font-size="10.5" fill="#64748b" text-anchor="end">0 mJ</text>
+  <line x1="72" y1="304.8" x2="1012" y2="304.8" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+  <text x="64" y="308.8" font-size="10.5" fill="#64748b" text-anchor="end">886 mJ</text>
+  <line x1="72" y1="251.6" x2="1012" y2="251.6" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+  <text x="64" y="255.6" font-size="10.5" fill="#64748b" text-anchor="end">1772 mJ</text>
+  <line x1="72" y1="198.4" x2="1012" y2="198.4" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+  <text x="64" y="202.4" font-size="10.5" fill="#64748b" text-anchor="end">2657 mJ</text>
+  <line x1="72" y1="145.2" x2="1012" y2="145.2" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+  <text x="64" y="149.2" font-size="10.5" fill="#64748b" text-anchor="end">3543 mJ</text>
+  <line x1="72" y1="92.0" x2="1012" y2="92.0" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+  <text x="64" y="96.0" font-size="10.5" fill="#64748b" text-anchor="end">4429 mJ</text>
+  <line x1="72" y1="358" x2="1012" y2="358" stroke="#94a3b8"/>
+  <rect x="80.1" y="234.8" width="23.5" height="123.2" rx="2" fill="#ef4444"/>
+  <text x="91.8" y="230.8" font-size="9.5" fill="#1e293b" text-anchor="middle">2052</text>
+  <rect x="105.6" y="296.5" width="23.5" height="61.5" rx="2" fill="#10b981"/>
+  <text x="117.3" y="292.5" font-size="9.5" fill="#1e293b" text-anchor="middle">1023</text>
+  <text x="105.6" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 105.6 374)">F01_wikipedia_tr</text>
+  <rect x="147.2" y="249.2" width="23.5" height="108.8" rx="2" fill="#ef4444"/>
+  <text x="159.0" y="245.2" font-size="9.5" fill="#1e293b" text-anchor="middle">1812</text>
+  <rect x="172.7" y="329.8" width="23.5" height="28.2" rx="2" fill="#10b981"/>
+  <text x="184.5" y="325.8" font-size="9.5" fill="#1e293b" text-anchor="middle">469</text>
+  <text x="172.7" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 172.7 374)">F02_docs_page</text>
+  <rect x="214.3" y="140.4" width="23.5" height="217.6" rx="2" fill="#ef4444"/>
+  <text x="226.1" y="136.4" font-size="9.5" fill="#1e293b" text-anchor="middle">3623</text>
+  <rect x="239.9" y="255.3" width="23.5" height="102.7" rx="2" fill="#10b981"/>
+  <text x="251.6" y="251.3" font-size="9.5" fill="#1e293b" text-anchor="middle">1710</text>
+  <text x="239.9" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 239.9 374)">F03_github_ui</text>
+  <rect x="281.5" y="246.2" width="23.5" height="111.8" rx="2" fill="#ef4444"/>
+  <text x="293.2" y="242.2" font-size="9.5" fill="#1e293b" text-anchor="middle">1861</text>
+  <rect x="307.0" y="316.9" width="23.5" height="41.1" rx="2" fill="#10b981"/>
+  <text x="318.8" y="312.9" font-size="9.5" fill="#1e293b" text-anchor="middle">684</text>
+  <text x="307.0" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 307.0 374)">F04_news_images</text>
+  <rect x="348.6" y="251.2" width="23.5" height="106.8" rx="2" fill="#ef4444"/>
+  <text x="360.4" y="247.2" font-size="9.5" fill="#1e293b" text-anchor="middle">1779</text>
+  <rect x="374.1" y="338.0" width="23.5" height="20.0" rx="2" fill="#10b981"/>
+  <text x="385.9" y="334.0" font-size="9.5" fill="#1e293b" text-anchor="middle">334</text>
+  <text x="374.1" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 374.1 374)">F05_chat_app</text>
+  <rect x="415.8" y="207.4" width="23.5" height="150.6" rx="2" fill="#ef4444"/>
+  <text x="427.5" y="203.4" font-size="9.5" fill="#1e293b" text-anchor="middle">2508</text>
+  <rect x="441.3" y="324.8" width="23.5" height="33.2" rx="2" fill="#10b981"/>
+  <text x="453.0" y="320.8" font-size="9.5" fill="#1e293b" text-anchor="middle">553</text>
+  <text x="441.3" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 441.3 374)">F06_long_scroll_doc</text>
+  <rect x="482.9" y="249.4" width="23.5" height="108.6" rx="2" fill="#ef4444"/>
+  <text x="494.7" y="245.4" font-size="9.5" fill="#1e293b" text-anchor="middle">1807</text>
+  <rect x="508.4" y="316.4" width="23.5" height="41.6" rx="2" fill="#10b981"/>
+  <text x="520.2" y="312.4" font-size="9.5" fill="#1e293b" text-anchor="middle">692</text>
+  <text x="508.4" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 508.4 374)">F07_text_editor</text>
+  <rect x="550.1" y="206.3" width="23.5" height="151.7" rx="2" fill="#ef4444"/>
+  <text x="561.8" y="202.3" font-size="9.5" fill="#1e293b" text-anchor="middle">2526</text>
+  <rect x="575.6" y="337.4" width="23.5" height="20.6" rx="2" fill="#10b981"/>
+  <text x="587.3" y="333.4" font-size="9.5" fill="#1e293b" text-anchor="middle">342</text>
+  <text x="575.6" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 575.6 374)">F08_hover_grid</text>
+  <rect x="617.2" y="247.9" width="23.5" height="110.1" rx="2" fill="#ef4444"/>
+  <text x="629.0" y="243.9" font-size="9.5" fill="#1e293b" text-anchor="middle">1833</text>
+  <rect x="642.7" y="326.8" width="23.5" height="31.2" rx="2" fill="#10b981"/>
+  <text x="654.5" y="322.8" font-size="9.5" fill="#1e293b" text-anchor="middle">519</text>
+  <text x="642.7" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 642.7 374)">F09_sticky_nav</text>
+  <rect x="684.3" y="126.7" width="23.5" height="231.3" rx="2" fill="#ef4444"/>
+  <text x="696.1" y="122.7" font-size="9.5" fill="#1e293b" text-anchor="middle">3851</text>
+  <rect x="709.9" y="323.6" width="23.5" height="34.4" rx="2" fill="#10b981"/>
+  <text x="721.6" y="319.6" font-size="9.5" fill="#1e293b" text-anchor="middle">573</text>
+  <text x="709.9" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 709.9 374)">F10_animated_opacity</text>
+  <rect x="751.5" y="186.3" width="23.5" height="171.7" rx="2" fill="#ef4444"/>
+  <text x="763.2" y="182.3" font-size="9.5" fill="#1e293b" text-anchor="middle">2859</text>
+  <rect x="777.0" y="333.5" width="23.5" height="24.5" rx="2" fill="#10b981"/>
+  <text x="788.8" y="329.5" font-size="9.5" fill="#1e293b" text-anchor="middle">408</text>
+  <text x="777.0" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 777.0 374)">F11_shadows_filters</text>
+  <rect x="818.6" y="298.5" width="23.5" height="59.5" rx="2" fill="#ef4444"/>
+  <text x="830.4" y="294.5" font-size="9.5" fill="#1e293b" text-anchor="middle">991</text>
+  <rect x="844.1" y="304.9" width="23.5" height="53.1" rx="2" fill="#10b981"/>
+  <text x="855.9" y="300.9" font-size="9.5" fill="#1e293b" text-anchor="middle">883</text>
+  <text x="844.1" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 844.1 374)">F12_rapid_layout_mut</text>
+  <rect x="885.8" y="315.9" width="23.5" height="42.1" rx="2" fill="#ef4444"/>
+  <text x="897.5" y="311.9" font-size="9.5" fill="#1e293b" text-anchor="middle">701</text>
+  <rect x="911.3" y="315.0" width="23.5" height="43.0" rx="2" fill="#10b981"/>
+  <text x="923.0" y="311.0" font-size="9.5" fill="#1e293b" text-anchor="middle">716</text>
+  <text x="911.3" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 911.3 374)">F13_fullscreen_anim</text>
+  <rect x="952.9" y="273.3" width="23.5" height="84.7" rx="2" fill="#ef4444"/>
+  <text x="964.7" y="269.3" font-size="9.5" fill="#1e293b" text-anchor="middle">1409</text>
+  <rect x="978.4" y="278.4" width="23.5" height="79.6" rx="2" fill="#10b981"/>
+  <text x="990.2" y="274.4" font-size="9.5" fill="#1e293b" text-anchor="middle">1325</text>
+  <text x="978.4" y="374" font-size="10.5" fill="#334155" text-anchor="end" transform="rotate(-26 978.4 374)">F14_adversarial_frag</text>
+</svg>

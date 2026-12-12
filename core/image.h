@@ -85,6 +85,13 @@ uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h);
 // Returns a read-only pointer to RGBA8 pixels for `img_id`, or NULL if invalid.
 const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *out_h);
 
+// Returns the monotonic generation counter for `img_id` (0 if invalid/empty).
+// Bumped on adopt, replace, evict, and clear_all to prevent pointer-aliasing reuse.
+uint64_t hokka_image_generation(uint32_t img_id);
+
+// Returns the global monotonic image-table generation counter.
+uint64_t hokka_image_table_generation(void);
+
 // Pins `img_id`'s CPU pixel buffer so it cannot be freed until `hokka_image_unpin_pixels`.
 // Used by borrowed CGImageRef / GPU upload staging [M:I1].
 const uint8_t *hokka_image_pin_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *out_h,
