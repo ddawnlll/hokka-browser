@@ -1,0 +1,12 @@
+{
+  "viewport_w": 320,
+  "content_height": 132,
+  "canvas_bg": 4294967295,
+  "item_count": 4,
+  "items": [
+    {"kind": "text", "x": 16, "y": 14, "w": 28, "h": 19, "color": 4278190080, "dom_slot": 19, "font_size": 16, "text": "Foo"},
+    {"kind": "text", "x": 16, "y": 41, "w": 28, "h": 19, "color": 4278190080, "dom_slot": 23, "font_size": 16, "text": "Foo"},
+    {"kind": "text", "x": 16, "y": 68, "w": 28, "h": 19, "color": 4278190080, "dom_slot": 27, "font_size": 16, "text": "Foo"},
+    {"kind": "text", "x": 16, "y": 95, "w": 28, "h": 19, "color": 4278190080, "dom_slot": 31, "font_size": 16, "text": "Foo"}
+  ]
+}
