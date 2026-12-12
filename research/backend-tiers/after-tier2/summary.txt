@@ -1,0 +1,19 @@
+E20 after-tier2  runs/scenario=20  head=af65c8c+dirty  2026-12-10T19:11:26
+auto             tiers=gpux20     exits=0x20   probe p50=   222,9 p95=   286,7 ms  process p50=   369,4 p95=   453,2 ms
+                 reason: ok detail=tried=vulkan dll=2.5 before=0.0 instance=161.7 surface=0.1 adapter=9.8 device=39.9 caps=0.1 pipeline=2.7 swapchain=4.0 adapter_name="AMD Radeon(TM) Graphics"
+dll-corrupt      tiers=glx20      exits=0x20   probe p50=   146,6 p95=   166,7 ms  process p50=   285,7 p95=   313,3 ms
+                 reason: gpu: wgpu_native.dll missing or not a PE image detail=gl_version="4.6.0 NVIDIA 621.47" renderer="NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2"
+dll-planted-cwd  tiers=glx20      exits=0x20   probe p50=   143,6 p95=   150,5 ms  process p50=   280,7 p95=   298,7 ms
+                 reason: gpu: wgpu_native.dll missing or not a PE image detail=gl_version="4.6.0 NVIDIA 621.47" renderer="NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2"
+dll-removed      tiers=glx20      exits=0x20   probe p50=   146,0 p95=   158,2 ms  process p50=   282,6 p95=   291,2 ms
+                 reason: gpu: wgpu_native.dll missing or not a PE image detail=gl_version="4.6.0 NVIDIA 621.47" renderer="NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2"
+dll-truncated    tiers=glx20      exits=0x20   probe p50=   147,2 p95=   162,0 ms  process p50=   289,8 p95=   298,8 ms
+                 reason: gpu: wgpu_native.dll not loadable (error 193) detail=gl_version="4.6.0 NVIDIA 621.47" renderer="NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2"
+force-cpu        tiers=cpux20     exits=0x20   probe p50=     0,0 p95=     0,0 ms  process p50=    61,8 p95=    69,4 ms
+                 reason: ok detail=
+force-gl         tiers=glx20      exits=0x20   probe p50=   144,6 p95=   161,5 ms  process p50=   283,4 p95=   323,9 ms
+                 reason: ok detail=gl_version="4.6.0 NVIDIA 621.47" renderer="NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2"
+force-gpu        tiers=gpux20     exits=0x20   probe p50=   213,3 p95=   225,4 ms  process p50=   361,8 p95=   384,6 ms
+                 reason: ok detail=tried=vulkan dll=2.7 before=0.0 instance=157.1 surface=0.1 adapter=9.8 device=39.8 caps=0.1 pipeline=2.8 swapchain=3.8 adapter_name="AMD Radeon(TM) Graphics"
+no-vulkan        tiers=gpux20     exits=0x20   probe p50=   616,3 p95=   662,2 ms  process p50=   797,7 p95=   865,6 ms
+                 reason: ok detail=tried=vulkan,dx12 dll=2.7 before=11.6 instance=3.8 surface=0.1 adapter=353.5 device=104.2 caps=0.0 pipeline=174.7 swapchain=6.2 adapter_name="NVIDIA GeForce RTX 3050 Laptop GPU"

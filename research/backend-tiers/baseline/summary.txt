@@ -1,0 +1,15 @@
+E20 baseline  runs/scenario=20  head=af98d3a+probe-detail-instrumentation  2026-12-10T18:48:14
+auto             tiers=gpux20     exits=0x20   probe p50=   971,3 p95= 1.012,6 ms  process p50= 1.209,3 p95= 1.278,0 ms
+                 reason: ok detail=
+dll-corrupt      tiers=cpux20     exits=0x20   probe p50=   517,7 p95= 6.255,1 ms  process p50=   595,7 p95= 6.339,4 ms
+                 reason: gpu: wgpu_native.dll not loadable (error 193) detail=
+dll-planted-cwd  tiers=cpux20     exits=0x20   probe p50=     0,1 p95=     0,1 ms  process p50=    68,9 p95=    91,7 ms
+                 reason: gpu: wgpu_native.dll not loadable (error 126) detail=
+dll-removed      tiers=cpux20     exits=0x20   probe p50=     0,1 p95=     0,1 ms  process p50=    73,3 p95=    90,2 ms
+                 reason: gpu: wgpu_native.dll not loadable (error 126) detail=
+force-cpu        tiers=cpux20     exits=0x20   probe p50=     0,0 p95=     0,0 ms  process p50=    71,1 p95=    77,0 ms
+                 reason: ok detail=
+force-gl         tiers=cpux20     exits=0x20   probe p50=     0,0 p95=     0,0 ms  process p50=    76,8 p95=    84,1 ms
+                 reason: ok detail=
+force-gpu        tiers=gpux20     exits=0x20   probe p50=   961,2 p95= 1.010,8 ms  process p50= 1.207,1 p95= 1.263,9 ms
+                 reason: ok detail=

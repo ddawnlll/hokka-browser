@@ -31,3 +31,10 @@ when to add it. Remove the line when the shortcut is gone.
 |---|---|---|
 | `host/net_broker.c` | WinHTTP gives no DNS/TLS phase timings; send/receive marks approximate them. | Network panel timing must be exact. |
 | `windows/image_win.cpp` | EXIF orientation is not applied. | Rotated photos show up. |
+
+## Presentation backends
+
+| Where | Shortcut | Add when |
+|---|---|---|
+| `host/hokka_backend.c` | The Tier 1 prewarm worker exists only on Windows; other shells probe inline. | A macOS/Linux shell is measured (E20). |
+| `host/hokka_backend.c` | Tier 2 (WGL) uses whatever GPU the driver profile picks (the dGPU on Optimus laptops). | Tier 2 RAM/power on hybrid laptops matters. |

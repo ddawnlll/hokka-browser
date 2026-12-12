@@ -1,0 +1,13 @@
+tier=gpu
+reason=ok
+detail=prewarm=device tried=vulkan dll=0.1 before=0.0 instance=0.0 surface=0.1 adapter=0.0 device=0.0 caps=0.1 pipeline=1.2 swapchain=5.5 adapter_name="AMD Radeon(TM) Graphics"
+page=cern_home.html
+size=1024x768
+frames=300 presented=301
+content_h=217.3 max_scroll=0.0
+probe_ms=6.926 backend_ready_since_start_ms=585.2
+frame_ms p50=6.938 p95=7.533 max=38.943
+raster_ms p50=0.803 p95=1.059
+present_ms p50=6.144 p95=6.789
+idle_ws_kib=121068 idle_private_kib=370320
+peak_ws_kib=124140 end_ws_kib=122328 end_private_kib=371796

@@ -17,6 +17,8 @@
 //   3. On each draw, rasterizes visible SceneItem records (rects, borders,
 //      rounded corners, DirectWrite glyph runs, images) into an IWICBitmap
 //      (32bppPBGRA) and presents it from the locked WIC memory.
+//   4. hokka_win_renderer_copy_frame() hands the last frame to the TIER3
+//      pixel judge (--tier-bench) as its reference [M:TIER3].
 //
 // WHERE
 //   windows main shell ──calls──▶ windows/wgpu_renderer.cpp (this file)
@@ -405,6 +407,33 @@ done:
 
 int hokka_win_renderer_save_png(HokkaWinRenderer *r, float scroll_y, const wchar_t *png_path) {
     return hokka_win_renderer_save_png_ex(r, scroll_y, png_path, nullptr, nullptr);
+}
+
+// Copies the last rasterised BGRA8 frame row by row into `dst`.
+int hokka_win_renderer_copy_frame(HokkaWinRenderer *r, void *dst, uint32_t dst_stride) {
+    if (!r || !dst || !r->wic_bitmap || dst_stride < r->width_px * 4u) return 0;
+    IWICBitmapLock *lock = nullptr;
+    WICRect rc = { 0, 0, (INT)r->width_px, (INT)r->height_px };
+    if (FAILED(r->wic_bitmap->Lock(&rc, WICBitmapLockRead, &lock)) || !lock) return 0;
+    UINT stride = 0, size = 0;
+    uint8_t *data = nullptr;
+    lock->GetStride(&stride);
+    lock->GetDataPointer(&size, &data);
+    int ok = 0;
+    if (data && stride >= r->width_px * 4u) {
+        for (uint32_t y = 0; y < r->height_px; y++) {
+            memcpy((uint8_t *)dst + (size_t)y * dst_stride, data + (size_t)y * stride, r->width_px * 4u);
+        }
+        ok = 1;
+    }
+    lock->Release();
+    return ok;
+}
+
+// Size of the raster target in physical pixels.
+void hokka_win_renderer_size(const HokkaWinRenderer *r, uint32_t *w, uint32_t *h) {
+    if (w) *w = r ? r->width_px : 0;
+    if (h) *h = r ? r->height_px : 0;
 }
 
 // Releases the backend and all WIC and Direct2D objects.

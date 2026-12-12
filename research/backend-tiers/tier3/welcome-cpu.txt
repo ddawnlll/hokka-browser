@@ -1,0 +1,12 @@
+tier=cpu
+reason=ok
+detail=
+page=welcome.html
+size=1024x768
+frames=300 presented=301
+content_h=1287.8 max_scroll=519.8
+frame_ms p50=1.525 p95=2.107 max=2.754
+raster_ms p50=1.290 p95=1.856
+present_ms p50=0.205 p95=0.365
+idle_ws_kib=70120 idle_private_kib=100792
+peak_ws_kib=73188 end_ws_kib=72636 end_private_kib=103172

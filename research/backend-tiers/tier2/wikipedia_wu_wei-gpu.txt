@@ -1,0 +1,13 @@
+tier=gpu
+reason=ok
+detail=prewarm=device tried=vulkan dll=0.1 before=0.0 instance=0.0 surface=0.1 adapter=0.0 device=0.0 caps=0.1 pipeline=1.4 swapchain=8.6 adapter_name="AMD Radeon(TM) Graphics"
+page=wikipedia_wu_wei.html
+size=1024x768
+frames=300 presented=301
+content_h=1253.0 max_scroll=485.0
+probe_ms=10.281 backend_ready_since_start_ms=583.8
+frame_ms p50=6.922 p95=7.727 max=30.258
+raster_ms p50=1.978 p95=2.634
+present_ms p50=4.989 p95=6.045
+idle_ws_kib=123804 idle_private_kib=381272
+peak_ws_kib=126876 end_ws_kib=125496 end_private_kib=382568

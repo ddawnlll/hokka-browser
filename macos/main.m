@@ -43,7 +43,7 @@
 
 #include "hokka_core.h"
 #include "net_broker.h"
-#include "hokka_v8.h"
+#include "hokka_js_abi.h"
 #include "page_pointer.h"
 #include "devtools_host.h"
 #include "shaper.h"
@@ -56,6 +56,8 @@
 
 // --backend <auto|gpu|gl|cpu>: forced presentation tier for tests [M:HOKKA_BACKEND].
 static HokkaBackendTier g_backend_want = HOKKA_TIER_AUTO;
+// --no-js: this process never starts a JS engine [M:JS_ABI].
+static int g_no_js = 0;
 
 #import "HokkaTheme.h"
 #import "HokkaSidebar.h"
@@ -70,7 +72,7 @@ static const CGFloat  kSidebarInset     = 8.0;
 // Bridges V8 ES module / fetch() requests to the central net_broker in Hokka.app [M:M2] [M:M3].
 static void macos_v8_fetch(const char *method, const char *url,
                            const char *req_headers, const uint8_t *body, size_t body_len,
-                           int32_t redirect_mode, HokkaV8FetchResp *out) {
+                           int32_t redirect_mode, HokkaJsFetchResp *out) {
     memset(out, 0, sizeof(*out));
     HokkaFetchRequest req;
     memset(&req, 0, sizeof(req));
@@ -94,7 +96,7 @@ static void macos_v8_fetch(const char *method, const char *url,
     memcpy(out->error, r.error, sizeof(out->error));
 }
 
-static void macos_v8_fetch_free(HokkaV8FetchResp *resp) {
+static void macos_v8_fetch_free(HokkaJsFetchResp *resp) {
     if (!resp) return;
     free(resp->body);
     free(resp->final_url);
@@ -1001,7 +1003,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 
     HokkaTab *tab = [self activeTab];
     // Advance document navigation epoch before replacing DOM so stale async work from the prior document is cancelled [M:M2].
-    hokka_v8_bump_doc_epoch();
+    hokka_js_bump_doc_epoch();
     if (tab) {
         tab.loadedOnce = YES;
         tab.lastViewedAt = CFAbsoluteTimeGetCurrent();
@@ -1242,11 +1244,11 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
                 }
             }
             if (runJS && hokka_script_count() > 0) {
-                hokka_v8_set_fetch_callback(macos_v8_fetch, macos_v8_fetch_free);
+                hokka_js_set_fetch_callback(macos_v8_fetch, macos_v8_fetch_free);
                 const char *u8 = [finalURL UTF8String];
-                if (u8) hokka_v8_set_document_url(u8, strlen(u8));
+                if (u8) hokka_js_set_document_url(u8, strlen(u8));
                 char jsErr[256] = {0};
-                if (hokka_v8_run_document_scripts(curW, 500, jsErr, sizeof(jsErr)) != 0 &&
+                if (hokka_js_run_document_scripts(curW, 500, jsErr, sizeof(jsErr)) != 0 &&
                     jsErr[0] && strongSelf.devTools) {
                     hokka_devtools_add_log(strongSelf.devTools, HOKKA_DT_LOG_ERROR,
                                            jsErr, u8 ?: "", 0, NULL);
@@ -1467,6 +1469,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 }
 
 - (void)toggleJSAction:(NSMenuItem *)sender {
+    if (g_no_js) return;  // no engine in this process (--no-js)
     self.jsEnabled = !self.jsEnabled;
     if ([sender isKindOfClass:[NSMenuItem class]]) {
         sender.state = self.jsEnabled ? NSControlStateValueOn : NSControlStateValueOff;
@@ -1512,18 +1515,18 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 // Synchronizes live V8 console/heap/storage and Goose core state into HokkaDevTools.
 - (void)syncDevToolsState {
     if (!self.devTools) return;
-#ifdef HOKKA_V8_HAS_DEVTOOLS
+#ifdef HOKKA_JS_HAS_DEVTOOLS
     char *v8buf = (char *)malloc(65536);
     if (v8buf) {
-        size_t cn = hokka_v8_console_json(v8buf, 65536);
+        size_t cn = hokka_js_console_json(v8buf, 65536);
         if (cn > 0) hokka_devtools_ingest_v8_console_json(self.devTools, v8buf, cn);
-        HokkaV8HeapStats hs;
-        if (hokka_v8_heap_stats(&hs) == 0) {
+        HokkaJsHeapStats hs;
+        if (hokka_js_heap_stats(&hs) == 0) {
             hokka_devtools_ingest_v8_heap_stats(self.devTools,
                 hs.total_heap_bytes, hs.used_heap_bytes, hs.heap_limit_bytes,
                 hs.external_memory_bytes, hs.malloced_bytes, hs.peak_malloced_bytes);
         }
-        size_t sn = hokka_v8_storage_json(v8buf, 65536);
+        size_t sn = hokka_js_storage_json(v8buf, 65536);
         if (sn > 0) hokka_devtools_ingest_v8_storage_json(self.devTools, v8buf, sn);
         free(v8buf);
     }
@@ -1665,13 +1668,13 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     case HOKKA_DT_ACT_EVAL_CONSOLE: {
         char resBuf[8192] = {0};
         int isErr = 0;
-#ifdef HOKKA_V8_HAS_DEVTOOLS
+#ifdef HOKKA_JS_HAS_DEVTOOLS
         NSString *curURL = [[self activeTab] currentURL] ?: @"";
         if (curURL.length > 0) {
-            hokka_v8_set_document_url(curURL.UTF8String, strlen(curURL.UTF8String));
+            hokka_js_set_document_url(curURL.UTF8String, strlen(curURL.UTF8String));
         }
-        hokka_v8_set_fetch_callback(macos_v8_fetch, macos_v8_fetch_free);
-        int rc = hokka_v8_eval_console(act.text, strlen(act.text), resBuf, sizeof(resBuf), &isErr);
+        hokka_js_set_fetch_callback(macos_v8_fetch, macos_v8_fetch_free);
+        int rc = hokka_js_eval_console(act.text, strlen(act.text), resBuf, sizeof(resBuf), &isErr);
         if (rc != 0 && resBuf[0] == '\0') {
             snprintf(resBuf, sizeof(resBuf), "V8 eval failed (%d)", rc);
             isErr = 1;
@@ -1688,16 +1691,16 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
     case HOKKA_DT_ACT_RECLAIM_MEMORY: {
         hokka_compact();
         hokka_trim();
-#ifdef HOKKA_V8_HAS_DEVTOOLS
-        hokka_v8_low_memory_notification();
+#ifdef HOKKA_JS_HAS_DEVTOOLS
+        hokka_js_low_memory_notification();
 #endif
         [self syncDevToolsState];
         [self refreshChromeUI];
         break;
     }
     case HOKKA_DT_ACT_CLEAR_CONSOLE:
-#ifdef HOKKA_V8_HAS_DEVTOOLS
-        hokka_v8_console_clear();
+#ifdef HOKKA_JS_HAS_DEVTOOLS
+        hokka_js_console_clear();
 #endif
         hokka_devtools_clear_console(self.devTools);
         [self refreshDevToolsViews];
@@ -2199,7 +2202,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 
 - (void)applyJudgeJSEnv {
     // Judge-only opt-in for the headless portal capture (default stays off).
-    self.jsEnabled = YES;
+    self.jsEnabled = !g_no_js;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
@@ -2357,6 +2360,7 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
         [weakSelf showSemanticIRAction:nil];
     };
     self.commandLine.onToggleSiteJS = ^{
+        if (g_no_js) return;  // no engine in this process (--no-js)
         HokkaTab *t = [weakSelf activeTab];
         if (t) {
             if (!weakSelf.jsEnabled) { weakSelf.jsEnabled = YES; t.jsDisabled = NO; }
@@ -2617,7 +2621,8 @@ static BOOL HKSubresourceAllowed(NSString *baseURL, NSString *targetURL) {
 @end
 
 // Headless smoke check built into Hokka.app for CI bundle validation.
-static int run_smoke_check(const char *html_path) {
+// With `no_js`, the V8 step is replaced by a check that no JS engine exists.
+static int run_smoke_check(const char *html_path, int no_js) {
     char url[4096];
     snprintf(url, sizeof(url), "file://%.3900s", html_path);
     HokkaFetchResult doc = hokka_net_fetch(url, HOKKA_NET_LOCAL_ONLY, NULL);
@@ -2639,24 +2644,32 @@ static int run_smoke_check(const char *html_path) {
     printf("Hokka.app smoke-check PASS: title=\"%.*s\" nodes=%u scene=%u semantic=%u content_h=%.1f\n",
            (int)tlen, (const char *)title, nodes, scene_n, sem_n, (double)hokka_content_height());
 
-    // Verify integrated real V8 DOM mutation inside Hokka.app [M:M3].
-    const char *jsDoc = "<!doctype html><html><body><p id='t'>Before</p>"
-                        "<script>document.getElementById('t').textContent='V8InHokkaApp';</script></body></html>";
-    sl_u8 jsrc = { (uint8_t *)jsDoc, (int64_t)strlen(jsDoc) };
-    hokka_load_html(jsrc, 800.0f);
-    char jerr[256] = {0};
-    int jrc = hokka_v8_run_document_scripts(800.0f, 500, jerr, sizeof(jerr));
-    if (jrc != 0) {
-        fprintf(stderr, "Hokka.app V8 smoke-check FAILED: %s\n", jerr);
-        return 1;
+    if (no_js) {
+        if (hokka_js_ready()) {
+            fprintf(stderr, "Hokka.app --no-js smoke-check FAILED: JS engine initialised\n");
+            return 1;
+        }
+        printf("Hokka.app --no-js smoke-check PASS: js_engine=%s\n", hokka_js_engine_name());
+    } else {
+        // Verify integrated real V8 DOM mutation inside Hokka.app [M:M3].
+        const char *jsDoc = "<!doctype html><html><body><p id='t'>Before</p>"
+                            "<script>document.getElementById('t').textContent='V8InHokkaApp';</script></body></html>";
+        sl_u8 jsrc = { (uint8_t *)jsDoc, (int64_t)strlen(jsDoc) };
+        hokka_load_html(jsrc, 800.0f);
+        char jerr[256] = {0};
+        int jrc = hokka_js_run_document_scripts(800.0f, 500, jerr, sizeof(jerr));
+        if (jrc != 0) {
+            fprintf(stderr, "Hokka.app V8 smoke-check FAILED: %s\n", jerr);
+            return 1;
+        }
+        int64_t slen = 0;
+        const uint8_t *sjson = hokka_semantic_json(&slen);
+        if (!sjson || !strstr((const char *)sjson, "V8InHokkaApp")) {
+            fprintf(stderr, "Hokka.app V8 DOM mutation missing from Semantic IR\n");
+            return 1;
+        }
+        printf("Hokka.app integrated V8 DOM smoke-check PASS\n");
     }
-    int64_t slen = 0;
-    const uint8_t *sjson = hokka_semantic_json(&slen);
-    if (!sjson || !strstr((const char *)sjson, "V8InHokkaApp")) {
-        fprintf(stderr, "Hokka.app V8 DOM mutation missing from Semantic IR\n");
-        return 1;
-    }
-    printf("Hokka.app integrated V8 DOM smoke-check PASS\n");
 
     HokkaDevTools *dt = hokka_devtools_create();
     if (!dt) return 1;
@@ -2692,7 +2705,10 @@ int main(int argc, char **argv) {
     goose_init(argc, argv);
 
     if (argc >= 3 && strcmp(argv[1], "--smoke-check") == 0) {
-        int rc = run_smoke_check(argv[2]);
+        // `--smoke-check <file> --no-js` runs without any JS engine.
+        int no_js = argc >= 4 && strcmp(argv[3], "--no-js") == 0;
+        if (!no_js) hokka_js_init();
+        int rc = run_smoke_check(argv[2], no_js);
         goose_exit();
         return rc;
     }
@@ -2728,8 +2744,12 @@ int main(int argc, char **argv) {
                 delegate.initialDevToolsDark = YES;
             } else if (strcmp(argv[i], "--scroll-bench") == 0 && i + 1 < argc) {
                 delegate.scrollBenchSeconds = atof(argv[++i]);
+            } else if (strcmp(argv[i], "--no-js") == 0) {
+                g_no_js = 1;
             }
         }
+        // The JS engine starts only without --no-js [M:JS_ABI].
+        if (!g_no_js) hokka_js_init();
         app.delegate = delegate;
         [app run];
     }

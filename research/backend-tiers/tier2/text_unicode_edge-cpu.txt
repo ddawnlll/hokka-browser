@@ -1,0 +1,13 @@
+tier=cpu
+reason=ok
+detail=
+page=text_unicode_edge.html
+size=1024x768
+frames=300 presented=301
+content_h=243.6 max_scroll=0.0
+probe_ms=0.003 backend_ready_since_start_ms=512.9
+frame_ms p50=4.573 p95=5.300 max=6.232
+raster_ms p50=4.217 p95=4.924
+present_ms p50=0.331 p95=0.516
+idle_ws_kib=73912 idle_private_kib=107288
+peak_ws_kib=76980 end_ws_kib=74256 end_private_kib=107880

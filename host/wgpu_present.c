@@ -9,8 +9,9 @@
 //   the Tier 1 implementation behind hokka_backend.h.
 //
 // WHAT
-//   1. Requests WGPUAdapter/WGPUDevice and builds the fullscreen BGRA8 blit
-//      pipeline from WGSL.
+//   1. Requests WGPUAdapter/WGPUDevice (or adopts a prewarmed pair from
+//      hokka_wgpu_open_device) and builds the fullscreen BGRA8 blit pipeline
+//      from WGSL; the experimental AR-SCC pipeline is built on first use.
 //   2. Maintains 2 MapWrite|CopySrc staging buffers sized to 256B-aligned rows.
 //   3. Uploads via wgpuCommandEncoderCopyBufferToTexture, renders, and presents.
 //
@@ -198,6 +199,7 @@ struct HokkaWgpuSurface {
     WGPUSampler sampler;
     WGPUTexture page_tex;
     WGPUTextureView page_view;
+    int      page_tex_valid;   // retained page_tex holds a presented frame (damage reuse)
     WGPUBindGroup bind_group;
     // Live GPU AR-SCC pipeline and persistent bounded buffers.
     WGPURenderPipeline ar_pipeline;
@@ -222,7 +224,6 @@ struct HokkaWgpuSurface {
     uint64_t frames_submitted;
     uint64_t frames_completed;
     double   last_gpu_exec_us;
-    int      page_tex_valid;
 };
 
 // Wraps a C string in a WGPUStringView.
@@ -330,193 +331,13 @@ static int probe_surface_format(WGPUSurface surface, WGPUAdapter adapter,
     return 1;
 }
 
-// Rebuilds swapchain configuration, viewport texture, bind group, and 2-slot staging buffers.
-static void rebuild_resources(HokkaWgpuSurface *s, uint32_t w, uint32_t h) {
-    if (w < 1) w = 1;
-    if (h < 1) h = 1;
-    s->width_px = w;
-    s->height_px = h;
-
-    if (s->device) {
-        wgpuDevicePoll(s->device, true, NULL);
-        if (s->instance) wgpuInstanceProcessEvents(s->instance);
-    }
-    for (uint32_t i = 0; i < STAGING_SLOTS; i++) {
-        if (s->staging_buf[i]) {
-            wgpuBufferRelease(s->staging_buf[i]);
-            s->staging_buf[i] = NULL;
-        }
-        s->staging_mapped[i] = 0;
-    }
-    s->staging_idx = 0;
-
-    if (s->bind_group) { wgpuBindGroupRelease(s->bind_group); s->bind_group = NULL; }
-    if (s->page_view)  { wgpuTextureViewRelease(s->page_view); s->page_view = NULL; }
-    if (s->page_tex)   { wgpuTextureRelease(s->page_tex); s->page_tex = NULL; }
-
-    WGPUSurfaceConfiguration cfg = WGPU_SURFACE_CONFIGURATION_INIT;
-    cfg.device = s->device;
-    cfg.format = s->surface_fmt;
-    cfg.usage = WGPUTextureUsage_RenderAttachment;
-    cfg.width = w;
-    cfg.height = h;
-    cfg.presentMode = WGPUPresentMode_Fifo;
-    cfg.alphaMode = WGPUCompositeAlphaMode_Auto;
-    wgpuSurfaceConfigure(s->surface, &cfg);
-
-    WGPUTextureDescriptor td = WGPU_TEXTURE_DESCRIPTOR_INIT;
-    td.label = wgpu_str("hokka_viewport_tex");
-    td.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst |
-               WGPUTextureUsage_RenderAttachment;
-    td.dimension = WGPUTextureDimension_2D;
-    td.size = (WGPUExtent3D){ .width = w, .height = h, .depthOrArrayLayers = 1 };
-    td.format = s->surface_fmt;
-    td.mipLevelCount = 1;
-    td.sampleCount = 1;
-    s->page_tex = wgpuDeviceCreateTexture(s->device, &td);
-    s->page_view = wgpuTextureCreateView(s->page_tex, NULL);
-    s->page_tex_valid = 0;
-
-    WGPUBindGroupEntry entries[2] = { WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT };
-    entries[0].binding = 0;
-    entries[0].textureView = s->page_view;
-    entries[1].binding = 1;
-    entries[1].sampler = s->sampler;
-
-    WGPUBindGroupDescriptor bgd = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
-    bgd.layout = s->bgl;
-    bgd.entryCount = 2;
-    bgd.entries = entries;
-    s->bind_group = wgpuDeviceCreateBindGroup(s->device, &bgd);
-
-    s->bytes_per_row = ((w * 4u) + 255u) & ~255u;
-    s->staging_bytes = (size_t)s->bytes_per_row * (size_t)h;
-    for (uint32_t i = 0; i < STAGING_SLOTS; i++) {
-        s->staging_ctx[i].s = s;
-        s->staging_ctx[i].slot = i;
-        WGPUBufferDescriptor bd = WGPU_BUFFER_DESCRIPTOR_INIT;
-        bd.label = wgpu_str("hokka_staging_buf");
-        bd.usage = WGPUBufferUsage_MapWrite | WGPUBufferUsage_CopySrc;
-        bd.size = (uint64_t)s->staging_bytes;
-        bd.mappedAtCreation = true;
-        s->staging_buf[i] = wgpuDeviceCreateBuffer(s->device, &bd);
-        s->staging_mapped[i] = (s->staging_buf[i] != NULL) ? 1 : 0;
-    }
-}
-
-HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
-                                    uint32_t width_px, uint32_t height_px) {
-    if (!instance || !surface) return NULL;
-    HokkaWgpuSurface *s = (HokkaWgpuSurface *)calloc(1, sizeof(HokkaWgpuSurface));
-    if (!s) return NULL;
-    s->instance = instance;
-    s->surface = surface;
-
-    AdapterWait *aw = calloc(1, sizeof(*aw));
-    if (!aw) { hokka_wgpu_destroy(s); return NULL; }
-    WGPURequestAdapterOptions aopts = WGPU_REQUEST_ADAPTER_OPTIONS_INIT;
-    aopts.compatibleSurface = s->surface;
-    WGPURequestAdapterCallbackInfo acb = WGPU_REQUEST_ADAPTER_CALLBACK_INFO_INIT;
-    acb.mode = WGPUCallbackMode_AllowProcessEvents;
-    acb.callback = on_adapter;
-    acb.userdata1 = aw;
-    wgpuInstanceRequestAdapter(s->instance, &aopts, acb);
-    // Bounded pump: a stalled runtime must not block tier fallback forever.
-    if (!wait_done(s->instance, &aw->done)) {
-        // The outstanding callback owns the abandoned request through shutdown.
-        aw->abandoned = 1;
-        hokka_wgpu_destroy(s);
-        return NULL;
-    }
-    s->adapter = aw->adapter;
-    free(aw);
-    if (!s->adapter) { hokka_wgpu_destroy(s); return NULL; }
-
-    DeviceWait *dw = calloc(1, sizeof(*dw));
-    if (!dw) { hokka_wgpu_destroy(s); return NULL; }
-    WGPUDeviceDescriptor ddesc = WGPU_DEVICE_DESCRIPTOR_INIT;
-    ddesc.label = wgpu_str("hokka_device");
-    WGPURequestDeviceCallbackInfo dcb = WGPU_REQUEST_DEVICE_CALLBACK_INFO_INIT;
-    dcb.mode = WGPUCallbackMode_AllowProcessEvents;
-    dcb.callback = on_device;
-    dcb.userdata1 = dw;
-    wgpuAdapterRequestDevice(s->adapter, &ddesc, dcb);
-    // Bounded pump: device request must not stall the probe either.
-    if (!wait_done(s->instance, &dw->done)) {
-        dw->abandoned = 1;
-        hokka_wgpu_destroy(s);
-        return NULL;
-    }
-    s->device = dw->device;
-    free(dw);
-    if (!s->device) { hokka_wgpu_destroy(s); return NULL; }
-
-    s->queue = wgpuDeviceGetQueue(s->device);
-    // Surface capability probe: a surface we can't configure is not a working
-    // tier, no matter that an adapter answered [M:HOKKA_BACKEND].
-    if (!probe_surface_format(s->surface, s->adapter, &s->surface_fmt)) {
-        hokka_wgpu_destroy(s); return NULL;
-    }
-
-    WGPUShaderSourceWGSL wgsl = WGPU_SHADER_SOURCE_WGSL_INIT;
-    wgsl.code = wgpu_str(kBlitWGSL);
-    WGPUShaderModuleDescriptor smd = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
-    smd.nextInChain = &wgsl.chain;
-    WGPUShaderModule sm = wgpuDeviceCreateShaderModule(s->device, &smd);
-
-    WGPUBindGroupLayoutEntry bglEntries[2] = {
-        WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT,
-        WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT
-    };
-    bglEntries[0].binding = 0;
-    bglEntries[0].visibility = WGPUShaderStage_Fragment;
-    bglEntries[0].texture.sampleType = WGPUTextureSampleType_Float;
-    bglEntries[0].texture.viewDimension = WGPUTextureViewDimension_2D;
-
-    bglEntries[1].binding = 1;
-    bglEntries[1].visibility = WGPUShaderStage_Fragment;
-    bglEntries[1].sampler.type = WGPUSamplerBindingType_Filtering;
-
-    WGPUBindGroupLayoutDescriptor bgld = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
-    bgld.entryCount = 2;
-    bgld.entries = bglEntries;
-    s->bgl = wgpuDeviceCreateBindGroupLayout(s->device, &bgld);
-
-    WGPUPipelineLayoutDescriptor pld = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
-    pld.bindGroupLayoutCount = 1;
-    pld.bindGroupLayouts = &s->bgl;
-    WGPUPipelineLayout pl = wgpuDeviceCreatePipelineLayout(s->device, &pld);
-
-    WGPUColorTargetState colorTarget = WGPU_COLOR_TARGET_STATE_INIT;
-    colorTarget.format = s->surface_fmt;
-    colorTarget.writeMask = WGPUColorWriteMask_All;
-
-    WGPUFragmentState frag = WGPU_FRAGMENT_STATE_INIT;
-    frag.module = sm;
-    frag.entryPoint = wgpu_str("fs_main");
-    frag.targetCount = 1;
-    frag.targets = &colorTarget;
-
-    WGPURenderPipelineDescriptor rpd = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
-    rpd.layout = pl;
-    rpd.vertex.module = sm;
-    rpd.vertex.entryPoint = wgpu_str("vs_main");
-    rpd.primitive.topology = WGPUPrimitiveTopology_TriangleList;
-    rpd.multisample.count = 1;
-    rpd.multisample.mask = ~0u;
-    rpd.fragment = &frag;
-    s->pipeline = wgpuDeviceCreateRenderPipeline(s->device, &rpd);
-
-    wgpuPipelineLayoutRelease(pl);
-    wgpuShaderModuleRelease(sm);
-
-    WGPUSamplerDescriptor smp = WGPU_SAMPLER_DESCRIPTOR_INIT;
-    smp.magFilter = WGPUFilterMode_Linear;
-    smp.minFilter = WGPUFilterMode_Linear;
-    smp.maxAnisotropy = 1;
-    s->sampler = wgpuDeviceCreateSampler(s->device, &smp);
-
-    // Build live GPU AR-SCC WGSL pipeline and persistent bounded buffers.
+// Builds the experimental AR-SCC pipeline and its bounded buffers on first
+// use. Lazy because most sessions never take this path and on D3D12 its FXC
+// compile was ~half of the probe's pipeline step (E20).
+// Returns 1 when the pipeline is ready.
+static int ensure_ar_scc(HokkaWgpuSurface *s) {
+    if (s->ar_pipeline && s->ar_ops_scratch) return 1;
+    if (s->ar_pipeline) return 0;   // built before but the scratch alloc failed
     WGPUShaderSourceWGSL arWgsl = WGPU_SHADER_SOURCE_WGSL_INIT;
     arWgsl.code = wgpu_str(kArSccWGSL);
     WGPUShaderModuleDescriptor arSmd = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
@@ -595,8 +416,278 @@ HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
     arBgd.entries = arEntries;
     s->ar_bind_group = wgpuDeviceCreateBindGroup(s->device, &arBgd);
     s->ar_ops_scratch = (ArSccOpGPU *)calloc(AR_SCC_MAX_OPS, sizeof(ArSccOpGPU));
+    return s->ar_pipeline && s->ar_ops_scratch ? 1 : 0;
+}
 
+// Step times of the last hokka_wgpu_create(); one probe runs at a time.
+static HokkaWgpuCreatePhases g_create_phases;
+
+// Rebuilds swapchain configuration, viewport texture, bind group, and 2-slot staging buffers.
+static void rebuild_resources(HokkaWgpuSurface *s, uint32_t w, uint32_t h) {
+    if (w < 1) w = 1;
+    if (h < 1) h = 1;
+    s->width_px = w;
+    s->height_px = h;
+
+    if (s->device) {
+        wgpuDevicePoll(s->device, true, NULL);
+        if (s->instance) wgpuInstanceProcessEvents(s->instance);
+    }
+    for (uint32_t i = 0; i < STAGING_SLOTS; i++) {
+        if (s->staging_buf[i]) {
+            wgpuBufferRelease(s->staging_buf[i]);
+            s->staging_buf[i] = NULL;
+        }
+        s->staging_mapped[i] = 0;
+    }
+    s->staging_idx = 0;
+
+    if (s->bind_group) { wgpuBindGroupRelease(s->bind_group); s->bind_group = NULL; }
+    if (s->page_view)  { wgpuTextureViewRelease(s->page_view); s->page_view = NULL; }
+    if (s->page_tex)   { wgpuTextureRelease(s->page_tex); s->page_tex = NULL; }
+
+    WGPUSurfaceConfiguration cfg = WGPU_SURFACE_CONFIGURATION_INIT;
+    cfg.device = s->device;
+    cfg.format = s->surface_fmt;
+    cfg.usage = WGPUTextureUsage_RenderAttachment;
+    cfg.width = w;
+    cfg.height = h;
+    cfg.presentMode = WGPUPresentMode_Fifo;
+    cfg.alphaMode = WGPUCompositeAlphaMode_Auto;
+    wgpuSurfaceConfigure(s->surface, &cfg);
+
+    WGPUTextureDescriptor td = WGPU_TEXTURE_DESCRIPTOR_INIT;
+    td.label = wgpu_str("hokka_viewport_tex");
+    td.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst |
+               WGPUTextureUsage_RenderAttachment;
+    td.dimension = WGPUTextureDimension_2D;
+    td.size = (WGPUExtent3D){ .width = w, .height = h, .depthOrArrayLayers = 1 };
+    td.format = s->surface_fmt;
+    td.mipLevelCount = 1;
+    td.sampleCount = 1;
+    s->page_tex = wgpuDeviceCreateTexture(s->device, &td);
+    s->page_view = wgpuTextureCreateView(s->page_tex, NULL);
+    s->page_tex_valid = 0;
+
+    WGPUBindGroupEntry entries[2] = { WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT };
+    entries[0].binding = 0;
+    entries[0].textureView = s->page_view;
+    entries[1].binding = 1;
+    entries[1].sampler = s->sampler;
+
+    WGPUBindGroupDescriptor bgd = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
+    bgd.layout = s->bgl;
+    bgd.entryCount = 2;
+    bgd.entries = entries;
+    s->bind_group = wgpuDeviceCreateBindGroup(s->device, &bgd);
+
+    s->bytes_per_row = ((w * 4u) + 255u) & ~255u;
+    s->staging_bytes = (size_t)s->bytes_per_row * (size_t)h;
+    for (uint32_t i = 0; i < STAGING_SLOTS; i++) {
+        s->staging_ctx[i].s = s;
+        s->staging_ctx[i].slot = i;
+        WGPUBufferDescriptor bd = WGPU_BUFFER_DESCRIPTOR_INIT;
+        bd.label = wgpu_str("hokka_staging_buf");
+        bd.usage = WGPUBufferUsage_MapWrite | WGPUBufferUsage_CopySrc;
+        bd.size = (uint64_t)s->staging_bytes;
+        bd.mappedAtCreation = true;
+        s->staging_buf[i] = wgpuDeviceCreateBuffer(s->device, &bd);
+        s->staging_mapped[i] = (s->staging_buf[i] != NULL) ? 1 : 0;
+    }
+}
+
+// Copies the step times of the most recent hokka_wgpu_create() call.
+void hokka_wgpu_create_phases(HokkaWgpuCreatePhases *out) {
+    if (out) *out = g_create_phases;
+}
+
+// Requests an adapter of `power` preference, compatible with `surface` when
+// one is given. Bounded wait; NULL when none answers.
+static WGPUAdapter request_adapter(WGPUInstance inst, WGPUSurface surface,
+                                   WGPUPowerPreference power) {
+    AdapterWait *aw = calloc(1, sizeof(*aw));
+    if (!aw) return NULL;
+    WGPURequestAdapterOptions aopts = WGPU_REQUEST_ADAPTER_OPTIONS_INIT;
+    aopts.compatibleSurface = surface;
+    aopts.powerPreference = power;
+    WGPURequestAdapterCallbackInfo acb = WGPU_REQUEST_ADAPTER_CALLBACK_INFO_INIT;
+    acb.mode = WGPUCallbackMode_AllowProcessEvents;
+    acb.callback = on_adapter;
+    acb.userdata1 = aw;
+    wgpuInstanceRequestAdapter(inst, &aopts, acb);
+    // Bounded pump: a stalled runtime must not block tier fallback forever.
+    if (!wait_done(inst, &aw->done)) {
+        aw->abandoned = 1;   // the outstanding callback owns it through shutdown
+        return NULL;
+    }
+    WGPUAdapter a = aw->adapter;
+    free(aw);
+    return a;
+}
+
+// Requests the device of `adapter`. Bounded wait; NULL on failure.
+static WGPUDevice request_device(WGPUInstance inst, WGPUAdapter adapter) {
+    DeviceWait *dw = calloc(1, sizeof(*dw));
+    if (!dw) return NULL;
+    WGPUDeviceDescriptor ddesc = WGPU_DEVICE_DESCRIPTOR_INIT;
+    ddesc.label = wgpu_str("hokka_device");
+    WGPURequestDeviceCallbackInfo dcb = WGPU_REQUEST_DEVICE_CALLBACK_INFO_INIT;
+    dcb.mode = WGPUCallbackMode_AllowProcessEvents;
+    dcb.callback = on_device;
+    dcb.userdata1 = dw;
+    wgpuAdapterRequestDevice(adapter, &ddesc, dcb);
+    if (!wait_done(inst, &dw->done)) {
+        dw->abandoned = 1;
+        return NULL;
+    }
+    WGPUDevice d = dw->device;
+    free(dw);
+    return d;
+}
+
+// Copies the adapter's device name (truncated) into `out`, for the probe record.
+static void adapter_name(WGPUAdapter adapter, char *out, size_t cap) {
+    out[0] = 0;
+    WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
+    if (wgpuAdapterGetInfo(adapter, &info) != WGPUStatus_Success) return;
+    size_t n = !info.device.data ? 0
+             : info.device.length == WGPU_STRLEN ? strlen(info.device.data) : info.device.length;
+    if (n >= cap) n = cap - 1;
+    if (n) memcpy(out, info.device.data, n);
+    out[n] = 0;
+    wgpuAdapterInfoFreeMembers(info);
+}
+
+// Opens an adapter of `power` preference without a surface, and its device,
+// for a prewarm worker. Returns 1 with both handles set, 0 with none.
+int hokka_wgpu_open_device(WGPUInstance instance, WGPUPowerPreference power,
+                           WGPUAdapter *adapter, WGPUDevice *device) {
+    *adapter = NULL;
+    *device = NULL;
+    if (!instance) return 0;
+    WGPUAdapter a = request_adapter(instance, NULL, power);
+    if (!a) return 0;
+    WGPUDevice d = request_device(instance, a);
+    if (!d) { wgpuAdapterRelease(a); return 0; }
+    *adapter = a;
+    *device = d;
+    return 1;
+}
+
+// Opens adapter (of `power` preference), device, blit pipeline and swapchain
+// for `surface`. A prewarmed `adapter` + `device` pair (both or neither) is
+// adopted instead of requesting new ones; ownership passes in, also on failure.
+// Each step's wall time goes into g_create_phases for the E20 breakdown.
+HokkaWgpuSurface *hokka_wgpu_create(WGPUInstance instance, WGPUSurface surface,
+                                    uint32_t width_px, uint32_t height_px,
+                                    WGPUPowerPreference power,
+                                    WGPUAdapter adapter, WGPUDevice device) {
+    memset(&g_create_phases, 0, sizeof(g_create_phases));
+    if (!instance || !surface) return NULL;
+    double t = wgpu_now_us();
+    HokkaWgpuSurface *s = (HokkaWgpuSurface *)calloc(1, sizeof(HokkaWgpuSurface));
+    if (!s) {
+        // Ownership passes in on failure: release everything handed to us.
+        if (device) wgpuDeviceRelease(device);
+        if (adapter) wgpuAdapterRelease(adapter);
+        wgpuSurfaceRelease(surface);
+        wgpuInstanceRelease(instance);
+        return NULL;
+    }
+    s->instance = instance;
+    s->surface = surface;
+
+    // 1. Adapter and device: handed in (prewarmed without a surface), or
+    //    requested now against this surface.
+    if (adapter && device) {
+        s->adapter = adapter;
+        s->device = device;
+    } else {
+        s->adapter = request_adapter(s->instance, s->surface, power);
+        g_create_phases.adapter_ms = (wgpu_now_us() - t) / 1000.0;
+        t = wgpu_now_us();
+        if (!s->adapter) { hokka_wgpu_destroy(s); return NULL; }
+        s->device = request_device(s->instance, s->adapter);
+        g_create_phases.device_ms = (wgpu_now_us() - t) / 1000.0;
+        t = wgpu_now_us();
+        if (!s->device) { hokka_wgpu_destroy(s); return NULL; }
+    }
+    adapter_name(s->adapter, g_create_phases.device, sizeof(g_create_phases.device));
+
+    s->queue = wgpuDeviceGetQueue(s->device);
+    // Surface capability probe: a surface we can't configure is not a working
+    // tier, no matter that an adapter answered [M:HOKKA_BACKEND].
+    if (!probe_surface_format(s->surface, s->adapter, &s->surface_fmt)) {
+        hokka_wgpu_destroy(s); return NULL;
+    }
+    g_create_phases.caps_ms = (wgpu_now_us() - t) / 1000.0;
+    t = wgpu_now_us();
+
+    WGPUShaderSourceWGSL wgsl = WGPU_SHADER_SOURCE_WGSL_INIT;
+    wgsl.code = wgpu_str(kBlitWGSL);
+    WGPUShaderModuleDescriptor smd = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
+    smd.nextInChain = &wgsl.chain;
+    WGPUShaderModule sm = wgpuDeviceCreateShaderModule(s->device, &smd);
+
+    WGPUBindGroupLayoutEntry bglEntries[2] = {
+        WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT,
+        WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT
+    };
+    bglEntries[0].binding = 0;
+    bglEntries[0].visibility = WGPUShaderStage_Fragment;
+    bglEntries[0].texture.sampleType = WGPUTextureSampleType_Float;
+    bglEntries[0].texture.viewDimension = WGPUTextureViewDimension_2D;
+
+    bglEntries[1].binding = 1;
+    bglEntries[1].visibility = WGPUShaderStage_Fragment;
+    bglEntries[1].sampler.type = WGPUSamplerBindingType_Filtering;
+
+    WGPUBindGroupLayoutDescriptor bgld = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
+    bgld.entryCount = 2;
+    bgld.entries = bglEntries;
+    s->bgl = wgpuDeviceCreateBindGroupLayout(s->device, &bgld);
+
+    WGPUPipelineLayoutDescriptor pld = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
+    pld.bindGroupLayoutCount = 1;
+    pld.bindGroupLayouts = &s->bgl;
+    WGPUPipelineLayout pl = wgpuDeviceCreatePipelineLayout(s->device, &pld);
+
+    WGPUColorTargetState colorTarget = WGPU_COLOR_TARGET_STATE_INIT;
+    colorTarget.format = s->surface_fmt;
+    colorTarget.writeMask = WGPUColorWriteMask_All;
+
+    WGPUFragmentState frag = WGPU_FRAGMENT_STATE_INIT;
+    frag.module = sm;
+    frag.entryPoint = wgpu_str("fs_main");
+    frag.targetCount = 1;
+    frag.targets = &colorTarget;
+
+    WGPURenderPipelineDescriptor rpd = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
+    rpd.layout = pl;
+    rpd.vertex.module = sm;
+    rpd.vertex.entryPoint = wgpu_str("vs_main");
+    rpd.primitive.topology = WGPUPrimitiveTopology_TriangleList;
+    rpd.multisample.count = 1;
+    rpd.multisample.mask = ~0u;
+    rpd.fragment = &frag;
+    s->pipeline = wgpuDeviceCreateRenderPipeline(s->device, &rpd);
+
+    wgpuPipelineLayoutRelease(pl);
+    wgpuShaderModuleRelease(sm);
+
+    WGPUSamplerDescriptor smp = WGPU_SAMPLER_DESCRIPTOR_INIT;
+    smp.magFilter = WGPUFilterMode_Linear;
+    smp.minFilter = WGPUFilterMode_Linear;
+    smp.maxAnisotropy = 1;
+    s->sampler = wgpuDeviceCreateSampler(s->device, &smp);
+
+    // The AR-SCC pipeline is built on first use (ensure_ar_scc).
+
+
+    g_create_phases.pipeline_ms = (wgpu_now_us() - t) / 1000.0;
+    t = wgpu_now_us();
     rebuild_resources(s, width_px, height_px);
+    g_create_phases.resources_ms = (wgpu_now_us() - t) / 1000.0;
     return s;
 }
 
@@ -839,8 +930,7 @@ int hokka_wgpu_present_ar_scc(HokkaWgpuSurface *s, const ArSccPlan *plan, float 
 int hokka_wgpu_present_ar_scc_damaged(HokkaWgpuSurface *surface, const ArSccPlan *plan, float scale,
                                       const HokkaDamageRect *rects, uint32_t rect_count,
                                       HokkaWgpuFrameTiming *timing_out) {
-    if (!surface || !plan || !surface->surface || !surface->device ||
-        !surface->ar_pipeline || !surface->ar_ops_scratch) return 0;
+    if (!surface || !plan || !surface->surface || !surface->device || !ensure_ar_scc(surface)) return 0;
     hokka_wgpu_poll(surface);
     if (hokka_wgpu_in_flight(surface) >= STAGING_SLOTS) return 0;
     if (scale < 0.25f) scale = 0.25f;

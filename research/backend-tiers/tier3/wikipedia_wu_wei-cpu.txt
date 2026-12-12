@@ -1,0 +1,12 @@
+tier=cpu
+reason=ok
+detail=
+page=wikipedia_wu_wei.html
+size=1024x768
+frames=300 presented=301
+content_h=1253.0 max_scroll=485.0
+frame_ms p50=1.840 p95=2.528 max=4.171
+raster_ms p50=1.577 p95=2.145
+present_ms p50=0.285 p95=0.465
+idle_ws_kib=70116 idle_private_kib=103664
+peak_ws_kib=73184 end_ws_kib=71828 end_private_kib=104960
