@@ -1,0 +1,13 @@
+experiment,platform,workload,metric,before,after,unit,source
+008-v1,Apple M3 Pro macOS,F06 long scroll,process energy,97.85,19.96,J,https://github.com/ddawnlll/hokka-browser/blob/64c2e1064d64e4a3acd8f743f028aaea93689cac/docs/research/rendering-008/RESULTS.md
+008-v1,Apple M3 Pro macOS,F06 long scroll,repainted pixels,100,3.1,percent,https://github.com/ddawnlll/hokka-browser/blob/64c2e1064d64e4a3acd8f743f028aaea93689cac/docs/research/rendering-008/RESULTS.md
+008-v1,Apple M3 Pro macOS,F05 chat ablation,render wall time,2.127,0.526,ms,https://github.com/ddawnlll/hokka-browser/blob/64c2e1064d64e4a3acd8f743f028aaea93689cac/docs/research/rendering-008/RESULTS.md
+008-v1,Apple M3 Pro macOS,F10 opacity ablation,GPU timing,58.41,7.76,ms,https://github.com/ddawnlll/hokka-browser/blob/64c2e1064d64e4a3acd8f743f028aaea93689cac/docs/research/rendering-008/RESULTS.md
+008-v2-original,Linux reference painter,F01 Wikipedia,analysis p50,54.3,17.6,us,https://github.com/ddawnlll/hokka-browser/blob/ed08e4b73cc23048eeddd8e6fffb8c79b8cb1256/docs/research/rendering-008/DAMAGE_V2.md
+008-v2-original,Linux reference painter,F06 long document,analysis p50,76,8.8,us,https://github.com/ddawnlll/hokka-browser/blob/ed08e4b73cc23048eeddd8e6fffb8c79b8cb1256/docs/research/rendering-008/DAMAGE_V2.md
+008-v2-original,Linux reference painter,X03 selection,painted area,100,1.4,percent,https://github.com/ddawnlll/hokka-browser/blob/ed08e4b73cc23048eeddd8e6fffb8c79b8cb1256/docs/research/rendering-008/DAMAGE_V2.md
+008-v2-original,Linux reference painter,X04 2401 items,painted area,100,9,percent,https://github.com/ddawnlll/hokka-browser/blob/ed08e4b73cc23048eeddd8e6fffb8c79b8cb1256/docs/research/rendering-008/DAMAGE_V2.md
+008-v2-original,Linux reference painter,F14 64 cells,painted area,100,20.7,percent,https://github.com/ddawnlll/hokka-browser/blob/ed08e4b73cc23048eeddd8e6fffb8c79b8cb1256/docs/research/rendering-008/DAMAGE_V2.md
+008-v2-original,Linux reference painter,X03 selection,analysis p50,35.5,9.6,us,https://github.com/ddawnlll/hokka-browser/blob/ed08e4b73cc23048eeddd8e6fffb8c79b8cb1256/docs/research/rendering-008/DAMAGE_V2.md
+008-v2-original,Linux reference painter,X04 2401 items,analysis p50 (v1 skipped),,26.7,us,https://github.com/ddawnlll/hokka-browser/blob/ed08e4b73cc23048eeddd8e6fffb8c79b8cb1256/docs/research/rendering-008/DAMAGE_V2.md
+008-v2-original,Linux reference painter,F14 64 cells,analysis p50,3.1,5.7,us,https://github.com/ddawnlll/hokka-browser/blob/ed08e4b73cc23048eeddd8e6fffb8c79b8cb1256/docs/research/rendering-008/DAMAGE_V2.md

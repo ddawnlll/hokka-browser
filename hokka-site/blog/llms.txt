@@ -2,7 +2,15 @@
 
 > Research drafts about the Hokka browser. Claims are scoped to the reported experiments, not production browser parity.
 
-## Article
+## Latest article
+
+- [The Algebra of Damage (English)](the-algebra-of-damage.md)
+- [Değişimin Cebiri (Türkçe)](the-algebra-of-damage.tr.md)
+- [Die Algebra der Änderungen (Deutsch)](the-algebra-of-damage.de.md)
+- [Figure data (CSV)](data/algebra-of-damage-figures.csv)
+- [Experiment 008 v1](https://github.com/ddawnlll/hokka-browser/pull/215) and [v2](https://github.com/ddawnlll/hokka-browser/pull/216)
+
+## Earlier article
 
 - [The Algebra of Pixels (Markdown)](the-algebra-of-pixels.md): Experiments 001–003, formal compositing proofs, GPU results, limitations, and references.
 - [Figure data (JSON)](data/algebra-of-pixels-figures.json): Source-linked measurements with units and evidence status.
