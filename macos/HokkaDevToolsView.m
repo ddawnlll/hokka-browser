@@ -8,7 +8,11 @@
 //   SF Mono, CoreGraphics vector icons, and macOS 26 glass vibrancy [M:Y5].
 //
 // WHAT
-//   - HokkaDevToolsCanvasView: flipped NSView implementing HokkaDevToolsPainter.
+//   - HokkaDevToolsCanvasView: flipped NSView drawing DevTools with its
+//     HokkaDevToolsPainter (the detached window). The docked pane is markup in
+//     the Hokka UI window frame (#148 #201); there the canvas is an input layer
+//     that paints nothing and asks the frame to repaint. It never loads a
+//     chrome document of its own, which would replace the frame's.
 //   - HokkaDevToolsView: HKMakeGlassView() wrapper managing responder & redraws.
 //
 // WHERE
@@ -319,7 +323,7 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
             s.blinkTimer = nil;
             return;
         }
-        [s setNeedsDisplay:YES];
+        [s repaint];
     }];
 }
 
@@ -343,6 +347,13 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
 - (BOOL)isOpaque { return NO; }
 - (BOOL)acceptsFirstResponder { return YES; }
 
+// Draws the pane again: through the frame for an input layer, else itself.
+- (void)repaint {
+    HokkaDevToolsView *own = self.owner;
+    if (own.repaint) own.repaint();
+    else [self setNeedsDisplay:YES];
+}
+
 - (int)resolvedDark {
     HokkaDevToolsView *own = self.owner;
     if (own && own.devTools) {
@@ -356,7 +367,7 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
 - (void)drawRect:(NSRect)dirtyRect {
     (void)dirtyRect;
     HokkaDevToolsView *own = self.owner;
-    if (!own || !own.devTools || !own.uiState) return;
+    if (!own || !own.devTools || !own.uiState || own.repaint) return;   // an input layer paints nothing
 
     CGContextRef cg = [NSGraphicsContext currentContext].CGContext;
     if (!cg) return;
@@ -389,7 +400,7 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
 - (void)dispatchAction:(HokkaDevToolsAction)act {
     [self syncBlinkTimer];
     if (act.kind == HOKKA_DT_ACT_NONE) return;
-    [self setNeedsDisplay:YES];
+    [self repaint];
     HokkaDevToolsView *own = self.owner;
     if (act.kind != HOKKA_DT_ACT_REDRAW && own && own.onAction) {
         own.onAction(act);
@@ -452,7 +463,7 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     if (!own || !own.uiState) return;
     NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
     if (hokka_devtools_ui_on_mouse_move(own.uiState, (float)p.x, (float)p.y)) {
-        [self setNeedsDisplay:YES];
+        [self repaint];
     }
     switch (hokka_devtools_ui_cursor(own.uiState)) {
     case HOKKA_DT_CURSOR_COL:  [[NSCursor resizeLeftRightCursor] set]; break;
@@ -468,7 +479,7 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     (void)event;
     HokkaDevToolsView *own = self.owner;
     if (!own || !own.uiState) return;
-    if (hokka_devtools_ui_on_mouse_move(own.uiState, -1.0f, -1.0f)) [self setNeedsDisplay:YES];
+    if (hokka_devtools_ui_on_mouse_move(own.uiState, -1.0f, -1.0f)) [self repaint];
     if (own.onPointer) own.onPointer();
 }
 
@@ -481,7 +492,7 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     BOOL moved = hokka_devtools_ui_on_wheel(own.uiState, (float)p.x, (float)p.y, (float)dy) != 0;
     // AppKit's positive X means "show what is to the left"; the UI wants the opposite sign.
     if (dx != 0.0 && hokka_devtools_ui_on_hwheel(own.uiState, (float)p.x, (float)p.y, (float)-dx)) moved = YES;
-    if (moved) [self setNeedsDisplay:YES];
+    if (moved) [self repaint];
     if (own.onPointer) own.onPointer();
 }
 
@@ -577,7 +588,7 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
 
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
-    [self setNeedsDisplay:YES];
+    [self repaint];
 }
 
 @end
@@ -612,8 +623,20 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     return self;
 }
 
+- (instancetype)initInputLayerWithFrame:(NSRect)frame repaint:(void (^)(void))repaint {
+    self = [super initWithFrame:frame];
+    if (self) {
+        _repaint = [repaint copy];
+        _canvas = [[HokkaDevToolsCanvasView alloc] initWithFrame:self.bounds];
+        _canvas.owner = self;
+        _canvas.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        [self addSubview:_canvas];
+    }
+    return self;
+}
+
 - (void)refresh {
-    [self.canvas setNeedsDisplay:YES];
+    [self.canvas repaint];
 }
 
 - (void)focusDevTools {

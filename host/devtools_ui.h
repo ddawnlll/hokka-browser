@@ -252,6 +252,10 @@ enum {
 // Returns the exact Light or Dark palette matching devtools.py.
 HokkaDevToolsPalette hokka_devtools_palette(int dark);
 
+// The 16x16 SVG path data of panel icon `id` (viewBox 0 0 16 16), drawn as a
+// 1.3-wide round stroke; "" for an unknown id.
+const char *hokka_devtools_icon_path(HokkaDevToolsPanel id);
+
 // Initializes UI state to defaults (Sayfa, Görsel, Yan mode).
 void hokka_devtools_ui_init(HokkaDevToolsUI *ui);
 

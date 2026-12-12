@@ -313,10 +313,16 @@ $PageMenuObj = Join-Path $BuildDir 'page_menu.obj'
 $DtWinObj    = Join-Path $BuildDir 'devtools_win.obj'
 $RendererObj = Join-Path $BuildDir 'wgpu_renderer.obj'
 $BackendObj  = Join-Path $BuildDir 'hokka_backend.obj'
+$InputWinObj = Join-Path $BuildDir 'input_win.obj'
+$ShellInObj  = Join-Path $BuildDir 'shell_input.obj'
 $PresentObj  = Join-Path $BuildDir 'wgpu_present.obj'
 $UiObj       = Join-Path $BuildDir 'hokka_ui.obj'
 $MainObj     = Join-Path $BuildDir 'main.obj'
 $MainCpp     = Join-Path $WinDir 'main.cpp'
+$ChromeDocObj = Join-Path $BuildDir 'chrome_doc.obj'
+$ChromeShellObj = Join-Path $BuildDir 'chrome_shell.obj'
+$DtHtmlObj = Join-Path $BuildDir 'devtools_html.obj'
+$ChromeUiaObj = Join-Path $BuildDir 'chrome_uia.obj'
 
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'net_broker.c'), "/Fo$NetObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'scene_painter.c'), "/Fo$PainterObj"))
@@ -327,6 +333,12 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'page_menu.c'), "/Fo$PageMenuObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'hokka_backend.c'), "/Fo$BackendObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'wgpu_present.c'), "/Fo$PresentObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'chrome_doc.c'), "/Fo$ChromeDocObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'chrome_shell.c'), "/Fo$ChromeShellObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_html.c'), "/Fo$DtHtmlObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'chrome_uia.cpp'), "/Fo$ChromeUiaObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'input_win.c'), "/Fo$InputWinObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'shell_input.c'), "/Fo$ShellInObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'devtools_win.cpp'), "/Fo$DtWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'wgpu_renderer.cpp'), "/Fo$RendererObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'hokka_ui.cpp'), "/Fo$UiObj"))
@@ -342,6 +354,7 @@ if ($MainSrc -match '\bWinMain\s*\(' -and $MainSrc -notmatch '\bwWinMain\s*\(') 
 }
 
 $WinSdkLibs = @(
+    'imm32.lib',
     'dwrite.lib',
     'd2d1.lib',
     'dwmapi.lib',
@@ -378,7 +391,7 @@ $LinkArgs = @(
     $DtUiObj,
     $DtHostObj, $PageMenuObj,
     $DtWinObj,
-    $RendererObj, $BackendObj, $PresentObj,
+    $RendererObj, $BackendObj, $PresentObj, $InputWinObj, $ShellInObj, $ChromeDocObj, $ChromeShellObj, $DtHtmlObj, $ChromeUiaObj,
     $UiObj,
     $MainObj,
     $V8Lib,
@@ -398,12 +411,48 @@ $OutWelcome = Join-Path $BuildDir 'welcome.html'
 Copy-Item -LiteralPath $WgpuDll -Destination $OutDll -Force
 Copy-Item -LiteralPath (Join-Path $RootDir 'fixtures\welcome.html') -Destination $OutWelcome -Force
 
+# Chrome document judge (#197): pages cannot reach chrome or hokka: resources.
+$ChromeDocTestExe = Join-Path $BuildDir 'chrome_doc_test.exe'
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
+    (Join-Path $RootDir 'judges\chrome_doc\chrome_doc_test.c'), $ChromeDocObj, $NetObj, $CoreLib,
+    "/Fe$ChromeDocTestExe", "/Fo$BuildDir\") + $WinSdkLibs)
+Invoke-Native $ChromeDocTestExe @((Join-Path $RootDir 'ui\chrome\chrome.html'))
+
+# Memory panel judge (#198): Hokka UI panel shows the native numbers (E23 cost).
+$MemPanelExe = Join-Path $BuildDir 'memory_panel_test.exe'
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
+    (Join-Path $RootDir 'judges\memory_panel\memory_panel_test.c'), $ChromeDocObj, $CoreLib,
+    "/Fe$MemPanelExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
+Invoke-Native $MemPanelExe @((Join-Path $RootDir 'ui\chrome\chrome.html'))
+
+# DevTools markup judge (#201): page text in DevTools never becomes chrome markup.
+$DtHtmlExe = Join-Path $BuildDir 'devtools_html_test.exe'
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
+    (Join-Path $RootDir 'judges\devtools_html\devtools_html_test.c'), $DtHtmlObj, $ChromeShellObj, $ChromeDocObj,
+    $DtUiObj, $DtCoreObj, $PainterObj, $NetObj, $CoreLib, "/Fe$DtHtmlExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
+Invoke-Native $DtHtmlExe
+
+# Shell frame judge (#148): the frame Linux and macOS draw, checked here.
+$ShellFrameExe = Join-Path $BuildDir 'shell_frame_test.exe'
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
+    (Join-Path $RootDir 'judges\shell_frame\shell_frame_test.c'), $ChromeShellObj, $ChromeDocObj, $NetObj, $CoreLib,
+    "/Fe$ShellFrameExe", "/Fo$BuildDir\") + $WinSdkLibs)
+Invoke-Native $ShellFrameExe
+
 # Multi-document judge (#206): page and chrome engines stay independent.
 $TwoDocsExe = Join-Path $BuildDir 'two_docs_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
     (Join-Path $RootDir 'judges\multidoc\two_docs_test.c'), $CoreLib,
     "/Fe$TwoDocsExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
 Invoke-Native $TwoDocsExe @((Join-Path $RootDir 'fixtures\welcome.html'))
+
+# Input contract judge (#196): the Win32 translator must reproduce the
+# shared golden trace byte for byte.
+$TraceTestExe = Join-Path $BuildDir 'input_trace_win_test.exe'
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
+    (Join-Path $RootDir 'judges\input_trace\input_trace_win_test.c'), $InputWinObj, $ShellInObj,
+    "/Fe$TraceTestExe", "/Fo$BuildDir\"))
+Invoke-Native $TraceTestExe @((Join-Path $RootDir 'judges\input_trace\script.golden'), (Join-Path $BuildDir 'input_trace_win.txt'))
 
 if (-not $SkipSmokeTest) {
     Write-Host '--- Running Hokka.exe smoke-check ---'

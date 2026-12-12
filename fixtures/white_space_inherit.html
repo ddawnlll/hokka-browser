@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<!-- white-space is inherited (CSS Text 3 §3): every line below stays on one
+     line and overflows its 60px box, the same in every engine (#201). -->
+<html><head><meta charset="utf-8"><title>white-space inheritance</title>
+<style>.f{display:flex;align-items:center}.nw{white-space:nowrap}div{background:#eee;margin:8px;width:60px;font:16px sans-serif}</style></head><body>
+<div class="nw">A1 block nowrap inherit</div>
+<div class="f nw"><span>B2 flex nowrap span</span></div>
+<div class="f"><span class="nw">C3 flex span nowrap</span></div>
+<div class="nw"><span>D4 block nowrap span</span></div>
+<div style="white-space:nowrap;display:flex"><span>E5 inline style flex</span></div>
+<div class="nw"><span>F6</span> <span>collapsed  spaces</span></div>
+</body></html>

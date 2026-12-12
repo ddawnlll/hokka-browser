@@ -132,6 +132,95 @@ fn ensure_semantic(eng: Engine&) {
     build_semantic_walk(eng, eng.doc_root, 0, 0, ids, heads, labels);
 }
 
+// Grows node `si`'s box [x0,y0,x1,y1] in `b` to cover scene item `it`.
+fn grow_sem_box(b: f32[>..]&, si: u32, it: SceneItem&) {
+    let k = (si * 4) as i64;
+    if b[k + 2] < b[k] {
+        b[k] = it.x; b[k + 1] = it.y; b[k + 2] = it.x + it.w; b[k + 3] = it.y + it.h;
+        return;
+    }
+    if it.x < b[k] { b[k] = it.x; }
+    if it.y < b[k + 1] { b[k + 1] = it.y; }
+    if it.x + it.w > b[k + 2] { b[k + 2] = it.x + it.w; }
+    if it.y + it.h > b[k + 3] { b[k + 3] = it.y + it.h; }
+}
+
+// Serializes Semantic IR as one tab-separated line per node into eng.out_buf,
+// for platform accessibility bridges (UIA, AX, AT-SPI) [M:0.5.2§10d]:
+//   aria_role \t parent \t x \t y \t w \t h \t focusable \t attr \t name \n
+// Boxes are the union of the node's Scene IR items in document px (0 0 0 0
+// when it paints nothing); `attr` is the nearest-ancestor value of `attr_name`
+// ("" if none); tabs and newlines inside text become spaces.
+// Cost: O(scene items x tree depth); built only when a bridge asks.
+fn semantic_table(eng: Engine&, attr_name: const u8[:]) {
+    ensure_semantic(eng);
+    eng.out_buf.clear();
+
+    // 1. Map each projected DOM node to its semantic index.
+    var sem_of = dictionary<u32, u32> {};
+    for i in eng.semantic.len {
+        let slot = eng.semantic[i].dom_slot;
+        if slot < eng.slots.len && eng.slots[slot].alive {
+            let _ = sem_of.insert(eng.slots[slot].dense, i as u32);
+        }
+    }
+
+    // 2. Every painted item grows the box of each semantic ancestor (empty = x1 < x0).
+    var b: f32[>..] = [];
+    for i in eng.semantic.len { b.push(1.0); b.push(1.0); b.push(0.0); b.push(0.0); }
+    for i in eng.scene.len {
+        let it .= eng.scene[i];
+        guard it.w > 0.0 && it.h > 0.0 && it.dom_slot < eng.slots.len && eng.slots[it.dom_slot].alive else { continue; }
+        var cur = eng.slots[it.dom_slot].dense;
+        var hops: i32 = 0;
+        while cur != NONE_U32 && cur < eng.nodes.len && hops < 128 {
+            let si = sem_of.get(cur);
+            if si { grow_sem_box(b, si, it); }
+            cur = eng.nodes[cur].parent;
+            hops += 1;
+        }
+    }
+
+    // 3. One line per node.
+    for i in eng.semantic.len {
+        let sn .= eng.semantic[i];
+        let k = (i * 4) as i64;
+        let has_box = b[k + 2] >= b[k];
+        let parent = if sn.parent == NONE_U32 { -1 } else { sn.parent as i64 };
+        eng.out_buf.append(a11y_role_name(sn.role));
+        format(eng.out_buf, "\t", parent,
+               "\t", if has_box { b[k] as i32 } else { 0 }, "\t", if has_box { b[k + 1] as i32 } else { 0 },
+               "\t", if has_box { (b[k + 2] - b[k]) as i32 } else { 0 },
+               "\t", if has_box { (b[k + 3] - b[k + 1]) as i32 } else { 0 },
+               "\t", if (sn.flags & SEM_FLAG_FOCUSABLE) != 0 { 1 } else { 0 }, "\t");
+        var attr: const u8[:] = "";
+        var cur = if sn.dom_slot < eng.slots.len { eng.slots[sn.dom_slot].dense } else { NONE_U32 };
+        var hops: i32 = 0;
+        while attr.len == 0 && cur != NONE_U32 && cur < eng.nodes.len && hops < 128 {
+            if eng.nodes[cur].kind == NODE_ELEMENT { attr = attr_value_slice(eng, find_attr(eng, cur, attr_name)); }
+            cur = eng.nodes[cur].parent;
+            hops += 1;
+        }
+        append_table_text(eng.out_buf, attr);
+        eng.out_buf.push(9);
+        let name = if sn.role == A11yRole.Engine {
+            eng.text_buf[(sn.name_off as i64)..((sn.name_off + sn.name_len) as i64)]
+        } else {
+            eng.sem_text[(sn.name_off as i64)..((sn.name_off + sn.name_len) as i64)]
+        };
+        append_table_text(eng.out_buf, name);
+        eng.out_buf.push(10);
+    }
+}
+
+// Appends `s` with tabs, CR and LF turned into spaces (one table field).
+fn append_table_text(out: u8[>..]&, s: const u8[:]) {
+    for i in s.len {
+        let c = s[i];
+        if c == 9 || c == 10 || c == 13 { out.push(32); } else { out.push(c); }
+    }
+}
+
 // Keeps the #62 role vocabulary for existing clients with specialized ARIA
 // roles available via the additive `aria_role` field.
 fn semantic_export_role(role: A11yRole) -> const u8[:] {

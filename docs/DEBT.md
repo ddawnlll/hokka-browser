@@ -19,6 +19,14 @@ when to add it. Remove the line when the shortcut is gone.
 | `host/page_menu.c` | No "copy image" and no printing. | A shell can put bitmaps on the clipboard / print. |
 | `linux/hokka_linux.c` | Chunked (INCR) clipboard transfers are ignored (paste over ~4 MB). | Someone pastes that much. |
 
+## Hokka UI (#148)
+
+| Where | Shortcut | Add when |
+|---|---|---|
+| `host/chrome_doc.c` | Each real memory-panel rebuild appends ~1.4 KiB to the chrome engine's text buffer; only nodes are compacted. | The core gets text-buffer compaction, or long sessions show the growth. |
+| `windows/main.cpp` | The first panel toggles grow the working set ~6 MB once (the removed native chrome grew ~1 MB); flat from 50 to 200 cycles, so not a leak, but the source (first chrome raster / text caches) is not traced. | RAM budgets tighten. |
+| `windows/chrome_uia.cpp` | Only the chrome document has a UIA tree; page content is read through announcements only. | Page accessibility moves to Semantic IR on Windows. |
+
 ## Build
 
 | Where | Shortcut | Add when |
@@ -38,3 +46,25 @@ when to add it. Remove the line when the shortcut is gone.
 |---|---|---|
 | `host/hokka_backend.c` | The Tier 1 prewarm worker exists only on Windows; other shells probe inline. | A macOS/Linux shell is measured (E20). |
 | `host/hokka_backend.c` | Tier 2 (WGL) uses whatever GPU the driver profile picks (the dGPU on Optimus laptops). | Tier 2 RAM/power on hybrid laptops matters. |
+
+## Hokka UI window shell (#148)
+
+| Where | Shortcut | Add when |
+|---|---|---|
+| `host/chrome_shell.c` | Icons are Segoe Fluent glyphs, not the native stroked vector icons. | A portable icon set lands (#199). |
+| `host/chrome_shell.c` | Ellipsis is cut in C with the core's text measure; the engine has no `text-overflow`. | `text-overflow: ellipsis` lands in layout. |
+| `host/chrome_shell.c` | Text is centered with flex, not `line-height`: the painter draws text at the line top and ignores half-leading. | The painter honours CSS half-leading. |
+| `host/chrome_shell.c` | Flyouts open without the pop animation the removed native chrome had. | Motion parity is required (#200). |
+| `host/chrome_shell.c` | Bare text in a flex box is wrapped in `<span>`: the engine makes no anonymous flex items. | Anonymous flex items land in layout. |
+| `host/devtools_html.c` | DevTools is the shared `devtools_ui.c` turned into positioned boxes and text, not semantic HTML: its text is in the chrome document, but controls have no roles yet. | DevTools controls need screen-reader roles (#201). |
+| `host/devtools_html.c` | Any DevTools change rebuilds and reloads the whole chrome document; no incremental update. A pane alone costs about 6.5-8.6 ms for the largest panel (27 KB; `devtools_html` judge, run to run); on Windows the shell around it reloads too. | Hover or scrolling in DevTools feels slow. |
+| `host/devtools_html.c` | Text is measured in Segoe UI Variable Text / Cascadia Mono only, while the markup also names fallbacks; where those fonts are missing (macOS, Linux) the "…" cut can land off by a few px. | DevTools runs on macOS/Linux (#201). |
+| `core/image.c` | SVG strokes draw every join round (miter and bevel joins are not drawn as such). | A page's SVG needs sharp joins. |
+| `core/image.c` | One SVG path may use at most 16384 edges (2x the fill bound); a stroked open polyline of about 1,600+ points (a long chart line or map outline) exceeds it and the whole path is not drawn, to bound the scan converter's cost. | A page's long stroked polyline vanishes; then add an active-edge scan converter. |
+| `core/image.c` | SVG rasters stay in the global image table until navigation. Chrome reloads stay bounded because identical rasters are reused, but the reuse ring (64 recent ids) is shared with page SVGs: a page with more than 64 distinct inline SVGs that relays out evicts the chrome icons, and each later DevTools reload adds images until the 64 MB table cap refuses page images. | A page with many inline SVGs is open beside DevTools; release a document's images when it reloads. |
+| `windows/main.cpp` | Detached Pencere DevTools still uses the Direct2D DevTools painter (`windows/devtools_win.cpp`). | Pencere moves to a Hokka UI window. |
+| `linux/hokka_linux.c`, `macos/main.m`, `macos/HokkaShellLayer.m` | The whole window is the Hokka UI frame there too (#148), but neither build nor runtime was checked (no macOS/Linux machine). The docked DevTools loses macOS glass vibrancy; as the core keeps no SVG rasters on Apple, icons there are devtools_ui.c's geometric ones and diagonals are runs of squares. | BLOCKED: build and run on macOS and Linux. |
+| `linux/hokka_linux.c` | The frame's back/forward, new tab, command bar, IR view, JS switch and caption commands do nothing (one tab, no history; the window manager keeps its caption buttons); "system" theme is light (no X11 dark-mode lookup). | The X11 shell gets tabs, history and a settings lookup. |
+| `macos/main.m` | The ⌘L command line and the NSMenu context menus stay native; the frame's command button opens the ⌘L bar. `macos/HokkaSidebar.m` and the panel view in `macos/HokkaMemoryPanel.m` are no longer shown (HokkaTab and the memory sampler still live there). | The frame runs on a Mac: then move them to Hokka UI and delete the unused views. |
+| `linux/hokka_linux.c`, `macos/HokkaDevToolsView.m` | Detached Pencere DevTools uses the Cairo / CoreGraphics DevTools painter, as Windows uses Direct2D. | Pencere moves to a Hokka UI window. |
+| `windows/main.cpp` | Caption-button hover is DWM's; the chrome draws only the glyphs. | Custom caption hover is wanted. |

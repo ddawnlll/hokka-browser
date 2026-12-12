@@ -1,0 +1,9 @@
+chrome_doc (#197) PASS: strip 36.6 px, 4 allowlisted commands, hokka: refused, ledger 8958 bytes
+memory_panel (#198) PASS: native strings/numbers match, open 1.037 ms, close 0.271 ms, growth 268 KiB over 200 cycles, unchanged refresh 0.0001 ms, 40 chrome nodes closed
+devtools_html (#201) PASS: Konsol markup 17831 bytes, escaped page text, no commands, load 5.61 ms, 20 images stable over reloads, slowest panel 27298 bytes / 6.94 ms
+two_docs (#206) PASS: page 61 items, chrome 7 items, isolation and close verified
+input_trace (win32) PASS: 35 lines match judges\input_trace\script.golden
+Hokka Win32 smoke-check PASS: nodes=137 scene=61 semantic=22 content_h=1287.8
+Hokka Win32 integrated V8 DOM smoke-check PASS: js_engine=v8 working_set_kib=22968
+Hokka Win32 smoke-check PASS: nodes=137 scene=61 semantic=22 content_h=1287.8
+Hokka Win32 --no-js smoke-check PASS: js_engine=none working_set_kib=15128

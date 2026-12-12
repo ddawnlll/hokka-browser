@@ -9,7 +9,11 @@
 //   or duplicate layout logic [M:Y5] [M:0.5.2§10b].
 //
 // WHAT
-//   - HokkaDevToolsView: NSView backed by HKMakeGlassView() + flipped canvas.
+//   - HokkaDevToolsView: NSView backed by HKMakeGlassView() + flipped canvas,
+//     painted with the CoreGraphics HokkaDevToolsPainter (detached window).
+//   - Input layer (initInputLayerWithFrame:repaint:): no glass and no paint.
+//     The Hokka UI window frame draws the docked pane as markup (#148 #201);
+//     this view only takes its input and asks the frame to repaint.
 //   - Implements all 9 HokkaDevToolsPainter leaf callbacks.
 //   - Routes mouse, wheel, hover, and keyboard/REPL events to devtools_ui.
 //
@@ -35,9 +39,15 @@
 @property (nonatomic, copy) void (^onAction)(HokkaDevToolsAction action);
 // Called after pointer or key input, so the page highlight can follow.
 @property (nonatomic, copy) void (^onPointer)(void);
+// Set only on an input layer: called instead of drawing when DevTools changed.
+@property (nonatomic, copy, readonly) void (^repaint)(void);
 
 // Creates a glass-backed DevTools view with the given corner radius.
 - (instancetype)initWithFrame:(NSRect)frame cornerRadius:(CGFloat)cornerRadius;
+
+// Creates a transparent view that takes DevTools input and paints nothing;
+// `repaint` runs whenever the pane must be drawn again.
+- (instancetype)initInputLayerWithFrame:(NSRect)frame repaint:(void (^)(void))repaint;
 
 // Marks the internal CoreGraphics DevTools canvas for redraw.
 - (void)refresh;

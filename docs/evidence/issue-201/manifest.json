@@ -1,0 +1,335 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 201,
+  "title": "DevTools as Hokka UI markup on every platform; SVG strokes; white-space inheritance",
+  "change_kind": "visual",
+  "base_sha": "2f936172115dfee95628664a40b19e5162496eab",
+  "head_sha": "5fd655227b466a779c07b6e73be3798e111f4649",
+  "author": "claude-impl-session-3f71b2bd",
+  "platform": {
+    "os": "windows",
+    "arch": "x86_64",
+    "runtime": "native",
+    "device": "Windows 11 IoT Enterprise LTSC 2024 10.0.26100"
+  },
+  "blocked": [
+    "macos: not built or run (no macOS machine)",
+    "linux: not built or run (no Linux toolchain)",
+    "wpt: wpt_runner.py needs the `hokka --wpt` CLI, which the Windows build does not have; 19 local fixtures were diffed instead (raw/fixture-page-diff.txt explains every nonzero row)"
+  ],
+  "commands": [
+    "pwsh windows/build-windows-app.ps1   # chrome_doc, memory_panel, devtools_html, two_docs, input_trace judges + smoke checks",
+    "build/Hokka.exe --capture-devtools before-devtools-side-d2d.png [--devtools-mode max]   # at base_sha (Direct2D pane)",
+    "build/Hokka.exe --capture-devtools after-devtools-side.png [--devtools-mode max]   # at head_sha",
+    "build/Hokka.exe --devtools + synthetic hover/wheel/click, PrintWindow   # at head_sha",
+    "for f in fixtures/*.html: Hokka.exe --url f --screenshot --width 1100 --height 700 --no-js at aa00919 and head_sha; diff page pixels (x>=272, y>=48)"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/devtools_html/devtools_html_test.c",
+        "sha256": "f6f5b08539db55981c8023705d7e9a1854fd89ef44d822927f2f52b208e2f6c4"
+      },
+      {
+        "path": "judges/chrome_doc/chrome_doc_test.c",
+        "sha256": "48e4596ca8e6b56b334eff9828203842cd4dca7e7dbf7cacfd96857438646d48"
+      },
+      {
+        "path": "judges/memory_panel/memory_panel_test.c",
+        "sha256": "fb7bc11e39cf00d45947abef0dc62f35e8070c20d287df622ce469eb7e456c68"
+      },
+      {
+        "path": "judges/multidoc/two_docs_test.c",
+        "sha256": "3e596fb5a032a931a85a210176600943e222be3d2a48b448b47c3f7bbbc3024d"
+      },
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "c412a63e4c1eb8d4b581844721b8d301662c8ae1f19b0f34319a2cece0b54d89"
+      },
+      {
+        "path": "windows/build-windows-app.ps1",
+        "sha256": "bd3172fe8588696fa4f60734384e9dcdd310d41ab07a639871c58b354551a7ca"
+      }
+    ],
+    "hash": "e1978fb6fe6377e0a37561d93c179687830fd5ed051949de8ce9ab00ffbf2308"
+  },
+  "artifacts": [
+    {
+      "path": "raw/before-devtools-side-d2d.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "52c661711e9d402324845455ad4d9d3d248df74b7ef741421d8b32ceec299840",
+      "bytes": 164299,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "2f936172115dfee95628664a40b19e5162496eab",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)"
+    },
+    {
+      "path": "raw/before-devtools-max-d2d.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "0718c0b1e6b49872656ff8b5d9104e23c65da3f2356fa829b0d8a1b580eb25bb",
+      "bytes": 150350,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "2f936172115dfee95628664a40b19e5162496eab",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)"
+    },
+    {
+      "path": "raw/after-devtools-side.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "722a4f49d2b30e1ae19361636782a411613c91721b093a4ec840aa26a8cdd76e",
+      "bytes": 4096000,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "5fd655227b466a779c07b6e73be3798e111f4649",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)"
+    },
+    {
+      "path": "raw/after-devtools-max.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "3a57106f8052777371feadc86f8f3c172b458ba5443d63dd18fcdceb6bf8d09a",
+      "bytes": 150756,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "5fd655227b466a779c07b6e73be3798e111f4649",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)"
+    },
+    {
+      "path": "raw/after-live-konsol.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "42a15d2f35efbdf1f34263e2d37be31e20ab33e2ca78763eec27b5dc2c1f82ae",
+      "bytes": 60866,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "5fd655227b466a779c07b6e73be3798e111f4649",
+      "capture": "live window --devtools after a hover sweep, 5 wheel ticks and a click on Konsol (PrintWindow)"
+    },
+    {
+      "path": "raw/before-white-space-fixture.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "reference",
+      "sha256": "3671a27b4ecfe71dbc72703ecb4bb45b4acb3766360692b11702e5e44b924b8d",
+      "bytes": 30361,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "aa00919940f4712706ec3361192d1af3130a6d97",
+      "capture": "Hokka.exe --url <fixture> --screenshot <png> --width 1100 --height 700 --no-js fixtures/white_space_inherit.html (reference build aa00919: the page code it exercises is unchanged since base_sha)"
+    },
+    {
+      "path": "raw/after-white-space-fixture.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "ccd0a5b88b65b43ec5258e9f55e868dc6edcefb6a3322f7fa108daf64f5dd950",
+      "bytes": 29513,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "5fd655227b466a779c07b6e73be3798e111f4649",
+      "capture": "Hokka.exe --url <fixture> --screenshot <png> --width 1100 --height 700 --no-js fixtures/white_space_inherit.html"
+    },
+    {
+      "path": "raw/before-wikipedia-portal.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "reference",
+      "sha256": "55953526e70a3722bf3d0fbf3c7bc60a8c2f79c62a53b9a0d7de81f41c455007",
+      "bytes": 63444,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "aa00919940f4712706ec3361192d1af3130a6d97",
+      "capture": "Hokka.exe --url <fixture> --screenshot <png> --width 1100 --height 700 --no-js fixtures/wikipedia_portal.html (reference build aa00919: the page code it exercises is unchanged since base_sha)"
+    },
+    {
+      "path": "raw/after-wikipedia-portal.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "b310a3a575eee3bbb33237be86944b1d1a73ae88edfb85b144fd6e26907dba8b",
+      "bytes": 63722,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "5fd655227b466a779c07b6e73be3798e111f4649",
+      "capture": "Hokka.exe --url <fixture> --screenshot <png> --width 1100 --height 700 --no-js fixtures/wikipedia_portal.html"
+    },
+    {
+      "path": "crops/before-devtools-tree.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "before",
+      "sha256": "ff20d34e87b754473cc21af68b38ec135d11e97c76d907cb5eec265305bbc458",
+      "bytes": 18255,
+      "width": 420,
+      "height": 320,
+      "source_sha": "2f936172115dfee95628664a40b19e5162496eab",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)",
+      "source": "raw/before-devtools-side-d2d.png",
+      "crop": {
+        "x": 840,
+        "y": 180,
+        "w": 420,
+        "h": 320
+      }
+    },
+    {
+      "path": "crops/after-devtools-tree.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "after",
+      "sha256": "2c13632f44c86d9c1438c9f1ee99823e51ed1dd1ce8f15c1768cded059c57319",
+      "bytes": 18236,
+      "width": 420,
+      "height": 320,
+      "source_sha": "5fd655227b466a779c07b6e73be3798e111f4649",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)",
+      "source": "raw/after-devtools-side.png",
+      "crop": {
+        "x": 840,
+        "y": 180,
+        "w": 420,
+        "h": 320
+      }
+    },
+    {
+      "path": "crops/before-devtools-icons.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "before",
+      "sha256": "bb2f363e1705b74b49b8a3ec5a34a9595c009036e60202987238dac593897b5d",
+      "bytes": 3734,
+      "width": 60,
+      "height": 350,
+      "source_sha": "2f936172115dfee95628664a40b19e5162496eab",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)",
+      "source": "raw/before-devtools-side-d2d.png",
+      "crop": {
+        "x": 636,
+        "y": 88,
+        "w": 60,
+        "h": 350
+      }
+    },
+    {
+      "path": "crops/after-devtools-icons.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "after",
+      "sha256": "69421f1cb289e809d19547600bd1b9f2663fc576a376ac206e0145ad8ea15283",
+      "bytes": 3356,
+      "width": 60,
+      "height": 350,
+      "source_sha": "5fd655227b466a779c07b6e73be3798e111f4649",
+      "capture": "Hokka.exe --capture-devtools <png> [--devtools-mode max] (offscreen shell frame, 1280x800 at 1.0 DPI)",
+      "source": "raw/after-devtools-side.png",
+      "crop": {
+        "x": 636,
+        "y": 88,
+        "w": 60,
+        "h": 350
+      }
+    },
+    {
+      "path": "crops/before-wikipedia-portal.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "reference",
+      "sha256": "e827a2a8e12d6ed3e26858cecd2517f8e8019a3eca2c8df63ec4f7b766b74236",
+      "bytes": 14769,
+      "width": 570,
+      "height": 660,
+      "source_sha": "aa00919940f4712706ec3361192d1af3130a6d97",
+      "capture": "Hokka.exe --url <fixture> --screenshot <png> --width 1100 --height 700 --no-js",
+      "source": "raw/before-wikipedia-portal.png",
+      "crop": {
+        "x": 280,
+        "y": 60,
+        "w": 570,
+        "h": 660
+      }
+    },
+    {
+      "path": "crops/after-wikipedia-portal.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "after",
+      "sha256": "90d816e98a8c12b430d3df45436fac9ce241e3f27561c8baba36785d5e4a6d60",
+      "bytes": 14914,
+      "width": 570,
+      "height": 660,
+      "source_sha": "5fd655227b466a779c07b6e73be3798e111f4649",
+      "capture": "Hokka.exe --url <fixture> --screenshot <png> --width 1100 --height 700 --no-js",
+      "source": "raw/after-wikipedia-portal.png",
+      "crop": {
+        "x": 280,
+        "y": 60,
+        "w": 570,
+        "h": 660
+      }
+    },
+    {
+      "path": "raw/judges.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "2953e5fdf3b634fed99547844772e37185962ad0e1f1227288e8c98c8fba8520",
+      "bytes": 905
+    },
+    {
+      "path": "raw/fixture-page-diff.txt",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "950ff110b2c498f6d9d163990326df247e42013ff8d41dabdaf0dab83caf4337",
+      "bytes": 1902
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "note": "devtools_html judge: 6111049 (escaping, no commands), 02b7797 (image table stable over reloads, icons rasterize, slowest panel load), daaf7b0 (&lt;script&gt; / &amp; escaped, no raw <b tag).",
+    "reviewer": "independent-reviewer-a034"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-reviewer-a034",
+    "reviewer_session": "subagent a034 (read-only, no implementation role); an earlier read-only reviewer (subagent aa94) returned FAIL on 0c63510, answered by daaf7b0, bb1a6d2, 5fd6552",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "2f936172115dfee95628664a40b19e5162496eab",
+    "head_sha": "5fd655227b466a779c07b6e73be3798e111f4649",
+    "gate_hash": "e1978fb6fe6377e0a37561d93c179687830fd5ed051949de8ce9ab00ffbf2308",
+    "evidence_sha256": "c00c912fdc9a13b6cb30e6e89093592e21e6b88c30275c9002264f7f51fb711f",
+    "vision_read": [
+      "raw/before-devtools-side-d2d.png",
+      "raw/before-devtools-max-d2d.png",
+      "raw/after-devtools-side.png",
+      "raw/after-devtools-max.png",
+      "raw/after-live-konsol.png",
+      "raw/before-white-space-fixture.png",
+      "raw/after-white-space-fixture.png",
+      "raw/before-wikipedia-portal.png",
+      "raw/after-wikipedia-portal.png",
+      "crops/before-devtools-tree.png",
+      "crops/after-devtools-tree.png",
+      "crops/before-devtools-icons.png",
+      "crops/after-devtools-icons.png",
+      "crops/before-wikipedia-portal.png",
+      "crops/after-wikipedia-portal.png"
+    ],
+    "reviewed_at": "2026-12-12T00:00:00Z",
+    "open_nits": [
+      "windows/main.cpp:1660 comment still names `v` (fixed after review, comment only)",
+      "host/devtools_html.h:30 line not re-wrapped (fixed after review, comment only)"
+    ]
+  }
+}

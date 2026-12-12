@@ -1,0 +1,2 @@
+# Golden judge outputs are compared byte for byte; keep LF on every OS.
+*.golden text eol=lf

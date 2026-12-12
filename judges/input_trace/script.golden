@@ -1,0 +1,35 @@
+FOCUS 1
+RESIZE w=1280 h=800
+KEY_DOWN hid=0xE1 mods=1
+KEY_DOWN hid=0x04 mods=1
+TEXT U+0041 "A" mods=1
+KEY_UP hid=0x04 mods=1
+KEY_UP hid=0xE1 mods=0
+KEY_DOWN hid=0x36 mods=0
+TEXT U+00E7 "ç" mods=0
+KEY_UP hid=0x36 mods=0
+KEY_DOWN hid=0xE6 mods=16
+KEY_DOWN hid=0x14 mods=16
+TEXT U+0040 "@" mods=16
+KEY_UP hid=0x14 mods=16
+KEY_UP hid=0xE6 mods=0
+KEY_DOWN hid=0xE0 mods=2
+KEY_DOWN hid=0x19 mods=2
+KEY_UP hid=0x19 mods=2
+KEY_UP hid=0xE0 mods=0
+TEXT U+1F600 "😀" mods=0
+PREEDIT "に" caret=1
+TEXT U+306B "に" mods=0
+PREEDIT "" caret=0
+MOVE btn=0 x=100 y=248 mods=0
+DOWN btn=1 x=100 y=248 mods=0
+MOVE btn=1 x=140 y=258 mods=0
+UP btn=1 x=140 y=258 mods=0
+SCROLL dx=0 dy=40 x=140 y=258 mods=0
+KEY_DOWN hid=0xE0 mods=2
+DOWN btn=1 x=10 y=68 mods=2
+UP btn=1 x=10 y=68 mods=2
+KEY_UP hid=0xE0 mods=0
+FOCUS 0
+QUIT
+hash=7f20ed00819a51b4

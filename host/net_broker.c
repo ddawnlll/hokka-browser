@@ -20,6 +20,8 @@
 //
 // INVARIANTS
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
+//   - hokka: is never served, not even by a DevTools override: the chrome
+//     document is bundled in the binary (#197) [M:I9].
 //   - Caps response body at 16 MiB and redirects at 10 hops.
 //   - TLS verification is never disabled (curl VERIFYPEER/VERIFYHOST on Unix;
 //     WinHTTP's default Schannel certificate validation on Windows).
@@ -90,9 +92,22 @@ static const char *override_type(const char *url) {
     return "text/html; charset=utf-8";
 }
 
+// True for the internal hokka: scheme, which no fetch may ever serve: the
+// chrome document is bundled in the binary, never loaded by URL (#197) [M:I9].
+static int is_internal_scheme(const char *url) {
+    static const char kScheme[] = "hokka:";
+    for (int i = 0; kScheme[i]; i++) {
+        char c = url[i];
+        if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+        if (c != kScheme[i]) return 0;
+    }
+    return 1;
+}
+
 // Serves `url` from `data` (copied) until replaced; url == NULL clears all.
-// Returns 0 if memory ran out or the table is full.
+// Returns 0 if memory ran out, the table is full, or `url` is a hokka: URL.
 int hokka_net_set_override(const char *url, const void *data, size_t len) {
+    if (url && url[0] && is_internal_scheme(url)) return 0;
     if (!url || !url[0]) {
         OVERRIDE_LOCK();
         for (int i = 0; i < NET_OVERRIDE_CAP; i++) {

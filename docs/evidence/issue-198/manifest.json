@@ -1,0 +1,172 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 198,
+  "title": "Memory panel as a Hokka UI chrome surface: native numbers, screen reader, E23",
+  "change_kind": "visual",
+  "base_sha": "d20b132db5854e152567f0c4f65580289c26fe12",
+  "head_sha": "bcd1934b57034e4c6a1a09e2a5877356cb11fce7",
+  "author": "claude-impl-session-902e5a12",
+  "platform": {
+    "os": "windows",
+    "arch": "x86_64",
+    "runtime": "native",
+    "device": "Windows 11 IoT Enterprise LTSC 2024 10.0.26100"
+  },
+  "commands": [
+    "pwsh windows/build-windows-app.ps1   # builds and runs chrome_doc, memory_panel, two_docs, input_trace judges + smoke checks",
+    "build/Hokka.exe --overlay memory --screenshot before.png --width 1100 --height 700   # at base_sha",
+    "build/Hokka.exe --hokka-ui --overlay memory --screenshot after.png --width 1100 --height 700   # at head_sha",
+    "build/Hokka.exe --bench-panel e23.txt   # live window, 50 open/close cycles per panel, 3 runs",
+    "powershell -File uia_probe.ps1   # .NET UIAutomationClient walks the chrome tree, Invoke(Bellek)",
+    "python judges/tier_pixel_judge.py --exe build/Hokka.exe --out <dir>   # renderer touched by the chrome band and by #207"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/memory_panel/memory_panel_test.c",
+        "sha256": "fb7bc11e39cf00d45947abef0dc62f35e8070c20d287df622ce469eb7e456c68"
+      },
+      {
+        "path": "judges/chrome_doc/chrome_doc_test.c",
+        "sha256": "48e4596ca8e6b56b334eff9828203842cd4dca7e7dbf7cacfd96857438646d48"
+      },
+      {
+        "path": "judges/multidoc/two_docs_test.c",
+        "sha256": "3e596fb5a032a931a85a210176600943e222be3d2a48b448b47c3f7bbbc3024d"
+      },
+      {
+        "path": "judges/tier_pixel_judge.py",
+        "sha256": "00aa156aee5d15ee1a6c7e47d3aeff268e046df5c1dde0384e0c6ab58946d0f1"
+      },
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "c412a63e4c1eb8d4b581844721b8d301662c8ae1f19b0f34319a2cece0b54d89"
+      },
+      {
+        "path": "windows/build-windows-app.ps1",
+        "sha256": "1cdea2e6b09b4738b389786227078efc4985e1ed3fb4f167c37746973b775c5f"
+      }
+    ],
+    "hash": "267e181aa1fe12857b31f3df47976394f8dc012fed52b9650d445e52bfc85a1e"
+  },
+  "artifacts": [
+    {
+      "path": "raw/before-native-panel.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "2f9ac52138cb82dedd3d23f2e519598a534c1e1e4ccce130dbda2373afb0083c",
+      "bytes": 83845,
+      "source_sha": "d20b132db5854e152567f0c4f65580289c26fe12",
+      "capture": "Hokka.exe --screenshot --width 1100 --height 700 (offscreen; the window frame makes the PNG 1280x800 at 1.0 DPI)",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "path": "raw/after-hokka-ui-panel.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "a798969dfd8a87eb28e2b7b3617bf75867e71e70636233d29204b897858ec6b0",
+      "bytes": 70168,
+      "source_sha": "bcd1934b57034e4c6a1a09e2a5877356cb11fce7",
+      "capture": "Hokka.exe --screenshot --width 1100 --height 700 (offscreen; the window frame makes the PNG 1280x800 at 1.0 DPI)",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "path": "crops/before-native-panel.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "before",
+      "sha256": "3a9a2787fd4730259ec6ad39f5f573b0723a7eca6d44ae2dbdc06dbcde523e33",
+      "bytes": 5317,
+      "source_sha": "d20b132db5854e152567f0c4f65580289c26fe12",
+      "capture": "Hokka.exe --screenshot --width 1100 --height 700 (offscreen; the window frame makes the PNG 1280x800 at 1.0 DPI)",
+      "width": 380,
+      "height": 176,
+      "source": "raw/before-native-panel.png",
+      "crop": {
+        "x": 888,
+        "y": 56,
+        "w": 380,
+        "h": 176
+      }
+    },
+    {
+      "path": "crops/after-hokka-ui-panel.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "after",
+      "sha256": "f5ec25086e48549ba2d09589d6f8f7605fd3551a18e77fcf859553d2bbbf9250",
+      "bytes": 9267,
+      "source_sha": "bcd1934b57034e4c6a1a09e2a5877356cb11fce7",
+      "capture": "Hokka.exe --screenshot --width 1100 --height 700 (offscreen; the window frame makes the PNG 1280x800 at 1.0 DPI)",
+      "width": 1008,
+      "height": 188,
+      "source": "raw/after-hokka-ui-panel.png",
+      "crop": {
+        "x": 272,
+        "y": 48,
+        "w": 1008,
+        "h": 188
+      }
+    },
+    {
+      "path": "raw/judges.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "0f47677a1aeefc8083ba57e933b50f5dcd8363d1f8d0505d9a1eddfc713eb38a",
+      "bytes": 894
+    },
+    {
+      "path": "raw/e23-bench-panel.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "2cad4fa7bd4b20db88c84ea8d9e03c2124e176c2215e87b13ac78d7fc75bfafb",
+      "bytes": 785
+    },
+    {
+      "path": "raw/uia-probe.txt",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "cf00e682eca744859475d4792140c9255d67ff8ca475faf663f38f171802978b",
+      "bytes": 1102
+    },
+    {
+      "path": "raw/tier-pixel-report.md",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "69501c6e2c35865f4d19b5abab629f549b33ac00ea0dc0cc6260944dedb3f54c",
+      "bytes": 1425
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "independent-reviewer-af48",
+    "note": "memory_panel judge: native strings/numbers, a11y snapshot, refresh cost, dead nodes, changed-view refresh and NULL-swap (fails on 5253250's chrome_doc.c, passes now)."
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-reviewer-af48",
+    "reviewer_session": "subagent af48 (read-only, no implementation role)",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "d20b132db5854e152567f0c4f65580289c26fe12",
+    "head_sha": "bcd1934b57034e4c6a1a09e2a5877356cb11fce7",
+    "gate_hash": "267e181aa1fe12857b31f3df47976394f8dc012fed52b9650d445e52bfc85a1e",
+    "evidence_sha256": "c83c3d15f93f812779740079bab69c9bce54ab81bbfc4528065fbfd299638a19",
+    "vision_read": [
+      "raw/before-native-panel.png",
+      "raw/after-hokka-ui-panel.png",
+      "crops/before-native-panel.png",
+      "crops/after-hokka-ui-panel.png"
+    ],
+    "reviewed_at": "2026-12-11T00:00:00Z"
+  }
+}

@@ -11,9 +11,10 @@
 // WHAT
 //   - Frameless DPI-aware Win32 main window (1280x800, min 640x420) with
 //     Windows 11 Mica backdrop, WM_NCCALCSIZE, WM_NCHITTEST, WM_SETTINGCHANGE
-//   - Child canvas HWND hosting HokkaWinRenderer, with the command bar and any
-//     open flyout cut out of it by a window region (sync_canvas_region), so the
-//     Direct2D chrome floats over a still-visible page and receives input
+//   - Child canvas HWND covering the client area and hosting HokkaWinRenderer:
+//     the Hokka UI chrome document (host/chrome_shell.c) is the window, the
+//     page paints in its page rect and docked DevTools in its pane (#148 #201);
+//     windows/hokka_ui.cpp keeps chrome state, layout, keys and announcements
 //   - Async std::thread fetches (HTML, external CSS, @font-face, <img>, JS)
 //     keyed by nav_epoch and posted via WM_APP+1..5 so all Goose exports run
 //     strictly on the UI thread [M:EXPORT_CONTRACT]
@@ -21,7 +22,9 @@
 //     pressure InfoBar, keyboard shortcuts, Semantic IR viewer, Narrator cues
 //   - CLI modes: --smoke-check, --screenshot, --capture-devtools, --devtools*,
 //     --url, --appearance, --overlay, --width, --height, --js / --no-js,
-//     --backend, --probe-backend (E20), --tier-bench (TIER3 judge, E21)
+//     --backend, --probe-backend (E20), --tier-bench (TIER3 judge, E21),
+//     --hokka-ui (accepted, no effect: Hokka UI is always on, #148),
+//     --bench-panel <file> (E23: native vs Hokka UI memory panel, #198)
 //
 // WHERE
 //   Win32 messages & worker posts (this file)
@@ -54,6 +57,7 @@
 #include <windowsx.h>
 #include <commdlg.h>
 #include <dwmapi.h>
+#include <imm.h>
 #include <fcntl.h>
 #include <io.h>
 #include <psapi.h>
@@ -88,6 +92,12 @@
 #include "devtools_host.h"
 #include "shaper.h"
 #include "wgpu_renderer.h"
+#include "chrome_doc.h"
+#include "chrome_shell.h"
+#include "devtools_html.h"
+#include "chrome_uia.h"
+#include "input_win.h"
+#include "shell_input.h"
 
 // Extended frame-timing entry points implemented in windows/wgpu_renderer.cpp.
 bool hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
@@ -125,6 +135,7 @@ enum {
     WM_HOKKA_IMG_READY    = WM_APP + 4,
     WM_HOKKA_SCRIPT_READY = WM_APP + 5,
     WM_HOKKA_NET_EVENT    = WM_APP + 6,
+    WM_HOKKA_CHROME_CMD   = WM_APP + 7,   // wParam = HokkaChromeCmd, lParam = its arg, from the UIA bridge (#198)
 };
 
 // Goose core lifecycle state/reason values matching core/lifecycle.goose [M:M4].
@@ -231,6 +242,16 @@ struct NetEventMsg {
 
 // Global single-window shell state (UI thread owned).
 struct AppState {
+    // Hokka UI: the chrome document is the whole window (#148).
+    bool chrome_loaded = false;
+    // Which side owns the current mouse press until its release (#204).
+    enum class PointerOwner { None, Chrome, Page };
+    PointerOwner ptr_owner = PointerOwner::None;
+    HokkaChromeCmd chrome_press_cmd = HOKKA_CHROME_CMD_NONE;   // command under the press
+    int32_t chrome_press_arg = -1;      // and its argument
+    HokkaChromeUia *chrome_uia = nullptr;  // screen-reader tree of the chrome (#198)
+    bool chrome_uia_closed = false;     // canvas destroyed: never recreate the bridge
+    std::wstring bench_panel_path;      // --bench-panel: E23 report file (#198)
     HWND main_hwnd = nullptr;
     HWND canvas_hwnd = nullptr;
     HWND ir_hwnd = nullptr;
@@ -262,7 +283,6 @@ struct AppState {
     bool no_js = false;          // --no-js: no JS engine for this process [M:JS_ABI]
     HokkaBackendTier backend_want = HOKKA_TIER_AUTO;   // --backend [M:HOKKA_BACKEND]
     bool closing = false;
-    bool mouse_tracking = false;
     bool canvas_mouse_tracking = false;   // TME_LEAVE armed for the page child window
     uint32_t page_cursor = 0;             // CURSOR_* from hokka_pointer_move
     HokkaPagePointer page_pt = {};        // page text selection / drag state
@@ -293,7 +313,8 @@ static void navigate_to(const std::string &raw_input, bool push_history);
 static void render_page(bool allow_retry = true);
 static void refresh_chrome_ui(void);
 static void layout_children(void);
-static void sync_canvas_region(void);
+static void sync_hokka_shell(void);
+static LRESULT caption_button_at(HWND hwnd, int sx, int sy);
 static void apply_theme_and_mica(void);
 static void show_semantic_ir_window(const char *highlight_url);
 static void refresh_devtools_data(const std::string &doc_url);
@@ -746,33 +767,13 @@ static void render_page(bool allow_retry) {
     }
 }
 
-// Cuts the floating chrome (command bar, open flyout or menu) out of the child
-// page HWND with a window region. The Direct2D chrome under each hole shows
-// through and takes the input there, while the page stays visible around it.
-static void sync_canvas_region(void) {
-    if (!g_app.ui || !g_app.canvas_hwnd) return;
-    RECT crc = {};
-    hokka_win_ui_canvas_rect(g_app.ui, &g_app.ui_state, &crc);
-    HRGN rgn = CreateRectRgn(0, 0, crc.right - crc.left, crc.bottom - crc.top);
-    if (!rgn) return;
-    RECT holes[2];
-    int n = hokka_win_ui_page_holes(g_app.ui, &g_app.ui_state, holes, 2);
-    for (int i = 0; i < n; i++) {
-        HRGN h = CreateRectRgn(holes[i].left - crc.left, holes[i].top - crc.top,
-                               holes[i].right - crc.left, holes[i].bottom - crc.top);
-        if (h) { CombineRgn(rgn, rgn, h, RGN_DIFF); DeleteObject(h); }
-    }
-    if (!SetWindowRgn(g_app.canvas_hwnd, rgn, TRUE)) DeleteObject(rgn); // on success the system owns rgn
-    InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
-}
-
 // Closes an open flyout / menu / popover. A click on the page while one is open
 // only dismisses it, as a WinUI light-dismiss flyout does. Returns true if it did.
 static bool dismiss_open_overlay(void) {
     HokkaOverlayKind ov = g_app.ui_state.overlay;
     if (ov == HOKKA_OVERLAY_NONE || ov == HOKKA_OVERLAY_PRESSURE) return false;
     g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
-    sync_canvas_region();
+    sync_hokka_shell();
     return true;
 }
 
@@ -811,21 +812,24 @@ static void pointer_refresh_page(void) {
 // Positions canvas_hwnd to hokka_win_ui_canvas_rect and resizes the GPU surface.
 static void layout_children(void) {
     if (!g_app.ui || !g_app.canvas_hwnd) return;
-    bool cover_page = (g_app.ui_state.devtools_open &&
-                       g_app.ui_state.devtools_mode == HOKKA_DT_WIN_MAX);
-    ShowWindow(g_app.canvas_hwnd, cover_page ? SW_HIDE : SW_SHOWNA);
+    // Full-screen DevTools covers the page; the renderer still draws the pane
+    // and the chrome, so the canvas stays shown (#201).
+    bool cover_page = g_app.ui_state.devtools_open && g_app.ui_state.devtools_mode == HOKKA_DT_WIN_MAX;
+    ShowWindow(g_app.canvas_hwnd, SW_SHOWNA);
 
     RECT rc = {};
     hokka_win_ui_canvas_rect(g_app.ui, &g_app.ui_state, &rc);
     int w = (std::max)(1, static_cast<int>(rc.right - rc.left));
-    int h = (std::max)(1, static_cast<int>(rc.bottom - rc.top));
-    SetWindowPos(g_app.canvas_hwnd, nullptr, rc.left, rc.top, w, h,
-                 SWP_NOZORDER | SWP_NOACTIVATE);
-    sync_canvas_region();
+    // The canvas is the whole window; the page is a rect inside it (#148).
+    RECT cl = {};
+    GetClientRect(g_app.main_hwnd, &cl);
+    int cw = (std::max)(1, static_cast<int>(cl.right)), ch = (std::max)(1, static_cast<int>(cl.bottom));
+    SetWindowPos(g_app.canvas_hwnd, nullptr, 0, 0, cw, ch, SWP_NOZORDER | SWP_NOACTIVATE);
     if (g_app.renderer) {
-        hokka_win_renderer_resize(g_app.renderer, static_cast<uint32_t>(w),
-                                  static_cast<uint32_t>(h), g_app.dpi_scale);
+        hokka_win_renderer_resize(g_app.renderer, static_cast<uint32_t>(cw),
+                                  static_cast<uint32_t>(ch), g_app.dpi_scale);
     }
+    sync_hokka_shell();
     if (hokka_dom_node_count() > 0 && !cover_page) {
         float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
         float vw = (std::max)(320.0f, static_cast<float>(w) / scale);
@@ -950,6 +954,7 @@ static void refresh_chrome_ui(void) {
         if (g_app.ui) hokka_win_ui_announce(g_app.ui, L"Bellek b\u00fct\u00e7esinin y\u00fczde 70\u2019i doldu");
     }
     g_app.was_over_seventy = over70;
+    sync_hokka_shell();
 
     if (g_app.main_hwnd) {
         ShellTab *act = active_tab_ptr();
@@ -1510,6 +1515,277 @@ static void reload_current(void) {
     if (!url.empty()) navigate_to(url, false);
 }
 
+// Re-snapshots the chrome Semantic IR for the UIA bridge (#198). UI thread only.
+static void sync_hokka_chrome_a11y(void) {
+    if (!g_app.chrome_loaded || !g_app.canvas_hwnd || g_app.chrome_uia_closed) return;
+    if (!g_app.chrome_uia) g_app.chrome_uia = hokka_chrome_uia_create(g_app.canvas_hwnd, WM_HOKKA_CHROME_CMD);
+    static HokkaChromeA11yNode nodes[256];
+    int n = hokka_chrome_doc_a11y(nodes, 256);
+    float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+    hokka_chrome_uia_update(g_app.chrome_uia, nodes, n, scale);
+}
+
+// 0xAARRGGBB of a Direct2D color.
+static uint32_t colorf_argb(D2D1_COLOR_F c) {
+    auto channel = [](float v) {
+        return static_cast<uint32_t>((std::min)(1.0f, (std::max)(0.0f, v)) * 255.0f + 0.5f);
+    };
+    return (channel(c.a) << 24) | (channel(c.r) << 16) | (channel(c.g) << 8) | channel(c.b);
+}
+
+// Copies wide `src` (at most `max_chars`) into `dst` as UTF-8, cut at a
+// character boundary so a long title never ends mid-sequence.
+static void copy_wide_utf8(const wchar_t *src, size_t max_chars, char *dst, size_t cap) {
+    std::string text = wide_to_utf8(src, wcsnlen(src, max_chars));
+    size_t n = text.size();
+    if (n >= cap) {
+        n = cap - 1;
+        while (n > 0 && (static_cast<unsigned char>(text[n]) & 0xC0) == 0x80) n--;
+    }
+    memcpy(dst, text.data(), n);
+    dst[n] = 0;
+}
+
+// Copies UTF-8 `src` into `dst`, cut at a character boundary.
+static void copy_utf8_cut(const char *src, char *dst, size_t cap) {
+    size_t n = strnlen(src, cap);
+    if (n >= cap) {
+        n = cap - 1;
+        while (n > 0 && (static_cast<unsigned char>(src[n]) & 0xC0) == 0x80) n--;
+    }
+    memcpy(dst, src, n);
+    dst[n] = 0;
+}
+
+static void fill_shell_devtools(HokkaShellView &v);
+
+// Fills the Hokka UI view from the native chrome state for a window of
+// win_w x win_h physical px: the same state the native chrome draws (#148).
+static void fill_shell_view(HokkaShellView &v, uint32_t win_w, uint32_t win_h) {
+    const HokkaUiState &st = g_app.ui_state;
+    float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+    memset(&v, 0, sizeof(v));
+    v.width = static_cast<float>(win_w) / scale;
+    v.height = static_cast<float>(win_h) / scale;
+
+    // 1. The page viewport is where the native layout puts the page card.
+    RECT crc = {};
+    hokka_win_ui_canvas_rect(g_app.ui, &st, &crc);
+    v.page_x = static_cast<float>(crc.left) / scale;
+    v.page_y = static_cast<float>(crc.top) / scale;
+    v.page_w = static_cast<float>(crc.right - crc.left) / scale;
+    v.page_h = static_cast<float>(crc.bottom - crc.top) / scale;
+
+    // 2. Caption buttons where Windows has its own; the page window covers those.
+    RECT cb = {};
+    if (!g_app.headless_mode && g_app.main_hwnd &&
+        SUCCEEDED(DwmGetWindowAttribute(g_app.main_hwnd, DWMWA_CAPTION_BUTTON_BOUNDS, &cb, sizeof(cb))) &&
+        cb.right > cb.left) {
+        v.caption_w = static_cast<float>(cb.right - cb.left) / scale;
+        v.caption_h = static_cast<float>(cb.bottom - cb.top) / scale;
+    } else {
+        v.caption_w = 46.0f * 3.0f;   // the native stand-ins (kCaptionW, kCaptionH)
+        v.caption_h = 48.0f;
+    }
+    v.caption_x = v.width - v.caption_w;
+
+    // 3. Flags and the resolved theme (dark mode, high contrast).
+    v.sidebar_visible = st.sidebar_visible ? 1 : 0;
+    v.maximized = st.maximized ? 1 : 0;
+    v.js_enabled = st.js_enabled ? 1 : 0;
+    v.overlay = static_cast<uint8_t>(st.overlay);
+    v.theme_choice = static_cast<int8_t>(st.theme);
+    HokkaTheme t = hokka_theme_resolve(st.theme);
+    v.dark = t.dark ? 1 : 0;
+    v.colors = { colorf_argb(t.mica), colorf_argb(t.page), colorf_argb(t.ink), colorf_argb(t.soft),
+                 colorf_argb(t.line), colorf_argb(t.taze), colorf_argb(t.on_taze), colorf_argb(t.acrylic),
+                 colorf_argb(t.row_on), colorf_argb(t.row_hover), colorf_argb(t.track), colorf_argb(t.warn_bg),
+                 colorf_argb(t.warn_icon), colorf_argb(t.btn), colorf_argb(t.close_hover) };
+    v.page_bg = st.page_bg_argb;
+
+    // 4. Tabs and memory.
+    v.active_tab = st.active_tab;
+    v.tab_count = (std::min)(st.tab_count, HOKKA_SHELL_MAX_TABS);
+    for (int i = 0; i < v.tab_count; i++) {
+        const HokkaUiTabInfo &src = st.tabs[i];
+        HokkaShellTab &dst = v.tabs[i];
+        copy_wide_utf8(src.title, 128, dst.title, sizeof(dst.title));
+        copy_wide_utf8(src.host, 128, dst.host, sizeof(dst.host));
+        copy_wide_utf8(src.path, 256, dst.path, sizeof(dst.path));
+        copy_wide_utf8(src.reason, 128, dst.reason, sizeof(dst.reason));
+        dst.mb = src.mb;
+        dst.state = src.state;
+        dst.live = src.live ? 1 : 0;
+    }
+    v.used_bytes = st.used_bytes;
+    v.budget_bytes = st.budget_bytes;
+    v.recovered_tabs = st.recovered_tabs;
+    v.recovered_bytes = st.recovered_bytes;
+
+    // 5. Command bar text and, when open, its rows.
+    copy_wide_utf8(st.command_text, 256, v.command_text, sizeof(v.command_text));
+    if (st.overlay == HOKKA_OVERLAY_COMMAND) {
+        static HokkaUiCommandRow rows[HOKKA_SHELL_MAX_ROWS];
+        v.row_count = hokka_win_ui_command_rows(g_app.ui, &st, rows, HOKKA_SHELL_MAX_ROWS, &v.row_selected);
+        for (int i = 0; i < v.row_count; i++) {
+            v.rows[i].header = rows[i].header ? 1 : 0;
+            v.rows[i].icon = static_cast<uint8_t>(rows[i].icon);
+            copy_wide_utf8(rows[i].title, 256, v.rows[i].title, sizeof(v.rows[i].title));
+            copy_wide_utf8(rows[i].sub, 256, v.rows[i].sub, sizeof(v.rows[i].sub));
+            copy_wide_utf8(rows[i].kbd, 32, v.rows[i].kbd, sizeof(v.rows[i].kbd));
+        }
+    }
+
+    // 6. Page context menu.
+    if (st.overlay == HOKKA_OVERLAY_CONTEXT) {
+        v.menu_x = static_cast<float>(st.context_x) / scale;
+        v.menu_y = static_cast<float>(st.context_y) / scale;
+        v.menu_selected = hokka_win_ui_menu_selected(g_app.ui);
+        v.menu_count = (std::min)(st.ctx_count, HOKKA_SHELL_MAX_MENU);
+        for (int i = 0; i < v.menu_count; i++) {
+            const HokkaPageMenuItem &it = st.ctx_items[i];
+            HokkaShellMenuItem &m = v.menu[i];
+            m.cmd = it.cmd == HOKKA_PM_SEPARATOR ? -1 : it.cmd;
+            m.enabled = it.enabled ? 1 : 0;
+            m.icon = static_cast<uint8_t>(hokka_win_ui_menu_icon(it.cmd));
+            copy_utf8_cut(it.label, m.label, sizeof(m.label));
+            copy_utf8_cut(it.shortcut, m.kbd, sizeof(m.kbd));
+        }
+    }
+
+    // 7. Docked DevTools pane.
+    fill_shell_devtools(v);
+}
+
+// Puts the docked DevTools pane into `view` as Hokka UI markup (#201): the
+// shared devtools_ui.c rendered by host/devtools_html.c at the pane's DIP
+// size, so its hit boxes match the input the shell forwards to it.
+static void fill_shell_devtools(HokkaShellView &view) {
+    RECT pane_px = {};
+    if (!g_app.ui || !g_app.dt || !hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &pane_px)) return;
+    float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+    HokkaTheme theme = hokka_theme_resolve(g_app.ui_state.theme);
+    view.devtools_x = static_cast<float>(pane_px.left) / scale;
+    view.devtools_y = static_cast<float>(pane_px.top) / scale;
+    view.devtools_w = static_cast<float>(pane_px.right - pane_px.left) / scale;
+    view.devtools_h = static_cast<float>(pane_px.bottom - pane_px.top) / scale;
+    // The side pane has a hairline on its left edge, 1 DIP before the pane.
+    view.devtools_divider_x = g_app.ui_state.devtools_mode == HOKKA_DT_WIN_SIDE ? view.devtools_x - 1.0f : -1.0f;
+    view.devtools_html = hokka_devtools_html(&g_app.dt_ui, g_app.dt, view.devtools_w, view.devtools_h,
+                                             theme.dark ? 1 : 0, &view.devtools_len);
+}
+
+// True when (x, y) in main-window client px is on the docked DevTools pane.
+static bool shell_point_on_devtools(int x, int y) {
+    RECT dt = {};
+    POINT p = { x, y };
+    return g_app.ui && g_app.dt && hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &dt) && PtInRect(&dt, p);
+}
+
+// Rebuilds the Hokka UI chrome document from the native chrome state when it
+// changed and points the renderer at its layers (#148). UI thread only.
+static void sync_hokka_shell(void) {
+    if (!g_app.ui || !g_app.main_hwnd) return;
+    RECT cl = {};
+    GetClientRect(g_app.main_hwnd, &cl);
+    static HokkaShellView view;   // ~70 KB: kept off the stack
+    fill_shell_view(view, static_cast<uint32_t>((std::max)(1L, cl.right)),
+                    static_cast<uint32_t>((std::max)(1L, cl.bottom)));
+    int reloaded = hokka_chrome_shell_show(&view);
+    g_app.chrome_loaded = true;
+    if (g_app.renderer) {
+        hokka_win_renderer_set_shell(g_app.renderer, true, view.page_x, view.page_y, view.page_w, view.page_h,
+                                     hokka_chrome_shell_over_first());
+    }
+    if (reloaded) {
+        sync_hokka_chrome_a11y();
+        if (g_app.canvas_hwnd) InvalidateRect(g_app.canvas_hwnd, nullptr, FALSE);
+    }
+}
+
+// Renders one whole Hokka UI frame (chrome, page, docked DevTools) of
+// win_w x win_h physical px into `out_png` without a window (#148 #201).
+// Returns 0 on success. Used by --screenshot and --capture-devtools.
+static int save_shell_png(uint32_t win_w, uint32_t win_h, float dpi, const wchar_t *out_png) {
+    HokkaWinRenderer *frame = hokka_win_renderer_create(nullptr, win_w, win_h, dpi, HOKKA_TIER_AUTO);
+    if (!frame) return 1;
+    static HokkaShellView view;   // ~70 KB: kept off the stack
+    fill_shell_view(view, win_w, win_h);
+    hokka_chrome_shell_show(&view);
+    hokka_win_renderer_set_shell(frame, true, view.page_x, view.page_y, view.page_w, view.page_h,
+                                 hokka_chrome_shell_over_first());
+    int rc = hokka_win_renderer_save_png(frame, 0.0f, out_png);
+    hokka_win_renderer_destroy(frame);
+    return rc;
+}
+
+static void sleep_background_tabs(void);
+static void execute_ui_action(const HokkaUiAction &act);
+
+// True if the open context menu lists `cmd` as an enabled entry.
+static bool page_menu_offers(int cmd) {
+    const HokkaUiState &st = g_app.ui_state;
+    if (st.overlay != HOKKA_OVERLAY_CONTEXT) return false;
+    for (int i = 0; i < st.ctx_count; i++)
+        if (st.ctx_items[i].cmd == cmd && st.ctx_items[i].enabled) return true;
+    return false;
+}
+
+// Runs an allowlisted chrome command with its argument; commands only ever
+// come from the chrome engine or its UIA bridge, and arguments are re-checked.
+static void run_chrome_command(HokkaChromeCmd cmd, int32_t arg) {
+    HokkaUiAction act = {};
+    act.kind = HOKKA_UI_ACTION_NONE;
+    act.tab_index = -1;
+    switch (cmd) {
+        case HOKKA_CHROME_CMD_BACK:    navigate_history(-1); return;
+        case HOKKA_CHROME_CMD_FORWARD: navigate_history(1); return;
+        case HOKKA_CHROME_CMD_RELOAD:  reload_current(); return;
+        case HOKKA_CHROME_CMD_HOME:    navigate_to(bundled_welcome_url(), true); return;
+        case HOKKA_CHROME_CMD_MEMORY:           act.kind = HOKKA_UI_ACTION_MEMORY_TOGGLE; break;
+        case HOKKA_CHROME_CMD_SLEEP_BACKGROUND: act.kind = HOKKA_UI_ACTION_SLEEP_BACKGROUND; break;
+        case HOKKA_CHROME_CMD_NEW_TAB:          act.kind = HOKKA_UI_ACTION_NEW_TAB; break;
+        case HOKKA_CHROME_CMD_SETTINGS:         act.kind = HOKKA_UI_ACTION_SETTINGS_TOGGLE; break;
+        case HOKKA_CHROME_CMD_COMMAND:          act.kind = HOKKA_UI_ACTION_COMMAND_TOGGLE; break;
+        case HOKKA_CHROME_CMD_SHOW_IR:          act.kind = HOKKA_UI_ACTION_SHOW_IR; break;
+        case HOKKA_CHROME_CMD_JS_TOGGLE:        act.kind = HOKKA_UI_ACTION_JS_TOGGLE; break;
+        case HOKKA_CHROME_CMD_DEVTOOLS:         act.kind = HOKKA_UI_ACTION_DEVTOOLS_TOGGLE; break;
+        case HOKKA_CHROME_CMD_INFO_CLOSE:       act.kind = HOKKA_UI_ACTION_OVERLAY_CLOSE; break;
+        case HOKKA_CHROME_CMD_MINIMIZE:         act.kind = HOKKA_UI_ACTION_MINIMIZE; break;
+        case HOKKA_CHROME_CMD_MAXIMIZE:         act.kind = HOKKA_UI_ACTION_MAXIMIZE; break;
+        case HOKKA_CHROME_CMD_CLOSE:            act.kind = HOKKA_UI_ACTION_CLOSE_WINDOW; break;
+        case HOKKA_CHROME_CMD_TAB:
+            if (arg < 0 || arg >= g_app.ui_state.tab_count) return;
+            act.kind = HOKKA_UI_ACTION_SELECT_TAB;
+            act.tab_index = arg;
+            break;
+        case HOKKA_CHROME_CMD_COMMAND_ROW:
+            if (g_app.ui_state.overlay != HOKKA_OVERLAY_COMMAND) return;
+            act = hokka_win_ui_command_row_action(&g_app.ui_state, arg);
+            break;
+        case HOKKA_CHROME_CMD_MENU:
+            if (!page_menu_offers(arg)) return;
+            act.kind = HOKKA_UI_ACTION_PAGE_MENU;
+            act.value = arg;
+            break;
+        case HOKKA_CHROME_CMD_THEME:
+            if (arg < -1 || arg > 1) return;
+            act.kind = HOKKA_UI_ACTION_THEME_SET;
+            act.value = arg;
+            break;
+        case HOKKA_CHROME_CMD_NONE:
+            return;
+    }
+    execute_ui_action(act);
+}
+
+// True for the canvas pointer messages whose lParam carries client coordinates.
+static bool is_canvas_pointer_msg(UINT msg) {
+    return msg == WM_MOUSEMOVE || msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP ||
+           msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDOWN || msg == WM_RBUTTONUP ||
+           msg == WM_MBUTTONDOWN || msg == WM_MBUTTONUP;
+}
+
 // Sleeps all background Active tabs via Goose and updates the UI summary [M:I1] [M:M4].
 static void sleep_background_tabs(void) {
     ShellTab *act = active_tab_ptr();
@@ -1848,7 +2124,7 @@ static void open_page_menu(float doc_x, float doc_y, int client_x, int client_y)
     g_app.ui_state.context_x = client_x;
     g_app.ui_state.context_y = client_y;
     g_app.ui_state.overlay = HOKKA_OVERLAY_CONTEXT;
-    sync_canvas_region();
+    sync_hokka_shell();
     InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
 }
 
@@ -2500,7 +2776,7 @@ static void show_semantic_ir_window(const char *highlight_url) {
 
 // ---- Action dispatch & keyboard / scroll handling ---------------------------
 
-// Executes a HokkaUiAction returned by hokka_win_ui_on_click/on_key/on_char.
+// Executes a HokkaUiAction from a chrome command or hokka_win_ui_on_key/on_char.
 static void execute_ui_action(const HokkaUiAction &act) {
     RECT before = {};
     if (g_app.ui) hokka_win_ui_canvas_rect(g_app.ui, &g_app.ui_state, &before);
@@ -2586,7 +2862,7 @@ static void execute_ui_action(const HokkaUiAction &act) {
     RECT after = {};
     if (g_app.ui) hokka_win_ui_canvas_rect(g_app.ui, &g_app.ui_state, &after);
     if (!EqualRect(&before, &after)) layout_children();
-    else sync_canvas_region();
+    else sync_hokka_shell();
 }
 
 // Scrolls the active page by `delta_dip` logical pixels and repaints if moved.
@@ -2672,7 +2948,7 @@ static bool handle_keydown(WPARAM vk) {
             g_app.ui_state.overlay = (g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY)
                 ? HOKKA_OVERLAY_NONE : HOKKA_OVERLAY_MEMORY;
             if (g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY) refresh_chrome_ui();
-            sync_canvas_region();
+            sync_hokka_shell();
             InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
             return true;
         }
@@ -2705,7 +2981,7 @@ static bool handle_keydown(WPARAM vk) {
             g_app.ui_state.command_text[0] = L'\0';
             g_app.ui_state.overlay = (g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND)
                 ? HOKKA_OVERLAY_NONE : HOKKA_OVERLAY_COMMAND;
-            sync_canvas_region();
+            sync_hokka_shell();
             InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
             return true;
         }
@@ -2729,7 +3005,7 @@ static bool handle_keydown(WPARAM vk) {
     if (vk == VK_F5) { reload_current(); return true; }
     if (vk == VK_ESCAPE && g_app.ui_state.overlay != HOKKA_OVERLAY_NONE) {
         g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
-        sync_canvas_region();
+        sync_hokka_shell();
         InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
         return true;
     }
@@ -2753,7 +3029,175 @@ static bool picking_element(void) {
     return g_app.dt && g_app.ui_state.devtools_open && g_app.dt_ui.pick_mode;
 }
 
+// Win32 input state for the shell input contract; only fed while a trace runs.
+static HokkaWinInput g_input_state;
+
+// Appends one window message to the --trace-input file as HokkaEvents (#196).
+// Observes only: existing handlers still act on the native message. Pointer
+// coordinates are mapped into the main window's client space.
+static void trace_input(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (!hokka_input_trace_active()) return;
+    bool main = (hwnd == g_app.main_hwnd);
+    if (!main && (msg == WM_SIZE || msg == WM_SETFOCUS || msg == WM_KILLFOCUS || msg == WM_CLOSE)) return;
+
+    // 1. IME: the preedit string needs the window's input context.
+    if (msg == WM_IME_COMPOSITION && (lParam & GCS_COMPSTR)) {
+        HIMC imc = ImmGetContext(hwnd);
+        if (!imc) return;
+        uint16_t buf[64];
+        LONG bytes = ImmGetCompositionStringW(imc, GCS_COMPSTR, buf, sizeof(buf));
+        LONG caret = ImmGetCompositionStringW(imc, GCS_CURSORPOS, nullptr, 0);
+        ImmReleaseContext(hwnd, imc);
+        HokkaEvent pe;
+        size_t units = bytes > 0 ? static_cast<size_t>(bytes) / 2 : 0;
+        hokka_input_preedit_event(buf, units, caret > 0 ? static_cast<size_t>(caret) : 0, &pe);
+        hokka_input_trace_event(&pe);
+        return;   // the committed text arrives later as WM_CHAR
+    }
+    if (msg == WM_IME_ENDCOMPOSITION) {
+        HokkaEvent pe;
+        hokka_input_preedit_event(nullptr, 0, 0, &pe);
+        hokka_input_trace_event(&pe);
+        return;
+    }
+
+    // 2. Everything else goes through the pure translator.
+    POINT o = { 0, 0 };
+    if (!main) MapWindowPoints(hwnd, g_app.main_hwnd, &o, 1);
+    float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+    g_input_state.scroll_px_per_notch = kWheelScrollStep * scale;
+    HokkaEvent ev[2];
+    int n = hokka_win_input_translate(&g_input_state, msg, wParam, lParam,
+                                      static_cast<uint32_t>(GetMessageTime()), o.x, o.y, ev);
+    for (int i = 0; i < n; i++) hokka_input_trace_event(&ev[i]);
+}
+
+// The page viewport inside the Hokka UI canvas, in canvas px (#148).
+static RECT shell_page_rect(void) {
+    RECT rc = {};
+    if (g_app.ui) hokka_win_ui_canvas_rect(g_app.ui, &g_app.ui_state, &rc);
+    return rc;
+}
+
 static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    trace_input(hwnd, msg, wParam, lParam);
+    // Docked DevTools under Hokka UI (#201): the main window's DevTools input
+    // code owns the pane. The canvas sits at the main window's client origin,
+    // so client coordinates pass through unchanged; wheel and cursor messages
+    // carry screen coordinates or none and are checked at the cursor.
+    if (g_app.ui_state.devtools_open) {
+        bool pointer = is_canvas_pointer_msg(msg) || msg == WM_RBUTTONUP || msg == WM_RBUTTONDOWN ||
+                       msg == WM_LBUTTONDBLCLK;
+        bool at_cursor = msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL || msg == WM_SETCURSOR;
+        POINT at = {};
+        if (pointer) {
+            at.x = GET_X_LPARAM(lParam);
+            at.y = GET_Y_LPARAM(lParam);
+        } else if (at_cursor) {
+            GetCursorPos(&at);
+            ScreenToClient(g_app.main_hwnd, &at);
+        }
+        if ((pointer || at_cursor) && (g_app.dt_dragging || shell_point_on_devtools(at.x, at.y))) {
+            if (msg == WM_SETCURSOR) wParam = reinterpret_cast<WPARAM>(g_app.main_hwnd);
+            return SendMessageW(g_app.main_hwnd, msg, wParam, lParam);
+        }
+    }
+    // Hokka UI input routing (#148, #204). The canvas is the whole window: a
+    // point belongs to the page inside the page rect unless the chrome's
+    // floating layer is painted there. The press decides the owner until its
+    // release. A chrome press runs its command only when the release is on the
+    // same command; a chrome click on nothing closes an open flyout. A page
+    // press keeps the page even if the pointer crosses the chrome, and its
+    // release over the chrome never clicks a link.
+    if (g_app.chrome_loaded && msg == WM_NCHITTEST) {
+        // Empty titlebar, resize borders and the caption buttons are Windows':
+        // let them through to the main window (drag, Snap Layouts, buttons).
+        POINT sp = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+        if (caption_button_at(g_app.main_hwnd, sp.x, sp.y) != HTNOWHERE) return HTTRANSPARENT;
+        POINT cp = sp;
+        ScreenToClient(g_app.main_hwnd, &cp);
+        if (hokka_win_ui_nchittest(g_app.ui, &g_app.ui_state, cp.x, cp.y) != HTCLIENT) return HTTRANSPARENT;
+        return HTCLIENT;
+    }
+    if (msg == WM_MOUSEMOVE && !g_app.canvas_mouse_tracking) {
+        // Leaving the window from chrome or DevTools must clear their hover too.
+        TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, hwnd, 0 };
+        TrackMouseEvent(&tme);
+        g_app.canvas_mouse_tracking = true;
+    }
+    if (g_app.chrome_loaded && (is_canvas_pointer_msg(msg) || msg == WM_RBUTTONUP)) {
+        float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+        int px = GET_X_LPARAM(lParam), py = GET_Y_LPARAM(lParam);
+        float dx = static_cast<float>(px) / scale, dy = static_cast<float>(py) / scale;
+        RECT page = shell_page_rect();
+        POINT p = { px, py };
+        bool in_page = PtInRect(&page, p) && !hokka_chrome_shell_over_hit(dx, dy);
+        int32_t arg = -1;
+        HokkaChromeCmd here = in_page ? HOKKA_CHROME_CMD_NONE : hokka_chrome_shell_command_at(dx, dy, &arg);
+        if (msg == WM_LBUTTONDOWN) {
+            g_app.ptr_owner = in_page ? AppState::PointerOwner::Page : AppState::PointerOwner::Chrome;
+            g_app.chrome_press_cmd = here;
+            g_app.chrome_press_arg = arg;
+        } else if (msg == WM_LBUTTONUP) {
+            AppState::PointerOwner owner = g_app.ptr_owner;
+            HokkaChromeCmd pressed = g_app.chrome_press_cmd;
+            int32_t pressed_arg = g_app.chrome_press_arg;
+            g_app.ptr_owner = AppState::PointerOwner::None;
+            g_app.chrome_press_cmd = HOKKA_CHROME_CMD_NONE;
+            if (owner == AppState::PointerOwner::Chrome) {
+                if (pressed != HOKKA_CHROME_CMD_NONE && here == pressed && arg == pressed_arg) {
+                    run_chrome_command(pressed, pressed_arg);
+                } else if (pressed == HOKKA_CHROME_CMD_NONE && dismiss_open_overlay()) {
+                    sync_hokka_shell();
+                }
+                return 0;
+            }
+            if (owner != AppState::PointerOwner::Page) return 0;   // no press we own
+            if (!in_page) {
+                // Page press released over the chrome: end the drag, no click.
+                (void)hokka_page_pointer_up(&g_app.page_pt);
+                ReleaseCapture();
+                InvalidateRect(hwnd, nullptr, FALSE);
+                return 0;
+            }
+        } else if (msg == WM_RBUTTONUP && !in_page) {
+            return 0;   // no page menu over the chrome
+        }
+        // A page click while a flyout is open only closes it (light dismiss).
+        if (in_page && msg == WM_LBUTTONDOWN && dismiss_open_overlay()) {
+            g_app.ptr_owner = AppState::PointerOwner::None;
+            sync_hokka_shell();
+            return 0;
+        }
+        if (!in_page && g_app.ptr_owner != AppState::PointerOwner::Page) {
+            // Hover over the chrome: :hover styles, and the page loses its hover.
+            if (msg == WM_MOUSEMOVE && hokka_chrome_shell_hover(dx, dy) && g_app.renderer) {
+                hokka_win_renderer_set_shell(g_app.renderer, true, page.left / scale, page.top / scale,
+                                             (page.right - page.left) / scale, (page.bottom - page.top) / scale,
+                                             hokka_chrome_shell_over_first());
+                InvalidateRect(hwnd, nullptr, FALSE);
+            }
+            return 0;
+        }
+        if (msg == WM_MOUSEMOVE && hokka_chrome_shell_hover(-1.0f, -1.0f)) InvalidateRect(hwnd, nullptr, FALSE);
+        lParam = MAKELPARAM(px - page.left, py - page.top);
+    }
+    if (g_app.chrome_uia) {
+        LRESULT uia = 0;
+        if (msg == WM_GETOBJECT && hokka_chrome_uia_get_object(g_app.chrome_uia, wParam, lParam, &uia)) return uia;
+        if (msg == WM_HOKKA_CHROME_CMD) {
+            // Screen-reader Invoke: re-checked against the allowlist enum range.
+            HokkaChromeCmd cmd = static_cast<HokkaChromeCmd>(wParam);
+            if (cmd > HOKKA_CHROME_CMD_NONE && cmd <= HOKKA_CHROME_CMD_LAST)
+                run_chrome_command(cmd, static_cast<int32_t>(lParam));
+            return 0;
+        }
+        if (msg == WM_DESTROY) {
+            hokka_chrome_uia_destroy(g_app.chrome_uia);
+            g_app.chrome_uia = nullptr;
+            g_app.chrome_uia_closed = true;
+        }
+    }
     switch (msg) {
         case WM_TIMER:
             if (wParam == kPagePresentRetryTimer) {
@@ -2799,6 +3243,9 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         case WM_MOUSELEAVE:
             g_app.canvas_mouse_tracking = false;
             g_app.page_cursor = hokka_page_pointer_leave(&g_app.page_pt).cursor;
+            if (hokka_chrome_shell_hover(-1.0f, -1.0f)) InvalidateRect(hwnd, nullptr, FALSE);
+            if (g_app.ui_state.devtools_open && hokka_devtools_ui_on_mouse_move(&g_app.dt_ui, -1.0f, -1.0f))
+                InvalidateRect(hwnd, nullptr, FALSE);
             pointer_refresh_page();
             return 0;
         case WM_SETCURSOR: {
@@ -2873,6 +3320,11 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             float doc_x = 0.0f, doc_y = 0.0f;
             canvas_doc_point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), &doc_x, &doc_y);
             POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+            {   // lParam was made page-local by the routing above
+                RECT page = shell_page_rect();
+                pt.x += page.left;
+                pt.y += page.top;
+            }
             MapWindowPoints(hwnd, g_app.main_hwnd, &pt, 1);
             open_page_menu(doc_x, doc_y, pt.x, pt.y);
             return 0;
@@ -2904,6 +3356,7 @@ static LRESULT caption_button_at(HWND hwnd, int sx, int sy) {
 
 // Main frameless window procedure: Mica chrome, hit-testing, input, and worker posts.
 static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    trace_input(hwnd, msg, wParam, lParam);
     // The caption buttons are Windows' own, drawn by DWM on the extended frame;
     // DWM must see hit-tests and mouse input first so they hover, press and
     // offer Snap Layouts like any other window.
@@ -3024,18 +3477,16 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         case WM_PAINT: {
             PAINTSTRUCT ps;
             BeginPaint(hwnd, &ps);
-            if (g_app.ui) hokka_win_ui_render(g_app.ui, &g_app.ui_state);
+            // The chrome document on the canvas draws the window (#148).
+            sync_hokka_shell();
+            // DevTools code invalidates the main window; the pane is drawn on
+            // the canvas, so pass the repaint on (#201).
+            if (g_app.ui_state.devtools_open && g_app.canvas_hwnd) InvalidateRect(g_app.canvas_hwnd, nullptr, FALSE);
             EndPaint(hwnd, &ps);
-            // Mid-animation: ask for the next frame (vsync-paced present).
-            if (g_app.ui && hokka_win_ui_animating(g_app.ui)) InvalidateRect(hwnd, nullptr, FALSE);
             return 0;
         }
         case WM_MOUSEMOVE: {
-            if (!g_app.mouse_tracking) {
-                TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, hwnd, 0 };
-                TrackMouseEvent(&tme);
-                g_app.mouse_tracking = true;
-            }
+            // Reached only through the canvas, which tracks the leave (#201).
             int mx = GET_X_LPARAM(lParam);
             int my = GET_Y_LPARAM(lParam);
             bool need_redraw = false;
@@ -3049,9 +3500,6 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 if (moved == 2) layout_children();      // side panel width: the page moves too
                 if (moved) InvalidateRect(hwnd, nullptr, FALSE);
                 return 0;
-            }
-            if (g_app.ui && hokka_win_ui_on_mouse_move(g_app.ui, &g_app.ui_state, mx, my)) {
-                need_redraw = true;
             }
             RECT dt_rc = {};
             POINT pt = { mx, my };
@@ -3074,10 +3522,6 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             return 0;
         }
         case WM_MOUSELEAVE:
-            g_app.mouse_tracking = false;
-            if (g_app.ui && hokka_win_ui_on_mouse_move(g_app.ui, &g_app.ui_state, -1, -1)) {
-                InvalidateRect(hwnd, nullptr, FALSE);
-            }
             if (g_app.ui_state.devtools_open &&
                 hokka_devtools_ui_on_mouse_move(&g_app.dt_ui, -1.0f, -1.0f)) {
                 InvalidateRect(hwnd, nullptr, FALSE);
@@ -3150,12 +3594,6 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 HokkaDevToolsAction dact = hokka_devtools_ui_on_click(&g_app.dt_ui, g_app.dt, -1.0f, -1.0f);
                 ReleaseCapture();
                 execute_devtools_action(dact);
-                return 0;
-            }
-            HokkaUiAction act = hokka_win_ui_on_click(g_app.ui, &g_app.ui_state, mx, my);
-            if (act.kind != HOKKA_UI_ACTION_NONE) {
-                g_app.dt_has_focus = false;
-                execute_ui_action(act);
                 return 0;
             }
             RECT dt_rc = {};
@@ -3740,19 +4178,9 @@ static int run_screenshot(const std::wstring &out_png_w, const std::string &targ
         DestroyWindow(offscreen_hwnd);
         return 1;
     }
-
-    wchar_t temp_dir[MAX_PATH] = {};
-    wchar_t temp_png[MAX_PATH] = {};
-    GetTempPathW(MAX_PATH, temp_dir);
-    swprintf(temp_png, MAX_PATH, L"%shokka_page_%lu.png", temp_dir, GetCurrentProcessId());
-
-    int rc = hokka_win_renderer_save_png(hr, 0.0f, temp_png);
-    if (rc == 0) {
-        rc = hokka_win_ui_save_composite_png(g_app.ui, &g_app.ui_state, out_png_w.c_str(), temp_png);
-    }
-    DeleteFileW(temp_png);
-
+    // The chrome document is the whole frame, page inside it (#148).
     hokka_win_renderer_destroy(hr);
+    int rc = save_shell_png(win_w, win_h, dpi, out_png_w.c_str());
     hokka_win_ui_destroy(g_app.ui);
     g_app.ui = nullptr;
     DestroyWindow(offscreen_hwnd);
@@ -3877,7 +4305,7 @@ static int run_capture_devtools(const std::wstring &out_png_w, const std::string
             if (wic) wic->Release();
             if (SUCCEEDED(co_hr)) CoUninitialize();
         } else {
-            rc = hokka_win_ui_save_composite_png(g_app.ui, &g_app.ui_state, out_png_w.c_str(), temp_png);
+            rc = save_shell_png(win_w, win_h, dpi, out_png_w.c_str());
         }
     }
     DeleteFileW(temp_png);
@@ -3959,6 +4387,62 @@ static bool register_window_classes(HINSTANCE hinst) {
 }
 
 // Win32 GUI entry point: initializes Goose, V8, CLI modes, or interactive window.
+// Times `cycles` open/close pairs of the memory panel in the live window and
+// returns {open ms, close ms, working-set bytes open minus closed}.
+struct PanelBench { double open_ms, close_ms; int64_t open_ws_delta; };
+static PanelBench bench_panel(int cycles) {
+    LARGE_INTEGER f, t0, t1, t2;
+    QueryPerformanceFrequency(&f);
+    auto ms = [&](LARGE_INTEGER a, LARGE_INTEGER b) {
+        return static_cast<double>(b.QuadPart - a.QuadPart) * 1000.0 / static_cast<double>(f.QuadPart);
+    };
+    // The chrome command path: refresh, rebuild the chrome document, render now.
+    auto toggle = [&](bool) {
+        run_chrome_command(HOKKA_CHROME_CMD_MEMORY, -1);
+        render_page();
+    };
+    PanelBench b = {};
+    toggle(true); toggle(false);            // warm caches and lazily built objects
+    for (int i = 0; i < cycles; i++) {
+        QueryPerformanceCounter(&t0);
+        toggle(true);
+        QueryPerformanceCounter(&t1);
+        toggle(false);
+        QueryPerformanceCounter(&t2);
+        b.open_ms += ms(t0, t1);
+        b.close_ms += ms(t1, t2);
+    }
+    b.open_ms /= cycles;
+    b.close_ms /= cycles;
+    uint64_t closed_ws = query_process_working_set();
+    toggle(true);
+    b.open_ws_delta = static_cast<int64_t>(query_process_working_set()) - static_cast<int64_t>(closed_ws);
+    toggle(false);
+    return b;
+}
+
+// --bench-panel: measures native vs Hokka UI memory panel (E23, #198), writes
+// the report and closes the app. Runs from a timer once the page has loaded.
+static void CALLBACK run_panel_bench(HWND, UINT, UINT_PTR id, DWORD) {
+    KillTimer(nullptr, id);
+    const int cycles = 50;
+    uint64_t ws_start = query_process_working_set();
+    PanelBench hok = bench_panel(cycles);
+    uint64_t ws_end = query_process_working_set();
+    FILE *out = _wfopen(g_app.bench_panel_path.c_str(), L"w");
+    if (out) {
+        // The native panel was removed with the native chrome (#148); the
+        // native row of the #198 evidence stays in its manifest.
+        fprintf(out, "E23 memory panel, Windows, %d open/close cycles, live window\n", cycles);
+        fprintf(out, "hokka-ui open %.3f ms  close %.3f ms  ws(open-closed) %lld KiB\n",
+                hok.open_ms, hok.close_ms, static_cast<long long>(hok.open_ws_delta / 1024));
+        fprintf(out, "working set growth: hokka-ui run %+lld KiB\n",
+                static_cast<long long>((static_cast<int64_t>(ws_end) - static_cast<int64_t>(ws_start)) / 1024));
+        fclose(out);
+    }
+    PostMessageW(g_app.main_hwnd, WM_CLOSE, 0, 0);
+}
+
 int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     init_stdio_handles();
@@ -4076,6 +4560,16 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
             probe_backend_path = utf8_to_wide(utf8_args[++i]);
         } else if (a == "--tier-bench" && i + 1 < utf8_args.size()) {
             tier_bench_prefix = utf8_to_wide(utf8_args[++i]);
+        } else if (a == "--bench-panel" && i + 1 < utf8_args.size()) {
+            // E23 measurement for #198: the Hokka UI memory panel.
+            g_app.bench_panel_path = utf8_to_wide(utf8_args[++i]);
+        } else if (a == "--hokka-ui") {
+            // Accepted for old scripts: Hokka UI is always on now (#148).
+        } else if (a == "--trace-input" && i + 1 < utf8_args.size()) {
+            // Writes every input event as a canonical HokkaEvent line (#196).
+            if (!hokka_input_trace_open(utf8_args[++i].c_str())) {
+                std::fprintf(stderr, "hokka: cannot open --trace-input file\n");
+            }
         } else if (a == "--overlay" && i + 1 < utf8_args.size()) {
             g_app.ui_state.overlay = parse_overlay_arg(utf8_args[++i]);
         }
@@ -4164,10 +4658,11 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
     ShowWindow(g_app.main_hwnd, nCmdShow);
     UpdateWindow(g_app.main_hwnd);
-    sync_canvas_region();
+    sync_hokka_shell();
 
     std::string start_url = g_app.initial_url.empty() ? bundled_welcome_url() : g_app.initial_url;
     navigate_to(start_url, true);
+    if (!g_app.bench_panel_path.empty()) SetTimer(nullptr, 0, 3000, run_panel_bench);
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -4177,6 +4672,7 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
             render_page();
     }
 
+    hokka_input_trace_close();
     hokka_net_set_observer(nullptr, nullptr);
     hokka_devtools_destroy(g_app.dt);
     g_app.dt = nullptr;

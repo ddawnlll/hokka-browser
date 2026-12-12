@@ -49,14 +49,14 @@ STABLE_TAGS = {
 SCAN_DIRS = ["core", "host", "cli", "macos", "windows", "judges", "scripts"]
 SCAN_EXTS = {".goose", ".c", ".cpp", ".h", ".rs", ".m", ".mm", ".swift", ".py", ".sh", ".ps1"}
 CITE_RE = re.compile(r"\[M:([^\]]+)\]")
-SEC_RE = re.compile(r"^(?:0\.5\.[0-2]|0\.7\.0)§(\d+[a-e]?(?:\.\d+[a-z]?)?)$")
+SEC_RE = re.compile(r"^(?:0\.5\.[0-2]|0\.7\.0)§(\d+[a-z]?(?:\.\d+[a-z]?)?)$")
 REF_RE = re.compile(r"^ref(\d+)$")
 
 
 def load_monograph_sections(text: str) -> set[str]:
     sections = set()
     for line in text.splitlines():
-        m = re.match(r"^#{2,4}\s+(\d+[a-e]?(?:\.\d+[a-z]?)?)\.?\s+", line)
+        m = re.match(r"^#{2,4}\s+(\d+[a-z]?(?:\.\d+[a-z]?)?)\.?\s+", line)
         if m:
             sections.add(m.group(1))
     return sections

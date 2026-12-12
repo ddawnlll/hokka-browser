@@ -38,6 +38,7 @@
 
 #include "shaper.h"
 #include "scene_painter.h"
+#include "hokka_core.h"
 #include "ar_scc.h"
 #include "damage.h"
 #include "hokka_backend.h"
@@ -461,6 +462,41 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_x, float sc
         }
     }
     CGContextRestoreGState(ctx);
+}
+
+// A painter context with no GPU side for chrome painting: the callbacks
+// read only bitmap_ctx, color_space and the image cache.
+static HokkaRenderer chrome_renderer;
+
+// The CoreGraphics scene painter over chrome_renderer, drawing into `cg`.
+static HokkaScenePainter chrome_painter(CGContextRef cg) {
+    if (!chrome_renderer.color_space) chrome_renderer.color_space = CGColorSpaceCreateDeviceRGB();
+    chrome_renderer.bitmap_ctx = cg;
+    HokkaScenePainter painter = {
+        .ctx = &chrome_renderer,
+        .clear_canvas = cg_clear_canvas,
+        .push_clip = cg_push_clip,
+        .pop_clip = cg_pop_clip,
+        .draw_rect = cg_draw_rect,
+        .draw_text = cg_draw_text,
+        .draw_image = cg_draw_image,
+        .begin_group = cg_begin_group,
+        .end_group = cg_end_group,
+    };
+    return painter;
+}
+
+void hokka_renderer_paint_chrome_range_cg(CGContextRef cg, float width, float height,
+                                          uint32_t first, uint32_t end, uint32_t clear_argb) {
+    if (!cg || width <= 0.0f || height <= 0.0f) return;
+    HokkaScenePainter painter = chrome_painter(cg);
+    CGContextSaveGState(cg);
+    if (clear_argb >> 24) cg_clear_canvas(&chrome_renderer, clear_argb, width, height);
+    uint32_t previous_document = hokka_doc_select(1);
+    hokka_paint_scene_range(&painter, width, height, first, end);
+    hokka_doc_select(previous_document);
+    CGContextRestoreGState(cg);
+    chrome_renderer.bitmap_ctx = NULL;
 }
 
 // Rasterizes only the damaged physical rectangles into `r->pixel_buf` in canonical

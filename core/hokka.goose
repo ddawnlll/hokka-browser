@@ -294,6 +294,20 @@ fn hokka_hit_test_href__doc(eng: Engine&, x: f32, y: f32) -> const u8[:] {
     hit_test_href(eng, x, y)
 }
 
+// Returns attribute `name` of the element under `(x, y)` (or its nearest ancestor
+// carrying it) in the selected document, or "" — e.g. chrome's data-hokka-cmd.
+//
+// Called by   host input routing for the chrome document (#197).
+// Returns     a slice valid until the next Goose call; "" when nothing matches.
+// Cost        O(scene items + tree depth).
+// See         [M:HOKKA_UI]
+export fn hokka_hit_test_attr(x: f32, y: f32, name: const u8[:]) -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        return hit_test_attr(eng_chrome, x, y, name);
+    }
+    return hit_test_attr(eng_page, x, y, name);
+}
+
 // Resolves relative URL `rel` against `base` into eng.out_buf [M:M2].
 export fn hokka_url_resolve(base: const u8[:], rel: const u8[:]) -> const u8[:] {
     if doc_cur == DOC_CHROME {
@@ -671,6 +685,17 @@ fn hokka_semantic_resolve_ref__doc(eng: Engine&, epoch: u64, handle: u64) -> u64
     resolve_semantic_ref(eng, epoch, handle)
 }
 
+// Returns Semantic IR as one tab-separated line per node with boxes and the
+// nearest-ancestor value of `attr_name`, for platform a11y bridges [M:0.5.2§10d].
+export fn hokka_semantic_table(attr_name: const u8[:]) -> const u8[:] {
+    if doc_cur == DOC_CHROME {
+        semantic_table(eng_chrome, attr_name);
+        return eng_chrome.out_buf[..];
+    }
+    semantic_table(eng_page, attr_name);
+    return eng_page.out_buf[..];
+}
+
 // Returns Semantic IR + Document record serialized as UTF-8 JSON [M:M1c].
 export fn hokka_semantic_json() -> const u8[:] {
     if doc_cur == DOC_CHROME {
@@ -829,6 +854,22 @@ fn hokka_dom_unlink__doc(eng: Engine&, h: u64) -> u32 {
     let dense = resolve_handle(eng, h);
     guard dense != NONE_U32 else { return 0; }
     if unlink_node(eng, dense) { 1 } else { 0 }
+}
+
+// Destroys all descendants of `h` (host-owned subtrees only, e.g. chrome UI
+// panels; handles into it go stale) and returns how many died [M:HANDLE].
+export fn hokka_dom_destroy_children(h: u64) -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_dom_destroy_children__doc(eng_chrome, h);
+    }
+    return hokka_dom_destroy_children__doc(eng_page, h);
+}
+
+// Per-document body of hokka_dom_destroy_children; `eng` is the selected document's engine [M:I1].
+fn hokka_dom_destroy_children__doc(eng: Engine&, h: u64) -> u32 {
+    let dense = resolve_handle(eng, h);
+    guard dense != NONE_U32 else { return 0; }
+    destroy_children(eng, dense)
 }
 
 // Destroys a node and bumps its slot generation so stale handles fail [M:HANDLE].

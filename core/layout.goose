@@ -48,6 +48,8 @@ extern fn hokka_measure_text_px(first: const u8&, len: i64, font_size: f32,
 extern fn hokka_svg_begin(w: u32, h: u32);
 extern fn hokka_svg_path(d_first: const u8&, d_len: i64, ox: f32, oy: f32, sx: f32, sy: f32,
                          argb_color: u32, evenodd: u8);
+extern fn hokka_svg_stroke(d_first: const u8&, d_len: i64, ox: f32, oy: f32, sx: f32, sy: f32,
+                           argb_color: u32, width_px: f32, linecap: u8);
 extern fn hokka_svg_finish() -> u32;
 
 // Active clip rectangle inherited from overflow:hidden ancestors (w < 0 = unclipped).
@@ -756,34 +758,72 @@ fn svg_intrinsic_dims(eng: Engine&, dense: u32, st: Style, out_w: f32&, out_h: f
     out_h = h;
 }
 
-// Walks <svg> / <g> children recursively and rasterizes <path> shapes (#107).
-recursive fn svg_rasterize_children(eng: Engine&, parent: u32, inh_col: u32, ox: f32, oy: f32, sx: f32, sy: f32, depth: i32) {
+// SVG paint inherited down the <svg> / <g> tree (SVG 1.1 §11.2). A colour
+// with alpha 0 paints nothing; `stroke` starts unset, as the spec says.
+struct SvgPaint {
+    fill:         u32 = 0,
+    stroke:       u32 = 0,
+    stroke_width: f32 = 1.0,   // user units
+    linecap:      u8  = 0,     // 0 butt, 1 round, 2 square
+}
+
+// The value of attribute `name` on `node`, or an empty slice.
+fn svg_attr(eng: Engine&, node: u32, name: const u8[:]) -> const u8[:] {
+    let attr = find_attr(eng, node, name);
+    if attr.val_len == 0 { return eng.text_buf[0..0]; }
+    return eng.text_buf[(attr.val_off as i64)..((attr.val_off + attr.val_len) as i64)];
+}
+
+// Resolves a fill or stroke value: `none` is transparent, `currentColor` is
+// the element colour, an unparsable value keeps `inherited`.
+fn svg_paint_color(eng: Engine&, value: const u8[:], inherited: u32, current: u32) -> u32 {
+    if value.len == 0 { return inherited; }
+    if ascii_ieq(value, "none") { return 0; }
+    if ascii_ieq(value, "currentcolor") { return current; }
+    let parsed = parse_color(eng, value);
+    if (parsed >> 32) != 0 { return (parsed & 4294967295) as u32; }
+    return inherited;
+}
+
+// Applies the presentation attributes of `node` over the inherited paint.
+fn svg_apply_paint(eng: Engine&, node: u32, paint: SvgPaint&, current: u32) {
+    paint.fill = svg_paint_color(eng, svg_attr(eng, node, "fill"), paint.fill, current);
+    paint.stroke = svg_paint_color(eng, svg_attr(eng, node, "stroke"), paint.stroke, current);
+    let width = svg_attr(eng, node, "stroke-width");
+    if width.len > 0 {
+        let w = parse_f32_prefix(width);
+        if w >= 0.0 { paint.stroke_width = w; }
+    }
+    let cap = svg_attr(eng, node, "stroke-linecap");
+    if ascii_ieq(cap, "butt") { paint.linecap = 0; }
+    else if ascii_ieq(cap, "round") { paint.linecap = 1; }
+    else if ascii_ieq(cap, "square") { paint.linecap = 2; }
+}
+
+// Walks <svg> / <g> children recursively and rasterizes <path> fill, then
+// stroke (#107).
+recursive fn svg_rasterize_children(eng: Engine&, parent: u32, inherited: SvgPaint, current: u32,
+                                    ox: f32, oy: f32, sx: f32, sy: f32, depth: i32) {
     guard depth < 8 else { return; }
     var ch = eng.nodes[parent].first_child;
     while ch != NONE_U32 {
         let cn .= eng.nodes[ch];
         if cn.kind == NODE_ELEMENT {
             let tname = node_tag_name(eng, ch);
-            let fa = find_attr(eng, ch, "fill");
-            var col = inh_col;
-            var skip_fill = false;
-            if fa.val_len > 0 {
-                let fval = eng.text_buf[(fa.val_off as i64)..((fa.val_off + fa.val_len) as i64)];
-                if ascii_ieq(fval, "none") { skip_fill = true; }
-                else {
-                    let fc = parse_color(eng, fval);
-                    if (fc >> 32) != 0 { col = (fc & 4294967295) as u32; }
-                }
-            }
-            if tname == "path" && !skip_fill {
+            var paint = inherited;
+            svg_apply_paint(eng, ch, paint, current);
+            if tname == "path" {
                 let da = find_attr(eng, ch, "d");
                 if da.val_len > 0 && (da.val_off as i64) < eng.text_buf.len {
-                    let fr = find_attr(eng, ch, "fill-rule");
-                    let eo: u8 = if fr.val_len > 0 && ascii_ieq(eng.text_buf[(fr.val_off as i64)..((fr.val_off + fr.val_len) as i64)], "evenodd") { 1 } else { 0 };
-                    hokka_svg_path(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy, col, eo);
+                    let eo: u8 = if ascii_ieq(svg_attr(eng, ch, "fill-rule"), "evenodd") { 1 } else { 0 };
+                    hokka_svg_path(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy, paint.fill, eo);
+                    // The stroke scales with the user-space transform.
+                    let width_px = paint.stroke_width * (sx + sy) * 0.5;
+                    hokka_svg_stroke(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy,
+                                     paint.stroke, width_px, paint.linecap);
                 }
             } else if tname == "g" || tname == "svg" {
-                svg_rasterize_children(eng, ch, col, ox, oy, sx, sy, depth + 1);
+                svg_rasterize_children(eng, ch, paint, current, ox, oy, sx, sy, depth + 1);
             }
         }
         ch = cn.next_sibling;
@@ -809,7 +849,10 @@ fn layout_svg_inline(eng: Engine&, dense: u32, st: Style, ic: InlineCursor&, cur
     let pw = if w >= 1.0 { w as u32 } else { 1 };
     let ph = if h >= 1.0 { h as u32 } else { 1 };
     hokka_svg_begin(pw, ph);
-    svg_rasterize_children(eng, dense, st.color, -vx * sx, -vy * sy, sx, sy, 0);
+    // The root <svg>'s own presentation attributes apply to its children.
+    var paint = SvgPaint { fill: st.color, .. };
+    svg_apply_paint(eng, dense, paint, st.color);
+    svg_rasterize_children(eng, dense, paint, st.color, -vx * sx, -vy * sy, sx, sy, 0);
     let img_id = hokka_svg_finish();
     if img_id > 0 {
         emit_image(eng, bx, by, w, h, img_id, dense, clip);
@@ -1131,7 +1174,10 @@ fn layout_inline_text(eng: Engine&, text_off: u32, text_len: u32, st: Style, ic:
     let run_ascent = font_ascent(st.font_size, line_h);
     var run_descent = line_h - run_ascent;
     if run_descent < 0.0 { run_descent = 0.0; }
-    if preserve_ws || st.white_space >= 1 {
+    // pre keeps every space and breaks only at newlines; nowrap still
+    // collapses spaces across nodes, so it takes the word flow below.
+    let no_wrap = st.white_space == 1;
+    if preserve_ws || st.white_space >= 2 {
         var line_s = start;
         var p = start;
         while p <= end {
@@ -1204,7 +1250,7 @@ fn layout_inline_text(eng: Engine&, text_off: u32, text_len: u32, st: Style, ic:
                 if is_cjk || cp == 45 || cp == 0x200B { break; } // break after CJK, '-', or ZWSP
             }
             let cand_w = measure_text(eng, eng.text_buf[run_start..wend], st);
-            if cand_w <= avail || (!ic.has_content && run_end == run_start) {
+            if cand_w <= avail || no_wrap || (!ic.has_content && run_end == run_start) {
                 run_end = wend;
                 run_w = cand_w;
                 p = wend;
@@ -1945,6 +1991,11 @@ fn layout_flex_row(eng: Engine&, dense: u32, st: Style, inner_x: f32, inner_w: f
                     let dy = if eff_align == 2 { slack * 0.5 } else { slack };
                     for k in scene_starts[i]..scene_ends[i] {
                         eng.scene[k].y += dy;
+                        // The item's own overflow clip moves with it; an
+                        // ancestor's clip (above the row) stays put.
+                        if eng.scene[k].clip_h >= 0.0 && eng.scene[k].clip_y >= row_top {
+                            eng.scene[k].clip_y += dy;
+                        }
                     }
                 }
             }
@@ -2209,7 +2260,10 @@ fn layout_grid_container(eng: Engine&, dense: u32, st: Style, inner_x: f32, inne
             }
             if rh > ih && (st.align_items == 2 || st.align_items == 3) {
                 let dy = if st.align_items == 2 { (rh - ih) * 0.5 } else { rh - ih };
-                for k in s0..s1 { eng.scene[k].y += dy; }
+                for k in s0..s1 {
+                    eng.scene[k].y += dy;
+                    if eng.scene[k].clip_h >= 0.0 && eng.scene[k].clip_y >= ry { eng.scene[k].clip_y += dy; }
+                }
             }
         }
         row_h[r] = rh;
@@ -2398,8 +2452,20 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
             st.margin_top = 0.0; st.margin_bottom = 0.0;
             layout_img_inline(eng, dense, st, ic, dummy_y, oof_clip);
         }
+        // An out-of-flow flex row lays its items out as a flex row too
+        // (CSS Flexbox §3 applies to every block-level flex container); its
+        // own out-of-flow children then go through the loop below.
+        let abs_flex_row = (st.display == DISPLAY_FLEX || st.display == DISPLAY_INLINE_FLEX) && st.flex_dir == 0;
+        if abs_flex_row {
+            layout_flex_row(eng, dense, st, ix, iw, dummy_y, in_pre, oof_clip);
+            ic.y = dummy_y; ic.x = ix; ic.line_start_idx = eng.scene.len;
+        }
         var ch = eng.nodes[dense].first_child;
         while ch != NONE_U32 {
+            if abs_flex_row && !is_out_of_flow(eng, ch) {
+                ch = eng.nodes[ch].next_sibling;
+                continue;
+            }
             if is_block_elem(eng, ch) {
                 flush_inline(eng, ic, dummy_y);
                 ic.pending_indent = 0.0;
@@ -3093,6 +3159,39 @@ fn layout_document(eng: Engine&, viewport_w: f32) -> u32 {
     eng.content_height = cur_y;
     eng.scene_dirty = false;
     eng.scene.len as u32
+}
+
+// Hit-tests `(x, y)` against Scene IR in reverse paint order and returns the value
+// of attribute `name` on the hit element or its nearest ancestor that has it, or "".
+// Used by hosts to read declarative chrome commands (data-hokka-cmd) [M:HOKKA_UI].
+fn hit_test_attr(eng: Engine&, x: f32, y: f32, name: const u8[:]) -> const u8[:] {
+    var i = eng.scene.len - 1;
+    while i >= 0 {
+        let it .= eng.scene[i];
+        let in_clip = it.clip_w < 0.0 ||
+                      (it.clip_w > 0.0 && it.clip_h > 0.0 &&
+                       x >= it.clip_x && x < it.clip_x + it.clip_w &&
+                       y >= it.clip_y && y < it.clip_y + it.clip_h);
+        if in_clip && x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h
+                && it.dom_slot < eng.slots.len && eng.slots[it.dom_slot].alive {
+            // The topmost hit decides: walk its ancestors, then stop.
+            var cur = eng.slots[it.dom_slot].dense;
+            var hops: i32 = 0;
+            while cur != NONE_U32 && cur < eng.nodes.len && hops < 128 {
+                if eng.nodes[cur].kind == NODE_ELEMENT {
+                    let a = find_attr(eng, cur, name);
+                    if a.val_len > 0 {
+                        return eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)];
+                    }
+                }
+                cur = eng.nodes[cur].parent;
+                hops += 1;
+            }
+            return "";
+        }
+        i -= 1;
+    }
+    return "";
 }
 
 // Hit-tests `(x, y)` against Scene IR in reverse paint order, returning the enclosing

@@ -10,6 +10,8 @@
 // WHAT
 //   Implements hokka_paint_visible_scene() directly over Goose Scene IR.
 //   hokka_paint_visible_scene_ex() also counts the frame plan for DevTools.
+//   hokka_paint_scene_range() paints a slice of items, so the Hokka UI shell
+//   can paint chrome below the page and its floating layer above it (#148).
 //
 // WHERE
 //   macos/wgpu_renderer.m (or windows/ / linux/) ──calls──▶ host/scene_painter.c
@@ -23,6 +25,7 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "hokka_core.h"
 #include "image.h"
@@ -79,35 +82,39 @@ static void group_descendant_margins(uint32_t begin_index, uint32_t item_count,
     *out_pad_y = pad_y;
 }
 
-// One walk over the Scene IR: culls against `[rx0, rx1] x [ry0, ry1]`, optionally
-// counts into `st`, and draws through `p` when given. Counting and drawing share
-// identical visibility and canonical paint-order rules.
+// One walk over Scene IR items [first, end): culls against
+// `[rx0, rx1] x [ry0, ry1]`, optionally counts into `st`, and draws through `p`
+// when given. Counting and drawing share identical visibility and canonical
+// paint-order rules. `whole` is a full-document paint: it clears the canvas
+// and draws the selection and DevTools highlight; a slice draws items only.
 static void paint_scene_region(const HokkaScenePainter *p, float vw, float vh,
                                float scroll_x, float scroll_y,
                                float rx0, float ry0, float rx1, float ry1,
                                int apply_outer_clip,
-                               HokkaFramePlanStats *st) {
+                               HokkaFramePlanStats *st,
+                               uint32_t first, uint32_t end, int whole) {
     if (p && !p->clear_canvas) p = NULL;
     int pushed_outer = (apply_outer_clip && p && p->push_clip && p->pop_clip);
     if (pushed_outer) {
         p->push_clip(p->ctx, rx0, ry0, rx1 - rx0, ry1 - ry0);
     }
-    if (p) {
+    if (p && whole) {
         uint32_t canvas_bg = hokka_canvas_bg_color();
         if ((canvas_bg >> 24) == 0) canvas_bg = 0xFFFFFFFFu;
         p->clear_canvas(p->ctx, canvas_bg, vw, vh);
     }
 
     uint32_t count = hokka_scene_count();
+    if (end > count) end = count;
     int skip_group_depth = 0;
-    for (uint32_t i = 0; i < count; i++) {
+    for (uint32_t i = first; i < end; i++) {
         SceneItem_g it = hokka_scene_item(i);
         float x = it.x_g - scroll_x;
         float y = it.y_g - scroll_y;
         if (it.kind_g == SCENE_GROUP_BEGIN) {
             if (skip_group_depth > 0) { skip_group_depth++; continue; }
             float group_pad_x = 4.0f, group_pad_y = 4.0f;
-            if (it.opacity_g > 0.0f) group_descendant_margins(i, count, &group_pad_x, &group_pad_y);
+            if (it.opacity_g > 0.0f) group_descendant_margins(i, end, &group_pad_x, &group_pad_y);
             if (it.opacity_g <= 0.0f ||
                 y + it.h_g < ry0 - group_pad_y || y > ry1 + group_pad_y ||
                 x + it.w_g < rx0 - group_pad_x || x > rx1 + group_pad_x) {
@@ -189,7 +196,7 @@ static void paint_scene_region(const HokkaScenePainter *p, float vw, float vh,
     }
 
     // Selection highlight rectangles in document coordinates [M:0.5.2§9.2].
-    if (p && p->draw_rect) {
+    if (p && p->draw_rect && whole) {
         uint32_t sel_n = hokka_selection_rect_count();
         for (uint32_t s = 0; s < sel_n; s++) {
             SelRect_g sr = hokka_selection_rect(s);
@@ -202,7 +209,8 @@ static void paint_scene_region(const HokkaScenePainter *p, float vw, float vh,
                          0.0f, 0x593373F2u, 0.0f, 0u);
         }
     }
-    if (p && p->draw_rect && g_hl_w > 0.0f && g_hl_h > 0.0f)
+    // The DevTools highlight belongs to the page document, never the chrome (#197).
+    if (p && p->draw_rect && whole && g_hl_w > 0.0f && g_hl_h > 0.0f && hokka_doc_current() == 0)
         p->draw_rect(p->ctx, g_hl_x - scroll_x, g_hl_y - scroll_y, g_hl_w, g_hl_h,
                      0.0f, 0x4D5C8DF6u, 1.5f, 0xFF3D74E8u);
     if (pushed_outer) {
@@ -213,12 +221,12 @@ static void paint_scene_region(const HokkaScenePainter *p, float vw, float vh,
 void hokka_paint_visible_scene_offset(const HokkaScenePainter *p,
                                       float vw, float vh,
                                       float scroll_x, float scroll_y) {
-    paint_scene_region(p, vw, vh, scroll_x, scroll_y, 0.0f, 0.0f, vw, vh, 0, NULL);
+    paint_scene_region(p, vw, vh, scroll_x, scroll_y, 0.0f, 0.0f, vw, vh, 0, NULL, 0u, UINT32_MAX, 1);
 }
 
 void hokka_paint_visible_scene(const HokkaScenePainter *p,
                                float vw, float vh, float scroll_y) {
-    paint_scene_region(p, vw, vh, 0.0f, scroll_y, 0.0f, 0.0f, vw, vh, 0, NULL);
+    paint_scene_region(p, vw, vh, 0.0f, scroll_y, 0.0f, 0.0f, vw, vh, 0, NULL, 0u, UINT32_MAX, 1);
 }
 
 // Paints through `p` if given and fills `out_stats` (the DevTools Zaman/Sahne
@@ -227,7 +235,8 @@ void hokka_paint_visible_scene_ex(const HokkaScenePainter *p,
                                   float vw, float vh, float scroll_y,
                                   HokkaFramePlanStats *out_stats) {
     HokkaFramePlanStats st = {0, 0, 0, 0, 0, 0, 0, 0};
-    paint_scene_region(p, vw, vh, 0.0f, scroll_y, 0.0f, 0.0f, vw, vh, 0, out_stats ? &st : NULL);
+    paint_scene_region(p, vw, vh, 0.0f, scroll_y, 0.0f, 0.0f, vw, vh, 0, out_stats ? &st : NULL,
+                       0u, UINT32_MAX, 1);
     if (out_stats) *out_stats = st;
 }
 
@@ -241,6 +250,13 @@ void hokka_paint_scene_clipped(const HokkaScenePainter *p,
     HokkaFramePlanStats st = {0, 0, 0, 0, 0, 0, 0, 0};
     paint_scene_region(p, vw, vh, scroll_x, scroll_y,
                        clip_x, clip_y, clip_x + clip_w, clip_y + clip_h,
-                       1, out_stats ? &st : NULL);
+                       1, out_stats ? &st : NULL, 0u, UINT32_MAX, 1);
     if (out_stats) *out_stats = st;
+}
+
+// Paints Scene IR items [first, end) through `p` with no canvas clear, no
+// selection and no highlight (see scene_painter.h).
+void hokka_paint_scene_range(const HokkaScenePainter *p, float vw, float vh,
+                             uint32_t first, uint32_t end) {
+    paint_scene_region(p, vw, vh, 0.0f, 0.0f, 0.0f, 0.0f, vw, vh, 0, NULL, first, end, 0);
 }

@@ -47,6 +47,12 @@ void hokka_win_renderer_probe(const HokkaWinRenderer *r, HokkaBackendProbe *out)
 // Resizes the WIC raster target (and, when windowed, the WebGPU surface).
 void hokka_win_renderer_resize(HokkaWinRenderer *r, uint32_t width, uint32_t height, float dpi_scale);
 
+// Makes the chrome document the whole window (#148): it paints below and,
+// from chrome item `over_first` on, above the page, which fills (x, y, w, h)
+// in logical px. `on` false returns to the page-only frame.
+void hokka_win_renderer_set_shell(HokkaWinRenderer *r, bool on, float x, float y, float w, float h,
+                                  uint32_t over_first);
+
 // Renders the current Goose Scene IR at `scroll_y` (logical px) in one pass
 // and presents it (windowed only; no-op headless).
 void hokka_win_renderer_draw(HokkaWinRenderer *r, float scroll_y);

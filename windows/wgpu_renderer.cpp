@@ -19,6 +19,11 @@
 //      (32bppPBGRA) and presents it from the locked WIC memory.
 //   4. hokka_win_renderer_copy_frame() hands the last frame to the TIER3
 //      pixel judge (--tier-bench) as its reference [M:TIER3].
+//   5. With the shell set (#148), the chrome document is the whole window:
+//      its lower layer, then the page in the page rect, the docked DevTools
+//      pane (#201), then its floating layer (command bar, flyouts), all in
+//      one frame. Without it (offscreen bench and judge renders) the page
+//      fills the frame.
 //
 // WHERE
 //   windows main shell ──calls──▶ windows/wgpu_renderer.cpp (this file)
@@ -75,6 +80,9 @@ struct HokkaWinRenderer {
     uint32_t height_px;
     float dpi_scale;       // logical -> physical
     BOOL co_inited;        // we called CoInitializeEx and must balance it
+    bool  shell_on;        // the chrome document covers the window (#148)
+    float page_x, page_y, page_w, page_h;   // page viewport inside it, logical px
+    uint32_t over_first;   // first chrome item painted above the page
 };
 
 // Converts a Hokka 0xAARRGGBB color to a D2D1_COLOR_F.
@@ -240,7 +248,34 @@ static void rasterize_scene_to_target(HokkaWinRenderer *r, float scroll_y,
     painter.draw_rect    = sp_draw_rect;
     painter.draw_text    = sp_draw_text;
     painter.draw_image   = sp_draw_image;
-    // The scene painter also draws the core text-selection highlight [M:0.5.2§9.2].
+
+    if (r->shell_on) {
+        // Hokka UI shell (#148): chrome below, page in its rect, chrome above.
+        uint32_t prev = hokka_doc_select(1);
+        uint32_t mica = hokka_canvas_bg_color();
+        sp_clear_canvas(r, (mica >> 24) ? mica : 0xFFFFFFFFu, vw, vh);
+        hokka_paint_scene_range(&painter, vw, vh, 0u, r->over_first);
+        hokka_doc_select(prev);
+
+        float px = static_cast<float>(static_cast<int>(r->page_x * dpi + 0.5f)) / dpi;
+        float py = static_cast<float>(static_cast<int>(r->page_y * dpi + 0.5f)) / dpi;
+        rt->SetTransform(D2D1::Matrix3x2F::Translation(px, py) * D2D1::Matrix3x2F::Scale(dpi, dpi));
+        rt->PushAxisAlignedClip(D2D1::RectF(0.0f, 0.0f, r->page_w, r->page_h), D2D1_ANTIALIAS_MODE_ALIASED);
+        hokka_paint_visible_scene_ex(&painter, r->page_w, r->page_h, scroll_y, out_stats);
+        rt->PopAxisAlignedClip();
+
+        rt->SetTransform(D2D1::Matrix3x2F::Scale(dpi, dpi));
+        prev = hokka_doc_select(1);
+        hokka_paint_scene_range(&painter, vw, vh, r->over_first, UINT32_MAX);
+        hokka_doc_select(prev);
+        rt->SetTransform(D2D1::Matrix3x2F::Identity());
+        rt->EndDraw();
+        return;
+    }
+
+    // Page only: the scene painter also draws the core text-selection
+    // highlight [M:0.5.2§9.2].
+    rt->SetTransform(D2D1::Matrix3x2F::Scale(dpi, dpi));
     hokka_paint_visible_scene_ex(&painter, vw, vh, scroll_y, out_stats);
 
     rt->SetTransform(D2D1::Matrix3x2F::Identity());
@@ -314,6 +349,16 @@ void hokka_win_renderer_probe(const HokkaWinRenderer *r, HokkaBackendProbe *out)
 }
 
 // Resizes the WIC raster target and, when windowed, the backend surface.
+// Makes the chrome document the whole window, with the page inside
+// (x, y, w, h) logical px and chrome items from `over_first` on top (#148).
+void hokka_win_renderer_set_shell(HokkaWinRenderer *r, bool on, float x, float y, float w, float h,
+                                  uint32_t over_first) {
+    if (!r) return;
+    r->shell_on = on;
+    r->page_x = x; r->page_y = y; r->page_w = w; r->page_h = h;
+    r->over_first = over_first;
+}
+
 void hokka_win_renderer_resize(HokkaWinRenderer *r, uint32_t width, uint32_t height, float dpi_scale) {
     if (!r || width < 1 || height < 1) return;
     if (width == r->width_px && height == r->height_px &&
