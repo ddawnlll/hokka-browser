@@ -1,0 +1,163 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 105,
+  "title": "Float row after a paragraph",
+  "change_kind": "visual",
+  "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+  "head_sha": "50eb260d09abd8bc4743276e2ebbfb8e78578c32",
+  "author": "antigravity",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless"
+  },
+  "commands": [
+    "make -j4 cli",
+    "ref=.toolchain/wpt/css/css-grid/placement/grid-template-areas-media-query-001-ref.html",
+    "/tmp/opencode/grid-before --scene \"$ref\" --width 900",
+    "/tmp/opencode/grid-before --render-ppm \"$ref\" /tmp/opencode/float-before.ppm --width 900 --height 600",
+    "build/hokka --scene \"$ref\" --width 900",
+    "build/hokka --render-ppm \"$ref\" /tmp/opencode/float-after.ppm --width 900 --height 600",
+    "chromium --headless --disable-gpu --no-first-run --user-data-dir=/tmp/opencode/float-chrome --window-size=900,600 --screenshot=/tmp/opencode/block-float/docs/evidence/issue-105/float-row/chromium.png \"file://$PWD/$ref\"",
+    "firefox --headless --no-remote --profile /tmp/opencode/float-profile --window-size=900,600 --screenshot=/tmp/opencode/block-float/docs/evidence/issue-105/float-row/firefox.png \"file://$PWD/$ref\""
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "d3eadf94296a88fa5c3b695b14abfcde7132ab46d668453b3280391a2c1895f7"
+      },
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "673f861589ff140f76dc01ee8a7986b763d4ab945bb17c4595d6a9fa390b5744"
+      },
+      {
+        "path": "judges/regression_gate.py",
+        "sha256": "71ac627aa90d550575edde3ae57a8e893618b55d5f58117b5b2678fd5d54f6ab"
+      }
+    ],
+    "hash": "1d4e78dc714bd98aa1df5d0244825d0789a67ec32c4e77cde3c5c8657ce6004d"
+  },
+  "artifacts": [
+    {
+      "path": "before.png",
+      "kind": "image",
+      "stage": "before",
+      "sha256": "fa651540ecbfc8a125aa79a6137ccad363e89883db0ea945df0bfa1b24fb7486",
+      "bytes": 2996,
+      "width": 900,
+      "height": 600,
+      "role": "full",
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "/tmp/opencode/grid-before --render-ppm \"$ref\" /tmp/opencode/float-before.ppm --width 900 --height 600"
+    },
+    {
+      "path": "before-crop.png",
+      "kind": "image",
+      "stage": "before",
+      "sha256": "341921e1c635ae27e5d9e7a380b71ee8f69a14c07ab43e7a3b5b9b86d91b03d5",
+      "bytes": 930,
+      "width": 900,
+      "height": 165,
+      "role": "crop",
+      "source": "before.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 900,
+        "h": 165
+      }
+    },
+    {
+      "path": "after.png",
+      "kind": "image",
+      "stage": "after",
+      "sha256": "0b152b199eae575278c327811ee4b1f5aebc3ac62583a686dba1a1f9f0a167a7",
+      "bytes": 6999,
+      "width": 900,
+      "height": 600,
+      "role": "full",
+      "source_sha": "50eb260d09abd8bc4743276e2ebbfb8e78578c32",
+      "capture": "build/hokka --render-ppm \"$ref\" /tmp/opencode/float-after.ppm --width 900 --height 600"
+    },
+    {
+      "path": "after-crop.png",
+      "kind": "image",
+      "stage": "after",
+      "sha256": "f6fbf7fa037b0a94e2961e796559b43712b222905479ad8b4257125e6f09aebb",
+      "bytes": 4780,
+      "width": 900,
+      "height": 165,
+      "role": "crop",
+      "source": "after.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 900,
+        "h": 165
+      }
+    },
+    {
+      "path": "chromium.png",
+      "kind": "image",
+      "stage": "reference",
+      "sha256": "091c66162db4e8429dba8e0c0674c81e8d6857c94044df5097104885a26e9686",
+      "bytes": 7616,
+      "width": 900,
+      "height": 600,
+      "role": "full",
+      "source_sha": "7901dcf61875fb2ace4a3cd4e3729c66fc9df06f",
+      "capture": "chromium --headless --disable-gpu --no-first-run --user-data-dir=/tmp/opencode/float-chrome --window-size=900,600 --screenshot=/tmp/opencode/block-float/docs/evidence/issue-105/float-row/chromium.png \"file://$PWD/$ref\""
+    },
+    {
+      "path": "chromium-crop.png",
+      "kind": "image",
+      "stage": "reference",
+      "sha256": "32afaffa7b07aa5145c8bab252b7db226d936735ef55b9a2acf9771ada39e85f",
+      "bytes": 6095,
+      "width": 900,
+      "height": 165,
+      "role": "crop",
+      "source": "chromium.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 900,
+        "h": 165
+      }
+    },
+    {
+      "path": "firefox.png",
+      "kind": "image",
+      "stage": "reference",
+      "sha256": "74469fc05f1de9db124191e6179f95f7fd5ec57c97a288a3616b06430d4ddd21",
+      "bytes": 10558,
+      "width": 900,
+      "height": 600,
+      "role": "full",
+      "source_sha": "7901dcf61875fb2ace4a3cd4e3729c66fc9df06f",
+      "capture": "firefox --headless --no-remote --profile /tmp/opencode/float-profile --window-size=900,600 --screenshot=/tmp/opencode/block-float/docs/evidence/issue-105/float-row/firefox.png \"file://$PWD/$ref\""
+    },
+    {
+      "path": "firefox-crop.png",
+      "kind": "image",
+      "stage": "reference",
+      "sha256": "64cbcdc025db825e7432ffec2f72f30b2ae25c183eae1e210e081f5ecbbdc1f3",
+      "bytes": 7063,
+      "width": 900,
+      "height": 165,
+      "role": "crop",
+      "source": "firefox.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 900,
+        "h": 165
+      }
+    }
+  ],
+  "tests": {
+    "changed": false,
+    "reviewed": false
+  }
+}
