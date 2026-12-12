@@ -1,9 +1,14 @@
 <!doctype html>
-<!-- CSS Grid 1 §§7.3, 8: the first child belongs on the right in both grids. -->
+<!-- CSS Grid 1 §§7.3, 7.4, 8: blue belongs on the right in every grid. -->
 <meta charset="utf-8">
 <style>
   section { display: grid; grid-template-columns: 200px 600px; }
   .named { grid-template-areas: "left right"; }
+  .tracks {
+    grid-template: 60px / 300px minmax(0, 1fr);
+    grid-template-areas: "right left";
+    grid-template-areas: "right left right"; /* invalid: disconnected */
+  }
   .right { grid-area: right; }
   .left { grid-area: left; }
   .second { grid-column: 2; grid-row: 1; }
@@ -18,4 +23,8 @@
 <section class="named">
   <div class="right"><div class="blue"></div></div>
   <div class="left"><div class="green"></div></div>
+</section>
+<section class="tracks">
+  <div class="left"><div class="blue"></div></div>
+  <div class="right"><div class="green"></div></div>
 </section>
