@@ -59,10 +59,12 @@ typedef struct {
     ImageBacking *backing;
     uint32_t w;
     uint32_t h;
+    uint64_t generation;
 } DecodedImage;
 
 static DecodedImage g_images[HOKKA_MAX_IMAGES];
 static uint32_t g_image_count = 0;
+static uint64_t g_image_next_generation = 1;
 static size_t g_image_total_bytes = 0;
 // Published mirrors are read by memory samplers on another thread; table
 // mutation itself stays on the engine thread.
@@ -332,7 +334,9 @@ void hokka_image_clear_all(void) {
         g_images[i].backing = NULL;
         g_images[i].w = 0;
         g_images[i].h = 0;
+        g_images[i].generation = 0;
     }
+    g_image_next_generation += 1;
     g_image_count = 0;
     g_image_total_bytes = 0;
     atomic_store_explicit(&g_image_count_published, 0, memory_order_relaxed);
@@ -346,6 +350,16 @@ const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *ou
     if (out_w) *out_w = im->w;
     if (out_h) *out_h = im->h;
     return im->backing ? im->backing->rgba : NULL;
+}
+
+uint64_t hokka_image_generation(uint32_t img_id) {
+    if (img_id == 0 || img_id > g_image_count) return 0;
+    const DecodedImage *im = &g_images[img_id - 1];
+    return im->backing ? im->generation : 0;
+}
+
+uint64_t hokka_image_table_generation(void) {
+    return g_image_next_generation;
 }
 
 const uint8_t *hokka_image_pin_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *out_h,
@@ -375,6 +389,7 @@ bool hokka_image_evict(uint32_t img_id) {
     im->backing = NULL;
     im->w = 0;
     im->h = 0;
+    im->generation = ++g_image_next_generation;
     g_image_total_bytes -= bytes;
     atomic_fetch_sub_explicit(&g_image_resident_bytes, bytes, memory_order_relaxed);
     atomic_fetch_sub_explicit(&g_image_resident_count, 1u, memory_order_relaxed);
@@ -408,6 +423,7 @@ bool hokka_image_replace_rgba(uint32_t img_id, uint8_t *rgba, uint32_t w, uint32
     im->backing = nb;
     im->w = w;
     im->h = h;
+    im->generation = ++g_image_next_generation;
     g_image_total_bytes = g_image_total_bytes - old_bytes + new_bytes;
     if (old_bytes) {
         atomic_fetch_sub_explicit(&g_image_resident_bytes, old_bytes, memory_order_relaxed);
@@ -727,6 +743,7 @@ uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h) {
     g_images[g_image_count].backing = b;
     g_images[g_image_count].w = w;
     g_images[g_image_count].h = h;
+    g_images[g_image_count].generation = ++g_image_next_generation;
     g_image_count += 1;
     atomic_fetch_add_explicit(&g_image_count_published, 1u, memory_order_relaxed);
     atomic_fetch_add_explicit(&g_image_resident_count, 1u, memory_order_relaxed);
@@ -1284,6 +1301,7 @@ static uint32_t adopt_decoded_rgba(uint8_t *rgba, uint32_t w, uint32_t h) {
     g_images[g_image_count].backing = b;
     g_images[g_image_count].w = w;
     g_images[g_image_count].h = h;
+    g_images[g_image_count].generation = ++g_image_next_generation;
     g_image_count += 1;
     atomic_fetch_add_explicit(&g_image_count_published, 1u, memory_order_relaxed);
     atomic_fetch_add_explicit(&g_image_resident_count, 1u, memory_order_relaxed);

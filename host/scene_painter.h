@@ -84,9 +84,22 @@ void hokka_paint_scene_range(const HokkaScenePainter *painter, float vw, float v
 void hokka_paint_visible_scene(const HokkaScenePainter *painter,
                                float vw, float vh, float scroll_y);
 
+// Paints only the logical clip rectangle `[clip_x, clip_x+clip_w] x [clip_y, clip_y+clip_h]`
+// in canonical paint order, clearing and redrawing all intersecting primitives.
+void hokka_paint_scene_clipped(const HokkaScenePainter *painter,
+                               float vw, float vh,
+                               float scroll_x, float scroll_y,
+                               float clip_x, float clip_y,
+                               float clip_w, float clip_h,
+                               HokkaFramePlanStats *out_stats);
+
 // DevTools element highlight in document coordinates, drawn over the page by
 // every paint until replaced; w <= 0 removes it.
 void hokka_paint_set_highlight(float x, float y, float w, float h);
+
+// Reads the current DevTools element highlight rectangle in document coordinates.
+// Returns 1 if an active highlight exists (w > 0 && h > 0), 0 otherwise.
+int hokka_paint_get_highlight(float *out_x, float *out_y, float *out_w, float *out_h);
 
 #ifdef __cplusplus
 }

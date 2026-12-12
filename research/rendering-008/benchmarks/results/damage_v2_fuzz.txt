@@ -1,0 +1,12 @@
+damage_fuzz seed=101 documents=15 frames=2250 mismatches=0 partial=1816 scroll_reuse=239 moves=0 mean_partial_q=0.0499
+damage_fuzz seed=102 documents=15 frames=2250 mismatches=0 partial=1858 scroll_reuse=298 moves=0 mean_partial_q=0.0622
+damage_fuzz seed=103 documents=15 frames=2250 mismatches=0 partial=1828 scroll_reuse=211 moves=0 mean_partial_q=0.0578
+damage_fuzz seed=104 documents=15 frames=2250 mismatches=0 partial=1788 scroll_reuse=303 moves=0 mean_partial_q=0.0656
+damage_fuzz seed=301 documents=15 frames=2250 mismatches=0 partial=1610 scroll_reuse=153 moves=0 mean_partial_q=0.0581
+damage_fuzz seed=302 documents=15 frames=2250 mismatches=0 partial=1649 scroll_reuse=184 moves=0 mean_partial_q=0.0586
+damage_fuzz seed=201 documents=15 frames=2250 mismatches=0 partial=1804 scroll_reuse=267 moves=69 mean_partial_q=0.0618
+damage_fuzz seed=202 documents=15 frames=2250 mismatches=0 partial=1897 scroll_reuse=176 moves=85 mean_partial_q=0.0529
+damage_fuzz seed=203 documents=15 frames=2250 mismatches=0 partial=1873 scroll_reuse=228 moves=50 mean_partial_q=0.0592
+damage_fuzz seed=204 documents=15 frames=2250 mismatches=0 partial=1859 scroll_reuse=276 moves=57 mean_partial_q=0.0605
+damage_fuzz seed=401 documents=15 frames=2250 mismatches=0 partial=1745 scroll_reuse=177 moves=217 mean_partial_q=0.0662
+damage_fuzz seed=402 documents=15 frames=2250 mismatches=0 partial=1589 scroll_reuse=147 moves=249 mean_partial_q=0.0743

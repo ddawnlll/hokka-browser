@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+  <rect width="960" height="440" fill="#ffffff" rx="8"/>
+  <rect x="0.5" y="0.5" width="959" height="439" fill="none" stroke="#e2e8f0" rx="8"/>
+  <text x="28" y="34" font-size="17" font-weight="700" fill="#0f172a">Memory Footprint vs Frame Latency (Hokka Full/Damage &amp; Native Browsers)</text>
+  <text x="28" y="54" font-size="12" fill="#475569">Note: Hokka is single-process preview (#19); Chrome/Firefox/Safari run full multi-process site isolation</text>
+  <circle cx="84" cy="72" r="5" fill="#64748b"/>
+  <text x="94" y="76" font-size="11.5" fill="#334155">Hokka Full</text>
+  <circle cx="184" cy="72" r="5" fill="#16a34a"/>
+  <text x="194" y="76" font-size="11.5" fill="#334155">Hokka Damage (+56 KiB meta)</text>
+  <circle cx="403" cy="72" r="5" fill="#ea4335"/>
+  <text x="413" y="76" font-size="11.5" fill="#334155">Chrome</text>
+  <circle cx="498" cy="72" r="5" fill="#f97316"/>
+  <text x="508" y="76" font-size="11.5" fill="#334155">Firefox</text>
+  <circle cx="593" cy="72" r="5" fill="#2563eb"/>
+  <text x="603" y="76" font-size="11.5" fill="#334155">Safari</text>
+  <line x1="78" y1="374.0" x2="924" y2="374.0" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+  <text x="70" y="378.0" font-size="10.5" fill="#64748b" text-anchor="end">0.0 ms</text>
+  <line x1="78" y1="317.6" x2="924" y2="317.6" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+  <text x="70" y="321.6" font-size="10.5" fill="#64748b" text-anchor="end">6.5 ms</text>
+  <line x1="78" y1="261.2" x2="924" y2="261.2" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+  <text x="70" y="265.2" font-size="10.5" fill="#64748b" text-anchor="end">13.1 ms</text>
+  <line x1="78" y1="204.8" x2="924" y2="204.8" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+  <text x="70" y="208.8" font-size="10.5" fill="#64748b" text-anchor="end">19.6 ms</text>
+  <line x1="78" y1="148.4" x2="924" y2="148.4" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+  <text x="70" y="152.4" font-size="10.5" fill="#64748b" text-anchor="end">26.2 ms</text>
+  <line x1="78" y1="92.0" x2="924" y2="92.0" stroke="#e2e8f0" stroke-dasharray="3,3"/>
+  <text x="70" y="96.0" font-size="10.5" fill="#64748b" text-anchor="end">32.7 ms</text>
+  <line x1="78.0" y1="92" x2="78.0" y2="374" stroke="#f1f5f9"/>
+  <text x="78.0" y="392" font-size="10.5" fill="#64748b" text-anchor="middle">0 MB</text>
+  <line x1="247.2" y1="92" x2="247.2" y2="374" stroke="#f1f5f9"/>
+  <text x="247.2" y="392" font-size="10.5" fill="#64748b" text-anchor="middle">285 MB</text>
+  <line x1="416.4" y1="92" x2="416.4" y2="374" stroke="#f1f5f9"/>
+  <text x="416.4" y="392" font-size="10.5" fill="#64748b" text-anchor="middle">570 MB</text>
+  <line x1="585.6" y1="92" x2="585.6" y2="374" stroke="#f1f5f9"/>
+  <text x="585.6" y="392" font-size="10.5" fill="#64748b" text-anchor="middle">854 MB</text>
+  <line x1="754.8" y1="92" x2="754.8" y2="374" stroke="#f1f5f9"/>
+  <text x="754.8" y="392" font-size="10.5" fill="#64748b" text-anchor="middle">1139 MB</text>
+  <line x1="924.0" y1="92" x2="924.0" y2="374" stroke="#f1f5f9"/>
+  <text x="924.0" y="392" font-size="10.5" fill="#64748b" text-anchor="middle">1424 MB</text>
+  <text x="501.0" y="424" font-size="12" fill="#334155" text-anchor="middle">Peak Process-Tree phys_footprint (MiB) — Lower-Left is Better</text>
+  <circle cx="268.0" cy="314.9" r="5.5" fill="#64748b" opacity="0.88"/>
+  <text x="275.0" y="317.9" font-size="9.5" fill="#1e293b">Hokka Full F01</text>
+  <circle cx="267.2" cy="365.0" r="5.5" fill="#16a34a" opacity="0.88"/>
+  <text x="274.2" y="368.0" font-size="9.5" fill="#1e293b">Hokka Dmg F01</text>
+  <circle cx="250.7" cy="355.7" r="5.5" fill="#64748b" opacity="0.88"/>
+  <text x="257.7" y="358.7" font-size="9.5" fill="#1e293b">Hokka Full F05</text>
+  <circle cx="252.0" cy="369.8" r="5.5" fill="#16a34a" opacity="0.88"/>
+  <text x="259.0" y="372.8" font-size="9.5" fill="#1e293b">Hokka Dmg F05</text>
+  <circle cx="248.8" cy="346.3" r="5.5" fill="#64748b" opacity="0.88"/>
+  <text x="255.8" y="349.3" font-size="9.5" fill="#1e293b">Hokka Full F09</text>
+  <circle cx="250.2" cy="357.0" r="5.5" fill="#16a34a" opacity="0.88"/>
+  <text x="257.2" y="360.0" font-size="9.5" fill="#1e293b">Hokka Dmg F09</text>
+  <circle cx="243.2" cy="135.0" r="5.5" fill="#64748b" opacity="0.88"/>
+  <text x="250.2" y="138.0" font-size="9.5" fill="#1e293b">Hokka Full F10</text>
+  <circle cx="252.7" cy="365.3" r="5.5" fill="#16a34a" opacity="0.88"/>
+  <text x="259.7" y="368.3" font-size="9.5" fill="#1e293b">Hokka Dmg F10</text>
+  <circle cx="476.0" cy="302.5" r="5.5" fill="#ea4335" opacity="0.88"/>
+  <text x="483.0" y="305.5" font-size="9.5" fill="#1e293b">Chrome F01</text>
+  <circle cx="813.7" cy="302.2" r="5.5" fill="#f97316" opacity="0.88"/>
+  <text x="820.7" y="305.2" font-size="9.5" fill="#1e293b">Firefox F01</text>
+  <circle cx="748.7" cy="230.5" r="5.5" fill="#f97316" opacity="0.88"/>
+  <text x="755.7" y="233.5" font-size="9.5" fill="#1e293b">Firefox F05</text>
+  <circle cx="385.9" cy="302.5" r="5.5" fill="#ea4335" opacity="0.88"/>
+  <text x="392.9" y="305.5" font-size="9.5" fill="#1e293b">Chrome F09</text>
+  <circle cx="736.7" cy="302.2" r="5.5" fill="#f97316" opacity="0.88"/>
+  <text x="743.7" y="305.2" font-size="9.5" fill="#1e293b">Firefox F09</text>
+  <circle cx="361.4" cy="302.5" r="5.5" fill="#ea4335" opacity="0.88"/>
+  <text x="368.4" y="305.5" font-size="9.5" fill="#1e293b">Chrome F10</text>
+  <circle cx="754.9" cy="302.2" r="5.5" fill="#f97316" opacity="0.88"/>
+  <text x="761.9" y="305.2" font-size="9.5" fill="#1e293b">Firefox F10</text>
+</svg>

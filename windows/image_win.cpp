@@ -49,10 +49,12 @@ struct DecodedImage {
     uint8_t *rgba;
     uint32_t w;
     uint32_t h;
+    uint64_t generation;
 };
 
 DecodedImage g_images[HOKKA_MAX_IMAGES];
 uint32_t g_image_count = 0;
+uint64_t g_image_next_generation = 1;
 size_t g_image_total_bytes = 0;
 // Shared across decode workers: reservations plus atomic ledger counters.
 std::atomic<size_t> g_image_reserved_bytes{0};
@@ -219,7 +221,9 @@ void hokka_image_clear_all(void) {
         g_images[i].rgba = NULL;
         g_images[i].w = 0;
         g_images[i].h = 0;
+        g_images[i].generation = 0;
     }
+    g_image_next_generation += 1;
     g_image_count = 0;
     g_image_total_bytes = 0;
     g_image_count_published.store(0);
@@ -236,6 +240,16 @@ const uint8_t *hokka_image_pixels(uint32_t img_id, uint32_t *out_w, uint32_t *ou
     return im->rgba;
 }
 
+uint64_t hokka_image_generation(uint32_t img_id) {
+    if (img_id == 0 || img_id > g_image_count) return 0;
+    const DecodedImage *im = &g_images[img_id - 1];
+    return im->rgba ? im->generation : 0;
+}
+
+uint64_t hokka_image_table_generation(void) {
+    return g_image_next_generation;
+}
+
 // Frees one decoded buffer but keeps the slot and its id valid for refill.
 bool hokka_image_evict(uint32_t img_id) {
     if (img_id == 0 || img_id > g_image_count) return false;
@@ -246,6 +260,7 @@ bool hokka_image_evict(uint32_t img_id) {
     im->rgba = NULL;
     im->w = 0;
     im->h = 0;
+    im->generation = ++g_image_next_generation;
     g_image_total_bytes -= bytes;
     g_image_resident_bytes.fetch_sub(bytes, std::memory_order_relaxed);
     g_image_resident_count.fetch_sub(1u, std::memory_order_relaxed);
@@ -269,6 +284,7 @@ bool hokka_image_replace_rgba(uint32_t img_id, uint8_t *rgba, uint32_t w, uint32
     im->rgba = rgba;
     im->w = w;
     im->h = h;
+    im->generation = ++g_image_next_generation;
     g_image_total_bytes = g_image_total_bytes - old_bytes + new_bytes;
     if (old_bytes) {
         g_image_resident_bytes.fetch_sub(old_bytes, std::memory_order_relaxed);
@@ -440,6 +456,7 @@ uint32_t hokka_image_adopt(uint8_t *rgba, uint32_t w, uint32_t h) {
     g_images[g_image_count].rgba = rgba;
     g_images[g_image_count].w = w;
     g_images[g_image_count].h = h;
+    g_images[g_image_count].generation = ++g_image_next_generation;
     g_image_count += 1;
     g_image_count_published.fetch_add(1u);
     g_image_resident_count.fetch_add(1u);

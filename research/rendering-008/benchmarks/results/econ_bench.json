@@ -1,0 +1,38 @@
+{
+  "fixture": "fixtures/wikipedia_tr_anasayfa.html",
+  "scene_items": 1406,
+  "viewport_px": {"w": 2880, "h": 1800, "fb_bytes": 20736000},
+  "tracker_meta_bytes": 57648,
+  "baseline_full": {"raster_us": 686.0, "upload_copy_us": 575.0, "total_us": 1261.0, "energy_mj_frame": 5.4422, "analysis_us": 35.0},
+  "coverage_sweep": [
+    {"q": 0.0010, "A_us": 35.0, "R_us": 5.0, "U_us": 1.0, "total_us": 41.0, "speedup": 30.756, "upload_bytes": 29184, "energy_mj_frame": 0.0000},
+    {"q": 0.0050, "A_us": 35.0, "R_us": 7.0, "U_us": 3.0, "total_us": 45.0, "speedup": 28.022, "upload_bytes": 130048, "energy_mj_frame": 0.0000},
+    {"q": 0.0100, "A_us": 35.0, "R_us": 7.0, "U_us": 5.0, "total_us": 47.0, "speedup": 26.830, "upload_bytes": 230400, "energy_mj_frame": 0.0000},
+    {"q": 0.0200, "A_us": 35.0, "R_us": 12.0, "U_us": 9.0, "total_us": 56.0, "speedup": 22.518, "upload_bytes": 456960, "energy_mj_frame": 0.8629},
+    {"q": 0.0500, "A_us": 35.0, "R_us": 23.0, "U_us": 24.0, "total_us": 82.0, "speedup": 15.378, "upload_bytes": 1132032, "energy_mj_frame": 0.4977},
+    {"q": 0.1000, "A_us": 35.0, "R_us": 47.0, "U_us": 48.0, "total_us": 130.0, "speedup": 9.700, "upload_bytes": 2184960, "energy_mj_frame": 0.8221},
+    {"q": 0.2000, "A_us": 35.0, "R_us": 96.0, "U_us": 162.0, "total_us": 293.0, "speedup": 4.304, "upload_bytes": 4327680, "energy_mj_frame": 1.1282},
+    {"q": 0.3500, "A_us": 35.0, "R_us": 229.0, "U_us": 233.0, "total_us": 497.0, "speedup": 2.537, "upload_bytes": 7361280, "energy_mj_frame": 1.8505},
+    {"q": 0.5000, "A_us": 35.0, "R_us": 451.0, "U_us": 501.0, "total_us": 987.0, "speedup": 1.278, "upload_bytes": 10428416, "energy_mj_frame": 2.6863},
+    {"q": 0.6500, "A_us": 35.0, "R_us": 724.0, "U_us": 521.0, "total_us": 1280.0, "speedup": 0.985, "upload_bytes": 13743872, "energy_mj_frame": 4.3359},
+    {"q": 0.8000, "A_us": 35.0, "R_us": 883.0, "U_us": 626.0, "total_us": 1544.0, "speedup": 0.817, "upload_bytes": 16898560, "energy_mj_frame": 5.8296},
+    {"q": 1.0000, "A_us": 35.0, "R_us": 544.0, "U_us": 395.0, "total_us": 974.0, "speedup": 1.295, "upload_bytes": 20736000, "energy_mj_frame": 5.0753}
+  ],
+  "empirical_breakeven_q": 0.650,
+  "fragmentation_sweep": [
+    {"rects": 1, "q": 0.05, "R_us": 128.0, "U_us": 21.0, "total_us": 184.0, "speedup_vs_full": 6.853, "upload_bytes": 1042432},
+    {"rects": 2, "q": 0.05, "R_us": 110.0, "U_us": 21.0, "total_us": 166.0, "speedup_vs_full": 7.596, "upload_bytes": 1105920},
+    {"rects": 4, "q": 0.05, "R_us": 143.0, "U_us": 22.0, "total_us": 200.0, "speedup_vs_full": 6.305, "upload_bytes": 1044480},
+    {"rects": 8, "q": 0.05, "R_us": 159.0, "U_us": 23.0, "total_us": 217.0, "speedup_vs_full": 5.811, "upload_bytes": 1105920},
+    {"rects": 16, "q": 0.05, "R_us": 214.0, "U_us": 23.0, "total_us": 272.0, "speedup_vs_full": 4.636, "upload_bytes": 1040384},
+    {"rects": 32, "q": 0.05, "R_us": 308.0, "U_us": 29.0, "total_us": 372.0, "speedup_vs_full": 3.390, "upload_bytes": 1474560},
+    {"rects": 64, "q": 0.05, "R_us": 491.0, "U_us": 19.0, "total_us": 545.0, "speedup_vs_full": 2.314, "upload_bytes": 1048576}
+  ],
+  "scroll_sweep": [
+    {"delta_logical_px": 16, "q": 0.0178, "shift_us": 359.0, "R_us": 26.0, "U_full_us": 422.0, "total_us": 842.0, "raster_speedup": 1.782, "total_speedup": 1.498},
+    {"delta_logical_px": 48, "q": 0.0533, "shift_us": 355.0, "R_us": 41.0, "U_full_us": 440.0, "total_us": 871.0, "raster_speedup": 1.732, "total_speedup": 1.448},
+    {"delta_logical_px": 96, "q": 0.1067, "shift_us": 343.0, "R_us": 73.0, "U_full_us": 427.0, "total_us": 878.0, "raster_speedup": 1.649, "total_speedup": 1.436},
+    {"delta_logical_px": 200, "q": 0.2222, "shift_us": 296.0, "R_us": 167.0, "U_full_us": 424.0, "total_us": 922.0, "raster_speedup": 1.482, "total_speedup": 1.368},
+    {"delta_logical_px": 450, "q": 0.5000, "shift_us": 202.0, "R_us": 305.0, "U_full_us": 431.0, "total_us": 973.0, "raster_speedup": 1.353, "total_speedup": 1.296}
+  ]
+}
