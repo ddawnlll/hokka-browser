@@ -1332,6 +1332,7 @@ int main(int argc, char **argv) {
 
     int argi = 3;
     int lifecycle_tabs = 0;
+    int park_cycles = 100;
     int bench_runs = 20;
     if (strcmp(mode, "--render-ppm") == 0) {
         if (argc < 4) { print_usage(); return 2; }
@@ -1347,6 +1348,12 @@ int main(int argc, char **argv) {
         lifecycle_tabs = atoi(argv[3]);
         if (lifecycle_tabs < 1) lifecycle_tabs = 1;
         if (lifecycle_tabs > 500) lifecycle_tabs = 500;
+        argi = 4;
+    } else if (strcmp(mode, "--park-cycles") == 0) {
+        if (argc < 4) { print_usage(); return 2; }
+        park_cycles = atoi(argv[3]);
+        if (park_cycles < 1) park_cycles = 1;
+        if (park_cycles > 10000) park_cycles = 10000;
         argi = 4;
     }
     while (argi < argc) {
@@ -1796,6 +1803,51 @@ int main(int argc, char **argv) {
                (unsigned long long)mem_discarded,
                (unsigned long long)mem_restored,
                restore_ms);
+    } else if (strcmp(mode, "--park-cycles") == 0) {
+        // Exp 006 PARKED: repeated Freeze(park)/Active cycles on the loaded doc.
+        // Freeze releases derived semantic caches (rebuilt on demand from the
+        // retained DOM); Scene IR and DOM state must be unchanged after resume.
+        uint32_t tid = hokka_tab_register(0);
+        uint32_t sem0 = hokka_semantic_count();
+        uint32_t scene0 = hokka_scene_count();
+        uint64_t b_active = hokka_ledger_total_bytes();
+        uint64_t b_parked = b_active;
+        uint64_t rss0 = current_mem_kib();
+        double worst_us = 0, total_us = 0;
+        int ok = (sem0 > 0 && scene0 > 0);
+        for (int i = 0; i < park_cycles; i++) {
+            double t0 = now_us();
+            hokka_tab_transition(tid, 2); // TAB_FROZEN/PARKED
+            if (i == 0) b_parked = hokka_ledger_total_bytes();
+            hokka_tab_transition(tid, 0); // TAB_ACTIVE
+            uint32_t sem1 = hokka_semantic_count(); // forces derived rebuild
+            double dt = now_us() - t0;
+            if (dt > worst_us) worst_us = dt;
+            total_us += dt;
+            if (sem1 != sem0 || hokka_scene_count() != scene0) ok = 0;
+            if (hokka_ledger_total_bytes() != b_active) ok = 0;
+        }
+        uint64_t rss1 = current_mem_kib();
+        printf("{\n"
+               "  \"cycles\": %d,\n"
+               "  \"ok\": %d,\n"
+               "  \"semantic_nodes\": %u,\n"
+               "  \"scene_items\": %u,\n"
+               "  \"active_bytes\": %llu,\n"
+               "  \"parked_bytes\": %llu,\n"
+               "  \"reclaimed_bytes\": %lld,\n"
+               "  \"cycle_mean_us\": %.1f,\n"
+               "  \"cycle_worst_us\": %.1f,\n"
+               "  \"rss_start_kib\": %llu,\n"
+               "  \"rss_end_kib\": %llu\n"
+               "}\n",
+               park_cycles, ok, sem0, scene0,
+               (unsigned long long)b_active,
+               (unsigned long long)b_parked,
+               (long long)(b_active - b_parked),
+               total_us / (park_cycles > 0 ? park_cycles : 1), worst_us,
+               (unsigned long long)rss0, (unsigned long long)rss1);
+        if (!ok) rc = 1;
     } else if (strcmp(mode, "--ledger") == 0) {
         uint32_t tid = hokka_tab_register(8ULL * 1024ULL * 1024ULL); // 8 MiB simulated GPU surface
         uint64_t b_active = hokka_ledger_total_bytes();

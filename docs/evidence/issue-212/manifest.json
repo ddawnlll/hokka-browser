@@ -1,0 +1,135 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 212,
+  "title": "Experiment 006 \u2014 Algebra of State: PARKED release, V8 feasibility, formal model",
+  "change_kind": "performance",
+  "base_sha": "d541c3c233ca939c8fe0342a0a5f201ca0e4d52b",
+  "head_sha": "a7557435c28e7838dff1514fc4837c6c94e4fc15",
+  "author": "pi-session-exp006",
+  "platform": {
+    "os": "macos 26.1",
+    "arch": "arm64",
+    "runtime": "native"
+  },
+  "commands": [
+    "make cli",
+    "python3 research/state-006/measure_baseline.py",
+    "./build/hokka --park-cycles fixtures/wikipedia_portal.html 100",
+    "python3 judges/m4_lifecycle_judge.py",
+    "cd host/v8-host && cargo test --lib -- --test-threads=1",
+    "research/state-006/formal/check.sh",
+    "python3 research/state-006/policy_sim.py"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "d3eadf94296a88fa5c3b695b14abfcde7132ab46d668453b3280391a2c1895f7"
+      },
+      {
+        "path": "judges/m4_lifecycle_judge.py",
+        "sha256": "41c9897c6b7dd4f315644d66078353fdf08ee279df791bf5452605dfdd8aa779"
+      },
+      {
+        "path": "judges/regression_gate.py",
+        "sha256": "71ac627aa90d550575edde3ae57a8e893618b55d5f58117b5b2678fd5d54f6ab"
+      }
+    ],
+    "hash": "ab90c89f39f99878afeb3befe2be99817de20ed94dc7960f17a797e9c51cc457"
+  },
+  "artifacts": [
+    {
+      "path": "raw/baseline.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "0a1efb400432276f33a3e788a3f814bd4b3e733eabf4bb3e0860f0a4b116d9d6",
+      "bytes": 5957
+    },
+    {
+      "path": "raw/m4_judge.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "55735f083343ba633adf6ea251ade074a4a0fb6de1116658a951d156bcab4973",
+      "bytes": 145
+    },
+    {
+      "path": "raw/park_cycles.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "6d18743c7dd1721e4acc967f5be8e5e5689f66beac9164cf15dc87a7e0d8178d",
+      "bytes": 260
+    },
+    {
+      "path": "raw/policy_regret.csv",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "a1273accb274f0bc3c1fad5bb7275c4d0f93432581c9106d72196ff97291cf42",
+      "bytes": 25900
+    },
+    {
+      "path": "raw/policy_summary.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "064ea4cedae7dff4d4cea80dd9be0a726d9cf36a032c5173dc2a20011a556609",
+      "bytes": 994
+    },
+    {
+      "path": "raw/proof-audit.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "5043dded7d3e2749ba27bd488df5d9ef6262f0a49cca2d9d7524e3329924e617",
+      "bytes": 513
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "independent-agent-99d4ad18",
+    "note": "probe post-dispose stats equality replaced with positivity assert after reviewer found ~50% flake; probe 10/10 and suite 5/5 green after fix"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-agent",
+    "reviewer_session": "99d4ad18-5e7b-482",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "d541c3c233ca939c8fe0342a0a5f201ca0e4d52b",
+    "head_sha": "a7557435c28e7838dff1514fc4837c6c94e4fc15",
+    "gate_hash": "ab90c89f39f99878afeb3befe2be99817de20ed94dc7960f17a797e9c51cc457",
+    "evidence_sha256": "745d488b4578698d4526ab70f44164ebcd73cf856bf5748f8c8ba3775ae540d8",
+    "reviewed_at": "2026-12-11T00:43:50Z"
+  },
+  "metrics": [
+    {
+      "name": "parked_reclaimed_logical_bytes_wikipedia_portal",
+      "unit": "bytes",
+      "baseline": 0,
+      "candidate": 34600
+    },
+    {
+      "name": "park_resume_cycle_mean_ms_wikipedia_portal",
+      "unit": "ms",
+      "baseline": 21.3,
+      "candidate": 0.116
+    },
+    {
+      "name": "heavy_js_peak_physical_bytes_median5",
+      "unit": "bytes",
+      "baseline": 97026048,
+      "candidate": 96829440
+    },
+    {
+      "name": "lifecycle_bench_50_physical_kib",
+      "unit": "KiB",
+      "baseline": 9857,
+      "candidate": 9873
+    }
+  ],
+  "notes": "baseline metrics at d541c3c (no park path: reclaimed=0); park_resume baseline is the discard path's full-reload restore_ms from --lifecycle-bench, candidate is semantic rebuild cycle mean \u2014 different restore paths, labelled as such. Heavy-JS peak unchanged by design: PARKED does not touch the V8 heap (Exp 006 negative result)."
+}

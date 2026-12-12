@@ -1,0 +1,206 @@
+{
+  "sha": "1abcab848d2bf3377ff8d2bba6a57280779b403b",
+  "cli": "/Users/hootie/src/hokka-browser/build/hokka",
+  "runs": 5,
+  "fixtures": {
+    "fixtures/welcome.html": {
+      "bench_median": {
+        "file": "/Users/hootie/src/hokka-browser/fixtures/welcome.html",
+        "bytes": 4212,
+        "dom_nodes": 137,
+        "shared_styles": 21,
+        "css_rules": 9,
+        "scene_items": 59,
+        "semantic_nodes": 22,
+        "content_height_px": 1213.4,
+        "load_parse_style_layout_us": 7319.0,
+        "semantic_build_us": 24.0,
+        "mem_cold_kib": 1696,
+        "mem_peak_kib": 4577,
+        "mem_after_reset_trim_kib": 4545
+      },
+      "ledger_median": {
+        "active_accounted_bytes": 8410704,
+        "frozen_accounted_bytes": 22096,
+        "discarded_accounted_bytes": 88,
+        "rss_active_kib": 4545,
+        "rss_discarded_kib": 4513,
+        "scene_items_after_freeze": 59
+      }
+    },
+    "fixtures/web_bench_docs.html": {
+      "bench_median": {
+        "file": "/Users/hootie/src/hokka-browser/fixtures/web_bench_docs.html",
+        "bytes": 27726,
+        "dom_nodes": 1341,
+        "shared_styles": 13,
+        "css_rules": 5,
+        "scene_items": 682,
+        "semantic_nodes": 325,
+        "content_height_px": 11527.6,
+        "load_parse_style_layout_us": 13331.0,
+        "semantic_build_us": 72.0,
+        "mem_cold_kib": 1696,
+        "mem_peak_kib": 4753,
+        "mem_after_reset_trim_kib": 4529
+      },
+      "ledger_median": {
+        "active_accounted_bytes": 8573704,
+        "frozen_accounted_bytes": 185096,
+        "discarded_accounted_bytes": 88,
+        "rss_active_kib": 4705,
+        "rss_discarded_kib": 4497,
+        "scene_items_after_freeze": 682
+      }
+    },
+    "fixtures/wikipedia_portal.html": {
+      "bench_median": {
+        "file": "/Users/hootie/src/hokka-browser/fixtures/wikipedia_portal.html",
+        "bytes": 122259,
+        "dom_nodes": 2713,
+        "shared_styles": 173,
+        "css_rules": 343,
+        "scene_items": 1153,
+        "semantic_nodes": 760,
+        "content_height_px": 3441.2,
+        "load_parse_style_layout_us": 41543.0,
+        "semantic_build_us": 152.0,
+        "mem_cold_kib": 1696,
+        "mem_peak_kib": 9921,
+        "mem_after_reset_trim_kib": 9265
+      },
+      "ledger_median": {
+        "active_accounted_bytes": 8896954,
+        "frozen_accounted_bytes": 508346,
+        "discarded_accounted_bytes": 88,
+        "rss_active_kib": 9873,
+        "rss_discarded_kib": 9233,
+        "scene_items_after_freeze": 1153
+      }
+    },
+    "fixtures/wikipedia_wu_wei.html": {
+      "bench_median": {
+        "file": "/Users/hootie/src/hokka-browser/fixtures/wikipedia_wu_wei.html",
+        "bytes": 4232,
+        "dom_nodes": 151,
+        "shared_styles": 22,
+        "css_rules": 12,
+        "scene_items": 54,
+        "semantic_nodes": 35,
+        "content_height_px": 1201.8,
+        "load_parse_style_layout_us": 13862.0,
+        "semantic_build_us": 22.0,
+        "mem_cold_kib": 1696,
+        "mem_peak_kib": 5825,
+        "mem_after_reset_trim_kib": 5793
+      },
+      "ledger_median": {
+        "active_accounted_bytes": 8411577,
+        "frozen_accounted_bytes": 22969,
+        "discarded_accounted_bytes": 88,
+        "rss_active_kib": 5793,
+        "rss_discarded_kib": 5761,
+        "scene_items_after_freeze": 54
+      }
+    }
+  },
+  "heavy_peak_bytes": {
+    "heavy_with_32MiB_ArrayBuffer+200k_objects": {
+      "median": 96829440,
+      "runs": [
+        96976896,
+        96927744,
+        96763904,
+        96829440,
+        96796672
+      ]
+    },
+    "heavy_same_DOM_no_script": {
+      "median": 17661952,
+      "runs": [
+        17661952,
+        17645568,
+        17661952,
+        17645568,
+        17661952
+      ]
+    }
+  },
+  "lifecycle_bench": {
+    "1": {
+      "tabs": 1,
+      "active_ledger_bytes": 4702650,
+      "frozen_ledger_bytes": 508346,
+      "ondisk_ledger_bytes": 88,
+      "discarded_ledger_bytes": 88,
+      "disk_snapshot_bytes": 120,
+      "phys_cold_kib": 1696,
+      "phys_active_kib": 9889,
+      "phys_frozen_kib": 9889,
+      "phys_ondisk_kib": 9265,
+      "phys_discarded_kib": 9265,
+      "phys_restored_kib": 10033,
+      "restore_ms": 21.071
+    },
+    "5": {
+      "tabs": 5,
+      "active_ledger_bytes": 21479866,
+      "frozen_ledger_bytes": 508346,
+      "ondisk_ledger_bytes": 88,
+      "discarded_ledger_bytes": 88,
+      "disk_snapshot_bytes": 600,
+      "phys_cold_kib": 1696,
+      "phys_active_kib": 9889,
+      "phys_frozen_kib": 9889,
+      "phys_ondisk_kib": 9265,
+      "phys_discarded_kib": 9265,
+      "phys_restored_kib": 10033,
+      "restore_ms": 21.06
+    },
+    "10": {
+      "tabs": 10,
+      "active_ledger_bytes": 42451386,
+      "frozen_ledger_bytes": 508346,
+      "ondisk_ledger_bytes": 88,
+      "discarded_ledger_bytes": 88,
+      "disk_snapshot_bytes": 1201,
+      "phys_cold_kib": 1696,
+      "phys_active_kib": 9889,
+      "phys_frozen_kib": 9889,
+      "phys_ondisk_kib": 9265,
+      "phys_discarded_kib": 9265,
+      "phys_restored_kib": 10033,
+      "restore_ms": 20.896
+    },
+    "20": {
+      "tabs": 20,
+      "active_ledger_bytes": 84394426,
+      "frozen_ledger_bytes": 508346,
+      "ondisk_ledger_bytes": 88,
+      "discarded_ledger_bytes": 88,
+      "disk_snapshot_bytes": 2411,
+      "phys_cold_kib": 1696,
+      "phys_active_kib": 9889,
+      "phys_frozen_kib": 9889,
+      "phys_ondisk_kib": 9265,
+      "phys_discarded_kib": 9265,
+      "phys_restored_kib": 10033,
+      "restore_ms": 20.322
+    },
+    "50": {
+      "tabs": 50,
+      "active_ledger_bytes": 210223546,
+      "frozen_ledger_bytes": 508346,
+      "ondisk_ledger_bytes": 88,
+      "discarded_ledger_bytes": 88,
+      "disk_snapshot_bytes": 6041,
+      "phys_cold_kib": 1696,
+      "phys_active_kib": 9873,
+      "phys_frozen_kib": 9873,
+      "phys_ondisk_kib": 9249,
+      "phys_discarded_kib": 9249,
+      "phys_restored_kib": 10017,
+      "restore_ms": 20.376
+    }
+  }
+}
