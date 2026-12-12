@@ -1818,36 +1818,25 @@ fn layout_table_contents(eng: Engine&, table_dense: u32, inner_x: f32, inner_w: 
 }
 
 // Lays out a CSS Flexbox row container with flex-basis, flex-grow, flex-shrink,
-// justify-content, and align-items (#16). Fixed-size buffers (up to 64 items/row).
+// justify-content, and align-items (#16). At most 64 items, O(n²) worst case.
+// Freeze loop adapted from Anser layout/flex.goose, flex_resolve_line_sizes
+// (Copyright 2026 The Anser Contributors, Apache-2.0; see third_party/anser).
+// Hokka uses outer sizes, hypothetical line breaks and signed violations (#106).
 fn layout_flex_row(eng: Engine&, dense: u32, st: Style, inner_x: f32, inner_w: f32, cur_y: f32&,
                    in_pre: bool, clip: ClipRect) {
     let container_h = definite_box_height(st, -1.0);
     var items: u32[64] = [0; 64];
     var bases: f32[64] = [0.0; 64];
-    var grows: f32[64] = [0.0; 64];
-    var shrinks: f32[64] = [1.0; 64];
+    var factors: f32[64] = [0.0; 64];
+    var weights: f32[64] = [0.0; 64];
     var orders: i32[64] = [0; 64];
     var n: i64 = 0;
     var fch = eng.nodes[dense].first_child;
     while fch != NONE_U32 && n < 64 {
         if eng.nodes[fch].kind == NODE_ELEMENT {
-            var ist = eng.styles[eng.nodes[fch].style_idx];
+            let ist .= eng.styles[eng.nodes[fch].style_idx];
             if ist.display != DISPLAY_NONE && !is_out_of_flow(eng, fch) {
-                resolve_box_style(ist, inner_w, container_h);
-                let chrome = 2.0 * ist.border_width + ist.pad_left + ist.pad_right;
-                var base: f32 = 0.0;
-                if ist.flex_basis >= 0.0 {
-                    base = if ist.box_sizing == 1 { ist.flex_basis } else { ist.flex_basis + chrome };
-                } else if ist.width >= 0.0 {
-                    base = if ist.box_sizing == 1 { ist.width } else { ist.width + chrome };
-                } else {
-                    base = measure_intrinsic_w(eng, fch);
-                }
-                base += ist.margin_left + ist.margin_right;
                 items[n] = fch;
-                bases[n] = base;
-                grows[n] = ist.flex_grow;
-                shrinks[n] = ist.flex_shrink;
                 orders[n] = ist.flex_order;
                 n += 1;
             }
@@ -1862,9 +1851,6 @@ fn layout_flex_row(eng: Engine&, dense: u32, st: Style, inner_x: f32, inner_w: f
         while s2 < n {
             if orders[s2] < orders[srt] {
                 let ti = items[srt]; items[srt] = items[s2]; items[s2] = ti;
-                let tb = bases[srt]; bases[srt] = bases[s2]; bases[s2] = tb;
-                let tg = grows[srt]; grows[srt] = grows[s2]; grows[s2] = tg;
-                let ts = shrinks[srt]; shrinks[srt] = shrinks[s2]; shrinks[s2] = ts;
                 let to = orders[srt]; orders[srt] = orders[s2]; orders[s2] = to;
             }
             s2 += 1;
@@ -1872,16 +1858,61 @@ fn layout_flex_row(eng: Engine&, dense: u32, st: Style, inner_x: f32, inner_w: f
         srt += 1;
     }
 
-    // 1. Partition sorted items into flex lines (CSS Flexbox §9.3) and lay out each line.
+    // Keep unclamped bases for distribution. Wrap using hypothetical outer
+    // widths (§9.3), then reuse those slots for the final targets (§9.7).
+    var minimums: f32[64] = [0.0; 64];
+    var maximums: f32[64] = [0.0; 64];
+    var capped: bool[64] = [false; 64];
+    var widths: f32[64] = [0.0; 64];
+    for i in 0..n {
+        var style = eng.styles[eng.nodes[items[i]].style_idx];
+        resolve_box_style(style, inner_w, container_h);
+        let chrome = 2.0 * style.border_width + style.pad_left + style.pad_right;
+        let margins = style.margin_left + style.margin_right;
+        let outer_floor = chrome + margins;
+        let extra = if style.box_sizing == 1 { margins } else { outer_floor };
+        let basis = if style.flex_basis >= 0.0 { style.flex_basis } else { style.width };
+        bases[i] = if basis >= 0.0 { basis + extra } else { measure_intrinsic_w(eng, items[i]) + margins };
+        // Only the inner base participates in scaled shrink factors.
+        weights[i] = bases[i] - outer_floor;
+        capped[i] = style.max_width >= 0.0;
+        maximums[i] = style.max_width + extra;
+        minimums[i] = outer_floor;
+        if style.min_width + extra > outer_floor {
+            minimums[i] = style.min_width + extra;
+        }
+        if style.overflow_hide == 0 && style.min_width == 0.0 &&
+           style.flex_basis == 0.0 && style.flex_grow == 0.0 {
+            var child = eng.nodes[items[i]].first_child;
+            while child != NONE_U32 {
+                minimums[i] += measure_intrinsic_w(eng, child);
+                child = eng.nodes[child].next_sibling;
+            }
+            if capped[i] && minimums[i] > maximums[i] {
+                minimums[i] = maximums[i];
+                if minimums[i] < outer_floor {
+                    minimums[i] = outer_floor;
+                }
+            }
+        }
+        widths[i] = bases[i];
+        if capped[i] && widths[i] > maximums[i] {
+            widths[i] = maximums[i];
+        }
+        if widths[i] < minimums[i] {
+            widths[i] = minimums[i];
+        }
+    }
+
     var line_start: i64 = 0;
     var row_top = cur_y;
     var max_bot = row_top;
     while line_start < n {
         var line_end = line_start + 1;
         if st.flex_wrap != 0 {
-            var acc_w = bases[line_start];
+            var acc_w = widths[line_start];
             while line_end < n {
-                let next_w = acc_w + st.gap + bases[line_end];
+                let next_w = acc_w + st.gap + widths[line_end];
                 if next_w > inner_w + 0.5 { break; }
                 acc_w = next_w;
                 line_end += 1;
@@ -1891,49 +1922,80 @@ fn layout_flex_row(eng: Engine&, dense: u32, st: Style, inner_x: f32, inner_w: f
         }
         let ln = line_end - line_start;
         let total_gap = st.gap * (ln - 1);
-        var sum_base: f32 = 0.0;
-        var sum_grow: f32 = 0.0;
-        var sum_shrink_scaled: f32 = 0.0;
+        var hypothetical_used = total_gap;
         for i in line_start..line_end {
-            sum_base += bases[i];
-            sum_grow += grows[i];
-            sum_shrink_scaled += shrinks[i] * bases[i];
+            hypothetical_used += widths[i];
         }
-        let free_space = inner_w - sum_base - total_gap;
-        var widths: f32[64] = [0.0; 64];
-        var used_w: f32 = total_gap;
+        let growing = hypothetical_used < inner_w;
+        // A zero factor marks an item frozen at its hypothetical size.
         for i in line_start..line_end {
-            var ist = eng.styles[eng.nodes[items[i]].style_idx];
-            resolve_box_style(ist, inner_w, container_h);
-            let chrome = 2.0 * ist.border_width + ist.pad_left + ist.pad_right;
-            let h_margin = ist.margin_left + ist.margin_right;
-            var w = bases[i];
-            if free_space > 0.0 && sum_grow > 0.0 && grows[i] > 0.0 {
-                w += free_space * (grows[i] / sum_grow);
-            } else if free_space < 0.0 && sum_shrink_scaled > 0.0 && shrinks[i] > 0.0 {
-                let dec = (-free_space) * ((shrinks[i] * bases[i]) / sum_shrink_scaled);
-                w = if w > dec { w - dec } else { 0.0 };
+            let style .= eng.styles[eng.nodes[items[i]].style_idx];
+            if growing && bases[i] <= widths[i] {
+                factors[i] = style.flex_grow;
+                weights[i] = factors[i];
+            } else if !growing && bases[i] >= widths[i] {
+                factors[i] = style.flex_shrink;
+                weights[i] *= factors[i];
             }
-            if ist.overflow_hide == 0 && ist.min_width == 0.0 && ist.flex_basis == 0.0 && ist.flex_grow == 0.0 {
-                var content_w: f32 = 0.0;
-                var kch = eng.nodes[items[i]].first_child;
-                while kch != NONE_U32 {
-                    content_w += measure_intrinsic_w(eng, kch);
-                    kch = eng.nodes[kch].next_sibling;
+        }
+
+        // Each non-final pass freezes at least one item. Recompute from
+        // original bases so an opposing violation can disappear next pass.
+        var initial_free: f32 = 0.0;
+        var violations: i8[64] = [0; 64];
+        for pass_index in 0..ln {
+            var used = total_gap;
+            var total_factor: f32 = 0.0;
+            var total_weight: f32 = 0.0;
+            for i in line_start..line_end {
+                if factors[i] > 0.0 {
+                    used += bases[i];
+                    total_factor += factors[i];
+                    total_weight += weights[i];
+                } else {
+                    used += widths[i];
                 }
-                let min_c = content_w + chrome + h_margin;
-                if w < min_c { w = min_c; }
             }
-            if ist.max_width >= 0.0 {
-                let mw = (if ist.box_sizing == 1 { ist.max_width } else { ist.max_width + chrome }) + h_margin;
-                if w > mw { w = mw; }
+            if total_weight <= 0.0 {
+                break;
             }
-            if ist.min_width > 0.0 {
-                let minw = (if ist.box_sizing == 1 { ist.min_width } else { ist.min_width + chrome }) + h_margin;
-                if w < minw { w = minw; }
+            var free_space = inner_w - used;
+            if pass_index == 0 {
+                initial_free = free_space;
             }
-            widths[i] = w;
-            used_w += w;
+            if total_factor < 1.0 && css_fabs(initial_free * total_factor) < css_fabs(free_space) {
+                free_space = initial_free * total_factor;
+            }
+            var total_violation: f32 = 0.0;
+            for i in line_start..line_end {
+                if factors[i] <= 0.0 {
+                    continue;
+                }
+                let target = bases[i] + free_space * (weights[i] / total_weight);
+                widths[i] = target;
+                if capped[i] && target > maximums[i] {
+                    widths[i] = maximums[i];
+                }
+                if widths[i] < minimums[i] {
+                    widths[i] = minimums[i];
+                }
+                let adjustment = widths[i] - target;
+                total_violation += adjustment;
+                violations[i] = if adjustment > 0.0 { 1 } else if adjustment < 0.0 { -1 } else { 0 };
+            }
+            if total_violation == 0.0 {
+                break;
+            }
+            for i in line_start..line_end {
+                if (total_violation > 0.0 && violations[i] > 0) ||
+                   (total_violation < 0.0 && violations[i] < 0) {
+                    factors[i] = 0.0;
+                }
+            }
+        }
+        var used_w = total_gap;
+        for i in line_start..line_end {
+            used_w += widths[i];
         }
 
         let rem = if inner_w > used_w { inner_w - used_w } else { 0.0 };
