@@ -320,10 +320,10 @@ static void html_pop_clip(void *ctx) {
     if (markup->clip_depth < MAX_CLIP_DEPTH) out_bytes(markup, "</div>", 6);
 }
 
-const char *hokka_devtools_html(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
-                                float w, float h, int dark, size_t *len) {
-    if (len) *len = 0;
-    if (!ui || !dt || w <= 0.0f || h <= 0.0f) return NULL;
+const char *hokka_devtools_html(HokkaDevToolsUI *ui, const HokkaDevTools *devtools,
+                                float width, float height, int dark, size_t *markup_length) {
+    if (markup_length) *markup_length = 0;
+    if (!ui || !devtools || width <= 0.0f || height <= 0.0f) return NULL;
     DevToolsMarkup *markup = &g_markup;
     markup->length = 0;
     markup->failed = 0;
@@ -335,9 +335,9 @@ const char *hokka_devtools_html(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         html_text, html_measure, html_push_clip, html_pop_clip,
         SVG_RASTERS_KEPT ? html_icon : NULL,   // NULL: devtools_ui.c draws geometric icons
     };
-    hokka_devtools_ui_render(ui, dt, &painter, w, h, dark);
+    hokka_devtools_ui_render(ui, devtools, &painter, width, height, dark);
     while (markup->clip_depth > 0) html_pop_clip(markup);   // a render that left clips open
     if (markup->failed || markup->length == 0) return NULL;
-    if (len) *len = markup->length;
+    if (markup_length) *markup_length = markup->length;
     return markup->data;
 }

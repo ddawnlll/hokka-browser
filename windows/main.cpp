@@ -1660,19 +1660,19 @@ static void fill_shell_view(HokkaShellView &v, uint32_t win_w, uint32_t win_h) {
 // Puts the docked DevTools pane into `v` as Hokka UI markup (#201): the
 // shared devtools_ui.c rendered by host/devtools_html.c at the pane's DIP
 // size, so its hit boxes match the input the shell forwards to it.
-static void fill_shell_devtools(HokkaShellView &v) {
-    RECT dt = {};
-    if (!g_app.ui || !g_app.dt || !hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &dt)) return;
+static void fill_shell_devtools(HokkaShellView &view) {
+    RECT pane_px = {};
+    if (!g_app.ui || !g_app.dt || !hokka_win_ui_devtools_rect(g_app.ui, &g_app.ui_state, &pane_px)) return;
     float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
-    HokkaTheme t = hokka_theme_resolve(g_app.ui_state.theme);
-    v.devtools_x = static_cast<float>(dt.left) / scale;
-    v.devtools_y = static_cast<float>(dt.top) / scale;
-    v.devtools_w = static_cast<float>(dt.right - dt.left) / scale;
-    v.devtools_h = static_cast<float>(dt.bottom - dt.top) / scale;
+    HokkaTheme theme = hokka_theme_resolve(g_app.ui_state.theme);
+    view.devtools_x = static_cast<float>(pane_px.left) / scale;
+    view.devtools_y = static_cast<float>(pane_px.top) / scale;
+    view.devtools_w = static_cast<float>(pane_px.right - pane_px.left) / scale;
+    view.devtools_h = static_cast<float>(pane_px.bottom - pane_px.top) / scale;
     // The side pane has a hairline on its left edge, 1 DIP before the pane.
-    v.devtools_divider_x = g_app.ui_state.devtools_mode == HOKKA_DT_WIN_SIDE ? v.devtools_x - 1.0f : -1.0f;
-    v.devtools_html = hokka_devtools_html(&g_app.dt_ui, g_app.dt, v.devtools_w, v.devtools_h,
-                                          t.dark ? 1 : 0, &v.devtools_len);
+    view.devtools_divider_x = g_app.ui_state.devtools_mode == HOKKA_DT_WIN_SIDE ? view.devtools_x - 1.0f : -1.0f;
+    view.devtools_html = hokka_devtools_html(&g_app.dt_ui, g_app.dt, view.devtools_w, view.devtools_h,
+                                             theme.dark ? 1 : 0, &view.devtools_len);
 }
 
 // True when (x, y) in main-window client px is on the docked DevTools pane.

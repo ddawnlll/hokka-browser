@@ -818,18 +818,18 @@ int hokka_chrome_shell_show(const HokkaShellView *view) {
 
 int hokka_chrome_shell_show_pane(const char *markup, size_t len, float w, float h, uint32_t bg_argb) {
     if (!markup || len == 0 || w <= 0.0f || h <= 0.0f) return 0;
-    Html *o = &g_html;
-    o->len = 0;
-    o->failed = 0;
-    put(o, "<!DOCTYPE html><html lang=\"tr\"><head><meta charset=\"utf-8\"><title>Hokka</title><style>"
-           "html,body{margin:0;padding:0;overflow:hidden}body{position:relative;width:%.2fpx;height:%.2fpx;"
-           "background:", w, h);
-    put_color(o, bg_argb);
-    put(o, ";font:14px \"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif}");
-    put_devtools_style(o);
-    put(o, "</style></head><body><div id=\"devtools\" role=\"region\" aria-label=\"Geliştirici Araçları\">");
-    put_bytes(o, markup, len);   // escaped by devtools_html.c
-    put(o, "</div></body></html>");
+    Html *document = &g_html;
+    document->len = 0;
+    document->failed = 0;
+    put(document, "<!DOCTYPE html><html lang=\"tr\"><head><meta charset=\"utf-8\"><title>Hokka</title><style>"
+                  "html,body{margin:0;padding:0;overflow:hidden}body{position:relative;width:%.2fpx;height:%.2fpx;"
+                  "background:", w, h);
+    put_color(document, bg_argb);
+    put(document, ";font:14px \"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif}");
+    put_devtools_style(document);
+    put(document, "</style></head><body><div id=\"devtools\" role=\"region\" aria-label=\"Geliştirici Araçları\">");
+    put_bytes(document, markup, len);   // escaped by devtools_html.c
+    put(document, "</div></body></html>");
     return load_if_changed(w);
 }
 
