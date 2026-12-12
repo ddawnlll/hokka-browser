@@ -1,0 +1,28 @@
+# page-area (x>=272, y>=48) pixel diff, aa00919 vs head, Hokka.exe --url <fixture> --screenshot --width 1100 --height 700 --no-js
+bdi_inline.png                        0 page px differ 
+cern_home.png                         0 page px differ 
+cern_project.png                      0 page px differ 
+google_font_demo.png                  6 page px differ (784, 190, 792, 205)
+google_font_demo_dark.png             0 page px differ 
+google_search_static.png              0 page px differ 
+layout_box_model.png                  0 page px differ 
+message_channel.png                   0 page px differ 
+select_control.png                    0 page px differ 
+text_tr_iso8859_9.png                 0 page px differ 
+text_tr_utf8.png                      0 page px differ 
+text_tr_windows1254.png               0 page px differ 
+text_unicode_edge.png                 0 page px differ 
+web_bench_docs.png                    2 page px differ (403, 261, 403, 545)
+web_bench_live_app.png               11 page px differ (574, 90, 728, 182)
+welcome.png                           0 page px differ 
+white_space_inherit.png           17926 page px differ (289, 93, 445, 424)
+wikipedia_portal.png               1336 page px differ (293, 69, 829, 708)
+wikipedia_wu_wei.png                  0 page px differ 
+#
+# Why each nonzero row differs:
+#   white_space_inherit  intended: nowrap now reaches children (fixtures/white_space_inherit.html)
+#   wikipedia_portal     intended: the top-left inline SVG icon is now stroked (was a filled square);
+#                        the centred "1,000,000+ articles" headings moved 2 px with the inherited nowrap
+#                        (spacing between the words unchanged; see crops/*-wikipedia-portal.png)
+#   google_font_demo, web_bench_docs, web_bench_live_app  2-11 px of glyph antialiasing at the same
+#                        positions (no layout change)
