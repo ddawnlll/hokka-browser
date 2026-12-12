@@ -432,6 +432,13 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $Incl
     $DtUiObj, $DtCoreObj, $PainterObj, $NetObj, $CoreLib, "/Fe$DtHtmlExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
 Invoke-Native $DtHtmlExe
 
+# Shell frame judge (#148): the frame Linux and macOS draw, checked here.
+$ShellFrameExe = Join-Path $BuildDir 'shell_frame_test.exe'
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
+    (Join-Path $RootDir 'judges\shell_frame\shell_frame_test.c'), $ChromeShellObj, $ChromeDocObj, $NetObj, $CoreLib,
+    "/Fe$ShellFrameExe", "/Fo$BuildDir\") + $WinSdkLibs)
+Invoke-Native $ShellFrameExe
+
 # Multi-document judge (#206): page and chrome engines stay independent.
 $TwoDocsExe = Join-Path $BuildDir 'two_docs_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
