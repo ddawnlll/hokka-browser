@@ -808,19 +808,20 @@ static HokkaDevToolsPainter lx_painter(LxApp *app) {
     return dp;
 }
 
-// Draws DevTools at the origin of `cr`, `w` x `h` px: the shared UI as Hokka
+// Draws DevTools at the origin of `cr`, `width` x `height` px: the shared UI as Hokka
 // UI markup in the chrome document, painted by the Cairo scene painter
 // (#148 #201). Falls back to the Cairo DevTools painter when the markup
 // cannot be built (out of memory).
-static void lx_paint_devtools(LxApp *app, cairo_t *cr, float w, float h) {
-    size_t len = 0;
-    const char *markup = hokka_devtools_html(&app->dt_ui, app->dt, w, h, app->dt_ui.dark, &len);
+static void lx_paint_devtools(LxApp *app, cairo_t *cr, float width, float height) {
+    size_t markup_length = 0;
+    const char *markup = hokka_devtools_html(&app->dt_ui, app->dt, width, height, app->dt_ui.dark,
+                                             &markup_length);
     if (markup) {
-        HokkaDevToolsPalette pal = hokka_devtools_palette(app->dt_ui.dark);
-        hokka_chrome_shell_show_pane(markup, len, w, h, pal.pane);
-        LxSceneCtx sctx = { cr };
-        HokkaScenePainter sp = {
-            .ctx = &sctx,
+        HokkaDevToolsPalette palette = hokka_devtools_palette(app->dt_ui.dark);
+        hokka_chrome_shell_show_pane(markup, markup_length, width, height, palette.pane);
+        LxSceneCtx scene_context = { cr };
+        HokkaScenePainter scene_painter = {
+            .ctx = &scene_context,
             .clear_canvas = lx_scene_clear,
             .push_clip = lx_scene_push_clip,
             .pop_clip = lx_scene_pop_clip,
@@ -828,14 +829,14 @@ static void lx_paint_devtools(LxApp *app, cairo_t *cr, float w, float h) {
             .draw_text = lx_scene_draw_text,
             .draw_image = lx_scene_draw_image,
         };
-        uint32_t prev = hokka_doc_select(1);
-        hokka_paint_visible_scene_ex(&sp, w, h, 0.0f, NULL);
-        hokka_doc_select(prev);
+        uint32_t previous_document = hokka_doc_select(1);
+        hokka_paint_visible_scene_ex(&scene_painter, width, height, 0.0f, NULL);
+        hokka_doc_select(previous_document);
         return;
     }
     app->dt_ctx.cr = cr;
-    HokkaDevToolsPainter dp = lx_painter(app);
-    hokka_devtools_ui_render(&app->dt_ui, app->dt, &dp, w, h, app->dt_ui.dark);
+    HokkaDevToolsPainter fallback_painter = lx_painter(app);
+    hokka_devtools_ui_render(&app->dt_ui, app->dt, &fallback_painter, width, height, app->dt_ui.dark);
     app->dt_ctx.cr = NULL;
 }
 

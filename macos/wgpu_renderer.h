@@ -72,6 +72,6 @@ void hokka_renderer_clear_image_cache(HokkaRenderer *r);
 void hokka_renderer_destroy(HokkaRenderer *r);
 
 // Paints the chrome document's Scene IR (hokka_doc_select(1)) into `cg`, a
-// y-down context such as a flipped NSView's, over `w` x `h` points, with the
+// y-down context such as a flipped NSView's, over `width` x `height` points, with the
 // same CoreGraphics scene painter as the page. DevTools uses it (#201).
-void hokka_renderer_paint_chrome_cg(CGContextRef cg, float w, float h);
+void hokka_renderer_paint_chrome_cg(CGContextRef cg, float width, float height);

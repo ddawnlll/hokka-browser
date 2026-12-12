@@ -371,12 +371,12 @@ static void hk_dt_draw_icon(void *ctxPtr, HokkaDevToolsPanel iconId,
     HokkaDevToolsPalette pal = hokka_devtools_palette(dark);
     // DevTools as Hokka UI markup, painted by the page's scene painter (#201);
     // the CoreGraphics DevTools painter below is the out-of-memory fallback.
-    float paneW = (float)self.bounds.size.width, paneH = (float)self.bounds.size.height;
-    size_t markupLen = 0;
-    const char *markup = hokka_devtools_html(own.uiState, own.devTools, paneW, paneH, dark, &markupLen);
+    float paneWidth = (float)self.bounds.size.width, paneHeight = (float)self.bounds.size.height;
+    size_t markupLength = 0;
+    const char *markup = hokka_devtools_html(own.uiState, own.devTools, paneWidth, paneHeight, dark, &markupLength);
     if (markup) {
-        hokka_chrome_shell_show_pane(markup, markupLen, paneW, paneH, pal.pane);
-        hokka_renderer_paint_chrome_cg(cg, paneW, paneH);
+        hokka_chrome_shell_show_pane(markup, markupLength, paneWidth, paneHeight, pal.pane);
+        hokka_renderer_paint_chrome_cg(cg, paneWidth, paneHeight);
         return;
     }
     HkDtCgCtx ctx = {

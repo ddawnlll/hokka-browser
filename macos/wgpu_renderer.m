@@ -439,15 +439,15 @@ static void rasterize_scene_to_buffer(HokkaRenderer *r, float scroll_x, float sc
     CGContextRestoreGState(ctx);
 }
 
-void hokka_renderer_paint_chrome_cg(CGContextRef cg, float w, float h) {
-    if (!cg || w <= 0.0f || h <= 0.0f) return;
+void hokka_renderer_paint_chrome_cg(CGContextRef cg, float width, float height) {
+    if (!cg || width <= 0.0f || height <= 0.0f) return;
     // A painter context with no GPU side: the callbacks read only
     // bitmap_ctx, color_space and the image cache.
-    static HokkaRenderer pane;
-    if (!pane.color_space) pane.color_space = CGColorSpaceCreateDeviceRGB();
-    pane.bitmap_ctx = cg;
+    static HokkaRenderer pane_renderer;
+    if (!pane_renderer.color_space) pane_renderer.color_space = CGColorSpaceCreateDeviceRGB();
+    pane_renderer.bitmap_ctx = cg;
     HokkaScenePainter painter = {
-        .ctx = &pane,
+        .ctx = &pane_renderer,
         .clear_canvas = cg_clear_canvas,
         .push_clip = cg_push_clip,
         .pop_clip = cg_pop_clip,
@@ -458,11 +458,11 @@ void hokka_renderer_paint_chrome_cg(CGContextRef cg, float w, float h) {
         .end_group = cg_end_group,
     };
     CGContextSaveGState(cg);
-    uint32_t prev = hokka_doc_select(1);
-    hokka_paint_visible_scene_offset(&painter, w, h, 0.0f, 0.0f);
-    hokka_doc_select(prev);
+    uint32_t previous_document = hokka_doc_select(1);
+    hokka_paint_visible_scene_offset(&painter, width, height, 0.0f, 0.0f);
+    hokka_doc_select(previous_document);
     CGContextRestoreGState(cg);
-    pane.bitmap_ctx = NULL;
+    pane_renderer.bitmap_ctx = NULL;
 }
 
 void hokka_renderer_poll(HokkaRenderer *r) {

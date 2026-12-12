@@ -25,8 +25,10 @@
 //     Goose [M:Y8].
 //   - Page-controlled text (DOM, console, network) is HTML-escaped: it can
 //     never add elements or data-hokka-cmd attributes to the chrome document.
-//   - Emits no images: icons and lines are boxes, so a rebuild allocates no
-//     image-table memory.
+//   - Icons and diagonal lines are inline <svg>, so each distinct one is an
+//     image in the core's global table until navigation. Their boxes and
+//     paths are snapped so a rebuilt pane repeats rasters the core reuses;
+//     the devtools_html judge checks the table stays the same over reloads.
 //
 // MONOGRAPH   [M:HOKKA_UI] [M:Y5] [M:Y8]
 // ============================================================================

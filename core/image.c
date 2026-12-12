@@ -1677,17 +1677,22 @@ static void svg_flatten(const uint8_t *d, int64_t d_len, float ox, float oy, flo
     #undef DEV_Y
 }
 
-// Growable edge list for the scan converter.
-typedef struct { SvgEdge *edges; int count, cap; } SvgEdgeList;
+// Growable edge list for the scan converter. The scan converter tests every
+// edge on every sub-scanline, so one path may hold at most SVG_MAX_EDGES:
+// twice the fill-only bound of one edge per point. A path that needs more
+// (or runs out of memory) is marked overflowed and draws nothing, rather
+// than an unclosed outline or a page-controlled stall.
+enum { SVG_MAX_EDGES = 2 * SVG_MAX_POINTS };
+typedef struct { SvgEdge *edges; int count, cap; int overflowed; } SvgEdgeList;
 
 // Adds the edge (x0, y0) → (x1, y1); horizontal edges add nothing.
 static void svg_push_edge(SvgEdgeList *list, float x0, float y0, float x1, float y1) {
-    if (y0 == y1) return;
+    if (y0 == y1 || list->overflowed) return;
     if (list->count >= list->cap) {
         int cap = list->cap ? list->cap * 2 : 256;
-        if (cap > 262144) return;   // bounds one path's memory
+        if (cap > SVG_MAX_EDGES) { list->overflowed = 1; return; }
         SvgEdge *grown = (SvgEdge *)realloc(list->edges, sizeof(SvgEdge) * (size_t)cap);
-        if (!grown) return;
+        if (!grown) { list->overflowed = 1; return; }
         list->edges = grown; list->cap = cap;
     }
     if (y0 < y1) list->edges[list->count++] = (SvgEdge){ x0, y0, x1, y1, 1 };
@@ -1700,7 +1705,7 @@ static void svg_fill_edges(const SvgEdgeList *list, uint32_t argb, uint8_t eveno
     const SvgEdge *edges = list->edges;
     int ne = list->count;
     uint8_t sa = (uint8_t)((argb >> 24) & 0xFF);
-    if (ne == 0 || sa == 0) return;
+    if (ne == 0 || sa == 0 || list->overflowed) return;
     uint8_t sr = (uint8_t)((argb >> 16) & 0xFF);
     uint8_t sg = (uint8_t)((argb >> 8) & 0xFF);
     uint8_t sb = (uint8_t)(argb & 0xFF);
@@ -1769,7 +1774,7 @@ void hokka_svg_path(const uint8_t *d, int64_t d_len, float ox, float oy, float s
     poly->point_count = 0; poly->sub_count = 0;
     svg_flatten(d, d_len, ox, oy, sx, sy, poly);
     // Every subpath is filled as if closed (SVG 1.1 §11.3).
-    SvgEdgeList list = { NULL, 0, 0 };
+    SvgEdgeList list = { NULL, 0, 0, 0 };
     for (int s = 0; s < poly->sub_count; s++) {
         int first, count;
         svg_subpath(poly, s, &first, &count);
@@ -1784,10 +1789,12 @@ void hokka_svg_path(const uint8_t *d, int64_t d_len, float ox, float oy, float s
 }
 
 // Adds a disc of radius `r` at (cx, cy), wound the same way as stroke quads.
+// A disc wholly off the canvas adds nothing.
 static void svg_push_disc(SvgEdgeList *list, float cx, float cy, float r) {
-    int sides = (int)(r * 4.0f);
-    if (sides < 8) sides = 8;
-    if (sides > 32) sides = 32;
+    if (cx + r < 0.0f || cy + r < 0.0f || cx - r > (float)g_svg_w || cy - r > (float)g_svg_h) return;
+    int sides = (int)(r * 2.0f);
+    if (sides < 6) sides = 6;
+    if (sides > 16) sides = 16;
     const float step = -6.28318530718f / (float)sides;   // clockwise, as the quads
     float px = cx + r, py = cy;
     for (int k = 1; k <= sides; k++) {
@@ -1823,7 +1830,7 @@ void hokka_svg_stroke(const uint8_t *d, int64_t d_len, float ox, float oy, float
     svg_flatten(d, d_len, ox, oy, sx, sy, poly);
     float half = width_px * 0.5f;
     // Every piece has the same winding, so nonzero fill paints their union.
-    SvgEdgeList list = { NULL, 0, 0 };
+    SvgEdgeList list = { NULL, 0, 0, 0 };
     for (int s = 0; s < poly->sub_count; s++) {
         int first, count;
         svg_subpath(poly, s, &first, &count);
