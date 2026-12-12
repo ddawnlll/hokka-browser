@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- CSS Grid 1 §§7.3, 7.4, 8: blue belongs on the right in every grid. -->
+<!-- CSS Grid 1 §§7.3, 7.4, 8: three right-hand placements, then a locked row. -->
 <meta charset="utf-8">
 <style>
   section { display: grid; grid-template-columns: 200px 600px; }
@@ -15,6 +15,10 @@
   .first { grid-column: 1; grid-row: 1; }
   .blue { background: #0044cc; height: 60px; }
   .green { background: #009944; height: 60px; }
+  .lines { grid-template-columns: 100px 100px 100px; grid-template-rows: 40px 40px; }
+  .locked { grid-row: 2; }
+  .reversed { grid-row: 1; grid-column: 3 / 1; }
+  .lines .blue, .lines .green { height: 40px; }
 </style>
 <section>
   <div class="second"><div class="blue"></div></div>
@@ -27,4 +31,8 @@
 <section class="tracks">
   <div class="left"><div class="blue"></div></div>
   <div class="right"><div class="green"></div></div>
+</section>
+<section class="lines">
+  <div class="locked"><div class="blue"></div></div>
+  <div class="reversed"><div class="green"></div></div>
 </section>
