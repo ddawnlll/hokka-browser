@@ -448,6 +448,25 @@ def test_html_tree_construction_and_cern():
         p.unlink(missing_ok=True)
 
 
+# Normal and nowrap paragraphs must not share a whitespace mode (#221).
+def test_nowrap_style_runs():
+    html = """<!doctype html><meta charset="utf-8"><style>body{width:100px}</style><body>
+        <p>AV office İstanbul 東京 café</p>
+        <p style="white-space:nowrap">  AV   office  <b>  İstanbul 東京 </b>  café é 👋</p>
+        </body>"""
+    with tempfile.TemporaryDirectory() as directory:
+        page = Path(directory) / "mixed.html"
+        page.write_text(html, encoding="utf-8")
+        scene = json.loads(run(["--scene", str(page), "--width", "320"]).stdout)
+    lines = [item for item in scene["items"] if item["kind"] == "text"]
+    normal, nowrap = lines[:-3], lines[-3:]
+    assert len({item["y"] for item in normal}) > 1, "normal text should wrap"
+    assert [item["text"] for item in nowrap] == ["AV office ", "İstanbul 東京 ", "café é 👋"]
+    assert len({item["y"] for item in nowrap}) == 1, "styled runs must stay together"
+    assert nowrap[-1]["x"] + nowrap[-1]["w"] > nowrap[0]["x"] + 100
+    print("[PASS] nowrap: mixed Unicode, collapsed spaces, style boundaries and overflow")
+
+
 def test_normal_flow_layout():
     html = """<!doctype html><html><head><style>
       body { margin: 0; }
@@ -793,6 +812,7 @@ def main() -> int:
     test_canvas_background_propagation()
     test_ua_defaults_and_overrides()
     test_html_tree_construction_and_cern()
+    test_nowrap_style_runs()
     test_normal_flow_layout()
     test_images_pipeline()
     test_tables_and_flexbox()

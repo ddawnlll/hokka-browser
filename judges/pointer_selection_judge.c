@@ -1,15 +1,19 @@
-// Harness for core/pointer.goose: hover restyle, cursor kind, text selection.
+// Harness for core/pointer.goose and inline text geometry: hover restyle,
+// cursor kind, selection and nowrap shaping work at the leaf boundary [M:Y8].
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
 #include "hokka_core.h"
 #include "page_pointer.h"
 
-// Leaf stubs for the platform shaper: advance is half the font size per byte.
+static int64_t measured_bytes;
+
+// Leaf stub for the platform shaper: advance is half the font size per byte.
 float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
                             uint32_t font_weight, uint8_t is_mono, uint8_t is_italic,
                             const uint8_t *font_family, int64_t ff_len) {
     (void)utf8; (void)font_weight; (void)is_mono; (void)is_italic; (void)font_family; (void)ff_len;
+    measured_bytes += len;
     return (float)len * font_size * 0.5f;
 }
 double hokka_monotonic_us(void) { return 0.0; }
@@ -37,6 +41,29 @@ static int nth_text(uint32_t n) {
     return -1;
 }
 
+// Bound work to one full run plus the line-end space trim (#221).
+static void test_nowrap_measurement(void) {
+    const char prefix[] = "<p style=\"white-space:nowrap\">";
+    const char word[] = "market ";
+    char page[sizeof(prefix) + 4000 * (sizeof(word) - 1)];
+    memcpy(page, prefix, sizeof(prefix) - 1);
+    for (int words = 1000; words <= 4000; words *= 2) {
+        size_t length = sizeof(prefix) - 1;
+        for (int index = 0; index < words; index++) {
+            memcpy(page + length, word, sizeof(word) - 1);
+            length += sizeof(word) - 1;
+        }
+        measured_bytes = 0;
+        hokka_load_html((sl_u8){(uint8_t *)page, (int64_t)length}, 100.0f);
+        printf("nowrap: %d words, %lld bytes measured\n", words, (long long)measured_bytes);
+        CHECK(nth_text(0) >= 0 && nth_text(1) < 0, "nowrap emits a single overflowing run");
+        int64_t text_bytes = (int64_t)(length - (sizeof(prefix) - 1));
+        CHECK(measured_bytes >= text_bytes - 1 && measured_bytes <= 2 * text_bytes,
+              "nowrap measures at most two runs of text");
+    }
+}
+
+// Run the pointer and layout checks in the same engine.
 int main(void) {
     goose_init(0, NULL);
     sl_u8 src = { (uint8_t *)HTML, (int64_t)strlen(HTML) };
@@ -150,6 +177,7 @@ int main(void) {
     CHECK(len == 0, "text is not an image");
     hokka_selection_clear();
 
+    test_nowrap_measurement();
     goose_exit();
     printf(failures ? "RESULT: %d failure(s)\n" : "RESULT: all checks passed\n", failures);
     return failures ? 1 : 0;
