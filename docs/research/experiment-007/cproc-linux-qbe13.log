@@ -1,0 +1,5 @@
+hokka_core.c:1595:20: error: volatile store is not yet supported
+cproc: compile: process 1247958 exited with status 1
+cproc: codegen: process signaled: Terminated
+cproc: assemble: process signaled: Terminated
+cproc: preprocess: process signaled: Terminated

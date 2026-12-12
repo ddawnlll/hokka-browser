@@ -1,0 +1,23 @@
+/opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -fno-ipa-sra -c build/hokka_core.c -o build/hokka_core.o
+rm -f build/libhokka_core.a
+ar rcs build/libhokka_core.a build/hokka_core.o build/shaper.o build/image.o build/encoding_lexbor.o build/lexbor/decode.o build/lexbor/encode.o build/lexbor/encoding.o build/lexbor/multi_res.o build/lexbor/range_res.o build/lexbor/res.o build/lexbor/single_res.o build/lexbor/shs.o build/lexbor/lexbor_str_compat.o
+real 23.50
+user 22.58
+sys 0.47
+           794935296  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               75662  page reclaims
+                2504  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                  10  signals received
+                 258  voluntary context switches
+               23726  involuntary context switches
+           155424472  instructions retired
+            55433251  cycles elapsed
+             1835248  peak memory footprint

@@ -1,0 +1,55 @@
+== probe ==
+In file included from <built-in>:9:
+<command line>:10:9: warning: redefining builtin macro [-Wbuiltin-macro-redefined]
+   10 | #define __FLT_EVAL_METHOD__ 1
+      |         ^
+1 warning generated.
+status=0
+== sdk-probe ==
+In file included from <built-in>:9:
+<command line>:10:9: warning: redefining builtin macro [-Wbuiltin-macro-redefined]
+   10 | #define __FLT_EVAL_METHOD__ 1
+      |         ^
+1 warning generated.
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include/__stddef_ptrdiff_t.h:18:9: error: declaration has no type specifier
+cproc: compile: process 36466 exited with status 1
+cproc: assemble: process signaled: Terminated: 15
+cproc: preprocess: process signaled: Terminated: 15
+status=1
+== atomic-probe ==
+In file included from <built-in>:9:
+<command line>:10:9: warning: redefining builtin macro [-Wbuiltin-macro-redefined]
+   10 | #define __FLT_EVAL_METHOD__ 1
+      |         ^
+1 warning generated.
+build/cproc-atomic-probe.c:1:1: error: _Atomic type qualifier is not yet supported
+cproc: compile: process 36496 exited with status 1
+cproc: preprocess: process signaled: Terminated: 15
+cproc: assemble: process signaled: Terminated: 15
+status=1
+== va-probe ==
+In file included from <built-in>:9:
+<command line>:10:9: warning: redefining builtin macro [-Wbuiltin-macro-redefined]
+   10 | #define __FLT_EVAL_METHOD__ 1
+      |         ^
+1 warning generated.
+status=0
+build/cproc-probe.o: Mach-O 64-bit object arm64
+clang va_list assertion status=0
+In file included from <built-in>:9:
+<command line>:10:9: warning: redefining builtin macro [-Wbuiltin-macro-redefined]
+   10 | #define __FLT_EVAL_METHOD__ 1
+      |         ^
+1 warning generated.
+.text
+.balign 4
+.globl _va_list_size
+_va_list_size:
+	hint	#34
+	stp	x29, x30, [sp, -16]!
+	mov	x29, sp
+	mov	x0, #32
+	ldp	x29, x30, [sp], 16
+	ret
+/* end function va_list_size */
+

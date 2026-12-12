@@ -1,0 +1,34 @@
+/usr/bin/clang -O2 -Wall -Wextra -MMD -MP -x objective-c -c core/image.c -o build/image.o
+/usr/bin/clang -O2 -Wall -Wextra -MMD -MP  -c core/shaper.c -o build/shaper.o
+/usr/bin/clang -O2 -Wall -Wextra -Ibuild -Ihost -Icore -MMD -MP  -DHOKKA_WITH_V8 -c cli/hokka_cli.c -o build/cli/hokka_cli.o
+core/shaper.c:202:5: warning: 'CTFontManagerRegisterGraphicsFont' is deprecated: first deprecated in macOS 15 - Use CTFontManagerCreateFontDescriptorsFromData or CTFontManagerRegisterFontsForURL [-Wdeprecated-declarations]
+  202 |     CTFontManagerRegisterGraphicsFont(cgFont, &err);
+      |     ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/CoreText.framework/Headers/CTFontManager.h:216:6: note: 'CTFontManagerRegisterGraphicsFont' has been explicitly marked deprecated here
+  216 | bool CTFontManagerRegisterGraphicsFont(
+      |      ^
+1 warning generated.
+rm -f build/libhokka_core.a
+ar rcs build/libhokka_core.a build/hokka_core.o build/shaper.o build/image.o build/encoding_lexbor.o build/lexbor/decode.o build/lexbor/encode.o build/lexbor/encoding.o build/lexbor/multi_res.o build/lexbor/range_res.o build/lexbor/res.o build/lexbor/single_res.o build/lexbor/shs.o build/lexbor/lexbor_str_compat.o
+/usr/bin/clang build/cli/hokka_cli.o build/cli/net_broker.o build/cli/scene_painter.o build/cli/devtools_core.o build/cli/devtools_ui.o build/libhokka_v8.a build/libhokka_core.a -framework CoreText -framework CoreGraphics -framework CoreFoundation -framework ImageIO -framework AppKit -lz -framework AppKit -lcurl -lc++ -lm -o build/hokka
+ld: warning: object file (/Users/hootie/src/hokka-experiment-007/build/libhokka_v8.a[1847](be90ff8617ce31f7-ada.o)) was built for newer 'macOS' version (26.1) than being linked (26.0)
+real 0.91
+user 1.16
+sys 0.53
+           359694336  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               44982  page reclaims
+                9397  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                  12  signals received
+                 426  voluntary context switches
+               12491  involuntary context switches
+           175720779  instructions retired
+            69814210  cycles elapsed
+             1818864  peak memory footprint

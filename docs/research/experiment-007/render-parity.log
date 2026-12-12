@@ -1,0 +1,59 @@
+welcome: identical=True differing_pixels=0 ppm_md5 clang=40ad7d426e133c9b203ca34843363389 gcc=40ad7d426e133c9b203ca34843363389
+wuwei: identical=True differing_pixels=0 ppm_md5 clang=c21fb5f2cc99e6e3c86d25ac52d532f5 gcc=c21fb5f2cc99e6e3c86d25ac52d532f5
+portal: identical=True differing_pixels=0 ppm_md5 clang=7a3c24c605d40e30db0f7b0ebe5ee46d gcc=7a3c24c605d40e30db0f7b0ebe5ee46d
+screenshot-clang: size=(1600, 1030) extrema=((0, 255), (0, 255), (0, 255)) sample_unique_colors_64x64=469
+screenshot-gcc: size=(1600, 1030) extrema=((0, 255), (0, 255), (0, 255)) sample_unique_colors_64x64=462
+screenshots clang-vs-gcc: differing_pixels>0 = 2536 / 1648000
+AWAKE _ Hokka v0.6.3
+
+Hokka v0.6.3 — De...
+
+The browser that knows how to let go — Correctness Without Complexity
+
+What You Are Looking At
+
+This page is parsed, styled, laid out, and rendered by Hokka's own engine, written in Goose v2026.5. There is no
+
+Chromium, no WebKit, and no borrowed Web View behind this window.
+
+1abcab848d2bf3377ff8d2bba6a57280779b403b
+Apple clang version 17.0.0 (clang-1700.4.4.1)
+gcc-15 (Homebrew GCC 15.2.0) 15.2.0
+gcc 15.2.0
+qbe 1.3
+e083ccb251bb27bb1c427294b6dd31749dea811d924d36b98d5cc2223593a75d  build/hokka_core.c
+70ab5c1ce9efaad140853f575d0259914ca8708b6a1a74dd02b861deda4f2e57  build/hokka_core.h
+6bff0434f84d001eced86f6cb3869b1ce3c5d40dc850af6b46deb10cce78f1aa  /opt/homebrew/bin/qbe
+[scroll-bench] SUMMARY base_fp=91.64MB peak_fp=291.86MB rec_fp=118.95MB base_rss=142.55MB peak_rss=145.28MB rec_rss=137.41MB frames_delta=718 p50=3.35ms p95=7.15ms p99=8.49ms max=16.51ms scroll_dist=16506.6
+A  docs/research/experiment-007/cproc-native-configure.log
+?? docs/research/experiment-007/app-build-clang.log
+?? docs/research/experiment-007/app-build-gcc.log
+?? docs/research/experiment-007/benchfull-clang.log
+?? docs/research/experiment-007/benchfull-gcc.log
+?? docs/research/experiment-007/compile-raw-interrupted.log
+?? docs/research/experiment-007/compile-raw.log
+?? docs/research/experiment-007/compile-stats.log
+?? docs/research/experiment-007/core-build-clang.log
+?? docs/research/experiment-007/core-build-gcc.log
+?? docs/research/experiment-007/cproc-linux-qbe13.log
+?? docs/research/experiment-007/cproc-linux.log
+?? docs/research/experiment-007/full-build-clang.log
+?? docs/research/experiment-007/full-build-gcc.log
+?? docs/research/experiment-007/incremental-clang.log
+?? docs/research/experiment-007/incremental-gcc.log
+?? docs/research/experiment-007/link-gcc-core.log
+?? docs/research/experiment-007/linux-probes.log
+?? docs/research/experiment-007/linux-probes/
+?? docs/research/experiment-007/render-clang-portal.png
+?? docs/research/experiment-007/render-clang-welcome.png
+?? docs/research/experiment-007/render-clang-wuwei.png
+?? docs/research/experiment-007/render-gcc-portal.png
+?? docs/research/experiment-007/render-gcc-welcome.png
+?? docs/research/experiment-007/render-gcc-wuwei.png
+?? docs/research/experiment-007/render-parity.log
+?? docs/research/experiment-007/screenshot-clang-welcome.png
+?? docs/research/experiment-007/screenshot-gcc-welcome.png
+?? docs/research/experiment-007/scroll-clang-2.log
+?? docs/research/experiment-007/scroll-clang.log
+?? docs/research/experiment-007/scroll-gcc.log
+?? docs/research/experiment-007/versions.log

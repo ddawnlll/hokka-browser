@@ -1,0 +1,62 @@
+/usr/bin/clang -O2  -c build/hokka_core.c -o build/hokka_core.o
+/usr/bin/clang -O2 -Wall -Wextra -MMD -MP  -c core/shaper.c -o build/shaper.o
+/usr/bin/clang -O2 -Wall -Wextra -MMD -MP -x objective-c -c core/image.c -o build/image.o
+/usr/bin/clang -O2 -Wall -Wextra -Ithird_party/lexbor/source -c core/encoding_lexbor.c -o build/encoding_lexbor.o
+/usr/bin/clang -O2 -std=c99 -w -Ithird_party/lexbor/source -c third_party/lexbor/source/lexbor/encoding/decode.c -o build/lexbor/decode.o
+/usr/bin/clang -O2 -std=c99 -w -Ithird_party/lexbor/source -c third_party/lexbor/source/lexbor/encoding/encode.c -o build/lexbor/encode.o
+/usr/bin/clang -O2 -std=c99 -w -Ithird_party/lexbor/source -c third_party/lexbor/source/lexbor/encoding/encoding.c -o build/lexbor/encoding.o
+/usr/bin/clang -O2 -std=c99 -w -Ithird_party/lexbor/source -c third_party/lexbor/source/lexbor/encoding/multi_res.c -o build/lexbor/multi_res.o
+/usr/bin/clang -O2 -std=c99 -w -Ithird_party/lexbor/source -c third_party/lexbor/source/lexbor/encoding/range_res.c -o build/lexbor/range_res.o
+/usr/bin/clang -O2 -std=c99 -w -Ithird_party/lexbor/source -c third_party/lexbor/source/lexbor/encoding/res.c -o build/lexbor/res.o
+/usr/bin/clang -O2 -std=c99 -w -Ithird_party/lexbor/source -c third_party/lexbor/source/lexbor/encoding/single_res.c -o build/lexbor/single_res.o
+/usr/bin/clang -O2 -std=c99 -w -Ithird_party/lexbor/source -c third_party/lexbor/source/lexbor/core/shs.c -o build/lexbor/shs.o
+/usr/bin/clang -O2 -std=c99 -w -Ithird_party/lexbor/source -c third_party/lexbor/compat/lexbor_str_compat.c -o build/lexbor/lexbor_str_compat.o
+/usr/bin/clang -O2 -Wall -Wextra -Ibuild -Ihost -Icore -MMD -MP  -DHOKKA_WITH_V8 -c cli/hokka_cli.c -o build/cli/hokka_cli.o
+/usr/bin/clang -O2 -Wall -Wextra -Ibuild -Ihost -Icore -MMD -MP  -DHOKKA_WITH_V8 -c host/net_broker.c -o build/cli/net_broker.o
+/usr/bin/clang -O2 -Wall -Wextra -Ibuild -Ihost -Icore -MMD -MP  -DHOKKA_WITH_V8 -c host/scene_painter.c -o build/cli/scene_painter.o
+/usr/bin/clang -O2 -Wall -Wextra -Ibuild -Ihost -Icore -MMD -MP  -DHOKKA_WITH_V8 -c host/devtools_core.c -o build/cli/devtools_core.o
+/usr/bin/clang -O2 -Wall -Wextra -Ibuild -Ihost -Icore -MMD -MP  -DHOKKA_WITH_V8 -c host/devtools_ui.c -o build/cli/devtools_ui.o
+core/shaper.c:202:5: warning: 'CTFontManagerRegisterGraphicsFont' is deprecated: first deprecated in macOS 15 - Use CTFontManagerCreateFontDescriptorsFromData or CTFontManagerRegisterFontsForURL [-Wdeprecated-declarations]
+  202 |     CTFontManagerRegisterGraphicsFont(cgFont, &err);
+      |     ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/CoreText.framework/Headers/CTFontManager.h:216:6: note: 'CTFontManagerRegisterGraphicsFont' has been explicitly marked deprecated here
+  216 | bool CTFontManagerRegisterGraphicsFont(
+      |      ^
+host/devtools_ui.c:1521:54: warning: format string is empty [-Wformat-zero-length]
+ 1521 |         snprintf(n, sizeof(n), issues ? "%d sorun" : "", issues);
+      |                                                      ^~
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/secure/_stdio.h:119:67: note: expanded from macro 'snprintf'
+  119 | #define snprintf(str, len, ...) __snprintf_chk_func (str, len, 0, __VA_ARGS__)
+      |                                                                   ^~~~~~~~~~~
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/secure/_stdio.h:76:64: note: expanded from macro '__snprintf_chk_func'
+   76 |         __builtin___snprintf_chk (str, len, flag, __darwin_obsz(str), __VA_ARGS__)
+      |                                                                       ^~~~~~~~~~~
+host/devtools_ui.c:2219:13: warning: unused function 'url_host' [-Wunused-function]
+ 2219 | static void url_host(const char *url, char *out, size_t cap) {
+      |             ^~~~~~~~
+1 warning generated.
+2 warnings generated.
+rm -f build/libhokka_core.a
+ar rcs build/libhokka_core.a build/hokka_core.o build/shaper.o build/image.o build/encoding_lexbor.o build/lexbor/decode.o build/lexbor/encode.o build/lexbor/encoding.o build/lexbor/multi_res.o build/lexbor/range_res.o build/lexbor/res.o build/lexbor/single_res.o build/lexbor/shs.o build/lexbor/lexbor_str_compat.o
+/usr/bin/clang build/cli/hokka_cli.o build/cli/net_broker.o build/cli/scene_painter.o build/cli/devtools_core.o build/cli/devtools_ui.o build/libhokka_v8.a build/libhokka_core.a -framework CoreText -framework CoreGraphics -framework CoreFoundation -framework ImageIO -framework AppKit -lz -framework AppKit -lcurl -lc++ -lm -o build/hokka
+ld: warning: object file (/Users/hootie/src/hokka-experiment-007/build/libhokka_v8.a[1847](be90ff8617ce31f7-ada.o)) was built for newer 'macOS' version (26.1) than being linked (26.0)
+real 12.51
+user 15.84
+sys 1.53
+           607485952  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              160892  page reclaims
+               14546  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                  40  signals received
+                2142  voluntary context switches
+               52418  involuntary context switches
+           224219351  instructions retired
+           175919959  cycles elapsed
+             2015472  peak memory footprint

@@ -1,0 +1,5 @@
+qbe:-:109: unknown keyword extern
+cproc: codegen: process 1245915 exited with status 1
+cproc: compile: process signaled: Terminated
+cproc: preprocess: process signaled: Terminated
+cproc: assemble: process signaled: Terminated
