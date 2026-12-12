@@ -1,0 +1,225 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 221,
+  "title": "Bound nowrap shaping and distinguish white-space modes",
+  "change_kind": "performance",
+  "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+  "head_sha": "4def423793ac01b782bd2f2e36c2fe542e77490b",
+  "author": "antigravity",
+  "platform": {
+    "os": "Linux 7.3.8-1-cachyos",
+    "arch": "x86_64",
+    "runtime": "native"
+  },
+  "commands": [
+    "make -j2 build/hokka",
+    "make pointer-selection-test",
+    "python3 judges/run_judges.py",
+    "python3 judges/typography_judge.py",
+    "python3 judges/select_control_judge.py",
+    "python3 judges/wpt_runner.py --hokka-only --manifest judges/v062_wpt_manifest.json --suite css_text",
+    "python3 -c 'from pathlib import Path; [Path(f\"/tmp/opencode/{mode}-{words}.html\").write_text(f\"<p style=\\\"white-space:{mode}\\\">\" + \"market \" * words + \"</p>\") for mode,words in [(\"normal\",4000),(\"nowrap\",1000),(\"nowrap\",2000),(\"nowrap\",4000)]]' ",
+    "build/hokka --bench-full /tmp/opencode/normal-4000.html --runs 3",
+    "build/hokka --bench-full /tmp/opencode/nowrap-1000.html --runs 3",
+    "build/hokka --bench-full /tmp/opencode/nowrap-2000.html --runs 3",
+    "build/hokka --bench-full /tmp/opencode/nowrap-4000.html --runs 3",
+    "build/hokka --scene /tmp/opencode/mixed.html --width 320",
+    "build/hokka --render-ppm /tmp/opencode/mixed.html /tmp/opencode/after.ppm --width 320 --height 200",
+    "chromium --headless --disable-gpu --user-data-dir=/tmp/opencode/hokka-221-chrome --window-size=320,200 --screenshot=/tmp/opencode/reference.png file:///tmp/opencode/mixed.html"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/run_judges.py",
+        "sha256": "81951a98bcb69a2a4b656cc1fd962e5ace0e7fb8a7f14052117fda799c71834f"
+      },
+      {
+        "path": "judges/pointer_selection_judge.c",
+        "sha256": "51252497b48ee04ef706858f36cd5cd6ac9341505a9de9ecc39072fccb83e7a2"
+      },
+      {
+        "path": "judges/typography_judge.py",
+        "sha256": "30f35c02c690863d4f2bdc745dc55098d836061678f3659c26c0e3d66d5a9477"
+      },
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "673f861589ff140f76dc01ee8a7986b763d4ab945bb17c4595d6a9fa390b5744"
+      },
+      {
+        "path": "judges/v062_wpt_manifest.json",
+        "sha256": "626b4d1f2d45616afd67046f80df32fe7ed011632b111233403b8a8136c45318"
+      }
+    ],
+    "hash": "68f8aab0ccfe7875007c53f4cb8a7ea31a4f256997469a5380b0b675946e61f2"
+  },
+  "artifacts": [
+    {
+      "path": "after-crop.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "crop",
+      "sha256": "e48851fe8cd90a94569bc9e3f495556b221a88c0c6b3caadee24278814d4ad43",
+      "bytes": 2913,
+      "width": 320,
+      "height": 80,
+      "source_sha": "4def423793ac01b782bd2f2e36c2fe542e77490b",
+      "source": "after.png",
+      "crop": {
+        "x": 0,
+        "y": 80,
+        "w": 320,
+        "h": 80
+      }
+    },
+    {
+      "path": "after.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "sha256": "470221407e7307b73808ed722f7a4c66d39040d7b234f45e513c16d8f31a4040",
+      "bytes": 7958
+    },
+    {
+      "path": "after.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "full",
+      "sha256": "8846e90c52f78f25cd41de416359f26075366a0e13f161f8be1266a615c29c7d",
+      "bytes": 6031,
+      "width": 320,
+      "height": 200,
+      "source_sha": "4def423793ac01b782bd2f2e36c2fe542e77490b"
+    },
+    {
+      "path": "after.scene",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "sha256": "8632ae523d3e4d3c0ab787d411ea4048a9109567499dd773b8429047c8a5e8be",
+      "bytes": 922
+    },
+    {
+      "path": "before-crop.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "crop",
+      "sha256": "35c83704b1148d0308f9c30b52bbbe3cac22822daf3e8e48219e58cb13755845",
+      "bytes": 3252,
+      "width": 320,
+      "height": 80,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "source": "before.png",
+      "crop": {
+        "x": 0,
+        "y": 80,
+        "w": 320,
+        "h": 80
+      }
+    },
+    {
+      "path": "before.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "sha256": "63ad902279252100db1f8113077cda4ba1fd8309c1217eeacb71fcdecef8e08c",
+      "bytes": 8016
+    },
+    {
+      "path": "before.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "full",
+      "sha256": "337352670fdc6c8214bd437b3e789c970492617aaa4291b54ba8067d5222d1d2",
+      "bytes": 6358,
+      "width": 320,
+      "height": 200,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6"
+    },
+    {
+      "path": "before.scene",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "sha256": "e85dea0cef66db3a681396a05b6b7fb1418cb27e257b9d4796f71bf8343eefde",
+      "bytes": 918
+    },
+    {
+      "path": "mixed.html",
+      "stage": "candidate",
+      "kind": "data",
+      "role": "data",
+      "sha256": "c5350a0a89acd6ab8817403ee42ccb6dee5422b8ba7c88536fb7338c176cce3c",
+      "bytes": 212
+    },
+    {
+      "path": "reference.png",
+      "stage": "reference",
+      "kind": "image",
+      "role": "full",
+      "sha256": "204a9923913dc71c7a6f3ce89be4f155d596b273c1f011b27a9a5b971afe97eb",
+      "bytes": 7052,
+      "width": 320,
+      "height": 200,
+      "source_sha": "4def423793ac01b782bd2f2e36c2fe542e77490b",
+      "browser": "Chromium 159.0.8154.58, candidate fixture"
+    },
+    {
+      "path": "results.txt",
+      "stage": "candidate",
+      "kind": "data",
+      "role": "data",
+      "sha256": "f448854333ff7c4b4901874fc68eb15e7a808062ffe9a3b209c3b305578a0985",
+      "bytes": 4157
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "explore"
+  },
+  "metrics": [
+    {
+      "name": "normal-4000 median layout",
+      "unit": "us",
+      "baseline": 59530.4,
+      "candidate": 59325.4
+    },
+    {
+      "name": "nowrap-1000 median layout",
+      "unit": "us",
+      "baseline": 130370.7,
+      "candidate": 535.8
+    },
+    {
+      "name": "nowrap-2000 median layout",
+      "unit": "us",
+      "baseline": 497992.6,
+      "candidate": 1059.5
+    },
+    {
+      "name": "nowrap-4000 median layout",
+      "unit": "us",
+      "baseline": 1920693.3,
+      "candidate": 2074.9
+    }
+  ],
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "explore",
+    "reviewer_session": "ses_d93a25717ffeP41PpcO7IgsmS5",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+    "head_sha": "4def423793ac01b782bd2f2e36c2fe542e77490b",
+    "gate_hash": "68f8aab0ccfe7875007c53f4cb8a7ea31a4f256997469a5380b0b675946e61f2",
+    "evidence_sha256": "46b851a2654ec73d13311bada2e15ac7ca59f232d7253ea9782539e4041d159d",
+    "vision_read": [
+      "after-crop.png",
+      "after.png",
+      "before-crop.png",
+      "before.png",
+      "reference.png"
+    ],
+    "reviewed_at": "2026-12-12T22:27:51.044957+00:00"
+  }
+}

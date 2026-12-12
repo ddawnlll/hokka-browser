@@ -1,0 +1,30 @@
+Native Linux 7.3.8-1-cachyos x86_64. Disposable CLI process only (#19 remains open).
+
+701492f: make -j2 build/hokka (exit 0); python3 judges/security_sandbox_judge.py (exit 0)
+[PASS] SEC-1: OS sandbox probe (Linux): {'sandbox_applied': True, 'blocked_read_passwd': False, 'blocked_write_tmp': False}
+
+Updated judge against the same old binary (exit 1):
+[FAIL] SEC-1: OS sandbox probe (Linux), exit=0: {"sandbox_applied":true,"blocked_read_passwd":false,"blocked_write_tmp":false}
+
+90fc438: make -j2 build/hokka (exit 0); python3 judges/security_sandbox_judge.py (exit 0)
+4def423: make -j2 build/hokka pointer-selection-test (exit 0); python3 judges/security_sandbox_judge.py (exit 0)
+[PASS] SEC-1: OS sandbox probe (Linux), exit=0: {"sandbox_applied":true,"blocked_read_passwd":true,"blocked_write_tmp":true}
+[PASS] SEC-2: Disallowed URL schemes (javascript:, ftp:, data:) rejected
+[PASS] SEC-3: Hostile deeply nested HTML (1500 levels + NUL bytes) survived cleanly
+[PASS] SEC-4: Default-safe macOS posture verified (JS OFF by default while #19 stays open)
+SEC-4 is a source check only. No native macOS or Windows validation.
+
+90fc438: strace -e trace=landlock_create_ruleset -e inject=landlock_create_ruleset:error=ENOSYS build/hokka --sandbox-probe (exit 1)
+{"sandbox_applied":false,"blocked_read_passwd":false,"blocked_write_tmp":false}
+
+90fc438: strace -e trace=landlock_create_ruleset,landlock_restrict_self,prctl,openat,unlink -o /tmp/opencode/220.trace build/hokka --sandbox-probe (exit 0)
+Last nine lines of trace:
+openat(AT_FDCWD, "/etc/passwd", O_RDONLY) = 3
+openat(AT_FDCWD, "/tmp/hokka-probe-TLka2Q", O_RDWR|O_CREAT|O_EXCL, 0600) = 3
+unlink("/tmp/hokka-probe-TLka2Q")       = 0
+landlock_create_ruleset({handled_access_fs=LANDLOCK_ACCESS_FS_WRITE_FILE|LANDLOCK_ACCESS_FS_READ_FILE|LANDLOCK_ACCESS_FS_MAKE_REG, handled_access_net=0, scoped=0}, 24, 0) = 3
+prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)  = 0
+landlock_restrict_self(3, 0)            = 0
+openat(AT_FDCWD, "/etc/passwd", O_RDONLY) = -1 EACCES (Permission denied)
+openat(AT_FDCWD, "/tmp/hokka-probe-TLka2Q", O_WRONLY|O_CREAT|O_EXCL, 0600) = -1 EACCES (Permission denied)
++++ exited with 0 +++
