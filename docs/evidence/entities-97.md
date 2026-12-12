@@ -70,3 +70,21 @@ not implement (iso-8859-2, euc-jp, big5, …) or expect the Windows-1252
   `tests/encoding_transport_test.c`, because the CLI has no transport charset
   flag. It checks transport-over-meta, BOM-over-transport and a BOM-less
   UTF-16LE transport declaration.
+
+## Re-verification — 2026-12-13 (main `701492f` + PR #222)
+
+Same checks re-run on current main after the Lexbor integration (#176):
+
+| Check | Result |
+|---|---|
+| `make entities-test` | PASS (donor assertions: entities, UTF-8, foreign tables) |
+| `tests/encoding_entities_test.py` | PASS, 29 matrix checks; html5lib encoding corpus 49 passed, 32 skipped (unsupported encoding or UTF-8 default), 0 failed |
+| `make encoding-lexbor-test encoding-transport-test` | PASS |
+| `python3 judges/run_judges.py` | PASS (ALL ENGINE JUDGES PASSED) |
+
+Note: #176 supersedes the encoding-set preservation above — the corpus
+pass count rose 14 → 49 because Lexbor now decodes the legacy encodings
+(SJIS, GBK, Big5, EUC-KR, …) that #97 deliberately left unsupported. The
+entity tables, UTF-8 primitives and sniffing policy are unchanged; the
+transcoder behind them is now the pinned Lexbor module (see #176 record
+in `docs/evidence/issue-176/`).

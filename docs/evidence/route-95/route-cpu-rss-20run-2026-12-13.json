@@ -1,0 +1,36 @@
+{
+  "fixture": "fixtures/wikipedia_portal.html",
+  "runs": 20,
+  "js": false,
+  "measured": "2026-12-13, Linux x86_64, Goose v2026.5, serialized one-host runs",
+  "hokka": {
+    "load_parse_style_layout_us": {
+      "median": 62903.3,
+      "p95": 65518.5,
+      "min": 61378.8,
+      "max": 65552.7,
+      "n": 20
+    },
+    "load_parse_style_layout_ms_median": 62.9033,
+    "bench_mem_peak_kib": {
+      "median": 19210.0,
+      "p95": 19418.0,
+      "min": 18772,
+      "max": 19532,
+      "n": 20
+    },
+    "process_max_rss_kib_single_run": 19360
+  },
+  "anser_core": {
+    "full_page_ms_per_page": {
+      "median": 4.517193499999999,
+      "p95": 5.24920335,
+      "min": 4.19367,
+      "max": 5.259014,
+      "n": 20
+    },
+    "full_page_ms_median": 4.517193499999999,
+    "process_max_rss_kib_single_run": 10012,
+    "note": "9 pages per process (bench harness); Hokka figure excludes paint, Anser includes paint, so the gap is a lower bound"
+  }
+}
