@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Cascade: all overrides earlier declarations</title>
+<style>
+  body { margin: 16px; color: green; font: 20px/40px monospace; }
+  .unset { color: red; font-size: 12px; background: red; all: unset; }
+  .parent { width: 240px; height: 40px; }
+  .inherit {
+    display: inline-block; width: 120px; height: 20px; color: red;
+    all: inherit;
+    background: currentcolor;
+  }
+</style>
+<div><span class="unset">Inherited text</span></div>
+<div class="parent"><div class="inherit"></div></div>
