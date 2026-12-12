@@ -2840,12 +2840,8 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
         };
 
         var child_li: u32 = 0;
-        // CSS 2.1 §9.1 float rows for this block: floats advance fx on the
-        // current row; a float wider than the remaining width drops below the
-        // deepest float of the row. cur_y does not advance past floats
-        // (no clear on the portal grids), but a following in-flow block must
-        // start below the floats (CSS 2.1 §9.4: floats hang below, they do
-        // not stretch the flow height until cleared).
+        // CSS 2.1 §9.5.1: floats pack from either edge without advancing
+        // normal flow. A clear or overflow drops below the deepest float.
         var float_fx: f32 = inner_x;
         var float_rx: f32 = inner_x + inner_w;
         var float_row_bottom: f32 = cur_y;
@@ -2886,7 +2882,16 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
                 eng.line_baseline_y = prev_base_y;
                 if !ic.has_content { ic.line_start_idx = eng.scene.len; }
             } else if is_block_elem(eng, ch) && is_float_elem(eng, ch) {
-                // CSS 2.1 §9: left floats pack left-to-right, right floats pack right-to-left.
+                // Use the current line top before flushing. Between blocks,
+                // include the collapsed margin without consuming it.
+                let flow_top = cur_y + margin_resolve(pending_m);
+                if flow_top > float_row_top {
+                    float_row_top = flow_top;
+                    if flow_top >= float_row_bottom {
+                        float_fx = inner_x;
+                        float_rx = inner_x + inner_w;
+                    }
+                }
                 flush_inline(eng, ic, cur_y);
                 let prev_has_base = eng.has_line_baseline;
                 let prev_base_y = eng.line_baseline_y;
@@ -2912,7 +2917,6 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
                     float_rx = inner_x + inner_w;
                     float_row_top = float_row_bottom;
                 }
-                let before_y = cur_y;
                 let child_cb_x = if st.position != POS_STATIC { box_x + st.border_width } else { cb_x };
                 let child_cb_y = if st.position != POS_STATIC { box_top + st.border_width } else { cb_y };
                 let child_cb_w = if st.position != POS_STATIC { inner_w + st.pad_left + st.pad_right } else { cb_w };
@@ -2928,7 +2932,6 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
                 let f_bot = f_y + margin_resolve(f_m);
                 if f_bot > float_row_bottom { float_row_bottom = f_bot; }
                 if fst.float == 2 { float_rx -= f_outer; } else { float_fx += f_outer; }
-                let _ = before_y;
                 ic.y = cur_y;
                 if cur_y < float_row_bottom {
                     ic.start_x = float_fx;
