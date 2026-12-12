@@ -1,0 +1,497 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 106,
+  "title": "Row flex min/max redistribution",
+  "change_kind": "visual",
+  "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+  "head_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+  "author": "ses_d93935202ffeVDv0cXepFOgJQQ",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless"
+  },
+  "commands": [
+    "make cli",
+    "build/hokka --scene \"$fixture\" --width 800 --height 320",
+    "build/hokka --render-ppm \"$fixture\" \"$output.ppm\" --width 800 --height 320",
+    "chromium --headless --disable-gpu --user-data-dir=/tmp/opencode/flex-proof/chrome --window-size=800,320 --screenshot=\"$output.png\" \"file://$PWD/$fixture\"",
+    "firefox --headless --no-remote --profile \"$(mktemp -d /tmp/opencode/firefox.XXXXXX)\" --window-size 800,320 --screenshot \"$output.png\" \"file://$PWD/$fixture\"",
+    "python3 -c 'from judges import wpt_runner as runner; import json; print(runner.run_reftest_suite(\"Flexbox\",[case[\"file\"] for case in json.load(open(\"docs/evidence/issue-106/before-wpt.json\"))[\"cases\"]]))' ",
+    "python3 judges/run_judges.py",
+    "make citations",
+    "build/hokka --bench-full docs/evidence/issue-106/rows.html --width 800 --height 320 --runs 20"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/run_judges.py",
+        "sha256": "252ee2425e7b34792b35a99ebf7059923ae4744e4132689dd544be96b66f6849"
+      },
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "673f861589ff140f76dc01ee8a7986b763d4ab945bb17c4595d6a9fa390b5744"
+      },
+      {
+        "path": "judges/wpt_manifest.json",
+        "sha256": "c7c92796baac76c604bf4d0cbad1865ff2d7e92f2bff0599093064a160ddb276"
+      },
+      {
+        "path": "docs/evidence/issue-106/rows.html",
+        "sha256": "8c57f274a24c30850647b78ab0dd1ce8172da5e049f734837bb9781d51e73622"
+      },
+      {
+        "path": "docs/evidence/issue-106/weights.html",
+        "sha256": "58d9e0af053c883d8b880b255723b9e1c72ba0d04456a4fe3d9203cfdfdee75a"
+      }
+    ],
+    "hash": "b130bf94c4f2342c6c1cfe89aabe2dc5f2d9e236f711839a85e0b0b308852353"
+  },
+  "artifacts": [
+    {
+      "path": "after-bench.txt",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 7299,
+      "sha256": "29bf84e5774ce341b3ef562bce0fa67897e620b5ed8cf4e87347574d47771d2e"
+    },
+    {
+      "path": "after-crop.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 910,
+      "sha256": "bc5c353ddbec30331d347318a1973e65a096bf4816e9ee41361129dc36eda18a",
+      "width": 360,
+      "height": 240,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "after.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 240
+      }
+    },
+    {
+      "path": "after-ref-crop.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 3719,
+      "sha256": "ed25564a8f3a78030ad4cb5043ffee933d71b678f89a1f9437f8fc997d25391b",
+      "width": 360,
+      "height": 240,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "after-ref.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 240
+      }
+    },
+    {
+      "path": "after-ref-scene.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 508,
+      "sha256": "5353924c1336689d391dfdd44a3a980ff2caeadd48a98fe3519e2a69ba10bf6a"
+    },
+    {
+      "path": "after-ref.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "full",
+      "bytes": 5548,
+      "sha256": "41126861bdbb8e998940cbeb2a05dee29eeba5dc6b0979979622e6e7397d8ecb",
+      "width": 800,
+      "height": 320,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "after-weights-crop.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 885,
+      "sha256": "4a66cfe1d7b9bbff2db901cd068178f1ff3429c24cf73a156521a4067e1e7d06",
+      "width": 360,
+      "height": 240,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "after-weights.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 240
+      }
+    },
+    {
+      "path": "after-weights.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1164,
+      "sha256": "ca805e3b34a952c9c47c82e55ae408881c3f6902467c63f669b87bdf01e0f384"
+    },
+    {
+      "path": "after-weights.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1604,
+      "sha256": "bc0ea18602ac4308fe4966555adf6c7aa6a4395e4d8121726332035e7c3cc37e",
+      "width": 800,
+      "height": 320,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "after-wpt-crop.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 3717,
+      "sha256": "6718e06745363884d310dc61db8350c955211ae2ed3b6570f429c7b1e0b764ea",
+      "width": 360,
+      "height": 240,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "after-wpt.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 240
+      }
+    },
+    {
+      "path": "after-wpt-scene.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 510,
+      "sha256": "558785de963fafacc334a57aea375a518419ba63703e797956c1e69b26ad1cd4"
+    },
+    {
+      "path": "after-wpt.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 2269,
+      "sha256": "43103837bb60c87c2b7d616a117ca60b196de591bf6f224154a9fdaaf6ce2ced"
+    },
+    {
+      "path": "after-wpt.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "full",
+      "bytes": 5548,
+      "sha256": "df07bef1b177ab2482ec0128b2395c1c3b62e16f2ea7b5dd9e6f45b37d8c4518",
+      "width": 800,
+      "height": 320,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "after.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1747,
+      "sha256": "7e2b92f60d9e0e1bfccdefa0df183a0f50676b5351ebb8406c8a5347a56e9103"
+    },
+    {
+      "path": "after.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1643,
+      "sha256": "f046315e6d196714826810032deb645be98553ca6c6c49a3c7cf003e8303ae4f",
+      "width": 800,
+      "height": 320,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "before-bench.txt",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 7297,
+      "sha256": "c28a86e517e850b605a41512697248f15e7860a9f26240cb4aec10c22bbb300d"
+    },
+    {
+      "path": "before-crop.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 925,
+      "sha256": "629fd09f09bbc854d8826dccbafda636252fe1a33d4fae63c36576be9eb774de",
+      "width": 360,
+      "height": 240,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "before.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 240
+      }
+    },
+    {
+      "path": "before-ref-crop.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 3719,
+      "sha256": "ed25564a8f3a78030ad4cb5043ffee933d71b678f89a1f9437f8fc997d25391b",
+      "width": 360,
+      "height": 240,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "before-ref.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 240
+      }
+    },
+    {
+      "path": "before-ref-scene.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 508,
+      "sha256": "5353924c1336689d391dfdd44a3a980ff2caeadd48a98fe3519e2a69ba10bf6a"
+    },
+    {
+      "path": "before-ref.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "full",
+      "bytes": 5548,
+      "sha256": "41126861bdbb8e998940cbeb2a05dee29eeba5dc6b0979979622e6e7397d8ecb",
+      "width": 800,
+      "height": 320,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "before-weights-crop.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 878,
+      "sha256": "4238578dfea1ebb6a95f465aaf11152e173784b0ea3fb7349aa607d24e5ede2d",
+      "width": 360,
+      "height": 240,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "before-weights.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 240
+      }
+    },
+    {
+      "path": "before-weights.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1164,
+      "sha256": "5d3e30bc7198e49a13461f8a6695b6d0685d57739fd3bccf9e32a880516e37c1"
+    },
+    {
+      "path": "before-weights.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1600,
+      "sha256": "c9f76a50e9b73be1c1c60aca4706f34746831c1ea6f27bfb0e1b6576e9c5990f",
+      "width": 800,
+      "height": 320,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "before-wpt-crop.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 3716,
+      "sha256": "23e596793ffdcc58077ab78aed2ac8e460493c5f4723a803a69732eb81935a32",
+      "width": 360,
+      "height": 240,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "before-wpt.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 360,
+        "h": 240
+      }
+    },
+    {
+      "path": "before-wpt-scene.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 510,
+      "sha256": "c0813a180e20ba1eb9167c0b42f8cf24befbb370622edc7b61bcc895df68186d"
+    },
+    {
+      "path": "before-wpt.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 2270,
+      "sha256": "a958c1a785023a72838c486ff03a49d13c21238b20760f906d4cb9faa2fffb3a"
+    },
+    {
+      "path": "before-wpt.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "full",
+      "bytes": 5545,
+      "sha256": "50f0f5959ee5eb4aae40113bb28c0c082ae0c28254b47acebe1095d9180f942f",
+      "width": 800,
+      "height": 320,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "before.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1746,
+      "sha256": "2d37dfc13720b66eb916543d707f3a419dd4c67efde472d54814ea54798ef19b"
+    },
+    {
+      "path": "before.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1657,
+      "sha256": "32b9b0b0d26d374b1ef8b193383b8f7f477ac84afc2d5c6f0154775998f5624a",
+      "width": 800,
+      "height": 320,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "chromium-weights.png",
+      "stage": "reference",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1601,
+      "sha256": "21602b25c61dd7996d792214d9d65f3b3d8e41b3ef2e699e3ab99f3cb456fde0",
+      "width": 800,
+      "height": 320,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "chromium headless screenshot"
+    },
+    {
+      "path": "chromium-wpt.png",
+      "stage": "reference",
+      "kind": "image",
+      "role": "full",
+      "bytes": 7071,
+      "sha256": "ab38a17c03a0bfc8b710ab3e53db68d0f4efa8975bfb17eabbc497708e57f53a",
+      "width": 800,
+      "height": 320,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "chromium headless screenshot"
+    },
+    {
+      "path": "chromium.png",
+      "stage": "reference",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1630,
+      "sha256": "f4b08d548c07044d92afa159188b1a0e3464d421e7034278432d27545d83dc83",
+      "width": 800,
+      "height": 320,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "chromium headless screenshot"
+    },
+    {
+      "path": "firefox-weights.png",
+      "stage": "reference",
+      "kind": "image",
+      "role": "full",
+      "bytes": 2438,
+      "sha256": "5c37a0eb4fbcc621a7c4f90c0306a7e4e5bd98c60e8957cab5bfddc6b346a3ac",
+      "width": 800,
+      "height": 320,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "firefox headless screenshot"
+    },
+    {
+      "path": "firefox-wpt.png",
+      "stage": "reference",
+      "kind": "image",
+      "role": "full",
+      "bytes": 9120,
+      "sha256": "0cfcf07a7b8896ae4937bebca2c080ea1d11c816b2939030446f970496ee159f",
+      "width": 800,
+      "height": 320,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "firefox headless screenshot"
+    },
+    {
+      "path": "firefox.png",
+      "stage": "reference",
+      "kind": "image",
+      "role": "full",
+      "bytes": 2859,
+      "sha256": "79130b8da2e2801ebe2f94b89449f907ccc4839ceb028f1d7983bb31dbd7728e",
+      "width": 800,
+      "height": 320,
+      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "capture": "firefox headless screenshot"
+    },
+    {
+      "path": "regression.txt",
+      "stage": "candidate",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1983,
+      "sha256": "55e6652b7fcbf7d684074dc099b50f9c8be63842f0855d200d09319162f13157"
+    },
+    {
+      "path": "rows.html",
+      "stage": "candidate",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1599,
+      "sha256": "8c57f274a24c30850647b78ab0dd1ce8172da5e049f734837bb9781d51e73622"
+    },
+    {
+      "path": "weights.html",
+      "stage": "candidate",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1109,
+      "sha256": "58d9e0af053c883d8b880b255723b9e1c72ba0d04456a4fe3d9203cfdfdee75a"
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": false,
+    "note": "Two reduced fixtures; upstream tests and judges unchanged."
+  }
+}

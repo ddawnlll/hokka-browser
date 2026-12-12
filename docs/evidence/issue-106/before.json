@@ -1,0 +1,25 @@
+{
+  "viewport_w": 800,
+  "content_height": 236,
+  "canvas_bg": 4294967295,
+  "item_count": 17,
+  "items": [
+    {"kind": "rect", "x": 0, "y": 0, "w": 100, "h": 24, "color": 4278222848, "dom_slot": 14},
+    {"kind": "rect", "x": 100, "y": 0, "w": 150, "h": 24, "color": 4278190335, "dom_slot": 15},
+    {"kind": "rect", "x": 0, "y": 24, "w": 180, "h": 24, "color": 4278222848, "dom_slot": 18},
+    {"kind": "rect", "x": 180, "y": 24, "w": 150, "h": 24, "color": 4278190335, "dom_slot": 19},
+    {"kind": "rect", "x": 0, "y": 48, "w": 100, "h": 24, "color": 4278222848, "dom_slot": 24},
+    {"kind": "rect", "x": 100, "y": 48, "w": 150, "h": 24, "color": 4278190335, "dom_slot": 25},
+    {"kind": "rect", "x": 0, "y": 72, "w": 180, "h": 24, "color": 4278222848, "dom_slot": 28},
+    {"kind": "rect", "x": 180, "y": 72, "w": 150, "h": 24, "color": 4278190335, "dom_slot": 29},
+    {"kind": "rect", "x": 0, "y": 96, "w": 160, "h": 24, "color": 4278222848, "dom_slot": 34},
+    {"kind": "rect", "x": 160, "y": 96, "w": 90, "h": 24, "color": 4278190335, "dom_slot": 35},
+    {"kind": "rect", "x": 250, "y": 96, "w": 100, "h": 24, "color": 4294944000, "dom_slot": 36},
+    {"kind": "rect", "x": 0, "y": 120, "w": 80, "h": 24, "color": 4278222848, "dom_slot": 41},
+    {"kind": "rect", "x": 0, "y": 164, "w": 300, "h": 24, "color": 4278190335, "dom_slot": 42},
+    {"kind": "rect", "x": 0, "y": 188, "w": 100, "h": 24, "color": 4278222848, "dom_slot": 47},
+    {"kind": "rect", "x": 120, "y": 188, "w": 200, "h": 24, "color": 4278190335, "dom_slot": 48},
+    {"kind": "rect", "x": 0, "y": 212, "w": 100, "h": 24, "color": 4278222848, "dom_slot": 51},
+    {"kind": "rect", "x": 100, "y": 212, "w": 100, "h": 24, "color": 4278190335, "dom_slot": 52}
+  ]
+}
