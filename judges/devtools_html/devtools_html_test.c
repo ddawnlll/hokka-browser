@@ -81,6 +81,9 @@ int main(int argc, char **argv) {
           "page text added a chrome command element");
     check(!contains(markup, len, "<script"), "page text added a raw tag");
     check(contains(markup, len, "&lt;div"), "page text is escaped, not dropped");
+    check(contains(markup, len, "&lt;script&gt;") && contains(markup, len, "&amp;"),
+          "every markup character of the page text is escaped");
+    check(!contains(markup, len, "<b"), "page source text added a raw tag");
 
     // 3. Loaded as the chrome document, no point of the pane is a command.
     double t0 = hokka_monotonic_us();
