@@ -32,6 +32,9 @@
 
 #include "devtools_core.h"
 
+#include "hokka_l10n.h"
+#include "hokka_l10n_tables.h"
+
 #include <ctype.h>
 #include <math.h>
 #include <stdarg.h>
@@ -164,10 +167,11 @@ static void extract_short_name(const char *url, char *out, size_t cap) {
     copy_cstr(out, cap, scheme ? scheme + 3 : url);
 }
 
-// Extracts the host/origin label from `url` (or "yerel dosya" for file://).
+// Extracts the host/origin label from `url` (or the localized
+// "local file" label for file://, #238).
 static void extract_origin(const char *url, char *out, size_t cap) {
     if (!url || !url[0]) { copy_cstr(out, cap, "about:blank"); return; }
-    if (strncmp(url, "file://", 7) == 0) { copy_cstr(out, cap, "yerel dosya"); return; }
+    if (strncmp(url, "file://", 7) == 0) { copy_cstr(out, cap, hokka_l10n_text(HOKKA_L10N_ID_DEVTOOLS_LOCAL_FILE)); return; }
     const char *s = strstr(url, "://");
     const char *host = s ? s + 3 : url;
     const char *slash = strchr(host, '/');
@@ -2097,7 +2101,7 @@ void hokka_devtools_refresh_from_core(HokkaDevTools *dt, const char *doc_url,
         copy_cstr(dt->tls_protocol, sizeof(dt->tls_protocol), "HTTP/1.1 (şifresiz)");
         dt->tls_cert_valid = 0;
     } else {
-        copy_cstr(dt->tls_protocol, sizeof(dt->tls_protocol), "yerel dosya");
+        copy_cstr(dt->tls_protocol, sizeof(dt->tls_protocol), hokka_l10n_text(HOKKA_L10N_ID_DEVTOOLS_LOCAL_FILE));
         dt->tls_cert_valid = 1;
     }
 
@@ -2413,7 +2417,7 @@ size_t hokka_devtools_status_sel(const HokkaDevTools *dt, HokkaDevToolsPanel pan
         break;
     }
     case HOKKA_DT_PANEL_DEPO:
-        sb_appendf(&sb, "%s · %u kayıt", dt->doc_origin[0] ? dt->doc_origin : "yerel", dt->storage_count);
+        sb_appendf(&sb, "%s · %u kayıt", dt->doc_origin[0] ? dt->doc_origin : hokka_l10n_text(HOKKA_L10N_ID_DEVTOOLS_LOCAL), dt->storage_count);
         break;
     default: break;
     }
@@ -2721,9 +2725,9 @@ static void format_depo_txt(const HokkaDevTools *dt, DtStrBuf *sb) {
         else if (dt->storage[i].kind == 1) ls++;
         else ss++;
     }
-    sb_appendf(sb, "depo · %s\n", dt->doc_origin[0] ? dt->doc_origin : "yerel");
-    sb_appendf(sb, "çerezler %u · yerel depo %u · oturum deposu %u · bağlantı %s\n\n",
-               ck, ls, ss, dt->tls_protocol);
+    sb_appendf(sb, "depo · %s\n", dt->doc_origin[0] ? dt->doc_origin : hokka_l10n_text(HOKKA_L10N_ID_DEVTOOLS_LOCAL));
+    sb_appendf(sb, "çerezler %u · %s %u · oturum deposu %u · bağlantı %s\n\n",
+               ck, hokka_l10n_text(HOKKA_L10N_ID_DEVTOOLS_LOCAL_STORAGE), ls, ss, dt->tls_protocol);
     sb_appendf(sb, "ad                 değer         alan                süre     bayraklar\n");
     for (uint32_t i = 0; i < dt->storage_count; i++) {
         const HokkaDtStorageItem *it = &dt->storage[i];

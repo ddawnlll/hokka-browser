@@ -52,6 +52,9 @@
 
 #include "devtools_ui.h"
 
+#include "hokka_l10n.h"
+#include "hokka_l10n_tables.h"
+
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1469,7 +1472,7 @@ static void render_workspace_tree(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
 
     // 1. Title: GEZGİN, and the page's host as the workspace root.
     char host[96];
-    if (strncmp(dt->doc_url, "file://", 7) == 0 || !dt->doc_url[0]) snprintf(host, sizeof(host), "yerel dosya");
+    if (strncmp(dt->doc_url, "file://", 7) == 0 || !dt->doc_url[0]) snprintf(host, sizeof(host), "%s", hokka_l10n_text(HOKKA_L10N_ID_DEVTOOLS_LOCAL_FILE));
     else {
         const char *p = strstr(dt->doc_url, "://");
         p = p ? p + 3 : dt->doc_url;
@@ -2234,12 +2237,12 @@ static void draw_code_line(const HokkaDevToolsPainter *pt, const HokkaDevToolsPa
     }
 }
 
-// Copies the host part of `url` ("https://a.b/c" → "a.b"); "yerel dosya"
-// when it has none (file:// and bare paths).
+// Copies the host part of `url` ("https://a.b/c" → "a.b"); the localized
+// "local file" label when it has none (file:// and bare paths).
 static void url_host(const char *url, char *out, size_t cap) {
     const char *p = strstr(url, "://");
     size_t n = p ? strcspn(p + 3, "/?#") : 0;
-    if (!n) { snprintf(out, cap, "yerel dosya"); return; }
+    if (!n) { snprintf(out, cap, "%s", hokka_l10n_text(HOKKA_L10N_ID_DEVTOOLS_LOCAL_FILE)); return; }
     p += 3;
     if (n >= cap) n = cap - 1;
     memcpy(out, p, n);
@@ -3222,7 +3225,7 @@ static void render_bellek_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     format_kb_mb(dt->total_mem_bytes, tot, sizeof(tot));
     format_kb_mb(dt->total_reclaimable_bytes, rec, sizeof(rec));
     snprintf(rb, sizeof(rb), "Şimdi %s bırak", rec);
-    snprintf(sub, sizeof(sub), "sekme %u · %s", dt->tab_idx, dt->doc_origin[0] ? dt->doc_origin : "yerel");
+    snprintf(sub, sizeof(sub), "sekme %u · %s", dt->tab_idx, dt->doc_origin[0] ? dt->doc_origin : hokka_l10n_text(HOKKA_L10N_ID_DEVTOOLS_LOCAL));
     float x = x0;
     float bw = p_measure(pt, rb, 12.0f, 500, 0) + 20.0f;
     run(pt, &x, w - DT_PAD - bw - 12.0f, ty, 34.0f, tot, 24.0f, 600, 0, c->ink, 10.0f);
@@ -3528,7 +3531,7 @@ static void render_denetim_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
     kv(pt, c, dx, &dy, dw, "bellek", s[2], 0, c->ink);
     kv(pt, c, dx, &dy, dw, "erişim", s[3], 0, c->ink);
     sec(pt, c, dx, &dy, dw, "BAĞLANTI");
-    kv(pt, c, dx, &dy, dw, "protokol", dt->tls_protocol[0] ? dt->tls_protocol : "yerel", 0, c->ink);
+    kv(pt, c, dx, &dy, dw, "protokol", dt->tls_protocol[0] ? dt->tls_protocol : hokka_l10n_text(HOKKA_L10N_ID_DEVTOOLS_LOCAL), 0, c->ink);
     kv(pt, c, dx, &dy, dw, "sertifika", dt->tls_cert_valid ? "geçerli" : "yok", 0, dt->tls_cert_valid ? c->good : c->warn);
     kv(pt, c, dx, &dy, dw, "karışık içerik", dt->mixed_content ? "var" : "yok", 0, dt->mixed_content ? c->bad : c->ink);
     sec(pt, c, dx, &dy, dw, "SON TAM DENETİM");
@@ -3555,7 +3558,7 @@ static void render_depo_panel(HokkaDevToolsUI *ui, const HokkaDevTools *dt,
         float dy = y + 2.0f;
         sec(pt, c, tx, &dy, tw, "BAĞLANTI VE SERTİFİKA");
         kv(pt, c, tx, &dy, tw, "köken", dt->doc_origin[0] ? dt->doc_origin : dt->doc_url, 1, c->ink);
-        kv(pt, c, tx, &dy, tw, "protokol", dt->tls_protocol[0] ? dt->tls_protocol : "yerel dosya", 0, c->ink);
+        kv(pt, c, tx, &dy, tw, "protokol", dt->tls_protocol[0] ? dt->tls_protocol : hokka_l10n_text(HOKKA_L10N_ID_DEVTOOLS_LOCAL_FILE), 0, c->ink);
         kv(pt, c, tx, &dy, tw, "sertifika", dt->tls_cert_valid ? "geçerli" : "yok", 0, dt->tls_cert_valid ? c->good : c->warn);
         return;
     }

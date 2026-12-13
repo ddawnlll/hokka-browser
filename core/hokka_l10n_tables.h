@@ -52,45 +52,49 @@
 #define HOKKA_L10N_ID_CHROME_THEME_DARK 46
 #define HOKKA_L10N_ID_CHROME_THEME_LIGHT 47
 #define HOKKA_L10N_ID_CHROME_THEME_SYSTEM 48
-#define HOKKA_L10N_ID_MENU_ASK_AGENT_LINK 49
-#define HOKKA_L10N_ID_MENU_BACK 50
-#define HOKKA_L10N_ID_MENU_COPY_IMAGE_ADDRESS 51
-#define HOKKA_L10N_ID_MENU_COPY_LINK_ADDRESS 52
-#define HOKKA_L10N_ID_MENU_COPY_PAGE_ADDRESS 53
-#define HOKKA_L10N_ID_MENU_COPY_SELECTION 54
-#define HOKKA_L10N_ID_MENU_FORWARD 55
-#define HOKKA_L10N_ID_MENU_INSPECT 56
-#define HOKKA_L10N_ID_MENU_OPEN_IMAGE_NEW_TAB 57
-#define HOKKA_L10N_ID_MENU_OPEN_LINK_NEW_TAB 58
-#define HOKKA_L10N_ID_MENU_OPEN_LINK_SLEEPING_TAB 59
-#define HOKKA_L10N_ID_MENU_RELOAD 60
-#define HOKKA_L10N_ID_MENU_SAVE_AS 61
-#define HOKKA_L10N_ID_MENU_SAVE_IMAGE_AS 62
-#define HOKKA_L10N_ID_MENU_SAVE_LINK_AS 63
-#define HOKKA_L10N_ID_MENU_SAVE_PAGE_AS 64
-#define HOKKA_L10N_ID_MENU_SEARCH_SELECTION 65
-#define HOKKA_L10N_ID_MENU_SELECT_ALL 66
-#define HOKKA_L10N_ID_MENU_SHOW_IN_SEMANTIC_IR 67
-#define HOKKA_L10N_ID_MENU_VIEW_PAGE_SOURCE 68
-#define HOKKA_L10N_ID_PAGE_COULD_NOT_LOAD 69
-#define HOKKA_L10N_ID_PAGE_ERROR_NO_DRAWING_LAYER_BODY 70
-#define HOKKA_L10N_ID_PAGE_ERROR_NO_DRAWING_LAYER_TITLE 71
-#define HOKKA_L10N_ID_PAGE_NETWORK_ERROR 72
-#define HOKKA_L10N_ID_PAGE_SEMANTIC_IR 73
-#define HOKKA_L10N_ID_PAGE_WELCOME_NOTE 74
-#define HOKKA_L10N_ID_REASON_FRONT 75
-#define HOKKA_L10N_ID_REASON_IDLE 76
-#define HOKKA_L10N_ID_REASON_KEEPALIVE 77
-#define HOKKA_L10N_ID_REASON_ONDISK 78
-#define HOKKA_L10N_ID_REASON_OPENED_ASLEEP 79
-#define HOKKA_L10N_ID_REASON_SLEEP_ALL 80
-#define HOKKA_L10N_ID_REASON_SWITCHED 81
-#define HOKKA_L10N_ID_SAVE_FILE_FALLBACK_NAME 82
-#define HOKKA_L10N_ID_SAVE_IMAGE_OPEN_SHORT 83
-#define HOKKA_L10N_ID_SAVE_LINK_OPEN_SHORT 84
-#define HOKKA_L10N_ID_SAVE_PAGE_FALLBACK_NAME 85
-#define HOKKA_L10N_ID_WINDOW_UNTITLED_NEW_TAB 86
-#define HOKKA_L10N_MESSAGE_COUNT 87
+#define HOKKA_L10N_ID_DEVTOOLS_LOCAL 49
+#define HOKKA_L10N_ID_DEVTOOLS_LOCAL_FILE 50
+#define HOKKA_L10N_ID_DEVTOOLS_LOCAL_STORAGE 51
+#define HOKKA_L10N_ID_DEVTOOLS_NEW_FILE_LOCAL_ONLY 52
+#define HOKKA_L10N_ID_MENU_ASK_AGENT_LINK 53
+#define HOKKA_L10N_ID_MENU_BACK 54
+#define HOKKA_L10N_ID_MENU_COPY_IMAGE_ADDRESS 55
+#define HOKKA_L10N_ID_MENU_COPY_LINK_ADDRESS 56
+#define HOKKA_L10N_ID_MENU_COPY_PAGE_ADDRESS 57
+#define HOKKA_L10N_ID_MENU_COPY_SELECTION 58
+#define HOKKA_L10N_ID_MENU_FORWARD 59
+#define HOKKA_L10N_ID_MENU_INSPECT 60
+#define HOKKA_L10N_ID_MENU_OPEN_IMAGE_NEW_TAB 61
+#define HOKKA_L10N_ID_MENU_OPEN_LINK_NEW_TAB 62
+#define HOKKA_L10N_ID_MENU_OPEN_LINK_SLEEPING_TAB 63
+#define HOKKA_L10N_ID_MENU_RELOAD 64
+#define HOKKA_L10N_ID_MENU_SAVE_AS 65
+#define HOKKA_L10N_ID_MENU_SAVE_IMAGE_AS 66
+#define HOKKA_L10N_ID_MENU_SAVE_LINK_AS 67
+#define HOKKA_L10N_ID_MENU_SAVE_PAGE_AS 68
+#define HOKKA_L10N_ID_MENU_SEARCH_SELECTION 69
+#define HOKKA_L10N_ID_MENU_SELECT_ALL 70
+#define HOKKA_L10N_ID_MENU_SHOW_IN_SEMANTIC_IR 71
+#define HOKKA_L10N_ID_MENU_VIEW_PAGE_SOURCE 72
+#define HOKKA_L10N_ID_PAGE_COULD_NOT_LOAD 73
+#define HOKKA_L10N_ID_PAGE_ERROR_NO_DRAWING_LAYER_BODY 74
+#define HOKKA_L10N_ID_PAGE_ERROR_NO_DRAWING_LAYER_TITLE 75
+#define HOKKA_L10N_ID_PAGE_NETWORK_ERROR 76
+#define HOKKA_L10N_ID_PAGE_SEMANTIC_IR 77
+#define HOKKA_L10N_ID_PAGE_WELCOME_NOTE 78
+#define HOKKA_L10N_ID_REASON_FRONT 79
+#define HOKKA_L10N_ID_REASON_IDLE 80
+#define HOKKA_L10N_ID_REASON_KEEPALIVE 81
+#define HOKKA_L10N_ID_REASON_ONDISK 82
+#define HOKKA_L10N_ID_REASON_OPENED_ASLEEP 83
+#define HOKKA_L10N_ID_REASON_SLEEP_ALL 84
+#define HOKKA_L10N_ID_REASON_SWITCHED 85
+#define HOKKA_L10N_ID_SAVE_FILE_FALLBACK_NAME 86
+#define HOKKA_L10N_ID_SAVE_IMAGE_OPEN_SHORT 87
+#define HOKKA_L10N_ID_SAVE_LINK_OPEN_SHORT 88
+#define HOKKA_L10N_ID_SAVE_PAGE_FALLBACK_NAME 89
+#define HOKKA_L10N_ID_WINDOW_UNTITLED_NEW_TAB 90
+#define HOKKA_L10N_MESSAGE_COUNT 91
 
 static const char *const hokka_l10n_names[HOKKA_L10N_MESSAGE_COUNT] = {
     "app.title",
@@ -142,6 +146,10 @@ static const char *const hokka_l10n_names[HOKKA_L10N_MESSAGE_COUNT] = {
     "chrome.theme_dark",
     "chrome.theme_light",
     "chrome.theme_system",
+    "devtools.local",
+    "devtools.local_file",
+    "devtools.local_storage",
+    "devtools.new_file_local_only",
     "menu.ask_agent_link",
     "menu.back",
     "menu.copy_image_address",
@@ -232,6 +240,10 @@ static const char *const hokka_l10n_text_en_US[HOKKA_L10N_MESSAGE_COUNT] = {
     "Dark",
     "Light",
     "System",
+    "local",
+    "local file",
+    "local storage",
+    "New files can only be created on a local page",
     "Ask agent: what is this link?",
     "Back",
     "Copy image address",
@@ -322,6 +334,10 @@ static const char *const hokka_l10n_text_tr_TR[HOKKA_L10N_MESSAGE_COUNT] = {
     "Koyu",
     "Açık",
     "Sistem",
+    "yerel",
+    "yerel dosya",
+    "yerel depo",
+    "Yeni dosya yalnız yerel sayfada oluşturulur",
     "Ajana sor: bu bağlantı ne?",
     "Geri",
     "Resim adresini kopyala",
@@ -412,6 +428,10 @@ static const char *const hokka_l10n_text_de_DE[HOKKA_L10N_MESSAGE_COUNT] = {
     "Dunkel",
     "Hell",
     "System",
+    "lokal",
+    "lokale Datei",
+    "lokaler Speicher",
+    "Neue Dateien können nur auf einer lokalen Seite erstellt werden",
     "Agent fragen: Was ist dieser Link?",
     "Zurück",
     "Bildadresse kopieren",

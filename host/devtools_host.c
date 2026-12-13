@@ -25,6 +25,9 @@
 
 #include "devtools_host.h"
 
+#include "hokka_l10n.h"
+#include "hokka_l10n_tables.h"
+
 #include <ctype.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -388,7 +391,7 @@ static int tag_for(const char *name, char *html, size_t cap, const char **where)
 // New file next to a local page; stylesheets and scripts are linked into it.
 static int new_file(HokkaDevTools *dt, const char *page_url, const char *typed) {
     char dir[4096], name[200], path[4160], ext[12], body[256], html[300];
-    if (!page_dir(page_url, dir, sizeof(dir))) return say(dt, "Yeni dosya yalnız yerel sayfada oluşturulur", NULL);
+    if (!page_dir(page_url, dir, sizeof(dir))) return say(dt, hokka_l10n_text(HOKKA_L10N_ID_DEVTOOLS_NEW_FILE_LOCAL_ONLY), NULL);
     safe_name(typed ? typed : "", name, sizeof(name));
     name_ext(name, ext, sizeof(ext));
     if (strcmp(ext, "css") && strcmp(ext, "js") && strcmp(ext, "html") && strcmp(ext, "txt") &&

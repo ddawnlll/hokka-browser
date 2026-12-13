@@ -85,5 +85,9 @@
   "page.welcome_note": "Hokka renders directly with its own Goose engine and never falls back to WebKit.",
   "page.network_error": "Network error",
   "page.could_not_load": "Could Not Load Page",
-  "page.semantic_ir": "Semantic IR"
+  "page.semantic_ir": "Semantic IR",
+  "devtools.local": "local",
+  "devtools.local_file": "local file",
+  "devtools.new_file_local_only": "New files can only be created on a local page",
+  "devtools.local_storage": "local storage"
 }
