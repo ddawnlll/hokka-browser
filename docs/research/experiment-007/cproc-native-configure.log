@@ -1,0 +1,4 @@
+checking host system type... arm64-apple-darwin25.1.0
+checking target system type... arm64-apple-darwin25.1.0
+./configure: unsupported target 'arm64-apple-darwin25.1.0'
+status=1

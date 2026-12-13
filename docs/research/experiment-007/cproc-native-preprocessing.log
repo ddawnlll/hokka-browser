@@ -1,0 +1,1 @@
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/_stdio.h:142:19: error: expected ')' after parenthesized declarator, saw identifier '_close'

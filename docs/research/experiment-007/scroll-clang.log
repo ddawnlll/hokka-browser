@@ -1,0 +1,37 @@
+[hokka-backend] tier=gpu probe_ms=8.557 reason=ok
+[scroll-bench] BASELINE fp=91.22MB rss=139.03MB ledger=24.93MB maxScroll=413.4 frames=1
+[scroll-bench] SCROLL t=0.25s scrollY=149.4 fp=290.70MB peak_fp=290.70MB rss=141.06MB frames=29
+[scroll-bench] SCROLL t=0.50s scrollY=293.4 fp=290.74MB peak_fp=290.74MB rss=141.09MB frames=59
+[scroll-bench] SCROLL t=0.76s scrollY=413.4 fp=290.75MB peak_fp=290.75MB rss=141.11MB frames=90
+[scroll-bench] SCROLL t=1.02s scrollY=312.0 fp=290.77MB peak_fp=290.77MB rss=141.12MB frames=121
+[scroll-bench] SCROLL t=1.27s scrollY=168.0 fp=288.56MB peak_fp=290.77MB rss=141.17MB frames=151
+[scroll-bench] SCROLL t=1.52s scrollY=24.0 fp=288.58MB peak_fp=290.77MB rss=141.19MB frames=181
+[scroll-bench] SCROLL t=1.78s scrollY=77.4 fp=288.72MB peak_fp=290.77MB rss=141.16MB frames=212
+[scroll-bench] SCROLL t=2.03s scrollY=197.4 fp=288.72MB peak_fp=290.77MB rss=141.16MB frames=243
+[scroll-bench] SCROLL t=2.28s scrollY=341.4 fp=288.74MB peak_fp=290.77MB rss=141.17MB frames=273
+[scroll-bench] SCROLL t=2.53s scrollY=360.0 fp=288.77MB peak_fp=290.77MB rss=141.20MB frames=303
+[scroll-bench] SCROLL t=2.79s scrollY=240.0 fp=288.77MB peak_fp=290.77MB rss=141.20MB frames=334
+[scroll-bench] SCROLL t=3.05s scrollY=120.0 fp=288.77MB peak_fp=290.77MB rss=141.20MB frames=365
+[scroll-bench] SCROLL t=3.30s scrollY=5.4 fp=288.78MB peak_fp=290.77MB rss=141.22MB frames=395
+[scroll-bench] SCROLL t=3.56s scrollY=125.4 fp=288.78MB peak_fp=290.77MB rss=141.22MB frames=426
+[scroll-bench] SCROLL t=3.81s scrollY=269.4 fp=288.78MB peak_fp=290.77MB rss=141.22MB frames=456
+[scroll-bench] SCROLL t=4.07s scrollY=389.4 fp=288.78MB peak_fp=290.77MB rss=141.22MB frames=487
+[scroll-bench] SCROLL t=4.32s scrollY=312.0 fp=288.78MB peak_fp=290.77MB rss=141.22MB frames=517
+[scroll-bench] SCROLL t=4.57s scrollY=168.0 fp=288.78MB peak_fp=290.77MB rss=141.22MB frames=547
+[scroll-bench] SCROLL t=4.83s scrollY=48.0 fp=288.78MB peak_fp=290.77MB rss=141.22MB frames=578
+[scroll-bench] SCROLL t=5.09s scrollY=53.4 fp=288.78MB peak_fp=290.77MB rss=141.22MB frames=609
+[scroll-bench] SCROLL t=5.35s scrollY=173.4 fp=288.78MB peak_fp=290.77MB rss=141.22MB frames=640
+[scroll-bench] SCROLL t=5.60s scrollY=293.4 fp=288.78MB peak_fp=290.77MB rss=141.22MB frames=671
+[scroll-bench] SCROLL t=5.86s scrollY=408.0 fp=288.78MB peak_fp=290.77MB rss=141.22MB frames=701
+[scroll-bench] RECOVERY t=0.50s fp=288.78MB rss=141.22MB ledger=24.93MB frames=718
+[scroll-bench] RECOVERY t=1.00s fp=288.69MB rss=141.12MB ledger=24.93MB frames=718
+[scroll-bench] RECOVERY t=1.50s fp=134.16MB rss=141.22MB ledger=24.93MB frames=718
+[scroll-bench] RECOVERY t=2.00s fp=118.16MB rss=141.22MB ledger=24.93MB frames=718
+[scroll-bench] RECOVERY t=2.50s fp=118.16MB rss=141.22MB ledger=24.93MB frames=718
+[scroll-bench] RECOVERY t=3.00s fp=118.16MB rss=140.91MB ledger=24.93MB frames=718
+[scroll-bench] RECOVERY t=3.50s fp=118.06MB rss=140.81MB ledger=24.93MB frames=718
+[scroll-bench] RECOVERY t=4.00s fp=118.06MB rss=140.81MB ledger=24.93MB frames=718
+[scroll-bench] RECOVERY t=4.50s fp=118.06MB rss=140.81MB ledger=24.93MB frames=718
+[scroll-bench] RECOVERY t=5.00s fp=118.06MB rss=140.81MB ledger=24.93MB frames=718
+[scroll-bench] SUMMARY base_fp=91.22MB peak_fp=290.77MB rec_fp=118.06MB base_rss=139.03MB peak_rss=141.31MB rec_rss=140.81MB frames_delta=717 p50=5.63ms p95=8.50ms p99=8.60ms max=16.08ms scroll_dist=16482.6
+[hokka-backend-summary] mode=cg total_frames=718 gpu_ar_scc_frames=0 cg_frames=718 fb_disabled=718 fb_unsupported=0 fb_depth=0 fb_ops=0 fb_scroll_x=0 cache_hits=0 cache_misses=0 cache_evictions=0 cache_bytes=0

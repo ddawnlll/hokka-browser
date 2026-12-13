@@ -1,0 +1,960 @@
+
+run 1 /usr/bin/clang default
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 2.62
+user 2.51
+sys 0.07
+           381272064  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               24830  page reclaims
+                 256  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 163  voluntary context switches
+                1352  involuntary context switches
+            69106010  instructions retired
+            30702830  cycles elapsed
+             2490680  peak memory footprint
+object_bytes 6693760
+
+run 1 /usr/bin/clang release
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 11.45
+user 11.23
+sys 0.16
+           599719936  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               41940  page reclaims
+                 229  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   6  voluntary context switches
+                6122  involuntary context switches
+            83761288  instructions retired
+            38099091  cycles elapsed
+             2539832  peak memory footprint
+object_bytes 951704
+
+run 1 /opt/homebrew/bin/gcc-15 default
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 12.52
+user 12.10
+sys 0.24
+           640925696  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               56768  page reclaims
+                 821  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                 179  voluntary context switches
+               12639  involuntary context switches
+            66836161  instructions retired
+            32445094  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 5217560
+
+run 1 /opt/homebrew/bin/gcc-15 release
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -fno-ipa-sra -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 24.46
+user 23.54
+sys 0.42
+           796573696  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               71167  page reclaims
+                 525  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  22  voluntary context switches
+               34289  involuntary context switches
+            61613818  instructions retired
+            31110532  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 1369112
+
+run 2 /usr/bin/clang default
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 2.67
+user 2.58
+sys 0.05
+           377044992  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               24576  page reclaims
+                 254  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 157  voluntary context switches
+                2805  involuntary context switches
+            68456398  instructions retired
+            27877698  cycles elapsed
+             2539856  peak memory footprint
+object_bytes 6693760
+
+run 2 /usr/bin/clang release
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 11.61
+user 11.33
+sys 0.15
+           459243520  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               42120  page reclaims
+                 746  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 111  voluntary context switches
+                4083  involuntary context switches
+            73981467  instructions retired
+            31494462  cycles elapsed
+             2507064  peak memory footprint
+object_bytes 951704
+
+run 2 /opt/homebrew/bin/gcc-15 default
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 12.67
+user 12.19
+sys 0.27
+           629014528  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               61450  page reclaims
+                 754  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                 172  voluntary context switches
+               16270  involuntary context switches
+            63364068  instructions retired
+            29757761  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 5217560
+
+run 2 /opt/homebrew/bin/gcc-15 release
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -fno-ipa-sra -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 24.44
+user 23.49
+sys 0.40
+           753319936  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               73603  page reclaims
+                 586  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  19  voluntary context switches
+               37194  involuntary context switches
+            61312236  instructions retired
+            29650824  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 1369112
+
+run 3 /usr/bin/clang default
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 2.69
+user 2.61
+sys 0.04
+           377552896  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               24611  page reclaims
+                 254  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 157  voluntary context switches
+                1533  involuntary context switches
+            68412035  instructions retired
+            29510585  cycles elapsed
+             2605392  peak memory footprint
+object_bytes 6693760
+
+run 3 /usr/bin/clang release
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 12.28
+user 12.02
+sys 0.16
+           597049344  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               41473  page reclaims
+                 529  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  53  voluntary context switches
+                5126  involuntary context switches
+            73060137  instructions retired
+            33086335  cycles elapsed
+             2490680  peak memory footprint
+object_bytes 951704
+
+run 3 /opt/homebrew/bin/gcc-15 default
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 12.23
+user 11.95
+sys 0.21
+           640286720  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               56751  page reclaims
+                 810  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                 173  voluntary context switches
+                3672  involuntary context switches
+            63425942  instructions retired
+            28647239  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 5217560
+
+run 3 /opt/homebrew/bin/gcc-15 release
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -fno-ipa-sra -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 24.19
+user 23.42
+sys 0.43
+           680411136  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               75864  page reclaims
+                 629  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  28  voluntary context switches
+               31300  involuntary context switches
+            61431592  instructions retired
+            28113887  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 1369112
+
+run 4 /usr/bin/clang default
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 2.96
+user 2.79
+sys 0.10
+           380715008  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               23680  page reclaims
+                1376  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 313  voluntary context switches
+                3265  involuntary context switches
+            75405743  instructions retired
+            32963839  cycles elapsed
+             2556216  peak memory footprint
+object_bytes 6693760
+
+run 4 /usr/bin/clang release
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 12.72
+user 12.14
+sys 0.31
+           600817664  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               41324  page reclaims
+                 915  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  81  voluntary context switches
+               35792  involuntary context switches
+            83579470  instructions retired
+            40320838  cycles elapsed
+             2605368  peak memory footprint
+object_bytes 951704
+
+run 4 /opt/homebrew/bin/gcc-15 default
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 12.60
+user 12.22
+sys 0.25
+           640614400  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               56746  page reclaims
+                 820  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  54  voluntary context switches
+               14433  involuntary context switches
+            61114537  instructions retired
+            29960218  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 5217560
+
+run 4 /opt/homebrew/bin/gcc-15 release
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -fno-ipa-sra -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 24.34
+user 23.41
+sys 0.48
+           794607616  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               63775  page reclaims
+                 673  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  53  voluntary context switches
+               49127  involuntary context switches
+            59749466  instructions retired
+            28178734  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 1369112
+
+run 5 /usr/bin/clang default
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 2.71
+user 2.61
+sys 0.07
+           378994688  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               24694  page reclaims
+                 254  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 155  voluntary context switches
+                1229  involuntary context switches
+            68356463  instructions retired
+            31079050  cycles elapsed
+             2539856  peak memory footprint
+object_bytes 6693760
+
+run 5 /usr/bin/clang release
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 11.21
+user 11.02
+sys 0.15
+           604717056  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               42255  page reclaims
+                 220  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   3  voluntary context switches
+                2339  involuntary context switches
+            73053497  instructions retired
+            32175334  cycles elapsed
+             2589008  peak memory footprint
+object_bytes 951704
+
+run 5 /opt/homebrew/bin/gcc-15 default
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 11.65
+user 11.41
+sys 0.17
+           639254528  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               56128  page reclaims
+                1368  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  58  voluntary context switches
+                 927  involuntary context switches
+            61829489  instructions retired
+            25872374  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 5217560
+
+run 5 /opt/homebrew/bin/gcc-15 release
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -fno-ipa-sra -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 23.26
+user 22.26
+sys 0.41
+           792100864  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               71542  page reclaims
+                 508  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  52  voluntary context switches
+               21795  involuntary context switches
+            60225242  instructions retired
+            25831496  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 1369112
+
+run 6 /usr/bin/clang default
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 2.47
+user 2.39
+sys 0.05
+           379011072  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               24698  page reclaims
+                 254  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 155  voluntary context switches
+                2321  involuntary context switches
+            72914637  instructions retired
+            32641267  cycles elapsed
+             2572624  peak memory footprint
+object_bytes 6693760
+
+run 6 /usr/bin/clang release
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 11.08
+user 10.87
+sys 0.15
+           602783744  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               42157  page reclaims
+                 199  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+                9317  involuntary context switches
+            68378258  instructions retired
+            27814624  cycles elapsed
+             2539832  peak memory footprint
+object_bytes 951704
+
+run 6 /opt/homebrew/bin/gcc-15 default
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 11.81
+user 11.54
+sys 0.20
+           640516096  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               57255  page reclaims
+                 319  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  19  voluntary context switches
+                9518  involuntary context switches
+            62455399  instructions retired
+            27855461  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 5217560
+
+run 6 /opt/homebrew/bin/gcc-15 release
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -fno-ipa-sra -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 23.26
+user 22.24
+sys 0.46
+           791937024  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               79778  page reclaims
+                 568  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  23  voluntary context switches
+               24919  involuntary context switches
+            59380082  instructions retired
+            26066765  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 1369112
+
+run 7 /usr/bin/clang default
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 2.81
+user 2.69
+sys 0.08
+           382910464  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               24938  page reclaims
+                 254  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 155  voluntary context switches
+                3570  involuntary context switches
+            68368876  instructions retired
+            30173587  cycles elapsed
+             2605392  peak memory footprint
+object_bytes 6693760
+
+run 7 /usr/bin/clang release
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 11.83
+user 11.47
+sys 0.23
+           601260032  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               42045  page reclaims
+                 220  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   3  voluntary context switches
+               14319  involuntary context switches
+            73973023  instructions retired
+            34496839  cycles elapsed
+             2588984  peak memory footprint
+object_bytes 951704
+
+run 7 /opt/homebrew/bin/gcc-15 default
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 12.57
+user 11.91
+sys 0.29
+           595017728  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               63857  page reclaims
+                1600  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                 165  voluntary context switches
+               14607  involuntary context switches
+            68658876  instructions retired
+            33261235  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 5217560
+
+run 7 /opt/homebrew/bin/gcc-15 release
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -fno-ipa-sra -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 23.85
+user 22.77
+sys 0.52
+           752418816  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               96810  page reclaims
+                 793  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  18  voluntary context switches
+               27570  involuntary context switches
+            59602069  instructions retired
+            26193312  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 1369112
+
+run 8 /usr/bin/clang default
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 2.70
+user 2.54
+sys 0.12
+           379994112  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               23656  page reclaims
+                1358  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 275  voluntary context switches
+                 654  involuntary context switches
+            74025867  instructions retired
+            34288144  cycles elapsed
+             2605392  peak memory footprint
+object_bytes 6693760
+
+run 8 /usr/bin/clang release
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 11.81
+user 11.45
+sys 0.23
+           604667904  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               41654  page reclaims
+                 818  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  39  voluntary context switches
+               10153  involuntary context switches
+            68937296  instructions retired
+            28992339  cycles elapsed
+             2556216  peak memory footprint
+object_bytes 951704
+
+run 8 /opt/homebrew/bin/gcc-15 default
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 12.13
+user 11.84
+sys 0.22
+           641040384  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               57282  page reclaims
+                 319  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  18  voluntary context switches
+                4242  involuntary context switches
+            60735231  instructions retired
+            27519179  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 5217560
+
+run 8 /opt/homebrew/bin/gcc-15 release
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -fno-ipa-sra -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 25.03
+user 23.81
+sys 0.61
+           792018944  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               77922  page reclaims
+                 598  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  36  voluntary context switches
+               53432  involuntary context switches
+            59455934  instructions retired
+            26408777  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 1369112
+
+run 9 /usr/bin/clang default
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 2.77
+user 2.66
+sys 0.07
+           379240448  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               24711  page reclaims
+                 254  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 155  voluntary context switches
+                2208  involuntary context switches
+            68473322  instructions retired
+            30646473  cycles elapsed
+             2556216  peak memory footprint
+object_bytes 6693760
+
+run 9 /usr/bin/clang release
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 11.88
+user 11.60
+sys 0.20
+           601948160  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               42104  page reclaims
+                 199  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+                5757  involuntary context switches
+            69453885  instructions retired
+            37954539  cycles elapsed
+             2523472  peak memory footprint
+object_bytes 951704
+
+run 9 /opt/homebrew/bin/gcc-15 default
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 12.42
+user 12.05
+sys 0.27
+           641482752  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               56947  page reclaims
+                 674  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  31  voluntary context switches
+                6732  involuntary context switches
+            61330984  instructions retired
+            28675466  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 5217560
+
+run 9 /opt/homebrew/bin/gcc-15 release
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -fno-ipa-sra -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 23.46
+user 22.89
+sys 0.41
+           795312128  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               63946  page reclaims
+                 565  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                  54  voluntary context switches
+               14493  involuntary context switches
+            59938980  instructions retired
+            27848046  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 1369112
+
+run 10 /usr/bin/clang default
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 2.68
+user 2.59
+sys 0.07
+           379371520  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               24721  page reclaims
+                 254  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 155  voluntary context switches
+                1202  involuntary context switches
+            68403420  instructions retired
+            31275269  cycles elapsed
+             2572600  peak memory footprint
+object_bytes 6693760
+
+run 10 /usr/bin/clang release
+ /usr/bin/clang -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 12.21
+user 11.77
+sys 0.24
+           568705024  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               41880  page reclaims
+                 218  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   3  voluntary context switches
+               18739  involuntary context switches
+            74258838  instructions retired
+            33264633  cycles elapsed
+             2589008  peak memory footprint
+object_bytes 951704
+
+run 10 /opt/homebrew/bin/gcc-15 default
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 13.43
+user 12.53
+sys 0.42
+           618577920  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               60208  page reclaims
+                1953  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                 189  voluntary context switches
+               34199  involuntary context switches
+            68726601  instructions retired
+            35872573  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 5217560
+
+run 10 /opt/homebrew/bin/gcc-15 release
+ /opt/homebrew/bin/gcc-15 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk -O2 -fno-ipa-sra -c build/hokka_core.c -o /var/folders/db/04433_v94tv8xpr31czl2j200000gn/T/tmp.X3Q6WHeHJR/core.o
+real 25.07
+user 23.95
+sys 0.62
+           792281088  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               69772  page reclaims
+                 960  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   2  signals received
+                 115  voluntary context switches
+               51325  involuntary context switches
+            60664479  instructions retired
+            28533252  cycles elapsed
+             8372560  peak memory footprint
+object_bytes 1369112

@@ -1,0 +1,23 @@
+{
+  "file": "fixtures/welcome.html",
+  "runs": 10,
+  "viewport": [1280, 800],
+  "js_enabled": true,
+  "observations": [
+    {"run": 0, "frt_us": 18045.0, "cpu_us": 13501.0, "dns_us": 0.0, "connect_us": 0.0, "tls_us": 0.0, "ttfb_us": 0.0, "html_fetch_us": 880.0, "html_parse_us": 1355.0, "css_fetch_us": 0.0, "css_compute_us": 239.0, "layout_us": 12915.0, "img_fetch_us": 0.0, "img_decode_us": 0.0, "js_fetch_us": 0.0, "js_exec_us": 117.0, "raster_us": 2331.0, "rss_kib": 7649},
+    {"run": 1, "frt_us": 3154.0, "cpu_us": 3154.0, "dns_us": 0.0, "connect_us": 0.0, "tls_us": 0.0, "ttfb_us": 0.0, "html_fetch_us": 27.0, "html_parse_us": 301.0, "css_fetch_us": 0.0, "css_compute_us": 61.0, "layout_us": 1051.0, "img_fetch_us": 0.0, "img_decode_us": 0.0, "js_fetch_us": 0.0, "js_exec_us": 3.0, "raster_us": 1651.0, "rss_kib": 7697},
+    {"run": 2, "frt_us": 2860.0, "cpu_us": 2854.0, "dns_us": 0.0, "connect_us": 0.0, "tls_us": 0.0, "ttfb_us": 0.0, "html_fetch_us": 18.0, "html_parse_us": 257.0, "css_fetch_us": 0.0, "css_compute_us": 37.0, "layout_us": 876.0, "img_fetch_us": 0.0, "img_decode_us": 0.0, "js_fetch_us": 0.0, "js_exec_us": 1.0, "raster_us": 1637.0, "rss_kib": 7697},
+    {"run": 3, "frt_us": 3621.0, "cpu_us": 3378.0, "dns_us": 0.0, "connect_us": 0.0, "tls_us": 0.0, "ttfb_us": 0.0, "html_fetch_us": 21.0, "html_parse_us": 296.0, "css_fetch_us": 0.0, "css_compute_us": 65.0, "layout_us": 1430.0, "img_fetch_us": 0.0, "img_decode_us": 0.0, "js_fetch_us": 0.0, "js_exec_us": 3.0, "raster_us": 1766.0, "rss_kib": 7713},
+    {"run": 4, "frt_us": 2897.0, "cpu_us": 2897.0, "dns_us": 0.0, "connect_us": 0.0, "tls_us": 0.0, "ttfb_us": 0.0, "html_fetch_us": 26.0, "html_parse_us": 275.0, "css_fetch_us": 0.0, "css_compute_us": 45.0, "layout_us": 917.0, "img_fetch_us": 0.0, "img_decode_us": 0.0, "js_fetch_us": 0.0, "js_exec_us": 2.0, "raster_us": 1593.0, "rss_kib": 7713},
+    {"run": 5, "frt_us": 3250.0, "cpu_us": 3081.0, "dns_us": 0.0, "connect_us": 0.0, "tls_us": 0.0, "ttfb_us": 0.0, "html_fetch_us": 16.0, "html_parse_us": 263.0, "css_fetch_us": 0.0, "css_compute_us": 37.0, "layout_us": 905.0, "img_fetch_us": 0.0, "img_decode_us": 0.0, "js_fetch_us": 0.0, "js_exec_us": 1.0, "raster_us": 1999.0, "rss_kib": 7729},
+    {"run": 6, "frt_us": 3055.0, "cpu_us": 3056.0, "dns_us": 0.0, "connect_us": 0.0, "tls_us": 0.0, "ttfb_us": 0.0, "html_fetch_us": 27.0, "html_parse_us": 303.0, "css_fetch_us": 0.0, "css_compute_us": 49.0, "layout_us": 948.0, "img_fetch_us": 0.0, "img_decode_us": 0.0, "js_fetch_us": 0.0, "js_exec_us": 4.0, "raster_us": 1671.0, "rss_kib": 7729},
+    {"run": 7, "frt_us": 2846.0, "cpu_us": 2835.0, "dns_us": 0.0, "connect_us": 0.0, "tls_us": 0.0, "ttfb_us": 0.0, "html_fetch_us": 17.0, "html_parse_us": 255.0, "css_fetch_us": 0.0, "css_compute_us": 35.0, "layout_us": 859.0, "img_fetch_us": 0.0, "img_decode_us": 0.0, "js_fetch_us": 0.0, "js_exec_us": 1.0, "raster_us": 1651.0, "rss_kib": 7729},
+    {"run": 8, "frt_us": 3566.0, "cpu_us": 3362.0, "dns_us": 0.0, "connect_us": 0.0, "tls_us": 0.0, "ttfb_us": 0.0, "html_fetch_us": 31.0, "html_parse_us": 598.0, "css_fetch_us": 0.0, "css_compute_us": 45.0, "layout_us": 1128.0, "img_fetch_us": 0.0, "img_decode_us": 0.0, "js_fetch_us": 0.0, "js_exec_us": 2.0, "raster_us": 1696.0, "rss_kib": 7729},
+    {"run": 9, "frt_us": 3091.0, "cpu_us": 3063.0, "dns_us": 0.0, "connect_us": 0.0, "tls_us": 0.0, "ttfb_us": 0.0, "html_fetch_us": 25.0, "html_parse_us": 286.0, "css_fetch_us": 0.0, "css_compute_us": 56.0, "layout_us": 997.0, "img_fetch_us": 0.0, "img_decode_us": 0.0, "js_fetch_us": 0.0, "js_exec_us": 3.0, "raster_us": 1683.0, "rss_kib": 7729}
+  ],
+  "summary": {
+    "dom_nodes": 137, "shared_styles": 21, "css_rules": 9, "scene_items": 59, "content_height_px": 1213.4,
+    "frt_p50_ms": 3.154, "frt_p95_ms": 18.045,
+    "mem_cold_kib": 1776, "mem_peak_kib": 7729, "mem_settled_kib": 7697
+  }
+}
