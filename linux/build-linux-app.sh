@@ -64,6 +64,8 @@ CC="${CC:-cc}"
     "$ROOT_DIR/host/devtools_host.c" \
     "$ROOT_DIR/host/page_menu.c" \
     "$ROOT_DIR/host/page_pointer.c" \
+    "$ROOT_DIR/host/l10n_settings.c" \
+    "$ROOT_DIR/host/l10n_detect_posix.c" \
     "$BUILD_DIR/libhokka_v8.a" \
     "$BUILD_DIR/libhokka_core.a" \
     $X11_CAIRO_LIBS \

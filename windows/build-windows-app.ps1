@@ -225,6 +225,7 @@ $IncludeFlags = @(
 )
 
 $CoreObj      = Join-Path $BuildDir 'hokka_core.obj'
+$L10nObj     = Join-Path $BuildDir 'hokka_l10n.obj'
 $ShaperObj    = Join-Path $BuildDir 'shaper.obj'
 $ShaperWinObj = Join-Path $BuildDir 'shaper_win.obj'
 $ImageObj     = Join-Path $BuildDir 'image.obj'
@@ -251,9 +252,10 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', $Co
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'shaper.c'), "/Fo$ShaperObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'shaper_win.cpp'), "/Fo$ShaperWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'image.c'), "/Fo$ImageObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $CoreDir 'hokka_l10n.c'), "/Fo$L10nObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'image_win.cpp'), "/Fo$ImageWinObj"))
 
-Invoke-Native 'lib.exe' (@('/NOLOGO', "/OUT:$CoreLib", $CoreObj, $ShaperObj, $ShaperWinObj, $ImageObj, $ImageWinObj) + $LexborObjs)
+Invoke-Native 'lib.exe' (@('/NOLOGO', "/OUT:$CoreLib", $CoreObj, $L10nObj, $ShaperObj, $ShaperWinObj, $ImageObj, $ImageWinObj) + $LexborObjs)
 
 # 5. Resolve prebuilt V8 via scripts/install-v8.ps1 and produce build/hokka_v8.lib.
 $InstallV8 = Join-Path $RootDir 'scripts\install-v8.ps1'
@@ -323,6 +325,8 @@ $ChromeDocObj = Join-Path $BuildDir 'chrome_doc.obj'
 $ChromeShellObj = Join-Path $BuildDir 'chrome_shell.obj'
 $DtHtmlObj = Join-Path $BuildDir 'devtools_html.obj'
 $ChromeUiaObj = Join-Path $BuildDir 'chrome_uia.obj'
+$L10nSettingsObj = Join-Path $BuildDir 'l10n_settings.obj'
+$L10nDetectWinObj = Join-Path $BuildDir 'l10n_detect_win.obj'
 
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'net_broker.c'), "/Fo$NetObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'scene_painter.c'), "/Fo$PainterObj"))
@@ -331,6 +335,8 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_ui.c'), "/Fo$DtUiObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'devtools_host.c'), "/Fo$DtHostObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'page_menu.c'), "/Fo$PageMenuObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'l10n_settings.c'), "/Fo$L10nSettingsObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8', '/D_WIN32_WINNT=0x0600') + $IncludeFlags + @('/c', (Join-Path $WinDir 'l10n_detect_win.cpp'), "/Fo$L10nDetectWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'hokka_backend.c'), "/Fo$BackendObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'wgpu_present.c'), "/Fo$PresentObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'chrome_doc.c'), "/Fo$ChromeDocObj"))
@@ -391,7 +397,7 @@ $LinkArgs = @(
     $DtUiObj,
     $DtHostObj, $PageMenuObj,
     $DtWinObj,
-    $RendererObj, $BackendObj, $PresentObj, $InputWinObj, $ShellInObj, $ChromeDocObj, $ChromeShellObj, $DtHtmlObj, $ChromeUiaObj,
+    $RendererObj, $BackendObj, $PresentObj, $InputWinObj, $ShellInObj, $ChromeDocObj, $ChromeShellObj, $DtHtmlObj, $ChromeUiaObj, $L10nSettingsObj, $L10nDetectWinObj,
     $UiObj,
     $MainObj,
     $V8Lib,

@@ -13,6 +13,8 @@
 #include <string.h>
 
 #include "hokka_core.h"
+#include "hokka_l10n.h"
+#include "hokka_l10n_tables.h"
 
 #define DOC_CHROME 1u
 
@@ -37,6 +39,7 @@ static const struct { const char *name; HokkaChromeCmd cmd; } kCommands[] = {
     { "js-toggle", HOKKA_CHROME_CMD_JS_TOGGLE },
     { "devtools",  HOKKA_CHROME_CMD_DEVTOOLS },
     { "info-close", HOKKA_CHROME_CMD_INFO_CLOSE },
+    { "language", HOKKA_CHROME_CMD_LANGUAGE },
     { "minimize",  HOKKA_CHROME_CMD_MINIMIZE },
     { "maximize",  HOKKA_CHROME_CMD_MAXIMIZE },
     { "close",     HOKKA_CHROME_CMD_CLOSE },
@@ -84,12 +87,62 @@ static float strip_height(void) {
 }
 
 // Loads `html` into the chrome engine at width `vw` (see chrome_doc.h).
+// {{semantic.id}} tokens are substituted from the catalog first (#238),
+// so the bundled strip follows the active locale; unknown tokens and
+// the synthetic {{app.locale_tag}} viewport tag resolve gracefully.
 float hokka_chrome_doc_load(const uint8_t *html, size_t len, float vw) {
     if (!html || len == 0) return 0.0f;
     uint32_t prev = hokka_doc_select(DOC_CHROME);
     hokka_doc_reset();
     g_mem_hash = 0;     // a fresh document has an empty panel
-    sl_u8 s = { (uint8_t *)html, (int64_t)len };
+    // Substitute {{name}} tokens into a bounded scratch buffer. Documents
+    // without tokens take the borrowed fast path unchanged.
+    static uint8_t substituted[65536];
+    const uint8_t *bytes = html;
+    size_t byte_len = len;
+    int has_token = 0;
+    for (size_t i = 0; i + 1 < len; i++) {
+        if (html[i] == '{' && html[i + 1] == '{') { has_token = 1; break; }
+    }
+    if (has_token) {
+        size_t out_len = 0;
+        size_t cursor = 0;
+        while (cursor < len && out_len < sizeof(substituted)) {
+            if (cursor + 2 < len && html[cursor] == '{' && html[cursor + 1] == '{') {
+                size_t end = cursor + 2;
+                while (end + 1 < len && !(html[end] == '}' && html[end + 1] == '}')) end++;
+                if (end + 1 < len) {
+                    char name[64];
+                    size_t name_len = end - (cursor + 2);
+                    if (name_len >= sizeof(name)) name_len = sizeof(name) - 1;
+                    memcpy(name, html + cursor + 2, name_len);
+                    name[name_len] = '\0';
+                    const char *replacement = NULL;
+                    char tag_buffer[16];
+                    if (strcmp(name, "app.locale_tag") == 0) {
+                        const char *tag = hokka_l10n_tag_for_locale(hokka_l10n_current_locale());
+                        size_t tag_len = strlen(tag);
+                        if (tag_len >= sizeof(tag_buffer)) tag_len = sizeof(tag_buffer) - 1;
+                        memcpy(tag_buffer, tag, tag_len);
+                        tag_buffer[tag_len] = '\0';
+                        replacement = tag_buffer;
+                    } else {
+                        replacement = hokka_l10n_text_for_name(name);
+                    }
+                    size_t replacement_len = strlen(replacement);
+                    if (out_len + replacement_len > sizeof(substituted)) replacement_len = sizeof(substituted) - out_len;
+                    memcpy(substituted + out_len, replacement, replacement_len);
+                    out_len += replacement_len;
+                    cursor = end + 2;
+                    continue;
+                }
+            }
+            substituted[out_len++] = html[cursor++];
+        }
+        bytes = substituted;
+        byte_len = out_len;
+    }
+    sl_u8 s = { (uint8_t *)bytes, (int64_t)byte_len };
     hokka_load_html(s, vw);
     float h = strip_height();
     hokka_doc_select(prev);
@@ -154,14 +207,14 @@ static uint64_t add_el(uint64_t parent, const char *tag, const char *cls, const 
 
 // The why-line under a tab row; the same texts as the native panel.
 static const char *tab_why(const HokkaChromeMemTab *t) {
-    if (t->active)                         return "\xC3\x96n\xC3\xBCnde \xC2\xB7 uyan\xC4\xB1k";
+    if (t->active)                         return hokka_l10n_text(HOKKA_L10N_ID_CHROME_IN_FRONT_AWAKE);
     if (t->state == HOKKA_CHROME_TAB_AWAKE) {
-        return t->live ? "Canl\xC4\xB1 ba\xC4\x9Flant\xC4\xB1 \xC2\xB7 uyan\xC4\xB1k tutuluyor"
-                       : "Uyan\xC4\xB1k";
+        return t->live ? hokka_l10n_text(HOKKA_L10N_ID_CHROME_LIVE_KEPT_AWAKE)
+                       : hokka_l10n_text(HOKKA_L10N_ID_CHROME_AWAKE);
     }
     if (t->reason && t->reason[0])         return t->reason;
-    if (t->state == HOKKA_CHROME_TAB_ASLEEP) return "Uyutuldu \xC2\xB7 ba\xC5\x9Fka sekmeye ge\xC3\xA7tin";
-    return "Diske al\xC4\xB1nd\xC4\xB1 \xC2\xB7 uzun s\xC3\xBCredir bak\xC4\xB1lmad\xC4\xB1";
+    if (t->state == HOKKA_CHROME_TAB_ASLEEP) return hokka_l10n_text(HOKKA_L10N_ID_CHROME_ASLEEP_SWITCHED);
+    return hokka_l10n_text(HOKKA_L10N_ID_CHROME_ON_DISK_LONG_UNSEEN);
 }
 
 // Drops a UTF-8 sequence cut off at the end of `s` by truncation, so a
@@ -181,9 +234,9 @@ static void add_tab_row(uint64_t panel, const HokkaChromeMemTab *t, uint32_t max
     uint64_t row = add_el(panel, "li", "row", NULL);
     uint64_t head = add_el(row, "div", "head", NULL);
     char mb[32];
-    if (t->state == HOKKA_CHROME_TAB_ONDISK) snprintf(mb, sizeof mb, "diskte");
+    if (t->state == HOKKA_CHROME_TAB_ONDISK) snprintf(mb, sizeof mb, "%s", hokka_l10n_text(HOKKA_L10N_ID_CHROME_DISK_LABEL));
     else snprintf(mb, sizeof mb, "%u MB", (unsigned)t->mb);
-    add_el(head, "span", "name", (t->title && t->title[0]) ? t->title : "Yeni sekme");
+    add_el(head, "span", "name", (t->title && t->title[0]) ? t->title : hokka_l10n_text(HOKKA_L10N_ID_WINDOW_UNTITLED_NEW_TAB));
     add_el(head, "span", "mb", mb);
 
     // Bar: share of the largest tab, at least 160 MB wide, as the native panel.
@@ -201,7 +254,7 @@ static void add_tab_row(uint64_t panel, const HokkaChromeMemTab *t, uint32_t max
     // would run the parts together).
     char label[HOKKA_CHROME_A11Y_NAME];
     int n = snprintf(label, sizeof label, "%s, %s, %s",
-                     (t->title && t->title[0]) ? t->title : "Yeni sekme", mb, tab_why(t));
+                     (t->title && t->title[0]) ? t->title : hokka_l10n_text(HOKKA_L10N_ID_WINDOW_UNTITLED_NEW_TAB), mb, tab_why(t));
     if (n >= (int)sizeof label) trim_partial_utf8(label);
     hokka_dom_set_attr(row, str_slice("aria-label"), str_slice(label));
 }
@@ -253,13 +306,22 @@ float hokka_chrome_doc_show_memory(const HokkaChromeMemView *v, float vw) {
             // 2. Header: title and "used · budget", as the native flyout.
             uint64_t panel = add_el(mem, "div", "panel", NULL);
             hokka_dom_set_attr(panel, str_slice("role"), str_slice("region"));
-            hokka_dom_set_attr(panel, str_slice("aria-label"), str_slice("Bellek paneli"));
-            add_el(panel, "h2", NULL, "Bellek");
+            hokka_dom_set_attr(panel, str_slice("aria-label"), str_slice(hokka_l10n_text(HOKKA_L10N_ID_CHROME_MEMORY_PANEL_ACCESSIBLE)));
+            add_el(panel, "h2", NULL, hokka_l10n_text(HOKKA_L10N_ID_CHROME_MEMORY_PANEL_TITLE));
             char used[32], bud[32], sub[96];
             hokka_chrome_format_mb(v->used_bytes, used, sizeof used);
             hokka_chrome_format_mb(v->budget_bytes ? v->budget_bytes : 1024ULL * 1024ULL * 1024ULL,
                                    bud, sizeof bud);
-            snprintf(sub, sizeof sub, "%s kullan\xC4\xB1l\xC4\xB1yor \xC2\xB7 b\xC3\xBCt\xC3\xA7" "e %s", used, bud);
+            {
+                HokkaL10nArg used_args[2];
+                used_args[0].name = "used";
+                used_args[0].text_value = used;
+                used_args[0].int_value = 0;
+                used_args[1].name = "budget";
+                used_args[1].text_value = bud;
+                used_args[1].int_value = 0;
+                hokka_l10n_format(HOKKA_L10N_ID_CHROME_MEMORY_USED_BUDGET, used_args, 2, sub, sizeof(sub));
+            }
             add_el(panel, "p", "sub", sub);
 
             // 3. One row per tab, then the sleep command.
@@ -269,7 +331,7 @@ float hokka_chrome_doc_show_memory(const HokkaChromeMemView *v, float vw) {
             }
             uint64_t list = add_el(panel, "ul", NULL, NULL);
             for (int i = 0; i < v->tab_count; i++) add_tab_row(list, &v->tabs[i], max_mb);
-            uint64_t btn = add_el(panel, "span", "sleep", "Arka plandakileri \xC5\x9Fimdi uyut");
+            uint64_t btn = add_el(panel, "span", "sleep", hokka_l10n_text(HOKKA_L10N_ID_CHROME_SLEEP_BACKGROUND_NOW));
             hokka_dom_set_attr(btn, str_slice("role"), str_slice("button"));
             hokka_dom_set_attr(btn, str_slice("data-hokka-cmd"), str_slice("sleep-background"));
         }

@@ -2165,6 +2165,12 @@ Uses:
 
 `ARCH_DECISION`: Hokka UI is the **only** path for browser chrome. New chrome features (tabs, address bar, command palette, memory inspector, settings, downloads, history, context menus, DevTools) are built once in Hokka UI. Native per-OS chrome (`macos/Hokka*.m`, `windows/hokka_ui.cpp`, the Linux shell's chrome) receives bug fixes only and is deleted surface by surface as each Hokka UI replacement passes E23. Until that happens the native chrome stays the shipped UI; the decision does not claim the migration is done.
 
+#### L10N — one catalog, one core, every shell (#238)
+
+`ARCH_DECISION`: user-visible chrome text is never a literal in Goose or host code. It is a semantic ID (`chrome.settings`, `menu.inspect`, `reason.idle`) resolved by the portable C99 core in `core/hokka_l10n.{h,c}` from immutable UTF-8 tables generated at build time from human-readable JSON (`i18n/catalogs/{en-US,tr-TR,de-DE}.json`, via `scripts/gen-l10n-tables.py`). There is no runtime JSON parsing, ICU, or gettext. Ordinary lookup by numeric ID is O(1) and allocation-free (borrowed pointers into read-only tables); name lookup is a binary search. Messages support `{name}` parameters and `{name, plural, one {...} other {...}}` with `#` (en/de: `one` iff n == 1; tr: always `other`, per CLDR cardinals). Unknown placeholders stay visible; truncation never splits a UTF-8 sequence.
+
+Switching is process-wide and instant: the Settings popover's Language row cycles en → tr → de, the shell calls `hokka_ui_locale_set`, persists the tag (`host/l10n_settings.c`: `$XDG_CONFIG_HOME/hokka/language.txt` or `~/.config/hokka/language.txt`, `%APPDATA%\Hokka\language.txt` on Windows), resets the chrome document fingerprint, and redraws. The page document, URL, scroll, and JS state are untouched — no reload, no restart. Startup order is persisted choice → system detection (`host/l10n_detect_posix.c` for Linux/macOS/BSDs, `windows/l10n_detect_win.cpp` for modern Windows, whose legacy ANSI path also covers the Windows 95 shape) → English fallback. The core stays UTF-8 everywhere; legacy Windows presentation converts at the edge (`hokka_l10n_utf8_to_ansi`). Goose reaches the catalog only through leaf `extern fn`s (`core/l10n.goose`, `core/hokka_l10n.c`) [M:Y8]; concurrency is safe because readers load one volatile locale byte per call over immutable tables. `scripts/check-hardcoded-strings.py` (in `make test`) fails when human-language literals reappear in migrated files. Verification in #238 is Linux x86_64 only; Windows 95, modern Windows, macOS, OpenBSD, NetBSD, and FreeBSD adapters are written and compile-guarded but **untested** until run natively.
+
 #### SHELL_CONTRACT — what a shell owns
 
 The shell side is declared in `host/hokka_platform.h` (shared with the porting kit, §4.3); there is no second header. A shell owns only:
@@ -2842,6 +2848,7 @@ Each row names its independent judge (I10). A gate passes per platform; a platfo
 | SHELL_CONTRACT (#196) | `HokkaEvent` text/IME/focus, shell services | `judges/input_trace`: identical trace and hash on every shell |
 | HOKKA_UI (#148, #197–#201) | Privileged chrome document, then one migrated surface at a time | E23 per surface; #19 security review of the chrome origin; native surface deleted only after parity |
 | PORTABILITY (#149, #150–#155) | Portable profile per §4.3 | E18 portable evidence; per-target records (NetBSD, OpenBSD, Win95 experiment) |
+| L10N (#238) | C99 catalog core, generated UTF-8 tables, runtime switching | `tests/l10n_test.c`, `judges/shell_frame`, hardcoded-string gate; Linux-verified, other targets BLOCKED |
 
 ### 12.2. The implementation contract for agents
 

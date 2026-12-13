@@ -38,6 +38,7 @@ import layout;
 import semantic;
 import url;
 import lifecycle;
+import l10n;
 import pointer;
 import limits;
 import tokenizer;
@@ -1674,4 +1675,30 @@ export fn hokka_ledger_json() -> const u8[:] {
 fn hokka_ledger_json__doc(eng: Engine&) -> const u8[:] {
     ledger_to_json(eng);
     eng.out_buf[..]
+}
+
+// --- UI locale (#238) ---
+// Locale is process-wide, not per-document: the chrome and the page share
+// one catalog, and switching must not disturb either Engine. These exports
+// therefore ignore doc_cur (unlike the family above) and stay within the
+// export budget as one multiplexed family: hokka_ui_locale_get/set/text.
+
+// Returns the active UI locale index (0 = en-US, 1 = tr-TR, 2 = de-DE).
+export fn hokka_ui_locale_get() -> i32 {
+    ui_locale()
+}
+
+// Switches the UI locale from a BCP-47 tag slice ("tr-TR", "de", ...);
+// unknown tags fall back to English. Returns the resolved locale index.
+// The host then rebuilds chrome from the same catalog; page state is
+// untouched (no reload, no restart) [M:HOKKA_UI].
+export fn hokka_ui_locale_set(tag: const u8[:]) -> i32 {
+    set_ui_locale(tag)
+}
+
+// Returns the active-locale text of catalog message `message_id` as a
+// borrowed slice (valid until the next locale call). Unknown IDs return
+// the semantic name of message 0's slot neighbour, never a crash.
+export fn hokka_ui_locale_text(message_id: i32) -> const u8[:] {
+    localized_text(message_id)
 }

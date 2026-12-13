@@ -62,6 +62,7 @@ typedef struct {
     int has_selection;
     int can_back;
     int can_forward;
+    const char *selection_text;   // UTF-8 preview for the search label; NULL = none
 } HokkaPageContext;
 
 typedef struct {

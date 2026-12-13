@@ -30,6 +30,7 @@
 
 import types;
 import dom;
+import l10n;
 
 // Tab lifecycle states [M:M4] [M:0.5.2§6].
 const TAB_ACTIVE:    u8 = 0;
@@ -56,15 +57,11 @@ fn tab_state_name(st: u8) -> const u8[:] {
     "Discarded"
 }
 
-// Returns human-readable lifecycle reason text for `reason` [M:M4].
+// Returns the localized lifecycle reason text for `reason` (#238).
+// The strings live in the C99 catalog (i18n/catalogs/reason.*) so Goose and
+// every native shell resolve the same words; see core/l10n.goose.
 fn tab_reason_text(reason: u8) -> const u8[:] {
-    if reason == REASON_FRONT { return "In front · awake"; }
-    if reason == REASON_KEEPALIVE { return "Live connection · kept awake"; }
-    if reason == REASON_SWITCHED { return "Put to sleep · you switched tabs"; }
-    if reason == REASON_IDLE { return "Put to sleep · not viewed for 10 min"; }
-    if reason == REASON_ONDISK { return "Moved to disk · not viewed for a long time"; }
-    if reason == REASON_OPENED_ASLEEP { return "Opened asleep · waiting until selected"; }
-    "Put to sleep · background sleep"
+    localized_reason_text(reason)
 }
 
 // Registers a new tab in Active state and returns its tab_id (1-based).

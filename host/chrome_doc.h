@@ -42,7 +42,7 @@ typedef enum {
     HOKKA_CHROME_CMD_RELOAD,
     HOKKA_CHROME_CMD_HOME,
     HOKKA_CHROME_CMD_MEMORY,            // toggle the memory panel (#198)
-    HOKKA_CHROME_CMD_SLEEP_BACKGROUND,  // "Arka plandakileri şimdi uyut"
+    HOKKA_CHROME_CMD_SLEEP_BACKGROUND,  // sleep background tabs now (localized)
     // Window shell commands (#148); `arg` is the number after "name:".
     HOKKA_CHROME_CMD_TAB,               // select tab `arg`
     HOKKA_CHROME_CMD_NEW_TAB,
@@ -58,7 +58,8 @@ typedef enum {
     HOKKA_CHROME_CMD_MINIMIZE,
     HOKKA_CHROME_CMD_MAXIMIZE,
     HOKKA_CHROME_CMD_CLOSE,
-    HOKKA_CHROME_CMD_LAST = HOKKA_CHROME_CMD_CLOSE
+    HOKKA_CHROME_CMD_LANGUAGE,          // cycle UI language en -> tr -> de (#238)
+    HOKKA_CHROME_CMD_LAST = HOKKA_CHROME_CMD_LANGUAGE
 } HokkaChromeCmd;
 
 // Tab residency as the memory panel shows it (same values as the native UI).

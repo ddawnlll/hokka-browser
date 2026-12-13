@@ -21,7 +21,7 @@
 //     tested on a real X11 machine (docs/DEBT.md).
 //   - X11 window loop supporting Yan (docked), Pencere (separate X11 window),
 //     and Tam ekran modes, F12 / Ctrl+Shift+I, wheel scroll, mouse & REPL input.
-//   - X11 XA_CLIPBOARD selection owner + xclip fallback for "Ajan için kopyala".
+//   - X11 XA_CLIPBOARD selection owner + xclip fallback for copy-for-agent.
 //   - Headless --smoke-check and --capture-devtools <out.png> modes.
 //
 // WHERE
@@ -71,6 +71,10 @@
 #include "image.h"
 #include "net_broker.h"
 #include "scene_painter.h"
+#include "hokka_l10n.h"
+#include "hokka_l10n_tables.h"
+#include "l10n_settings.h"
+#include "l10n_detect_posix.h"
 
 // ----------------------------------------------------------------------------
 // Helpers: time, RSS, colors, URL resolution
@@ -1043,7 +1047,7 @@ static void lx_sync_detached_window(LxApp *app) {
                 app->dpy, RootWindow(app->dpy, app->screen),
                 120, 120, (unsigned int)app->dt_win_w, (unsigned int)app->dt_win_h, 1,
                 BlackPixel(app->dpy, app->screen), WhitePixel(app->dpy, app->screen));
-            XStoreName(app->dpy, app->dt_win, "Geliştirici Araçları — Hokka");
+            XStoreName(app->dpy, app->dt_win, hokka_l10n_text(HOKKA_L10N_ID_CHROME_DEVELOPER_TOOLS));
             XSelectInput(app->dpy, app->dt_win,
                          ExposureMask | StructureNotifyMask | KeyPressMask |
                          ButtonPressMask | PointerMotionMask);
@@ -1355,7 +1359,7 @@ static int lx_copy_selection(LxApp *app) {
     return 1;
 }
 
-// "Farklı kaydet": into ~/Downloads under a name that is still free.
+// "Save as": into ~/Downloads under a name that is still free.
 // SKIP: no save dialog on X11, and the fetch blocks the window.
 static void lx_save_url(LxApp *app, const char *url, int is_page) {
     const char *home = getenv("HOME");
@@ -1367,8 +1371,8 @@ static void lx_save_url(LxApp *app, const char *url, int is_page) {
         else snprintf(dest, sizeof(dest), "%s/Downloads/%d-%s", home, i, name);
         FILE *f = fopen(dest, "rb");
         if (!f) {
-            if (!hokka_page_save(app->current_url, url, dest)) fprintf(stderr, "hokka: kaydedilemedi: %s\n", dest);
-            else fprintf(stderr, "hokka: kaydedildi: %s\n", dest);
+            if (!hokka_page_save(app->current_url, url, dest)) fprintf(stderr, "hokka: save failed: %s\n", dest);
+            else fprintf(stderr, "hokka: saved: %s\n", dest);
             return;
         }
         fclose(f);
@@ -1395,16 +1399,25 @@ static void lx_open_page_menu(LxApp *app, float x, float y) {
     p = hokka_hit_test_image(app->menu_doc_x, app->menu_doc_y, &n);
     lx_resolve_slice(app, p, n, app->menu_image, sizeof(app->menu_image));
     int64_t sel = 0;
-    (void)hokka_selection_text(&sel);
-    HokkaPageContext ctx = { app->menu_link[0] != 0, app->menu_image[0] != 0, sel > 0, 0, 0 };
+    const uint8_t *sel_text = hokka_selection_text(&sel);
+    static char sel_preview[64];
+    sel_preview[0] = '\0';
+    if (sel_text && sel > 0) {
+        size_t take = (size_t)sel < sizeof(sel_preview) - 1 ? (size_t)sel : sizeof(sel_preview) - 1;
+        while (take > 0 && ((unsigned char)sel_text[take - 1] & 0xC0) == 0x80) take--;
+        memcpy(sel_preview, sel_text, take);
+        sel_preview[take] = '\0';
+    }
+    HokkaPageContext ctx = { app->menu_link[0] != 0, app->menu_image[0] != 0, sel > 0, 0, 0,
+                             sel_preview[0] ? sel_preview : NULL };
     app->menu_count = hokka_page_menu_build(&ctx, app->menu, HOKKA_PAGE_MENU_MAX);
     // SKIP: one window, one tab and no history here, so those entries stay grey.
     for (int i = 0; i < app->menu_count; i++) {
         int cmd = app->menu[i].cmd;
         if (cmd == HOKKA_PM_LINK_SLEEPING_TAB || cmd == HOKKA_PM_LINK_AGENT || cmd == HOKKA_PM_SHOW_IR)
             app->menu[i].enabled = 0;
-        if (cmd == HOKKA_PM_LINK_NEW_TAB) app->menu[i].label = "Bağlantıyı aç";
-        if (cmd == HOKKA_PM_IMAGE_NEW_TAB) app->menu[i].label = "Resmi aç";
+        if (cmd == HOKKA_PM_LINK_NEW_TAB) app->menu[i].label = hokka_l10n_text(HOKKA_L10N_ID_SAVE_LINK_OPEN_SHORT);
+        if (cmd == HOKKA_PM_IMAGE_NEW_TAB) app->menu[i].label = hokka_l10n_text(HOKKA_L10N_ID_SAVE_IMAGE_OPEN_SHORT);
     }
     app->menu_x = x;                             // the shell keeps the menu inside the window
     app->menu_y = y;
@@ -1467,6 +1480,17 @@ static void lx_run_chrome_command(LxApp *app, HokkaChromeCmd command, int32_t ar
         break;
     case HOKKA_CHROME_CMD_MEMORY:   lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_MEMORY); break;
     case HOKKA_CHROME_CMD_SETTINGS: lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_SETTINGS); break;
+    case HOKKA_CHROME_CMD_LANGUAGE: {
+        // Runtime switch (#238): cycle en -> tr -> de, persist, rebuild
+        // the chrome document from the new catalog. The page document,
+        // URL, scroll and JS state are untouched.
+        int next_locale = (hokka_l10n_current_locale() + 1) % HOKKA_L10N_LOCALE_COUNT;
+        hokka_ui_locale_set((sl_u8){ (uint8_t *)hokka_l10n_tag_for_locale(next_locale),
+                                     (int64_t)strlen(hokka_l10n_tag_for_locale(next_locale)) });
+        hokka_l10n_settings_save(NULL);
+        hokka_chrome_shell_reset();
+        break;
+    }
     case HOKKA_CHROME_CMD_THEME:
         app->theme_choice = arg < 0 ? -1 : (arg > 0 ? 1 : 0);
         app->dt_ui.dark = app->theme_choice == 1;
@@ -1673,6 +1697,9 @@ static int lx_run_smoke_check(const char *html_path, int no_js) {
 // Initializes Goose, runs smoke-check/capture or launches the interactive X11 shell.
 int main(int argc, char **argv) {
     goose_init(argc, argv);
+    // UI language (#238): persisted choice wins, then the system tag,
+    // then English. --lang below overrides for this run only.
+    if (!hokka_l10n_settings_load(NULL)) hokka_l10n_init_from_system();
 
     if (argc >= 3 && strcmp(argv[1], "--smoke-check") == 0) {
         // `--smoke-check <file> --no-js` runs without any JS engine.
@@ -1708,6 +1735,9 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--capture-devtools") == 0 && i + 1 < argc) {
             init_dt = 1;
             capture_png = argv[++i];
+        } else if (strcmp(argv[i], "--lang") == 0 && i + 1 < argc) {
+            const char *lang_tag = argv[++i];
+            hokka_ui_locale_set((sl_u8){ (uint8_t *)lang_tag, (int64_t)strlen(lang_tag) });
         } else if (strcmp(argv[i], "--url") == 0 && i + 1 < argc) {
             target = argv[++i];
         } else if (strcmp(argv[i], "--no-js") == 0) {

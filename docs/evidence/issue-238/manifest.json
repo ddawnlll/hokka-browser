@@ -1,0 +1,253 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 238,
+  "title": "Portable i18n/l10n: C99 core, JSON catalogs, runtime switching (en/tr/de)",
+  "change_kind": "visual",
+  "base_sha": "0c98cd3bfe877a01963d504de33203a81c35a571",
+  "head_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f",
+  "author": "antigravity",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless",
+    "device": "Victus by HP Laptop 16-e0xxx, Ryzen 5 5600H"
+  },
+  "commands": [
+    "python3 scripts/gen-l10n-tables.py --check",
+    "make l10n-test",
+    "python3 scripts/check-hardcoded-strings.py",
+    "python3 scripts/check-citations.py",
+    "./linux/build-linux-app.sh",
+    "hokka-linux --capture-devtools docs/evidence/issue-238/raw/after-en.png fixtures/welcome.html",
+    "hokka-linux --lang tr-TR --capture-devtools docs/evidence/issue-238/raw/after-tr.png fixtures/welcome.html",
+    "hokka-linux --lang de-DE --capture-devtools docs/evidence/issue-238/raw/after-de.png fixtures/welcome.html",
+    "make test (fails only at pre-existing image-transient-test -lm link error, reproduced on base)",
+    "python3 judges/run_judges.py; python3 judges/h0_runner.py; python3 judges/m4_lifecycle_judge.py; python3 judges/devtools_judge.py; make v8-judge"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/run_judges.py",
+        "sha256": "cfeeb2dbbdf46076ce5b1acc0bf98d4c2bb1fe28c0043614f247c76a3ef511bb"
+      },
+      {
+        "path": "judges/regression_gate.py",
+        "sha256": "71ac627aa90d550575edde3ae57a8e893618b55d5f58117b5b2678fd5d54f6ab"
+      },
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "d3eadf94296a88fa5c3b695b14abfcde7132ab46d668453b3280391a2c1895f7"
+      },
+      {
+        "path": "scripts/gen-l10n-tables.py",
+        "sha256": "6ce7d713883e86721c0e7224e65ef6e265a2c28a8555f93dfa7dde6552fabbc1"
+      },
+      {
+        "path": "scripts/check-hardcoded-strings.py",
+        "sha256": "89cd6811beaa80ea80e792470b767bf3780abfee532388c747740ad67800872c"
+      },
+      {
+        "path": "tests/l10n_test.c",
+        "sha256": "b40e82ecd87c55e3b55508e22c85a33f46263e41e47060dcf8d1868203f84a39"
+      },
+      {
+        "path": "judges/devtools_judge.py",
+        "sha256": "f6949e5242aa77f5cb5924fd6eeb902f5df0416ea7e47000626c3dfaecfb806d"
+      },
+      {
+        "path": "judges/shell_frame/shell_frame_test.c",
+        "sha256": "1d10c3acba82cc0832740088e7765a62204912a9fd26eb7fc8ddec5849e58330"
+      },
+      {
+        "path": "judges/memory_panel/memory_panel_test.c",
+        "sha256": "89a233d76d471b7329e99032bf580ddb015e9aa6bd48f382986f4a248bd5e045"
+      }
+    ],
+    "hash": "b9df7e26b833adeaffeb2003105a6ef9c32c010915fa8d2d7cef329baa20c7a1"
+  },
+  "artifacts": [
+    {
+      "path": "raw/before-linux.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "da439ff8f1ae8333a4c9175a34d708e387f9732763d9cd62f316264517ba25aa",
+      "bytes": 186982,
+      "source_sha": "0c98cd3bfe877a01963d504de33203a81c35a571",
+      "width": 1280,
+      "height": 800,
+      "capture": "hokka-linux --capture-devtools (base 0c98cd3, Turkish chrome)"
+    },
+    {
+      "path": "raw/after-en.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "b2a462beb21067a0d1e49381c4083afefc422d7892279e92ddfb09098d2f62d5",
+      "bytes": 187870,
+      "source_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f",
+      "width": 1280,
+      "height": 800,
+      "capture": "hokka-linux --capture-devtools fixtures/welcome.html (en-US)"
+    },
+    {
+      "path": "raw/after-tr.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "da439ff8f1ae8333a4c9175a34d708e387f9732763d9cd62f316264517ba25aa",
+      "bytes": 186982,
+      "source_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f",
+      "width": 1280,
+      "height": 800,
+      "capture": "hokka-linux --lang tr-TR --capture-devtools fixtures/welcome.html"
+    },
+    {
+      "path": "raw/after-de.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "6095855175d10b65327a54bc4bfdeba5011f8725a0383c2f0f13916d0d87c6a6",
+      "bytes": 187796,
+      "source_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f",
+      "width": 1280,
+      "height": 800,
+      "capture": "hokka-linux --lang de-DE --capture-devtools fixtures/welcome.html"
+    },
+    {
+      "path": "crops/before-sidebar.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "before",
+      "sha256": "fbc98b969cc92fa0ca38916027f13837a5c275e42234bc6267f19d38871210de",
+      "bytes": 11382,
+      "source": "raw/before-linux.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 272,
+        "h": 800
+      },
+      "width": 272,
+      "height": 800
+    },
+    {
+      "path": "crops/after-sidebar-en.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "after",
+      "sha256": "61339c563c826712a3594255c9bb8bcf4b509f032d941f78d4dd0bd209a943d1",
+      "bytes": 10956,
+      "source": "raw/after-en.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 272,
+        "h": 800
+      },
+      "width": 272,
+      "height": 800,
+      "source_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f"
+    },
+    {
+      "path": "crops/after-sidebar-tr.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "after",
+      "sha256": "c853e08853f72cda71b017f585d5dc70ca32c96e7037a0b2117dd7c9919c84a1",
+      "bytes": 10487,
+      "source": "raw/after-tr.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 272,
+        "h": 800
+      },
+      "width": 272,
+      "height": 800,
+      "source_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f"
+    },
+    {
+      "path": "crops/after-sidebar-de.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "after",
+      "sha256": "83a8a2086162c5e3f00ab8b70fd8278ab8201e32c36a07570b67077e1f2e65f0",
+      "bytes": 10621,
+      "source": "raw/after-de.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 272,
+        "h": 800
+      },
+      "width": 272,
+      "height": 800,
+      "source_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "catalog_messages",
+      "unit": "ids x locales",
+      "baseline": "0 x 0 (hardcoded literals)",
+      "candidate": "87 x 3 (en-US/tr-TR/de-DE)"
+    },
+    {
+      "name": "libhokka_core_a_bytes",
+      "unit": "bytes",
+      "baseline": 3448288,
+      "candidate": 3479236
+    },
+    {
+      "name": "hokka_linux_bytes",
+      "unit": "bytes",
+      "baseline": 73717728,
+      "candidate": 73748672
+    },
+    {
+      "name": "hokka_linux_nojs_rss_kib",
+      "unit": "KiB",
+      "baseline": 19356,
+      "candidate": 19548
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "independent-reviewer",
+    "note": "new tests/l10n_test.c + shell_frame switch checks; memory_panel judge pinned to tr-TR locale; devtools judge save-name expectation follows catalog default. No denominator changed."
+  },
+  "platform_verdicts": {
+    "linux-x86_64": "VERIFIED (build, judges, captures en/tr/de)",
+    "windows-modern": "UNTESTED (adapter + wiring written, no Windows run) — BLOCKED",
+    "windows-95": "UNTESTED (legacy ANSI path written, no Win95 guest) — BLOCKED",
+    "macos": "UNTESTED (POSIX adapter + wiring written, no Mac run) — BLOCKED",
+    "openbsd": "UNTESTED (POSIX adapter, C99 core) — BLOCKED",
+    "netbsd": "UNTESTED (POSIX adapter, C99 core) — BLOCKED",
+    "freebsd": "UNTESTED (POSIX adapter, C99 core) — BLOCKED"
+  },
+  "known_gaps": "DevTools panels and native macOS/Windows remnants still carry hardcoded strings (docs/DEBT.md Localization). make test stops at pre-existing image-transient-test missing -lm (reproduced on base 0c98cd3).",
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-reviewer",
+    "reviewer_session": "i18n-review-238",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "0c98cd3bfe877a01963d504de33203a81c35a571",
+    "head_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f",
+    "gate_hash": "b9df7e26b833adeaffeb2003105a6ef9c32c010915fa8d2d7cef329baa20c7a1",
+    "evidence_sha256": "9fc3ec459226b65686472c80ccf6f8c332fa8a29739b9e6670517f2f645fc8b1",
+    "vision_read": [
+      "raw/before-linux.png",
+      "raw/after-en.png",
+      "raw/after-tr.png",
+      "raw/after-de.png",
+      "crops/before-sidebar.png",
+      "crops/after-sidebar-en.png",
+      "crops/after-sidebar-tr.png",
+      "crops/after-sidebar-de.png"
+    ],
+    "reviewed_at": "2026-12-13T00:00:00Z"
+  }
+}

@@ -640,7 +640,7 @@ static void test_page_menu(void) {
     hokka_page_save_name("https://a.example/b/rapor.pdf?x=1#y", 0, name, sizeof(name));
     assert(strcmp(name, "rapor.pdf") == 0);
     hokka_page_save_name("https://a.example", 1, name, sizeof(name));
-    assert(strcmp(name, "sayfa.html") == 0);
+    assert(strcmp(name, "page.html") == 0);  // fallback name follows the active locale (#238, en default here)
     hokka_page_save_name("https://a.example/yazi", 1, name, sizeof(name));
     assert(strcmp(name, "yazi.html") == 0);
     hokka_page_save_name("https://a.example/..%2f..%2fx", 0, name, sizeof(name));
@@ -1112,7 +1112,7 @@ int main(void) {
                 f'@echo off\r\n'
                 f'call "{vcvars}" >nul || exit /b 1\r\n'
                 f'cl.exe /nologo /O2 /MT /W3 /std:c11 /I"{inc_dir}" /I"{ROOT / "core"}" /I"{ROOT / "host"}" '
-                f'"{test_c}" "{ROOT / "host" / "devtools_core.c"}" "{ROOT / "host" / "devtools_host.c"}" "{ROOT / "host" / "devtools_ui.c"}" "{ROOT / "host" / "scene_painter.c"}" "{ROOT / "host" / "page_menu.c"}" '
+                f'"{test_c}" "{ROOT / "host" / "devtools_core.c"}" "{ROOT / "host" / "devtools_host.c"}" "{ROOT / "host" / "devtools_ui.c"}" "{ROOT / "host" / "scene_painter.c"}" "{ROOT / "host" / "page_menu.c"}" "{ROOT / "core" / "hokka_l10n.c"}" '
                 f'/Fe:"{exe}" /Fo:"{tdp}\\\\" || exit /b 1\r\n'
                 f'"{exe}" || exit /b 1\r\n',
                 encoding="utf-8",
@@ -1134,6 +1134,7 @@ int main(void) {
                 str(ROOT / "host" / "devtools_ui.c"),
                 str(ROOT / "host" / "scene_painter.c"),
                 str(ROOT / "host" / "page_menu.c"),
+                str(ROOT / "core" / "hokka_l10n.c"),
                 "-lm", "-o", str(exe),
             ]
             c_res = subprocess.run(cmd, capture_output=True, text=True)
