@@ -1,0 +1,13 @@
+{
+  "cycles": 100,
+  "ok": 1,
+  "semantic_nodes": 760,
+  "scene_items": 1153,
+  "active_bytes": 542946,
+  "parked_bytes": 508346,
+  "reclaimed_bytes": 34600,
+  "cycle_mean_us": 112.3,
+  "cycle_worst_us": 158.0,
+  "rss_start_kib": 9969,
+  "rss_end_kib": 9969
+}
