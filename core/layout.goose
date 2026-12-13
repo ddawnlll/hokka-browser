@@ -1803,7 +1803,19 @@ fn table_cell_floor(eng: Engine&, cell: u32, style: Style) -> f32 {
     var minimum: f32 = 0.0;
     var child = eng.nodes[cell].first_child;
     while child != NONE_U32 {
-        if eng.nodes[child].kind == NODE_ELEMENT && !is_out_of_flow(eng, child) {
+        if eng.nodes[child].kind == NODE_TEXT {
+            // An unbroken run is not free space for another column.
+            let start = eng.nodes[child].text_off as i64;
+            let end = start + (eng.nodes[child].text_len as i64);
+            var index = start;
+            while index < end {
+                if is_space(eng.text_buf[index]) { index += 1; continue; }
+                let word = index;
+                while index < end && !is_space(eng.text_buf[index]) { index += 1; }
+                let width = measure_text(eng, eng.text_buf[word..index], style);
+                if width > minimum { minimum = width; }
+            }
+        } else if eng.nodes[child].kind == NODE_ELEMENT && !is_out_of_flow(eng, child) {
             let child_style .= eng.styles[eng.nodes[child].style_idx];
             if child_style.display != DISPLAY_NONE && child_style.display != DISPLAY_INLINE &&
                child_style.width >= 0.0 && (child_style.box_units & LEN_WIDTH) == 0 {
@@ -1872,16 +1884,16 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
             place_table_cell(eng, cell, x, width, columns.distributed, row_top, cursor_y, in_pre, clip);
         } else if phase == TablePass.Measure && span > 1 {
             columns.has_colspan = true;
+        } else if phase == TablePass.MeasureSpans && span == 1 && columns.distributed {
+            var resolved = eng.styles[eng.nodes[cell].style_idx];
+            resolve_box_style(resolved, -1.0, -1.0);
+            let floor = table_cell_floor(eng, cell, resolved);
+            if floor > columns.minimums[start] { columns.minimums[start] = floor; }
         } else if phase == TablePass.Measure || span > 1 {
-            let style = eng.styles[eng.nodes[cell].style_idx];
-            if span == 1 {
-                var resolved = style;
-                resolve_box_style(resolved, -1.0, -1.0);
-                let floor = table_cell_floor(eng, cell, resolved);
-                if floor > columns.minimums[start] { columns.minimums[start] = floor; }
-            }
+            let style .= eng.styles[eng.nodes[cell].style_idx];
             if span == 1 && (style.box_units & LEN_WIDTH) != 0 &&
                style.width > columns.percentages[start] {
+                columns.distributed = true;
                 columns.percentages[start] = if style.width > 100.0 { 100.0 } else { style.width };
             }
             let preferred = measure_intrinsic_w(eng, cell);
@@ -1901,7 +1913,7 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
 // CSS Tables 3 §3.9: percentage tracks share the table's assignable width.
 // Distribute the remainder among other tracks by preferred width. For an
 // auto table, stop growing when preferred contributions fit their shares.
-fn distribute_table_percentages(columns: TableColumns&, available: f32, automatic: bool) -> bool {
+fn distribute_table_percentages(columns: TableColumns&, available: f32, automatic: bool) {
     var percentage: f32 = 0.0;
     var preferred: f32 = 0.0;
     var reserve: f32 = 0.0;
@@ -1911,6 +1923,9 @@ fn distribute_table_percentages(columns: TableColumns&, available: f32, automati
         let share = columns.percentages[index];
         if share == 0.0 {
             other_count += 1;
+            if columns.widths[index] < columns.minimums[index] {
+                columns.widths[index] = columns.minimums[index];
+            }
             preferred += columns.widths[index];
             reserve += columns.minimums[index];
             continue;
@@ -1919,7 +1934,6 @@ fn distribute_table_percentages(columns: TableColumns&, available: f32, automati
         let target = columns.widths[index] * 100.0 / share;
         if target > required { required = target; }
     }
-    if percentage == 0.0 { return false; }
     var width = available;
     if automatic && percentage < 100.0 {
         let other = preferred * 100.0 / (100.0 - percentage);
@@ -1930,26 +1944,33 @@ fn distribute_table_percentages(columns: TableColumns&, available: f32, automati
     // Reserve room for non-percentage content before expanding percentage
     // tracks. A small percentage must not squash a fixed-size descendant.
     var requested: f32 = 0.0;
+    var percentage_floor: f32 = 0.0;
     for index in columns.count {
         if columns.percentages[index] == 0.0 { continue; }
         let target = width * (columns.percentages[index] / basis);
         columns.widths[index] = if target > columns.minimums[index] { target } else { columns.minimums[index] };
         requested += columns.widths[index];
+        percentage_floor += columns.minimums[index];
     }
-    if reserve > width { width = reserve; }
+    if reserve + percentage_floor > width { width = reserve + percentage_floor; }
     let budget = if requested < width - reserve { requested } else { width - reserve };
     let remaining = width - budget;
     for index in columns.count {
-        if columns.percentages[index] > 0.0 {
-            if requested > 0.0 { columns.widths[index] *= budget / requested; }
-        } else if preferred > 0.0 {
-            columns.widths[index] = columns.minimums[index] +
-                                    (remaining - reserve) * (columns.widths[index] / preferred);
-        } else {
+        let proportional = columns.percentages[index] > 0.0;
+        let space = if proportional { budget } else { remaining };
+        let total = if proportional { requested } else { preferred };
+        let minimum = if proportional { percentage_floor } else { reserve };
+        if space < total && total > minimum {
+            // Only the part above each track's floor can shrink.
+            let fraction = (space - minimum) / (total - minimum);
+            let floor = columns.minimums[index];
+            columns.widths[index] = floor + fraction * (columns.widths[index] - floor);
+        } else if total > 0.0 {
+            columns.widths[index] *= space / total;
+        } else if !proportional {
             columns.widths[index] = remaining / (other_count as f32);
         }
     }
-    return true;
 }
 
 // Resolve single-column widths before distributing any colspan deficit,
@@ -1965,12 +1986,12 @@ fn layout_table_contents(eng: Engine&, table: u32, inner_x: f32, inner_w: f32,
     if columns.count == 0 {
         return;
     }
-    if columns.has_colspan {
+    if columns.has_colspan || columns.distributed {
         walk_table_rows(eng, table, columns, TablePass.MeasureSpans, inner_x, cursor_y, in_pre, clip);
     }
     let automatic = eng.styles[eng.nodes[table].style_idx].width < 0.0;
-    if distribute_table_percentages(columns, inner_w, automatic) {
-        columns.distributed = true;
+    if columns.distributed {
+        distribute_table_percentages(columns, inner_w, automatic);
         walk_table_rows(eng, table, columns, TablePass.Place, inner_x, cursor_y, in_pre, clip);
         return;
     }
