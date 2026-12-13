@@ -18,6 +18,16 @@ float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
 }
 double hokka_monotonic_us(void) { return 0.0; }
 
+// JS-off stubs: this judge links no V8 lib, so the trusted-click helper in
+// host/page_pointer.c must see a dead engine [M:JS_ABI].
+int hokka_js_ready(void) { return 0; }
+int hokka_js_click_eval(const char *expr, size_t expr_len, float viewport_w,
+                        char *out_buf, size_t out_cap, int *out_is_error) {
+    (void)expr; (void)expr_len; (void)viewport_w; (void)out_buf; (void)out_cap;
+    if (out_is_error) *out_is_error = 1;
+    return 1;
+}
+
 static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s\n", msg); failures++; } else { printf("ok:   %s\n", msg); } } while (0)
 

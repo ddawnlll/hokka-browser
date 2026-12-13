@@ -169,6 +169,21 @@ fn hokka_input_value__doc(eng: Engine&) -> const u8[:] {
     eng.text_buf[(va.val_off as i64)..((va.val_off + va.val_len) as i64)]
 }
 
+// True when a live editable control holds keyboard focus. Shells check this
+// before forwarding keys (host/page_pointer.c) so an empty-valued field
+// still consumes its first keystroke [M:M2].
+export fn hokka_input_focused() -> u32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_input_focused__doc(eng_chrome);
+    }
+    return hokka_input_focused__doc(eng_page);
+}
+
+// Per-document body of hokka_input_focused; `eng` is the selected document's engine [M:I1].
+fn hokka_input_focused__doc(eng: Engine&) -> u32 {
+    if is_live(eng, eng.focus_dense) && is_editable(eng, eng.focus_dense) { 1 } else { 0 }
+}
+
 // Appends `s` to `out` using WHATWG application/x-www-form-urlencoded
 // encoding: space->'+', alphanumerics and '*', '-', '.', '_' literal,
 // all else %XX over UTF-8 bytes.

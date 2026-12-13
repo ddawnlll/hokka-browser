@@ -339,6 +339,25 @@ fn hokka_pointer_extend_select__doc(eng: Engine&, x: f32, y: f32) -> u32 {
     1
 }
 
+// Returns the generational handle of the topmost element owner under document
+// (x, y), or 0 when no scene item covers the point. Shells resolve it to the
+// JS wrapper (host/page_pointer.c) to fire trusted click events [M:Y8] [M:M2].
+export fn hokka_hit_test_owner(x: f32, y: f32) -> u64 {
+    if doc_cur == DOC_CHROME {
+        return hokka_hit_test_owner__doc(eng_chrome, x, y);
+    }
+    return hokka_hit_test_owner__doc(eng_page, x, y);
+}
+
+// Per-document body of hokka_hit_test_owner; `eng` is the selected document's engine [M:I1].
+fn hokka_hit_test_owner__doc(eng: Engine&, x: f32, y: f32) -> u64 {
+    let i = hit_item(eng, x, y, false);
+    guard i >= 0 else { return 0; }
+    let dense = owner_dense(eng, i);
+    guard dense != NONE_U32 else { return 0; }
+    node_handle(eng, dense)
+}
+
 // Selects every text run on the page ("select all"). Returns 0 if it has none.
 export fn hokka_selection_all() -> u32 {
     if doc_cur == DOC_CHROME {

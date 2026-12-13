@@ -96,6 +96,12 @@ void hokka_v8_console_clear(void);
 int hokka_v8_eval_console(const char *expr, size_t expr_len,
                           char *out_buf, size_t out_cap, int *out_is_error);
 
+// Like hokka_v8_eval_console, but relayouts at the shell's real
+// `viewport_w` afterwards (instead of the 900px console default), so a
+// trusted click keeps the page geometry the user is looking at.
+int hokka_v8_click_eval(const char *expr, size_t expr_len, float viewport_w,
+                        char *out_buf, size_t out_cap, int *out_is_error);
+
 // Populates `out` with real V8 get_heap_statistics() values from the active
 // isolate (or the last recorded snapshot if disposed). Returns 0 on success.
 int hokka_v8_heap_stats(HokkaV8HeapStats *out);

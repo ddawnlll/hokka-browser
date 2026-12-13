@@ -463,6 +463,10 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
     float docY = (float)(self.bounds.size.height - loc.y) / z + self.scrollY;
     uint32_t clicks = (event.clickCount > 0) ? (uint32_t)event.clickCount : 1u;
     if (self.onPick && self.onPick(docX, docY, NO)) return;
+    if (hokka_page_click_js(docX, docY, (float)[self layoutViewportWidth])) {
+        [self renderNow];
+        return;
+    }
     hokka_input_at(docX, docY); // form focus wins over text selection on a click
     HokkaPointerResult res = hokka_page_pointer_down_click(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y, clicks);
     [self applyPointerResult:res];

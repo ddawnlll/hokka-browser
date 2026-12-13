@@ -314,6 +314,9 @@
     var flexMiddle = document.getElementById("flex-middle");
     var flexOutput = document.getElementById("flex-output");
     var grown = false;
+    var wrapped = true;
+    var column = false;
+    var spaced = false;
 
     function flexNote(text) {
       flexOutput.textContent = text;
@@ -327,27 +330,30 @@
 
     document.getElementById("btn-wrap").addEventListener("click", function () {
       var wrap = document.getElementById("wrap-stage");
-      var on = wrap.style.flexWrap !== "wrap";
-      wrap.style.flexWrap = on ? "wrap" : "nowrap";
-      flexNote(on ? "Wrap stage can now flow tiles onto new lines." : "Wrap stage forced onto one overflowing line.");
+      wrapped = !wrapped;
+      wrap.style.flexWrap = wrapped ? "wrap" : "nowrap";
+      flexNote(wrapped ? "Wrap stage can flow tiles onto new lines." : "Wrap stage forced onto one overflowing line.");
     });
 
     document.getElementById("btn-column").addEventListener("click", function () {
-      var column = flexStage.className.indexOf("column-demo") >= 0;
-      flexStage.className = column ? "stage row-demo" : "stage column-demo";
-      flexNote(column ? "Main axis back to horizontal (row)." : "Main axis is now vertical (column).");
+      column = !column;
+      flexStage.className = column ? "stage column-demo" : "stage row-demo";
+      flexNote(column ? "Main axis is now vertical (column)." : "Main axis back to horizontal (row).");
     });
 
     document.getElementById("btn-between").addEventListener("click", function () {
-      var between = flexStage.style.justifyContent === "space-between";
-      flexStage.style.justifyContent = between ? "" : "space-between";
-      if (!between) flexStage.className = "stage row-demo";
-      flexNote(between ? "justify-content cleared." : "justify-content: space-between on the main stage.");
+      spaced = !spaced;
+      flexStage.style.justifyContent = spaced ? "space-between" : "";
+      if (spaced) flexStage.className = "stage row-demo";
+      flexNote(spaced ? "justify-content: space-between on the main stage." : "justify-content cleared.");
     });
 
     document.getElementById("btn-reset").addEventListener("click", function () {
       flexMiddle.style.flexGrow = "2";
       grown = false;
+      wrapped = true;
+      column = false;
+      spaced = false;
       flexStage.className = "stage row-demo";
       flexStage.style.justifyContent = "";
       document.getElementById("wrap-stage").style.flexWrap = "";

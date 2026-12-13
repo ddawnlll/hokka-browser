@@ -62,7 +62,7 @@ endif
 
 .PHONY: all core v8-lib cli v8-judge encoding-lexbor-test \
         memory-history-test pointer-selection-test \
-        form-input-test image-transient-test \
+        form-input-test image-transient-test page-click-test \
         h0 test run semantic benchmark citations evidence-validate \
         image-mem-judge image-mem-charts \
         image-display-judge image-display-charts \
@@ -233,11 +233,18 @@ $(BUILD_DIR)/form_input_test: judges/form_input_judge.c $(BUILD_DIR)/libhokka_co
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) judges/form_input_judge.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/form_input_test
 
+page-click-test: $(BUILD_DIR)/page_click_test
+	./$(BUILD_DIR)/page_click_test
+
+$(BUILD_DIR)/page_click_test: judges/page_click_test.c host/page_pointer.c host/page_pointer.h host/chrome_shell.c host/chrome_doc.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Ihost -Icore judges/page_click_test.c host/page_pointer.c host/chrome_shell.c host/chrome_doc.c host/l10n_settings.c host/l10n_detect_posix.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
+
 image-transient-test: core
 	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Icore judges/image_transient_test.c core/image.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
 	./$(BUILD_DIR)/image_transient_test
 
-test: all citations l10n-check l10n-test hardcoded-strings-check entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test
+test: all citations l10n-check l10n-test hardcoded-strings-check entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test page-click-test
 	python3 judges/run_judges.py
 	python3 judges/select_control_judge.py
 	python3 judges/message_channel_judge.py

@@ -3021,6 +3021,23 @@ static bool handle_keydown(WPARAM vk) {
     }
 
     if (vk == VK_F5) { reload_current(); return true; }
+    // A focused page control owns Backspace/Enter before scrolling keys.
+    if (!ctrl && !alt && g_app.ui_state.overlay == HOKKA_OVERLAY_NONE &&
+        (vk == VK_BACK || vk == VK_RETURN)) {
+        const uint8_t *submit_url = nullptr;
+        int64_t submit_len = 0;
+        if (hokka_page_form_key(vk == VK_BACK ? 8u : 13u, 0, &submit_url, &submit_len)) {
+            if (submit_url && submit_len > 0) {
+                ShellTab *tab = active_tab_ptr();
+                std::string resolved = resolve_url(
+                    std::string(reinterpret_cast<const char *>(submit_url), static_cast<size_t>(submit_len)),
+                    tab ? tab_current_url(*tab) : std::string());
+                navigate_to(resolved, true);
+            }
+            InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+            return true;
+        }
+    }
     if (vk == VK_ESCAPE && g_app.ui_state.overlay != HOKKA_OVERLAY_NONE) {
         g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
         sync_hokka_shell();
@@ -3282,6 +3299,17 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             canvas_doc_point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), &dx, &dy);
             float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
             int px = GET_X_LPARAM(lParam), py = GET_Y_LPARAM(lParam);
+            {
+                uint32_t cw = 0, ch = 0;
+                float vw = 0.0f;
+                get_canvas_metrics(&cw, &ch, &vw);
+                if (vw <= 0.0f) vw = static_cast<float>(cw) / scale;
+                if (hokka_page_click_js(dx, dy, vw)) {
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                    return 0;
+                }
+                (void)hokka_input_at(dx, dy);   // editable focus when JS is off
+            }
             (void)hokka_page_pointer_down_click(&g_app.page_pt, dx, dy, px / scale, py / scale,
                                                 static_cast<uint32_t>(click_count_at(px, py)));
             SetCapture(hwnd);
@@ -3668,6 +3696,15 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             if (handle_keydown(wParam)) return 0;
             break;
         case WM_CHAR:
+            if (g_app.ui_state.overlay == HOKKA_OVERLAY_NONE &&
+                (GetKeyState(VK_CONTROL) & 0x8000) == 0) {
+                const uint8_t *submit_url = nullptr;
+                int64_t submit_len = 0;
+                if (hokka_page_form_key(0, static_cast<uint32_t>(wParam), &submit_url, &submit_len)) {
+                    InvalidateRect(g_app.main_hwnd, nullptr, FALSE);
+                    return 0;
+                }
+            }
             if (g_app.ui && g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND &&
                 (GetKeyState(VK_CONTROL) & 0x8000) == 0) {
                 HokkaUiAction act = hokka_win_ui_on_char(g_app.ui, &g_app.ui_state,

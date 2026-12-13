@@ -122,6 +122,27 @@ void hokka_js_console_clear(void);
 int hokka_js_eval_console(const char *expr, size_t expr_len,
                           char *out_buf, size_t out_cap, int *out_is_error);
 
+// Fires a trusted MouseEvent('click') on the element owning document point
+// (doc_x, doc_y) in the page document, then relayouts at viewport_w. This is
+// the host side of a real pointer click [M:Y8] [M:M2]: Goose resolves the
+// owner handle (core/pointer.goose), this evaluates
+// __hokka_ref_node(slot & 0xffffffff).dispatchEvent(...) so capture/bubble
+// and activation behavior (submit/reset/checkbox) run in the JS realm.
+// Returns 1 when an event was dispatched, 0 when JS is off or nothing was hit.
+int hokka_js_click_at(float doc_x, float doc_y, float viewport_w);
+
+// Viewport-aware eval behind hokka_js_click_at (host/page_pointer.c):
+// evaluates `expr` in the active realm and relayouts at `viewport_w`.
+// Shells never call this directly; it shares the trusted-click path only.
+int hokka_js_click_eval(const char *expr, size_t expr_len, float viewport_w,
+                        char *out_buf, size_t out_cap, int *out_is_error);
+
+// Forwards one key to the core-focused page control (core/form.goose):
+// code 8=Backspace, 13/28=Enter (submit), uni=printable code point.
+// Returns 1 when the core consumed the key, else 0. After an Enter submit
+// the caller navigates via hokka_form_submit's sibling export below.
+int hokka_js_form_key(uint32_t code, uint32_t unicode);
+
 // Fills engine heap statistics. Returns 0 on success, nonzero with no engine.
 int hokka_js_heap_stats(HokkaJsHeapStats *out);
 

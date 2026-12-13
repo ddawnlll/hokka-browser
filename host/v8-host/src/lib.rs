@@ -1587,6 +1587,32 @@ pub extern "C" fn hokka_v8_eval_console(
     out_cap: usize,
     out_is_error: *mut c_int,
 ) -> c_int {
+    eval_in_realm(expr, expr_len, 900.0, out_buf, out_cap, out_is_error)
+}
+
+// Trusted shell click: same realm eval as the console, but the post-eval
+// relayout uses the shell's real viewport width [M:M2].
+#[no_mangle]
+pub extern "C" fn hokka_v8_click_eval(
+    expr: *const c_char,
+    expr_len: usize,
+    viewport_w: f32,
+    out_buf: *mut c_char,
+    out_cap: usize,
+    out_is_error: *mut c_int,
+) -> c_int {
+    let vw = if viewport_w > 0.0 { viewport_w } else { 900.0 };
+    eval_in_realm(expr, expr_len, vw, out_buf, out_cap, out_is_error)
+}
+
+fn eval_in_realm(
+    expr: *const c_char,
+    expr_len: usize,
+    viewport_w: f32,
+    out_buf: *mut c_char,
+    out_cap: usize,
+    out_is_error: *mut c_int,
+) -> c_int {
     if !out_is_error.is_null() {
         unsafe { *out_is_error = 0 };
     }
@@ -1603,7 +1629,7 @@ pub extern "C" fn hokka_v8_eval_console(
         }
     };
     let rewritten = preprocess_console_expr(raw_expr);
-    ensure_active_vm(900.0);
+    ensure_active_vm(viewport_w);
 
     let mut vm_opt = ACTIVE_VM.with(|a| a.borrow_mut().take());
     let Some(ref mut vm) = vm_opt else {
@@ -1612,7 +1638,16 @@ pub extern "C" fn hokka_v8_eval_console(
 
     let (result_str, is_err, vw) = vm.with_entered(|iso, ctx_g, vw| {
         let cur_epoch = DOC_EPOCH.load(Ordering::SeqCst);
-        REALM.with(|r| *r.borrow_mut() = Some(RealmState::new(vw, cur_epoch)));
+        // Re-enter the live realm: keep its pending timers (MessagePort
+        // delivery rides them), refresh only viewport + epoch. A fresh
+        // RealmState would silently drop async follow-up work [M:M3].
+        REALM.with(|r| {
+            let mut b = r.borrow_mut();
+            match b.as_mut() {
+                Some(st) => { st.viewport_w = vw; st.doc_epoch = cur_epoch; }
+                None => *b = Some(RealmState::new(vw, cur_epoch)),
+            }
+        });
 
         let hs = &mut v8::HandleScope::new(iso);
         let ctx = v8::Local::new(hs, ctx_g);
@@ -1670,6 +1705,46 @@ pub extern "C" fn hokka_v8_eval_console(
             while v8::Platform::pump_message_loop(plat, tc, false) {}
         }
         tc.perform_microtask_checkpoint();
+
+        // Drain due JS timers (MessagePort delivery rides setTimeout(0))
+        // so a trusted click's async follow-up completes in this eval.
+        // Bounded: 100 firings, then the page keeps its remaining timers.
+        for _ in 0..100 {
+            let next_entry = REALM.with(|r| {
+                let mut b = r.borrow_mut();
+                let st = b.as_mut()?;
+                let mut best_idx: Option<usize> = None;
+                let mut best_delay = u32::MAX;
+                for (idx, e) in st.timers.iter().enumerate() {
+                    if e.cancelled || e.fired { continue; }
+                    if e.delay_ms < best_delay { best_delay = e.delay_ms; best_idx = Some(idx); }
+                }
+                let idx = best_idx?;
+                st.timers[idx].fired = true;
+                Some((st.timers[idx].func.clone(), st.timers[idx].args.clone()))
+            });
+            let Some((fg, ags)) = next_entry else { break };
+            let caught = {
+                let ttc = &mut v8::TryCatch::new(tc);
+                let f = v8::Local::new(ttc, &fg);
+                let g = ttc.get_current_context().global(ttc);
+                let call_args: Vec<v8::Local<v8::Value>> =
+                    ags.iter().map(|a| v8::Local::new(ttc, a)).collect();
+                let _ = f.call(ttc, g.into(), &call_args);
+                ttc.has_caught()
+            };
+            if caught {
+                if let Some(plat) = V8_PLATFORM.get() {
+                    while v8::Platform::pump_message_loop(plat, tc, false) {}
+                }
+                tc.perform_microtask_checkpoint();
+                break;
+            }
+            if let Some(plat) = V8_PLATFORM.get() {
+                while v8::Platform::pump_message_loop(plat, tc, false) {}
+            }
+            tc.perform_microtask_checkpoint();
+        }
 
         let stor = snapshot_storage_in_scope(tc);
         LAST_STORAGE_JSON.with(|s| *s.borrow_mut() = stor);

@@ -1662,6 +1662,7 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
     char buf[32] = {0};
     KeySym ks = NoSymbol;
     int len = XLookupString(kev, buf, sizeof(buf) - 1, &ks, NULL);
+            hokka_input_focused(), 0);
 
     int ctrl = (kev->state & ControlMask) != 0;
     int shift = (kev->state & ShiftMask) != 0;
@@ -1778,6 +1779,32 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
         }
     }
 
+    if (!in_dt_win && !route_dt) {
+        // A focused page control owns printable keys, Backspace and Enter
+        // before page scrolling shortcuts see them [M:M2].
+        if (!ctrl && !(kev->state & Mod1Mask)) {
+            const uint8_t *submit_url = NULL;
+            int64_t submit_len = 0;
+            uint32_t code = 0, uni = 0;
+            if (ks == XK_BackSpace) code = 8;
+            else if (ks == XK_Return || ks == XK_KP_Enter) code = 13;
+            else if (len > 0 && (unsigned char)buf[0] >= 32u && (unsigned char)buf[0] != 127u) uni = (unsigned char)buf[0];
+            if ((code || uni) && hokka_page_form_key(code, uni, &submit_url, &submit_len)) {
+                if (submit_url && submit_len > 0) {
+                    char next_u[4096];
+                    char rel[2048];
+                    size_t cn = (size_t)submit_len < sizeof(rel) - 1 ? (size_t)submit_len : sizeof(rel) - 1;
+                    memcpy(rel, submit_url, cn);
+                    rel[cn] = '\0';
+                    if (lx_resolve_url(app->current_url, rel, next_u, sizeof(next_u)))
+                        lx_load_target(app, next_u, lx_page_viewport_w(app));
+                }
+                hokka_recompute_and_layout(lx_page_viewport_w(app));
+                lx_redraw_all(app);
+                return;
+            }
+        }
+    }
     if (!in_dt_win) {
         float page_height = lx_page_viewport_h(app);
         float max_s = hokka_content_height() - page_height;
@@ -2120,6 +2147,7 @@ int main(int argc, char **argv) {
         case ButtonPress: {
             float bx = (float)ev.xbutton.x;
             float by = (float)ev.xbutton.y;
+                    (double)app.scroll_y, hokka_doc_current());
             if (ev.xbutton.button == Button1) app.dt_dragging = 0;
 
             // 1. The frame first: its commands, then a press that closes a flyout.
@@ -2196,6 +2224,12 @@ int main(int argc, char **argv) {
                     app.dt_click_x = ev.xbutton.x;
                     app.dt_click_y = ev.xbutton.y;
                     app.dt_ui.code_focused = 0;          // keys belong to the page again
+                    if (hokka_page_click_js(page_x, page_y + app.scroll_y,
+                                            lx_page_viewport_w(&app))) {
+                        lx_redraw_all(&app);   // trusted click ran; page may have reshaped
+                        break;
+                    }
+                            (unsigned long long)(hokka_hit_test_owner(page_x, page_y + app.scroll_y) & 0xFFFFFFFFull));
                     lx_apply_pointer(&app, hokka_page_pointer_down_click(&app.page_pt, page_x, page_y + app.scroll_y,
                                                                          page_x, page_y, (uint32_t)app.dt_clicks));
                 }

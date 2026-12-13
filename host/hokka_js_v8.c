@@ -132,6 +132,17 @@ int hokka_js_eval_console(const char *expr, size_t expr_len,
     return hokka_v8_eval_console(expr, expr_len, out_buf, out_cap, out_is_error);
 }
 
+// Trusted-click eval at the shell viewport; empty result without an engine.
+int hokka_js_click_eval(const char *expr, size_t expr_len, float viewport_w,
+                        char *out_buf, size_t out_cap, int *out_is_error) {
+    if (!g_js_ready) {
+        put_err(out_buf, out_cap, "");
+        if (out_is_error) *out_is_error = 1;
+        return 1;
+    }
+    return hokka_v8_click_eval(expr, expr_len, viewport_w, out_buf, out_cap, out_is_error);
+}
+
 // Heap statistics; unavailable without an engine.
 int hokka_js_heap_stats(HokkaJsHeapStats *out) {
     if (!g_js_ready) {

@@ -79,6 +79,18 @@ uint8_t hokka_page_pointer_up(HokkaPagePointer *pt);
 // Handles pointer leaving the page viewport.
 HokkaPointerResult hokka_page_pointer_leave(HokkaPagePointer *pt);
 
+// Fires a trusted JS click on the element owning document point (doc_x,
+// doc_y) in the page document, after focusing any editable control there
+// (hokka_input_at). Powerless when JS is off: returns 0 and touches nothing.
+// Returns 1 when a click event was dispatched (caller must relayout+redraw).
+uint8_t hokka_page_click_js(float doc_x, float doc_y, float viewport_w);
+
+// Forwards one key (8=Backspace, 13/28=Enter, uni=code point) to the
+// core-focused page control. Returns 1 when consumed; *submit_url (when
+// non-NULL) receives the form GET URL (possibly empty) after Enter.
+uint8_t hokka_page_form_key(uint32_t code, uint32_t uni,
+                            const uint8_t **submit_url, int64_t *submit_len);
+
 #ifdef __cplusplus
 }
 #endif

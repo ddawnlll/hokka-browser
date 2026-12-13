@@ -21,8 +21,10 @@
 // ============================================================================
 
 #include <stddef.h>
+#include <stdio.h>
 
 #include "hokka_core.h"
+#include "hokka_js_abi.h"
 #include "page_pointer.h"
 
 void hokka_page_pointer_reset(HokkaPagePointer *pt) {
@@ -79,6 +81,33 @@ HokkaPointerResult hokka_page_pointer_move(HokkaPagePointer *pt,
     res.needs_layout = hokka_pointer_needs_layout() ? 1 : 0;
     res.needs_redraw = res.needs_layout;
     return res;
+}
+
+uint8_t hokka_page_click_js(float doc_x, float doc_y, float viewport_w) {
+    if (!hokka_js_ready()) return 0;
+    (void)hokka_input_at(doc_x, doc_y);   // editable focus wins; miss clears it
+    uint64_t handle = hokka_hit_test_owner(doc_x, doc_y);
+    if (!handle) return 0;
+    char expr[192];
+    int written = snprintf(expr, sizeof(expr),
+        "(function(){var t=__hokka_ref_node(%llu);if(!t)return 0;"
+        "t.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));return 1;})()",
+        (unsigned long long)(handle & 0xFFFFFFFFull));
+    if (written < 0 || (size_t)written >= sizeof(expr)) return 0;
+    char out[64];
+    int is_error = 0;
+    if (hokka_js_click_eval(expr, (size_t)written, viewport_w, out, sizeof(out), &is_error) != 0) return 0;
+    return (!is_error && out[0] == '1') ? 1 : 0;
+}
+
+uint8_t hokka_page_form_key(uint32_t code, uint32_t uni,
+                            const uint8_t **submit_url, int64_t *submit_len) {
+    if (!hokka_input_focused()) return 0;   // no control owns the keys
+    int64_t len = 0;
+    const uint8_t *url = hokka_input_key(code, uni, &len);
+    if (submit_url) *submit_url = url;
+    if (submit_len) *submit_len = len;
+    return 1;
 }
 
 uint8_t hokka_page_pointer_up(HokkaPagePointer *pt) {
