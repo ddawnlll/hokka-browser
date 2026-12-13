@@ -17,7 +17,7 @@
 //
 // WHERE
 //   shells ──calls──▶ this file (host/l10n_settings.c)
-//   windows/main.cpp ──calls──▶ %APPDATA%\Hokka\language.txt via path arg
+//   windows/main.cpp ──calls──▶ default path (%APPDATA%\Hokka\language.txt)
 //
 // INVARIANTS
 //   - Missing/corrupt file is not an error: load returns 0 and the caller

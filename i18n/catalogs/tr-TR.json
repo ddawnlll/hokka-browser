@@ -42,7 +42,6 @@
   "chrome.on": "Açık",
   "chrome.off": "Kapalı",
   "chrome.language": "Dil",
-  "chrome.language_value": "Türkçe",
   "chrome.language_name_en": "English",
   "chrome.language_name_tr": "Türkçe",
   "chrome.language_name_de": "Deutsch",
@@ -86,6 +85,5 @@
   "page.welcome_note": "Hokka sayfaları kendi Goose motoruyla doğrudan çizer ve asla WebKit’e geri dönmez.",
   "page.network_error": "Ağ hatası",
   "page.could_not_load": "Sayfa yüklenemedi",
-  "page.semantic_ir": "Anlam IR",
-  "count.tabs": "{count, plural, one {# sekme} other {# sekme}}"
+  "page.semantic_ir": "Anlam IR"
 }

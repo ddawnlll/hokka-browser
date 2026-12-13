@@ -101,6 +101,7 @@
 #include "hokka_l10n.h"
 #include "hokka_l10n_tables.h"
 #include "l10n_settings.h"
+#include "l10n_detect_win.h"
 
 // Extended frame-timing entry points implemented in windows/wgpu_renderer.cpp.
 bool hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
@@ -2121,7 +2122,9 @@ static void open_page_menu(float doc_x, float doc_y, int client_x, int client_y)
     HokkaPageContext ctx = {};
     ctx.has_link = !g_app.context_link_url.empty();
     ctx.has_image = !g_app.context_image_url.empty();
-    ctx.has_selection = !selection_text_utf8().empty();
+    std::string selection_preview = selection_text_utf8();
+    ctx.has_selection = !selection_preview.empty();
+    ctx.selection_text = selection_preview.c_str();
     ctx.can_back = tab && tab->history_index > 0;
     ctx.can_forward = tab && static_cast<size_t>(tab->history_index + 1) < tab->history.size();
     g_app.ui_state.ctx_count = hokka_page_menu_build(&ctx, g_app.ui_state.ctx_items, HOKKA_PAGE_MENU_MAX);

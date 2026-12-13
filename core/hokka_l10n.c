@@ -153,15 +153,16 @@ static void writer_put(FormatWriter *writer, const char *text, size_t count) {
         truncated = 1;
     }
     if (truncated) {
-        /* Back off trailing continuation bytes and their lead byte so the
-           output never ends inside a code point. */
+        /* Drop any incomplete final code point: walk back over trailing
+           continuation bytes to its lead byte, then drop the whole
+           code point when fewer than `need` of its bytes fit. Covers a
+           cut landing exactly on a lead byte (no continuations kept). */
         while (take > 0 && ((unsigned char)text[take - 1] & 0xC0) == 0x80) take--;
         if (take > 0) {
-            unsigned char lead = (unsigned char)text[take - 1];
-            size_t need = (lead >= 0xF0) ? 4 : (lead >= 0xE0) ? 3 : (lead >= 0xC0) ? 2 : 1;
-            /* Bytes available for this final code point within the take. */
             const char *code_start = text + take - 1;
             while (code_start > text && ((unsigned char)code_start[0] & 0xC0) == 0x80) code_start--;
+            unsigned char lead = (unsigned char)*code_start;
+            size_t need = (lead >= 0xF0) ? 4 : (lead >= 0xE0) ? 3 : (lead >= 0xC0) ? 2 : 1;
             if ((size_t)((text + take) - code_start) < need) take = (size_t)(code_start - text);
         }
     }
@@ -210,7 +211,12 @@ static int plural_wants_one(int locale, int64_t number) {
 static const char *find_plural_arm(const char *body, const char *category) {
     size_t category_len = strlen(category);
     for (const char *cursor = body; *cursor; cursor++) {
-        if (memcmp(cursor, category, category_len) == 0) {
+        /* Require a non-letter before the category so arm text like
+           "someone {" is never mistaken for the "one" arm. */
+        int before_is_letter = cursor > body &&
+            (((unsigned char)cursor[-1] >= 'A' && (unsigned char)cursor[-1] <= 'Z') ||
+             ((unsigned char)cursor[-1] >= 'a' && (unsigned char)cursor[-1] <= 'z'));
+        if (!before_is_letter && memcmp(cursor, category, category_len) == 0) {
             const char *after = cursor + category_len;
             while (*after == ' ' || *after == '\t') after++;
             if (*after == '{') return after + 1;
@@ -288,8 +294,15 @@ static void render_span(FormatWriter *writer, const char *start, const char *end
             cursor = close + 1;
             continue;
         }
-        writer_put_char(writer, c);
-        cursor++;
+        /* Literal run up to the next placeholder or #: emit as one
+           writer_put so truncation cuts whole codepoints, never a
+           lead byte alone (per-byte emission split multibyte text). */
+        {
+            const char *run_end = cursor;
+            while (run_end < end && *run_end != '{' && !(in_plural && *run_end == '#')) run_end++;
+            writer_put(writer, cursor, (size_t)(run_end - cursor));
+            cursor = run_end;
+        }
     }
 }
 
@@ -338,11 +351,18 @@ int64_t hokka_l10n_copy(int32_t id, uint8_t *out, int64_t cap) {
     size_t length = strlen(text);
     if (out && cap > 0) {
         size_t take = length < (size_t)cap ? length : (size_t)cap;
-        while (take > 0 && ((unsigned char)text[take - 1] & 0xC0) == 0x80) take--;
-        if (take > 0 && take < length) {
-            unsigned char lead = (unsigned char)text[take - 1];
-            size_t need = (lead >= 0xF0) ? 4 : (lead >= 0xE0) ? 3 : (lead >= 0xC0) ? 2 : 1;
-            if (take < need) take = 0;
+        if (take < length) {
+            /* Truncated: drop any incomplete final code point so the
+               output never ends inside a UTF-8 sequence. A full copy
+               (take == length) is always emitted intact. */
+            while (take > 0 && ((unsigned char)text[take - 1] & 0xC0) == 0x80) take--;
+            if (take > 0) {
+                const char *code_start = text + take - 1;
+                while (code_start > text && ((unsigned char)code_start[0] & 0xC0) == 0x80) code_start--;
+                unsigned char lead = (unsigned char)*code_start;
+                size_t need = (lead >= 0xF0) ? 4 : (lead >= 0xE0) ? 3 : (lead >= 0xC0) ? 2 : 1;
+                if ((size_t)((text + take) - code_start) < need) take = (size_t)(code_start - text);
+            }
         }
         memcpy(out, text, take);
     }

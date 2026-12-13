@@ -2161,12 +2161,14 @@ static void HKFillShellTab(HokkaTab *tab, HokkaShellTab *entry) {
     self.contextLinkURL = rawHref.length > 0 ? [self resolveURL:rawHref againstBase:base] : nil;
     self.contextImageURL = rawImage.length > 0 ? [self resolveURL:rawImage againstBase:base] : nil;
 
+    NSString *selectionPreview = [self selectionText];
     HokkaPageContext ctx = {
         .has_link = self.contextLinkURL.length > 0,
         .has_image = self.contextImageURL.length > 0,
-        .has_selection = [self selectionText].length > 0,
+        .has_selection = selectionPreview.length > 0,
         .can_back = tab && tab.historyIndex > 0,
         .can_forward = tab && tab.historyIndex + 1 < (NSInteger)tab.history.count,
+        .selection_text = selectionPreview.UTF8String,
     };
     HokkaPageMenuItem items[HOKKA_PAGE_MENU_MAX];
     int count = hokka_page_menu_build(&ctx, items, HOKKA_PAGE_MENU_MAX);

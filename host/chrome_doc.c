@@ -87,12 +87,62 @@ static float strip_height(void) {
 }
 
 // Loads `html` into the chrome engine at width `vw` (see chrome_doc.h).
+// {{semantic.id}} tokens are substituted from the catalog first (#238),
+// so the bundled strip follows the active locale; unknown tokens and
+// the synthetic {{app.locale_tag}} viewport tag resolve gracefully.
 float hokka_chrome_doc_load(const uint8_t *html, size_t len, float vw) {
     if (!html || len == 0) return 0.0f;
     uint32_t prev = hokka_doc_select(DOC_CHROME);
     hokka_doc_reset();
     g_mem_hash = 0;     // a fresh document has an empty panel
-    sl_u8 s = { (uint8_t *)html, (int64_t)len };
+    // Substitute {{name}} tokens into a bounded scratch buffer. Documents
+    // without tokens take the borrowed fast path unchanged.
+    static uint8_t substituted[65536];
+    const uint8_t *bytes = html;
+    size_t byte_len = len;
+    int has_token = 0;
+    for (size_t i = 0; i + 1 < len; i++) {
+        if (html[i] == '{' && html[i + 1] == '{') { has_token = 1; break; }
+    }
+    if (has_token) {
+        size_t out_len = 0;
+        size_t cursor = 0;
+        while (cursor < len && out_len < sizeof(substituted)) {
+            if (cursor + 2 < len && html[cursor] == '{' && html[cursor + 1] == '{') {
+                size_t end = cursor + 2;
+                while (end + 1 < len && !(html[end] == '}' && html[end + 1] == '}')) end++;
+                if (end + 1 < len) {
+                    char name[64];
+                    size_t name_len = end - (cursor + 2);
+                    if (name_len >= sizeof(name)) name_len = sizeof(name) - 1;
+                    memcpy(name, html + cursor + 2, name_len);
+                    name[name_len] = '\0';
+                    const char *replacement = NULL;
+                    char tag_buffer[16];
+                    if (strcmp(name, "app.locale_tag") == 0) {
+                        const char *tag = hokka_l10n_tag_for_locale(hokka_l10n_current_locale());
+                        size_t tag_len = strlen(tag);
+                        if (tag_len >= sizeof(tag_buffer)) tag_len = sizeof(tag_buffer) - 1;
+                        memcpy(tag_buffer, tag, tag_len);
+                        tag_buffer[tag_len] = '\0';
+                        replacement = tag_buffer;
+                    } else {
+                        replacement = hokka_l10n_text_for_name(name);
+                    }
+                    size_t replacement_len = strlen(replacement);
+                    if (out_len + replacement_len > sizeof(substituted)) replacement_len = sizeof(substituted) - out_len;
+                    memcpy(substituted + out_len, replacement, replacement_len);
+                    out_len += replacement_len;
+                    cursor = end + 2;
+                    continue;
+                }
+            }
+            substituted[out_len++] = html[cursor++];
+        }
+        bytes = substituted;
+        byte_len = out_len;
+    }
+    sl_u8 s = { (uint8_t *)bytes, (int64_t)byte_len };
     hokka_load_html(s, vw);
     float h = strip_height();
     hokka_doc_select(prev);

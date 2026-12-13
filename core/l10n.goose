@@ -11,9 +11,10 @@
 //
 // WHAT
 //   - localized_text(id): reason/shell text by numeric ID from the
-//     generated HOKKA_L10N_ID_* table mirrored below (keep in sync with
-//     core/hokka_l10n_tables.h; scripts/check-hardcoded-strings.py and the
-//     Goose build both fail loudly on drift via the judge).
+//     generated HOKKA_L10N_ID_* table mirrored below. Keep the mirror in
+//     sync with core/hokka_l10n_tables.h by hand; scripts/gen-l10n-tables.py
+//     prints the reason.* IDs and tests/l10n_test.c pins them by string
+//     comparison, so drift fails `make l10n-test`, not the Goose build.
 //   - set_ui_locale(tag): switch the active locale (host trampoline only).
 //   - ui_locale(): the active locale index (0 en, 1 tr, 2 de).
 //
@@ -41,13 +42,13 @@ extern fn hokka_l10n_set_locale_bytes(tag: const u8&, len: i64) -> i32;
 extern fn hokka_l10n_current_locale_i32() -> i32;
 
 // Message IDs mirroring core/hokka_l10n_tables.h (sorted-name order).
-const L10N_ID_REASON_FRONT: i32 = 77;
-const L10N_ID_REASON_IDLE: i32 = 78;
-const L10N_ID_REASON_KEEPALIVE: i32 = 79;
-const L10N_ID_REASON_ONDISK: i32 = 80;
-const L10N_ID_REASON_OPENED_ASLEEP: i32 = 81;
-const L10N_ID_REASON_SLEEP_ALL: i32 = 82;
-const L10N_ID_REASON_SWITCHED: i32 = 83;
+const L10N_ID_REASON_FRONT: i32 = 75;
+const L10N_ID_REASON_IDLE: i32 = 76;
+const L10N_ID_REASON_KEEPALIVE: i32 = 77;
+const L10N_ID_REASON_ONDISK: i32 = 78;
+const L10N_ID_REASON_OPENED_ASLEEP: i32 = 79;
+const L10N_ID_REASON_SLEEP_ALL: i32 = 80;
+const L10N_ID_REASON_SWITCHED: i32 = 81;
 
 // Scratch copy of the last localized text (borrowed-slice contract).
 var l10n_scratch: u8[>..] = [];

@@ -72,16 +72,42 @@ def c_string(value: str) -> str:
     return '"' + "".join(out) + '"'
 
 
+def plural_categories(value: str) -> tuple:
+    """Returns every plural category used, parsing arms with brace depth.
+
+    A regex stopping at the first "}" would miss later arms entirely, so
+    a catalog missing "other" (or using "few" instead) would validate.
+    Walk the string tracking depth instead, and collect categories at
+    the top level of each plural block.
+    """
+    categories = []
+    i = 0
+    while i < len(value):
+        match = PLURAL_RE.match(value, i)
+        if not match:
+            i += 1
+            continue
+        # Scan the plural body with depth tracking to its matching close.
+        depth = 1
+        j = match.start() + 1
+        while j < len(value) and depth > 0:
+            if value[j] == "{":
+                depth += 1
+            elif value[j] == "}":
+                depth -= 1
+            j += 1
+        body = value[match.start():j]
+        for category in CATEGORIES:
+            if re.search(rf"(?<![A-Za-z]){category}\s*\{{", body):
+                categories.append(category)
+        i = j
+    return tuple(sorted(set(categories)))
+
+
 def placeholder_signature(value: str) -> tuple:
     """Returns (placeholder names, plural categories) for validation."""
     names = tuple(sorted(set(PLACEHOLDER_RE.findall(value))))
-    categories = []
-    for match in PLURAL_RE.finditer(value):
-        body = match.group(2)
-        for category in CATEGORIES:
-            if re.search(rf"\b{category}\s*\{{", body):
-                categories.append(category)
-    return names, tuple(sorted(set(categories)))
+    return names, plural_categories(value)
 
 
 def load_catalogs() -> dict:
@@ -102,6 +128,11 @@ def load_catalogs() -> dict:
                 fail(f"{path}: {message_id!r} must be a non-empty string")
             if text.count("{") != text.count("}"):
                 fail(f"{path}: {message_id!r} has unbalanced braces: {text!r}")
+            # Catalog text is inserted into aria-label="..." attributes by
+            # the chrome shell; a straight quote or angle bracket would
+            # break the attribute. Curly quotes are safe and preferred.
+            if '"' in text or "<" in text or "&" in text:
+                fail(f"{path}: {message_id!r} contains a straight quote or markup char; use curly punctuation")
             try:
                 text.encode("utf-8")
             except UnicodeEncodeError:

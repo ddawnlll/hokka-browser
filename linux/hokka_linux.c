@@ -1399,8 +1399,17 @@ static void lx_open_page_menu(LxApp *app, float x, float y) {
     p = hokka_hit_test_image(app->menu_doc_x, app->menu_doc_y, &n);
     lx_resolve_slice(app, p, n, app->menu_image, sizeof(app->menu_image));
     int64_t sel = 0;
-    (void)hokka_selection_text(&sel);
-    HokkaPageContext ctx = { app->menu_link[0] != 0, app->menu_image[0] != 0, sel > 0, 0, 0 };
+    const uint8_t *sel_text = hokka_selection_text(&sel);
+    static char sel_preview[64];
+    sel_preview[0] = '\0';
+    if (sel_text && sel > 0) {
+        size_t take = (size_t)sel < sizeof(sel_preview) - 1 ? (size_t)sel : sizeof(sel_preview) - 1;
+        while (take > 0 && ((unsigned char)sel_text[take - 1] & 0xC0) == 0x80) take--;
+        memcpy(sel_preview, sel_text, take);
+        sel_preview[take] = '\0';
+    }
+    HokkaPageContext ctx = { app->menu_link[0] != 0, app->menu_image[0] != 0, sel > 0, 0, 0,
+                             sel_preview[0] ? sel_preview : NULL };
     app->menu_count = hokka_page_menu_build(&ctx, app->menu, HOKKA_PAGE_MENU_MAX);
     // SKIP: one window, one tab and no history here, so those entries stay grey.
     for (int i = 0; i < app->menu_count; i++) {

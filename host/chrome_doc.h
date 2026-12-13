@@ -55,10 +55,10 @@ typedef enum {
     HOKKA_CHROME_CMD_JS_TOGGLE,
     HOKKA_CHROME_CMD_DEVTOOLS,
     HOKKA_CHROME_CMD_INFO_CLOSE,        // dismiss the memory-pressure InfoBar
-    HOKKA_CHROME_CMD_LANGUAGE,          // cycle UI language en -> tr -> de (#238)
     HOKKA_CHROME_CMD_MINIMIZE,
     HOKKA_CHROME_CMD_MAXIMIZE,
     HOKKA_CHROME_CMD_CLOSE,
+    HOKKA_CHROME_CMD_LANGUAGE,          // cycle UI language en -> tr -> de (#238)
     HOKKA_CHROME_CMD_LAST = HOKKA_CHROME_CMD_LANGUAGE
 } HokkaChromeCmd;
 

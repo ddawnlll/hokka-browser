@@ -40,15 +40,15 @@
       },
       {
         "path": "scripts/gen-l10n-tables.py",
-        "sha256": "d8f07eca9a5112dcecba6bcf89f3e55691d4f5ec53c7763d71909715623f692d"
+        "sha256": "6ce7d713883e86721c0e7224e65ef6e265a2c28a8555f93dfa7dde6552fabbc1"
       },
       {
         "path": "scripts/check-hardcoded-strings.py",
-        "sha256": "7ed10f7d42934dbee064f616dfe411aabb45a56f320366d99d5ff79e8054ebff"
+        "sha256": "89cd6811beaa80ea80e792470b767bf3780abfee532388c747740ad67800872c"
       },
       {
         "path": "tests/l10n_test.c",
-        "sha256": "f41c30b7659d9e36b11b0a2aa6e195778b6b3a6c1557c2c8c2e69748c0931bdb"
+        "sha256": "b40e82ecd87c55e3b55508e22c85a33f46263e41e47060dcf8d1868203f84a39"
       },
       {
         "path": "judges/devtools_judge.py",
@@ -63,7 +63,7 @@
         "sha256": "89a233d76d471b7329e99032bf580ddb015e9aa6bd48f382986f4a248bd5e045"
       }
     ],
-    "hash": "a4e3ba0fe6211cda4fb4e06fa9036bbced92550f576b21475d73166ee66a3aff"
+    "hash": "b9df7e26b833adeaffeb2003105a6ef9c32c010915fa8d2d7cef329baa20c7a1"
   },
   "artifacts": [
     {
@@ -83,8 +83,8 @@
       "kind": "image",
       "role": "full",
       "stage": "after",
-      "sha256": "c6890e2830efcc6469677f3fa4792e6524ff58c49aea2cc4b53fee3e3f5c8173",
-      "bytes": 187893,
+      "sha256": "b2a462beb21067a0d1e49381c4083afefc422d7892279e92ddfb09098d2f62d5",
+      "bytes": 187870,
       "source_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
       "width": 1280,
       "height": 800,
@@ -95,8 +95,8 @@
       "kind": "image",
       "role": "full",
       "stage": "after",
-      "sha256": "9e0986ce210472c9c1b0caeef1960ba83d4cfa1e0313bfe05d984ee047c7ae43",
-      "bytes": 187026,
+      "sha256": "da439ff8f1ae8333a4c9175a34d708e387f9732763d9cd62f316264517ba25aa",
+      "bytes": 186982,
       "source_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
       "width": 1280,
       "height": 800,
@@ -107,8 +107,8 @@
       "kind": "image",
       "role": "full",
       "stage": "after",
-      "sha256": "744d58675a2a52a6eea133695bdd98aa5948122059b5416eed117f3aea6a4653",
-      "bytes": 187798,
+      "sha256": "6095855175d10b65327a54bc4bfdeba5011f8725a0383c2f0f13916d0d87c6a6",
+      "bytes": 187796,
       "source_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
       "width": 1280,
       "height": 800,
@@ -136,8 +136,8 @@
       "kind": "image",
       "role": "crop",
       "stage": "after",
-      "sha256": "b039cdc3fb23eeb14016af6e5e03d8eb48306d073cda91f779dfc9d610e48de4",
-      "bytes": 11683,
+      "sha256": "61339c563c826712a3594255c9bb8bcf4b509f032d941f78d4dd0bd209a943d1",
+      "bytes": 10956,
       "source": "raw/after-en.png",
       "crop": {
         "x": 0,
@@ -154,8 +154,8 @@
       "kind": "image",
       "role": "crop",
       "stage": "after",
-      "sha256": "fbc98b969cc92fa0ca38916027f13837a5c275e42234bc6267f19d38871210de",
-      "bytes": 11382,
+      "sha256": "c853e08853f72cda71b017f585d5dc70ca32c96e7037a0b2117dd7c9919c84a1",
+      "bytes": 10487,
       "source": "raw/after-tr.png",
       "crop": {
         "x": 0,
@@ -172,8 +172,8 @@
       "kind": "image",
       "role": "crop",
       "stage": "after",
-      "sha256": "1cc22ed765e2c3509e1ac5fcc4a99ace23362c74c601667c35bbab02d760b1e1",
-      "bytes": 11561,
+      "sha256": "83a8a2086162c5e3f00ab8b70fd8278ab8201e32c36a07570b67077e1f2e65f0",
+      "bytes": 10621,
       "source": "raw/after-de.png",
       "crop": {
         "x": 0,
@@ -191,25 +191,25 @@
       "name": "catalog_messages",
       "unit": "ids x locales",
       "baseline": "0 x 0 (hardcoded literals)",
-      "candidate": "89 x 3 (en-US/tr-TR/de-DE)"
+      "candidate": "87 x 3 (en-US/tr-TR/de-DE)"
     },
     {
       "name": "libhokka_core_a_bytes",
       "unit": "bytes",
       "baseline": 3448288,
-      "candidate": 3479724
+      "candidate": 3479236
     },
     {
       "name": "hokka_linux_bytes",
       "unit": "bytes",
       "baseline": 73717728,
-      "candidate": 73748560
+      "candidate": 73748672
     },
     {
       "name": "hokka_linux_nojs_rss_kib",
       "unit": "KiB",
       "baseline": 19356,
-      "candidate": 19936
+      "candidate": 19548
     }
   ],
   "tests": {
@@ -236,8 +236,8 @@
     "permissions": "read-only",
     "base_sha": "0c98cd3bfe877a01963d504de33203a81c35a571",
     "head_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
-    "gate_hash": "a4e3ba0fe6211cda4fb4e06fa9036bbced92550f576b21475d73166ee66a3aff",
-    "evidence_sha256": "40d04120f4569a4539c8e222944761f3c4923decf073cbd39d82419eacddb7d5",
+    "gate_hash": "b9df7e26b833adeaffeb2003105a6ef9c32c010915fa8d2d7cef329baa20c7a1",
+    "evidence_sha256": "9fc3ec459226b65686472c80ccf6f8c332fa8a29739b9e6670517f2f645fc8b1",
     "vision_read": [
       "raw/before-linux.png",
       "raw/after-en.png",

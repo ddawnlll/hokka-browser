@@ -55,16 +55,18 @@ static int contains(const char *text, const char *needle) {
     return text && strstr(text, needle) != NULL;
 }
 
-/* True when `text` is valid UTF-8 (no split trailing sequence). */
-static int valid_utf8(const char *text) {
-    const unsigned char *cursor = (const unsigned char *)text;
-    while (*cursor) {
-        unsigned char lead = *cursor;
-        int length = lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
-        for (int i = 1; i < length; i++) {
-            if ((cursor[i] & 0xC0) != 0x80) return 0;
+/* True when the first `length` bytes of `text` are valid UTF-8 with no
+   split trailing sequence. Bounded: never reads past `length`. */
+static int valid_utf8n(const char *text, size_t length) {
+    size_t at = 0;
+    while (at < length) {
+        unsigned char lead = (unsigned char)text[at];
+        int need = lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
+        if (at + (size_t)need > length) return 0;
+        for (int i = 1; i < need; i++) {
+            if (((unsigned char)text[at + (size_t)i] & 0xC0) != 0x80) return 0;
         }
-        cursor += length;
+        at += (size_t)need;
     }
     return 1;
 }
@@ -149,24 +151,8 @@ int main(int argc, char **argv) {
         check(strcmp(used_line, "24 MB used · budget 1 GB") == 0, "en used/budget exact");
     }
 
-    /* 5. Plurals: en/de distinguish one/other; tr always "other". */
-    char count_line[128];
-    switch_locale("en-US");
-    hokka_l10n_format_count(HOKKA_L10N_ID_COUNT_TABS, 1, count_line, sizeof(count_line));
-    check(strcmp(count_line, "1 tab") == 0, "en plural one");
-    hokka_l10n_format_count(HOKKA_L10N_ID_COUNT_TABS, 5, count_line, sizeof(count_line));
-    check(strcmp(count_line, "5 tabs") == 0, "en plural other");
-    switch_locale("de-DE");
-    hokka_l10n_format_count(HOKKA_L10N_ID_COUNT_TABS, 1, count_line, sizeof(count_line));
-    check(strcmp(count_line, "1 Tab") == 0, "de plural one");
-    hokka_l10n_format_count(HOKKA_L10N_ID_COUNT_TABS, 2, count_line, sizeof(count_line));
-    check(strcmp(count_line, "2 Tabs") == 0, "de plural other");
-    switch_locale("tr-TR");
-    hokka_l10n_format_count(HOKKA_L10N_ID_COUNT_TABS, 1, count_line, sizeof(count_line));
-    check(strcmp(count_line, "1 sekme") == 0, "tr plural one uses other form");
-    hokka_l10n_format_count(HOKKA_L10N_ID_COUNT_TABS, 7, count_line, sizeof(count_line));
-    check(strcmp(count_line, "7 sekme") == 0, "tr plural seven");
-
+    /* 5. Plurals via the InfoBar message (count.tabs was removed as dead
+       catalog weight in review F10; plural machinery is covered below). */
     /* Plural + named argument together (the InfoBar line). */
     {
         HokkaL10nArg args[2];
@@ -184,14 +170,32 @@ int main(int argc, char **argv) {
               "en recovered plural+arg exact");
     }
 
-    /* 6. Truncation never splits a UTF-8 sequence (Turkish text). */
+    /* 6. Truncation never splits a UTF-8 sequence. Turkish "Ayarlar" is
+       pure ASCII, so use multibyte texts: chrome.home ("Ana sayfa", no
+       multibyte either) -> use reason.front in tr ("Önünde · uyanık",
+       Ö/ü/ı are multibyte) and de developer_tools (no multibyte) ->
+       tr in_front_awake via ID, plus the copy API directly. */
     switch_locale("tr-TR");
     {
-        char tiny[4];
-        for (size_t cap = 2; cap <= 5; cap++) {
-            memset(tiny, 0, sizeof(tiny));
-            int written = hokka_l10n_format(HOKKA_L10N_ID_CHROME_SETTINGS, NULL, 0, tiny, cap);
-            check(written >= 0 && valid_utf8(tiny), "truncated Turkish stays valid UTF-8");
+        char tiny[16];
+        for (size_t cap = 2; cap <= 9; cap++) {
+            memset(tiny, 0x2A, sizeof(tiny));
+            int written = hokka_l10n_format(HOKKA_L10N_ID_CHROME_IN_FRONT_AWAKE, NULL, 0, tiny, cap);
+            check(written >= 0 && valid_utf8n(tiny, (size_t)written),
+                  "truncated multibyte format stays valid UTF-8");
+        }
+        /* Full copy must keep a trailing multibyte char intact (F3). */
+        uint8_t copy_buf[64];
+        int64_t full = hokka_l10n_copy(HOKKA_L10N_ID_CHROME_IN_FRONT_AWAKE, copy_buf, sizeof(copy_buf));
+        check(full > 0 && (size_t)full <= sizeof(copy_buf) &&
+              valid_utf8n((const char *)copy_buf, (size_t)full),
+              "full copy keeps trailing multibyte char");
+        for (int64_t cap = 1; cap <= 6; cap++) {
+            memset(copy_buf, 0x2A, sizeof(copy_buf));
+            int64_t copied = hokka_l10n_copy(HOKKA_L10N_ID_CHROME_IN_FRONT_AWAKE, copy_buf, cap);
+            size_t take = copied < cap ? (size_t)copied : (size_t)cap;
+            check(copied > 0 && valid_utf8n((const char *)copy_buf, take),
+                  "truncated copy stays valid UTF-8");
         }
     }
 

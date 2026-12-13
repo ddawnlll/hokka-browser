@@ -65,7 +65,19 @@ int hokka_page_menu_build(const HokkaPageContext *ctx, HokkaPageMenuItem *out, i
     }
     if (ctx->has_selection) {
         add_item(out, cap, &n, HOKKA_PM_COPY, hokka_l10n_text(HOKKA_L10N_ID_MENU_COPY_SELECTION), "Ctrl+C", 1);
-        add_item(out, cap, &n, HOKKA_PM_SEARCH, hokka_l10n_text(HOKKA_L10N_ID_MENU_SEARCH_SELECTION), "", 1);
+        // The search label embeds the selection preview ({selection});
+        // format it here so no shell shows the raw placeholder. The
+        // buffer is static because menu labels are borrowed pointers
+        // with the same lifetime as the catalog tables.
+        static char search_label[256];
+        const char *preview = ctx->selection_text ? ctx->selection_text : "";
+        HokkaL10nArg search_args[1];
+        search_args[0].name = "selection";
+        search_args[0].text_value = preview;
+        search_args[0].int_value = 0;
+        hokka_l10n_format(HOKKA_L10N_ID_MENU_SEARCH_SELECTION, search_args, 1,
+                          search_label, sizeof(search_label));
+        add_item(out, cap, &n, HOKKA_PM_SEARCH, search_label, "", 1);
         add_separator(out, cap, &n);
     }
     // The page entries show only when nothing more specific was clicked.

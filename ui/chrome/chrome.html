@@ -13,12 +13,14 @@
          IR names it, and platform bridges read it from there (#198).
   WHERE  Bundled into the binary at build time; loaded only into the chrome
          engine (hokka_doc_select(1)), never fetched (hokka: is not a network
-         scheme), never reachable from a page.
+         scheme), never reachable from a page. {{semantic.id}} tokens are
+         substituted from the catalog at load time (host/chrome_doc.c), so
+         this strip follows the active locale like every other surface.
 -->
-<html lang="en">
+<html lang="{{app.locale_tag}}">
 <head>
 <meta charset="utf-8">
-<title>Hokka</title>
+<title>{{app.title}}</title>
 <style>
   html, body { margin: 0; padding: 0; }
   body { font: 13px "Segoe UI", system-ui, sans-serif; background: #f1f3f4; color: #202124; }
@@ -44,12 +46,12 @@
 </head>
 <body>
 <nav>
-  <span class="cmd" role="button" aria-label="Back" data-hokka-cmd="back">&#8592;</span>
-  <span class="cmd" role="button" aria-label="Forward" data-hokka-cmd="forward">&#8594;</span>
-  <span class="cmd" role="button" aria-label="Reload" data-hokka-cmd="reload">&#8635;</span>
-  <span class="cmd" role="button" aria-label="Home" data-hokka-cmd="home">&#8962;</span>
+  <span class="cmd" role="button" aria-label="{{chrome.back}}" data-hokka-cmd="back">&#8592;</span>
+  <span class="cmd" role="button" aria-label="{{chrome.forward}}" data-hokka-cmd="forward">&#8594;</span>
+  <span class="cmd" role="button" aria-label="{{chrome.reload}}" data-hokka-cmd="reload">&#8635;</span>
+  <span class="cmd" role="button" aria-label="{{chrome.home}}" data-hokka-cmd="home">&#8962;</span>
   <p id="addr">about:blank</p>
-  <span class="cmd" id="memchip" role="button" data-hokka-cmd="memory">Memory</span>
+  <span class="cmd" id="memchip" role="button" data-hokka-cmd="memory">{{chrome.memory}}</span>
 </nav>
 <section id="mem"></section>
 </body>

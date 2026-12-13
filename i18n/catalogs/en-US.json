@@ -42,7 +42,6 @@
   "chrome.on": "On",
   "chrome.off": "Off",
   "chrome.language": "Language",
-  "chrome.language_value": "English",
   "chrome.language_name_en": "English",
   "chrome.language_name_tr": "Türkçe",
   "chrome.language_name_de": "Deutsch",
@@ -86,6 +85,5 @@
   "page.welcome_note": "Hokka renders directly with its own Goose engine and never falls back to WebKit.",
   "page.network_error": "Network error",
   "page.could_not_load": "Could Not Load Page",
-  "page.semantic_ir": "Semantic IR",
-  "count.tabs": "{count, plural, one {# tab} other {# tabs}}"
+  "page.semantic_ir": "Semantic IR"
 }
