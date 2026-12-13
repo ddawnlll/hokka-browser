@@ -1,0 +1,157 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 199,
+  "title": "Linux: wire command bar click/Ctrl+L and clipboard ownership",
+  "change_kind": "nonvisual",
+  "base_sha": "7af2a954bd8ab9c84dfbe04d55922df0aaeb99f9",
+  "head_sha": "d75de723b8b0d74036aa9636f5bca11acbfbdb0f",
+  "author": "jcode-implementer",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless",
+    "device": "Victus by HP Laptop 16-e0xxx, Ryzen 5 5600H, XWayland :0 (WAYLAND_DISPLAY=wayland-0)"
+  },
+  "commands": [
+    "./linux/build-linux-app.sh",
+    "./build/hokka-linux --smoke-check fixtures/welcome.html",
+    "./build/hokka-linux --smoke-check fixtures/welcome.html --no-js",
+    "make pointer-selection-test",
+    "cc shell_frame judge (linux link line in manifest commands of the run) + /tmp/shell_frame_test199",
+    "python3 scripts/check-hardcoded-strings.py",
+    "python3 scripts/check-citations.py",
+    "clipboard replicas /tmp/clip_before.c and /tmp/clip_after.c against DISPLAY=:0"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/run_judges.py",
+        "sha256": "cfeeb2dbbdf46076ce5b1acc0bf98d4c2bb1fe28c0043614f247c76a3ef511bb"
+      },
+      {
+        "path": "judges/regression_gate.py",
+        "sha256": "71ac627aa90d550575edde3ae57a8e893618b55d5f58117b5b2678fd5d54f6ab"
+      },
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "d3eadf94296a88fa5c3b695b14abfcde7132ab46d668453b3280391a2c1895f7"
+      },
+      {
+        "path": "judges/shell_frame/shell_frame_test.c",
+        "sha256": "83a2af4d4c43c89763e2a30438fa9ce228bcf852a41aace4d33c2d6171de8fca"
+      },
+      {
+        "path": "judges/pointer_selection_judge.c",
+        "sha256": "51252497b48ee04ef706858f36cd5cd6ac9341505a9de9ecc39072fccb83e7a2"
+      }
+    ],
+    "hash": "7c294946b19f0d85790549aed85253937d4ea45c7fa676f7b859bc60fcf7ad08"
+  },
+  "artifacts": [
+    {
+      "path": "raw/clipboard-after.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "a5975bd90b2acc1d1f75fdccf35c8f239b96d57295834586fc69bd8a5fabf5c6",
+      "bytes": 428
+    },
+    {
+      "path": "raw/clipboard-before.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "before",
+      "sha256": "16ee8d5d7186ee4f9efc434ddccfe183d45e303e2a5add3b4415ecc8d2c805e7",
+      "bytes": 451
+    },
+    {
+      "path": "raw/hardcoded-after.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "12a72e5515ac7eea465ebf04d6d02b70a292c1fde287112a0024531e49bd600e",
+      "bytes": 126
+    },
+    {
+      "path": "raw/pointer-after.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "99f1d1914c55a881fcdf5cf5fd9c56861446a2067110304e727de3ce685f3202",
+      "bytes": 2404
+    },
+    {
+      "path": "raw/root-cause.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "b1be9eefde3ef10a0eeb829d7200d09fde8386fb047b6805798c7b66c8fc77fe",
+      "bytes": 876
+    },
+    {
+      "path": "raw/shell-judge-after.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "38696db15bd982e5a5ad015fc2a26d19fb3921d7fd0fe5a0057259c2181ac37e",
+      "bytes": 104
+    },
+    {
+      "path": "raw/shell-judge-before.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "before",
+      "sha256": "ea514ff713fd9b7ab990ae8cb8c761cea2f73461bc4802c1bfdf2af1c66ccca8",
+      "bytes": 93
+    },
+    {
+      "path": "raw/smoke-after.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "b056a500f3062e533a44455a75b82f58faa15488da62e7b88f336323b53b4ace",
+      "bytes": 265
+    },
+    {
+      "path": "raw/smoke-before.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "before",
+      "sha256": "854e5d86eb018f31a2f71a629d0aa572fc560894109a5149b6959cb0942ab3cf",
+      "bytes": 254
+    }
+  ],
+  "metrics": [
+    {
+      "name": "hokka_linux_nojs_rss_kib",
+      "unit": "KiB",
+      "baseline": 19552,
+      "candidate": 19416
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "implementer-self-check",
+    "note": "shell_frame judge extended with check_command_bar (closed pill + open rows + copy round trip); no denominator changed, no check weakened. Independent review verdict BLOCKED pending separate reviewer session; do not merge on this alone for visual acceptance."
+  },
+  "platform_verdicts": {
+    "linux-x86_64": "VERIFIED (build, smoke with/without JS, pointer judge, shell-frame judge, clipboard replicas); XWayland synthetic input BLOCKED (events swallowed before reaching app, see PR body)",
+    "windows-modern": "UNTESTED (no Windows run) \u2014 BLOCKED",
+    "macos": "UNTESTED (no Mac run) \u2014 BLOCKED"
+  },
+  "known_gaps": "Live synthetic X input under XWayland did not reach the app (zero pixel change across all probes), so click/Ctrl+L/drag acceptance rests on the headless shell-frame judge + clipboard replicas. Native macOS command line and Windows overlay untouched.",
+  "review": {
+    "verdict": "BLOCKED",
+    "reviewer": "implementer-self-check",
+    "reviewer_session": "pr-199-self-check",
+    "independent_of_author": false,
+    "permissions": "read-write",
+    "base_sha": "7af2a954bd8ab9c84dfbe04d55922df0aaeb99f9",
+    "head_sha": "d75de723b8b0d74036aa9636f5bca11acbfbdb0f",
+    "gate_hash": "7c294946b19f0d85790549aed85253937d4ea45c7fa676f7b859bc60fcf7ad08",
+    "evidence_sha256": "cd312998969b547e060254974114e54b3b1210638d76e36a5a91fdbeb6813073",
+    "vision_read": [],
+    "reviewed_at": "2026-12-13T00:00:00Z"
+  }
+}

@@ -1,0 +1,7 @@
+Before logic (base lx_copy_to_clipboard: native owner + xclip -i fork), replica on this display:
+mode=0 selection owner=14680065 main_win=16777217 native_owner=0
+SelectionClear: lost ownership
+xclip now: [BEFORE_CLIP_TEST]
+xclip again: [BEFORE_CLIP_TEST]
+after owner exit xclip: [Error: target STRING not available] rc=1
+Reading: the xclip fork steals XA_CLIPBOARD back (native_owner=0); content lives only while that fork lives and vanishes on exit.

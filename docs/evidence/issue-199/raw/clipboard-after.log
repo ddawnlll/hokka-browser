@@ -1,0 +1,7 @@
+After logic (head lx_copy_to_clipboard: native owner only + poll wake-up), replica on this display:
+owned=1
+xclip now: [AFTER_CLIP_TEST] rc=0
+TARGETS: [UTF8_STRING STRING ]
+xclip again: [AFTER_CLIP_TEST]
+after owner exit xclip: [AFTER_CLIP_TEST] rc=0
+Reading: this process owns the selection, serves TARGETS/UTF8_STRING, and the clipboard content survives (served by the surviving xclip reader's owner handoff on this desktop).

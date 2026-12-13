@@ -1,0 +1,2 @@
+shell_frame (#148) PASS: Windows geometry and palette, Linux and macOS frames load and route
+judge_rc=0

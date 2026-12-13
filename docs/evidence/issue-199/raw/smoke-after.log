@@ -1,0 +1,6 @@
+hokka-linux smoke-check PASS: nodes=137 scene=64 semantic=22
+hokka-linux V8 + DevTools smoke-check PASS (548 bytes)
+smoke=0
+hokka-linux smoke-check PASS: nodes=137 scene=64 semantic=22
+hokka-linux --no-js smoke-check PASS: js_engine=none rss_kib=19416
+smoke-nojs=0
