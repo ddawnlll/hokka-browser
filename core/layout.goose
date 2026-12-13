@@ -17,7 +17,7 @@
 //     suppression [M:0.5.2§10b]
 //   - CSS UI §3 outline painting and CSS 2.1 §9.9 z-index stacking contexts
 //   - Scene IR -> DOM slot link hit-testing (hit_test_href)
-//   - Bounded HTML table column sizing and row-group span occupancy
+//   - Bounded table tracks, percentage width distribution and row-group spans
 //
 // WHERE
 //   core/hokka.goose ──calls──▶ layout_document(viewport_w) (this file)
@@ -1704,8 +1704,11 @@ fn is_out_of_flow(eng: Engine&, dense: u32) -> bool {
 // Apache-2.0. Replay the bounded column walk rather than retaining cell boxes.
 struct TableColumns {
     widths: f32[32] = [0.0; 32],
+    percentages: f32[32] = [0.0; 32],
+    minimums: f32[32] = [0.0; 32],
     count: i64 = 0,
     has_colspan: bool = false,
+    distributed: bool = false,
     overflow: bool = false,
 }
 
@@ -1779,16 +1782,50 @@ fn walk_table_rows(eng: Engine&, table: u32, columns: TableColumns&, phase: Tabl
 }
 
 // Place one cell and include its bottom margin in the row height.
-fn place_table_cell(eng: Engine&, cell: u32, x: f32&, width: f32, row_top: f32,
+fn place_table_cell(eng: Engine&, cell: u32, x: f32&, width: f32, distributed: bool, row_top: f32,
                     cursor_y: f32&, in_pre: bool, clip: ClipRect) {
     var bottom = row_top;
     var margin = MarginState { .. };
-    layout_block(eng, cell, x, width, bottom, margin, in_pre, 0, clip);
+    // Only percentage distribution has assigned final widths to every track.
+    let assigned = if distributed { width } else { -1.0 };
+    layout_block_ex(eng, cell, x, width, bottom, margin, in_pre, 0, clip,
+                    assigned, -1.0, 0.0, 0.0, eng.viewport_w, eng.viewport_h, -1.0);
     bottom += margin_resolve(margin);
     if bottom > cursor_y {
         cursor_y = bottom;
     }
     x += width;
+}
+
+// Keep definite child widths and cell decoration when the preferred line
+// wraps. Percentage children depend on the result, so cannot set this floor.
+fn table_cell_floor(eng: Engine&, cell: u32, style: Style) -> f32 {
+    var minimum: f32 = 0.0;
+    var child = eng.nodes[cell].first_child;
+    while child != NONE_U32 {
+        if eng.nodes[child].kind == NODE_TEXT {
+            // An unbroken run is not free space for another column.
+            let start = eng.nodes[child].text_off as i64;
+            let end = start + (eng.nodes[child].text_len as i64);
+            var index = start;
+            while index < end {
+                if is_space(eng.text_buf[index]) { index += 1; continue; }
+                let word = index;
+                while index < end && !is_space(eng.text_buf[index]) { index += 1; }
+                let width = measure_text(eng, eng.text_buf[word..index], style);
+                if width > minimum { minimum = width; }
+            }
+        } else if eng.nodes[child].kind == NODE_ELEMENT && !is_out_of_flow(eng, child) {
+            let child_style .= eng.styles[eng.nodes[child].style_idx];
+            if child_style.display != DISPLAY_NONE && child_style.display != DISPLAY_INLINE &&
+               child_style.width >= 0.0 && (child_style.box_units & LEN_WIDTH) == 0 {
+                let width = measure_intrinsic_w(eng, child);
+                if width > minimum { minimum = width; }
+            }
+        }
+        child = eng.nodes[child].next_sibling;
+    }
+    return minimum + style.border_left_w + style.border_right_w + style.pad_left + style.pad_right;
 }
 
 // Assign the same slots in all passes. Each column is visited at most once
@@ -1812,7 +1849,7 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
         // origin. A partial grid could push the remaining cells offscreen.
         if columns.overflow {
             let width = measure_intrinsic_w(eng, cell);
-            place_table_cell(eng, cell, x, width, row_top, cursor_y, in_pre, clip);
+            place_table_cell(eng, cell, x, width, false, row_top, cursor_y, in_pre, clip);
             continue;
         }
         while column < occupied_until.len && occupied_until[column] > row_index {
@@ -1844,10 +1881,21 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
         column += span;
 
         if phase == TablePass.Place {
-            place_table_cell(eng, cell, x, width, row_top, cursor_y, in_pre, clip);
+            place_table_cell(eng, cell, x, width, columns.distributed, row_top, cursor_y, in_pre, clip);
         } else if phase == TablePass.Measure && span > 1 {
             columns.has_colspan = true;
+        } else if phase == TablePass.MeasureSpans && span == 1 && columns.distributed {
+            var resolved = eng.styles[eng.nodes[cell].style_idx];
+            resolve_box_style(resolved, -1.0, -1.0);
+            let floor = table_cell_floor(eng, cell, resolved);
+            if floor > columns.minimums[start] { columns.minimums[start] = floor; }
         } else if phase == TablePass.Measure || span > 1 {
+            let style .= eng.styles[eng.nodes[cell].style_idx];
+            if span == 1 && (style.box_units & LEN_WIDTH) != 0 &&
+               style.width > columns.percentages[start] {
+                columns.distributed = true;
+                columns.percentages[start] = if style.width > 100.0 { 100.0 } else { style.width };
+            }
             let preferred = measure_intrinsic_w(eng, cell);
             if preferred > width {
                 let extra = (preferred - width) / (span as f32);
@@ -1859,6 +1907,69 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
     }
     if column > columns.count {
         columns.count = column;
+    }
+}
+
+// CSS Tables 3 §3.9: percentage tracks share the table's assignable width.
+// Distribute the remainder among other tracks by preferred width. For an
+// auto table, stop growing when preferred contributions fit their shares.
+fn distribute_table_percentages(columns: TableColumns&, available: f32, automatic: bool) {
+    var percentage: f32 = 0.0;
+    var preferred: f32 = 0.0;
+    var reserve: f32 = 0.0;
+    var other_count: i64 = 0;
+    var required: f32 = 0.0;
+    for index in columns.count {
+        let share = columns.percentages[index];
+        if share == 0.0 {
+            other_count += 1;
+            if columns.widths[index] < columns.minimums[index] {
+                columns.widths[index] = columns.minimums[index];
+            }
+            preferred += columns.widths[index];
+            reserve += columns.minimums[index];
+            continue;
+        }
+        percentage += share;
+        let target = columns.widths[index] * 100.0 / share;
+        if target > required { required = target; }
+    }
+    var width = available;
+    if automatic && percentage < 100.0 {
+        let other = preferred * 100.0 / (100.0 - percentage);
+        if other > required { required = other; }
+        if required < width { width = required; }
+    }
+    let basis = if percentage > 100.0 || other_count == 0 { percentage } else { 100.0 };
+    // Reserve room for non-percentage content before expanding percentage
+    // tracks. A small percentage must not squash a fixed-size descendant.
+    var requested: f32 = 0.0;
+    var percentage_floor: f32 = 0.0;
+    for index in columns.count {
+        if columns.percentages[index] == 0.0 { continue; }
+        let target = width * (columns.percentages[index] / basis);
+        columns.widths[index] = if target > columns.minimums[index] { target } else { columns.minimums[index] };
+        requested += columns.widths[index];
+        percentage_floor += columns.minimums[index];
+    }
+    if reserve + percentage_floor > width { width = reserve + percentage_floor; }
+    let budget = if requested < width - reserve { requested } else { width - reserve };
+    let remaining = width - budget;
+    for index in columns.count {
+        let proportional = columns.percentages[index] > 0.0;
+        let space = if proportional { budget } else { remaining };
+        let total = if proportional { requested } else { preferred };
+        let minimum = if proportional { percentage_floor } else { reserve };
+        if space < total && total > minimum {
+            // Only the part above each track's floor can shrink.
+            let fraction = (space - minimum) / (total - minimum);
+            let floor = columns.minimums[index];
+            columns.widths[index] = floor + fraction * (columns.widths[index] - floor);
+        } else if total > 0.0 {
+            columns.widths[index] *= space / total;
+        } else if !proportional {
+            columns.widths[index] = remaining / (other_count as f32);
+        }
     }
 }
 
@@ -1875,8 +1986,14 @@ fn layout_table_contents(eng: Engine&, table: u32, inner_x: f32, inner_w: f32,
     if columns.count == 0 {
         return;
     }
-    if columns.has_colspan {
+    if columns.has_colspan || columns.distributed {
         walk_table_rows(eng, table, columns, TablePass.MeasureSpans, inner_x, cursor_y, in_pre, clip);
+    }
+    let automatic = eng.styles[eng.nodes[table].style_idx].width < 0.0;
+    if columns.distributed {
+        distribute_table_percentages(columns, inner_w, automatic);
+        walk_table_rows(eng, table, columns, TablePass.Place, inner_x, cursor_y, in_pre, clip);
+        return;
     }
     var total: f32 = 0.0;
     for i in columns.count {

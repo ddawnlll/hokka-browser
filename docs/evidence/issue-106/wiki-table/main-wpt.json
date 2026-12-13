@@ -1,0 +1,357 @@
+{
+  "suite": "Integrated layout subset",
+  "kind": "reftest",
+  "total": 25,
+  "hokka": 12,
+  "chrome": null,
+  "firefox": null,
+  "status_counts": {
+    "PASS": 12,
+    "FAIL": 12,
+    "UNSUPPORTED": 1
+  },
+  "top_missing_apis": [],
+  "cases": [
+    {
+      "file": "css/css-cascade/all-prop-unset-color.html",
+      "ref": "css/css-cascade/reference/ref-green-text.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-cascade/all-prop-initial-visited.html",
+      "ref": "css/css-cascade/all-prop-initial-visited-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 897,
+      "max_ch_diff": 128,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.187
+    },
+    {
+      "file": "css/CSS2/normal-flow/block-in-inline-baseline-001.html",
+      "ref": "css/CSS2/normal-flow/block-in-inline-baseline-001-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/CSS2/normal-flow/block-in-inline-margins-003.html",
+      "ref": "css/CSS2/normal-flow/block-in-inline-margins-003-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 9840,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 2.05
+    },
+    {
+      "file": "css/CSS2/normal-flow/block-in-inline-margins-004.html",
+      "ref": "css/CSS2/normal-flow/block-in-inline-margins-004-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 2080,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.433
+    },
+    {
+      "file": "css/css-flexbox/flexbox_margin.html",
+      "ref": "css/css-flexbox/flexbox_margin-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_flex-0-0-0.html",
+      "ref": "css/css-flexbox/flexbox_flex-0-0-0-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_flex-0-0-auto.html",
+      "ref": "css/css-flexbox/flexbox_flex-0-0-auto-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_justifycontent-center.html",
+      "ref": "css/css-flexbox/flexbox_justifycontent-center-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_justifycontent-flex-end.html",
+      "ref": "css/css-flexbox/flexbox_justifycontent-flex-end-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-tables/zero-rowspan-001.html",
+      "ref": "css/css-tables/zero-rowspan-001-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-tables/anonymous-table-ws-001.html",
+      "ref": "css/css-tables/anonymous-table-ws-001-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/CSS2/positioning/absolute-non-replaced-height-013.html",
+      "ref": "css/reference/ref-filled-green-100px-square.xht",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 10000,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 2.083
+    },
+    {
+      "file": "css/CSS2/positioning/absolute-non-replaced-max-001.html",
+      "ref": "css/CSS2/positioning/absolute-non-replaced-max-001-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/CSS2/positioning/absolute-non-replaced-min-001.html",
+      "ref": "css/CSS2/positioning/absolute-non-replaced-min-max-001-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/CSS2/positioning/absolute-non-replaced-min-max-001.html",
+      "ref": "css/CSS2/positioning/absolute-non-replaced-min-max-001-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 256,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.053
+    },
+    {
+      "file": "css/CSS2/normal-flow/inline-block-non-replaced-width-001.xht",
+      "ref": "css/CSS2/normal-flow/inline-block-non-replaced-width-001-ref.xht",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 9997,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 2.083
+    },
+    {
+      "file": "css/CSS2/normal-flow/inline-block-non-replaced-width-002.xht",
+      "ref": "css/CSS2/normal-flow/inline-block-non-replaced-width-002-ref.xht",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 12433,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 2.59
+    },
+    {
+      "file": "css/CSS2/normal-flow/inline-block-non-replaced-width-003.xht",
+      "ref": "css/CSS2/positioning/absolute-non-replaced-width-017-ref.xht",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 11371,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 2.369
+    },
+    {
+      "file": "css/CSS2/normal-flow/inline-block-non-replaced-width-004.xht",
+      "ref": "css/CSS2/positioning/absolute-non-replaced-width-017-ref.xht",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 11371,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 2.369
+    },
+    {
+      "file": "css/CSS2/normal-flow/inline-block-non-replaced-width-005.xht",
+      "status": "UNSUPPORTED",
+      "detail": "no local match/mismatch reference"
+    },
+    {
+      "file": "css/css-grid/placement/grid-template-areas-media-query-001.html",
+      "ref": "css/css-grid/placement/grid-template-areas-media-query-001-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 79968,
+      "max_ch_diff": 250,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 16.66
+    },
+    {
+      "file": "css/css-flexbox/flex-base-size-ignores-max-width.html",
+      "ref": "css/css-flexbox/flex-base-size-ignores-max-width-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 27500,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 5.729
+    },
+    {
+      "file": "css/css-tables/zero-rowspan-002.html",
+      "ref": "css/css-tables/zero-rowspan-002-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-cascade/all-prop-002.html",
+      "ref": "css/css-cascade/reference/ref-filled-green-100px-square.xht",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 15000,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 3.125
+    }
+  ]
+}

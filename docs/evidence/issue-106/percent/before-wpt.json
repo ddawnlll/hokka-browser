@@ -1,0 +1,99 @@
+{
+  "suite": "percent",
+  "kind": "reftest",
+  "total": 6,
+  "hokka": 2,
+  "chrome": null,
+  "firefox": null,
+  "status_counts": {
+    "PASS": 2,
+    "FAIL": 4
+  },
+  "top_missing_apis": [],
+  "cases": [
+    {
+      "file": "css/css-tables/zero-rowspan-001.html",
+      "ref": "css/css-tables/zero-rowspan-001-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-tables/zero-rowspan-002.html",
+      "ref": "css/css-tables/zero-rowspan-002-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-tables/table-cell-width-0-excess-width-distribution.html",
+      "ref": "css/css-tables/table-cell-width-0-excess-width-distribution-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 10952,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 2.282
+    },
+    {
+      "file": "css/css-tables/table-cell-tiny-width-excess-width-distribution.html",
+      "ref": "css/css-tables/table-cell-tiny-width-excess-width-distribution-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 6040,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 1.258
+    },
+    {
+      "file": "css/css-tables/subpixel-table-width-001.html",
+      "ref": "css/css-tables/subpixel-table-width-001-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 4848,
+      "max_ch_diff": 85,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 1.01
+    },
+    {
+      "file": "css/css-tables/subpixel-table-cell-width-001.html",
+      "ref": "css/css-tables/subpixel-table-cell-width-001-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 31368,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 6.535
+    }
+  ]
+}
