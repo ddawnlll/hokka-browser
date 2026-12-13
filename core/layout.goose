@@ -1705,6 +1705,7 @@ fn is_out_of_flow(eng: Engine&, dense: u32) -> bool {
 struct TableColumns {
     widths: f32[32] = [0.0; 32],
     percentages: f32[32] = [0.0; 32],
+    minimums: f32[32] = [0.0; 32],
     count: i64 = 0,
     has_colspan: bool = false,
     overflow: bool = false,
@@ -1794,6 +1795,25 @@ fn place_table_cell(eng: Engine&, cell: u32, x: f32&, width: f32, row_top: f32,
     x += width;
 }
 
+// Keep definite child widths and cell decoration when the preferred line
+// wraps. Percentage children depend on the result, so cannot set this floor.
+fn table_cell_floor(eng: Engine&, cell: u32, style: Style) -> f32 {
+    var minimum: f32 = 0.0;
+    var child = eng.nodes[cell].first_child;
+    while child != NONE_U32 {
+        if eng.nodes[child].kind == NODE_ELEMENT && !is_out_of_flow(eng, child) {
+            let child_style .= eng.styles[eng.nodes[child].style_idx];
+            if child_style.display != DISPLAY_NONE && child_style.display != DISPLAY_INLINE &&
+               child_style.width >= 0.0 && (child_style.box_units & LEN_WIDTH) == 0 {
+                let width = measure_intrinsic_w(eng, child);
+                if width > minimum { minimum = width; }
+            }
+        }
+        child = eng.nodes[child].next_sibling;
+    }
+    return minimum + style.border_left_w + style.border_right_w + style.pad_left + style.pad_right;
+}
+
 // Assign the same slots in all passes. Each column is visited at most once
 // per row, including columns reserved by earlier rows. Nested tables own
 // independent scratch; no references into Scene IR cross layout_block.
@@ -1852,6 +1872,12 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
             columns.has_colspan = true;
         } else if phase == TablePass.Measure || span > 1 {
             let style = eng.styles[eng.nodes[cell].style_idx];
+            if span == 1 {
+                var resolved = style;
+                resolve_box_style(resolved, -1.0, -1.0);
+                let floor = table_cell_floor(eng, cell, resolved);
+                if floor > columns.minimums[start] { columns.minimums[start] = floor; }
+            }
             if span == 1 && (style.box_units & LEN_WIDTH) != 0 &&
                style.width > columns.percentages[start] {
                 columns.percentages[start] = if style.width > 100.0 { 100.0 } else { style.width };
@@ -1876,6 +1902,7 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
 fn distribute_table_percentages(columns: TableColumns&, available: f32, automatic: bool) -> bool {
     var percentage: f32 = 0.0;
     var preferred: f32 = 0.0;
+    var reserve: f32 = 0.0;
     var other_count: i64 = 0;
     var required: f32 = 0.0;
     for index in columns.count {
@@ -1883,6 +1910,7 @@ fn distribute_table_percentages(columns: TableColumns&, available: f32, automati
         if share == 0.0 {
             other_count += 1;
             preferred += columns.widths[index];
+            reserve += columns.minimums[index];
             continue;
         }
         percentage += share;
@@ -1903,18 +1931,18 @@ fn distribute_table_percentages(columns: TableColumns&, available: f32, automati
     for index in columns.count {
         if columns.percentages[index] == 0.0 { continue; }
         let target = width * (columns.percentages[index] / basis);
-        if target > columns.widths[index] { columns.widths[index] = target; }
+        columns.widths[index] = if target > columns.minimums[index] { target } else { columns.minimums[index] };
         requested += columns.widths[index];
     }
-    if requested <= 0.0 { return true; }
-    let reserve = if preferred < width { preferred } else { width * (1.0 - percentage / basis) };
+    if reserve > width { width = reserve; }
     let budget = if requested < width - reserve { requested } else { width - reserve };
     let remaining = width - budget;
     for index in columns.count {
         if columns.percentages[index] > 0.0 {
-            columns.widths[index] *= budget / requested;
+            if requested > 0.0 { columns.widths[index] *= budget / requested; }
         } else if preferred > 0.0 {
-            columns.widths[index] = remaining * (columns.widths[index] / preferred);
+            columns.widths[index] = columns.minimums[index] +
+                                    (remaining - reserve) * (columns.widths[index] / preferred);
         } else {
             columns.widths[index] = remaining / (other_count as f32);
         }
