@@ -1784,11 +1784,9 @@ fn place_table_cell(eng: Engine&, cell: u32, x: f32&, width: f32, row_top: f32,
                     cursor_y: f32&, in_pre: bool, clip: ClipRect) {
     var bottom = row_top;
     var margin = MarginState { .. };
-    // A cell percentage constrains its column, not a fraction of that column.
-    let style = eng.styles[eng.nodes[cell].style_idx];
-    let assigned = if (style.box_units & LEN_WIDTH) != 0 { width } else { -1.0 };
+    // Cell widths constrain tracks. Every row uses the resulting track edges.
     layout_block_ex(eng, cell, x, width, bottom, margin, in_pre, 0, clip,
-                    assigned, -1.0, 0.0, 0.0, eng.viewport_w, eng.viewport_h, -1.0);
+                    width, -1.0, 0.0, 0.0, eng.viewport_w, eng.viewport_h, -1.0);
     bottom += margin_resolve(margin);
     if bottom > cursor_y {
         cursor_y = bottom;
@@ -1878,10 +1876,12 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
 fn distribute_table_percentages(columns: TableColumns&, available: f32, automatic: bool) -> bool {
     var percentage: f32 = 0.0;
     var preferred: f32 = 0.0;
+    var other_count: i64 = 0;
     var required: f32 = 0.0;
     for index in columns.count {
         let share = columns.percentages[index];
         if share == 0.0 {
+            other_count += 1;
             preferred += columns.widths[index];
             continue;
         }
@@ -1896,13 +1896,27 @@ fn distribute_table_percentages(columns: TableColumns&, available: f32, automati
         if other > required { required = other; }
         if required < width { width = required; }
     }
-    let basis = if percentage > 100.0 || preferred == 0.0 { percentage } else { 100.0 };
-    let remaining = width * (1.0 - percentage / basis);
+    let basis = if percentage > 100.0 || other_count == 0 { percentage } else { 100.0 };
+    // Reserve room for non-percentage content before expanding percentage
+    // tracks. A small percentage must not squash a fixed-size descendant.
+    var requested: f32 = 0.0;
+    for index in columns.count {
+        if columns.percentages[index] == 0.0 { continue; }
+        let target = width * (columns.percentages[index] / basis);
+        if target > columns.widths[index] { columns.widths[index] = target; }
+        requested += columns.widths[index];
+    }
+    if requested <= 0.0 { return true; }
+    let reserve = if preferred < width { preferred } else { width * (1.0 - percentage / basis) };
+    let budget = if requested < width - reserve { requested } else { width - reserve };
+    let remaining = width - budget;
     for index in columns.count {
         if columns.percentages[index] > 0.0 {
-            columns.widths[index] = width * (columns.percentages[index] / basis);
+            columns.widths[index] *= budget / requested;
         } else if preferred > 0.0 {
             columns.widths[index] = remaining * (columns.widths[index] / preferred);
+        } else {
+            columns.widths[index] = remaining / (other_count as f32);
         }
     }
     return true;
@@ -1924,6 +1938,11 @@ fn layout_table_contents(eng: Engine&, table: u32, inner_x: f32, inner_w: f32,
     if columns.has_colspan {
         walk_table_rows(eng, table, columns, TablePass.MeasureSpans, inner_x, cursor_y, in_pre, clip);
     }
+    let automatic = eng.styles[eng.nodes[table].style_idx].width < 0.0;
+    if distribute_table_percentages(columns, inner_w, automatic) {
+        walk_table_rows(eng, table, columns, TablePass.Place, inner_x, cursor_y, in_pre, clip);
+        return;
+    }
     var total: f32 = 0.0;
     for i in columns.count {
         if columns.widths[i] < 16.0 {
@@ -1931,8 +1950,7 @@ fn layout_table_contents(eng: Engine&, table: u32, inner_x: f32, inner_w: f32,
         }
         total += columns.widths[i];
     }
-    let automatic = eng.styles[eng.nodes[table].style_idx].width < 0.0;
-    if !distribute_table_percentages(columns, inner_w, automatic) && total > inner_w {
+    if total > inner_w {
         let scale = inner_w / total;
         for i in columns.count {
             columns.widths[i] *= scale;
