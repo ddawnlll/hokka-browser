@@ -17,7 +17,7 @@
 //     suppression [M:0.5.2§10b]
 //   - CSS UI §3 outline painting and CSS 2.1 §9.9 z-index stacking contexts
 //   - Scene IR -> DOM slot link hit-testing (hit_test_href)
-//   - Bounded HTML table column sizing and row-group span occupancy
+//   - Bounded table tracks, percentage width distribution and row-group spans
 //
 // WHERE
 //   core/hokka.goose ──calls──▶ layout_document(viewport_w) (this file)
@@ -1704,6 +1704,7 @@ fn is_out_of_flow(eng: Engine&, dense: u32) -> bool {
 // Apache-2.0. Replay the bounded column walk rather than retaining cell boxes.
 struct TableColumns {
     widths: f32[32] = [0.0; 32],
+    percentages: f32[32] = [0.0; 32],
     count: i64 = 0,
     has_colspan: bool = false,
     overflow: bool = false,
@@ -1783,7 +1784,11 @@ fn place_table_cell(eng: Engine&, cell: u32, x: f32&, width: f32, row_top: f32,
                     cursor_y: f32&, in_pre: bool, clip: ClipRect) {
     var bottom = row_top;
     var margin = MarginState { .. };
-    layout_block(eng, cell, x, width, bottom, margin, in_pre, 0, clip);
+    // A cell percentage constrains its column, not a fraction of that column.
+    let style = eng.styles[eng.nodes[cell].style_idx];
+    let assigned = if (style.box_units & LEN_WIDTH) != 0 { width } else { -1.0 };
+    layout_block_ex(eng, cell, x, width, bottom, margin, in_pre, 0, clip,
+                    assigned, -1.0, 0.0, 0.0, eng.viewport_w, eng.viewport_h, -1.0);
     bottom += margin_resolve(margin);
     if bottom > cursor_y {
         cursor_y = bottom;
@@ -1848,6 +1853,11 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
         } else if phase == TablePass.Measure && span > 1 {
             columns.has_colspan = true;
         } else if phase == TablePass.Measure || span > 1 {
+            let style = eng.styles[eng.nodes[cell].style_idx];
+            if span == 1 && (style.box_units & LEN_WIDTH) != 0 &&
+               style.width > columns.percentages[start] {
+                columns.percentages[start] = if style.width > 100.0 { 100.0 } else { style.width };
+            }
             let preferred = measure_intrinsic_w(eng, cell);
             if preferred > width {
                 let extra = (preferred - width) / (span as f32);
@@ -1860,6 +1870,42 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
     if column > columns.count {
         columns.count = column;
     }
+}
+
+// CSS Tables 3 §3.9: percentage tracks share the table's assignable width.
+// Distribute the remainder among other tracks by preferred width. For an
+// auto table, stop growing when preferred contributions fit their shares.
+fn distribute_table_percentages(columns: TableColumns&, available: f32, automatic: bool) -> bool {
+    var percentage: f32 = 0.0;
+    var preferred: f32 = 0.0;
+    var required: f32 = 0.0;
+    for index in columns.count {
+        let share = columns.percentages[index];
+        if share == 0.0 {
+            preferred += columns.widths[index];
+            continue;
+        }
+        percentage += share;
+        let target = columns.widths[index] * 100.0 / share;
+        if target > required { required = target; }
+    }
+    if percentage == 0.0 { return false; }
+    var width = available;
+    if automatic && percentage < 100.0 {
+        let other = preferred * 100.0 / (100.0 - percentage);
+        if other > required { required = other; }
+        if required < width { width = required; }
+    }
+    let basis = if percentage > 100.0 || preferred == 0.0 { percentage } else { 100.0 };
+    let remaining = width * (1.0 - percentage / basis);
+    for index in columns.count {
+        if columns.percentages[index] > 0.0 {
+            columns.widths[index] = width * (columns.percentages[index] / basis);
+        } else if preferred > 0.0 {
+            columns.widths[index] = remaining * (columns.widths[index] / preferred);
+        }
+    }
+    return true;
 }
 
 // Resolve single-column widths before distributing any colspan deficit,
@@ -1885,7 +1931,8 @@ fn layout_table_contents(eng: Engine&, table: u32, inner_x: f32, inner_w: f32,
         }
         total += columns.widths[i];
     }
-    if total > inner_w {
+    let automatic = eng.styles[eng.nodes[table].style_idx].width < 0.0;
+    if !distribute_table_percentages(columns, inner_w, automatic) && total > inner_w {
         let scale = inner_w / total;
         for i in columns.count {
             columns.widths[i] *= scale;
