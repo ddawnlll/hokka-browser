@@ -1662,7 +1662,6 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
     char buf[32] = {0};
     KeySym ks = NoSymbol;
     int len = XLookupString(kev, buf, sizeof(buf) - 1, &ks, NULL);
-            hokka_input_focused(), 0);
 
     int ctrl = (kev->state & ControlMask) != 0;
     int shift = (kev->state & ShiftMask) != 0;
@@ -2147,7 +2146,6 @@ int main(int argc, char **argv) {
         case ButtonPress: {
             float bx = (float)ev.xbutton.x;
             float by = (float)ev.xbutton.y;
-                    (double)app.scroll_y, hokka_doc_current());
             if (ev.xbutton.button == Button1) app.dt_dragging = 0;
 
             // 1. The frame first: its commands, then a press that closes a flyout.
@@ -2229,7 +2227,6 @@ int main(int argc, char **argv) {
                         lx_redraw_all(&app);   // trusted click ran; page may have reshaped
                         break;
                     }
-                            (unsigned long long)(hokka_hit_test_owner(page_x, page_y + app.scroll_y) & 0xFFFFFFFFull));
                     lx_apply_pointer(&app, hokka_page_pointer_down_click(&app.page_pt, page_x, page_y + app.scroll_y,
                                                                          page_x, page_y, (uint32_t)app.dt_clicks));
                 }
