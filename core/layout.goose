@@ -1834,10 +1834,10 @@ fn layout_flex_row(eng: Engine&, dense: u32, st: Style, inner_x: f32, inner_w: f
     var fch = eng.nodes[dense].first_child;
     while fch != NONE_U32 && n < 64 {
         if eng.nodes[fch].kind == NODE_ELEMENT {
-            let ist .= eng.styles[eng.nodes[fch].style_idx];
-            if ist.display != DISPLAY_NONE && !is_out_of_flow(eng, fch) {
+            let item_style .= eng.styles[eng.nodes[fch].style_idx];
+            if item_style.display != DISPLAY_NONE && !is_out_of_flow(eng, fch) {
                 items[n] = fch;
-                orders[n] = ist.flex_order;
+                orders[n] = item_style.flex_order;
                 n += 1;
             }
         }
