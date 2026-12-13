@@ -1708,6 +1708,7 @@ struct TableColumns {
     minimums: f32[32] = [0.0; 32],
     count: i64 = 0,
     has_colspan: bool = false,
+    distributed: bool = false,
     overflow: bool = false,
 }
 
@@ -1781,13 +1782,14 @@ fn walk_table_rows(eng: Engine&, table: u32, columns: TableColumns&, phase: Tabl
 }
 
 // Place one cell and include its bottom margin in the row height.
-fn place_table_cell(eng: Engine&, cell: u32, x: f32&, width: f32, row_top: f32,
+fn place_table_cell(eng: Engine&, cell: u32, x: f32&, width: f32, distributed: bool, row_top: f32,
                     cursor_y: f32&, in_pre: bool, clip: ClipRect) {
     var bottom = row_top;
     var margin = MarginState { .. };
-    // Cell widths constrain tracks. Every row uses the resulting track edges.
+    // Only percentage distribution has assigned final widths to every track.
+    let assigned = if distributed { width } else { -1.0 };
     layout_block_ex(eng, cell, x, width, bottom, margin, in_pre, 0, clip,
-                    width, -1.0, 0.0, 0.0, eng.viewport_w, eng.viewport_h, -1.0);
+                    assigned, -1.0, 0.0, 0.0, eng.viewport_w, eng.viewport_h, -1.0);
     bottom += margin_resolve(margin);
     if bottom > cursor_y {
         cursor_y = bottom;
@@ -1835,7 +1837,7 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
         // origin. A partial grid could push the remaining cells offscreen.
         if columns.overflow {
             let width = measure_intrinsic_w(eng, cell);
-            place_table_cell(eng, cell, x, width, row_top, cursor_y, in_pre, clip);
+            place_table_cell(eng, cell, x, width, false, row_top, cursor_y, in_pre, clip);
             continue;
         }
         while column < occupied_until.len && occupied_until[column] > row_index {
@@ -1867,7 +1869,7 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
         column += span;
 
         if phase == TablePass.Place {
-            place_table_cell(eng, cell, x, width, row_top, cursor_y, in_pre, clip);
+            place_table_cell(eng, cell, x, width, columns.distributed, row_top, cursor_y, in_pre, clip);
         } else if phase == TablePass.Measure && span > 1 {
             columns.has_colspan = true;
         } else if phase == TablePass.Measure || span > 1 {
@@ -1968,6 +1970,7 @@ fn layout_table_contents(eng: Engine&, table: u32, inner_x: f32, inner_w: f32,
     }
     let automatic = eng.styles[eng.nodes[table].style_idx].width < 0.0;
     if distribute_table_percentages(columns, inner_w, automatic) {
+        columns.distributed = true;
         walk_table_rows(eng, table, columns, TablePass.Place, inner_x, cursor_y, in_pre, clip);
         return;
     }
