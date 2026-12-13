@@ -10,7 +10,6 @@
 // WHAT
 //   - Leaf `extern fn hokka_measure_text_px` (HarfBuzz+FreeType / CoreText)
 //   - CSS content-box and border-box width calculations
-//   - Bounded HTML table column sizing and row-group span occupancy
 //   - True inline formatting context: mixed spans/strong/em/a/code flow on
 //     one horizontal line, apply first-line text-indent, wrap word-by-word,
 //     and align boxes per CSS 2.1 §10.8.1 (strut, baseline, middle, top, bottom)
@@ -18,6 +17,7 @@
 //     suppression [M:0.5.2§10b]
 //   - CSS UI §3 outline painting and CSS 2.1 §9.9 z-index stacking contexts
 //   - Scene IR -> DOM slot link hit-testing (hit_test_href)
+//   - Bounded HTML table column sizing and row-group span occupancy
 //
 // WHERE
 //   core/hokka.goose ──calls──▶ layout_document(viewport_w) (this file)
@@ -1706,6 +1706,7 @@ struct TableColumns {
     widths: f32[32] = [0.0; 32],
     count: i64 = 0,
     has_colspan: bool = false,
+    overflow: bool = false,
 }
 
 enum TablePass {
@@ -1761,6 +1762,9 @@ fn walk_table_rows(eng: Engine&, table: u32, columns: TableColumns&, phase: Tabl
             if eng.nodes[current].tag == TAG_TR {
                 walk_table_row(eng, current, columns, phase, occupied_until,
                                row_index, inner_x, cursor_y, in_pre, clip);
+                if phase == TablePass.Measure && columns.overflow {
+                    return;
+                }
                 row_index += 1;
             } else if parent == table && eng.nodes[current].first_child != NONE_U32 {
                 occupied_until = [0; 32];
@@ -1772,6 +1776,19 @@ fn walk_table_rows(eng: Engine&, table: u32, columns: TableColumns&, phase: Tabl
             row = eng.nodes[parent].next_sibling;
         }
     }
+}
+
+// Place one cell and include its bottom margin in the row height.
+fn place_table_cell(eng: Engine&, cell: u32, x: f32&, width: f32, row_top: f32,
+                    cursor_y: f32&, in_pre: bool, clip: ClipRect) {
+    var bottom = row_top;
+    var margin = MarginState { .. };
+    layout_block(eng, cell, x, width, bottom, margin, in_pre, 0, clip);
+    bottom += margin_resolve(margin);
+    if bottom > cursor_y {
+        cursor_y = bottom;
+    }
+    x += width;
 }
 
 // Assign the same slots in all passes. Each column is visited at most once
@@ -1791,11 +1808,19 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
            eng.styles[eng.nodes[cell].style_idx].display == DISPLAY_NONE {
             continue;
         }
+        // If measurement exhausted the grid, stream every row from its
+        // origin. A partial grid could push the remaining cells offscreen.
+        if columns.overflow {
+            let width = measure_intrinsic_w(eng, cell);
+            place_table_cell(eng, cell, x, width, row_top, cursor_y, in_pre, clip);
+            continue;
+        }
         while column < occupied_until.len && occupied_until[column] > row_index {
             x += columns.widths[column];
             column += 1;
         }
         if column == occupied_until.len {
+            columns.overflow = true;
             break;
         }
 
@@ -1819,14 +1844,7 @@ fn walk_table_row(eng: Engine&, row: u32, columns: TableColumns&, phase: TablePa
         column += span;
 
         if phase == TablePass.Place {
-            var bottom = row_top;
-            var margin = MarginState { .. };
-            layout_block(eng, cell, x, width, bottom, margin, in_pre, 0, clip);
-            bottom += margin_resolve(margin);
-            if bottom > cursor_y {
-                cursor_y = bottom;
-            }
-            x += width;
+            place_table_cell(eng, cell, x, width, row_top, cursor_y, in_pre, clip);
         } else if phase == TablePass.Measure && span > 1 {
             columns.has_colspan = true;
         } else if phase == TablePass.Measure || span > 1 {
@@ -1850,6 +1868,10 @@ fn layout_table_contents(eng: Engine&, table: u32, inner_x: f32, inner_w: f32,
                          cursor_y: f32&, in_pre: bool, clip: ClipRect) {
     var columns = TableColumns { .. };
     walk_table_rows(eng, table, columns, TablePass.Measure, inner_x, cursor_y, in_pre, clip);
+    if columns.overflow {
+        walk_table_rows(eng, table, columns, TablePass.Place, inner_x, cursor_y, in_pre, clip);
+        return;
+    }
     if columns.count == 0 {
         return;
     }
