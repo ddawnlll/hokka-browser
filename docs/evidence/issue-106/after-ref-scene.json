@@ -1,0 +1,11 @@
+{
+  "viewport_w": 800,
+  "content_height": 109,
+  "canvas_bg": 4294967295,
+  "item_count": 3,
+  "items": [
+    {"kind": "text", "x": 8, "y": 16, "w": 625, "h": 19, "color": 4278190080, "dom_slot": 14, "font_size": 16, "text": "Test passes if the green box is exactly half the width of the adjacent blue box."},
+    {"kind": "rect", "x": 8, "y": 51, "w": 100, "h": 49, "color": 4278222848, "dom_slot": 18},
+    {"kind": "rect", "x": 108, "y": 51, "w": 200, "h": 49, "color": 4278190335, "dom_slot": 20}
+  ]
+}

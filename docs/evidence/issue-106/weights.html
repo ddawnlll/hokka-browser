@@ -1,0 +1,18 @@
+<!doctype html>
+<title>Row flex factors and frozen items</title>
+<style>
+body { margin:0 }
+section { display:flex; width:300px }
+div { width:200px; height:24px; min-width:0; background:green }
+.second { background:blue }
+.third { background:orange }
+</style>
+<!-- Fractional factors consume only part of the initial free space. -->
+<section><div style="width:50px;flex-grow:0.25"></div><div class="second" style="width:50px;flex-grow:0.25"></div></section>
+<section><div style="flex-shrink:0.25"></div><div class="second" style="flex-shrink:0.25"></div></section>
+<!-- Equal inner bases shrink equally despite padding and margins. -->
+<section><div style="padding-left:20px;margin-right:20px"></div><div class="second"></div></section>
+<!-- A zero-factor item freezes at its hypothetical width before growth. -->
+<section><div style="max-width:80px;flex-shrink:0"></div><div class="second" style="flex-grow:1"></div></section>
+<!-- Only the maximum freezes on the first pass. -->
+<section><div style="max-width:40px"></div><div class="second" style="min-width:110px"></div><div class="third"></div></section>

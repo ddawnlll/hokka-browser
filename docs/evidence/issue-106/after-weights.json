@@ -1,0 +1,19 @@
+{
+  "viewport_w": 800,
+  "content_height": 120,
+  "canvas_bg": 4294967295,
+  "item_count": 11,
+  "items": [
+    {"kind": "rect", "x": 0, "y": 0, "w": 100, "h": 24, "color": 4278222848, "dom_slot": 14},
+    {"kind": "rect", "x": 100, "y": 0, "w": 100, "h": 24, "color": 4278190335, "dom_slot": 15},
+    {"kind": "rect", "x": 0, "y": 24, "w": 175, "h": 24, "color": 4278222848, "dom_slot": 18},
+    {"kind": "rect", "x": 175, "y": 24, "w": 175, "h": 24, "color": 4278190335, "dom_slot": 19},
+    {"kind": "rect", "x": 0, "y": 48, "w": 150, "h": 24, "color": 4278222848, "dom_slot": 24},
+    {"kind": "rect", "x": 170, "y": 48, "w": 130, "h": 24, "color": 4278190335, "dom_slot": 25},
+    {"kind": "rect", "x": 0, "y": 72, "w": 80, "h": 24, "color": 4278222848, "dom_slot": 30},
+    {"kind": "rect", "x": 80, "y": 72, "w": 220, "h": 24, "color": 4278190335, "dom_slot": 31},
+    {"kind": "rect", "x": 0, "y": 96, "w": 40, "h": 24, "color": 4278222848, "dom_slot": 36},
+    {"kind": "rect", "x": 40, "y": 96, "w": 130, "h": 24, "color": 4278190335, "dom_slot": 37},
+    {"kind": "rect", "x": 170, "y": 96, "w": 130, "h": 24, "color": 4294944000, "dom_slot": 38}
+  ]
+}

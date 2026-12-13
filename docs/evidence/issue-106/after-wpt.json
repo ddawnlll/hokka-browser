@@ -1,0 +1,99 @@
+{
+  "suite": "Flexbox",
+  "kind": "reftest",
+  "total": 6,
+  "hokka": 5,
+  "chrome": null,
+  "firefox": null,
+  "status_counts": {
+    "FAIL": 1,
+    "PASS": 5
+  },
+  "top_missing_apis": [],
+  "cases": [
+    {
+      "file": "css/css-flexbox/flex-base-size-ignores-max-width.html",
+      "ref": "css/css-flexbox/flex-base-size-ignores-max-width-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 30000,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 6.25
+    },
+    {
+      "file": "css/css-flexbox/flexbox_margin.html",
+      "ref": "css/css-flexbox/flexbox_margin-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_flex-0-0-0.html",
+      "ref": "css/css-flexbox/flexbox_flex-0-0-0-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_flex-0-0-auto.html",
+      "ref": "css/css-flexbox/flexbox_flex-0-0-auto-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_justifycontent-center.html",
+      "ref": "css/css-flexbox/flexbox_justifycontent-center-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_justifycontent-flex-end.html",
+      "ref": "css/css-flexbox/flexbox_justifycontent-flex-end-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    }
+  ]
+}

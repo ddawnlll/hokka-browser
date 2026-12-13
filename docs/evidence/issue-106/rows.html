@@ -1,0 +1,25 @@
+<!doctype html>
+<title>Flex row distribution after freezing</title>
+<style>
+body { margin: 0 }
+section { display:flex; width:300px }
+div { height:24px; min-width:0; background:green }
+.second { background:blue }
+.third { background:orange }
+.grow div { width:50px; flex-grow:1 }
+.shrink div { width:300px }
+</style>
+<!-- Shrink: max, then min. -->
+<section class="shrink"><div style="max-width:100px"></div><div class="second"></div></section>
+<section class="shrink"><div style="min-width:180px"></div><div class="second"></div></section>
+<!-- Grow: max, then min. -->
+<section class="grow"><div style="max-width:100px"></div><div class="second"></div></section>
+<section class="grow"><div style="min-width:180px"></div><div class="second"></div></section>
+<!-- Opposing violations: only the minimum freezes on the first pass. -->
+<section class="grow"><div style="min-width:160px"></div><div class="second" style="max-width:90px"></div><div class="third"></div></section>
+<!-- Wrapping and mode selection use hypothetical sizes. -->
+<section style="flex-wrap:wrap;gap:20px"><div style="width:300px;max-width:80px"></div><div class="second" style="width:100px;flex-grow:1"></div></section>
+<!-- Anser tests/layout_test.goose, grow and shrink cases adapted to color edges.
+     Copyright 2026 The Anser Contributors, Apache-2.0 (third_party/anser). -->
+<section style="width:320px;column-gap:20px"><div style="flex:1"></div><div class="second" style="flex:2"></div></section>
+<section style="width:200px"><div style="flex:0 1 150px"></div><div class="second" style="flex:0 1 150px"></div></section>
