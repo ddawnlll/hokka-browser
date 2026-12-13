@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- CSS Tables 3: distribute the table width before placing percentage cells. -->
+<meta charset="utf-8">
+<style>
+  body, table, td { margin: 0; padding: 0; border-spacing: 0 }
+  table { width: 400px }
+  td { height: 40px; background: green }
+  .other { background: blue }
+  .quarter { width: 25% }
+  .half { width: 50% }
+  .wide { width: 55% }
+  .narrow { width: 45% }
+  .nested { width: 100% }
+  .marker { width: 50%; height: 40px; background: orange }
+</style>
+<table>
+  <tr><td class="wide"></td><td class="narrow other"></td></tr>
+  <tr><td></td><td class="other"></td></tr>
+</table>
+<table>
+  <tr><td class="quarter"></td><td class="other"></td></tr>
+</table>
+<table>
+  <tr><td class="half"><div class="marker"></div></td><td class="other"></td></tr>
+</table>
+<table>
+  <tr><td class="half"></td><td class="other"><table class="nested">
+    <tr><td class="quarter other"></td><td></td></tr>
+  </table></td></tr>
+</table>
