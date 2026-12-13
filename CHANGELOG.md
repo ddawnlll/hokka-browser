@@ -7,8 +7,10 @@ their Hokka UI shells, but were not rebuilt or verified on native hardware
 for this release.
 
 125 commits since v0.6.3 (`13ada01`): the browser window itself is now drawn
-by Hokka's own engine on every platform, the UI speaks three languages, and
-layout, menus, and web APIs picked up a broad round of corrections.
+by Hokka's own engine on every platform, the UI speaks three languages,
+layout, menus, and web APIs picked up a broad round of corrections, and
+rendering gained the Algebra of Damage — incremental repaint that proved
+it can skip most pixels entirely (`docs/research/rendering-008/`).
 
 ### Hokka UI — the window is a document
 
@@ -101,10 +103,46 @@ layout, menus, and web APIs picked up a broad round of corrections.
 
 ### Rendering research
 
-- **The Algebra of Damage (rendering-008, #215, #216).** A damage analyzer
-  v2 (visible tokens, order-preserving match, opt-in pixel moves) plus
-  formal proofs and an empirical evaluation; fixes for double edges,
-  exact-shift scroll gating, painter cull pads, and group-union footprints.
+- **The Algebra of Damage (rendering-008, #215, #216) — the headline
+  rendering result of this release.** Instead of rasterizing the whole
+  viewport every frame, Hokka now computes a conservative damage region
+  `D̂ ⊇ D` (old bounds, new bounds, clips, paint order, group footprints)
+  and repaints only that, reusing the retained previous frame everywhere
+  else; scrolling copies the exact-shift overlap and redraws the exposed
+  strip. The analyzer (`host/damage.{h,c}`) is fixed-size — 56.3 KiB
+  (v1) / 64,040 B (v2), zero heap allocations — so finding damage never
+  becomes the bottleneck it was meant to remove.
+  - **Measured (Exp. 008 v1, Apple M3 Pro, macOS, native `Hokka.app`):**
+    60 s active scroll repainted **3.1%** of baseline pixels (**-96.9%**),
+    process energy fell **97.85 J → 19.96 J (-79.6%)** on the long-document
+    trace and **55.94 J → 18.31 J (-67.3%)** on Wikipedia TR; rendering
+    critical-path latency dropped **36.5–96.3%** on 10 of 11 low/moderate-
+    damage workloads; WebGPU Metal GPU time **58.4 ms → 7.76 ms (-86.7%)**
+    with damage + AR-SCC (damage alone: 7.86 ms). Full results, charts and
+    negative results (partial redraw loses above ~40% coverage; global
+    reflow +9.4%) in `docs/research/rendering-008/RESULTS.md`.
+  - **Damage analyzer v2 (#216), verified on Linux x86-64:** visible
+    tokens only, order-preserving match, overlays as ordinary tokens,
+    opt-in whole-pixel moves (still off in native renderers). Long-document
+    analysis **76.0 → 8.8 µs**, selection drag **100% → 1.4%** of viewport,
+    2,401-item article **100% → 9.0%** (v1 gave up past 1,800 items).
+    Post-review fixes landed with it: double edges, exact-shift scroll
+    gating, painter cull pads, group-union footprints. See
+    `docs/research/rendering-008/DAMAGE_V2.md`.
+  - **Correctness:** Lean 4 kernel-checked 29/29 declarations for the v1
+    model (0 `sorry`); **0 byte mismatches in 14,126** differential
+    transitions (v1) and **0 in 27,000** randomized v2 frames (Linux
+    harness), plus 58/58 live-scene steps on macOS after the review
+    fixes. Proofs cover the modeled semantics, not all C/GPU code —
+    v2 matching is empirical, not yet kernel-verified.
+  - **Honest status:** merged but **experimental and opt-in**
+    (`HOKKA_DAMAGE=1`, macOS shell; native Windows/Linux validation and
+    native v2 energy numbers are still BLOCKED — not run for 0.7.0).
+    Cost when it fires: one retained viewport surface (+12.1–15.3 MiB
+    resident on Metal UMA in Exp. 008). Read the write-up:
+    [The Algebra of Damage](https://ddawnlll.github.io/hokka-browser/blog/the-algebra-of-damage.html)
+    (also in Türkçe and Deutsch) — raw data and reproduction under
+    `research/rendering-008/` and `docs/research/rendering-008/REPRODUCE.md`.
 - **Experiment 007 (#213).** Clang/GCC comparison and the Linux cproc ABI
   attempt, with blockers recorded.
 - **Backend tiers (#143, PR #207).** Portable-core and dependency contract
