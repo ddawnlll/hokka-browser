@@ -8,11 +8,11 @@
   <p>An independent browser engine, built around memory, simplicity and portability.</p>
   <p>
     <a href="https://ddawnlll.github.io/hokka-browser/">Website</a> ·
-    <a href="https://github.com/ddawnlll/hokka-browser/releases/tag/v0.6.3">Download</a> ·
+    <a href="https://github.com/ddawnlll/hokka-browser/releases/tag/v0.7.0">Download</a> ·
     <a href="docs/monograph.md">Architecture</a> ·
     <a href="https://github.com/ddawnlll/hokka-browser/issues">Roadmap</a>
   </p>
-  <p><sub>v0.6.3 · Developer Preview · Goose v2026.5</sub></p>
+  <p><sub>v0.7.0 · Developer Preview · Goose v2026.5</sub></p>
 </div>
 
 <p align="center">
@@ -48,13 +48,14 @@ These are real captures committed to the repository, not mockups. They are from 
 
 ## Try Hokka
 
-**v0.6.3 — Simplification & Stability** is a developer preview. The release records a Linux x86_64 build and 90 passing tests, with no failures, at commit `13ada01`.
+**v0.7.0 — Hokka UI Everywhere** is a developer preview. The whole window — chrome, menus, memory panel, and DevTools — is now drawn by Hokka's own engine, the UI is localized (English, Türkçe, Deutsch), and layout, context menus, and Web APIs gained a round of fixes. Linux x86_64 is verified for this release; see the [release notes](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.7.0).
 
 | Platform | Download / status |
 | --- | --- |
-| Linux x86_64 | [v0.6.3 binary and SHA256SUMS](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.6.3) |
-| macOS Apple Silicon | [v0.6.1 historical preview](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.6.1) · v0.6.3 not verified |
-| Windows | Native shell exists; no verified v0.6.3 release |
+| Linux x86_64 | [v0.7.0 binary and SHA256SUMS](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.7.0) |
+| macOS Apple Silicon | [v0.6.1 historical preview](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.6.1) · v0.7.0 not verified on native hardware |
+| Windows | Native shell exists; no verified v0.7.0 release |
+| Previous releases | [v0.6.3](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.6.3) · [v0.6.2](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.6.2) · [v0.6.1](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.6.1) |
 
 The Linux binary is dynamically linked to system libraries. Older macOS previews are ad-hoc signed and not notarized. See [all releases](https://github.com/ddawnlll/hokka-browser/releases).
 
@@ -86,7 +87,7 @@ The core uses Goose `v2026.5`, compiled to C. The host owns OS interaction, netw
 
 | Build profile | Targets | Intent / status |
 | --- | --- | --- |
-| Modern | Linux, macOS, modern Windows | Native hosts; GPU and V8 where available. Only Linux x86_64 verified for v0.6.3. |
+| Modern | Linux, macOS, modern Windows | Native hosts; GPU and V8 where available. Only Linux x86_64 verified for v0.7.0. |
 | Portable | NetBSD, OpenBSD | Explicit porting targets; shared core, scalar framebuffer, optional SIMD and JS where supported. Not verified ports. |
 | Legacy | Windows 95 | Experimental 32-bit local-document rendering via Win32/GDI. Not verified; modern web access and TLS are not promised. |
 
@@ -123,7 +124,7 @@ We publish measurements with their workload, revision, environment and limitatio
 | Memory and rendering verification | [v0.6.2 evidence, including regressions](docs/evidence/v0.6.2/README.md) |
 | Rendering experiments | [Research archive](docs/research/) · [Research blog](https://ddawnlll.github.io/hokka-browser/blog/) |
 | Historical results | [Previous README and benchmark methodology](https://github.com/ddawnlll/hokka-browser/blob/88e5fabd6db636a03c352cdf9d862d4e799396da/README.md) |
-| Release acceptance | [v0.6.3 release notes](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.6.3) |
+| Release acceptance | [v0.7.0 release notes](https://github.com/ddawnlll/hokka-browser/releases/tag/v0.7.0) |
 
 ## Contributing
 

@@ -108,7 +108,7 @@ int main(int argc, char **argv) {
     // 2. A workload: foreground, live background, asleep with a core reason, on disk.
     float strip = hokka_chrome_doc_load(chrome, clen, 1024.0f);
     HokkaChromeMemTab tabs[4] = {
-        { "Hokka v0.6.3", "", 46, HOKKA_CHROME_TAB_AWAKE, 0, 1 },
+        { "Hokka v0.7.0", "", 46, HOKKA_CHROME_TAB_AWAKE, 0, 1 },
         { "chat.example", "", 31, HOKKA_CHROME_TAB_AWAKE, 1, 0 },
         { "docs.example", "Uyutuldu \xC2\xB7 10 dakikad\xC4\xB1r bak\xC4\xB1lmad\xC4\xB1", 2, HOKKA_CHROME_TAB_ASLEEP, 0, 0 },
         { "old.example", "", 0, HOKKA_CHROME_TAB_ONDISK, 0, 0 },
@@ -122,7 +122,7 @@ int main(int argc, char **argv) {
     panel_text(text, sizeof text);
     static const char *const want[] = {
         "Bellek", "46 MB kullan\xC4\xB1l\xC4\xB1yor \xC2\xB7 b\xC3\xBCt\xC3\xA7" "e 1024 MB",
-        "Hokka v0.6.3", "46 MB", "\xC3\x96n\xC3\xBCnde \xC2\xB7 uyan\xC4\xB1k",
+        "Hokka v0.7.0", "46 MB", "\xC3\x96n\xC3\xBCnde \xC2\xB7 uyan\xC4\xB1k",
         "chat.example", "31 MB", "Canl\xC4\xB1 ba\xC4\x9Flant\xC4\xB1 \xC2\xB7 uyan\xC4\xB1k tutuluyor",
         "docs.example", "2 MB", "Uyutuldu \xC2\xB7 10 dakikad\xC4\xB1r bak\xC4\xB1lmad\xC4\xB1",
         "old.example", "diskte", "Diske al\xC4\xB1nd\xC4\xB1 \xC2\xB7 uzun s\xC3\xBCredir bak\xC4\xB1lmad\xC4\xB1",

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Hokka v0.6.3 — Developer Preview</title>
+  <title>Hokka v0.7.0 — Developer Preview</title>
   <meta name="description" content="Hokka is a low-RAM web browser written in Goose with V8, contiguous Indexed DOM, Scene IR, and Semantic IR.">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://github.com/ddawnlll/hokka-browser">
@@ -63,46 +63,57 @@
 </head>
 <body>
   <header>
-    <h1>Hokka v0.6.3</h1>
-    <p class="subtitle">The browser that knows how to let go &mdash; Correctness Without Complexity</p>
+    <h1>Hokka v0.7.0</h1>
+    <p class="subtitle">The browser that knows how to let go &mdash; now with Hokka UI everywhere</p>
   </header>
 
   <main>
     <section class="card">
       <h2>What You Are Looking At</h2>
       <p>This page is parsed, styled, laid out, and rendered by <strong>Hokka's own engine</strong>, written in Goose v2026.5. There is no Chromium, no WebKit, and no borrowed WebView behind this window.</p>
-      <p>Press <code>Cmd+L</code> to open the command palette, <code>Cmd+O</code> to open a local HTML file, or click the Memory card in the sidebar to inspect live tab states.</p>
+      <p>In v0.7.0 the window around this page is drawn by Hokka too: the tab strip, command bar, memory panel, menus, and DevTools are a <strong>privileged chrome document</strong> rendered by the same engine, on Linux, macOS, and Windows alike. Press <code>Ctrl+L</code> (or <code>Cmd+L</code> on macOS) to jump to the command bar, open a local file from the command palette, or click the Memory card in the sidebar to inspect live tab states.</p>
     </section>
 
     <section class="card">
-      <h2>Architecture Highlights</h2>
+      <h2>What&rsquo;s New in v0.7.0</h2>
       <ul>
-        <li><span class="badge">Indexed DOM:</span> Contiguous node arrays with 64-bit generational handles and page reclamation via <code>trim_memory()</code>.</li>
-        <li><span class="badge">Direct Scene IR:</span> Layout writes directly into persistent Scene IR records without a duplicate display list.</li>
-        <li><span class="badge">Semantic IR:</span> Built on demand for accessibility, agents, and SEO inspection via <code>hokka --semantic</code>.</li>
-        <li><span class="badge">Y8 Execution Boundary:</span> Validated with real V8 (rusty_v8) via a blind one-way trampoline in the V0 judge suite.</li>
+        <li><span class="badge">Hokka UI chrome:</span> the whole window &mdash; tabs, command bar, settings, and memory panel &mdash; is now drawn by the Goose engine from a bundled chrome document with its own per-document Engine. The old native painters are gone; press, hover, and keyboard input follow one shared shell-input contract (text and IME events included) on every platform.</li>
+        <li><span class="badge">Localization:</span> the browser speaks English, T&uuml;rk&ccedil;e, and Deutsch. A portable C99 catalog core with generated UTF-8 tables (87 semantic IDs, parameters and plurals included) switches language at runtime from the Settings Language row &mdash; no restart, no page reload &mdash; and remembers your choice.</li>
+        <li><span class="badge">DevTools as markup:</span> DevTools panels now draw as Hokka UI markup with inline SVG icons and stroked paths, docked inside the same frame as the page. Page text stays inert inside the privileged chrome document.</li>
+        <li><span class="badge">Page context menu:</span> right-click a page for back / forward / reload, save page as, view source, select all, copy or search a selection, and copy, open, or save links and images, plus Inspect. One shared menu on all three shells.</li>
+        <li><span class="badge">Linux command bar &amp; clipboard:</span> the command pill is clickable, <code>Ctrl+L</code> focuses it, and copy now serves clipboard ownership natively (CLIPBOARD and PRIMARY) instead of forking an external tool per copy.</li>
+        <li><span class="badge">Layout &amp; CSS:</span> CSS Grid placement now resolves numeric and named lines, rectangular template areas, row-locked items, and reversed lines; flex freezing resolves iteratively against min/max constraints; table column sizing honors <code>colspan</code>/<code>rowspan</code>; positioned heights and vertical auto margins resolve in border-box space; floats after blocks stay on the current line; <code>all: unset</code> / <code>all: inherit</code> inherit from the parent (including <code>text-decoration</code>); <code>white-space</code> inherits while <code>nowrap</code> runs keep whitespace modes distinct.</li>
+        <li><span class="badge">Web APIs:</span> <code>MessageChannel</code>, <code>MessagePort</code>, and <code>MessageEvent</code> arrived, with structured cloning (primitives, arrays, plain objects, Date, Map, Set, ArrayBuffer and views) and synchronous detach of transferred buffers.</li>
+        <li><span class="badge">Security &amp; memory:</span> the filesystem sandbox probe now fails closed on unverified isolation and exercises Linux Landlock; parked tabs release their derived semantic caches; the DOM attribute tail extends without copying; and every fixed document (page and chrome) owns a separate Engine, so documents cannot name each other&rsquo;s nodes.</li>
       </ul>
     </section>
 
     <section class="card">
-      <h2>Pipeline</h2>
-      <pre>HTML / CSS  ->  Indexed DOM (Goose)
+      <h2>Under the Hood</h2>
+      <ul>
+        <li><span class="badge">Indexed DOM:</span> Contiguous node arrays with 64-bit generational handles and page reclamation via <code>trim_memory()</code>.</li>
+        <li><span class="badge">Direct Scene IR:</span> Layout writes directly into persistent Scene IR records without a duplicate display list.</li>
+        <li><span class="badge">Semantic IR:</span> Built on demand for accessibility, agents, and SEO inspection via <code>hokka --semantic</code>. The Hokka UI chrome is also read by screen readers (UIA / AX / AT-SPI bridges).</li>
+        <li><span class="badge">Y8 Execution Boundary:</span> Validated with real V8 (rusty_v8) via a blind one-way trampoline in the V0 judge suite.</li>
+      </ul>
+      <pre>HTML / CSS  -&gt;  Indexed DOM (Goose)
                     |
-                    +--> Layout -> Scene IR -> WebGPU (webgpu.h / Metal)
-                    +--> On-Demand Semantic IR -> JSON / Accessibility</pre>
+                    +--&gt; Layout -&gt; Scene IR -&gt; WebGPU (webgpu.h / Metal)
+                    +--&gt; On-Demand Semantic IR -&gt; JSON / Accessibility
+                    +--&gt; Chrome document -&gt; Hokka UI frame (tabs, menus, DevTools)</pre>
       <blockquote>Simplicity is not a goal, but a consequence of naturalness. &mdash; Wu Wei</blockquote>
     </section>
 
     <section class="card">
-      <h2>v0.6.3 Scope &amp; Limits</h2>
-      <p>Hokka v0.6.3 is the responsive-web developer preview: HTTP/HTTPS via <code>libcurl</code> + TLS, CSS <code>@font-face</code> typography via CoreText, background sprites, CSS variables, native <code>&lt;select&gt;</code> rendering, and integrated V8 JavaScript (opt-in via <code>Opt+Cmd+J</code>). Its bundled Wikipedia portal is still behind the frozen visual gate (JS-on 14/18, default-off 11/18), so it is not yet a production daily-driver browser. Single-process isolation remains open for upcoming milestones (#19). Learn more at <a href="https://github.com/ddawnlll/hokka-browser">github.com/ddawnlll/hokka-browser</a>.</p>
+      <h2>v0.7.0 Scope &amp; Limits</h2>
+      <p>Hokka v0.7.0 is the Hokka UI developer preview: HTTP/HTTPS via <code>libcurl</code> + TLS, CSS <code>@font-face</code> typography, background sprites, CSS variables, native <code>&lt;select&gt;</code> rendering, and integrated V8 JavaScript with adaptive tiering groundwork. Verified on Linux x86_64 for this release; macOS and Windows code paths ship in the same tree but are not claimed as verified here. Single-process isolation remains open (#19): JavaScript stays opt-in for untrusted pages, so this is still not a production daily-driver browser. Learn more at <a href="https://github.com/ddawnlll/hokka-browser">github.com/ddawnlll/hokka-browser</a>.</p>
       <p class="hidden-note">This display:none paragraph must never appear in Scene IR or Semantic IR.</p>
     </section>
   </main>
 
   <hr>
   <footer>
-    <p>Hokka v0.6.3 &middot; Built with Goose v2026.5 &middot; Draw-on-demand GPU rendering (zero frames while idle)</p>
+    <p>Hokka v0.7.0 &middot; Built with Goose v2026.5 &middot; Draw-on-demand rendering (zero frames while idle)</p>
   </footer>
 </body>
 </html>

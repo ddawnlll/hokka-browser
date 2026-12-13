@@ -29,7 +29,7 @@
 #   7. Copies wgpu_native.dll and fixtures/welcome.html into build/, runs
 #      `build/Hokka.exe --smoke-check fixtures/welcome.html` and the same
 #      with `--no-js` (no JS engine created [M:JS_ABI]) (unless
-#      -SkipSmokeTest is set), and packages build/Hokka-v0.6.3-windows-x64.zip
+#      -SkipSmokeTest is set), and packages build/Hokka-v0.7.0-windows-x64.zip
 #      alongside its .sha256 file.
 #
 # WHERE
@@ -37,7 +37,7 @@
 #                                   ├──calls──▶ scripts/install-goose.ps1
 #                                   ├──calls──▶ scripts/install-v8.ps1
 #                                   ├──calls──▶ cargo build --release --lib
-#                                   └──emits──▶ build/Hokka-v0.6.3-windows-x64.zip
+#                                   └──emits──▶ build/Hokka-v0.7.0-windows-x64.zip
 #
 # INVARIANTS
 #   - Every downloaded toolchain archive is SHA-256 verified before extraction.
@@ -467,7 +467,7 @@ if (-not $SkipSmokeTest) {
     Invoke-Native $ExePath @('--smoke-check', (Join-Path $RootDir 'fixtures\welcome.html'), '--no-js')
 }
 
-$ZipName = 'Hokka-v0.6.3-windows-x64.zip'
+$ZipName = 'Hokka-v0.7.0-windows-x64.zip'
 $ZipPath = Join-Path $BuildDir $ZipName
 $ShaPath = "$ZipPath.sha256"
 

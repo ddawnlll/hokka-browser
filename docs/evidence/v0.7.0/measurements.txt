@@ -1,0 +1,22 @@
+# v0.7.0 measurements, Linux x86_64, single runs (not a 20-run benchmark)
+# Machine: Victus by HP Laptop 16-e0xxx, AMD Ryzen 5 5600H, 15 GiB RAM
+# Binary sizes:
+build/hokka 73658944 bytes
+hokka-v0.7.0-linux-x86_64-app 73752744 bytes (native X11/Cairo shell, build/hokka-linux)
+v070 render fixtures/welcome.html: rc=0 wall=0.021s peak_rss=18.0MiB (--semantic, new welcome page: 213 DOM nodes, 139 scene items, 31 semantic nodes, content 2294px)
+v070 render fixtures/welcome.html: bench load_parse_style_layout=12.0ms semantic_build=99us mem_cold=12068KiB
+v070 render fixtures/wikipedia_portal.html: rc=0 wall=0.070s peak_rss=18.4MiB (--semantic)
+v070 render fixtures/text_tr_utf8.html: rc=0 wall=0.010s peak_rss=18.4MiB (--semantic)
+v070 hokka-linux --smoke-check fixtures/welcome.html: PASS nodes=213 scene=139 semantic=31
+v070 hokka-linux --smoke-check fixtures/welcome.html --no-js: PASS js_engine=none rss_kib=19880
+# Previous release (v0.6.3 measurements.txt) for comparison:
+v063 binary 72437640 bytes; welcome render 0.168s 19.4MiB; wikipedia render 0.458s 20.9MiB
+# Release gate:
+make test: exit 0 (citations 1225 verified, l10n-check/test, hardcoded-strings-check,
+entities/encoding/memory/pointer/form/image tests incl. ASan/UBSan image-transient
+after -lm link fix, run_judges J1/J2 on new welcome page, select/message_channel,
+h0, m2, m3, m4, security_sandbox, devtools, V0 real-V8 judges: ALL PASS)
+# Assets (build/release-v0.7.0/, SHA256SUMS):
+cec9ac231a8b0d5c9055a5220edcb7e2c7bcd87b8ac01cd9019be01c6848b606  hokka-v0.7.0-linux-x86_64
+f7a206d02516861bc7e18c7d42ebca43353fadbc1571535ec80b8cb369cc51c1  hokka-v0.7.0-linux-x86_64-app
+9075fe04ee965607ac18a38585bc6e2415b71488663f18178b70b3bd4998ccef  welcome.html
