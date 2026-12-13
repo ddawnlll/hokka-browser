@@ -28,6 +28,7 @@
 //   - Layout writes directly to eng.scene; no intermediate display list exists.
 //   - `hokka_measure_text_px` is a pure leaf C function and never re-enters Goose [M:Y8].
 //   - display: none subtrees emit zero Scene IR records.
+//   - Flex and Grid item margins never collapse with their contents.
 //
 // MONOGRAPH   [M:Y5] [M:Y8] [M:I9] [M:K2] [M:0.5.2§10b] [M:M1c]
 // ============================================================================
@@ -2522,7 +2523,14 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
     let uniform_b = bw_t == bw_r && bw_r == bw_b && bw_b == bw_l &&
                     st.border_top_c == st.border_right_c && st.border_right_c == st.border_bottom_c &&
                     st.border_bottom_c == st.border_left_c;
-    let is_bfc = eff_overflow_hide != 0 || st.display == DISPLAY_FLEX || st.display == DISPLAY_INLINE_FLEX ||
+    // Flexbox §4 and Grid §6: each item establishes an independent formatting
+    // context. Its top is known before looking at the first painted descendant.
+    let parent = eng.nodes[dense].parent;
+    let parent_display = if parent == NONE_U32 { DISPLAY_NONE }
+                         else { eng.styles[eng.nodes[parent].style_idx].display };
+    let independent_item = parent_display == DISPLAY_FLEX || parent_display == DISPLAY_INLINE_FLEX ||
+                           parent_display == DISPLAY_GRID || parent_display == DISPLAY_INLINE_GRID;
+    let is_bfc = independent_item || eff_overflow_hide != 0 || st.display == DISPLAY_FLEX || st.display == DISPLAY_INLINE_FLEX ||
                  st.display == DISPLAY_GRID || st.display == DISPLAY_INLINE_GRID ||
                  st.display == DISPLAY_INLINE_BLOCK || tag == TAG_HTML || tag == TAG_TABLE;
     let has_top_sep = is_bfc || bw_t > 0.0 || st.pad_top > 0.0;
