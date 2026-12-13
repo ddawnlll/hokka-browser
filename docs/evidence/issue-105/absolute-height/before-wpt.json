@@ -1,0 +1,71 @@
+{
+  "suite": "position",
+  "kind": "reftest",
+  "total": 4,
+  "hokka": 2,
+  "chrome": null,
+  "firefox": null,
+  "status_counts": {
+    "FAIL": 2,
+    "PASS": 2
+  },
+  "top_missing_apis": [],
+  "cases": [
+    {
+      "file": "css/CSS2/positioning/absolute-non-replaced-height-013.html",
+      "ref": "css/reference/ref-filled-green-100px-square.xht",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 10000,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 2.083
+    },
+    {
+      "file": "css/CSS2/positioning/absolute-non-replaced-max-001.html",
+      "ref": "css/CSS2/positioning/absolute-non-replaced-max-001-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/CSS2/positioning/absolute-non-replaced-min-001.html",
+      "ref": "css/CSS2/positioning/absolute-non-replaced-min-max-001-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/CSS2/positioning/absolute-non-replaced-min-max-001.html",
+      "ref": "css/CSS2/positioning/absolute-non-replaced-min-max-001-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 256,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.053
+    }
+  ]
+}

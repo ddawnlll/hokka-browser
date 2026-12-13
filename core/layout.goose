@@ -10,12 +10,12 @@
 // WHAT
 //   - Leaf `extern fn hokka_measure_text_px` (HarfBuzz+FreeType / CoreText)
 //   - CSS content-box and border-box width calculations
-//   - Positioned border-box heights and vertical auto margins (CSS 2.2 §10.6.4)
 //   - True inline formatting context: mixed spans/strong/em/a/code flow on
 //     one horizontal line, apply first-line text-indent, wrap word-by-word,
 //     and align boxes per CSS 2.1 §10.8.1 (strut, baseline, middle, top, bottom)
 //   - Overflow clipping propagation into SceneItem clip_x/y/w/h with empty-clip
 //     suppression [M:0.5.2§10b]
+//   - Positioned border-box heights and vertical auto margins (CSS 2.2 §10.6.4)
 //   - CSS UI §3 outline painting and CSS 2.1 §9.9 z-index stacking contexts
 //   - Scene IR -> DOM slot link hit-testing (hit_test_href)
 //
