@@ -1,0 +1,127 @@
+{
+  "suite": "Grid, Cascade and Flexbox",
+  "kind": "reftest",
+  "total": 8,
+  "hokka": 6,
+  "chrome": null,
+  "firefox": null,
+  "status_counts": {
+    "FAIL": 2,
+    "PASS": 6
+  },
+  "top_missing_apis": [],
+  "cases": [
+    {
+      "file": "css/css-grid/placement/grid-template-areas-media-query-001.html",
+      "ref": "css/css-grid/placement/grid-template-areas-media-query-001-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 79968,
+      "max_ch_diff": 250,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 16.66
+    },
+    {
+      "file": "css/css-cascade/all-prop-unset-color.html",
+      "ref": "css/css-cascade/reference/ref-green-text.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-cascade/all-prop-initial-visited.html",
+      "ref": "css/css-cascade/all-prop-initial-visited-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 897,
+      "max_ch_diff": 128,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.187
+    },
+    {
+      "file": "css/css-flexbox/flexbox_margin.html",
+      "ref": "css/css-flexbox/flexbox_margin-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_flex-0-0-0.html",
+      "ref": "css/css-flexbox/flexbox_flex-0-0-0-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_flex-0-0-auto.html",
+      "ref": "css/css-flexbox/flexbox_flex-0-0-auto-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_justifycontent-center.html",
+      "ref": "css/css-flexbox/flexbox_justifycontent-center-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_justifycontent-flex-end.html",
+      "ref": "css/css-flexbox/flexbox_justifycontent-flex-end-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    }
+  ]
+}

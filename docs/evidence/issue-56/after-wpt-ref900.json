@@ -1,0 +1,12 @@
+{
+  "viewport_w": 900,
+  "content_height": 116,
+  "canvas_bg": 4294967295,
+  "item_count": 4,
+  "items": [
+    {"kind": "text", "x": 8, "y": 16, "w": 540, "h": 19, "color": 4278190080, "dom_slot": 12, "font_size": 16, "text": "The test passes if you see 3 blocks bellow arranged on a single row"},
+    {"kind": "rect", "x": 8, "y": 0, "w": 442, "h": 100, "color": 4294309340, "dom_slot": 14},
+    {"kind": "rect", "x": 450, "y": 0, "w": 221, "h": 100, "color": 4294634455, "dom_slot": 16},
+    {"kind": "rect", "x": 671, "y": 0, "w": 221, "h": 100, "color": 4294960324, "dom_slot": 18}
+  ]
+}

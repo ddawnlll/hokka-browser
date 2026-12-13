@@ -690,53 +690,74 @@ fn css_parse_mask_url(raw: const u8[:]) -> const u8[:], bool {
     return "", false;
 }
 
-fn css_record_grid_area_cell(defs: GridAreaDef[..32]&, h: u32, row1: u16, col1: u16) {
-    for i in defs.len {
-        if defs[i].name_hash == h {
-            if col1 < defs[i].col_start {
-                defs[i].col_span += defs[i].col_start - col1;
-                defs[i].col_start = col1;
-            } else if col1 + 1 > defs[i].col_start + defs[i].col_span {
-                defs[i].col_span = col1 + 1 - defs[i].col_start;
-            }
-            if row1 < defs[i].row_start {
-                defs[i].row_span += defs[i].row_start - row1;
-                defs[i].row_start = row1;
-            } else if row1 + 1 > defs[i].row_start + defs[i].row_span {
-                defs[i].row_span = row1 + 1 - defs[i].row_start;
-            }
-            return;
+// Matches case-sensitive area names, including when two names share a hash.
+fn grid_area_index(template: const u8[:], areas: const GridAreaDef[:], name: const u8[:]) -> i64 {
+    let hash = fnv1a_bytes(name);
+    for index in areas.len {
+        let area = areas[index];
+        let start = area.name_offset as i64;
+        if area.name_hash == hash && template[start..start + area.name_length] == name {
+            return index;
         }
     }
-    if defs.len < 32 {
-        defs.push(GridAreaDef {
-            name_hash: h,
-            row_start: row1,
-            row_span:  1,
-            col_start: col1,
-            col_span:  1,
-        });
-    }
+    return -1;
 }
 
-fn css_parse_grid_area_row(row_s: const u8[:], row1: u16, defs: GridAreaDef[..32]&) -> bool {
-    let n = row_s.len;
-    var col1: u16 = 1;
-    var p:    i64 = 0;
-    while p < n {
-        while p < n && is_ascii_whitespace(row_s[p]) { p += 1; }
-        let st = p;
-        while p < n && !is_ascii_whitespace(row_s[p]) { p += 1; }
-        if p <= st { break; }
-        let tok = row_s[st..p];
-        if tok != "." {
-            css_record_grid_area_cell(defs, fnv1a_bytes(tok), row1, col1);
+// CSS Grid 1 §7.3. Tokenize quoted rows into bounded layout scratch.
+// Reject ragged rows and non-rectangles before committing any declaration.
+fn parse_grid_area_map(template: const u8[:], areas: GridAreaDef[..32]&) -> i64, i64, bool {
+    var counts: u16[32] = [0; 32];
+    var rows: u16 = 0;
+    var columns: u16 = 0;
+    var position: i64 = 0;
+    while position < template.len {
+        let quote = template[position];
+        if css_is_ws(quote) { position += 1; continue; }
+        guard (quote == '\'' || quote == '"') && rows < 64 else { return 0, 0, false; }
+        position += 1;
+        rows += 1;
+        var column: u16 = 0;
+        while position < template.len && template[position] != quote {
+            if css_is_ws(template[position]) { position += 1; continue; }
+            guard column < 32 else { return 0, 0, false; }
+            column += 1;
+            if template[position] == '.' {
+                while position < template.len && template[position] == '.' { position += 1; }
+                continue;
+            }
+            let start = position;
+            while position < template.len && css_is_ident_byte(template[position]) { position += 1; }
+            guard position > start else { return 0, 0, false; }
+            let name = template[start..position];
+            var index = grid_area_index(template, areas[..], name);
+            if index < 0 {
+                guard areas.len < 32 else { return 0, 0, false; }
+                index = areas.len;
+                areas.push(GridAreaDef {
+                    name_hash: fnv1a_bytes(name), name_offset: start as u32,
+                    name_length: name.len as u32, row_start: rows, col_start: column, ..
+                });
+            }
+            let area .= areas[index];
+            guard column >= area.col_start else { return 0, 0, false; }
+            let width = column - area.col_start + 1;
+            if width > area.col_span { area.col_span = width; }
+            area.row_span = rows - area.row_start + 1;
+            counts[index] += 1;
         }
-        col1 += 1;
+        guard position < template.len && column > 0 else { return 0, 0, false; }
+        if rows > 1 && column != columns { return 0, 0, false; }
+        columns = column;
+        position += 1;
     }
-    return col1 > 1;
+    for index in areas.len {
+        let area = areas[index];
+        if counts[index] != area.row_span * area.col_span { return 0, 0, false; }
+    }
+    return columns, rows, rows > 0;
 }
 
+// Append only a complete, validated map to the typed style tree.
 fn css_parse_grid_template_areas(
     raw:        const u8[:],
     grid_areas: GridAreaDef[>..]&,
@@ -747,22 +768,8 @@ fn css_parse_grid_template_areas(
     if ascii_eq_ignore_case(s, "none") { return 0, 0, true; }
 
     var defs: GridAreaDef[..32] = [];
-    var row1: u16               = 1;
-    var p:    i64               = 0;
-    while p < n {
-        while p < n && is_ascii_whitespace(s[p]) { p += 1; }
-        if p >= n { break; }
-        let q = s[p];
-        guard q == '\'' || q == '"' else { return 0, 0, false; }
-        p += 1;
-        let rs = p;
-        while p < n && s[p] != q { p += 1; }
-        guard p < n else { return 0, 0, false; }
-        guard css_parse_grid_area_row(s[rs..p], row1, defs) else { return 0, 0, false; }
-        p += 1;
-        row1 += 1;
-    }
-    guard defs.len > 0 else { return 0, 0, false; }
+    let _, _, valid = parse_grid_area_map(s, defs);
+    guard valid else { return 0, 0, false; }
     let start = grid_areas.len as! u32;
     for i in defs.len {
         grid_areas.push(defs[i]);

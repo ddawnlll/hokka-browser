@@ -10,6 +10,7 @@
 // WHAT
 //   - Leaf `extern fn hokka_measure_text_px` (HarfBuzz+FreeType / CoreText)
 //   - CSS content-box and border-box width calculations
+//   - Grid track sizing and numeric, named and automatic item placement
 //   - True inline formatting context: mixed spans/strong/em/a/code flow on
 //     one horizontal line, apply first-line text-indent, wrap word-by-word,
 //     and align boxes per CSS 2.1 §10.8.1 (strut, baseline, middle, top, bottom)
@@ -2029,7 +2030,7 @@ fn grid_parse_tracks(eng: Engine&, st: Style, inner_w: f32, container_h: f32,
     var col_cnt: i64 = 1;
     var auto_rep = CssGridAutoRepeat.None;
     if st.grid_cols_len > 0 {
-        let cs = eng.text_buf[(st.grid_cols_off as i64)..((st.grid_cols_off + st.grid_cols_len) as i64)];
+        let cs = eng.grid_text[st.grid_cols_off..st.grid_cols_off + st.grid_cols_len];
         let _, cnt, rep, ok = css_parse_grid_template(cs, uctx, calc_nodes, col_tracks);
         if ok && cnt > 0 {
             col_cnt = cnt as i64;
@@ -2038,7 +2039,7 @@ fn grid_parse_tracks(eng: Engine&, st: Style, inner_w: f32, container_h: f32,
     }
     var explicit_rows: i64 = 0;
     if st.grid_rows_len > 0 {
-        let rs = eng.text_buf[(st.grid_rows_off as i64)..((st.grid_rows_off + st.grid_rows_len) as i64)];
+        let rs = eng.grid_text[st.grid_rows_off..st.grid_rows_off + st.grid_rows_len];
         let _, cnt, _, ok = css_parse_grid_template(rs, uctx, calc_nodes, row_tracks);
         if ok && cnt > 0 { explicit_rows = cnt as i64; }
     }
@@ -2087,6 +2088,15 @@ fn layout_grid_container(eng: Engine&, dense: u32, st: Style, inner_x: f32, inne
     var row_h: f32[64] = [0.0; 64];
     var explicit_rows: i64 = 0;
     grid_parse_tracks(eng, st, inner_w, container_h, col_kinds, col_vals, col_cnt, row_h, explicit_rows);
+    var areas: GridAreaDef[..32] = [];
+    let template = eng.grid_text[st.grid_areas_off..st.grid_areas_off + st.grid_areas_len];
+    if template.len > 0 {
+        let columns, rows, valid = parse_grid_area_map(template, areas);
+        if valid {
+            if columns > col_cnt { col_cnt = columns; }
+            if rows > explicit_rows { explicit_rows = rows; }
+        }
+    }
 
     var items: u32[64] = [0; 64];
     var item_cs: i64[64] = [0; 64];
@@ -2097,16 +2107,37 @@ fn layout_grid_container(eng: Engine&, dense: u32, st: Style, inner_x: f32, inne
     var gch = eng.nodes[dense].first_child;
     while gch != NONE_U32 && n < 64 {
         if eng.nodes[gch].kind == NODE_ELEMENT {
-            let ist = eng.styles[eng.nodes[gch].style_idx];
+            var ist = eng.styles[eng.nodes[gch].style_idx];
             if ist.display != DISPLAY_NONE && !is_out_of_flow(eng, gch) {
+                // Names resolve against this container, never the shared Style.
+                if ist.grid_name_len > 0 {
+                    let name = eng.grid_text[ist.grid_name_off..ist.grid_name_off + ist.grid_name_len];
+                    let index = grid_area_index(template, areas[..], name);
+                    if index >= 0 {
+                        let area = areas[index];
+                        if ist.grid_col_start == -1 {
+                            ist.grid_col_start = area.col_start as i16;
+                            ist.grid_col_span = area.col_span as i16;
+                        }
+                        if ist.grid_row_start == -1 {
+                            ist.grid_row_start = area.row_start as i16;
+                            ist.grid_row_span = area.row_span as i16;
+                        }
+                    }
+                }
                 items[n] = gch;
                 var cs = (ist.grid_col_start as i64) - 1;
                 var csp = ist.grid_col_span as i64;
                 if csp < 1 { csp = 1; }
-                if csp > col_cnt { csp = col_cnt; }
+                if csp > 32 { csp = 32; }
+                if cs > 32 - csp { cs = 32 - csp; }
+                if csp > col_cnt { col_cnt = csp; }
+                if cs + csp > col_cnt { col_cnt = cs + csp; }
                 var rs = (ist.grid_row_start as i64) - 1;
                 var rsp = ist.grid_row_span as i64;
                 if rsp < 1 { rsp = 1; }
+                if rsp > 64 { rsp = 64; }
+                if rs > 64 - rsp { rs = 64 - rsp; }
                 item_cs[n] = cs;
                 item_cspan[n] = csp;
                 item_rs[n] = rs;
@@ -2121,55 +2152,68 @@ fn layout_grid_container(eng: Engine&, dense: u32, st: Style, inner_x: f32, inne
     // Occupancy grid (up to 32 cols x 64 rows).
     var occ: bool[2048] = [false; 2048];
     var max_row: i64 = explicit_rows;
-    // 1. Place items with explicit row+col first, then auto-place the rest.
+    // 1. Reserve definite positions before searching for free cells (§8.5).
     for i in 0..n {
         if item_cs[i] >= 0 && item_rs[i] >= 0 {
-            var c0 = item_cs[i];
-            if c0 + item_cspan[i] > col_cnt { c0 = col_cnt - item_cspan[i]; }
-            if c0 < 0 { c0 = 0; }
-            item_cs[i] = c0;
-            let r0 = if item_rs[i] < 64 { item_rs[i] } else { 63 };
-            item_rs[i] = r0;
+            let c0 = item_cs[i];
+            let r0 = item_rs[i];
             for rr in r0..(r0 + item_rspan[i]) {
-                if rr < 64 {
-                    for cc in c0..(c0 + item_cspan[i]) { occ[rr * 32 + cc] = true; }
-                    if rr + 1 > max_row { max_row = rr + 1; }
-                }
+                for cc in c0..(c0 + item_cspan[i]) { occ[rr * 32 + cc] = true; }
+                if rr + 1 > max_row { max_row = rr + 1; }
             }
         }
     }
-    var cur_r: i64 = 0;
-    var cur_c: i64 = 0;
-    for i in 0..n {
-        if item_cs[i] >= 0 && item_rs[i] >= 0 { continue; }
-        let csp = item_cspan[i];
-        let rsp = item_rspan[i];
-        var placed = false;
-        while !placed && cur_r < 64 {
-            let try_c = if item_cs[i] >= 0 { item_cs[i] } else { cur_c };
-            if try_c + csp <= col_cnt {
-                var free_ok = true;
-                for rr in cur_r..(cur_r + rsp) {
-                    if rr >= 64 { free_ok = false; break; }
-                    for cc in try_c..(try_c + csp) {
-                        if occ[rr * 32 + cc] { free_ok = false; break; }
-                    }
-                    if !free_ok { break; }
-                }
-                if free_ok {
-                    item_cs[i] = try_c;
-                    item_rs[i] = cur_r;
-                    for rr in cur_r..(cur_r + rsp) {
-                        for cc in try_c..(try_c + csp) { occ[rr * 32 + cc] = true; }
-                        if rr + 1 > max_row { max_row = rr + 1; }
-                    }
-                    placed = true;
-                    if item_cs[i] < 0 { cur_c = try_c + csp; }
-                    break;
-                }
+    // Row-locked items search independently before the sparse row-flow cursor.
+    var next_column: i64[64] = [0; 64];
+    var cursor_row: i64 = 0;
+    var cursor_column: i64 = 0;
+    for phase in 0..2 {
+        for index in 0..n {
+            let locked_row = item_rs[index] >= 0;
+            let locked_column = item_cs[index] >= 0;
+            if locked_row && locked_column { continue; }
+            if locked_row != (phase == 0) { continue; }
+            let width = item_cspan[index];
+            let height = item_rspan[index];
+            var row = if locked_row { item_rs[index] } else { cursor_row };
+            var column = if locked_row { next_column[row] } else { cursor_column };
+            if locked_column {
+                if item_cs[index] < column { row += 1; }
+                column = item_cs[index];
             }
-            cur_c += 1;
-            if cur_c >= col_cnt || item_cs[i] >= 0 { cur_c = 0; cur_r += 1; }
+            while row + height <= 64 {
+                if column + width > 32 && locked_row { break; }
+                if column + width > col_cnt && !locked_row {
+                    row += 1;
+                    column = 0;
+                    continue;
+                }
+                var free = true;
+                for y in row..row + height {
+                    for x in column..column + width {
+                        if occ[y * 32 + x] { free = false; break; }
+                    }
+                    if !free { break; }
+                }
+                if !free {
+                    if locked_column { row += 1; } else { column += 1; }
+                    continue;
+                }
+                for y in row..row + height {
+                    for x in column..column + width { occ[y * 32 + x] = true; }
+                }
+                item_cs[index] = column;
+                item_rs[index] = row;
+                if column + width > col_cnt { col_cnt = column + width; }
+                if row + height > max_row { max_row = row + height; }
+                if locked_row {
+                    next_column[row] = column + width;
+                } else {
+                    cursor_row = row;
+                    cursor_column = column;
+                }
+                break;
+            }
         }
     }
     if max_row < 1 { max_row = 1; }
@@ -2220,7 +2264,7 @@ fn layout_grid_container(eng: Engine&, dense: u32, st: Style, inner_x: f32, inne
         row_y[r] = ry;
         var rh: f32 = row_h[r];
         for i in 0..n {
-            if item_rs[i] != r { continue; }
+            if item_rs[i] != r || item_cs[i] < 0 || item_cs[i] + item_cspan[i] > col_cnt { continue; }
             let c0 = item_cs[i];
             let csp = item_cspan[i];
             var cw: f32 = 0.0;
