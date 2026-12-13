@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Cascade: important resets, custom properties, and later overrides</title>
+<style>
+  body { margin: 0; color: green; font-size: 18px; }
+  .reset { color: red !important; all: unset !important; color: red; }
+  .override { --local: green; all: inherit; color: var(--local); }
+  .outer { color: red; width: 180px; }
+</style>
+<div><span class="reset">Reset</span></div>
+<div class="outer"><div class="override">Override</div></div>

@@ -1,0 +1,260 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 103,
+  "title": "Parent style resolution for the all shorthand",
+  "change_kind": "visual",
+  "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+  "head_sha": "77700ae23c594a32e4434bb2634820dcfb7ae02e",
+  "author": "antigravity",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless"
+  },
+  "commands": [
+    "make -j4 cli",
+    "folder=docs/evidence/issue-103/all",
+    "wpt=.toolchain/wpt/css/css-cascade/all-prop-002.html",
+    "/tmp/opencode/grid-before --scene \"$folder/reduced.html\" --width 480",
+    "/tmp/opencode/grid-before --scene \"$folder/order.html\" --width 480",
+    "/tmp/opencode/grid-before --dom \"$wpt\"",
+    "/tmp/opencode/grid-before --scene \"$wpt\" --width 900",
+    "python3 -c 'from judges import wpt_runner as runner; import json,pathlib; runner.CLI=pathlib.Path(\"/tmp/opencode/grid-before\"); suite=json.load(open(\"judges/v062_wpt_manifest.json\"))[\"reftests\"][\"css_cascade\"]; print(runner.run_reftest_suite(suite[\"label\"],suite[\"files\"]))' ",
+    "/tmp/opencode/grid-before --render-ppm docs/evidence/issue-103/all/reduced.html /tmp/opencode/all-before.ppm --width 480 --height 240",
+    "/tmp/opencode/grid-before --render-ppm .toolchain/wpt/css/css-cascade/all-prop-002.html /tmp/opencode/all-before-002.ppm --width 800 --height 600",
+    "build/hokka --scene \"$folder/reduced.html\" --width 480",
+    "build/hokka --scene \"$folder/order.html\" --width 480",
+    "build/hokka --dom \"$wpt\"",
+    "build/hokka --scene \"$wpt\" --width 900",
+    "python3 -c 'from judges import wpt_runner as runner; import json,pathlib; runner.CLI=pathlib.Path(\"build/hokka\"); suite=json.load(open(\"judges/v062_wpt_manifest.json\"))[\"reftests\"][\"css_cascade\"]; print(runner.run_reftest_suite(suite[\"label\"],suite[\"files\"]))' ",
+    "build/hokka --render-ppm docs/evidence/issue-103/all/reduced.html /tmp/opencode/all-after.ppm --width 480 --height 240",
+    "build/hokka --render-ppm .toolchain/wpt/css/css-cascade/all-prop-002.html /tmp/opencode/all-after-002.ppm --width 800 --height 600",
+    "chromium --headless --disable-gpu --no-first-run --user-data-dir=/tmp/opencode/all-chrome --window-size=480,240 --screenshot=/tmp/opencode/css-all/docs/evidence/issue-103/all/chromium.png \"file://$PWD/docs/evidence/issue-103/all/reduced.html\"",
+    "chromium --headless --disable-gpu --no-first-run --user-data-dir=/tmp/opencode/all-chrome --window-size=800,600 --screenshot=/tmp/opencode/css-all/docs/evidence/issue-103/all/chromium-002.png \"file://$PWD/.toolchain/wpt/css/css-cascade/all-prop-002.html\"",
+    "firefox --headless --no-remote --profile /tmp/opencode/all-firefox --window-size=480,240 --screenshot=/tmp/opencode/css-all/docs/evidence/issue-103/all/firefox.png \"file://$PWD/docs/evidence/issue-103/all/reduced.html\"",
+    "firefox --headless --no-remote --profile /tmp/opencode/all-firefox --window-size=800,600 --screenshot=/tmp/opencode/css-all/docs/evidence/issue-103/all/firefox-002.png \"file://$PWD/.toolchain/wpt/css/css-cascade/all-prop-002.html\""
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "d3eadf94296a88fa5c3b695b14abfcde7132ab46d668453b3280391a2c1895f7"
+      },
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "673f861589ff140f76dc01ee8a7986b763d4ab945bb17c4595d6a9fa390b5744"
+      },
+      {
+        "path": "judges/v062_wpt_manifest.json",
+        "sha256": "626b4d1f2d45616afd67046f80df32fe7ed011632b111233403b8a8136c45318"
+      },
+      {
+        "path": "judges/regression_gate.py",
+        "sha256": "71ac627aa90d550575edde3ae57a8e893618b55d5f58117b5b2678fd5d54f6ab"
+      }
+    ],
+    "hash": "16324a4fd674e60992d038dc0ddd382518b857260f19834fd00434f17e7e2a0c"
+  },
+  "artifacts": [
+    {
+      "path": "before.png",
+      "kind": "image",
+      "stage": "before",
+      "sha256": "62b0abd0406ec317531cc0683f1e0392500c8ec4b6403e4125b5847b00977d4a",
+      "bytes": 1736,
+      "width": 480,
+      "height": 240,
+      "role": "full",
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "/tmp/opencode/grid-before --render-ppm docs/evidence/issue-103/all/reduced.html /tmp/opencode/all-before.ppm --width 480 --height 240"
+    },
+    {
+      "path": "before-crop.png",
+      "kind": "image",
+      "stage": "before",
+      "sha256": "c670413685a01bb888f43b11bd0697918a3263c0ec3a73cd3cf410faf1d5666a",
+      "bytes": 1165,
+      "width": 280,
+      "height": 112,
+      "role": "crop",
+      "source": "before.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 280,
+        "h": 112
+      }
+    },
+    {
+      "path": "before-002.png",
+      "kind": "image",
+      "stage": "before",
+      "sha256": "9e10b71d97d616021afe27944f58c93bda8fc615c84c790b77a64d4862593de9",
+      "bytes": 6264,
+      "width": 800,
+      "height": 600,
+      "role": "full",
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "/tmp/opencode/grid-before --render-ppm .toolchain/wpt/css/css-cascade/all-prop-002.html /tmp/opencode/all-before-002.ppm --width 800 --height 600"
+    },
+    {
+      "path": "after.png",
+      "kind": "image",
+      "stage": "after",
+      "sha256": "997cd7879bf1670896083a955989cd36221a851bd2082c83d623e08c7fef595e",
+      "bytes": 2601,
+      "width": 480,
+      "height": 240,
+      "role": "full",
+      "source_sha": "77700ae23c594a32e4434bb2634820dcfb7ae02e",
+      "capture": "build/hokka --render-ppm docs/evidence/issue-103/all/reduced.html /tmp/opencode/all-after.ppm --width 480 --height 240"
+    },
+    {
+      "path": "after-crop.png",
+      "kind": "image",
+      "stage": "after",
+      "sha256": "d82b8790f67fdc387230550a8ada432956935f90539ca5046e24d1dc2deb8ed6",
+      "bytes": 1971,
+      "width": 280,
+      "height": 112,
+      "role": "crop",
+      "source": "after.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 280,
+        "h": 112
+      }
+    },
+    {
+      "path": "after-002.png",
+      "kind": "image",
+      "stage": "after",
+      "sha256": "9e10b71d97d616021afe27944f58c93bda8fc615c84c790b77a64d4862593de9",
+      "bytes": 6264,
+      "width": 800,
+      "height": 600,
+      "role": "full",
+      "source_sha": "77700ae23c594a32e4434bb2634820dcfb7ae02e",
+      "capture": "build/hokka --render-ppm .toolchain/wpt/css/css-cascade/all-prop-002.html /tmp/opencode/all-after-002.ppm --width 800 --height 600"
+    },
+    {
+      "path": "chromium.png",
+      "kind": "image",
+      "stage": "reference",
+      "sha256": "4029698c09847233b77fc53ffa8f22324f4d5c3880eed76394f2b2976df214cd",
+      "bytes": 2993,
+      "width": 480,
+      "height": 240,
+      "role": "full",
+      "source_sha": "77700ae23c594a32e4434bb2634820dcfb7ae02e",
+      "capture": "chromium --headless --disable-gpu --no-first-run --user-data-dir=/tmp/opencode/all-chrome --window-size=480,240 --screenshot=/tmp/opencode/css-all/docs/evidence/issue-103/all/chromium.png \"file://$PWD/docs/evidence/issue-103/all/reduced.html\""
+    },
+    {
+      "path": "chromium-crop.png",
+      "kind": "image",
+      "stage": "reference",
+      "sha256": "ce18c665a28e043b21ade7a82a0c58f43786185e328ff271dab8140b50f3122a",
+      "bytes": 2395,
+      "width": 280,
+      "height": 112,
+      "role": "crop",
+      "source": "chromium.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 280,
+        "h": 112
+      }
+    },
+    {
+      "path": "chromium-002.png",
+      "kind": "image",
+      "stage": "reference",
+      "sha256": "ab4ee2e9483ee02fca506708eba925176d8ae92a54761b614d5168ff73adc482",
+      "bytes": 6864,
+      "width": 800,
+      "height": 600,
+      "role": "full",
+      "source_sha": "7901dcf61875fb2ace4a3cd4e3729c66fc9df06f",
+      "capture": "chromium --headless --disable-gpu --no-first-run --user-data-dir=/tmp/opencode/all-chrome --window-size=800,600 --screenshot=/tmp/opencode/css-all/docs/evidence/issue-103/all/chromium-002.png \"file://$PWD/.toolchain/wpt/css/css-cascade/all-prop-002.html\""
+    },
+    {
+      "path": "firefox.png",
+      "kind": "image",
+      "stage": "reference",
+      "sha256": "8765382b63060d149d8eaab7d6ab0acee77ddc8efbb719a80a29317ce063323f",
+      "bytes": 3435,
+      "width": 480,
+      "height": 240,
+      "role": "full",
+      "source_sha": "77700ae23c594a32e4434bb2634820dcfb7ae02e",
+      "capture": "firefox --headless --no-remote --profile /tmp/opencode/all-firefox --window-size=480,240 --screenshot=/tmp/opencode/css-all/docs/evidence/issue-103/all/firefox.png \"file://$PWD/docs/evidence/issue-103/all/reduced.html\""
+    },
+    {
+      "path": "firefox-crop.png",
+      "kind": "image",
+      "stage": "reference",
+      "sha256": "6b98729008d9467f3fa83d35656550045c5798dea7f67f326e9e8c3a427bf2dd",
+      "bytes": 2454,
+      "width": 280,
+      "height": 112,
+      "role": "crop",
+      "source": "firefox.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 280,
+        "h": 112
+      }
+    },
+    {
+      "path": "firefox-002.png",
+      "kind": "image",
+      "stage": "reference",
+      "sha256": "7e7658c78dc583d84f79bb78cf0d55dc89d90d54e86267ed83937f04cf2446da",
+      "bytes": 8956,
+      "width": 800,
+      "height": 600,
+      "role": "full",
+      "source_sha": "7901dcf61875fb2ace4a3cd4e3729c66fc9df06f",
+      "capture": "firefox --headless --no-remote --profile /tmp/opencode/all-firefox --window-size=800,600 --screenshot=/tmp/opencode/css-all/docs/evidence/issue-103/all/firefox-002.png \"file://$PWD/.toolchain/wpt/css/css-cascade/all-prop-002.html\""
+    },
+    {
+      "path": "reduced.html",
+      "kind": "data",
+      "stage": "reference",
+      "role": "data",
+      "sha256": "b6f0dad13a5a651242421ef2bd4d624fc16c14844f16801136a79986d414c555",
+      "bytes": 537
+    },
+    {
+      "path": "order.html",
+      "kind": "data",
+      "stage": "reference",
+      "role": "data",
+      "sha256": "2ff189f68a6f16364927f085ff6857ada8918aafb6b43414243eb4e29c7c9209",
+      "bytes": 477
+    },
+    {
+      "path": "before.json",
+      "kind": "data",
+      "stage": "before",
+      "role": "data",
+      "sha256": "2013e92fe4522ef08e40554402512ecd4f8fb735ddf23519953785b70d007cc5",
+      "bytes": 2934
+    },
+    {
+      "path": "after.json",
+      "kind": "data",
+      "stage": "after",
+      "role": "data",
+      "sha256": "2013e92fe4522ef08e40554402512ecd4f8fb735ddf23519953785b70d007cc5",
+      "bytes": 2934
+    }
+  ],
+  "tests": {
+    "changed": false,
+    "reviewed": false
+  }
+}

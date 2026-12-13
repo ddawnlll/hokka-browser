@@ -876,25 +876,32 @@ fn apply_declaration_value(eng: Engine&, st: Style&, prop: const u8[:], val: con
     if ascii_ieq(prop, "all") {
         if ascii_ieq(val, "initial") {
             st = Style { display: DISPLAY_INLINE, .. };
+        } else if ascii_ieq(val, "inherit") {
+            // CSS Cascade §all-shorthand: even display and sizing inherit.
+            // Custom properties live outside Style.
+            st = parent;
         } else if ascii_ieq(val, "unset") {
-            let keep_col = st.color;
-            let keep_fs = st.font_size;
-            let keep_fw = st.font_weight;
-            let keep_it = st.is_italic;
-            let keep_mo = st.is_monospace;
-            let keep_lh = st.line_height;
-            let keep_lh_px = st.line_height_px;
-            let keep_ffo = st.font_family_off;
-            let keep_ffl = st.font_family_len;
-            let keep_cs = st.color_scheme;
-            let keep_ti = st.text_indent;
-            let keep_ti_pct = st.box_units & LEN_TEXT_INDENT;
+            // Earlier declarations on this element are not inherited values.
             st = Style {
                 display: DISPLAY_INLINE,
-                color: keep_col, font_size: keep_fs, font_weight: keep_fw,
-                is_italic: keep_it, is_monospace: keep_mo, line_height: keep_lh, line_height_px: keep_lh_px,
-                font_family_off: keep_ffo, font_family_len: keep_ffl, color_scheme: keep_cs,
-                text_indent: keep_ti, box_units: keep_ti_pct, ..
+                color: parent.color,
+                color_scheme: parent.color_scheme,
+                font_size: parent.font_size,
+                font_weight: parent.font_weight,
+                font_family_off: parent.font_family_off,
+                font_family_len: parent.font_family_len,
+                is_italic: parent.is_italic,
+                is_monospace: parent.is_monospace,
+                line_height: parent.line_height,
+                line_height_px: parent.line_height_px,
+                list_none: parent.list_none,
+                text_align: parent.text_align,
+                text_indent: parent.text_indent,
+                box_units: parent.box_units & LEN_TEXT_INDENT,
+                vis_hidden: parent.vis_hidden,
+                white_space: parent.white_space,
+                text_deco: parent.text_deco,
+                ..
             };
         }
         return;

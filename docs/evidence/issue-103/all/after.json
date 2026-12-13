@@ -1,0 +1,127 @@
+{
+  "suite": "WPT css/css-cascade/ (reftests)",
+  "kind": "reftest",
+  "total": 8,
+  "hokka": 5,
+  "chrome": null,
+  "firefox": null,
+  "status_counts": {
+    "PASS": 5,
+    "FAIL": 3
+  },
+  "top_missing_apis": [],
+  "cases": [
+    {
+      "file": "css/css-cascade/all-prop-unset-color.html",
+      "ref": "css/css-cascade/reference/ref-green-text.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-cascade/all-prop-initial-visited.html",
+      "ref": "css/css-cascade/all-prop-initial-visited-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 897,
+      "max_ch_diff": 128,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.187
+    },
+    {
+      "file": "css/css-cascade/all-prop-001.html",
+      "ref": "css/css-cascade/all-prop-001-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 664,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.138
+    },
+    {
+      "file": "css/css-cascade/all-prop-002.html",
+      "ref": "css/css-cascade/reference/ref-filled-green-100px-square.xht",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 15000,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 3.125
+    },
+    {
+      "file": "css/css-cascade/all-prop-inherit-color.html",
+      "ref": "css/css-cascade/reference/ref-green-text.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-cascade/all-prop-initial-color.html",
+      "ref": "css/css-cascade/reference/ref-green-text.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-cascade/all-prop-revert-color.html",
+      "ref": "css/css-cascade/reference/ref-green-text.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-cascade/all-prop-revert-visited.html",
+      "ref": "css/css-cascade/all-prop-revert-visited-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    }
+  ]
+}
