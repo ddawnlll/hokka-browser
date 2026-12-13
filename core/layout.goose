@@ -1175,7 +1175,7 @@ fn layout_inline_text(eng: Engine&, text_off: u32, text_len: u32, st: Style, ic:
     var run_descent = line_h - run_ascent;
     if run_descent < 0.0 { run_descent = 0.0; }
     // pre keeps every space and breaks only at newlines; nowrap still
-    // collapses spaces across nodes, so it takes the word flow below.
+    // collapses spaces across nodes before shaping the whole run.
     let no_wrap = st.white_space == 1;
     if preserve_ws || st.white_space >= 2 {
         var line_s = start;
@@ -1218,13 +1218,18 @@ fn layout_inline_text(eng: Engine&, text_off: u32, text_len: u32, st: Style, ic:
         }
         apply_first_line_indent(ic);
 
-        // Accumulate as many words as fit on the current line.
+        // A nowrap run always fits by definition, even when it overflows.
+        // Shape it intact; only wrapping text needs candidate break widths.
         let run_start = pos;
         var run_end = pos;
         var run_w: f32 = 0.0;
+        if no_wrap {
+            run_end = end;
+            run_w = measure_text(eng, eng.text_buf[run_start..end], st);
+        }
         let avail = ic.max_x - ic.x;
 
-        var p = pos;
+        var p = run_end;
         while p < end {
             // Find end of next Unicode line-break segment (space, hyphen, or CJK/Kana/Hangul boundary,
             // never splitting inside UTF-8 codepoints or combining/ZWJ clusters) [UAX #14].
@@ -1250,7 +1255,7 @@ fn layout_inline_text(eng: Engine&, text_off: u32, text_len: u32, st: Style, ic:
                 if is_cjk || cp == 45 || cp == 0x200B { break; } // break after CJK, '-', or ZWSP
             }
             let cand_w = measure_text(eng, eng.text_buf[run_start..wend], st);
-            if cand_w <= avail || no_wrap || (!ic.has_content && run_end == run_start) {
+            if cand_w <= avail || (!ic.has_content && run_end == run_start) {
                 run_end = wend;
                 run_w = cand_w;
                 p = wend;

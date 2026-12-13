@@ -15,7 +15,7 @@
 //     text-indent, margin, padding, border, border-width, border-color,
 //     border-radius, outline, z-index, width, max-width, overflow, max-height
 //   - Style inheritance (color, font-size, font-weight, font-style, monospace,
-//     line-height, text-align, text-indent) and shared style table deduplication
+//     line-height, text-align, text-indent, white-space) and shared style table deduplication
 //
 // WHERE
 //   core/hokka.goose ──calls──▶ css_compute_styles() (this file)
@@ -2346,7 +2346,7 @@ fn style_eq(eng: Engine&, a: Style, b: Style) -> bool {
     a.bg_img_len == b.bg_img_len && a.bg_pos_x == b.bg_pos_x && a.bg_pos_y == b.bg_pos_y &&
     a.bg_size_w == b.bg_size_w && a.bg_size_h == b.bg_size_h && a.bg_size_pct == b.bg_size_pct &&
     a.bg_repeat == b.bg_repeat && a.bg_repeat_y == b.bg_repeat_y && a.vertical_align == b.vertical_align && a.opacity == b.opacity &&
-    a.text_indent == b.text_indent &&
+    a.text_indent == b.text_indent && a.white_space == b.white_space &&
     a.has_content == b.has_content && a.content_len == b.content_len &&
     (a.content_len == 0 || a.content_off == b.content_off) &&
     a.bg_img_off == b.bg_img_off &&

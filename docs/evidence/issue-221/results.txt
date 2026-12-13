@@ -1,0 +1,67 @@
+before make pointer-selection-test
+nowrap: 1000 words, 3516499 bytes measured
+ok:   nowrap emits a single overflowing run
+FAIL: nowrap shapes each byte once
+nowrap: 2000 words, 14032999 bytes measured
+ok:   nowrap emits a single overflowing run
+FAIL: nowrap shapes each byte once
+nowrap: 4000 words, 56065999 bytes measured
+ok:   nowrap emits a single overflowing run
+FAIL: nowrap shapes each byte once
+RESULT: 3 failure(s)
+make: *** [Makefile:181: pointer-selection-test] Error 1
+Pinned css_text {'discovered_html': 15499, 'selected_subtests_and_tests': 53, 'executed': 53, 'passed': 6, 'failed': 47, 'crashed': 0, 'timed_out': 0, 'unsupported': 0, 'infra_error': 0, 'not_run': 0}
+FAIL css/css-text/bidi/bidi-lines-001.html
+PASS css/css-text/bidi/bidi-lines-002.html
+PASS css/css-text/bidi/bidi-plaintext-001.html
+PASS css/css-text/bidi/bidi-plaintext-002.html
+PASS css/css-text/bidi/bidi-plaintext-003.html
+PASS css/css-text/bidi/bidi-plaintext-004.html
+PASS css/css-text/bidi/bidi-tab-001.html
+FAIL css/css-text/bidi/empty-span-001.html
+after make pointer-selection-test
+nowrap: 1000 words, 13999 bytes measured
+ok:   nowrap emits a single overflowing run
+ok:   nowrap measures at most two runs of text
+nowrap: 2000 words, 27999 bytes measured
+ok:   nowrap emits a single overflowing run
+ok:   nowrap measures at most two runs of text
+nowrap: 4000 words, 55999 bytes measured
+ok:   nowrap emits a single overflowing run
+ok:   nowrap measures at most two runs of text
+RESULT: all checks passed
+Pinned css_text {'discovered_html': 15499, 'selected_subtests_and_tests': 53, 'executed': 53, 'passed': 6, 'failed': 47, 'crashed': 0, 'timed_out': 0, 'unsupported': 0, 'infra_error': 0, 'not_run': 0}
+FAIL css/css-text/bidi/bidi-lines-001.html
+PASS css/css-text/bidi/bidi-lines-002.html
+PASS css/css-text/bidi/bidi-plaintext-001.html
+PASS css/css-text/bidi/bidi-plaintext-002.html
+PASS css/css-text/bidi/bidi-plaintext-003.html
+PASS css/css-text/bidi/bidi-plaintext-004.html
+PASS css/css-text/bidi/bidi-tab-001.html
+FAIL css/css-text/bidi/empty-span-001.html
+
+Candidate: python3 judges/run_judges.py
+[PASS] J1: Semantic IR document record, headings, links, and display:none exclusion
+[PASS] J2: Scene IR geometry & reflow (900px h=1312px, 360px h=2459px)
+[PASS] J3: HTML entities, implicit <p> close, CSS specificity (#id/.class/descendant/inline)
+[PASS] J18: generated content dedup, attr(), newlines, intrinsic sizing, CDATA
+[PASS] J19: @supports grammar, at-rule(), font-format/tech(), selector()
+[PASS] J20: :nth-child(An+B of S) matching, specificity and invalid forms
+[PASS] J21: currentcolor resolves against the final color
+[PASS] J4: Malformed HTML resilience and nonzero CLI error exit codes
+[PASS] J5: Headless PPM render verified (808 sampled colors)
+[PASS] Background shorthand color rasterization
+[PASS] J6: Bench & style sharing (nodes=137, shared_styles=21, load=5152.3us, sem=58.1us, rss_peak=17648KiB, rss_after_trim=17616KiB)
+[PASS] J7: CSS canvas background propagation (unstyled white, body->canvas, html wins, color-scheme)
+[PASS] J8: Interoperable UA defaults (8px body, relative h1-h6, #0000EE underlined links, clean blockquote/pre)
+[PASS] J9: HTML tree construction (CERN legacy <header>+<body>, <dl>/<dt>/<dd>, scope-aware implicit close)
+[PASS] nowrap: mixed Unicode, collapsed spaces, style boundaries and overflow
+[PASS] J10: Normal-flow layout (margin collapse, negative/empty collapse, baselines, inline-block)
+[PASS] J11: Image pipeline (PNG decode, intrinsic 40x20, aspect-ratio 80x40, PPM paint, missing/corrupt alt)
+[PASS] J12: Intrinsic sizing, multi-row table column alignment, Flexbox grow/shrink/basis/justify
+[PASS] J13: Security boundaries (blocked schemes, 200-deep hostile HTML, malformed entities)
+[PASS] J14: Generic CSS text-indent and ancestor overflow:hidden clip propagation + empty-clip suppression
+[PASS] J15: Atomic <button>, solid CSS outline + z-index stacking, line-end trim, body viewport overflow
+[PASS] J16: CSS 2.1 §10.8.1 vertical-align (middle/top/bottom/baseline + inline-block baseline)
+[PASS] J17: CSS Variables §2 per-element cascade, inheritance, and recursive var()
+ALL ENGINE JUDGES PASSED
