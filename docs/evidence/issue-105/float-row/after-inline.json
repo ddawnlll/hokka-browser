@@ -1,0 +1,11 @@
+{
+  "viewport_w": 900,
+  "content_height": 40,
+  "canvas_bg": 4294967295,
+  "item_count": 3,
+  "items": [
+    {"kind": "text", "x": 0, "y": 0, "w": 10, "h": 19, "color": 4278190080, "dom_slot": 6, "font_size": 16, "text": "X"},
+    {"kind": "rect", "x": 0, "y": 0, "w": 30, "h": 40, "color": 4294901760, "dom_slot": 7},
+    {"kind": "rect", "x": 30, "y": 0, "w": 30, "h": 40, "color": 4294901760, "dom_slot": 8}
+  ]
+}
