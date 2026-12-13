@@ -23,7 +23,7 @@
 //   - Caller-owned buffers; no allocation except the trace FILE.
 //   - Truncation happens only at a UTF-8 code point boundary.
 //
-// MONOGRAPH   [M:SHELL_CONTRACT] [M:0.7.0§4.3] [M:Y8]
+// MONOGRAPH   [M:SHELL_CONTRACT] [M:PORTABILITY] [M:Y8]
 // ============================================================================
 #pragma once
 
