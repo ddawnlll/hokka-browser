@@ -1,0 +1,23 @@
+[PASS] J1: Semantic IR document record, headings, links, and display:none exclusion
+[PASS] J2: Scene IR geometry & reflow (900px h=1312px, 360px h=2459px)
+[PASS] J3: HTML entities, implicit <p> close, CSS specificity (#id/.class/descendant/inline)
+[PASS] J18: generated content dedup, attr(), newlines, intrinsic sizing, CDATA
+[PASS] J19: @supports grammar, at-rule(), font-format/tech(), selector()
+[PASS] J20: :nth-child(An+B of S) matching, specificity and invalid forms
+[PASS] J21: currentcolor resolves against the final color
+[PASS] J4: Malformed HTML resilience and nonzero CLI error exit codes
+[PASS] J5: Headless PPM render verified (808 sampled colors)
+[PASS] Background shorthand color rasterization
+[PASS] J6: Bench & style sharing (nodes=137, shared_styles=21, load=5074.4us, sem=80.5us, rss_peak=18068KiB, rss_after_trim=18036KiB)
+[PASS] J7: CSS canvas background propagation (unstyled white, body->canvas, html wins, color-scheme)
+[PASS] J8: Interoperable UA defaults (8px body, relative h1-h6, #0000EE underlined links, clean blockquote/pre)
+[PASS] J9: HTML tree construction (CERN legacy <header>+<body>, <dl>/<dt>/<dd>, scope-aware implicit close)
+[PASS] J10: Normal-flow layout (margin collapse, negative/empty collapse, baselines, inline-block)
+[PASS] J11: Image pipeline (PNG decode, intrinsic 40x20, aspect-ratio 80x40, PPM paint, missing/corrupt alt)
+[PASS] J12: Intrinsic sizing, multi-row table column alignment, Flexbox grow/shrink/basis/justify
+[PASS] J13: Security boundaries (blocked schemes, 200-deep hostile HTML, malformed entities)
+[PASS] J14: Generic CSS text-indent and ancestor overflow:hidden clip propagation + empty-clip suppression
+[PASS] J15: Atomic <button>, solid CSS outline + z-index stacking, line-end trim, body viewport overflow
+[PASS] J16: CSS 2.1 §10.8.1 vertical-align (middle/top/bottom/baseline + inline-block baseline)
+[PASS] J17: CSS Variables §2 per-element cascade, inheritance, and recursive var()
+ALL ENGINE JUDGES PASSED

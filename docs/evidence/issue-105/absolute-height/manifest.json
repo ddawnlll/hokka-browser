@@ -1,0 +1,207 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 105,
+  "title": "Absolute height constraints and auto margins",
+  "change_kind": "visual",
+  "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+  "head_sha": "d6642b347cf059affea88cd01d58f878d42fa34a",
+  "author": "ses_d93a007c6ffes9RirYz53qbR3a",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless"
+  },
+  "commands": [
+    "make cli",
+    "build/hokka --scene docs/evidence/issue-105/absolute-height/boxes.html --width 600 --height 300",
+    "build/hokka --render-ppm docs/evidence/issue-105/absolute-height/boxes.html /tmp/opencode/abs-after.ppm --width 600 --height 300",
+    "chromium --headless --disable-gpu --user-data-dir=/tmp/opencode/abs-chrome --window-size=600,300 --screenshot=\"$PWD/docs/evidence/issue-105/absolute-height/chromium.png\" \"file://$PWD/docs/evidence/issue-105/absolute-height/boxes.html\"",
+    "firefox --headless --no-remote --profile \"$(mktemp -d /tmp/opencode/firefox.XXXXXX)\" --window-size 600,300 --screenshot \"$PWD/docs/evidence/issue-105/absolute-height/firefox.png\" \"file://$PWD/docs/evidence/issue-105/absolute-height/boxes.html\"",
+    "python3 judges/run_judges.py",
+    "make citations",
+    "python3 -c 'from judges import wpt_runner as runner;import json;print(runner.run_reftest_suite(\"position\",[case[\"file\"] for case in json.load(open(\"docs/evidence/issue-105/absolute-height/after-wpt.json\"))[\"cases\"]]))' "
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/run_judges.py",
+        "sha256": "252ee2425e7b34792b35a99ebf7059923ae4744e4132689dd544be96b66f6849"
+      },
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "673f861589ff140f76dc01ee8a7986b763d4ab945bb17c4595d6a9fa390b5744"
+      },
+      {
+        "path": "judges/wpt_manifest.json",
+        "sha256": "c7c92796baac76c604bf4d0cbad1865ff2d7e92f2bff0599093064a160ddb276"
+      },
+      {
+        "path": "docs/evidence/issue-105/absolute-height/boxes.html",
+        "sha256": "52f6f2818d36d37fab1a8926c6e7ce55fb14b1f46faeb838bf007462d6728f4e"
+      }
+    ],
+    "hash": "8f1564f2422a17b1fa0d052b89fe862d8c29df0206b827a73ae4796d346f75b1"
+  },
+  "artifacts": [
+    {
+      "path": "after-crop.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 715,
+      "sha256": "0b6284bebd01c1e0718baddd029cb0a053f9a6d4aa6c48e879383bacff12e84a",
+      "width": 580,
+      "height": 150,
+      "source_sha": "d6642b347cf059affea88cd01d58f878d42fa34a",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "after.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 580,
+        "h": 150
+      }
+    },
+    {
+      "path": "after-wpt.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1646,
+      "sha256": "53c989c7885875c654072a6e6cdaafacceb911d5c44df5b0ac5a102f4bc00f9b"
+    },
+    {
+      "path": "after.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 686,
+      "sha256": "26c049524d43f81facc0571f20d95bb4e38e248d8e9daaca1db1264f068915ef"
+    },
+    {
+      "path": "after.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1279,
+      "sha256": "9eb58ee0b02be60ca81a144326c63483eaeb5afa4e05c5c244ca23fc39a0d8c0",
+      "width": 600,
+      "height": 300,
+      "source_sha": "d6642b347cf059affea88cd01d58f878d42fa34a",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "before-crop.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 712,
+      "sha256": "800b5f74361f79c2362f44bf43beb4c2e5dca8ec822fc87367f8146410c44e97",
+      "width": 580,
+      "height": 150,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "before.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 580,
+        "h": 150
+      }
+    },
+    {
+      "path": "before-wpt.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1674,
+      "sha256": "753ba1c84d597e8b3fd87f91379ae7f26291f22ff6db7bd9343859a2deb3cb0c"
+    },
+    {
+      "path": "before.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 681,
+      "sha256": "7a49d90278637bf45aeda2e7ccbe50e33e379f0bdec64db7026e40ba08ecb547"
+    },
+    {
+      "path": "before.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1279,
+      "sha256": "948982a1d566be0dea4c91867810d8b1086a8cf0346ae017ff25d6a669fd3e76",
+      "width": 600,
+      "height": 300,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "boxes.html",
+      "stage": "candidate",
+      "kind": "data",
+      "role": "data",
+      "bytes": 909,
+      "sha256": "52f6f2818d36d37fab1a8926c6e7ce55fb14b1f46faeb838bf007462d6728f4e"
+    },
+    {
+      "path": "chromium.png",
+      "stage": "reference",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1282,
+      "sha256": "adc8ba3b32c7bb1851cd87269cceb71a215d279cbb2c57ddf48621aa247236b5",
+      "width": 600,
+      "height": 300,
+      "source_sha": "d6642b347cf059affea88cd01d58f878d42fa34a",
+      "capture": "chromium headless screenshot of boxes.html"
+    },
+    {
+      "path": "firefox.png",
+      "stage": "reference",
+      "kind": "image",
+      "role": "full",
+      "bytes": 3098,
+      "sha256": "f3193a7153a00cfcecbd3665adfab5c103cc6994f802a59ef57731ba8fb703ed",
+      "width": 600,
+      "height": 300,
+      "source_sha": "d6642b347cf059affea88cd01d58f878d42fa34a",
+      "capture": "firefox headless screenshot of boxes.html"
+    },
+    {
+      "path": "regression.txt",
+      "stage": "candidate",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1983,
+      "sha256": "911c715c17beb37e414dabd1eed17bd2d1a478b988495677167e3b0ad4c60d49"
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "note": "Reduced visual fixture only; no judge or upstream changes.",
+    "reviewer": "ses_d939497c3ffeYUbNcIP0sTdn52"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "ses_d939497c3ffeYUbNcIP0sTdn52",
+    "reviewer_session": "ses_d939497c3ffeYUbNcIP0sTdn52",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+    "head_sha": "d6642b347cf059affea88cd01d58f878d42fa34a",
+    "gate_hash": "8f1564f2422a17b1fa0d052b89fe862d8c29df0206b827a73ae4796d346f75b1",
+    "evidence_sha256": "d6ba2cac1a0ba4cedb0bef5c707b42ec790b443e65a08898aa14967e2e443c95",
+    "vision_read": [
+      "before.png",
+      "after.png",
+      "before-crop.png",
+      "after-crop.png",
+      "chromium.png",
+      "firefox.png"
+    ],
+    "reviewed_at": "2026-12-13T06:48:18.457967+00:00"
+  }
+}
