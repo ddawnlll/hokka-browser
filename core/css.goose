@@ -900,6 +900,7 @@ fn apply_declaration_value(eng: Engine&, st: Style&, prop: const u8[:], val: con
                 box_units: parent.box_units & LEN_TEXT_INDENT,
                 vis_hidden: parent.vis_hidden,
                 white_space: parent.white_space,
+                text_deco: parent.text_deco,
                 ..
             };
         }
