@@ -4,7 +4,7 @@
   "title": "Row flex min/max redistribution",
   "change_kind": "visual",
   "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
-  "head_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+  "head_sha": "c3e3ec8907655216c7af215601a9b9b022b893ed",
   "author": "ses_d93935202ffeVDv0cXepFOgJQQ",
   "platform": {
     "os": "linux",
@@ -20,7 +20,8 @@
     "python3 -c 'from judges import wpt_runner as runner; import json; print(runner.run_reftest_suite(\"Flexbox\",[case[\"file\"] for case in json.load(open(\"docs/evidence/issue-106/before-wpt.json\"))[\"cases\"]]))' ",
     "python3 judges/run_judges.py",
     "make citations",
-    "build/hokka --bench-full docs/evidence/issue-106/rows.html --width 800 --height 320 --runs 20"
+    "build/hokka --bench-full docs/evidence/issue-106/rows.html --width 800 --height 320 --runs 20",
+    "sha256sum build/hokka build/hokka_core.o"
   ],
   "gate": {
     "inputs": [
@@ -65,7 +66,7 @@
       "sha256": "bc5c353ddbec30331d347318a1973e65a096bf4816e9ee41361129dc36eda18a",
       "width": 360,
       "height": 240,
-      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "source_sha": "c3e3ec8907655216c7af215601a9b9b022b893ed",
       "capture": "Hokka --render-ppm + Pillow",
       "source": "after.png",
       "crop": {
@@ -84,7 +85,7 @@
       "sha256": "ed25564a8f3a78030ad4cb5043ffee933d71b678f89a1f9437f8fc997d25391b",
       "width": 360,
       "height": 240,
-      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "source_sha": "c3e3ec8907655216c7af215601a9b9b022b893ed",
       "capture": "Hokka --render-ppm + Pillow",
       "source": "after-ref.png",
       "crop": {
@@ -111,7 +112,7 @@
       "sha256": "41126861bdbb8e998940cbeb2a05dee29eeba5dc6b0979979622e6e7397d8ecb",
       "width": 800,
       "height": 320,
-      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "source_sha": "c3e3ec8907655216c7af215601a9b9b022b893ed",
       "capture": "Hokka --render-ppm + Pillow"
     },
     {
@@ -123,7 +124,7 @@
       "sha256": "4a66cfe1d7b9bbff2db901cd068178f1ff3429c24cf73a156521a4067e1e7d06",
       "width": 360,
       "height": 240,
-      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "source_sha": "c3e3ec8907655216c7af215601a9b9b022b893ed",
       "capture": "Hokka --render-ppm + Pillow",
       "source": "after-weights.png",
       "crop": {
@@ -150,7 +151,7 @@
       "sha256": "bc0ea18602ac4308fe4966555adf6c7aa6a4395e4d8121726332035e7c3cc37e",
       "width": 800,
       "height": 320,
-      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "source_sha": "c3e3ec8907655216c7af215601a9b9b022b893ed",
       "capture": "Hokka --render-ppm + Pillow"
     },
     {
@@ -162,7 +163,7 @@
       "sha256": "6718e06745363884d310dc61db8350c955211ae2ed3b6570f429c7b1e0b764ea",
       "width": 360,
       "height": 240,
-      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "source_sha": "c3e3ec8907655216c7af215601a9b9b022b893ed",
       "capture": "Hokka --render-ppm + Pillow",
       "source": "after-wpt.png",
       "crop": {
@@ -197,7 +198,7 @@
       "sha256": "df07bef1b177ab2482ec0128b2395c1c3b62e16f2ea7b5dd9e6f45b37d8c4518",
       "width": 800,
       "height": 320,
-      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "source_sha": "c3e3ec8907655216c7af215601a9b9b022b893ed",
       "capture": "Hokka --render-ppm + Pillow"
     },
     {
@@ -217,7 +218,7 @@
       "sha256": "f046315e6d196714826810032deb645be98553ca6c6c49a3c7cf003e8303ae4f",
       "width": 800,
       "height": 320,
-      "source_sha": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+      "source_sha": "c3e3ec8907655216c7af215601a9b9b022b893ed",
       "capture": "Hokka --render-ppm + Pillow"
     },
     {
@@ -493,5 +494,13 @@
     "changed": true,
     "reviewed": false,
     "note": "Two reduced fixtures; upstream tests and judges unchanged."
+  },
+  "binary_identity": {
+    "before_rename": "e1afdf64cdb76dcf2f1eb356efeb48263f704680",
+    "after_rename": "c3e3ec8907655216c7af215601a9b9b022b893ed",
+    "unchanged_sha256": {
+      "build/hokka": "ef6042ea808357f9d754ce87aa4aed98ed5e2e278e04ff28bfb6f126ac414e1b",
+      "build/hokka_core.o": "5e46c660a75bf23d593a48f88e4b6161e77439cc7837e155aac62c39163b4598"
+    }
   }
 }
