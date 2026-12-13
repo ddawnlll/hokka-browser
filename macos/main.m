@@ -2627,14 +2627,14 @@ static void HKFillShellTab(HokkaTab *tab, HokkaShellTab *entry) {
         }
         tickCount++;
         if (useStepJs) {
-#ifdef HOKKA_V8_HAS_DEVTOOLS
+#ifdef HOKKA_JS_HAS_DEVTOOLS
             char expr[160];
             snprintf(expr, sizeof(expr),
                      "(typeof globalThis.__hokka_step==='function')?(globalThis.__hokka_step(%llu),'ok'):('missing:'+typeof window.__hokka_step)",
                      (unsigned long long)tickCount);
             char outBuf[128];
             int isErr = 0;
-            (void)hokka_v8_eval_console(expr, strlen(expr), outBuf, sizeof(outBuf), &isErr);
+            (void)hokka_js_eval_console(expr, strlen(expr), outBuf, sizeof(outBuf), &isErr);
             hokka_recompute_and_layout([s.canvasView layoutViewportWidth]);
             [s.canvasView renderNow];
 #endif
