@@ -71,6 +71,10 @@ static int g_no_js = 0;
 #import "HokkaDevToolsView.h"
 #import "HokkaShellLayer.h"
 #include "chrome_shell.h"
+#include "hokka_l10n.h"
+#include "hokka_l10n_tables.h"
+#include "l10n_settings.h"
+#include "l10n_detect_posix.h"
 #include "devtools_html.h"
 
 static const uint64_t kHokkaBudgetBytes = 1024ULL * 1024ULL * 1024ULL;
@@ -1050,6 +1054,16 @@ static void HKFillShellTab(HokkaTab *tab, HokkaShellTab *entry) {
     case HOKKA_CHROME_CMD_MINIMIZE:         [self.window miniaturize:nil]; break;
     case HOKKA_CHROME_CMD_MAXIMIZE:         [self.window zoom:nil]; break;
     case HOKKA_CHROME_CMD_CLOSE:            [self.window performClose:nil]; break;
+    case HOKKA_CHROME_CMD_LANGUAGE: {
+        // Runtime switch (#238): cycle en -> tr -> de, persist; syncShell
+        // rebuilds the chrome document. Page/tab state is untouched.
+        int nextLocale = (hokka_l10n_current_locale() + 1) % HOKKA_L10N_LOCALE_COUNT;
+        hokka_ui_locale_set((sl_u8){ (uint8_t *)hokka_l10n_tag_for_locale(nextLocale),
+                                     (int64_t)strlen(hokka_l10n_tag_for_locale(nextLocale)) });
+        hokka_l10n_settings_save(NULL);
+        hokka_chrome_shell_reset();
+        break;
+    }
     case HOKKA_CHROME_CMD_TAB:
         self.memoryPanelOpen = NO;
         self.settingsOpen = NO;
@@ -2781,6 +2795,8 @@ static HokkaDevToolsPanel parse_dt_panel(const char *name) {
 
 int main(int argc, char **argv) {
     goose_init(argc, argv);
+    // UI language (#238): persisted choice, then system tag, then English.
+    if (!hokka_l10n_settings_load(NULL)) hokka_l10n_init_from_system();
 
     if (argc >= 3 && strcmp(argv[1], "--smoke-check") == 0) {
         // `--smoke-check <file> --no-js` runs without any JS engine.

@@ -20,6 +20,8 @@
 
 #include "page_menu.h"
 #include "net_broker.h"
+#include "hokka_l10n.h"
+#include "hokka_l10n_tables.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -48,38 +50,38 @@ int hokka_page_menu_build(const HokkaPageContext *ctx, HokkaPageMenuItem *out, i
     if (!ctx || !out) return 0;
     int n = 0;
     if (ctx->has_link) {
-        add_item(out, cap, &n, HOKKA_PM_LINK_NEW_TAB, "Bağlantıyı yeni sekmede aç", "Ctrl+Enter", 1);
-        add_item(out, cap, &n, HOKKA_PM_LINK_SLEEPING_TAB, "Uyuyan bir sekmede aç", "", 1);
-        add_item(out, cap, &n, HOKKA_PM_LINK_SAVE, "Bağlantıyı farklı kaydet…", "", 1);
-        add_item(out, cap, &n, HOKKA_PM_LINK_COPY, "Bağlantı adresini kopyala", "", 1);
-        add_item(out, cap, &n, HOKKA_PM_LINK_AGENT, "Ajana sor: bu bağlantı ne?", "", 1);
+        add_item(out, cap, &n, HOKKA_PM_LINK_NEW_TAB, hokka_l10n_text(HOKKA_L10N_ID_MENU_OPEN_LINK_NEW_TAB), "Ctrl+Enter", 1);
+        add_item(out, cap, &n, HOKKA_PM_LINK_SLEEPING_TAB, hokka_l10n_text(HOKKA_L10N_ID_MENU_OPEN_LINK_SLEEPING_TAB), "", 1);
+        add_item(out, cap, &n, HOKKA_PM_LINK_SAVE, hokka_l10n_text(HOKKA_L10N_ID_MENU_SAVE_LINK_AS), "", 1);
+        add_item(out, cap, &n, HOKKA_PM_LINK_COPY, hokka_l10n_text(HOKKA_L10N_ID_MENU_COPY_LINK_ADDRESS), "", 1);
+        add_item(out, cap, &n, HOKKA_PM_LINK_AGENT, hokka_l10n_text(HOKKA_L10N_ID_MENU_ASK_AGENT_LINK), "", 1);
         add_separator(out, cap, &n);
     }
     if (ctx->has_image) {
-        add_item(out, cap, &n, HOKKA_PM_IMAGE_NEW_TAB, "Resmi yeni sekmede aç", "", 1);
-        add_item(out, cap, &n, HOKKA_PM_IMAGE_SAVE, "Resmi farklı kaydet…", "", 1);
-        add_item(out, cap, &n, HOKKA_PM_IMAGE_COPY_URL, "Resim adresini kopyala", "", 1);
+        add_item(out, cap, &n, HOKKA_PM_IMAGE_NEW_TAB, hokka_l10n_text(HOKKA_L10N_ID_MENU_OPEN_IMAGE_NEW_TAB), "", 1);
+        add_item(out, cap, &n, HOKKA_PM_IMAGE_SAVE, hokka_l10n_text(HOKKA_L10N_ID_MENU_SAVE_IMAGE_AS), "", 1);
+        add_item(out, cap, &n, HOKKA_PM_IMAGE_COPY_URL, hokka_l10n_text(HOKKA_L10N_ID_MENU_COPY_IMAGE_ADDRESS), "", 1);
         add_separator(out, cap, &n);
     }
     if (ctx->has_selection) {
-        add_item(out, cap, &n, HOKKA_PM_COPY, "Kopyala", "Ctrl+C", 1);
-        add_item(out, cap, &n, HOKKA_PM_SEARCH, "Seçimi DuckDuckGo’da ara", "", 1);
+        add_item(out, cap, &n, HOKKA_PM_COPY, hokka_l10n_text(HOKKA_L10N_ID_MENU_COPY_SELECTION), "Ctrl+C", 1);
+        add_item(out, cap, &n, HOKKA_PM_SEARCH, hokka_l10n_text(HOKKA_L10N_ID_MENU_SEARCH_SELECTION), "", 1);
         add_separator(out, cap, &n);
     }
     // The page entries show only when nothing more specific was clicked.
     if (!ctx->has_link && !ctx->has_image && !ctx->has_selection) {
-        add_item(out, cap, &n, HOKKA_PM_BACK, "Geri", "Alt+←", ctx->can_back);
-        add_item(out, cap, &n, HOKKA_PM_FORWARD, "İleri", "Alt+→", ctx->can_forward);
-        add_item(out, cap, &n, HOKKA_PM_RELOAD, "Yenile", "Ctrl+R", 1);
+        add_item(out, cap, &n, HOKKA_PM_BACK, hokka_l10n_text(HOKKA_L10N_ID_MENU_BACK), "Alt+←", ctx->can_back);
+        add_item(out, cap, &n, HOKKA_PM_FORWARD, hokka_l10n_text(HOKKA_L10N_ID_MENU_FORWARD), "Alt+→", ctx->can_forward);
+        add_item(out, cap, &n, HOKKA_PM_RELOAD, hokka_l10n_text(HOKKA_L10N_ID_MENU_RELOAD), "Ctrl+R", 1);
         add_separator(out, cap, &n);
-        add_item(out, cap, &n, HOKKA_PM_SAVE_PAGE, "Farklı kaydet…", "Ctrl+S", 1);
-        add_item(out, cap, &n, HOKKA_PM_SELECT_ALL, "Tümünü seç", "Ctrl+A", 1);
-        add_item(out, cap, &n, HOKKA_PM_COPY_PAGE_URL, "Sayfa adresini kopyala", "", 1);
-        add_item(out, cap, &n, HOKKA_PM_VIEW_SOURCE, "Sayfa kaynağını görüntüle", "Ctrl+U", 1);
+        add_item(out, cap, &n, HOKKA_PM_SAVE_PAGE, hokka_l10n_text(HOKKA_L10N_ID_MENU_SAVE_PAGE_AS), "Ctrl+S", 1);
+        add_item(out, cap, &n, HOKKA_PM_SELECT_ALL, hokka_l10n_text(HOKKA_L10N_ID_MENU_SELECT_ALL), "Ctrl+A", 1);
+        add_item(out, cap, &n, HOKKA_PM_COPY_PAGE_URL, hokka_l10n_text(HOKKA_L10N_ID_MENU_COPY_PAGE_ADDRESS), "", 1);
+        add_item(out, cap, &n, HOKKA_PM_VIEW_SOURCE, hokka_l10n_text(HOKKA_L10N_ID_MENU_VIEW_PAGE_SOURCE), "Ctrl+U", 1);
         add_separator(out, cap, &n);
     }
-    add_item(out, cap, &n, HOKKA_PM_INSPECT, "İncele", "F12", 1);
-    add_item(out, cap, &n, HOKKA_PM_SHOW_IR, "Anlam IR’da göster", "", 1);
+    add_item(out, cap, &n, HOKKA_PM_INSPECT, hokka_l10n_text(HOKKA_L10N_ID_MENU_INSPECT), "F12", 1);
+    add_item(out, cap, &n, HOKKA_PM_SHOW_IR, hokka_l10n_text(HOKKA_L10N_ID_MENU_SHOW_IN_SEMANTIC_IR), "", 1);
     return n;
 }
 
@@ -171,7 +173,7 @@ void hokka_page_save_name(const char *url, int is_page, char *out, size_t cap) {
     out[n] = '\0';
 
     // 3. Fall back, and give a page an extension.
-    if (n == 0) snprintf(out, cap, "%s", is_page ? "sayfa.html" : "dosya");
+    if (n == 0) snprintf(out, cap, "%s", is_page ? hokka_l10n_text(HOKKA_L10N_ID_SAVE_PAGE_FALLBACK_NAME) : hokka_l10n_text(HOKKA_L10N_ID_SAVE_FILE_FALLBACK_NAME));
     else if (is_page && !strchr(out, '.')) snprintf(out + n, cap - n, ".html");
 }
 

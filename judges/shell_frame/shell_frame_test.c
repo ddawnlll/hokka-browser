@@ -35,6 +35,7 @@
 #include "hokka_core.h"
 #include "chrome_shell.h"
 #include "page_menu.h"
+#include "hokka_l10n.h"
 
 static int g_fail = 0;
 
@@ -164,12 +165,49 @@ static void check_macos_frame(void) {
     check(command_points(HOKKA_CHROME_CMD_SETTINGS, -2) > 0, "macOS frame: settings is clickable");
 }
 
+// 5. Runtime language switch (#238): the same view rebuilds in tr/de/en
+//    without touching the page engine, and the settings row cycles.
+static void check_language_switch(void) {
+    reset_view(1280.0f, 800.0f);
+    hokka_chrome_shell_theme(0, &g_view.colors);
+    g_view.theme_choice = -1;
+    g_view.js_enabled = 1;
+    g_view.tab_count = 1;
+    snprintf(g_view.tabs[0].title, sizeof(g_view.tabs[0].title), "Example");
+    snprintf(g_view.tabs[0].host, sizeof(g_view.tabs[0].host), "example.com");
+    snprintf(g_view.tabs[0].path, sizeof(g_view.tabs[0].path), "/");
+    g_view.tabs[0].mb = 24;
+    g_view.used_bytes = 24ull << 20;
+    g_view.overlay = HOKKA_SHELL_OVERLAY_SETTINGS;
+    hokka_chrome_shell_place(&g_view, HOKKA_SHELL_DEVTOOLS_CLOSED, 0.0f);
+
+    const char *tags[3] = { "en-US", "tr-TR", "de-DE" };
+    const char *words[3] = { "Settings", "Ayarlar", "Einstellungen" };
+    for (int i = 0; i < 3; i++) {
+        hokka_ui_locale_set((sl_u8){ (uint8_t *)tags[i], (int64_t)strlen(tags[i]) });
+        hokka_chrome_shell_reset();
+        int reloaded = hokka_chrome_shell_show(&g_view);
+        size_t length = 0;
+        const char *html = hokka_chrome_shell_html(&length);
+        check(reloaded == 1, "language switch reloads the chrome document");
+        check(html && strstr(html, words[i]) != NULL, "chrome shows the switched language word");
+        check(html && strstr(html, "data-hokka-cmd=\"language\"") != NULL,
+              "settings popover carries the language command");
+        check(command_points(HOKKA_CHROME_CMD_LANGUAGE, -2) > 0,
+              "language row is clickable in every locale");
+    }
+    hokka_ui_locale_set((sl_u8){ (uint8_t *)"en-US", 5 });
+    hokka_chrome_shell_reset();
+    hokka_chrome_shell_show(&g_view);
+}
+
 int main(int argc, char **argv) {
     goose_init(argc, argv);
     check_place();
     check_theme();
     check_linux_frame();
     check_macos_frame();
+    check_language_switch();
     goose_exit();
     if (g_fail) return 1;
     printf("shell_frame (#148) PASS: Windows geometry and palette, Linux and macOS frames load and route\n");

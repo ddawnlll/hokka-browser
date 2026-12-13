@@ -289,6 +289,35 @@ fn test_added_listener_is_not_invoked() { … assert(ran == 1); }
 
 ---
 
+## 7b · User-visible strings — always through the catalog (#238)
+
+No hardcoded human-language literals in Goose or host code. Every menu,
+dialog, tooltip, title, and settings label is a semantic ID resolved by
+`core/hokka_l10n.{h,c}` from `i18n/catalogs/{en-US,tr-TR,de-DE}.json`
+through the generated `core/hokka_l10n_tables.h` (`make l10n` regenerates;
+`make l10n-check` fails on drift). Rules:
+
+- Add the ID to all three catalogs in the same commit (identical
+  placeholders and plural categories, validated by the generator).
+  English is the fallback; unknown IDs resolve to English, then the name.
+- Parameters use `{name}`; counts use `{name, plural, one {...} other {...}}`
+  with `#`. Never concatenate translated fragments or format with
+  `printf` verbs inside UI code — format through `hokka_l10n_format`.
+- Switching is runtime-only: `hokka_ui_locale_set` + persist
+  (`host/l10n_settings.c`) + chrome reset. Never reload the page document
+  or restart to change language.
+- Goose reaches tables only via the leaf bridge in `core/l10n.goose`
+  [M:Y8]; keep its ID mirror in sync with the generated header.
+- `make hardcoded-strings-check` (in `make test`) gates migrated files.
+  New surfaces join its file list when migrated; unmigrated text is
+  debt in `docs/DEBT.md`, never silently grandfathered.
+- Platform adapters (`host/l10n_detect_posix.c`,
+  `windows/l10n_detect_win.cpp`) detect the system tag only. The core is
+  UTF-8 on every platform, Windows 95 included; legacy ANSI conversion
+  happens at the presentation edge, never in the catalog.
+
+---
+
 ## 8 · The loop, for agents
 
 ```

@@ -115,6 +115,7 @@ enum HokkaUiActionKind {
     HOKKA_UI_ACTION_THEME_SET,         // value = -1 / 0 / 1
     HOKKA_UI_ACTION_SHOW_IR,
     HOKKA_UI_ACTION_DEVTOOLS_TOGGLE,
+    HOKKA_UI_ACTION_LANGUAGE_CYCLE,  // cycle UI language en -> tr -> de (#238)
 };
 
 struct HokkaUiAction {

@@ -22,6 +22,8 @@
 
 #include "chrome_doc.h"
 #include "hokka_core.h"
+#include "hokka_l10n.h"
+#include "hokka_l10n_tables.h"
 
 #define DOC_CHROME 1u
 
@@ -159,6 +161,26 @@ static void format_mb(uint64_t bytes, char *buf, size_t cap) {
     hokka_chrome_format_mb(bytes, buf, cap);
 }
 
+// Localized text by ID (borrowed from the catalog tables, #238).
+static const char *loc(int message_id) {
+    return hokka_l10n_text(message_id);
+}
+
+// Formats catalog message `message_id` with {text} arguments {names} into
+// `out`; the result is trusted catalog text, so it is appended unescaped
+// (arguments are numbers/sizes formatted by the shell itself).
+static void format_loc(char *buf, size_t cap, int message_id,
+                       const char *names[], const char *values[], int count) {
+    HokkaL10nArg args[4];
+    if (count > 4) count = 4;
+    for (int i = 0; i < count; i++) {
+        args[i].name = names[i];
+        args[i].text_value = values[i];
+        args[i].int_value = 0;
+    }
+    hokka_l10n_format(message_id, args, count, buf, cap);
+}
+
 // Glyph of `icon` in the system icon font (Segoe Fluent Icons / MDL2).
 static const char *icon_glyph(int icon) {
     switch (icon) {
@@ -263,9 +285,9 @@ static void put_titlebar(Html *h, const HokkaShellView *v) {
     put(h, "\" d=\"M40.03 20.53C42.77 27.95 36.46 36.96 29.21 38.59L26.76 36.87C25.82 29.5 32.12 20.49 "
            "40.03 20.53ZM26.96 37.02L29.01 38.45L23.97 43.47Z\"/></svg></div>");
     put(h, "<div class=\"abs t12\" style=\"left:%.2fpx;top:0;height:48px;display:flex;align-items:center\">"
-           "<span>Hokka</span></div>", 44.0f + inset);
+           "<span>%s</span></div>", 44.0f + inset, loc(HOKKA_L10N_ID_APP_TITLE));
 
-    // 2. Memory chip: "Bellek" · 44x4 bar · "X MB", right of it 8 DIP to the buttons.
+    // 2. Memory chip: localized label · 44x4 bar · "X MB", 8 DIP to the buttons.
     uint64_t budget = v->budget_bytes ? v->budget_bytes : (1024ull * 1024ull * 1024ull);
     float ratio = (float)((double)v->used_bytes / (double)budget);
     if (ratio < 0.0f) ratio = 0.0f;
@@ -277,10 +299,16 @@ static void put_titlebar(Html *h, const HokkaShellView *v) {
     // Without caption buttons (Linux, macOS) the chip sits 8 DIP from the edge.
     float buttons_left = v->caption_w > 0.0f ? v->caption_x : v->width;
     float chip_right = v->width - (buttons_left - 8.0f);
-    put(h, "<div class=\"abs btn%s\" role=\"button\" aria-label=\"Bellek %s\" data-hokka-cmd=\"memory\" "
+    char chip_label[96];
+    {
+        const char *chip_names[] = { "value" };
+        const char *chip_values[] = { mb };
+        format_loc(chip_label, sizeof(chip_label), HOKKA_L10N_ID_CHROME_MEMORY_CHIP_LABEL, chip_names, chip_values, 1);
+    }
+    put(h, "<div class=\"abs btn%s\" role=\"button\" aria-label=\"%s\" data-hokka-cmd=\"memory\" "
            "style=\"right:%.2fpx;top:9px;height:28px;display:flex;align-items:center;padding:0 10px 0 12px\">",
-        v->overlay == HOKKA_SHELL_OVERLAY_MEMORY ? " on" : "", mb, chip_right);
-    put(h, "<span class=\"t12\">Bellek</span><div style=\"width:44px;height:4px;margin:0 8px;border-radius:2px;background:");
+        v->overlay == HOKKA_SHELL_OVERLAY_MEMORY ? " on" : "", chip_label, chip_right);
+    put(h, "<span class=\"t12\">%s</span><div style=\"width:44px;height:4px;margin:0 8px;border-radius:2px;background:", loc(HOKKA_L10N_ID_CHROME_MEMORY));
     put_color(h, c->track);
     put(h, "\"><div style=\"width:%.2fpx;height:4px;border-radius:2px;background:", fill_w);
     put_color(h, c->taze);
@@ -291,7 +319,7 @@ static void put_titlebar(Html *h, const HokkaShellView *v) {
     float bw = v->caption_w / 3.0f;
     const char *glyph[3] = { "\xEE\xA4\xA1", v->maximized ? "\xEE\xA4\xA3" : "\xEE\xA4\xA2", "\xEE\xA2\xBB" };
     const char *cmd[3] = { "minimize", "maximize", "close" };
-    const char *label[3] = { "Simge durumuna küçült", v->maximized ? "Önceki boyut" : "Ekranı kapla", "Kapat" };
+    const char *label[3] = { loc(HOKKA_L10N_ID_CHROME_MINIMIZE), v->maximized ? loc(HOKKA_L10N_ID_CHROME_RESTORE_DOWN) : loc(HOKKA_L10N_ID_CHROME_MAXIMIZE), loc(HOKKA_L10N_ID_CHROME_CLOSE) };
     for (int i = 0; i < 3; i++) {
         put(h, "<div class=\"abs cap%s\" role=\"button\" aria-label=\"%s\" data-hokka-cmd=\"%s\" style=\"",
             i == 2 ? " capx" : "", label[i], cmd[i]);
@@ -315,7 +343,7 @@ static int sidebar_order(const HokkaShellView *v, int *order, int *asleep_from) 
     return n;
 }
 
-// Sidebar: group headers, tab rows, "Yeni sekme", "Ayarlar" (layout_sidebar, draw_sidebar).
+// Sidebar: group headers, tab rows, "New tab", "Settings" (layout_sidebar, draw_sidebar).
 static void put_sidebar(Html *h, const HokkaShellView *v) {
     if (!v->sidebar_visible) return;
     const HokkaShellTheme *c = &v->colors;
@@ -323,10 +351,10 @@ static void put_sidebar(Html *h, const HokkaShellView *v) {
     float set_top = v->height - 8.0f - TAB_ROW_H;
 
     // 1. Tab list, clipped above the pinned buttons; children sit in list coordinates.
-    put(h, "<div class=\"abs\" role=\"list\" aria-label=\"Sekmeler\" style=\"");
+    put(h, "<div class=\"abs\" role=\"list\" aria-label=\"%s\" style=\"", loc(HOKKA_L10N_ID_CHROME_TABS));
     put_box(h, 0.0f, TITLEBAR_H, SIDEBAR_W, new_top - 4.0f - TITLEBAR_H);
     put(h, "overflow:hidden\">");
-    put(h, "<div class=\"abs t14 semi\" style=\"left:20px;top:14px;height:20px;display:flex;align-items:center\"><span>Uyanık</span></div>");
+    put(h, "<div class=\"abs t14 semi\" style=\"left:20px;top:14px;height:20px;display:flex;align-items:center\"><span>%s</span></div>", loc(HOKKA_L10N_ID_CHROME_TABS_AWAKE));
     int order[HOKKA_SHELL_MAX_TABS];
     int asleep_from = 0;
     int n = sidebar_order(v, order, &asleep_from);
@@ -334,15 +362,15 @@ static void put_sidebar(Html *h, const HokkaShellView *v) {
     for (int k = 0; k < n; k++) {
         if (k == asleep_from) {
             y += 18.0f + 20.0f + 6.0f;
-            put(h, "<div class=\"abs t14 semi\" style=\"left:20px;top:%.2fpx;height:20px;display:flex;align-items:center\"><span>Uykuda</span></div>",
-                y - 26.0f);
+            put(h, "<div class=\"abs t14 semi\" style=\"left:20px;top:%.2fpx;height:20px;display:flex;align-items:center\"><span>%s</span></div>",
+                y - 26.0f, loc(HOKKA_L10N_ID_CHROME_TABS_ASLEEP));
         }
         int idx = order[k];
         const HokkaShellTab *t = &v->tabs[idx];
         int active = idx == v->active_tab;
-        const char *label = t->title[0] ? t->title : (t->host[0] ? t->host : "Yeni sekme");
+        const char *label = t->title[0] ? t->title : (t->host[0] ? t->host : loc(HOKKA_L10N_ID_CHROME_NEW_TAB));
         char mb[32];
-        if (t->state == HOKKA_SHELL_TAB_ONDISK) snprintf(mb, sizeof(mb), "diskte");
+        if (t->state == HOKKA_SHELL_TAB_ONDISK) snprintf(mb, sizeof(mb), "%s", loc(HOKKA_L10N_ID_CHROME_DISK_LABEL));
         else snprintf(mb, sizeof(mb), "%u MB", (unsigned)t->mb);
         put(h, "<div class=\"abs row%s\" role=\"listitem\" data-hokka-cmd=\"tab:%d\" aria-label=\"",
             active ? " on" : "", idx);
@@ -362,13 +390,13 @@ static void put_sidebar(Html *h, const HokkaShellView *v) {
     put(h, "</div>");
 
     // 2. Pinned buttons.
-    put(h, "<div class=\"abs row\" role=\"button\" aria-label=\"Yeni sekme\" data-hokka-cmd=\"new-tab\" style=\"");
+    put(h, "<div class=\"abs row\" role=\"button\" aria-label=\"%s\" data-hokka-cmd=\"new-tab\" style=\"", loc(HOKKA_L10N_ID_CHROME_NEW_TAB));
     put_box(h, 8.0f, new_top, SIDEBAR_W - 16.0f - 16.0f, TAB_ROW_H);
-    put(h, "padding-left:16px\"><span class=\"ic\">\xEE\x9C\x90</span><span class=\"t14\" style=\"margin-left:12px\">Yeni sekme</span></div>");
-    put(h, "<div class=\"abs row%s\" role=\"button\" aria-label=\"Ayarlar\" data-hokka-cmd=\"settings\" style=\"",
-        v->overlay == HOKKA_SHELL_OVERLAY_SETTINGS ? " on" : "");
+    put(h, "padding-left:16px\"><span class=\"ic\">\xEE\x9C\x90</span><span class=\"t14\" style=\"margin-left:12px\">%s</span></div>", loc(HOKKA_L10N_ID_CHROME_NEW_TAB));
+    put(h, "<div class=\"abs row%s\" role=\"button\" aria-label=\"%s\" data-hokka-cmd=\"settings\" style=\"",
+        v->overlay == HOKKA_SHELL_OVERLAY_SETTINGS ? " on" : "", loc(HOKKA_L10N_ID_CHROME_SETTINGS));
     put_box(h, 8.0f, set_top, SIDEBAR_W - 16.0f - 16.0f, TAB_ROW_H);
-    put(h, "padding-left:16px\"><span class=\"ic\">\xEE\x9C\x93</span><span class=\"t14\" style=\"margin-left:12px\">Ayarlar</span></div>");
+    put(h, "padding-left:16px\"><span class=\"ic\">\xEE\x9C\x93</span><span class=\"t14\" style=\"margin-left:12px\">%s</span></div>", loc(HOKKA_L10N_ID_CHROME_SETTINGS));
 }
 
 // Page card: page-colored sheet with a hairline and an 8 DIP top-left corner
@@ -404,21 +432,28 @@ static void put_infobar(Html *h, const HokkaShellView *v) {
     put(h, "\"><div style=\"width:15px;height:15px;margin-left:16px;border-radius:7.5px;text-align:center;"
            "display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#ffffff;background:");
     put_color(h, c->warn_icon);
-    put(h, "\"><span>!</span></div><span class=\"t14 semi\" style=\"margin-left:13px\">Bellek bütçesinin %%70’i doldu.</span>");
+    put(h, "\"><span>!</span></div><span class=\"t14 semi\" style=\"margin-left:13px\">%s</span>", loc(HOKKA_L10N_ID_CHROME_INFO_MEMORY_70_PERCENT));
     char summary[192];
     if (v->recovered_tabs > 0 || v->recovered_bytes > 0) {
-        char rec[32];
-        format_mb(v->recovered_bytes, rec, sizeof(rec));
-        snprintf(summary, sizeof(summary), "%d arka plan sekmesi uyutuldu, %s geri kazanıldı.", v->recovered_tabs, rec);
+        char recovered[32];
+        format_mb(v->recovered_bytes, recovered, sizeof(recovered));
+        HokkaL10nArg recovered_args[2];
+        recovered_args[0].name = "count";
+        recovered_args[0].text_value = NULL;
+        recovered_args[0].int_value = v->recovered_tabs;
+        recovered_args[1].name = "recovered";
+        recovered_args[1].text_value = recovered;
+        recovered_args[1].int_value = 0;
+        hokka_l10n_format(HOKKA_L10N_ID_CHROME_INFO_RECOVERED_FORMAT, recovered_args, 2, summary, sizeof(summary));
     } else {
-        snprintf(summary, sizeof(summary), "Arka plan sekmeleri bellek bütçesini korumak için uyutuluyor.");
+        snprintf(summary, sizeof(summary), "%s", loc(HOKKA_L10N_ID_CHROME_INFO_BACKGROUND_SLEEPING));
     }
     put(h, "<span class=\"grow t14\" style=\"margin-left:12px\">");
     put_text(h, summary);
     put(h, "</span><div class=\"btn t14\" role=\"button\" data-hokka-cmd=\"memory\" style=\"width:106px;height:30px;"
-           "display:flex;align-items:center;justify-content:center\"><span>Bellek paneli</span></div>");
-    put(h, "<div class=\"cap row\" role=\"button\" aria-label=\"Kapat\" data-hokka-cmd=\"info-close\" style=\"width:32px;"
-           "height:32px;display:flex;align-items:center;margin:0 8px;\"><span>\xEE\xA2\xBB</span></div></div>");
+           "display:flex;align-items:center;justify-content:center\"><span>%s</span></div>", loc(HOKKA_L10N_ID_CHROME_MEMORY_PANEL_ACCESSIBLE));
+    put(h, "<div class=\"cap row\" role=\"button\" aria-label=\"%s\" data-hokka-cmd=\"info-close\" style=\"width:32px;"
+           "height:32px;display:flex;align-items:center;margin:0 8px;\"><span>\xEE\xA2\xBB</span></div></div>", loc(HOKKA_L10N_ID_CHROME_CLOSE));
 }
 
 // Bottom command bar geometry (layout_command_bar).
@@ -450,7 +485,7 @@ static void put_command_flyout(Html *h, const HokkaShellView *v, float bx, float
     float top = bottom - total;
     if (top < TITLEBAR_H + 8.0f) top = TITLEBAR_H + 8.0f;
     open_panel(h, v, "palette", bx, top, bw, bottom - top, 8.0f);
-    put(h, "<div role=\"listbox\" aria-label=\"Öneriler\">");
+    put(h, "<div role=\"listbox\" aria-label=\"%s\">", loc(HOKKA_L10N_ID_CHROME_SUGGESTIONS));
     float y = 3.0f;
     int ordinal = 0;
     for (int i = 0; i < v->row_count && i < HOKKA_SHELL_MAX_ROWS; i++) {
@@ -504,8 +539,8 @@ static void put_command_bar(Html *h, const HokkaShellView *v) {
     if (open) put_command_flyout(h, v, bx, by, bw);
 
     put_shadow(h, v, bx, by, bw, CMD_BAR_H, 6.0f);
-    put(h, "<div id=\"cmdbar\" class=\"abs panel\" role=\"%s\" aria-label=\"Adres ve komutlar\" data-hokka-cmd=\"command\" style=\"",
-        open ? "combobox" : "button");
+    put(h, "<div id=\"cmdbar\" class=\"abs panel\" role=\"%s\" aria-label=\"%s\" data-hokka-cmd=\"command\" style=\"",
+        open ? "combobox" : "button", loc(HOKKA_L10N_ID_CHROME_ADDRESS_AND_COMMANDS));
     put_box(h, bx, by, bw - 2.0f, CMD_BAR_H - 2.0f);
     put(h, "border-radius:6px;display:flex;align-items:center\">");
     put(h, "<span class=\"ic soft\" style=\"font-size:14px;width:14px;margin-left:11px\">\xEE\x9C\xAE</span>");
@@ -519,7 +554,7 @@ static void put_command_bar(Html *h, const HokkaShellView *v) {
         put(h, "<div style=\"width:1.5px;height:20px;background:");
         put_color(h, c->taze);
         put(h, "\"></div>");
-        if (!v->command_text[0]) put(h, "<span class=\"t14 soft\" style=\"margin-left:4px\">Adres yazın veya arayın...</span>");
+        if (!v->command_text[0]) put(h, "<span class=\"t14 soft\" style=\"margin-left:4px\">%s</span>", loc(HOKKA_L10N_ID_CHROME_ADDRESS_OR_SEARCH_PLACEHOLDER));
     } else if (v->active_tab >= 0 && v->active_tab < v->tab_count) {
         const HokkaShellTab *t = &v->tabs[v->active_tab];
         put(h, "<span class=\"t14 semi\" style=\"white-space:nowrap\">");
@@ -545,11 +580,11 @@ static void put_command_bar(Html *h, const HokkaShellView *v) {
 // The why-line under a memory row; the same texts as draw_memory_flyout.
 static const char *tab_why(const HokkaShellView *v, int i) {
     const HokkaShellTab *t = &v->tabs[i];
-    if (i == v->active_tab)                   return "Önünde · uyanık";
-    if (t->state == HOKKA_SHELL_TAB_AWAKE)    return t->live ? "Canlı bağlantı · uyanık tutuluyor" : "Uyanık";
+    if (i == v->active_tab)                   return loc(HOKKA_L10N_ID_CHROME_IN_FRONT_AWAKE);
+    if (t->state == HOKKA_SHELL_TAB_AWAKE)    return t->live ? loc(HOKKA_L10N_ID_CHROME_LIVE_KEPT_AWAKE) : loc(HOKKA_L10N_ID_CHROME_AWAKE);
     if (t->reason[0])                         return t->reason;
-    if (t->state == HOKKA_SHELL_TAB_ASLEEP)   return "Uyutuldu · başka sekmeye geçtin";
-    return "Diske alındı · uzun süredir bakılmadı";
+    if (t->state == HOKKA_SHELL_TAB_ASLEEP)   return loc(HOKKA_L10N_ID_CHROME_ASLEEP_SWITCHED);
+    return loc(HOKKA_L10N_ID_CHROME_ON_DISK_LONG_UNSEEN);
 }
 
 // Memory flyout under the chip (layout_memory_flyout, draw_memory_flyout).
@@ -566,13 +601,19 @@ static void put_memory_flyout(Html *h, const HokkaShellView *v) {
     float fh = 32.0f + 46.0f + (float)vis * 56.0f + 42.0f;
     float x = v->width - 12.0f - fw, y = TITLEBAR_H + 8.0f;
     open_panel(h, v, "memory", x, y, fw, fh, 8.0f);
-    put(h, "<div class=\"abs t14 semi\" style=\"left:15px;top:13px;height:20px;display:flex;align-items:center\"><span>Bellek</span></div>");
+    put(h, "<div class=\"abs t14 semi\" style=\"left:15px;top:13px;height:20px;display:flex;align-items:center\"><span>%s</span></div>", loc(HOKKA_L10N_ID_CHROME_MEMORY_PANEL_TITLE));
     uint64_t budget = v->budget_bytes ? v->budget_bytes : (1024ull * 1024ull * 1024ull);
     char used[32], bud[32];
     format_mb(v->used_bytes, used, sizeof(used));
     format_mb(budget, bud, sizeof(bud));
-    put(h, "<div class=\"abs t12 soft\" style=\"left:15px;top:33px;height:18px;display:flex;align-items:center\"><span>%s kullanılıyor · bütçe %s</span></div>",
-        used, bud);
+    char used_line[128];
+    {
+        const char *used_names[] = { "used", "budget" };
+        const char *used_values[] = { used, bud };
+        format_loc(used_line, sizeof(used_line), HOKKA_L10N_ID_CHROME_MEMORY_USED_BUDGET, used_names, used_values, 2);
+    }
+    put(h, "<div class=\"abs t12 soft\" style=\"left:15px;top:33px;height:18px;display:flex;align-items:center\"><span>%s</span></div>",
+        used_line);
     uint32_t max_mb = 160;
     for (int i = 0; i < vis; i++) if (v->tabs[i].mb > max_mb) max_mb = v->tabs[i].mb;
     float inner = fw - 32.0f;
@@ -582,7 +623,7 @@ static void put_memory_flyout(Html *h, const HokkaShellView *v) {
         const HokkaShellTab *t = &v->tabs[i];
         const char *name = t->title[0] ? t->title : t->host;
         char mb[32];
-        if (t->state == HOKKA_SHELL_TAB_ONDISK) snprintf(mb, sizeof(mb), "diskte");
+        if (t->state == HOKKA_SHELL_TAB_ONDISK) snprintf(mb, sizeof(mb), "%s", loc(HOKKA_L10N_ID_CHROME_DISK_LABEL));
         else snprintf(mb, sizeof(mb), "%u MB", (unsigned)t->mb);
         put(h, "<div class=\"abs\" role=\"listitem\" aria-label=\"");
         put_text(h, name);
@@ -618,7 +659,7 @@ static void put_memory_flyout(Html *h, const HokkaShellView *v) {
     put_color(h, c->on_taze);
     put(h, ";background:");
     put_color(h, c->taze);
-    put(h, "\"><span>Arka plandakileri şimdi uyut</span></div></div>");
+    put(h, "\"><span>%s</span></div></div>", loc(HOKKA_L10N_ID_CHROME_SLEEP_BACKGROUND_NOW));
 }
 
 // Page context menu at the anchor (layout_context_menu, draw_context_menu).
@@ -670,16 +711,16 @@ static void put_context_menu(Html *h, const HokkaShellView *v) {
     put(h, "</div></div>");
 }
 
-// Settings popover above "Ayarlar" (layout_settings_popover, draw_settings_popover).
+// Settings popover above "Settings" (layout_settings_popover, draw_settings_popover).
 static void put_settings(Html *h, const HokkaShellView *v) {
     const HokkaShellTheme *c = &v->colors;
-    float ph = 216.0f;
+    float ph = 252.0f;
     float x = 8.0f, y = v->height - 8.0f - TAB_ROW_H - 4.0f - ph;
     if (y < TITLEBAR_H + 8.0f) y = TITLEBAR_H + 8.0f;
     open_panel(h, v, "settings", x, y, SETTINGS_W, ph, 8.0f);
-    put(h, "<div class=\"abs t14 semi\" style=\"left:11px;top:9px;height:20px;display:flex;align-items:center\"><span>Ayarlar</span></div>");
-    put(h, "<div class=\"abs t12 soft\" style=\"left:11px;top:33px;height:16px;display:flex;align-items:center\"><span>Görünüm</span></div>");
-    const char *labels[3] = { "Sistem", "Açık", "Koyu" };
+    put(h, "<div class=\"abs t14 semi\" style=\"left:11px;top:9px;height:20px;display:flex;align-items:center\"><span>%s</span></div>", loc(HOKKA_L10N_ID_CHROME_SETTINGS));
+    put(h, "<div class=\"abs t12 soft\" style=\"left:11px;top:33px;height:16px;display:flex;align-items:center\"><span>%s</span></div>", loc(HOKKA_L10N_ID_CHROME_SETTINGS_APPEARANCE));
+    const char *labels[3] = { loc(HOKKA_L10N_ID_CHROME_THEME_SYSTEM), loc(HOKKA_L10N_ID_CHROME_THEME_LIGHT), loc(HOKKA_L10N_ID_CHROME_THEME_DARK) };
     float seg_w = (SETTINGS_W - 24.0f - 8.0f) / 3.0f;
     for (int i = 0; i < 3; i++) {
         int on = v->theme_choice == i - 1;
@@ -701,9 +742,9 @@ static void put_settings(Html *h, const HokkaShellView *v) {
     put_color(h, c->line);
     put(h, "\"></div>");
     struct { float top; const char *cmd, *label; } rows[3] = {
-        { 97.0f, "show-ir", "Anlam IR’ı göster" },
-        { 135.0f, "js-toggle", "JavaScript" },
-        { 171.0f, "devtools", "Geliştirici Araçları" },
+        { 97.0f, "show-ir", loc(HOKKA_L10N_ID_CHROME_SHOW_SEMANTIC_IR) },
+        { 135.0f, "js-toggle", loc(HOKKA_L10N_ID_CHROME_JAVASCRIPT) },
+        { 171.0f, "devtools", loc(HOKKA_L10N_ID_CHROME_DEVELOPER_TOOLS) },
     };
     for (int i = 0; i < 3; i++) {
         put(h, "<div class=\"abs row\" role=\"button\" data-hokka-cmd=\"%s\" style=\"", rows[i].cmd);
@@ -712,12 +753,26 @@ static void put_settings(Html *h, const HokkaShellView *v) {
         if (i == 1) {
             put(h, "<span class=\"t12 semi\" style=\"color:");
             put_color(h, v->js_enabled ? c->taze : c->soft);
-            put(h, "\">%s</span>", v->js_enabled ? "Açık" : "Kapalı");
+            put(h, "\">%s</span>", v->js_enabled ? loc(HOKKA_L10N_ID_CHROME_ON) : loc(HOKKA_L10N_ID_CHROME_OFF));
         } else if (i == 2) {
             put(h, "<span class=\"t12 soft\">F12</span>");
         }
         put(h, "</div>");
     }
+    // Language row (#238): cycles en -> tr -> de -> en. The shell handles
+    // "language" by switching the core locale and persisting it; this
+    // document rebuilds with the new strings on the next show().
+    put(h, "<div class=\"abs t12 soft\" style=\"left:11px;top:209px;height:16px;display:flex;align-items:center\"><span>%s</span></div>", loc(HOKKA_L10N_ID_CHROME_LANGUAGE));
+    {
+        int current_locale = hokka_l10n_current_locale();
+        const char *language_name = current_locale == HOKKA_L10N_TR_TR ? loc(HOKKA_L10N_ID_CHROME_LANGUAGE_NAME_TR)
+                                : current_locale == HOKKA_L10N_DE_DE ? loc(HOKKA_L10N_ID_CHROME_LANGUAGE_NAME_DE)
+                                : loc(HOKKA_L10N_ID_CHROME_LANGUAGE_NAME_EN);
+        put(h, "<div class=\"abs row\" role=\"button\" data-hokka-cmd=\"language\" style=\"");
+        put_box(h, 11.0f, 225.0f, SETTINGS_W - 24.0f - 16.0f, 24.0f);
+        put(h, "padding:0 8px\"><span class=\"grow t14\">%s</span></div>", language_name);
+    }
+    put(h, "</div>");
     put(h, "</div>");
 }
 
@@ -731,7 +786,7 @@ static void put_devtools(Html *h, const HokkaShellView *v) {
         put_color(h, v->colors.line);
         put(h, "\"></div>");
     }
-    put(h, "<div id=\"devtools\" class=\"abs\" role=\"region\" aria-label=\"Geliştirici Araçları\" style=\"overflow:hidden;");
+    put(h, "<div id=\"devtools\" class=\"abs\" role=\"region\" aria-label=\"%s\" style=\"overflow:hidden;", loc(HOKKA_L10N_ID_CHROME_DEVELOPER_TOOLS));
     put_box(h, v->devtools_x, v->devtools_y, v->devtools_w, v->devtools_h);
     put(h, "\">");
     put_bytes(h, v->devtools_html, v->devtools_len);   // escaped by devtools_html.c
@@ -742,7 +797,7 @@ static void put_devtools(Html *h, const HokkaShellView *v) {
 static void build_document(Html *h, const HokkaShellView *v) {
     h->len = 0;
     h->failed = 0;
-    put(h, "<!DOCTYPE html><html lang=\"tr\"><head><meta charset=\"utf-8\"><title>Hokka</title>");
+    put(h, "<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\"><title>%s</title>", hokka_l10n_tag_for_locale(hokka_l10n_current_locale()), loc(HOKKA_L10N_ID_APP_TITLE));
     put_style(h, v);
     put(h, "</head><body>");
     // 1. Below the page: card, titlebar, sidebar, InfoBar.
@@ -826,13 +881,13 @@ int hokka_chrome_shell_show_pane(const char *markup, size_t len, float w, float 
     Html *document = &g_html;
     document->len = 0;
     document->failed = 0;
-    put(document, "<!DOCTYPE html><html lang=\"tr\"><head><meta charset=\"utf-8\"><title>Hokka</title><style>"
+    put(document, "<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\"><title>%s</title><style>"
                   "html,body{margin:0;padding:0;overflow:hidden}body{position:relative;width:%.2fpx;height:%.2fpx;"
-                  "background:", w, h);
+                  "background:", hokka_l10n_tag_for_locale(hokka_l10n_current_locale()), loc(HOKKA_L10N_ID_APP_TITLE), w, h);
     put_color(document, bg_argb);
     put(document, ";font:14px \"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif}");
     put_devtools_style(document);
-    put(document, "</style></head><body><div id=\"devtools\" role=\"region\" aria-label=\"Geliştirici Araçları\">");
+    put(document, "</style></head><body><div id=\"devtools\" role=\"region\" aria-label=\"%s\">", loc(HOKKA_L10N_ID_CHROME_DEVELOPER_TOOLS));
     put_bytes(document, markup, len);   // escaped by devtools_html.c
     put(document, "</div></body></html>");
     return load_if_changed(w);

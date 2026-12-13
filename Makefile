@@ -63,10 +63,11 @@ endif
 .PHONY: all core v8-lib cli v8-judge encoding-lexbor-test \
         memory-history-test pointer-selection-test \
         form-input-test image-transient-test \
-        h0 test run benchmark citations evidence-validate \
+        h0 test run semantic benchmark citations evidence-validate \
         image-mem-judge image-mem-charts \
         image-display-judge image-display-charts \
-        clean macos-app linux-app ucd-conformance fuzz-font
+        clean macos-app linux-app ucd-conformance fuzz-font \
+        l10n l10n-check l10n-test hardcoded-strings-check
 
 all: core v8-lib cli
 
@@ -95,7 +96,7 @@ $(BUILD_DIR)/encoding_lexbor.o: core/encoding_lexbor.c third_party/lexbor/PIN
 
 # One rule per object so an edit rebuilds only what it touches; `make -j` runs them in parallel.
 # -MMD writes header dependencies to .d files, included at the end of this file.
-CORE_OBJS := $(BUILD_DIR)/hokka_core.o $(BUILD_DIR)/shaper.o $(BUILD_DIR)/image.o $(BUILD_DIR)/encoding_lexbor.o $(LEXBOR_OBJS)
+CORE_OBJS := $(BUILD_DIR)/hokka_core.o $(BUILD_DIR)/hokka_l10n.o $(BUILD_DIR)/shaper.o $(BUILD_DIR)/image.o $(BUILD_DIR)/encoding_lexbor.o $(LEXBOR_OBJS)
 
 $(BUILD_DIR)/libhokka_core.a: $(CORE_OBJS)
 	rm -f $@
@@ -125,6 +126,28 @@ $(BUILD_DIR)/shaper.o: core/shaper.c
 $(BUILD_DIR)/image.o: core/image.c
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O2 -Wall -Wextra -MMD -MP $(IMAGE_CFLAGS) -c $< -o $@
+
+# Portable C99 localization core (#238): generated tables are committed;
+# `make l10n-check` (in `make test`) fails when catalogs and tables drift.
+$(BUILD_DIR)/hokka_l10n.o: core/hokka_l10n.c core/hokka_l10n.h core/hokka_l10n_tables.h i18n/catalogs/en-US.json i18n/catalogs/tr-TR.json i18n/catalogs/de-DE.json
+	@mkdir -p $(BUILD_DIR)
+	$(CC) -O2 -std=c99 -Wall -Wextra -c $< -o $@
+
+l10n:
+	python3 scripts/gen-l10n-tables.py
+
+l10n-check:
+	python3 scripts/gen-l10n-tables.py --check
+
+l10n-test: $(BUILD_DIR)/l10n_test
+	./$(BUILD_DIR)/l10n_test
+
+$(BUILD_DIR)/l10n_test: tests/l10n_test.c $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) -O1 -Wall -Wextra -I$(BUILD_DIR) -Ihost -Icore tests/l10n_test.c host/l10n_settings.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/l10n_test
+
+hardcoded-strings-check:
+	python3 scripts/check-hardcoded-strings.py
 
 v8-lib: $(V8_LIB)
 
@@ -214,7 +237,7 @@ image-transient-test: core
 	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Icore judges/image_transient_test.c core/image.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lpthread -o $(BUILD_DIR)/image_transient_test
 	./$(BUILD_DIR)/image_transient_test
 
-test: all citations entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test
+test: all citations l10n-check l10n-test hardcoded-strings-check entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test
 	python3 judges/run_judges.py
 	python3 judges/select_control_judge.py
 	python3 judges/message_channel_judge.py
@@ -227,8 +250,16 @@ test: all citations entities-test encoding-lexbor-test encoding-transport-test m
 	python3 tests/encoding_entities_test.py
 	$(MAKE) v8-judge
 
-run: all
+semantic: all
 	./$(BUILD_DIR)/hokka --semantic fixtures/welcome.html
+
+ifeq ($(UNAME_S),Darwin)
+run: macos-app
+	open ./$(BUILD_DIR)/Hokka.app
+else
+run: linux-app
+	./$(BUILD_DIR)/hokka-linux fixtures/welcome.html
+endif
 
 benchmark: all
 	./$(BUILD_DIR)/hokka --bench fixtures/welcome.html

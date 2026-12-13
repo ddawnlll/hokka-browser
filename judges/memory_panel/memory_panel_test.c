@@ -38,6 +38,7 @@
 
 #include "hokka_core.h"
 #include "chrome_doc.h"
+#include "hokka_l10n.h"
 
 static int g_fail = 0;
 
@@ -89,6 +90,9 @@ static void check_fmt(uint64_t bytes, const char *want) {
 
 int main(int argc, char **argv) {
     goose_init(argc, argv);
+    // The panel renders in the active catalog locale; pin Turkish here so
+    // the historical parity strings below stay the specification (#238).
+    hokka_l10n_set_locale("tr-TR");
     const char *chrome_path = (argc > 1) ? argv[1] : "ui/chrome/chrome.html";
     size_t clen = 0;
     uint8_t *chrome = slurp(chrome_path, &clen);
@@ -151,8 +155,8 @@ int main(int argc, char **argv) {
         if (!strcmp(ax[i].role, "button") && ax[i].cmd == HOKKA_CHROME_CMD_SLEEP_BACKGROUND && ax[i].w > 0.0f) saw_sleep = 1;
     }
     check(parents_ok, "a11y snapshot is in preorder (parent before child)");
-    check(saw_back, "a11y: Geri button carries the back command");
-    check(saw_region, "a11y: panel is a region named Bellek paneli");
+    check(saw_back, "a11y: back button carries the back command");
+    check(saw_region, "a11y: panel is a named region");
     check(saw_row, "a11y: tab row is a listitem named \"title, MB, why\"");
     check(saw_sleep, "a11y: sleep button is invocable and on screen");
 
@@ -206,6 +210,9 @@ int main(int argc, char **argv) {
     hokka_chrome_doc_show_memory(&vb, 1024.0f);
     panel_text(text, sizeof text);
     check(strstr(text, "Yeni sekme") == NULL, "NULL title/reason swap is not mistaken for no change");
+    // ...and the untitled fallback now follows the catalog locale.
+    check(strstr(text, hokka_l10n_text_for_name("window.untitled_new_tab")) != NULL,
+          "untitled fallback text follows the active locale");
 
     // 8. Open/close cycles must not pile up dead nodes (they are destroyed and compacted).
     hokka_chrome_doc_show_memory(NULL, 1024.0f);

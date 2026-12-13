@@ -48,6 +48,17 @@ when to add it. Remove the line when the shortcut is gone.
 | `host/hokka_backend.c` | The Tier 1 prewarm worker exists only on Windows; other shells probe inline. | A macOS/Linux shell is measured (E20). |
 | `host/hokka_backend.c` | Tier 2 (WGL) uses whatever GPU the driver profile picks (the dGPU on Optimus laptops). | Tier 2 RAM/power on hybrid laptops matters. |
 
+## Localization (#238)
+
+| Where | Shortcut | Add when |
+|---|---|---|
+| `host/devtools_ui.c`, `host/devtools_core.c`, `host/devtools_host.c` | DevTools panels still carry hardcoded Turkish labels; only the shared chrome, memory panel, page menu, and lifecycle reasons are catalog-driven so far. | DevTools text migrates surface by surface (same IDs-to-catalog path); extend `scripts/check-hardcoded-strings.py` file list as each lands. |
+| `macos/*.m`, `windows/hokka_ui.cpp`, `windows/main.cpp` native remnants | Native panels/menus outside the shared chrome document keep hardcoded strings (some English, some Turkish). | Each native surface is deleted or migrated per HOKKA_UI; catalog its strings in the same commit. |
+| `core/l10n.goose` | Goose mirrors only the seven `reason.*` IDs by number; adding a Goose-visible message means updating the mirror (the C table stays the source of truth). | A second Goose surface needs catalog text; consider generating the mirror. |
+| `core/hokka_l10n.c` | Formatter has no nested plurals, SELECT, or rich-text runs; plural arms cannot contain `{...}` placeholders. | A catalog entry actually needs nesting; extend `render_span` with tests first. |
+| `windows/l10n_detect_win.cpp` | Windows 95 path (`GetLocaleInfoA` + CP_ACP conversion) is written against the documented Win32 surface but was never run on a Win95 guest. | A Win95 guest/hardware exists for the portable-profile experiment (#151). |
+| `host/l10n_settings.c` | Default path is POSIX (%APPDATA% on Windows); BSD/macOS verified only by compilation here, not by running. | First native BSD/macOS run in #238 follow-up. |
+
 ## Hokka UI window shell (#148)
 
 | Where | Shortcut | Add when |

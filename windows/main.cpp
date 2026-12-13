@@ -98,6 +98,9 @@
 #include "chrome_uia.h"
 #include "input_win.h"
 #include "shell_input.h"
+#include "hokka_l10n.h"
+#include "hokka_l10n_tables.h"
+#include "l10n_settings.h"
 
 // Extended frame-timing entry points implemented in windows/wgpu_renderer.cpp.
 bool hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
@@ -1754,6 +1757,7 @@ static void run_chrome_command(HokkaChromeCmd cmd, int32_t arg) {
         case HOKKA_CHROME_CMD_MINIMIZE:         act.kind = HOKKA_UI_ACTION_MINIMIZE; break;
         case HOKKA_CHROME_CMD_MAXIMIZE:         act.kind = HOKKA_UI_ACTION_MAXIMIZE; break;
         case HOKKA_CHROME_CMD_CLOSE:            act.kind = HOKKA_UI_ACTION_CLOSE_WINDOW; break;
+        case HOKKA_CHROME_CMD_LANGUAGE:         act.kind = HOKKA_UI_ACTION_LANGUAGE_CYCLE; break;
         case HOKKA_CHROME_CMD_TAB:
             if (arg < 0 || arg >= g_app.ui_state.tab_count) return;
             act.kind = HOKKA_UI_ACTION_SELECT_TAB;
@@ -2855,6 +2859,17 @@ static void execute_ui_action(const HokkaUiAction &act) {
             g_app.ui_state.theme = act.value;
             apply_theme_and_mica();
             break;
+        case HOKKA_UI_ACTION_LANGUAGE_CYCLE: {
+            // Runtime switch (#238): cycle en -> tr -> de, persist, then
+            // sync_hokka_shell() below rebuilds the chrome document from
+            // the new catalog. Page/tab state is untouched.
+            int next_locale = (hokka_l10n_current_locale() + 1) % HOKKA_L10N_LOCALE_COUNT;
+            hokka_ui_locale_set((sl_u8){ (uint8_t *)hokka_l10n_tag_for_locale(next_locale),
+                                         (int64_t)strlen(hokka_l10n_tag_for_locale(next_locale)) });
+            hokka_l10n_settings_save(NULL);
+            hokka_chrome_shell_reset();
+            break;
+        }
     }
 
     // Typing in the command bar must not re-run page layout per keystroke:
@@ -4482,6 +4497,8 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     }
 
     goose_init(static_cast<int>(argv_ptrs.size()), argv_ptrs.data());
+    // UI language (#238): persisted choice, then system tag, then English.
+    if (!hokka_l10n_settings_load(NULL)) hokka_l10n_init_from_system();
 
     g_app.ui_thread_id = GetCurrentThreadId();
     g_app.dt = hokka_devtools_create();
