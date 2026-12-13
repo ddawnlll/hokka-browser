@@ -1,0 +1,113 @@
+{
+  "suite": "anchor",
+  "kind": "reftest",
+  "total": 7,
+  "hokka": 5,
+  "chrome": null,
+  "firefox": null,
+  "status_counts": {
+    "PASS": 5,
+    "FAIL": 2
+  },
+  "top_missing_apis": [],
+  "cases": [
+    {
+      "file": "css/css-flexbox/flexbox_margin.html",
+      "ref": "css/css-flexbox/flexbox_margin-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_flex-0-0-0.html",
+      "ref": "css/css-flexbox/flexbox_flex-0-0-0-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_flex-0-0-auto.html",
+      "ref": "css/css-flexbox/flexbox_flex-0-0-auto-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_justifycontent-center.html",
+      "ref": "css/css-flexbox/flexbox_justifycontent-center-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-flexbox/flexbox_justifycontent-flex-end.html",
+      "ref": "css/css-flexbox/flexbox_justifycontent-flex-end-ref.html",
+      "rel": "match",
+      "status": "PASS",
+      "diff_pixels": 0,
+      "max_ch_diff": 0,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.0
+    },
+    {
+      "file": "css/css-grid/placement/grid-template-areas-media-query-001.html",
+      "ref": "css/css-grid/placement/grid-template-areas-media-query-001-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 79968,
+      "max_ch_diff": 250,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 16.66
+    },
+    {
+      "file": "css/css-flexbox/flex-base-size-ignores-max-width.html",
+      "ref": "css/css-flexbox/flex-base-size-ignores-max-width-ref.html",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 2500,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 0.521
+    }
+  ]
+}
