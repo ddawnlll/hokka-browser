@@ -4,7 +4,7 @@
   "title": "Portable i18n/l10n: C99 core, JSON catalogs, runtime switching (en/tr/de)",
   "change_kind": "visual",
   "base_sha": "0c98cd3bfe877a01963d504de33203a81c35a571",
-  "head_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
+  "head_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f",
   "author": "antigravity",
   "platform": {
     "os": "linux",
@@ -85,7 +85,7 @@
       "stage": "after",
       "sha256": "b2a462beb21067a0d1e49381c4083afefc422d7892279e92ddfb09098d2f62d5",
       "bytes": 187870,
-      "source_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
+      "source_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f",
       "width": 1280,
       "height": 800,
       "capture": "hokka-linux --capture-devtools fixtures/welcome.html (en-US)"
@@ -97,7 +97,7 @@
       "stage": "after",
       "sha256": "da439ff8f1ae8333a4c9175a34d708e387f9732763d9cd62f316264517ba25aa",
       "bytes": 186982,
-      "source_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
+      "source_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f",
       "width": 1280,
       "height": 800,
       "capture": "hokka-linux --lang tr-TR --capture-devtools fixtures/welcome.html"
@@ -109,7 +109,7 @@
       "stage": "after",
       "sha256": "6095855175d10b65327a54bc4bfdeba5011f8725a0383c2f0f13916d0d87c6a6",
       "bytes": 187796,
-      "source_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
+      "source_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f",
       "width": 1280,
       "height": 800,
       "capture": "hokka-linux --lang de-DE --capture-devtools fixtures/welcome.html"
@@ -147,7 +147,7 @@
       },
       "width": 272,
       "height": 800,
-      "source_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985"
+      "source_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f"
     },
     {
       "path": "crops/after-sidebar-tr.png",
@@ -165,7 +165,7 @@
       },
       "width": 272,
       "height": 800,
-      "source_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985"
+      "source_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f"
     },
     {
       "path": "crops/after-sidebar-de.png",
@@ -183,7 +183,7 @@
       },
       "width": 272,
       "height": 800,
-      "source_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985"
+      "source_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f"
     }
   ],
   "metrics": [
@@ -235,7 +235,7 @@
     "independent_of_author": true,
     "permissions": "read-only",
     "base_sha": "0c98cd3bfe877a01963d504de33203a81c35a571",
-    "head_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
+    "head_sha": "696380dac1e8957f0c8e31c96d25a9a3a342e86f",
     "gate_hash": "b9df7e26b833adeaffeb2003105a6ef9c32c010915fa8d2d7cef329baa20c7a1",
     "evidence_sha256": "9fc3ec459226b65686472c80ccf6f8c332fa8a29739b9e6670517f2f645fc8b1",
     "vision_read": [
