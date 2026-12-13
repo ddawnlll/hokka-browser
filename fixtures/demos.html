@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Hokka Demos — Flex, Grid, CSS &amp; JS Playground</title>
+  <meta name="description" content="Interactive demos of the CSS, HTML and JavaScript features Hokka renders with its own Goose engine: flexbox, grid, variables, tables, forms and MessageChannel.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://github.com/ddawnlll/hokka-browser">
+  <style>
+    body {
+      background-color: #faf9f5;
+      color: #1a1a23;
+      font-size: 16px;
+      line-height: 1.55;
+      margin: 28px 36px;
+      max-width: 860px;
+    }
+    header {
+      background-color: #ffffff;
+      border: 1px solid #d6d3cb;
+      border-radius: 8px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      color: #1e293b;
+      font-size: 28px;
+      margin-top: 0px;
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      color: #4b5563;
+      font-size: 16px;
+      margin-top: 0px;
+      margin-bottom: 0px;
+    }
+    .card {
+      background-color: #ffffff;
+      border: 1px solid #e2dfd7;
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+    h2 {
+      color: #1e3a8a;
+      font-size: 20px;
+      margin-top: 4px;
+      margin-bottom: 10px;
+    }
+    code {
+      background-color: #eef2ff;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .demo-box {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .stage {
+      border: 2px dashed #94a3b8;
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 10px;
+      min-height: 52px;
+    }
+    .tile {
+      background-color: #2563eb;
+      color: #ffffff;
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .tile.alt { background-color: #db2777; }
+    .tile.warm { background-color: #ea580c; }
+    .tile.grow-2 { flex-grow: 2; }
+    .tile.grow-3 { flex-grow: 3; }
+    .tile.tall { min-height: 64px; }
+    .tile.short { min-height: 24px; }
+    .cell {
+      background-color: #059669;
+      color: #ffffff;
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .accent {
+      background-color: var(--accent, #6d28d9);
+      color: #ffffff;
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-weight: 700;
+    }
+    .row-demo { display: flex; gap: 10px; }
+    .between-demo { display: flex; justify-content: space-between; gap: 10px; }
+    .center-demo { display: flex; justify-content: center; align-items: center; gap: 10px; min-height: 84px; }
+    .wrap-demo { display: flex; flex-wrap: wrap; gap: 10px; }
+    .wrap-demo .tile { width: 180px; }
+    .column-demo { display: flex; flex-direction: column; gap: 10px; }
+    .grid-demo { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .grid-named { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+    button, .btn {
+      background-color: #1e293b;
+      color: #ffffff;
+      border: 0px;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background-color: #334155; }
+    input, select {
+      font-size: 15px;
+      padding: 7px 10px;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      background-color: #ffffff;
+      color: #1a1a23;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    th {
+      background-color: #1e3a8a;
+      color: #ffffff;
+      padding: 8px 10px;
+      text-align: left;
+    }
+    td {
+      border: 1px solid #cbd5e1;
+      padding: 8px 10px;
+    }
+    tr:hover { background-color: #fef3c7; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .output {
+      background-color: #0f172a;
+      color: #a5f3fc;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: monospace;
+      font-size: 14px;
+      min-height: 22px;
+    }
+    footer {
+      color: #6b7280;
+      font-size: 14px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Hokka Demos</h1>
+    <p class="subtitle">Flex it. Grid it. Script it. &mdash; every box on this page is laid out and painted by Hokka&rsquo;s own Goose engine.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Flex Playground</h2>
+      <p>Flexbox is the star of v0.7.0 layout fixes. The demos below use <code>display:flex</code>, <code>gap</code>, <code>justify-content</code>, <code>align-items</code>, <code>flex-wrap</code>, <code>flex-direction:column</code>, and <code>flex-grow</code> &mdash; then the buttons reshape them live with JavaScript.</p>
+
+      <div class="controls">
+        <button id="btn-grow" type="button">Grow middle tile</button>
+        <button id="btn-wrap" type="button">Toggle wrap</button>
+        <button id="btn-column" type="button">Switch to column</button>
+        <button id="btn-between" type="button">Space between</button>
+        <button id="btn-reset" type="button">Reset flex</button>
+      </div>
+
+      <h3>1. Row with equal tiles (flex-grow)</h3>
+      <div class="demo-box">
+        <div class="stage row-demo" id="flex-stage">
+          <div class="tile" style="flex-grow:1">Alpha</div>
+          <div class="tile alt grow-2" id="flex-middle">Bravo grows</div>
+          <div class="tile warm" style="flex-grow:1">Charlie</div>
+        </div>
+        <p>Each tile grows to share the row. Bravo starts at <code>flex-grow:2</code>, so it takes twice the spare space of its neighbours.</p>
+      </div>
+
+      <h3>2. Space between</h3>
+      <div class="demo-box">
+        <div class="stage between-demo">
+          <div class="tile">Left</div>
+          <div class="tile alt">Middle</div>
+          <div class="tile warm">Right</div>
+        </div>
+        <p><code>justify-content: space-between</code> pushes the first tile to the start edge, the last to the end edge, and spreads the rest evenly.</p>
+      </div>
+
+      <h3>3. Centered both ways</h3>
+      <div class="demo-box">
+        <div class="stage center-demo">
+          <div class="tile tall">Tall</div>
+          <div class="tile alt short">Short</div>
+          <div class="tile warm tall">Tall</div>
+        </div>
+        <p><code>justify-content:center</code> centers on the row axis and <code>align-items:center</code> centers on the cross axis, so the short tile floats mid-stage beside its tall neighbours.</p>
+      </div>
+
+      <h3>4. Wrapping tiles</h3>
+      <div class="demo-box">
+        <div class="stage wrap-demo" id="wrap-stage">
+          <div class="tile">One</div>
+          <div class="tile alt">Two</div>
+          <div class="tile warm">Three</div>
+          <div class="tile">Four</div>
+          <div class="tile alt">Five</div>
+          <div class="tile warm">Six</div>
+        </div>
+        <p><code>flex-wrap: wrap</code> lets fixed-width tiles flow onto new lines when the stage runs out of room &mdash; narrow the window and watch them reflow.</p>
+      </div>
+
+      <h3>5. Column stack</h3>
+      <div class="demo-box">
+        <div class="stage column-demo">
+          <div class="tile">Top of the stack</div>
+          <div class="tile alt">Middle of the stack</div>
+          <div class="tile warm">Bottom of the stack</div>
+        </div>
+        <p><code>flex-direction: column</code> turns the main axis vertical; <code>gap</code> spaces the tiles the same way it does in a row.</p>
+      </div>
+
+      <p class="output" id="flex-output">Press a flex button above (with JavaScript on) and the stage reshapes.</p>
+    </section>
+
+    <section class="card">
+      <h2>Grid Gallery</h2>
+      <p>CSS Grid in v0.7.0 resolves numeric and named lines, rectangular template areas, row-locked items, and reversed lines.</p>
+      <div class="demo-box">
+        <div class="grid-demo">
+          <div class="cell">Grid 1</div>
+          <div class="cell">Grid 2</div>
+          <div class="cell">Grid 3</div>
+          <div class="cell">Grid 4</div>
+          <div class="cell">Grid 5</div>
+          <div class="cell">Grid 6</div>
+        </div>
+        <p><code>grid-template-columns: 1fr 1fr 1fr</code> &mdash; three equal tracks, two rows of cells.</p>
+      </div>
+      <div class="demo-box">
+        <div class="grid-named">
+          <div class="cell">Narrow track</div>
+          <div class="cell">Wide track (2fr)</div>
+        </div>
+        <p>Mixed fractions: the second track takes twice the first track&rsquo;s share.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>CSS Tricks</h2>
+      <div class="demo-box">
+        <p class="accent">This tile is painted with a CSS variable: <code>background-color: var(--accent)</code>, defined on <code>:root</code>.</p>
+        <p>Hover the table rows below, focus the input, and tab through the controls &mdash; <code>:hover</code> and <code>:focus</code> restyle live. <code>white-space</code> inherits, <code>nowrap</code> runs stay intact, and <code>all: unset</code> inherits from the parent in v0.7.0.</p>
+      </div>
+      <table>
+        <tr><th>Feature</th><th>Where to see it</th><th>Status in v0.7.0</th></tr>
+        <tr><td>Flexbox grow / wrap / column</td><td>Flex Playground above</td><td>Iterative min/max freezing fixed</td></tr>
+        <tr><td>CSS Grid placement</td><td>Grid Gallery above</td><td>Named lines, areas, reversed rows</td></tr>
+        <tr><td>Table spans</td><td>Next card, wide cell</td><td>colspan honored in column sizing</td></tr>
+        <tr><td>CSS variables</td><td>Purple tile</td><td>var() at used-value time</td></tr>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Tables, Forms &amp; Controls</h2>
+      <div class="demo-box">
+        <table>
+          <tr><th>Browser</th><th>Engine</th><th>Window chrome</th></tr>
+          <tr><td>Hokka</td><td>Goose + V8</td><td>Hokka UI document</td></tr>
+          <tr><td colspan="2">This wide cell spans two columns (colspan=2)</td><td>Rowspan and spans size columns correctly</td></tr>
+        </table>
+      </div>
+      <div class="demo-box">
+        <form id="demo-form">
+          <label for="demo-name">Name:</label>
+          <input id="demo-name" value="Hokka" type="text">
+          <label for="demo-lang">Language:</label>
+          <select id="demo-lang">
+            <option value="en" selected>English</option>
+            <option value="tr">Türkçe</option>
+            <option value="de">Deutsch</option>
+          </select>
+          <button id="btn-greet" type="button">Greet</button>
+        </form>
+        <p class="output" id="form-output">Type a name, pick a language, press Greet.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>JavaScript &amp; MessageChannel</h2>
+      <p>With JavaScript enabled, Hokka runs real V8 behind the one-way Y8 trampoline. The buttons above already prove live DOM styling; this panel proves structured messaging between ports.</p>
+      <div class="demo-box">
+        <button id="btn-ping" type="button">Ping pong over MessageChannel</button>
+        <button id="btn-clone" type="button">Clone and transfer an ArrayBuffer</button>
+        <p class="output" id="js-output">Results appear here.</p>
+      </div>
+      <p>See also <a href="message_channel.html">the MessageChannel fixture</a> and the <a href="select_control.html">native select control fixture</a>.</p>
+    </section>
+  </main>
+
+  <hr>
+  <footer>
+    <p>Hokka v0.7.0 demos &middot; Built with Goose v2026.5 &middot; <a href="welcome.html">Back to the welcome page</a></p>
+  </footer>
+
+  <script>
+    var flexStage = document.getElementById("flex-stage");
+    var flexMiddle = document.getElementById("flex-middle");
+    var flexOutput = document.getElementById("flex-output");
+    var grown = false;
+
+    function flexNote(text) {
+      flexOutput.textContent = text;
+    }
+
+    document.getElementById("btn-grow").addEventListener("click", function () {
+      grown = !grown;
+      flexMiddle.style.flexGrow = grown ? "4" : "2";
+      flexNote(grown ? "Bravo now flex-grows 4x: the row reflows live." : "Bravo back to flex-grow 2.");
+    });
+
+    document.getElementById("btn-wrap").addEventListener("click", function () {
+      var wrap = document.getElementById("wrap-stage");
+      var on = wrap.style.flexWrap !== "wrap";
+      wrap.style.flexWrap = on ? "wrap" : "nowrap";
+      flexNote(on ? "Wrap stage can now flow tiles onto new lines." : "Wrap stage forced onto one overflowing line.");
+    });
+
+    document.getElementById("btn-column").addEventListener("click", function () {
+      var column = flexStage.className.indexOf("column-demo") >= 0;
+      flexStage.className = column ? "stage row-demo" : "stage column-demo";
+      flexNote(column ? "Main axis back to horizontal (row)." : "Main axis is now vertical (column).");
+    });
+
+    document.getElementById("btn-between").addEventListener("click", function () {
+      var between = flexStage.style.justifyContent === "space-between";
+      flexStage.style.justifyContent = between ? "" : "space-between";
+      if (!between) flexStage.className = "stage row-demo";
+      flexNote(between ? "justify-content cleared." : "justify-content: space-between on the main stage.");
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", function () {
+      flexMiddle.style.flexGrow = "2";
+      grown = false;
+      flexStage.className = "stage row-demo";
+      flexStage.style.justifyContent = "";
+      document.getElementById("wrap-stage").style.flexWrap = "";
+      flexNote("Flex stage reset to the v0.7.0 defaults.");
+    });
+
+    document.getElementById("btn-greet").addEventListener("click", function () {
+      var name = document.getElementById("demo-name").value || "friend";
+      var lang = document.getElementById("demo-lang").value;
+      var hello = lang === "tr" ? "Merhaba" : (lang === "de" ? "Hallo" : "Hello");
+      document.getElementById("form-output").textContent = hello + ", " + name + "!";
+    });
+
+    var jsOutput = document.getElementById("js-output");
+    document.getElementById("btn-ping").addEventListener("click", function () {
+      var hops = 0;
+      var channel = new MessageChannel();
+      channel.port1.onmessage = function (event) {
+        hops = event.data;
+        if (hops < 5) {
+          channel.port2.postMessage(hops + 1);
+        } else {
+          jsOutput.textContent = "Ping pong completed " + hops + " hops over MessageChannel.";
+        }
+      };
+      channel.port2.onmessage = function (event) {
+        channel.port1.postMessage(event.data);
+      };
+      channel.port2.postMessage(0);
+    });
+
+    document.getElementById("btn-clone").addEventListener("click", function () {
+      var channel = new MessageChannel();
+      var buffer = new ArrayBuffer(8);
+      channel.port1.onmessage = function (event) {
+        var data = event.data;
+        jsOutput.textContent = "Cloned: " + JSON.stringify(data) + "; sender buffer detached to " + buffer.byteLength + " bytes.";
+      };
+      channel.port2.postMessage({ package: "hokka", numbers: [1, 2, 3] });
+      channel.port2.postMessage(buffer, [buffer]);
+    });
+  </script>
+</body>
+</html>

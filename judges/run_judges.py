@@ -24,6 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "build" / "hokka"
+DEMOS = ROOT / "fixtures" / "demos.html"
 WELCOME = ROOT / "fixtures" / "welcome.html"
 
 
@@ -53,13 +54,33 @@ def test_welcome_semantic():
     assert len([h for h in headings if h["level"] == 2]) == 4
 
     links = [n for n in nodes if n["role"] == "link"]
-    assert len(links) == 1
+    assert len(links) == 2
     assert links[0]["href"] == "https://github.com/ddawnlll/hokka-browser"
+    assert links[1]["href"] == "demos.html"
 
     # display: none paragraph must be excluded from Semantic IR.
     all_names = " ".join(n.get("name", "") for n in nodes)
     assert "must never appear" not in all_names, "display:none leaked into Semantic IR"
     print("[PASS] J1: Semantic IR document record, headings, links, and display:none exclusion")
+
+
+def test_demos_page():
+    # The linked demos page must stay renderable: flex playground, grid,
+    # CSS variables, table spans, forms and JS controls all reach Scene IR.
+    if not DEMOS.exists():
+        raise AssertionError("missing fixture: fixtures/demos.html")
+    sem = json.loads(run(["--semantic", str(DEMOS)]).stdout)
+    assert sem["document"]["title"] == "Hokka Demos — Flex, Grid, CSS & JS Playground"
+    h2 = [n["name"] for n in sem["nodes"] if n["role"] == "heading" and n["level"] == 2]
+    assert "Flex Playground" in h2 and "Grid Gallery" in h2
+    scene = json.loads(run(["--scene", str(DEMOS), "--width", "900"]).stdout)
+    assert scene["item_count"] > 100
+    texts = [it.get("text", "") for it in scene["items"] if it["kind"] == "text"]
+    for needle in ("Alpha", "Bravo grows", "Space between", "Grid 1", "Wide track", "Greet", "colspan"):
+        assert any(needle in t for t in texts), f"demos page missing {needle!r} in Scene IR"
+    js_scene = json.loads(run(["--scene", str(DEMOS), "--width", "900", "--js"]).stdout)
+    assert js_scene["item_count"] > 100
+    print(f"[PASS] J2b: demos page semantic, flex/grid/CSS/table/form demos in Scene IR (items={scene['item_count']})")
 
 
 def test_welcome_scene_and_layout():
@@ -821,6 +842,7 @@ def main() -> int:
         print(f"error: {CLI} not found; run `make` first", file=sys.stderr)
         return 1
     test_welcome_semantic()
+    test_demos_page()
     test_welcome_scene_and_layout()
     test_css_specificity_and_entities()
     test_generated_content_regressions()
