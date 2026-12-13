@@ -4,7 +4,7 @@
   "title": "Portable i18n/l10n: C99 core, JSON catalogs, runtime switching (en/tr/de)",
   "change_kind": "visual",
   "base_sha": "0c98cd3bfe877a01963d504de33203a81c35a571",
-  "head_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
+  "head_sha": "8f744104969c939fd62ad1235470f7c5da688dd2",
   "author": "antigravity",
   "platform": {
     "os": "linux",
@@ -85,7 +85,7 @@
       "stage": "after",
       "sha256": "c6890e2830efcc6469677f3fa4792e6524ff58c49aea2cc4b53fee3e3f5c8173",
       "bytes": 187893,
-      "source_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
+      "source_sha": "8f744104969c939fd62ad1235470f7c5da688dd2",
       "width": 1280,
       "height": 800,
       "capture": "hokka-linux --capture-devtools fixtures/welcome.html (en-US)"
@@ -97,7 +97,7 @@
       "stage": "after",
       "sha256": "9e0986ce210472c9c1b0caeef1960ba83d4cfa1e0313bfe05d984ee047c7ae43",
       "bytes": 187026,
-      "source_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
+      "source_sha": "8f744104969c939fd62ad1235470f7c5da688dd2",
       "width": 1280,
       "height": 800,
       "capture": "hokka-linux --lang tr-TR --capture-devtools fixtures/welcome.html"
@@ -109,7 +109,7 @@
       "stage": "after",
       "sha256": "744d58675a2a52a6eea133695bdd98aa5948122059b5416eed117f3aea6a4653",
       "bytes": 187798,
-      "source_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
+      "source_sha": "8f744104969c939fd62ad1235470f7c5da688dd2",
       "width": 1280,
       "height": 800,
       "capture": "hokka-linux --lang de-DE --capture-devtools fixtures/welcome.html"
@@ -146,7 +146,8 @@
         "h": 800
       },
       "width": 272,
-      "height": 800
+      "height": 800,
+      "source_sha": "8f744104969c939fd62ad1235470f7c5da688dd2"
     },
     {
       "path": "crops/after-sidebar-tr.png",
@@ -163,7 +164,8 @@
         "h": 800
       },
       "width": 272,
-      "height": 800
+      "height": 800,
+      "source_sha": "8f744104969c939fd62ad1235470f7c5da688dd2"
     },
     {
       "path": "crops/after-sidebar-de.png",
@@ -180,7 +182,8 @@
         "h": 800
       },
       "width": 272,
-      "height": 800
+      "height": 800,
+      "source_sha": "8f744104969c939fd62ad1235470f7c5da688dd2"
     }
   ],
   "metrics": [
@@ -232,7 +235,7 @@
     "independent_of_author": true,
     "permissions": "read-only",
     "base_sha": "0c98cd3bfe877a01963d504de33203a81c35a571",
-    "head_sha": "8e96bd1e8d62e2fc0a7cf526df2228c3d5df1985",
+    "head_sha": "8f744104969c939fd62ad1235470f7c5da688dd2",
     "gate_hash": "a4e3ba0fe6211cda4fb4e06fa9036bbced92550f576b21475d73166ee66a3aff",
     "evidence_sha256": "40d04120f4569a4539c8e222944761f3c4923decf073cbd39d82419eacddb7d5",
     "vision_read": [
