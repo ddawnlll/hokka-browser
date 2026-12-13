@@ -21,7 +21,13 @@
 //     tested on a real X11 machine (docs/DEBT.md).
 //   - X11 window loop supporting Yan (docked), Pencere (separate X11 window),
 //     and Tam ekran modes, F12 / Ctrl+Shift+I, wheel scroll, mouse & REPL input.
-//   - X11 XA_CLIPBOARD selection owner + xclip fallback for copy-for-agent.
+//   - Bottom command bar (#148 chrome `command` pill): click / Ctrl+L opens
+//     the flyout, typing filters, Enter navigates or searches (the same
+//     address/search + reload/home/devtools rows Windows builds).
+//   - X11 XA_CLIPBOARD selection owner for copy; serving SelectionRequest
+//     needs the event loop awake, so the loop polls the X fd with a timeout
+//     whenever this process owns the clipboard (a blocking XNextEvent after
+//     the last input event would never wake to answer a paste request).
 //   - Headless --smoke-check and --capture-devtools <out.png> modes.
 //
 // WHERE
@@ -531,6 +537,7 @@ typedef struct {
     Window          dt_win;
     Atom            atom_wm_delete;
     Atom            atom_clipboard;
+    Atom            atom_primary;
     Atom            atom_targets;
     Atom            atom_utf8;
     int             win_w;
@@ -561,9 +568,15 @@ typedef struct {
     char            menu_link[4096];
     char            menu_image[4096];
     int             overlay;         // HOKKA_SHELL_OVERLAY_*: open flyout or page menu
+    char            command_text[768];  // typed into the open command bar
+    int             command_selected;   // the flyout row Enter runs
+    int             clipboard_owned;    // we own XA_CLIPBOARD: stay responsive to SelectionRequest
     int             theme_choice;    // -1 system, 0 light, 1 dark (settings pills)
     int             sidebar_visible;
 } LxApp;
+
+// Repaints the main (and open detached DevTools) window; defined below.
+static void lx_redraw_all(LxApp *app);
 
 // Bridges V8 fetch() / ES modules to host/net_broker.c [M:M2] [M:M3].
 static void lx_v8_fetch(const char *method, const char *url,
@@ -691,10 +704,21 @@ static int lx_flyout_open(const LxApp *app) {
     return app->overlay != HOKKA_SHELL_OVERLAY_NONE && app->overlay != HOKKA_SHELL_OVERLAY_PRESSURE;
 }
 
-// Closes the open flyout or page menu.
+// Closes the open flyout or page menu and forgets its transient state.
 static void lx_close_overlay(LxApp *app) {
     app->overlay = HOKKA_SHELL_OVERLAY_NONE;
     app->menu_count = 0;
+    app->command_text[0] = '\0';
+    app->command_selected = 0;
+}
+
+// Opens the bottom command bar with an empty query (click / Ctrl+L).
+static void lx_open_command_bar(LxApp *app) {
+    app->menu_count = 0;
+    app->overlay = HOKKA_SHELL_OVERLAY_COMMAND;
+    app->command_text[0] = '\0';
+    app->command_selected = 0;
+    lx_redraw_all(app);
 }
 
 // Opens flyout `overlay`, or closes it when it is the open one.
@@ -760,7 +784,50 @@ static void lx_fill_shell(LxApp *app) {
         }
     }
 
-    // 4. The docked DevTools pane as Hokka UI markup (#201).
+    // 4. The command bar flyout rows while it is open (address/search from
+    //    the typed query, then the same static commands Windows offers).
+    if (app->overlay == HOKKA_SHELL_OVERLAY_COMMAND) {
+        int row = 0;
+        const char *query = app->command_text;
+        if (query[0]) {
+            HokkaShellRow *navigate_row = &g_shell.rows[row++];
+            snprintf(navigate_row->title, sizeof(navigate_row->title), "%s", query);
+            snprintf(navigate_row->sub, sizeof(navigate_row->sub), "%s",
+                     hokka_l10n_text(HOKKA_L10N_ID_CHROME_ADDRESS_AND_COMMANDS));
+            navigate_row->icon = HOKKA_SHELL_ICON_LINK;
+            char search_title[544];
+            snprintf(search_title, sizeof(search_title), "\"%s\"", query);
+            HokkaShellRow *search_row = &g_shell.rows[row++];
+            snprintf(search_row->title, sizeof(search_row->title), "%s", search_title);
+            snprintf(search_row->sub, sizeof(search_row->sub), "DuckDuckGo");
+            search_row->icon = HOKKA_SHELL_ICON_SEARCH;
+        } else {
+            HokkaShellRow *header_row = &g_shell.rows[row++];
+            header_row->header = 1;
+            snprintf(header_row->title, sizeof(header_row->title), "%s",
+                     hokka_l10n_text(HOKKA_L10N_ID_CHROME_SUGGESTIONS));
+        }
+        struct { int id; uint8_t icon; const char *kbd; } command_rows[] = {
+            { HOKKA_L10N_ID_CHROME_RELOAD, HOKKA_SHELL_ICON_NONE, "Ctrl+R" },
+            { HOKKA_L10N_ID_CHROME_HOME, HOKKA_SHELL_ICON_NONE, "" },
+            { HOKKA_L10N_ID_CHROME_DEVELOPER_TOOLS, HOKKA_SHELL_ICON_CODE, "F12" },
+            { HOKKA_L10N_ID_MENU_COPY_PAGE_ADDRESS, HOKKA_SHELL_ICON_COPY, "" },
+        };
+        for (size_t i = 0; i < sizeof(command_rows) / sizeof(command_rows[0]); i++) {
+            HokkaShellRow *command_row = &g_shell.rows[row++];
+            snprintf(command_row->title, sizeof(command_row->title), "%s",
+                     hokka_l10n_text(command_rows[i].id));
+            command_row->icon = command_rows[i].icon;
+            snprintf(command_row->kbd, sizeof(command_row->kbd), "%s", command_rows[i].kbd);
+        }
+        g_shell.row_count = row;
+        int selected = app->command_selected;
+        if (selected < 0 || selected >= row) selected = 0;
+        g_shell.row_selected = selected;
+        snprintf(g_shell.command_text, sizeof(g_shell.command_text), "%s", app->command_text);
+    }
+
+    // 5. The docked DevTools pane as Hokka UI markup (#201).
     if (g_shell.devtools_w > 0.0f) {
         g_shell.devtools_html = hokka_devtools_html(&app->dt_ui, app->dt, g_shell.devtools_w, g_shell.devtools_h,
                                                     g_shell.dark, &g_shell.devtools_len);
@@ -1060,21 +1127,21 @@ static void lx_sync_detached_window(LxApp *app) {
     XFlush(app->dpy);
 }
 
-// Copies UTF-8 text via X11 XA_CLIPBOARD ownership and xclip fallback if present.
+// Copies UTF-8 text as the XA_CLIPBOARD owner. This process must then keep
+// answering SelectionRequest events (see the poll wake-up in main loop):
+// a blocking XNextEvent after the last input event never wakes for a paste.
+// The xclip fork is deliberately not used: it steals ownership back (its
+// process owns the selection until it exits) and dies with its pipe, so the
+// clipboard would vanish or flap between two owners.
 static void lx_copy_to_clipboard(LxApp *app, const char *utf8) {
     if (!utf8 || !utf8[0]) return;
     free(app->clipboard_utf8);
     app->clipboard_utf8 = strdup(utf8);
+    if (!app->clipboard_utf8) return;
     if (app->dpy && app->main_win && app->atom_clipboard != None) {
         XSetSelectionOwner(app->dpy, app->atom_clipboard, app->main_win, CurrentTime);
         XFlush(app->dpy);
-    }
-    if (access("/usr/bin/xclip", X_OK) == 0 || access("/bin/xclip", X_OK) == 0) {
-        FILE *p = popen("xclip -selection clipboard -i >/dev/null 2>&1", "w");
-        if (p) {
-            fwrite(utf8, 1, strlen(utf8), p);
-            pclose(p);
-        }
+        app->clipboard_owned = XGetSelectionOwner(app->dpy, app->atom_clipboard) == app->main_win;
     }
 }
 
@@ -1089,7 +1156,7 @@ static void lx_handle_selection_request(LxApp *app, const XSelectionRequestEvent
     resp.property = None;
     resp.time = req->time;
 
-    if (req->selection == app->atom_clipboard && app->clipboard_utf8) {
+    if ((req->selection == app->atom_clipboard || req->selection == app->atom_primary) && app->clipboard_utf8) {
         if (req->target == app->atom_targets) {
             Atom supported[2] = { app->atom_utf8, XA_STRING };
             XChangeProperty(app->dpy, req->requestor, req->property, XA_ATOM, 32,
@@ -1388,6 +1455,68 @@ static void lx_open_url(LxApp *app, const char *url) {
     app->scroll_y = 0.0f;
 }
 
+// Navigates `typed` as an address, or searches it when it is not one.
+// A scheme, a `localhost` / dotted host, or a path with a dot in its first
+// segment navigates; anything else is a DuckDuckGo query (Windows parity).
+static void lx_navigate_or_search(LxApp *app, const char *typed) {
+    while (*typed == ' ' || *typed == '\t') typed++;
+    if (!typed[0]) return;
+    int has_space = strchr(typed, ' ') != NULL;
+    const char *scheme_end = strstr(typed, "://");
+    int has_scheme = scheme_end != NULL && scheme_end < typed + 32 &&
+                     (size_t)(scheme_end - typed) == strcspn(typed, "/?# \t");
+    const char *path_start = strchr(typed, '/');
+    size_t host_length = path_start ? (size_t)(path_start - typed) : strlen(typed);
+    int host_has_dot = memchr(typed, '.', host_length) != NULL;
+    int is_localhost = (host_length == 9 && memcmp(typed, "localhost", 9) == 0) ||
+                       (host_length == 4 && memcmp(typed, "127.", 4) == 0);
+    if (!has_space && (has_scheme || is_localhost || host_has_dot ||
+                       typed[0] == '/' || typed[0] == '~')) {
+        char url[4096];
+        if (has_scheme || typed[0] == '/') snprintf(url, sizeof(url), "%s", typed);
+        else if (typed[0] == '~') {
+            const char *home = getenv("HOME");
+            snprintf(url, sizeof(url), "file://%s%s", home ? home : "", typed + 1);
+        } else snprintf(url, sizeof(url), "https://%s", typed);
+        lx_open_url(app, url);
+        return;
+    }
+    char url[4096];
+    size_t at = (size_t)snprintf(url, sizeof(url), "https://duckduckgo.com/html/?q=");
+    for (const unsigned char *p = (const unsigned char *)typed; *p && at + 4 < sizeof(url); p++) {
+        if ((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') ||
+            *p == '-' || *p == '.' || *p == '_' || *p == '~') url[at++] = (char)*p;
+        else at += (size_t)snprintf(url + at, sizeof(url) - at, "%%%02X", *p);
+    }
+    url[at] = '\0';
+    lx_open_url(app, url);
+}
+
+// Runs command-flyout row `row` for `query` (snapshotted by the caller,
+// because closing the overlay clears the typed text first). The row order
+// mirrors lx_fill_shell: query rows first (navigate, search), then the
+// static reload / home / devtools / copy-page-address commands.
+static void lx_run_command_row(LxApp *app, int row, const char *query) {
+    if (row < 0 || !query) return;
+    if (query[0]) {
+        if (row == 0) { lx_navigate_or_search(app, query); return; }
+        if (row == 1) {
+            char url[4096];
+            size_t at = (size_t)snprintf(url, sizeof(url), "https://duckduckgo.com/html/?q=");
+            for (const unsigned char *p = (const unsigned char *)query; *p && at + 4 < sizeof(url); p++)
+                at += (size_t)snprintf(url + at, sizeof(url) - at, "%%%02X", *p);
+            url[at] = '\0';
+            lx_open_url(app, url);
+            return;
+        }
+        row -= 2;
+    } else row -= 1;   // the Suggestions header is not selectable
+    if (row == 0) lx_open_url(app, app->current_url);
+    else if (row == 1) lx_open_url(app, "fixtures/welcome.html");
+    else if (row == 2) lx_toggle_devtools(app);
+    else if (row == 3) lx_copy_to_clipboard(app, app->current_url);
+}
+
 // Right click on the page at window point (x, y): builds the menu for what is
 // under the pointer; the shell document draws it (put_context_menu).
 static void lx_open_page_menu(LxApp *app, float x, float y) {
@@ -1466,10 +1595,23 @@ static void lx_run_page_menu(LxApp *app, int cmd) {
 
 // Runs an allowlisted command of the Hokka UI frame (#148). The X11 shell has
 // one tab, no history and the window manager's caption buttons.
-// SKIP: back/forward, new tab, the command bar, the IR view, the JS switch
+// SKIP: back/forward, new tab, the IR view, the JS switch
 //       and the caption commands do nothing here yet — DEBT.md.
 static void lx_run_chrome_command(LxApp *app, HokkaChromeCmd command, int32_t arg) {
     switch (command) {
+    case HOKKA_CHROME_CMD_COMMAND:
+        if (app->overlay == HOKKA_SHELL_OVERLAY_COMMAND) lx_close_overlay(app);
+        else lx_open_command_bar(app);
+        return;
+    case HOKKA_CHROME_CMD_COMMAND_ROW: {
+        if (app->overlay != HOKKA_SHELL_OVERLAY_COMMAND) return;
+        char query[768];
+        snprintf(query, sizeof(query), "%s", app->command_text);
+        lx_close_overlay(app);
+        lx_run_command_row(app, arg, query);
+        lx_redraw_all(app);
+        return;
+    }
     case HOKKA_CHROME_CMD_RELOAD:
         lx_close_overlay(app);
         lx_open_url(app, app->current_url);
@@ -1523,14 +1665,60 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
 
     int ctrl = (kev->state & ControlMask) != 0;
     int shift = (kev->state & ShiftMask) != 0;
-    if (app->menu_count > 0 || (lx_flyout_open(app) && ks == XK_Escape)) {   // keys close the page menu
-        lx_close_overlay(app);
-        lx_redraw_all(app);
-        if (ks == XK_Escape) return;
-    }
     if (ks == XK_F12 || (ctrl && shift && (ks == XK_I || ks == XK_i))) {
         lx_toggle_devtools(app);
         return;
+    }
+    // Ctrl+L toggles the bottom command bar, as the pill advertises.
+    if (ctrl && !shift && !in_dt_win && (ks == XK_l || ks == XK_L)) {
+        if (app->overlay == HOKKA_SHELL_OVERLAY_COMMAND) lx_close_overlay(app);
+        else lx_open_command_bar(app);
+        lx_redraw_all(app);
+        return;
+    }
+    // While the command bar is open it owns the keys: typing filters the
+    // flyout, Up/Down move, Enter runs the row, Esc closes.
+    if (!in_dt_win && app->overlay == HOKKA_SHELL_OVERLAY_COMMAND) {
+        if (ks == XK_Escape) {
+            lx_close_overlay(app);
+            lx_redraw_all(app);
+            return;
+        }
+        if (ctrl || (kev->state & Mod1Mask)) return;   // leave shortcuts alone
+        int selectable = app->command_text[0] ? 6 : 4;
+        if (ks == XK_BackSpace) {
+            size_t text_length = strlen(app->command_text);
+            if (text_length > 0) {
+                text_length--;
+                while (text_length > 0 && ((unsigned char)app->command_text[text_length] & 0xC0) == 0x80) text_length--;
+                app->command_text[text_length] = '\0';
+            }
+            app->command_selected = 0;
+        } else if (ks == XK_Down) {
+            app->command_selected = (app->command_selected + 1) % selectable;
+        } else if (ks == XK_Up) {
+            app->command_selected = (app->command_selected + selectable - 1) % selectable;
+        } else if (ks == XK_Return || ks == XK_KP_Enter) {
+            int row = app->command_selected + (app->command_text[0] ? 0 : 1);
+            char query[768];
+            snprintf(query, sizeof(query), "%s", app->command_text);
+            lx_close_overlay(app);
+            lx_run_command_row(app, row, query);
+        } else if (len > 0 && (unsigned char)buf[0] >= 32u && (unsigned char)buf[0] != 127u) {
+            size_t text_length = strlen(app->command_text);
+            if (text_length + 1 < sizeof(app->command_text)) {
+                app->command_text[text_length] = buf[0];
+                app->command_text[text_length + 1] = '\0';
+            }
+            app->command_selected = 0;
+        } else return;
+        lx_redraw_all(app);
+        return;
+    }
+    if (app->menu_count > 0 || (lx_flyout_open(app) && ks == XK_Escape)) {   // keys close the page menu / flyout
+        lx_close_overlay(app);
+        lx_redraw_all(app);
+        if (ks == XK_Escape) return;
     }
     if (ctrl && !shift && !in_dt_win && !app->dt_ui.code_focused && !app->dt_ui.repl_focused &&
         !app->dt_ui.query_focused) {
@@ -1818,6 +2006,7 @@ int main(int argc, char **argv) {
     app.screen = DefaultScreen(app.dpy);
     app.atom_wm_delete = XInternAtom(app.dpy, "WM_DELETE_WINDOW", False);
     app.atom_clipboard = XInternAtom(app.dpy, "CLIPBOARD", False);
+    app.atom_primary   = XA_PRIMARY;
     app.atom_targets   = XInternAtom(app.dpy, "TARGETS", False);
     app.atom_utf8      = XInternAtom(app.dpy, "UTF8_STRING", False);
 
@@ -1843,10 +2032,18 @@ int main(int argc, char **argv) {
 
     while (app.running) {
         XEvent ev;
-        if (app.devtools_open && app.dt_ui.code_focused && !XPending(app.dpy)) {
+        // Wake periodically while the DevTools caret blinks, and whenever we
+        // own the clipboard: our own SelectionRequest replies can only be
+        // sent once the loop runs, and a blocking XNextEvent would sleep
+        // through an incoming paste request until unrelated input arrived.
+        int wake_ms = (app.devtools_open && app.dt_ui.code_focused) ? 530 : (app.clipboard_owned ? 250 : -1);
+        if (wake_ms >= 0 && !XPending(app.dpy)) {
             struct pollfd pfd = { ConnectionNumber(app.dpy), POLLIN, 0 };
-            if (poll(&pfd, 1, 530) == 0 && hokka_devtools_ui_on_blink(&app.dt_ui)) lx_redraw_all(&app);
-            if (!XPending(app.dpy)) continue;
+            if (poll(&pfd, 1, wake_ms) == 0) {
+                if (app.devtools_open && app.dt_ui.code_focused && hokka_devtools_ui_on_blink(&app.dt_ui))
+                    lx_redraw_all(&app);
+                if (!XPending(app.dpy)) continue;
+            }
         }
         XNextEvent(app.dpy, &ev);
         int is_dt_win = (app.dt_win && ev.xany.window == app.dt_win);
@@ -2025,6 +2222,9 @@ int main(int argc, char **argv) {
             break;
         case SelectionRequest:
             lx_handle_selection_request(&app, &ev.xselectionrequest);
+            break;
+        case SelectionClear:
+            app.clipboard_owned = 0;   // another client owns the clipboard now
             break;
         case SelectionNotify:
             lx_handle_selection_notify(&app, &ev.xselection);
