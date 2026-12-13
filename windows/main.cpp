@@ -3300,15 +3300,9 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
             int px = GET_X_LPARAM(lParam), py = GET_Y_LPARAM(lParam);
             {
-                uint32_t cw = 0, ch = 0;
-                float vw = 0.0f;
-                get_canvas_metrics(&cw, &ch, &vw);
-                if (vw <= 0.0f) vw = static_cast<float>(cw) / scale;
-                if (hokka_page_click_js(dx, dy, vw)) {
-                    InvalidateRect(hwnd, nullptr, FALSE);
-                    return 0;
-                }
-                (void)hokka_input_at(dx, dy);   // editable focus when JS is off
+                // Press only focuses + starts selection tracking; the
+                // trusted JS click fires on release (browser order).
+                (void)hokka_input_at(dx, dy);
             }
             (void)hokka_page_pointer_down_click(&g_app.page_pt, dx, dy, px / scale, py / scale,
                                                 static_cast<uint32_t>(click_count_at(px, py)));
@@ -3329,6 +3323,19 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             }
             if (hokka_page_pointer_up(&g_app.page_pt)) return 0;   // selected text, no link
             if (dismiss_open_overlay()) return 0;
+            {
+                float uscale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
+                float udx = 0.0f, udy = 0.0f;
+                canvas_doc_point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), &udx, &udy);
+                uint32_t cw = 0, ch = 0;
+                float vw = 0.0f;
+                get_canvas_metrics(&cw, &ch, &vw);
+                if (vw <= 0.0f) vw = static_cast<float>(cw) / uscale;
+                if (hokka_js_ready() && hokka_page_click_js(udx, udy, vw)) {
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                    return 0;
+                }
+            }
             float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
             ShellTab *tab = active_tab_ptr();
             float doc_x = static_cast<float>(GET_X_LPARAM(lParam)) / scale;

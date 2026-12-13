@@ -2072,6 +2072,15 @@ int main(int argc, char **argv) {
             }
         }
         XNextEvent(app.dpy, &ev);
+        // Coalesce pointer motion: while events are queued, keep only the
+        // newest MotionNotify so one drag step costs one repaint, not one
+        // per queued tick (selection drags felt laggy without this).
+        if (ev.type == MotionNotify) {
+            XEvent peek;
+            while (XPending(app.dpy) > 0 && XPeekEvent(app.dpy, &peek) == 0 && peek.type == MotionNotify) {
+                XNextEvent(app.dpy, &ev);
+            }
+        }
         int is_dt_win = (app.dt_win && ev.xany.window == app.dt_win);
 
         switch (ev.type) {
@@ -2110,7 +2119,9 @@ int main(int argc, char **argv) {
                 break;
             }
             // 1. The frame's :hover, then whatever is on top under the pointer.
-            int repaint = hokka_chrome_shell_hover(mx, my);
+            //    Mid page-drag the frame hover is irrelevant and costly.
+            int page_dragging = app.page_pt.dragging && (ev.xmotion.state & Button1Mask);
+            int repaint = page_dragging ? 0 : hokka_chrome_shell_hover(mx, my);
             if (lx_flyout_open(&app) && hokka_chrome_shell_over_hit(mx, my)) {
                 XDefineCursor(app.dpy, app.main_win, app.cursors[HOKKA_CURSOR_ARROW]);
                 if (repaint) lx_redraw_all(&app);
@@ -2222,11 +2233,9 @@ int main(int argc, char **argv) {
                     app.dt_click_x = ev.xbutton.x;
                     app.dt_click_y = ev.xbutton.y;
                     app.dt_ui.code_focused = 0;          // keys belong to the page again
-                    if (hokka_page_click_js(page_x, page_y + app.scroll_y,
-                                            lx_page_viewport_w(&app))) {
-                        lx_redraw_all(&app);   // trusted click ran; page may have reshaped
-                        break;
-                    }
+                    // Press always starts selection tracking; the trusted JS
+                    // click fires on release (browser order), so a drag can
+                    // select text instead of being consumed by the click.
                     lx_apply_pointer(&app, hokka_page_pointer_down_click(&app.page_pt, page_x, page_y + app.scroll_y,
                                                                          page_x, page_y, (uint32_t)app.dt_clicks));
                 }
@@ -2244,8 +2253,16 @@ int main(int argc, char **argv) {
                     lx_handle_dt_action(&app, hokka_devtools_ui_pick_click(&app.dt_ui, app.dt, page_x,
                                                                            page_y + app.scroll_y));
                     lx_redraw_all(&app);
-                } else if (!hokka_page_pointer_up(&app.page_pt) && over_page)
-                    lx_follow_link(&app, page_x, page_y);
+                } else if (!hokka_page_pointer_up(&app.page_pt) && over_page) {
+                    // Not a drag: trusted JS click first (its handler owns
+                    // activation such as submit), then link following.
+                    float doc_x = page_x, doc_y = page_y + app.scroll_y;
+                    if (hokka_js_ready() && hokka_page_click_js(doc_x, doc_y, lx_page_viewport_w(&app))) {
+                        lx_redraw_all(&app);
+                    } else {
+                        lx_follow_link(&app, page_x, page_y);
+                    }
+                }
             }
             break;
         case KeyPress:

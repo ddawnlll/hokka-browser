@@ -463,10 +463,8 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
     float docY = (float)(self.bounds.size.height - loc.y) / z + self.scrollY;
     uint32_t clicks = (event.clickCount > 0) ? (uint32_t)event.clickCount : 1u;
     if (self.onPick && self.onPick(docX, docY, NO)) return;
-    if (hokka_page_click_js(docX, docY, (float)[self layoutViewportWidth])) {
-        [self renderNow];
-        return;
-    }
+    // Press starts selection tracking; the trusted JS click fires on
+    // release (browser order) so drags select instead of clicking.
     hokka_input_at(docX, docY); // form focus wins over text selection on a click
     HokkaPointerResult res = hokka_page_pointer_down_click(&_pagePointer, docX, docY, (float)loc.x, (float)loc.y, clicks);
     [self applyPointerResult:res];
@@ -506,6 +504,15 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
     if (self.onPick && self.onPick(self.scrollX + (float)at.x / zoom,
                                    (float)(self.bounds.size.height - at.y) / zoom + self.scrollY, YES)) return;
     if (hokka_page_pointer_up(&_pagePointer)) return; // Drag selection must not activate a link.
+    {
+        float z2 = [self effectiveZoom];
+        float cdocX = self.scrollX + (float)at.x / z2;
+        float cdocY = (float)(self.bounds.size.height - at.y) / z2 + self.scrollY;
+        if (hokka_js_ready() && hokka_page_click_js(cdocX, cdocY, (float)[self layoutViewportWidth])) {
+            [self renderNow];
+            return;
+        }
+    }
     if (self.onCanvasClick) self.onCanvasClick();
     NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
     NSString *href = [self hrefAtViewPoint:loc];
