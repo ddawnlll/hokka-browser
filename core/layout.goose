@@ -9,10 +9,11 @@
 //
 // WHAT
 //   - Leaf `extern fn hokka_measure_text_px` (HarfBuzz+FreeType / CoreText)
-//   - CSS content-box and border-box width constraints for blocks and inline advance
+//   - CSS content-box and border-box width calculations
 //   - True inline formatting context: mixed spans/strong/em/a/code flow on
 //     one horizontal line, apply first-line text-indent, wrap word-by-word,
 //     and align boxes per CSS 2.1 §10.8.1 (strut, baseline, middle, top, bottom)
+//   - Constrained atomic inline contributions, line breaks and cursor advance
 //   - Overflow clipping propagation into SceneItem clip_x/y/w/h with empty-clip
 //     suppression [M:0.5.2§10b]
 //   - CSS UI §3 outline painting and CSS 2.1 §9.9 z-index stacking contexts
@@ -1329,7 +1330,12 @@ recursive fn measure_intrinsic_inline(eng: Engine&, dense: u32, cur_line_w: f32&
                 let bw = measure_intrinsic_w(eng, ch);
                 if bw > max_line_w { max_line_w = bw; }
             } else if cst.display == DISPLAY_INLINE_BLOCK || cst.display == DISPLAY_INLINE_FLEX || cst.display == DISPLAY_INLINE_GRID || is_select_elem(eng, ch) || is_svg_elem(eng, ch) {
-                cur_line_w += measure_intrinsic_w(eng, ch);
+                // The parent needs the child's constrained outer contribution.
+                // Flex base measurement still asks for the unclamped width.
+                resolve_box_style(cst, -1.0, -1.0);
+                let decoration = cst.border_left_w + cst.border_right_w + cst.pad_left + cst.pad_right;
+                let contribution = constrain_box_width(cst, measure_intrinsic_w(eng, ch), decoration);
+                cur_line_w += contribution + cst.margin_left + cst.margin_right;
                 last_ws_w = 0.0;
             } else {
                 resolve_box_style(cst, -1.0, -1.0);
@@ -3011,13 +3017,13 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
                 }
                 ic.y = cur_y;
                 layout_inline_subtree(eng, ch, ic, cur_y, child_pre, child_clip);
-                // With zero collapsed margin the first line still anchors the
-                // block. Otherwise a definite height starts after that line.
-                if ic.has_content && !top_anchored { top_anchored = true; }
             }
             ch = eng.nodes[ch].next_sibling;
         }
         emit_pseudo_content(eng, eng.nodes[dense].after_style, ic, cur_y, child_pre, dense, child_clip);
+        // With zero collapsed margin the line still anchors the block.
+        // Otherwise a definite height starts after the final line.
+        if ic.has_content && !top_anchored { top_anchored = true; }
         flush_inline(eng, ic, cur_y);
         if tag == TAG_INPUT && eng.nodes[dense].first_child == NONE_U32 {
             let ta = find_attr(eng, dense, "type");
