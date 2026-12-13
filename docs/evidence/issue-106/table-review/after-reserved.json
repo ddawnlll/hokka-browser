@@ -1,0 +1,11 @@
+{
+  "viewport_w": 320,
+  "content_height": 78,
+  "canvas_bg": 4294967295,
+  "item_count": 3,
+  "items": [
+    {"kind": "text", "x": 16, "y": 14, "w": 10, "h": 19, "color": 4278190080, "dom_slot": 8, "font_size": 16, "text": "A"},
+    {"kind": "text", "x": 16, "y": 41, "w": 10, "h": 19, "color": 4278190080, "dom_slot": 11, "font_size": 16, "text": "B"},
+    {"kind": "text", "x": 42, "y": 41, "w": 11, "h": 19, "color": 4278190080, "dom_slot": 13, "font_size": 16, "text": "C"}
+  ]
+}

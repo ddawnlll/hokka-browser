@@ -1,0 +1,87 @@
+{
+  "wpt_commit": "7901dcf6",
+  "environment": "headless-linux",
+  "manifest_path": "../table-proof/manifest.json",
+  "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
+  "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
+  "execution_summary": {
+    "discovered_html": 0,
+    "selected_subtests_and_tests": 2,
+    "executed": 2,
+    "passed": 2,
+    "failed": 0,
+    "crashed": 0,
+    "timed_out": 0,
+    "unsupported": 0,
+    "infra_error": 0,
+    "not_run": 0
+  },
+  "unexpected_404s": [],
+  "suites": [],
+  "reftest_suites": [
+    {
+      "suite": "HTML rowspan",
+      "kind": "reftest",
+      "total": 2,
+      "hokka": 2,
+      "chrome": null,
+      "firefox": null,
+      "status_counts": {
+        "PASS": 2
+      },
+      "top_missing_apis": [],
+      "cases": [
+        {
+          "file": "css/css-tables/zero-rowspan-001.html",
+          "ref": "css/css-tables/zero-rowspan-001-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        },
+        {
+          "file": "css/css-tables/zero-rowspan-002.html",
+          "ref": "css/css-tables/zero-rowspan-002-ref.html",
+          "rel": "match",
+          "status": "PASS",
+          "diff_pixels": 0,
+          "max_ch_diff": 0,
+          "fuzzy": [
+            0,
+            0
+          ],
+          "blank_false_positive": false,
+          "diff_pct": 0.0
+        }
+      ]
+    }
+  ],
+  "crashtest_suites": [],
+  "reftest_totals": {
+    "total": 2,
+    "passed": 2,
+    "pass_pct": 100.0
+  },
+  "crashtest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "totals": {
+    "total": 0,
+    "hokka": 0,
+    "hokka_pct": 0.0,
+    "chrome": null,
+    "chrome_pct": null,
+    "firefox": null,
+    "firefox_pct": null,
+    "matched_vs_chrome_pct": null,
+    "matched_vs_firefox_pct": null
+  }
+}

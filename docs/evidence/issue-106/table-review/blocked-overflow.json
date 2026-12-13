@@ -1,0 +1,9 @@
+{
+  "viewport_w": 320,
+  "content_height": 51,
+  "canvas_bg": 4294967295,
+  "item_count": 1,
+  "items": [
+    {"kind": "text", "x": 16, "y": 14, "w": 10, "h": 19, "color": 4278190080, "dom_slot": 8, "font_size": 16, "text": "A"}
+  ]
+}

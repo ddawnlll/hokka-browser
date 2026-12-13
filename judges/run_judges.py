@@ -597,6 +597,28 @@ def test_tables_and_flexbox():
         p.unlink(missing_ok=True)
 
 
+# Check actual slots: a zero-vs-explicit rowspan reftest also matches if both are ignored.
+def test_table_span_columns():
+    scene = json.loads(run(["--scene", str(ROOT / "fixtures/table-spans.html")]).stdout)
+    markers = [(item["x"], item["y"]) for item in scene["items"] if item["kind"] == "rect"]
+    assert markers == [
+        (40, 20), (120, 20),  # occupied columns 0 and 2
+        (40, 40), (80, 40),   # only the zero span persists
+        (0, 60), (0, 80), (80, 80),  # invalid negative span; positive span in column 1
+        (0, 100), (40, 100),  # oversized positive span ends with its group
+    ], markers
+    print("[PASS] Table column occupancy and row group boundaries")
+
+
+# Adapt Anser tests/layout_test.goose's combined-width check to zero spacing
+# and verify that a spanning cell reserves both unequal tracks in the next row.
+def test_table_combined_spans():
+    scene = json.loads(run(["--scene", str(ROOT / "fixtures/table-combined-spans.html")]).stdout)
+    markers = [(item["x"], item["w"]) for item in scene["items"] if item["kind"] == "rect"]
+    assert markers == [(80, 40), (80, 40), (0, 80)], markers
+    print("[PASS] Combined row and column spans")
+
+
 def test_security_boundaries_and_hostile_input():
     # 1. Blocked URL schemes (javascript:, data:, ftp:) must be rejected by net_broker.
     for bad_url in ["javascript:alert(1)", "data:text/html,<h1>x</h1>", "ftp://example.com/a"]:
@@ -816,6 +838,8 @@ def main() -> int:
     test_normal_flow_layout()
     test_images_pipeline()
     test_tables_and_flexbox()
+    test_table_span_columns()
+    test_table_combined_spans()
     test_security_boundaries_and_hostile_input()
     test_text_indent_and_overflow_clip()
     test_button_outline_zindex_trim_body()
