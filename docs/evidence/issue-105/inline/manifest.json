@@ -1,0 +1,207 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 105,
+  "title": "Constrained inline-block advance and line anchoring",
+  "change_kind": "visual",
+  "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+  "head_sha": "1c269e1f2c9d31ab34de27d7007c0b720becd447",
+  "author": "ses_d93a007c6ffes9RirYz53qbR3a",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless"
+  },
+  "commands": [
+    "make cli",
+    "build/hokka --scene docs/evidence/issue-105/inline/advance.html --width 600 --height 300",
+    "build/hokka --render-ppm docs/evidence/issue-105/inline/advance.html /tmp/opencode/inline-after.ppm --width 600 --height 300",
+    "chromium --headless --disable-gpu --user-data-dir=/tmp/opencode/inline-chrome --window-size=600,300 --screenshot=\"$PWD/docs/evidence/issue-105/inline/chromium.png\" \"file://$PWD/docs/evidence/issue-105/inline/advance.html\"",
+    "firefox --headless --no-remote --profile \"$(mktemp -d /tmp/opencode/firefox.XXXXXX)\" --window-size 600,300 --screenshot \"$PWD/docs/evidence/issue-105/inline/firefox.png\" \"file://$PWD/docs/evidence/issue-105/inline/advance.html\"",
+    "python3 judges/run_judges.py",
+    "make citations",
+    "python3 -c 'from judges import wpt_runner as runner;import json;print(runner.run_reftest_suite(\"inline\",[case[\"file\"] for case in json.load(open(\"docs/evidence/issue-105/inline/after-wpt.json\"))[\"cases\"]]))' "
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/run_judges.py",
+        "sha256": "252ee2425e7b34792b35a99ebf7059923ae4744e4132689dd544be96b66f6849"
+      },
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "673f861589ff140f76dc01ee8a7986b763d4ab945bb17c4595d6a9fa390b5744"
+      },
+      {
+        "path": "judges/wpt_manifest.json",
+        "sha256": "c7c92796baac76c604bf4d0cbad1865ff2d7e92f2bff0599093064a160ddb276"
+      },
+      {
+        "path": "docs/evidence/issue-105/inline/advance.html",
+        "sha256": "eefdc546c0817fd92e01e8c759e7642efea3610f01c090ae742d474113069f2e"
+      }
+    ],
+    "hash": "2d35550b12da276c99e597c3b50b714a34f570b2e52b6b5c6dc29d5f2d0380b8"
+  },
+  "artifacts": [
+    {
+      "path": "advance.html",
+      "stage": "candidate",
+      "kind": "data",
+      "role": "data",
+      "bytes": 975,
+      "sha256": "eefdc546c0817fd92e01e8c759e7642efea3610f01c090ae742d474113069f2e"
+    },
+    {
+      "path": "after-crop.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 1018,
+      "sha256": "b55a3356c8c1acf4234d4879b35d53e8c65432b5a54806ce384c58ba6553363a",
+      "width": 320,
+      "height": 300,
+      "source_sha": "1c269e1f2c9d31ab34de27d7007c0b720becd447",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "after.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 300
+      }
+    },
+    {
+      "path": "after-wpt.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1897,
+      "sha256": "04152d1625545a710b6389b5a8f10f9f5d8359d517cce76d214137734cd5ef33"
+    },
+    {
+      "path": "after.json",
+      "stage": "after",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1168,
+      "sha256": "c1511b0a453730f8c0a561012d211dfb7632a4ba281773fbdc1685cfba099dd1"
+    },
+    {
+      "path": "after.png",
+      "stage": "after",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1287,
+      "sha256": "472d75a15cc6ff23626a2c6ffa0cf4fee6e211b56383e6d17146b610d8e38f9b",
+      "width": 600,
+      "height": 300,
+      "source_sha": "1c269e1f2c9d31ab34de27d7007c0b720becd447",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "before-crop.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "crop",
+      "bytes": 1009,
+      "sha256": "880567b19f12dd5bbe3109315c50b633a71fcc9086d9d4a5525ef403fd36d231",
+      "width": 320,
+      "height": 300,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow",
+      "source": "before.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 300
+      }
+    },
+    {
+      "path": "before-wpt.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1899,
+      "sha256": "edfdcd46f05dde30a141e90d74c1db8dd4e73f7e0225421504b51c7bbb6e39cd"
+    },
+    {
+      "path": "before.json",
+      "stage": "before",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1168,
+      "sha256": "7b80f40b10a1a4f899fa7598175c0f1db037da89249e18608031268d3b761c8d"
+    },
+    {
+      "path": "before.png",
+      "stage": "before",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1270,
+      "sha256": "69f18a9f7cced7308bca74838dde8a08e1a4ecd12ed14d25e7def48164a9f0e5",
+      "width": 600,
+      "height": 300,
+      "source_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+      "capture": "Hokka --render-ppm + Pillow"
+    },
+    {
+      "path": "chromium.png",
+      "stage": "reference",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1283,
+      "sha256": "dd920e667cd49192f6feca4182142b509298b4576a9090e9d41dd1f1c9a8eea1",
+      "width": 600,
+      "height": 300,
+      "source_sha": "1c269e1f2c9d31ab34de27d7007c0b720becd447",
+      "capture": "chromium headless screenshot of advance.html"
+    },
+    {
+      "path": "firefox.png",
+      "stage": "reference",
+      "kind": "image",
+      "role": "full",
+      "bytes": 1940,
+      "sha256": "23cebd0f9c7006e5fb51484fc6bc83845fda2b802007b75785d8c652b024c7ec",
+      "width": 600,
+      "height": 300,
+      "source_sha": "1c269e1f2c9d31ab34de27d7007c0b720becd447",
+      "capture": "firefox headless screenshot of advance.html"
+    },
+    {
+      "path": "regression.txt",
+      "stage": "candidate",
+      "kind": "data",
+      "role": "data",
+      "bytes": 1983,
+      "sha256": "ca56083793996d1449469929ea337480f343d2f3d3af45fac618792ddad28403"
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "note": "Reduced visual fixture only; no judge or upstream changes.",
+    "reviewer": "ses_d939497c3ffeYUbNcIP0sTdn52"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "ses_d939497c3ffeYUbNcIP0sTdn52",
+    "reviewer_session": "ses_d939497c3ffeYUbNcIP0sTdn52",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+    "head_sha": "1c269e1f2c9d31ab34de27d7007c0b720becd447",
+    "gate_hash": "2d35550b12da276c99e597c3b50b714a34f570b2e52b6b5c6dc29d5f2d0380b8",
+    "evidence_sha256": "bd11ee9144d161e6506018d447bd87adf7fcf8bc46da1c97595681c72325f94c",
+    "vision_read": [
+      "before.png",
+      "after.png",
+      "before-crop.png",
+      "after-crop.png",
+      "chromium.png",
+      "firefox.png"
+    ],
+    "reviewed_at": "2026-12-13T06:51:32.750284+00:00"
+  }
+}

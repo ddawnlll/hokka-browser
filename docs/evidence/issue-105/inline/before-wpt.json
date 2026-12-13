@@ -1,0 +1,76 @@
+{
+  "suite": "inline",
+  "kind": "reftest",
+  "total": 5,
+  "hokka": 0,
+  "chrome": null,
+  "firefox": null,
+  "status_counts": {
+    "FAIL": 4,
+    "UNSUPPORTED": 1
+  },
+  "top_missing_apis": [],
+  "cases": [
+    {
+      "file": "css/CSS2/normal-flow/inline-block-non-replaced-width-001.xht",
+      "ref": "css/CSS2/normal-flow/inline-block-non-replaced-width-001-ref.xht",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 9997,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 2.083
+    },
+    {
+      "file": "css/CSS2/normal-flow/inline-block-non-replaced-width-002.xht",
+      "ref": "css/CSS2/normal-flow/inline-block-non-replaced-width-002-ref.xht",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 12433,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 2.59
+    },
+    {
+      "file": "css/CSS2/normal-flow/inline-block-non-replaced-width-003.xht",
+      "ref": "css/CSS2/positioning/absolute-non-replaced-width-017-ref.xht",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 11371,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 2.369
+    },
+    {
+      "file": "css/CSS2/normal-flow/inline-block-non-replaced-width-004.xht",
+      "ref": "css/CSS2/positioning/absolute-non-replaced-width-017-ref.xht",
+      "rel": "match",
+      "status": "FAIL",
+      "diff_pixels": 11371,
+      "max_ch_diff": 255,
+      "fuzzy": [
+        0,
+        0
+      ],
+      "blank_false_positive": false,
+      "diff_pct": 2.369
+    },
+    {
+      "file": "css/CSS2/normal-flow/inline-block-non-replaced-width-005.xht",
+      "status": "UNSUPPORTED",
+      "detail": "no local match/mismatch reference"
+    }
+  ]
+}
