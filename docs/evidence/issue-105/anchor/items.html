@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- CSS Flexbox §4, Grid §6: child contents cannot move an item's origin. -->
+<meta charset="utf-8">
+<style>
+  body { margin: 0 }
+  section { width: 240px; height: 80px }
+  .flex { display: flex }
+  .grid { display: grid; grid-template-columns: 80px 80px 80px }
+  article { width: 80px; height: 50px; background: green }
+  div { height: 30px }
+  .margin { margin-top: 10px; background: blue }
+</style>
+<section class="flex">
+  <article><div></div></article>
+  <article><div class="margin"></div></article>
+  <article></article>
+</section>
+<section class="grid">
+  <article><div></div></article>
+  <article><div class="margin"></div></article>
+  <article></article>
+</section>
