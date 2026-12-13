@@ -101,48 +101,51 @@ it can skip most pixels entirely (`docs/research/rendering-008/`).
 - **Windows build (#176, #107, #130).** Restored after breaks from #188,
   #107, and #130.
 
+### The Algebra of Damage — Experimental Incremental Rendering
+
+Hokka v0.7.0 introduces the Algebra of Damage, an experimental rendering
+architecture built around a simple principle: unchanged pixels should not
+be rendered again. Rather than recomputing the entire viewport, Hokka
+identifies affected regions, preserves valid pixels, and selectively
+performs rendering work. Implementation: `host/damage.{h,c}`, driven as
+an opt-in (`HOKKA_DAMAGE=1`, macOS shell).
+
+- 29 kernel-verified Lean 4 declarations establishing the mathematical
+  foundations of damage tracking (v1 model, 0 `sorry`).
+- Backend-independent damage analysis with less than 64 KiB of persistent
+  metadata (56.3 KiB v1, 64,040 B v2) and no heap allocations in the tracker.
+- Incremental repainting, scroll reuse, partial GPU uploads and
+  experimental pixel relocation (pixel moves remain opt-in and off in
+  native renderers).
+- Up to 96.9% fewer repainted pixels in tested scrolling workloads
+  (60 s active scroll, Apple M3 Pro, Exp. 008 v1).
+- Up to 80.1% lower energy consumption in tested workloads
+  (chat fixture, Exp. 008; 60 s scroll traces: -67.3% to -79.6%).
+- Damage analyzer v2 delivers approximately 3 to 9x faster analysis on
+  text-heavy scrolling workloads (e.g. 76.0 to 8.8 us on the long-document
+  scroll, Linux x86-64 harness; selection drag 100% to 1.4% repainted).
+- Zero pixel mismatches across 27,000 randomized frames in the v2
+  differential testing harness (Linux; plus 0/14,126 in v1 and 58/58 live
+  macOS scene steps after the post-review fixes).
+
+The implementation is included in this release as experimental
+technology. Incremental rendering remains opt-in, and cross-platform
+validation is ongoing: native Windows and Linux shell validation and
+native v2 energy numbers are still BLOCKED, not run for 0.7.0. When it
+fires it costs one retained viewport surface (+12.1 to 15.3 MiB resident
+on Metal UMA in Exp. 008), and partial redraw loses above ~40% coverage
+(global reflow regressed +9.4% in Exp. 008).
+
+See [Experiment 008](docs/research/rendering-008/RESULTS.md) and the v2
+results in [DAMAGE_V2.md](docs/research/rendering-008/DAMAGE_V2.md) for
+the methodology, formal proofs, measurements and documented limitations;
+PRs #215 (v1) and #216 (v2). Write-up:
+[The Algebra of Damage](https://ddawnlll.github.io/hokka-browser/blog/the-algebra-of-damage.html)
+(also in Türkçe and Deutsch). Raw data and reproduction:
+`research/rendering-008/` and `docs/research/rendering-008/REPRODUCE.md`.
+
 ### Rendering research
 
-- **The Algebra of Damage (rendering-008, #215, #216) — the headline
-  rendering result of this release.** Instead of rasterizing the whole
-  viewport every frame, Hokka now computes a conservative damage region
-  `D̂ ⊇ D` (old bounds, new bounds, clips, paint order, group footprints)
-  and repaints only that, reusing the retained previous frame everywhere
-  else; scrolling copies the exact-shift overlap and redraws the exposed
-  strip. The analyzer (`host/damage.{h,c}`) is fixed-size — 56.3 KiB
-  (v1) / 64,040 B (v2), zero heap allocations — so finding damage never
-  becomes the bottleneck it was meant to remove.
-  - **Measured (Exp. 008 v1, Apple M3 Pro, macOS, native `Hokka.app`):**
-    60 s active scroll repainted **3.1%** of baseline pixels (**-96.9%**),
-    process energy fell **97.85 J → 19.96 J (-79.6%)** on the long-document
-    trace and **55.94 J → 18.31 J (-67.3%)** on Wikipedia TR; rendering
-    critical-path latency dropped **36.5–96.3%** on 10 of 11 low/moderate-
-    damage workloads; WebGPU Metal GPU time **58.4 ms → 7.76 ms (-86.7%)**
-    with damage + AR-SCC (damage alone: 7.86 ms). Full results, charts and
-    negative results (partial redraw loses above ~40% coverage; global
-    reflow +9.4%) in `docs/research/rendering-008/RESULTS.md`.
-  - **Damage analyzer v2 (#216), verified on Linux x86-64:** visible
-    tokens only, order-preserving match, overlays as ordinary tokens,
-    opt-in whole-pixel moves (still off in native renderers). Long-document
-    analysis **76.0 → 8.8 µs**, selection drag **100% → 1.4%** of viewport,
-    2,401-item article **100% → 9.0%** (v1 gave up past 1,800 items).
-    Post-review fixes landed with it: double edges, exact-shift scroll
-    gating, painter cull pads, group-union footprints. See
-    `docs/research/rendering-008/DAMAGE_V2.md`.
-  - **Correctness:** Lean 4 kernel-checked 29/29 declarations for the v1
-    model (0 `sorry`); **0 byte mismatches in 14,126** differential
-    transitions (v1) and **0 in 27,000** randomized v2 frames (Linux
-    harness), plus 58/58 live-scene steps on macOS after the review
-    fixes. Proofs cover the modeled semantics, not all C/GPU code —
-    v2 matching is empirical, not yet kernel-verified.
-  - **Honest status:** merged but **experimental and opt-in**
-    (`HOKKA_DAMAGE=1`, macOS shell; native Windows/Linux validation and
-    native v2 energy numbers are still BLOCKED — not run for 0.7.0).
-    Cost when it fires: one retained viewport surface (+12.1–15.3 MiB
-    resident on Metal UMA in Exp. 008). Read the write-up:
-    [The Algebra of Damage](https://ddawnlll.github.io/hokka-browser/blog/the-algebra-of-damage.html)
-    (also in Türkçe and Deutsch) — raw data and reproduction under
-    `research/rendering-008/` and `docs/research/rendering-008/REPRODUCE.md`.
 - **Experiment 007 (#213).** Clang/GCC comparison and the Linux cproc ABI
   attempt, with blockers recorded.
 - **Backend tiers (#143, PR #207).** Portable-core and dependency contract
