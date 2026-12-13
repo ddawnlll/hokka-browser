@@ -2846,6 +2846,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
         var float_rx: f32 = inner_x + inner_w;
         var float_row_bottom: f32 = cur_y;
         var float_row_top: f32 = cur_y;
+        var in_float_run = false;
         // Generated ::before content anchors the block's pending top margin,
         // exactly like the first real inline child would.
         if eng.nodes[dense].before_style != NONE_U32 {
@@ -2882,17 +2883,20 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
                 eng.line_baseline_y = prev_base_y;
                 if !ic.has_content { ic.line_start_idx = eng.scene.len; }
             } else if is_block_elem(eng, ch) && is_float_elem(eng, ch) {
-                // Use the current line top before flushing. Between blocks,
-                // include the collapsed margin without consuming it.
-                let flow_top = cur_y + margin_resolve(pending_m);
-                if flow_top > float_row_top {
-                    float_row_top = flow_top;
-                    if flow_top >= float_row_bottom {
-                        float_fx = inner_x;
-                        float_rx = inner_x + inner_w;
+                // Flushing advances cur_y, but consecutive floats still share
+                // the original line top. Leave collapsed margins pending.
+                if !in_float_run {
+                    let flow_top = cur_y + margin_resolve(pending_m);
+                    if flow_top > float_row_top {
+                        float_row_top = flow_top;
+                        if flow_top >= float_row_bottom {
+                            float_fx = inner_x;
+                            float_rx = inner_x + inner_w;
+                        }
                     }
+                    flush_inline(eng, ic, cur_y);
+                    in_float_run = true;
                 }
-                flush_inline(eng, ic, cur_y);
                 let prev_has_base = eng.has_line_baseline;
                 let prev_base_y = eng.line_baseline_y;
                 var fst = eng.styles[eng.nodes[ch].style_idx];
@@ -2944,6 +2948,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
                 }
                 ic.line_start_idx = eng.scene.len;
             } else if is_block_elem(eng, ch) {
+                in_float_run = false;
                 flush_inline(eng, ic, cur_y);
                 ic.pending_indent = 0.0;
                 if eng.styles[eng.nodes[ch].style_idx].clear != 0 && cur_y < float_row_bottom {
@@ -3008,7 +3013,11 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
                     }
                 }
                 ic.y = cur_y;
+                let inline_start_y = cur_y;
                 layout_inline_subtree(eng, ch, ic, cur_y, child_pre, child_clip);
+                if ic.has_content || cur_y != inline_start_y {
+                    in_float_run = false;
+                }
             }
             ch = eng.nodes[ch].next_sibling;
         }
