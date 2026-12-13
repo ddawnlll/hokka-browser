@@ -9,6 +9,7 @@
 //
 // WHAT
 //   CLI flags:
+//     --sandbox-probe                    Check filesystem denials in this process only
 //     --dom <file>                       Print Indexed DOM tree
 //     --scene <file> [--width N]         Print Scene IR JSON
 //     --semantic <file>                  Print Semantic IR JSON
@@ -31,6 +32,8 @@
 // MONOGRAPH   [M:Y8] [M:I8] [M:I9] [M:M1c] [M:0.5.2§10d]
 // ============================================================================
 
+#include <errno.h>
+#include <fcntl.h>
 #include <stdint.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -46,8 +49,11 @@
 #include <sandbox.h>
 #endif
 #ifdef __linux__
+#if __has_include(<linux/landlock.h>)
+#include <linux/landlock.h>
+#endif
 #include <sys/prctl.h>
-#include <sys/resource.h>
+#include <sys/syscall.h>
 #endif
 
 #ifdef HOKKA_USE_HARFBUZZ
@@ -1030,11 +1036,61 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
     return 0;
 }
 
+// An empty allowlist denies new file reads, writes and regular file creation.
+// Only the disposable probe process opts in; this is not site isolation (#19).
+#ifdef __linux__
+static int restrict_probe_filesystem(void) {
+#if defined(LANDLOCK_ACCESS_FS_READ_FILE) && defined(SYS_landlock_create_ruleset) && \
+    defined(SYS_landlock_restrict_self)
+    const struct landlock_ruleset_attr rules = {
+        .handled_access_fs = LANDLOCK_ACCESS_FS_READ_FILE |
+                             LANDLOCK_ACCESS_FS_WRITE_FILE | LANDLOCK_ACCESS_FS_MAKE_REG
+    };
+    int ruleset = syscall(SYS_landlock_create_ruleset, &rules, sizeof(rules), 0);
+    if (ruleset < 0) {
+        return 0;
+    }
+    int applied = prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == 0 &&
+                  syscall(SYS_landlock_restrict_self, ruleset, 0) == 0;
+    close(ruleset);
+    return applied;
+#else
+    return 0;
+#endif
+}
+#endif
+
+// Require an actual permission denial, not a missing file or exhausted descriptors.
+static int probe_denied(const char *path, int flags) {
+    int descriptor = open(path, flags, 0600);
+    if (descriptor < 0) {
+        return errno == EACCES || errno == EPERM;
+    }
+    close(descriptor);
+    if (flags & O_CREAT) {
+        unlink(path);
+    }
+    return 0;
+}
+
+// Dispatch CLI commands; the sandbox probe exits before engine initialization.
 int main(int argc, char **argv) {
     if (argc >= 2 && strcmp(argv[1], "--sandbox-probe") == 0) {
-        // Minimal OS-sandboxed content-worker experiment [M:0.5.2§12.1] (#19).
-        // Applies OS-level deny-default sandbox before touching untrusted content.
-        // shortcut: experimental Seatbelt/prctl probe only; full IPC broker + site isolation stays open in #19.
+        // Prove both operations work before applying policy [M:0.5.2§12.1].
+        char temporary_path[] = "/tmp/hokka-probe-XXXXXX";
+        int readable = open("/etc/passwd", O_RDONLY);
+        if (readable < 0) {
+            return 1;
+        }
+        close(readable);
+        int writable = mkstemp(temporary_path);
+        if (writable < 0) {
+            return 1;
+        }
+        close(writable);
+        if (unlink(temporary_path) != 0) {
+            return 1;
+        }
         int sandbox_applied = 0;
 #ifdef __APPLE__
         const char *profile =
@@ -1054,19 +1110,16 @@ int main(int argc, char **argv) {
         }
 #pragma clang diagnostic pop
 #elif defined(__linux__)
-        if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == 0) {
-            struct rlimit rl = {0, 0};
-            setrlimit(RLIMIT_FSIZE, &rl);
-            sandbox_applied = 1;
-        }
+        sandbox_applied = restrict_probe_filesystem();
 #endif
-        int blocked_read_passwd = (fopen("/etc/passwd", "r") == NULL);
-        int blocked_write_tmp   = (fopen("/tmp/hokka_sandbox_escape_test", "w") == NULL);
+        int blocked_read_passwd = sandbox_applied && probe_denied("/etc/passwd", O_RDONLY);
+        int blocked_write_tmp = sandbox_applied &&
+            probe_denied(temporary_path, O_WRONLY | O_CREAT | O_EXCL);
         printf("{\"sandbox_applied\":%s,\"blocked_read_passwd\":%s,\"blocked_write_tmp\":%s}\n",
                sandbox_applied ? "true" : "false",
                blocked_read_passwd ? "true" : "false",
                blocked_write_tmp ? "true" : "false");
-        return sandbox_applied ? 0 : 1;
+        return sandbox_applied && blocked_read_passwd && blocked_write_tmp ? 0 : 1;
     }
 
     if (argc < 3) {

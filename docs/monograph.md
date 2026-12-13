@@ -1688,6 +1688,7 @@ This is the target pipeline. The actual code at the revision baseline is:
 | Native macOS | `HOKKA_AR_SCC=1` opt-in CPU reduction; eligible plans execute through CoreGraphics in `macos/wgpu_renderer.m` and upload through `host/wgpu_present.c`. Unsupported items or paths use the existing painter. Default path remains available. |
 | Experimental GPU | `research/rendering-003/engine/ar_scc_exec.metal` and `ar_scc_runner.m` implement offscreen fused, fragment/tile-local, parametric and early-exit paths. Not wired to the live swapchain. |
 | Formal | `research/rendering-003/formal/` contains Lean reference models, proofs and audit script. |
+| Tier 2 — OpenGL presenter, Tier 3 — CPU framebuffer presenter | The backend waterfall exists in `hokka_backend.h` (#143, §12.1b); until a tier is compiled and probed on a target, presenting through it is unsupported and reported as such. A silently approximated effect is never substituted: blur, shadow and image filters that a tier cannot do exactly are either omitted with an explicit unsupported signal or, only under an explicit opt-in profile (§10b), approximated and measured as such. The same rule is in §12.1b (TIER2/TIER3 rows) |
 | Future | Authoritative SoA, spatial programs, portable WGSL lowering, live GPU rendering, sparse coefficients, spatial incremental tree, numerical certification and validated planner. |
 
 There is no second persistent display list (Y5). Scratch plans are permitted only with a declared capacity, owner and release event. The scene is authoritative for rendering, not the temporary bytecode. Video, Canvas and external GPU outputs enter as resources with explicit lifetimes; they are not automatically eligible for algebraic reduction.
@@ -2873,7 +2874,7 @@ At the end of every milestone, memory is measured and written into this document
 | Option | Why it was rejected |
 |---|---|
 | Our own JIT | V8's optimising tiers are a solved problem; our own compiler would be a maintenance and security burden (§3) |
-| QuickJS-ng / interpreter-only | Remains rejected as the default production engine (0.5.0); in `0.7.0` a future, separately gated candidate behind `hokka_js_abi.h` for targets without verified V8 support (§3, §9.2c) |
+| QuickJS-ng / interpreter-only | Remains rejected as the default production engine (0.5.0); in `0.7.0` a future, separately gated candidate behind `hokka_js_abi.h` for targets without verified V8 support (§3, §9.2c). V8 remains the default engine on supported modern targets and `--no-js` is the initial portable scope where V8 is unavailable; no new JS runtime is authorised until QuickJS-ng passes the §9.2c gates (§9.2c, §4.3) |
 | A Baseline-only production path | In R1, a heavy compute/energy penalty in exchange for a small memory advantage |
 | JavaScriptCore / SpiderMonkey | R1–R3. JSC has a light-tab/WASM advantage, but lacks public host controls and has the churn problem. SpiderMonkey: R1's overall results |
 | Bun as a complete runtime | CLI/embedding, privileged APIs, and conflict over event loop/network ownership; performance isn't the only reason |
@@ -2895,7 +2896,7 @@ At the end of every milestone, memory is measured and written into this document
 | Declaring a ratio over Chromium before measuring | Violates I8; the 1 GiB engineering target is not a result (§11) |
 | Direct Vulkan *(0.2.0)* | macOS has no native Vulkan, only MoltenVK translation, and pages already need WebGPU. It would rewrite what `webgpu.h` gives for free (§10b) |
 | A direct Metal + Vulkan dual back end *(0.2.0)* | `webgpu.h` already provides that abstraction; native paths only if measurement demands (§10b) |
-| SDL3 GPU *(0.2.0)* | Modern and simple, but not WebGPU: pages would need a second GPU stack (§10b). Using SDL only for window and input on Tier 3 targets is not this rejection; it still needs a DEPENDENCY_CONTRACT record (§4.3) |
+| SDL3 GPU *(0.2.0)* | Modern and simple, but not WebGPU: pages would need a second GPU stack (§10b). Using SDL only for window and input on Tier 3 targets is not this rejection; it still needs a DEPENDENCY_CONTRACT record (§4.3). The admission records for the Tier 3 leaf candidates (PlutoVG, Pixman, `stb_truetype`, MiniFB, SDL2, SDL1.2) are not yet written: each library needs its pin, licence, cost and portability record under DEPENDENCY_CONTRACT (§4.3) before adoption — naming a library in §4.2 is a candidate, never an admission |
 | Skia *(0.2.0)* | Heavy; its opaque semantics conflict with the rendering-compiler idea [32] (§10b) |
 | Building our renderer on WebGL *(0.2.0)* | Limited access to modern GPU features (§10b) |
 | A WPE WebKit base *(0.2.0)* | The result would be another WebKit browser, and Hokka's question would never be asked. WPE is for embedded Linux; development happens on Mac |
@@ -3014,6 +3015,7 @@ At the end of every milestone, memory is measured and written into this document
 37. *(0.7.0 revision)* **Compiled composition and shader budgets.** SCC/AR-SCC runner evidence exists; complete live GPU execution, measure GPU traffic/energy and compare precision-aware strong baselines. Blur latency and CPU fallback targets are unverified. (§10b, E7)
 38. *(0.7.0)* **Startup probe and Tier 2/Tier 3 fallback targets. (E20, E21)** Verify the ~2 ms `hokka_backend.h` hardware probe, graceful `dlopen`/`LoadLibrary` fallback without crashing, and Tier 3 CPU framebuffer performance (60 FPS under ~25 MB total RSS target) on legacy and zero-GPU hosts.
 39. *(0.7.0)* **`hokka_js_abi.h` parity on QuickJS-ng. (E22)** If separately approved, measure QuickJS-ng's ~1–2 MB RAM overhead target and DOM-binding parity against V8 where comparable. NetBSD, OpenBSD and Win95 are independent porting gates; no JS runtime is presumed.
+47. *(0.7.0)* **Hokka UI versus native chrome cost. (E23)** Does each migrated Hokka UI surface match the native surface it replaces on RSS, open/close and input latency, and accessibility — and where E23 fails, does the native surface stay? (§10f, §12.1b)
 40. **Spatial coefficients:** can K/V remain compact including region metadata, boundary coverage, dynamic invalidation and construction cost?
 41. **Incremental monoid tree:** can pointwise logarithmic updates scale to spatial scenes without dense retained images or unacceptable FP drift?
 42. **Proof-to-code:** are geometry/coverage, group boundaries, unsupported paths, precision and output quantization conservatively enforced in the actual compiler and backend?

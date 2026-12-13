@@ -1,0 +1,57 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 220,
+  "title": "Fail closed on unverified filesystem denials",
+  "change_kind": "nonvisual",
+  "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+  "head_sha": "4def423793ac01b782bd2f2e36c2fe542e77490b",
+  "author": "antigravity",
+  "platform": {
+    "os": "Linux 7.3.8-1-cachyos",
+    "arch": "x86_64",
+    "runtime": "native"
+  },
+  "commands": [
+    "make -j2 build/hokka",
+    "python3 judges/security_sandbox_judge.py",
+    "strace -e trace=landlock_create_ruleset,landlock_restrict_self,prctl,openat,unlink -o /tmp/opencode/220.trace build/hokka --sandbox-probe",
+    "strace -e trace=landlock_create_ruleset -e inject=landlock_create_ruleset:error=ENOSYS build/hokka --sandbox-probe"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/security_sandbox_judge.py",
+        "sha256": "11bee15c3159944b673b60860b888d842719b07052bfe3f9bc5b2da133bf2e7b"
+      }
+    ],
+    "hash": "9fa7ea6f6b7e6737caae546eb6a877cfe321456a1d662b820f7f952804bc5cf6"
+  },
+  "artifacts": [
+    {
+      "path": "probe.txt",
+      "stage": "candidate",
+      "kind": "data",
+      "role": "data",
+      "sha256": "3628f976cfc65c0d7bcc79faae0b7647fca88c802e1eba651a780cb0965fa3fb",
+      "bytes": 2156
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "explore"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "explore",
+    "reviewer_session": "ses_d93a25717ffeP41PpcO7IgsmS5",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "701492f7645f8f90aeda21caf987d41a6edb4ba6",
+    "head_sha": "4def423793ac01b782bd2f2e36c2fe542e77490b",
+    "gate_hash": "9fa7ea6f6b7e6737caae546eb6a877cfe321456a1d662b820f7f952804bc5cf6",
+    "evidence_sha256": "dceefdc1564bc6d0e2689c54645f8d8e9a69d15885efa5af64f97c4ba6dafe54",
+    "vision_read": [],
+    "reviewed_at": "2026-12-12T22:27:51.044711+00:00"
+  }
+}

@@ -29,9 +29,9 @@
 //     "unavailable" value (0, empty output, nonzero status) [M:JS_ABI].
 //   - The engine never calls back into a shell; Goose never calls the engine
 //     [M:Y8]. Errors are status codes, never unwinding.
-//   - Explicit integer widths; standard C headers only [M:0.7.0§4.3].
+//   - Explicit integer widths; standard C headers only [M:PORTABILITY].
 //
-// MONOGRAPH   [M:JS_ABI] [M:0.7.0§4.3] [M:Y8] [M:M3] [M:0.5.2§6.1] [M:0.5.2§6.4]
+// MONOGRAPH   [M:JS_ABI] [M:PORTABILITY] [M:Y8] [M:M3] [M:0.5.2§6.1] [M:0.5.2§6.4]
 // ============================================================================
 
 #pragma once

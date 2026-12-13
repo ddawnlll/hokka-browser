@@ -1,0 +1,14 @@
+{
+  "viewport_w": 320,
+  "content_height": 163,
+  "canvas_bg": 4294967295,
+  "item_count": 6,
+  "items": [
+    {"kind": "text", "x": 8, "y": 16, "w": 69, "h": 19, "color": 4278190080, "dom_slot": 9, "font_size": 16, "text": "AV office"},
+    {"kind": "text", "x": 8, "y": 35, "w": 88, "h": 19, "color": 4278190080, "dom_slot": 9, "font_size": 16, "text": "İstanbul 東京"},
+    {"kind": "text", "x": 8, "y": 54, "w": 34, "h": 19, "color": 4278190080, "dom_slot": 9, "font_size": 16, "text": "café"},
+    {"kind": "text", "x": 8, "y": 89, "w": 69, "h": 19, "color": 4278190080, "dom_slot": 11, "font_size": 16, "text": "AV office"},
+    {"kind": "text", "x": 8, "y": 108, "w": 98, "h": 19, "color": 4278190080, "dom_slot": 13, "font_size": 16, "text": "İstanbul 東京"},
+    {"kind": "text", "x": 8, "y": 128, "w": 63, "h": 19, "color": 4278190080, "dom_slot": 14, "font_size": 16, "text": "café é 👋"}
+  ]
+}

@@ -30,10 +30,10 @@
 //     *out_len is the full length needed; at most `cap` bytes are written.
 //     Functions are pure, so a caller may grow the buffer and call again.
 //   - No heap allocation in js_prims.c; ada's parse objects are freed before
-//     each function returns [M:0.7.0§4.3].
-//   - Explicit integer widths; only standard C headers [M:0.7.0§4.3].
+//     each function returns [M:PORTABILITY].
+//   - Explicit integer widths; only standard C headers [M:PORTABILITY].
 //
-// MONOGRAPH   [M:JS_ABI] [M:0.7.0§4.3] [M:Y8] [M:HANDLE] [M:M2] [M:M3]
+// MONOGRAPH   [M:JS_ABI] [M:PORTABILITY] [M:Y8] [M:HANDLE] [M:M2] [M:M3]
 // ============================================================================
 
 #pragma once
