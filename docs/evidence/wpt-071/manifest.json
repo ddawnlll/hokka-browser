@@ -4,7 +4,7 @@
   "title": "v0.7.1 WPT foundation baseline (7901dcf)",
   "change_kind": "nonvisual",
   "base_sha": "1e78e2c310e39cfb6fbf52a9e1771d26f23d1793",
-  "head_sha": "1e78e2c310e39cfb6fbf52a9e1771d26f23d1793",
+  "head_sha": "56fab0e988e068461cfa8f95f8d183dd98c57e0d",
   "author": "hermes-wpt071",
   "platform": {
     "os": "linux",
