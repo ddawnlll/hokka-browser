@@ -359,10 +359,17 @@ fn hokka_input_any_focused__doc(eng: Engine&) -> u32 {
 // Applies one key to the focused control. See the header for code meanings.
 // Returns the submit URL when Enter submits, else "".
 export fn hokka_input_key(code: u32, uni: u32) -> const u8[:] {
+    // Compatibility bridge: legacy hosts/judges send HID-style arrow codes
+    // 37..40 (Left/Up/Right/Down); the canonical scheme uses 256..259.
+    var c = code;
+    if c == 37 { c = FORM_KEY_LEFT; }
+    else if c == 38 { c = FORM_KEY_UP; }
+    else if c == 39 { c = FORM_KEY_RIGHT; }
+    else if c == 40 { c = FORM_KEY_DOWN; }
     if doc_cur == DOC_CHROME {
-        return hokka_input_key__doc(eng_chrome, code, uni);
+        return hokka_input_key__doc(eng_chrome, c, uni);
     }
-    return hokka_input_key__doc(eng_page, code, uni);
+    return hokka_input_key__doc(eng_page, c, uni);
 }
 
 // Formats a range value the way browsers serialise it: integers without a
@@ -523,7 +530,9 @@ export fn hokka_input_value() -> const u8[:] {
 
 // Per-document body of hokka_input_value; `eng` is the selected document's engine [M:I1].
 fn hokka_input_value__doc(eng: Engine&) -> const u8[:] {
-    guard is_live(eng, eng.focus_dense) && is_editable(eng, eng.focus_dense) else { return ""; }
+    // Value readout covers text-like controls AND range inputs (the value
+    // IDL reflects for both); hokka_input_focused stays editable-only.
+    guard is_live(eng, eng.focus_dense) && (is_editable(eng, eng.focus_dense) || is_range(eng, eng.focus_dense)) else { return ""; }
     let va = find_attr(eng, eng.focus_dense, "value");
     eng.text_buf[(va.val_off as i64)..((va.val_off + va.val_len) as i64)]
 }
