@@ -80,14 +80,14 @@
         "sha256": "9a4b20d872046fa58730b10ae1d9b8a396811d7054d1ada8e3e224b6b332f2c7"
       }
     ],
-    "hash": "b68354fa07d46d7569ec1e3c5a2e77e997acf31a987ba0675f101b63d24df29e"
+    "hash": "4df7f42c5ac98d12662e2cfebe018079fc58617a39759784626214b4d28fd46c"
   },
   "artifacts": [
     {
       "path": "raw/living-after-crop.png",
       "kind": "image",
-      "role": "visual",
-      "stage": "candidate",
+      "role": "crop",
+      "stage": "after",
       "sha256": "4c433b7c74d06adf3fb4b618d62deb9a07427710e6bfd11204c6c9fa8dcf3118",
       "bytes": 8324
     },
@@ -102,16 +102,16 @@
     {
       "path": "raw/living-after.png",
       "kind": "image",
-      "role": "visual",
-      "stage": "candidate",
+      "role": "full",
+      "stage": "after",
       "sha256": "499d977d2e9cff89a42645263c9848a8c25e81dbc982e2b053defddf043d57a7",
       "bytes": 82431
     },
     {
       "path": "raw/living-before.png",
       "kind": "image",
-      "role": "visual",
-      "stage": "candidate",
+      "role": "full",
+      "stage": "before",
       "sha256": "35764fae1a228cd36c5a4bfd01405154975ad336fe0abc59e6b50fc8dbd3eafa",
       "bytes": 80428
     },
@@ -164,8 +164,10 @@
       "bytes": 10115
     }
   ],
-  "review": {
-    "verdict": "pending",
-    "reviewer_session": "pending"
+  "tests": {
+    "changed": true,
+    "reviewed": false,
+    "reviewer": "pending-independent-review",
+    "note": "new assertions only (geometry252 + range judge); independent review pending at integration gate"
   }
 }
