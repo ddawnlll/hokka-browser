@@ -73,6 +73,8 @@
 #endif
 
 #define SCENE_RECT  1
+#define SCENE_RANGE_TRACK 6
+#define SCENE_RANGE_THUMB 7
 #define SCENE_TEXT  2
 #define SCENE_IMAGE 3
 
@@ -615,7 +617,37 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
         SceneItem_g it = hokka_scene_item(i);
         if ((it.clip_w_g >= 0.0f && it.clip_w_g <= 0.0f) ||
             (it.clip_h_g >= 0.0f && it.clip_h_g <= 0.0f)) continue;
-        if (it.kind_g == SCENE_RECT) {
+        if (it.kind_g == SCENE_RANGE_TRACK) {
+            // Track: horizontal line centred on y with thickness h (#253).
+            float th = it.h_g * 0.25f; if (th < 2.0f) th = 2.0f; if (th > it.h_g) th = it.h_g;
+            int tx0 = (int)it.x_g, tx1 = (int)(it.x_g + it.w_g + 0.5f);
+            int ty0 = (int)(it.y_g - th * 0.5f + 0.5f), ty1 = (int)(it.y_g + th * 0.5f + 0.5f);
+            if (ty1 <= ty0) ty1 = ty0 + 1;
+            for (int y = ty0; y < ty1; y++)
+                for (int x = tx0; x < tx1; x++)
+                    put_px_clipped(rgb, W, H, x, y, it.color_g, &it);
+        } else if (it.kind_g == SCENE_RANGE_THUMB) {
+            // Thumb: filled rounded rect (#253).
+            float r = it.radius_g;
+            float max_r = (it.w_g < it.h_g ? it.w_g : it.h_g) * 0.5f;
+            if (r > max_r) r = max_r;
+            if (r < 0.0f) r = 0.0f;
+            int x0 = (int)it.x_g, y0 = (int)it.y_g;
+            int x1 = (int)(it.x_g + it.w_g + 0.5f), y1 = (int)(it.y_g + it.h_g + 0.5f);
+            float cx = it.x_g + it.w_g * 0.5f, cy = it.y_g + it.h_g * 0.5f;
+            float hx = it.w_g * 0.5f - r, hy = it.h_g * 0.5f - r;
+            for (int y = y0; y < y1; y++) {
+                float dy = fabsf(((float)y + 0.5f) - cy) - hy;
+                if (dy < 0.0f) dy = 0.0f;
+                for (int x = x0; x < x1; x++) {
+                    float dx = fabsf(((float)x + 0.5f) - cx) - hx;
+                    if (dx < 0.0f) dx = 0.0f;
+                    float dist = sqrtf(dx * dx + dy * dy) - r;
+                    if (dist > 0.5f) continue;
+                    if (it.color_g != 0) put_px_clipped(rgb, W, H, x, y, it.color_g, &it);
+                }
+            }
+        } else if (it.kind_g == SCENE_RECT) {
             float r = it.radius_g;
             float max_r = (it.w_g < it.h_g ? it.w_g : it.h_g) * 0.5f;
             if (r > max_r) r = max_r;

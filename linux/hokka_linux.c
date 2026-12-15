@@ -1787,6 +1787,10 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
             uint32_t code = 0, uni = 0;
             if (ks == XK_BackSpace) code = 8;
             else if (ks == XK_Return || ks == XK_KP_Enter) code = 13;
+            else if (ks == XK_Left) code = 37;
+            else if (ks == XK_Up) code = 38;
+            else if (ks == XK_Right) code = 39;
+            else if (ks == XK_Down) code = 40;
             else if (len > 0 && (unsigned char)buf[0] >= 32u && (unsigned char)buf[0] != 127u) uni = (unsigned char)buf[0];
             if ((code || uni) && hokka_page_form_key(code, uni, &submit_url, &submit_len)) {
                 if (submit_url && submit_len > 0) {

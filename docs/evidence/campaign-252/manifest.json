@@ -1,0 +1,171 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 252,
+  "title": "CSSOM geometry freshness (#252) + range track/thumb rendering (#253)",
+  "change_kind": "visual",
+  "base_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
+  "head_sha": "PENDING",
+  "author": "campaign-w2",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless",
+    "device": "local worktree build, Chromium 156 oracle"
+  },
+  "commands": [
+    "HOKKA_V8_PREBUILT_LIB=<sibling>/build/libhokka_v8.a make cli",
+    "hokka inspect konsol docs/evidence/campaign-252/raw/probe252.html --js --width 900",
+    "hokka --render-ppm fixtures/living-document.html out.ppm --width 900 --height 1200 --js",
+    "cargo test --manifest-path host/v8-host/Cargo.toml --release --lib -- --test-threads=1",
+    "make form-input-test",
+    "python3 judges/wpt_runner.py --hokka-only --manifest judges/wpt071_manifest.json --out wpt-after.json",
+    "make test"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "core/layout.goose",
+        "sha256": "34d71388db6bf6ffb51381272abf01b3859969d3f1426e6aece6a750dd403515"
+      },
+      {
+        "path": "core/hokka.goose",
+        "sha256": "507e41f1fd226b797f28c57df506d884a31f74354fc80a1a7570602ad909c29c"
+      },
+      {
+        "path": "core/form.goose",
+        "sha256": "f13c33f69872d0618f76a4f67b1476bed743cf5b6149195303f41c5072db5441"
+      },
+      {
+        "path": "core/css.goose",
+        "sha256": "0ce767855462dba550d046dcbe97192ecb4813045782d8eee17fc81067b70552"
+      },
+      {
+        "path": "core/types.goose",
+        "sha256": "4d8f22be1b366fb8c57cddcae2bd5752a4e8e563ca558eea4bfd3421005f28a6"
+      },
+      {
+        "path": "core/semantic.goose",
+        "sha256": "aac764e28cadf0f4130575802720d7a457fb5b620e67fd10facd3a65dad38ecd"
+      },
+      {
+        "path": "host/v8-host/src/dom_api.js",
+        "sha256": "c6d119c02868203ada2096450c8baedfba7d2d776fa0b27861004f3c75d7773d"
+      },
+      {
+        "path": "host/v8-host/src/lib.rs",
+        "sha256": "07a0a471f580993196adc2bc0e0e57125557fe91ed1892da339c93ae7edc5c67"
+      },
+      {
+        "path": "host/scene_painter.c",
+        "sha256": "75d16560dd1d88aa0ddd37743545edfc46eb89373ad50d99179c3accb24eb7e4"
+      },
+      {
+        "path": "host/damage.c",
+        "sha256": "7ce929c4863c5312ac2c59eff46ec3e83528a65c65e735c1e8ae6ecdbeed730e"
+      },
+      {
+        "path": "cli/hokka_cli.c",
+        "sha256": "6d5deee5a70eea6809fb0e6bdf43bf0dd4b071b10f2b7ff086504e1817d0636f"
+      },
+      {
+        "path": "judges/form_input_judge.c",
+        "sha256": "1be066c9f9bd3fa035f05f178f840de8048db083bcc9ad18c7b595412eeb0796"
+      },
+      {
+        "path": "fixtures/living-document.html",
+        "sha256": "5ab5791d321746fd2e89d27b50bb60b367a178f4d1358bd9d091fc9749787f34"
+      },
+      {
+        "path": "judges/wpt071_manifest.json",
+        "sha256": "9a4b20d872046fa58730b10ae1d9b8a396811d7054d1ada8e3e224b6b332f2c7"
+      }
+    ],
+    "hash": "b68354fa07d46d7569ec1e3c5a2e77e997acf31a987ba0675f101b63d24df29e"
+  },
+  "artifacts": [
+    {
+      "path": "raw/living-after-crop.png",
+      "kind": "image",
+      "role": "visual",
+      "stage": "candidate",
+      "sha256": "4c433b7c74d06adf3fb4b618d62deb9a07427710e6bfd11204c6c9fa8dcf3118",
+      "bytes": 8324
+    },
+    {
+      "path": "raw/living-after-scene.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "3ad3052de5175659b8b0c3552ed01de965f64d62f4e637a55406363c00436a8c",
+      "bytes": 830
+    },
+    {
+      "path": "raw/living-after.png",
+      "kind": "image",
+      "role": "visual",
+      "stage": "candidate",
+      "sha256": "499d977d2e9cff89a42645263c9848a8c25e81dbc982e2b053defddf043d57a7",
+      "bytes": 82431
+    },
+    {
+      "path": "raw/living-before.png",
+      "kind": "image",
+      "role": "visual",
+      "stage": "candidate",
+      "sha256": "35764fae1a228cd36c5a4bfd01405154975ad336fe0abc59e6b50fc8dbd3eafa",
+      "bytes": 80428
+    },
+    {
+      "path": "raw/probe-flex.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "4d09fa61e78c2876caab1a8dbe47c9ddda6889087a633c1cbe9f7e1bad1869cc",
+      "bytes": 901
+    },
+    {
+      "path": "raw/probe252-after.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "ae0ffa6729a110fd474fde2db1ff4260aabd118e751f6eeacec1e4c2095e3024",
+      "bytes": 1281
+    },
+    {
+      "path": "raw/probe252.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "7f823822aa874d85af6a99245ae3fed8494ab132a005577744eb116fb6df7d9f",
+      "bytes": 1631
+    },
+    {
+      "path": "raw/wpt-after.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "9b9b5833dd68aeda160441ae21ae0a9bd89a198284808bf6dcafedb2fbf6274f",
+      "bytes": 3142887
+    },
+    {
+      "path": "raw/wpt-before.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "0ff53dcca8f6ded13d23d7eab269467241f2363546001a5bbca00bad9d00e865",
+      "bytes": 3142163
+    },
+    {
+      "path": "raw/wpt-diff.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "284271d6635f11dfbf91e2d1e9a3ee5195d9b762776ae7620fef1e3aa86c7295",
+      "bytes": 10115
+    }
+  ],
+  "review": {
+    "verdict": "pending",
+    "reviewer_session": "pending"
+  }
+}

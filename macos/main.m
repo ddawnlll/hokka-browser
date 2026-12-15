@@ -646,6 +646,16 @@ static void macos_net_observer(const HokkaNetEvent *ev, void *ctx) {
         }
         if (slen > 0) return;
     }
+    if (ch == NSLeftArrowFunctionKey || ch == NSUpArrowFunctionKey ||
+        ch == NSRightArrowFunctionKey || ch == NSDownArrowFunctionKey) {
+        uint32_t range_code = (ch == NSLeftArrowFunctionKey) ? 37u
+            : (ch == NSUpArrowFunctionKey) ? 38u : (ch == NSRightArrowFunctionKey) ? 39u : 40u;
+        int64_t slen = 0;
+        (void)hokka_input_key(range_code, 0, &slen);
+        (void)hokka_layout((float)[self layoutViewportWidth]);
+        [self renderNow];
+        return;
+    }
     if (ch == 0x007F || ch == 0x0008) {
         int64_t slen = 0;
         (void)hokka_input_key(8, 0, &slen);

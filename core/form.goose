@@ -10,7 +10,8 @@
 //
 // WHAT
 //   - hokka_input_at(x, y): focus the editable control under a click.
-//   - hokka_input_key(code, uni): Backspace / Enter / printable UTF-8 edits.
+//   - hokka_input_key(code, uni): Backspace / Enter / printable UTF-8 edits,
+//     plus arrow-key stepping for <input type="range"> (#253).
 //   - hokka_input_value(): current value slice for the CLI judge.
 //   - hokka_form_submit(): WHATWG form-data-set → GET URL (or "" when n/a).
 //
@@ -33,6 +34,8 @@ import types;
 import dom;
 import pointer;
 import url;
+import layout;
+import css;
 
 // Max single-line value bytes, bounding a hostile paste [M:0.5.2§12.1].
 const FORM_MAX_VALUE: u32 = 4096;
@@ -117,6 +120,37 @@ export fn hokka_input_key(code: u32, uni: u32) -> const u8[:] {
 fn hokka_input_key__doc(eng: Engine&, code: u32, uni: u32) -> const u8[:] {
     guard is_live(eng, eng.focus_dense) && is_editable(eng, eng.focus_dense) else { return ""; }
     let dense = eng.focus_dense;
+    // Range stepping (#253): arrows move the value by step (clamped to
+    // [min, max]) and store it back in the value attribute shared with JS.
+    // Shells map HID/arrowsheets onto codes 37..40; left/down decrement,
+    // right/up increment. Text editing keys never apply to a range.
+    if is_range_input(eng, dense) {
+        if code < 37 || code > 40 { return ""; }
+        let minimum = range_attr_f32(eng, dense, "min", 0.0);
+        var maximum = range_attr_f32(eng, dense, "max", 100.0);
+        if maximum < minimum { maximum = minimum; }
+        var step = range_attr_f32(eng, dense, "step", 1.0);
+        if step <= 0.0 { step = 1.0; }
+        var value = range_attr_f32(eng, dense, "value", (minimum + maximum) * 0.5);
+        if value < minimum { value = minimum; }
+        if value > maximum { value = maximum; }
+        if code == 39 || code == 38 { value += step; } else { value -= step; }
+        if value < minimum { value = minimum; }
+        if value > maximum { value = maximum; }
+        var digits: u8[>..] = [];
+        if value == (value as i32) as f32 {
+            format(digits, value as i32);
+        } else {
+            // Fractional step: write the exact tenths digit so the stored
+            // value round-trips through parse_f32_prefix (#253).
+            format(digits, value as i32);
+            digits.push(46);
+            let tenths = ((value - (value as i32) as f32) * 10.0 + 0.5) as i32;
+            digits.push((48 + tenths) as u8);
+        }
+        set_attr(eng, dense, "value", digits[..]);
+        return "";
+    }
     if code == 28 || code == 13 {
         return hokka_form_submit__doc(eng);
     }

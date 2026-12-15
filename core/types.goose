@@ -119,6 +119,25 @@ const SCENE_TEXT:        u8 = 2;
 const SCENE_IMAGE:       u8 = 3;
 const SCENE_GROUP_BEGIN: u8 = 4;
 const SCENE_GROUP_END:   u8 = 5;
+// Internal range-control track/thumb (#253). Layout emits these as Scene IR;
+// every painter (PPM, scene_painter, damage) shares one mapping: kind 6 draws
+// a horizontal track line, kind 7 draws the thumb filled rect. They carry the
+// owning input's dom_slot so hit-testing and damage keep working.
+const SCENE_RANGE_TRACK: u8 = 6;
+const SCENE_RANGE_THUMB: u8 = 7;
+
+// Border-box geometry retained by layout for CSSOM reads (#252).
+// Layout records one entry per generated box, keyed by DOM slot, so
+// getBoundingClientRect can answer for attached boxes that paint no
+// Scene IR (empty elements, transparent backgrounds). Entries are
+// transient: cleared at the start of every layout_document pass.
+struct BoxRect {
+    slot:     u32 = 0,
+    x:        f32 = 0.0,
+    y:        f32 = 0.0,
+    w:        f32 = 0.0,
+    h:        f32 = 0.0,
+}
 
 // Semantic roles adapted from Anser a11y/roles.goose [M:0.5.2§10d].
 enum A11yRole {
@@ -551,6 +570,10 @@ root struct Engine {
     script_flags:   u8[>..]            = [],
     scene:          SceneItem[>..]     = [],
     scene_z:        i32[>..]           = [], // transient stacking-context z-index during layout
+    // Transient border boxes from the latest layout pass, keyed by DOM slot
+    // (#252). Cleared at the start of layout_document; read by the CSSOM
+    // rect query so attached boxes need not paint to have geometry.
+    box_rects:      BoxRect[>..]       = [],
     line_items:     LineBoxItem[>..]   = [], // transient atomic line-box items for CSS 2.1 §10.8.1
     has_line_baseline: bool            = false, // true when an in-flow line box has flushed in scope
     line_baseline_y:   f32             = 0.0,   // absolute Y of last in-flow line box baseline

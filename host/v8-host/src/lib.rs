@@ -2289,4 +2289,57 @@ mod tests {
         assert_eq!(hokka_v8_heap_stats(&mut hs3), 0);
         assert!(hs3.total_heap_bytes > 0 && hs3.used_heap_bytes > 0);
     }
+
+    // #252: getBoundingClientRect must force a synchronous layout flush and
+    // return real border-box geometry for attached nodes (including ones
+    // created and appended during the same script), while detached nodes
+    // stay 0x0 per CSSOM (Chromium-verified). offset*/client* derive from
+    // the same rect; getClientRects returns one rect for a boxed node.
+    #[test]
+    fn test_cssom_geometry_fresh_layout_252() {
+        unsafe { goose_init(0, std::ptr::null_mut()) };
+        hokka_v8_init();
+        let html = br#"<!doctype html><html><head><style>body{margin:0}.box{width:120px;height:40px}</style></head><body>
+        <div id="pre" style="width:200px;height:30px">pre</div>
+        <script>
+          function fmt(r) { return r.width + 'x' + r.height + '@' + r.left + ',' + r.top; }
+          var d = document.createElement('div'); d.textContent = 'hello';
+          console.log('DETACHED:' + fmt(d.getBoundingClientRect()));
+          document.body.appendChild(d);
+          console.log('ATTACHED:' + fmt(d.getBoundingClientRect()) + ' ow=' + d.offsetWidth + ' oh=' + d.offsetHeight + ' cw=' + d.clientWidth + ' ch=' + d.clientHeight);
+          var e = document.createElement('div'); e.className = 'box';
+          console.log('STYLED_DETACHED:' + fmt(e.getBoundingClientRect()));
+          document.body.appendChild(e);
+          console.log('STYLED_ATTACHED:' + fmt(e.getBoundingClientRect()));
+          var empty = document.createElement('div'); document.body.appendChild(empty);
+          console.log('EMPTY:' + fmt(empty.getBoundingClientRect()) + ' ow=' + empty.offsetWidth);
+          console.log('PRE:' + fmt(document.getElementById('pre').getBoundingClientRect()));
+          var crs = d.getClientRects();
+          console.log('RECTS:' + crs.length + ':' + (crs.length ? crs[0].width + 'x' + crs[0].height : '-'));
+          console.log('DETACHED_RECTS:' + document.createElement('div').getClientRects().length);
+        </script></body></html>"#;
+        unsafe {
+            hokka_doc_reset();
+            hokka_load_html(to_sl(html), 900.0);
+        }
+        let url = b"https://example.test/geometry252";
+        hokka_v8_set_document_url(url.as_ptr(), url.len());
+        let mut err_buf = [0i8; 512];
+        assert_eq!(hokka_v8_run_document_scripts(900.0, 5000, err_buf.as_mut_ptr(), err_buf.len()), 0);
+        let mut cbuf = vec![0i8; 16384];
+        let clen = hokka_v8_console_json(cbuf.as_mut_ptr(), cbuf.len());
+        assert!(clen > 0);
+        let cjson = unsafe { CStr::from_ptr(cbuf.as_ptr()) }.to_string_lossy().into_owned();
+        assert!(cjson.contains("DETACHED:0x0@0,0"), "detached must stay 0x0: {cjson}");
+        assert!(cjson.contains("STYLED_DETACHED:0x0@0,0"), "styled detached must stay 0x0: {cjson}");
+        // Attached-immediate reads use real geometry (900px viewport, body
+        // margin 0): the text div is full-width; the styled box is 120x40.
+        assert!(cjson.contains("ATTACHED:900x"), "attached div must be full width, not 0x0: {cjson}");
+        assert!(cjson.contains("STYLED_ATTACHED:120x40@"), "styled attached must be 120x40: {cjson}");
+        assert!(cjson.contains("PRE:200x30@"), "pre-existing node must be 200x30: {cjson}");
+        assert!(cjson.contains("EMPTY:900x0@"), "empty attached block keeps width, zero height: {cjson}");
+        assert!(cjson.contains("RECTS:1:900x0"), "attached node has one client rect: {cjson}");
+        assert!(cjson.contains("DETACHED_RECTS:0"), "detached node has no client rects: {cjson}");
+        drop_active_vm();
+    }
 }

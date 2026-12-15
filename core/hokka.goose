@@ -1208,7 +1208,8 @@ fn hokka_dom_attr_at__doc(eng: Engine&, op: u32, h: u64, idx: u32) -> const u8[:
 
 // Gets or sets raw node data slice (CharacterData, Comment, Text, Doctype, PI) (op: 0=get, 1=set).
 // Multiplexed node data & layout/style query (op: 0=get data, 1=set data,
-// 2=get Scene IR bounding rect "x,y,w,h", 3=get computed style summary) [M:M3].
+// 2=get border-box rect "x,y,w,h" forcing a fresh layout when dirty (#252),
+// 3=get computed style summary) [M:M3].
 export fn hokka_dom_data_op(op: u32, h: u64, data: const u8[:]) -> const u8[:] {
     if doc_cur == DOC_CHROME {
         return hokka_dom_data_op__doc(eng_chrome, op, h, data);
@@ -1225,28 +1226,63 @@ fn hokka_dom_data_op__doc(eng: Engine&, op: u32, h: u64, data: const u8[:]) -> c
         return "";
     }
     if op == 2 {
-        // Recompute styles & layout if scene is empty, then find bounding box for `d`.
-        if eng.scene.len == 0 {
+        // CSSOM View §getBoundingClientRect: a geometry read forces a
+        // synchronous style/layout flush when dirty (#252). The previous
+        // "scene empty only" test compared a slot id against a dense index
+        // and returned stale 0x0 for just-appended nodes. Detached nodes
+        // have no box and stay 0x0 (verified against Chromium); attached
+        // nodes answer from the border boxes layout retained, falling back
+        // to the union of their painted SceneItems.
+        var attached = false;
+        var cur = d;
+        var hops: u32 = 0;
+        while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 8192 {
+            if eng.nodes[cur].kind == NODE_DOCUMENT { attached = true; break; }
+            cur = eng.nodes[cur].parent;
+            hops += 1;
+        }
+        if !attached {
+            eng.out_buf.clear();
+            eng.out_buf.append("0,0,0,0");
+            return eng.out_buf[..];
+        }
+        if eng.style_dirty || eng.scene_dirty || eng.styles.len == 0 {
             css_compute_styles(eng);
             eng.semantic_dirty = true;
             let _ = layout_document(eng, eng.viewport_w);
         }
+        let slot = eng.nodes[d].slot_id;
         var found = false;
         var min_x: f32 = 1e9;
         var min_y: f32 = 1e9;
         var max_x: f32 = -1e9;
         var max_y: f32 = -1e9;
-        var i: u32 = 0;
-        while i < eng.scene.len {
-            let it .= eng.scene[i];
-            if it.dom_slot == d {
-                if !found || it.x < min_x { min_x = it.x; }
-                if !found || it.y < min_y { min_y = it.y; }
-                if !found || (it.x + it.w) > max_x { max_x = it.x + it.w; }
-                if !found || (it.y + it.h) > max_y { max_y = it.y + it.h; }
+        var bi: u32 = 0;
+        while bi < eng.box_rects.len {
+            let br .= eng.box_rects[bi];
+            if br.slot == slot {
+                min_x = br.x;
+                min_y = br.y;
+                max_x = br.x + br.w;
+                max_y = br.y + br.h;
                 found = true;
+                break;
             }
-            i += 1;
+            bi += 1;
+        }
+        if !found {
+            var i: u32 = 0;
+            while i < eng.scene.len {
+                let it .= eng.scene[i];
+                if it.dom_slot == slot && it.kind != SCENE_GROUP_BEGIN && it.kind != SCENE_GROUP_END {
+                    if !found || it.x < min_x { min_x = it.x; }
+                    if !found || it.y < min_y { min_y = it.y; }
+                    if !found || (it.x + it.w) > max_x { max_x = it.x + it.w; }
+                    if !found || (it.y + it.h) > max_y { max_y = it.y + it.h; }
+                    found = true;
+                }
+                i += 1;
+            }
         }
         eng.out_buf.clear();
         if !found {

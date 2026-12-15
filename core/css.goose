@@ -2214,6 +2214,13 @@ fn ua_default_style(eng: Engine&, dense: u32, tag: u16, parent_st: Style) -> Sty
             if ta.val_len > 0 && (ascii_ieq(tval, "checkbox") || ascii_ieq(tval, "radio")) {
                 st.width = 16.0; st.height = 16.0;
                 st.margin_right = 4.0;
+            } else if ta.val_len > 0 && ascii_ieq(tval, "range") {
+                // HTML §4.10.5.1.13: range has no text field chrome (#253).
+                st.width = 129.0; st.height = 16.0;
+                st.border_width = 0.0; st.border_top_w = 0.0; st.border_right_w = 0.0;
+                st.border_bottom_w = 0.0; st.border_left_w = 0.0;
+                st.border_radius = 0.0; st.bg_color = 0;
+                st.pad_top = 0.0; st.pad_bottom = 0.0; st.pad_left = 0.0; st.pad_right = 0.0;
             } else if ta.val_len > 0 && (ascii_ieq(tval, "submit") || ascii_ieq(tval, "button") || ascii_ieq(tval, "reset")) {
                 st.bg_color = 0xFFE2E8F0;
                 st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 10.0; st.pad_right = 10.0;

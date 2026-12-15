@@ -299,6 +299,8 @@ fn scene_to_json(eng: Engine&) {
         let it .= eng.scene[i];
         if i > 0 { eng.out_buf.append(",\n"); }
         let kname = if it.kind == SCENE_RECT { "rect" }
+                    else if it.kind == SCENE_RANGE_TRACK { "range_track" }
+                    else if it.kind == SCENE_RANGE_THUMB { "range_thumb" }
                     else if it.kind == SCENE_IMAGE { "image" }
                     else if it.kind == SCENE_GROUP_BEGIN { "group_begin" }
                     else if it.kind == SCENE_GROUP_END { "group_end" }
