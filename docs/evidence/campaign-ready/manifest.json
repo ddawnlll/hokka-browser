@@ -1,0 +1,185 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 258,
+  "title": "document.fonts FontFaceSet.ready + readystatechange lifecycle (campaign-ready)",
+  "change_kind": "nonvisual",
+  "base_sha": "3f39755eb0aedacf15fb80ed429ed0a9320e4ba9",
+  "head_sha": "324bbe3281cc807292a05812f912701203fe7c03",
+  "author": "campaign-w5",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless",
+    "device": "local worktree build, Chromium 156 oracle, WPT 7901dcf6"
+  },
+  "commands": [
+    "cargo test --manifest-path host/v8-host/Cargo.toml --release --lib -- --test-threads=1",
+    "python3 judges/wpt_runner.py --hokka-only --suite css_testharness --manifest judges/wpt071_manifest.json --out wpt-css-after.json",
+    "make test"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "host/v8-host/src/dom_api.js",
+        "sha256": "645a71a33cce9dc2140fa7e776c8368e0f00bfa38822e80023ce4e48b2beb704"
+      },
+      {
+        "path": "host/v8-host/src/lib.rs",
+        "sha256": "618b7bbf4f3da14190924339e22c772005e67b2668686910c0601c480cee6d74"
+      },
+      {
+        "path": "judges/wpt071_manifest.json",
+        "sha256": "9a4b20d872046fa58730b10ae1d9b8a396811d7054d1ada8e3e224b6b332f2c7"
+      },
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "3f03f8a93d4f84782e2cff70de477df80c614767913252811d6fbc4ecdcd7d4b"
+      },
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "d3eadf94296a88fa5c3b695b14abfcde7132ab46d668453b3280391a2c1895f7"
+      }
+    ],
+    "hash": "dd998fa9ca2f07b4dcd7a392202e594f63bbf3d3cb8b2e9b15157ebbdebc2dfc"
+  },
+  "artifacts": [
+    {
+      "path": "raw/probe-ready-after.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "8c38fcb7334cc53baa80d0ecb2dbbafc5a9582570a7c8bd111a02776956a9b06",
+      "bytes": 279
+    },
+    {
+      "path": "raw/probe-ready-before.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "5fe10495b3110c7665e45eb87a8ca332ebc33df9550c369ff0d56a43ae8d0e6a",
+      "bytes": 207
+    },
+    {
+      "path": "raw/probe-ready.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "c19ccd085a9705b90622ad26399c1616150e46d97860034133530f6b10ea65a9",
+      "bytes": 2011
+    },
+    {
+      "path": "raw/wpt-css-after.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "cb8c6b44cc49bf5d2965ea47ac1cd3485bbbfd54b371d03cfde4e0ca75051398",
+      "bytes": 1241
+    },
+    {
+      "path": "raw/wpt-css-after.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "fc71daf38e4e427282ffb2141a75d99359c147bd7f1954582a6712410194add1",
+      "bytes": 2171159
+    },
+    {
+      "path": "raw/wpt-css-diff.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "d6bbd6e971057b786c24868d4d7b5b883d2f1f88c43f9672bf9e653f45f00bb0",
+      "bytes": 22008
+    },
+    {
+      "path": "raw/wpt-ready-after.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "9ccd677eeec4d25fc8629fcfb968bd49fad8dca1c177f3c3b874f116d91bf70c",
+      "bytes": 1222
+    },
+    {
+      "path": "raw/wpt-ready-after.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "30ba31804649f8e373183bfd4dfd3f21fc5f6e62530429378eafb3e517dc929a",
+      "bytes": 111902
+    },
+    {
+      "path": "raw/wpt-ready-before.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "5102e70d865b781dc65bf01e899c79f0c8569bce32156ddb8524fcb084c9836c",
+      "bytes": 1165
+    },
+    {
+      "path": "raw/wpt-ready-before.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "1d9d8871e8d16566bf088979b8785a4ab185473370f8a6d225cfcd3c09bfd9bc",
+      "bytes": 115899
+    },
+    {
+      "path": "raw/wpt-ready-diff.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "fd947ebf66d2a53ff3522a79e65da37cda16523ae2a8a9d6d8e92aa29596e609",
+      "bytes": 14445
+    },
+    {
+      "path": "raw/wpt-ready1-after.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "b7512b9fe75ec2c296bef41c9e0af2d7510a487a8eb7451b05bce50348e298cb",
+      "bytes": 1163
+    },
+    {
+      "path": "raw/wpt-ready1-after.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "c93bed4735077f4da10fe7d0389df1bda31e1e5d29b55e6d44b834dcff576499",
+      "bytes": 19250
+    },
+    {
+      "path": "raw/wpt-ready1-before.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "8cac24c47a6ae2ebd56627fd78bab56b5205008ed441285d61edf0886dfa027a",
+      "bytes": 1146
+    },
+    {
+      "path": "raw/wpt-ready1-before.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "3ac6463f64e08e8a7fd3a64a3a250f2aa668a394585fd62e0be5756a0bc65ce0",
+      "bytes": 17226
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "independent-campaign-reviewer",
+    "note": "added test_document_ready_state_and_fonts_ready; no WPT denominator change (judges/wpt071_manifest.json untouched, sha in gate); independently reviewed at integration gate (camp-review-r3-20261215T2300Z)"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-campaign-reviewer",
+    "reviewer_session": "camp-review-r3-20261215T2300Z",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "3f39755eb0aedacf15fb80ed429ed0a9320e4ba9",
+    "head_sha": "324bbe3281cc807292a05812f912701203fe7c03",
+    "gate_hash": "dd998fa9ca2f07b4dcd7a392202e594f63bbf3d3cb8b2e9b15157ebbdebc2dfc",
+    "evidence_sha256": "2483e50ff0210832117e805300a1b5f615de67c2776bb8b1480509df0f321583",
+    "reviewed_at": "2026-12-15T23:00:00Z"
+  }
+}
