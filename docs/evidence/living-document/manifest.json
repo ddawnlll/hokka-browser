@@ -27,9 +27,13 @@
       {
         "path": "fixtures/demos.html",
         "sha256": "de82c4d5d2d749effe4a2b3e7a282cc9a1f367afd5d1e524934da11ea1e9809e"
+      },
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "d3eadf94296a88fa5c3b695b14abfcde7132ab46d668453b3280391a2c1895f7"
       }
     ],
-    "hash": "2ee3793d12fe76b63df83e850da7db2a7df8d74e1269355dba9840f42d774cf0"
+    "hash": "521deb4d4023b424163814991fd4a5eac79963369e8cfa6e54a2e8568913a223"
   },
   "tests": {
     "changed": false,
