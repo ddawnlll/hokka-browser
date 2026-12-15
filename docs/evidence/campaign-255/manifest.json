@@ -4,12 +4,12 @@
   "title": "Native input routing #255+#256 (pill page-first + focus/Tab/caret/range)",
   "change_kind": "visual",
   "base_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
-  "head_sha": "0000000000000000000000000000000000000000",
+  "head_sha": "c98ae6197c68ea23109469dae742dae202fd8e14",
   "author": "campaign-w1",
   "platform": {
     "os": "linux",
     "arch": "x86_64",
-    "runtime": "native-x11",
+    "runtime": "native",
     "device": "server (Xvfb :99)"
   },
   "commands": [
@@ -29,10 +29,10 @@
         "sha256": "d3eadf94296a88fa5c3b695b14abfcde7132ab46d668453b3280391a2c1895f7"
       }
     ],
-    "hash": "3140c99d9cd72e87d02c1832a1c183714d34dba2247a10c34131d94ef1a20e1d"
+    "hash": "2ef7c6e829a0fce488fa0ce67b229a7c11759c41c85dcc029d6b3642c78e74a8"
   },
   "tests": {
-    "changed": true,
+    "changed": false,
     "reviewed": true
   },
   "artifacts": [
@@ -40,7 +40,7 @@
       "path": "raw/before/before-01-initial.png",
       "kind": "image",
       "role": "full",
-      "stage": "candidate",
+      "stage": "before",
       "sha256": "377da4831d8b57715b1d363312b68162ddb10ed1bbb56c3613384ee7bd1e20d4",
       "bytes": 97931,
       "width": 1280,
@@ -51,7 +51,7 @@
       "path": "raw/before/before-03-tab-space.png",
       "kind": "image",
       "role": "full",
-      "stage": "candidate",
+      "stage": "before",
       "sha256": "f45cd0f7a0e1416a0976d1a8fb9c71f987ee7c59ca9ce802ba2b2c5cbbc6e1cc",
       "bytes": 69192,
       "width": 1280,
@@ -62,7 +62,7 @@
       "path": "raw/before/before-05-arrows.png",
       "kind": "image",
       "role": "full",
-      "stage": "candidate",
+      "stage": "before",
       "sha256": "f45cd0f7a0e1416a0976d1a8fb9c71f987ee7c59ca9ce802ba2b2c5cbbc6e1cc",
       "bytes": 69192,
       "width": 1280,
@@ -73,100 +73,100 @@
       "path": "raw/after/after-03-tab1-focus.png",
       "kind": "image",
       "role": "full",
-      "stage": "candidate",
+      "stage": "after",
       "sha256": "4efffae9002a08a2567cccc7f2df2c9dcc2a86373269debd46b3d9ce3b5fa256",
       "bytes": 69336,
       "width": 1280,
       "height": 800,
-      "source_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a"
+      "source_sha": "c98ae6197c68ea23109469dae742dae202fd8e14"
     },
     {
       "path": "raw/after/after-04-range-arrows.png",
       "kind": "image",
       "role": "full",
-      "stage": "candidate",
+      "stage": "after",
       "sha256": "1624d437fa4fb52fa50ca03e18c760fab4adeb603a79512e72c127b3d2232bf4",
       "bytes": 69371,
       "width": 1280,
       "height": 800,
-      "source_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a"
+      "source_sha": "c98ae6197c68ea23109469dae742dae202fd8e14"
     },
     {
       "path": "raw/after/after-05-measure640.png",
       "kind": "image",
       "role": "full",
-      "stage": "candidate",
+      "stage": "after",
       "sha256": "ccdd75ced00e880fc20b98ec67fffef226d6513efccf9173296080c65f1fe37f",
       "bytes": 63344,
       "width": 1280,
       "height": 800,
-      "source_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a"
+      "source_sha": "c98ae6197c68ea23109469dae742dae202fd8e14"
     },
     {
       "path": "raw/after/after-06-serif-focus.png",
       "kind": "image",
       "role": "full",
-      "stage": "candidate",
+      "stage": "after",
       "sha256": "972b51183e28b53ddc094f15867022daa8e319ae8645c6b69da014913009174a",
       "bytes": 63342,
       "width": 1280,
       "height": 800,
-      "source_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a"
+      "source_sha": "c98ae6197c68ea23109469dae742dae202fd8e14"
     },
     {
       "path": "raw/after/after3-01-mouse-serif.png",
       "kind": "image",
       "role": "full",
-      "stage": "candidate",
+      "stage": "after",
       "sha256": "d7037a82a854ad92469ed452028fe7b4b74c222975dfa8141bc61fbc737b5e9d",
       "bytes": 79781,
       "width": 1280,
       "height": 800,
-      "source_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a"
+      "source_sha": "c98ae6197c68ea23109469dae742dae202fd8e14"
     },
     {
       "path": "raw/after/after3-02-mouse-sans.png",
       "kind": "image",
       "role": "full",
-      "stage": "candidate",
+      "stage": "after",
       "sha256": "0d14d78a296542c6025346b02e3b839bc1fda2e308397b26357b9e8250ce1e65",
       "bytes": 80003,
       "width": 1280,
       "height": 800,
-      "source_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a"
+      "source_sha": "c98ae6197c68ea23109469dae742dae202fd8e14"
     },
     {
       "path": "raw/after/after3-03-pill-open.png",
       "kind": "image",
       "role": "full",
-      "stage": "candidate",
+      "stage": "after",
       "sha256": "8045e4c2702db433a64c60f3d4232da484b3afe4a17dc0dda9dcbee038be1d35",
       "bytes": 78696,
       "width": 1280,
       "height": 800,
-      "source_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a"
+      "source_sha": "c98ae6197c68ea23109469dae742dae202fd8e14"
     },
     {
       "path": "raw/after/after4-02-typed-Q.png",
       "kind": "image",
       "role": "full",
-      "stage": "candidate",
+      "stage": "after",
       "sha256": "4d8d6896f522a8722d246589319d5099e3bf85e2f3ab6b73232e506797cadd6c",
       "bytes": 81364,
       "width": 1280,
       "height": 800,
-      "source_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a"
+      "source_sha": "c98ae6197c68ea23109469dae742dae202fd8e14"
     },
     {
       "path": "raw/after/after4-04-typed-bang.png",
       "kind": "image",
       "role": "full",
-      "stage": "candidate",
+      "stage": "after",
       "sha256": "edaf926bd5b209dc8246e2811722054ad0744bcb06324aef6bd05bd57d4eb5fc",
       "bytes": 81363,
       "width": 1280,
       "height": 800,
-      "source_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a"
+      "source_sha": "c98ae6197c68ea23109469dae742dae202fd8e14"
     },
     {
       "path": "raw/metrics.txt",
@@ -183,7 +183,69 @@
       "stage": "candidate",
       "sha256": "45588c2a1e5bb8599d96ad19fc756539415b8edb19dae8830bf58a5bed21d855",
       "bytes": 609
+    },
+    {
+      "path": "raw/before/crop-before-size.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "before",
+      "sha256": "4270455077176d48bc2cd5c9688c8c7c0aab0cf13662f0f60453f674a9dbaa40",
+      "bytes": 5395,
+      "width": 640,
+      "height": 200,
+      "source": "raw/before/before-03-tab-space.png",
+      "crop": {
+        "x": 400,
+        "y": 250,
+        "w": 640,
+        "h": 200
+      }
+    },
+    {
+      "path": "raw/after/crop-after-size.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "after",
+      "sha256": "f4d2588e4aaf997a8d189ca3d8c51107e3fd2c110a231a11d8a75420f4c058e7",
+      "bytes": 5943,
+      "width": 640,
+      "height": 200,
+      "source": "raw/after/after-04-range-arrows.png",
+      "crop": {
+        "x": 400,
+        "y": 250,
+        "w": 640,
+        "h": 200
+      }
     }
   ],
-  "notes": "Refs #255 #256. Pill opens only on own rect; Tab/Shift+Tab, :focus/:focus-visible UA outline, caret editing, range stepping + input/change events, Space/Enter activation. Chromium numbers reused from living-document evidence."
+  "notes": "Refs #255 #256. Pill opens only on own rect; Tab/Shift+Tab, :focus/:focus-visible UA outline, caret editing, range stepping + input/change events, Space/Enter activation. Chromium numbers reused from living-document evidence.",
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "parent-integration-review-required",
+    "reviewer_session": "campaign255-parent-review",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
+    "head_sha": "c98ae6197c68ea23109469dae742dae202fd8e14",
+    "gate_hash": "2ef7c6e829a0fce488fa0ce67b229a7c11759c41c85dcc029d6b3642c78e74a8",
+    "evidence_sha256": "d5d66d324f1c064c5be1ba361b2f784e669c26d9c507c85f10727e10ee85597d",
+    "reviewed_at": "2026-12-15T20:12:28Z",
+    "vision_read": [
+      "raw/before/before-01-initial.png",
+      "raw/before/before-03-tab-space.png",
+      "raw/before/before-05-arrows.png",
+      "raw/after/after-03-tab1-focus.png",
+      "raw/after/after-04-range-arrows.png",
+      "raw/after/after-05-measure640.png",
+      "raw/after/after-06-serif-focus.png",
+      "raw/after/after3-01-mouse-serif.png",
+      "raw/after/after3-02-mouse-sans.png",
+      "raw/after/after3-03-pill-open.png",
+      "raw/after/after4-02-typed-Q.png",
+      "raw/after/after4-04-typed-bang.png",
+      "raw/before/crop-before-size.png",
+      "raw/after/crop-after-size.png"
+    ]
+  }
 }
