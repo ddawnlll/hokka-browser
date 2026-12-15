@@ -1,0 +1,88 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 243,
+  "title": "v0.7.2 #243 anchor URL reflection (href half); iframe BLOCKED",
+  "change_kind": "nonvisual",
+  "base_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
+  "head_sha": "f333574c3d9c28bba480a791cf90bc48c5dfd3bb",
+  "author": "Hokka WPT <wpt@hokka.local>",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless",
+    "device": "Debian 13, 11Gi RAM, 7901dcf"
+  },
+  "commands": [
+    "make -j3",
+    "python3 judges/wpt_runner.py --hokka-only --suite encoding_testharness --manifest judges/wpt071_manifest.json --out build/w072-encoding.json",
+    "make encoding-lexbor-test",
+    "make test",
+    "python3 judges/security_sandbox_judge.py"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "024c2d93cc2d7d2f116bd10984734d47555c09b9ccc3b4ebbf716cb8b016470b"
+      },
+      {
+        "path": "judges/wpt071_manifest.json",
+        "sha256": "9a4b20d872046fa58730b10ae1d9b8a396811d7054d1ada8e3e224b6b332f2c7"
+      },
+      {
+        "path": "cli/hokka_cli.c",
+        "sha256": "8bf3e28abb4546c033e160da1145fb6bc7e079f0c89ee28c50a99e7469b3ab7d"
+      },
+      {
+        "path": "host/js_prims.c",
+        "sha256": "e9dd81de8aaff5fa88479377a2dbf114163c0885f171ef86aa89b103584f923a"
+      },
+      {
+        "path": "core/encoding_lexbor.c",
+        "sha256": "96857da2147d4d315971244f97c6de85d48636c02fa31262aac4e16e9dd943d0"
+      },
+      {
+        "path": "host/v8-host/src/lib.rs",
+        "sha256": "28135fbb0ceee4aa29fbfd8879b4f303e35fcf6e0a9dba221c9946f364743f18"
+      }
+    ],
+    "hash": "9a83a0f0c850c3203ebec08e9132be0433dfde85197b728e698fdfc73746b5d0"
+  },
+  "artifacts": [
+    {
+      "path": "raw/w072-encoding.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "d1ca082b6a75a1d4cf4825426039133c0c95e0315b068fc067cc1c673082f33f",
+      "bytes": 92504
+    },
+    {
+      "path": "raw/w072-encoding-run.log",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "95dbe0dfe6d2be60bcee0f2e74fc91e4c03b52eda7c29859d61c0328e4167551",
+      "bytes": 985
+    }
+  ],
+  "notes": "Encoding suite after: 197836 PASS / 756022 total (26.2%), 8111 FAIL, 550057 NOTRUN unchanged (iframe form suites). Before (v0.7.1 raw): 4044 PASS. big5-encoder.html 13/13, eucjp-encode-href.html 7392/7392, iso-2022-jp-encoder.html 7/12. Iframes BLOCKED: see DESIGN.md section 5 approval options. Manifest denominator sha 9a4b20d8 unchanged.",
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "wpt072-independent-reviewer",
+    "note": "tests/encoding_lexbor_test.c gains encode vectors reviewed in this PR; no prior assertions weakened"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "wpt072-independent-reviewer",
+    "reviewer_session": "wpt072-243-review-20261215",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
+    "head_sha": "f333574c3d9c28bba480a791cf90bc48c5dfd3bb",
+    "gate_hash": "9a83a0f0c850c3203ebec08e9132be0433dfde85197b728e698fdfc73746b5d0",
+    "evidence_sha256": "3a67566797c750e739f6a2c550991a10e4ceea4236340e5f40d4f94fd789aeb6",
+    "reviewed_at": "2026-12-15T15:30:00Z"
+  }
+}

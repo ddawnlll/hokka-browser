@@ -143,10 +143,12 @@ fn hokka_set_js_enabled__doc(eng: Engine&, enabled: u8) {
 
 fn parse_html_into_eng(eng: Engine&, src: const u8[:]) -> u32 {
     // Valid UTF-8 is parsed straight from `src` with no copy; other encodings from the decoded buffer (#176).
-    let borrowed = decode_html_to_utf8(src, eng.doc_charset[..], eng.decoded_html);
+    let borrowed = decode_html_to_utf8(src, eng.doc_charset[..], eng.decoded_html, eng.doc_encoding);
     eng.doc_charset.clear();
+    let sniffed_encoding = eng.doc_encoding;
     let text: const u8[:] = if borrowed >= 0 { src[borrowed..src.len] } else { eng.decoded_html[..] };
     let _ = init_document(eng, eng, SandboxLimits { .. });
+    eng.doc_encoding = sniffed_encoding; // dom_reset clears it; the sniffed encoding survives into this document (#243)
     let smode = if eng.js_enabled != 0 { ScriptingMode.Enabled } else { ScriptingMode.Disabled };
     let _ = parse_html(eng, eng, text, smode);
     collect_html_resources(eng);
@@ -235,6 +237,19 @@ export fn hokka_doc_title() -> const u8[:] {
 // Per-document body of hokka_doc_title; `eng` is the selected document's engine [M:I1].
 fn hokka_doc_title__doc(eng: Engine&) -> const u8[:] {
     eng.text_buf[(eng.doc_meta.title_off as i64)..((eng.doc_meta.title_off + eng.doc_meta.title_len) as i64)]
+}
+
+// Returns the sniffed WHATWG encoding id of the selected document (UTF-8 until sniffed).
+export fn hokka_doc_encoding() -> i32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_doc_encoding__doc(eng_chrome);
+    }
+    return hokka_doc_encoding__doc(eng_page);
+}
+
+// Per-document body of hokka_doc_encoding; `eng` is the selected document's engine [M:I1].
+fn hokka_doc_encoding__doc(eng: Engine&) -> i32 {
+    eng.doc_encoding
 }
 
 // Returns total laid-out document content height in pixels.

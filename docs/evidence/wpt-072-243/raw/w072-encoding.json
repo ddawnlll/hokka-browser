@@ -1,0 +1,2795 @@
+{
+  "wpt_commit": "7901dcf6",
+  "wpt_commit_full": "7901dcf61875fb2ace4a3cd4e3729c66fc9df06f",
+  "hokka_commit": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
+  "manifest_sha256": "ff754eab874ef6d166073a489b261d8b24e95f86ddb8b296bbd558302ba5df76",
+  "environment": "headless-linux",
+  "environment_detail": {
+    "platform": "Linux-6.12.115+deb13.1-amd64-x86_64-with-glibc2.41",
+    "python": "3.13.5",
+    "machine": "x86_64"
+  },
+  "test_selection": {
+    "suite_arg": "encoding_testharness",
+    "hokka_only": true,
+    "suites": [
+      "WPT encoding/ (testharness, v0.7.1 baseline)"
+    ],
+    "reftest_suites": [],
+    "crashtest_suites": []
+  },
+  "not_run_ledger": [
+    {
+      "file": "css/css-content/attr-case-sensitivity-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/attr-case-sensitivity-002.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/attr-case-sensitivity-003.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/attr-case-sensitivity-004.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/attr-chained-pseudo-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/content-none-select-1.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-alt.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-display-contents.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-display-none.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-dynamic.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-gradient.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-image-alt.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-image-no-src.tentative.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-image-src.tentative.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-on-replaced-element.tentative.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-root-canvas-bg-from-body.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-root-canvas-bg.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-root.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/pseudo-element-gradient.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/pseudo-element-image-set.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/pseudo-element-inline-box.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-002.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-003.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-004.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-005.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-006.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-007.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-008.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-009.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-010.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-011.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-012.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-013.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-014.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-015.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-016.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-017.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-018.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-019.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-020.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-021.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-022.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-023.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-024.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-025.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-026.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-027.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-028.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-029.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-030.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-031.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-032.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-033.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-034.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-035.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-002.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-003.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-004.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-005.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-line.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-lang-dynamic-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-match-parent-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-slot-scoping.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/reference/pass_if_filler_text_underlined.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/events/event-global.worker.js",
+      "reason": "worker variant not supported by runner"
+    },
+    {
+      "file": "dom/idlharness.any.js",
+      "reason": "no window variant (globals=worker)"
+    },
+    {
+      "file": "dom/idlharness.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "dom/nodes/moveBefore/focus-preserve-render.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-as-flex-item.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-slot.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/nodes/remove-from-shadow-host-and-adopt-into-iframe.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/slot-recalc.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/api-basics.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/api-surrogates-utf8.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/encodeInto-tail-unmodified.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/encodeInto.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/eof-shift_jis.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/eof-utf-8-one.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/eof-utf-8-three.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/eof-utf-8-two.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/idlharness.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/iso-2022-jp-decoder.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/backpressure.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-attributes.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-bad-chunks.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-ignore-bom.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-incomplete-input.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-non-utf8.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-split-character.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-utf8.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/encode-bad-chunks.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/encode-utf8.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/readable-writable-properties.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-arguments.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-byte-order-marks.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-copy.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-fatal-streaming.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-fatal.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-ignorebom.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-streaming.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-utf16-surrogates.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textencoder-utf16-surrogates.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "url/idlharness.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    }
+  ],
+  "inventory": {
+    "css": {
+      "any_js": 0,
+      "crash_html": 512,
+      "other_html": 6954,
+      "reftest_html": 11447,
+      "testharness_html": 4615,
+      "window_js": 0,
+      "worker_js": 0
+    },
+    "dom": {
+      "any_js": 10,
+      "crash_html": 38,
+      "other_html": 40,
+      "reftest_html": 5,
+      "testharness_html": 551,
+      "window_js": 32,
+      "worker_js": 1
+    },
+    "encoding": {
+      "any_js": 38,
+      "crash_html": 2,
+      "other_html": 45,
+      "reftest_html": 4,
+      "testharness_html": 111,
+      "window_js": 4,
+      "worker_js": 0
+    },
+    "html": {
+      "any_js": 0,
+      "crash_html": 84,
+      "other_html": 490,
+      "reftest_html": 513,
+      "testharness_html": 760,
+      "window_js": 22,
+      "worker_js": 0
+    },
+    "url": {
+      "any_js": 25,
+      "crash_html": 0,
+      "other_html": 0,
+      "reftest_html": 0,
+      "testharness_html": 6,
+      "window_js": 4,
+      "worker_js": 0
+    }
+  },
+  "timestamp_utc": "2026-12-15T14:22:42Z",
+  "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
+  "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
+  "execution_summary": {
+    "discovered_html": 0,
+    "selected_subtests_and_tests": 756022,
+    "executed": 756022,
+    "passed": 197836,
+    "failed": 8111,
+    "crashed": 0,
+    "timed_out": 18,
+    "runner_timeout": 0,
+    "runner_error": 0,
+    "unsupported": 0,
+    "infra_error": 0,
+    "not_run": 550057,
+    "not_run_ledger_entries": 106,
+    "status_counts": {
+      "PASS": 197836,
+      "FAIL": 8111,
+      "TIMEOUT": 18,
+      "NOTRUN": 550057
+    }
+  },
+  "unexpected_404s": [
+    "/",
+    "/interfaces/encoding.idl",
+    "/interfaces/streams.idl",
+    "/resources/WebIDLParser.js"
+  ],
+  "suites": [
+    {
+      "suite": "WPT encoding/ (testharness, v0.7.1 baseline)",
+      "files_count": 149,
+      "total": 756022,
+      "hokka": 197836,
+      "hokka_statuses": {
+        "PASS": 197836,
+        "FAIL": 8111,
+        "TIMEOUT": 18,
+        "NOTRUN": 550057
+      },
+      "chrome": null,
+      "chrome_statuses": null,
+      "firefox": null,
+      "firefox_statuses": null,
+      "matched_vs_chrome": null,
+      "matched_vs_firefox": null,
+      "top_missing_apis": [
+        [
+          "ReadableStream",
+          64
+        ],
+        [
+          "TextDecoderStream",
+          47
+        ],
+        [
+          "req.overrideMimeType",
+          26
+        ],
+        [
+          "TextEncoderStream",
+          2
+        ]
+      ],
+      "failure_samples": [
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"\\vunicode-1-1-utf-8\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"unicode-1-1-utf-8\\v\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"\\vunicode-1-1-utf-8\\v\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"\u00a0unicode-1-1-utf-8\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"unicode-1-1-utf-8\u00a0\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"\u00a0unicode-1-1-utf-8\u00a0\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"\u2028unicode-1-1-utf-8\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"unicode-1-1-utf-8\u2028\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"\u2028unicode-1-1-utf-8\u2028\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"\u2029unicode-1-1-utf-8\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"unicode-1-1-utf-8\u2029\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"\u2029unicode-1-1-utf-8\u2029\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"\\vutf-8\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"utf-8\\v\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"\\vutf-8\\v\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"\u00a0utf-8\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"utf-8\u00a0\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"\u00a0utf-8\u00a0\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"\u2028utf-8\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "subtest": "Invalid label \"utf-8\u2028\" should be rejected by TextDecoder.",
+          "status": "FAIL",
+          "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw"
+        }
+      ],
+      "files": [
+        {
+          "file": "encoding/api-basics.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 142.5,
+          "hokka_pass": 6,
+          "hokka_total": 6,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/api-invalid-label.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 805.4,
+          "hokka_pass": 3253,
+          "hokka_total": 3421,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/api-replacement-encodings.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 113.8,
+          "hokka_pass": 6,
+          "hokka_total": 6,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/api-surrogates-utf8.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 91.0,
+          "hokka_pass": 6,
+          "hokka_total": 6,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/big5-encoder.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 112.1,
+          "hokka_pass": 13,
+          "hokka_total": 13,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/bom-handling.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 113.7,
+          "hokka_pass": 1,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/encodeInto-tail-unmodified.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 805.6,
+          "hokka_pass": 1,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/encodeInto.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 124.7,
+          "hokka_pass": 109,
+          "hokka_total": 111,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/idlharness.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 110.7,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/iso-2022-jp-decoder.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 101.5,
+          "hokka_pass": 0,
+          "hokka_total": 38,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/iso-2022-jp-encoder.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 107.9,
+          "hokka_pass": 7,
+          "hokka_total": 12,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/json-document-utf8.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 137.2,
+          "hokka_pass": 0,
+          "hokka_total": 5,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-decode-cseucpkdfmtjapanese.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 123.7,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-decode-errors.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 92.5,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-decode-x-euc-jp.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 106.8,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-decode.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 150.6,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-encode-form-cseucpkdfmtjapanese.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 337.0,
+          "hokka_pass": 0,
+          "hokka_total": 7392,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-encode-form-errors-han.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 621.1,
+          "hokka_pass": 0,
+          "hokka_total": 21269,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-encode-form-errors-hangul.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 432.3,
+          "hokka_pass": 0,
+          "hokka_total": 11183,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-encode-form-errors-misc.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 196.8,
+          "hokka_pass": 0,
+          "hokka_total": 3431,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-encode-form-x-euc-jp.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 383.9,
+          "hokka_pass": 0,
+          "hokka_total": 7392,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-encode-form.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 283.2,
+          "hokka_pass": 0,
+          "hokka_total": 7392,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-encode-href-errors-han.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 8647.6,
+          "hokka_pass": 21269,
+          "hokka_total": 21269,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-encode-href-errors-hangul.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 3934.2,
+          "hokka_pass": 11183,
+          "hokka_total": 11183,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-encode-href-errors-misc.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 1272.5,
+          "hokka_pass": 3431,
+          "hokka_total": 3431,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/euc-jp/eucjp-encode-href.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 2487.7,
+          "hokka_pass": 7392,
+          "hokka_total": 7392,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/iso-2022-jp/iso2022jp-decode-csiso2022jp.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 98.1,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/iso-2022-jp/iso2022jp-decode-errors.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 127.2,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/iso-2022-jp/iso2022jp-decode.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 146.4,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/iso-2022-jp/iso2022jp-encode-form-csiso2022jp.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 402.5,
+          "hokka_pass": 0,
+          "hokka_total": 7329,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/iso-2022-jp/iso2022jp-encode-form-errors-han.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 621.4,
+          "hokka_pass": 0,
+          "hokka_total": 21269,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/iso-2022-jp/iso2022jp-encode-form-errors-hangul.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 392.2,
+          "hokka_pass": 0,
+          "hokka_total": 11183,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/iso-2022-jp/iso2022jp-encode-form-errors-misc.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 226.2,
+          "hokka_pass": 0,
+          "hokka_total": 3431,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/iso-2022-jp/iso2022jp-encode-form-errors-stateful.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 117.6,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/iso-2022-jp/iso2022jp-encode-form.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 285.2,
+          "hokka_pass": 0,
+          "hokka_total": 7392,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/iso-2022-jp/iso2022jp-encode-href-errors-han.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 7938.9,
+          "hokka_pass": 21269,
+          "hokka_total": 21269,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/iso-2022-jp/iso2022jp-encode-href-errors-hangul.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 3821.8,
+          "hokka_pass": 11183,
+          "hokka_total": 11183,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/iso-2022-jp/iso2022jp-encode-href-errors-misc.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 1296.1,
+          "hokka_pass": 3431,
+          "hokka_total": 3431,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/iso-2022-jp/iso2022jp-encode-href.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 2500.6,
+          "hokka_pass": 7392,
+          "hokka_total": 7392,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-decode-csshiftjis.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 115.4,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-decode-errors.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 103.8,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-decode-ms932.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 154.3,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-decode-ms_kanji.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 177.7,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-decode-shift-jis.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 182.8,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-decode-sjis.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 127.2,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-decode-windows-31j.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 150.6,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-decode-x-sjis.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 157.3,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-decode.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 121.4,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-form-csshiftjis.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 383.1,
+          "hokka_pass": 0,
+          "hokka_total": 7393,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-form-errors-han.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 502.7,
+          "hokka_pass": 0,
+          "hokka_total": 21269,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-form-errors-hangul.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 459.0,
+          "hokka_pass": 0,
+          "hokka_total": 11183,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-form-errors-misc.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 294.4,
+          "hokka_pass": 0,
+          "hokka_total": 3430,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-form-ms932.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 258.5,
+          "hokka_pass": 0,
+          "hokka_total": 7393,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-form-ms_kanji.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 389.7,
+          "hokka_pass": 0,
+          "hokka_total": 7393,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-form-shift-jis.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 415.8,
+          "hokka_pass": 0,
+          "hokka_total": 7393,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-form-sjis.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 385.6,
+          "hokka_pass": 0,
+          "hokka_total": 7393,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-form-windows-31j.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 377.4,
+          "hokka_pass": 0,
+          "hokka_total": 7393,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-form-x-sjis.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 363.1,
+          "hokka_pass": 0,
+          "hokka_total": 7393,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-form.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 392.5,
+          "hokka_pass": 0,
+          "hokka_total": 7393,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-href-errors-han.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 8202.1,
+          "hokka_pass": 21269,
+          "hokka_total": 21269,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-href-errors-hangul.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 4358.6,
+          "hokka_pass": 11183,
+          "hokka_total": 11183,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-href-errors-misc.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 1334.7,
+          "hokka_pass": 3430,
+          "hokka_total": 3430,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-japanese/shift_jis/sjis-encode-href.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 2637.4,
+          "hokka_pass": 7393,
+          "hokka_total": 7393,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-decode-cseuckr.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 169.4,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-decode-csksc56011987.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 112.3,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-decode-errors.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 119.8,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-decode-iso-ir-149.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 148.7,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-decode-korean.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 164.1,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-decode-ks_c_5601-1987.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 162.0,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-decode-ks_c_5601-1989.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 115.5,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-decode-ksc5601.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 185.0,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-decode-ksc_5601.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 161.7,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-decode-windows-949.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 114.2,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-decode.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 144.8,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-form-cseuckr.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 482.7,
+          "hokka_pass": 0,
+          "hokka_total": 17048,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-form-csksc56011987.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 436.4,
+          "hokka_pass": 0,
+          "hokka_total": 17048,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-form-errors-han.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 717.7,
+          "hokka_pass": 0,
+          "hokka_total": 23097,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-form-errors-misc.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 203.8,
+          "hokka_pass": 0,
+          "hokka_total": 3119,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-form-iso-ir-149.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 639.9,
+          "hokka_pass": 0,
+          "hokka_total": 17048,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-form-korean.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 754.7,
+          "hokka_pass": 0,
+          "hokka_total": 17048,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-form-ks_c_5601-1987.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 532.3,
+          "hokka_pass": 0,
+          "hokka_total": 17048,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-form-ks_c_5601-1989.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 673.3,
+          "hokka_pass": 0,
+          "hokka_total": 17048,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-form-ksc5601.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 523.7,
+          "hokka_pass": 0,
+          "hokka_total": 17048,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-form-ksc_5601.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 596.6,
+          "hokka_pass": 0,
+          "hokka_total": 17048,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-form-windows-949.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 596.6,
+          "hokka_pass": 0,
+          "hokka_total": 17048,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-form.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 498.5,
+          "hokka_pass": 0,
+          "hokka_total": 17048,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-href-errors-han.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "timer terminated after 8000ms timeout",
+          "hokka_duration_ms": 9088.4,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-href-errors-misc.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 1213.9,
+          "hokka_pass": 3119,
+          "hokka_total": 3119,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-korean/euc-kr/euckr-encode-href.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 6758.9,
+          "hokka_pass": 17048,
+          "hokka_total": 17048,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-schinese/gb18030/gb18030-decoder.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 236.3,
+          "hokka_pass": 0,
+          "hokka_total": 275,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-schinese/gb18030/gb18030-encoder.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 216.3,
+          "hokka_pass": 236,
+          "hokka_total": 254,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-schinese/gbk/gbk-decoder.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 115.2,
+          "hokka_pass": 0,
+          "hokka_total": 82,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-schinese/gbk/gbk-encoder.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 121.9,
+          "hokka_pass": 31,
+          "hokka_total": 49,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-decode-big5-hkscs.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 95.5,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-decode-cn-big5.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 152.7,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-decode-csbig5.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 123.5,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-decode-errors.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 118.8,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-decode-extra.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 152.7,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-decode-x-x-big5.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 106.9,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-decode.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 99.7,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-enc-ascii.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 166.2,
+          "hokka_pass": 123,
+          "hokka_total": 123,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-form-big5-hkscs.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 489.2,
+          "hokka_pass": 0,
+          "hokka_total": 14362,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-form-cn-big5.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 639.4,
+          "hokka_pass": 0,
+          "hokka_total": 14362,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-form-csbig5.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 440.8,
+          "hokka_pass": 0,
+          "hokka_total": 14362,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-form-errors-extBa.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 754.2,
+          "hokka_pass": 0,
+          "hokka_total": 21140,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-form-errors-extBb.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 558.6,
+          "hokka_pass": 0,
+          "hokka_total": 21291,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-form-errors-han.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 588.0,
+          "hokka_pass": 0,
+          "hokka_total": 14409,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-form-errors-hangul.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 567.1,
+          "hokka_pass": 0,
+          "hokka_total": 11183,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-form-errors-misc.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 316.1,
+          "hokka_pass": 0,
+          "hokka_total": 3436,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-form-errors-pua.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 331.0,
+          "hokka_pass": 0,
+          "hokka_total": 6399,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-form-x-x-big5.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 678.5,
+          "hokka_pass": 0,
+          "hokka_total": 14362,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-form.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 472.3,
+          "hokka_pass": 0,
+          "hokka_total": 14362,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-href-errors-han.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 5097.9,
+          "hokka_pass": 14409,
+          "hokka_total": 14409,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-href-errors-hangul.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 4019.7,
+          "hokka_pass": 11183,
+          "hokka_total": 11183,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-href-errors-misc.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 1358.7,
+          "hokka_pass": 3436,
+          "hokka_total": 3436,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/legacy-mb-tchinese/big5/big5-encode-href.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 4907.2,
+          "hokka_pass": 14362,
+          "hokka_total": 14362,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/remove-only-one-bom.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 102.8,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/replacement-encodings.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 127.1,
+          "hokka_pass": 0,
+          "hokka_total": 12,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/sharedarraybuffer.https.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 78.7,
+          "hokka_pass": 1,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/single-byte-decoder.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 740.7,
+          "hokka_pass": 5,
+          "hokka_total": 336,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/sniffing.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 97.7,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/streams/backpressure.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 93.1,
+          "hokka_pass": 0,
+          "hokka_total": 4,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/streams/decode-attributes.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 141.8,
+          "hokka_pass": 0,
+          "hokka_total": 28,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/streams/decode-bad-chunks.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 135.0,
+          "hokka_pass": 0,
+          "hokka_total": 5,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/streams/decode-ignore-bom.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 118.0,
+          "hokka_pass": 0,
+          "hokka_total": 12,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/streams/decode-incomplete-input.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 91.1,
+          "hokka_pass": 0,
+          "hokka_total": 2,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/streams/decode-non-utf8.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 147.0,
+          "hokka_pass": 0,
+          "hokka_total": 13,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/streams/decode-split-character.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 120.5,
+          "hokka_pass": 0,
+          "hokka_total": 11,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/streams/decode-utf8.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 130.9,
+          "hokka_pass": 0,
+          "hokka_total": 12,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/streams/encode-bad-chunks.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 129.4,
+          "hokka_pass": 0,
+          "hokka_total": 6,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/streams/encode-utf8.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 187.0,
+          "hokka_pass": 0,
+          "hokka_total": 22,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/streams/readable-writable-properties.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 147.0,
+          "hokka_pass": 0,
+          "hokka_total": 2,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textdecoder-arguments.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 130.9,
+          "hokka_pass": 0,
+          "hokka_total": 4,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textdecoder-byte-order-marks.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 127.3,
+          "hokka_pass": 3,
+          "hokka_total": 3,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textdecoder-copy.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 106.4,
+          "hokka_pass": 0,
+          "hokka_total": 2,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textdecoder-eof.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 119.5,
+          "hokka_pass": 0,
+          "hokka_total": 2,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textdecoder-fatal-single-byte.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 1081.4,
+          "hokka_pass": 512,
+          "hokka_total": 7168,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textdecoder-fatal-streaming.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 117.6,
+          "hokka_pass": 7,
+          "hokka_total": 8,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textdecoder-fatal.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 163.5,
+          "hokka_pass": 36,
+          "hokka_total": 36,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textdecoder-ignorebom.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 97.0,
+          "hokka_pass": 4,
+          "hokka_total": 4,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textdecoder-labels.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 168.3,
+          "hokka_pass": 12,
+          "hokka_total": 222,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textdecoder-mistakes.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 215.3,
+          "hokka_pass": 20,
+          "hokka_total": 108,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textdecoder-streaming.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 175.5,
+          "hokka_pass": 0,
+          "hokka_total": 32,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textdecoder-utf16-surrogates.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 106.4,
+          "hokka_pass": 10,
+          "hokka_total": 10,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textencoder-constructor-non-utf.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 202.3,
+          "hokka_pass": 45,
+          "hokka_total": 79,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/textencoder-utf16-surrogates.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 152.8,
+          "hokka_pass": 7,
+          "hokka_total": 7,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/unsupported-encodings.any.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 164.0,
+          "hokka_pass": 0,
+          "hokka_total": 14,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/utf-32-from-win1252.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 142.7,
+          "hokka_pass": 0,
+          "hokka_total": 8,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "encoding/utf-32.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 171.6,
+          "hokka_pass": 0,
+          "hokka_total": 8,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        }
+      ]
+    }
+  ],
+  "reftest_suites": [],
+  "crashtest_suites": [],
+  "reftest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "crashtest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "totals": {
+    "total": 756022,
+    "hokka": 197836,
+    "hokka_pct": 26.2,
+    "chrome": null,
+    "chrome_pct": null,
+    "firefox": null,
+    "firefox_pct": null,
+    "matched_vs_chrome_pct": null,
+    "matched_vs_firefox_pct": null
+  }
+}

@@ -168,7 +168,26 @@ const URL_BOOTSTRAP_JS: &str = r#"
       .replace(/[!'()~]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
   }
   function decodeForm(str) {
-    return decodeURIComponent(String(str).replace(/\+/g, ' '));
+    // Percent-decode to bytes, then read them as UTF-8 with replacement.
+    // WHATWG urlencoded parsing never throws: a non-UTF-8 byte sequence
+    // (e.g. Big5 %A4%40 in a legacy document) becomes U+FFFD, it does not
+    // raise the URIError decodeURIComponent throws on malformed UTF-8 (#243).
+    const s = String(str).replace(/\+/g, ' ');
+    const bytes = [];
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === '%' && i + 2 < s.length && /^[0-9A-Fa-f]{2}$/.test(s.slice(i + 1, i + 3))) {
+        bytes.push(parseInt(s.slice(i + 1, i + 3), 16));
+        i += 2;
+      } else {
+        const cp = s.codePointAt(i);
+        if (cp > 0xFFFF) i++;
+        if (cp < 0x80) bytes.push(cp);
+        else if (cp < 0x800) bytes.push(0xC0 | (cp >> 6), 0x80 | (cp & 0x3F));
+        else if (cp < 0x10000) bytes.push(0xE0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+        else bytes.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3F), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+      }
+    }
+    return new TextDecoder('utf-8').decode(new Uint8Array(bytes));
   }
 
   class URLSearchParams {

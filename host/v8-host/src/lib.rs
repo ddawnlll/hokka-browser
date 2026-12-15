@@ -62,6 +62,7 @@ extern "C" {
     fn hokka_script_src(idx: u32, out_len: *mut i64) -> *const u8;
     fn hokka_script_code(idx: u32, out_len: *mut i64) -> *const u8;
     fn hokka_recompute_and_layout(viewport_w: f32) -> u32;
+    fn hokka_doc_encoding() -> i32;
 }
 
 // Engine-neutral primitives and #19 security policy, shared C in
@@ -103,6 +104,8 @@ extern "C" {
                         resp_headers: *const u8, hdr_len: u64,
                         out: *mut u8, cap: u64, out_len: *mut u64) -> i32;
     fn hk_js_is_js_mime(content_type: *const u8, ct_len: u64, url: *const u8, url_len: u64) -> u32;
+    fn hk_js_encode_query(input: *const u8, input_len: u64, enc: i32,
+                          out: *mut u8, cap: u64, out_len: *mut u64) -> i32;
     fn hk_js_broker_fetch(fetch_fn: Option<HokkaV8FetchFn>, doc_url: *const u8, doc_len: u64,
                           method: *const u8, method_len: u64, url: *const u8, url_len: u64,
                           req_headers: *const u8, hdr_len: u64, body: *const u8, body_len: u64,
@@ -708,6 +711,26 @@ fn cb_doc_url(scope: &mut v8::HandleScope, _a: v8::FunctionCallbackArguments, mu
     rv.set(v8::String::new(scope, &u).unwrap().into());
 }
 
+// Serialises a URL query in the document encoding (#243): __hk_encode_query(utf8)
+// returns the percent-escaped query (no leading '?'), or null on failure.
+// The encoding id comes from the selected Goose document (hokka_doc_encoding).
+fn cb_encode_query(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
+    let input = args.get(0).to_rust_string_lossy(scope);
+    let enc = unsafe { hokka_doc_encoding() };
+    let (st, text) = prim_text_call(|out, cap, need| unsafe {
+        hk_js_encode_query(
+            input.as_ptr(), input.len() as u64,
+            enc,
+            out, cap, need,
+        )
+    });
+    if st == HK_JS_OK {
+        rv.set(v8::String::new(scope, &text).unwrap().into());
+    } else {
+        rv.set(v8::null(scope).into());
+    }
+}
+
 fn cb_wpt_report(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
     let payload = args.get(0).to_rust_string_lossy(scope);
     LAST_WPT_REPORT.with(|rep| *rep.borrow_mut() = payload);
@@ -1152,6 +1175,7 @@ fn install_dom_bindings(scope: &mut v8::HandleScope, global: v8::Local<v8::Objec
     }
     bind!("__hk_doc_title", cb_doc_title);
     bind!("__hk_doc_url", cb_doc_url);
+    bind!("__hk_encode_query", cb_encode_query);
     bind!("__hk_wpt_report", cb_wpt_report);
     bind!("__hk_record_null_origin", cb_record_null_origin);
     bind!("__hk_console_log", cb_console_log);

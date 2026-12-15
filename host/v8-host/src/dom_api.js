@@ -2089,7 +2089,127 @@
     show() { this.setAttribute('open', ''); }
     close() { this.removeAttribute('open'); }
   }
-  class HTMLAnchorElement extends HTMLElement {}
+  // HTMLAnchorElement URL reflection [WHATWG HTML §4.8.1, URL §5.5] (#243).
+  // `href` reflects the content attribute (as set, unresolved); `search` and
+  // friends parse the resolved URL against the document base. Setting a part
+  // re-serialises the resolved URL into the content attribute. The query is
+  // encoded in the document encoding (via __hk_encode_query) so legacy
+  // documents serialise hrefs exactly as the encoding suites require.
+  class HTMLAnchorElement extends HTMLElement {
+    _documentBase() {
+      // The document base URL: <base href> if present, else the document URL.
+      const doc = this._ownerDoc || mainDoc;
+      if (doc) {
+        const bases = doc.getElementsByTagName ? doc.getElementsByTagName('base') : null;
+        if (bases && bases.length) {
+          const b = bases[0].getAttribute('href');
+          if (b) {
+            try { return new g.URL(b, doc.URL || _docUrl).href; } catch (_) {}
+          }
+        }
+        return doc.URL || _docUrl;
+      }
+      return _docUrl;
+    }
+    _resolvedUrl() {
+      const raw = this.getAttribute('href');
+      if (raw === null) return null;
+      try { return new g.URL(raw, this._documentBase()); } catch (_) { return null; }
+    }
+    _setResolvedPart(part, value) {
+      const u = this._resolvedUrl();
+      if (!u) return;
+      u[part] = String(value);
+      this.setAttribute('href', u.href);
+    }
+    get href() { return this.getAttribute('href') || ''; }
+    set href(v) {
+      // WHATWG URL §5.5: the query is serialised in the document encoding
+      // before parsing (#243). Ada percent-encodes in UTF-8, so pre-encode
+      // the query segment here; everything else is stored verbatim.
+      const raw = String(v);
+      const q = raw.indexOf('?');
+      const h = raw.indexOf('#');
+      if (q >= 0 && (h < 0 || q < h)) {
+        const tail = h >= 0 ? raw.slice(h) : '';
+        const query = raw.slice(q + 1, h >= 0 ? h : raw.length);
+        const encoded = (typeof __hk_encode_query === 'function') ? __hk_encode_query(query) : null;
+        if (encoded !== null) {
+          this.setAttribute('href', raw.slice(0, q + 1) + encoded + tail);
+          return;
+        }
+      }
+      this.setAttribute('href', raw);
+    }
+    get origin() { const u = this._resolvedUrl(); return u ? u.origin : ''; }
+    get protocol() { const u = this._resolvedUrl(); return u ? u.protocol : ''; }
+    set protocol(v) { this._setResolvedPart('protocol', v); }
+    get username() { const u = this._resolvedUrl(); return u ? u.username : ''; }
+    set username(v) { this._setResolvedPart('username', v); }
+    get password() { const u = this._resolvedUrl(); return u ? u.password : ''; }
+    set password(v) { this._setResolvedPart('password', v); }
+    get host() { const u = this._resolvedUrl(); return u ? u.host : ''; }
+    set host(v) { this._setResolvedPart('host', v); }
+    get hostname() { const u = this._resolvedUrl(); return u ? u.hostname : ''; }
+    set hostname(v) { this._setResolvedPart('hostname', v); }
+    get port() { const u = this._resolvedUrl(); return u ? u.port : ''; }
+    set port(v) { this._setResolvedPart('port', v); }
+    get pathname() { const u = this._resolvedUrl(); return u ? u.pathname : ''; }
+    set pathname(v) { this._setResolvedPart('pathname', v); }
+    get search() { const u = this._resolvedUrl(); return u ? u.search : ''; }
+    set search(v) {
+      // Encode in the document encoding first (#243), then set on the URL.
+      const rawQuery = String(v).replace(/^\?/, '');
+      const encoded = (typeof __hk_encode_query === 'function') ? __hk_encode_query(rawQuery) : null;
+      this._setResolvedPart('search', encoded !== null ? ('?' + encoded) : String(v));
+    }
+    get hash() { const u = this._resolvedUrl(); return u ? u.hash : ''; }
+    set hash(v) { this._setResolvedPart('hash', v); }
+    get text() { return this.textContent; }
+    set text(v) { this.textContent = String(v); }
+    get target() { return this.getAttribute('target') || ''; }
+    set target(v) { this.setAttribute('target', String(v)); }
+    get rel() { return this.getAttribute('rel') || ''; }
+    set rel(v) { this.setAttribute('rel', String(v)); }
+    get relList() {
+      const el = this;
+      const tokens = () => (el.getAttribute('rel') || '').split(/\s+/).filter(Boolean);
+      return {
+        get length() { return tokens().length; },
+        contains(t) { return tokens().includes(String(t)); },
+        item(i) { return tokens()[i] ?? null; },
+        get value() { return el.getAttribute('rel') || ''; },
+        set value(v) { el.setAttribute('rel', String(v)); },
+        toggle(t, force) {
+          const has = tokens().includes(String(t));
+          const want = force === undefined ? !has : !!force;
+          if (want && !has) el.setAttribute('rel', [...tokens(), String(t)].join(' '));
+          if (!want && has) el.setAttribute('rel', tokens().filter(x => x !== String(t)).join(' '));
+          return want;
+        },
+        add(t) { if (!tokens().includes(String(t))) el.setAttribute('rel', [...tokens(), String(t)].join(' ')); },
+        remove(t) { el.setAttribute('rel', tokens().filter(x => x !== String(t)).join(' ')); },
+        replace(oldT, newT) {
+          if (!tokens().includes(String(oldT))) return false;
+          el.setAttribute('rel', tokens().map(x => x === String(oldT) ? String(newT) : x).join(' '));
+          return true;
+        },
+        supports(t) { return typeof t === 'string'; },
+        [Symbol.iterator]() { return tokens()[Symbol.iterator](); },
+      };
+    }
+    get hreflang() { return this.getAttribute('hreflang') || ''; }
+    set hreflang(v) { this.setAttribute('hreflang', String(v)); }
+    get type() { return this.getAttribute('type') || ''; }
+    set type(v) { this.setAttribute('type', String(v)); }
+    get download() { return this.getAttribute('download') || ''; }
+    set download(v) { this.setAttribute('download', String(v)); }
+    get ping() { return this.getAttribute('ping') || ''; }
+    set ping(v) { this.setAttribute('ping', String(v)); }
+    get referrerPolicy() { return this.getAttribute('referrerpolicy') || ''; }
+    set referrerPolicy(v) { this.setAttribute('referrerpolicy', String(v)); }
+    toString() { return this.href; }
+  }
   class HTMLHeadElement extends HTMLElement {}
   class HTMLBodyElement extends HTMLElement {}
   class HTMLHtmlElement extends HTMLElement {}

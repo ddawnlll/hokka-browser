@@ -1,0 +1,9 @@
+Running WPT encoding/ (testharness, v0.7.1 baseline) (149 files) with genuine upstream testharness.js...
+
+=== GENUINE UPSTREAM WPT RESULTS ===
+  WARNING: unexpected 404s: ['/', '/interfaces/encoding.idl', '/interfaces/streams.idl', '/resources/WebIDLParser.js']
+  WPT encoding/ (testharness, v0.7.1 baseline) total=756022  Hokka=197836 ( 26.2%)
+    missing APIs: [('ReadableStream', 64), ('TextDecoderStream', 47), ('req.overrideMimeType', 26), ('TextEncoderStream', 2)]
+  TOTAL                                  total=756022  Hokka=197836 ( 26.2%)
+Execution summary: {'discovered_html': 0, 'selected_subtests_and_tests': 756022, 'executed': 756022, 'passed': 197836, 'failed': 8111, 'crashed': 0, 'timed_out': 18, 'runner_timeout': 0, 'runner_error': 0, 'unsupported': 0, 'infra_error': 0, 'not_run': 550057, 'not_run_ledger_entries': 106, 'status_counts': {'PASS': 197836, 'FAIL': 8111, 'TIMEOUT': 18, 'NOTRUN': 550057}}
+Saved -> build/w072-encoding.json and build/w072-encoding.html
