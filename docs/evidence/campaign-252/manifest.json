@@ -4,7 +4,7 @@
   "title": "CSSOM geometry freshness (#252) + range track/thumb rendering (#253)",
   "change_kind": "visual",
   "base_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
-  "head_sha": "PENDING",
+  "head_sha": "ddfc2702c697cdb1511ed04febddf02d2ea3a09d",
   "author": "campaign-w2",
   "platform": {
     "os": "linux",
