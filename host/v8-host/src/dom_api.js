@@ -2281,6 +2281,95 @@
   }
 
   let _readyState = 'loading';
+  // FontFaceSet backing store for document.fonts (CSS Fonts 4 §4.5).
+  // Hokka registers @font-face bytes natively in Goose (css.goose) and has no
+  // JS FontFace objects yet, so the set is honestly empty: no entries are
+  // fabricated and load()/check() never claim a font is available. `ready`
+  // still resolves at load completion, which is exactly what the ~190
+  // `document.fonts.ready.then(...)` WPT files need to register subtests.
+  const _fontFaceSetFonts = new Set();
+  let _fontFaceSetReadyPromise = null;
+  let _fontFaceSetReadyResolve = null;
+  function _fontFaceSetStatus() {
+    return _readyState === 'complete' ? 'loaded' : 'loading';
+  }
+  function _ensureFontFaceSetReadyPromise() {
+    if (!_fontFaceSetReadyPromise) {
+      if (_readyState === 'complete') {
+        _fontFaceSetReadyPromise = Promise.resolve(_mainFontFaceSet);
+      } else {
+        _fontFaceSetReadyPromise = new Promise((resolve) => { _fontFaceSetReadyResolve = resolve; });
+      }
+    }
+    return _fontFaceSetReadyPromise;
+  }
+  function _resolveFontFaceSetReady() {
+    if (_fontFaceSetReadyResolve) {
+      const resolveReady = _fontFaceSetReadyResolve;
+      _fontFaceSetReadyResolve = null;
+      resolveReady(_mainFontFaceSet);
+    } else if (!_fontFaceSetReadyPromise) {
+      _fontFaceSetReadyPromise = Promise.resolve(_mainFontFaceSet);
+    }
+  }
+  class FontFaceSet extends EventTarget {
+    constructor() {
+      super();
+      // CSS Fonts 4: FontFaceSet has no public constructor (only via
+      // document.fonts / CSSFontFaceRule). `_mainFontFaceSet` constructs its
+      // one instance through an internal token; direct `new FontFaceSet()`
+      // throws TypeError as in Chromium.
+      if (!this._hokkaInternalConstruction) {
+        throw new TypeError("Failed to construct 'FontFaceSet': Illegal constructor");
+      }
+    }
+    get status() { return _fontFaceSetStatus(); }
+    get ready() { return _ensureFontFaceSetReadyPromise(); }
+    get size() { return _fontFaceSetFonts.size; }
+    add(fontFace) {
+      // No FontFace implementation exists to register; keep the set empty
+      // rather than fabricating a loaded face. Spec callers pass a FontFace.
+      if (fontFace === null || fontFace === undefined) {
+        throw domEx('TypeError', "Failed to execute 'add' on 'FontFaceSet': parameter 1 is not of type 'FontFace'");
+      }
+      return this;
+    }
+    delete(fontFace) {
+      if (fontFace === null || fontFace === undefined) {
+        throw domEx('TypeError', "Failed to execute 'delete' on 'FontFaceSet': parameter 1 is not of type 'FontFace'");
+      }
+      return false;
+    }
+    clear() { return this; }
+    has(fontFace) { return _fontFaceSetFonts.has(fontFace); }
+    check(font, text) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'check' on 'FontFaceSet': 1 argument required");
+      // Without JS FontFace loading, no web font can be confirmed available;
+      // generic/system families are not web fonts, so false is honest here.
+      return false;
+    }
+    load(font, text) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'load' on 'FontFaceSet': 1 argument required");
+      return Promise.resolve([]);
+    }
+    forEach(callback, thisArg) {
+      if (typeof callback !== 'function') throw new TypeError("Failed to execute 'forEach' on 'FontFaceSet': parameter 1 is not of type 'Function'");
+      _fontFaceSetFonts.forEach((value) => { callback.call(thisArg, value, value, this); });
+    }
+    entries() { return _fontFaceSetFonts.entries(); }
+    keys() { return _fontFaceSetFonts.keys(); }
+    values() { return _fontFaceSetFonts.values(); }
+    [Symbol.iterator]() { return _fontFaceSetFonts[Symbol.iterator](); }
+    get onloading() { return this._onloading || null; }
+    set onloading(handler) { this._onloading = handler; }
+    get onloadingdone() { return this._onloadingdone || null; }
+    set onloadingdone(handler) { this._onloadingdone = handler; }
+    get onloadingerror() { return this._onloadingerror || null; }
+    set onloadingerror(handler) { this._onloadingerror = handler; }
+  }
+  const _mainFontFaceSet = Object.create(FontFaceSet.prototype);
+  _mainFontFaceSet._hokkaInternalConstruction = true;
+  _mainFontFaceSet._listeners = null;
   const _docUrl = __hk_doc_url() || 'about:blank';
   // Cookie jar preserving per-cookie attributes for Depo snapshot.
   const _cookieMap = new Map();
@@ -2343,6 +2432,9 @@
       if (r.length) r[0].textContent = String(v);
     }
     get readyState() { return _readyState; }
+    get fonts() { return _mainFontFaceSet; }
+    get onreadystatechange() { return this._onreadystatechange || null; }
+    set onreadystatechange(handler) { this._onreadystatechange = handler; }
     get URL() { return _docUrl; }
     get documentURI() { return _docUrl; }
     get compatMode() { return 'CSS1Compat'; }
@@ -2681,6 +2773,7 @@
   g.DOMImplementation = DOMImplementation;
   g.Document = Document;
   g.XMLDocument = XMLDocument;
+  g.FontFaceSet = FontFaceSet;
 
   g.document = mainDoc;
   g.window = g;
@@ -2734,11 +2827,19 @@
   };
 
   g.__hokka_fire_load = function() {
+    if (_readyState === 'complete') return;
     _readyState = 'interactive';
+    const rscInteractive = new Event('readystatechange', { bubbles: false });
+    rscInteractive._isTrusted = true;
+    g.document.dispatchEvent(rscInteractive);
     const dcl = new Event('DOMContentLoaded', { bubbles: true });
     dcl._isTrusted = true;
     g.document.dispatchEvent(dcl);
     _readyState = 'complete';
+    const rscComplete = new Event('readystatechange', { bubbles: false });
+    rscComplete._isTrusted = true;
+    g.document.dispatchEvent(rscComplete);
+    _resolveFontFaceSetReady();
     const ld = new Event('load', { bubbles: false });
     ld._isTrusted = true;
     g.dispatchEvent(ld);

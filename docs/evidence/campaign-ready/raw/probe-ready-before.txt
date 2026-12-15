@@ -1,0 +1,5 @@
+BEFORE (3f39755): probe /tmp/probe-ready.html via --scene --js
+readyState_init:loading
+fonts_type:undefined val:undefined
+fonts_ready_type:undefined status:undefined
+FontFace:undefined FontFaceSet:undefined
