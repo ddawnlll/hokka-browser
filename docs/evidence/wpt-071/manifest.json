@@ -87,5 +87,17 @@
     "changed": false,
     "reviewed": true,
     "note": "runner/manifest changes are the subject of this PR; no prior tests modified"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-wpt-reviewer",
+    "reviewer_session": "wpt071-review-20261215T1245Z",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "1e78e2c310e39cfb6fbf52a9e1771d26f23d1793",
+    "head_sha": "56fab0e988e068461cfa8f95f8d183dd98c57e0d",
+    "gate_hash": "29ad7d60f3206595f0fd5f663152fd9d81bfc0b4fabc4aae5ceef40fe4d7e6e1",
+    "evidence_sha256": "3babc4aff29190967b7775cc5912b9933b1f2ca94116cabfcf6d0892911af2ab",
+    "reviewed_at": "2026-12-15T12:45:00Z"
   }
 }
