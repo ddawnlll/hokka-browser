@@ -1,0 +1,86 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 243,
+  "title": "v0.7.1 WPT foundation baseline (7901dcf)",
+  "change_kind": "nonvisual",
+  "base_sha": "1e78e2c310e39cfb6fbf52a9e1771d26f23d1793",
+  "head_sha": "1e78e2c310e39cfb6fbf52a9e1771d26f23d1793",
+  "author": "hermes-wpt071",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless",
+    "device": "server-3 Debian 13, 11Gi RAM"
+  },
+  "commands": [
+    "python3 judges/wpt_manifest_gen.py",
+    "python3 judges/wpt_runner.py --hokka-only --suite all --manifest judges/wpt071_manifest.json --out build/wpt071-baseline.json",
+    "python3 judges/wpt_cluster.py build/wpt071-baseline.json --out-dir build/wpt071",
+    "python3 judges/wpt_queue.py build/wpt071/wpt-queue.json --next 15",
+    "python3 judges/regression_gate.py --self-test"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "40c7daec2ac91f9cebcc1f5cc68211f9a93f78e337fa8ec479c0b39acc68ae06"
+      },
+      {
+        "path": "judges/wpt_manifest_gen.py",
+        "sha256": "fbf77356c549440c311c539250a867c94f71813d642a795f4677beef10e22189"
+      },
+      {
+        "path": "judges/wpt071_manifest.json",
+        "sha256": "9a4b20d872046fa58730b10ae1d9b8a396811d7054d1ada8e3e224b6b332f2c7"
+      },
+      {
+        "path": "judges/wpt_cluster.py",
+        "sha256": "b9ac6be191f612315de261db80217db45e1864d3860113240da5f9da02860a6e"
+      },
+      {
+        "path": "judges/wpt_queue.py",
+        "sha256": "20e5138c7b6e516deda7c904d19e9f3d19a39fd732de71e4be8ba6b0281da73d"
+      },
+      {
+        "path": "cli/hokka_cli.c",
+        "sha256": "8bf3e28abb4546c033e160da1145fb6bc7e079f0c89ee28c50a99e7469b3ab7d"
+      }
+    ],
+    "hash": "9d29f81658e8721c4bb8e825d25fd74f95e8027780d70356c5c32cf9beb82a71"
+  },
+  "artifacts": [
+    {
+      "path": "raw/wpt-clusters.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "3d564c16866729696c70b86fefd19bbdec7eb91238969bbe1fb21adec6fc1fca",
+      "bytes": 78028
+    },
+    {
+      "path": "raw/wpt-queue.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "9e1cf00e9add5de1445441d54e8cb1ffd0de127b76416c66d1816d86d319a85c",
+      "bytes": 28131
+    },
+    {
+      "path": "raw/wpt071-baseline.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "dd7a660bafc3c0353cc4794eb835cb1d945342e98027fd52d178e66fda00e104",
+      "bytes": 3141652
+    },
+    {
+      "path": "raw/wpt071-baseline.log",
+      "kind": "log",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "2e2783169a793f946c9ced0e6bd5bc990e78bc5e26761eb24be8cd46518375bb",
+      "bytes": 16154
+    }
+  ],
+  "notes": "Baseline at base_sha (runner fixes in same PR). Re-measure after fixes land; numbers in README.md."
+}

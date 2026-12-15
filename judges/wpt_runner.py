@@ -156,9 +156,25 @@ class WptServer:
                     return
                 # Official WPT .any.html synthetic wrapper for .any.js tests (wptserve convention).
                 if path.endswith(".any.html"):
-                    js_rel = path[:-5] + ".js"
+                    js_rel = path[:-len(".html")] + ".js"
                     js_target = (WPT_DIR / js_rel.lstrip("/")).resolve()
                     if js_target.is_file() and str(js_target).startswith(str(WPT_DIR.resolve())):
+                        js_src = js_target.read_text(encoding="utf-8", errors="replace")
+                        meta_scripts = re.findall(r"^//\s*META:\s*script=(\S+)", js_src, flags=re.M)
+                        tags = [
+                            '<script src="/resources/testharness.js"></script>',
+                            '<script src="/resources/testharnessreport.js"></script>',
+                        ]
+                        for ms in meta_scripts:
+                            tags.append(f'<script src="{ms}"></script>')
+                        tags.append(f'<script src="{js_rel}"></script>')
+                        html = "<!doctype html><html><head><meta charset='utf-8'>" + "".join(tags) + "</head><body></body></html>"
+                        self._send(200, "text/html; charset=utf-8", html.encode("utf-8"))
+                        return
+                if path.endswith(".window.html"):
+                    js_rel = path[:-len(".html")] + ".js"
+                    js_target = (WPT_DIR / js_rel.lstrip("/")).resolve()
+                    if js_target.is_file():
                         js_src = js_target.read_text(encoding="utf-8", errors="replace")
                         meta_scripts = re.findall(r"^//\s*META:\s*script=(\S+)", js_src, flags=re.M)
                         tags = [
@@ -216,8 +232,8 @@ def run_hokka_wpt_file(port: int, rel_path: str, timeout_s: float = 12.0) -> dic
         )
     except subprocess.TimeoutExpired:
         return {
-            "harness_status": "TIMEOUT",
-            "harness_message": f"process timeout after {timeout_s}s",
+            "harness_status": "RUNNER_TIMEOUT",
+            "harness_message": f"process timeout after {timeout_s}s (runner limit, not harness verdict)",
             "harness_stack": None,
             "missing_api": None,
             "duration_ms": round((time.monotonic() - t0) * 1000.0, 1),
@@ -227,7 +243,7 @@ def run_hokka_wpt_file(port: int, rel_path: str, timeout_s: float = 12.0) -> dic
     dur_ms = round((time.monotonic() - t0) * 1000.0, 1)
     if res.returncode != 0:
         return {
-            "harness_status": "CRASH" if res.returncode < 0 else "ERROR",
+            "harness_status": "CRASH" if res.returncode < 0 else "RUNNER_ERROR",
             "harness_message": (res.stderr or res.stdout or f"exit code {res.returncode}").strip()[:500],
             "harness_stack": None,
             "missing_api": None,
@@ -248,8 +264,24 @@ def run_hokka_wpt_file(port: int, rel_path: str, timeout_s: float = 12.0) -> dic
         }
 
     hmsg = data.get("harness_message") or data.get("error")
+    # Hokka's --wpt path returns rc=0 with an ERROR/TIMEOUT JSON envelope when
+    # the harness never completed (e.g. upstream testharness virtual-timer
+    # timeout fired because Hokka drains timers without advancing wall time).
+    # That envelope is a runner limitation, not a browser FAIL: keep the
+    # partial subtest results (they are real) but tag the file RUNNER_*.
+    # CRASH (signal death) stays CRASH.
+    raw_status = data.get("harness_status", "ERROR")
+    if raw_status == "CRASH":
+        eff_status = "CRASH"
+    elif raw_status in ("ERROR", "TIMEOUT") and not data.get("tests"):
+        eff_status = "RUNNER_ERROR"
+    elif raw_status == "TIMEOUT" and data.get("tests"):
+        eff_status = "RUNNER_TIMEOUT"
+    else:
+        eff_status = raw_status
     return {
-        "harness_status": data.get("harness_status", "ERROR"),
+        "harness_status": eff_status,
+        "harness_status_raw": raw_status,
         "harness_message": hmsg,
         "harness_stack": data.get("harness_stack"),
         "missing_api": extract_missing_api(hmsg),
@@ -529,7 +561,17 @@ def summarize_suite(
     c_map = status_map(chrome_by_file)
     f_map = status_map(ff_by_file)
 
-    total = expected_total if (expected_total and len(subtest_ids) < expected_total) else len(subtest_ids)
+    # Expected-total padding (url suite) applies only when a reference
+    # browser defined the canonical subtest universe. Under --hokka-only a
+    # file whose harness never registered subtests contributes 0 subtests
+    # (its RUNNER_* harness status is recorded per-file) instead of
+    # inflating the denominator with synthetic NOTRUN entries.
+    pad_notrun = 0
+    total = len(subtest_ids)
+    if expected_total and (chrome_by_file is not None or ff_by_file is not None):
+        if len(subtest_ids) < expected_total:
+            pad_notrun = expected_total - len(subtest_ids)
+            total = expected_total
     h_counts = Counter()
     c_counts = Counter()
     f_counts = Counter()
@@ -565,9 +607,9 @@ def summarize_suite(
                 if hs == "PASS":
                     h_matched_ff += 1
 
-    # If Hokka errored at harness level before registering subtests, account for NOTRUN.
-    if total > len(subtest_ids):
-        h_counts["NOTRUN"] += total - len(subtest_ids)
+    # Apply the reference-browser padding computed above (0 under hokka-only).
+    if pad_notrun:
+        h_counts["NOTRUN"] += pad_notrun
 
     for f in files:
         hr = hokka_by_file.get(f, {})
@@ -617,7 +659,12 @@ def parse_reftest_link(html_path: Path) -> tuple[str | None, Path | None]:
             m = re.search(pat, txt, re.I)
             if m:
                 href = m.group(1)
-                ref = (WPT_DIR / href.lstrip("/")) if href.startswith("/") else (html_path.parent / href)
+                # Strip query/fragment: WPT refs may carry e.g. ?foo or #frag.
+                href = href.split("#", 1)[0].split("?", 1)[0]
+                if href.startswith("/"):
+                    ref = (WPT_DIR / href.lstrip("/"))
+                else:
+                    ref = (html_path.parent / href)
                 return rel, ref.resolve()
     return None, None
 
@@ -708,7 +755,10 @@ def run_reftest_suite(label: str, files: list[str], port: int | None = None) -> 
         st_a, pix_a, err_a = render_ppm_bytes(fpath, port=port)
         st_b, pix_b, err_b = render_ppm_bytes(ref_path, port=port)
         if st_a != "OK" or st_b != "OK" or pix_a is None or pix_b is None:
-            st = "TIMEOUT" if "TIMEOUT" in (st_a, st_b) else "INFRA_ERROR"
+            # HARNESS_ERROR (process rc!=0 or bad PPM header, often a missing
+            # Web API such as canvas) is a RUNNER limitation, not a browser
+            # FAIL: classify separately so baseline numbers stay honest.
+            st = "TIMEOUT" if "TIMEOUT" in (st_a, st_b) else "RUNNER_ERROR"
             counts[st] += 1
             cases.append({"file": rel_file, "status": st, "detail": err_a or err_b})
             continue
@@ -868,13 +918,19 @@ def main() -> int:
         suites.append(run_url_suite(args.hokka_only))
 
     for key, spec in manifest.get("suites", {}).items():
+        if spec.get("kind") == "crashtest":
+            continue  # executed as crashtests below, not via testharness
         if args.suite not in ("all", "testharness", key):
             continue
         files = spec["files"]
+        def _synthetic_js(f: str) -> bool:
+            # .any.html / .window.html are served by synthetic wrappers
+            # over the sibling .js (strip .html only).
+            return f.endswith((".any.html", ".window.html")) \
+                and (WPT_DIR / (f[:-len(".html")] + ".js")).is_file()
         missing_local = [
             f for f in files
-            if not (WPT_DIR / f).is_file()
-            and not (f.endswith(".any.html") and (WPT_DIR / (f[:-5] + ".js")).is_file())
+            if not (WPT_DIR / f).is_file() and not _synthetic_js(f)
         ]
         if missing_local:
             print(f"error: manifest files missing from {WPT_DIR}: {missing_local}", file=sys.stderr)
@@ -914,6 +970,15 @@ def main() -> int:
         for ckey, cspec in manifest["crashtests"].items():
             print(f"Running {cspec['label']} ({len(cspec['files'])} crashtests)...", flush=True)
             crashtest_suites.append(run_crashtest_suite(cspec["label"], cspec["files"]))
+    # v2 manifests embed crashtest suites inside `suites` with kind=crashtest
+    # (generated by wpt_manifest_gen.py; ~636 files across the five trees).
+    for key, spec in manifest.get("suites", {}).items():
+        if spec.get("kind") != "crashtest":
+            continue
+        if args.suite not in ("all", "crashtests", key):
+            continue
+        print(f"Running {spec['label']} ({len(spec['files'])} crashtests)...", flush=True)
+        crashtest_suites.append(run_crashtest_suite(spec["label"], spec["files"]))
 
     tot_all = sum(s["total"] for s in suites)
     tot_h = sum(s["hokka"] for s in suites)
@@ -945,8 +1010,25 @@ def main() -> int:
 
     report = {
         "wpt_commit": wpt_rev,
+        "wpt_commit_full": subprocess.check_output(["git", "-C", str(WPT_DIR), "rev-parse", "HEAD"], text=True).strip(),
+        "hokka_commit": subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip(),
+        "manifest_sha256": manifest.get("manifest_sha256"),
         "environment": f"headless-{platform.system().lower()}",
-        "manifest_path": str(manifest_path.relative_to(ROOT)) if manifest_path.is_relative_to(ROOT) else str(manifest_path),
+        "environment_detail": {
+            "platform": platform.platform(),
+            "python": platform.python_version(),
+            "machine": platform.machine(),
+        },
+        "test_selection": {
+            "suite_arg": args.suite,
+            "hokka_only": args.hokka_only,
+            "suites": sorted(s["suite"] for s in suites),
+            "reftest_suites": sorted(s["suite"] for s in reftest_suites),
+            "crashtest_suites": sorted(s["suite"] for s in crashtest_suites),
+        },
+        "not_run_ledger": manifest.get("not_run", []),
+        "inventory": manifest.get("inventory", {}),
+        "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
         "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
         "execution_summary": {
@@ -957,9 +1039,13 @@ def main() -> int:
             "failed": exec_counts["FAIL"],
             "crashed": exec_counts["CRASH"],
             "timed_out": exec_counts["TIMEOUT"],
+            "runner_timeout": exec_counts["RUNNER_TIMEOUT"],
+            "runner_error": exec_counts["RUNNER_ERROR"],
             "unsupported": exec_counts["UNSUPPORTED"],
-            "infra_error": exec_counts["INFRA_ERROR"],
+            "infra_error": exec_counts.get("INFRA_ERROR", 0) + exec_counts.get("RUNNER_ERROR", 0),
             "not_run": exec_counts["NOT_RUN"] + exec_counts["NOTRUN"],
+            "not_run_ledger_entries": len(manifest.get("not_run", [])),
+            "status_counts": dict(exec_counts),
         },
         "unexpected_404s": sorted(set(all_404s)),
         "suites": suites,

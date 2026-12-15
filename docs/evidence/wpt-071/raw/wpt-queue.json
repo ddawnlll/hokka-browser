@@ -1,0 +1,815 @@
+{
+ "generated_from": "build/wpt071-baseline.json",
+ "hokka_commit": "1e78e2c310e39cfb6fbf52a9e1771d26f23d1793",
+ "items": [
+  {
+   "area": "testharness",
+   "cluster": "missing-api:substr",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+    "message": "substr missing",
+    "subtest": "substr"
+   },
+   "issue": "#243",
+   "rank": 1,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 216930
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:div.style.getPropertyValue",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT css/ (testharness, v0.7.1 baseline)",
+    "message": "div.style.getPropertyValue missing",
+    "subtest": "div.style.getPropertyValue"
+   },
+   "issue": "#242",
+   "rank": 2,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 13306
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:CSS",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT css/ (testharness, v0.7.1 baseline)",
+    "message": "CSS missing",
+    "subtest": "CSS"
+   },
+   "issue": "#244",
+   "rank": 3,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 10792
+  },
+  {
+   "area": "css",
+   "cluster": "harness-runner_error",
+   "files_affected": 1850,
+   "first_sample": {
+    "file": "css/CSS2/floats/float-in-block-in-inline-position-001.html",
+    "message": "Cannot read properties of undefined (reading 'ready')",
+    "subtest": "RUNNER_ERROR"
+   },
+   "rank": 4,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "CSS (W3C/WHATWG)",
+   "unlock_estimate": 1850
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:1",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT css/ (testharness, v0.7.1 baseline)",
+    "message": "1 missing",
+    "subtest": "1"
+   },
+   "rank": 5,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 1119
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:DOMParser",
+   "files_affected": 2,
+   "first_sample": {
+    "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+    "message": "DOMParser missing",
+    "subtest": "DOMParser"
+   },
+   "issue": "#245",
+   "rank": 6,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 625
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:cssRules",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT css/ (testharness, v0.7.1 baseline)",
+    "message": "cssRules missing",
+    "subtest": "cssRules"
+   },
+   "rank": 7,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 583
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:documentElement",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+    "message": "documentElement missing",
+    "subtest": "documentElement"
+   },
+   "issue": "#246",
+   "rank": 8,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 488
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:input.setSelectionRange",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT html/ (testharness, v0.7.1 baseline)",
+    "message": "input.setSelectionRange missing",
+    "subtest": "input.setSelectionRange"
+   },
+   "rank": 9,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 435
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:button.style.setProperty",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT css/ (testharness, v0.7.1 baseline)",
+    "message": "button.style.setProperty missing",
+    "subtest": "button.style.setProperty"
+   },
+   "rank": 10,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 341
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:DOMException",
+   "files_affected": 2,
+   "first_sample": {
+    "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+    "message": "DOMException missing",
+    "subtest": "DOMException"
+   },
+   "issue": "#245",
+   "rank": 11,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 305
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:container",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT css/ (testharness, v0.7.1 baseline)",
+    "message": "container missing",
+    "subtest": "container"
+   },
+   "rank": 12,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 273
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:0",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT css/ (testharness, v0.7.1 baseline)",
+    "message": "0 missing",
+    "subtest": "0"
+   },
+   "rank": 13,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 263
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:ready",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT css/ (testharness, v0.7.1 baseline)",
+    "message": "ready missing",
+    "subtest": "ready"
+   },
+   "rank": 14,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 244
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:pi.setAttribute",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+    "message": "pi.setAttribute missing",
+    "subtest": "pi.setAttribute"
+   },
+   "issue": "#246",
+   "rank": 15,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 235
+  },
+  {
+   "area": "dom",
+   "cluster": "harness-runner_timeout",
+   "files_affected": 229,
+   "first_sample": {
+    "file": "css/css-cascade/import-conditions.html",
+    "message": "",
+    "subtest": "RUNNER_TIMEOUT"
+   },
+   "rank": 16,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "DOM Standard (WHATWG)",
+   "unlock_estimate": 229
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:target",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT css/ (testharness, v0.7.1 baseline)",
+    "message": "target missing",
+    "subtest": "target"
+   },
+   "rank": 17,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 208
+  },
+  {
+   "area": "css",
+   "cluster": "crashtest-fail",
+   "files_affected": 197,
+   "first_sample": {
+    "file": "css/CSS2/floats/crashtests/float-dynamic-change-1.html",
+    "message": "rc=3",
+    "subtest": "FAIL"
+   },
+   "rank": 18,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "CSS (W3C/WHATWG)",
+   "unlock_estimate": 197
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:self.open",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT url/ (testharness, v0.7.1 baseline)",
+    "message": "self.open missing",
+    "subtest": "self.open"
+   },
+   "rank": 19,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 195
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:element.getClientRects",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT html/ (testharness, v0.7.1 baseline)",
+    "message": "element.getClientRects missing",
+    "subtest": "element.getClientRects"
+   },
+   "rank": 20,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 194
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:target.style.setProperty",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT css/ (testharness, v0.7.1 baseline)",
+    "message": "target.style.setProperty missing",
+    "subtest": "target.style.setProperty"
+   },
+   "rank": 21,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 157
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:insertRule",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT css/ (testharness, v0.7.1 baseline)",
+    "message": "insertRule missing",
+    "subtest": "insertRule"
+   },
+   "rank": 22,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 157
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:pi.hasAttributes",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+    "message": "pi.hasAttributes missing",
+    "subtest": "pi.hasAttributes"
+   },
+   "issue": "#246",
+   "rank": 23,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 151
+  },
+  {
+   "area": "css",
+   "cluster": "reftest-pixel-mismatch",
+   "files_affected": 127,
+   "first_sample": {
+    "file": "css/CSS2/floats/float-no-content-beside-001.html",
+    "message": "diff_pixels=8574",
+    "subtest": "FAIL"
+   },
+   "rank": 24,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "CSS (W3C/WHATWG)",
+   "unlock_estimate": 127
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:testElm.style.removeProperty",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT html/ (testharness, v0.7.1 baseline)",
+    "message": "testElm.style.removeProperty missing",
+    "subtest": "testElm.style.removeProperty"
+   },
+   "rank": 25,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 125
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:targetElement.style.setProperty",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT css/ (testharness, v0.7.1 baseline)",
+    "message": "targetElement.style.setProperty missing",
+    "subtest": "targetElement.style.setProperty"
+   },
+   "rank": 26,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 122
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:document.body.insertAdjacentHTML",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT html/ (testharness, v0.7.1 baseline)",
+    "message": "document.body.insertAdjacentHTML missing",
+    "subtest": "document.body.insertAdjacentHTML"
+   },
+   "rank": 27,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 121
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:el.setRangeText",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT html/ (testharness, v0.7.1 baseline)",
+    "message": "el.setRangeText missing",
+    "subtest": "el.setRangeText"
+   },
+   "rank": 28,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 90
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:.formData",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT url/ (testharness, v0.7.1 baseline)",
+    "message": ".formData missing",
+    "subtest": ".formData"
+   },
+   "rank": 29,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 70
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:ReadableStream",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+    "message": "ReadableStream missing",
+    "subtest": "ReadableStream"
+   },
+   "rank": 30,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 64
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:valid",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT html/ (testharness, v0.7.1 baseline)",
+    "message": "valid missing",
+    "subtest": "valid"
+   },
+   "rank": 31,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 58
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:newHTMLDocument",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT html/ (testharness, v0.7.1 baseline)",
+    "message": "newHTMLDocument missing",
+    "subtest": "newHTMLDocument"
+   },
+   "rank": 32,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 57
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:element.setRangeText",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT html/ (testharness, v0.7.1 baseline)",
+    "message": "element.setRangeText missing",
+    "subtest": "element.setRangeText"
+   },
+   "rank": 33,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 56
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:input.stepUp",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT html/ (testharness, v0.7.1 baseline)",
+    "message": "input.stepUp missing",
+    "subtest": "input.stepUp"
+   },
+   "rank": 34,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 53
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:KeyboardEvent",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT html/ (testharness, v0.7.1 baseline)",
+    "message": "KeyboardEvent missing",
+    "subtest": "KeyboardEvent"
+   },
+   "rank": 35,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 52
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:document.createAttribute",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+    "message": "document.createAttribute missing",
+    "subtest": "document.createAttribute"
+   },
+   "rank": 36,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 47
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:TextDecoderStream",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+    "message": "TextDecoderStream missing",
+    "subtest": "TextDecoderStream"
+   },
+   "rank": 37,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 47
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:el.setSelectionRange",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT html/ (testharness, v0.7.1 baseline)",
+    "message": "el.setSelectionRange missing",
+    "subtest": "el.setSelectionRange"
+   },
+   "rank": 38,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 46
+  },
+  {
+   "area": "html",
+   "cluster": "value-mismatch",
+   "files_affected": 4,
+   "first_sample": {
+    "file": "css/CSS2/floats/float-dynamic-formatting-context.html",
+    "message": "assert_equals: the element has a box while it is in flow expected 60 but got 0",
+    "subtest": "display: block gets float set to left"
+   },
+   "rank": 39,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "HTML Standard (WHATWG)",
+   "unlock_estimate": 42
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:pi.ownerDocument.createRange",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+    "message": "pi.ownerDocument.createRange missing",
+    "subtest": "pi.ownerDocument.createRange"
+   },
+   "rank": 40,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 42
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:node.isDefaultNamespace",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+    "message": "node.isDefaultNamespace missing",
+    "subtest": "node.isDefaultNamespace"
+   },
+   "rank": 41,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 36
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:host.attachShadow",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+    "message": "host.attachShadow missing",
+    "subtest": "host.attachShadow"
+   },
+   "issue": "#247",
+   "rank": 42,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 34
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:node.lookupNamespaceURI",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+    "message": "node.lookupNamespaceURI missing",
+    "subtest": "node.lookupNamespaceURI"
+   },
+   "rank": 43,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 34
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:prototype",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+    "message": "prototype missing",
+    "subtest": "prototype"
+   },
+   "rank": 44,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 30
+  },
+  {
+   "area": "css",
+   "cluster": "reftest-runner-error",
+   "files_affected": 29,
+   "first_sample": {
+    "file": "css/css-backgrounds/animations/background-color-animation-custom-property.html",
+    "message": "error: V8 script execution failed (code 1): TypeError: document.getAnimations is not a function",
+    "subtest": "RUNNER_ERROR"
+   },
+   "rank": 45,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "CSS (W3C/WHATWG)",
+   "unlock_estimate": 29
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:document",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+    "message": "document missing",
+    "subtest": "document"
+   },
+   "rank": 46,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 28
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:req.overrideMimeType",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+    "message": "req.overrideMimeType missing",
+    "subtest": "req.overrideMimeType"
+   },
+   "rank": 47,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 26
+  },
+  {
+   "area": "encoding",
+   "cluster": "expected-throw-missing",
+   "files_affected": 2,
+   "first_sample": {
+    "file": "dom/events/AddEventListenerOptions-signal.any.html",
+    "message": "assert_throws_js: function \"() => { et.addEventListener(\"foo\", () => {}, { signal: null }); }\" did not throw",
+    "subtest": "Passing null as the signal should throw"
+   },
+   "rank": 48,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "Encoding Standard (WHATWG)",
+   "unlock_estimate": 22
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:self.btoa",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT url/ (testharness, v0.7.1 baseline)",
+    "message": "self.btoa missing",
+    "subtest": "self.btoa"
+   },
+   "rank": 49,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 16
+  },
+  {
+   "area": "html",
+   "cluster": "missing-js-function",
+   "files_affected": 7,
+   "first_sample": {
+    "file": "css/CSS2/floats/hit-test-floats-001.html",
+    "message": "document.elementFromPoint is not a function",
+    "subtest": "hit-test-floats-001"
+   },
+   "rank": 50,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "HTML Standard (WHATWG)",
+   "unlock_estimate": 15
+  },
+  {
+   "area": "url",
+   "cluster": "other-failure",
+   "files_affected": 4,
+   "first_sample": {
+    "file": "url/resources/urltestdata.json",
+    "message": "URI malformed",
+    "subtest": "urltestdata[822]: \"http://example.org/test?%GH\" @ null"
+   },
+   "rank": 51,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "URL Standard (WHATWG)",
+   "unlock_estimate": 12
+  },
+  {
+   "area": "dom",
+   "cluster": "boolean-assertion",
+   "files_affected": 4,
+   "first_sample": {
+    "file": "css/CSS2/floats/inheritance.html",
+    "message": "assert_true: float doesn't seem to be supported in the computed style expected true got false",
+    "subtest": "Property float has initial value none"
+   },
+   "rank": 52,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "DOM Standard (WHATWG)",
+   "unlock_estimate": 8
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:anchor.click",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT url/ (testharness, v0.7.1 baseline)",
+    "message": "anchor.click missing",
+    "subtest": "anchor.click"
+   },
+   "rank": 53,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 6
+  },
+  {
+   "area": "css",
+   "cluster": "missing-js-global",
+   "files_affected": 2,
+   "first_sample": {
+    "file": "css/CSS2/floats/computed-float-position-absolute.html",
+    "message": "promise_test: Unhandled rejection with value: object \"ReferenceError: test1 is not defined\"",
+    "subtest": "The computed value of float with absolute positioning when there is no box should be \"none\""
+   },
+   "rank": 54,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "CSS (W3C/WHATWG)",
+   "unlock_estimate": 2
+  },
+  {
+   "area": "dom",
+   "cluster": "harness-timeout",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "dom/events/Event-dispatch-click.html",
+    "message": "Test timed out",
+    "subtest": "pick the first with activation behavior <a href>"
+   },
+   "rank": 55,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "DOM Standard (WHATWG)",
+   "unlock_estimate": 2
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:TextEncoderStream",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+    "message": "TextEncoderStream missing",
+    "subtest": "TextEncoderStream"
+   },
+   "rank": 56,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 2
+  },
+  {
+   "area": "testharness",
+   "cluster": "missing-api:isWindow",
+   "files_affected": 1,
+   "first_sample": {
+    "file": "WPT url/ (testharness, v0.7.1 baseline)",
+    "message": "isWindow missing",
+    "subtest": "isWindow"
+   },
+   "rank": 57,
+   "repro": "python3 judges/wpt_runner.py --hokka-only --suite <suite> --manifest judges/wpt071_manifest.json # then open the file in first_sample",
+   "spec": "see samples",
+   "unlock_estimate": 1
+  }
+ ],
+ "schema": "hokka.wpt-queue/v1",
+ "wpt_commit": "7901dcf61875fb2ace4a3cd4e3729c66fc9df06f"
+}
