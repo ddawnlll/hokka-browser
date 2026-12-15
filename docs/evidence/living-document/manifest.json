@@ -4,7 +4,7 @@
   "title": "Living Document showcase (v0.7.0/v0.7.1/v0.7.2/Chromium verification)",
   "change_kind": "nonvisual",
   "base_sha": "0ee95dbdd6d1227a9b2270d6061ee02bd3f9d81b",
-  "head_sha": "0ee95dbdd6d1227a9b2270d6061ee02bd3f9d81b",
+  "head_sha": "dec5b62337ad3c9f76f9dce912125dac28e92259",
   "author": "hermes-living-document",
   "platform": {
     "os": "linux",
