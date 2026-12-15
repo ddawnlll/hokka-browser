@@ -1,0 +1,13 @@
+extract_missing_api unit checks (after fix):
+  "Cannot read properties of undefined (reading '1')" -> None  (was '1')
+  "Cannot read properties of undefined (reading '0')" -> None  (was '0')
+  "Cannot read properties of undefined (reading 'cssRules')" -> cssRules
+  ".cssRules is not a function" -> cssRules  (was '.cssRules')
+  "s.cssRules is not a function" -> cssRules  (was 's.cssRules')
+  "input.style.getPropertyValue is not a function" -> getPropertyValue  (was 'input.style.getPropertyValue')
+  "CSSStyleSheet is not defined" -> CSSStyleSheet
+  "1 is not a function" -> None  (was '1')
+Root cause of queue clusters 1/0: numeric-index reads on undefined
+collections (rules[1].*, styleSheets[1].cssRules on undefined sheet list,
+etc.), not APIs named '1'/'0'. cssRules cluster was real: style.sheet /
+document.styleSheets were undefined, so .cssRules reads failed.

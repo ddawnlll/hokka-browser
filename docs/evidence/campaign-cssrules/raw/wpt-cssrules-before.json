@@ -1,0 +1,2062 @@
+{
+  "wpt_commit": "7901dcf6",
+  "wpt_commit_full": "7901dcf61875fb2ace4a3cd4e3729c66fc9df06f",
+  "hokka_commit": "3f39755eb0aedacf15fb80ed429ed0a9320e4ba9",
+  "manifest_sha256": "ff754eab874ef6d166073a489b261d8b24e95f86ddb8b296bbd558302ba5df76",
+  "environment": "headless-linux",
+  "environment_detail": {
+    "platform": "Linux-6.12.115+deb13.1-amd64-x86_64-with-glibc2.41",
+    "python": "3.13.5",
+    "machine": "x86_64"
+  },
+  "test_selection": {
+    "suite_arg": "css_testharness",
+    "hokka_only": true,
+    "suites": [
+      "css_testharness targeted cssRules"
+    ],
+    "reftest_suites": [],
+    "crashtest_suites": []
+  },
+  "not_run_ledger": [
+    {
+      "file": "css/css-content/attr-case-sensitivity-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/attr-case-sensitivity-002.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/attr-case-sensitivity-003.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/attr-case-sensitivity-004.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/attr-chained-pseudo-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/content-none-select-1.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-alt.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-display-contents.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-display-none.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-dynamic.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-gradient.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-image-alt.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-image-no-src.tentative.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-image-src.tentative.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-on-replaced-element.tentative.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-root-canvas-bg-from-body.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-root-canvas-bg.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-root.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/pseudo-element-gradient.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/pseudo-element-image-set.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/pseudo-element-inline-box.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-002.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-003.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-004.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-005.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-006.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-007.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-008.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-009.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-010.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-011.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-012.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-013.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-014.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-015.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-016.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-017.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-018.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-019.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-020.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-021.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-022.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-023.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-024.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-025.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-026.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-027.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-028.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-029.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-030.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-031.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-032.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-033.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-034.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-035.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-002.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-003.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-004.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-005.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-line.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-lang-dynamic-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-match-parent-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-slot-scoping.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/reference/pass_if_filler_text_underlined.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/events/event-global.worker.js",
+      "reason": "worker variant not supported by runner"
+    },
+    {
+      "file": "dom/idlharness.any.js",
+      "reason": "no window variant (globals=worker)"
+    },
+    {
+      "file": "dom/idlharness.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "dom/nodes/moveBefore/focus-preserve-render.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-as-flex-item.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-slot.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/nodes/remove-from-shadow-host-and-adopt-into-iframe.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/slot-recalc.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/api-basics.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/api-surrogates-utf8.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/encodeInto-tail-unmodified.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/encodeInto.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/eof-shift_jis.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/eof-utf-8-one.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/eof-utf-8-three.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/eof-utf-8-two.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/idlharness.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/iso-2022-jp-decoder.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/backpressure.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-attributes.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-bad-chunks.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-ignore-bom.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-incomplete-input.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-non-utf8.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-split-character.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-utf8.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/encode-bad-chunks.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/encode-utf8.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/readable-writable-properties.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-arguments.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-byte-order-marks.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-copy.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-fatal-streaming.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-fatal.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-ignorebom.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-streaming.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-utf16-surrogates.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textencoder-utf16-surrogates.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "url/idlharness.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    }
+  ],
+  "inventory": {
+    "css": {
+      "any_js": 0,
+      "crash_html": 512,
+      "other_html": 6954,
+      "reftest_html": 11447,
+      "testharness_html": 4615,
+      "window_js": 0,
+      "worker_js": 0
+    },
+    "dom": {
+      "any_js": 10,
+      "crash_html": 38,
+      "other_html": 40,
+      "reftest_html": 5,
+      "testharness_html": 551,
+      "window_js": 32,
+      "worker_js": 1
+    },
+    "encoding": {
+      "any_js": 38,
+      "crash_html": 2,
+      "other_html": 45,
+      "reftest_html": 4,
+      "testharness_html": 111,
+      "window_js": 4,
+      "worker_js": 0
+    },
+    "html": {
+      "any_js": 0,
+      "crash_html": 84,
+      "other_html": 490,
+      "reftest_html": 513,
+      "testharness_html": 760,
+      "window_js": 22,
+      "worker_js": 0
+    },
+    "url": {
+      "any_js": 25,
+      "crash_html": 0,
+      "other_html": 0,
+      "reftest_html": 0,
+      "testharness_html": 6,
+      "window_js": 4,
+      "worker_js": 0
+    }
+  },
+  "timestamp_utc": "2026-12-15T21:28:48Z",
+  "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
+  "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
+  "execution_summary": {
+    "discovered_html": 0,
+    "selected_subtests_and_tests": 3793,
+    "executed": 3793,
+    "passed": 414,
+    "failed": 3338,
+    "crashed": 0,
+    "timed_out": 1,
+    "runner_timeout": 0,
+    "runner_error": 0,
+    "unsupported": 0,
+    "infra_error": 0,
+    "not_run": 40,
+    "not_run_ledger_entries": 106,
+    "status_counts": {
+      "FAIL": 3338,
+      "NOTRUN": 40,
+      "TIMEOUT": 1,
+      "PASS": 414
+    }
+  },
+  "unexpected_404s": [
+    "/interfaces/css-cascade-6.idl",
+    "/interfaces/css-cascade.idl",
+    "/interfaces/css-conditional-5.idl",
+    "/interfaces/css-conditional.idl",
+    "/interfaces/css-fonts-5.idl",
+    "/interfaces/css-fonts.idl",
+    "/interfaces/cssom.idl",
+    "/interfaces/dom.idl",
+    "/resources/WebIDLParser.js"
+  ],
+  "suites": [
+    {
+      "suite": "css_testharness targeted cssRules",
+      "files_count": 94,
+      "total": 3793,
+      "hokka": 414,
+      "hokka_statuses": {
+        "FAIL": 3338,
+        "NOTRUN": 40,
+        "TIMEOUT": 1,
+        "PASS": 414
+      },
+      "chrome": null,
+      "chrome_statuses": null,
+      "firefox": null,
+      "firefox_statuses": null,
+      "matched_vs_chrome": null,
+      "matched_vs_firefox": null,
+      "top_missing_apis": [
+        [
+          "1",
+          1119
+        ],
+        [
+          "cssRules",
+          583
+        ],
+        [
+          "0",
+          262
+        ],
+        [
+          "insertRule",
+          81
+        ],
+        [
+          "CSSStyleSheet",
+          44
+        ],
+        [
+          "previousElementSibling",
+          31
+        ],
+        [
+          "target",
+          11
+        ],
+        [
+          "test_sheet",
+          7
+        ],
+        [
+          "testStyle",
+          7
+        ],
+        [
+          "CSS",
+          5
+        ],
+        [
+          "input.style.getPropertyValue",
+          4
+        ],
+        [
+          "main",
+          3
+        ]
+      ],
+      "failure_samples": [
+        {
+          "file": "css/css-cascade/at-scope-relative-syntax.html",
+          "subtest": "> .foo in @scope,.nest created by string valid",
+          "status": "FAIL",
+          "message": "main is not defined"
+        },
+        {
+          "file": "css/css-cascade/at-scope-relative-syntax.html",
+          "subtest": "> .foo in .nest,@scope created by string valid",
+          "status": "NOTRUN",
+          "message": null
+        },
+        {
+          "file": "css/css-cascade/at-scope-relative-syntax.html",
+          "subtest": "> .foo in @scope,.nest,@media screen created by string valid",
+          "status": "NOTRUN",
+          "message": null
+        },
+        {
+          "file": "css/css-cascade/at-scope-relative-syntax.html",
+          "subtest": "> .foo in .nest,@scope,@media screen created by string valid",
+          "status": "NOTRUN",
+          "message": null
+        },
+        {
+          "file": "css/css-cascade/at-scope-relative-syntax.html",
+          "subtest": "> .foo in @scope,.nest created by insertRule valid",
+          "status": "NOTRUN",
+          "message": null
+        },
+        {
+          "file": "css/css-cascade/at-scope-relative-syntax.html",
+          "subtest": "> .foo in .nest,@scope created by insertRule valid",
+          "status": "NOTRUN",
+          "message": null
+        },
+        {
+          "file": "css/css-cascade/at-scope-relative-syntax.html",
+          "subtest": "> .foo in @scope,.nest,@media screen created by insertRule valid",
+          "status": "NOTRUN",
+          "message": null
+        },
+        {
+          "file": "css/css-cascade/at-scope-relative-syntax.html",
+          "subtest": "> .foo in .nest,@scope,@media screen created by insertRule valid",
+          "status": "NOTRUN",
+          "message": null
+        },
+        {
+          "file": "css/css-cascade/declaration-context.html",
+          "subtest": "@position-try declarations parsed in stylesheet",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'cssRules')"
+        },
+        {
+          "file": "css/css-cascade/declaration-context.html",
+          "subtest": "@position-try declarations inserted with stylesheet",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'insertRule')"
+        },
+        {
+          "file": "css/css-cascade/declaration-context.html",
+          "subtest": "@position-try declarations inserted into stylesheet",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'insertRule')"
+        },
+        {
+          "file": "css/css-cascade/declaration-context.html",
+          "subtest": "@position-try cssText set in stylesheet",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'cssRules')"
+        },
+        {
+          "file": "css/css-cascade/declaration-context.html",
+          "subtest": "@position-try properties set in stylesheet",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'cssRules')"
+        },
+        {
+          "file": "css/css-cascade/declaration-context.html",
+          "subtest": "@position-try declarations parsed in @scope (:root)",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'cssRules')"
+        },
+        {
+          "file": "css/css-cascade/declaration-context.html",
+          "subtest": "@position-try declarations inserted with @scope (:root)",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'insertRule')"
+        },
+        {
+          "file": "css/css-cascade/declaration-context.html",
+          "subtest": "@position-try declarations inserted into @scope (:root)",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'cssRules')"
+        },
+        {
+          "file": "css/css-cascade/declaration-context.html",
+          "subtest": "@position-try cssText set in @scope (:root)",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'cssRules')"
+        },
+        {
+          "file": "css/css-cascade/declaration-context.html",
+          "subtest": "@position-try properties set in @scope (:root)",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'cssRules')"
+        },
+        {
+          "file": "css/css-cascade/declaration-context.html",
+          "subtest": "@position-try declarations parsed in @media all / @scope (:root) / @supports (display: grid) / @layer inner",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'cssRules')"
+        },
+        {
+          "file": "css/css-cascade/declaration-context.html",
+          "subtest": "@position-try declarations inserted with @media all / @scope (:root) / @supports (display: grid) / @layer inner",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'insertRule')"
+        }
+      ],
+      "files": [
+        {
+          "file": "css/css-cascade/all-prop-revert-layer.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "Cannot read properties of undefined (reading 'cssRules')",
+          "hokka_duration_ms": 97.8,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/at-scope-relative-syntax.html",
+          "hokka_harness": "ERROR",
+          "hokka_message": "Test named '> .foo in @scope,.nest created by string valid' specified 1 'cleanup' function, and 1 failed.",
+          "hokka_duration_ms": 72.4,
+          "hokka_pass": 0,
+          "hokka_total": 8,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/declaration-context.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 106.4,
+          "hokka_pass": 0,
+          "hokka_total": 28,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/idlharness.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 112.5,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/layer-cssom-insert-after-style.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 188.1,
+          "hokka_pass": 0,
+          "hokka_total": 12,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/layer-rule-invalid-name.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 135.6,
+          "hokka_pass": 0,
+          "hokka_total": 4,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/layer-rules-cssom.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 126.4,
+          "hokka_pass": 0,
+          "hokka_total": 9,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/layer-statement-before-import.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 101.5,
+          "hokka_pass": 0,
+          "hokka_total": 7,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/parsing/layer-import-parsing.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 97.8,
+          "hokka_pass": 0,
+          "hokka_total": 13,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/parsing/supports-import-parsing.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 122.0,
+          "hokka_pass": 0,
+          "hokka_total": 24,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/scope-declarations.html",
+          "hokka_harness": "ERROR",
+          "hokka_message": "Test named 'Scoped declarations apply to the scoping root' specified 1 'cleanup' function, and 1 failed.",
+          "hokka_duration_ms": 117.4,
+          "hokka_pass": 0,
+          "hokka_total": 5,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/scope-insert-rule.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 120.9,
+          "hokka_pass": 0,
+          "hokka_total": 5,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/scope-invalidation.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 175.2,
+          "hokka_pass": 0,
+          "hokka_total": 31,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/scope-nesting.html",
+          "hokka_harness": "ERROR",
+          "hokka_message": "Test named 'Nesting-selector in <scope-end>' specified 1 'cleanup' function, and 1 failed.",
+          "hokka_duration_ms": 135.1,
+          "hokka_pass": 0,
+          "hokka_total": 24,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/scope-rule-attr-with-colons.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 113.5,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-cascade/unset-value-storage.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 134.9,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/at-media-matches-001.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 101.4,
+          "hokka_pass": 0,
+          "hokka_total": 2,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/at-supports-at-rule-serialization.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 91.4,
+          "hokka_pass": 0,
+          "hokka_total": 26,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/at-supports-matches.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 117.1,
+          "hokka_pass": 0,
+          "hokka_total": 2,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/container-queries/at-container-serialization.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "ReferenceError: CSS is not defined",
+          "hokka_duration_ms": 113.9,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/container-queries/at-container-style-serialization.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "ReferenceError: CSSStyleSheet is not defined",
+          "hokka_duration_ms": 127.5,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/container-queries/container-rule-cssom.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "style_elm is not defined",
+          "hokka_duration_ms": 116.1,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/container-queries/idlharness.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 123.6,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/container-queries/scroll-state/at-container-scrollable-serialization.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "ReferenceError: CSS is not defined",
+          "hokka_duration_ms": 98.0,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/container-queries/scroll-state/at-container-scrolled-serialization.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "ReferenceError: CSS is not defined",
+          "hokka_duration_ms": 101.5,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/container-queries/scroll-state/at-container-snapped-serialization.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "ReferenceError: CSS is not defined",
+          "hokka_duration_ms": 91.5,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/container-queries/scroll-state/at-container-stuck-serialization.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "ReferenceError: CSS is not defined",
+          "hokka_duration_ms": 78.7,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/container-rule-malformed-prelude.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 99.7,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/idlharness.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 123.5,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/js/001.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 104.2,
+          "hokka_pass": 0,
+          "hokka_total": 10,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/js/conditional-CSSGroupingRule.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "Cannot read properties of undefined (reading 'cssRules')",
+          "hokka_duration_ms": 202.0,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/js/supports-conditionText.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 153.6,
+          "hokka_pass": 0,
+          "hokka_total": 15,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-conditional/supports-basic.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 170.8,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/crash-font-face-invalid-descriptor.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 128.8,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/font-display/font-display-optional-stylesheet-change.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 164.2,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/font-family-src-quoted.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 182.9,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/font-feature-values-map-live.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 180.3,
+          "hokka_pass": 0,
+          "hokka_total": 2,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/font-feature-values-map-order.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 113.9,
+          "hokka_pass": 0,
+          "hokka_total": 6,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/font-feature-values-sameobject.tentative.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 75.8,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/font-feature-values-serialization-order.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 92.4,
+          "hokka_pass": 0,
+          "hokka_total": 10,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/font_feature_values_map_iteration.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 107.0,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/idlharness.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 167.8,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/parsing/font-face-font-feature-settings.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "testStyle is not defined",
+          "hokka_duration_ms": 98.6,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/parsing/font-face-metric-overrides.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "testStyle is not defined",
+          "hokka_duration_ms": 82.2,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/parsing/font-face-size-adjust.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "testStyle is not defined",
+          "hokka_duration_ms": 106.3,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/parsing/font-face-src-format.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "testStyle is not defined",
+          "hokka_duration_ms": 134.2,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/parsing/font-face-src-list.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "testStyle is not defined",
+          "hokka_duration_ms": 106.4,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/parsing/font-face-src-local.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "testStyle is not defined",
+          "hokka_duration_ms": 107.5,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/parsing/font-face-src-tech.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "testStyle is not defined",
+          "hokka_duration_ms": 90.5,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/parsing/font-face-width.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 98.3,
+          "hokka_pass": 0,
+          "hokka_total": 19,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/parsing/font-palette-values-invalid.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "Cannot read properties of undefined (reading 'cssRules')",
+          "hokka_duration_ms": 93.4,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/parsing/font-palette-values-valid.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "Cannot read properties of undefined (reading 'cssRules')",
+          "hokka_duration_ms": 100.1,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/test_font_family_parsing.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 3100.6,
+          "hokka_pass": 304,
+          "hokka_total": 2232,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/test_font_feature_values_parsing.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "Cannot read properties of undefined (reading '1')",
+          "hokka_duration_ms": 130.9,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-fonts/variations/at-font-face-descriptors.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 215.0,
+          "hokka_pass": 0,
+          "hokka_total": 88,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-pseudo/first-letter-allowed-properties.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 159.3,
+          "hokka_pass": 0,
+          "hokka_total": 45,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-pseudo/first-line-allowed-properties.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 167.4,
+          "hokka_pass": 0,
+          "hokka_total": 139,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-pseudo/parsing/marker-supported-properties-in-animation.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "Cannot read properties of undefined (reading 'cssRules')",
+          "hokka_duration_ms": 113.9,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/anb-parsing.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 110.5,
+          "hokka_pass": 0,
+          "hokka_total": 67,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/anb-serialization.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 123.4,
+          "hokka_pass": 0,
+          "hokka_total": 20,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/at-rule-in-declaration-list.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 131.8,
+          "hokka_pass": 0,
+          "hokka_total": 6,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/cdc-vs-ident-tokens.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 150.1,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/charset-is-not-a-rule.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 184.6,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/custom-property-rule-ambiguity.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 165.4,
+          "hokka_pass": 0,
+          "hokka_total": 4,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/decimal-points-in-numbers.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 136.1,
+          "hokka_pass": 0,
+          "hokka_total": 6,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/escaped-eof.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 110.6,
+          "hokka_pass": 0,
+          "hokka_total": 5,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/inclusive-ranges.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 113.5,
+          "hokka_pass": 0,
+          "hokka_total": 38,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/input-preprocessing.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 160.4,
+          "hokka_pass": 0,
+          "hokka_total": 12,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/invalid-nested-rules.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 141.5,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/serialize-escape-identifiers.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 121.8,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/urange-parsing.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 129.0,
+          "hokka_pass": 0,
+          "hokka_total": 95,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-syntax/url-whitespace-consumption.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 109.4,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-ui/appearance-parsing.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 136.1,
+          "hokka_pass": 0,
+          "hokka_total": 3,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-ui/appearance-serialization.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 135.9,
+          "hokka_pass": 0,
+          "hokka_total": 3,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-ui/resize-018.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": null,
+          "hokka_duration_ms": 117.2,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-ui/webkit-appearance-parsing.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 171.9,
+          "hokka_pass": 0,
+          "hokka_total": 3,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-ui/webkit-appearance-serialization.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 131.8,
+          "hokka_pass": 0,
+          "hokka_total": 3,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-values/inherit-function-rule-recovery.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 147.2,
+          "hokka_pass": 0,
+          "hokka_total": 6,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-values/random-in-descriptors.tentative.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "test_sheet is not defined",
+          "hokka_duration_ms": 121.2,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-values/tree-counting/sibling-function-descriptors.tentative.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "page_sheet is not defined",
+          "hokka_duration_ms": 165.9,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-values/urls/url-request-modifiers-font-face-parsing.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 111.4,
+          "hokka_pass": 0,
+          "hokka_total": 7,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-values/urls/url-request-modifiers-import-parsing.sub.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 136.8,
+          "hokka_pass": 0,
+          "hokka_total": 10,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-variables/variable-invalidation.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 232.3,
+          "hokka_pass": 0,
+          "hokka_total": 4,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-variables/variable-reference.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "goose runtime error: index 10 out of bounds (length 10) (core/css.goose:545)",
+          "hokka_duration_ms": 207.7,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/selectors/attribute-selectors/attribute-case/cssom.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 195.0,
+          "hokka_pass": 0,
+          "hokka_total": 96,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/selectors/attribute-selectors/attribute-case/semantics.html",
+          "hokka_harness": "ERROR",
+          "hokka_message": "Cannot read properties of undefined (reading 'document')",
+          "hokka_duration_ms": 369.6,
+          "hokka_pass": 108,
+          "hokka_total": 321,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/selectors/attribute-selectors/attribute-case/syntax.html",
+          "hokka_harness": "ERROR",
+          "hokka_message": "Cannot read properties of undefined (reading 'document')",
+          "hokka_duration_ms": 518.3,
+          "hokka_pass": 0,
+          "hokka_total": 176,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/selectors/class-selector-escape-exclamation.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 130.4,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/selectors/hash-collision-cssom.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 141.3,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/selectors/invalidation/selectorText-dynamic-001.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 130.9,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/selectors/is-where-error-recovery.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "Cannot read properties of undefined (reading 'cssRules')",
+          "hokka_duration_ms": 127.5,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/selectors/nth-child-large-anplusb-clamp.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 150.9,
+          "hokka_pass": 0,
+          "hokka_total": 3,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/selectors/parsing/parse-anplusb.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 230.3,
+          "hokka_pass": 0,
+          "hokka_total": 112,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/selectors/webkit-pseudo-element.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 179.8,
+          "hokka_pass": 2,
+          "hokka_total": 6,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        }
+      ]
+    }
+  ],
+  "reftest_suites": [],
+  "crashtest_suites": [],
+  "reftest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "crashtest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "totals": {
+    "total": 3793,
+    "hokka": 414,
+    "hokka_pct": 10.9,
+    "chrome": null,
+    "chrome_pct": null,
+    "firefox": null,
+    "firefox_pct": null,
+    "matched_vs_chrome_pct": null,
+    "matched_vs_firefox_pct": null
+  }
+}

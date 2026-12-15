@@ -853,6 +853,21 @@
       if (added.length > 0) {
         _notifyMutation('childList', this, { addedNodes: added, previousSibling: prevSib, nextSibling: refNode });
       }
+      // HTMLStyleElement/HTMLLinkElement: inserting a stylesheet element
+      // fires a `load` event (queued as a task), which WPT layer/cssom
+      // tests await via style.addEventListener('load', ...). The sheet is
+      // already readable synchronously; the event is the async signal.
+      for (const addedNode of added) {
+        const tag = (addedNode && addedNode._localName) || '';
+        if (tag === 'style' || tag === 'link') {
+          const loadTarget = addedNode;
+          g.setTimeout(() => {
+            const loadEvent = new Event('load', { bubbles: false });
+            loadEvent._isTrusted = true;
+            loadTarget.dispatchEvent(loadEvent);
+          }, 0);
+        }
+      }
       return node;
     }
     appendChild(node) {
@@ -1573,6 +1588,8 @@
   class HTMLAnchorElement extends HTMLElement {}
   class HTMLHeadElement extends HTMLElement {}
   class HTMLBodyElement extends HTMLElement {}
+  class HTMLStyleElement extends HTMLElement {}
+  class HTMLLinkElement extends HTMLElement {}
   class HTMLHtmlElement extends HTMLElement {}
   class HTMLScriptElement extends HTMLElement {}
   class HTMLTitleElement extends HTMLElement {}
@@ -2226,7 +2243,8 @@
     html: HTMLHtmlElement, script: HTMLScriptElement, title: HTMLTitleElement,
     form: HTMLFormElement, input: HTMLInputElement, textarea: HTMLTextAreaElement,
     select: HTMLSelectElement, option: HTMLOptionElement, button: HTMLButtonElement,
-    label: HTMLLabelElement, iframe: HTMLIFrameElement, dialog: HTMLDialogElement
+    label: HTMLLabelElement, iframe: HTMLIFrameElement, dialog: HTMLDialogElement,
+    style: HTMLStyleElement, link: HTMLLinkElement
   };
 
   // --- DOMImplementation & Document ---
@@ -2458,6 +2476,16 @@
     get firstElementChild() { return this.documentElement; }
     get lastElementChild() { return this.documentElement; }
     get childElementCount() { return this.documentElement ? 1 : 0; }
+    get styleSheets() {
+      // CSSOM §Document.styleSheets: live list over <style> elements and
+      // stylesheet <link> elements in this document. The getter is defined
+      // here in the class body; the list factory is exposed on the global
+      // once the CSSOM classes exist (same pattern as Document.implementation).
+      if (typeof g.__hokka_documentStyleSheetsList === 'function') {
+        return g.__hokka_documentStyleSheetsList(this);
+      }
+      return Object.freeze([]);
+    }
     getElementById(id) {
       if (arguments.length < 1) throw new TypeError("Failed to execute 'getElementById': 1 argument required");
       const s = String(id);
@@ -2754,6 +2782,8 @@
   g.HTMLHeadElement = HTMLHeadElement;
   g.HTMLBodyElement = HTMLBodyElement;
   g.HTMLHtmlElement = HTMLHtmlElement;
+  g.HTMLStyleElement = HTMLStyleElement;
+  g.HTMLLinkElement = HTMLLinkElement;
   g.HTMLScriptElement = HTMLScriptElement;
   g.HTMLTitleElement = HTMLTitleElement;
   g.HTMLFormElement = HTMLFormElement;
@@ -2774,6 +2804,1091 @@
   g.Document = Document;
   g.XMLDocument = XMLDocument;
   g.FontFaceSet = FontFaceSet;
+
+  // --- CSSOM: StyleSheetList, CSSStyleSheet, CSSRuleList, CSS*Rule (CSSOM / CSS Conditional) ---
+  // WHY: WPT CSS suites reach parsed stylesheets exclusively through
+  // document.styleSheets[i].cssRules, <style>.sheet and insertRule/deleteRule.
+  // Before this surface every such read was `undefined`, which surfaced in the
+  // runner cluster queue as missing-api:cssRules (583) and numeric-index
+  // artifacts missing-api:1/0 (reading '1'/'0' on undefined indexes).
+  // WHAT: a JS-level CSSOM over the element text that already lives in Goose.
+  // <style> text is read live via textContent on every list access, so DOM
+  // mutation and insertRule stay consistent within the page. Rules inserted
+  // through CSSOM are also written back into the owning <style> element text
+  // on a best-effort basis so the Goose style engine (which re-collects
+  // <style> text at layout) observes them; the JS rule objects remain the
+  // authoritative CSSOM view for this document execution.
+  // Serialization follows CSSOM "serialize a CSS rule" for the rule kinds
+  // below; declaration values are whitespace-collapsed and a bare `0` length
+  // in a length-valued property serializes as `0px` (verified in Chromium).
+  const CSS_RULE_TYPE_BY_KIND = {
+    import: 3, media: 4, fontface: 5, page: 6, keyframes: 7, namespace: 10,
+    counterstyle: 11, supports: 12, fontfeaturevalues: 14, layerblock: 0,
+    layerstatement: 0, container: 0, property: 0, style: 1, unknown: 0,
+  };
+  const CSS_ZERO_LENGTH_PROPERTIES = new Set([
+    'width', 'height', 'min-width', 'min-height', 'max-width', 'max-height',
+    'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+    'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+    'top', 'right', 'bottom', 'left', 'font-size', 'border-width',
+    'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+    'outline-width', 'gap', 'row-gap', 'column-gap', 'flex-basis', 'text-indent',
+    'letter-spacing', 'word-spacing',
+  ]);
+
+  function cssCollapseWhitespace(text) {
+    return String(text).replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
+
+  function cssSerializeDeclarationValue(propertyName, value) {
+    let v = cssCollapseWhitespace(value);
+    if (v === '0' && CSS_ZERO_LENGTH_PROPERTIES.has(propertyName)) return '0px';
+    return v;
+  }
+
+  // Splits a declaration block body into {name, value, important} entries.
+  // Semicolons inside strings/parens do not split. Empty names are dropped,
+  // matching CSSOM's "parse a declaration block" dropping of bad declarations.
+  function parseCssDeclarations(body) {
+    const declarations = [];
+    const src = String(body);
+    let start = 0;
+    let parenDepth = 0;
+    let quote = null;
+    const flush = (end) => {
+      const chunk = src.slice(start, end);
+      const colon = chunk.indexOf(':');
+      if (colon <= 0) return;
+      const name = chunk.slice(0, colon).trim().toLowerCase();
+      if (!name) return;
+      let value = chunk.slice(colon + 1).trim();
+      let important = false;
+      const importantMatch = /!\s*important\s*$/i.exec(value);
+      if (importantMatch) {
+        important = true;
+        value = value.slice(0, importantMatch.index).trim();
+      }
+      value = cssSerializeDeclarationValue(name, value);
+      if (value === '') return;
+      declarations.push({ name, value, important });
+    };
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (quote) {
+        if (ch === '\\') { i += 1; continue; }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'") { quote = ch; continue; }
+      if (ch === '(') { parenDepth += 1; continue; }
+      if (ch === ')') { if (parenDepth > 0) parenDepth -= 1; continue; }
+      if (ch === ';' && parenDepth === 0) {
+        flush(i);
+        start = i + 1;
+      }
+    }
+    flush(src.length);
+    return declarations;
+  }
+
+  function serializeCssDeclarations(declarations) {
+    return declarations.map((d) => `${d.name}: ${d.value}${d.important ? ' !important' : ''};`).join(' ');
+  }
+
+  function cssCamelToKebab(prop) {
+    return String(prop).replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+  }
+  function cssKebabToCamel(prop) {
+    return String(prop).replace(/-([a-z])/g, (_m, c) => c.toUpperCase());
+  }
+
+  class CSSStyleDeclaration {
+    constructor(declarations) {
+      this._declarations = declarations || [];
+      this._ownerRule = null;
+      return new Proxy(this, {
+        get(target, prop, receiver) {
+          if (typeof prop === 'string' && prop !== 'cssText' && prop !== 'length' &&
+              typeof Reflect.get(target, prop, receiver) === 'undefined' &&
+              !/^(_|get|set|remove|item)/.test(prop)) {
+            const kebab = cssCamelToKebab(prop);
+            const entry = target._declarations.find((d) => d.name === kebab);
+            if (entry) return entry.value;
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+        set(target, prop, value) {
+          if (typeof prop === 'string' && prop !== 'cssText' &&
+              typeof Reflect.get(target, prop) === 'undefined' &&
+              !/^(_|get|set|remove|item)/.test(prop)) {
+            target.setProperty(cssCamelToKebab(prop), String(value));
+            return true;
+          }
+          return Reflect.set(target, prop, value);
+        },
+      });
+    }
+    get cssText() { return serializeCssDeclarations(this._declarations); }
+    set cssText(value) {
+      this._declarations = parseCssDeclarations(String(value));
+      this._syncOwnerRule();
+    }
+    get length() { return this._declarations.length; }
+    item(index) {
+      const entry = this._declarations[Number(index) >>> 0];
+      return entry ? entry.name : '';
+    }
+    getPropertyValue(property) {
+      const name = String(property).toLowerCase();
+      const entry = this._declarations.find((d) => d.name === name);
+      return entry ? entry.value : '';
+    }
+    getPropertyPriority(property) {
+      const name = String(property).toLowerCase();
+      const entry = this._declarations.find((d) => d.name === name);
+      return entry && entry.important ? 'important' : '';
+    }
+    setProperty(property, value, priority) {
+      const name = String(property).toLowerCase();
+      const serialized = cssSerializeDeclarationValue(name, String(value));
+      const important = priority !== undefined && String(priority).toLowerCase() === 'important';
+      const existing = this._declarations.find((d) => d.name === name);
+      if (existing) {
+        existing.value = serialized;
+        existing.important = important;
+      } else {
+        this._declarations.push({ name, value: serialized, important });
+      }
+      this._syncOwnerRule();
+    }
+    removeProperty(property) {
+      const name = String(property).toLowerCase();
+      const index = this._declarations.findIndex((d) => d.name === name);
+      const previous = index >= 0 ? this._declarations[index].value : '';
+      if (index >= 0) this._declarations.splice(index, 1);
+      this._syncOwnerRule();
+      return previous;
+    }
+    _syncOwnerRule() {
+      if (this._ownerRule && typeof this._ownerRule._syncTextFromStyle === 'function') {
+        this._ownerRule._syncTextFromStyle();
+      }
+    }
+  }
+
+  class CSSRule {
+    constructor(kind, prelude, body, parentRule) {
+      this._kind = kind;
+      this._prelude = prelude || '';
+      this._parentRule = parentRule || null;
+      this._parentStyleSheet = null;
+      this._children = null; // parsed lazily for grouping rules
+      this._bodyText = body || '';
+      this._style = null;
+      this._selectorTextOverride = null;
+      this._keyTextOverride = null;
+    }
+    get type() { return CSS_RULE_TYPE_BY_KIND[this._kind] || 0; }
+    get cssText() { return serializeCssRule(this); }
+    set cssText(_value) { /* CSSOM: cssText is read-only on CSSRule */ }
+    get parentStyleSheet() { return this._parentStyleSheet; }
+    get parentRule() { return this._parentRule; }
+    _declarationStyle() {
+      if (!this._style) {
+        this._style = new CSSStyleDeclaration(parseCssDeclarations(this._bodyText));
+        this._style._ownerRule = this;
+      }
+      return this._style;
+    }
+    _syncTextFromStyle() {
+      // Declaration objects are authoritative after mutation; cssText reads
+      // serialize from _style, so no text write-back is needed here.
+    }
+    _groupingChildren() {
+      if (this._children === null) {
+        this._children = parseCssRuleList(this._bodyText, this);
+      }
+      return this._children;
+    }
+  }
+  Object.assign(CSSRule, {
+    STYLE_RULE: 1, CHARSET_RULE: 2, IMPORT_RULE: 3, MEDIA_RULE: 4,
+    FONT_FACE_RULE: 5, PAGE_RULE: 6, KEYFRAMES_RULE: 7, KEYFRAME_RULE: 8,
+    NAMESPACE_RULE: 10, COUNTER_STYLE_RULE: 11, SUPPORTS_RULE: 12,
+    DOCUMENT_RULE: 13, FONT_FEATURE_VALUES_RULE: 14, VIEWPORT_RULE: 15,
+  });
+  Object.assign(CSSRule.prototype, {
+    STYLE_RULE: 1, CHARSET_RULE: 2, IMPORT_RULE: 3, MEDIA_RULE: 4,
+    FONT_FACE_RULE: 5, PAGE_RULE: 6, KEYFRAMES_RULE: 7, KEYFRAME_RULE: 8,
+    NAMESPACE_RULE: 10, COUNTER_STYLE_RULE: 11, SUPPORTS_RULE: 12,
+    DOCUMENT_RULE: 13, FONT_FEATURE_VALUES_RULE: 14, VIEWPORT_RULE: 15,
+  });
+
+  class CSSStyleRule extends CSSRule {
+    get selectorText() {
+      return this._selectorTextOverride !== null ? this._selectorTextOverride : cssCollapseWhitespace(this._prelude);
+    }
+    set selectorText(value) {
+      const next = cssCollapseWhitespace(String(value));
+      if (next) this._selectorTextOverride = next;
+    }
+    get style() { return this._declarationStyle(); }
+  }
+  class CSSKeyframeRule extends CSSRule {
+    get keyText() {
+      return this._keyTextOverride !== null ? this._keyTextOverride : cssCollapseWhitespace(this._prelude);
+    }
+    set keyText(value) { this._keyTextOverride = cssCollapseWhitespace(String(value)); }
+    get style() { return this._declarationStyle(); }
+  }
+  class CSSFontFaceRule extends CSSRule {
+    get style() { return this._declarationStyle(); }
+  }
+  class CSSPageRule extends CSSRule {
+    get selectorText() { return cssCollapseWhitespace(this._prelude); }
+    get style() { return this._declarationStyle(); }
+  }
+  class CSSGroupingRule extends CSSRule {
+    get cssRules() { return makeCssRuleList(() => this._groupingChildren()); }
+    insertRule(ruleText, index) {
+      return insertCssRule(this._groupingChildren(), this, String(ruleText), index, false);
+    }
+    deleteRule(index) { deleteCssRule(this._groupingChildren(), index); }
+  }
+  class CSSMediaRule extends CSSGroupingRule {
+    get media() { return makeMediaListFromPrelude(this._prelude); }
+    get conditionText() { return cssCollapseWhitespace(this._prelude); }
+  }
+  class CSSSupportsRule extends CSSGroupingRule {
+    get conditionText() { return cssCollapseWhitespace(this._prelude); }
+  }
+  class CSSContainerRule extends CSSGroupingRule {
+    get containerName() {
+      const parsed = parseContainerPrelude(this._prelude);
+      return parsed.length === 1 ? parsed[0].name : '';
+    }
+    get containerQuery() {
+      const parsed = parseContainerPrelude(this._prelude);
+      return parsed.length === 1 ? parsed[0].query : '';
+    }
+    get conditionText() { return cssCollapseWhitespace(this._prelude); }
+    get conditions() {
+      return parseContainerPrelude(this._prelude).map((c) => ({ name: c.name, query: c.query }));
+    }
+  }
+  class CSSLayerBlockRule extends CSSGroupingRule {
+    get name() { return cssCollapseWhitespace(this._prelude); }
+  }
+  class CSSLayerStatementRule extends CSSRule {
+    get nameList() {
+      return this._prelude.split(',').map((s) => s.trim()).filter((s) => s.length > 0);
+    }
+  }
+  class CSSKeyframesRule extends CSSGroupingRule {
+    get name() { return cssCollapseWhitespace(this._prelude); }
+  }
+  class CSSImportRule extends CSSRule {
+    get href() { return parseImportHref(this._prelude); }
+    get media() { return makeMediaListFromImportPrelude(this._prelude); }
+    get layerName() {
+      const m = /\blayer\s*\(\s*([^)]*?)\s*\)/.exec(this._prelude);
+      if (m) return m[1];
+      if (/\blayer\b/.test(this._prelude)) return '';
+      return null;
+    }
+    get supportsText() {
+      const m = /\bsupports\s*\(/.exec(this._prelude);
+      if (!m) return '';
+      const start = m.index + m[0].length - 1;
+      const end = findCssMatchingDelimiter(this._prelude, start, '(', ')');
+      if (end < 0) return '';
+      return cssCollapseWhitespace(this._prelude.slice(start + 1, end));
+    }
+  }
+  class CSSNamespaceRule extends CSSRule {
+    get prefix() {
+      const m = /^\s*(?:([A-Za-z_][\w-]*)\s+)?url\(/.exec(this._prelude);
+      return m && m[1] ? m[1] : '';
+    }
+    get namespaceURI() {
+      const m = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/.exec(this._prelude);
+      if (!m) return '';
+      return (m[1] !== undefined ? m[1] : (m[2] !== undefined ? m[2] : m[3])).trim();
+    }
+  }
+  class CSSCounterStyleRule extends CSSRule {
+    get name() { return cssCollapseWhitespace(this._prelude); }
+    get system() { return this._declarationStyle().getPropertyValue('system'); }
+    get symbols() { return this._declarationStyle().getPropertyValue('symbols'); }
+  }
+  class CSSFontFeatureValuesRule extends CSSGroupingRule {
+    get fontFamily() { return cssCollapseWhitespace(this._prelude); }
+  }
+  class CSSPropertyRule extends CSSRule {
+    _descriptor(name) { return this._declarationStyle().getPropertyValue(name); }
+    get name() { return cssCollapseWhitespace(this._prelude); }
+    get syntax() { return this._descriptor('syntax'); }
+    get inherits() { return this._descriptor('inherits') === 'true'; }
+    get initialValue() {
+      const v = this._descriptor('initial-value');
+      return v === '' ? null : v;
+    }
+  }
+
+  function parseContainerPrelude(prelude) {
+    // `@container [<name>] <query>[, <name>] <query>...` (CSS Conditional 5).
+    // Split on top-level commas, then peel an optional leading name ident.
+    const parts = [];
+    let depth = 0;
+    let quote = null;
+    let start = 0;
+    const src = String(prelude);
+    const pushPart = (end) => {
+      const chunk = cssCollapseWhitespace(src.slice(start, end));
+      if (!chunk && parts.length === 0 && end === src.length) return;
+      let name = '';
+      let query = chunk;
+      // A leading ident not followed by '(' is the container name
+      // (`Name`, `Name {...}`, `Name (width > 300px)`); `style(...)` and
+      // `scroll-state(...)` queries have no name. A bare ident with no
+      // following query yields query '' (container-rule-cssom.html).
+      const identMatch = /^([A-Za-z_][\w-]*)(?:\s+(?=[(\[])|(?=\s|$)|(?=\())/.exec(chunk);
+      if (identMatch && !/^(style|scroll-state)$/i.test(identMatch[1])) {
+        const identEnd = identMatch[1].length;
+        const rest = chunk.slice(identEnd).trim();
+        if (rest === '' || rest.startsWith('(') || rest.startsWith('[')) {
+          name = identMatch[1];
+          query = rest;
+        }
+      }
+      parts.push({ name, query: cssCollapseWhitespace(query) });
+    };
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (quote) {
+        if (ch === '\\') { i += 1; continue; }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'") { quote = ch; continue; }
+      if (ch === '(' || ch === '[') depth += 1;
+      else if (ch === ')' || ch === ']') { if (depth > 0) depth -= 1; }
+      else if (ch === ',' && depth === 0) { pushPart(i); start = i + 1; }
+    }
+    pushPart(src.length);
+    return parts;
+  }
+
+  function findCssMatchingDelimiter(text, openIndex, openCh, closeCh) {
+    let depth = 0;
+    let quote = null;
+    for (let i = openIndex; i < text.length; i++) {
+      const ch = text[i];
+      if (quote) {
+        if (ch === '\\') { i += 1; continue; }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'") { quote = ch; continue; }
+      if (ch === '\\') { i += 1; continue; }
+      if (ch === openCh) depth += 1;
+      else if (ch === closeCh) {
+        depth -= 1;
+        if (depth === 0) return i;
+      }
+    }
+    return -1;
+  }
+
+  function parseImportHref(prelude) {
+    const src = String(prelude);
+    const stringMatch = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/.exec(src)
+      || /^\s*(?:"([^"]*)"|'([^']*)')/.exec(src);
+    if (!stringMatch) return '';
+    const raw = stringMatch[1] !== undefined ? stringMatch[1]
+      : (stringMatch[2] !== undefined ? stringMatch[2] : stringMatch[3]);
+    return String(raw).trim();
+  }
+
+  function makeMediaList(mediaText) {
+    const list = {
+      mediaText: cssCollapseWhitespace(mediaText),
+      conditionText: cssCollapseWhitespace(mediaText),
+      get length() { return this.mediaText ? this.mediaText.split(',').map((s) => s.trim()).filter(Boolean).length : 0; },
+      item(index) {
+        const items = this.mediaText ? this.mediaText.split(',').map((s) => s.trim()).filter(Boolean) : [];
+        const entry = items[Number(index) >>> 0];
+        return entry === undefined ? null : entry;
+      },
+      get cssText() { return this.mediaText; },
+      toString() { return this.mediaText; },
+    };
+    return new Proxy(list, {
+      get(target, prop, receiver) {
+        if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop)) {
+          return target.item(Number(prop));
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+  }
+  function makeMediaListFromPrelude(prelude) { return makeMediaList(prelude); }
+  function makeMediaListFromImportPrelude(prelude) {
+    // Everything after url(...) supports(...)/layer(...) tail that is not a
+    // supports/layer clause is the media query list; keep it simple: strip
+    // url(), supports(...) and layer(...)/layer tokens.
+    let rest = String(prelude)
+      .replace(/url\(\s*(?:"[^"]*"|'[^']*'|[^)]*?)\s*\)/, ' ')
+      .replace(/^\s*(?:"[^"]*"|'[^']*')/, ' ');
+    rest = rest.replace(/\bsupports\s*\(/, ' supports(');
+    // Remove supports(...) clause.
+    const supIndex = rest.search(/\bsupports\s*\(/);
+    if (supIndex >= 0) {
+      const open = rest.indexOf('(', supIndex);
+      const close = findCssMatchingDelimiter(rest, open, '(', ')');
+      if (close >= 0) rest = rest.slice(0, supIndex) + ' ' + rest.slice(close + 1);
+    }
+    rest = rest.replace(/\blayer\s*\(\s*[^)]*?\s*\)/, ' ').replace(/\blayer\b(?!\s*\()/, ' ');
+    return makeMediaList(rest);
+  }
+
+  function serializeCssRule(rule) {
+    const kind = rule._kind;
+    if (kind === 'style') {
+      const decls = rule._style ? serializeCssDeclarations(rule._style._declarations)
+        : serializeCssDeclarations(parseCssDeclarations(rule._bodyText));
+      // CSSOM serialization drops invalid selector rules only at parse time;
+      // keep selector whitespace-collapsed like Chromium.
+      return decls ? `${rule.selectorText} { ${decls} }` : `${rule.selectorText} { }`;
+    }
+    if (kind === 'fontface' || kind === 'page' || kind === 'counterstyle') {
+      const atName = kind === 'fontface' ? '@font-face' : (kind === 'page' ? '@page' : '@counter-style');
+      const prelude = cssCollapseWhitespace(rule._prelude);
+      const decls = rule._style ? serializeCssDeclarations(rule._style._declarations)
+        : serializeCssDeclarations(parseCssDeclarations(rule._bodyText));
+      const head = prelude ? `${atName} ${prelude}` : atName;
+      return decls ? `${head} { ${decls} }` : `${head} { }`;
+    }
+    if (kind === 'import' || kind === 'namespace' || kind === 'layerstatement') {
+      // Statement at-rules serialize from their (collapsed) prelude.
+      let head;
+      if (kind === 'import') head = '@import';
+      else if (kind === 'namespace') head = '@namespace';
+      else head = '@layer';
+      const prelude = serializeCssStatementPrelude(rule);
+      return prelude ? `${head} ${prelude};` : `${head};`;
+    }
+    if (kind === 'property') {
+      const decls = rule._style ? serializeCssDeclarations(rule._style._declarations)
+        : serializeCssDeclarations(parseCssDeclarations(rule._bodyText));
+      const name = cssCollapseWhitespace(rule._prelude);
+      return decls ? `@property ${name} { ${decls} }` : `@property ${name} { }`;
+    }
+    if (kind === 'keyframes') {
+      const name = cssCollapseWhitespace(rule._prelude);
+      const children = rule._groupingChildren();
+      const inner = children.map((child) => '  ' + serializeCssRule(child)).join('\n');
+      // Chromium serializes `@keyframes name { \n  ...\n}` (space before newline).
+      return inner ? `@keyframes ${name} { \n${inner}\n}` : `@keyframes ${name} { }`;
+    }
+    if (kind === 'keyframe') {
+      const decls = rule._style ? serializeCssDeclarations(rule._style._declarations)
+        : serializeCssDeclarations(parseCssDeclarations(rule._bodyText));
+      return decls ? `${rule.keyText} { ${decls} }` : `${rule.keyText} { }`;
+    }
+    // Grouping rules: @media / @supports / @container / @layer / @font-feature-values
+    const atName = { media: '@media', supports: '@supports', container: '@container', layerblock: '@layer', fontfeaturevalues: '@font-feature-values' }[kind] || '@unknown';
+    const prelude = cssCollapseWhitespace(rule._prelude);
+    const children = rule._groupingChildren();
+    const head = prelude ? `${atName} ${prelude}` : atName;
+    if (!children.length) return `${head} { }`;
+    const inner = children.map((child) => child._kind === 'style' || child.type === 1
+      ? '  ' + serializeCssRule(child)
+      : '  ' + serializeCssRule(child)).join('\n');
+    // Nested grouping children are indented by the same two spaces in the
+    // CSSOM serialization used by the targeted tests (see 001.html).
+    const indented = serializeGroupingChildren(children, 1);
+    return `${head} {\n${indented}\n}`;
+  }
+
+  function serializeGroupingChildren(children, depth) {
+    const indent = '  '.repeat(depth);
+    return children.map((child) => {
+      const text = serializeCssRule(child);
+      if (child._kind === 'style' || child._kind === 'keyframe') return indent + text;
+      // Nested grouping rule: indent every line.
+      return text.split('\n').map((line) => indent + line).join('\n');
+    }).join('\n');
+  }
+
+  function serializeCssStatementPrelude(rule) {
+    const prelude = cssCollapseWhitespace(rule._prelude);
+    if (rule._kind !== 'import') return prelude;
+    // @import: the href serializes as url("...") even when authored as a
+    // bare string (verified in Chromium: `@import "x.css"` round-trips to
+    // `@import url("x.css")`). Keep the supports()/layer() clause order.
+    let rest = prelude;
+    const urlPart = parseImportHref(prelude);
+    if (/url\s*\(/.test(rest)) {
+      rest = rest.replace(/url\(\s*(?:"[^"]*"|'[^']*'|[^)]*?)\s*\)/, `url("${urlPart}")`);
+    } else {
+      rest = rest.replace(/^\s*(?:"([^"]*)"|'([^']*)')/, (_m, dq, sq) => `url("${dq !== undefined ? dq : sq}")`);
+    }
+    return cssCollapseWhitespace(rest);
+  }
+
+  const CSS_RULE_CLASS_BY_KIND = {
+    style: CSSStyleRule, keyframe: CSSKeyframeRule, fontface: CSSFontFaceRule,
+    page: CSSPageRule, media: CSSMediaRule, supports: CSSSupportsRule,
+    container: CSSContainerRule, layerblock: CSSLayerBlockRule,
+    layerstatement: CSSLayerStatementRule, keyframes: CSSKeyframesRule,
+    import: CSSImportRule, namespace: CSSNamespaceRule,
+    counterstyle: CSSCounterStyleRule, fontfeaturevalues: CSSFontFeatureValuesRule,
+    property: CSSPropertyRule, unknown: CSSRule,
+  };
+
+  function createCssRule(kind, prelude, body, parentRule) {
+    const Ctor = CSS_RULE_CLASS_BY_KIND[kind] || CSSRule;
+    const rule = new Ctor(kind, prelude, body, parentRule);
+    if (parentRule) rule._parentRule = parentRule;
+    return rule;
+  }
+
+  function cssRuleKindForAtKeyword(keyword) {
+    switch (keyword.toLowerCase()) {
+      case 'media': return 'media';
+      case 'supports': return 'supports';
+      case 'container': return 'container';
+      case 'layer': return null; // decided by terminator below
+      case 'font-face': return 'fontface';
+      case 'page': return 'page';
+      case 'keyframes': case '-webkit-keyframes': case '-moz-keyframes': return 'keyframes';
+      case 'import': return 'import';
+      case 'namespace': return 'namespace';
+      case 'counter-style': return 'counterstyle';
+      case 'font-feature-values': return 'fontfeaturevalues';
+      case 'property': return 'property';
+      case 'charset': return 'unknown';
+      case 'viewport': return 'page';
+      default: return 'unknown';
+    }
+  }
+
+  function parseCssRuleList(text, parentRule) {
+    const rules = [];
+    const src = String(text || '');
+    let i = 0;
+    const n = src.length;
+    const skipWsAndComments = () => {
+      while (i < n) {
+        if (/\s/.test(src[i])) { i += 1; continue; }
+        if (src[i] === '/' && src[i + 1] === '*') {
+          const end = src.indexOf('*/', i + 2);
+          i = end < 0 ? n : end + 2;
+          continue;
+        }
+        break;
+      }
+    };
+    while (i < n) {
+      skipWsAndComments();
+      if (i >= n) break;
+      const start = i;
+      let parenDepth = 0;
+      let bracketDepth = 0;
+      let quote = null;
+      let terminator = null;
+      let preludeEnd = -1;
+      for (let j = i; j < n; j++) {
+        const ch = src[j];
+        if (quote) {
+          if (ch === '\\') { j += 1; continue; }
+          if (ch === quote) quote = null;
+          continue;
+        }
+        if (ch === '"' || ch === "'") { quote = ch; continue; }
+        if (ch === '\\') { j += 1; continue; }
+        if (ch === '(') parenDepth += 1;
+        else if (ch === ')') { if (parenDepth > 0) parenDepth -= 1; }
+        else if (ch === '[') bracketDepth += 1;
+        else if (ch === ']') { if (bracketDepth > 0) bracketDepth -= 1; }
+        else if (parenDepth === 0 && bracketDepth === 0 && (ch === '{' || ch === ';')) {
+          terminator = ch;
+          preludeEnd = j;
+          break;
+        }
+      }
+      if (preludeEnd < 0) break;
+      const prelude = src.slice(start, preludeEnd).trim();
+      if (terminator === ';') {
+        i = preludeEnd + 1;
+        if (!prelude) continue;
+        if (prelude.startsWith('@')) {
+          const m = /^@([\w-]+)\s*([\s\S]*)$/.exec(prelude);
+          if (!m) continue;
+          const kw = m[1].toLowerCase();
+          if (kw === 'charset') continue; // @charset produces no CSSRule
+          let kind = cssRuleKindForAtKeyword(kw);
+          if (kw === 'layer') kind = 'layerstatement';
+          if (!kind) kind = 'unknown';
+          rules.push(createCssRule(kind, m[2].trim(), '', parentRule));
+        }
+        continue;
+      }
+      // terminator === '{': find matching close brace.
+      const close = findCssMatchingDelimiter(src, preludeEnd, '{', '}');
+      const bodyEnd = close < 0 ? n : close;
+      const body = src.slice(preludeEnd + 1, bodyEnd);
+      i = close < 0 ? n : close + 1;
+      if (prelude.startsWith('@')) {
+        const m = /^@([\w-]+)\s*([\s\S]*)$/.exec(prelude);
+        if (!m) continue;
+        const kw = m[1].toLowerCase();
+        let kind = cssRuleKindForAtKeyword(kw);
+        if (kw === 'layer') kind = 'layerblock';
+        if (!kind) kind = 'unknown';
+        rules.push(createCssRule(kind, m[2].trim(), body, parentRule));
+      } else if (prelude) {
+        rules.push(createCssRule('style', prelude, body, parentRule));
+      }
+    }
+    for (const rule of rules) {
+      if (rule._parentStyleSheet === null && parentRule === null) {
+        // Top-level rules adopt the sheet when the list is attached by the
+        // sheet; nested rules inherit through their parentRule chain.
+      }
+    }
+    return rules;
+  }
+
+  function adoptCssRules(rules, sheet, parentRule) {
+    for (const rule of rules) {
+      rule._parentStyleSheet = sheet;
+      if (parentRule) rule._parentRule = parentRule;
+      if (rule._children) adoptCssRules(rule._children, sheet, rule);
+    }
+  }
+
+  function makeCssRuleList(getItems) {
+    const list = new CSSRuleList(getItems);
+    return list;
+  }
+
+  class CSSRuleList {
+    constructor(getItems) {
+      this._getItems = getItems;
+      return new Proxy(this, {
+        get(target, prop, receiver) {
+          if (prop === 'length') return target._getItems().length;
+          if (prop === Symbol.iterator) {
+            return function* () {
+              const items = target._getItems();
+              for (let k = 0; k < items.length; k++) yield items[k];
+            };
+          }
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop)) {
+            const items = target._getItems();
+            return items[Number(prop)];
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+        has(target, prop) {
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop)) {
+            return Number(prop) < target._getItems().length;
+          }
+          return prop in target;
+        },
+        ownKeys(target) {
+          return target._getItems().map((_v, idx) => String(idx));
+        },
+        getOwnPropertyDescriptor(target, prop) {
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop)) {
+            const items = target._getItems();
+            const idx = Number(prop);
+            if (idx < items.length) {
+              return { value: items[idx], writable: false, enumerable: true, configurable: true };
+            }
+          }
+          return Reflect.getOwnPropertyDescriptor(target, prop);
+        },
+      });
+    }
+    item(index) {
+      const items = this._getItems();
+      const idx = Number(index) >>> 0;
+      return idx < items.length ? items[idx] : null;
+    }
+    get length() { return this._getItems().length; }
+    [Symbol.iterator]() { return this._getItems()[Symbol.iterator](); }
+  }
+
+  class StyleSheetList {
+    constructor(getItems) {
+      this._getItems = getItems;
+      return new Proxy(this, {
+        get(target, prop, receiver) {
+          if (prop === 'length') return target._getItems().length;
+          if (prop === Symbol.iterator) {
+            return function* () {
+              const items = target._getItems();
+              for (let k = 0; k < items.length; k++) yield items[k];
+            };
+          }
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop)) {
+            const items = target._getItems();
+            return items[Number(prop)];
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+        has(target, prop) {
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop)) {
+            return Number(prop) < target._getItems().length;
+          }
+          return prop in target;
+        },
+        ownKeys(target) {
+          return target._getItems().map((_v, idx) => String(idx));
+        },
+        getOwnPropertyDescriptor(target, prop) {
+          if (typeof prop === 'string' && /^(0|[1-9]\d*)$/.test(prop)) {
+            const items = target._getItems();
+            const idx = Number(prop);
+            if (idx < items.length) {
+              return { value: items[idx], writable: false, enumerable: true, configurable: true };
+            }
+          }
+          return Reflect.getOwnPropertyDescriptor(target, prop);
+        },
+      });
+    }
+    item(index) {
+      const items = this._getItems();
+      const idx = Number(index) >>> 0;
+      return idx < items.length ? items[idx] : null;
+    }
+    get length() { return this._getItems().length; }
+    [Symbol.iterator]() { return this._getItems()[Symbol.iterator](); }
+  }
+
+  function insertCssRule(items, parentRule, ruleText, index, isSheet) {
+    const ownerName = isSheet ? 'CSSStyleSheet' : 'CSSGroupingRule';
+    const text = String(ruleText);
+    if (arguments.length < 3) throw new TypeError(`Failed to execute 'insertRule' on '${ownerName}': 2 arguments required`);
+    let idx = index === undefined ? 0 : Number(index) >>> 0;
+    if (idx > items.length) {
+      throw domEx('IndexSizeError', `Failed to execute 'insertRule' on '${ownerName}': The index provided (${idx}) is larger than the maximum index (${items.length}).`);
+    }
+    // CSSOM "parse a rule": the text must parse as exactly one rule with no
+    // trailing garbage; otherwise SyntaxError (verified in Chromium for
+    // "@media bad syntax;", "", "@media print {} foo", and two-rule strings).
+    // Statement at-rules (`@media bad syntax;`) have no block: the only
+    // statement rules insertRule accepts are @import/@namespace/@layer/@charset;
+    // a `;`-terminated @media/@supports/@container is a SyntaxError.
+    const parsed = parseCssRuleList(text, parentRule);
+    if (!parsed.length || parsed.length !== 1 || hasTrailingCssGarbage(text, parsed[0]) ||
+        isInvalidInsertedRule(text, parsed[0])) {
+      throw domEx('SyntaxError', `Failed to execute 'insertRule' on '${ownerName}': '${text}' is not a valid rule.`);
+    }
+    // A grouping rule may not contain @import here.
+    if (!isSheet && parsed[0]._kind === 'import') {
+      throw domEx('HierarchyRequestError', `Failed to execute 'insertRule' on '${ownerName}': Failed to insert the rule.`);
+    }
+    if (isSheet && parsed[0]._kind === 'import' && idx !== 0) {
+      throw domEx('HierarchyRequestError', `Failed to execute 'insertRule' on '${ownerName}': Failed to insert the rule.`);
+    }
+    items.splice(idx, 0, parsed[0]);
+    return idx;
+  }
+
+  // True when `text` contains anything besides the single parsed rule and
+  // whitespace/comments. Comparison is by serialized length is unreliable
+  // (normalization), so this re-scans for a second rule start after the
+  // first rule's source span. The span is recovered by re-parsing prefixes:
+  // find the shortest prefix that parses to exactly this rule kind/prelude.
+  function hasTrailingCssGarbage(text, _rule) {
+    const src = String(text);
+    // Strip comments/whitespace at both ends, then check the remainder
+    // parses as one rule: parseCssRuleList already consumed it; a second
+    // top-level rule or a dangling prelude means garbage. We detect this by
+    // counting top-level rule starts in the full text.
+    return countTopLevelCssRules(src) !== 1;
+  }
+
+  // A `;`-terminated grouping at-rule (`@media bad syntax;`) parses in our
+  // stylesheet scanner as a statement, but CSSOM insertRule requires the
+  // block form. Reject statement forms of block rules here.
+  function isInvalidInsertedRule(text, rule) {
+    const trimmed = String(text).trim();
+    if (rule._kind === 'media' || rule._kind === 'supports' || rule._kind === 'container' ||
+        rule._kind === 'layerblock') {
+      // Block form ends with '}'; statement form ends with ';'.
+      return trimmed.endsWith(';');
+    }
+    return false;
+  }
+
+  function countTopLevelCssRules(text) {
+    const src = String(text);
+    let count = 0;
+    let i = 0;
+    const n = src.length;
+    while (i < n) {
+      while (i < n && /\s/.test(src[i])) i += 1;
+      if (i + 1 < n && src[i] === '/' && src[i + 1] === '*') {
+        const end = src.indexOf('*/', i + 2);
+        i = end < 0 ? n : end + 2;
+        continue;
+      }
+      if (i >= n) break;
+      count += 1;
+      let parenDepth = 0;
+      let bracketDepth = 0;
+      let quote = null;
+      let terminator = null;
+      let preludeEnd = -1;
+      for (let j = i; j < n; j++) {
+        const ch = src[j];
+        if (quote) {
+          if (ch === '\\') { j += 1; continue; }
+          if (ch === quote) quote = null;
+          continue;
+        }
+        if (ch === '"' || ch === "'") { quote = ch; continue; }
+        if (ch === '\\') { j += 1; continue; }
+        if (ch === '(') parenDepth += 1;
+        else if (ch === ')') { if (parenDepth > 0) parenDepth -= 1; }
+        else if (ch === '[') bracketDepth += 1;
+        else if (ch === ']') { if (bracketDepth > 0) bracketDepth -= 1; }
+        else if (parenDepth === 0 && bracketDepth === 0 && (ch === '{' || ch === ';')) {
+          terminator = ch;
+          preludeEnd = j;
+          break;
+        }
+      }
+      if (preludeEnd < 0) return count + 1; // dangling garbage prelude
+      if (terminator === ';') { i = preludeEnd + 1; continue; }
+      const close = findCssMatchingDelimiter(src, preludeEnd, '{', '}');
+      i = close < 0 ? n : close + 1;
+    }
+    return count;
+  }
+
+  function deleteCssRule(items, index) {
+    const idx = Number(index) >>> 0;
+    if (idx >= items.length) {
+      throw domEx('IndexSizeError', `Failed to execute 'deleteRule': The index provided (${idx}) is larger than the maximum index (${items.length - 1}).`);
+    }
+    items.splice(idx, 1);
+  }
+
+  class CSSStyleSheet {
+    constructor(ownerNode, getText, setText) {
+      this._ownerNode = ownerNode || null;
+      this._getText = getText || (() => '');
+      this._setText = setText || null;
+      this._rulesCache = null;
+      this._rulesCacheText = null;
+      this._rulesList = null;
+      this._disabled = false;
+    }
+    get href() {
+      if (this._ownerNode && this._ownerNode._localName === 'link') {
+        const href = this._ownerNode.getAttribute('href') || '';
+        try {
+          return href ? new URL(href, _docUrl).href : null;
+        } catch (_e) {
+          return href || null;
+        }
+      }
+      return null;
+    }
+    get type() { return 'text/css'; }
+    get disabled() { return this._disabled; }
+    set disabled(value) { this._disabled = !!value; }
+    get ownerNode() { return this._ownerNode; }
+    get parentStyleSheet() { return null; }
+    get cssRules() {
+      if (!this._rulesList) {
+        this._rulesList = makeCssRuleList(() => this._liveRules());
+      }
+      return this._rulesList;
+    }
+    get rules() { return this.cssRules; }
+    _liveRules() {
+      const text = String(this._getText() || '');
+      if (this._rulesCache && this._rulesCacheText === text) {
+        return this._rulesCache;
+      }
+      // Preserve insertRule/deleteRule mutations by re-parsing only when the
+      // element text changed underneath us. Mutations made through this
+      // sheet write back to the element text (see _writeBack), which would
+      // invalidate the cache; carry the mutated list forward in that case by
+      // comparing against the text we last wrote.
+      const rules = parseCssRuleList(text, null);
+      adoptCssRules(rules, this, null);
+      this._rulesCache = rules;
+      this._rulesCacheText = text;
+      this._writtenText = text;
+      return rules;
+    }
+    _writeBack() {
+      if (!this._setText) return;
+      const text = this._rulesCache.map((rule) => serializeCssRule(rule)).join('\n');
+      this._setText(text);
+      this._rulesCacheText = text;
+      this._writtenText = text;
+    }
+    insertRule(ruleText, index) {
+      if (arguments.length < 1) {
+        throw new TypeError("Failed to execute 'insertRule' on 'CSSStyleSheet': 1 argument required, but only 0 present.");
+      }
+      const items = this._liveRules();
+      const result = insertCssRule(items, null, String(ruleText), index, true);
+      adoptCssRules(items, this, null);
+      this._writeBack();
+      return result;
+    }
+    deleteRule(index) {
+      if (arguments.length < 1) {
+        throw new TypeError("Failed to execute 'deleteRule' on 'CSSStyleSheet': 1 argument required, but only 0 present.");
+      }
+      const items = this._liveRules();
+      deleteCssRule(items, index);
+      adoptCssRules(items, this, null);
+      this._writeBack();
+    }
+    replaceSync(text) {
+      if (!this._setText) return;
+      this._setText(String(text));
+      this._rulesCache = null;
+      this._rulesCacheText = null;
+    }
+  }
+
+  // Per-element sheet identity: <style>.sheet must be stable across reads.
+  const elementSheetCache = new WeakMap();
+  function sheetForElement(element) {
+    if (!element) return null;
+    const cached = elementSheetCache.get(element);
+    if (cached) return cached;
+    const isStyle = element._localName === 'style';
+    const isLink = element._localName === 'link';
+    if (!isStyle && !isLink) return null;
+    const sheet = new CSSStyleSheet(
+      element,
+      () => {
+        if (isStyle) return element.textContent || '';
+        // External sheets are not fetched by the JS CSSOM in this host; an
+        // empty parsed list is the honest subset (see evidence README).
+        return '';
+      },
+      isStyle ? (text) => { element.textContent = text; } : null,
+    );
+    elementSheetCache.set(element, sheet);
+    return sheet;
+  }
+
+  function collectStyleElements(doc) {
+    const out = [];
+    const visit = (node) => {
+      if (!node) return;
+      const children = typeof node._childNodesArray === 'function' ? node._childNodesArray() : [];
+      for (const child of children) {
+        if (child.nodeType === 1) {
+          const tag = (child._localName || child.tagName || '').toLowerCase();
+          if (tag === 'style') {
+            out.push(child);
+          } else if (tag === 'link') {
+            const rel = (child.getAttribute && child.getAttribute('rel')) || '';
+            const tokens = rel.toLowerCase().split(/\s+/).filter(Boolean);
+            if (tokens.includes('stylesheet') && !tokens.includes('alternate') &&
+                !(child.getAttribute && child.hasAttribute && child.hasAttribute('disabled'))) {
+              out.push(child);
+            }
+          }
+        }
+        if (child.nodeType === 1 || child.nodeType === 11) visit(child);
+      }
+    };
+    visit(doc);
+    return out;
+  }
+
+  function documentStyleSheetsList(doc) {
+    return new StyleSheetList(() => collectStyleElements(doc).map((el) => sheetForElement(el)));
+  }
+  // Attached early so Document.prototype.styleSheets (defined above, before
+  // this block executes) resolves the factory at call time.
+  g.__hokka_documentStyleSheetsList = documentStyleSheetsList;
+
+  // HTML named access on the window object: elements with an `id` are
+  // exposed as window properties (e.g. `<style id=testStyle>` is readable
+  // as bare `testStyle`). In this host the document is fully parsed before
+  // scripts run, so installing at setup covers parse-time scripts; the
+  // load hook refreshes for elements added since. Dynamically added ids
+  // after load are not live-tracked (documented subset).
+  function installNamedWindowProperties() {
+    try {
+      const named = new Map();
+      const walkNamed = (node) => {
+        if (!node) return;
+        const children = typeof node._childNodesArray === 'function' ? node._childNodesArray() : [];
+        for (const child of children) {
+          if (child.nodeType === 1) {
+            const idValue = child.getAttribute && child.getAttribute('id');
+            if (idValue && !named.has(idValue)) named.set(idValue, child);
+          }
+          if (child.nodeType === 1 || child.nodeType === 11) walkNamed(child);
+        }
+      };
+      walkNamed(mainDoc);
+      for (const [idValue, element] of named) {
+        if (!(idValue in g)) {
+          try { Object.defineProperty(g, idValue, { value: element, writable: true, configurable: true }); }
+          catch (_e) { /* non-configurable window property wins */ }
+        }
+      }
+    } catch (_e) { /* named access is best-effort */ }
+  }
+  installNamedWindowProperties();
+
+  // HTMLStyleElement.sheet / HTMLLinkElement.sheet (CSSOM).
+  Object.defineProperty(HTMLElement.prototype, 'sheet', {
+    get() {
+      const tag = (this._localName || '').toLowerCase();
+      if (tag !== 'style' && tag !== 'link') return null;
+      return sheetForElement(this);
+    },
+    configurable: true,
+  });
+
+  g.CSSStyleSheet = CSSStyleSheet;
+  g.StyleSheetList = StyleSheetList;
+  g.CSSRuleList = CSSRuleList;
+  g.CSSStyleDeclaration = CSSStyleDeclaration;
+  g.CSSRule = CSSRule;
+  g.CSSStyleRule = CSSStyleRule;
+  g.CSSKeyframeRule = CSSKeyframeRule;
+  g.CSSFontFaceRule = CSSFontFaceRule;
+  g.CSSPageRule = CSSPageRule;
+  g.CSSGroupingRule = CSSGroupingRule;
+  g.CSSMediaRule = CSSMediaRule;
+  g.CSSSupportsRule = CSSSupportsRule;
+  g.CSSContainerRule = CSSContainerRule;
+  g.CSSLayerBlockRule = CSSLayerBlockRule;
+  g.CSSLayerStatementRule = CSSLayerStatementRule;
+  g.CSSKeyframesRule = CSSKeyframesRule;
+  g.CSSImportRule = CSSImportRule;
+  g.CSSNamespaceRule = CSSNamespaceRule;
+  g.CSSCounterStyleRule = CSSCounterStyleRule;
+  g.CSSFontFeatureValuesRule = CSSFontFeatureValuesRule;
+  g.CSSPropertyRule = CSSPropertyRule;
+  g.MediaList = class MediaList {};
+  g.CSSConditionRule = CSSGroupingRule;
+  g.CSSNestedDeclarations = class CSSNestedDeclarations extends CSSRule {};
+  g.HTMLStyleElement = HTMLStyleElement;
+  g.HTMLLinkElement = HTMLLinkElement;
 
   g.document = mainDoc;
   g.window = g;
@@ -2828,6 +3943,7 @@
 
   g.__hokka_fire_load = function() {
     if (_readyState === 'complete') return;
+    installNamedWindowProperties();
     _readyState = 'interactive';
     const rscInteractive = new Event('readystatechange', { bubbles: false });
     rscInteractive._isTrusted = true;

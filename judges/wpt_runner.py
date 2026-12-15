@@ -106,7 +106,22 @@ def find_browser_bin(browser: str) -> str:
 
 
 def extract_missing_api(msg: str | None) -> str | None:
-    """Extracts a missing API identifier from common V8 TypeError/ReferenceError messages."""
+    """Extracts a missing API identifier from common V8 TypeError/ReferenceError messages.
+
+    Numeric index reads are artifacts, not APIs: V8 reports
+    ``Cannot read properties of undefined (reading '1')`` when user code
+    indexes an undefined collection (e.g. ``document.styleSheets[1]`` while
+    ``styleSheets`` itself was undefined would report ``'styleSheets'``, but
+    ``rules[1].foo`` on an empty/undefined rule list reports ``'1'``).
+    Likewise ``1 is not a function`` captures a numeric literal/index, and
+    a leading-dot capture (``.cssRules is not a function`` from
+    ``sheet.cssRules[0].foo()`` style messages) is a truncated member path.
+    Normalise: drop purely numeric captures, strip leading dots, and keep
+    the last dotted segment so ``a.b.cssRules is not a function`` clusters
+    as ``cssRules``. Evidence: cssRules cluster investigation (campaign
+    cssrules-fonts) — the queue's ``missing-api:1`` (1119) was entirely
+    ``reading '1'`` on undefined rule lists, not an API named ``1``.
+    """
     if not msg:
         return None
     for pat in (
@@ -117,7 +132,10 @@ def extract_missing_api(msg: str | None) -> str | None:
     ):
         m = re.search(pat, msg)
         if m:
-            return m.group(1)
+            captured = m.group(1).lstrip('.')
+            if not captured or captured.isdigit():
+                continue
+            return captured.rsplit('.', 1)[-1]
     return None
 
 
