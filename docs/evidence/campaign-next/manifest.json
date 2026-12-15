@@ -1,0 +1,143 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 257,
+  "title": "Text-field selection API (setSelectionRange/select/setRangeText) \u2014 campaign-next",
+  "change_kind": "nonvisual",
+  "base_sha": "ddfc2702c697cdb1511ed04febddf02d2ea3a09d",
+  "head_sha": "94c277692a550b2f3737682807b8d9662383dd49",
+  "author": "campaign-w4",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless",
+    "device": "local worktree build, Chromium 156 oracle, WPT 7901dcf6"
+  },
+  "commands": [
+    "HOKKA_V8_PREBUILT_LIB=<built libhokka_v8.a> make cli",
+    "python3 judges/wpt_runner.py --hokka-only --suite sel --manifest /tmp/w4probe/targeted/sel.json --out wpt-sel-after.json (18-file subset of judges/wpt071_manifest.json, unchanged denominator)",
+    "python3 judges/wpt_runner.py --hokka-only --suite html_testharness --manifest judges/wpt071_manifest.json --out wpt-html-after.json",
+    "cargo test --manifest-path host/v8-host/Cargo.toml --release --lib -- --test-threads=1",
+    "make test"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "host/v8-host/src/dom_api.js",
+        "sha256": "02b9e5931f8fdf78600ab177613c4cd3d4fb8f5eb27724d9d46eaf7ff8228f23"
+      },
+      {
+        "path": "host/v8-host/src/lib.rs",
+        "sha256": "961dc904b8d348576a5ed59cc7c41a1848fec9431820bf37e4af5db2b62dc0fd"
+      },
+      {
+        "path": "judges/wpt071_manifest.json",
+        "sha256": "9a4b20d872046fa58730b10ae1d9b8a396811d7054d1ada8e3e224b6b332f2c7"
+      },
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "40c7daec2ac91f9cebcc1f5cc68211f9a93f78e337fa8ec479c0b39acc68ae06"
+      },
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "d3eadf94296a88fa5c3b695b14abfcde7132ab46d668453b3280391a2c1895f7"
+      }
+    ],
+    "hash": "d4a4c9c32f8bf46bc120b39c39da307be2a82924f0fcc9fec2acf95d330205c9"
+  },
+  "artifacts": [
+    {
+      "path": "raw/probe-check-after.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "8aa31b12f3e12cd6b9d4da247302ec683159c64dadbd909051df28107b29913f",
+      "bytes": 1845
+    },
+    {
+      "path": "raw/probe-check-before.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "4c3443218f34c6b6a12f50a422ee3a4e42be143cfb3ca2001e0be6a05d6aea8b",
+      "bytes": 537
+    },
+    {
+      "path": "raw/probe-check.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "ed017f9fa89b0112a87632242c44c14f64c9233f523cbcd366f37109784fa949",
+      "bytes": 1116
+    },
+    {
+      "path": "raw/probe-selection.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "0c39818cc86ac5470eec65397417761aaa5e4560f756bdf67bd58c73cf937d1e",
+      "bytes": 2301
+    },
+    {
+      "path": "raw/wpt-gcr-before.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "0256efdea53d2e986cda78495eafa5af504915d8f072cbb79ac545fabb9ffbfd",
+      "bytes": 28046
+    },
+    {
+      "path": "raw/wpt-html-after.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "cb2f185ea6e452abcc01663dfb0451dd383d20f4aa1db99d74dd394096a16774",
+      "bytes": 398573
+    },
+    {
+      "path": "raw/wpt-html-before.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "5c8e8c9f327e73d9901e23c0ef153e25b72033a9c050fcf96eb2f026eeddc5f2",
+      "bytes": 398650
+    },
+    {
+      "path": "raw/wpt-html-diff.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "ef142fc79a496046e4b56b66522b15e25bb5991951909e2f34304ca1e6310a6d",
+      "bytes": 2815
+    },
+    {
+      "path": "raw/wpt-ready-before.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "7073c9d125ad85be726d2895a90ed91948f735d21595aef3e0a00136af57a485",
+      "bytes": 115896
+    },
+    {
+      "path": "raw/wpt-sel-after.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "3991054765fdf383694a93b62db4cd12ede4eeabc4396e750182f50f1fe05fe2",
+      "bytes": 32921
+    },
+    {
+      "path": "raw/wpt-sel-before.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "2f0f66e7102414229730a15d10796024bca69066f51794d09586aca5bf3676ef",
+      "bytes": 32247
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "integrator (pending independent review)",
+    "note": "added test_textfield_selection_wpt; no WPT denominator change (judges/wpt071_manifest.json untouched, sha in gate)"
+  }
+}
