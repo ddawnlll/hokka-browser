@@ -2342,4 +2342,84 @@ mod tests {
         assert!(cjson.contains("DETACHED_RECTS:0"), "detached node has no client rects: {cjson}");
         drop_active_vm();
     }
+
+    // Text-field selection (WHATWG HTML): selectionStart/End/Direction,
+    // setSelectionRange, select() and setRangeText for input/textarea.
+    // Inapplicable input types return null and throw InvalidStateError.
+    #[test]
+    fn test_textfield_selection_wpt() {
+        unsafe { goose_init(0, std::ptr::null_mut()) };
+        hokka_v8_init();
+        let html = br#"<!doctype html><html><body>
+        <input id="i" type="text" value="abcde">
+        <textarea id="t">abcde</textarea>
+        <input id="c" type="checkbox">
+        <script>
+          var i = document.getElementById('i');
+          console.log('INIT:' + i.selectionStart + ',' + i.selectionEnd + ',' + i.selectionDirection);
+          var prog = document.createElement('input');
+          prog.value = 'abcde';
+          console.log('PROGINIT:' + prog.selectionStart + ',' + prog.selectionEnd + ',' + prog.selectionDirection);
+          i.setSelectionRange(1, 3, 'backward');
+          console.log('SSR:' + i.selectionStart + ',' + i.selectionEnd + ',' + i.selectionDirection);
+          i.value = 'abcde';
+          console.log('SAME:' + i.selectionStart + ',' + i.selectionEnd + ',' + i.selectionDirection);
+          i.value = 'abcdefg';
+          console.log('DIFF:' + i.selectionStart + ',' + i.selectionEnd + ',' + i.selectionDirection);
+          i.selectionStart = 8;
+          console.log('SETSS:' + i.selectionStart + ',' + i.selectionEnd);
+          i.setSelectionRange(6, 5);
+          console.log('SSRREV:' + i.selectionStart + ',' + i.selectionEnd);
+          i.select();
+          console.log('SELECT:' + i.selectionStart + ',' + i.selectionEnd);
+          i.setRangeText('XYZ', 0, 3, 'preserve');
+          console.log('SRT:' + i.value + ':' + i.selectionStart + ',' + i.selectionEnd);
+          var t = document.getElementById('t');
+          console.log('TAINIT:' + t.selectionStart + ',' + t.selectionEnd);
+          t.setSelectionRange(0, 1);
+          console.log('TASSR:' + t.selectionStart + ',' + t.selectionEnd);
+          var c = document.getElementById('c');
+          console.log('CB:' + c.selectionStart);
+          try { c.selectionStart = 0; console.log('CBSET:OK'); } catch (e) { console.log('CBSET:' + e.name); }
+          try { c.setSelectionRange(0, 0); console.log('CBSSR:OK'); } catch (e) { console.log('CBSSR:' + e.name); }
+          c.select();
+          console.log('CBSELECT:OK');
+          var fired = 0;
+          i.addEventListener('select', function(e) { fired++; console.log('EV:' + e.isTrusted + ':' + e.bubbles + ':' + e.cancelable); });
+          i.setSelectionRange(0, 1);
+          console.log('SYNCFIRED:' + fired);
+          setTimeout(function() { console.log('ASYNCFIRED:' + fired); }, 10);
+        </script></body></html>"#;
+        unsafe {
+            hokka_doc_reset();
+            hokka_load_html(to_sl(html), 900.0);
+        }
+        let url = b"https://example.test/selectionw4";
+        hokka_v8_set_document_url(url.as_ptr(), url.len());
+        let mut err_buf = [0i8; 512];
+        assert_eq!(hokka_v8_run_document_scripts(900.0, 5000, err_buf.as_mut_ptr(), err_buf.len()), 0);
+        let mut cbuf = vec![0i8; 16384];
+        let clen = hokka_v8_console_json(cbuf.as_mut_ptr(), cbuf.len());
+        assert!(clen > 0);
+        let cjson = unsafe { CStr::from_ptr(cbuf.as_ptr()) }.to_string_lossy().into_owned();
+        assert!(cjson.contains("INIT:0,0,forward"), "parsed input starts at 0: {cjson}");
+        assert!(cjson.contains("PROGINIT:5,5,forward"), "value-set input starts collapsed at end: {cjson}");
+        assert!(cjson.contains("SSR:1,3,backward"), "setSelectionRange backward: {cjson}");
+        assert!(cjson.contains("SAME:1,3,backward"), "same value preserves selection: {cjson}");
+        assert!(cjson.contains("DIFF:7,7,forward"), "different value collapses to end: {cjson}");
+        assert!(cjson.contains("SETSS:7,7"), "selectionStart clamps to value length: {cjson}");
+        assert!(cjson.contains("SSRREV:5,5"), "end before start collapses to end: {cjson}");
+        assert!(cjson.contains("SELECT:0,7"), "select() selects all: {cjson}");
+        assert!(cjson.contains("SRT:XYZdefg:0,7"), "setRangeText preserve keeps selection over replaced range: {cjson}");
+        assert!(cjson.contains("TAINIT:0,0"), "parsed textarea starts at 0: {cjson}");
+        assert!(cjson.contains("TASSR:0,1"), "textarea setSelectionRange: {cjson}");
+        assert!(cjson.contains("CB:null"), "checkbox selectionStart is null: {cjson}");
+        assert!(cjson.contains("CBSET:InvalidStateError"), "checkbox selectionStart setter throws: {cjson}");
+        assert!(cjson.contains("CBSSR:InvalidStateError"), "checkbox setSelectionRange throws: {cjson}");
+        assert!(cjson.contains("CBSELECT:OK"), "checkbox select() is a no-op: {cjson}");
+        assert!(cjson.contains("SYNCFIRED:0"), "select event must not fire synchronously: {cjson}");
+        assert!(cjson.contains("EV:true:true:false"), "queued select is trusted/bubbling/non-cancelable: {cjson}");
+        assert!(cjson.contains("ASYNCFIRED:1"), "queued select fires once asynchronously: {cjson}");
+        drop_active_vm();
+    }
 }
