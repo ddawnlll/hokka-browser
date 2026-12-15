@@ -45,10 +45,15 @@ CLI = ROOT / "build" / "hokka"
 OUT_JSON = ROOT / "build" / "wpt-report.json"
 
 MIME_TYPES = {
-    ".html": "text/html; charset=utf-8",
-    ".htm": "text/html; charset=utf-8",
-    ".xhtml": "application/xhtml+xml; charset=utf-8",
-    ".xml": "application/xml; charset=utf-8",
+    # No charset parameter: upstream wptserve serves .html without one, so the
+    # document's <meta charset> prescan (WHATWG §13.2.3.2) decides. Adding
+    # charset=utf-8 here silently overrides every legacy-encoding test file,
+    # which declare their encoding only in <meta> ("test breaks if the server
+    # overrides this") (#243).
+    ".html": "text/html",
+    ".htm": "text/html",
+    ".xhtml": "application/xhtml+xml",
+    ".xml": "application/xml",
     ".js": "application/javascript; charset=utf-8",
     ".mjs": "application/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",

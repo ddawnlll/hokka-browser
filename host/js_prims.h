@@ -132,6 +132,17 @@ int32_t hk_js_check_cors(const uint8_t *doc_url, uint64_t doc_len,
 uint32_t hk_js_is_js_mime(const uint8_t *content_type, uint64_t ct_len,
                           const uint8_t *url, uint64_t url_len);
 
+// Serialises a URL query string in the document encoding (#243).
+// `input` is a UTF-8 string (the raw query, without the leading '?').
+// Encodes `input` to `enc` bytes (a Lexbor encoding id from
+// hokka_encoding_lookup / hokka_doc_encoding; 0x1b = UTF-8), percent-escapes
+// every byte outside the URL query percent-encode set, and writes the result
+// (without '?') with the (out, cap, *out_len) convention. Unmappable
+// codepoints become "&#NNNN;" (then percent-escaped) per WHATWG URL §5.5.
+// HK_JS_OK on success; HK_JS_E_CORS (message in out) on bad arguments.
+int32_t hk_js_encode_query(const uint8_t *input, uint64_t input_len, int32_t enc,
+                           uint8_t *out, uint64_t cap, uint64_t *out_len);
+
 // ---- network broker call ------------------------------------------------
 
 // Response filled by the host broker (one definition, in hokka_js_abi.h).

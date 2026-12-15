@@ -598,6 +598,7 @@ root struct Engine {
     timings:        StageTimings       = StageTimings { .. },
     tree_depth:     u32                = 0,
     doc_charset:    u8[>..]            = [],
+    doc_encoding:   i32                = 0x1b, // sniffed WHATWG encoding id (UTF-8 default) [M:0.5.2§10d]
     decoded_html:   u8[>..]            = [],
     js_enabled:     u8                 = 0,
     atom_bytes:     u8[>..]            = [],

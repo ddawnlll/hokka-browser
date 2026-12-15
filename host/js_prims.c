@@ -40,8 +40,16 @@
 #include "js_prims.h"
 
 #include <stdbool.h>
+#include <stdlib.h>
 
 // ---- external leaf functions -------------------------------------------------
+
+// Document-encoding encode leaf (core/encoding_lexbor.c, linked into the core
+// archive; never calls back [M:Y8]). Declared here, like the ada API below,
+// because the crate path is build-dependent [M:PORTABILITY].
+extern int64_t hokka_encoding_encode_bytes(int32_t enc, const uint32_t *cps, int64_t n,
+                                           const uint8_t *repl, int64_t repl_len,
+                                           uint8_t *out, int64_t cap);
 
 // Goose byte slice as passed by value to core exports.
 typedef struct {
@@ -633,6 +641,155 @@ uint32_t hk_js_is_js_mime(const uint8_t *content_type, uint64_t ct_len,
     // 2. The local file:// broker reports text/html; trust .js/.mjs there.
     HkBytes u = bytes(url, url_len);
     return starts_with(u, "file://") && (ends_with(u, ".js") || ends_with(u, ".mjs"));
+}
+
+// ---- document-encoding query serialiser (#243) --------------------------------
+
+// True when `b` must be percent-escaped in a URL query (WHATWG URL §5.5:
+// the query percent-encode set is the C0 control percent-encode set plus
+// space, '"', '#', '<', '>'; the C0 set is every byte outside 0x20-0x7E).
+// Bytes >= 0x80 -- the raw bytes of a legacy encoding -- are therefore
+// escaped too, which is exactly how Big5 A1 40 serialises as "%A1@".
+// The encode-then-escape order is the spec's. ('&' and ';' stay literal here;
+// they are escaped only inside an unmappable replacement, below.)
+static bool query_byte_is_escaped(uint8_t b) {
+    return b < 0x20 || b > 0x7E || b == '"' || b == '#' || b == '<' || b == '>';
+}
+
+// Appends one byte %-escaped if needed, counting the full length.
+static void out_put_query_byte(HkOut *o, uint8_t b) {
+    static const char hex[] = "0123456789ABCDEF";
+    if (query_byte_is_escaped(b)) {
+        uint8_t esc[3] = { (uint8_t)'%', (uint8_t)hex[b >> 4], (uint8_t)hex[b & 0xF] };
+        out_put(o, bytes(esc, 3));
+    } else {
+        out_put(o, bytes(&b, 1));
+    }
+}
+
+// Appends "&", "#" or ";" of a numeric-character-reference replacement.
+// These three are escaped in the replacement even though a literal '&' or
+// ';' from the input stays raw in the query (WHATWG URL §5.5: the
+// replacement is produced by the encode error handler, then percent-encoded).
+static void out_put_replacement_byte(HkOut *o, uint8_t b) {
+    static const char hex[] = "0123456789ABCDEF";
+    if (b == '&' || b == '#' || b == ';') {
+        uint8_t esc[3] = { (uint8_t)'%', (uint8_t)hex[b >> 4], (uint8_t)hex[b & 0xF] };
+        out_put(o, bytes(esc, 3));
+    } else {
+        out_put(o, bytes(&b, 1));
+    }
+}
+
+// Serialises `input` (UTF-8) in encoding `enc` as a URL query (#243).
+// The input is decoded to codepoints (invalid sequences become U+FFFD, one
+// per WHATWG maximal subpart), encoded with Lexbor, then percent-escaped.
+// Unmappable codepoints become the ASCII text "&#NNNN;" before encoding, so
+// stateful encoders (ISO-2022-JP) keep their escape state across the whole
+// run, exactly as the WHATWG encode loop does. When the buffer is too small
+// the full length is still reported and the caller retries (pure function).
+int32_t hk_js_encode_query(const uint8_t *input, uint64_t input_len, int32_t enc,
+                           uint8_t *out, uint64_t cap, uint64_t *out_len) {
+    HkOut o = { out, cap, 0 };
+    HkBytes in = bytes(input, input_len);
+
+    // 1. Decode UTF-8 to codepoints. One codepoint per input byte is the
+    //    proven upper bound (multi-byte sequences only shrink the count).
+    uint64_t cap_cps = in.n ? in.n : 1;
+    uint32_t *cps = (uint32_t *)malloc((size_t)cap_cps * sizeof(uint32_t));
+    if (!cps) {
+        out_put(&o, lit("encode_query: out of memory"));
+        out_done(&o, out_len);
+        return HK_JS_E_CORS;
+    }
+    int64_t n_cps = 0;
+    for (uint64_t i = 0; i < in.n;) {
+        uint32_t cp = 0;
+        uint32_t adv = utf8_decode(in.p + i, in.n - i, &cp);
+        if (adv == 0) {  // invalid byte: one U+FFFD, advance one byte [M:0.5.2§10d]
+            cps[n_cps++] = 0xFFFD;
+            i += 1;
+        } else {
+            cps[n_cps++] = cp;
+            i += adv;
+        }
+    }
+
+    // 2. Encode run by run: mappable codepoints go through one whole-array
+    //    encode (stateful encoders keep their escape state); each unmappable
+    //    codepoint interrupts the run and emits its "&#NNNN;" replacement,
+    //    percent-escaped, exactly as the WHATWG encode error handler does.
+    //    One codepoint encodes to at most 4 bytes in every WHATWG encoding
+    //    and "&#1114111;" is 10 bytes, so 16 per codepoint plus slack bounds
+    //    every run.
+    int64_t encoded_cap = n_cps * 16 + 16;
+    uint8_t *encoded = (uint8_t *)malloc((size_t)encoded_cap);
+    if (!encoded) {
+        free(cps);
+        out_put(&o, lit("encode_query: out of memory"));
+        out_done(&o, out_len);
+        return HK_JS_E_CORS;
+    }
+    uint8_t probe[16];
+    int64_t run_start = 0;
+    int64_t i = 0;
+    while (i < n_cps) {
+        uint32_t cp = cps[i];
+        bool unmappable = hokka_encoding_encode_bytes(enc, &cp, 1, NULL, 0, probe, (int64_t)sizeof probe) < 0;
+        if (unmappable) {
+            if (i > run_start) {
+                int64_t produced = hokka_encoding_encode_bytes(
+                    enc, cps + run_start, i - run_start, NULL, 0, encoded, encoded_cap);
+                if (produced < 0) {
+                    free(encoded);
+                    free(cps);
+                    out_put(&o, lit("encode_query: encoding failed"));
+                    out_done(&o, out_len);
+                    return HK_JS_E_CORS;
+                }
+                for (int64_t k = 0; k < produced; k++) {
+                    out_put_query_byte(&o, encoded[k]);
+                }
+            }
+            out_put_replacement_byte(&o, '&');
+            out_put_replacement_byte(&o, '#');
+            if (cp == 0) {
+                out_put(&o, lit("0"));
+            } else {
+                uint32_t digits[8];
+                int nd = 0;
+                uint32_t v = cp;
+                while (v > 0) { digits[nd++] = v % 10; v /= 10; }
+                for (int k = nd - 1; k >= 0; k--) {
+                    uint8_t d = (uint8_t)('0' + digits[k]);
+                    out_put(&o, bytes(&d, 1));
+                }
+            }
+            out_put_replacement_byte(&o, ';');
+            i += 1;
+            run_start = i;
+        } else {
+            i += 1;
+        }
+    }
+    if (n_cps > run_start) {
+        int64_t produced = hokka_encoding_encode_bytes(
+            enc, cps + run_start, n_cps - run_start, NULL, 0, encoded, encoded_cap);
+        if (produced < 0) {
+            free(encoded);
+            free(cps);
+            out_put(&o, lit("encode_query: encoding failed"));
+            out_done(&o, out_len);
+            return HK_JS_E_CORS;
+        }
+        for (int64_t k = 0; k < produced; k++) {
+            out_put_query_byte(&o, encoded[k]);
+        }
+    }
+    free(encoded);
+    free(cps);
+    out_done(&o, out_len);
+    return HK_JS_OK;
 }
 
 // ---- network broker call -------------------------------------------------------
