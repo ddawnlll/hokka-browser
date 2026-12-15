@@ -1,0 +1,365 @@
+{
+  "wpt_commit": "7901dcf6",
+  "wpt_commit_full": "7901dcf61875fb2ace4a3cd4e3729c66fc9df06f",
+  "hokka_commit": "324bbe3281cc807292a05812f912701203fe7c03",
+  "manifest_sha256": null,
+  "environment": "headless-linux",
+  "environment_detail": {
+    "platform": "Linux-6.12.115+deb13.1-amd64-x86_64-with-glibc2.41",
+    "python": "3.13.5",
+    "machine": "x86_64"
+  },
+  "test_selection": {
+    "suite_arg": "gcr",
+    "hokka_only": true,
+    "suites": [
+      "Targeted gcr (subset of wpt071_manifest, unchanged denominator)"
+    ],
+    "reftest_suites": [],
+    "crashtest_suites": []
+  },
+  "not_run_ledger": [],
+  "inventory": {},
+  "timestamp_utc": "2026-12-15T22:03:44Z",
+  "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
+  "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
+  "execution_summary": {
+    "discovered_html": 0,
+    "selected_subtests_and_tests": 111,
+    "executed": 111,
+    "passed": 4,
+    "failed": 107,
+    "crashed": 0,
+    "timed_out": 0,
+    "runner_timeout": 0,
+    "runner_error": 0,
+    "unsupported": 0,
+    "infra_error": 0,
+    "not_run": 0,
+    "not_run_ledger_entries": 0,
+    "status_counts": {
+      "FAIL": 107,
+      "PASS": 4
+    }
+  },
+  "unexpected_404s": [],
+  "suites": [
+    {
+      "suite": "Targeted gcr (subset of wpt071_manifest, unchanged denominator)",
+      "files_count": 10,
+      "total": 111,
+      "hokka": 4,
+      "hokka_statuses": {
+        "FAIL": 107,
+        "PASS": 4
+      },
+      "chrome": null,
+      "chrome_statuses": null,
+      "firefox": null,
+      "firefox_statuses": null,
+      "matched_vs_chrome": null,
+      "matched_vs_firefox": null,
+      "top_missing_apis": [
+        [
+          "left",
+          48
+        ],
+        [
+          "pseudo",
+          30
+        ],
+        [
+          "elementFromPoint",
+          1
+        ]
+      ],
+      "failure_samples": [
+        {
+          "file": "css/css-position/position-absolute-in-inline-002.html",
+          "subtest": "absolute inside inline container location should be correct.",
+          "status": "FAIL",
+          "message": "assert_equals: expected 3 but got 0"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-dynamic.html",
+          "subtest": "text appended to the inline box; absolutely positioned box 'left: 0; top: 0'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-dynamic.html",
+          "subtest": "text removed from the inline box; absolutely positioned box 'left: 0; top: 0'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-dynamic.html",
+          "subtest": "content inserted before the inline box; absolutely positioned box 'left: 0; top: 0'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-dynamic.html",
+          "subtest": "content inserted before the inline box; absolutely positioned box 'right: 0; bottom: 0'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-dynamic.html",
+          "subtest": "content inserted before the inline box; absolutely positioned box 'left: 0; width: 100%; top: 0; height: 100%'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-dynamic.html",
+          "subtest": "inline box padding change; absolutely positioned box 'left: 0; top: 0'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-dynamic.html",
+          "subtest": "inline box stops being the containing block",
+          "status": "FAIL",
+          "message": "assert_approx_equals: top expected 728 +/- 0.5 but got 708"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-dynamic.html",
+          "subtest": "inline box becomes the containing block",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-dynamic.html",
+          "subtest": "relatively positioned inline box moves",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-vertical-lr.html",
+          "subtest": "inline box 'no decoration'; single line; absolutely positioned box 'top: 0; left: 0'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-vertical-lr.html",
+          "subtest": "inline box 'no decoration'; single line; absolutely positioned box 'bottom: 0; right: 0'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-vertical-lr.html",
+          "subtest": "inline box 'no decoration'; single line; absolutely positioned box 'inset: 0; width: auto; height: auto'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-vertical-lr.html",
+          "subtest": "inline box 'no decoration'; single line; absolutely positioned box 'inset: 0; width: 100%; height: 100%'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-vertical-lr.html",
+          "subtest": "inline box 'no decoration'; two lines; absolutely positioned box 'top: 0; left: 0'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-vertical-lr.html",
+          "subtest": "inline box 'no decoration'; two lines; absolutely positioned box 'bottom: 0; right: 0'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-vertical-lr.html",
+          "subtest": "inline box 'no decoration'; two lines; absolutely positioned box 'inset: 0; width: auto; height: auto'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-vertical-lr.html",
+          "subtest": "inline box 'no decoration'; two lines; absolutely positioned box 'inset: 0; width: 100%; height: 100%'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-vertical-lr.html",
+          "subtest": "inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; single line; absolutely positioned box 'top: 0; left: 0'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-vertical-lr.html",
+          "subtest": "inline box 'border: 10px solid; border-inline-start-width: 30px; padding: 5px; padding-inline-end: 7px'; single line; absolutely positioned box 'bottom: 0; right: 0'",
+          "status": "FAIL",
+          "message": "Cannot read properties of undefined (reading 'left')"
+        }
+      ],
+      "files": [
+        {
+          "file": "css/css-position/position-absolute-in-inline-002.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 175.4,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-dynamic.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 225.2,
+          "hokka_pass": 0,
+          "hokka_total": 9,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-vertical-lr.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 313.5,
+          "hokka_pass": 0,
+          "hokka_total": 16,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-position/position-absolute-in-inline-vertical-writing-modes.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 339.7,
+          "hokka_pass": 0,
+          "hokka_total": 24,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-pseudo/CSSPseudoElement-convertPoint.tentative.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 117.8,
+          "hokka_pass": 0,
+          "hokka_total": 7,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-pseudo/CSSPseudoElement-geometry-edge-cases.tentative.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 131.5,
+          "hokka_pass": 0,
+          "hokka_total": 23,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "css/css-sizing/contain-intrinsic-size/auto-010.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 120.3,
+          "hokka_pass": 0,
+          "hokka_total": 2,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/rendering/widgets/shadow-dom.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 142.2,
+          "hokka_pass": 4,
+          "hokka_total": 9,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/the-select-element/customizable-select-listbox/select-listbox-option-optgroup-client-rects.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 162.1,
+          "hokka_pass": 0,
+          "hokka_total": 12,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 217.2,
+          "hokka_pass": 0,
+          "hokka_total": 8,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        }
+      ]
+    }
+  ],
+  "reftest_suites": [],
+  "crashtest_suites": [],
+  "reftest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "crashtest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "totals": {
+    "total": 111,
+    "hokka": 4,
+    "hokka_pct": 3.6,
+    "chrome": null,
+    "chrome_pct": null,
+    "firefox": null,
+    "firefox_pct": null,
+    "matched_vs_chrome_pct": null,
+    "matched_vs_firefox_pct": null
+  }
+}

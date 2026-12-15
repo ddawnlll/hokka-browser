@@ -1,0 +1,10 @@
+konsol · sekme 1 · 9 mesaj (hata 0 · uyarı 0 · bilgi 9)
+bilgi  PROBE c rects=1 [300x0@0,0] bbox=300x0@0,0                file:///home/quant/src/hokka-camp-w7/.w7tmp/probe.html#script-0:3
+bilgi  PROBE s rects=1 [53x20@33,0] bbox=53x20@33,0              file:///home/quant/src/hokka-camp-w7/.w7tmp/probe.html#script-0:3
+bilgi  PROBE b rects=1 [29x20@58,0] bbox=29x20@58,0              file:///home/quant/src/hokka-camp-w7/.w7tmp/probe.html#script-0:3
+bilgi  PROBE pad rects=1 [218x114@0,20] bbox=218x114@0,20        file:///home/quant/src/hokka-camp-w7/.w7tmp/probe.html#script-0:3
+bilgi  PROBE sp rects=1 [27x20@36,27] bbox=27x20@36,27           file:///home/quant/src/hokka-camp-w7/.w7tmp/probe.html#script-0:3
+bilgi  PROBE se rects=1 [0x20@64,27] bbox=0x20@64,27             file:///home/quant/src/hokka-camp-w7/.w7tmp/probe.html#script-0:3
+bilgi  PROBE sm rects=4 [179x20@9,47;179x20@9,67;179x20@9,87;30x20@9,107] bbox=179x80@9,47      file:///home/quant/src/hokka-camp-w7/.w7tmp/probe.html#script-0:3
+bilgi  PROBE empty rects=1 [0x20@0,134] bbox=0x20@0,134          file:///home/quant/src/hokka-camp-w7/.w7tmp/probe.html#script-0:3
+bilgi  PROBE onlypad rects=1 [0x20@0,134] bbox=0x20@0,134        file:///home/quant/src/hokka-camp-w7/.w7tmp/probe.html#script-0:3

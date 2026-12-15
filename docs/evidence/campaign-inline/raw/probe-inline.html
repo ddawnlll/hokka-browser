@@ -1,0 +1,9 @@
+<!doctype html><html><head><style>body{margin:0;font:20px/1 Ahem}</style></head><body>
+<div id="c" style="position:relative;width:300px">XX <span id="s">YY<b id="b">ZZ</b></span> WW</div>
+<div id="pad" style="position:relative;padding:5px 7px;border:2px solid black;width:200px">AA<span id="sp">BB</span><span id="se"></span>CC<br><span id="sm">DD DD DD DD DD DD DD DD DD DD DD DD DD DD DD DD</span></div>
+<span id="empty"></span><span id="onlypad" style="padding:4px 6px"></span>
+<script>
+function fmt(r){return r.width+'x'+r.height+'@'+r.left+','+r.top}
+function show(id){ var e=document.getElementById(id); var cr=e.getClientRects(); var parts=[]; for(var i=0;i<cr.length;i++) parts.push(fmt(cr[i])); console.log('PROBE '+id+' rects='+cr.length+' ['+parts.join(';')+'] bbox='+fmt(e.getBoundingClientRect())); }
+['c','s','b','pad','sp','se','sm','empty','onlypad'].forEach(show);
+</script></body></html>

@@ -4419,11 +4419,14 @@
   // box-less nodes return an empty list (#252; verified against Chromium).
   Element.prototype.getClientRects = function() {
     _ensureLayoutFresh();
-    const raw = __hk_data_op(2, this.__h, '');
-    const p = raw ? raw.split(',').map(Number) : [0, 0, 0, 0];
-    const x = p[0] || 0, y = p[1] || 0, w = p[2] || 0, h = p[3] || 0;
-    if ((w === 0 && h === 0) || !this.isConnected) return [];
-    return [{ x, y, width: w, height: h, top: y, left: x, right: x + w, bottom: y + h }];
+    if (!this.isConnected) return [];
+    const raw = __hk_data_op(4, this.__h, '');
+    if (!raw) return [];
+    return raw.split(';').filter(Boolean).map(function(part) {
+      const p = part.split(',').map(Number);
+      const x = p[0] || 0, y = p[1] || 0, w = p[2] || 0, h = p[3] || 0;
+      return { x, y, width: w, height: h, top: y, left: x, right: x + w, bottom: y + h };
+    });
   };
   Object.defineProperties(HTMLElement.prototype, {
     offsetWidth:  { get() { return this.getBoundingClientRect().width; }, configurable: true },
