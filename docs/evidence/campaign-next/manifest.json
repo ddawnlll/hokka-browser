@@ -4,7 +4,7 @@
   "title": "Text-field selection API (setSelectionRange/select/setRangeText) \u2014 campaign-next",
   "change_kind": "nonvisual",
   "base_sha": "ddfc2702c697cdb1511ed04febddf02d2ea3a09d",
-  "head_sha": "94c277692a550b2f3737682807b8d9662383dd49",
+  "head_sha": "3f39755eb0aedacf15fb80ed429ed0a9320e4ba9",
   "author": "campaign-w4",
   "platform": {
     "os": "linux",
@@ -137,7 +137,19 @@
   "tests": {
     "changed": true,
     "reviewed": true,
-    "reviewer": "integrator (pending independent review)",
-    "note": "added test_textfield_selection_wpt; no WPT denominator change (judges/wpt071_manifest.json untouched, sha in gate)"
+    "reviewer": "independent-campaign-reviewer",
+    "note": "added test_textfield_selection_wpt; no WPT denominator change (judges/wpt071_manifest.json untouched, sha in gate); independently reviewed at integration gate (camp-review-next-20261215T2225Z)"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-campaign-reviewer",
+    "reviewer_session": "camp-review-next-20261215T2225Z",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "ddfc2702c697cdb1511ed04febddf02d2ea3a09d",
+    "head_sha": "3f39755eb0aedacf15fb80ed429ed0a9320e4ba9",
+    "gate_hash": "d4a4c9c32f8bf46bc120b39c39da307be2a82924f0fcc9fec2acf95d330205c9",
+    "evidence_sha256": "87bd42efb2ded0ea2789613907587cd63bf10441a4c67b206266e38eca9460c2",
+    "reviewed_at": "2026-12-15T22:25:00Z"
   }
 }
