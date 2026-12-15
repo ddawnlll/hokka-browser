@@ -4,7 +4,7 @@
   "title": "v0.7.2 CSSStyleDeclaration (#242) + Document API (#246) + DOMParser/DOMException (#245) + CSS global (#244), stacked on PR #248",
   "change_kind": "nonvisual",
   "base_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
-  "head_sha": "782235d7a04775dc160d666aa8bbc4eaf0002b3d",
+  "head_sha": "57ce04d9417234cfda73224ea6753f5bfe8edd84",
   "author": "hokka-w072-worker2",
   "platform": {
     "os": "linux",
@@ -27,7 +27,7 @@
     "inputs": [
       {
         "path": "judges/wpt_runner.py",
-        "sha256": "40c7daec2ac91f9cebcc1f5cc68211f9a93f78e337fa8ec479c0b39acc68ae06"
+        "sha256": "024c2d93cc2d7d2f116bd10984734d47555c09b9ccc3b4ebbf716cb8b016470b"
       },
       {
         "path": "judges/regression_gate.py",
@@ -39,10 +39,10 @@
       },
       {
         "path": "host/v8-host/src/dom_api.js",
-        "sha256": "2745682a377361cf621024ab793f45d03543df08a3def6749c359fd632d576fb"
+        "sha256": "29ea102b46dea7f947172c7838daee03e18a719bae0923dfe0d7cc069437c0b4"
       }
     ],
-    "hash": "0b686f98d63fcdcd5896f6b146c506db909c27815a4c69f100a994160440d660"
+    "hash": "ce2c580f04818aca52d2b622f87e4955271ae79aa4f04e8e91b589319c20673e"
   },
   "artifacts": [
     {
@@ -87,13 +87,13 @@
   "review": {
     "verdict": "PASS",
     "reviewer": "independent-wpt072-reviewer",
-    "reviewer_session": "wpt072-review-20261215T1600Z",
+    "reviewer_session": "wpt072-review-integrated-20261215T1630Z",
     "independent_of_author": true,
     "permissions": "read-only",
     "base_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
-    "head_sha": "782235d7a04775dc160d666aa8bbc4eaf0002b3d",
-    "gate_hash": "0b686f98d63fcdcd5896f6b146c506db909c27815a4c69f100a994160440d660",
+    "head_sha": "57ce04d9417234cfda73224ea6753f5bfe8edd84",
+    "gate_hash": "ce2c580f04818aca52d2b622f87e4955271ae79aa4f04e8e91b589319c20673e",
     "evidence_sha256": "c59e26fc69a2e468a0eb1e34bbecdad734ab24260a6abeec34ae9d10e52fccf0",
-    "reviewed_at": "2026-12-15T16:00:00Z"
+    "reviewed_at": "2026-12-15T16:30:00Z"
   }
 }
