@@ -4,7 +4,7 @@
   "title": "Living Document showcase (v0.7.0/v0.7.1/v0.7.2/Chromium verification)",
   "change_kind": "nonvisual",
   "base_sha": "0ee95dbdd6d1227a9b2270d6061ee02bd3f9d81b",
-  "head_sha": "dec5b62337ad3c9f76f9dce912125dac28e92259",
+  "head_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd",
   "author": "hermes-living-document",
   "platform": {
     "os": "linux",
@@ -22,7 +22,7 @@
     "inputs": [
       {
         "path": "fixtures/living-document.html",
-        "sha256": "c11bb765aedb3e0db3e144b3baba1f45c09bbdbc1d2622d905b5b1abd286becd"
+        "sha256": "5ab5791d321746fd2e89d27b50bb60b367a178f4d1358bd9d091fc9749787f34"
       },
       {
         "path": "fixtures/demos.html",
@@ -33,7 +33,7 @@
         "sha256": "d3eadf94296a88fa5c3b695b14abfcde7132ab46d668453b3280391a2c1895f7"
       }
     ],
-    "hash": "521deb4d4023b424163814991fd4a5eac79963369e8cfa6e54a2e8568913a223"
+    "hash": "99e72b2b991d9f7ea393dcb56f3b7ee1032115aa1b08c9360433771d60763372"
   },
   "tests": {
     "changed": false,
@@ -41,12 +41,37 @@
   },
   "artifacts": [
     {
-      "path": "raw/interaction-trace.txt",
-      "kind": "data",
-      "role": "data",
+      "path": "raw/chromium-native-01-initial.png",
+      "kind": "image",
+      "role": "full",
       "stage": "candidate",
-      "sha256": "6bd5ae5a4d2b2269b1891ff3bfd1fe9738c6ddea0b80e34ff72c51746db53fb8",
-      "bytes": 2010
+      "sha256": "730d72cdd9353a4d784a4fdc3748630eb72ccf1bbf9e6dc2df39a202fa9006ec",
+      "bytes": 126481,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd"
+    },
+    {
+      "path": "raw/chromium-native-02-keyboard.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "5d55449a7747bd7d595f9bb00f3607426a07348f0109a9e3fd0b1c0ec5c19613",
+      "bytes": 90681,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd"
+    },
+    {
+      "path": "raw/chromium-native-03-mouse.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "46ce64c5722753d4c33f572a3af64c07129e32c95e78ad0cf54c360dc37a9da3",
+      "bytes": 90405,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd"
     },
     {
       "path": "raw/living-document-chromium.png",
@@ -57,8 +82,7 @@
       "bytes": 150604,
       "width": 900,
       "height": 1200,
-      "capture": "chromium --headless --screenshot",
-      "source_sha": "dec5b62337ad3c9f76f9dce912125dac28e92259"
+      "source_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd"
     },
     {
       "path": "raw/living-document-hokka-v070.png",
@@ -69,8 +93,7 @@
       "bytes": 102116,
       "width": 900,
       "height": 1200,
-      "capture": "hokka --render-ppm --js + ffmpeg ppm->png",
-      "source_sha": "dec5b62337ad3c9f76f9dce912125dac28e92259"
+      "source_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd"
     },
     {
       "path": "raw/living-document-hokka-v071.png",
@@ -81,8 +104,7 @@
       "bytes": 102131,
       "width": 900,
       "height": 1200,
-      "capture": "hokka --render-ppm --js + ffmpeg ppm->png",
-      "source_sha": "dec5b62337ad3c9f76f9dce912125dac28e92259"
+      "source_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd"
     },
     {
       "path": "raw/living-document-hokka-v072.png",
@@ -93,8 +115,81 @@
       "bytes": 102131,
       "width": 900,
       "height": 1200,
-      "capture": "hokka --render-ppm --js + ffmpeg ppm->png",
-      "source_sha": "dec5b62337ad3c9f76f9dce912125dac28e92259"
+      "source_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd"
+    },
+    {
+      "path": "raw/native-01-initial.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "56df59827d003a7c36ba4101a95661d47f6a337ad48dbfdea54ec9c540834e94",
+      "bytes": 98266,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd"
+    },
+    {
+      "path": "raw/native-02-mouse-click.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "23fc3e4bb034a1454b4e74f40c12ead95e218231f246ea48ba63bc7169800f21",
+      "bytes": 96512,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd"
+    },
+    {
+      "path": "raw/native-03-scrolled.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "180117aa2b10982d6093d483075854389aa7db2c985cd3fe9802f324aaca5f22",
+      "bytes": 98606,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd"
+    },
+    {
+      "path": "raw/native-04-keyboard-focus.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "42e6ffe1d22397c2a579f1bf7afa98bc0fd99a74f0667eaebc06d2f0ea9b9c98",
+      "bytes": 71806,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd"
+    },
+    {
+      "path": "raw/native-05-typed-size.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "282a58acff69be4032e247724a912bf4dbe4c72a8420f1374b9d8b7baf955878",
+      "bytes": 71802,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd"
+    },
+    {
+      "path": "raw/native-06-button-click.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "39ba348e5cc85bab0478698a6f96effed7d792158f3562f33f76f02135e2bb57",
+      "bytes": 68306,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "d80c428b7cd4015d59f121b1a92091d85139efdd"
+    },
+    {
+      "path": "raw/native-metrics.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "f0f0a3de98af6e38e660ffcdfeb9e1d750d10dd47d2b3bf1758bd0eccf6d7112",
+      "bytes": 597
     }
   ],
   "notes": "Demo-only PR; no engine changes. Defects filed as #252 #253. Review pending independent binding."

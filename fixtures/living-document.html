@@ -242,9 +242,14 @@ function readDecls() {
   }
   var extra = "";
   try { extra = ms.style.cssText; } catch (e) { extra = "<cssText threw " + (e && e.name) + ">"; }
-  document.getElementById("style-readout").innerHTML =
-    "Declaration block: <b>" + (parts.length ? parts.join("; ") : "(empty)") + "</b>" +
-    " &mdash; cssText reads <b>" + (extra ? extra : "(empty)") + "</b>, style.length=" + (function(){ try { return ms.style.length; } catch(e){ return "<throw>"; } })();
+  document.getElementById("style-readout").textContent = "";
+  var ro = document.getElementById("style-readout");
+  ro.appendChild(document.createTextNode("Declaration block: "));
+  var b1 = document.createElement("b"); b1.textContent = parts.length ? parts.join("; ") : "(empty)"; ro.appendChild(b1);
+  ro.appendChild(document.createTextNode(" \u2014 cssText reads "));
+  var b2 = document.createElement("b"); b2.textContent = extra ? extra : "(empty)"; ro.appendChild(b2);
+  var slen = "<throw>"; try { slen = String(ms.style.length); } catch (e) {}
+  ro.appendChild(document.createTextNode(", style.length=" + slen));
 }
 function onRange(id, valId, apply, fmt) {
   var el = document.getElementById(id);
