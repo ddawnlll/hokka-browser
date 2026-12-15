@@ -1,0 +1,99 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 242,
+  "title": "v0.7.2 CSSStyleDeclaration (#242) + Document API (#246) + DOMParser/DOMException (#245) + CSS global (#244), stacked on PR #248",
+  "change_kind": "nonvisual",
+  "base_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
+  "head_sha": "782235d7a04775dc160d666aa8bbc4eaf0002b3d",
+  "author": "hokka-w072-worker2",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless",
+    "device": "server-3 Debian 13, 11Gi RAM"
+  },
+  "commands": [
+    "make -j3",
+    "python3 judges/wpt_runner.py --hokka-only --suite css_testharness --manifest build/242-target/manifest-cssom.json --out build/242-target/before-cssom.json (baseline binary, subset)",
+    "python3 judges/wpt_runner.py --hokka-only --suite css_testharness --manifest build/242-target/manifest-cssom.json --out build/242-target/after3-cssom.json (candidate binary, subset)",
+    "python3 judges/wpt_runner.py --hokka-only --suite css_testharness --manifest judges/wpt071_manifest.json --out build/242-target/after-full-css.json (candidate, full)",
+    "python3 judges/wpt_runner.py --hokka-only --suite dom_testharness --manifest judges/wpt071_manifest.json --out build/242-target/after3-full-dom.json (candidate, full)",
+    "python3 judges/wpt_runner.py --hokka-only --suite dom_testharness --manifest build/242-target/manifest-dom246.json (candidate, 7-file subset)",
+    "python3 judges/wpt_runner.py --hokka-only --suite css_testharness --manifest builds/242-target/manifest-align.json (candidate, 6 alignment files)",
+    "make test",
+    "python3 judges/regression_gate.py --wpt-baseline docs/evidence/wpt-071/raw/wpt071-baseline.json --wpt-candidate build/242-target/candidate-final.json"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "40c7daec2ac91f9cebcc1f5cc68211f9a93f78e337fa8ec479c0b39acc68ae06"
+      },
+      {
+        "path": "judges/regression_gate.py",
+        "sha256": "a789e815fa7225a00dd00fdf96fc28870b5ab328f0852f530d6405e311c38e58"
+      },
+      {
+        "path": "judges/wpt071_manifest.json",
+        "sha256": "9a4b20d872046fa58730b10ae1d9b8a396811d7054d1ada8e3e224b6b332f2c7"
+      },
+      {
+        "path": "host/v8-host/src/dom_api.js",
+        "sha256": "2745682a377361cf621024ab793f45d03543df08a3def6749c359fd632d576fb"
+      }
+    ],
+    "hash": "0b686f98d63fcdcd5896f6b146c506db909c27815a4c69f100a994160440d660"
+  },
+  "artifacts": [
+    {
+      "path": "raw/wpt072-242-before-cssom-subset.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "ab2735a3b6ce7ff69be2d923877816fbed673a87a34c5989c2ae088ddc99b2fb",
+      "bytes": 28573
+    },
+    {
+      "path": "raw/wpt072-242-after-cssom-subset.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "d2fc955df1b50392fa89aae85a830f4ddf6b744e71036002e76caf7335e1a1d8",
+      "bytes": 28442
+    },
+    {
+      "path": "raw/wpt072-242-after-full-css.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "b967b235f12fc8c5931ce68319ab50311d195ce2c3d04bba726ddc37d667dde7",
+      "bytes": 2169176
+    },
+    {
+      "path": "raw/wpt072-242-after-full-dom.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "882b823df80bbb5846008e9df61e8f3da46712641c3fa9322a49c0e97fbcf045",
+      "bytes": 292854
+    }
+  ],
+  "notes": "css 1873/49024 -> 14981/73096 (full suite; denominator is executed subtests under hokka-only, manifest unchanged). cssom subset 1/512 -> 330/512. dom 6810/11571 -> 7727/11577. dom246 subset 962/1050. regression_gate PASS. See README.md for per-file losses (19 files previously passing only because the style getter returned empty) and known gaps.",
+  "tests": {
+    "changed": false,
+    "reviewed": true,
+    "note": "no upstream tests modified; no tests added (host JS covered by genuine upstream WPT files + probes in README)"
+  },
+  "review": {
+    "verdict": "PENDING",
+    "reviewer": "",
+    "reviewer_session": "",
+    "independent_of_author": false,
+    "permissions": "",
+    "base_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
+    "head_sha": "782235d7a04775dc160d666aa8bbc4eaf0002b3d",
+    "gate_hash": "0b686f98d63fcdcd5896f6b146c506db909c27815a4c69f100a994160440d660",
+    "evidence_sha256": "c59e26fc69a2e468a0eb1e34bbecdad734ab24260a6abeec34ae9d10e52fccf0",
+    "reviewed_at": ""
+  }
+}
