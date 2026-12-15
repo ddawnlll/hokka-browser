@@ -54,7 +54,10 @@
       "role": "full",
       "stage": "candidate",
       "sha256": "9b88579fd8e02b7f2a9f5142d079326d8e3c2c83c2e946b775c3b5d07b25c425",
-      "bytes": 150604
+      "bytes": 150604,
+      "width": 900,
+      "height": 1200,
+      "capture": "chromium --headless --screenshot"
     },
     {
       "path": "raw/living-document-hokka-v070.png",
@@ -62,7 +65,10 @@
       "role": "full",
       "stage": "candidate",
       "sha256": "be7d12126492ffc6a073b69ea2767b51d90869129fb0dbe88a2e7b8b252b5e68",
-      "bytes": 102116
+      "bytes": 102116,
+      "width": 900,
+      "height": 1200,
+      "capture": "hokka --render-ppm --js + ffmpeg ppm->png"
     },
     {
       "path": "raw/living-document-hokka-v071.png",
@@ -70,7 +76,10 @@
       "role": "full",
       "stage": "candidate",
       "sha256": "131b6b7dd180c5b2b72b5056ca6bd59a4c4b96079982a6af91db36d494d447c4",
-      "bytes": 102131
+      "bytes": 102131,
+      "width": 900,
+      "height": 1200,
+      "capture": "hokka --render-ppm --js + ffmpeg ppm->png"
     },
     {
       "path": "raw/living-document-hokka-v072.png",
@@ -78,7 +87,10 @@
       "role": "full",
       "stage": "candidate",
       "sha256": "131b6b7dd180c5b2b72b5056ca6bd59a4c4b96079982a6af91db36d494d447c4",
-      "bytes": 102131
+      "bytes": 102131,
+      "width": 900,
+      "height": 1200,
+      "capture": "hokka --render-ppm --js + ffmpeg ppm->png"
     }
   ],
   "notes": "Demo-only PR; no engine changes. Defects filed as #252 #253. Review pending independent binding."
