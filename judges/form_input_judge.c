@@ -81,6 +81,47 @@ int main(void) {
     CHECK(hokka_input_at(890.0f, 690.0f) == 0, "click off input clears focus");
     v = hokka_input_value(&len);
     CHECK(len == 0, "unfocused value is empty");
+
+    // #253: range input paints track+thumb (no value text) and arrow keys
+    // step the value within [min, max] via the existing form handling.
+    {
+        static const char *RANGE_HTML =
+            "<html><head></head><body>"
+            "<input type=\"range\" min=\"0\" max=\"100\" step=\"5\" value=\"25\">"
+            "</body></html>";
+        sl_u8 rsrc = { (uint8_t *)RANGE_HTML, (int64_t)strlen(RANGE_HTML) };
+        hokka_load_html(rsrc, 900.0f);
+        int track_idx = -1, thumb_idx = -1;
+        uint32_t n = hokka_scene_count();
+        for (uint32_t i = 0; i < n; i++) {
+            SceneItem_g it = hokka_scene_item(i);
+            if (it.kind_g == 6) track_idx = (int)i;
+            if (it.kind_g == 7) thumb_idx = (int)i;
+        }
+        CHECK(track_idx >= 0, "range scene has a track item (kind 6)");
+        CHECK(thumb_idx >= 0, "range scene has a thumb item (kind 7)");
+        if (track_idx >= 0 && thumb_idx >= 0) {
+            SceneItem_g tr = hokka_scene_item((uint32_t)track_idx);
+            SceneItem_g th = hokka_scene_item((uint32_t)thumb_idx);
+            float cx = tr.x_g + tr.w_g * 0.25f;
+            float cy = tr.y_g;
+            CHECK(th.x_g + th.w_g * 0.5f > cx - 4.0f && th.x_g + th.w_g * 0.5f < cx + 12.0f,
+                  "thumb centre sits at the 25% value fraction");
+            CHECK(hokka_input_at(cx, cy) == 1, "click focuses the range input");
+            (void)hokka_input_key(39, 0, &len);  // ArrowRight: +step
+            v = hokka_input_value(&len);
+            CHECK(len == 2 && memcmp(v, "30", 2) == 0, "ArrowRight steps 25 -> 30");
+            (void)hokka_input_key(37, 0, &len);  // ArrowLeft: -step
+            v = hokka_input_value(&len);
+            CHECK(len == 2 && memcmp(v, "25", 2) == 0, "ArrowLeft steps 30 -> 25");
+            (void)hokka_input_key(40, 0, &len);  // ArrowDown: -step
+            v = hokka_input_value(&len);
+            CHECK(len == 2 && memcmp(v, "20", 2) == 0, "ArrowDown steps 25 -> 20");
+            (void)hokka_input_key(0, 'x', &len);  // printable keys never edit a range
+            v = hokka_input_value(&len);
+            CHECK(len == 2 && memcmp(v, "20", 2) == 0, "printable key leaves range value unchanged");
+        }
+    }
     printf(failures ? "FAILURES %d\n" : "ALL PASS\n", failures);
     return failures ? 1 : 0;
 }

@@ -36,6 +36,8 @@
 #define SCENE_IMAGE       3
 #define SCENE_GROUP_BEGIN 4
 #define SCENE_GROUP_END   5
+#define SCENE_RANGE_TRACK 6
+#define SCENE_RANGE_THUMB 7
 
 static float g_hl_x, g_hl_y, g_hl_w, g_hl_h;
 
@@ -72,7 +74,7 @@ static void group_descendant_margins(uint32_t begin_index, uint32_t item_count,
             float child_pad_y = fmaxf(8.0f, font_size * 0.40f);
             if (32.0f > pad_x) pad_x = 32.0f;
             if (child_pad_y > pad_y) pad_y = child_pad_y;
-        } else if (child.kind_g == SCENE_RECT || child.kind_g == SCENE_IMAGE) {
+        } else if (child.kind_g == SCENE_RECT || child.kind_g == SCENE_IMAGE || child.kind_g == SCENE_RANGE_TRACK || child.kind_g == SCENE_RANGE_THUMB) {
             float margin = 4.0f + child.border_width_g;
             if (margin > pad_x) pad_x = margin;
             if (margin > pad_y) pad_y = margin;
@@ -146,7 +148,7 @@ static void paint_scene_region(const HokkaScenePainter *p, float vw, float vh,
             (it.clip_w_g >= 0.0f && it.clip_w_g <= 0.0f) || (it.clip_h_g >= 0.0f && it.clip_h_g <= 0.0f) ||
             y + it.h_g < ry0 - pad_y || y > ry1 + pad_y ||
             x + it.w_g < rx0 - pad_x || x > rx1 + pad_x ||
-            (it.kind_g != SCENE_RECT && it.kind_g != SCENE_TEXT && it.kind_g != SCENE_IMAGE)) {
+            (it.kind_g != SCENE_RECT && it.kind_g != SCENE_TEXT && it.kind_g != SCENE_IMAGE && it.kind_g != SCENE_RANGE_TRACK && it.kind_g != SCENE_RANGE_THUMB)) {
             if (st) st->culled_items++;
             continue;
         }
@@ -165,7 +167,19 @@ static void paint_scene_region(const HokkaScenePainter *p, float vw, float vh,
         if (!p) continue;
 
         int has_clip = (clipped && p->push_clip && p->pop_clip);
-        if (it.kind_g == SCENE_RECT && p->draw_rect) {
+        if (it.kind_g == SCENE_RANGE_TRACK && p->draw_rect) {
+            // Track: horizontal line centred on (y, h/2 thickness) in item units.
+            float track_h = it.h_g * 0.25f; if (track_h < 2.0f) track_h = 2.0f; if (track_h > it.h_g) track_h = it.h_g;
+            if (has_clip) p->push_clip(p->ctx, it.clip_x_g - scroll_x, it.clip_y_g - scroll_y, it.clip_w_g, it.clip_h_g);
+            p->draw_rect(p->ctx, x, y - track_h * 0.5f, it.w_g, track_h,
+                         track_h * 0.5f, it.color_g, 0.0f, 0u);
+            if (has_clip) p->pop_clip(p->ctx);
+        } else if (it.kind_g == SCENE_RANGE_THUMB && p->draw_rect) {
+            if (has_clip) p->push_clip(p->ctx, it.clip_x_g - scroll_x, it.clip_y_g - scroll_y, it.clip_w_g, it.clip_h_g);
+            p->draw_rect(p->ctx, x, y, it.w_g, it.h_g,
+                         it.radius_g, it.color_g, 0.0f, 0u);
+            if (has_clip) p->pop_clip(p->ctx);
+        } else if (it.kind_g == SCENE_RECT && p->draw_rect) {
             if (has_clip) p->push_clip(p->ctx, it.clip_x_g - scroll_x, it.clip_y_g - scroll_y, it.clip_w_g, it.clip_h_g);
             p->draw_rect(p->ctx, x, y, it.w_g, it.h_g,
                          it.radius_g, it.color_g, it.border_width_g, it.border_color_g);

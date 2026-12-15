@@ -51,6 +51,8 @@ import types;
 import dom;
 import pointer;
 import url;
+import layout;
+import css;
 
 // Max single-line value bytes, bounding a hostile paste [M:0.5.2§12.1].
 const FORM_MAX_VALUE: u32 = 4096;
@@ -421,6 +423,8 @@ fn hokka_input_key__doc(eng: Engine&, code: u32, uni: u32) -> const u8[:] {
     guard is_live(eng, eng.focus_dense) && is_focusable(eng, eng.focus_dense) else { return ""; }
     let dense = eng.focus_dense;
     if is_range(eng, dense) {
+        // Range stepping (#253): arrows/Home/End move by step (clamped),
+        // stored back in the value attribute shared with JS.
         if code == FORM_KEY_RIGHT || code == FORM_KEY_LEFT ||
            code == FORM_KEY_UP || code == FORM_KEY_DOWN ||
            code == FORM_KEY_HOME || code == FORM_KEY_END {

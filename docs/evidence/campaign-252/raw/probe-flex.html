@@ -1,0 +1,8 @@
+<!doctype html><html><head><style>body{margin:0}.row{display:flex}.cell{width:50px;height:20px;background:blue}.ctr{text-align:center}</style></head><body><div class="row"><div class="cell" id="c1"></div><div class="cell" id="c2"></div></div><p class="ctr"><span id="ctr-span" style="display:inline-block;width:60px;height:10px;background:red"></span></p><script>
+function fmt(r){return r.width+'x'+r.height+'@'+r.left+','+r.top}
+console.log('FLEX c1:'+fmt(document.getElementById('c1').getBoundingClientRect()));
+console.log('FLEX c2:'+fmt(document.getElementById('c2').getBoundingClientRect()));
+console.log('CTR span:'+fmt(document.getElementById('ctr-span').getBoundingClientRect()));
+var s=document.createElement('span'); s.style.cssText='display:inline-block;width:33px;height:11px'; document.body.appendChild(s);
+console.log('DYN span:'+fmt(s.getBoundingClientRect()));
+</script></body></html>
