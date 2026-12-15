@@ -94,18 +94,6 @@
     "changed": false,
     "reviewed": false,
     "reviewer": "",
-    "note": "no test files changed; no WPT denominator change (judges/wpt071_manifest.json untouched, sha in gate)"
-  },
-  "review": {
-    "verdict": "PENDING",
-    "reviewer": "",
-    "reviewer_session": "",
-    "independent_of_author": true,
-    "permissions": "read-only",
-    "base_sha": "324bbe3281cc807292a05812f912701203fe7c03",
-    "head_sha": "a0bc72913181b950ce317529c47f03293bf1735e",
-    "gate_hash": "4e94d53f66a20263362864eb620fa4f9be511987a26c8f363c70d4fa7481db6e",
-    "evidence_sha256": "91dd14ab7905ddbcfe06daae1a95fe12ba26faaf8dedbf0e2e7417af97bca25d",
-    "reviewed_at": ""
+    "note": "no test files changed; no WPT denominator change (judges/wpt071_manifest.json untouched, sha in gate); review pending independent reviewer (pre-review manifest, bind head on review)"
   }
 }
