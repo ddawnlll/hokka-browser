@@ -4,7 +4,7 @@
   "title": "Living Document showcase (v0.7.0/v0.7.1/v0.7.2/Chromium verification)",
   "change_kind": "nonvisual",
   "base_sha": "0ee95dbdd6d1227a9b2270d6061ee02bd3f9d81b",
-  "head_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db",
+  "head_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8",
   "author": "hermes-living-document",
   "platform": {
     "os": "linux",
@@ -49,7 +49,7 @@
       "bytes": 126481,
       "width": 1280,
       "height": 800,
-      "source_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db"
+      "source_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8"
     },
     {
       "path": "raw/chromium-native-02-keyboard.png",
@@ -60,7 +60,7 @@
       "bytes": 90681,
       "width": 1280,
       "height": 800,
-      "source_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db"
+      "source_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8"
     },
     {
       "path": "raw/chromium-native-03-mouse.png",
@@ -71,7 +71,7 @@
       "bytes": 90405,
       "width": 1280,
       "height": 800,
-      "source_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db"
+      "source_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8"
     },
     {
       "path": "raw/living-document-chromium.png",
@@ -82,7 +82,7 @@
       "bytes": 150604,
       "width": 900,
       "height": 1200,
-      "source_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db"
+      "source_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8"
     },
     {
       "path": "raw/living-document-hokka-v070.png",
@@ -93,7 +93,7 @@
       "bytes": 102116,
       "width": 900,
       "height": 1200,
-      "source_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db"
+      "source_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8"
     },
     {
       "path": "raw/living-document-hokka-v071.png",
@@ -104,7 +104,7 @@
       "bytes": 102131,
       "width": 900,
       "height": 1200,
-      "source_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db"
+      "source_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8"
     },
     {
       "path": "raw/living-document-hokka-v072.png",
@@ -115,7 +115,7 @@
       "bytes": 102131,
       "width": 900,
       "height": 1200,
-      "source_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db"
+      "source_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8"
     },
     {
       "path": "raw/native-01-initial.png",
@@ -126,7 +126,7 @@
       "bytes": 98266,
       "width": 1280,
       "height": 800,
-      "source_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db"
+      "source_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8"
     },
     {
       "path": "raw/native-02-mouse-click.png",
@@ -137,7 +137,7 @@
       "bytes": 96512,
       "width": 1280,
       "height": 800,
-      "source_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db"
+      "source_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8"
     },
     {
       "path": "raw/native-03-scrolled.png",
@@ -148,7 +148,7 @@
       "bytes": 98606,
       "width": 1280,
       "height": 800,
-      "source_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db"
+      "source_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8"
     },
     {
       "path": "raw/native-04-keyboard-focus.png",
@@ -159,7 +159,7 @@
       "bytes": 71806,
       "width": 1280,
       "height": 800,
-      "source_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db"
+      "source_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8"
     },
     {
       "path": "raw/native-05-typed-size.png",
@@ -170,7 +170,7 @@
       "bytes": 71802,
       "width": 1280,
       "height": 800,
-      "source_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db"
+      "source_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8"
     },
     {
       "path": "raw/native-06-button-click.png",
@@ -181,7 +181,7 @@
       "bytes": 68306,
       "width": 1280,
       "height": 800,
-      "source_sha": "60be488412f2597236d1c81d233d2ee5bc7dd5db"
+      "source_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8"
     },
     {
       "path": "raw/native-metrics.txt",
@@ -192,5 +192,17 @@
       "bytes": 597
     }
   ],
-  "notes": "Demo-only PR; no engine changes. Defects filed as #252 #253. Review pending independent binding."
+  "notes": "Demo-only PR; no engine changes. Defects filed as #252 #253 #255 #256. Independent review bound (ld-review-20261215T1900Z).",
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-ld-reviewer",
+    "reviewer_session": "ld-review-20261215T1900Z",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "0ee95dbdd6d1227a9b2270d6061ee02bd3f9d81b",
+    "head_sha": "1bb4ab0a782777d1329a3c155baa22b17db881d8",
+    "gate_hash": "99e72b2b991d9f7ea393dcb56f3b7ee1032115aa1b08c9360433771d60763372",
+    "evidence_sha256": "47af99a88aa642199f02e6613140196d929439795fcecd2251d82a4e2eb9c599",
+    "reviewed_at": "2026-12-15T19:00:00Z"
+  }
 }
