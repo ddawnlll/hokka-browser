@@ -579,9 +579,11 @@ root struct Engine {
     sel_focus_item:   u32              = 4294967295,
     sel_focus_off:    u32              = 0,
     sel_rects:        SelRect[>..]     = [],
-    // Form focus: dense index of the editable element with keyboard focus,
-    // or NONE_U32. form.goose owns it; shells only forward keys [M:Y8].
+    // Focus: dense index of the focused element (any focusable) or NONE_U32.
+    // form.goose owns it; shells only forward keys [M:Y8] (#255/#256).
     focus_dense:     u32              = 4294967295,
+    focus_from_keyboard: bool         = false,
+    focus_caret:     u32              = 4294967295,
     viewport_w:     f32                = 900.0,
     root_font_size: f32                = 16.0,
     viewport_h:     f32                = 700.0,
