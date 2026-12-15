@@ -1261,12 +1261,13 @@ fn hokka_dom_data_op__doc(eng: Engine&, op: u32, h: u64, data: const u8[:]) -> c
         while bi < eng.box_rects.len {
             let br .= eng.box_rects[bi];
             if br.slot == slot {
-                min_x = br.x;
-                min_y = br.y;
-                max_x = br.x + br.w;
-                max_y = br.y + br.h;
+                // Union every fragment (inline boxes split per line,
+                // #inline-rects); blocks record exactly one entry.
+                if !found || br.x < min_x { min_x = br.x; }
+                if !found || br.y < min_y { min_y = br.y; }
+                if !found || (br.x + br.w) > max_x { max_x = br.x + br.w; }
+                if !found || (br.y + br.h) > max_y { max_y = br.y + br.h; }
                 found = true;
-                break;
             }
             bi += 1;
         }
@@ -1289,6 +1290,52 @@ fn hokka_dom_data_op__doc(eng: Engine&, op: u32, h: u64, data: const u8[:]) -> c
             eng.out_buf.append("0,0,0,0");
         } else {
             format(eng.out_buf, min_x as i32, ",", min_y as i32, ",", (max_x - min_x) as i32, ",", (max_y - min_y) as i32);
+        }
+        return eng.out_buf[..];
+    }
+    if op == 4 {
+        // CSSOM View \u00a7getClientRects backing query (#inline-rects): every
+        // retained fragment for this slot, in layout order, as
+        // "x,y,w,h" joined by ';'. Falls back to painted-item unions per
+        // line when layout retained nothing (e.g. replaced inline boxes).
+        var attached4 = false;
+        var cur4 = d;
+        var hops4: u32 = 0;
+        while cur4 != NONE_U32 && (cur4 as i64) < eng.nodes.len && hops4 < 8192 {
+            if eng.nodes[cur4].kind == NODE_DOCUMENT { attached4 = true; break; }
+            cur4 = eng.nodes[cur4].parent;
+            hops4 += 1;
+        }
+        eng.out_buf.clear();
+        if !attached4 { return eng.out_buf[..]; }
+        if eng.style_dirty || eng.scene_dirty || eng.styles.len == 0 {
+            css_compute_styles(eng);
+            eng.semantic_dirty = true;
+            let _ = layout_document(eng, eng.viewport_w);
+        }
+        let slot4 = eng.nodes[d].slot_id;
+        var first4 = true;
+        var bi4: u32 = 0;
+        while bi4 < eng.box_rects.len {
+            let br .= eng.box_rects[bi4];
+            if br.slot == slot4 {
+                if !first4 { eng.out_buf.append(";"); }
+                format(eng.out_buf, br.x as i32, ",", br.y as i32, ",", br.w as i32, ",", br.h as i32);
+                first4 = false;
+            }
+            bi4 += 1;
+        }
+        if first4 {
+            var i4: u32 = 0;
+            while i4 < eng.scene.len {
+                let it4 .= eng.scene[i4];
+                if it4.dom_slot == slot4 && it4.kind != SCENE_GROUP_BEGIN && it4.kind != SCENE_GROUP_END {
+                    if !first4 { eng.out_buf.append(";"); }
+                    format(eng.out_buf, it4.x as i32, ",", it4.y as i32, ",", it4.w as i32, ",", it4.h as i32);
+                    first4 = false;
+                }
+                i4 += 1;
+            }
         }
         return eng.out_buf[..];
     }
@@ -1316,7 +1363,15 @@ fn hokka_dom_data_op__doc(eng: Engine&, op: u32, h: u64, data: const u8[:]) -> c
             format(eng.out_buf, "rgb(", br, ", ", bg, ", ", bb, ")");
         }
         format(eng.out_buf, ";font-size:", st.font_size as i32, "px;font-weight:", st.font_weight,
-               ";overflow:", if st.overflow_hide != 0 { "hidden" } else { "visible" });
+               ";overflow:", if st.overflow_hide != 0 { "hidden" } else { "visible" },
+               ";border-top-width:", st.border_top_w as i32, "px",
+               ";border-right-width:", st.border_right_w as i32, "px",
+               ";border-bottom-width:", st.border_bottom_w as i32, "px",
+               ";border-left-width:", st.border_left_w as i32, "px",
+               ";padding-top:", st.pad_top as i32, "px",
+               ";padding-right:", st.pad_right as i32, "px",
+               ";padding-bottom:", st.pad_bottom as i32, "px",
+               ";padding-left:", st.pad_left as i32, "px");
         return eng.out_buf[..];
     }
     if eng.nodes[d].text_len == 0 { return ""; }

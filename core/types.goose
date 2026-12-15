@@ -132,11 +132,43 @@ const SCENE_RANGE_THUMB: u8 = 7;
 // Scene IR (empty elements, transparent backgrounds). Entries are
 // transient: cleared at the start of every layout_document pass.
 struct BoxRect {
-    slot:     u32 = 0,
-    x:        f32 = 0.0,
-    y:        f32 = 0.0,
-    w:        f32 = 0.0,
-    h:        f32 = 0.0,
+    slot:         u32  = 0,
+    x:            f32  = 0.0,
+    y:            f32  = 0.0,
+    w:            f32  = 0.0,
+    h:            f32  = 0.0,
+    // True for inline fragments materialized at flush_inline_frame and not
+    // yet finalized: finalize reads their final scene positions, so every
+    // post-layout shift pass (baseline, text-align, flex/grid align)
+    // applies to them automatically instead of needing a shift twin.
+    line_pending: bool = false,
+}
+
+// One open generic-inline element during layout (#inline-rects): the
+// traversal records the frame at entry, in-flow children lay out into the
+// shared line cursor, and at exit the frame is flushed into pending
+// per-line BoxRect fragments. Absolutely positioned descendants of a
+// positioned inline box are deferred (packed in Engine.frame_defs) so
+// they lay out against its final padding box (CSS 2.1 \u00a79.3.1) once
+// the last fragment is known. Clip is stored scalar because ClipRect is
+// layout-local and types.goose must compile standalone (#97 tests).
+struct InlineFrame {
+    dense:      u32  = 0,
+    slot:       u32  = 0,
+    pad_l:      f32  = 0.0,
+    pad_r:      f32  = 0.0,
+    pad_t:      f32  = 0.0,
+    pad_b:      f32  = 0.0,
+    start_x:    f32  = 0.0,
+    start_y:    f32  = 0.0,
+    in_pre:     bool = false,
+    positioned: u8   = 0,
+    rel_dx:     f32  = 0.0,
+    rel_dy:     f32  = 0.0,
+    clip_x:     f32  = 0.0,
+    clip_y:     f32  = 0.0,
+    clip_w:     f32  = -1.0,
+    clip_h:     f32  = -1.0,
 }
 
 // Semantic roles adapted from Anser a11y/roles.goose [M:0.5.2§10d].
@@ -574,6 +606,9 @@ root struct Engine {
     // (#252). Cleared at the start of layout_document; read by the CSSOM
     // rect query so attached boxes need not paint to have geometry.
     box_rects:      BoxRect[>..]       = [],
+    inline_frames:  InlineFrame[>..]  = [], // transient open generic-inline frames (#inline-rects), cleared per layout pass
+    frame_defs:     u32[>..]          = [], // packed deferred abs dense ids per open frame (#inline-rects)
+    frame_def_n:    u32[>..]          = [], // deferred count per open frame, parallel to inline_frames
     line_items:     LineBoxItem[>..]   = [], // transient atomic line-box items for CSS 2.1 §10.8.1
     has_line_baseline: bool            = false, // true when an in-flow line box has flushed in scope
     line_baseline_y:   f32             = 0.0,   // absolute Y of last in-flow line box baseline

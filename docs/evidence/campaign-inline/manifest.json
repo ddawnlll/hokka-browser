@@ -1,0 +1,111 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 258,
+  "title": "Inline geometry retention: getClientRects/getBoundingClientRect for inline boxes (CSSOM View)",
+  "change_kind": "nonvisual",
+  "base_sha": "324bbe3281cc807292a05812f912701203fe7c03",
+  "head_sha": "0000000000000000000000000000000000000000",
+  "author": "campaign-w7",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless",
+    "device": "local worktree build, Chromium (system) oracle, WPT 7901dcf6"
+  },
+  "commands": [
+    "make -j$(nproc) cli",
+    "python3 judges/wpt_runner.py --hokka-only --suite gcr --manifest <10-file subset of judges/wpt071_manifest.json> --out docs/evidence/campaign-inline/raw/wpt-gcr-before.json",
+    "python3 judges/wpt_runner.py --hokka-only --suite gcr --manifest <same subset> --out docs/evidence/campaign-inline/raw/wpt-gcr-after.json",
+    "make test",
+    "./build/hokka inspect konsol docs/evidence/campaign-inline/raw/probe-inline.html --js --width 900"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "core/layout.goose",
+        "sha256": "617dfef54cf9449ecfece8f5eddcfd99aa855cdc19893d6e82f6c3d9f78effb7"
+      },
+      {
+        "path": "core/hokka.goose",
+        "sha256": "62b074e637fc913c6b27ebbb960f41415fbc426d76e631735f89c3ac97afb6ca"
+      },
+      {
+        "path": "core/types.goose",
+        "sha256": "436d10fe1a268296a4f38d5e80718cec0f837b2c9f565c8f9920dc1796e17b5d"
+      },
+      {
+        "path": "host/v8-host/src/dom_api.js",
+        "sha256": "e7bdc4689148bfb729c2ef8e72cc8ab15b32b811afe1874e61e5e20e3ce05267"
+      },
+      {
+        "path": "judges/wpt071_manifest.json",
+        "sha256": "9a4b20d872046fa58730b10ae1d9b8a396811d7054d1ada8e3e224b6b332f2c7"
+      },
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "3f03f8a93d4f84782e2cff70de477df80c614767913252811d6fbc4ecdcd7d4b"
+      }
+    ],
+    "hash": "4e94d53f66a20263362864eb620fa4f9be511987a26c8f363c70d4fa7481db6e"
+  },
+  "artifacts": [
+    {
+      "path": "raw/probe-inline.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "5f09f3c1fab4837790ac46b42c090ac31dd286c1960637d694ee8ff0776dbba1",
+      "bytes": 906
+    },
+    {
+      "path": "raw/probe-after.txt",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "4d34a77f22de5707e537c7a2b98bd40a3fee05a00beed7e9ece404013194d6b1",
+      "bytes": 1271
+    },
+    {
+      "path": "raw/probe2-after.txt",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "64ffc55a0d49f6c3c77732fefab69d2d677c0e42b53cf9b7d3b64b79bd37f22c",
+      "bytes": 457
+    },
+    {
+      "path": "raw/wpt-gcr-before.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "before",
+      "sha256": "a27235895afa1213481b1b64a401748f63bb390183375bd7febea19521b472b2",
+      "bytes": 13445
+    },
+    {
+      "path": "raw/wpt-gcr-after.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "a47bc8bb3dc223fe7e09eda8d8e729f98937c0fb55f3d1dee6bd1db026fb1de6",
+      "bytes": 14629
+    }
+  ],
+  "tests": {
+    "changed": false,
+    "reviewed": false,
+    "reviewer": "",
+    "note": "no test files changed; no WPT denominator change (judges/wpt071_manifest.json untouched, sha in gate)"
+  },
+  "review": {
+    "verdict": "PENDING",
+    "reviewer": "",
+    "reviewer_session": "",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "324bbe3281cc807292a05812f912701203fe7c03",
+    "head_sha": "0000000000000000000000000000000000000000",
+    "gate_hash": "4e94d53f66a20263362864eb620fa4f9be511987a26c8f363c70d4fa7481db6e",
+    "evidence_sha256": "91dd14ab7905ddbcfe06daae1a95fe12ba26faaf8dedbf0e2e7417af97bca25d",
+    "reviewed_at": ""
+  }
+}
