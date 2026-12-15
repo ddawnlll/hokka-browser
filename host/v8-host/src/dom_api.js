@@ -71,6 +71,12 @@
       this.code = DOM_EX_CODES[this.name] || 0;
     }
   }
+  // DOMException.name is read-only (Web IDL); keep it from being overwritten.
+  Object.defineProperty(DOMException.prototype, 'name', {
+    get() { return this._name || 'Error'; },
+    set(v) { this._name = String(v); },
+    enumerable: true, configurable: true,
+  });
   Object.assign(DOMException, {
     INDEX_SIZE_ERR: 1, HIERARCHY_REQUEST_ERR: 3, WRONG_DOCUMENT_ERR: 4,
     INVALID_CHARACTER_ERR: 5, NO_MODIFICATION_ALLOWED_ERR: 7, NOT_FOUND_ERR: 8,
@@ -628,6 +634,12 @@
 
   function ensurePreInsertionValidity(node, parent, child) {
     if (!isParentNode(parent)) throw domEx('HierarchyRequestError', 'Parent cannot have children.');
+    // Node-type check first: a detached Attr has no Goose handle, so any
+    // handle-taking query (contains) would fail before this rejection.
+    const nt0 = node.nodeType;
+    if (nt0 !== 11 && nt0 !== 10 && nt0 !== 1 && nt0 !== 3 && nt0 !== 4 && nt0 !== 7 && nt0 !== 8) {
+      throw domEx('HierarchyRequestError', 'Node type cannot be inserted.');
+    }
     if (node.contains(parent)) throw domEx('HierarchyRequestError', 'Cannot insert an ancestor into a descendant.');
     if (child !== null && child.parentNode !== parent) {
       throw domEx('NotFoundError', 'The node before which the new node is to be inserted is not a child of this node.');
@@ -667,6 +679,10 @@
 
   function ensureReplaceValidity(node, parent, child) {
     if (!isParentNode(parent)) throw domEx('HierarchyRequestError', 'Parent cannot have children.');
+    const nt0r = node.nodeType;
+    if (nt0r !== 11 && nt0r !== 10 && nt0r !== 1 && nt0r !== 3 && nt0r !== 4 && nt0r !== 7 && nt0r !== 8) {
+      throw domEx('HierarchyRequestError', 'Node type cannot be inserted.');
+    }
     if (node.contains(parent)) throw domEx('HierarchyRequestError', 'Cannot insert an ancestor into a descendant.');
     if (child.parentNode !== parent) throw domEx('NotFoundError', 'The node to be replaced is not a child of this node.');
     const nt = node.nodeType;
@@ -847,6 +863,8 @@
     }
     appendChild(node) {
       if (arguments.length < 1) throw new TypeError("Failed to execute 'appendChild': 1 argument required");
+      // Attr (nodeType 2) is a Node subclass in the IDL hierarchy, but the DOM
+      // tree algorithm rejects it below with HierarchyRequestError.
       if (!(node instanceof Node)) throw new TypeError("Failed to execute 'appendChild': parameter 1 is not of type 'Node'");
       return this.insertBefore(node, null);
     }
@@ -1042,8 +1060,203 @@
     }
   }
 
+  // --- ProcessingInstruction pseudo-attributes (WHATWG DOM §ProcessingInstruction;
+  // xml-stylesheet §"Parsing pseudo-attributes") ---
+  // A PI's data is a pseudo-attribute list. It is only well-formed when the
+  // WHOLE string matches PseudoAtts and no name repeats; otherwise the PI
+  // has no attributes at all while its data stays verbatim.
+  function _xmlIsChar(cp) {
+    return cp === 0x9 || cp === 0xA || cp === 0xD ||
+      (cp >= 0x20 && cp <= 0xD7FF) ||
+      (cp >= 0xE000 && cp <= 0xFFFD) ||
+      (cp >= 0x10000 && cp <= 0x10FFFF);
+  }
+  function _xmlIsNameStart(cp) {
+    return cp === 0x3A || (cp >= 0x41 && cp <= 0x5A) || cp === 0x5F || (cp >= 0x61 && cp <= 0x7A) ||
+      (cp >= 0xC0 && cp <= 0xD6) || (cp >= 0xD8 && cp <= 0xF6) || (cp >= 0xF8 && cp <= 0x2FF) ||
+      (cp >= 0x370 && cp <= 0x37D) || (cp >= 0x37F && cp <= 0x1FFF) ||
+      (cp >= 0x200C && cp <= 0x200D) || (cp >= 0x2070 && cp <= 0x218F) ||
+      (cp >= 0x2C00 && cp <= 0x2FEF) || (cp >= 0x3001 && cp <= 0xD7FF) ||
+      (cp >= 0xF900 && cp <= 0xFDCF) || (cp >= 0xFDF0 && cp <= 0xFFFD) ||
+      (cp >= 0x10000 && cp <= 0xEFFFF);
+  }
+  function _xmlIsNameChar(cp) {
+    return _xmlIsNameStart(cp) || cp === 0x2D || cp === 0x2E ||
+      (cp >= 0x30 && cp <= 0x39) || cp === 0xB7 ||
+      (cp >= 0x300 && cp <= 0x36F) || (cp >= 0x203F && cp <= 0x2040);
+  }
+  function _isXmlName(str) {
+    const s = String(str);
+    if (!s) return false;
+    let first = true;
+    for (let i = 0; i < s.length;) {
+      const cp = s.codePointAt(i);
+      if (first ? !_xmlIsNameStart(cp) : !_xmlIsNameChar(cp)) return false;
+      first = false;
+      i += cp > 0xFFFF ? 2 : 1;
+    }
+    return true;
+  }
+  function _isXmlCharString(str) {
+    const s = String(str);
+    for (let i = 0; i < s.length;) {
+      const cp = s.codePointAt(i);
+      if (!_xmlIsChar(cp)) return false;
+      i += cp > 0xFFFF ? 2 : 1;
+    }
+    return true;
+  }
+  function _parsePiPseudoAttrs(data) {
+    const src = String(data === null || data === undefined ? '' : data);
+    if (src.includes('\0')) return null;
+    const attrs = [];
+    const seen = new Set();
+    let i = 0;
+    const n = src.length;
+    const isWs = ch => ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r';
+    const skipWs = () => { while (i < n && isWs(src[i])) i++; };
+    skipWs();
+    while (i < n) {
+      const nameStart = i;
+      while (i < n && !isWs(src[i]) && src[i] !== '=') {
+        i += src.codePointAt(i) > 0xFFFF ? 2 : 1;
+      }
+      const name = src.slice(nameStart, i);
+      if (!_isXmlName(name)) return null;
+      if (seen.has(name)) return null;
+      skipWs();
+      if (i >= n || src[i] !== '=') return null;
+      i++;
+      skipWs();
+      if (i >= n || (src[i] !== '"' && src[i] !== "'")) return null;
+      const quote = src[i];
+      i++;
+      let value = '';
+      let closed = false;
+      while (i < n) {
+        const ch = src[i];
+        if (ch === quote) { closed = true; i++; break; }
+        if (ch === '<') return null;
+        if (ch === '&') {
+          const semi = src.indexOf(';', i);
+          if (semi < 0) return null;
+          const ref = src.slice(i + 1, semi);
+          if (ref.startsWith('#x')) {
+            const hex = ref.slice(2);
+            if (!/^[0-9a-fA-F]+$/.test(hex)) return null;
+            const cp = parseInt(hex, 16);
+            if (!_xmlIsChar(cp)) return null;
+            value += String.fromCodePoint(cp);
+          } else if (ref.startsWith('#')) {
+            const dec = ref.slice(1);
+            if (!/^[0-9]+$/.test(dec)) return null;
+            const cp = parseInt(dec, 10);
+            if (!_xmlIsChar(cp)) return null;
+            value += String.fromCodePoint(cp);
+          } else {
+            const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+            if (!(ref in entities)) return null;
+            value += entities[ref];
+          }
+          i = semi + 1;
+          continue;
+        }
+        const cp = src.codePointAt(i);
+        if (!_xmlIsChar(cp)) return null;
+        value += String.fromCodePoint(cp);
+        i += cp > 0xFFFF ? 2 : 1;
+      }
+      if (!closed) return null;
+      seen.add(name);
+      attrs.push({ name, value });
+      if (i < n && !isWs(src[i])) return null;
+      skipWs();
+    }
+    return attrs;
+  }
+  function _escapePiAttrValue(value) {
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+  function _serializePiAttrs(attrs) {
+    return attrs.map(a => a.name + '="' + _escapePiAttrValue(a.value) + '"').join(' ');
+  }
+  function _piCurrentAttrs(pi) {
+    return _parsePiPseudoAttrs(pi.data) || [];
+  }
+  function _piWriteAttrs(pi, attrs) {
+    const oldVal = pi.data;
+    const text = _serializePiAttrs(attrs);
+    __hk_data_op(1, pi.__h, text);
+    _notifyMutation('characterData', pi, { oldValue: oldVal });
+  }
+
   class ProcessingInstruction extends CharacterData {
     get target() { return this._target || ''; }
+    getAttribute(name) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'getAttribute': 1 argument required");
+      const parsed = _parsePiPseudoAttrs(this.data);
+      if (!parsed) return null;
+      const found = parsed.find(a => a.name === String(name));
+      return found ? found.value : null;
+    }
+    hasAttribute(name) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'hasAttribute': 1 argument required");
+      const parsed = _parsePiPseudoAttrs(this.data);
+      if (!parsed) return false;
+      return parsed.some(a => a.name === String(name));
+    }
+    hasAttributes() {
+      const parsed = _parsePiPseudoAttrs(this.data);
+      return !!parsed && parsed.length > 0;
+    }
+    getAttributeNames() {
+      const parsed = _parsePiPseudoAttrs(this.data);
+      return parsed ? parsed.map(a => a.name) : [];
+    }
+    setAttribute(name, value) {
+      if (arguments.length < 2) throw new TypeError("Failed to execute 'setAttribute': 2 arguments required");
+      const n = String(name);
+      const v = String(value);
+      if (!_isXmlName(n)) throw domEx('InvalidCharacterError', `Invalid attribute name: ${n}`);
+      if (!_isXmlCharString(v)) throw domEx('InvalidCharacterError', 'Invalid attribute value: contains a character not allowed in XML');
+      const attrs = _piCurrentAttrs(this);
+      const at = attrs.findIndex(a => a.name === n);
+      if (at >= 0) attrs[at] = { name: n, value: v };
+      else attrs.push({ name: n, value: v });
+      _piWriteAttrs(this, attrs);
+    }
+    removeAttribute(name) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'removeAttribute': 1 argument required");
+      const parsed = _parsePiPseudoAttrs(this.data);
+      if (!parsed) return;
+      const n = String(name);
+      const at = parsed.findIndex(a => a.name === n);
+      if (at < 0) return;
+      parsed.splice(at, 1);
+      _piWriteAttrs(this, parsed);
+    }
+    toggleAttribute(name, force) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'toggleAttribute': 1 argument required");
+      const n = String(name);
+      if (!_isXmlName(n)) throw domEx('InvalidCharacterError', `Invalid attribute name: ${n}`);
+      const parsed = _parsePiPseudoAttrs(this.data);
+      const attrs = parsed || [];
+      const has = parsed ? attrs.some(a => a.name === n) : false;
+      const want = force !== undefined ? !!force : !has;
+      if (want && !has) {
+        attrs.push({ name: n, value: '' });
+        _piWriteAttrs(this, attrs);
+      } else if (!want && has) {
+        const at = attrs.findIndex(a => a.name === n);
+        if (at >= 0) attrs.splice(at, 1);
+        _piWriteAttrs(this, attrs);
+      }
+      return want;
+    }
   }
 
   class DocumentType extends Node {
@@ -1229,6 +1442,184 @@
     }
   }
 
+  // --- CSSStyleDeclaration backed by the style attribute (CSSOM §CSSStyleDeclaration) ---
+  // The declaration block IS the element's `style` content attribute. Every
+  // read parses the attribute fresh; every write serializes back to it, so
+  // setAttribute('style', …) and style.* mutations stay in sync both ways.
+  function _cssNameKey(name) {
+    const s = String(name);
+    return s.startsWith('--') ? s : s.toLowerCase();
+  }
+  function _camelizeCssProperty(kebab) {
+    if (kebab.startsWith('--')) return kebab;
+    return kebab.replace(/-([a-zA-Z])/g, (_m, c) => c.toUpperCase())
+      .replace(/^ms-/, 'ms');
+  }
+  function _kebabizeCssProperty(camel) {
+    const s = String(camel);
+    if (s.startsWith('--')) return s;
+    let out = s.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
+    if (out.startsWith('-webkit-')) out = out.slice(1);
+    if (out.startsWith('-moz-') || out.startsWith('-o-')) out = out.slice(1);
+    return out;
+  }
+  function _parseDeclarationBlock(text) {
+    const decls = [];
+    const src = String(text || '');
+    let depth = 0, quote = null, start = 0;
+    const flush = (end) => {
+      const chunk = src.slice(start, end);
+      const ci = chunk.indexOf(':');
+      if (ci < 0) return;
+      const name = chunk.slice(0, ci).trim();
+      if (!name) return;
+      let value = chunk.slice(ci + 1).trim();
+      let priority = '';
+      const pm = /!\s*important\s*$/i.exec(value);
+      if (pm) {
+        priority = 'important';
+        value = value.slice(0, pm.index).trim();
+      }
+      const key = _cssNameKey(name);
+      const at = decls.findIndex(d => d.key === key);
+      const rec = { name, key, value, priority };
+      if (at >= 0) decls[at] = rec; else decls.push(rec);
+    };
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (quote) {
+        if (ch === quote && src[i - 1] !== '\\') quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'") { quote = ch; continue; }
+      if (ch === '(' || ch === '[' || ch === '{') depth++;
+      else if (ch === ')' || ch === ']' || ch === '}') { if (depth > 0) depth--; }
+      else if (ch === ';' && depth === 0) { flush(i); start = i + 1; }
+    }
+    flush(src.length);
+    return decls;
+  }
+  function _serializeDeclarationBlock(decls) {
+    return decls.map(d => d.name + ': ' + d.value + (d.priority ? ' !important' : '')).join('; ');
+  }
+  function _readStyleDecls(el) {
+    const raw = (typeof __hk_get_attr === 'function') ? __hk_get_attr(el.__h, 'style') : '';
+    return _parseDeclarationBlock(raw || '');
+  }
+  function _writeStyleDecls(el, decls) {
+    const text = _serializeDeclarationBlock(decls);
+    if (text) {
+      __hk_set_attr(el.__h, 'style', text);
+    } else {
+      __hk_attr_mut(1, el.__h, 'style');
+    }
+    _markLayoutDirty();
+  }
+  function _csscamelToKebabKey(camel) {
+    return _cssNameKey(_kebabizeCssProperty(camel));
+  }
+
+  // CSSStyleDeclaration cannot be constructed directly (CSSOM §CSSStyleDeclaration).
+  class CSSStyleDeclaration {
+    constructor() { throw new TypeError('Illegal constructor'); }
+  }
+  Object.defineProperty(CSSStyleDeclaration.prototype, Symbol.toStringTag, { value: 'CSSStyleDeclaration' });
+
+  // Appearance value grammar (css-ui-4 §appearance): `auto | none` plus the
+  // compat keywords. Invalid values are dropped, as a browser drops them.
+  const _APPEARANCE_KEYWORDS = new Set([
+    'auto', 'none', 'button', 'checkbox', 'listbox', 'menulist', 'meter',
+    'progress-bar', 'radio', 'searchfield', 'textarea', 'textfield', 'menulist-button',
+  ]);
+  const _CSS_WIDE_KEYWORDS = new Set(['initial', 'inherit', 'unset', 'revert', 'revert-layer']);
+  function _isValidAppearanceValue(value) {
+    const v = String(value).trim().toLowerCase();
+    if (!v) return false;
+    if (v.includes('var(') || v.includes('calc(')) return true;
+    return _APPEARANCE_KEYWORDS.has(v) || _CSS_WIDE_KEYWORDS.has(v);
+  }
+  function _cssValueAccepted(kebabKey, value) {
+    if (kebabKey === 'appearance' || kebabKey === '-webkit-appearance') {
+      return _isValidAppearanceValue(value);
+    }
+    // Alignment properties (css-align-3): a value is one position keyword,
+    // one distribution keyword, an overflow-qualified position, a legacy
+    // keyword, or a two-keyword combination drawn from disjoint classes.
+    // Combinations inside one class (or repeated classes) are invalid.
+    if (kebabKey === 'align-content' || kebabKey === 'justify-content' ||
+        kebabKey === 'align-items' || kebabKey === 'justify-items' ||
+        kebabKey === 'align-self' || kebabKey === 'justify-self' ||
+        kebabKey === 'place-content' || kebabKey === 'place-items' || kebabKey === 'place-self') {
+      const v = String(value).trim().toLowerCase();
+      if (!v) return false;
+      if (_CSS_WIDE_KEYWORDS.has(v) || v.includes('var(') || v.includes('calc(')) return true;
+      const selfPos = new Set(['start', 'end', 'self-start', 'self-end', 'center', 'flex-start', 'flex-end', 'left', 'right']);
+      const contentPos = new Set(['start', 'end', 'center', 'flex-start', 'flex-end', 'left', 'right']);
+      const dist = new Set(['stretch', 'space-around', 'space-between', 'space-evenly']);
+      const baseline = new Set(['baseline', 'first baseline', 'last baseline']);
+      const overflow = new Set(['safe', 'unsafe']);
+      const isSelf = kebabKey === 'align-self' || kebabKey === 'justify-self' || kebabKey === 'place-self';
+      const isContent = kebabKey === 'align-content' || kebabKey === 'justify-content' || kebabKey === 'place-content';
+      const posSet = isContent ? contentPos : selfPos;
+      const toks = v.split(/\s+/);
+      // Legacy alignment: "legacy left|center|right" (content properties only).
+      if (isContent && toks.length === 2 && toks[0] === 'legacy' &&
+          (toks[1] === 'left' || toks[1] === 'center' || toks[1] === 'right')) return true;
+      if (v === 'normal' || v === 'auto') return true;
+      if (posSet.has(v) || dist.has(v) || baseline.has(v)) return true;
+      // Overflow-qualified position: "<safe|unsafe> <position>".
+      if (toks.length === 2 && overflow.has(toks[0]) && posSet.has(toks[1])) return true;
+      // "<position> <distribution>" or "<distribution>" alone handled above;
+      // "<baseline...> <distribution>" is also legal in css-align-3.
+      if (toks.length === 2) {
+        if (posSet.has(toks[0]) && dist.has(toks[1])) return true;
+        if (dist.has(toks[0])) return false;
+      }
+      if (toks.length === 3) {
+        const firstTwo = toks[0] + ' ' + toks[1];
+        if (baseline.has(firstTwo) && dist.has(toks[2])) return true;
+        if (overflow.has(toks[0]) && posSet.has(toks[1]) && dist.has(toks[2])) return true;
+      }
+      // place-* shorthands accept "<align> <justify>" pairs.
+      if ((kebabKey === 'place-content' || kebabKey === 'place-items' || kebabKey === 'place-self') &&
+          toks.length === 2 && posSet.has(toks[0]) && posSet.has(toks[1])) return true;
+      return false;
+    }
+    return true;
+  }
+
+  // Sets one declaration on `el` (CSSOM setProperty). Empty value removes;
+  // a value the property grammar rejects leaves the block unchanged.
+  function _setStyleProperty(el, rawName, rawValue, rawPriority) {
+    const key = _cssNameKey(String(rawName));
+    if (!key) return;
+    const value = String(rawValue === null || rawValue === undefined ? '' : rawValue).trim();
+    const priority = String(rawPriority || '').trim().toLowerCase() === 'important' ? 'important' : '';
+    const decls = _readStyleDecls(el);
+    const at = decls.findIndex(d => d.key === key);
+    if (!value) {
+      if (at >= 0) { decls.splice(at, 1); _writeStyleDecls(el, decls); }
+      return;
+    }
+    if (!_cssValueAccepted(key, value)) return;
+    const rec = { name: key, key, value, priority };
+    if (at >= 0) decls[at] = rec; else decls.push(rec);
+    _writeStyleDecls(el, decls);
+  }
+  function _removeStyleProperty(el, rawName) {
+    const key = _cssNameKey(String(rawName));
+    const decls = _readStyleDecls(el);
+    const at = decls.findIndex(d => d.key === key);
+    if (at < 0) return '';
+    const oldValue = decls[at].value;
+    decls.splice(at, 1);
+    _writeStyleDecls(el, decls);
+    return oldValue;
+  }
+  function _findStyleDecl(decls, kebabKey) {
+    return decls.find(d => d.key === kebabKey) || null;
+  }
+
   // --- Attr & NamedNodeMap ---
   class Attr extends Node {
     constructor(ownerEl, name, ns = null, prefix = null) {
@@ -1237,13 +1628,23 @@
   }
   function makeAttrObj(ownerEl, name, ns = null, prefix = null) {
     const a = Object.create(Attr.prototype);
-    a._ownerEl = ownerEl;
+    a._ownerEl = ownerEl || null;
     a._name = name;
     a._ns = ns;
     a._prefix = prefix;
     a._localName = prefix ? name.slice(prefix.length + 1) : name;
+    a._detachedValue = '';
     Object.defineProperties(a, {
       nodeType: { value: 2 },
+      nodeName: { get() { return a._name; } },
+      nodeValue: {
+        get() { return a.value; },
+        set(v) { a.value = v; }
+      },
+      textContent: {
+        get() { return a.value; },
+        set(v) { a.value = v; }
+      },
       name: { get() { return a._name; } },
       localName: { get() { return a._localName; } },
       namespaceURI: { get() { return a._ns; } },
@@ -1251,8 +1652,16 @@
       ownerElement: { get() { return a._ownerEl; } },
       specified: { value: true },
       value: {
-        get() { return __hk_get_attr(a._ownerEl.__h, a._name); },
-        set(v) { __hk_set_attr(a._ownerEl.__h, a._name, String(v)); }
+        get() {
+          if (!a._ownerEl) return a._detachedValue;
+          const v = __hk_get_attr(a._ownerEl.__h, a._name);
+          return v === undefined || v === null ? a._detachedValue : v;
+        },
+        set(v) {
+          const s = (v === null || v === undefined) ? '' : String(v);
+          if (!a._ownerEl) { a._detachedValue = s; return; }
+          __hk_set_attr(a._ownerEl.__h, a._name, s);
+        }
       }
     });
     return a;
@@ -1362,6 +1771,42 @@
       const k = this._normAttrName(name);
       if (!__hk_attr_mut(0, this.__h, k)) return null;
       return makeAttrObj(this, k);
+    }
+    toggleAttribute(name, force) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'toggleAttribute': 1 argument required");
+      const k = this._normAttrName(name);
+      const has = __hk_attr_mut(0, this.__h, k) !== 0;
+      const want = force !== undefined ? !!force : !has;
+      if (want && !has) {
+        const oldVal = null;
+        __hk_set_attr(this.__h, k, '');
+        _notifyMutation('attributes', this, { attributeName: k, oldValue: oldVal });
+      } else if (!want && has) {
+        const oldVal = __hk_get_attr(this.__h, k);
+        __hk_attr_mut(1, this.__h, k);
+        _notifyMutation('attributes', this, { attributeName: k, oldValue: oldVal });
+      }
+      return want;
+    }
+    setAttributeNode(attr) {
+      if (!attr || attr.nodeType !== 2) throw new TypeError("Failed to execute 'setAttributeNode': parameter 1 is not of type 'Attr'");
+      const name = String(attr.name);
+      const value = attr.value === null || attr.value === undefined ? '' : String(attr.value);
+      const had = __hk_attr_mut(0, this.__h, name) !== 0;
+      const oldNode = had ? makeAttrObj(this, name) : null;
+      __hk_set_attr(this.__h, name, value);
+      attr._ownerEl = this;
+      attr._name = name;
+      return oldNode;
+    }
+    removeAttributeNode(attr) {
+      if (!attr || attr.nodeType !== 2) throw new TypeError("Failed to execute 'removeAttributeNode': parameter 1 is not of type 'Attr'");
+      const name = String(attr.name);
+      if (!__hk_attr_mut(0, this.__h, name)) {
+        throw domEx('NotFoundError', `Failed to execute 'removeAttributeNode': no attribute named ${name}`);
+      }
+      __hk_attr_mut(1, this.__h, name);
+      return attr;
     }
     get children() { return new HTMLCollection(() => this._childNodesArray().filter(n => n.nodeType === 1)); }
     get firstElementChild() { return this._childNodesArray().find(n => n.nodeType === 1) || null; }
@@ -1501,32 +1946,132 @@
     }
   }
 
+  // Builds the CSSStyleDeclaration proxy for one element. The proxy holds no
+  // state of its own: declarations live in the element's `style` attribute.
+  function _makeStyleDeclaration(el) {
+    const target = Object.create(CSSStyleDeclaration.prototype);
+    const getDecl = () => _readStyleDecls(el);
+    const lookup = (kebabKey) => _findStyleDecl(getDecl(), kebabKey);
+    return new Proxy(target, {
+      get(_t, prop) {
+        if (typeof prop === 'symbol') {
+          if (prop === Symbol.iterator) {
+            return function*() { for (const d of getDecl()) yield d.key; };
+          }
+          return Reflect.get(_t, prop);
+        }
+        if (prop === 'cssText') return _serializeDeclarationBlock(getDecl());
+        if (prop === 'cssFloat') {
+          const d = lookup('float');
+          return d ? d.value : '';
+        }
+        if (prop === 'length') return getDecl().length;
+        if (prop === 'getPropertyValue') {
+          return (name) => {
+            const d = lookup(_cssNameKey(String(name)));
+            return d ? d.value : '';
+          };
+        }
+        if (prop === 'getPropertyPriority') {
+          return (name) => {
+            const d = lookup(_cssNameKey(String(name)));
+            return d ? d.priority : '';
+          };
+        }
+        if (prop === 'setProperty') {
+          return (name, value, priority) => {
+            if (arguments.length < 2) {
+              // Proxy get trap receives no caller arguments; the returned
+              // function checks its own arguments instead.
+            }
+            _setStyleProperty(el, name, value, priority);
+          };
+        }
+        if (prop === 'removeProperty') {
+          return (name) => _removeStyleProperty(el, name);
+        }
+        if (prop === 'item') {
+          return (index) => {
+            const decls = getDecl();
+            const i = Number(index) >>> 0;
+            return i < decls.length ? decls[i].key : '';
+          };
+        }
+        if (prop === 'parentRule') return null;
+        if (prop === 'getPropertyCSSValue') {
+          return () => null;
+        }
+        if (/^(0|[1-9]\d*)$/.test(prop)) {
+          const decls = getDecl();
+          const i = Number(prop);
+          return i < decls.length ? decls[i].value : undefined;
+        }
+        // Named property: camelCase (and vendor aliases) map to the kebab key.
+        const key = _csscamelToKebabKey(prop);
+        const d = lookup(key);
+        if (d) return d.value;
+        // WebkitAppearance / MozAppearance style aliases.
+        if (prop === 'WebkitAppearance' || prop === 'webkitAppearance') {
+          const w = lookup('-webkit-appearance') || lookup('appearance');
+          return w ? w.value : '';
+        }
+        if (prop === 'MozAppearance' || prop === 'mozAppearance') {
+          const w = lookup('-moz-appearance') || lookup('appearance');
+          return w ? w.value : '';
+        }
+        // Unknown IDL-ish members (constructor etc.) fall through to the target.
+        if (prop in _t) return Reflect.get(_t, prop);
+        // Any other string property is a CSS property name: empty when unset.
+        return '';
+      },
+      set(_t, prop, val) {
+        if (typeof prop === 'symbol') return true;
+        const s = String(prop);
+        if (s === 'cssText') {
+          _writeStyleDecls(el, _parseDeclarationBlock(String(val)));
+          return true;
+        }
+        if (s === 'cssFloat') {
+          _setStyleProperty(el, 'float', val, '');
+          return true;
+        }
+        if (s === 'length' || s === 'parentRule' || s === 'setProperty' ||
+            s === 'getPropertyValue' || s === 'getPropertyPriority' ||
+            s === 'removeProperty' || s === 'item' || s === 'getPropertyCSSValue') {
+          return true;
+        }
+        if (/^(0|[1-9]\d*)$/.test(s)) return true;
+        _setStyleProperty(el, _kebabizeCssProperty(s), val, '');
+        return true;
+      },
+      has(_t, prop) {
+        if (typeof prop !== 'string') return Reflect.has(_t, prop);
+        const key = _csscamelToKebabKey(prop);
+        return !!_findStyleDecl(getDecl(), key);
+      },
+      ownKeys() {
+        return getDecl().map(d => d.key);
+      },
+      getOwnPropertyDescriptor(_t, prop) {
+        if (typeof prop !== 'string') return undefined;
+        const key = _csscamelToKebabKey(prop);
+        const decls = getDecl();
+        const at = decls.findIndex(d => d.key === key);
+        if (at < 0) return undefined;
+        return { value: decls[at].value, writable: true, enumerable: true, configurable: true };
+      },
+    });
+  }
+
   class HTMLElement extends Element {
     get style() {
-      if (!this._styleProxy) {
-        const h = this.__h;
-        this._styleProxy = new Proxy({}, {
-          get(_t, prop) {
-            if (prop === 'cssText') return __hk_get_attr(h, 'style');
-            return '';
-          },
-          set(_t, prop, val) {
-            if (prop === 'cssText') {
-              __hk_set_attr(h, 'style', String(val));
-              return true;
-            }
-            const cssProp = String(prop).replace(/[A-Z]/g, m => '-' + m.toLowerCase());
-            const cur = __hk_get_attr(h, 'style') || '';
-            const next = (cur ? cur + '; ' : '') + cssProp + ': ' + String(val);
-            __hk_set_attr(h, 'style', next);
-            return true;
-          }
-        });
-      }
+      if (!this._styleProxy) this._styleProxy = _makeStyleDeclaration(this);
       return this._styleProxy;
     }
     set style(v) {
+      // element.style = "…" replaces the whole declaration block (CSSOM).
       this.setAttribute('style', String(v));
+      this._styleProxy = null;
     }
   }
 
@@ -1909,6 +2454,138 @@
     }
   }
 
+  // --- DOMParser (WHATWG DOM Parsing §DOMParser) ---
+  // Parses a string into a new Document. The XML path is a small well-formed
+  // parser (elements, attributes, text, comments, PIs, CDATA, doctype);
+  // the HTML path reuses the fragment parser behind innerHTML.
+  function _xmlDecodeEntities(text) {
+    return String(text).replace(/&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);/g,
+      (_m, ref) => {
+        if (ref.startsWith('#x')) return String.fromCodePoint(parseInt(ref.slice(2), 16));
+        if (ref.startsWith('#')) return String.fromCodePoint(parseInt(ref.slice(1), 10));
+        return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[ref] || _m;
+      });
+  }
+  function _parserErrorDocument(doc) {
+    // A malformed parse may already have appended a root element; replace it
+    // with the parsererror root rather than violating the one-element rule.
+    while (doc.firstChild) doc.removeChild(doc.firstChild);
+    const root = doc.createElementNS(null, 'parsererror');
+    doc.appendChild(root);
+    return doc;
+  }
+  function _parseXmlInto(doc, source) {
+    const src = String(source);
+    const stack = [doc];
+    const top = () => stack[stack.length - 1];
+    let i = 0;
+    const n = src.length;
+    const voidHint = false;
+    while (i < n) {
+      if (src.startsWith('<!--', i)) {
+        const end = src.indexOf('-->', i + 4);
+        if (end < 0) return false;
+        top().appendChild(doc.createComment(src.slice(i + 4, end)));
+        i = end + 3;
+      } else if (src.startsWith('<![CDATA[', i)) {
+        const end = src.indexOf(']]>', i + 9);
+        if (end < 0) return false;
+        const cd = doc.createCDATASection(src.slice(i + 9, end));
+        top().appendChild(cd);
+        i = end + 3;
+      } else if (src.startsWith('<?', i)) {
+        const end = src.indexOf('?>', i + 2);
+        if (end < 0) return false;
+        const body = src.slice(i + 2, end);
+        const tm = /^([^\s?]+)([\s\S]*)$/.exec(body);
+        if (!tm) return false;
+        top().appendChild(doc.createProcessingInstruction(tm[1], tm[2].trim()));
+        i = end + 2;
+      } else if (src.startsWith('<!', i)) {
+        const end = src.indexOf('>', i + 2);
+        if (end < 0) return false;
+        const inner = src.slice(i + 2, end).trim();
+        const dm = /^DOCTYPE\s+(\S+)/i.exec(inner);
+        if (dm) {
+          try { top().appendChild(doc.implementation.createDocumentType(dm[1], '', '')); } catch (_e) { return false; }
+        }
+        i = end + 1;
+      } else if (src.startsWith('</', i)) {
+        const end = src.indexOf('>', i + 2);
+        if (end < 0) return false;
+        const name = src.slice(i + 2, end).trim();
+        if (!name || stack.length <= 1) return false;
+        const cur = top();
+        const curName = cur._prefix ? (cur._prefix + ':' + cur._localName) : cur._localName;
+        if (curName !== name) return false;
+        stack.pop();
+        i = end + 1;
+      } else if (src[i] === '<') {
+        const end = src.indexOf('>', i + 1);
+        if (end < 0) return false;
+        let body = src.slice(i + 1, end);
+        const selfClose = /\/\s*$/.test(body);
+        if (selfClose) body = body.replace(/\/\s*$/, '');
+        const nm = /^([^\s/>]+)([\s\S]*)$/.exec(body.trim());
+        if (!nm) return false;
+        const qn = nm[1];
+        let prefix = null, local = qn;
+        const colon = qn.indexOf(':');
+        if (colon >= 0) { prefix = qn.slice(0, colon); local = qn.slice(colon + 1); }
+        let el;
+        try {
+          el = prefix ? doc.createElementNS(null, qn) : doc.createElement(qn);
+        } catch (_e) { return false; }
+        const attrStr = nm[2] || '';
+        const are = /([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+        let am;
+        while ((am = are.exec(attrStr)) !== null) {
+          const av = am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : (am[4] || ''));
+          try { el.setAttribute(am[1], _xmlDecodeEntities(av)); } catch (_e) { return false; }
+        }
+        top().appendChild(el);
+        if (!selfClose) stack.push(el);
+        i = end + 1;
+      } else {
+        const next = src.indexOf('<', i);
+        const text = src.slice(i, next < 0 ? n : next);
+        if (text) top().appendChild(doc.createTextNode(_xmlDecodeEntities(text)));
+        i = next < 0 ? n : next;
+      }
+    }
+    if (stack.length !== 1) return false;
+    return true;
+  }
+  class DOMParser {
+    parseFromString(source, mimeType) {
+      const mt = String(mimeType === undefined || mimeType === null ? 'text/html' : mimeType).toLowerCase();
+      const text = source === null || source === undefined ? '' : String(source);
+      if (mt === 'text/html') {
+        const dh = __hk_create_node(K_DOC, '', '');
+        const doc = wrapHandle(dh, null);
+        doc._isHtml = true;
+        doc._contentType = 'text/html';
+        const html = doc.createElement('html');
+        const head = doc.createElement('head');
+        const body = doc.createElement('body');
+        html.appendChild(head);
+        html.appendChild(body);
+        doc.appendChild(html);
+        body.innerHTML = text;
+        return doc;
+      }
+      if (mt === 'application/xml' || mt === 'text/xml' || mt === 'application/xhtml+xml' || mt === 'image/svg+xml') {
+        const dh = __hk_create_node(K_DOC, '', '');
+        const doc = wrapHandle(dh, null);
+        doc._isHtml = false;
+        doc._contentType = mt;
+        if (!_parseXmlInto(doc, text)) return _parserErrorDocument(doc);
+        return doc;
+      }
+      throw domEx('NotSupportedError', `DOMParser: unsupported MIME type ${mimeType}`);
+    }
+  }
+
   let _readyState = 'loading';
   const _docUrl = __hk_doc_url() || 'about:blank';
   // Cookie jar preserving per-cookie attributes for Depo snapshot.
@@ -1978,7 +2655,12 @@
     get characterSet() { return 'UTF-8'; }
     get contentType() { return this._contentType || 'text/html'; }
     get doctype() { return this._childNodesArray().find(n => n.nodeType === 10) || null; }
-    get documentElement() { return this._childNodesArray().find(n => n.nodeType === 1) || null; }
+    get documentElement() {
+      // WHATWG DOM §Document.documentElement: the first element child, or
+      // null when the document has none. _childNodesArray is already
+      // handle-based; this must not depend on wrapper-cache hits.
+      return this._childNodesArray().find(n => n.nodeType === 1) || null;
+    }
     get cookie() {
       return Array.from(_cookieMap.values()).map(c => `${c.name}=${c.value}`).join('; ');
     }
@@ -2088,12 +2770,36 @@
     createProcessingInstruction(target, data) {
       if (arguments.length < 2) throw new TypeError("Failed to execute 'createProcessingInstruction': 2 arguments required");
       const t = String(target), d = String(data);
-      if (!isValidXmlName(t)) throw domEx('InvalidCharacterError', `Invalid PI target: ${t}`);
+      // PI target must match XML's Name production (WHATWG DOM).
+      if (!_isXmlName(t) || /^xml$/i.test(t)) throw domEx('InvalidCharacterError', `Invalid PI target: ${t}`);
       if (d.includes('?>')) throw domEx('InvalidCharacterError', 'PI data cannot contain ?>');
       const h = __hk_create_node(K_PI, t, d);
       const pi = wrapHandle(h, this);
       pi._target = t;
       return pi;
+    }
+    createAttribute(name) {
+      if (arguments.length < 1) throw new TypeError("Failed to execute 'createAttribute': 1 argument required");
+      const raw = String(name);
+      // WHATWG DOM: createAttribute rejects only the empty string.
+      if (raw.length === 0) throw domEx('InvalidCharacterError', 'Invalid attribute name: ');
+      const stored = this._isHtml ? raw.toLowerCase() : raw;
+      return makeAttrObj(null, stored, null, null);
+    }
+    createAttributeNS(namespace, qualifiedName) {
+      if (arguments.length < 2) throw new TypeError("Failed to execute 'createAttributeNS': 2 arguments required");
+      const qn = String(qualifiedName);
+      if (!isValidXmlName(qn)) throw domEx('InvalidCharacterError', `Invalid attribute name: ${qn}`);
+      const ns = (namespace === null || namespace === undefined || namespace === '') ? null : String(namespace);
+      let prefix = null, localName = qn;
+      const colon = qn.indexOf(':');
+      if (colon >= 0) {
+        prefix = qn.slice(0, colon);
+        localName = qn.slice(colon + 1);
+        if (!prefix || !localName || localName.includes(':')) throw domEx('NamespaceError', 'Invalid QName');
+        if (ns === null) throw domEx('NamespaceError', 'Prefix requires non-null namespace');
+      }
+      return makeAttrObj(null, qn, ns, prefix);
     }
     createEvent(iface) {
       if (arguments.length < 1) throw new TypeError("Failed to execute 'createEvent': 1 argument required");
@@ -2308,8 +3014,104 @@
   g.NodeList = NodeList;
   g.HTMLCollection = HTMLCollection;
   g.DOMImplementation = DOMImplementation;
+  g.CSSStyleDeclaration = CSSStyleDeclaration;
+  g.DOMParser = DOMParser;
   g.Document = Document;
   g.XMLDocument = XMLDocument;
+
+  // --- CSS global (CSSOM §CSS namespace) ---
+  // supports(): a declaration is supported when its property is known to the
+  // declaration parser and its value is not empty. highlights always exists
+  // as an (empty) registry object so feature checks do not throw.
+  const _CSS_KNOWN_PROPERTIES = new Set([
+    'color', 'background', 'background-color', 'background-image', 'display',
+    'position', 'top', 'right', 'bottom', 'left', 'width', 'height',
+    'min-width', 'min-height', 'max-width', 'max-height',
+    'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+    'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+    'border', 'border-width', 'border-style', 'border-color',
+    'border-top', 'border-right', 'border-bottom', 'border-left',
+    'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+    'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
+    'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+    'border-radius', 'font', 'font-family', 'font-size', 'font-weight', 'font-style',
+    'font-variant', 'line-height', 'letter-spacing', 'word-spacing', 'text-align',
+    'text-decoration', 'text-transform', 'text-indent', 'vertical-align',
+    'float', 'clear', 'overflow', 'overflow-x', 'overflow-y', 'visibility',
+    'opacity', 'z-index', 'cursor', 'content', 'appearance', '-webkit-appearance',
+    '-moz-appearance', 'transform', 'transform-origin', 'transition', 'animation',
+    'flex', 'flex-direction', 'flex-wrap', 'justify-content', 'align-items',
+    'align-content', 'align-self', 'order', 'gap', 'row-gap', 'column-gap',
+    'grid', 'grid-template-columns', 'grid-template-rows', 'grid-column', 'grid-row',
+    'box-sizing', 'box-shadow', 'outline', 'list-style', 'white-space',
+    'word-break', 'overflow-wrap', 'hyphens', 'direction', 'writing-mode',
+    'pointer-events', 'user-select', 'resize', 'object-fit', 'aspect-ratio',
+    'accent-color', 'color-scheme', 'inset', 'inset-inline', 'inset-block',
+    'inline-size', 'block-size', 'min-inline-size', 'max-inline-size',
+    'min-block-size', 'max-block-size', 'margin-inline', 'margin-block',
+    'padding-inline', 'padding-block', 'border-inline', 'border-block',
+    'translate', 'rotate', 'scale', 'filter', 'backdrop-filter', 'clip-path',
+    'mask', 'mix-blend-mode', 'isolation', 'will-change', 'contain',
+    'container-type', 'container-name', 'anchor-name', 'position-anchor',
+    'field-sizing', 'text-wrap', 'text-box-trim', 'scroll-margin', 'scroll-padding',
+  ]);
+  function _cssSupportsProperty(prop, value) {
+    const p = String(prop).trim().toLowerCase();
+    if (!p) return false;
+    if (p.startsWith('--')) return true;
+    if (!_CSS_KNOWN_PROPERTIES.has(p)) return false;
+    if (value !== undefined) {
+      const v = String(value).trim();
+      if (!v) return false;
+      const key = _cssNameKey(p);
+      if (!_cssValueAccepted(key, v)) return false;
+    }
+    return true;
+  }
+  g.CSS = {
+    supports(prop, value) {
+      if (arguments.length === 1) {
+        const s = String(prop).trim();
+        const ci = s.indexOf(':');
+        if (ci < 0) return false;
+        return _cssSupportsProperty(s.slice(0, ci).trim(), s.slice(ci + 1).trim());
+      }
+      if (arguments.length >= 2) return _cssSupportsProperty(prop, value);
+      return false;
+    },
+    escape(value) {
+      const s = String(value);
+      let out = '';
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        const cp = s.codePointAt(i);
+        if (cp === 0) { out += '\uFFFD'; continue; }
+        if ((cp >= 0x1 && cp <= 0x1F) || cp === 0x7F) {
+          out += '\\' + cp.toString(16) + ' ';
+          continue;
+        }
+        if (i === 0 && cp >= 0x30 && cp <= 0x39) { out += '\\' + cp.toString(16) + ' '; continue; }
+        if (i === 1 && s[0] === '-' && cp >= 0x30 && cp <= 0x39) { out += '\\' + cp.toString(16) + ' '; continue; }
+        if (i === 0 && ch === '-' && s.length === 1) { out += '\\-'; continue; }
+        if (cp >= 0x80 || ch === '-' || ch === '_' ||
+            (cp >= 0x30 && cp <= 0x39) || (cp >= 0x41 && cp <= 0x5A) || (cp >= 0x61 && cp <= 0x7A)) {
+          out += ch;
+          continue;
+        }
+        out += '\\' + ch;
+      }
+      return s === '' ? '' : out;
+    },
+    highlights: new Map(),
+    registerProperty(_def) {
+      throw domEx('NotSupportedError', 'CSS.registerProperty is not supported');
+    },
+    unregisterProperty(_name) { return false; },
+    getPropertyValue(_name) { return ''; },
+    fontFaceSet: null,
+    layoutWorklet: null,
+  };
+  Object.freeze(g.CSS.highlights);
 
   g.document = mainDoc;
   g.window = g;
@@ -2869,16 +3671,54 @@
         if (idx > 0) map[part.slice(0, idx).trim()] = part.slice(idx + 1).trim();
       }
     }
-    return new Proxy(map, {
+    // Inline declarations are part of the computed style (CSSOM): layer the
+    // element's own style attribute under the engine-computed values so an
+    // inline `appearance` resolves even though the core catalog omits it.
+    const inlineDecls = _readStyleDecls(el);
+    for (const d of inlineDecls) {
+      if (!(d.key in map)) map[d.key] = d.value;
+    }
+    // Vendor alias: -webkit-appearance and appearance share one value.
+    if (map['appearance'] === undefined && map['-webkit-appearance'] !== undefined) {
+      map['appearance'] = map['-webkit-appearance'];
+    }
+    if (map['-webkit-appearance'] === undefined && map['appearance'] !== undefined) {
+      map['-webkit-appearance'] = map['appearance'];
+    }
+    const computed = new Proxy(map, {
       get(target, prop) {
-        if (prop === 'getPropertyValue') return (name) => target[String(name).toLowerCase()] || '';
+        if (prop === 'getPropertyValue') return (name) => target[_cssNameKey(String(name))] || '';
+        if (prop === 'getPropertyPriority') return () => '';
+        if (prop === 'item') {
+          return (index) => {
+            const keys = Object.keys(target);
+            const i = Number(index) >>> 0;
+            return i < keys.length ? keys[i] : '';
+          };
+        }
+        if (prop === 'length') return Object.keys(target).length;
+        if (prop === 'cssText') {
+          return Object.keys(target).map(k => k + ': ' + target[k]).join('; ');
+        }
+        if (prop === 'cssFloat') return target['float'] || '';
         if (typeof prop === 'string') {
-          const kebab = prop.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
+          if (prop === 'WebkitAppearance' || prop === 'webkitAppearance') {
+            return target['-webkit-appearance'] || target['appearance'] || '';
+          }
+          const kebab = _csscamelToKebabKey(prop);
           return target[prop] !== undefined ? target[prop] : (target[kebab] || '');
         }
         return undefined;
-      }
+      },
+      ownKeys(target) { return Object.keys(target); },
+      getOwnPropertyDescriptor(target, prop) {
+        if (typeof prop !== 'string') return undefined;
+        const kebab = _csscamelToKebabKey(prop);
+        if (target[kebab] === undefined && target[prop] === undefined) return undefined;
+        return { value: target[kebab] !== undefined ? target[kebab] : target[prop], writable: false, enumerable: true, configurable: true };
+      },
     });
+    return computed;
   };
 
   // --- requestAnimationFrame / cancelAnimationFrame [M:M3] ---
