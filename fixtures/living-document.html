@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Living Document — Hokka v0.7.2</title>
+<meta name="description" content="An editorial document that manipulates itself with real web APIs: CSSStyleDeclaration, DOMParser, CSS.supports, multilingual URL encoding, and the measured v0.7.1 to v0.7.2 WPT record.">
+<style>
+  html { background: #fcfcfa; color: #171713; }
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 17px; line-height: 1.6;
+    margin: 0 auto; max-width: 760px; padding: 56px 28px 96px;
+  }
+  h1 { font-size: 40px; line-height: 1.12; font-weight: normal; margin: 0 0 10px; letter-spacing: -0.01em; }
+  h2 { font-size: 21px; font-weight: normal; margin: 64px 0 6px; padding-top: 22px; border-top: 1px solid #c9c6bb; }
+  h3 { font-size: 16px; font-weight: normal; font-style: italic; margin: 26px 0 4px; }
+  p { margin: 8px 0 14px; }
+  .dek { color: #55534a; font-size: 19px; line-height: 1.5; margin: 0 0 34px; }
+  .kicker { font-family: Helvetica, Arial, sans-serif; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: #8a877b; margin: 0 0 14px; }
+  code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.82em; background: #f1efe7; padding: 1px 5px; }
+  pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.5; background: #171713; color: #e8e6dd; padding: 14px 16px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; margin: 10px 0 18px; }
+  pre .dim { color: #8f8c7f; }
+  button {
+    font-family: Helvetica, Arial, sans-serif; font-size: 13px; letter-spacing: 0.02em;
+    background: #171713; color: #fcfcfa; border: 1px solid #171713; padding: 7px 14px; cursor: pointer; margin: 4px 8px 4px 0;
+  }
+  button:hover { background: #33322c; }
+  button.ghost { background: transparent; color: #171713; }
+  button.ghost:hover { background: #f1efe7; }
+  label { font-family: Helvetica, Arial, sans-serif; font-size: 12px; color: #55534a; display: block; margin: 12px 0 3px; }
+  input[type="text"], select, textarea {
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; color: #171713;
+    background: #fff; border: 1px solid #b9b5a6; padding: 7px 9px; width: 100%; box-sizing: border-box;
+  }
+  textarea { min-height: 74px; }
+  input[type="range"] { width: 100%; accent-color: #171713; }
+  .rule { border: 0; border-top: 1px solid #c9c6bb; margin: 30px 0; }
+  .live { font-family: Helvetica, Arial, sans-serif; font-size: 12px; color: #6d6a5e; margin-top: 6px; }
+  .live b { color: #171713; font-weight: normal; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; margin: 14px 0 20px; }
+  th { font-family: Helvetica, Arial, sans-serif; font-weight: normal; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #8a877b; text-align: right; padding: 9px 10px; border-bottom: 1px solid #171713; }
+  th:first-child { text-align: left; }
+  td { padding: 8px 10px; border-bottom: 1px solid #e3e0d3; text-align: right; font-variant-numeric: tabular-nums; }
+  td:first-child { text-align: left; }
+  tr.total td { border-top: 1px solid #171713; border-bottom: 0; font-weight: bold; }
+  .delta { color: #171713; }
+  .note { color: #6d6a5e; font-size: 14.5px; font-style: italic; }
+  #manuscript {
+    border: 1px solid #c9c6bb; background: #fff; padding: 26px 30px; margin: 12px 0 6px;
+    transition: font-size .25s ease, line-height .25s ease, letter-spacing .25s ease;
+  }
+  #manuscript h3 { margin-top: 0; font-style: normal; font-size: 1.15em; }
+  #nodes { border: 1px solid #c9c6bb; background: #fff; padding: 6px 30px 18px; margin: 12px 0 6px; min-height: 40px; }
+  #nodes li { margin: 7px 0; }
+  #parsed-view { border: 1px solid #c9c6bb; background: #fff; padding: 20px 26px; margin: 12px 0 6px; min-height: 44px; }
+  .attrline { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: #55534a; }
+  footer { border-top: 1px solid #171713; margin-top: 72px; padding-top: 16px; color: #6d6a5e; font-size: 13.5px; }
+  a { color: #171713; }
+  .small { font-size: 13px; color: #6d6a5e; }
+  @media print { button, input, select, textarea { display: none; } }
+</style>
+</head>
+<body>
+<p class="kicker">Hokka &middot; v0.7.2 &middot; A living document</p>
+<h1>This page rewrites itself,<br>with real web APIs.</h1>
+<p class="dek">Everything below runs in this document, in your browser, right now &mdash;
+no frameworks, no network, no simulation. Change a control and the page, its styles,
+its DOM tree and its parsed fragments move. If an API is missing here, the page
+will say so, plainly, in the trace.</p>
+
+<h2>I. The manuscript, restyled live</h2>
+<p>The passage below is ordinary HTML. The controls restyle it through
+<code>CSSStyleDeclaration</code> &mdash; the very object the v0.7.2 work rebuilt.
+Watch the readout: it reports the declaration block the browser actually holds,
+read back with <code>getPropertyValue</code>, including the priority flag.</p>
+
+<div id="manuscript">
+  <h3>On the algebra of damage</h3>
+  <p>A renderer that repaints everything on every frame spends most of its energy
+  proving that nothing changed. Hokka instead tracks, for each painted region,
+  exactly which inputs it depended on; a region whose dependencies are untouched
+  is reused, and only the damaged remainder is recomputed. The controls on this
+  page therefore repaint a manuscript, not a window.</p>
+  <p>Small changes, honestly accounted: that is the whole trick.</p>
+</div>
+
+<label for="ctl-size">Type size &mdash; <span id="v-size">17px</span></label>
+<input id="ctl-size" type="range" min="13" max="26" step="1" value="17">
+<label for="ctl-leading">Line height &mdash; <span id="v-leading">1.60</span></label>
+<input id="ctl-leading" type="range" min="110" max="210" step="5" value="160">
+<label for="ctl-tracking">Letter spacing &mdash; <span id="v-tracking">0.00px</span></label>
+<input id="ctl-tracking" type="range" min="-20" max="60" step="2" value="0">
+<label for="ctl-measure">Measure (max width) &mdash; <span id="v-measure">620px</span></label>
+<input id="ctl-measure" type="range" min="420" max="720" step="10" value="620">
+<label for="ctl-align">Alignment</label>
+<select id="ctl-align">
+  <option value="left" selected>Left</option>
+  <option value="center">Center</option>
+  <option value="justify">Justify</option>
+  <option value="right">Right</option>
+</select>
+<p>
+  <button id="btn-serif" type="button">Serif</button>
+  <button id="btn-sans" type="button">Sans</button>
+  <button id="btn-mono" type="button">Mono</button>
+  <button id="btn-quiet" type="button" class="ghost">Quiet (low contrast)</button>
+  <button id="btn-reset" type="button" class="ghost">Reset</button>
+</p>
+<p class="live" id="style-readout">Declaration block: <b>()</b></p>
+<pre id="trace-1"><span class="dim">// interactions are recorded here as they happen</span></pre>
+
+<h2>II. A tree, grown by hand</h2>
+<p>These lines were not in the initial document. They were created at runtime with
+<code>document.createElement</code>, given attributes with a real <code>Attr</code>
+node from <code>document.createAttribute</code>, and appended &mdash; then numbered,
+renamed and finally pruned by the same APIs.</p>
+<ul id="nodes"></ul>
+<p>
+  <button id="btn-add" type="button">Add line</button>
+  <button id="btn-rename" type="button">Rename first line</button>
+  <button id="btn-prune" type="button" class="ghost">Prune last line</button>
+</p>
+<p class="live" id="tree-readout">0 lines.</p>
+
+<h2>III. Parsing, in the page</h2>
+<p>Edit the markup. <code>DOMParser</code> parses it into a separate document;
+the result is adopted into this page and reported on with
+<code>documentElement</code>, <code>querySelector</code> and text extraction.
+Malformed XML falls back to a <code>parsererror</code> document &mdash; watch the
+status line say which path was taken.</p>
+<label for="src-html">HTML fragment</label>
+<textarea id="src-html">&lt;article&gt;&lt;h3&gt;Parsed, not written&lt;/h3&gt;&lt;p&gt;This fragment exists because the parser made it.&lt;/p&gt;&lt;p class="attrline"&gt;Two paragraphs, one heading.&lt;/p&gt;&lt;/article&gt;</textarea>
+<p style="margin-top:10px">
+  <button id="btn-parse-html" type="button">Parse as HTML</button>
+  <button id="btn-parse-xml" type="button" class="ghost">Parse as XML</button>
+</p>
+<div id="parsed-view"><span class="note">Nothing parsed yet.</span></div>
+<p class="live" id="parse-readout">Awaiting input.</p>
+
+<h2>IV. Asking the engine what it knows</h2>
+<p><code>CSS.supports()</code> answers feature questions from the engine itself.
+<code>CSS.escape()</code> turns arbitrary text into a safe CSS identifier.
+Type a property and value, or an identifier, and read the engine&rsquo;s own answer.
+A thrown <code>DOMException</code> is reported by name &mdash; errors are part of the platform too.</p>
+<label for="q-prop">Property</label>
+<input id="q-prop" type="text" value="display">
+<label for="q-value">Value</label>
+<input id="q-value" type="text" value="grid">
+<p style="margin-top:10px">
+  <button id="btn-supports" type="button">CSS.supports(prop, value)</button>
+  <button id="btn-supports-decl" type="button" class="ghost">CSS.supports(declaration)</button>
+</p>
+<label for="q-ident">Identifier to escape</label>
+<input id="q-ident" type="text" value="3.14 &ndash; pi?">
+<p style="margin-top:10px"><button id="btn-escape" type="button">CSS.escape()</button></p>
+<pre id="css-readout"><span class="dim">// engine answers appear here</span></pre>
+
+<h2>V. Words in many scripts</h2>
+<p>The same sentence in four languages. The URL line is built with
+<code>URL</code> and <code>URLSearchParams</code> from the text you type, and
+<code>&lt;a&gt;.search</code> reads the encoded query back through the anchor
+reflection &mdash; including the document-encoding percent escapes the v0.7.2
+anchor work introduced. Switch the document language and the
+<code>lang</code> attribute moves with it.</p>
+<p lang="en">The quick brown fox jumps over the lazy dog.</p>
+<p lang="tr">Hızlı kahverengi tilki tembel köpeğin üzerinden atlar.</p>
+<p lang="de">Der schnelle braune Fuchs springt über den faulen Hund.</p>
+<p lang="ja">&#x5FEB;&#x3044;&#x8336;&#x8272;&#x306E;&#x72D0;&#x306F;&#x60F0;&#x3051;&#x72AC;&#x3092;&#x8DF3;&#x3073;&#x8D8A;&#x3048;&#x307E;&#x3059;&#x3002;</p>
+<label for="q-words">Your sentence</label>
+<input id="q-words" type="text" value="Hokka renders İstanbul &amp; Z&uuml;rich">
+<label for="ctl-lang">Document language</label>
+<select id="ctl-lang">
+  <option value="en" selected>English (en)</option>
+  <option value="tr">T&uuml;rk&ccedil;e (tr)</option>
+  <option value="de">Deutsch (de)</option>
+</select>
+<p style="margin-top:10px"><button id="btn-url" type="button">Build &amp; read back the URL</button></p>
+<pre id="url-readout"><span class="dim">// URL + anchor.search readback appear here</span></pre>
+
+<h2>VI. The measured record</h2>
+<p>Hokka&rsquo;s conformance is measured against the Web Platform Tests at a pinned
+upstream commit (<code>7901dcf</code>), with an unchanged manifest between
+v0.7.1 and v0.7.2. These are the recorded suite totals &mdash; the same numbers
+that ship in <code>docs/evidence/wpt-071</code> and <code>wpt-072</code>.</p>
+<table>
+  <tr><th>Suite</th><th>v0.7.1 PASS</th><th>v0.7.2 PASS</th><th>Change</th></tr>
+  <tr><td>urltestdata (915)</td><td>912</td><td>915</td><td class="delta">+3</td></tr>
+  <tr><td>css/</td><td>1,873</td><td>14,815</td><td class="delta">+12,942</td></tr>
+  <tr><td>dom/</td><td>6,810</td><td>7,727</td><td class="delta">+917</td></tr>
+  <tr><td>encoding/</td><td>4,044</td><td>197,836</td><td class="delta">+193,792</td></tr>
+  <tr><td>html/</td><td>6,112</td><td>6,188</td><td class="delta">+76</td></tr>
+  <tr><td>url/</td><td>5,670</td><td>7,148</td><td class="delta">+1,478</td></tr>
+  <tr class="total"><td>All testharness</td><td>25,926</td><td>235,143</td><td>+209,217</td></tr>
+</table>
+<p class="note">Failures fell from 288,874 to 79,944; crashes stayed at zero.
+550,057 encoding subtests remain NOT RUN &mdash; they belong to generated
+legacy-encoding suites that need iframe subdocuments, which are blocked
+pending the multi-document core (#206). The denominator did not move.</p>
+<p>
+  <button id="btn-measure" type="button">Measure this page</button>
+  <button id="btn-trace" type="button" class="ghost">Copy interaction trace</button>
+</p>
+<pre id="measure-readout"><span class="dim">// frame time, layout reads and engine facts appear here</span></pre>
+
+<hr class="rule">
+<p class="small">Provenance: WPT pin <code>7901dcf61875fb2ace4a3cd4e3729c66fc9df06f</code> &middot;
+manifest <code>ff754eab&hellip;</code> (unchanged) &middot;
+baselines <code>docs/evidence/wpt-071/raw/</code>, <code>docs/evidence/wpt-072/raw/</code> &middot;
+see also <a href="demos.html">demos.html</a>.</p>
+<footer>
+  <p>Living Document &mdash; one self-contained document, no network, no frameworks.
+  Interactions exercise only APIs present in the running engine; unsupported
+  surfaces report themselves in the trace rather than being simulated.</p>
+</footer>
+
+<script>
+"use strict";
+var traceLines = [];
+function note(scope, text) {
+  traceLines.push("[" + scope + "] " + text);
+  var out = document.getElementById("trace-1");
+  if (out) out.textContent = traceLines.join("\n");
+}
+function showErr(scope, err) {
+  var name = (err && err.name) ? err.name : "Error";
+  var msg = (err && err.message) ? err.message : String(err);
+  note(scope, "THREW " + name + ": " + msg);
+}
+
+/* --- I. CSSStyleDeclaration, live ------------------------------------------------ */
+var ms = document.getElementById("manuscript");
+function readDecls() {
+  var parts = [];
+  var names = ["font-size", "line-height", "letter-spacing", "max-width", "text-align", "font-family", "color", "border-color"];
+  for (var i = 0; i < names.length; i++) {
+    var v = "";
+    try { v = ms.style.getPropertyValue(names[i]); } catch (e) { v = "<throw:" + (e && e.name) + ">"; }
+    var pri = "";
+    try { pri = ms.style.getPropertyPriority(names[i]) ? " !important" : ""; }
+    catch (e) { pri = " <getPropertyPriority threw " + (e && e.name) + ">"; }
+    if (v) parts.push(names[i] + ": " + v + pri);
+  }
+  var extra = "";
+  try { extra = ms.style.cssText; } catch (e) { extra = "<cssText threw " + (e && e.name) + ">"; }
+  document.getElementById("style-readout").innerHTML =
+    "Declaration block: <b>" + (parts.length ? parts.join("; ") : "(empty)") + "</b>" +
+    " &mdash; cssText reads <b>" + (extra ? extra : "(empty)") + "</b>, style.length=" + (function(){ try { return ms.style.length; } catch(e){ return "<throw>"; } })();
+}
+function onRange(id, valId, apply, fmt) {
+  var el = document.getElementById(id);
+  el.addEventListener("input", function () {
+    var v = el.value;
+    document.getElementById(valId).textContent = fmt(v);
+    try { apply(v); note("style", id + " -> " + fmt(v)); }
+    catch (e) { showErr("style", e); }
+    readDecls();
+  });
+}
+onRange("ctl-size", "v-size", function (v) { ms.style.setProperty("font-size", v + "px"); }, function (v) { return v + "px"; });
+onRange("ctl-leading", "v-leading", function (v) { ms.style.setProperty("line-height", String(v / 100)); }, function (v) { return (v / 100).toFixed(2); });
+onRange("ctl-tracking", "v-tracking", function (v) { ms.style.setProperty("letter-spacing", (v / 10) + "px"); }, function (v) { return (v / 10).toFixed(1) + "px"; });
+onRange("ctl-measure", "v-measure", function (v) { ms.style.maxWidth = v + "px"; }, function (v) { return v + "px"; });
+document.getElementById("ctl-align").addEventListener("change", function (ev) {
+  try { ms.style.textAlign = ev.target.value; note("style", "text-align -> " + ev.target.value); }
+  catch (e) { showErr("style", e); }
+  readDecls();
+});
+function family(name, stack) {
+  try { ms.style.setProperty("font-family", stack); note("style", "font-family -> " + name); }
+  catch (e) { showErr("style", e); }
+  readDecls();
+}
+document.getElementById("btn-serif").addEventListener("click", function () { family("serif", "Georgia, 'Times New Roman', serif"); });
+document.getElementById("btn-sans").addEventListener("click", function () { family("sans", "Helvetica, Arial, sans-serif"); });
+document.getElementById("btn-mono").addEventListener("click", function () { family("mono", "ui-monospace, Menlo, Consolas, monospace"); });
+document.getElementById("btn-quiet").addEventListener("click", function () {
+  try {
+    ms.style.setProperty("color", "#55534a");
+    ms.style.setProperty("border-color", "#55534a", "important");
+    note("style", "quiet: color set, border-color !important");
+  } catch (e) { showErr("style", e); }
+  readDecls();
+});
+document.getElementById("btn-reset").addEventListener("click", function () {
+  try {
+    var names = ["font-size", "line-height", "letter-spacing", "max-width", "text-align", "font-family", "color", "border-color"];
+    for (var i = 0; i < names.length; i++) ms.style.removeProperty(names[i]);
+    note("style", "reset: declarations removed via removeProperty");
+  } catch (e) { showErr("style", e); }
+  readDecls();
+});
+
+/* --- II. DOM node + attribute creation ------------------------------------------ */
+var tree = document.getElementById("nodes");
+var counter = 0;
+function treeCount() { return tree.childNodes.length; }
+function treeReadout() {
+  document.getElementById("tree-readout").textContent = treeCount() + " line(s) in the tree.";
+}
+document.getElementById("btn-add").addEventListener("click", function () {
+  try {
+    counter++;
+    var li = document.createElement("li");
+    var attr = document.createAttribute("data-line");
+    attr.value = "line-" + counter;
+    li.setAttributeNode(attr);
+    li.setAttribute("class", "grown");
+    li.textContent = "Line " + counter + ", created by createElement — attribute data-line=" + attr.value + " (via createAttribute).";
+    tree.appendChild(li);
+    note("dom", "createElement+createAttribute -> appended line-" + counter);
+  } catch (e) { showErr("dom", e); }
+  treeReadout();
+});
+document.getElementById("btn-rename").addEventListener("click", function () {
+  try {
+    var first = tree.firstElementChild;
+    if (!first) { note("dom", "rename: tree empty"); return; }
+    var a = document.createAttribute("data-renamed");
+    a.value = "yes";
+    first.setAttributeNode(a);
+    first.textContent = first.textContent.replace(/^Line \d+/, "Renamed line");
+    note("dom", "first line renamed via setAttributeNode(data-renamed)");
+  } catch (e) { showErr("dom", e); }
+  treeReadout();
+});
+document.getElementById("btn-prune").addEventListener("click", function () {
+  try {
+    var last = tree.lastElementChild;
+    if (!last) { note("dom", "prune: tree empty"); return; }
+    tree.removeChild(last);
+    note("dom", "pruned last line via removeChild");
+  } catch (e) { showErr("dom", e); }
+  treeReadout();
+});
+
+/* --- III. DOMParser -------------------------------------------------------------- */
+function adoptInto(doc, label) {
+  var view = document.getElementById("parsed-view");
+  while (view.firstChild) view.removeChild(view.firstChild);
+  var root = doc.documentElement;
+  var heads = root ? root.getElementsByTagName("h3") : null;
+  var paras = root ? root.getElementsByTagName("p") : null;
+  var title = heads && heads.length ? heads[0].textContent : "(no h3)";
+  var status = (root && root.nodeName === "parsererror")
+    ? "parsererror document (malformed input)"
+    : label + " OK — documentElement=" + (root ? root.nodeName : "null") +
+      ", h3=\"" + title + "\", p count=" + (paras ? paras.length : "?") +
+      ", body text=\"" + (doc.body ? doc.body.textContent.trim().slice(0, 60) : "(no body)") + "\"";
+  document.getElementById("parse-readout").textContent = "Result: " + status;
+  note("parse", status);
+  try {
+    var fragRoot = doc.body ? doc.body : root;
+    if (fragRoot) {
+      var kids = fragRoot.childNodes;
+      for (var i = 0; i < kids.length; i++) {
+        if (kids[i].nodeType === 1) view.appendChild(document.importNode(kids[i], true));
+      }
+    }
+  } catch (e) { showErr("parse-adopt", e); }
+}
+function doParse(mime) {
+  var src = document.getElementById("src-html").value;
+  try {
+    var doc = new DOMParser().parseFromString(src, mime);
+    adoptInto(doc, mime);
+  } catch (e) {
+    document.getElementById("parse-readout").textContent = "THREW " + (e && e.name) + ": " + (e && e.message);
+    showErr("parse", e);
+  }
+}
+document.getElementById("btn-parse-html").addEventListener("click", function () { doParse("text/html"); });
+document.getElementById("btn-parse-xml").addEventListener("click", function () { doParse("application/xml"); });
+
+/* --- IV. CSS.supports / CSS.escape ---------------------------------------------- */
+function cssOut(text) { document.getElementById("css-readout").textContent = text; }
+document.getElementById("btn-supports").addEventListener("click", function () {
+  var p = document.getElementById("q-prop").value, v = document.getElementById("q-value").value;
+  try {
+    var r = CSS.supports(p, v);
+    cssOut("CSS.supports(\"" + p + "\", \"" + v + "\") === " + r);
+    note("css", "supports(\"" + p + "\",\"" + v + "\") = " + r);
+  } catch (e) { cssOut("THREW " + (e && e.name) + ": " + (e && e.message)); showErr("css", e); }
+});
+document.getElementById("btn-supports-decl").addEventListener("click", function () {
+  var p = document.getElementById("q-prop").value, v = document.getElementById("q-value").value;
+  try {
+    var r = CSS.supports(p + ": " + v);
+    cssOut("CSS.supports(\"" + p + ": " + v + "\") === " + r);
+    note("css", "supports-decl = " + r);
+  } catch (e) { cssOut("THREW " + (e && e.name) + ": " + (e && e.message)); showErr("css", e); }
+});
+document.getElementById("btn-escape").addEventListener("click", function () {
+  var s = document.getElementById("q-ident").value;
+  try {
+    var r = CSS.escape(s);
+    cssOut("CSS.escape(\"" + s + "\") === \"" + r + "\"");
+    note("css", "escape -> \"" + r + "\"");
+  } catch (e) { cssOut("THREW " + (e && e.name) + ": " + (e && e.message)); showErr("css", e); }
+});
+
+/* --- V. Multilingual + URL encoding -------------------------------------------- */
+document.getElementById("btn-url").addEventListener("click", function () {
+  var words = document.getElementById("q-words").value;
+  try {
+    var u = new URL("https://example.invalid/living?note=placeholder#top");
+    u.searchParams.set("q", words);
+    u.searchParams.set("lang", document.getElementById("ctl-lang").value);
+    var a = document.createElement("a");
+    a.href = u.href;
+    var line = "href: " + u.href + "\nsearch: " + u.search + "\nanchor.search: " + a.search +
+               "\nanchor.hash: " + a.hash + "\nparams q: " + u.searchParams.get("q");
+    document.getElementById("url-readout").textContent = line;
+    note("url", "built + read back: " + u.search);
+  } catch (e) {
+    document.getElementById("url-readout").textContent = "THREW " + (e && e.name) + ": " + (e && e.message);
+    showErr("url", e);
+  }
+});
+document.getElementById("ctl-lang").addEventListener("change", function (ev) {
+  try {
+    document.documentElement.setAttribute("lang", ev.target.value);
+    note("url", "document lang -> " + ev.target.value);
+  } catch (e) { showErr("url", e); }
+});
+
+/* --- VI. Measure ----------------------------------------------------------------- */
+document.getElementById("btn-measure").addEventListener("click", function () {
+  var lines = [];
+  try {
+    var t0 = performance.now();
+    var cs = getComputedStyle(ms);
+    void cs.fontSize; void cs.lineHeight;
+    var rect = ms.getBoundingClientRect();
+    var t1 = performance.now();
+    lines.push("getComputedStyle + getBoundingClientRect: " + (t1 - t0).toFixed(2) + " ms");
+    lines.push("manuscript rect: " + Math.round(rect.width) + "x" + Math.round(rect.height) + " @ (" + Math.round(rect.left) + "," + Math.round(rect.top) + ")");
+    lines.push("computed font-size: " + cs.fontSize + ", line-height: " + cs.lineHeight);
+  } catch (e) { lines.push("layout read THREW " + (e && e.name) + ": " + (e && e.message)); }
+  try { lines.push("document nodes: " + document.getElementsByTagName("*").length); } catch (e) {}
+  try { lines.push("user agent: " + navigator.userAgent); } catch (e) { lines.push("navigator.userAgent unavailable"); }
+  try { lines.push("inner size: " + window.innerWidth + "x" + window.innerHeight); } catch (e) {}
+  document.getElementById("measure-readout").textContent = lines.join("\n");
+});
+document.getElementById("btn-trace").addEventListener("click", function () {
+  var t = traceLines.join("\n") || "(no interactions yet)";
+  note("trace", "copied " + traceLines.length + " line(s)");
+  document.getElementById("measure-readout").textContent = t;
+});
+
+/* initial state */
+readDecls();
+treeReadout();
+note("init", "living-document loaded; style block empty until a control moves");
+</script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 251,
+  "title": "Living Document showcase (v0.7.0/v0.7.1/v0.7.2/Chromium verification)",
+  "change_kind": "nonvisual",
+  "base_sha": "0ee95dbdd6d1227a9b2270d6061ee02bd3f9d81b",
+  "head_sha": "0ee95dbdd6d1227a9b2270d6061ee02bd3f9d81b",
+  "author": "hermes-living-document",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless",
+    "device": "server-3 Debian 13"
+  },
+  "commands": [
+    "hokka --render-ppm fixtures/living-document.html out.ppm --width 900 --height 1200 --js",
+    "chromium --headless --screenshot fixtures/living-document.html",
+    "hokka --bench fixtures/living-document.html --width 900",
+    "hokka --image-mem fixtures/living-document.html --width 900 --height 1200 --js"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "fixtures/living-document.html",
+        "sha256": "c11bb765aedb3e0db3e144b3baba1f45c09bbdbc1d2622d905b5b1abd286becd"
+      },
+      {
+        "path": "fixtures/demos.html",
+        "sha256": "de82c4d5d2d749effe4a2b3e7a282cc9a1f367afd5d1e524934da11ea1e9809e"
+      }
+    ],
+    "hash": "2ee3793d12fe76b63df83e850da7db2a7df8d74e1269355dba9840f42d774cf0"
+  },
+  "tests": {
+    "changed": false,
+    "reviewed": true
+  },
+  "artifacts": [
+    {
+      "path": "raw/interaction-trace.txt",
+      "kind": "data",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "6bd5ae5a4d2b2269b1891ff3bfd1fe9738c6ddea0b80e34ff72c51746db53fb8",
+      "bytes": 2010
+    },
+    {
+      "path": "raw/living-document-chromium.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "9b88579fd8e02b7f2a9f5142d079326d8e3c2c83c2e946b775c3b5d07b25c425",
+      "bytes": 150604
+    },
+    {
+      "path": "raw/living-document-hokka-v070.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "be7d12126492ffc6a073b69ea2767b51d90869129fb0dbe88a2e7b8b252b5e68",
+      "bytes": 102116
+    },
+    {
+      "path": "raw/living-document-hokka-v071.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "131b6b7dd180c5b2b72b5056ca6bd59a4c4b96079982a6af91db36d494d447c4",
+      "bytes": 102131
+    },
+    {
+      "path": "raw/living-document-hokka-v072.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "131b6b7dd180c5b2b72b5056ca6bd59a4c4b96079982a6af91db36d494d447c4",
+      "bytes": 102131
+    }
+  ],
+  "notes": "Demo-only PR; no engine changes. Defects filed as #252 #253. Review pending independent binding."
+}
