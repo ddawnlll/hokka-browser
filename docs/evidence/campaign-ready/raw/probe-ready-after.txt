@@ -1,0 +1,6 @@
+readyState_init:loading
+fonts_type:object val:[object Object]
+fonts_ready_type:object status:loading
+FontFace:undefined FontFaceSet:function
+size_if_any:0
+has_add:function has_load:function has_check:function has_delete:function has_has:function has_clear:function iter:function

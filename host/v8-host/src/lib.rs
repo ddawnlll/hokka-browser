@@ -2422,4 +2422,74 @@ mod tests {
         assert!(cjson.contains("ASYNCFIRED:1"), "queued select fires once asynchronously: {cjson}");
         drop_active_vm();
     }
+
+    #[test]
+    fn test_document_ready_state_and_fonts_ready() {
+        unsafe { goose_init(0, std::ptr::null_mut()) };
+        hokka_v8_init();
+        let html = br#"<!doctype html><html><body>
+        <script>
+          console.log('INITRS:' + document.readyState);
+          console.log('FONTSTYPE:' + typeof document.fonts);
+          console.log('FSAMESINGLETON:' + (document.fonts === document.fonts));
+          console.log('FINSTANCE:' + (document.fonts instanceof FontFaceSet));
+          console.log('FSTATUS0:' + document.fonts.status);
+          console.log('FSIZE0:' + document.fonts.size);
+          console.log('FITERN0:' + [...document.fonts].length);
+          console.log('FCHECKX:' + document.fonts.check('12px NoSuchFamily'));
+          try { document.fonts.check(); console.log('FCHECKNOARG:OK'); } catch (e) { console.log('FCHECKNOARG:' + e.name); }
+          try { new FontFaceSet(); console.log('FCTOR:OK'); } catch (e) { console.log('FCTOR:' + e.name); }
+          try { document.fonts.add(null); console.log('FADDNULL:OK'); } catch (e) { console.log('FADDNULL:' + e.name); }
+          document.fonts.add({});
+          console.log('FADDSIZE:' + document.fonts.size);
+          console.log('FHAS:' + document.fonts.has({}));
+          console.log('FDEL:' + document.fonts.delete({}));
+          document.fonts.load('12px NoSuchFamily').then(function(v) { console.log('FLOAD:' + v.length + ':' + Array.isArray(v)); });
+          document.addEventListener('readystatechange', function() { console.log('RSC:' + document.readyState); });
+          document.addEventListener('DOMContentLoaded', function() { console.log('DCL:' + document.readyState); });
+          window.addEventListener('load', function() {
+            console.log('LOAD:' + document.readyState);
+            document.fonts.ready.then(function() { console.log('LOADTHENREADY:' + document.fonts.status); });
+          });
+          document.fonts.ready.then(function(v) { console.log('READYTHEN:' + (v === document.fonts) + ':' + document.fonts.status + ':' + document.readyState); });
+          (async function() { await document.fonts.ready; console.log('AWAITREADY:' + document.fonts.status); })();
+          console.log('SYNCEND:' + document.readyState);
+        </script></body></html>"#;
+        unsafe {
+            hokka_doc_reset();
+            hokka_load_html(to_sl(html), 900.0);
+        }
+        let url = b"https://example.test/readyw5";
+        hokka_v8_set_document_url(url.as_ptr(), url.len());
+        let mut err_buf = [0i8; 512];
+        assert_eq!(hokka_v8_run_document_scripts(900.0, 5000, err_buf.as_mut_ptr(), err_buf.len()), 0);
+        let mut cbuf = vec![0i8; 16384];
+        let clen = hokka_v8_console_json(cbuf.as_mut_ptr(), cbuf.len());
+        assert!(clen > 0);
+        let cjson = unsafe { CStr::from_ptr(cbuf.as_ptr()) }.to_string_lossy().into_owned();
+        assert!(cjson.contains("INITRS:loading"), "readyState starts loading: {cjson}");
+        assert!(cjson.contains("FONTSTYPE:object"), "document.fonts is an object: {cjson}");
+        assert!(cjson.contains("FSAMESINGLETON:true"), "document.fonts is a singleton: {cjson}");
+        assert!(cjson.contains("FINSTANCE:true"), "document.fonts instanceof FontFaceSet: {cjson}");
+        assert!(cjson.contains("FSTATUS0:loading"), "fonts status loading before complete: {cjson}");
+        assert!(cjson.contains("FSIZE0:0"), "fonts set starts empty: {cjson}");
+        assert!(cjson.contains("FITERN0:0"), "fonts set iterates empty: {cjson}");
+        assert!(cjson.contains("FCHECKX:false"), "check() honestly false without FontFace loading: {cjson}");
+        assert!(cjson.contains("FCHECKNOARG:TypeError"), "check() requires an argument: {cjson}");
+        assert!(cjson.contains("FCTOR:TypeError"), "FontFaceSet is not publicly constructible: {cjson}");
+        assert!(cjson.contains("FADDNULL:TypeError"), "add(null) throws TypeError: {cjson}");
+        assert!(cjson.contains("FADDSIZE:0"), "add() fabricates no face: {cjson}");
+        assert!(cjson.contains("FHAS:false"), "has() false for unknown face: {cjson}");
+        assert!(cjson.contains("FDEL:false"), "delete() false for unknown face: {cjson}");
+        assert!(cjson.contains("FLOAD:0:true"), "load() resolves empty without loading: {cjson}");
+        assert!(cjson.contains("RSC:interactive"), "readystatechange fires interactive: {cjson}");
+        assert!(cjson.contains("DCL:interactive"), "DOMContentLoaded fires at interactive: {cjson}");
+        assert!(cjson.contains("RSC:complete"), "readystatechange fires complete: {cjson}");
+        assert!(cjson.contains("LOAD:complete"), "load fires at complete: {cjson}");
+        assert!(cjson.contains("READYTHEN:true:loaded:complete"), "fonts.ready resolves at complete with the set: {cjson}");
+        assert!(cjson.contains("AWAITREADY:loaded"), "await fonts.ready resolves loaded: {cjson}");
+        assert!(cjson.contains("LOADTHENREADY:loaded"), "fonts.ready after load stays resolved: {cjson}");
+        assert!(cjson.contains("SYNCEND:loading"), "lifecycle does not advance synchronously: {cjson}");
+        drop_active_vm();
+    }
 }
