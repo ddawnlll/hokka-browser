@@ -1,0 +1,13 @@
+== t1 array syntax ==
+/tmp/goosetest/t.goose:5: error: type expected, found '['
+var eng_arr: [Engine; 4] = [Engine { .. }, Engine { .. }, Engine { .. }, Engine { .. }];
+             ^
+/tmp/goosetest/t.goose:5: error: top-level declaration expected, found '4'
+var eng_arr: [Engine; 4] = [Engine { .. }, Engine { .. }, Engine { .. }, Engine { .. }];
+                      ^
+== t2 dyn array of root ==
+/tmp/goosetest/t2.goose:3: error: root struct Engine can only be owned by a local or global variable; nested root owners are not supported
+var eng_arr: Engine[>..] = [];
+^
+== t3 two extra globals (the only expressible form) ==
+t3 exit:0

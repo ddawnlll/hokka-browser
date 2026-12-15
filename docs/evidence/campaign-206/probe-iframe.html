@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>#206 iframe probe</title>
+<body>
+<p id="out">pending</p>
+<script>
+  const res = {};
+  try {
+    const f = document.createElement('iframe');
+    f.src = '/child.html?x=%A4%40';
+    document.body.appendChild(f);
+    res.src = (f.src === undefined) ? 'undefined' : String(f.src);
+    res.contentWindow = (f.contentWindow === undefined) ? 'undefined' : typeof f.contentWindow;
+    res.contentDocument = (f.contentDocument === undefined) ? 'undefined'
+      : (f.contentDocument === null ? 'null' : typeof f.contentDocument);
+    res.locationSearch = (f.contentWindow && f.contentWindow.location)
+      ? String(f.contentWindow.location.search) : 'no-location';
+    let loadFired = false;
+    f.addEventListener('load', () => { loadFired = true; });
+    // Give any synchronous navigation a chance, then report.
+    setTimeout(() => {
+      res.loadFiredSyncWindow = String(loadFired);
+      console.log('PROBE ' + JSON.stringify(res)); document.getElementById('out').textContent = 'PROBE ' + JSON.stringify(res);
+    }, 50);
+  } catch (e) {
+    console.log('PROBE-ERROR ' + (e && e.message));
+  }
+</script>
+</body>

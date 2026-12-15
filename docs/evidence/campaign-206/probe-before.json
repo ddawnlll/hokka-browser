@@ -1,0 +1,9 @@
+{
+  "panel": "konsol",
+  "doc_url": "file:///home/quant/src/hokka-camp-w3/docs/evidence/campaign-206/probe-iframe.html",
+  "status": "1 mesaj · 0 hata",
+  "command": "hokka inspect konsol file:///home/quant/src/hokka-camp-w3/docs/evidence/campaign-206/probe-iframe.html --düzey hata",
+  "next": "Konsolda hata yok (1 mesaj). İfade denemek için aşağıya yaz.",
+  "counts": {"dom": 12, "logs": 1, "net": 1, "sources": 2, "frames": 1, "scene": 2, "issues": 1, "storage": 0, "mem_bytes": 35201024, "reclaimable_bytes": 1157},
+  "text": "konsol · sekme 1 · 1 mesaj (hata 0 · uyarı 0 · bilgi 1)\nbilgi  PROBE {\"src\":\"/child.html?x=%A4%40\",\"contentWindow\":\"undefined\",\"contentDocument\":\"undefined\",\"locationSearch\":\"no-location\",\"loadFiredSyncWindow\":\"false\"}      file:///home/quant/src/hokka-camp-w3/docs/evidence/campaign-206/probe-iframe.html#script-0:18\n"
+}

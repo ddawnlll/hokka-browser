@@ -1,0 +1,293 @@
+python3 scripts/check-citations.py
+citation check passed: 1248 citations verified against docs/monograph.md
+python3 scripts/gen-l10n-tables.py --check
+gen-l10n-tables: OK (91 messages x 3 locales)
+gcc -O1 -Wall -Wextra -Ibuild -Ihost -Icore tests/l10n_test.c host/l10n_settings.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -lpthread -o build/l10n_test
+./build/l10n_test
+l10n_test: PASS (91 messages x 3 locales)
+python3 scripts/check-hardcoded-strings.py
+check-hardcoded-strings: OK (7 migrated files clean)
+core/dom.goose:39: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    ((tagged as u64) << 32) | (slot_id as u64)
+                               ^~~~~~~~~~~~~~
+core/dom.goose:53: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (sid as i64) < eng.slots.len else { return NONE_U32; }
+           ^~~~~~~~~~
+core/dom.goose:57: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if s.dense == NONE_U32 || (s.dense as i64) >= eng.nodes.len { return NONE_U32; }
+                               ^~~~~~~~~~~~~~
+core/dom.goose:64: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return 0; }
+           ^~~~~~~~~~~~
+core/dom.goose:66: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (sid as i64) < eng.slots.len else { return 0; }
+           ^~~~~~~~~~
+core/dom.goose:112: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (parent as i64) < eng.nodes.len && (child as i64) < eng.nodes.len else { return; }
+           ^~~~~~~~~~~~~
+core/dom.goose:112: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (parent as i64) < eng.nodes.len && (child as i64) < eng.nodes.len else { return; }
+                                              ^~~~~~~~~~~~
+core/dom.goose:176: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return false; }
+           ^~~~~~~~~~~~
+core/dom.goose:203: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return false; }
+           ^~~~~~~~~~~~
+core/dom.goose:210: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if (sid as i64) < eng.slots.len {
+        ^~~~~~~~~~
+core/dom.goose:275: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+        if (dst as i64) != i {
+            ^~~~~~~~~~
+core/dom.goose:294: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+        if (sid as i64) < eng.slots.len && eng.slots[sid as i64].alive {
+            ^~~~~~~~~~
+core/dom.goose:298: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if eng.doc_root != NONE_U32 && (eng.doc_root as i64) < remap.len {
+                                    ^~~~~~~~~~~~~~~~~~~
+core/dom.goose:453: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return Attr { .. }; }
+           ^~~~~~~~~~~~
+built build/entities_test
+build/entities_test
+PASS: donor entities, UTF-8 primitives and foreign tables
+gcc -O1 -Wall -Wextra tests/encoding_lexbor_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/encoding_lexbor_test
+./build/encoding_lexbor_test
+PASS lookup: WHATWG aliases resolve to one encoding each
+PASS legacy vectors: sjis, euc-jp, gbk, gb18030, big5, euc-kr, 2022-jp, 1251, 1254, 8859-9/15, 1252
+PASS malformed input becomes U+FFFD (sjis, utf-8, utf-16le)
+PASS chunked decode emits every codepoint past the scratch size
+PASS output bound 3n+4 holds at worst case; overflow and bad ids rejected
+[PASS] encoding_lexbor_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore tests/encoding_transport_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/encoding_transport_test
+./build/encoding_transport_test
+PASS encoding transport precedence and BOM override
+gcc -O2 -Wall -Wextra -Imacos judges/memory_history_test.c macos/HokkaMemoryHistory.c -o build/memory_history_test
+./build/memory_history_test
+memory_history_test PASS (6/6)
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/pointer_selection_judge.c host/page_pointer.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/pointer_selection_test
+./build/pointer_selection_test
+ok:   scene has two paragraph text runs
+ok:   pointer over text reports CURSOR_TEXT
+ok:   hover change marks layout dirty when :hover rule exists
+ok:   p:hover restyles hovered paragraph
+ok:   unchanged hover target does not relayout
+ok:   leaving page restores paragraph colour
+ok:   hover colour differed from base colour
+ok:   pointer over link reports CURSOR_POINTER
+ok:   begin_select on text returns 1
+ok:   extend_select onto second paragraph returns 1
+ok:   selection across two runs yields at least two rects
+      selected text: [Hello world
+Second line]
+ok:   selected text starts at 'Hello'
+ok:   selection across lines inserts a newline
+ok:   begin_select off text returns 0
+ok:   clearing selection removes rects
+ok:   page_pointer move sets TEXT cursor
+ok:   page_pointer move flags relayout on :hover
+ok:   page_pointer leave resets cursor to ARROW
+ok:   page_pointer leave flags relayout on :hover
+ok:   sub-4px move is a click, not a drag
+ok:   drag >= 4px extends selection and requests redraw
+ok:   release after >= 4px move reports drag
+ok:   double-click selects word 'Hello'
+ok:   release after a double click does not follow a link
+ok:   triple-click selects whole section 'Hello world'
+ok:   select all reports a selection
+ok:   select all returns the whole page text
+ok:   text is not an image
+nowrap: 1000 words, 13999 bytes measured
+ok:   nowrap emits a single overflowing run
+ok:   nowrap measures at most two runs of text
+nowrap: 2000 words, 27999 bytes measured
+ok:   nowrap emits a single overflowing run
+ok:   nowrap measures at most two runs of text
+nowrap: 4000 words, 55999 bytes measured
+ok:   nowrap emits a single overflowing run
+ok:   nowrap measures at most two runs of text
+RESULT: all checks passed
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/form_input_judge.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/form_input_test
+./build/form_input_test
+ok:   scene has a search input box
+ok:   click focuses the search input
+ok:   printable key does not submit
+ok:   printable key does not submit
+ok:   printable key does not submit
+ok:   printable key does not submit
+ok:   typed hoka is stored in value
+ok:   backspace does not submit
+ok:   backspace deletes one char
+ok:   retyped a restores hoka
+ok:   UTF-8 key encodes two bytes
+ok:   backspace deletes a whole UTF-8 char
+ok:   retyped a restores hoka again
+ok:   Space encodes as + in GET query
+ok:   click off input clears focus
+ok:   unfocused value is empty
+ok:   range scene has a track item (kind 6)
+ok:   range scene has a thumb item (kind 7)
+ok:   thumb centre sits at the 25% value fraction
+ok:   click focuses the range input
+ok:   ArrowRight steps 25 -> 30
+ok:   ArrowLeft steps 30 -> 25
+ok:   ArrowDown steps 25 -> 20
+ok:   printable key leaves range value unchanged
+ALL PASS
+gcc -O1 -g -fsanitize=address,undefined -Wall -Wextra -DHOKKA_USE_LIBPNG -I/usr/include/libpng16  -DHOKKA_USE_LIBJPEG  -Icore judges/image_transient_test.c core/image.c -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -lpthread -o build/image_transient_test
+./build/image_transient_test
+[PASS] image_transient_test: fault-injection + ASan pin/unpin OK
+  1-worker peak=45.78 MiB, 2-worker peak=45.78 MiB, 4-worker peak=45.78 MiB (queue_waits=8, uma=0)
+gcc -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -Ibuild -Ihost -Icore judges/page_click_test.c host/page_pointer.c host/chrome_shell.c host/chrome_doc.c host/l10n_settings.c host/l10n_detect_posix.c build/libhokka_v8.a build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lcurl -lstdc++ -lpthread -ldl -lm -o build/page_click_test
+judges/page_click_test.c: In function ‘main’:
+judges/page_click_test.c:53:21: warning: initialization discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+   53 |     sl_u8 bytes = { (const uint8_t *)html, (int64_t)strlen(html) };
+      |                     ^
+judges/page_click_test.c:95:22: warning: initialization discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+   95 |     sl_u8 fbytes = { (const uint8_t *)fbuf, (int64_t)flen };
+      |                      ^
+judges/page_click_test.c:111:22: warning: initialization discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+  111 |     sl_u8 ibytes = { (const uint8_t *)iform, (int64_t)strlen(iform) };
+      |                      ^
+judges/page_click_test.c:122:22: warning: initialization discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+  122 |     sl_u8 pbytes = { (const uint8_t *)fbuf, (int64_t)flen };
+      |                      ^
+./build/page_click_test
+scripts rc=0 
+scene[0] kind=1 x=8 y=8 w=222 h=70 slot=5
+scene[1] kind=2 x=19 y=13 w=40 h=19 slot=6
+scene[2] kind=2 x=8 y=94 w=88 h=19 slot=8
+owner handle=4294967301 slot=5
+page rect x=273 y=49 w=751 h=591 doc_cur(before show)=0
+doc_cur(after show)=0
+fired=1
+out text="CLICKED OK" err=0
+demos scripts rc=0 
+demos owner slot=65
+demos fired=1
+flex-output="Bravo now flex-grows 4x: the row reflows live." err=0
+input click fired=1 focused=1
+typed consumed=1 value=Hokka! (len=6)
+ping scripts rc=0 
+ping fired=1 js-output="Ping pong completed 5 hops over MessageChannel." err=0
+clone fired=1 js-output="Cloned: {}; sender buffer detached to 0 bytes." err=0
+python3 judges/run_judges.py
+[PASS] J1: Semantic IR document record, headings, links, and display:none exclusion
+[PASS] J2b: demos page semantic, flex/grid/CSS/table/form demos in Scene IR (items=260)
+[PASS] J2: Scene IR geometry & reflow (900px h=2318px, 360px h=5592px)
+[PASS] J3: HTML entities, implicit <p> close, CSS specificity (#id/.class/descendant/inline)
+[PASS] J18: generated content dedup, attr(), newlines, intrinsic sizing, CDATA
+[PASS] J19: @supports grammar, at-rule(), font-format/tech(), selector()
+[PASS] J20: :nth-child(An+B of S) matching, specificity and invalid forms
+[PASS] J21: currentcolor resolves against the final color
+[PASS] J4: Malformed HTML resilience and nonzero CLI error exit codes
+[PASS] J5: Headless PPM render verified (783 sampled colors)
+[PASS] Background shorthand color rasterization
+[PASS] J6: Bench & style sharing (nodes=216, shared_styles=21, load=33972.4us, sem=254.1us, rss_peak=18824KiB, rss_after_trim=18776KiB)
+[PASS] J7: CSS canvas background propagation (unstyled white, body->canvas, html wins, color-scheme)
+[PASS] J8: Interoperable UA defaults (8px body, relative h1-h6, #0000EE underlined links, clean blockquote/pre)
+[PASS] J9: HTML tree construction (CERN legacy <header>+<body>, <dl>/<dt>/<dd>, scope-aware implicit close)
+[PASS] nowrap: mixed Unicode, collapsed spaces, style boundaries and overflow
+[PASS] J10: Normal-flow layout (margin collapse, negative/empty collapse, baselines, inline-block)
+[PASS] J11: Image pipeline (PNG decode, intrinsic 40x20, aspect-ratio 80x40, PPM paint, missing/corrupt alt)
+[PASS] J12: Intrinsic sizing, multi-row table column alignment, Flexbox grow/shrink/basis/justify
+[PASS] Table column occupancy and row group boundaries
+[PASS] Combined row and column spans
+[PASS] J13: Security boundaries (blocked schemes, 200-deep hostile HTML, malformed entities)
+[PASS] J14: Generic CSS text-indent and ancestor overflow:hidden clip propagation + empty-clip suppression
+[PASS] J15: Atomic <button>, solid CSS outline + z-index stacking, line-end trim, body viewport overflow
+[PASS] J16: CSS 2.1 §10.8.1 vertical-align (middle/top/bottom/baseline + inline-block baseline)
+[PASS] J17: CSS Variables §2 per-element cascade, inheritance, and recursive var()
+ALL ENGINE JUDGES PASSED
+python3 judges/select_control_judge.py
+[PASS] select control and <bdi> inline defaults
+python3 judges/message_channel_judge.py
+[PASS] MessageChannel: once, in order, transfer detaches, clone error keeps buffer, ping-pong completes
+python3 judges/h0_runner.py
+[PASS] HTML5-001 (html5lib): Basic document with title and paragraph
+[PASS] HTML5-002 (html5lib): Named and numeric HTML character entities
+[PASS] HTML5-003 (html5lib): Void elements never swallow following siblings
+[PASS] HTML5-004 (html5lib): Implicit closing of <p> before block elements
+[PASS] HTML5-005 (html5lib): Implicit closing of <li> before next <li>
+[PASS] HTML5-006 (html5lib): Comments are ignored and do not emit text
+[PASS] HTML5-007 (html5lib): Rawtext <style> containing fake tags is not parsed as DOM elements
+[PASS] HTML5-008 (html5lib): Rawtext <script> containing fake tags is not parsed as DOM elements
+[PASS] HTML5-009 (html5lib): Unquoted, single-quoted, double-quoted, and boolean attributes
+[PASS] HTML5-010 (html5lib): Unicode UTF-8 text (Turkish, German, CJK) preserved intact
+[PASS] HTML5-011 (html5lib): Nested headings h1-h6 and landmarks
+[PASS] HTML5-012 (html5lib): Hostile malformed / truncated HTML never crashes
+[PASS] CSS-001 (css): ID selector beats class selector beats tag selector
+[PASS] CSS-002 (css): Later rule wins on equal specificity
+[PASS] CSS-003 (css): Inline style overrides ID selector
+[PASS] CSS-004 (css): Comma-separated selector list
+[PASS] CSS-005 (css): Descendant combinator matching
+[PASS] CSS-006 (css): Color inheritance from parent to child
+[PASS] CSS-007 (css): 3-digit hex and rgb() color parsing
+[PASS] CSS-008 (css): display:none removes subtree from Scene IR
+[PASS] CSS-009 (css): Malformed CSS rule recovery does not break subsequent valid rules
+[PASS] CSS-010 (css): Legacy rgba() scales percentages and retains alpha
+[PASS] CSS-011 (css): RGB with mixed legacy and modern separators preserves the earlier declaration
+[PASS] CSS-012 (css): Eight-digit hexadecimal colors retain alpha
+[PASS] CHROME-SEM-WIKI (chrome-oracle): Chromium 156 semantic match on wikipedia_wu_wei.html (6 headings, 6 links)
+[PASS] CHROME-GEOM-BOX (chrome-oracle): exact CSS box-model & inline flow match: box-a w=436 (chrome=436), box-b w=342 (chrome=342)
+H0 REPORT: passed=26 failed=0 skipped=0 -> build/h0-report.json
+python3 judges/m2_net_judge.py
+[PASS] M2-URL: 7 RFC 3986 relative URL resolution cases
+[PASS] M2-HTTP-1: HTTP 200 fetch + external <link rel=stylesheet> applied to Scene IR
+[PASS] M2-HTTP-2: HTTP 302 redirect followed cleanly
+[PASS] M2-HTTP-3: Scene IR link hit-testing -> URL resolve -> Page 2 navigation
+[PASS] M2-HTTP-4: HTTP 404 returns nonzero error status
+[PASS] M2-SEC-1: javascript: scheme and non-localhost public URL blocked under LOCAL_ONLY policy
+ALL M2 NETWORK & NAVIGATION JUDGES PASSED
+python3 judges/m3_live_dom_judge.py
+[PASS] M3-1: DOM wrapper identity, live mutation, CSSOM invalidation, detached lifetime, createElement
+[PASS] M3-2: EventTarget Y8 dispatch, sync->microtask->Promise->setTimeout ordering, and real V8 WebAssembly
+[PASS] M3-3: Watchdog TerminateExecution safely interrupted runaway document <script>
+[PASS] M3-9: innerHTML processing instructions round-trip
+[PASS] M3-4: CSS Flexbox row layout verified (ColLeft x=18 y=34, ColRight x=338 y=34)
+[PASS] M3-5: ES Modules (cyclic graph, identity=1, MIME check enforced)
+[PASS] M3-6: Fetch API (POST/headers/JSON, AbortSignal, redirect=error, CORS)
+[PASS] M3-7: MutationObserver, classList, focus/activeElement, getBoundingClientRect, getComputedStyle, rAF
+[PASS] M3-8: HTML Forms (inputs, radio/checkbox, select, textarea, FormData, submit/reset, password scrub)
+ALL M3 INTEGRATED V8 + LIVE DOM + WASM + FLEXBOX + MODULES + FETCH + FORMS JUDGES PASSED
+python3 judges/m4_lifecycle_judge.py
+[PASS] M4-1: Active(8411957B) -> Frozen(23349B, scene=59 persisted) -> Discarded(88B, rss=18548->18520KiB)
+ALL M4 LIFECYCLE & LEDGER JUDGES PASSED
+python3 judges/security_sandbox_judge.py
+[PASS] SEC-1: OS sandbox probe (Linux), exit=0: {"sandbox_applied":true,"blocked_read_passwd":true,"blocked_write_tmp":true}
+[PASS] SEC-2: Disallowed URL schemes (javascript:, ftp:, data:) rejected
+[PASS] SEC-3: Hostile deeply nested HTML (1500 levels + NUL bytes) survived cleanly
+[PASS] SEC-4: Default-safe macOS posture verified (JS OFF by default while #19 stays open)
+ALL NEGATIVE SECURITY & SANDBOX JUDGES PASSED (#19 remains open until production site isolation)
+python3 judges/devtools_judge.py
+[PASS] D1: Pure C11 purity verified (zero OS/V8 includes in devtools_core/devtools_ui)
+[PASS] D2: V8 pin (v136.0.0), 8 SHA256SUMS entries, installers, and Makefile verified
+[PASS] D3: citation check passed: 1248 citations verified against docs/monograph.md
+[PASS] D4: macOS and Linux shell symbol alignment verified
+[PASS] D5a: build/hokka inspect verified across all 9 panels + JSON
+[PASS] D5 (Unix C11 fallback): dt_unit_test PASS (draws=9552 texts=5139 icons=426 net=2 issues=1)
+ALL DEVTOOLS JUDGES PASSED
+python3 tests/encoding_entities_test.py
+[PASS] encoding/entity matrix (29 checks)
+[PASS] html5lib encoding corpus: 49 passed, 32 skipped (unsupported encoding or UTF-8 default), 0 failed
+[PASS] entity/encoding suite complete (29 matrix checks, 49 corpus cases)
+make v8-judge
+make[1]: Entering directory '/home/quant/src/hokka-camp-w3'
+cd host/v8-host && cargo run --release
+   Compiling v8 v136.0.0
+   Compiling hokka-v8-host v0.2.0 (/home/quant/src/hokka-camp-w3/host/v8-host)
+    Finished `release` profile [optimized] target(s) in 23.86s
+     Running `target/release/hokka-v8-host`
+[PASS] V0-1: intent-driven step, real V8 eval, and one-way JS->Goose export
+[PASS] V0-2: nested dispatch, live remove/add, real JS throw, capture/target/bubble
+[PASS] V0-3: real TerminateExecution in nested dispatch (60.8 ms, depth=0, isolate recovered)
+[PASS] V0-4: generational handles unlink/destroy + compaction
+[PASS] V0-5: memory reclamation with V8 alive (RSS KiB: start=26880, peak=92420, after_trim=26880)
+[PASS] V0-6: wrapper identity, UTF-8/astral strings, and GC finalization (finalized=51)
+[PASS] V0-7: Promise & microtask checkpoint ordering (sync,p1:1,p2:2)
+[PASS] V0-8: real V8 ES Modules with cyclic dependency (result=42)
+[PASS] V0-9: real V8 WebAssembly sync + async compile smoke (42:42)
+[PASS] V0-10: multi-isolate lifecycle & arbitrary-order disposal (4 isolates, order 2->0->3->1)
+ALL V0 REAL-V8 JUDGES PASSED
+make[1]: Leaving directory '/home/quant/src/hokka-camp-w3'

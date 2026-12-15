@@ -1,0 +1,415 @@
+core/dom.goose:20: [doc_tag] //   - Handle layout: (u64(doc_tag | gen31) << 32) | u64(slot_id). Invalid is 0.
+core/dom.goose:38: [doc_tag] let tagged = (gen & HANDLE_GEN_MASK) | eng.doc_tag;
+core/dom.goose:56: [doc_tag] if !s.alive || ((s.gen & HANDLE_GEN_MASK) | eng.doc_tag) != gen { return NONE_U32; }
+core/form.goose:255: [doc_cur] if doc_cur == DOC_CHROME {
+core/form.goose:256: [eng_chrome] return hokka_input_at__doc(eng_chrome, x, y);
+core/form.goose:258: [eng_page] return hokka_input_at__doc(eng_page, x, y);
+core/form.goose:295: [doc_cur] if doc_cur == DOC_CHROME {
+core/form.goose:296: [eng_chrome] return hokka_input_tab__doc(eng_chrome, forward);
+core/form.goose:298: [eng_page] return hokka_input_tab__doc(eng_page, forward);
+core/form.goose:331: [doc_cur] if doc_cur == DOC_CHROME {
+core/form.goose:332: [eng_chrome] return hokka_input_focus_handle__doc(eng_chrome);
+core/form.goose:334: [eng_page] return hokka_input_focus_handle__doc(eng_page);
+core/form.goose:348: [doc_cur] if doc_cur == DOC_CHROME {
+core/form.goose:349: [eng_chrome] return hokka_input_any_focused__doc(eng_chrome);
+core/form.goose:351: [eng_page] return hokka_input_any_focused__doc(eng_page);
+core/form.goose:369: [doc_cur] if doc_cur == DOC_CHROME {
+core/form.goose:370: [eng_chrome] return hokka_input_key__doc(eng_chrome, c, uni);
+core/form.goose:372: [eng_page] return hokka_input_key__doc(eng_page, c, uni);
+core/form.goose:525: [doc_cur] if doc_cur == DOC_CHROME {
+core/form.goose:526: [eng_chrome] return hokka_input_value__doc(eng_chrome);
+core/form.goose:528: [eng_page] return hokka_input_value__doc(eng_page);
+core/form.goose:544: [doc_cur] if doc_cur == DOC_CHROME {
+core/form.goose:545: [eng_chrome] return hokka_input_focused__doc(eng_chrome);
+core/form.goose:547: [eng_page] return hokka_input_focused__doc(eng_page);
+core/form.goose:612: [doc_cur] if doc_cur == DOC_CHROME {
+core/form.goose:613: [eng_chrome] return hokka_form_submit__doc(eng_chrome);
+core/form.goose:615: [eng_page] return hokka_form_submit__doc(eng_page);
+core/hokka.goose:19: [doc_cur] //                                                   │ engine doc_cur selects
+core/hokka.goose:65: [eng_chrome] eng_chrome.doc_tag = DOC_CHROME_TAG;
+core/hokka.goose:66: [eng_page] if eng_page.styles.len == 0 {
+core/hokka.goose:67: [eng_page] eng_page.styles.push(Style { .. });
+core/hokka.goose:69: [eng_chrome] if eng_chrome.styles.len == 0 {
+core/hokka.goose:70: [eng_chrome] eng_chrome.styles.push(Style { .. });
+core/hokka.goose:80: [DOC_PAGE] //             when `doc` is not DOC_PAGE or DOC_CHROME.
+core/hokka.goose:83: [hokka_doc_select] export fn hokka_doc_select(doc: u32) -> u32 {
+core/hokka.goose:84: [DOC_COUNT] if doc >= DOC_COUNT {
+core/hokka.goose:87: [doc_cur] let prev = doc_cur;
+core/hokka.goose:88: [doc_cur] doc_cur = doc;
+core/hokka.goose:93: [doc_cur] export fn hokka_doc_current() -> u32 {
+core/hokka.goose:94: [doc_cur] return doc_cur;
+core/hokka.goose:101: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:102: [eng_chrome] hokka_doc_reset__doc(eng_chrome);
+core/hokka.goose:105: [eng_page] hokka_doc_reset__doc(eng_page);
+core/hokka.goose:115: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:116: [eng_chrome] hokka_set_doc_charset__doc(eng_chrome, charset);
+core/hokka.goose:119: [eng_page] hokka_set_doc_charset__doc(eng_page, charset);
+core/hokka.goose:132: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:133: [eng_chrome] hokka_set_js_enabled__doc(eng_chrome, enabled);
+core/hokka.goose:136: [eng_page] hokka_set_js_enabled__doc(eng_page, enabled);
+core/hokka.goose:158: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:159: [eng_chrome] return hokka_parse_html_only__doc(eng_chrome, src);
+core/hokka.goose:161: [eng_page] return hokka_parse_html_only__doc(eng_page, src);
+core/hokka.goose:172: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:173: [eng_chrome] return hokka_load_html__doc(eng_chrome, src, viewport_w);
+core/hokka.goose:175: [eng_page] return hokka_load_html__doc(eng_page, src, viewport_w);
+core/hokka.goose:196: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:197: [eng_chrome] return hokka_layout__doc(eng_chrome, viewport_w);
+core/hokka.goose:199: [eng_page] return hokka_layout__doc(eng_page, viewport_w);
+core/hokka.goose:216: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:217: [eng_chrome] return hokka_stage_timings__doc(eng_chrome);
+core/hokka.goose:219: [eng_page] return hokka_stage_timings__doc(eng_page);
+core/hokka.goose:229: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:230: [eng_chrome] return hokka_doc_title__doc(eng_chrome);
+core/hokka.goose:232: [eng_page] return hokka_doc_title__doc(eng_page);
+core/hokka.goose:242: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:243: [eng_chrome] return hokka_content_height__doc(eng_chrome);
+core/hokka.goose:245: [eng_page] return hokka_content_height__doc(eng_page);
+core/hokka.goose:255: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:256: [eng_chrome] return hokka_canvas_bg_color__doc(eng_chrome);
+core/hokka.goose:258: [eng_page] return hokka_canvas_bg_color__doc(eng_page);
+core/hokka.goose:268: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:269: [eng_chrome] hokka_set_preferred_dark__doc(eng_chrome, is_dark);
+core/hokka.goose:272: [eng_page] hokka_set_preferred_dark__doc(eng_page, is_dark);
+core/hokka.goose:287: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:288: [eng_chrome] return hokka_hit_test_href__doc(eng_chrome, x, y);
+core/hokka.goose:290: [eng_page] return hokka_hit_test_href__doc(eng_page, x, y);
+core/hokka.goose:306: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:307: [eng_chrome] return hit_test_attr(eng_chrome, x, y, name);
+core/hokka.goose:309: [eng_page] return hit_test_attr(eng_page, x, y, name);
+core/hokka.goose:314: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:315: [eng_chrome] return hokka_url_resolve__doc(eng_chrome, base, rel);
+core/hokka.goose:317: [eng_page] return hokka_url_resolve__doc(eng_page, base, rel);
+core/hokka.goose:328: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:329: [eng_chrome] return hokka_ext_css_count__doc(eng_chrome);
+core/hokka.goose:331: [eng_page] return hokka_ext_css_count__doc(eng_page);
+core/hokka.goose:341: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:342: [eng_chrome] return hokka_ext_css_href__doc(eng_chrome, idx);
+core/hokka.goose:344: [eng_page] return hokka_ext_css_href__doc(eng_page, idx);
+core/hokka.goose:356: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:357: [eng_chrome] return hokka_append_css__doc(eng_chrome, css, viewport_w);
+core/hokka.goose:359: [eng_page] return hokka_append_css__doc(eng_page, css, viewport_w);
+core/hokka.goose:384: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:385: [eng_chrome] hokka_css_add__doc(eng_chrome, css);
+core/hokka.goose:388: [eng_page] hokka_css_add__doc(eng_page, css);
+core/hokka.goose:403: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:404: [eng_chrome] return hokka_script_count__doc(eng_chrome);
+core/hokka.goose:406: [eng_page] return hokka_script_count__doc(eng_page);
+core/hokka.goose:416: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:417: [eng_chrome] return hokka_script_is_module__doc(eng_chrome, idx);
+core/hokka.goose:419: [eng_page] return hokka_script_is_module__doc(eng_page, idx);
+core/hokka.goose:430: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:431: [eng_chrome] return hokka_script_src__doc(eng_chrome, idx);
+core/hokka.goose:433: [eng_page] return hokka_script_src__doc(eng_page, idx);
+core/hokka.goose:446: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:447: [eng_chrome] return hokka_script_code__doc(eng_chrome, idx);
+core/hokka.goose:449: [eng_page] return hokka_script_code__doc(eng_page, idx);
+core/hokka.goose:462: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:463: [eng_chrome] return hokka_script_set_code__doc(eng_chrome, idx, code);
+core/hokka.goose:465: [eng_page] return hokka_script_set_code__doc(eng_page, idx, code);
+core/hokka.goose:482: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:483: [eng_chrome] return hokka_scene_count__doc(eng_chrome);
+core/hokka.goose:485: [eng_page] return hokka_scene_count__doc(eng_page);
+core/hokka.goose:495: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:496: [eng_chrome] return hokka_scene_item__doc(eng_chrome, idx);
+core/hokka.goose:498: [eng_page] return hokka_scene_item__doc(eng_page, idx);
+core/hokka.goose:509: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:510: [eng_chrome] return hokka_scene_text__doc(eng_chrome, idx);
+core/hokka.goose:512: [eng_page] return hokka_scene_text__doc(eng_page, idx);
+core/hokka.goose:528: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:529: [eng_chrome] return hokka_scene_font_family__doc(eng_chrome, idx);
+core/hokka.goose:531: [eng_page] return hokka_scene_font_family__doc(eng_page, idx);
+core/hokka.goose:547: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:548: [eng_chrome] return hokka_font_face_count__doc(eng_chrome);
+core/hokka.goose:550: [eng_page] return hokka_font_face_count__doc(eng_page);
+core/hokka.goose:560: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:561: [eng_chrome] return hokka_font_face_family__doc(eng_chrome, idx);
+core/hokka.goose:563: [eng_page] return hokka_font_face_family__doc(eng_page, idx);
+core/hokka.goose:575: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:576: [eng_chrome] return hokka_font_face_src__doc(eng_chrome, idx);
+core/hokka.goose:578: [eng_page] return hokka_font_face_src__doc(eng_page, idx);
+core/hokka.goose:590: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:591: [eng_chrome] return hokka_image_count__doc(eng_chrome);
+core/hokka.goose:593: [eng_page] return hokka_image_count__doc(eng_page);
+core/hokka.goose:603: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:604: [eng_chrome] return hokka_image_src__doc(eng_chrome, idx);
+core/hokka.goose:606: [eng_page] return hokka_image_src__doc(eng_page, idx);
+core/hokka.goose:620: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:621: [eng_chrome] hokka_image_set_meta_decoded__doc(eng_chrome, idx, img_id, nat_w, nat_h, dec_w, dec_h, failed);
+core/hokka.goose:624: [eng_page] hokka_image_set_meta_decoded__doc(eng_page, idx, img_id, nat_w, nat_h, dec_w, dec_h, failed);
+core/hokka.goose:647: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:648: [eng_chrome] hokka_image_set_meta__doc(eng_chrome, idx, img_id, nat_w, nat_h, failed);
+core/hokka.goose:651: [eng_page] hokka_image_set_meta__doc(eng_page, idx, img_id, nat_w, nat_h, failed);
+core/hokka.goose:663: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:664: [eng_chrome] return hokka_semantic_count__doc(eng_chrome);
+core/hokka.goose:666: [eng_page] return hokka_semantic_count__doc(eng_page);
+core/hokka.goose:678: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:679: [eng_chrome] return hokka_semantic_resolve_ref__doc(eng_chrome, epoch, handle);
+core/hokka.goose:681: [eng_page] return hokka_semantic_resolve_ref__doc(eng_page, epoch, handle);
+core/hokka.goose:692: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:693: [eng_chrome] semantic_table(eng_chrome, attr_name);
+core/hokka.goose:694: [eng_chrome] return eng_chrome.out_buf[..];
+core/hokka.goose:696: [eng_page] semantic_table(eng_page, attr_name);
+core/hokka.goose:697: [eng_page] return eng_page.out_buf[..];
+core/hokka.goose:702: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:703: [eng_chrome] return hokka_semantic_json__doc(eng_chrome);
+core/hokka.goose:705: [eng_page] return hokka_semantic_json__doc(eng_page);
+core/hokka.goose:716: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:717: [eng_chrome] return hokka_scene_json__doc(eng_chrome);
+core/hokka.goose:719: [eng_page] return hokka_scene_json__doc(eng_page);
+core/hokka.goose:730: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:731: [eng_chrome] return hokka_dom_dump__doc(eng_chrome);
+core/hokka.goose:733: [eng_page] return hokka_dom_dump__doc(eng_page);
+core/hokka.goose:744: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:745: [eng_chrome] return hokka_html5lib_tree_dump__doc(eng_chrome);
+core/hokka.goose:747: [eng_page] return hokka_html5lib_tree_dump__doc(eng_page);
+core/hokka.goose:760: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:761: [eng_chrome] return hokka_html5lib_tokens__doc(eng_chrome, src, state_id, last_tag);
+core/hokka.goose:763: [eng_page] return hokka_html5lib_tokens__doc(eng_page, src, state_id, last_tag);
+core/hokka.goose:784: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:785: [eng_chrome] return hokka_style_count__doc(eng_chrome);
+core/hokka.goose:787: [eng_page] return hokka_style_count__doc(eng_page);
+core/hokka.goose:797: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:798: [eng_chrome] return hokka_css_rule_count__doc(eng_chrome);
+core/hokka.goose:800: [eng_page] return hokka_css_rule_count__doc(eng_page);
+core/hokka.goose:812: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:813: [eng_chrome] return hokka_dom_node_count__doc(eng_chrome);
+core/hokka.goose:815: [eng_page] return hokka_dom_node_count__doc(eng_page);
+core/hokka.goose:826: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:827: [eng_chrome] return hokka_dom_create_element__doc(eng_chrome, parent_h, tag);
+core/hokka.goose:829: [eng_page] return hokka_dom_create_element__doc(eng_page, parent_h, tag);
+core/hokka.goose:847: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:848: [eng_chrome] return hokka_dom_unlink__doc(eng_chrome, h);
+core/hokka.goose:850: [eng_page] return hokka_dom_unlink__doc(eng_page, h);
+core/hokka.goose:863: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:864: [eng_chrome] return hokka_dom_destroy_children__doc(eng_chrome, h);
+core/hokka.goose:866: [eng_page] return hokka_dom_destroy_children__doc(eng_page, h);
+core/hokka.goose:878: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:879: [eng_chrome] return hokka_dom_destroy__doc(eng_chrome, h);
+core/hokka.goose:881: [eng_page] return hokka_dom_destroy__doc(eng_page, h);
+core/hokka.goose:893: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:894: [eng_chrome] return hokka_dom_is_alive__doc(eng_chrome, h);
+core/hokka.goose:896: [eng_page] return hokka_dom_is_alive__doc(eng_page, h);
+core/hokka.goose:906: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:907: [eng_chrome] return hokka_dom_get_by_id__doc(eng_chrome, id);
+core/hokka.goose:909: [eng_page] return hokka_dom_get_by_id__doc(eng_page, id);
+core/hokka.goose:919: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:920: [eng_chrome] return hokka_dom_query_selector__doc(eng_chrome, sel);
+core/hokka.goose:922: [eng_page] return hokka_dom_query_selector__doc(eng_page, sel);
+core/hokka.goose:939: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:940: [eng_chrome] return hokka_dom_create_by_name__doc(eng_chrome, tag_str);
+core/hokka.goose:942: [eng_page] return hokka_dom_create_by_name__doc(eng_page, tag_str);
+core/hokka.goose:955: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:956: [eng_chrome] return hokka_dom_append_child__doc(eng_chrome, parent_h, child_h);
+core/hokka.goose:958: [eng_page] return hokka_dom_append_child__doc(eng_page, parent_h, child_h);
+core/hokka.goose:973: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:974: [eng_chrome] return hokka_dom_get_text__doc(eng_chrome, h);
+core/hokka.goose:976: [eng_page] return hokka_dom_get_text__doc(eng_page, h);
+core/hokka.goose:990: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:991: [eng_chrome] return hokka_dom_set_text__doc(eng_chrome, h, txt);
+core/hokka.goose:993: [eng_page] return hokka_dom_set_text__doc(eng_page, h, txt);
+core/hokka.goose:1005: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1006: [eng_chrome] return hokka_dom_get_attr__doc(eng_chrome, h, name);
+core/hokka.goose:1008: [eng_page] return hokka_dom_get_attr__doc(eng_page, h, name);
+core/hokka.goose:1022: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1023: [eng_chrome] return hokka_dom_set_attr__doc(eng_chrome, h, name, val);
+core/hokka.goose:1025: [eng_page] return hokka_dom_set_attr__doc(eng_page, h, name, val);
+core/hokka.goose:1037: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1038: [eng_chrome] return hokka_dom_tag_name__doc(eng_chrome, h);
+core/hokka.goose:1040: [eng_page] return hokka_dom_tag_name__doc(eng_page, h);
+core/hokka.goose:1062: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1063: [eng_chrome] return hokka_dom_doc_root__doc(eng_chrome);
+core/hokka.goose:1065: [eng_page] return hokka_dom_doc_root__doc(eng_page);
+core/hokka.goose:1076: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1077: [eng_chrome] return hokka_dom_create_node__doc(eng_chrome, kind, name, data);
+core/hokka.goose:1079: [eng_page] return hokka_dom_create_node__doc(eng_page, kind, name, data);
+core/hokka.goose:1104: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1105: [eng_chrome] return hokka_dom_node_info__doc(eng_chrome, h, op);
+core/hokka.goose:1107: [eng_page] return hokka_dom_node_info__doc(eng_page, h, op);
+core/hokka.goose:1127: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1128: [eng_chrome] return hokka_dom_tree_op__doc(eng_chrome, op, parent_h, child_h, ref_h);
+core/hokka.goose:1130: [eng_page] return hokka_dom_tree_op__doc(eng_page, op, parent_h, child_h, ref_h);
+core/hokka.goose:1155: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1156: [eng_chrome] return hokka_dom_find_by_id_in__doc(eng_chrome, root_h, id);
+core/hokka.goose:1158: [eng_page] return hokka_dom_find_by_id_in__doc(eng_page, root_h, id);
+core/hokka.goose:1171: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1172: [eng_chrome] return hokka_dom_attr_mut__doc(eng_chrome, op, h, name);
+core/hokka.goose:1174: [eng_page] return hokka_dom_attr_mut__doc(eng_page, op, h, name);
+core/hokka.goose:1188: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1189: [eng_chrome] return hokka_dom_attr_at__doc(eng_chrome, op, h, idx);
+core/hokka.goose:1191: [eng_page] return hokka_dom_attr_at__doc(eng_page, op, h, idx);
+core/hokka.goose:1214: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1215: [eng_chrome] return hokka_dom_data_op__doc(eng_chrome, op, h, data);
+core/hokka.goose:1217: [eng_page] return hokka_dom_data_op__doc(eng_page, op, h, data);
+core/hokka.goose:1332: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1333: [eng_chrome] return hokka_recompute_and_layout__doc(eng_chrome, viewport_w);
+core/hokka.goose:1335: [eng_page] return hokka_recompute_and_layout__doc(eng_page, viewport_w);
+core/hokka.goose:1355: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1356: [eng_chrome] return hokka_compact__doc(eng_chrome);
+core/hokka.goose:1358: [eng_page] return hokka_compact__doc(eng_page);
+core/hokka.goose:1374: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1375: [eng_chrome] return hokka_stress_alloc__doc(eng_chrome, n_bytes);
+core/hokka.goose:1377: [eng_page] return hokka_stress_alloc__doc(eng_page, n_bytes);
+core/hokka.goose:1399: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1400: [eng_chrome] return hokka_listener_add__doc(eng_chrome, h, kind, capture, once);
+core/hokka.goose:1402: [eng_page] return hokka_listener_add__doc(eng_page, h, kind, capture, once);
+core/hokka.goose:1412: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1413: [eng_chrome] return hokka_listener_remove__doc(eng_chrome, lid);
+core/hokka.goose:1415: [eng_page] return hokka_listener_remove__doc(eng_page, lid);
+core/hokka.goose:1425: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1426: [eng_chrome] return hokka_dispatch_begin__doc(eng_chrome, target_h, kind);
+core/hokka.goose:1428: [eng_page] return hokka_dispatch_begin__doc(eng_page, target_h, kind);
+core/hokka.goose:1438: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1439: [eng_chrome] return hokka_dispatch_next__doc(eng_chrome, frame_id);
+core/hokka.goose:1441: [eng_page] return hokka_dispatch_next__doc(eng_page, frame_id);
+core/hokka.goose:1451: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1452: [eng_chrome] return hokka_dispatch_end__doc(eng_chrome, frame_id);
+core/hokka.goose:1454: [eng_page] return hokka_dispatch_end__doc(eng_page, frame_id);
+core/hokka.goose:1464: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1465: [eng_chrome] hokka_dispatch_abort_to__doc(eng_chrome, saved_depth);
+core/hokka.goose:1468: [eng_page] hokka_dispatch_abort_to__doc(eng_page, saved_depth);
+core/hokka.goose:1478: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1479: [eng_chrome] return hokka_dispatch_depth__doc(eng_chrome);
+core/hokka.goose:1481: [eng_page] return hokka_dispatch_depth__doc(eng_page);
+core/hokka.goose:1491: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1492: [eng_chrome] hokka_dispatch_stop__doc(eng_chrome);
+core/hokka.goose:1495: [eng_page] hokka_dispatch_stop__doc(eng_page);
+core/hokka.goose:1505: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1506: [eng_chrome] hokka_dispatch_cancel__doc(eng_chrome);
+core/hokka.goose:1509: [eng_page] hokka_dispatch_cancel__doc(eng_page);
+core/hokka.goose:1519: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1520: [eng_chrome] return hokka_dispatch_orphans__doc(eng_chrome);
+core/hokka.goose:1522: [eng_page] return hokka_dispatch_orphans__doc(eng_page);
+core/hokka.goose:1532: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1533: [eng_chrome] return hokka_dispatch_default_runs__doc(eng_chrome);
+core/hokka.goose:1535: [eng_page] return hokka_dispatch_default_runs__doc(eng_page);
+core/hokka.goose:1545: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1546: [eng_chrome] hokka_step_queue__doc(eng_chrome, kind, arg);
+core/hokka.goose:1549: [eng_page] hokka_step_queue__doc(eng_page, kind, arg);
+core/hokka.goose:1559: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1560: [eng_chrome] return hokka_step__doc(eng_chrome);
+core/hokka.goose:1562: [eng_page] return hokka_step__doc(eng_page);
+core/hokka.goose:1572: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1573: [eng_chrome] return hokka_step_arg__doc(eng_chrome);
+core/hokka.goose:1575: [eng_page] return hokka_step_arg__doc(eng_page);
+core/hokka.goose:1587: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1588: [eng_chrome] return hokka_tab_register__doc(eng_chrome, gpu_surface_bytes);
+core/hokka.goose:1590: [eng_page] return hokka_tab_register__doc(eng_page, gpu_surface_bytes);
+core/hokka.goose:1600: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1601: [eng_chrome] return hokka_tab_transition__doc(eng_chrome, tab_id, new_state);
+core/hokka.goose:1603: [eng_page] return hokka_tab_transition__doc(eng_page, tab_id, new_state);
+core/hokka.goose:1613: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1614: [eng_chrome] return hokka_tab_state__doc(eng_chrome, tab_id);
+core/hokka.goose:1616: [eng_page] return hokka_tab_state__doc(eng_page, tab_id);
+core/hokka.goose:1626: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1627: [eng_chrome] return hokka_tab_reason__doc(eng_chrome, tab_id);
+core/hokka.goose:1629: [eng_page] return hokka_tab_reason__doc(eng_page, tab_id);
+core/hokka.goose:1639: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1640: [eng_chrome] return hokka_tab_set_reason__doc(eng_chrome, tab_id, reason);
+core/hokka.goose:1642: [eng_page] return hokka_tab_set_reason__doc(eng_page, tab_id, reason);
+core/hokka.goose:1652: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1653: [eng_chrome] return hokka_tab_gpu_bytes__doc(eng_chrome, tab_id);
+core/hokka.goose:1655: [eng_page] return hokka_tab_gpu_bytes__doc(eng_page, tab_id);
+core/hokka.goose:1665: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1666: [eng_chrome] return hokka_tab_set_gpu_bytes__doc(eng_chrome, tab_id, bytes);
+core/hokka.goose:1668: [eng_page] return hokka_tab_set_gpu_bytes__doc(eng_page, tab_id, bytes);
+core/hokka.goose:1678: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1679: [eng_chrome] return hokka_tabs_sleep_background__doc(eng_chrome, active_tab_id);
+core/hokka.goose:1681: [eng_page] return hokka_tabs_sleep_background__doc(eng_page, active_tab_id);
+core/hokka.goose:1691: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1692: [eng_chrome] return hokka_ledger_total_bytes__doc(eng_chrome);
+core/hokka.goose:1694: [eng_page] return hokka_ledger_total_bytes__doc(eng_page);
+core/hokka.goose:1704: [doc_cur] if doc_cur == DOC_CHROME {
+core/hokka.goose:1705: [eng_chrome] return hokka_ledger_json__doc(eng_chrome);
+core/hokka.goose:1707: [eng_page] return hokka_ledger_json__doc(eng_page);
+core/hokka.goose:1719: [doc_cur] // therefore ignore doc_cur (unlike the family above) and stay within the
+core/layout.goose:1115: [doc_cur] if doc_cur == DOC_CHROME {
+core/layout.goose:1116: [eng_chrome] return hokka_image_target_size__doc(eng_chrome, idx, nat_w, nat_h, viewport_w, dpr);
+core/layout.goose:1118: [eng_page] return hokka_image_target_size__doc(eng_page, idx, nat_w, nat_h, viewport_w, dpr);
+core/lifecycle.goose:205: [eng_chrome] if eng.doc_tag != 0 || eng_chrome.nodes.len == 0 {
+core/lifecycle.goose:208: [eng_chrome] return engine_core_bytes(eng_chrome);
+core/pointer.goose:151: [doc_cur] if doc_cur == DOC_CHROME {
+core/pointer.goose:152: [eng_chrome] return hokka_pointer_move__doc(eng_chrome, x, y);
+core/pointer.goose:154: [eng_page] return hokka_pointer_move__doc(eng_page, x, y);
+core/pointer.goose:168: [doc_cur] if doc_cur == DOC_CHROME {
+core/pointer.goose:169: [eng_chrome] hokka_pointer_leave__doc(eng_chrome);
+core/pointer.goose:172: [eng_page] hokka_pointer_leave__doc(eng_page);
+core/pointer.goose:183: [doc_cur] if doc_cur == DOC_CHROME {
+core/pointer.goose:184: [eng_chrome] return hokka_pointer_needs_layout__doc(eng_chrome);
+core/pointer.goose:186: [eng_page] return hokka_pointer_needs_layout__doc(eng_page);
+core/pointer.goose:276: [doc_cur] if doc_cur == DOC_CHROME {
+core/pointer.goose:277: [eng_chrome] return hokka_pointer_select_click__doc(eng_chrome, x, y, click_count);
+core/pointer.goose:279: [eng_page] return hokka_pointer_select_click__doc(eng_page, x, y, click_count);
+core/pointer.goose:310: [doc_cur] if doc_cur == DOC_CHROME {
+core/pointer.goose:311: [eng_chrome] return hokka_pointer_begin_select__doc(eng_chrome, x, y);
+core/pointer.goose:313: [eng_page] return hokka_pointer_begin_select__doc(eng_page, x, y);
+core/pointer.goose:325: [doc_cur] if doc_cur == DOC_CHROME {
+core/pointer.goose:326: [eng_chrome] return hokka_pointer_extend_select__doc(eng_chrome, x, y);
+core/pointer.goose:328: [eng_page] return hokka_pointer_extend_select__doc(eng_page, x, y);
+core/pointer.goose:346: [doc_cur] if doc_cur == DOC_CHROME {
+core/pointer.goose:347: [eng_chrome] return hokka_hit_test_owner__doc(eng_chrome, x, y);
+core/pointer.goose:349: [eng_page] return hokka_hit_test_owner__doc(eng_page, x, y);
+core/pointer.goose:363: [doc_cur] if doc_cur == DOC_CHROME {
+core/pointer.goose:364: [eng_chrome] return hokka_selection_all__doc(eng_chrome);
+core/pointer.goose:366: [eng_page] return hokka_selection_all__doc(eng_page);
+core/pointer.goose:397: [doc_cur] if doc_cur == DOC_CHROME {
+core/pointer.goose:398: [eng_chrome] return hokka_hit_test_image__doc(eng_chrome, x, y);
+core/pointer.goose:400: [eng_page] return hokka_hit_test_image__doc(eng_page, x, y);
+core/pointer.goose:426: [doc_cur] if doc_cur == DOC_CHROME {
+core/pointer.goose:427: [eng_chrome] hokka_selection_clear__doc(eng_chrome);
+core/pointer.goose:430: [eng_page] hokka_selection_clear__doc(eng_page);
+core/pointer.goose:446: [doc_cur] if doc_cur == DOC_CHROME {
+core/pointer.goose:447: [eng_chrome] return hokka_selection_rect_count__doc(eng_chrome);
+core/pointer.goose:449: [eng_page] return hokka_selection_rect_count__doc(eng_page);
+core/pointer.goose:459: [doc_cur] if doc_cur == DOC_CHROME {
+core/pointer.goose:460: [eng_chrome] return hokka_selection_rect__doc(eng_chrome, idx);
+core/pointer.goose:462: [eng_page] return hokka_selection_rect__doc(eng_page, idx);
+core/pointer.goose:474: [doc_cur] if doc_cur == DOC_CHROME {
+core/pointer.goose:475: [eng_chrome] return hokka_selection_text__doc(eng_chrome);
+core/pointer.goose:477: [eng_page] return hokka_selection_text__doc(eng_page);
+core/types.goose:13: [eng_page] //   (`eng_page`, `eng_chrome`) plus `doc_cur`, the one exports act on. Each
+core/types.goose:18: [eng_page] //   core/hokka.goose exports ──select──▶ eng_page | eng_chrome by doc_cur
+core/types.goose:636: [DOC_CHROME] doc_tag:        u32                = 0, // handle tag: 0 page, DOC_CHROME_TAG chrome (#206)
+core/types.goose:641: [doc_cur] // Exports act on the engine `doc_cur` selects; internal code gets it as `eng`.
+core/types.goose:642: [DOC_PAGE] const DOC_PAGE: u32 = 0;
+core/types.goose:643: [DOC_CHROME] const DOC_CHROME: u32 = 1;
+core/types.goose:644: [DOC_COUNT] const DOC_COUNT: u32 = 2;
+core/types.goose:645: [DOC_CHROME] const DOC_CHROME_TAG: u32 = 2147483648; // top bit of a handle's generation field
+core/types.goose:646: [eng_page] var eng_page: Engine = Engine { .. };
+core/types.goose:647: [eng_chrome] var eng_chrome: Engine = Engine { .. };
+core/types.goose:648: [doc_cur] var doc_cur: u32 = 0;
+host/chrome_doc.c:19: [DOC_CHROME] #define DOC_CHROME 1u
+host/chrome_doc.c:95: [DOC_CHROME] uint32_t prev = hokka_doc_select(DOC_CHROME);
+host/chrome_doc.c:148: [hokka_doc_select] hokka_doc_select(prev);
+host/chrome_doc.c:154: [DOC_CHROME] uint32_t prev = hokka_doc_select(DOC_CHROME);
+host/chrome_doc.c:157: [hokka_doc_select] hokka_doc_select(prev);
+host/chrome_doc.c:164: [DOC_CHROME] uint32_t prev = hokka_doc_select(DOC_CHROME);
+host/chrome_doc.c:170: [hokka_doc_select] hokka_doc_select(prev);
+host/chrome_doc.c:175: [DOC_CHROME] uint32_t prev = hokka_doc_select(DOC_CHROME);
+host/chrome_doc.c:179: [hokka_doc_select] hokka_doc_select(prev);
+host/chrome_doc.c:296: [DOC_CHROME] uint32_t prev = hokka_doc_select(DOC_CHROME);
+host/chrome_doc.c:341: [hokka_doc_select] hokka_doc_select(prev);
+host/chrome_doc.c:361: [DOC_CHROME] uint32_t prev = hokka_doc_select(DOC_CHROME);
+host/chrome_doc.c:394: [hokka_doc_select] hokka_doc_select(prev);
+host/chrome_doc.h:7: [DOC_CHROME] //   lives in its own core engine (DOC_CHROME, #206) so a page can never name
+host/chrome_shell.c:28: [DOC_CHROME] #define DOC_CHROME 1u
+host/chrome_shell.c:867: [DOC_CHROME] uint32_t prev = hokka_doc_select(DOC_CHROME);
+host/chrome_shell.c:869: [hokka_doc_select] hokka_doc_select(prev);
+host/chrome_shell.c:960: [DOC_CHROME] uint32_t prev = hokka_doc_select(DOC_CHROME);
+host/chrome_shell.c:969: [hokka_doc_select] hokka_doc_select(prev);
+host/chrome_shell.c:974: [DOC_CHROME] uint32_t prev = hokka_doc_select(DOC_CHROME);
+host/chrome_shell.c:982: [hokka_doc_select] hokka_doc_select(prev);
+host/chrome_shell.c:988: [DOC_CHROME] uint32_t prev = hokka_doc_select(DOC_CHROME);
+host/chrome_shell.c:993: [hokka_doc_select] hokka_doc_select(prev);
+host/chrome_shell.h:29: [eng_chrome] //                             chrome engine (eng_chrome)
+host/chrome_shell.h:178: [hokka_doc_select] // the chrome document (hokka_doc_select(1)) and painting its scene. Returns 1
+host/scene_painter.c:227: [doc_cur] if (p && p->draw_rect && whole && g_hl_w > 0.0f && g_hl_h > 0.0f && hokka_doc_current() == 0)
+linux/hokka_linux.c:1060: [hokka_doc_select] uint32_t previous_document = hokka_doc_select(1);
+linux/hokka_linux.c:1064: [hokka_doc_select] hokka_doc_select(previous_document);
+linux/hokka_linux.c:1088: [hokka_doc_select] previous_document = hokka_doc_select(1);
+linux/hokka_linux.c:1090: [hokka_doc_select] hokka_doc_select(previous_document);
+macos/HokkaShellLayer.m:56: [hokka_doc_select] uint32_t previous_document = hokka_doc_select(1);
+macos/HokkaShellLayer.m:58: [hokka_doc_select] hokka_doc_select(previous_document);
+macos/wgpu_renderer.h:75: [hokka_doc_select] // (hokka_doc_select(1)) into `cg`, a y-down context such as a flipped NSView's,
+macos/wgpu_renderer.m:495: [hokka_doc_select] uint32_t previous_document = hokka_doc_select(1);
+macos/wgpu_renderer.m:497: [hokka_doc_select] hokka_doc_select(previous_document);
