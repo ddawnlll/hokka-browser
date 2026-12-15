@@ -46,7 +46,7 @@
         "sha256": "8bf3e28abb4546c033e160da1145fb6bc7e079f0c89ee28c50a99e7469b3ab7d"
       }
     ],
-    "hash": "9d29f81658e8721c4bb8e825d25fd74f95e8027780d70356c5c32cf9beb82a71"
+    "hash": "29ad7d60f3206595f0fd5f663152fd9d81bfc0b4fabc4aae5ceef40fe4d7e6e1"
   },
   "artifacts": [
     {
@@ -75,12 +75,17 @@
     },
     {
       "path": "raw/wpt071-baseline.log",
-      "kind": "log",
+      "kind": "data",
       "role": "data",
       "stage": "candidate",
       "sha256": "2e2783169a793f946c9ced0e6bd5bc990e78bc5e26761eb24be8cd46518375bb",
       "bytes": 16154
     }
   ],
-  "notes": "Baseline at base_sha (runner fixes in same PR). Re-measure after fixes land; numbers in README.md."
+  "notes": "Baseline at base_sha (runner fixes in same PR). Re-measure after fixes land; numbers in README.md.",
+  "tests": {
+    "changed": false,
+    "reviewed": true,
+    "note": "runner/manifest changes are the subject of this PR; no prior tests modified"
+  }
 }
