@@ -1082,6 +1082,8 @@ recursive fn css_parse_mix_arg(
         while i < slen && is_ascii_whitespace(s[i]) { i += 1; }
         if i >= slen { break; }
         let st = i;
+        // '+' and '.' end a name or hash, but can belong to a leading percentage.
+        let starts_name = s[st] == '#' || css_starts_ident(s, st);
         var d: i64 = 0;
         while i < slen {
             // A hex escape consumes its optional whitespace inside the token.
@@ -1093,6 +1095,9 @@ recursive fn css_parse_mix_arg(
             if s[i] == '(' { d += 1; }
             else if s[i] == ')' && d > 0 { d -= 1; }
             else if d == 0 && is_ascii_whitespace(s[i]) { break; }
+            else if d == 0 && starts_name && (s[i] == '+' || s[i] == '.') {
+                break;
+            }
             i += 1;
             // A percentage or a closed function ends a component even without whitespace.
             if d == 0 && (s[i - 1] == '%' || s[i - 1] == ')') {
