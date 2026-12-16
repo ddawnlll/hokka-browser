@@ -307,24 +307,38 @@ def test_headless_ppm_render():
         out_ppm.unlink(missing_ok=True)
 
 
-# CSS Color 4: a malformed HSL declaration must leave the previous color intact.
-def test_hsl_separators():
+# CSS Color 4: preserve fallback on malformed input and clip converted channels.
+def test_hsl_and_srgb_declarations():
     invalid = (
         "0,100% 50%", "0 100%,50%", "0,,100%,50%", "0,100%,50%,",
         "0 100% 50% /", "0 100% 50% 1", "0,100%,50% / 1", "0,100%,50",
     )
     valid = ("0,100%,50%", "0,100%,50%,1", "0 100 50", "0 100% 50% / 1")
+    cases = {arguments: 0xFF0000FF for arguments in invalid}
+    cases.update({arguments: 0xFFFF0000 for arguments in valid})
+    cases.update({
+        "0 200% 25%": 0xFFBF0000,
+        "0,200%,-25%": 0xFF004040,
+        "0 200% 125%": 0xFFBFFFFF,
+        "0 -100% 50%": 0xFF808080,
+    })
+    declarations = {f"hsl({arguments})": color for arguments, color in cases.items()}
+    declarations.update({
+        "color(srgb .5 100% -1 / 1)": 0xFF80FF00,
+        "color(srgb 1,0,0)": 0xFF0000FF,
+        "color(unknown 1 0 0)": 0xFF0000FF,
+        "rgb(1,0,0)": 0xFF010000,
+    })
     with tempfile.TemporaryDirectory() as directory:
-        page = Path(directory) / "hsl.html"
+        page = Path(directory) / "colors.html"
         page.write_text("<!doctype html>" + "".join(
-            f'<p style="color:blue;color:hsl({arguments})">case{index}</p>'
-            for index, arguments in enumerate(invalid + valid)
+            f'<p style="color:blue;color:{value}">case{index}</p>'
+            for index, value in enumerate(declarations)
         ), encoding="utf-8")
         scene = json.loads(run(["--scene", str(page)]).stdout)
         colors = {item["text"]: item["color"] for item in scene["items"] if item["kind"] == "text"}
-        for index, arguments in enumerate(invalid + valid):
-            expected = 0xFF0000FF if index < len(invalid) else 0xFFFF0000
-            assert colors[f"case{index}"] == expected, f"hsl({arguments}): {colors}"
+        for index, (value, expected) in enumerate(declarations.items()):
+            assert colors[f"case{index}"] == expected, f"{value}: {colors}"
 
 
 # The background shorthand must rasterize the color without its repeat keyword.
@@ -876,7 +890,7 @@ def main() -> int:
     test_currentcolor_used_value()
     test_malformed_html_and_cli_errors()
     test_headless_ppm_render()
-    test_hsl_separators()
+    test_hsl_and_srgb_declarations()
     test_background_shorthand_color()
     test_bench_and_style_sharing()
     test_canvas_background_propagation()

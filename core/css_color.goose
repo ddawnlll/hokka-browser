@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 The Anser Contributors
 
-// CSS Color 4 parsers: 148 named colors, hex, rgb/rgba, hsl/hsla, and color-mix().
+// CSS Color 4/5: named colors, hex, RGB, color(srgb), HSL, OKLab/OKLCH and color-mix().
 
 import std;
 import utf8;
@@ -287,15 +287,16 @@ fn css_parse_hex_color(hex: const u8[:]) -> CssColor, bool {
     return CssColor { kind: ColorKind.Rgba, rgba: css_pack_rgba(r, g, b, a) }, true;
 }
 
-// Parses either legacy comma-separated RGB or modern RGB with optional slash alpha.
-fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:]) -> CssColor, bool {
+// color(srgb) shares modern rgb() syntax but uses unit-scale numeric channels.
+fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], normalized: bool) -> CssColor, bool {
+    let number_scale: f32 = if normalized { 255.0 } else { 1.0 };
     let first, first_err = css_next_non_ws(tok, s);
     guard first_err == AnserError.Ok &&
           (first == CssTokKind.Number || first == CssTokKind.Percentage) else { return CssColor { .. }, false; }
     let first_val = tok.num_val;
     var k, err = css_next_non_ws(tok, s);
-    let legacy = k == CssTokKind.Comma;
-    var vals: f32[3] = [first_val, 0.0, 0.0];
+    let legacy = !normalized && k == CssTokKind.Comma;
+    var vals: f32[3] = [first_val * number_scale, 0.0, 0.0];
     if first == CssTokKind.Percentage { vals[0] = first_val * 2.55; }
     for channel in 1..3 {
         guard err == AnserError.Ok else { return CssColor { .. }, false; }
@@ -305,7 +306,8 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:]) -> CssColor, bool {
             guard err == AnserError.Ok && k == first else { return CssColor { .. }, false; }
         }
         guard k == CssTokKind.Number || k == CssTokKind.Percentage else { return CssColor { .. }, false; }
-        vals[channel] = if k == CssTokKind.Percentage { tok.num_val * 2.55 } else { tok.num_val };
+        let scale = if k == CssTokKind.Percentage { 2.55 } else { number_scale };
+        vals[channel] = tok.num_val * scale;
         k, err = css_next_non_ws(tok, s);
     }
 
@@ -349,12 +351,15 @@ fn css_mod_360(h_deg: f32) -> f32 {
     return res as f32;
 }
 
+// CSS Color 4 floors negative saturation but preserves extended HSL values
+// until the converted channels are clipped to the packed RGB range.
 fn css_hsl_to_rgba(h_deg: f32, s_pct: f32, l_pct: f32, a_u8: u32) -> u32 {
     let h = css_mod_360(h_deg);
     var sat = s_pct / 100.0;
-    if sat < 0.0 { sat = 0.0; } else if sat > 1.0 { sat = 1.0; }
-    var lit = l_pct / 100.0;
-    if lit < 0.0 { lit = 0.0; } else if lit > 1.0 { lit = 1.0; }
+    if sat < 0.0 {
+        sat = 0.0;
+    }
+    let lit = l_pct / 100.0;
 
     let c = (1.0 - css_fabs(2.0 * lit - 1.0)) * sat;
     let hp = h / 60.0;
@@ -771,7 +776,16 @@ fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
     if ascii_eq_ignore_case(tok.text_buf[..], "rgb")
         || ascii_eq_ignore_case(tok.text_buf[..], "rgba")
     {
-        return css_parse_rgb_func(tok, s);
+        return css_parse_rgb_func(tok, s, false);
+    }
+    if ascii_eq_ignore_case(tok.text_buf[..], "color") {
+        let space, space_error = css_next_non_ws(tok, s);
+        if space_error != AnserError.Ok || space != CssTokKind.Ident
+            || !ascii_eq_ignore_case(tok.text_buf[..], "srgb")
+        {
+            return CssColor { .. }, false;
+        }
+        return css_parse_rgb_func(tok, s, true);
     }
     if ascii_eq_ignore_case(tok.text_buf[..], "hsl")
         || ascii_eq_ignore_case(tok.text_buf[..], "hsla")
