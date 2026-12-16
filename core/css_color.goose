@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The Anser Contributors
 
 // CSS Color 4/5: named colors, hex, RGB, encoded and linear sRGB and Display P3,
-// A98 RGB, ProPhoto RGB, XYZ D50/D65, HSL, HWB, Lab, OKLab/OKLCH and color-mix().
+// A98 RGB, ProPhoto RGB, XYZ D50/D65, HSL, HWB, Lab/LCH, OKLab/OKLCH and color-mix().
 
 import std;
 import utf8;
@@ -218,10 +218,17 @@ fn css_sin_cos_deg(deg: f64) -> f64, f64 {
         a = -180.0 - a;
         flip_cos = true;
     }
+    // Keep the polynomial within 45 degrees: cosine error near 90 shifts Lab channels.
+    let complementary = a > 45.0 || a < -45.0;
+    let negative_sine = a < 0.0;
+    if complementary { a = if negative_sine { 90.0 + a } else { 90.0 - a }; }
     let rad = a * 0.017453292519943295;
     let r2 = rad * rad;
     let s = rad * (1.0 - r2 * (0.16666666666666666 - r2 * (0.008333333333333333 - r2 * 0.0001984126984126984)));
     let c = 1.0 - r2 * (0.5 - r2 * (0.041666666666666664 - r2 * 0.001388888888888889));
+    if complementary {
+        return (if negative_sine { -c } else { c }), if flip_cos { -s } else { s };
+    }
     return s, if flip_cos { -c } else { c };
 }
 
@@ -692,14 +699,17 @@ fn css_parse_ok_alpha(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
 
 enum LabSyntax {
     Lab,
+    Lch,
     Oklab,
     Oklch,
 }
 
 // Parse the shared CSS Color 4 Lab-family grammar with space-specific scales.
 fn css_parse_lab_func(tok: CssTokenizer&, source: const u8[:], syntax: LabSyntax) -> CssColor, bool {
-    let lightness_scale: f64 = if syntax == LabSyntax.Lab { 100.0 } else { 1.0 };
-    let axis_scale: f64 = if syntax == LabSyntax.Lab { 125.0 } else { 0.4 };
+    let uses_d50 = syntax == LabSyntax.Lab || syntax == LabSyntax.Lch;
+    let polar = syntax == LabSyntax.Lch || syntax == LabSyntax.Oklch;
+    let lightness_scale: f64 = if uses_d50 { 100.0 } else { 1.0 };
+    let axis_scale: f64 = if syntax == LabSyntax.Lch { 150.0 } else if uses_d50 { 125.0 } else { 0.4 };
     var vals:  f64[4] = [0.0, 0.0, 0.0, 255.0];
     var count: i64    = 0;
     var saw_slash = false;
@@ -718,7 +728,7 @@ fn css_parse_lab_func(tok: CssTokenizer&, source: const u8[:], syntax: LabSyntax
         var ok = false;
         if count == 0 {
             v, ok = css_parse_ok_comp(tok, k, lightness_scale);
-        } else if count == 1 || (syntax != LabSyntax.Oklch && count == 2) {
+        } else if count == 1 || (!polar && count == 2) {
             v, ok = css_parse_ok_comp(tok, k, axis_scale);
         } else if count == 2 {
             v, ok = css_parse_ok_angle(tok, k);
@@ -735,7 +745,13 @@ fn css_parse_lab_func(tok: CssTokenizer&, source: const u8[:], syntax: LabSyntax
 
     let lv = css_clamp_01(vals[0] / lightness_scale);
     let a_u8 = css_clamp_u8_f64(vals[3]);
-    if syntax == LabSyntax.Lab {
+    if polar {
+        let chroma = if vals[1] < 0.0 { 0.0 } else { vals[1] };
+        let sine, cosine = css_sin_cos_deg(vals[2]);
+        vals[1] = chroma * cosine;
+        vals[2] = chroma * sine;
+    }
+    if uses_d50 {
         // CSS Color 4 Lab uses the D50 reference white and achromatic limits.
         if lv == 0.0 || lv == 1.0 {
             return css_linear_srgb_to_rgba(lv, lv, lv, a_u8), true;
@@ -748,12 +764,7 @@ fn css_parse_lab_func(tok: CssTokenizer&, source: const u8[:], syntax: LabSyntax
             a_u8,
         ), true;
     }
-    if syntax == LabSyntax.Oklab {
-        return css_oklab_to_rgba(lv, vals[1], vals[2], a_u8), true;
-    }
-    let ch = if vals[1] < 0.0 { 0.0 } else { vals[1] };
-    let sn, cs = css_sin_cos_deg(vals[2]);
-    return css_oklab_to_rgba(lv, ch * cs, ch * sn, a_u8), true;
+    return css_oklab_to_rgba(lv, vals[1], vals[2], a_u8), true;
 }
 
 enum ColorMixSpace {
@@ -1023,6 +1034,9 @@ fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
     }
     if ascii_eq_ignore_case(tok.text_buf[..], "lab") {
         return css_parse_lab_func(tok, s, LabSyntax.Lab);
+    }
+    if ascii_eq_ignore_case(tok.text_buf[..], "lch") {
+        return css_parse_lab_func(tok, s, LabSyntax.Lch);
     }
     if ascii_eq_ignore_case(tok.text_buf[..], "oklab") {
         return css_parse_lab_func(tok, s, LabSyntax.Oklab);
