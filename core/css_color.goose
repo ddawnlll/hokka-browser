@@ -1084,6 +1084,12 @@ recursive fn css_parse_mix_arg(
         let st = i;
         var d: i64 = 0;
         while i < slen {
+            // A hex escape consumes its optional whitespace inside the token.
+            if css_is_valid_escape(s, i) {
+                i += 1;
+                css_skip_escape(s, i);
+                continue;
+            }
             if s[i] == '(' { d += 1; }
             else if s[i] == ')' && d > 0 { d -= 1; }
             else if d == 0 && is_ascii_whitespace(s[i]) { break; }
