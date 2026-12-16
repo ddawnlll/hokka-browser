@@ -1086,9 +1086,16 @@ recursive fn css_parse_mix_arg(
     var n:    i64 = 0;
     let slen = s.len;
     var i: i64 = 0;
-    while i < slen && n < 2 {
-        while i < slen && is_ascii_whitespace(s[i]) { i += 1; }
+    while i < slen {
+        css_skip_comments(s, i);
         if i >= slen { break; }
+        if is_ascii_whitespace(s[i]) {
+            i += 1;
+            continue;
+        }
+        if n == 2 {
+            return CssColor { .. }, 0.0, false, false;
+        }
         let st = i;
         // '+' and '.' end a name or hash, but can belong to a leading percentage.
         let starts_name = s[st] == '#' || css_starts_ident(s, st);
@@ -1098,6 +1105,12 @@ recursive fn css_parse_mix_arg(
             if css_is_valid_escape(s, i) {
                 i += 1;
                 css_skip_escape(s, i);
+                continue;
+            }
+            // Comments separate tokens; nested functions parse their own comments.
+            if s[i] == '/' && i + 1 < slen && s[i + 1] == '*' {
+                if d == 0 { break; }
+                css_skip_comments(s, i);
                 continue;
             }
             if s[i] == '(' { d += 1; }
@@ -1115,8 +1128,6 @@ recursive fn css_parse_mix_arg(
         if n == 0 { p0_s = st; p0_e = i; } else { p1_s = st; p1_e = i; }
         n += 1;
     }
-    while i < slen && is_ascii_whitespace(s[i]) { i += 1; }
-    guard i == slen else { return CssColor { .. }, 0.0, false, false; }
     if n == 1 {
         let c, ok = parse_css_color_depth(s[p0_s..p0_e], prefers_dark, depth + 1);
         return c, 0.0, false, ok;
