@@ -840,7 +840,12 @@ fn css_parse_mix_space(raw: const u8[:]) -> ColorMixSpace, HueInterp, bool {
     var sp = ColorMixSpace.Srgb;
     if ascii_eq_ignore_case(tok.text_buf[..], "srgb") {
         sp = ColorMixSpace.Srgb;
-    } else if ascii_eq_ignore_case(tok.text_buf[..], "srgb-linear") {
+    } else if ascii_eq_ignore_case(tok.text_buf[..], "srgb-linear")
+        || ascii_eq_ignore_case(tok.text_buf[..], "xyz")
+        || ascii_eq_ignore_case(tok.text_buf[..], "xyz-d65")
+        || ascii_eq_ignore_case(tok.text_buf[..], "xyz-d50") {
+        // XYZ conversion and D50 adaptation are linear, so mixing packed
+        // sRGB stops in linear light avoids a redundant matrix round trip.
         sp = ColorMixSpace.SrgbLinear;
     } else if ascii_eq_ignore_case(tok.text_buf[..], "lab") {
         sp = ColorMixSpace.Lab;
