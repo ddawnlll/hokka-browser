@@ -911,6 +911,7 @@ fn css_mix_srgb_channels(
     };
 }
 
+// Premultiply Cartesian channels or lightness and chroma, never hue.
 fn css_mix_ok_channels(
     c1:         CssColor,
     c2:         CssColor,
@@ -928,28 +929,21 @@ fn css_mix_ok_channels(
     let l1, oa1, ob1 = css_rgba_to_oklab(c1);
     let l2, oa2, ob2 = css_rgba_to_oklab(c2);
 
-    // Carry forward non-transparent component chromaticity if one endpoint has zero alpha.
-    let eff_l1 = if a1 > 0.0001 { l1 } else { l2 };
-    let eff_l2 = if a2 > 0.0001 { l2 } else { l1 };
-    let eff_a1 = if a1 > 0.0001 { oa1 } else { oa2 };
-    let eff_a2 = if a2 > 0.0001 { oa2 } else { oa1 };
-    let eff_b1 = if a1 > 0.0001 { ob1 } else { ob2 };
-    let eff_b2 = if a2 > 0.0001 { ob2 } else { ob1 };
-
-    let ml = (eff_l1 * a1 * t1 + eff_l2 * a2 * t2) / out_a;
+    let ml = (l1 * a1 * t1 + l2 * a2 * t2) / out_a;
     let final_a = css_clamp_u8_f64(out_a * alpha_mult * 255.0);
     if !polar {
-        let ma = (eff_a1 * a1 * t1 + eff_a2 * a2 * t2) / out_a;
-        let mb = (eff_b1 * a1 * t1 + eff_b2 * a2 * t2) / out_a;
+        let ma = (oa1 * a1 * t1 + oa2 * a2 * t2) / out_a;
+        let mb = (ob1 * a1 * t1 + ob2 * a2 * t2) / out_a;
         return css_oklab_to_rgba(ml, ma, mb, final_a);
     }
 
-    let c1_sq = eff_a1 * eff_a1 + eff_b1 * eff_b1;
-    let c2_sq = eff_a2 * eff_a2 + eff_b2 * eff_b2;
+    // A fully transparent chromatic stop still contributes its own hue.
+    let c1_sq = oa1 * oa1 + ob1 * ob1;
+    let c2_sq = oa2 * oa2 + ob2 * ob2;
     let ch1 = if c1_sq > 0.0 { css_f64_pow(c1_sq, 0.5) } else { 0.0 };
     let ch2 = if c2_sq > 0.0 { css_f64_pow(c2_sq, 0.5) } else { 0.0 };
-    var h1 = css_atan2_deg(eff_b1, eff_a1);
-    var h2 = css_atan2_deg(eff_b2, eff_a2);
+    var h1 = css_atan2_deg(ob1, oa1);
+    var h2 = css_atan2_deg(ob2, oa2);
     if ch1 < 1.0e-5 && ch2 >= 1.0e-5 { h1 = h2; }
     else if ch2 < 1.0e-5 && ch1 >= 1.0e-5 { h2 = h1; }
     let mch = (ch1 * a1 * t1 + ch2 * a2 * t2) / out_a;

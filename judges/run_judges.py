@@ -330,6 +330,11 @@ def test_color_declarations():
     declarations = {f"hsl({arguments})": color for arguments, color in cases.items()}
     declarations.update({
         "color-mix(in oklab, black, white)": 0xFF636363,
+        # Hue is not premultiplied; only achromatic stops borrow a hue.
+        "color-mix(in oklch, red, rgb(0 0 255 / 0))": 0x80D232D7,
+        "color-mix(in oklch, #00f0, red)": 0x80D232D7,
+        "color-mix(in oklch, transparent, red)": 0x80FF0000,
+        "color-mix(in oklab, red, #00f0)": 0x80FF0000,
         "color-mix(black, white)": 0xFF636363,
         r"\63 olor-mix(in srgb, red 100%, lime)": 0xFFFF0000,
         r"light-\64 ark(lime, lime)": 0xFF00FF00,
