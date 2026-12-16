@@ -1,0 +1,92 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 259,
+  "title": "Stylesheet cssRules surface + runner extractor numeric fix (campaign-cssrules)",
+  "change_kind": "nonvisual",
+  "base_sha": "3f39755eb0aedacf15fb80ed429ed0a9320e4ba9",
+  "head_sha": "324bbe3281cc807292a05812f912701203fe7c03",
+  "author": "campaign-w6",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless",
+    "device": "local worktree build, Chromium 156 oracle, WPT 7901dcf6"
+  },
+  "commands": [
+    "python3 judges/wpt_runner.py --hokka-only --manifest judges/wpt071_manifest.json (targeted 94-file cssRules subset, unchanged denominator)",
+    "make test"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "host/v8-host/src/dom_api.js",
+        "sha256": "645a71a33cce9dc2140fa7e776c8368e0f00bfa38822e80023ce4e48b2beb704"
+      },
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "3f03f8a93d4f84782e2cff70de477df80c614767913252811d6fbc4ecdcd7d4b"
+      },
+      {
+        "path": "judges/wpt071_manifest.json",
+        "sha256": "9a4b20d872046fa58730b10ae1d9b8a396811d7054d1ada8e3e224b6b332f2c7"
+      },
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "d3eadf94296a88fa5c3b695b14abfcde7132ab46d668453b3280391a2c1895f7"
+      }
+    ],
+    "hash": "d42705a2c568f5efce35fa5ded82555e24247ab9b0ee02160aa93ddf614f638c"
+  },
+  "artifacts": [
+    {
+      "path": "raw/extractor-check.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "cf6635f81225fcacf9f3b4768c26f9d2f21f9fb6bd445dad7a1a1a534717f29e",
+      "bytes": 871
+    },
+    {
+      "path": "raw/wpt-cssrules-after.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "691db9f7983d7b18929d14494f37bcb5f3e3f6ed4ff5d23d3dbd9ecc0c1e1192",
+      "bytes": 65672
+    },
+    {
+      "path": "raw/wpt-cssrules-before.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "0780c34c3382e208d62b6dcd787f8aebc4b53b137b26f5b6621ecb87da3d856b",
+      "bytes": 66542
+    },
+    {
+      "path": "raw/wpt-cssrules-diff.tsv",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "abde9fb4969e91bc0be600957140b092404d60c41a02fc6ffdc4094f2a69cc7c",
+      "bytes": 6590
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "independent-campaign-reviewer",
+    "note": "runner extractor fix in judges/wpt_runner.py; no WPT denominator change (judges/wpt071_manifest.json untouched, sha in gate); independently reviewed at integration gate (camp-review-r3-20261215T2300Z)"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-campaign-reviewer",
+    "reviewer_session": "camp-review-r3-20261215T2300Z",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "3f39755eb0aedacf15fb80ed429ed0a9320e4ba9",
+    "head_sha": "324bbe3281cc807292a05812f912701203fe7c03",
+    "gate_hash": "d42705a2c568f5efce35fa5ded82555e24247ab9b0ee02160aa93ddf614f638c",
+    "evidence_sha256": "55d327df41086c97c7caba702739eab780079ed5118cd19b67cadd55ce5597c2",
+    "reviewed_at": "2026-12-15T23:00:00Z"
+  }
+}

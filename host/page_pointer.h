@@ -85,11 +85,35 @@ HokkaPointerResult hokka_page_pointer_leave(HokkaPagePointer *pt);
 // Returns 1 when a click event was dispatched (caller must relayout+redraw).
 uint8_t hokka_page_click_js(float doc_x, float doc_y, float viewport_w);
 
-// Forwards one key (8=Backspace, 13/28=Enter, uni=code point) to the
-// core-focused page control. Returns 1 when consumed; *submit_url (when
-// non-NULL) receives the form GET URL (possibly empty) after Enter.
+// Forwards one key (8=Backspace, 127=Delete, 13/28=Enter,
+// 256=Left, 257=Right, 258=Up, 259=Down, 260=Home, 261=End, uni=code point)
+// to the core-focused page control. Returns 1 when consumed; *submit_url
+// (when non-NULL) receives the form GET URL (possibly empty) after Enter.
+// Fires standard `input`/`change` events on value changes (#255/#256).
+// Key codes shared with core/form.goose (hokka_input_key).
+#define HOKKA_FORM_KEY_BACKSPACE 8u
+#define HOKKA_FORM_KEY_DELETE    127u
+#define HOKKA_FORM_KEY_ENTER     13u
+#define HOKKA_FORM_KEY_LEFT      256u
+#define HOKKA_FORM_KEY_RIGHT     257u
+#define HOKKA_FORM_KEY_UP        258u
+#define HOKKA_FORM_KEY_DOWN      259u
+#define HOKKA_FORM_KEY_HOME      260u
+#define HOKKA_FORM_KEY_END       261u
+
 uint8_t hokka_page_form_key(uint32_t code, uint32_t uni,
                             const uint8_t **submit_url, int64_t *submit_len);
+
+// Moves keyboard focus forward/backward in document order (#255/#256).
+// Returns 1 when focus moved to a control (caller should relayout+redraw).
+uint8_t hokka_page_focus_tab(int forward, float viewport_w);
+
+// Dispatches a trusted `click` on the currently focused element
+// (Space/Enter activation, #255/#256). Returns 1 when dispatched.
+uint8_t hokka_page_focus_activate(float viewport_w);
+
+// True when any focusable page element holds focus (#255/#256).
+uint8_t hokka_page_any_focused(void);
 
 #ifdef __cplusplus
 }

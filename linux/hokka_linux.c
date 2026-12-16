@@ -693,6 +693,28 @@ static int lx_on_page(float x, float y) {
            y >= g_shell.page_y && y < g_shell.page_y + g_shell.page_h;
 }
 
+// True when window point (x, y) is on the closed bottom command pill's own
+// geometry (#255). The pill floats over the page card, so page dispatch must
+// win everywhere else: only the pill rect itself routes to chrome.
+// Rect mirrors host/chrome_shell.c command_bar_rect (CMD_BAR_* constants).
+static int lx_on_command_pill(float x, float y) {
+    float page_x = g_shell.sidebar_visible ? 272.0f : 0.0f;
+    float page_r = g_shell.page_x + g_shell.page_w;
+    float page_w = page_r - page_x;
+    float max_avail = page_w - 24.0f;
+    if (max_avail < 80.0f) max_avail = page_w > 0.0f ? page_w : 80.0f;
+    float bar_w = page_w - 40.0f;
+    if (bar_w > 580.0f) bar_w = 580.0f;
+    if (bar_w < 240.0f) bar_w = 240.0f;
+    if (bar_w > max_avail) bar_w = max_avail;
+    float bx = page_x + (page_w - bar_w) * 0.5f;
+    if (bx < page_x + 12.0f) bx = page_x + 12.0f;
+    if (bx + bar_w > page_r - 12.0f) bx = page_r - 12.0f - bar_w;
+    if (bx < page_x) bx = page_x;
+    float by = g_shell.height - 20.0f - 40.0f;
+    return x >= bx && x < bx + bar_w && y >= by && y < by + 40.0f;
+}
+
 // True when window point (x, y) is on the docked DevTools pane.
 static int lx_on_devtools(const LxApp *app, float x, float y) {
     return app->devtools_open && app->dt_ui.window_mode != HOKKA_DT_WIN_WINDOW && g_shell.devtools_w > 0.0f &&
@@ -1779,14 +1801,37 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
     }
 
     if (!in_dt_win && !route_dt) {
-        // A focused page control owns printable keys, Backspace and Enter
-        // before page scrolling shortcuts see them [M:M2].
+        // Page focus owns keys before scrolling shortcuts [M:M2] (#255/#256):
+        // Tab/Shift+Tab traversal, Space/Enter activates the focused button,
+        // text/range editing forwards to core/form.goose via page_pointer.
         if (!ctrl && !(kev->state & Mod1Mask)) {
+            if (ks == XK_Tab || ks == XK_ISO_Left_Tab) {
+                int forward = ks == XK_Tab;
+                if (hokka_page_focus_tab(forward, lx_page_viewport_w(app))) {
+                    hokka_recompute_and_layout(lx_page_viewport_w(app));
+                }
+                lx_redraw_all(app);
+                return;
+            }
+            if ((ks == XK_space) && hokka_page_any_focused() && !hokka_input_focused()) {
+                if (hokka_page_focus_activate(lx_page_viewport_w(app))) {
+                    hokka_recompute_and_layout(lx_page_viewport_w(app));
+                }
+                lx_redraw_all(app);
+                return;
+            }
             const uint8_t *submit_url = NULL;
             int64_t submit_len = 0;
             uint32_t code = 0, uni = 0;
-            if (ks == XK_BackSpace) code = 8;
-            else if (ks == XK_Return || ks == XK_KP_Enter) code = 13;
+            if (ks == XK_BackSpace) code = HOKKA_FORM_KEY_BACKSPACE;
+            else if (ks == XK_Delete) code = HOKKA_FORM_KEY_DELETE;
+            else if (ks == XK_Return || ks == XK_KP_Enter) code = HOKKA_FORM_KEY_ENTER;
+            else if (ks == XK_Left) code = HOKKA_FORM_KEY_LEFT;
+            else if (ks == XK_Right) code = HOKKA_FORM_KEY_RIGHT;
+            else if (ks == XK_Up) code = HOKKA_FORM_KEY_UP;
+            else if (ks == XK_Down) code = HOKKA_FORM_KEY_DOWN;
+            else if (ks == XK_Home) code = HOKKA_FORM_KEY_HOME;
+            else if (ks == XK_End) code = HOKKA_FORM_KEY_END;
             else if (len > 0 && (unsigned char)buf[0] >= 32u && (unsigned char)buf[0] != 127u) uni = (unsigned char)buf[0];
             if ((code || uni) && hokka_page_form_key(code, uni, &submit_url, &submit_len)) {
                 if (submit_url && submit_len > 0) {
@@ -1799,6 +1844,15 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
                         lx_load_target(app, next_u, lx_page_viewport_w(app));
                 }
                 hokka_recompute_and_layout(lx_page_viewport_w(app));
+                lx_redraw_all(app);
+                return;
+            }
+            // Enter on a focused button/link activates it (text fields
+            // already submitted above; buttons fall through here).
+            if ((ks == XK_Return || ks == XK_KP_Enter) && hokka_page_any_focused() && !hokka_input_focused()) {
+                if (hokka_page_focus_activate(lx_page_viewport_w(app))) {
+                    hokka_recompute_and_layout(lx_page_viewport_w(app));
+                }
                 lx_redraw_all(app);
                 return;
             }
@@ -2159,8 +2213,14 @@ int main(int argc, char **argv) {
             float by = (float)ev.xbutton.y;
             if (ev.xbutton.button == Button1) app.dt_dragging = 0;
 
-            // 1. The frame first: its commands, then a press that closes a flyout.
-            if (!is_dt_win && ev.xbutton.button == Button1) {
+            // 1. Page first (#255): a point on the page card belongs to the
+            //    page unless it is the command pill's own rect when closed.
+            //    Chrome frame commands outside the page, and an open flyout,
+            //    keep their routing; the pill must not steal page clicks.
+            if (!is_dt_win && ev.xbutton.button == Button1 && !lx_flyout_open(&app) &&
+                lx_on_page(bx, by) && !lx_on_command_pill(bx, by)) {
+                // fall through to page dispatch below
+            } else if (!is_dt_win && ev.xbutton.button == Button1) {
                 int32_t command_arg = -1;
                 HokkaChromeCmd command = hokka_chrome_shell_command_at(bx, by, &command_arg);
                 if (command != HOKKA_CHROME_CMD_NONE) {

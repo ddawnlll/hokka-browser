@@ -2313,4 +2313,207 @@ mod tests {
         assert_eq!(hokka_v8_heap_stats(&mut hs3), 0);
         assert!(hs3.total_heap_bytes > 0 && hs3.used_heap_bytes > 0);
     }
+
+    // #252: getBoundingClientRect must force a synchronous layout flush and
+    // return real border-box geometry for attached nodes (including ones
+    // created and appended during the same script), while detached nodes
+    // stay 0x0 per CSSOM (Chromium-verified). offset*/client* derive from
+    // the same rect; getClientRects returns one rect for a boxed node.
+    #[test]
+    fn test_cssom_geometry_fresh_layout_252() {
+        unsafe { goose_init(0, std::ptr::null_mut()) };
+        hokka_v8_init();
+        let html = br#"<!doctype html><html><head><style>body{margin:0}.box{width:120px;height:40px}</style></head><body>
+        <div id="pre" style="width:200px;height:30px">pre</div>
+        <script>
+          function fmt(r) { return r.width + 'x' + r.height + '@' + r.left + ',' + r.top; }
+          var d = document.createElement('div'); d.textContent = 'hello';
+          console.log('DETACHED:' + fmt(d.getBoundingClientRect()));
+          document.body.appendChild(d);
+          console.log('ATTACHED:' + fmt(d.getBoundingClientRect()) + ' ow=' + d.offsetWidth + ' oh=' + d.offsetHeight + ' cw=' + d.clientWidth + ' ch=' + d.clientHeight);
+          var e = document.createElement('div'); e.className = 'box';
+          console.log('STYLED_DETACHED:' + fmt(e.getBoundingClientRect()));
+          document.body.appendChild(e);
+          console.log('STYLED_ATTACHED:' + fmt(e.getBoundingClientRect()));
+          var empty = document.createElement('div'); document.body.appendChild(empty);
+          console.log('EMPTY:' + fmt(empty.getBoundingClientRect()) + ' ow=' + empty.offsetWidth);
+          console.log('PRE:' + fmt(document.getElementById('pre').getBoundingClientRect()));
+          var crs = d.getClientRects();
+          console.log('RECTS:' + crs.length + ':' + (crs.length ? crs[0].width + 'x' + crs[0].height : '-'));
+          console.log('DETACHED_RECTS:' + document.createElement('div').getClientRects().length);
+        </script></body></html>"#;
+        unsafe {
+            hokka_doc_reset();
+            hokka_load_html(to_sl(html), 900.0);
+        }
+        let url = b"https://example.test/geometry252";
+        hokka_v8_set_document_url(url.as_ptr(), url.len());
+        let mut err_buf = [0i8; 512];
+        assert_eq!(hokka_v8_run_document_scripts(900.0, 5000, err_buf.as_mut_ptr(), err_buf.len()), 0);
+        let mut cbuf = vec![0i8; 16384];
+        let clen = hokka_v8_console_json(cbuf.as_mut_ptr(), cbuf.len());
+        assert!(clen > 0);
+        let cjson = unsafe { CStr::from_ptr(cbuf.as_ptr()) }.to_string_lossy().into_owned();
+        assert!(cjson.contains("DETACHED:0x0@0,0"), "detached must stay 0x0: {cjson}");
+        assert!(cjson.contains("STYLED_DETACHED:0x0@0,0"), "styled detached must stay 0x0: {cjson}");
+        // Attached-immediate reads use real geometry (900px viewport, body
+        // margin 0): the text div is full-width; the styled box is 120x40.
+        assert!(cjson.contains("ATTACHED:900x"), "attached div must be full width, not 0x0: {cjson}");
+        assert!(cjson.contains("STYLED_ATTACHED:120x40@"), "styled attached must be 120x40: {cjson}");
+        assert!(cjson.contains("PRE:200x30@"), "pre-existing node must be 200x30: {cjson}");
+        assert!(cjson.contains("EMPTY:900x0@"), "empty attached block keeps width, zero height: {cjson}");
+        assert!(cjson.contains("RECTS:1:900x0"), "attached node has one client rect: {cjson}");
+        assert!(cjson.contains("DETACHED_RECTS:0"), "detached node has no client rects: {cjson}");
+        drop_active_vm();
+    }
+
+    // Text-field selection (WHATWG HTML): selectionStart/End/Direction,
+    // setSelectionRange, select() and setRangeText for input/textarea.
+    // Inapplicable input types return null and throw InvalidStateError.
+    #[test]
+    fn test_textfield_selection_wpt() {
+        unsafe { goose_init(0, std::ptr::null_mut()) };
+        hokka_v8_init();
+        let html = br#"<!doctype html><html><body>
+        <input id="i" type="text" value="abcde">
+        <textarea id="t">abcde</textarea>
+        <input id="c" type="checkbox">
+        <script>
+          var i = document.getElementById('i');
+          console.log('INIT:' + i.selectionStart + ',' + i.selectionEnd + ',' + i.selectionDirection);
+          var prog = document.createElement('input');
+          prog.value = 'abcde';
+          console.log('PROGINIT:' + prog.selectionStart + ',' + prog.selectionEnd + ',' + prog.selectionDirection);
+          i.setSelectionRange(1, 3, 'backward');
+          console.log('SSR:' + i.selectionStart + ',' + i.selectionEnd + ',' + i.selectionDirection);
+          i.value = 'abcde';
+          console.log('SAME:' + i.selectionStart + ',' + i.selectionEnd + ',' + i.selectionDirection);
+          i.value = 'abcdefg';
+          console.log('DIFF:' + i.selectionStart + ',' + i.selectionEnd + ',' + i.selectionDirection);
+          i.selectionStart = 8;
+          console.log('SETSS:' + i.selectionStart + ',' + i.selectionEnd);
+          i.setSelectionRange(6, 5);
+          console.log('SSRREV:' + i.selectionStart + ',' + i.selectionEnd);
+          i.select();
+          console.log('SELECT:' + i.selectionStart + ',' + i.selectionEnd);
+          i.setRangeText('XYZ', 0, 3, 'preserve');
+          console.log('SRT:' + i.value + ':' + i.selectionStart + ',' + i.selectionEnd);
+          var t = document.getElementById('t');
+          console.log('TAINIT:' + t.selectionStart + ',' + t.selectionEnd);
+          t.setSelectionRange(0, 1);
+          console.log('TASSR:' + t.selectionStart + ',' + t.selectionEnd);
+          var c = document.getElementById('c');
+          console.log('CB:' + c.selectionStart);
+          try { c.selectionStart = 0; console.log('CBSET:OK'); } catch (e) { console.log('CBSET:' + e.name); }
+          try { c.setSelectionRange(0, 0); console.log('CBSSR:OK'); } catch (e) { console.log('CBSSR:' + e.name); }
+          c.select();
+          console.log('CBSELECT:OK');
+          var fired = 0;
+          i.addEventListener('select', function(e) { fired++; console.log('EV:' + e.isTrusted + ':' + e.bubbles + ':' + e.cancelable); });
+          i.setSelectionRange(0, 1);
+          console.log('SYNCFIRED:' + fired);
+          setTimeout(function() { console.log('ASYNCFIRED:' + fired); }, 10);
+        </script></body></html>"#;
+        unsafe {
+            hokka_doc_reset();
+            hokka_load_html(to_sl(html), 900.0);
+        }
+        let url = b"https://example.test/selectionw4";
+        hokka_v8_set_document_url(url.as_ptr(), url.len());
+        let mut err_buf = [0i8; 512];
+        assert_eq!(hokka_v8_run_document_scripts(900.0, 5000, err_buf.as_mut_ptr(), err_buf.len()), 0);
+        let mut cbuf = vec![0i8; 16384];
+        let clen = hokka_v8_console_json(cbuf.as_mut_ptr(), cbuf.len());
+        assert!(clen > 0);
+        let cjson = unsafe { CStr::from_ptr(cbuf.as_ptr()) }.to_string_lossy().into_owned();
+        assert!(cjson.contains("INIT:0,0,forward"), "parsed input starts at 0: {cjson}");
+        assert!(cjson.contains("PROGINIT:5,5,forward"), "value-set input starts collapsed at end: {cjson}");
+        assert!(cjson.contains("SSR:1,3,backward"), "setSelectionRange backward: {cjson}");
+        assert!(cjson.contains("SAME:1,3,backward"), "same value preserves selection: {cjson}");
+        assert!(cjson.contains("DIFF:7,7,forward"), "different value collapses to end: {cjson}");
+        assert!(cjson.contains("SETSS:7,7"), "selectionStart clamps to value length: {cjson}");
+        assert!(cjson.contains("SSRREV:5,5"), "end before start collapses to end: {cjson}");
+        assert!(cjson.contains("SELECT:0,7"), "select() selects all: {cjson}");
+        assert!(cjson.contains("SRT:XYZdefg:0,7"), "setRangeText preserve keeps selection over replaced range: {cjson}");
+        assert!(cjson.contains("TAINIT:0,0"), "parsed textarea starts at 0: {cjson}");
+        assert!(cjson.contains("TASSR:0,1"), "textarea setSelectionRange: {cjson}");
+        assert!(cjson.contains("CB:null"), "checkbox selectionStart is null: {cjson}");
+        assert!(cjson.contains("CBSET:InvalidStateError"), "checkbox selectionStart setter throws: {cjson}");
+        assert!(cjson.contains("CBSSR:InvalidStateError"), "checkbox setSelectionRange throws: {cjson}");
+        assert!(cjson.contains("CBSELECT:OK"), "checkbox select() is a no-op: {cjson}");
+        assert!(cjson.contains("SYNCFIRED:0"), "select event must not fire synchronously: {cjson}");
+        assert!(cjson.contains("EV:true:true:false"), "queued select is trusted/bubbling/non-cancelable: {cjson}");
+        assert!(cjson.contains("ASYNCFIRED:1"), "queued select fires once asynchronously: {cjson}");
+        drop_active_vm();
+    }
+
+    #[test]
+    fn test_document_ready_state_and_fonts_ready() {
+        unsafe { goose_init(0, std::ptr::null_mut()) };
+        hokka_v8_init();
+        let html = br#"<!doctype html><html><body>
+        <script>
+          console.log('INITRS:' + document.readyState);
+          console.log('FONTSTYPE:' + typeof document.fonts);
+          console.log('FSAMESINGLETON:' + (document.fonts === document.fonts));
+          console.log('FINSTANCE:' + (document.fonts instanceof FontFaceSet));
+          console.log('FSTATUS0:' + document.fonts.status);
+          console.log('FSIZE0:' + document.fonts.size);
+          console.log('FITERN0:' + [...document.fonts].length);
+          console.log('FCHECKX:' + document.fonts.check('12px NoSuchFamily'));
+          try { document.fonts.check(); console.log('FCHECKNOARG:OK'); } catch (e) { console.log('FCHECKNOARG:' + e.name); }
+          try { new FontFaceSet(); console.log('FCTOR:OK'); } catch (e) { console.log('FCTOR:' + e.name); }
+          try { document.fonts.add(null); console.log('FADDNULL:OK'); } catch (e) { console.log('FADDNULL:' + e.name); }
+          document.fonts.add({});
+          console.log('FADDSIZE:' + document.fonts.size);
+          console.log('FHAS:' + document.fonts.has({}));
+          console.log('FDEL:' + document.fonts.delete({}));
+          document.fonts.load('12px NoSuchFamily').then(function(v) { console.log('FLOAD:' + v.length + ':' + Array.isArray(v)); });
+          document.addEventListener('readystatechange', function() { console.log('RSC:' + document.readyState); });
+          document.addEventListener('DOMContentLoaded', function() { console.log('DCL:' + document.readyState); });
+          window.addEventListener('load', function() {
+            console.log('LOAD:' + document.readyState);
+            document.fonts.ready.then(function() { console.log('LOADTHENREADY:' + document.fonts.status); });
+          });
+          document.fonts.ready.then(function(v) { console.log('READYTHEN:' + (v === document.fonts) + ':' + document.fonts.status + ':' + document.readyState); });
+          (async function() { await document.fonts.ready; console.log('AWAITREADY:' + document.fonts.status); })();
+          console.log('SYNCEND:' + document.readyState);
+        </script></body></html>"#;
+        unsafe {
+            hokka_doc_reset();
+            hokka_load_html(to_sl(html), 900.0);
+        }
+        let url = b"https://example.test/readyw5";
+        hokka_v8_set_document_url(url.as_ptr(), url.len());
+        let mut err_buf = [0i8; 512];
+        assert_eq!(hokka_v8_run_document_scripts(900.0, 5000, err_buf.as_mut_ptr(), err_buf.len()), 0);
+        let mut cbuf = vec![0i8; 16384];
+        let clen = hokka_v8_console_json(cbuf.as_mut_ptr(), cbuf.len());
+        assert!(clen > 0);
+        let cjson = unsafe { CStr::from_ptr(cbuf.as_ptr()) }.to_string_lossy().into_owned();
+        assert!(cjson.contains("INITRS:loading"), "readyState starts loading: {cjson}");
+        assert!(cjson.contains("FONTSTYPE:object"), "document.fonts is an object: {cjson}");
+        assert!(cjson.contains("FSAMESINGLETON:true"), "document.fonts is a singleton: {cjson}");
+        assert!(cjson.contains("FINSTANCE:true"), "document.fonts instanceof FontFaceSet: {cjson}");
+        assert!(cjson.contains("FSTATUS0:loading"), "fonts status loading before complete: {cjson}");
+        assert!(cjson.contains("FSIZE0:0"), "fonts set starts empty: {cjson}");
+        assert!(cjson.contains("FITERN0:0"), "fonts set iterates empty: {cjson}");
+        assert!(cjson.contains("FCHECKX:false"), "check() honestly false without FontFace loading: {cjson}");
+        assert!(cjson.contains("FCHECKNOARG:TypeError"), "check() requires an argument: {cjson}");
+        assert!(cjson.contains("FCTOR:TypeError"), "FontFaceSet is not publicly constructible: {cjson}");
+        assert!(cjson.contains("FADDNULL:TypeError"), "add(null) throws TypeError: {cjson}");
+        assert!(cjson.contains("FADDSIZE:0"), "add() fabricates no face: {cjson}");
+        assert!(cjson.contains("FHAS:false"), "has() false for unknown face: {cjson}");
+        assert!(cjson.contains("FDEL:false"), "delete() false for unknown face: {cjson}");
+        assert!(cjson.contains("FLOAD:0:true"), "load() resolves empty without loading: {cjson}");
+        assert!(cjson.contains("RSC:interactive"), "readystatechange fires interactive: {cjson}");
+        assert!(cjson.contains("DCL:interactive"), "DOMContentLoaded fires at interactive: {cjson}");
+        assert!(cjson.contains("RSC:complete"), "readystatechange fires complete: {cjson}");
+        assert!(cjson.contains("LOAD:complete"), "load fires at complete: {cjson}");
+        assert!(cjson.contains("READYTHEN:true:loaded:complete"), "fonts.ready resolves at complete with the set: {cjson}");
+        assert!(cjson.contains("AWAITREADY:loaded"), "await fonts.ready resolves loaded: {cjson}");
+        assert!(cjson.contains("LOADTHENREADY:loaded"), "fonts.ready after load stays resolved: {cjson}");
+        assert!(cjson.contains("SYNCEND:loading"), "lifecycle does not advance synchronously: {cjson}");
+        drop_active_vm();
+    }
 }

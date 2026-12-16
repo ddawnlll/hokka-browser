@@ -1,0 +1,16 @@
+<!doctype html><html><head><style>body{margin:0}.box{width:120px;height:40px}</style></head><body>
+<div id="a" class="box">hi</div>
+<input id="i" type="text" value="abcde">
+<textarea id="t">abcde</textarea>
+<input id="c" type="checkbox">
+<pre id="out"></pre>
+<script>
+var lines=[]; function log(s){lines.push(s);}
+try{ var r=document.getElementById('a').getBoundingClientRect(); log('GBCR:'+JSON.stringify(r)+' ctor='+(r&&r.constructor&&r.constructor.name)+' proto='+(typeof DOMRect)+' inst='+(typeof DOMRect!=='undefined'&&r instanceof DOMRect)+' toJSON='+(typeof r.toJSON)); }catch(e){log('GBCR_ERR:'+e);}
+try{ var rs=document.getElementById('a').getClientRects(); log('GCRs len='+rs.length+' ctor='+(rs&&rs.constructor&&rs.constructor.name)+' isArray='+Array.isArray(rs)+' protoDOMRectList='+(typeof DOMRectList)+' inst='+(typeof DOMRectList!=='undefined'&&rs instanceof DOMRectList)+' item='+(typeof rs.item)+' iter='+(typeof rs[Symbol.iterator])+' json0='+(rs[0]?JSON.stringify(rs[0]):'-')); }catch(e){log('GCRs_ERR:'+e);}
+try{ var inp=document.getElementById('i'); log('INP ss='+inp.selectionStart+' se='+inp.selectionEnd+' dir='+inp.selectionDirection+' typeofSSR='+typeof inp.setSelectionRange+' typeofSelect='+typeof inp.select+' typeofSRT='+typeof inp.setRangeText); inp.setSelectionRange&&inp.setSelectionRange(1,3,'backward'); log('INP_AFTER ss='+inp.selectionStart+' se='+inp.selectionEnd+' dir='+inp.selectionDirection); }catch(e){log('INP_ERR:'+e.name+':'+e.message);}
+try{ var cb=document.getElementById('c'); log('CB ss='+cb.selectionStart+' dir='+cb.selectionDirection); try{cb.selectionStart=0; log('CB_SETSS_OK');}catch(e){log('CB_SETSS_THROW:'+e.name);} try{cb.setSelectionRange(0,0); log('CB_SSR_OK');}catch(e){log('CB_SSR_THROW:'+e.name+':'+e.message);} }catch(e){log('CB_ERR:'+e);}
+try{ log('FONTS:'+typeof document.fonts+' status='+(document.fonts&&document.fonts.status)+' readyType='+(document.fonts&&typeof document.fonts.ready)); }catch(e){log('FONTS_ERR:'+e);}
+try{ var dr=new DOMRect(1,2,3,4); log('DOMRECT_CTOR:'+dr.x+','+dr.y+','+dr.width+','+dr.height+' json='+JSON.stringify(dr)); log('DOMRECT_FROM:'+JSON.stringify(DOMRect.fromRect({x:5,y:6}))); }catch(e){log('DOMRECT_ERR:'+e);}
+document.getElementById('out').textContent=lines.join('\n');
+</script></body></html>

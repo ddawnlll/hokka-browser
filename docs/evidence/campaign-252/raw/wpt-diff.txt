@@ -1,0 +1,122 @@
+WPT per-file pass deltas (before fa3b92a tree vs after this tree), denominator 866731 both
+before passed=25926 after passed=26362
+--- gains (top 25) ---
++278 html/rendering/replaced-elements/svg-inline-sizing/svg-inline.html 30->308
++37 css/CSS2/normal-flow/margin-collapse-through-for-various-height-values.tentative.html 0->37
++12 css/css-position/position-absolute-dynamic-formatting-context.html 0->12
++11 css/css-position/position-relative-016.html 1->12
++9 css/css-position/position-relative-015.html 1->10
++5 css/selectors/invalidation/empty-pseudo-in-has-display-none.html 7->12
++5 css/css-flexbox/percent-height-flex-items-cross-sizes-with-mutations.html 0->5
++4 html/rendering/non-replaced-elements/the-fieldset-and-legend-elements/legend-margin-inline.html 0->4
++4 css/css-values/calc-size/calc-size-out-of-flow.html 0->4
++4 css/css-values/calc-size/calc-size-list-box.html 0->4
++4 css/css-sizing/abspos-intrinsic-height-inset-percentage-child.html 0->4
++4 css/css-position/position-absolute-dynamic-containing-block.html 0->4
++4 css/css-grid/grid-lanes/grid-lanes-container-minimum-size-single-axis-scroll-container.html 0->4
++4 css/css-grid/alignment/grid-self-alignment-safe-overflow.html 0->4
++4 css/css-flexbox/dynamic-grid-flex-abspos.html 0->4
++3 css/css-fonts/variations/at-font-face-font-matching.html 0->3
++2 html/rendering/widgets/button-layout/flex.html 0->2
++2 html/rendering/non-replaced-elements/the-fieldset-and-legend-elements/legend-abspos-containing-block.tentative.html 0->2
++2 css/css-variables/variable-animation-guaranteed-invalid.html 0->2
++2 css/css-tables/visibility-hidden-nested-001.html 4->6
++2 css/css-tables/visibility-collapse-non-rowcol-001.html 3->5
++2 css/css-tables/tentative/table-fixed-minmax.html 2->4
++2 css/css-sizing/min-width-min-content-contribution.html 0->2
++2 css/css-sizing/aspect-ratio/aspect-ratio-minimum-size-single-axis-scroll-container.html 0->2
++2 css/css-position/sticky/position-sticky-overflow-hidden.html 0->2
+--- losses (all) ---
+-1 html/rendering/widgets/select-wrap-no-spill.optional.html 1->0
+-1 html/rendering/widgets/field-sizing-textarea.html 2->1
+-1 html/rendering/non-replaced-elements/the-fieldset-and-legend-elements/fieldset-content-before-legend.html 2->1
+-1 css/css-values/calc-size/calc-size-table.html 3->2
+-1 css/css-text/white-space/text-wrap-balance-right-to-left.html 3->2
+-1 css/css-text/white-space/text-wrap-balance-001.html 3->2
+-1 css/css-sizing/contain-intrinsic-size/auto-006.html 1->0
+-1 css/css-sizing/aspect-ratio/quirks-mode-003.html 1->0
+-1 css/css-sizing/aspect-ratio/quirks-mode-002.html 1->0
+-1 css/css-position/sticky/position-sticky-transforms.html 1->0
+-1 css/css-position/sticky/position-sticky-transforms-translate.html 1->0
+-1 css/css-position/sticky/position-sticky-right.html 2->1
+-1 css/css-position/sticky/position-sticky-left.html 2->1
+-1 css/css-position/sticky/position-sticky-bottom.html 2->1
+-1 css/css-position/static-position/static-position-through-absolute-in-inline-containing-block.html 6->5
+-1 css/css-position/position-absolute-in-inline-dynamic.html 1->0
+-1 css/css-flexbox/percentage-size-quirks-004.html 4->3
+-1 css/CSS2/positioning/relpos-percentage-offset-anonymous-block.html 1->0
+-2 css/css-text/white-space/white-space-trim-intrinsic-width.html 4->2
+-2 css/css-tables/visibility-collapse-row-group-001.html 4->2
+-2 css/css-tables/table-model-fixup-2.html 16->14
+-2 css/css-tables/col-offsetwidth-spanning-cell.html 6->4
+-2 css/css-position/sticky/position-sticky-top.html 2->0
+-2 css/css-position/position-absolute-percentage-height.html 2->0
+-2 css/css-flexbox/gap-022.html 5->3
+-2 css/CSS2/normal-flow/block-in-inline-margin-before-relayout.html 2->0
+-2 css/CSS2/normal-flow/block-in-inline-margin-after-relayout.html 2->0
+-3 css/css-position/sticky/position-sticky-nested-top.html 3->0
+-3 css/css-position/sticky/position-sticky-nested-right.html 3->0
+-3 css/css-position/sticky/position-sticky-nested-left.html 3->0
+-3 css/css-position/sticky/position-sticky-nested-bottom.html 3->0
+-6 css/css-sizing/svg-intrinsic-size-012.html 6->0
+-18 css/css-tables/col-offsetwidth-span-starting-inside-spanning-cell.html 22->4
+--- range/geometry focus files ---
+css/CSS2/normal-flow/block-in-inline-client-rects-001.html before OK 0/3 after OK 0/3
+css/css-conditional/container-queries/scroll-state/scroll-state-stuck-writing-direction.html before RUNNER_ERROR 0/0 after RUNNER_ERROR 0/0
+css/css-conditional/container-queries/style-range-dynamic.html before OK 1/7 after OK 1/7
+css/css-conditional/container-queries/style-range-var-in-function-change.html before RUNNER_ERROR 0/0 after RUNNER_ERROR 0/0
+css/css-flexbox/flex-direction-column-overlap-001.html before OK 0/1 after OK 0/1
+css/css-flexbox/getcomputedstyle/flexbox_computedstyle_flex-direction-column-reverse.html before OK 0/1 after OK 0/1
+css/css-flexbox/getcomputedstyle/flexbox_computedstyle_flex-direction-column.html before OK 0/1 after OK 0/1
+css/css-flexbox/getcomputedstyle/flexbox_computedstyle_flex-direction-invalid.html before OK 0/1 after OK 0/1
+css/css-flexbox/getcomputedstyle/flexbox_computedstyle_flex-direction-row-reverse.html before OK 0/1 after OK 0/1
+css/css-flexbox/getcomputedstyle/flexbox_computedstyle_flex-direction-row.html before OK 0/1 after OK 0/1
+css/css-flexbox/parsing/flex-direction-computed.html before OK 0/4 after OK 0/4
+css/css-flexbox/parsing/flex-direction-invalid.html before OK 0/2 after OK 0/2
+css/css-flexbox/parsing/flex-direction-valid.html before OK 0/4 after OK 0/4
+css/css-fonts/font-face-range-order.html before OK 0/1 after OK 0/1
+css/css-fonts/font-face-unicode-range-no-match-no-download.html before OK 0/1 after OK 0/1
+css/css-grid/grid-lanes/invalidation/grid-lanes-direction-dynamic-change-002.tentative.html before OK 0/3 after OK 0/3
+css/css-grid/grid-lanes/invalidation/grid-lanes-direction-dynamic-change-003.tentative.html before OK 0/3 after OK 0/3
+css/css-grid/grid-lanes/tentative/parsing/grid-lanes-direction-computed.html before OK 0/11 after OK 0/11
+css/css-grid/grid-lanes/tentative/parsing/grid-lanes-direction-invalid.html before OK 0/13 after OK 0/13
+css/css-grid/grid-lanes/tentative/parsing/grid-lanes-direction-valid.html before OK 0/11 after OK 0/11
+css/css-grid/grid-lanes/track-sizing/dynamic-grid-track-direction.tentative.html before OK 0/1 after OK 0/1
+css/css-masking/animations/clip-path-interpolation-xywh-rect.html before RUNNER_ERROR 0/0 after RUNNER_ERROR 0/0
+css/css-overflow/scroll-markers/scroll-marker-activation-default-direction-position.html before OK 0/1 after OK 0/1
+css/css-overflow/scroll-markers/scroll-marker-activation-specified-direction-position.html before OK 0/1 after OK 0/1
+css/css-overflow/unicode-bidi-plaintext-scroll-direction.html before OK 0/8 after OK 0/8
+css/css-position/sticky/position-sticky-get-bounding-client-rect.html before OK 0/3 after OK 0/3
+css/css-syntax/inclusive-ranges.html before OK 0/38 after OK 0/38
+css/css-syntax/unicode-range-selector.html before OK 1/1 after OK 1/1
+css/css-syntax/urange-parsing.html before OK 0/95 after OK 0/95
+css/css-tables/col-offsetwidth-span-starting-inside-spanning-cell.html before OK 22/22 after OK 4/22
+css/css-tables/col-offsetwidth-spanning-cell.html before OK 6/6 after OK 4/6
+css/css-writing-modes/forms/input-range-block-size.html before ERROR 0/5 after ERROR 0/5
+css/css-writing-modes/forms/input-range-inline-size.html before ERROR 0/5 after ERROR 0/5
+css/css-writing-modes/parsing/direction-computed.html before OK 0/2 after OK 0/2
+css/css-writing-modes/parsing/direction-invalid.html before OK 0/2 after OK 0/2
+css/css-writing-modes/parsing/direction-valid.html before OK 0/2 after OK 0/2
+css/css-writing-modes/wm-propagation-body-computed-direction-001.html before OK 0/1 after OK 0/1
+css/css-writing-modes/wm-propagation-body-computed-direction-002.html before OK 0/1 after OK 0/1
+css/selectors/invalidation/input-in-range-in-has-with-readonly.html before ERROR 0/4 after ERROR 0/4
+dom/nodes/moveBefore/live-range-updates.html before OK 0/3 after OK 0/3
+dom/nodes/processing-instruction-attributes-clone-and-range.html before OK 0/136 after OK 0/136
+html/rendering/bidi-rendering/slot-direction.window.html before OK 0/6 after OK 0/6
+html/rendering/non-replaced-elements/the-fieldset-and-legend-elements/fieldset-overflow-cssomview.html before OK 0/1 after OK 0/1
+html/semantics/forms/constraints/form-validation-validity-rangeOverflow-weekmonth.html before OK 0/19 after OK 0/19
+html/semantics/forms/constraints/form-validation-validity-rangeOverflow.html before OK 0/49 after OK 0/49
+html/semantics/forms/constraints/form-validation-validity-rangeUnderflow-weekmonth.html before OK 0/19 after OK 0/19
+html/semantics/forms/constraints/form-validation-validity-rangeUnderflow.html before OK 0/47 after OK 0/47
+html/semantics/forms/the-input-element/range-2.html before OK 1/5 after OK 1/5
+html/semantics/forms/the-input-element/range-drag-after-selection.html before OK 0/2 after OK 0/2
+html/semantics/forms/the-input-element/range-restore-oninput-onchange-event.https.html before OK 0/2 after OK 0/2
+html/semantics/forms/the-input-element/range.html before OK 4/25 after OK 4/25
+html/semantics/forms/the-rangegroup-element/rangegroup-disabled-state.tentative.html before OK 0/12 after OK 0/12
+html/semantics/forms/the-rangegroup-element/rangegroup-element.tentative.html before OK 0/5 after OK 0/5
+html/semantics/forms/the-rangegroup-element/rangegroup-form-controls-disabled.tentative.html before ERROR 0/10 after ERROR 0/10
+html/semantics/forms/the-rangegroup-element/rangegroup-form-semantics.tentative.html before OK 0/3 after OK 0/3
+html/semantics/forms/the-rangegroup-element/rangegroup-insertion-script.tentative.html before OK 0/1 after OK 0/1
+html/semantics/forms/the-rangegroup-element/rangegroup-legend-disabled.tentative.html before OK 0/17 after OK 0/17
+html/semantics/forms/the-select-element/customizable-select-listbox/select-listbox-option-optgroup-client-rects.html before OK 0/12 after OK 0/12
+html/semantics/forms/the-select-element/customizable-select/select-picker-option-optgroup-client-rects.html before OK 0/8 after OK 0/8

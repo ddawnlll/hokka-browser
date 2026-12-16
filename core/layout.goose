@@ -63,6 +63,7 @@ struct ClipRect {
     h: f32 = -1.0,
 }
 
+
 // Pending adjoining vertical margin state for CSS 2.1 §8.3.1 collapsing.
 // Collapses to max(positive margins) + min(negative margins).
 struct MarginState {
@@ -345,6 +346,207 @@ fn apply_final_clip(eng: Engine&, start: i64, final_clip: ClipRect, stop_node: u
         write_idx += 1;
     }
     if write_idx < end { eng.scene.resize(write_idx); }
+    // Items dropped by clipping keep their recorded border boxes (#252):
+    // clipping hides paint, not geometry.
+}
+
+// Records the final border box of `dense` for CSSOM geometry reads (#252).
+// One entry per box-generating element; unions accumulate within a pass so a
+// fragmented inline box keeps its full extents.
+fn record_box_rect(eng: Engine&, dense: u32, x: f32, y: f32, w: f32, h: f32) {
+    guard dense < eng.nodes.len else { return; }
+    let slot = eng.nodes[dense].slot_id;
+    for i in eng.box_rects.len {
+        if eng.box_rects[i].slot == slot {
+            let r .= eng.box_rects[i];
+            let x0 = if r.x < x { r.x } else { x };
+            let y0 = if r.y < y { r.y } else { y };
+            let x1 = if r.x + r.w > x + w { r.x + r.w } else { x + w };
+            let y1 = if r.y + r.h > y + h { r.y + r.h } else { y + h };
+            eng.box_rects[i].x = x0;
+            eng.box_rects[i].y = y0;
+            eng.box_rects[i].w = x1 - x0;
+            eng.box_rects[i].h = y1 - y0;
+            return;
+        }
+    }
+    eng.box_rects.push(BoxRect { slot: slot, x: x, y: y, w: w, h: h });
+}
+
+// Shifts recorded border boxes whose slots own SceneItems in [start, end)
+// by (dx, dy): the post-layout alignment passes move scene items directly,
+// so retained CSSOM geometry must move with them (#252).
+fn shift_box_rects(eng: Engine&, start: i64, end: i64, dx: f32, dy: f32) {
+    if (dx == 0.0 && dy == 0.0) || start >= end { return; }
+    let limit = if end <= eng.scene.len { end } else { eng.scene.len };
+    for k in start..limit {
+        let slot = eng.scene[k].dom_slot;
+        for i in eng.box_rects.len {
+            if eng.box_rects[i].slot == slot {
+                // The loop breaks on the first matching item only; callers
+                // pass ranges whose items belong to distinct boxes, or use
+                // shift_scene_y (which de-duplicates slots) for shared boxes.
+                eng.box_rects[i].x += dx;
+                eng.box_rects[i].y += dy;
+                break;
+            }
+        }
+    }
+}
+
+// Horizontal-only retained-box shift for the alignment passes (#252).
+fn shift_box_rects_x(eng: Engine&, start: i64, end: i64, dx: f32) {
+    shift_box_rects(eng, start, end, dx, 0.0);
+}
+
+// Percentage basis for re-resolving an inline element's style at
+// finalize time: the viewport width fallback matches flush-time
+// resolution for the common px case; unresolved percentages keep the
+// raw numeric value (resolve_box_length with basis -1 semantics), which
+// only affects padded %-inline boxes.
+fn ic_pct_basis(eng: Engine&, dense: u32) -> f32 {
+    if dense < eng.nodes.len && eng.nodes[dense].parent != NONE_U32 {
+        return eng.viewport_w;
+    }
+    eng.viewport_w
+}
+
+// Deepest open inline frame whose element is positioned (a containing
+// block for abs descendants), or -1. Frames are a stack: nested positioned
+// inlines shadow outer ones for their subtree only.
+fn innermost_positioned_frame(eng: Engine&) -> i64 {
+    var i = eng.inline_frames.len - 1;
+    while i >= 0 {
+        if eng.inline_frames[i].positioned != 0 { return i; }
+        i -= 1;
+    }
+    -1
+}
+
+// True if `slot` belongs to `dense` itself or one of its descendants.
+// Inline text items carry their text node's slot (emit_text uses the
+// text dense), so an inline element's fragments are the union of its
+// descendants' items on each line. Atomic (inline-block) interiors are
+// excluded: they are separate boxes laid out by layout_block_ex.
+fn slot_in_subtree(eng: Engine&, slot: u32, dense: u32) -> bool {
+    guard slot < eng.slots.len && eng.slots[slot].alive else { return false; }
+    var n = eng.slots[slot].dense;
+    while n != NONE_U32 && n < eng.nodes.len {
+        if n == dense { return true; }
+        if eng.nodes[n].kind == NODE_ELEMENT
+           && (eng.styles[eng.nodes[n].style_idx].display == DISPLAY_INLINE_BLOCK
+               || eng.styles[eng.nodes[n].style_idx].display == DISPLAY_INLINE_FLEX
+               || eng.styles[eng.nodes[n].style_idx].display == DISPLAY_INLINE_GRID) { return false; }
+        n = eng.nodes[n].parent;
+    }
+    false
+}
+
+// Materializes one pending fragment per line box the inline frame spans,
+// reading final item positions at flush time so later shift passes carry
+// the fragments with the painted items (see BoxRect.line_pending).
+fn flush_inline_frame_line(eng: Engine&, frame_idx: i64, line_top: f32, line_bot: f32) {
+    guard frame_idx >= 0 && frame_idx < eng.inline_frames.len else { return; }
+    let fr .= eng.inline_frames[frame_idx];
+    let slot = fr.slot;
+    // Group this element's items by (y, y+h) line extent in one scan.
+    var gx0: f32[64] = [0.0; 64];
+    var gy0: f32[64] = [0.0; 64];
+    var gx1: f32[64] = [0.0; 64];
+    var gy1: f32[64] = [0.0; 64];
+    var ng: i64 = 0;
+    var kx = 0;
+    while kx < eng.scene.len {
+        let it .= eng.scene[kx];
+        if slot_in_subtree(eng, it.dom_slot, fr.dense) && it.kind != SCENE_GROUP_BEGIN && it.kind != SCENE_GROUP_END
+           && it.y < line_bot + 0.5 && (it.y + it.h) > line_top - 0.5 {
+            var found_g = false;
+            var gi = 0;
+            while gi < ng {
+                if css_fabs(it.y - gy0[gi]) <= 0.5 && css_fabs((it.y + it.h) - gy1[gi]) <= 0.5 {
+                    if it.x < gx0[gi] { gx0[gi] = it.x; }
+                    if it.y < gy0[gi] { gy0[gi] = it.y; }
+                    if it.x + it.w > gx1[gi] { gx1[gi] = it.x + it.w; }
+                    if it.y + it.h > gy1[gi] { gy1[gi] = it.y + it.h; }
+                    found_g = true;
+                    break;
+                }
+                gi += 1;
+            }
+            if !found_g && ng < 64 {
+                gx0[ng] = it.x; gy0[ng] = it.y; gx1[ng] = it.x + it.w; gy1[ng] = it.y + it.h;
+                ng += 1;
+            }
+        }
+        kx += 1;
+    }
+    var gi2 = 0;
+    while gi2 < ng {
+        var dup = false;
+        var db = 0;
+        while db < eng.box_rects.len {
+            if eng.box_rects[db].slot == slot && eng.box_rects[db].line_pending
+               && css_fabs(eng.box_rects[db].y - gy0[gi2]) <= 0.5 && css_fabs((eng.box_rects[db].y + eng.box_rects[db].h) - gy1[gi2]) <= 0.5
+               && css_fabs(eng.box_rects[db].x - gx0[gi2]) <= 0.5 { dup = true; break; }
+            db += 1;
+        }
+        if !dup {
+            eng.box_rects.push(BoxRect { slot: slot, x: gx0[gi2], y: gy0[gi2], w: gx1[gi2] - gx0[gi2], h: gy1[gi2] - gy0[gi2], line_pending: true });
+        }
+        gi2 += 1;
+    }
+    var any_frag = false;
+    var qb = 0;
+    while qb < eng.box_rects.len {
+        if eng.box_rects[qb].slot == slot && eng.box_rects[qb].line_pending { any_frag = true; break; }
+        qb += 1;
+    }
+    if ng == 0 && !any_frag {
+        // Empty inline box (CSSOM View): a zero-width box at the current
+        // cursor position; finalize insets still give it padding size
+        // (Chrome: an empty padded span is padding-sized).
+        let lh = used_line_height(eng.styles[eng.nodes[fr.dense].style_idx]);
+        eng.box_rects.push(BoxRect {
+            slot: slot,
+            x: fr.start_x,
+            y: fr.start_y,
+            w: 0.0,
+            h: lh,
+            line_pending: true,
+        });
+    }
+}
+// True if `dense` is an <input type="range"> (HTML §4.10.5.1.13) (#253).
+fn is_range_input(eng: Engine&, dense: u32) -> bool {
+    if eng.nodes[dense].kind != NODE_ELEMENT || eng.nodes[dense].tag != TAG_INPUT { return false; }
+    let ta = find_attr(eng, dense, "type");
+    if ta.val_len == 0 { return false; }
+    ascii_ieq(eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)], "range")
+}
+
+// Parses attribute `name` of `dense` as a float; `fallback` when absent/invalid.
+fn range_attr_f32(eng: Engine&, dense: u32, name: const u8[:], fallback: f32) -> f32 {
+    let a = find_attr(eng, dense, name);
+    if a.val_len == 0 { return fallback; }
+    let s = eng.text_buf[(a.val_off as i64)..((a.val_off + a.val_len) as i64)];
+    if !starts_numeric(s) { return fallback; }
+    parse_f32_prefix(s)
+}
+
+// Normalised range value in [0, 1] for painting (#253): value clamped to
+// [min, max]; a missing value defaults to the midpoint (HTML §4.10.5.1.13).
+fn range_fraction(eng: Engine&, dense: u32) -> f32 {
+    let minimum = range_attr_f32(eng, dense, "min", 0.0);
+    var maximum = range_attr_f32(eng, dense, "max", 100.0);
+    if maximum < minimum { maximum = minimum; }
+    let va = find_attr(eng, dense, "value");
+    var value = if va.val_len > 0 && starts_numeric(eng.text_buf[(va.val_off as i64)..((va.val_off + va.val_len) as i64)])
+        { parse_f32_prefix(eng.text_buf[(va.val_off as i64)..((va.val_off + va.val_len) as i64)]) }
+        else { (minimum + maximum) * 0.5 };
+    if value < minimum { value = minimum; }
+    if value > maximum { value = maximum; }
+    if maximum <= minimum { return 0.0; }
+    (value - minimum) / (maximum - minimum)
 }
 
 // Emits a SCENE_RECT record and returns its index in eng.scene, or -1 if clipped empty.
@@ -387,6 +589,44 @@ fn emit_rect(eng: Engine&, x: f32, y: f32, w: f32, h: f32, bg: u32, bcol: u32, b
         src_h: -1.0,
     });
     idx
+}
+
+// Emits the range track and thumb for an input content box (#253).
+// The track is a SCENE_RANGE_TRACK item (x, center_y, w, thickness, color);
+// the thumb is a SCENE_RANGE_THUMB rect centred at the value fraction of
+// the track (min/max/value clamped by range_fraction). Every painter maps
+// kinds 6/7 onto its own leaf primitives; Scene IR stays the single source.
+fn emit_range_track_thumb(eng: Engine&, dense: u32, content_x: f32, center_y: f32,
+                          content_w: f32, track_t: f32, clip: ClipRect) {
+    if clip_is_empty(clip) || content_w <= 0.0 { return; }
+    let sid = eng.nodes[dense].slot_id;
+    let gen = if sid < eng.slots.len { eng.slots[sid].gen } else { 1 };
+    let track_col = argb(255, 148, 163, 184);
+    // Pad the track item vertically so damage/culling footprints cover the
+    // thumb; painters draw the centred line of thickness track_t (#253).
+    let track_pad = if track_t * 0.5 < 8.0 { 8.0 } else { track_t * 0.5 };
+    eng.scene.push(SceneItem {
+        kind: SCENE_RANGE_TRACK, x: content_x, y: center_y, w: content_w, h: track_pad * 2.0,
+        color: track_col, dom_slot: sid, dom_gen: gen,
+        clip_x: clip.x, clip_y: clip.y, clip_w: clip.w, clip_h: clip.h,
+        src_x: 0.0, src_y: 0.0, src_w: -1.0, src_h: -1.0,
+    });
+    let frac = range_fraction(eng, dense);
+    let thumb_w = if content_w < 20.0 { content_w } else { 16.0 };
+    let thumb_h = if content_w < 20.0 { track_t + 4.0 } else { 16.0 };
+    var thumb_cx = content_x + frac * content_w;
+    let lo = content_x + thumb_w * 0.5;
+    let hi = content_x + content_w - thumb_w * 0.5;
+    if hi < lo { thumb_cx = content_x + content_w * 0.5; }
+    else if thumb_cx < lo { thumb_cx = lo; }
+    else if thumb_cx > hi { thumb_cx = hi; }
+    eng.scene.push(SceneItem {
+        kind: SCENE_RANGE_THUMB, x: thumb_cx - thumb_w * 0.5, y: center_y - thumb_h * 0.5,
+        w: thumb_w, h: thumb_h, color: argb(255, 23, 23, 19), radius: 8.0,
+        dom_slot: sid, dom_gen: gen,
+        clip_x: clip.x, clip_y: clip.y, clip_w: clip.w, clip_h: clip.h,
+        src_x: 0.0, src_y: 0.0, src_w: -1.0, src_h: -1.0,
+    });
 }
 
 // Emits a SCENE_TEXT record for text slice at (text_off, text_len) in eng.text_buf.
@@ -634,12 +874,25 @@ fn apply_first_line_indent(ic: InlineCursor&) {
 }
 
 // Shifts a contiguous range of scene items vertically along with any vertical clip.
+// Recorded border boxes move with their items (#252); a slot appearing in
+// several items of the range shifts once.
 fn shift_scene_y(eng: Engine&, start_idx: i64, end_idx: i64, dy: f32) {
     if dy == 0.0 { return; }
     let limit = if end_idx <= eng.scene.len { end_idx } else { eng.scene.len };
     for k in start_idx..limit {
         eng.scene[k].y += dy;
         if eng.scene[k].clip_h >= 0.0 { eng.scene[k].clip_y += dy; }
+    }
+    var shifted_slots: u32[>..] = [];
+    for k in start_idx..limit {
+        let slot = eng.scene[k].dom_slot;
+        var seen = false;
+        for s in shifted_slots.len { if shifted_slots[s] == slot { seen = true; break; } }
+        if seen { continue; }
+        shifted_slots.push(slot);
+        for i in eng.box_rects.len {
+            if eng.box_rects[i].slot == slot { eng.box_rects[i].y += dy; break; }
+        }
     }
 }
 
@@ -1031,6 +1284,8 @@ fn hokka_image_target_size__doc(eng: Engine&, idx: u32, nat_w: u32, nat_h: u32,
 // own box instead of clipping at the pre-shift origin (CSS Overflow §3).
 fn flush_inline(eng: Engine&, ic: InlineCursor&, cur_y: f32&) {
     if !ic.has_content { return; }
+    let line_top0 = ic.y;
+    let line_h0 = ic.line_h;
     // 0. CSS Text §4.1.2: trim trailing collapsible whitespace at line end
     // (e.g. before a block child or container end) so it does not widen lines.
     if !ic.in_pre && ic.line_start_idx < eng.scene.len {
@@ -1077,7 +1332,14 @@ fn flush_inline(eng: Engine&, ic: InlineCursor&, cur_y: f32&) {
                 let lh = eng.scene[k].h;
                 let item_ascent = font_ascent(fsz, lh);
                 let dy = ic.line_ascent - item_ascent;
-                if dy > 0.01 { eng.scene[k].y += dy; }
+                if dy > 0.01 {
+                    eng.scene[k].y += dy;
+                    // Retained boxes follow their text items (#252).
+                    let tslot = eng.scene[k].dom_slot;
+                    for bi in eng.box_rects.len {
+                        if eng.box_rects[bi].slot == tslot { eng.box_rects[bi].y += dy; break; }
+                    }
+                }
             }
         }
     }
@@ -1101,6 +1363,8 @@ fn flush_inline(eng: Engine&, ic: InlineCursor&, cur_y: f32&) {
                     eng.scene[k].clip_x += dx;
                 }
             }
+            // Retained boxes follow the centered line (#252).
+            shift_box_rects_x(eng, ic.line_start_idx, end_idx, dx);
         }
     }
     // 3. CSS Overflow §3: `overflow:hidden` clips the line horizontally to
@@ -1128,6 +1392,13 @@ fn flush_inline(eng: Engine&, ic: InlineCursor&, cur_y: f32&) {
     ic.has_content = false;
     ic.prev_was_space = true;
     ic.pending_indent = 0.0;
+    // Inline fragments on this line now hold final positions (#inline-rects):
+    // materialize them from the shifted scene items just aligned above.
+    var fi = 0;
+    while fi < eng.inline_frames.len {
+        flush_inline_frame_line(eng, fi, -1e9, 1e9);
+        fi += 1;
+    }
 }
 
 // Normalizes raw text into eng.text_buf, collapsing whitespace runs to single spaces.
@@ -1406,6 +1677,9 @@ recursive fn measure_intrinsic_w(eng: Engine&, dense: u32) -> f32 {
         if ta.val_len > 0 && (ascii_ieq(tval, "checkbox") || ascii_ieq(tval, "radio")) {
             return 14.0 + chrome;
         }
+        if ta.val_len > 0 && ascii_ieq(tval, "range") {
+            return 129.0 + chrome;
+        }
         let va = find_attr(eng, dense, "value");
         let pa = find_attr(eng, dense, "placeholder");
         let show_a = if va.val_len > 0 { va } else { pa };
@@ -1514,7 +1788,56 @@ fn emit_pseudo_content(eng: Engine&, style_idx: u32, ic: InlineCursor&, cur_y: f
     }
 }
 
-// Inner inline layout: all callers route through layout_inline_subtree.
+
+// Lays out abs boxes deferred from a closed inline frame against its
+// padding box (#inline-rects). Split out of layout_inline_subtree_inner
+// because Goose §7.8 forbids resizable locals across the recursive call.
+fn layout_deferred_inline_abs(eng: Engine&, dense: u32, def_start: i64, nd: u32, first_frag: i64,
+                              ic: InlineCursor&, cur_y: f32, in_pre: bool, clip: ClipRect) {
+    let islot = eng.nodes[dense].slot_id;
+    var have_cb = false;
+    var cbx0: f32 = 0.0;
+    var cby0: f32 = 0.0;
+    var cbx1: f32 = 0.0;
+    var cby1: f32 = 0.0;
+    var bi = first_frag;
+    while bi < eng.box_rects.len {
+        let br .= eng.box_rects[bi];
+        if br.slot == islot && br.line_pending {
+            if !have_cb {
+                cbx0 = br.x; cby0 = br.y; cbx1 = br.x + br.w; cby1 = br.y + br.h;
+                have_cb = true;
+            } else {
+                if br.x < cbx0 { cbx0 = br.x; }
+                if br.y < cby0 { cby0 = br.y; }
+                if br.x + br.w > cbx1 { cbx1 = br.x + br.w; }
+                if br.y + br.h > cby1 { cby1 = br.y + br.h; }
+            }
+        }
+        bi += 1;
+    }
+    let st = eng.styles[eng.nodes[dense].style_idx];
+    var k2 = 0;
+    while k2 < nd {
+        var dm = MarginState { .. };
+        var cy = cur_y;
+        let d_dense = eng.frame_defs[def_start + k2];
+        if have_cb {
+            layout_block_ex(eng, d_dense, ic.x, ic.max_x - ic.start_x, cy, dm, in_pre, 0, clip,
+                            -1.0, -1.0,
+                            cbx0 + st.border_left_w, cby0 + st.border_top_w,
+                            (cbx1 - cbx0) - st.border_left_w - st.border_right_w,
+                            (cby1 - cby0) - st.border_top_w - st.border_bottom_w,
+                            ic.containing_h);
+        } else {
+            layout_block_ex(eng, d_dense, ic.x, ic.max_x - ic.start_x, cy, dm, in_pre, 0, clip,
+                            -1.0, -1.0, ic.cb_x, ic.cb_y, ic.cb_w, ic.cb_h, ic.containing_h);
+        }
+        k2 += 1;
+    }
+}
+
+// Inner inline layout: all callers route through layout_inline_subtree
 recursive fn layout_inline_subtree_inner(eng: Engine&, dense: u32, ic: InlineCursor&, cur_y: f32&,
                                    in_pre: bool, clip: ClipRect) {
     guard dense != NONE_U32 && dense < eng.nodes.len else { return; }
@@ -1572,6 +1895,17 @@ recursive fn layout_inline_subtree_inner(eng: Engine&, dense: u32, ic: InlineCur
     }
 
     if is_out_of_flow(eng, dense) {
+        // An absolutely positioned box inside a positioned inline box is
+        // laid out at frame close, against the inline padding box
+        // (CSS 2.1 §9.3.1); the cursor position now would be stale the
+        // moment the line shifts or wraps. Fixed boxes and abs boxes with
+        // no positioned inline ancestor keep the immediate path.
+        let pf = innermost_positioned_frame(eng);
+        if pf >= 0 && st.position == POS_ABSOLUTE {
+            eng.frame_defs.push(dense);
+            eng.frame_def_n[pf] += 1;
+            return;
+        }
         let prev_has_base = eng.has_line_baseline;
         let prev_base_y = eng.line_baseline_y;
         var oof_m = MarginState { .. };
@@ -1630,6 +1964,37 @@ recursive fn layout_inline_subtree_inner(eng: Engine&, dense: u32, ic: InlineCur
         return;
     }
 
+    // Generic (non-atomic) inline box: retain per-line border-box
+    // fragments for CSSOM reads and defer abs descendants of a positioned
+    // box to frame close (#inline-rects). Margin/padding on the inline
+    // axis does not advance the shared cursor in this engine (CSS 2.1
+    // §10.3.2 inline non-replaced rules are not otherwise modeled); the
+    // retained box still includes padding/border per CSSOM View.
+    let frame_idx = eng.inline_frames.len;
+    eng.inline_frames.push(InlineFrame {
+        dense: dense,
+        slot: eng.nodes[dense].slot_id,
+        pad_l: st.margin_left + st.border_left_w + st.pad_left,
+        pad_r: st.pad_right + st.border_right_w + st.margin_right,
+        pad_t: st.border_top_w + st.pad_top,
+        pad_b: st.pad_bottom + st.border_bottom_w,
+        start_x: ic.x,
+        start_y: ic.y + st.margin_top,
+        in_pre: in_pre,
+        positioned: if st.position == POS_RELATIVE { 1 } else { 0 },
+        rel_dx: if st.position == POS_RELATIVE {
+                    if st.pos_left > -1e8 { st.pos_left }
+                    else if st.pos_right > -1e8 { -st.pos_right }
+                    else { 0.0 }
+                } else { 0.0 },
+        rel_dy: if st.position == POS_RELATIVE {
+                    if st.pos_top > -1e8 { st.pos_top }
+                    else if st.pos_bottom > -1e8 { -st.pos_bottom }
+                    else { 0.0 }
+                } else { 0.0 },
+        clip_x: clip.x, clip_y: clip.y, clip_w: clip.w, clip_h: clip.h,
+    });
+    eng.frame_def_n.push(0);
     emit_pseudo_content(eng, eng.nodes[dense].before_style, ic, cur_y, in_pre, dense, clip);
     var ch = eng.nodes[dense].first_child;
     while ch != NONE_U32 {
@@ -1637,6 +2002,47 @@ recursive fn layout_inline_subtree_inner(eng: Engine&, dense: u32, ic: InlineCur
         ch = eng.nodes[ch].next_sibling;
     }
     emit_pseudo_content(eng, eng.nodes[dense].after_style, ic, cur_y, in_pre, dense, clip);
+    // CSS 2.1 §9.4.3: a relatively positioned inline box and its in-flow
+    // content paint offset; the retained fragments follow, and deferred
+    // abs descendants (below) already see the offset padding box.
+    if eng.inline_frames[frame_idx].rel_dx != 0.0 || eng.inline_frames[frame_idx].rel_dy != 0.0 {
+        let rdx = eng.inline_frames[frame_idx].rel_dx;
+        let rdy = eng.inline_frames[frame_idx].rel_dy;
+        let rslot = eng.inline_frames[frame_idx].slot;
+        var rk = 0;
+        while rk < eng.scene.len {
+            if slot_in_subtree(eng, eng.scene[rk].dom_slot, dense) {
+                eng.scene[rk].x += rdx;
+                eng.scene[rk].y += rdy;
+            }
+            rk += 1;
+        }
+        var rb = 0;
+        while rb < eng.box_rects.len {
+            if eng.box_rects[rb].slot == rslot {
+                eng.box_rects[rb].x += rdx;
+                eng.box_rects[rb].y += rdy;
+            }
+            rb += 1;
+        }
+    }
+    // Close the frame: copy the deferred list out, drop the frame, flush
+    // this box's fragments at final positions, then lay out deferred abs
+    // descendants against its padding box. The frame is removed before
+    // those subtrees lay out so they do not re-enter it (their own inline
+    // children open fresh frames above any outer positioned inline).
+    let nd = eng.frame_def_n[frame_idx];
+    let def_start = (eng.frame_defs.len - nd) as i64;
+    // Keep the packed tail in place until the deferred layout below has
+    // consumed it; nested frames push above it and pop their own tails.
+    let fr_clip = ClipRect { x: eng.inline_frames[frame_idx].clip_x, y: eng.inline_frames[frame_idx].clip_y, w: eng.inline_frames[frame_idx].clip_w, h: eng.inline_frames[frame_idx].clip_h };
+    let fr_in_pre = eng.inline_frames[frame_idx].in_pre;
+    let frag0 = eng.box_rects.len;
+    flush_inline_frame_line(eng, frame_idx, -1e9, 1e9);
+    if eng.inline_frames.len == frame_idx + 1 { eng.inline_frames.pop(); eng.frame_def_n.pop(); }
+    if nd > 0 {
+        layout_deferred_inline_abs(eng, dense, def_start, nd, frag0, ic, cur_y, fr_in_pre, fr_clip);
+    }
 }
 
 // Returns true if node `dense` is a block-level (or flex) container element.
@@ -2143,6 +2549,7 @@ fn layout_flex_row(eng: Engine&, dense: u32, st: Style, inner_x: f32, inner_w: f
                             eng.scene[k].clip_y += dy;
                         }
                     }
+                    shift_box_rects(eng, scene_starts[i], scene_ends[i], 0.0, dy);
                 }
             }
         }
@@ -2445,6 +2852,7 @@ fn layout_grid_container(eng: Engine&, dense: u32, st: Style, inner_x: f32, inne
                             eng.scene[k].clip_x += dx;
                         }
                     }
+                    shift_box_rects_x(eng, s0, s1, dx);
                 }
             }
             if rh > ih && (st.align_items == 2 || st.align_items == 3) {
@@ -2453,6 +2861,7 @@ fn layout_grid_container(eng: Engine&, dense: u32, st: Style, inner_x: f32, inne
                     eng.scene[k].y += dy;
                     if eng.scene[k].clip_h >= 0.0 && eng.scene[k].clip_y >= ry { eng.scene[k].clip_y += dy; }
                 }
+                shift_box_rects(eng, s0, s1, 0.0, dy);
             }
         }
         row_h[r] = rh;
@@ -2560,6 +2969,12 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
         if replaced {
             if st.width < 0.0 { st.width = parse_html_dim_attr(eng, dense, "width"); }
             if st.height < 0.0 { st.height = parse_html_dim_attr(eng, dense, "height"); }
+        }
+        // Range inputs position by track geometry, not by UA text size (#253).
+        let is_range = replaced == false && eng.nodes[dense].tag == TAG_INPUT && is_range_input(eng, dense);
+        if is_range {
+            if st.width < 0.0 { st.width = 129.0; }
+            if st.height < 0.0 { st.height = 16.0; }
         }
         var bw = if st.width >= 0.0 {
             if st.box_sizing == 1 { st.width } else { st.width + horiz_chrome }
@@ -2693,6 +3108,9 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
         }
         let out_at = if bg_i >= 0 { bg_i } else { children_scene_start };
         let n_out = insert_outline_rects(eng, out_at, bx, by, bw, bh, st, dense, self_clip);
+        // Retained border box for CSSOM reads (#252); a relative offset
+        // below in the in-flow path moves it with the painted items.
+        record_box_rect(eng, dense, bx, by, bw, bh);
         finish_stacking_group(eng, oof_scene_start, children_scene_start + n_out, st);
         return;
     }
@@ -2709,6 +3127,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
         let hr_col = if st.border_color != 0 { st.border_color } else { st.color };
         let hr_bw = if st.border_width > 0.0 { st.border_width } else { 1.0 };
         let _ = emit_rect(eng, x, cur_y, avail_w, 2.0 * hr_bw, st.bg_color, hr_col, hr_bw, 0.0, dense, clip);
+        record_box_rect(eng, dense, x, cur_y, avail_w, 2.0 * hr_bw);
         cur_y += 2.0 * hr_bw;
         margin_add(pending_m, st.margin_bottom);
         return;
@@ -2878,6 +3297,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
                     if item_at[i] != 0 { shift += each; }
                     if shift > 0.0 {
                         for k in item_s0[i]..item_s1[i] { eng.scene[k].y += shift; }
+                        shift_box_rects(eng, item_s0[i], item_s1[i], 0.0, shift);
                     }
                     if item_ab[i] != 0 { shift += each; }
                 }
@@ -3224,7 +3644,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
         }
         emit_pseudo_content(eng, eng.nodes[dense].after_style, ic, cur_y, child_pre, dense, child_clip);
         flush_inline(eng, ic, cur_y);
-        if tag == TAG_INPUT && eng.nodes[dense].first_child == NONE_U32 {
+        if tag == TAG_INPUT && eng.nodes[dense].first_child == NONE_U32 && !is_range_input(eng, dense) {
             let ta = find_attr(eng, dense, "type");
             let tval = eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)];
             let is_cb = ta.val_len > 0 && (ascii_ieq(tval, "checkbox") || ascii_ieq(tval, "radio") || ascii_ieq(tval, "password"));
@@ -3319,6 +3739,14 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
     // CSS UI §3: solid outline paints outside the border box behind background/content.
     let out_at = if bg_idx >= 0 { bg_idx } else { children_scene_start };
     own_inserted += insert_outline_rects(eng, out_at, box_x, box_top, box_w, box_h, st, dense, clip);
+    // Retained border box for CSSOM reads (#252). A block-level range input
+    // paints track/thumb here instead of value text (#253).
+    record_box_rect(eng, dense, box_x, box_top, box_w, box_h);
+    if tag == TAG_INPUT && is_range_input(eng, dense) {
+        let track_y = box_top + box_h * 0.5;
+        let track_t = if box_h * 0.22 < 2.0 { 2.0 } else { box_h * 0.22 };
+        emit_range_track_thumb(eng, dense, box_x + bw_l + st.pad_left, track_y, box_w - horiz_chrome, track_t, clip);
+    }
     // Apply CSS `position: relative` visual offset to all items emitted by this subtree.
     // Clip moves with the box for the same reason as alignment shifts above.
     if st.position == POS_RELATIVE {
@@ -3332,6 +3760,25 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
                 if eng.scene[k].clip_w >= 0.0 { eng.scene[k].clip_x += dx; }
                 if eng.scene[k].clip_h >= 0.0 { eng.scene[k].clip_y += dy; }
             }
+            // Retained boxes in this subtree move with the painted items,
+            // except fixed descendants which ignore ancestor offsets (#252).
+            for bi in eng.box_rects.len {
+                let bslot = eng.box_rects[bi].slot;
+                if bslot < eng.slots.len && eng.slots[bslot].alive
+                   && !under_fixed(eng, bslot, dense) {
+                    var node = eng.slots[bslot].dense;
+                    var hops: i32 = 0;
+                    while node != NONE_U32 && (node as i64) < eng.nodes.len && hops < 128 {
+                        if node == dense {
+                            eng.box_rects[bi].x += dx;
+                            eng.box_rects[bi].y += dy;
+                            break;
+                        }
+                        node = eng.nodes[node].parent;
+                        hops += 1;
+                    }
+                }
+            }
             if eng.has_line_baseline { eng.line_baseline_y += dy; }
         }
     }
@@ -3344,6 +3791,10 @@ fn layout_document(eng: Engine&, viewport_w: f32) -> u32 {
     eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 };
     eng.scene.clear();
     eng.scene_z.clear();
+    eng.box_rects.clear();
+    eng.inline_frames.clear();
+    eng.frame_defs.clear();
+    eng.frame_def_n.clear();
     eng.line_items.clear();
     eng.has_line_baseline = false;
     eng.line_baseline_y = 0.0;
@@ -3364,6 +3815,61 @@ fn layout_document(eng: Engine&, viewport_w: f32) -> u32 {
     var pending_m = MarginState { .. };
     layout_block(eng, eng.doc_root, 0.0, eng.viewport_w, cur_y, pending_m, false, 0, ClipRect { .. });
     sort_scene_by_z(eng, 0, eng.scene.len);
+    // Finalize retained inline fragments now that every post-layout shift
+    // pass has moved the painted items (#inline-rects). Each pending
+    // fragment holds the border box at flush time; its content extent on
+    // that line is now at the items' final position, so translate the
+    // fragment by the content delta and re-derive size from the final
+    // extent plus the same insets. vertical-align:bottom items shift
+    // their text items inside flush_inline (not via scene ranges), and
+    // grow_line_ascent moves whole line items; both are item moves, so
+    // reading final item positions covers them.
+    var fbi = 0;
+    while fbi < eng.box_rects.len {
+        if eng.box_rects[fbi].line_pending {
+            let fslot = eng.box_rects[fbi].slot;
+            let ob .= eng.box_rects[fbi];
+            var have = false;
+            var lx0: f32 = 0.0;
+            var ly0: f32 = 0.0;
+            var lx1: f32 = 0.0;
+            var ly1: f32 = 0.0;
+            var fdense0: u32 = 4294967295;
+            if fslot < eng.slots.len && eng.slots[fslot].alive { fdense0 = eng.slots[fslot].dense; }
+            var fk = 0;
+            while fk < eng.scene.len {
+                let fit = eng.scene[fk];
+                if fdense0 != 4294967295 && slot_in_subtree(eng, fit.dom_slot, fdense0) && fit.kind != SCENE_GROUP_BEGIN && fit.kind != SCENE_GROUP_END
+                   && css_fabs(fit.y - ob.y) <= 0.5 && css_fabs((fit.y + fit.h) - (ob.y + ob.h)) <= 0.5 {
+                    if !have {
+                        lx0 = fit.x; ly0 = fit.y; lx1 = fit.x + fit.w; ly1 = fit.y + fit.h;
+                        have = true;
+                    } else {
+                        if fit.x < lx0 { lx0 = fit.x; }
+                        if fit.y < ly0 { ly0 = fit.y; }
+                        if fit.x + fit.w > lx1 { lx1 = fit.x + fit.w; }
+                        if fit.y + fit.h > ly1 { ly1 = fit.y + fit.h; }
+                    }
+                }
+                fk += 1;
+            }
+            if have && fslot < eng.slots.len && eng.slots[fslot].alive {
+                let fdense = eng.slots[fslot].dense;
+                var fst = eng.styles[eng.nodes[fdense].style_idx];
+                resolve_box_style(fst, ic_pct_basis(eng, fdense), -1.0);
+                let ipl = fst.margin_left + fst.border_left_w + fst.pad_left;
+                let ipr = fst.pad_right + fst.border_right_w + fst.margin_right;
+                let ipt = fst.border_top_w + fst.pad_top;
+                let ipb = fst.pad_bottom + fst.border_bottom_w;
+                eng.box_rects[fbi].x = lx0 - ipl;
+                eng.box_rects[fbi].y = ly0 - ipt;
+                eng.box_rects[fbi].w = (lx1 - lx0) + ipl + ipr;
+                eng.box_rects[fbi].h = (ly1 - ly0) + ipt + ipb;
+            }
+            eng.box_rects[fbi].line_pending = false;
+        }
+        fbi += 1;
+    }
     eng.scene_z.clear();
     eng.line_items.clear();
     eng.has_line_baseline = false;

@@ -1,0 +1,205 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 252,
+  "title": "CSSOM geometry freshness (#252) + range track/thumb rendering (#253)",
+  "change_kind": "visual",
+  "base_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
+  "head_sha": "b429f5a2c0bd44106f486395f90e2ea966ce6ffd",
+  "author": "campaign-w2",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless",
+    "device": "local worktree build, Chromium 156 oracle"
+  },
+  "commands": [
+    "HOKKA_V8_PREBUILT_LIB=<sibling>/build/libhokka_v8.a make cli",
+    "hokka inspect konsol docs/evidence/campaign-252/raw/probe252.html --js --width 900",
+    "hokka --render-ppm fixtures/living-document.html out.ppm --width 900 --height 1200 --js",
+    "cargo test --manifest-path host/v8-host/Cargo.toml --release --lib -- --test-threads=1",
+    "make form-input-test",
+    "python3 judges/wpt_runner.py --hokka-only --manifest judges/wpt071_manifest.json --out wpt-after.json",
+    "make test"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "core/layout.goose",
+        "sha256": "34d71388db6bf6ffb51381272abf01b3859969d3f1426e6aece6a750dd403515"
+      },
+      {
+        "path": "core/hokka.goose",
+        "sha256": "507e41f1fd226b797f28c57df506d884a31f74354fc80a1a7570602ad909c29c"
+      },
+      {
+        "path": "core/form.goose",
+        "sha256": "5fb29e277aba7244a94cd6bbc3032337c9e9654b817c982f70fba3bd595db821"
+      },
+      {
+        "path": "core/css.goose",
+        "sha256": "d7c3145a317ae688d348c04f063ccdc3a200b435f1d09d665198d3d263b73908"
+      },
+      {
+        "path": "core/types.goose",
+        "sha256": "4c605972e8ba8fda303ca9f73807b9428e1b8cf2668ba24ea207c6b5bed33fbf"
+      },
+      {
+        "path": "core/semantic.goose",
+        "sha256": "aac764e28cadf0f4130575802720d7a457fb5b620e67fd10facd3a65dad38ecd"
+      },
+      {
+        "path": "host/v8-host/src/dom_api.js",
+        "sha256": "c6d119c02868203ada2096450c8baedfba7d2d776fa0b27861004f3c75d7773d"
+      },
+      {
+        "path": "host/v8-host/src/lib.rs",
+        "sha256": "07a0a471f580993196adc2bc0e0e57125557fe91ed1892da339c93ae7edc5c67"
+      },
+      {
+        "path": "host/scene_painter.c",
+        "sha256": "75d16560dd1d88aa0ddd37743545edfc46eb89373ad50d99179c3accb24eb7e4"
+      },
+      {
+        "path": "host/damage.c",
+        "sha256": "7ce929c4863c5312ac2c59eff46ec3e83528a65c65e735c1e8ae6ecdbeed730e"
+      },
+      {
+        "path": "cli/hokka_cli.c",
+        "sha256": "6d5deee5a70eea6809fb0e6bdf43bf0dd4b071b10f2b7ff086504e1817d0636f"
+      },
+      {
+        "path": "judges/form_input_judge.c",
+        "sha256": "1be066c9f9bd3fa035f05f178f840de8048db083bcc9ad18c7b595412eeb0796"
+      },
+      {
+        "path": "fixtures/living-document.html",
+        "sha256": "5ab5791d321746fd2e89d27b50bb60b367a178f4d1358bd9d091fc9749787f34"
+      },
+      {
+        "path": "judges/wpt071_manifest.json",
+        "sha256": "9a4b20d872046fa58730b10ae1d9b8a396811d7054d1ada8e3e224b6b332f2c7"
+      }
+    ],
+    "hash": "0f83d1654926c5a86328e01ed51b2c064569942bf0a681b5d2cf5ce85fd42c96"
+  },
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "independent-campaign-reviewer",
+    "note": "new assertions only (geometry252 + range judge); independently reviewed at integration gate (camp-review-20261215T2130Z)"
+  },
+  "artifacts": [
+    {
+      "path": "raw/living-after-crop.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "after",
+      "sha256": "4c433b7c74d06adf3fb4b618d62deb9a07427710e6bfd11204c6c9fa8dcf3118",
+      "bytes": 8324,
+      "width": 900,
+      "height": 300,
+      "source": "raw/living-after.png",
+      "crop": {
+        "x": 0,
+        "y": 830,
+        "w": 900,
+        "h": 300
+      }
+    },
+    {
+      "path": "raw/living-after-scene.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "3ad3052de5175659b8b0c3552ed01de965f64d62f4e637a55406363c00436a8c",
+      "bytes": 830
+    },
+    {
+      "path": "raw/living-after.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "after",
+      "sha256": "499d977d2e9cff89a42645263c9848a8c25e81dbc982e2b053defddf043d57a7",
+      "bytes": 82431,
+      "width": 900,
+      "height": 1200,
+      "source_sha": "b429f5a2c0bd44106f486395f90e2ea966ce6ffd"
+    },
+    {
+      "path": "raw/living-before.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "35764fae1a228cd36c5a4bfd01405154975ad336fe0abc59e6b50fc8dbd3eafa",
+      "bytes": 80428,
+      "width": 900,
+      "height": 1200,
+      "source_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a"
+    },
+    {
+      "path": "raw/probe-flex.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "4d09fa61e78c2876caab1a8dbe47c9ddda6889087a633c1cbe9f7e1bad1869cc",
+      "bytes": 901
+    },
+    {
+      "path": "raw/probe252-after.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "ae0ffa6729a110fd474fde2db1ff4260aabd118e751f6eeacec1e4c2095e3024",
+      "bytes": 1281
+    },
+    {
+      "path": "raw/probe252.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "7f823822aa874d85af6a99245ae3fed8494ab132a005577744eb116fb6df7d9f",
+      "bytes": 1631
+    },
+    {
+      "path": "raw/wpt-after.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "9b9b5833dd68aeda160441ae21ae0a9bd89a198284808bf6dcafedb2fbf6274f",
+      "bytes": 3142887
+    },
+    {
+      "path": "raw/wpt-before.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "0ff53dcca8f6ded13d23d7eab269467241f2363546001a5bbca00bad9d00e865",
+      "bytes": 3142163
+    },
+    {
+      "path": "raw/wpt-diff.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "284271d6635f11dfbf91e2d1e9a3ee5195d9b762776ae7620fef1e3aa86c7295",
+      "bytes": 10115
+    }
+  ],
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-campaign-reviewer",
+    "reviewer_session": "camp-review-20261215T2130Z",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
+    "head_sha": "b429f5a2c0bd44106f486395f90e2ea966ce6ffd",
+    "gate_hash": "0f83d1654926c5a86328e01ed51b2c064569942bf0a681b5d2cf5ce85fd42c96",
+    "evidence_sha256": "4130ba75aac525962dcd2ee755ce20d830a28d7017f8da0a496311422df7f9c5",
+    "reviewed_at": "2026-12-15T21:30:00Z",
+    "vision_read": [
+      "raw/living-before.png",
+      "raw/living-after.png",
+      "raw/living-after-crop.png"
+    ]
+  }
+}
