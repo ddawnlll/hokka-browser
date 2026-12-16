@@ -1079,12 +1079,16 @@ fn css_split_top_commas(raw: const u8[:], starts: i64[16]&, ends: i64[16]&) -> i
     var segment_start: i64 = 0;
     var depth: i64 = 0;
     while count < 15 {
-        let kind, error = next_css_token(tokenizer, raw);
+        // End each value before trailing comments and whitespace, not inside it.
+        let value_end = tokenizer.pos;
+        let kind, error = css_next_non_ws(tokenizer, raw);
         if error != AnserError.Ok {
             return 0;
         }
         if kind == CssTokKind.Eof {
-            break;
+            starts[count] = segment_start;
+            ends[count] = value_end;
+            return count + 1;
         }
         if kind == CssTokKind.Function || kind == CssTokKind.LParen {
             depth += 1;
@@ -1092,7 +1096,7 @@ fn css_split_top_commas(raw: const u8[:], starts: i64[16]&, ends: i64[16]&) -> i
             depth -= 1;
         } else if kind == CssTokKind.Comma && depth == 0 {
             starts[count] = segment_start;
-            ends[count] = tokenizer.start_pos;
+            ends[count] = value_end;
             count += 1;
             segment_start = tokenizer.pos;
         }
