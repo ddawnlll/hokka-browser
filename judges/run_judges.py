@@ -307,8 +307,8 @@ def test_headless_ppm_render():
         out_ppm.unlink(missing_ok=True)
 
 
-# CSS Color 4: preserve fallback on malformed input and clip converted channels.
-def test_hsl_and_srgb_declarations():
+# CSS Color 4: decode escapes, preserve fallback and clip converted channels.
+def test_color_declarations():
     invalid = (
         "0,100% 50%", "0 100%,50%", "0,,100%,50%", "0,100%,50%,",
         "0 100% 50% /", "0 100% 50% 1", "0,100%,50% / 1", "0,100%,50",
@@ -328,6 +328,12 @@ def test_hsl_and_srgb_declarations():
         "color(srgb 1,0,0)": 0xFF0000FF,
         "color(unknown 1 0 0)": 0xFF0000FF,
         "rgb(1,0,0)": 0xFF010000,
+        r"\72 ed": 0xFFFF0000,
+        r"#\66 00": 0xFFFF0000,
+        r"#0\66 0f": 0xFF00FF00,
+        r"#\67 00": 0xFF0000FF,
+        r"#\66 00 junk": 0xFF0000FF,
+        r"\72 ed junk": 0xFF0000FF,
     })
     with tempfile.TemporaryDirectory() as directory:
         page = Path(directory) / "colors.html"
@@ -893,7 +899,7 @@ def main() -> int:
     test_currentcolor_used_value()
     test_malformed_html_and_cli_errors()
     test_headless_ppm_render()
-    test_hsl_and_srgb_declarations()
+    test_color_declarations()
     test_background_shorthand_color()
     test_bench_and_style_sharing()
     test_canvas_background_propagation()

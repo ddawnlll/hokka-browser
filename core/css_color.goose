@@ -754,23 +754,45 @@ fn css_mix_ok_channels(
     return css_oklab_to_rgba(ml, mch * cs, mch * sn, final_a);
 }
 
+// Resolve a color identifier, whether literal or decoded by the tokenizer.
+fn css_color_identifier(name: const u8[:]) -> CssColor, bool {
+    if ascii_eq_ignore_case(name, "transparent") {
+        return CssColor { kind: ColorKind.Transparent, rgba: 0 }, true;
+    }
+    if ascii_eq_ignore_case(name, "currentcolor") {
+        return CssColor { kind: ColorKind.CurrentColor, rgba: 0 }, true;
+    }
+    let named, found = lookup_named_color(name);
+    return CssColor { kind: ColorKind.Rgba, rgba: named }, found;
+}
+
+// Keep literal colors on the fast path. Escapes require a complete CSS token.
 fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
     let s = css_trim_ws(raw);
     guard s.len > 0 else { return CssColor { .. }, false; }
-    if s[0] == '#' { return css_parse_hex_color(s[1..s.len]); }
-    if ascii_eq_ignore_case(s, "transparent") {
-        return CssColor { kind: ColorKind.Transparent, rgba: 0 }, true;
+    if s[0] == '#' {
+        let color, valid = css_parse_hex_color(s[1..s.len]);
+        if valid {
+            return color, true;
+        }
+    } else {
+        let color, valid = css_color_identifier(s);
+        if valid {
+            return color, true;
+        }
     }
-    if ascii_eq_ignore_case(s, "currentcolor") {
-        return CssColor { kind: ColorKind.CurrentColor, rgba: 0 }, true;
-    }
-    let named, found = lookup_named_color(s);
-    if found { return CssColor { kind: ColorKind.Rgba, rgba: named }, true; }
 
     var tok = CssTokenizer { .. };
     init_css_tokenizer(tok);
     let k, err = css_next_non_ws(tok, s);
-    guard err == AnserError.Ok && k == CssTokKind.Function else {
+    guard err == AnserError.Ok else { return CssColor { .. }, false; }
+    if tok.pos == s.len && k == CssTokKind.Hash {
+        return css_parse_hex_color(tok.text_buf[..]);
+    }
+    if tok.pos == s.len && k == CssTokKind.Ident {
+        return css_color_identifier(tok.text_buf[..]);
+    }
+    guard k == CssTokKind.Function else {
         return CssColor { .. }, false;
     }
     if ascii_eq_ignore_case(tok.text_buf[..], "rgb")
