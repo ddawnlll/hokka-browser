@@ -387,10 +387,11 @@ fn argb(a: u32, r: u32, g: u32, b: u32) -> u32 {
     ((a & 255) << 24) | ((r & 255) << 16) | ((g & 255) << 8) | (b & 255)
 }
 
-// Resolves a CSS color to packed ARGB (bit 32 set), or returns 0 if unresolved.
+// Returns packed ARGB (bit 32 set), CURRENT_COLOR for deferred use, or 0 on failure.
 fn parse_color(eng: Engine&, raw: const u8[:]) -> u64 {
     let cc, ok = parse_css_color(raw, eng.preferred_dark != 0);
     guard ok else { return 0; }
+    if cc.kind == ColorKind.CurrentColor { return CURRENT_COLOR; }
     if cc.kind == ColorKind.Transparent { return 1 as u64 << 32; }
     guard cc.kind == ColorKind.Rgba else { return 0; }
     let argb_val = ((cc.rgba & 255) << 24) | (cc.rgba >> 8);
@@ -737,7 +738,7 @@ fn is_background_component(tok: const u8[:]) -> bool {
     (c == 43 || c == 45 || c == 46 || (c >= 48 && c <= 57))
 }
 
-// Sentinel returned by parse_background_color for a `currentcolor` component.
+// Sentinel returned by parse_color for a `currentcolor` component.
 // The caller resolves it from the element's own `color` property.
 const CURRENT_COLOR: u64 = 2 as u64 << 32;
 
@@ -766,11 +767,11 @@ fn parse_background_color(eng: Engine&, raw: const u8[:], has_color: bool&) -> u
         while i < parts {
             let tok = layer[t_starts[i]..t_ends[i]];
             let candidate = parse_color(eng, tok);
-            if candidate != 0 || ascii_ieq(tok, "currentcolor") {
+            if candidate != 0 {
                 // CSS Backgrounds §2.3: only the final layer may carry a color.
                 guard li + 1 == layers && !found else { return 0; }
                 found = true;
-                color = if ascii_ieq(tok, "currentcolor") { CURRENT_COLOR } else { candidate };
+                color = candidate;
             } else {
                 guard is_background_component(tok) else { return 0; }
             }
@@ -806,12 +807,13 @@ fn apply_border_side(eng: Engine&, st: Style&, sides: u8, val: const u8[:], mode
         set_w = true;
         w = parse_border_w_tok(eng, val, st.font_size);
     } else if mode == 2 {
-        if ascii_ieq(trim_ws(val), "currentcolor") {
+        let parsed = parse_color_with_scheme(eng, val, st.color_scheme);
+        if parsed == CURRENT_COLOR {
             st.border_current |= sides;
-        } else {
+        } else if parsed != 0 {
             st.border_current &= ~sides;
-            let pc = parse_color_with_scheme(eng, val, st.color_scheme);
-            if (pc >> 32) != 0 { set_c = true; c = (pc & 4294967295) as u32; }
+            set_c = true;
+            c = (parsed & 4294967295) as u32;
         }
     } else if mode == 3 {
         if ascii_ieq(val, "none") || ascii_ieq(val, "hidden") { set_w = true; w = 0.0; }
@@ -827,11 +829,11 @@ fn apply_border_side(eng: Engine&, st: Style&, sides: u8, val: const u8[:], mode
                 if ascii_ieq(tok, "none") || ascii_ieq(tok, "hidden") {
                     has_none = true;
                 } else {
-                    if ascii_ieq(tok, "currentcolor") {
+                    let pc = parse_color_with_scheme(eng, tok, st.color_scheme);
+                    if pc == CURRENT_COLOR {
                         st.border_current |= sides;
                         continue;
                     }
-                    let pc = parse_color_with_scheme(eng, tok, st.color_scheme);
                     if (pc >> 32) != 0 {
                         st.border_current &= ~sides;
                         set_c = true; c = (pc & 4294967295) as u32;
@@ -964,11 +966,11 @@ fn apply_declaration_value(eng: Engine&, st: Style&, prop: const u8[:], val: con
             st.color = if now_dark { argb(255, 255, 255, 255) } else { argb(255, 0, 0, 0) };
         }
     } else if ascii_ieq(prop, "color") {
-        if ascii_ieq(trim_ws(val), "currentcolor") {
+        let parsed = parse_color_with_scheme(eng, val, st.color_scheme);
+        if parsed == CURRENT_COLOR {
             st.color = parent.color;
-        } else {
-            let c = parse_color_with_scheme(eng, val, st.color_scheme);
-            if (c >> 32) != 0 { st.color = (c & 4294967295) as u32; }
+        } else if parsed != 0 {
+            st.color = (parsed & 4294967295) as u32;
         }
     } else if ascii_ieq(prop, "vertical-align") {
         if ascii_ieq(val, "middle") { st.vertical_align = 1; }
@@ -979,12 +981,12 @@ fn apply_declaration_value(eng: Engine&, st: Style&, prop: const u8[:], val: con
         let o = parse_f32_prefix(val);
         if o >= 0.0 && o <= 1.0 { st.opacity = o; }
     } else if ascii_ieq(prop, "background-color") {
-        if ascii_ieq(trim_ws(val), "currentcolor") {
+        let parsed = parse_color_with_scheme(eng, val, st.color_scheme);
+        if parsed == CURRENT_COLOR {
             st.bg_current = 1;
-        } else {
+        } else if parsed != 0 {
             st.bg_current = 0;
-            let c = parse_color_with_scheme(eng, val, st.color_scheme);
-            if (c >> 32) != 0 { st.bg_color = (c & 4294967295) as u32; }
+            st.bg_color = (parsed & 4294967295) as u32;
         }
     } else if ascii_ieq(prop, "background-image") {
         set_bg_image_url(eng, st, val);
@@ -1060,12 +1062,12 @@ fn apply_declaration_value(eng: Engine&, st: Style&, prop: const u8[:], val: con
                     st.outline_width = 3.0; saw_width = true;
                 } else if ascii_ieq(tok, "thick") {
                     st.outline_width = 5.0; saw_width = true;
-                } else if ascii_ieq(tok, "currentcolor") {
-                    st.outline_current = 1;
-                    saw_color = true;
                 } else {
                     let c = parse_color(eng, tok);
-                    if (c >> 32) != 0 {
+                    if c == CURRENT_COLOR {
+                        st.outline_current = 1;
+                        saw_color = true;
+                    } else if c != 0 {
                         st.outline_current = 0;
                         st.outline_color = (c & 4294967295) as u32;
                         saw_color = true;
@@ -1089,12 +1091,12 @@ fn apply_declaration_value(eng: Engine&, st: Style&, prop: const u8[:], val: con
             st.outline_width = if ow > 0.0 { ow } else { 0.0 };
         }
     } else if ascii_ieq(prop, "outline-color") {
-        if ascii_ieq(trim_ws(val), "currentcolor") {
+        let parsed = parse_color(eng, val);
+        if parsed == CURRENT_COLOR {
             st.outline_current = 1;
-        } else {
+        } else if parsed != 0 {
             st.outline_current = 0;
-            let c = parse_color(eng, val);
-            if (c >> 32) != 0 { st.outline_color = (c & 4294967295) as u32; }
+            st.outline_color = (parsed & 4294967295) as u32;
         }
     } else if ascii_ieq(prop, "outline-style") {
         if ascii_ieq(val, "none") || ascii_ieq(val, "hidden") { st.outline_style = 0; }
@@ -2329,7 +2331,7 @@ fn ua_default_style(eng: Engine&, dense: u32, tag: u16, parent_st: Style) -> Sty
         if ca.val_len > 0 {
             let cval = eng.text_buf[(ca.val_off as i64)..((ca.val_off + ca.val_len) as i64)];
             let parsed = parse_color(eng, cval);
-            if (parsed >> 32) != 0 {
+            if parsed != 0 && parsed != CURRENT_COLOR {
                 let col = (parsed & 4294967295) as u32;
                 st.color = col;
                 st.border_color = col;

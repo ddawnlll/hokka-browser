@@ -1170,6 +1170,17 @@ recursive fn css_parse_color_mix(inner: const u8[:], prefers_dark: bool, depth: 
     }
     let sum = w1 + w2;
     guard css_is_finite_f64(sum) && sum > 0.0 else { return CssColor { .. }, false; }
+    // Keep identity mixes unresolved until the element's final color is known.
+    // A longer hue arc can change even identical endpoints.
+    if sum >= 100.0 {
+        if w1 == 0.0 && c2.kind == ColorKind.CurrentColor {
+            return c2, true;
+        }
+        if c1.kind == ColorKind.CurrentColor && (w2 == 0.0
+            || (c2.kind == ColorKind.CurrentColor && hue_method != HueInterp.Longer)) {
+            return c1, true;
+        }
+    }
     let alpha_mult: f64 = if sum < 100.0 { sum / 100.0 } else { 1.0 };
     let t1 = w1 / sum;
     let t2 = w2 / sum;

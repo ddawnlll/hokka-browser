@@ -782,8 +782,8 @@ fn svg_attr(eng: Engine&, node: u32, name: const u8[:]) -> const u8[:] {
 fn svg_paint_color(eng: Engine&, value: const u8[:], inherited: u32, current: u32) -> u32 {
     if value.len == 0 { return inherited; }
     if ascii_ieq(value, "none") { return 0; }
-    if ascii_ieq(value, "currentcolor") { return current; }
     let parsed = parse_color(eng, value);
+    if parsed == CURRENT_COLOR { return current; }
     if (parsed >> 32) != 0 { return (parsed & 4294967295) as u32; }
     return inherited;
 }
@@ -869,7 +869,7 @@ fn layout_svg_inline(eng: Engine&, dense: u32, st: Style, ic: InlineCursor&, cur
             var col = st.color;
             if fa.val_len > 0 {
                 let fc = parse_color(eng, eng.text_buf[(fa.val_off as i64)..((fa.val_off + fa.val_len) as i64)]);
-                if (fc >> 32) != 0 { col = (fc & 4294967295) as u32; }
+                if fc != 0 && fc != CURRENT_COLOR { col = (fc & 4294967295) as u32; }
             }
             if tname == "rect" {
                 let rx = parse_html_dim_attr(eng, ch, "x");

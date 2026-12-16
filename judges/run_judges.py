@@ -251,7 +251,10 @@ def test_currentcolor_used_value():
       #bg { background-color: currentcolor; color: rgb(255, 0, 0) }
       #bd { border: 6px solid currentcolor; color: rgb(0, 128, 0) }
       #ol { outline: 4px solid currentcolor; color: rgb(0, 0, 255) }
-      </style><div id="bg"></div><div id="bd"></div><div id="ol"></div>"""
+      #mix { background-color: color-mix(in srgb, currentcolor, currentcolor); color: red }
+      #endpoint { background-color: color-mix(in srgb, red 0%, currentcolor); color: lime }
+      </style><div id="bg"></div><div id="bd"></div><div id="ol"></div>
+      <div id="mix"></div><div id="endpoint"></div>"""
     with tempfile.TemporaryDirectory() as tmp:
         page = Path(tmp) / "currentcolor.html"
         image = Path(tmp) / "currentcolor.ppm"
@@ -268,6 +271,8 @@ def test_currentcolor_used_value():
         assert at(2, 40) == b"\x00\x80\x00", f"border currentcolor: {at(2,40).hex()}"
         assert at(20, 40) == b"\xff\xff\xff", f"border leaked into content: {at(20,40).hex()}"
         assert at(10, 50) == b"\x00\x00\xff", f"outline currentcolor: {at(10,50).hex()}"
+        assert at(10, 82) == b"\xff\x00\x00", f"mixed currentcolor: {at(10,82).hex()}"
+        assert at(10, 102) == b"\x00\xff\x00", f"currentcolor endpoint: {at(10,102).hex()}"
         print("[PASS] J21: currentcolor resolves against the final color")
 
 
