@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 The Anser Contributors
 
-// CSS Color 4/5: named colors, hex, RGB, encoded and linear sRGB, Display P3,
+// CSS Color 4/5: named colors, hex, RGB, encoded and linear sRGB and Display P3,
 // HSL, HWB, OKLab/OKLCH and color-mix().
 
 import std;
@@ -304,13 +304,15 @@ enum RgbSyntax {
     Srgb,
     SrgbLinear,
     DisplayP3,
+    DisplayP3Linear,
 }
 
 // Compose the CSS Color 4 P3 → XYZ D65 → linear sRGB matrices before clipping.
-fn css_display_p3_to_rgba(red: f64, green: f64, blue: f64, alpha: u32) -> CssColor {
-    let linear_red = css_srgb_to_linear(red);
-    let linear_green = css_srgb_to_linear(green);
-    let linear_blue = css_srgb_to_linear(blue);
+fn css_display_p3_to_rgba(red: f64, green: f64, blue: f64, alpha: u32, syntax: RgbSyntax) -> CssColor {
+    let encoded = syntax == RgbSyntax.DisplayP3;
+    let linear_red = if encoded { css_srgb_to_linear(red) } else { red };
+    let linear_green = if encoded { css_srgb_to_linear(green) } else { green };
+    let linear_blue = if encoded { css_srgb_to_linear(blue) } else { blue };
     return css_linear_srgb_to_rgba(
         1.2249401763 * linear_red - 0.2249401763 * linear_green,
         1.0420569547 * linear_green - 0.0420569547 * linear_red,
@@ -356,9 +358,9 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
     guard err == AnserError.Ok && k == CssTokKind.RParen else { return CssColor { .. }, false; }
     let tail, terr = css_next_non_ws(tok, s);
     guard terr == AnserError.Ok && tail == CssTokKind.Eof else { return CssColor { .. }, false; }
-    if syntax == RgbSyntax.DisplayP3 {
+    if syntax == RgbSyntax.DisplayP3 || syntax == RgbSyntax.DisplayP3Linear {
         return css_display_p3_to_rgba(
-            vals[0] / 255.0, vals[1] / 255.0, vals[2] / 255.0, css_clamp_u8(alpha),
+            vals[0] / 255.0, vals[1] / 255.0, vals[2] / 255.0, css_clamp_u8(alpha), syntax,
         ), true;
     }
     if syntax == RgbSyntax.SrgbLinear {
@@ -887,6 +889,9 @@ fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
         }
         if ascii_eq_ignore_case(tok.text_buf[..], "display-p3") {
             return css_parse_rgb_func(tok, s, RgbSyntax.DisplayP3);
+        }
+        if ascii_eq_ignore_case(tok.text_buf[..], "display-p3-linear") {
+            return css_parse_rgb_func(tok, s, RgbSyntax.DisplayP3Linear);
         }
         if ascii_eq_ignore_case(tok.text_buf[..], "srgb-linear") {
             return css_parse_rgb_func(tok, s, RgbSyntax.SrgbLinear);
