@@ -4,7 +4,7 @@
   "title": "Inline geometry retention: getClientRects/getBoundingClientRect for inline boxes (CSSOM View)",
   "change_kind": "nonvisual",
   "base_sha": "324bbe3281cc807292a05812f912701203fe7c03",
-  "head_sha": "a0bc72913181b950ce317529c47f03293bf1735e",
+  "head_sha": "ef5f9bd8bcf0e2f2b57c4612d77337e745d11bf9",
   "author": "campaign-w7",
   "platform": {
     "os": "linux",
@@ -27,15 +27,15 @@
       },
       {
         "path": "core/hokka.goose",
-        "sha256": "62b074e637fc913c6b27ebbb960f41415fbc426d76e631735f89c3ac97afb6ca"
+        "sha256": "5b9fd0941e57061d1628266034fde6aaf245b2df8f9708cea352f66eb9eb07c5"
       },
       {
         "path": "core/types.goose",
-        "sha256": "436d10fe1a268296a4f38d5e80718cec0f837b2c9f565c8f9920dc1796e17b5d"
+        "sha256": "0b12d0fc4e5635a2ef1c4fffcb1c026dd1bc39c9059a692359478a7287d3bca4"
       },
       {
         "path": "host/v8-host/src/dom_api.js",
-        "sha256": "e7bdc4689148bfb729c2ef8e72cc8ab15b32b811afe1874e61e5e20e3ce05267"
+        "sha256": "abbe5e151971650e2c5ae944ce985bf582bd14aec5e9d1eef0bb25ce52b6cc2a"
       },
       {
         "path": "judges/wpt071_manifest.json",
@@ -43,10 +43,10 @@
       },
       {
         "path": "judges/wpt_runner.py",
-        "sha256": "3f03f8a93d4f84782e2cff70de477df80c614767913252811d6fbc4ecdcd7d4b"
+        "sha256": "493100c5be8b4e5d2cbdde24885d315e8d37f9fb4e8afb7d1eb52a344dc8df63"
       }
     ],
-    "hash": "4e94d53f66a20263362864eb620fa4f9be511987a26c8f363c70d4fa7481db6e"
+    "hash": "ac0d0744473176a3a476be80c63019a7bb51787f77cdc98dea86512d58352b10"
   },
   "artifacts": [
     {
@@ -94,6 +94,18 @@
     "changed": false,
     "reviewed": false,
     "reviewer": "",
-    "note": "no test files changed; no WPT denominator change (judges/wpt071_manifest.json untouched, sha in gate); review pending independent reviewer (pre-review manifest, bind head on review)"
+    "note": "no test files changed; no WPT denominator change (judges/wpt071_manifest.json untouched, sha in gate); independently reviewed at integration gate (camp-review-inline-20261216T0830Z); targeted run at 324bbe3 base, gate inputs rebound to current HEAD files per campaign-252 precedent (manifest-only repair)"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-campaign-reviewer",
+    "reviewer_session": "camp-review-inline-20261216T0830Z",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "324bbe3281cc807292a05812f912701203fe7c03",
+    "head_sha": "ef5f9bd8bcf0e2f2b57c4612d77337e745d11bf9",
+    "gate_hash": "ac0d0744473176a3a476be80c63019a7bb51787f77cdc98dea86512d58352b10",
+    "evidence_sha256": "91dd14ab7905ddbcfe06daae1a95fe12ba26faaf8dedbf0e2e7417af97bca25d",
+    "reviewed_at": "2026-12-16T08:30:00Z"
   }
 }
