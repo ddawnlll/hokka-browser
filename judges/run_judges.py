@@ -325,6 +325,9 @@ def test_color_declarations():
     declarations = {f"hsl({arguments})": color for arguments, color in cases.items()}
     declarations.update({
         "color(srgb .5 100% -1 / 1)": 0xFF80FF00,
+        "color(SRGB-linear .5 50% none / 50%)": 0x80BCBC00,
+        "color(srgb-linear -1 0 2 / none)": 0x000000FF,
+        "color(srgb-linear 1,0,0)": 0xFF0000FF,
         "color(srgb 1,0,0)": 0xFF0000FF,
         "color(unknown 1 0 0)": 0xFF0000FF,
         "rgb(1,0,0)": 0xFF010000,

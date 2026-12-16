@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 The Anser Contributors
 
-// CSS Color 4/5: named colors, hex, RGB, color(srgb), HSL, HWB, OKLab/OKLCH and color-mix().
+// CSS Color 4/5: named colors, hex, RGB, encoded and linear sRGB, HSL, HWB, OKLab/OKLCH and color-mix().
 
 import std;
 import utf8;
@@ -294,15 +294,21 @@ fn css_rgb_component(tok: const CssTokenizer&, kind: CssTokKind, number_scale: f
     return 0.0, allow_missing && kind == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none");
 }
 
-// color(srgb) shares modern rgb() syntax but uses unit-scale numeric channels.
-fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], normalized: bool) -> CssColor, bool {
-    let number_scale: f32 = if normalized { 255.0 } else { 1.0 };
+enum RgbSyntax {
+    Rgb,
+    Srgb,
+    SrgbLinear,
+}
+
+// Both color() spaces share modern rgb() syntax with unit-scale numbers.
+fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> CssColor, bool {
+    let number_scale: f32 = if syntax == RgbSyntax.Rgb { 1.0 } else { 255.0 };
     let first, first_err = css_next_non_ws(tok, s);
     guard first_err == AnserError.Ok else { return CssColor { .. }, false; }
     let red, valid_red = css_rgb_component(tok, first, number_scale, true);
     guard valid_red else { return CssColor { .. }, false; }
     var k, err = css_next_non_ws(tok, s);
-    let legacy = !normalized && k == CssTokKind.Comma;
+    let legacy = syntax == RgbSyntax.Rgb && k == CssTokKind.Comma;
     if legacy && first == CssTokKind.Ident { return CssColor { .. }, false; }
     var vals: f32[3] = [red, 0.0, 0.0];
     for channel in 1..3 {
@@ -331,6 +337,13 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], normalized: bool) -> C
     guard err == AnserError.Ok && k == CssTokKind.RParen else { return CssColor { .. }, false; }
     let tail, terr = css_next_non_ws(tok, s);
     guard terr == AnserError.Ok && tail == CssTokKind.Eof else { return CssColor { .. }, false; }
+    if syntax == RgbSyntax.SrgbLinear {
+        // Encode before rounding to bytes. Alpha is already linear.
+        for channel in 0..3 {
+            let encoded = css_linear_to_srgb(vals[channel] / 255.0);
+            vals[channel] = (encoded * 255.0) as f32;
+        }
+    }
     let rgba = css_pack_rgba(
         css_clamp_u8(vals[0]),
         css_clamp_u8(vals[1]),
@@ -829,16 +842,20 @@ fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
     if ascii_eq_ignore_case(tok.text_buf[..], "rgb")
         || ascii_eq_ignore_case(tok.text_buf[..], "rgba")
     {
-        return css_parse_rgb_func(tok, s, false);
+        return css_parse_rgb_func(tok, s, RgbSyntax.Rgb);
     }
     if ascii_eq_ignore_case(tok.text_buf[..], "color") {
         let space, space_error = css_next_non_ws(tok, s);
-        if space_error != AnserError.Ok || space != CssTokKind.Ident
-            || !ascii_eq_ignore_case(tok.text_buf[..], "srgb")
-        {
+        if space_error != AnserError.Ok || space != CssTokKind.Ident {
             return CssColor { .. }, false;
         }
-        return css_parse_rgb_func(tok, s, true);
+        if ascii_eq_ignore_case(tok.text_buf[..], "srgb-linear") {
+            return css_parse_rgb_func(tok, s, RgbSyntax.SrgbLinear);
+        }
+        if ascii_eq_ignore_case(tok.text_buf[..], "srgb") {
+            return css_parse_rgb_func(tok, s, RgbSyntax.Srgb);
+        }
+        return CssColor { .. }, false;
     }
     if ascii_eq_ignore_case(tok.text_buf[..], "hsl")
         || ascii_eq_ignore_case(tok.text_buf[..], "hsla")
