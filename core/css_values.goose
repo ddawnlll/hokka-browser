@@ -1071,25 +1071,33 @@ fn css_is_finite_f32(x: f32) -> bool {
     return x == x && x >= -3.4e38 && x <= 3.4e38;
 }
 
+// Split on comma tokens, not punctuation inside comments, strings or URLs.
 fn css_split_top_commas(raw: const u8[:], starts: i64[16]&, ends: i64[16]&) -> i64 {
-    var count:     i64 = 0;
-    var seg_start: i64 = 0;
-    var depth:     i64 = 0;
-    for i in raw.len {
-        let b = raw[i];
-        if b == '(' { depth += 1; }
-        else if b == ')' && depth > 0 { depth -= 1; }
-        else if b == ',' && depth == 0 && count < 15 {
-            starts[count] = seg_start;
-            ends[count] = i;
+    var tokenizer = CssTokenizer { .. };
+    init_css_tokenizer(tokenizer);
+    var count: i64 = 0;
+    var segment_start: i64 = 0;
+    var depth: i64 = 0;
+    while count < 15 {
+        let kind, error = next_css_token(tokenizer, raw);
+        if error != AnserError.Ok {
+            return 0;
+        }
+        if kind == CssTokKind.Eof {
+            break;
+        }
+        if kind == CssTokKind.Function || kind == CssTokKind.LParen {
+            depth += 1;
+        } else if kind == CssTokKind.RParen && depth > 0 {
+            depth -= 1;
+        } else if kind == CssTokKind.Comma && depth == 0 {
+            starts[count] = segment_start;
+            ends[count] = tokenizer.start_pos;
             count += 1;
-            seg_start = i + 1;
+            segment_start = tokenizer.pos;
         }
     }
-    if count < 16 {
-        starts[count] = seg_start;
-        ends[count] = raw.len;
-        count += 1;
-    }
-    return count;
+    starts[count] = segment_start;
+    ends[count] = raw.len;
+    return count + 1;
 }
