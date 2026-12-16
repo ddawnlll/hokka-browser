@@ -497,7 +497,17 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
     return CssColor { kind: ColorKind.Rgba, rgba: rgba }, true;
 }
 
+// Map OKLab to display sRGB. At either lightness limit, chroma cannot
+// move the result away from black or white (CSS Color 4 gamut mapping).
 fn css_oklab_to_rgba(l_val: f64, a_val: f64, b_val: f64, a_u8: u32) -> CssColor {
+    if l_val <= 0.0 || l_val >= 1.0 {
+        let gray: u32 = if l_val <= 0.0 { 0 } else { 255 };
+        return CssColor {
+            kind: ColorKind.Rgba,
+            rgba: css_pack_rgba(gray, gray, gray, a_u8),
+        };
+    }
+
     let l_ = l_val + 0.3963377774 * a_val + 0.2158037573 * b_val;
     let m_ = l_val - 0.1055613458 * a_val - 0.0638541728 * b_val;
     let s_ = l_val - 0.0894841775 * a_val - 1.2914855480 * b_val;
