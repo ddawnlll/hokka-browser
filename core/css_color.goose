@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The Anser Contributors
 
 // CSS Color 4/5: named colors, hex, RGB, encoded and linear sRGB and Display P3,
-// HSL, HWB, OKLab/OKLCH and color-mix().
+// XYZ D65, HSL, HWB, OKLab/OKLCH and color-mix().
 
 import std;
 import utf8;
@@ -305,6 +305,7 @@ enum RgbSyntax {
     SrgbLinear,
     DisplayP3,
     DisplayP3Linear,
+    XyzD65,
 }
 
 // Compose the CSS Color 4 P3 → XYZ D65 → linear sRGB matrices before clipping.
@@ -321,7 +322,7 @@ fn css_display_p3_to_rgba(red: f64, green: f64, blue: f64, alpha: u32, syntax: R
     );
 }
 
-// RGB color() spaces share modern rgb() syntax with unit-scale numbers.
+// RGB and XYZ color() spaces share modern rgb() syntax with unit-scale numbers.
 fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> CssColor, bool {
     let number_scale: f32 = if syntax == RgbSyntax.Rgb { 1.0 } else { 255.0 };
     let first, first_err = css_next_non_ws(tok, s);
@@ -358,6 +359,18 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
     guard err == AnserError.Ok && k == CssTokKind.RParen else { return CssColor { .. }, false; }
     let tail, terr = css_next_non_ws(tok, s);
     guard terr == AnserError.Ok && tail == CssTokKind.Eof else { return CssColor { .. }, false; }
+    if syntax == RgbSyntax.XyzD65 {
+        // CSS Color 4 XYZ D65 → linear sRGB. Clip only after conversion.
+        let x: f64 = vals[0] / 255.0;
+        let y: f64 = vals[1] / 255.0;
+        let z: f64 = vals[2] / 255.0;
+        return css_linear_srgb_to_rgba(
+            3.2409699419 * x - 1.5373831776 * y - 0.4986107603 * z,
+            -0.9692436363 * x + 1.8759675015 * y + 0.0415550574 * z,
+            0.0556300797 * x - 0.2039769589 * y + 1.0569715142 * z,
+            css_clamp_u8(alpha),
+        ), true;
+    }
     if syntax == RgbSyntax.DisplayP3 || syntax == RgbSyntax.DisplayP3Linear {
         return css_display_p3_to_rgba(
             vals[0] / 255.0, vals[1] / 255.0, vals[2] / 255.0, css_clamp_u8(alpha), syntax,
@@ -886,6 +899,11 @@ fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
         let space, space_error = css_next_non_ws(tok, s);
         if space_error != AnserError.Ok || space != CssTokKind.Ident {
             return CssColor { .. }, false;
+        }
+        if ascii_eq_ignore_case(tok.text_buf[..], "xyz")
+            || ascii_eq_ignore_case(tok.text_buf[..], "xyz-d65")
+        {
+            return css_parse_rgb_func(tok, s, RgbSyntax.XyzD65);
         }
         if ascii_eq_ignore_case(tok.text_buf[..], "display-p3") {
             return css_parse_rgb_func(tok, s, RgbSyntax.DisplayP3);
