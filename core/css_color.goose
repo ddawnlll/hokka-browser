@@ -406,6 +406,7 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
     var vals:  f32[4] = [0.0, 0.0, 0.0, 255.0];
     var count: i64    = 0;
     var legacy = false;
+    var missing_hue = false;
     while true {
         var k, err = css_next_non_ws(tok, s);
         guard err == AnserError.Ok else { return CssColor { .. }, false; }
@@ -413,6 +414,8 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
         guard count < 4 else { return CssColor { .. }, false; }
         if count == 1 {
             legacy = !is_hwb && k == CssTokKind.Comma;
+            // The first separator decides whether a missing hue was legal.
+            if legacy && missing_hue { return CssColor { .. }, false; }
         }
         if legacy || count == 3 {
             let slash = k == CssTokKind.Delim && tok.delim == '/';
@@ -423,7 +426,10 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
             k, err = css_next_non_ws(tok, s);
             guard err == AnserError.Ok else { return CssColor { .. }, false; }
         }
-        if count == 0 {
+        if !legacy && k == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none") {
+            missing_hue = count == 0;
+            vals[count] = 0.0;
+        } else if count == 0 {
             if k == CssTokKind.Number {
                 vals[0] = tok.num_val;
             } else if k == CssTokKind.Dimension {
