@@ -326,6 +326,9 @@ def test_color_declarations():
     declarations.update({
         "color-mix(in oklab, black, white)": 0xFF636363,
         "color-mix(black, white)": 0xFF636363,
+        r"\63 olor-mix(in srgb, red 100%, lime)": 0xFFFF0000,
+        r"light-\64 ark(lime, lime)": 0xFF00FF00,
+        r"\63 olor-mix(red, lime) junk": 0xFF0000FF,
         "color-mix(rgb(255, 0, 0) 100%, lime)": 0xFFFF0000,
         "color-mix(in srgb, 100%red, lime)": 0xFFFF0000,
         r"color-mix(in srgb, \72 ed 100%, lime)": 0xFFFF0000,

@@ -970,10 +970,10 @@ fn css_color_identifier(name: const u8[:]) -> CssColor, bool {
     return CssColor { kind: ColorKind.Rgba, rgba: named }, found;
 }
 
-// Keep literal colors on the fast path. Escapes require a complete CSS token.
-fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
+// Keep literal colors on the fast path. Dispatch functions by decoded token name.
+recursive fn parse_css_color_depth(raw: const u8[:], prefers_dark: bool, depth: i64) -> CssColor, bool {
     let s = css_trim_ws(raw);
-    guard s.len > 0 else { return CssColor { .. }, false; }
+    guard depth <= 8 && s.len > 0 else { return CssColor { .. }, false; }
     if s[0] == '#' {
         let color, valid = css_parse_hex_color(s[1..s.len]);
         if valid {
@@ -998,6 +998,14 @@ fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
     }
     guard k == CssTokKind.Function else {
         return CssColor { .. }, false;
+    }
+    if tok.pos < s.len && s[s.len - 1] == ')' {
+        if ascii_eq_ignore_case(tok.text_buf[..], "color-mix") {
+            return css_parse_color_mix(s[tok.pos..s.len - 1], prefers_dark, depth);
+        }
+        if ascii_eq_ignore_case(tok.text_buf[..], "light-dark") {
+            return css_parse_light_dark(s[tok.pos..s.len - 1], prefers_dark, depth);
+        }
     }
     if ascii_eq_ignore_case(tok.text_buf[..], "rgb")
         || ascii_eq_ignore_case(tok.text_buf[..], "rgba")
@@ -1132,11 +1140,8 @@ recursive fn css_parse_mix_arg(
 // Evaluates two-color mixes, defaulting to Oklab when the method is omitted.
 //
 // Example:
-//   s = "color-mix(in oklch, red, blue)", prefers_dark = false -> mixed sRGB color, true
-recursive fn css_parse_color_mix(s: const u8[:], prefers_dark: bool, depth: i64) -> CssColor, bool {
-    guard depth <= 8 && s.len > 11 && s[s.len - 1] == ')' else { return CssColor { .. }, false; }
-    guard ascii_eq_ignore_case(s[0..10], "color-mix(") else { return CssColor { .. }, false; }
-    let inner = s[10..s.len - 1];
+//   inner = "in oklch, red, blue", prefers_dark = false -> mixed sRGB color, true
+recursive fn css_parse_color_mix(inner: const u8[:], prefers_dark: bool, depth: i64) -> CssColor, bool {
     var cs: i64[16] = [0; 16];
     var ce: i64[16] = [0; 16];
     let n = css_split_top_commas(inner, cs, ce);
@@ -1186,11 +1191,8 @@ recursive fn css_parse_color_mix(s: const u8[:], prefers_dark: bool, depth: i64)
 // Evaluates CSS Color 5 `light-dark(<light>, <dark>)`, rejecting if either arm is invalid.
 //
 // Example:
-//   s = "light-dark(#111111, #eeeeee)", prefers_dark = true -> rgba 0xEEEEEEFF, true
-recursive fn css_parse_light_dark(s: const u8[:], prefers_dark: bool, depth: i64) -> CssColor, bool {
-    guard depth <= 8 && s.len > 12 && s[s.len - 1] == ')' else { return CssColor { .. }, false; }
-    guard ascii_eq_ignore_case(s[0..11], "light-dark(") else { return CssColor { .. }, false; }
-    let inner = s[11..s.len - 1];
+//   inner = "#111111, #eeeeee", prefers_dark = true -> rgba 0xEEEEEEFF, true
+recursive fn css_parse_light_dark(inner: const u8[:], prefers_dark: bool, depth: i64) -> CssColor, bool {
     var cs: i64[16] = [0; 16];
     var ce: i64[16] = [0; 16];
     let n = css_split_top_commas(inner, cs, ce);
@@ -1201,17 +1203,6 @@ recursive fn css_parse_light_dark(s: const u8[:], prefers_dark: bool, depth: i64
     return if prefers_dark { c2 } else { c1 }, true;
 }
 
-recursive fn parse_css_color_depth(raw: const u8[:], prefers_dark: bool, depth: i64) -> CssColor, bool {
-    let s = css_trim_ws(raw);
-    guard depth <= 8 && s.len > 0 else { return CssColor { .. }, false; }
-    if s.len > 10 && ascii_eq_ignore_case(s[0..10], "color-mix(") {
-        return css_parse_color_mix(s, prefers_dark, depth);
-    }
-    if s.len > 11 && ascii_eq_ignore_case(s[0..11], "light-dark(") {
-        return css_parse_light_dark(s, prefers_dark, depth);
-    }
-    return css_parse_basic_color_func(s);
-}
 
 // Parses a CSS Color 4/5 color (`#rgb`/`#rrggbb`, `rgb/rgba`, `hsl/hsla`, `hwb`,
 // `oklab/oklch`, `color-mix(...)`, `light-dark(...)`, named colors, keywords).
