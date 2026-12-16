@@ -307,6 +307,26 @@ def test_headless_ppm_render():
         out_ppm.unlink(missing_ok=True)
 
 
+# CSS Color 4: a malformed HSL declaration must leave the previous color intact.
+def test_hsl_separators():
+    invalid = (
+        "0,100% 50%", "0 100%,50%", "0,,100%,50%", "0,100%,50%,",
+        "0 100% 50% /", "0 100% 50% 1", "0,100%,50% / 1", "0,100%,50",
+    )
+    valid = ("0,100%,50%", "0,100%,50%,1", "0 100 50", "0 100% 50% / 1")
+    with tempfile.TemporaryDirectory() as directory:
+        page = Path(directory) / "hsl.html"
+        page.write_text("<!doctype html>" + "".join(
+            f'<p style="color:blue;color:hsl({arguments})">case{index}</p>'
+            for index, arguments in enumerate(invalid + valid)
+        ), encoding="utf-8")
+        scene = json.loads(run(["--scene", str(page)]).stdout)
+        colors = {item["text"]: item["color"] for item in scene["items"] if item["kind"] == "text"}
+        for index, arguments in enumerate(invalid + valid):
+            expected = 0xFF0000FF if index < len(invalid) else 0xFFFF0000
+            assert colors[f"case{index}"] == expected, f"hsl({arguments}): {colors}"
+
+
 # The background shorthand must rasterize the color without its repeat keyword.
 def test_background_shorthand_color():
     html = """<!doctype html><style>
@@ -856,6 +876,7 @@ def main() -> int:
     test_currentcolor_used_value()
     test_malformed_html_and_cli_errors()
     test_headless_ppm_render()
+    test_hsl_separators()
     test_background_shorthand_color()
     test_bench_and_style_sharing()
     test_canvas_background_propagation()

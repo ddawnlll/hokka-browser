@@ -382,26 +382,28 @@ fn css_hsl_to_rgba(h_deg: f32, s_pct: f32, l_pct: f32, a_u8: u32) -> u32 {
     );
 }
 
+// The separator after hue selects legacy comma syntax or modern slash alpha.
 fn css_parse_hsl_func(tok: CssTokenizer&, s: const u8[:]) -> CssColor, bool {
     var vals:  f32[4] = [0.0, 0.0, 0.0, 255.0];
     var count: i64    = 0;
-    var saw_comma = false;
-    var saw_slash = false;
+    var legacy = false;
     while true {
-        let k, err = css_next_non_ws(tok, s);
+        var k, err = css_next_non_ws(tok, s);
         guard err == AnserError.Ok else { return CssColor { .. }, false; }
         if k == CssTokKind.RParen { break; }
-        if k == CssTokKind.Comma {
-            guard count >= 1 && count <= 3 && !saw_slash else { return CssColor { .. }, false; }
-            saw_comma = true;
-            continue;
-        }
-        if k == CssTokKind.Delim && tok.delim == '/' {
-            guard count == 3 && !saw_comma && !saw_slash else { return CssColor { .. }, false; }
-            saw_slash = true;
-            continue;
-        }
         guard count < 4 else { return CssColor { .. }, false; }
+        if count == 1 {
+            legacy = k == CssTokKind.Comma;
+        }
+        if legacy || count == 3 {
+            let slash = k == CssTokKind.Delim && tok.delim == '/';
+            if (legacy && k != CssTokKind.Comma) || (!legacy && !slash) {
+                return CssColor { .. }, false;
+            }
+            // Consume exactly one separator and require its component now.
+            k, err = css_next_non_ws(tok, s);
+            guard err == AnserError.Ok else { return CssColor { .. }, false; }
+        }
         if count == 0 {
             if k == CssTokKind.Number {
                 vals[0] = tok.num_val;
@@ -416,7 +418,7 @@ fn css_parse_hsl_func(tok: CssTokenizer&, s: const u8[:]) -> CssColor, bool {
                 return CssColor { .. }, false;
             }
         } else if count < 3 {
-            if k == CssTokKind.Percentage || k == CssTokKind.Number {
+            if k == CssTokKind.Percentage || (!legacy && k == CssTokKind.Number) {
                 vals[count] = tok.num_val;
             } else {
                 return CssColor { .. }, false;
