@@ -287,17 +287,24 @@ fn css_parse_hex_color(hex: const u8[:]) -> CssColor, bool {
     return CssColor { kind: ColorKind.Rgba, rgba: css_pack_rgba(r, g, b, a) }, true;
 }
 
+// Resolve missing components to zero only in modern color syntax.
+fn css_rgb_component(tok: const CssTokenizer&, kind: CssTokKind, number_scale: f32, allow_missing: bool) -> f32, bool {
+    if kind == CssTokKind.Number { return tok.num_val * number_scale, true; }
+    if kind == CssTokKind.Percentage { return tok.num_val * 2.55, true; }
+    return 0.0, allow_missing && kind == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none");
+}
+
 // color(srgb) shares modern rgb() syntax but uses unit-scale numeric channels.
 fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], normalized: bool) -> CssColor, bool {
     let number_scale: f32 = if normalized { 255.0 } else { 1.0 };
     let first, first_err = css_next_non_ws(tok, s);
-    guard first_err == AnserError.Ok &&
-          (first == CssTokKind.Number || first == CssTokKind.Percentage) else { return CssColor { .. }, false; }
-    let first_val = tok.num_val;
+    guard first_err == AnserError.Ok else { return CssColor { .. }, false; }
+    let red, valid_red = css_rgb_component(tok, first, number_scale, true);
+    guard valid_red else { return CssColor { .. }, false; }
     var k, err = css_next_non_ws(tok, s);
     let legacy = !normalized && k == CssTokKind.Comma;
-    var vals: f32[3] = [first_val * number_scale, 0.0, 0.0];
-    if first == CssTokKind.Percentage { vals[0] = first_val * 2.55; }
+    if legacy && first == CssTokKind.Ident { return CssColor { .. }, false; }
+    var vals: f32[3] = [red, 0.0, 0.0];
     for channel in 1..3 {
         guard err == AnserError.Ok else { return CssColor { .. }, false; }
         if legacy {
@@ -305,9 +312,9 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], normalized: bool) -> C
             k, err = css_next_non_ws(tok, s);
             guard err == AnserError.Ok && k == first else { return CssColor { .. }, false; }
         }
-        guard k == CssTokKind.Number || k == CssTokKind.Percentage else { return CssColor { .. }, false; }
-        let scale = if k == CssTokKind.Percentage { 2.55 } else { number_scale };
-        vals[channel] = tok.num_val * scale;
+        let value, valid = css_rgb_component(tok, k, number_scale, !legacy);
+        guard valid else { return CssColor { .. }, false; }
+        vals[channel] = value;
         k, err = css_next_non_ws(tok, s);
     }
 
@@ -315,9 +322,10 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], normalized: bool) -> C
     var alpha: f32 = 255.0;
     if (legacy && k == CssTokKind.Comma) || (!legacy && k == CssTokKind.Delim && tok.delim == '/') {
         k, err = css_next_non_ws(tok, s);
-        guard err == AnserError.Ok &&
-              (k == CssTokKind.Number || k == CssTokKind.Percentage) else { return CssColor { .. }, false; }
-        alpha = if k == CssTokKind.Percentage { tok.num_val * 2.55 } else { tok.num_val * 255.0 };
+        guard err == AnserError.Ok else { return CssColor { .. }, false; }
+        let opacity, valid = css_rgb_component(tok, k, 255.0, !legacy);
+        guard valid else { return CssColor { .. }, false; }
+        alpha = opacity;
         k, err = css_next_non_ws(tok, s);
     }
     guard err == AnserError.Ok && k == CssTokKind.RParen else { return CssColor { .. }, false; }
