@@ -1113,7 +1113,7 @@ recursive fn css_parse_mix_arg(
     return CssColor { .. }, 0.0, false, false;
 }
 
-// Evaluates CSS Color 5 `color-mix(in <space> [<hue>], <c1> [<p1>], <c2> [<p2>])`.
+// Evaluates two-color mixes, defaulting to Oklab when the method is omitted.
 //
 // Example:
 //   s = "color-mix(in oklch, red, blue)", prefers_dark = false -> mixed sRGB color, true
@@ -1124,12 +1124,18 @@ recursive fn css_parse_color_mix(s: const u8[:], prefers_dark: bool, depth: i64)
     var cs: i64[16] = [0; 16];
     var ce: i64[16] = [0; 16];
     let n = css_split_top_commas(inner, cs, ce);
-    guard n == 3 else { return CssColor { .. }, false; }
+    guard n == 2 || n == 3 else { return CssColor { .. }, false; }
 
-    let sp, hm, sp_ok = css_parse_mix_space(inner[cs[0]..ce[0]]);
-    guard sp_ok else { return CssColor { .. }, false; }
-    let c1, p1_raw, has_p1, ok1 = css_parse_mix_arg(inner[cs[1]..ce[1]], prefers_dark, depth);
-    let c2, p2_raw, has_p2, ok2 = css_parse_mix_arg(inner[cs[2]..ce[2]], prefers_dark, depth);
+    var space = ColorMixSpace.Oklab;
+    var hue_method = HueInterp.Shorter;
+    if n == 3 {
+        let parsed_space, parsed_hue, valid = css_parse_mix_space(inner[cs[0]..ce[0]]);
+        guard valid else { return CssColor { .. }, false; }
+        space = parsed_space;
+        hue_method = parsed_hue;
+    }
+    let c1, p1_raw, has_p1, ok1 = css_parse_mix_arg(inner[cs[n - 2]..ce[n - 2]], prefers_dark, depth);
+    let c2, p2_raw, has_p2, ok2 = css_parse_mix_arg(inner[cs[n - 1]..ce[n - 1]], prefers_dark, depth);
     guard ok1 && ok2 else { return CssColor { .. }, false; }
 
     var w1: f64 = 50.0;
@@ -1152,10 +1158,10 @@ recursive fn css_parse_color_mix(s: const u8[:], prefers_dark: bool, depth: i64)
     let out_a = a1 * t1 + a2 * t2;
     if out_a <= 0.0001 { return CssColor { kind: ColorKind.Transparent, rgba: 0 }, true; }
 
-    if sp == ColorMixSpace.Srgb || sp == ColorMixSpace.SrgbLinear {
-        return css_mix_srgb_channels(c1, c2, t1, t2, out_a, alpha_mult, sp == ColorMixSpace.SrgbLinear), true;
+    if space == ColorMixSpace.Srgb || space == ColorMixSpace.SrgbLinear {
+        return css_mix_srgb_channels(c1, c2, t1, t2, out_a, alpha_mult, space == ColorMixSpace.SrgbLinear), true;
     }
-    return css_mix_ok_channels(c1, c2, t1, t2, out_a, alpha_mult, sp == ColorMixSpace.Oklch, hm), true;
+    return css_mix_ok_channels(c1, c2, t1, t2, out_a, alpha_mult, space == ColorMixSpace.Oklch, hue_method), true;
 }
 
 // Evaluates CSS Color 5 `light-dark(<light>, <dark>)`, rejecting if either arm is invalid.
