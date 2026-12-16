@@ -578,9 +578,10 @@ static void put_px(uint8_t *rgb, int W, int H, int x, int y, uint32_t argb) {
     if (a == 255) {
         rgb[idx] = r; rgb[idx + 1] = g; rgb[idx + 2] = b;
     } else {
-        rgb[idx]     = (uint8_t)((r * a + rgb[idx]     * (255 - a)) / 255);
-        rgb[idx + 1] = (uint8_t)((g * a + rgb[idx + 1] * (255 - a)) / 255);
-        rgb[idx + 2] = (uint8_t)((b * a + rgb[idx + 2] * (255 - a)) / 255);
+        // Round the combined channel once; truncation darkens translucent layers.
+        rgb[idx]     = (uint8_t)((r * a + rgb[idx]     * (255 - a) + 127) / 255);
+        rgb[idx + 1] = (uint8_t)((g * a + rgb[idx + 1] * (255 - a) + 127) / 255);
+        rgb[idx + 2] = (uint8_t)((b * a + rgb[idx + 2] * (255 - a) + 127) / 255);
     }
 }
 

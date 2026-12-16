@@ -353,9 +353,10 @@ def test_background_shorthand_color():
       .badmulti { background-color: rgb(0,128,0); background: url(missing.png) no-repeat, nonsense }
       .cur { color: rgb(0, 0, 255); background: currentcolor url(missing.png) no-repeat }
       .calcpos { background: calc(10px) center rgb(255, 0, 0) }
+      .translucent { background: rgba(102, 103, 104, 0.4) }
     </style><div class="first"></div><div class="last"></div><div class="guard"></div>
     <div class="multi"></div><div class="badmulti"></div><div class="cur"></div>
-    <div class="calcpos"></div>"""
+    <div class="calcpos"></div><div class="translucent"></div>"""
     with tempfile.TemporaryDirectory() as tmp:
         page = Path(tmp) / "background.html"
         image = Path(tmp) / "background.ppm"
@@ -376,6 +377,8 @@ def test_background_shorthand_color():
             (90, b"\x00\x80\x00"),
             (110, b"\x00\x00\xff"),
             (130, b"\xff\x00\x00"),
+            # Over white, round (193.8, 194.2, 194.6) to the nearest byte.
+            (150, bytes((194, 194, 195))),
         ]:
             offset = (y * 80 + 10) * 3
             actual = pixels[offset:offset + 3]
