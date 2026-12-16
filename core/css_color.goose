@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The Anser Contributors
 
 // CSS Color 4/5: named colors, hex, RGB, encoded and linear sRGB and Display P3,
-// A98 RGB, ProPhoto RGB, XYZ D50/D65, HSL, HWB, Lab/LCH, OKLab/OKLCH and color-mix().
+// A98 RGB, Rec. 2020, ProPhoto RGB, XYZ D50/D65, HSL, HWB, Lab/LCH, OKLab/OKLCH and color-mix().
 
 import std;
 import utf8;
@@ -311,6 +311,7 @@ enum RgbSyntax {
     Srgb,
     SrgbLinear,
     A98Rgb,
+    Rec2020,
     ProPhotoRgb,
     DisplayP3,
     DisplayP3Linear,
@@ -329,12 +330,12 @@ fn css_prophoto_to_linear(channel: f64) -> f64 {
     return channel / 16.0;
 }
 
-// Preserve the sign of extended A98 RGB channels until gamut clipping.
-fn css_a98_to_linear(channel: f64) -> f64 {
+// Preserve extended channels through the A98 RGB and Rec. 2020 power curves.
+fn css_signed_power(channel: f64, exponent: f64) -> f64 {
     if channel < 0.0 {
-        return -css_f64_pow(-channel, 563.0 / 256.0);
+        return -css_f64_pow(-channel, exponent);
     }
-    return css_f64_pow(channel, 563.0 / 256.0);
+    return css_f64_pow(channel, exponent);
 }
 
 // Compose the CSS Color 4 P3 → XYZ D65 → linear sRGB matrices before clipping.
@@ -415,11 +416,23 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
             css_clamp_u8(alpha),
         ), true;
     }
+    if syntax == RgbSyntax.Rec2020 {
+        // CSS Color 4 Rec. 2020 → XYZ D65 → linear sRGB, composed.
+        let red = css_signed_power(vals[0] / 255.0, 2.4);
+        let green = css_signed_power(vals[1] / 255.0, 2.4);
+        let blue = css_signed_power(vals[2] / 255.0, 2.4);
+        return css_linear_srgb_to_rgba(
+            1.6604910021 * red - 0.5876411388 * green - 0.0728498633 * blue,
+            -0.1245504745 * red + 1.1328998971 * green - 0.0083494226 * blue,
+            -0.0181507634 * red - 0.1005788980 * green + 1.1187296613 * blue,
+            css_clamp_u8(alpha),
+        ), true;
+    }
     if syntax == RgbSyntax.A98Rgb {
         // CSS Color 4 A98 RGB → XYZ D65 → linear sRGB, composed.
-        let red = css_a98_to_linear(vals[0] / 255.0);
-        let green = css_a98_to_linear(vals[1] / 255.0);
-        let blue = css_a98_to_linear(vals[2] / 255.0);
+        let red = css_signed_power(vals[0] / 255.0, 563.0 / 256.0);
+        let green = css_signed_power(vals[1] / 255.0, 563.0 / 256.0);
+        let blue = css_signed_power(vals[2] / 255.0, 563.0 / 256.0);
         return css_linear_srgb_to_rgba(
             1.3983557440 * red - 0.3983557440 * green,
             green,
@@ -1006,6 +1019,9 @@ fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
         }
         if ascii_eq_ignore_case(tok.text_buf[..], "prophoto-rgb") {
             return css_parse_rgb_func(tok, s, RgbSyntax.ProPhotoRgb);
+        }
+        if ascii_eq_ignore_case(tok.text_buf[..], "rec2020") {
+            return css_parse_rgb_func(tok, s, RgbSyntax.Rec2020);
         }
         if ascii_eq_ignore_case(tok.text_buf[..], "a98-rgb") {
             return css_parse_rgb_func(tok, s, RgbSyntax.A98Rgb);
