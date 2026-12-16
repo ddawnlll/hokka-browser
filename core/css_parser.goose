@@ -297,21 +297,6 @@ fn css_has_var_call(s: const u8[:]) -> bool {
     return false;
 }
 
-fn css_strip_important(val: const u8[:]) -> const u8[:], bool {
-    var end = val.len;
-    while end > 0 && is_ascii_whitespace(val[end - 1]) { end -= 1; }
-    if end >= 9 && ascii_eq_ignore_case(val[end - 9..end], "important") {
-        var p = end - 9;
-        while p > 0 && is_ascii_whitespace(val[p - 1]) { p -= 1; }
-        if p > 0 && val[p - 1] == '!' {
-            var v_end = p - 1;
-            while v_end > 0 && is_ascii_whitespace(val[v_end - 1]) { v_end -= 1; }
-            return val[0..v_end], true;
-        }
-    }
-    return val[0..end], false;
-}
-
 fn css_truncate_u8(buf: u8[>..]&, target: i64) {
     let cur = buf.len;
     guard cur > target && target >= 0 else { return; }

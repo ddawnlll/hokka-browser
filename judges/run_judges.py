@@ -823,6 +823,9 @@ def test_scoped_css_vars():
     </style></head><body>
       <p>Outside</p>
       <div class="container"><p>Inside</p></div>
+      <p style="color: blue ! IMPORTANT; color: red">Priority</p>
+      <p style="--color: blue ! important; --color: red">Variable</p>
+      <p style="color: blue; color: red !importantExtra">Suffix</p>
     </body></html>"""
     with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
         tf.write(html)
@@ -832,6 +835,8 @@ def test_scoped_css_vars():
         texts = {t["text"]: t["color"] for t in sc["items"] if t["kind"] == "text"}
         assert texts["Outside"] == 0xFFFF0000, f"expected :root red outside container, got {texts}"
         assert texts["Inside"] == 0xFF0000FF, f"expected scoped blue inside .container, got {texts}"
+        for label in ("Priority", "Variable", "Suffix"):
+            assert texts[label] == 0xFF0000FF, f"incorrect !important parsing: {texts}"
         print("[PASS] J17: CSS Variables §2 per-element cascade, inheritance, and recursive var()")
     finally:
         p.unlink(missing_ok=True)

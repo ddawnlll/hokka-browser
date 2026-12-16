@@ -438,21 +438,6 @@ fn apply_box_shorthand(eng: Engine&, st: Style&, val: const u8[:], margin: bool)
     }
 }
 
-// True if `raw` contains `!important`.
-fn has_important(raw: const u8[:]) -> bool {
-    let s = trim_ws(raw);
-    s.len >= 10 && find_ci(s, "!important") >= 0
-}
-
-// Strips trailing `!important` and whitespace from a CSS declaration value.
-fn strip_important(raw: const u8[:]) -> const u8[:] {
-    let s = trim_ws(raw);
-    if s.len >= 10 {
-        let idx = find_ci(s, "!important");
-        if idx >= 0 { return trim_ws(s[0..idx]); }
-    }
-    s
-}
 
 // If `raw` is `var(--name, fallback)`, returns the trimmed fallback value; otherwise `raw`.
 fn unwrap_var_fallback(raw: const u8[:]) -> const u8[:] {
@@ -573,9 +558,12 @@ fn collect_node_css_vars(eng: Engine&, var_start: u32, decls: const u8[:], want_
         while colon < decl.len && decl[colon] != 58 { colon += 1; }
         if colon < decl.len {
             let prop = trim_ws(decl[0..colon]);
-            let val_raw = decl[(colon + 1)..decl.len];
-            if prop.len >= 2 && prop[0] == 45 && prop[1] == 45 && has_important(val_raw) == want_important {
-                let val = strip_important(val_raw);
+            if prop.len >= 2 && prop[0] == 45 && prop[1] == 45 {
+                let val, important = css_strip_important(decl[(colon + 1)..decl.len]);
+                if important != want_important {
+                    i = semi + 1;
+                    continue;
+                }
                 let voff = eng.text_buf.len as u32;
                 eng.text_buf.append(val);
                 var updated = false;
@@ -654,11 +642,13 @@ fn apply_attr_content(eng: Engine&, node_idx: u32, cv: const u8[:], st: Style&) 
 
 // Applies one declaration with inherited values provided by the parent's computed style.
 fn apply_declaration(eng: Engine&, node_idx: u32, st: Style&, prop_raw: const u8[:], val_raw: const u8[:], parent: Style, want_important: bool) {
-    if has_important(val_raw) != want_important { return; }
+    let stripped, important = css_strip_important(val_raw);
+    if important != want_important {
+        return;
+    }
     let prop = trim_ws(prop_raw);
     // Custom properties are collected separately; never applied as styles.
     if prop.len >= 2 && prop[0] == 45 && prop[1] == 45 { return; }
-    let stripped = strip_important(val_raw);
     if ascii_ieq(prop, "content") {
         let cv = trim_ws(stripped);
         if ascii_ieq(cv, "none") || ascii_ieq(cv, "normal") {

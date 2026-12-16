@@ -1023,6 +1023,20 @@ fn css_trim_ws(s: const u8[:]) -> const u8[:] {
     return s[a..b];
 }
 
+// Split only a trailing priority marker; whitespace may separate ! and important.
+fn css_strip_important(raw: const u8[:]) -> const u8[:], bool {
+    let value = css_trim_ws(raw);
+    let end = value.len;
+    if end < 10 || !ascii_eq_ignore_case(value[end - 9..end], "important") {
+        return value, false;
+    }
+    let prefix = css_trim_ws(value[0..end - 9]);
+    if prefix.len == 0 || prefix[prefix.len - 1] != '!' {
+        return value, false;
+    }
+    return css_trim_ws(prefix[0..prefix.len - 1]), true;
+}
+
 fn parse_css_wide(raw: const u8[:]) -> CssWide {
     let s = css_trim_ws(raw);
     let n = s.len;
