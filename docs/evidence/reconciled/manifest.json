@@ -1,0 +1,103 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 251,
+  "title": "Full-stack reconciliation: v0.7.2 + campaign at exact HEAD",
+  "change_kind": "nonvisual",
+  "base_sha": "fa3b92a1e463cdb521ed1e2f5e1549edac91ae8a",
+  "head_sha": "145802f6a5f0950d1bfd24613b8175a51c036d8a",
+  "author": "hermes-reconciliation",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "native",
+    "device": "server-3 Debian 13"
+  },
+  "commands": [
+    "make test",
+    "python3 judges/wpt_runner.py --hokka-only --suite all --manifest judges/wpt071_manifest.json --out build/wpt-reconciled.json"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "d3eadf94296a88fa5c3b695b14abfcde7132ab46d668453b3280391a2c1895f7"
+      },
+      {
+        "path": "judges/wpt071_manifest.json",
+        "sha256": "9a4b20d872046fa58730b10ae1d9b8a396811d7054d1ada8e3e224b6b332f2c7"
+      },
+      {
+        "path": "host/v8-host/src/dom_api.js",
+        "sha256": "abbe5e151971650e2c5ae944ce985bf582bd14aec5e9d1eef0bb25ce52b6cc2a"
+      }
+    ],
+    "hash": "8b66239e20c92a3797884a4169ff5d51f8c23360ba49e462ba0b99ddc52d2981"
+  },
+  "tests": {
+    "changed": false,
+    "reviewed": true
+  },
+  "artifacts": [
+    {
+      "path": "raw/recon-native-01-initial.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "7669e24bf264f428e175e2cf34e1d2ff06bae80ec8c3682b8aaf156d7a45b5eb",
+      "bytes": 97849,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "145802f6a5f0950d1bfd24613b8175a51c036d8a"
+    },
+    {
+      "path": "raw/recon-native-02-range-arrows.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "2156a2d396bfd56b772954be60a21a909ade130513ebab934c4283a9ee954749",
+      "bytes": 98398,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "145802f6a5f0950d1bfd24613b8175a51c036d8a"
+    },
+    {
+      "path": "raw/recon-native-03-controls.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "07aab64e3d2c0267ae0b03c00ffa474d122eb4269adc03cc8805454191ed234f",
+      "bytes": 79110,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "145802f6a5f0950d1bfd24613b8175a51c036d8a"
+    },
+    {
+      "path": "raw/recon-native-04-focused.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "50d6e533ce3665749e34bd9cc8cc2958f3115aa4738b00ba4e062ecbe508df8c",
+      "bytes": 87215,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "145802f6a5f0950d1bfd24613b8175a51c036d8a"
+    },
+    {
+      "path": "raw/wpt-reconciled.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "db8699c22526beaa84f3a8ccad0f63118ed2c83fc4905d21ff4fcef752a147d4",
+      "bytes": 3111498
+    },
+    {
+      "path": "raw/wpt-reconciled.log",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "7f118589aedb94915c12f1b0c8c0f533a34e8173139a9f081ed5b7e3937ca1b3",
+      "bytes": 11196
+    }
+  ],
+  "notes": "Baseline stamped at ef5f9bd (pre-review-bind 145802f; only manifest changed since). Scheduler rule in SCHEDULER.md."
+}
