@@ -667,8 +667,28 @@ fn css_rgba_to_linear(c: CssColor) -> f64, f64, f64 {
     return r, g, b;
 }
 
-fn css_rgba_to_oklab(c: CssColor) -> f64, f64, f64 {
+// Apply the CIE Lab curve to a white-relative XYZ component.
+fn css_lab_forward(value: f64) -> f64 {
+    if value > 216.0 / 24389.0 {
+        return css_f64_cbrt(value);
+    }
+    return (value * 24389.0 / 27.0 + 16.0) / 116.0;
+}
+
+// Convert a stop to CIE Lab or OKLab, with lightness normalized to [0, 1].
+fn css_rgba_to_mix_lab(c: CssColor, uses_d50: bool) -> f64, f64, f64 {
     let lr, lg, lb = css_rgba_to_linear(c);
+    if uses_d50 {
+        // Inverse of the adapted matrix in css_xyz_d50_to_rgba.
+        let x = 0.4360657469 * lr + 0.3851515096 * lg + 0.1430784200 * lb;
+        let y = 0.2224931771 * lr + 0.7168870131 * lg + 0.0606198098 * lb;
+        let z = 0.0139239214 * lr + 0.0970813242 * lg + 0.7140993568 * lb;
+        let middle = css_lab_forward(y);
+        let lightness = (116.0 * middle - 16.0) / 100.0;
+        let a = 500.0 * (css_lab_forward(x / 0.9642956764) - middle);
+        let b = 200.0 * (middle - css_lab_forward(z / 0.8251046025));
+        return lightness, a, b;
+    }
     let l = css_f64_cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
     let m = css_f64_cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
     let s = css_f64_cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
@@ -764,25 +784,31 @@ fn css_parse_lab_func(tok: CssTokenizer&, source: const u8[:], syntax: LabSyntax
         vals[1] = chroma * cosine;
         vals[2] = chroma * sine;
     }
-    if uses_d50 {
-        // CSS Color 4 Lab uses the D50 reference white and achromatic limits.
-        if lv == 0.0 || lv == 1.0 {
-            return css_linear_srgb_to_rgba(lv, lv, lv, a_u8), true;
-        }
-        let middle = (vals[0] + 16.0) / 116.0;
-        return css_xyz_d50_to_rgba(
-            0.9642956764 * css_lab_inverse(middle + vals[1] / 500.0),
-            css_lab_inverse(middle),
-            0.8251046025 * css_lab_inverse(middle - vals[2] / 200.0),
-            a_u8,
-        ), true;
+    return css_lab_to_rgba(lv, vals[1], vals[2], a_u8, uses_d50), true;
+}
+
+// Convert parsed or interpolated Lab coordinates with normalized lightness.
+fn css_lab_to_rgba(lightness: f64, a: f64, b: f64, alpha: u32, uses_d50: bool) -> CssColor {
+    if !uses_d50 {
+        return css_oklab_to_rgba(lightness, a, b, alpha);
     }
-    return css_oklab_to_rgba(lv, vals[1], vals[2], a_u8), true;
+    if lightness <= 0.0 || lightness >= 1.0 {
+        return css_linear_srgb_to_rgba(lightness, lightness, lightness, alpha);
+    }
+    let middle = (lightness * 100.0 + 16.0) / 116.0;
+    return css_xyz_d50_to_rgba(
+        0.9642956764 * css_lab_inverse(middle + a / 500.0),
+        css_lab_inverse(middle),
+        0.8251046025 * css_lab_inverse(middle - b / 200.0),
+        alpha,
+    );
 }
 
 enum ColorMixSpace {
     Srgb,
     SrgbLinear,
+    Lab,
+    Lch,
     Oklab,
     Oklch,
 }
@@ -816,6 +842,10 @@ fn css_parse_mix_space(raw: const u8[:]) -> ColorMixSpace, HueInterp, bool {
         sp = ColorMixSpace.Srgb;
     } else if ascii_eq_ignore_case(tok.text_buf[..], "srgb-linear") {
         sp = ColorMixSpace.SrgbLinear;
+    } else if ascii_eq_ignore_case(tok.text_buf[..], "lab") {
+        sp = ColorMixSpace.Lab;
+    } else if ascii_eq_ignore_case(tok.text_buf[..], "lch") {
+        sp = ColorMixSpace.Lch;
     } else if ascii_eq_ignore_case(tok.text_buf[..], "oklab") {
         sp = ColorMixSpace.Oklab;
     } else if ascii_eq_ignore_case(tok.text_buf[..], "oklch") {
@@ -826,7 +856,7 @@ fn css_parse_mix_space(raw: const u8[:]) -> ColorMixSpace, HueInterp, bool {
     let k2, e2 = css_next_non_ws(tok, raw);
     guard e2 == AnserError.Ok else { return sp, HueInterp.Shorter, false; }
     if k2 == CssTokKind.Eof { return sp, HueInterp.Shorter, true; }
-    guard sp == ColorMixSpace.Oklch && k2 == CssTokKind.Ident else {
+    guard (sp == ColorMixSpace.Oklch || sp == ColorMixSpace.Lch) && k2 == CssTokKind.Ident else {
         return sp, HueInterp.Shorter, false;
     }
     var hm = HueInterp.Shorter;
@@ -912,29 +942,31 @@ fn css_mix_srgb_channels(
 }
 
 // Premultiply Cartesian channels or lightness and chroma, never hue.
-fn css_mix_ok_channels(
+fn css_mix_lab_channels(
     c1:         CssColor,
     c2:         CssColor,
     t1:         f64,
     t2:         f64,
     out_a:      f64,
     alpha_mult: f64,
-    polar:      bool,
+    space:      ColorMixSpace,
     hue_mode:   HueInterp,
 ) -> CssColor {
     let rgba1 = if c1.kind == ColorKind.Rgba { c1.rgba } else { 0 };
     let rgba2 = if c2.kind == ColorKind.Rgba { c2.rgba } else { 0 };
     let a1: f64 = (rgba1 & 0xFF) / 255.0;
     let a2: f64 = (rgba2 & 0xFF) / 255.0;
-    let l1, oa1, ob1 = css_rgba_to_oklab(c1);
-    let l2, oa2, ob2 = css_rgba_to_oklab(c2);
+    let uses_d50 = space == ColorMixSpace.Lab || space == ColorMixSpace.Lch;
+    let polar = space == ColorMixSpace.Oklch || space == ColorMixSpace.Lch;
+    let l1, oa1, ob1 = css_rgba_to_mix_lab(c1, uses_d50);
+    let l2, oa2, ob2 = css_rgba_to_mix_lab(c2, uses_d50);
 
     let ml = (l1 * a1 * t1 + l2 * a2 * t2) / out_a;
     let final_a = css_clamp_u8_f64(out_a * alpha_mult * 255.0);
     if !polar {
         let ma = (oa1 * a1 * t1 + oa2 * a2 * t2) / out_a;
         let mb = (ob1 * a1 * t1 + ob2 * a2 * t2) / out_a;
-        return css_oklab_to_rgba(ml, ma, mb, final_a);
+        return css_lab_to_rgba(ml, ma, mb, final_a, uses_d50);
     }
 
     // A fully transparent chromatic stop still contributes its own hue.
@@ -949,7 +981,7 @@ fn css_mix_ok_channels(
     let mch = (ch1 * a1 * t1 + ch2 * a2 * t2) / out_a;
     let mh = css_interp_hue(h1, h2, t2, hue_mode);
     let sn, cs = css_sin_cos_deg(mh);
-    return css_oklab_to_rgba(ml, mch * cs, mch * sn, final_a);
+    return css_lab_to_rgba(ml, mch * cs, mch * sn, final_a, uses_d50);
 }
 
 // Resolve a color identifier, whether literal or decoded by the tokenizer.
@@ -1201,7 +1233,7 @@ recursive fn css_parse_color_mix(inner: const u8[:], prefers_dark: bool, depth: 
     if space == ColorMixSpace.Srgb || space == ColorMixSpace.SrgbLinear {
         return css_mix_srgb_channels(c1, c2, t1, t2, out_a, alpha_mult, space == ColorMixSpace.SrgbLinear), true;
     }
-    return css_mix_ok_channels(c1, c2, t1, t2, out_a, alpha_mult, space == ColorMixSpace.Oklch, hue_method), true;
+    return css_mix_lab_channels(c1, c2, t1, t2, out_a, alpha_mult, space, hue_method), true;
 }
 
 // Evaluates CSS Color 5 `light-dark(<light>, <dark>)`, rejecting if either arm is invalid.
