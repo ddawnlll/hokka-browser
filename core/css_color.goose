@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The Anser Contributors
 
 // CSS Color 4/5: named colors, hex, RGB, encoded and linear sRGB and Display P3,
-// A98 RGB, XYZ D50/D65, HSL, HWB, OKLab/OKLCH and color-mix().
+// A98 RGB, ProPhoto RGB, XYZ D50/D65, HSL, HWB, OKLab/OKLCH and color-mix().
 
 import std;
 import utf8;
@@ -304,10 +304,22 @@ enum RgbSyntax {
     Srgb,
     SrgbLinear,
     A98Rgb,
+    ProPhotoRgb,
     DisplayP3,
     DisplayP3Linear,
     XyzD50,
     XyzD65,
+}
+
+// Decode ProPhoto RGB with its linear segment on both sides of zero.
+fn css_prophoto_to_linear(channel: f64) -> f64 {
+    if channel < -0.03125 {
+        return -css_f64_pow(-channel, 1.8);
+    }
+    if channel > 0.03125 {
+        return css_f64_pow(channel, 1.8);
+    }
+    return channel / 16.0;
 }
 
 // Preserve the sign of extended A98 RGB channels until gamut clipping.
@@ -387,6 +399,18 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
             3.2409699419 * x - 1.5373831776 * y - 0.4986107603 * z,
             -0.9692436363 * x + 1.8759675015 * y + 0.0415550574 * z,
             0.0556300797 * x - 0.2039769589 * y + 1.0569715142 * z,
+            css_clamp_u8(alpha),
+        ), true;
+    }
+    if syntax == RgbSyntax.ProPhotoRgb {
+        // CSS Color 4 ProPhoto RGB → XYZ D50 → linear sRGB, composed.
+        let red = css_prophoto_to_linear(vals[0] / 255.0);
+        let green = css_prophoto_to_linear(vals[1] / 255.0);
+        let blue = css_prophoto_to_linear(vals[2] / 255.0);
+        return css_linear_srgb_to_rgba(
+            2.0343808495 * red - 0.7276357899 * green - 0.3067450596 * blue,
+            -0.2288257317 * red + 1.2317425412 * green - 0.0029168096 * blue,
+            -0.0085588287 * red - 0.1532667021 * green + 1.1618255309 * blue,
             css_clamp_u8(alpha),
         ), true;
     }
@@ -938,6 +962,9 @@ fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
             || ascii_eq_ignore_case(tok.text_buf[..], "xyz-d65")
         {
             return css_parse_rgb_func(tok, s, RgbSyntax.XyzD65);
+        }
+        if ascii_eq_ignore_case(tok.text_buf[..], "prophoto-rgb") {
+            return css_parse_rgb_func(tok, s, RgbSyntax.ProPhotoRgb);
         }
         if ascii_eq_ignore_case(tok.text_buf[..], "a98-rgb") {
             return css_parse_rgb_func(tok, s, RgbSyntax.A98Rgb);
