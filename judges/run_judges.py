@@ -331,6 +331,9 @@ def test_color_declarations():
     declarations.update({
         "color-mix(in oklab, black, white)": 0xFF636363,
         "color-mix(in xyz, red, green)": 0xFFBC5C00,
+        "color-mix(in display-p3-linear, red, green)": 0xFFBC5C00,
+        "color-mix(in DISPLAY-P3-LINEAR, red 25%, lime 25%)": 0x80BCBC00,
+        "color-mix(in display-p3-linear longer hue, red, lime)": 0xFF0000FF,
         "color-mix(in XYZ-D65, red, green 90%)": 0xFF597A00,
         "color-mix(in xyz-d50, red 90%, green)": 0xFFF32800,
         "color-mix(in xyz longer hue, red, green)": 0xFF0000FF,
