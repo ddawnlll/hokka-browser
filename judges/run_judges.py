@@ -338,6 +338,8 @@ def test_color_declarations():
         "color-mix(in srgb, red -10%, lime 50%)": 0xFF0000FF,
         "color-mix(in srgb, red 50%, 110% lime)": 0xFF0000FF,
         "color-mix(in srgb, red 100%, lime 0%)": 0xFFFF0000,
+        "color-mix(in srgb, red .005%, transparent)": 0x00FF0000,
+        "color-mix(in srgb, red 0%, transparent)": 0x00000000,
         "color-mix(in srgb, red 100%, red 100%)": 0xFFFF0000,
         "LAB(50% none 0 / .5)": 0x80777777,
         "lab(54.29 64.648% 69.89)": 0xFFFF0000,

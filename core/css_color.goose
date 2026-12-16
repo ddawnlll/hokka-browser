@@ -1167,7 +1167,10 @@ recursive fn css_parse_color_mix(s: const u8[:], prefers_dark: bool, depth: i64)
     let a1: f64 = if c1.kind == ColorKind.Rgba { (c1.rgba & 0xFF) / 255.0 } else { 0.0 };
     let a2: f64 = if c2.kind == ColorKind.Rgba { (c2.rgba & 0xFF) / 255.0 } else { 0.0 };
     let out_a = a1 * t1 + a2 * t2;
-    if out_a <= 0.0001 { return CssColor { kind: ColorKind.Transparent, rgba: 0 }, true; }
+    // Unpremultiply before rounding even when positive alpha packs to zero.
+    if out_a == 0.0 {
+        return CssColor { kind: ColorKind.Transparent, rgba: 0 }, true;
+    }
 
     if space == ColorMixSpace.Srgb || space == ColorMixSpace.SrgbLinear {
         return css_mix_srgb_channels(c1, c2, t1, t2, out_a, alpha_mult, space == ColorMixSpace.SrgbLinear), true;
