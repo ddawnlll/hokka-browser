@@ -1,0 +1,12 @@
+Native window verification (Xvfb :99, 1280x800)
+date: 2026-12-15T18:52:20Z
+
+Processes:
+    PID   RSS    VSZ %CPU     TIME COMMAND
+  29653 53128 228001496 0.2 00:00:00 hokka-linux
+  37529 275024 55449200 4.5 00:00:05 chromium
+
+Hokka native RSS peak over session: 52492->53300 KiB (ps samples); chrome pill shows 51-52 MB
+Chromium main RSS: ~226 MB (+ gpu/utility children)
+
+Idle: Hokka %CPU 0.5 after interactions; no repaint storm observed in 30s idle window (single retained render). Frame times: headless --bench parse 31ms (v072); native frame time not instrumented (no rAF in page by design).
