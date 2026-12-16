@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The Anser Contributors
 
 // CSS Color 4/5: named colors, hex, RGB, encoded and linear sRGB and Display P3,
-// XYZ D65, HSL, HWB, OKLab/OKLCH and color-mix().
+// XYZ D50/D65, HSL, HWB, OKLab/OKLCH and color-mix().
 
 import std;
 import utf8;
@@ -305,6 +305,7 @@ enum RgbSyntax {
     SrgbLinear,
     DisplayP3,
     DisplayP3Linear,
+    XyzD50,
     XyzD65,
 }
 
@@ -359,11 +360,20 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
     guard err == AnserError.Ok && k == CssTokKind.RParen else { return CssColor { .. }, false; }
     let tail, terr = css_next_non_ws(tok, s);
     guard terr == AnserError.Ok && tail == CssTokKind.Eof else { return CssColor { .. }, false; }
-    if syntax == RgbSyntax.XyzD65 {
-        // CSS Color 4 XYZ D65 → linear sRGB. Clip only after conversion.
+    if syntax == RgbSyntax.XyzD50 || syntax == RgbSyntax.XyzD65 {
+        // CSS Color 4 XYZ → linear sRGB. Clip only after conversion.
         let x: f64 = vals[0] / 255.0;
         let y: f64 = vals[1] / 255.0;
         let z: f64 = vals[2] / 255.0;
+        if syntax == RgbSyntax.XyzD50 {
+            // Fold Bradford D50 → D65 adaptation into the matrix below.
+            return css_linear_srgb_to_rgba(
+                3.1341358529 * x - 1.6173859980 * y - 0.4906622179 * z,
+                -0.9787954766 * x + 1.9162543774 * y + 0.0334428734 * z,
+                0.0719553926 * x - 0.2289767598 * y + 1.4053860351 * z,
+                css_clamp_u8(alpha),
+            ), true;
+        }
         return css_linear_srgb_to_rgba(
             3.2409699419 * x - 1.5373831776 * y - 0.4986107603 * z,
             -0.9692436363 * x + 1.8759675015 * y + 0.0415550574 * z,
@@ -899,6 +909,9 @@ fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
         let space, space_error = css_next_non_ws(tok, s);
         if space_error != AnserError.Ok || space != CssTokKind.Ident {
             return CssColor { .. }, false;
+        }
+        if ascii_eq_ignore_case(tok.text_buf[..], "xyz-d50") {
+            return css_parse_rgb_func(tok, s, RgbSyntax.XyzD50);
         }
         if ascii_eq_ignore_case(tok.text_buf[..], "xyz")
             || ascii_eq_ignore_case(tok.text_buf[..], "xyz-d65")
