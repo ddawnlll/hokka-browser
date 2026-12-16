@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 The Anser Contributors
 
-// CSS Color 4/5: named colors, hex, RGB, encoded and linear sRGB, HSL, HWB, OKLab/OKLCH and color-mix().
+// CSS Color 4/5: named colors, hex, RGB, encoded and linear sRGB, Display P3,
+// HSL, HWB, OKLab/OKLCH and color-mix().
 
 import std;
 import utf8;
@@ -252,7 +253,11 @@ fn css_atan2_deg(y: f64, x: f64) -> f64 {
     return deg;
 }
 
+// Display P3 shares the extended sRGB transfer curve, including negative values.
 fn css_srgb_to_linear(c: f64) -> f64 {
+    if c < -0.04045 {
+        return -css_f64_pow((-c + 0.055) / 1.055, 2.4);
+    }
     if c <= 0.04045 { return c / 12.92; }
     return css_f64_pow((c + 0.055) / 1.055, 2.4);
 }
@@ -298,9 +303,23 @@ enum RgbSyntax {
     Rgb,
     Srgb,
     SrgbLinear,
+    DisplayP3,
 }
 
-// Both color() spaces share modern rgb() syntax with unit-scale numbers.
+// Compose the CSS Color 4 P3 → XYZ D65 → linear sRGB matrices before clipping.
+fn css_display_p3_to_rgba(red: f64, green: f64, blue: f64, alpha: u32) -> CssColor {
+    let linear_red = css_srgb_to_linear(red);
+    let linear_green = css_srgb_to_linear(green);
+    let linear_blue = css_srgb_to_linear(blue);
+    return css_linear_srgb_to_rgba(
+        1.2249401763 * linear_red - 0.2249401763 * linear_green,
+        1.0420569547 * linear_green - 0.0420569547 * linear_red,
+        1.0982736001 * linear_blue - 0.0196375546 * linear_red - 0.0786360455 * linear_green,
+        alpha,
+    );
+}
+
+// RGB color() spaces share modern rgb() syntax with unit-scale numbers.
 fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> CssColor, bool {
     let number_scale: f32 = if syntax == RgbSyntax.Rgb { 1.0 } else { 255.0 };
     let first, first_err = css_next_non_ws(tok, s);
@@ -337,6 +356,11 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
     guard err == AnserError.Ok && k == CssTokKind.RParen else { return CssColor { .. }, false; }
     let tail, terr = css_next_non_ws(tok, s);
     guard terr == AnserError.Ok && tail == CssTokKind.Eof else { return CssColor { .. }, false; }
+    if syntax == RgbSyntax.DisplayP3 {
+        return css_display_p3_to_rgba(
+            vals[0] / 255.0, vals[1] / 255.0, vals[2] / 255.0, css_clamp_u8(alpha),
+        ), true;
+    }
     if syntax == RgbSyntax.SrgbLinear {
         // Encode before rounding to bytes. Alpha is already linear.
         for channel in 0..3 {
@@ -517,16 +541,18 @@ fn css_oklab_to_rgba(l_val: f64, a_val: f64, b_val: f64, a_u8: u32) -> CssColor 
     let lr = 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3;
     let lg = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3;
     let lb = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3;
-    let sr = css_linear_to_srgb(lr) * 255.0;
-    let sg = css_linear_to_srgb(lg) * 255.0;
-    let sb = css_linear_to_srgb(lb) * 255.0;
+    return css_linear_srgb_to_rgba(lr, lg, lb, a_u8);
+}
+
+// Clip and encode linear sRGB only at the packed color boundary.
+fn css_linear_srgb_to_rgba(red: f64, green: f64, blue: f64, alpha: u32) -> CssColor {
     return CssColor {
         kind: ColorKind.Rgba,
         rgba: css_pack_rgba(
-            css_clamp_u8_f64(sr),
-            css_clamp_u8_f64(sg),
-            css_clamp_u8_f64(sb),
-            a_u8,
+            css_clamp_u8_f64(css_linear_to_srgb(red) * 255.0),
+            css_clamp_u8_f64(css_linear_to_srgb(green) * 255.0),
+            css_clamp_u8_f64(css_linear_to_srgb(blue) * 255.0),
+            alpha,
         ),
     };
 }
@@ -858,6 +884,9 @@ fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
         let space, space_error = css_next_non_ws(tok, s);
         if space_error != AnserError.Ok || space != CssTokKind.Ident {
             return CssColor { .. }, false;
+        }
+        if ascii_eq_ignore_case(tok.text_buf[..], "display-p3") {
+            return css_parse_rgb_func(tok, s, RgbSyntax.DisplayP3);
         }
         if ascii_eq_ignore_case(tok.text_buf[..], "srgb-linear") {
             return css_parse_rgb_func(tok, s, RgbSyntax.SrgbLinear);
