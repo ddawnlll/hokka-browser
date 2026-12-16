@@ -1002,9 +1002,31 @@ fn css_color_identifier(name: const u8[:]) -> CssColor, bool {
     return CssColor { kind: ColorKind.Rgba, rgba: named }, found;
 }
 
+// Trim trailing trivia without treating escaped slashes or nested /* text
+// inside a comment as a new comment boundary. Only scan possible comment tails.
+fn css_color_span(raw: const u8[:]) -> const u8[:] {
+    let value = css_trim_ws(raw);
+    if value.len < 4 || value[value.len - 2] != '*' || value[value.len - 1] != '/' {
+        return value;
+    }
+    var tokenizer = CssTokenizer { .. };
+    init_css_tokenizer(tokenizer);
+    while tokenizer.pos < value.len {
+        let token_end = tokenizer.pos;
+        let kind, error = css_next_non_ws(tokenizer, value);
+        if error != AnserError.Ok {
+            return value[0..0];
+        }
+        if kind == CssTokKind.Eof {
+            return value[..token_end];
+        }
+    }
+    return value;
+}
+
 // Keep literal colors on the fast path. Dispatch functions by decoded token name.
 recursive fn parse_css_color_depth(raw: const u8[:], prefers_dark: bool, depth: i64) -> CssColor, bool {
-    let s = css_trim_ws(raw);
+    let s = css_color_span(raw);
     guard depth <= 8 && s.len > 0 else { return CssColor { .. }, false; }
     if s[0] == '#' {
         let color, valid = css_parse_hex_color(s[1..s.len]);
