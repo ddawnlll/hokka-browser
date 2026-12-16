@@ -324,6 +324,10 @@ def test_color_declarations():
     })
     declarations = {f"hsl({arguments})": color for arguments, color in cases.items()}
     declarations.update({
+        "color-mix(in srgb, red -10%, lime 50%)": 0xFF0000FF,
+        "color-mix(in srgb, red 50%, 110% lime)": 0xFF0000FF,
+        "color-mix(in srgb, red 100%, lime 0%)": 0xFFFF0000,
+        "color-mix(in srgb, red 100%, red 100%)": 0xFFFF0000,
         "LAB(50% none 0 / .5)": 0x80777777,
         "lab(54.29 64.648% 69.89)": 0xFFFF0000,
         "lab(5 0 0)": 0xFF111111,

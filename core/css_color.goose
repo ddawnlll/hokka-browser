@@ -1137,9 +1137,10 @@ recursive fn css_parse_color_mix(s: const u8[:], prefers_dark: bool, depth: i64)
     if has_p1 && has_p2 { w1 = p1_raw; w2 = p2_raw; }
     else if has_p1 { w1 = p1_raw; w2 = 100.0 - w1; }
     else if has_p2 { w2 = p2_raw; w1 = 100.0 - w2; }
-    guard css_is_finite_f64(w1) && css_is_finite_f64(w2) else { return CssColor { .. }, false; }
-    if w1 < 0.0 { w1 = 0.0; }
-    if w2 < 0.0 { w2 = 0.0; }
+    // Validate each literal weight before normalizing; their sum may exceed 100%.
+    guard w1 >= 0.0 && w1 <= 100.0 && w2 >= 0.0 && w2 <= 100.0 else {
+        return CssColor { .. }, false;
+    }
     let sum = w1 + w2;
     guard css_is_finite_f64(sum) && sum > 0.0 else { return CssColor { .. }, false; }
     let alpha_mult: f64 = if sum < 100.0 { sum / 100.0 } else { 1.0 };
