@@ -1063,6 +1063,7 @@ fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
     return CssColor { .. }, false;
 }
 
+// Parses one color stop with an optional leading or trailing percentage.
 recursive fn css_parse_mix_arg(
     raw:          const u8[:],
     prefers_dark: bool = false,
@@ -1087,6 +1088,10 @@ recursive fn css_parse_mix_arg(
             else if s[i] == ')' && d > 0 { d -= 1; }
             else if d == 0 && is_ascii_whitespace(s[i]) { break; }
             i += 1;
+            // A percentage or a closed function ends a component even without whitespace.
+            if d == 0 && (s[i - 1] == '%' || s[i - 1] == ')') {
+                break;
+            }
         }
         if n == 0 { p0_s = st; p0_e = i; } else { p1_s = st; p1_e = i; }
         n += 1;
