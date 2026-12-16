@@ -2,118 +2,167 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Hokka v0.7.0 — Developer Preview</title>
-  <meta name="description" content="Hokka is a low-RAM web browser written in Goose with V8, contiguous Indexed DOM, Scene IR, and Semantic IR.">
-  <meta name="robots" content="index,follow">
-  <link rel="canonical" href="https://github.com/ddawnlll/hokka-browser">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hokka v0.7.3 — Developer Preview</title>
+  <meta name="description" content="Hokka's own engine, live in your window.">
   <style>
-    body {
-      background-color: #faf9f5;
-      color: #1a1a23;
-      font-size: 16px;
-      line-height: 1.55;
-      margin: 28px 36px;
-      max-width: 780px;
-    }
-    header {
-      background-color: #ffffff;
-      border: 1px solid #d6d3cb;
-      border-radius: 8px;
-      padding: 20px 24px;
-      margin-bottom: 20px;
-    }
-    h1 {
-      color: #1e293b;
-      font-size: 30px;
-      margin-top: 0px;
-      margin-bottom: 6px;
-    }
-    .subtitle {
-      color: #4b5563;
-      font-size: 16px;
-      margin-top: 0px;
-      margin-bottom: 0px;
-    }
-    .card {
-      background-color: #ffffff;
-      border: 1px solid #e2dfd7;
-      border-radius: 8px;
-      padding: 16px 20px;
-      margin-bottom: 16px;
-    }
-    h2 {
-      color: #1e3a8a;
-      font-size: 20px;
-      margin-top: 4px;
-      margin-bottom: 10px;
-    }
-    .badge {
-      color: #3730a3;
-      font-weight: 700;
-    }
-    .hidden-note {
-      display: none;
-    }
-    footer {
-      color: #6b7280;
-      font-size: 14px;
-      margin-top: 20px;
-    }
+    body { background-color: #faf9f5; color: #1a1a23; font-size: 16px; line-height: 1.55; margin: 28px 36px; max-width: 780px; }
+    h1 { font-size: 42px; margin: 4px 0 8px; color: #16191d; }
+    h2 { font-size: 23px; color: #20368f; margin: 0 0 10px; }
+    h3 { font-size: 18px; margin: 0 0 8px; }
+    p { margin: 8px 0 14px; }
+    header, section { border-bottom: 1px solid #d6d3cb; padding: 18px 0 24px; margin-bottom: 10px; }
+    .eyebrow, .note { font-size: 14px; color: #4b5563; }
+    .metric { font-size: 30px; font-weight: 700; color: #20368f; }
+    .demo { background-color: #ffffff; border: 1px solid #d6d3cb; padding: 16px; margin: 14px 0; }
+    .sample { font-size: 20px; padding: 12px; background-color: #f1efe8; margin: 12px 0; }
+    button, input { font-size: 16px; margin: 4px 8px 4px 0; }
+    button { padding: 7px 12px; border: 1px solid #999990; background-color: #faf9f5; color: #16191d; }
+    input[type=text] { padding: 7px; border: 1px solid #999990; background-color: #ffffff; color: #16191d; }
+    input[type=range] { width: 180px; }
+    .readout { color: #20368f; font-size: 14px; }
+    .hidden-note { display: none; }
+    footer { font-size: 14px; color: #4b5563; padding-bottom: 24px; }
   </style>
 </head>
 <body>
   <header>
-    <h1>Hokka v0.7.0</h1>
-    <p class="subtitle">The browser that knows how to let go &mdash; now with Hokka UI everywhere</p>
+    <p class="eyebrow">HOKKA / DEVELOPER PREVIEW / 0.7.3</p>
+    <h1>Welcome to Hokka.</h1>
+    <p>The browser that knows how to let go.</p>
+    <p>Every line on this page is parsed, styled, laid out and rendered by Hokka's own Goose engine. No Chromium, no WebKit, no borrowed WebView.</p>
+    <p><a href="https://ddawnlll.github.io/hokka-browser/">Project website</a> · <a href="https://ddawnlll.github.io/hokka-browser/blog/wpt-073.html">Release notes</a> · <a href="https://github.com/ddawnlll/hokka-browser">Source</a></p>
   </header>
-
   <main>
-    <section class="card">
-      <h2>What You Are Looking At</h2>
-      <p>This page is parsed, styled, laid out, and rendered by <strong>Hokka's own engine</strong>, written in Goose v2026.5. There is no Chromium, no WebKit, and no borrowed WebView behind this window.</p>
-      <p>In v0.7.0 the window around this page is drawn by Hokka too: the tab strip, command bar, memory panel, menus, and DevTools are a <strong>privileged chrome document</strong> rendered by the same engine, on Linux, macOS, and Windows alike. Press <code>Ctrl+L</code> (or <code>Cmd+L</code> on macOS) to jump to the command bar, open a local file from the command palette, or click the Memory card in the sidebar to inspect live tab states.</p>
+    <section>
+      <h2>Small changes. Real progress.</h2>
+      <p class="metric">241,617 passing WPT subtests</p>
+      <p>25,926 in v0.7.1 → 235,143 in v0.7.2 → 241,617 in the reconciled v0.7.3 candidate. Most gains came from shared encoding and URL fixes, not new tests. CSSOM, native input and geometry also improved.</p>
+      <p class="note">Measured at 145802f; WPT 7901dcf; manifest ff754eab. Counts are not whole-web compatibility percentages. Linux native evidence only.</p>
     </section>
-
-    <section class="card">
-      <h2>What&rsquo;s New in v0.7.0</h2>
-      <ul>
-        <li><span class="badge">Hokka UI chrome:</span> the whole window &mdash; tabs, command bar, settings, and memory panel &mdash; is now drawn by the Goose engine from a bundled chrome document with its own per-document Engine. The old native painters are gone; press, hover, and keyboard input follow one shared shell-input contract (text and IME events included) on every platform.</li>
-        <li><span class="badge">Localization:</span> the browser speaks English, T&uuml;rk&ccedil;e, and Deutsch. A portable C99 catalog core with generated UTF-8 tables (87 semantic IDs, parameters and plurals included) switches language at runtime from the Settings Language row &mdash; no restart, no page reload &mdash; and remembers your choice.</li>
-        <li><span class="badge">DevTools as markup:</span> DevTools panels now draw as Hokka UI markup with inline SVG icons and stroked paths, docked inside the same frame as the page. Page text stays inert inside the privileged chrome document.</li>
-        <li><span class="badge">Page context menu:</span> right-click a page for back / forward / reload, save page as, view source, select all, copy or search a selection, and copy, open, or save links and images, plus Inspect. One shared menu on all three shells.</li>
-        <li><span class="badge">Linux command bar &amp; clipboard:</span> the command pill is clickable, <code>Ctrl+L</code> focuses it, and copy now serves clipboard ownership natively (CLIPBOARD and PRIMARY) instead of forking an external tool per copy.</li>
-        <li><span class="badge">Layout &amp; CSS:</span> CSS Grid placement now resolves numeric and named lines, rectangular template areas, row-locked items, and reversed lines; flex freezing resolves iteratively against min/max constraints; table column sizing honors <code>colspan</code>/<code>rowspan</code>; positioned heights and vertical auto margins resolve in border-box space; floats after blocks stay on the current line; <code>all: unset</code> / <code>all: inherit</code> inherit from the parent (including <code>text-decoration</code>); <code>white-space</code> inherits while <code>nowrap</code> runs keep whitespace modes distinct.</li>
-        <li><span class="badge">Web APIs:</span> <code>MessageChannel</code>, <code>MessagePort</code>, and <code>MessageEvent</code> arrived, with structured cloning (primitives, arrays, plain objects, Date, Map, Set, ArrayBuffer and views) and synchronous detach of transferred buffers.</li>
-        <li><span class="badge">Security &amp; memory:</span> the filesystem sandbox probe now fails closed on unverified isolation and exercises Linux Landlock; parked tabs release their derived semantic caches; the DOM attribute tail extends without copying; and every fixed document (page and chrome) owns a separate Engine, so documents cannot name each other&rsquo;s nodes.</li>
-      </ul>
+    <section>
+      <h2>Touch the engine.</h2>
+      <p>Small, real Web API experiments. They do not use frameworks or polyfills. Each readout comes from the API itself.</p>
+      <p id="script-state" class="note">Live demonstrations require JavaScript. If the controls do not respond, JavaScript may be disabled; no result is claimed.</p>
+      <div class="demo">
+        <h3>01 / Live type</h3>
+        <p id="type-sample" class="sample">A quiet page. A living document.</p>
+        <label for="size">Size</label>
+        <input id="size" type="range" min="16" max="32" value="20" step="1">
+        <button id="smaller" type="button">−</button><button id="larger" type="button">+</button>
+        <button id="serif" type="button">Serif</button><button id="sans" type="button">Sans</button>
+        <p id="type-result" class="readout" aria-live="polite">Not run — CSSStyleDeclaration</p>
+      </div>
+      <div class="demo">
+        <h3>02 / A growing document</h3>
+        <button id="add" type="button">Add a line</button><button id="clear" type="button">Clear</button>
+        <div id="lines"></div>
+        <p id="dom-result" class="readout" aria-live="polite">Not run — createElement / createAttribute</p>
+      </div>
+      <div class="demo">
+        <h3>03 / Measure a box</h3>
+        <div id="box" class="sample" style="width: 120px; height: 24px; padding: 0; border: 1px solid #20368f;">Scene IR</div>
+        <button id="measure" type="button">Measure</button><button id="resize" type="button">Resize + measure</button>
+        <p id="geometry-result" class="readout" aria-live="polite">Not run — getBoundingClientRect()</p>
+      </div>
+      <div class="demo">
+        <h3>04 / Text and URL</h3>
+        <label for="query">Edit this text</label><input type="text" id="query" value="Türkçe 日本語 Русский">
+        <button id="encode" type="button">Encode</button><button id="select" type="button">Select text</button>
+        <p id="url-result" class="readout" aria-live="polite">Not run — URL / selection API</p>
+      </div>
+      <div class="demo">
+        <h3>05 / Parse and inspect</h3>
+        <button id="parse" type="button">Parse HTML</button><button id="capabilities" type="button">Inspect CSS</button>
+        <p id="parser-result" class="readout" aria-live="polite">Not run — DOMParser / CSS.supports()</p>
+      </div>
+      <p>Explore more in <a href="demos.html">the demos</a> or <a href="https://github.com/ddawnlll/hokka-browser/blob/reconcile/full-stack/fixtures/living-document.html">Living Document (source)</a>.</p>
     </section>
-
-    <section class="card">
-      <h2>Under the Hood</h2>
-      <ul>
-        <li><span class="badge">Indexed DOM:</span> Contiguous node arrays with 64-bit generational handles and page reclamation via <code>trim_memory()</code>.</li>
-        <li><span class="badge">Direct Scene IR:</span> Layout writes directly into persistent Scene IR records without a duplicate display list.</li>
-        <li><span class="badge">Semantic IR:</span> Built on demand for accessibility, agents, and SEO inspection via <code>hokka --semantic</code>. The Hokka UI chrome is also read by screen readers (UIA / AX / AT-SPI bridges).</li>
-        <li><span class="badge">Y8 Execution Boundary:</span> Validated with real V8 (rusty_v8) via a blind one-way trampoline in the V0 judge suite.</li>
-      </ul>
-      <pre>HTML / CSS  -&gt;  Indexed DOM (Goose)
-                    |
-                    +--&gt; Layout -&gt; Scene IR -&gt; WebGPU (webgpu.h / Metal)
-                    +--&gt; On-Demand Semantic IR -&gt; JSON / Accessibility
-                    +--&gt; Chrome document -&gt; Hokka UI frame (tabs, menus, DevTools)</pre>
-      <blockquote>Simplicity is not a goal, but a consequence of naturalness. &mdash; Wu Wei</blockquote>
+    <section>
+      <h2>What has not changed.</h2>
+      <p><strong>Indexed DOM.</strong> Contiguous node arrays and generational handles. <strong>Direct Scene IR.</strong> Layout emits scene records. <strong>Semantic IR.</strong> Meaning is built on demand for accessibility and agents. <strong>Algebra of Damage.</strong> Incremental rendering remains part of the architecture.</p>
+      <p>Goose v2026.5 · V8 · Lexbor · native platform backends.</p>
+      <p>Press Ctrl+L (Cmd+L on macOS) for the command bar. The browser chrome uses its own privileged document. English, Türkçe and Deutsch are available in the browser settings.</p>
     </section>
-
-    <section class="card">
-      <h2>v0.7.0 Scope &amp; Limits</h2>
-      <p>Hokka v0.7.0 is the Hokka UI developer preview: HTTP/HTTPS via <code>libcurl</code> + TLS, CSS <code>@font-face</code> typography, background sprites, CSS variables, native <code>&lt;select&gt;</code> rendering, and integrated V8 JavaScript with adaptive tiering groundwork. Verified on Linux x86_64 for this release; macOS and Windows code paths ship in the same tree but are not claimed as verified here. Single-process isolation remains open (#19): JavaScript stays opt-in for untrusted pages, so this is still not a production daily-driver browser. Learn more at <a href="https://github.com/ddawnlll/hokka-browser">github.com/ddawnlll/hokka-browser</a>, or try the <a href="demos.html">interactive demos page</a> with live flexbox, grid, CSS, and JavaScript examples.</p>
+    <section>
+      <h2>Still a developer preview.</h2>
+      <p>Iframe subdocuments, Shadow DOM, complete font loading and production site isolation remain unfinished. JavaScript stays opt-in for untrusted content. Do not use Hokka as a daily driver for sensitive accounts.</p>
       <p class="hidden-note">This display:none paragraph must never appear in Scene IR or Semantic IR.</p>
     </section>
   </main>
-
-  <hr>
-  <footer>
-    <p>Hokka v0.7.0 &middot; Built with Goose v2026.5 &middot; Draw-on-demand rendering (zero frames while idle)</p>
-  </footer>
+  <footer>Hokka · Draw on demand · Built with Goose</footer>
+  <script>
+  (function () {
+    function byId(id) { return document.getElementById(id); }
+    function run(id, action) {
+      try { byId(id).textContent = String(action()); }
+      catch (error) { byId(id).textContent = "Unavailable: " + String(error); }
+    }
+    function on(id, action) { byId(id).addEventListener("click", action); }
+    var sample = byId("type-sample");
+    var size = byId("size");
+    function applySize(value) {
+      run("type-result", function () {
+        size.value = String(value);
+        sample.style.setProperty("font-size", String(size.value) + "px");
+        return "font-size: " + sample.style.getPropertyValue("font-size");
+      });
+    }
+    size.addEventListener("input", function () { applySize(size.value); });
+    size.addEventListener("change", function () { applySize(size.value); });
+    on("smaller", function () { applySize(Math.max(16, Number(size.value) - 1)); });
+    on("larger", function () { applySize(Math.min(32, Number(size.value) + 1)); });
+    function setFamily(family) { run("type-result", function () {
+      sample.style.setProperty("font-family", family);
+      return "font-family: " + sample.style.getPropertyValue("font-family");
+    }); }
+    on("serif", function () { setFamily("serif"); });
+    on("sans", function () { setFamily("sans-serif"); });
+    var count = 0;
+    on("add", function () { run("dom-result", function () {
+      if (count >= 8) return "Eight lines retained; Clear to start again.";
+      var line = document.createElement("p");
+      var attribute = document.createAttribute("data-line");
+      attribute.value = String(count + 1);
+      line.setAttributeNode(attribute);
+      line.textContent = "A new node · " + attribute.value;
+      byId("lines").appendChild(line);
+      count++;
+      return "Children: " + byId("lines").children.length + "; attribute: " + line.getAttribute("data-line");
+    }); });
+    on("clear", function () { run("dom-result", function () {
+      byId("lines").textContent = "";
+      count = 0;
+      return "Children: " + byId("lines").children.length;
+    }); });
+    var wide = false;
+    function measure() { var rect = byId("box").getBoundingClientRect(); return "Width " + rect.width + " px · height " + rect.height + " px"; }
+    on("measure", function () { run("geometry-result", measure); });
+    on("resize", function () { run("geometry-result", function () {
+      wide = !wide;
+      byId("box").style.setProperty("width", wide ? "180px" : "120px");
+      return measure();
+    }); });
+    on("encode", function () { run("url-result", function () {
+      var url = new URL("https://example.test/");
+      url.searchParams.set("q", byId("query").value);
+      return url.search;
+    }); });
+    on("select", function () { run("url-result", function () {
+      var field = byId("query");
+      field.focus();
+      field.setSelectionRange(0, field.value.length);
+      return "Selection: " + field.selectionStart + "–" + field.selectionEnd;
+    }); });
+    on("parse", function () { run("parser-result", function () {
+      var parsed = new DOMParser().parseFromString("<p>Parsed by Hokka</p>", "text/html");
+      return parsed.body.textContent;
+    }); });
+    on("capabilities", function () { run("parser-result", function () {
+      return "CSS.supports(display, grid): " + CSS.supports("display", "grid") + " · escape: " + CSS.escape("a b");
+    }); });
+    byId("script-state").textContent = "JavaScript initialized. Activate any control to see its actual result.";
+  }());
+  </script>
 </body>
 </html>
