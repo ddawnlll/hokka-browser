@@ -2558,9 +2558,12 @@
   }
   class DOMParser {
     parseFromString(source, mimeType) {
-      const mt = String(mimeType === undefined || mimeType === null ? 'text/html' : mimeType).toLowerCase();
-      const text = source === null || source === undefined ? '' : String(source);
-      if (mt === 'text/html') {
+      if (arguments.length < 2) {
+        throw new TypeError("Failed to execute 'parseFromString': 2 arguments required");
+      }
+      const text = `${source}`;
+      const contentType = `${mimeType}`;
+      if (contentType === 'text/html') {
         const dh = __hk_create_node(K_DOC, '', '');
         const doc = wrapHandle(dh, null);
         doc._isHtml = true;
@@ -2574,15 +2577,16 @@
         body.innerHTML = text;
         return doc;
       }
-      if (mt === 'application/xml' || mt === 'text/xml' || mt === 'application/xhtml+xml' || mt === 'image/svg+xml') {
+      if (contentType === 'application/xml' || contentType === 'text/xml' ||
+          contentType === 'application/xhtml+xml' || contentType === 'image/svg+xml') {
         const dh = __hk_create_node(K_DOC, '', '');
         const doc = wrapHandle(dh, null);
         doc._isHtml = false;
-        doc._contentType = mt;
+        doc._contentType = contentType;
         if (!_parseXmlInto(doc, text)) return _parserErrorDocument(doc);
         return doc;
       }
-      throw domEx('NotSupportedError', `DOMParser: unsupported MIME type ${mimeType}`);
+      throw new TypeError(`DOMParser: unsupported MIME type ${contentType}`);
     }
   }
 
