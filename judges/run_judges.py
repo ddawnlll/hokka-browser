@@ -324,6 +324,12 @@ def test_color_declarations():
     })
     declarations = {f"hsl({arguments})": color for arguments, color in cases.items()}
     declarations.update({
+        "LAB(50% none 0 / .5)": 0x80777777,
+        "lab(54.29 64.648% 69.89)": 0xFFFF0000,
+        "lab(5 0 0)": 0xFF111111,
+        "lab(105 50 -30)": 0xFFFFFFFF,
+        "lab(-1 -50 30)": 0xFF000000,
+        "lab(50,0,0)": 0xFF0000FF,
         "oklab(0 .3 .1 / 50%)": 0x80000000,
         "oklab(120% .3 .1)": 0xFFFFFFFF,
         "oklch(-.1 .3 120)": 0xFF000000,

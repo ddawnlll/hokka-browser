@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The Anser Contributors
 
 // CSS Color 4/5: named colors, hex, RGB, encoded and linear sRGB and Display P3,
-// A98 RGB, ProPhoto RGB, XYZ D50/D65, HSL, HWB, OKLab/OKLCH and color-mix().
+// A98 RGB, ProPhoto RGB, XYZ D50/D65, HSL, HWB, Lab, OKLab/OKLCH and color-mix().
 
 import std;
 import utf8;
@@ -387,13 +387,7 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
         let y: f64 = vals[1] / 255.0;
         let z: f64 = vals[2] / 255.0;
         if syntax == RgbSyntax.XyzD50 {
-            // Fold Bradford D50 → D65 adaptation into the matrix below.
-            return css_linear_srgb_to_rgba(
-                3.1341358529 * x - 1.6173859980 * y - 0.4906622179 * z,
-                -0.9787954766 * x + 1.9162543774 * y + 0.0334428734 * z,
-                0.0719553926 * x - 0.2289767598 * y + 1.4053860351 * z,
-                css_clamp_u8(alpha),
-            ), true;
+            return css_xyz_d50_to_rgba(x, y, z, css_clamp_u8(alpha)), true;
         }
         return css_linear_srgb_to_rgba(
             3.2409699419 * x - 1.5373831776 * y - 0.4986107603 * z,
@@ -591,6 +585,24 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
     return CssColor { kind: ColorKind.Rgba, rgba: rgba }, true;
 }
 
+// Fold Bradford D50 → D65 adaptation into the linear sRGB matrix.
+fn css_xyz_d50_to_rgba(x: f64, y: f64, z: f64, alpha: u32) -> CssColor {
+    return css_linear_srgb_to_rgba(
+        3.1341358529 * x - 1.6173859980 * y - 0.4906622179 * z,
+        -0.9787954766 * x + 1.9162543774 * y + 0.0334428734 * z,
+        0.0719553926 * x - 0.2289767598 * y + 1.4053860351 * z,
+        alpha,
+    );
+}
+
+// Invert the CIE Lab transfer curve for one white-relative XYZ component.
+fn css_lab_inverse(value: f64) -> f64 {
+    if value > 6.0 / 29.0 {
+        return value * value * value;
+    }
+    return (116.0 * value - 16.0) * 27.0 / 24389.0;
+}
+
 // Map OKLab to display sRGB. At either lightness limit, chroma cannot
 // move the result away from black or white (CSS Color 4 gamut mapping).
 fn css_oklab_to_rgba(l_val: f64, a_val: f64, b_val: f64, a_u8: u32) -> CssColor {
@@ -678,16 +690,21 @@ fn css_parse_ok_alpha(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
     return 0.0, false;
 }
 
-// Parses CSS Color 4 `oklab(...)` or `oklch(...)` tokens into sRGB `CssColor`.
-//
-// Example:
-//   oklch(0.628 0.258 29.23) -> CssColor { kind: Rgba, rgba: 0xFF0000FF }, true
-fn css_parse_ok_func(tok: CssTokenizer&, s: const u8[:], is_oklch: bool) -> CssColor, bool {
+enum LabSyntax {
+    Lab,
+    Oklab,
+    Oklch,
+}
+
+// Parse the shared CSS Color 4 Lab-family grammar with space-specific scales.
+fn css_parse_lab_func(tok: CssTokenizer&, source: const u8[:], syntax: LabSyntax) -> CssColor, bool {
+    let lightness_scale: f64 = if syntax == LabSyntax.Lab { 100.0 } else { 1.0 };
+    let axis_scale: f64 = if syntax == LabSyntax.Lab { 125.0 } else { 0.4 };
     var vals:  f64[4] = [0.0, 0.0, 0.0, 255.0];
     var count: i64    = 0;
     var saw_slash = false;
     while true {
-        let k, err = css_next_non_ws(tok, s);
+        let k, err = css_next_non_ws(tok, source);
         guard err == AnserError.Ok else { return CssColor { .. }, false; }
         if k == CssTokKind.RParen { break; }
         if k == CssTokKind.Delim && tok.delim == '/' {
@@ -700,9 +717,9 @@ fn css_parse_ok_func(tok: CssTokenizer&, s: const u8[:], is_oklch: bool) -> CssC
         var v: f64 = 0.0;
         var ok = false;
         if count == 0 {
-            v, ok = css_parse_ok_comp(tok, k, 1.0);
-        } else if count == 1 || (!is_oklch && count == 2) {
-            v, ok = css_parse_ok_comp(tok, k, 0.4);
+            v, ok = css_parse_ok_comp(tok, k, lightness_scale);
+        } else if count == 1 || (syntax != LabSyntax.Oklch && count == 2) {
+            v, ok = css_parse_ok_comp(tok, k, axis_scale);
         } else if count == 2 {
             v, ok = css_parse_ok_angle(tok, k);
         } else {
@@ -713,12 +730,25 @@ fn css_parse_ok_func(tok: CssTokenizer&, s: const u8[:], is_oklch: bool) -> CssC
         count += 1;
     }
     guard (count == 3 && !saw_slash) || count == 4 else { return CssColor { .. }, false; }
-    let tail, terr = css_next_non_ws(tok, s);
+    let tail, terr = css_next_non_ws(tok, source);
     guard terr == AnserError.Ok && tail == CssTokKind.Eof else { return CssColor { .. }, false; }
 
-    let lv = css_clamp_01(vals[0]);
+    let lv = css_clamp_01(vals[0] / lightness_scale);
     let a_u8 = css_clamp_u8_f64(vals[3]);
-    if !is_oklch {
+    if syntax == LabSyntax.Lab {
+        // CSS Color 4 Lab uses the D50 reference white and achromatic limits.
+        if lv == 0.0 || lv == 1.0 {
+            return css_linear_srgb_to_rgba(lv, lv, lv, a_u8), true;
+        }
+        let middle = (vals[0] + 16.0) / 116.0;
+        return css_xyz_d50_to_rgba(
+            0.9642956764 * css_lab_inverse(middle + vals[1] / 500.0),
+            css_lab_inverse(middle),
+            0.8251046025 * css_lab_inverse(middle - vals[2] / 200.0),
+            a_u8,
+        ), true;
+    }
+    if syntax == LabSyntax.Oklab {
         return css_oklab_to_rgba(lv, vals[1], vals[2], a_u8), true;
     }
     let ch = if vals[1] < 0.0 { 0.0 } else { vals[1] };
@@ -991,11 +1021,14 @@ fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
     if ascii_eq_ignore_case(tok.text_buf[..], "hwb") {
         return css_parse_hue_func(tok, s, true);
     }
+    if ascii_eq_ignore_case(tok.text_buf[..], "lab") {
+        return css_parse_lab_func(tok, s, LabSyntax.Lab);
+    }
     if ascii_eq_ignore_case(tok.text_buf[..], "oklab") {
-        return css_parse_ok_func(tok, s, false);
+        return css_parse_lab_func(tok, s, LabSyntax.Oklab);
     }
     if ascii_eq_ignore_case(tok.text_buf[..], "oklch") {
-        return css_parse_ok_func(tok, s, true);
+        return css_parse_lab_func(tok, s, LabSyntax.Oklch);
     }
     return CssColor { .. }, false;
 }
