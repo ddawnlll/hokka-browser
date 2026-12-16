@@ -3731,7 +3731,7 @@
     return String(prop).replace(/-([a-z])/g, (_m, c) => c.toUpperCase());
   }
 
-  class CSSStyleDeclaration {
+  class CSSRuleStyleDeclaration {
     constructor(declarations) {
       this._declarations = declarations || [];
       this._ownerRule = null;
@@ -3824,7 +3824,7 @@
     get parentRule() { return this._parentRule; }
     _declarationStyle() {
       if (!this._style) {
-        this._style = new CSSStyleDeclaration(parseCssDeclarations(this._bodyText));
+        this._style = new CSSRuleStyleDeclaration(parseCssDeclarations(this._bodyText));
         this._style._ownerRule = this;
       }
       return this._style;
@@ -4694,7 +4694,8 @@
   g.CSSStyleSheet = CSSStyleSheet;
   g.StyleSheetList = StyleSheetList;
   g.CSSRuleList = CSSRuleList;
-  g.CSSStyleDeclaration = CSSStyleDeclaration;
+  // CSSStyleDeclaration global already bound above (illegal-constructor
+  // class); rule styles use the internal CSSRuleStyleDeclaration.
   g.CSSRule = CSSRule;
   g.CSSStyleRule = CSSStyleRule;
   g.CSSKeyframeRule = CSSKeyframeRule;
