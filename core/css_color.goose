@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 The Anser Contributors
 
-// CSS Color 4/5: named colors, hex, RGB, color(srgb), HSL, OKLab/OKLCH and color-mix().
+// CSS Color 4/5: named colors, hex, RGB, color(srgb), HSL, HWB, OKLab/OKLCH and color-mix().
 
 import std;
 import utf8;
@@ -354,7 +354,6 @@ fn css_mod_360(h_deg: f32) -> f32 {
 // CSS Color 4 floors negative saturation but preserves extended HSL values
 // until the converted channels are clipped to the packed RGB range.
 fn css_hsl_to_rgba(h_deg: f32, s_pct: f32, l_pct: f32, a_u8: u32) -> u32 {
-    let h = css_mod_360(h_deg);
     var sat = s_pct / 100.0;
     if sat < 0.0 {
         sat = 0.0;
@@ -362,12 +361,27 @@ fn css_hsl_to_rgba(h_deg: f32, s_pct: f32, l_pct: f32, a_u8: u32) -> u32 {
     let lit = l_pct / 100.0;
 
     let c = (1.0 - css_fabs(2.0 * lit - 1.0)) * sat;
-    let hp = h / 60.0;
+    return css_pack_hue(h_deg, c, lit - c * 0.5, a_u8);
+}
+
+// White and black consume the available chroma; normalize excess to gray.
+fn css_hwb_to_rgba(hue: f32, white: f32, black: f32, alpha: u32) -> u32 {
+    let whiteness = white / 100.0;
+    let total = whiteness + black / 100.0;
+    if total >= 1.0 {
+        let gray = css_clamp_u8(whiteness / total * 255.0);
+        return css_pack_rgba(gray, gray, gray, alpha);
+    }
+    return css_pack_hue(hue, 1.0 - total, whiteness, alpha);
+}
+
+// Share the hue sectors without rounding intermediate HSL or HWB channels.
+fn css_pack_hue(hue: f32, c: f32, m: f32, a_u8: u32) -> u32 {
+    let hp = css_mod_360(hue) / 60.0;
     var hmod2 = hp;
     if hmod2 >= 4.0 { hmod2 -= 4.0; }
     else if hmod2 >= 2.0 { hmod2 -= 2.0; }
     let x = c * (1.0 - css_fabs(hmod2 - 1.0));
-    let m = lit - c * 0.5;
 
     var r1: f32 = 0.0;
     var g1: f32 = 0.0;
@@ -387,8 +401,8 @@ fn css_hsl_to_rgba(h_deg: f32, s_pct: f32, l_pct: f32, a_u8: u32) -> u32 {
     );
 }
 
-// The separator after hue selects legacy comma syntax or modern slash alpha.
-fn css_parse_hsl_func(tok: CssTokenizer&, s: const u8[:]) -> CssColor, bool {
+// HSL and HWB share modern syntax. Only HSL accepts legacy commas.
+fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssColor, bool {
     var vals:  f32[4] = [0.0, 0.0, 0.0, 255.0];
     var count: i64    = 0;
     var legacy = false;
@@ -398,7 +412,7 @@ fn css_parse_hsl_func(tok: CssTokenizer&, s: const u8[:]) -> CssColor, bool {
         if k == CssTokKind.RParen { break; }
         guard count < 4 else { return CssColor { .. }, false; }
         if count == 1 {
-            legacy = k == CssTokKind.Comma;
+            legacy = !is_hwb && k == CssTokKind.Comma;
         }
         if legacy || count == 3 {
             let slash = k == CssTokKind.Delim && tok.delim == '/';
@@ -447,10 +461,13 @@ fn css_parse_hsl_func(tok: CssTokenizer&, s: const u8[:]) -> CssColor, bool {
     else {
         return CssColor { .. }, false;
     }
-    return CssColor {
-        kind: ColorKind.Rgba,
-        rgba: css_hsl_to_rgba(vals[0], vals[1], vals[2], css_clamp_u8(vals[3])),
-    }, true;
+    let alpha = css_clamp_u8(vals[3]);
+    let rgba = if is_hwb {
+        css_hwb_to_rgba(vals[0], vals[1], vals[2], alpha)
+    } else {
+        css_hsl_to_rgba(vals[0], vals[1], vals[2], alpha)
+    };
+    return CssColor { kind: ColorKind.Rgba, rgba: rgba }, true;
 }
 
 fn css_oklab_to_rgba(l_val: f64, a_val: f64, b_val: f64, a_u8: u32) -> CssColor {
@@ -812,7 +829,10 @@ fn css_parse_basic_color_func(raw: const u8[:]) -> CssColor, bool {
     if ascii_eq_ignore_case(tok.text_buf[..], "hsl")
         || ascii_eq_ignore_case(tok.text_buf[..], "hsla")
     {
-        return css_parse_hsl_func(tok, s);
+        return css_parse_hue_func(tok, s, false);
+    }
+    if ascii_eq_ignore_case(tok.text_buf[..], "hwb") {
+        return css_parse_hue_func(tok, s, true);
     }
     if ascii_eq_ignore_case(tok.text_buf[..], "oklab") {
         return css_parse_ok_func(tok, s, false);
@@ -947,7 +967,7 @@ recursive fn parse_css_color_depth(raw: const u8[:], prefers_dark: bool, depth: 
     return css_parse_basic_color_func(s);
 }
 
-// Parses a CSS Color 4/5 color (`#rgb`/`#rrggbb`, `rgb/rgba`, `hsl/hsla`,
+// Parses a CSS Color 4/5 color (`#rgb`/`#rrggbb`, `rgb/rgba`, `hsl/hsla`, `hwb`,
 // `oklab/oklch`, `color-mix(...)`, `light-dark(...)`, named colors, keywords).
 //
 // Example:
