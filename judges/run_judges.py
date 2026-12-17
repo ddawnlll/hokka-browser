@@ -488,6 +488,8 @@ def test_color_declarations():
         # At full hue intensity only blackness determines the channel.
         "hwb(60 -1e24% 50%)": 0xFF808000,
         "hwb(180 50% -1e24%)": 0xFF80FFFF,
+        # Tiny hue still contributes 1/3 green when blackness is very negative.
+        "hwb(1e-20 0% -2e23%)": 0xFFFF5500,
         "hsl(0 25% 8%)": 0xFF1A0F0F,
         "hwb(90, 50%, 50%)": 0xFF0000FF,
         "hwb(0 0% 0% /)": 0xFF0000FF,

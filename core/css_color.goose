@@ -508,7 +508,8 @@ fn css_pack_hue(hue: f32, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: 
     } else if phase >= 120.0 {
         phase -= 120.0;
     }
-    let degrees = 60.0 - css_f64_fabs(phase - 60.0);
+    // Reflect only the falling half; subtracting from 60 twice loses tiny hues.
+    let degrees = if phase <= 60.0 { phase } else { 120.0 - phase };
     let minimum = anchor - chroma * (anchor_degrees / 60.0);
     let middle = anchor + chroma * (degrees - anchor_degrees) / 60.0;
     let maximum = anchor + chroma * (1.0 - anchor_degrees / 60.0);
