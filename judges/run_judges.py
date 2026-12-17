@@ -452,6 +452,10 @@ def test_color_declarations():
         "rgba(255,0,0,none)": 0xFF0000FF,
         "rgb(255 unknown 0)": 0xFF0000FF,
         "hwb(120 30% 50% / 0.5)": 0x804D804D,
+        # Finite alpha still saturates when byte scaling overflows.
+        "hsl(0 100% 50% / 1e37)": 0xFFFF0000,
+        "hsla(0,100%,50%,-1e37)": 0x00FF0000,
+        "hwb(120 0 0 / 2e38%)": 0xFF00FF00,
         "hwb(.5turn 0 0)": 0xFF00FFFF,
         "hwb(90 75% 75%)": 0xFF808080,
         "hwb(90, 50%, 50%)": 0xFF0000FF,

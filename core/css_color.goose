@@ -564,13 +564,16 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
                 return CssColor { .. }, false;
             }
         } else {
-            if k == CssTokKind.Number {
-                vals[3] = tok.num_val * 255.0;
-            } else if k == CssTokKind.Percentage {
-                vals[3] = tok.num_val * 2.55;
-            } else {
+            // Validate before scaling: finite alpha can overflow to a
+            // signed infinity, which css_clamp_u8 saturates like RGB alpha.
+            if !css_is_finite_f32(tok.num_val) {
                 return CssColor { .. }, false;
             }
+            let opacity, valid = css_rgb_component(tok, k, 255.0, false);
+            if !valid {
+                return CssColor { .. }, false;
+            }
+            vals[3] = opacity;
         }
         count += 1;
     }
@@ -578,7 +581,7 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
     let tail, terr = css_next_non_ws(tok, s);
     guard terr == AnserError.Ok && tail == CssTokKind.Eof else { return CssColor { .. }, false; }
     guard css_is_finite_f32(vals[0]) && css_is_finite_f32(vals[1])
-        && css_is_finite_f32(vals[2]) && css_is_finite_f32(vals[3])
+        && css_is_finite_f32(vals[2])
     else {
         return CssColor { .. }, false;
     }
