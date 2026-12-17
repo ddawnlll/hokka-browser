@@ -489,11 +489,17 @@ fn css_hwb_to_rgba(hue: f32, white: f32, black: f32, alpha: u32) -> u32 {
         let gray = css_clamp_u8_f64((white as f64) * 255.0 / total_percent);
         return css_pack_rgba(gray, gray, gray, alpha);
     }
+    // Negative white clips to zero. Anchor at the opposite endpoint so
+    // adding large chroma back to white cannot erase the maximum channel.
+    if white < 0.0 {
+        let maximum = 100.0 - (black as f64);
+        return css_pack_hue(hue, 100.0 - total_percent, maximum, 60.0, alpha);
+    }
     return css_pack_hue(hue, 100.0 - total_percent, white as f64, 0.0, alpha);
 }
 
 // Keep HSL and HWB channels in percent until packing to preserve half-byte ties.
-// Anchor HSL at lightness (30 degrees) and HWB at white (0 degrees).
+// Anchor HSL at lightness (30 degrees) and HWB at either endpoint (0 or 60).
 // Subtract the anchor angle first so large chroma cannot cancel lightness.
 fn css_pack_hue(hue: f32, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: u32) -> u32 {
     var phase = hue as f64;

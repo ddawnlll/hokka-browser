@@ -485,6 +485,9 @@ def test_color_declarations():
         "hwb(0 20% 100% / 50%)": 0x802B2B2B,
         # Chroma plus white reaches exactly 76.5 before byte rounding.
         "hwb(0 1% 70%)": 0xFF4D0303,
+        # At full hue intensity only blackness determines the channel.
+        "hwb(60 -1e24% 50%)": 0xFF808000,
+        "hwb(180 50% -1e24%)": 0xFF80FFFF,
         "hsl(0 25% 8%)": 0xFF1A0F0F,
         "hwb(90, 50%, 50%)": 0xFF0000FF,
         "hwb(0 0% 0% /)": 0xFF0000FF,
