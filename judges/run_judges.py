@@ -399,6 +399,8 @@ def test_color_declarations():
         "color-mix(in srgb, red 0%, transparent)": 0x00000000,
         "color-mix(in srgb, red 100%, red 100%)": 0xFFFF0000,
         "LAB(50% none 0 / .5)": 0x80777777,
+        # Neutral OKLab: scaling this f32 percentage in f32 drops below 152.5.
+        "oklab(68.1317367553711% 0 0)": 0xFF999999,
         # Lab-family alpha must round half bytes up and clamp finite overflow.
         "lab(50% 0 0 / 50%)": 0x80777777,
         "lch(50% 0 0 / 1e37)": 0xFF777777,
