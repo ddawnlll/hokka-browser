@@ -722,15 +722,6 @@ fn css_parse_ok_comp(tok: const CssTokenizer&, k: CssTokKind, pct_scale: f64) ->
     return 0.0, false;
 }
 
-fn css_parse_ok_alpha(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
-    if k == CssTokKind.Number { return tok.num_val * 255.0, true; }
-    if k == CssTokKind.Percentage { return tok.num_val * 2.55, true; }
-    if k == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none") {
-        return 0.0, true;
-    }
-    return 0.0, false;
-}
-
 enum LabSyntax {
     Lab,
     Lch,
@@ -767,7 +758,7 @@ fn css_parse_lab_func(tok: CssTokenizer&, source: const u8[:], syntax: LabSyntax
         } else if count == 2 {
             v, ok = css_parse_hue_angle(tok, k);
         } else {
-            v, ok = css_parse_ok_alpha(tok, k);
+            v, ok = css_rgb_component(tok, k, 255.0, true);
         }
         guard ok && css_is_finite_f64(v) else { return CssColor { .. }, false; }
         vals[count] = v;
