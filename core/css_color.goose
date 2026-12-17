@@ -480,8 +480,9 @@ fn css_mod_360(h_deg: f64) -> f32 {
 fn css_hsl_to_rgba(hue: f32, saturation: f32, lightness: f32, alpha: u32) -> u32 {
     let lightness_percent = lightness as f64;
     let saturation_percent = if saturation < 0.0 { 0.0 } else { saturation as f64 };
-    let span = 100.0 - css_f64_fabs(2.0 * lightness_percent - 100.0);
-    let chroma = span * saturation_percent / 100.0;
+    // Avoid subtracting tiny lightness from 100 and losing it before scaling.
+    let half_span = if lightness_percent <= 50.0 { lightness_percent } else { 100.0 - lightness_percent };
+    let chroma = 2.0 * half_span * saturation_percent / 100.0;
     return css_pack_hue(hue, chroma, lightness_percent - chroma * 0.5, alpha);
 }
 
