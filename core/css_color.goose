@@ -490,13 +490,13 @@ fn css_hsl_to_rgba(h_deg: f32, s_pct: f32, l_pct: f32, a_u8: u32) -> u32 {
 
 // White and black consume the available chroma; normalize excess to gray.
 fn css_hwb_to_rgba(hue: f32, white: f32, black: f32, alpha: u32) -> u32 {
-    let whiteness = white / 100.0;
-    let total = whiteness + black / 100.0;
-    if total >= 1.0 {
-        let gray = css_clamp_u8(whiteness / total * 255.0);
+    // Scale before division so half-byte grays round only at packing.
+    let total_percent = (white as f64) + (black as f64);
+    if total_percent >= 100.0 {
+        let gray = css_clamp_u8_f64((white as f64) * 255.0 / total_percent);
         return css_pack_rgba(gray, gray, gray, alpha);
     }
-    return css_pack_hue(hue, 1.0 - total, whiteness, alpha);
+    return css_pack_hue(hue, (1.0 - total_percent / 100.0) as f32, white / 100.0, alpha);
 }
 
 // Share the hue sectors without rounding intermediate HSL or HWB channels.
