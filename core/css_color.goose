@@ -193,20 +193,20 @@ fn css_f64_cbrt(x: f64) -> f64 {
 }
 
 // Subtract whole turns in powers of two without rounding a large quotient.
-fn css_hue_remainder(degrees: f64) -> f64 {
-    guard css_is_finite_f64(degrees) else { return 0.0; }
-    var magnitude = css_f64_fabs(degrees);
-    var step: f64 = 360.0;
+fn css_hue_remainder(angle: f64, units_per_turn: f64 = 360.0) -> f64 {
+    guard css_is_finite_f64(angle) else { return 0.0; }
+    var magnitude = css_f64_fabs(angle);
+    var step = units_per_turn;
     while step * 2.0 <= magnitude {
         step *= 2.0;
     }
-    while magnitude >= 360.0 && step >= 360.0 {
+    while magnitude >= units_per_turn && step >= units_per_turn {
         if magnitude >= step {
             magnitude -= step;
         }
         step *= 0.5;
     }
-    return if degrees < 0.0 { -magnitude } else { magnitude };
+    return if angle < 0.0 { -magnitude } else { magnitude };
 }
 
 // Reduce the signed hue before evaluating the trigonometric series.
@@ -706,7 +706,13 @@ fn css_parse_hue_angle(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
     let unit = tok.unit_buf[..];
     let angle = tok.num_val as f64;
     if ascii_eq_ignore_case(unit, "deg") { return angle, true; }
-    if ascii_eq_ignore_case(unit, "grad") { return angle * 0.9, true; }
+    if ascii_eq_ignore_case(unit, "grad") {
+        // Reduce first: rounding a large product can change the hue by degrees.
+        if !css_is_finite_f64(angle) {
+            return 0.0, false;
+        }
+        return css_hue_remainder(angle, 400.0) * 0.9, true;
+    }
     if ascii_eq_ignore_case(unit, "rad") { return angle * 57.29577951308232, true; }
     if ascii_eq_ignore_case(unit, "turn") { return angle * 360.0, true; }
     return 0.0, false;
