@@ -925,19 +925,22 @@ fn css_interp_hue(h1_in: f64, h2_in: f64, t: f64, mode: HueInterp) -> f64 {
     return h1 + (h2 - h1) * t;
 }
 
+// Weight alpha bytes before dividing so half-byte ties survive normalization.
 fn css_mix_srgb_channels(
     c1:         CssColor,
     c2:         CssColor,
-    t1:         f64,
-    t2:         f64,
-    out_a:      f64,
-    alpha_mult: f64,
+    weight1:    f64,
+    weight2:    f64,
     linear:     bool,
 ) -> CssColor {
     let rgba1 = if c1.kind == ColorKind.Rgba { c1.rgba } else { 0 };
     let rgba2 = if c2.kind == ColorKind.Rgba { c2.rgba } else { 0 };
-    let a1: f64 = (rgba1 & 0xFF) / 255.0;
-    let a2: f64 = (rgba2 & 0xFF) / 255.0;
+    let alpha1 = (rgba1 & 0xFF) * weight1;
+    let alpha2 = (rgba2 & 0xFF) * weight2;
+    let weighted_alpha = alpha1 + alpha2;
+    if weighted_alpha == 0.0 {
+        return CssColor { kind: ColorKind.Transparent, rgba: 0 };
+    }
     var r1: f64 = (rgba1 >> 24) & 0xFF;
     var g1: f64 = (rgba1 >> 16) & 0xFF;
     var b1: f64 = (rgba1 >> 8) & 0xFF;
@@ -952,15 +955,16 @@ fn css_mix_srgb_channels(
         g2 = css_srgb_to_linear(g2 / 255.0);
         b2 = css_srgb_to_linear(b2 / 255.0);
     }
-    var mr = (r1 * a1 * t1 + r2 * a2 * t2) / out_a;
-    var mg = (g1 * a1 * t1 + g2 * a2 * t2) / out_a;
-    var mb = (b1 * a1 * t1 + b2 * a2 * t2) / out_a;
+    var mr = (r1 * alpha1 + r2 * alpha2) / weighted_alpha;
+    var mg = (g1 * alpha1 + g2 * alpha2) / weighted_alpha;
+    var mb = (b1 * alpha1 + b2 * alpha2) / weighted_alpha;
     if linear {
         mr = css_linear_to_srgb(mr) * 255.0;
         mg = css_linear_to_srgb(mg) * 255.0;
         mb = css_linear_to_srgb(mb) * 255.0;
     }
-    let final_a = out_a * alpha_mult * 255.0;
+    let sum = weight1 + weight2;
+    let final_a = weighted_alpha / (if sum < 100.0 { 100.0 } else { sum });
     return CssColor {
         kind: ColorKind.Rgba,
         rgba: css_pack_rgba(
@@ -1271,6 +1275,9 @@ recursive fn css_parse_color_mix(inner: const u8[:], prefers_dark: bool, depth: 
             return c1, true;
         }
     }
+    if space == ColorMixSpace.Srgb || space == ColorMixSpace.SrgbLinear {
+        return css_mix_srgb_channels(c1, c2, w1, w2, space == ColorMixSpace.SrgbLinear), true;
+    }
     let alpha_mult: f64 = if sum < 100.0 { sum / 100.0 } else { 1.0 };
     let t1 = w1 / sum;
     let t2 = w2 / sum;
@@ -1283,9 +1290,6 @@ recursive fn css_parse_color_mix(inner: const u8[:], prefers_dark: bool, depth: 
         return CssColor { kind: ColorKind.Transparent, rgba: 0 }, true;
     }
 
-    if space == ColorMixSpace.Srgb || space == ColorMixSpace.SrgbLinear {
-        return css_mix_srgb_channels(c1, c2, t1, t2, out_a, alpha_mult, space == ColorMixSpace.SrgbLinear), true;
-    }
     return css_mix_lab_channels(c1, c2, t1, t2, out_a, alpha_mult, space, hue_method), true;
 }
 

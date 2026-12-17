@@ -395,6 +395,9 @@ def test_color_declarations():
         "color-mix(in srgb, red -10%, lime 50%)": 0xFF0000FF,
         "color-mix(in srgb, red 50%, 110% lime)": 0xFF0000FF,
         "color-mix(in srgb, red 100%, lime 0%)": 0xFFFF0000,
+        # 45 * 70 / 100 is exactly halfway between bytes 31 and 32.
+        "color-mix(in srgb, #2d0000 70%, black)": 0xFF200000,
+        "color-mix(in srgb, transparent, #ff00002d 70%)": 0x20FF0000,
         "color-mix(in srgb, red .005%, transparent)": 0x00FF0000,
         "color-mix(in srgb, red 0%, transparent)": 0x00000000,
         "color-mix(in srgb, red 100%, red 100%)": 0xFFFF0000,
