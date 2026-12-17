@@ -326,6 +326,9 @@ def test_color_declarations():
         # Tiny lightness still contributes when extended saturation amplifies it.
         "0 1e24% 1e-20%": 0xFFFF0000,
         "0 1e24% -1e-20%": 0xFF00FFFF,
+        # Halfway through a hue sector the middle channel equals lightness.
+        "30 1e24% 50%": 0xFFFF8000,
+        "210 1e24% 25%": 0xFF0040FF,
         "0,200%,-25%": 0xFF004040,
         "0 200% 125%": 0xFFBFFFFF,
         "0 -100% 50%": 0xFF808080,

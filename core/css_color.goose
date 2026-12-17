@@ -483,7 +483,7 @@ fn css_hsl_to_rgba(hue: f32, saturation: f32, lightness: f32, alpha: u32) -> u32
     // Avoid subtracting tiny lightness from 100 and losing it before scaling.
     let half_span = if lightness_percent <= 50.0 { lightness_percent } else { 100.0 - lightness_percent };
     let chroma = 2.0 * half_span * saturation_percent / 100.0;
-    return css_pack_hue(hue, chroma, lightness_percent - chroma * 0.5, alpha);
+    return css_pack_hue(hue, chroma, lightness_percent, 30.0, alpha);
 }
 
 // White and black consume the available chroma; normalize excess to gray.
@@ -494,21 +494,26 @@ fn css_hwb_to_rgba(hue: f32, white: f32, black: f32, alpha: u32) -> u32 {
         let gray = css_clamp_u8_f64((white as f64) * 255.0 / total_percent);
         return css_pack_rgba(gray, gray, gray, alpha);
     }
-    return css_pack_hue(hue, 100.0 - total_percent, white as f64, alpha);
+    return css_pack_hue(hue, 100.0 - total_percent, white as f64, 0.0, alpha);
 }
 
 // Keep HSL and HWB channels in percent until packing to preserve half-byte ties.
-fn css_pack_hue(hue: f32, chroma: f64, minimum: f64, alpha: u32) -> u32 {
+// Anchor HSL at lightness (30 degrees) and HWB at white (0 degrees).
+// Subtract the anchor angle first so large chroma cannot cancel lightness.
+fn css_pack_hue(hue: f32, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: u32) -> u32 {
     var phase = hue as f64;
     if phase >= 240.0 {
         phase -= 240.0;
     } else if phase >= 120.0 {
         phase -= 120.0;
     }
-    let middle = chroma * (60.0 - css_f64_fabs(phase - 60.0)) / 60.0;
+    let degrees = 60.0 - css_f64_fabs(phase - 60.0);
+    let minimum = anchor - chroma * (anchor_degrees / 60.0);
+    let middle = anchor + chroma * (degrees - anchor_degrees) / 60.0;
+    let maximum = anchor + chroma * (1.0 - anchor_degrees / 60.0);
     let low = css_clamp_u8_f64(minimum * 255.0 / 100.0);
-    let mid = css_clamp_u8_f64((middle + minimum) * 255.0 / 100.0);
-    let high = css_clamp_u8_f64((chroma + minimum) * 255.0 / 100.0);
+    let mid = css_clamp_u8_f64(middle * 255.0 / 100.0);
+    let high = css_clamp_u8_f64(maximum * 255.0 / 100.0);
 
     if hue < 60.0 {
         return css_pack_rgba(high, mid, low, alpha);
