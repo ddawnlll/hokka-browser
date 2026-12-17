@@ -303,10 +303,12 @@ fn css_parse_hex_color(hex: const u8[:]) -> CssColor, bool {
     return CssColor { kind: ColorKind.Rgba, rgba: css_pack_rgba(r, g, b, a) }, true;
 }
 
+// Widen before byte scaling so finite channels survive matrix conversion.
 // Resolve missing components to zero only in modern color syntax.
-fn css_rgb_component(tok: const CssTokenizer&, kind: CssTokKind, number_scale: f32, allow_missing: bool) -> f32, bool {
-    if kind == CssTokKind.Number { return tok.num_val * number_scale, true; }
-    if kind == CssTokKind.Percentage { return tok.num_val * 2.55, true; }
+fn css_rgb_component(tok: const CssTokenizer&, kind: CssTokKind, number_scale: f64, allow_missing: bool) -> f64, bool {
+    let component: f64 = tok.num_val;
+    if kind == CssTokKind.Number { return component * number_scale, true; }
+    if kind == CssTokKind.Percentage { return component * 255.0 / 100.0, true; }
     return 0.0, allow_missing && kind == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none");
 }
 
@@ -358,7 +360,7 @@ fn css_display_p3_to_rgba(red: f64, green: f64, blue: f64, alpha: u32, syntax: R
 
 // RGB and XYZ color() spaces share modern rgb() syntax with unit-scale numbers.
 fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> CssColor, bool {
-    let number_scale: f32 = if syntax == RgbSyntax.Rgb { 1.0 } else { 255.0 };
+    let number_scale: f64 = if syntax == RgbSyntax.Rgb { 1.0 } else { 255.0 };
     let first, first_err = css_next_non_ws(tok, s);
     guard first_err == AnserError.Ok else { return CssColor { .. }, false; }
     let red, valid_red = css_rgb_component(tok, first, number_scale, true);
@@ -366,7 +368,7 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
     var k, err = css_next_non_ws(tok, s);
     let legacy = syntax == RgbSyntax.Rgb && k == CssTokKind.Comma;
     if legacy && first == CssTokKind.Ident { return CssColor { .. }, false; }
-    var vals: f32[3] = [red, 0.0, 0.0];
+    var vals: f64[3] = [red, 0.0, 0.0];
     for channel in 1..3 {
         guard err == AnserError.Ok else { return CssColor { .. }, false; }
         if legacy {
@@ -381,13 +383,13 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
     }
 
     guard err == AnserError.Ok else { return CssColor { .. }, false; }
-    var alpha: f32 = 255.0;
+    var alpha: u32 = 255;
     if (legacy && k == CssTokKind.Comma) || (!legacy && k == CssTokKind.Delim && tok.delim == '/') {
         k, err = css_next_non_ws(tok, s);
         guard err == AnserError.Ok else { return CssColor { .. }, false; }
         let opacity, valid = css_rgb_component(tok, k, 255.0, !legacy);
         guard valid else { return CssColor { .. }, false; }
-        alpha = opacity;
+        alpha = css_clamp_u8_f64(opacity);
         k, err = css_next_non_ws(tok, s);
     }
     guard err == AnserError.Ok && k == CssTokKind.RParen else { return CssColor { .. }, false; }
@@ -399,13 +401,13 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
         let y: f64 = vals[1] / 255.0;
         let z: f64 = vals[2] / 255.0;
         if syntax == RgbSyntax.XyzD50 {
-            return css_xyz_d50_to_rgba(x, y, z, css_clamp_u8(alpha)), true;
+            return css_xyz_d50_to_rgba(x, y, z, alpha), true;
         }
         return css_linear_srgb_to_rgba(
             3.2409699419 * x - 1.5373831776 * y - 0.4986107603 * z,
             -0.9692436363 * x + 1.8759675015 * y + 0.0415550574 * z,
             0.0556300797 * x - 0.2039769589 * y + 1.0569715142 * z,
-            css_clamp_u8(alpha),
+            alpha,
         ), true;
     }
     if syntax == RgbSyntax.ProPhotoRgb {
@@ -417,7 +419,7 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
             2.0343808495 * red - 0.7276357899 * green - 0.3067450596 * blue,
             -0.2288257317 * red + 1.2317425412 * green - 0.0029168096 * blue,
             -0.0085588287 * red - 0.1532667021 * green + 1.1618255309 * blue,
-            css_clamp_u8(alpha),
+            alpha,
         ), true;
     }
     if syntax == RgbSyntax.Rec2020 {
@@ -429,7 +431,7 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
             1.6604910021 * red - 0.5876411388 * green - 0.0728498633 * blue,
             -0.1245504745 * red + 1.1328998971 * green - 0.0083494226 * blue,
             -0.0181507634 * red - 0.1005788980 * green + 1.1187296613 * blue,
-            css_clamp_u8(alpha),
+            alpha,
         ), true;
     }
     if syntax == RgbSyntax.A98Rgb {
@@ -441,26 +443,26 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
             1.3983557440 * red - 0.3983557440 * green,
             green,
             1.0429289893 * blue - 0.0429289893 * green,
-            css_clamp_u8(alpha),
+            alpha,
         ), true;
     }
     if syntax == RgbSyntax.DisplayP3 || syntax == RgbSyntax.DisplayP3Linear {
         return css_display_p3_to_rgba(
-            vals[0] / 255.0, vals[1] / 255.0, vals[2] / 255.0, css_clamp_u8(alpha), syntax,
+            vals[0] / 255.0, vals[1] / 255.0, vals[2] / 255.0, alpha, syntax,
         ), true;
     }
     if syntax == RgbSyntax.SrgbLinear {
         // Encode before rounding to bytes. Alpha is already linear.
         for channel in 0..3 {
             let encoded = css_linear_to_srgb(vals[channel] / 255.0);
-            vals[channel] = (encoded * 255.0) as f32;
+            vals[channel] = encoded * 255.0;
         }
     }
     let rgba = css_pack_rgba(
-        css_clamp_u8(vals[0]),
-        css_clamp_u8(vals[1]),
-        css_clamp_u8(vals[2]),
-        css_clamp_u8(alpha),
+        css_clamp_u8_f64(vals[0]),
+        css_clamp_u8_f64(vals[1]),
+        css_clamp_u8_f64(vals[2]),
+        alpha,
     );
     return CssColor { kind: ColorKind.Rgba, rgba: rgba }, true;
 }
@@ -564,8 +566,7 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
                 return CssColor { .. }, false;
             }
         } else {
-            // Validate before scaling: finite alpha can overflow to a
-            // signed infinity, which css_clamp_u8 saturates like RGB alpha.
+            // Validate the token before saturating alpha to a byte.
             if !css_is_finite_f32(tok.num_val) {
                 return CssColor { .. }, false;
             }
@@ -573,7 +574,7 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
             if !valid {
                 return CssColor { .. }, false;
             }
-            vals[3] = opacity;
+            vals[3] = opacity as f32;
         }
         count += 1;
     }

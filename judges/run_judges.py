@@ -436,6 +436,9 @@ def test_color_declarations():
         "color(display-p3-linear none 1 0)": 0xFF00FF00,
         "color(display-p3-linear 1,0,0)": 0xFF0000FF,
         "color(xyz .412391 .212639 .019331 / 50%)": 0x80FF0000,
+        # Equal finite XYZ channels stay positive after matrix conversion.
+        "color(xyz 1e37 1e37 1e37)": 0xFFFFFFFF,
+        "color(xyz-d50 2e38% 2e38% 2e38%)": 0xFFFFFFFF,
         "color(XYZ-D65 95.0456% 1 1.089058)": 0xFFFFFFFF,
         "color(xyz none 1 0)": 0xFF00FF00,
         "color(xyz-d65 1,0,0)": 0xFF0000FF,
