@@ -430,6 +430,9 @@ def test_color_declarations():
         "lch(50% -10 .5turn / .5)": 0x80777777,
         "lch(50 20 30%)": 0xFF0000FF,
         "oklab(0 .3 .1 / 50%)": 0x80000000,
+        # Near the lightness endpoints, clipping chromatic channels can tint black or white.
+        "oklab(.000002 .3 .1 / 50%)": 0x80000000,
+        "oklch(99.9998% .2 135 / 25%)": 0x40FFFFFF,
         "oklab(120% .3 .1)": 0xFFFFFFFF,
         "oklch(-.1 .3 120)": 0xFF000000,
         "oklch(1 .3 120 / .5)": 0x80FFFFFF,

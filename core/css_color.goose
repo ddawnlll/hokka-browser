@@ -637,8 +637,11 @@ fn css_lab_inverse(value: f64) -> f64 {
 // Map OKLab to display sRGB. At either lightness limit, chroma cannot
 // move the result away from black or white (CSS Color 4 gamut mapping).
 fn css_oklab_to_rgba(l_val: f64, a_val: f64, b_val: f64, a_u8: u32) -> CssColor {
-    if l_val <= 0.0 || l_val >= 1.0 {
-        let gray: u32 = if l_val <= 0.0 { 0 } else { 255 };
+    // Within this margin every in-gamut color rounds to the endpoint in
+    // 8-bit sRGB. Clipping out-of-gamut channels first can leave a tint.
+    let endpoint_margin: f64 = 0.00001;
+    if l_val <= endpoint_margin || l_val >= 1.0 - endpoint_margin {
+        let gray: u32 = if l_val <= endpoint_margin { 0 } else { 255 };
         return CssColor {
             kind: ColorKind.Rgba,
             rgba: css_pack_rgba(gray, gray, gray, a_u8),
