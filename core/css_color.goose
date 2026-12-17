@@ -463,20 +463,20 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
 }
 
 // Use [-60, 300) so adding a turn cannot erase tiny negative hues.
-fn css_mod_360(h_deg: f64) -> f32 {
+fn css_mod_360(h_deg: f64) -> f64 {
     let remainder = css_hue_remainder(h_deg);
     if remainder >= 300.0 {
-        return (remainder - 360.0) as f32;
+        return remainder - 360.0;
     }
     if remainder < -60.0 {
-        return (remainder + 360.0) as f32;
+        return remainder + 360.0;
     }
-    return remainder as f32;
+    return remainder;
 }
 
 // CSS Color 4 floors negative saturation but preserves extended HSL values
 // until the converted channels are clipped to the packed RGB range.
-fn css_hsl_to_rgba(hue: f32, saturation: f32, lightness: f32, alpha: u32) -> u32 {
+fn css_hsl_to_rgba(hue: f64, saturation: f32, lightness: f32, alpha: u32) -> u32 {
     let lightness_percent = lightness as f64;
     let saturation_percent = if saturation < 0.0 { 0.0 } else { saturation as f64 };
     // Avoid subtracting tiny lightness from 100 and losing it before scaling.
@@ -486,7 +486,7 @@ fn css_hsl_to_rgba(hue: f32, saturation: f32, lightness: f32, alpha: u32) -> u32
 }
 
 // White and black consume the available chroma; normalize excess to gray.
-fn css_hwb_to_rgba(hue: f32, white: f32, black: f32, alpha: u32) -> u32 {
+fn css_hwb_to_rgba(hue: f64, white: f32, black: f32, alpha: u32) -> u32 {
     // Scale before division so half-byte grays round only at packing.
     let total_percent = (white as f64) + (black as f64);
     if total_percent >= 100.0 {
@@ -507,7 +507,7 @@ fn css_hwb_to_rgba(hue: f32, white: f32, black: f32, alpha: u32) -> u32 {
 // Dividing before interpolation can round a half-byte tie down.
 // Anchor HSL at lightness (30 degrees) and HWB at either endpoint (0 or 60).
 // Subtract the anchor angle first so large chroma cannot cancel lightness.
-fn css_pack_hue(hue: f32, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: u32) -> u32 {
+fn css_pack_hue(hue: f64, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: u32) -> u32 {
     var phase = css_f64_fabs(hue);
     if phase >= 240.0 {
         phase -= 240.0;
@@ -545,7 +545,9 @@ fn css_pack_hue(hue: f32, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: 
 
 // HSL and HWB share modern syntax. Only HSL accepts legacy commas.
 fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssColor, bool {
-    var vals: f32[3] = [0.0, 0.0, 0.0];
+    // Narrowing converted degrees before interpolation can break half-byte ties.
+    var hue: f64 = 0.0;
+    var components: f32[2] = [0.0, 0.0];
     var alpha: u32 = 255;
     var count: i64    = 0;
     var legacy = false;
@@ -571,16 +573,15 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
         }
         if count < 3 && !legacy && k == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none") {
             missing_hue = count == 0;
-            vals[count] = 0.0;
         } else if count == 0 {
             let degrees, valid = css_parse_hue_angle(tok, k);
             if !valid || !css_is_finite_f64(degrees) {
                 return CssColor { .. }, false;
             }
-            vals[0] = css_mod_360(degrees);
+            hue = css_mod_360(degrees);
         } else if count < 3 {
             if k == CssTokKind.Percentage || (!legacy && k == CssTokKind.Number) {
-                vals[count] = tok.num_val;
+                components[count - 1] = tok.num_val;
             } else {
                 return CssColor { .. }, false;
             }
@@ -600,15 +601,14 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
     guard count == 3 || count == 4 else { return CssColor { .. }, false; }
     let tail, terr = css_next_non_ws(tok, s);
     guard terr == AnserError.Ok && tail == CssTokKind.Eof else { return CssColor { .. }, false; }
-    guard css_is_finite_f32(vals[0]) && css_is_finite_f32(vals[1])
-        && css_is_finite_f32(vals[2])
+    guard css_is_finite_f32(components[0]) && css_is_finite_f32(components[1])
     else {
         return CssColor { .. }, false;
     }
     let rgba = if is_hwb {
-        css_hwb_to_rgba(vals[0], vals[1], vals[2], alpha)
+        css_hwb_to_rgba(hue, components[0], components[1], alpha)
     } else {
-        css_hsl_to_rgba(vals[0], vals[1], vals[2], alpha)
+        css_hsl_to_rgba(hue, components[0], components[1], alpha)
     };
     return CssColor { kind: ColorKind.Rgba, rgba: rgba }, true;
 }

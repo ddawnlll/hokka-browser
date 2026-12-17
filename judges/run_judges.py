@@ -496,6 +496,8 @@ def test_color_declarations():
         "hsl(0 25% 8%)": 0xFF1A0F0F,
         # Green is exactly 8.5 on the 0–255 scale before rounding.
         "hsl(55 80% 2%)": 0xFF090901,
+        # 4 grad = 3.6 degrees: green is 7% + 50% * 3.6/60 = 10%.
+        "hwb(4grad 7% 43%)": 0xFF911A12,
         "hwb(90, 50%, 50%)": 0xFF0000FF,
         "hwb(0 0% 0% /)": 0xFF0000FF,
         "hsl(NONE 100% 50%)": 0xFFFF0000,
