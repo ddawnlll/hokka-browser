@@ -462,12 +462,16 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
     return CssColor { kind: ColorKind.Rgba, rgba: rgba }, true;
 }
 
-// Map the signed remainder to a nonnegative HSL or HWB sector.
+// Use [-60, 300) so adding a turn cannot erase tiny negative hues.
 fn css_mod_360(h_deg: f64) -> f32 {
     let remainder = css_hue_remainder(h_deg);
-    let wrapped = if remainder < 0.0 { remainder + 360.0 } else { remainder };
-    let hue = wrapped as f32;
-    return if hue >= 360.0 { 0.0 } else { hue };
+    if remainder >= 300.0 {
+        return (remainder - 360.0) as f32;
+    }
+    if remainder < -60.0 {
+        return (remainder + 360.0) as f32;
+    }
+    return remainder as f32;
 }
 
 // CSS Color 4 floors negative saturation but preserves extended HSL values
@@ -502,7 +506,7 @@ fn css_hwb_to_rgba(hue: f32, white: f32, black: f32, alpha: u32) -> u32 {
 // Anchor HSL at lightness (30 degrees) and HWB at either endpoint (0 or 60).
 // Subtract the anchor angle first so large chroma cannot cancel lightness.
 fn css_pack_hue(hue: f32, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: u32) -> u32 {
-    var phase = hue as f64;
+    var phase = css_f64_fabs(hue);
     if phase >= 240.0 {
         phase -= 240.0;
     } else if phase >= 120.0 {
@@ -517,6 +521,9 @@ fn css_pack_hue(hue: f32, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: 
     let mid = css_clamp_u8_f64(middle * 255.0 / 100.0);
     let high = css_clamp_u8_f64(maximum * 255.0 / 100.0);
 
+    if hue < 0.0 {
+        return css_pack_rgba(high, low, mid, alpha);
+    }
     if hue < 60.0 {
         return css_pack_rgba(high, mid, low, alpha);
     }
@@ -529,10 +536,7 @@ fn css_pack_hue(hue: f32, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: 
     if hue < 240.0 {
         return css_pack_rgba(low, mid, high, alpha);
     }
-    if hue < 300.0 {
-        return css_pack_rgba(mid, low, high, alpha);
-    }
-    return css_pack_rgba(high, low, mid, alpha);
+    return css_pack_rgba(mid, low, high, alpha);
 }
 
 // HSL and HWB share modern syntax. Only HSL accepts legacy commas.
