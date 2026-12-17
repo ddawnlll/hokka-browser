@@ -223,12 +223,15 @@ fn css_sin_cos_deg(deg: f64) -> f64, f64 {
     if complementary { a = if negative_sine { 90.0 + a } else { 90.0 - a }; }
     let rad = a * 0.017453292519943295;
     let r2 = rad * rad;
-    let s = rad * (1.0 - r2 * (0.16666666666666666 - r2 * (0.008333333333333333 - r2 * 0.0001984126984126984)));
-    let c = 1.0 - r2 * (0.5 - r2 * (0.041666666666666664 - r2 * 0.001388888888888889));
+    // Keep the first omitted terms below 2e-10 even at 45 degrees.
+    let sine_tail = 1.0 / 5040.0 - r2 * (1.0 / 362880.0 - r2 * (1.0 / 39916800.0));
+    let cosine_tail = 1.0 / 720.0 - r2 * (1.0 / 40320.0 - r2 * (1.0 / 3628800.0));
+    let sine = rad * (1.0 - r2 * (1.0 / 6.0 - r2 * (1.0 / 120.0 - r2 * sine_tail)));
+    let cosine = 1.0 - r2 * (0.5 - r2 * (1.0 / 24.0 - r2 * cosine_tail));
     if complementary {
-        return (if negative_sine { -c } else { c }), if flip_cos { -s } else { s };
+        return (if negative_sine { -cosine } else { cosine }), if flip_cos { -sine } else { sine };
     }
-    return s, if flip_cos { -c } else { c };
+    return sine, if flip_cos { -cosine } else { cosine };
 }
 
 fn css_atan_unit(t: f64) -> f64 {

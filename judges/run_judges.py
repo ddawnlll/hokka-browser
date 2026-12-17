@@ -415,6 +415,8 @@ def test_color_declarations():
         "hsl(1000001turn 100% 50%)": 0xFFFF0000,
         "hwb(-1000001turn 0% 0%)": 0xFFFF0000,
         "oklch(.7 .4 1000001turn)": 0xFFFF0094,
+        # At 45 degrees both axes equal chroma / sqrt(2); red is 148.50012.
+        "oklch(53% 0.085 45)": 0xFF955B41,
         "oklch(.7 .4 184)": 0xFF00DDBB,
         f"oklch(.7 .4 {2**50})": 0xFF00DDBB,
         "oklch(.7 .4 176)": 0xFF00DE95,
