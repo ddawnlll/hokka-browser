@@ -391,6 +391,10 @@ def test_color_declarations():
         "LAB(50% none 0 / .5)": 0x80777777,
         # Exactly representable even in f32: 2**50 degrees wraps to 184.
         f"hsl({2**50} 100% 50%)": 0xFF00EEFF,
+        # Converting turns to degrees in f32 loses the exact revolution.
+        "hsl(1000001turn 100% 50%)": 0xFFFF0000,
+        "hwb(-1000001turn 0% 0%)": 0xFFFF0000,
+        "oklch(.7 .4 1000001turn)": 0xFFFF0094,
         "oklch(.7 .4 184)": 0xFF00DDBB,
         f"oklch(.7 .4 {2**50})": 0xFF00DDBB,
         "oklch(.7 .4 176)": 0xFF00DE95,

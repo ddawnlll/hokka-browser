@@ -466,7 +466,7 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
 }
 
 // Map the signed remainder to a nonnegative HSL or HWB sector.
-fn css_mod_360(h_deg: f32) -> f32 {
+fn css_mod_360(h_deg: f64) -> f32 {
     let remainder = css_hue_remainder(h_deg);
     let wrapped = if remainder < 0.0 { remainder + 360.0 } else { remainder };
     let hue = wrapped as f32;
@@ -499,7 +499,7 @@ fn css_hwb_to_rgba(hue: f32, white: f32, black: f32, alpha: u32) -> u32 {
 
 // Share the hue sectors without rounding intermediate HSL or HWB channels.
 fn css_pack_hue(hue: f32, c: f32, m: f32, a_u8: u32) -> u32 {
-    let hp = css_mod_360(hue) / 60.0;
+    let hp = hue / 60.0;
     var hmod2 = hp;
     if hmod2 >= 4.0 { hmod2 -= 4.0; }
     else if hmod2 >= 2.0 { hmod2 -= 2.0; }
@@ -552,18 +552,11 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
             missing_hue = count == 0;
             vals[count] = 0.0;
         } else if count == 0 {
-            if k == CssTokKind.Number {
-                vals[0] = tok.num_val;
-            } else if k == CssTokKind.Dimension {
-                let u = tok.unit_buf[..];
-                if ascii_eq_ignore_case(u, "deg") { vals[0] = tok.num_val; }
-                else if ascii_eq_ignore_case(u, "grad") { vals[0] = tok.num_val * 0.9; }
-                else if ascii_eq_ignore_case(u, "rad") { vals[0] = tok.num_val * 57.2957795; }
-                else if ascii_eq_ignore_case(u, "turn") { vals[0] = tok.num_val * 360.0; }
-                else { return CssColor { .. }, false; }
-            } else {
+            let degrees, valid = css_parse_hue_angle(tok, k);
+            if !valid || !css_is_finite_f64(degrees) {
                 return CssColor { .. }, false;
             }
+            vals[0] = css_mod_360(degrees);
         } else if count < 3 {
             if k == CssTokKind.Percentage || (!legacy && k == CssTokKind.Number) {
                 vals[count] = tok.num_val;
@@ -691,17 +684,19 @@ fn css_rgba_to_mix_lab(c: CssColor, uses_d50: bool) -> f64, f64, f64 {
     return lv, av, bv;
 }
 
-fn css_parse_ok_angle(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
+// Widen before converting units so large angles retain their hue until wrapping.
+fn css_parse_hue_angle(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
     if k == CssTokKind.Number { return tok.num_val, true; }
     if k == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none") {
         return 0.0, true;
     }
     guard k == CssTokKind.Dimension else { return 0.0, false; }
-    let u = tok.unit_buf[..];
-    if ascii_eq_ignore_case(u, "deg") { return tok.num_val, true; }
-    if ascii_eq_ignore_case(u, "grad") { return tok.num_val * 0.9, true; }
-    if ascii_eq_ignore_case(u, "rad") { return tok.num_val * 57.29577951308232, true; }
-    if ascii_eq_ignore_case(u, "turn") { return tok.num_val * 360.0, true; }
+    let unit = tok.unit_buf[..];
+    let angle = tok.num_val as f64;
+    if ascii_eq_ignore_case(unit, "deg") { return angle, true; }
+    if ascii_eq_ignore_case(unit, "grad") { return angle * 0.9, true; }
+    if ascii_eq_ignore_case(unit, "rad") { return angle * 57.29577951308232, true; }
+    if ascii_eq_ignore_case(unit, "turn") { return angle * 360.0, true; }
     return 0.0, false;
 }
 
@@ -757,7 +752,7 @@ fn css_parse_lab_func(tok: CssTokenizer&, source: const u8[:], syntax: LabSyntax
         } else if count == 1 || (!polar && count == 2) {
             v, ok = css_parse_ok_comp(tok, k, axis_scale);
         } else if count == 2 {
-            v, ok = css_parse_ok_angle(tok, k);
+            v, ok = css_parse_hue_angle(tok, k);
         } else {
             v, ok = css_parse_ok_alpha(tok, k);
         }
