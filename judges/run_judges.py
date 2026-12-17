@@ -498,6 +498,8 @@ def test_color_declarations():
         "hsl(55 80% 2%)": 0xFF090901,
         # 4 grad = 3.6 degrees: green is 7% + 50% * 3.6/60 = 10%.
         "hwb(4grad 7% 43%)": 0xFF911A12,
+        # A full turn minus 4 grad gives the same half-byte tie in blue.
+        "hwb(396grad 7% 43%)": 0xFF91121A,
         "hwb(90, 50%, 50%)": 0xFF0000FF,
         "hwb(0 0% 0% /)": 0xFF0000FF,
         "hsl(NONE 100% 50%)": 0xFFFF0000,
