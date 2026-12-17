@@ -729,7 +729,8 @@ fn css_parse_hue_angle(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
         } else if gradians < -200.0 {
             gradians += 400.0;
         }
-        return gradians * 0.9, true;
+        // Round the conversion once, not the factor before multiplication.
+        return gradians * 9.0 / 10.0, true;
     }
     if ascii_eq_ignore_case(unit, "rad") { return angle * 57.29577951308232, true; }
     if ascii_eq_ignore_case(unit, "turn") { return angle * 360.0, true; }

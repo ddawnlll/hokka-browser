@@ -500,6 +500,8 @@ def test_color_declarations():
         "hwb(4grad 7% 43%)": 0xFF911A12,
         # A full turn minus 4 grad gives the same half-byte tie in blue.
         "hwb(396grad 7% 43%)": 0xFF91121A,
+        # At 93.6 degrees the falling red channel is exactly 30% (76.5).
+        "hwb(104grad 8% 42%)": 0xFF4D9414,
         "hwb(90, 50%, 50%)": 0xFF0000FF,
         "hwb(0 0% 0% /)": 0xFF0000FF,
         "hsl(NONE 100% 50%)": 0xFFFF0000,
