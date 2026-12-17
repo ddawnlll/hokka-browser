@@ -192,22 +192,26 @@ fn css_f64_cbrt(x: f64) -> f64 {
     return if neg { -y } else { y };
 }
 
-fn css_sin_cos_deg(deg: f64) -> f64, f64 {
-    guard css_is_finite_f64(deg) else { return 0.0, 1.0; }
-    var abs_a = if deg < 0.0 { -deg } else { deg };
-    if abs_a >= 1.0e15 {
-        abs_a = 0.0;
-    } else if abs_a >= 360.0 {
-        var step: f64 = 360.0;
-        while step * 2.0 <= abs_a && step < 1.0e15 {
-            step *= 2.0;
-        }
-        while abs_a >= 360.0 && step >= 360.0 {
-            if abs_a >= step { abs_a -= step; }
-            step *= 0.5;
-        }
+// Subtract whole turns in powers of two without rounding a large quotient.
+fn css_hue_remainder(degrees: f64) -> f64 {
+    guard css_is_finite_f64(degrees) else { return 0.0; }
+    var magnitude = css_f64_fabs(degrees);
+    var step: f64 = 360.0;
+    while step * 2.0 <= magnitude {
+        step *= 2.0;
     }
-    var a = if deg < 0.0 { -abs_a } else { abs_a };
+    while magnitude >= 360.0 && step >= 360.0 {
+        if magnitude >= step {
+            magnitude -= step;
+        }
+        step *= 0.5;
+    }
+    return if degrees < 0.0 { -magnitude } else { magnitude };
+}
+
+// Reduce the signed hue before evaluating the trigonometric series.
+fn css_sin_cos_deg(deg: f64) -> f64, f64 {
+    var a = css_hue_remainder(deg);
     if a > 180.0 { a -= 360.0; }
     if a < -180.0 { a += 360.0; }
     var flip_cos = false;
@@ -461,23 +465,12 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
     return CssColor { kind: ColorKind.Rgba, rgba: rgba }, true;
 }
 
+// Map the signed remainder to a nonnegative HSL or HWB sector.
 fn css_mod_360(h_deg: f32) -> f32 {
-    var abs_h: f64 = h_deg;
-    let neg = abs_h < 0.0;
-    if neg { abs_h = -abs_h; }
-    if abs_h >= 360.0 {
-        var step: f64 = 360.0;
-        while step * 2.0 <= abs_h && step < 1.0e38 {
-            step *= 2.0;
-        }
-        while abs_h >= 360.0 && step >= 360.0 {
-            if abs_h >= step { abs_h -= step; }
-            step *= 0.5;
-        }
-    }
-    var res = if neg && abs_h > 0.0 { 360.0 - abs_h } else { abs_h };
-    if res >= 360.0 || res < 0.0 { res = 0.0; }
-    return res as f32;
+    let remainder = css_hue_remainder(h_deg);
+    let wrapped = if remainder < 0.0 { remainder + 360.0 } else { remainder };
+    let hue = wrapped as f32;
+    return if hue >= 360.0 { 0.0 } else { hue };
 }
 
 // CSS Color 4 floors negative saturation but preserves extended HSL values

@@ -389,6 +389,12 @@ def test_color_declarations():
         "color-mix(in srgb, red 0%, transparent)": 0x00000000,
         "color-mix(in srgb, red 100%, red 100%)": 0xFFFF0000,
         "LAB(50% none 0 / .5)": 0x80777777,
+        # Exactly representable even in f32: 2**50 degrees wraps to 184.
+        f"hsl({2**50} 100% 50%)": 0xFF00EEFF,
+        "oklch(.7 .4 184)": 0xFF00DDBB,
+        f"oklch(.7 .4 {2**50})": 0xFF00DDBB,
+        "oklch(.7 .4 176)": 0xFF00DE95,
+        f"oklch(.7 .4 {-2**50})": 0xFF00DE95,
         "lab(54.29 64.648% 69.89)": 0xFFFF0000,
         "lab(5 0 0)": 0xFF111111,
         "lab(105 50 -30)": 0xFFFFFFFF,
