@@ -329,6 +329,10 @@ def test_color_declarations():
         # Halfway through a hue sector the middle channel equals lightness.
         "30 1e24% 50%": 0xFFFF8000,
         "210 1e24% 25%": 0xFF0040FF,
+        # 2**64 is exactly representable and leaves 16 grad (14.4 degrees).
+        "18446744073709551616grad 100% 50%": 0xFFFF3D00,
+        "-18446744073709551616grad 100% 50%": 0xFFFF003D,
+        "1e999grad 100% 50%": 0xFF0000FF,
         "0,200%,-25%": 0xFF004040,
         "0 200% 125%": 0xFFBFFFFF,
         "0 -100% 50%": 0xFF808080,
