@@ -494,6 +494,8 @@ def test_color_declarations():
         # Negative white offsets the rising channel before clipping.
         "hwb(1e-21 -10% -1e24%)": 0xFFFF1100,
         "hsl(0 25% 8%)": 0xFF1A0F0F,
+        # Green is exactly 8.5 on the 0–255 scale before rounding.
+        "hsl(55 80% 2%)": 0xFF090901,
         "hwb(90, 50%, 50%)": 0xFF0000FF,
         "hwb(0 0% 0% /)": 0xFF0000FF,
         "hsl(NONE 100% 50%)": 0xFFFF0000,

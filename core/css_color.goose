@@ -481,8 +481,8 @@ fn css_hsl_to_rgba(hue: f32, saturation: f32, lightness: f32, alpha: u32) -> u32
     let saturation_percent = if saturation < 0.0 { 0.0 } else { saturation as f64 };
     // Avoid subtracting tiny lightness from 100 and losing it before scaling.
     let half_span = if lightness_percent <= 50.0 { lightness_percent } else { 100.0 - lightness_percent };
-    let chroma = 2.0 * half_span * saturation_percent / 100.0;
-    return css_pack_hue(hue, chroma, lightness_percent, 30.0, alpha);
+    let chroma = 2.0 * half_span * saturation_percent;
+    return css_pack_hue(hue, chroma, lightness_percent * 100.0, 30.0, alpha);
 }
 
 // White and black consume the available chroma; normalize excess to gray.
@@ -496,13 +496,15 @@ fn css_hwb_to_rgba(hue: f32, white: f32, black: f32, alpha: u32) -> u32 {
     // Anchor at the endpoint closer to zero. With either component far
     // below zero, subtracting nearly equal large values loses small channels.
     let maximum = 100.0 - (black as f64);
+    let chroma = (100.0 - total_percent) * 100.0;
     if css_f64_fabs(maximum) < css_f64_fabs(white) {
-        return css_pack_hue(hue, 100.0 - total_percent, maximum, 60.0, alpha);
+        return css_pack_hue(hue, chroma, maximum * 100.0, 60.0, alpha);
     }
-    return css_pack_hue(hue, 100.0 - total_percent, white as f64, 0.0, alpha);
+    return css_pack_hue(hue, chroma, (white as f64) * 100.0, 0.0, alpha);
 }
 
-// Keep HSL and HWB channels in percent until packing to preserve half-byte ties.
+// Keep channels in hundredths of a percent times 60 degrees until packing.
+// Dividing before interpolation can round a half-byte tie down.
 // Anchor HSL at lightness (30 degrees) and HWB at either endpoint (0 or 60).
 // Subtract the anchor angle first so large chroma cannot cancel lightness.
 fn css_pack_hue(hue: f32, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: u32) -> u32 {
@@ -514,12 +516,14 @@ fn css_pack_hue(hue: f32, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: 
     }
     // Reflect only the falling half; subtracting from 60 twice loses tiny hues.
     let degrees = if phase <= 60.0 { phase } else { 120.0 - phase };
-    let minimum = anchor - chroma * (anchor_degrees / 60.0);
-    let middle = anchor + chroma * (degrees - anchor_degrees) / 60.0;
-    let maximum = anchor + chroma * (1.0 - anchor_degrees / 60.0);
-    let low = css_clamp_u8_f64(minimum * 255.0 / 100.0);
-    let mid = css_clamp_u8_f64(middle * 255.0 / 100.0);
-    let high = css_clamp_u8_f64(maximum * 255.0 / 100.0);
+    let scaled_anchor = anchor * 60.0;
+    let minimum = scaled_anchor - chroma * anchor_degrees;
+    let middle = scaled_anchor + chroma * (degrees - anchor_degrees);
+    let maximum = scaled_anchor + chroma * (60.0 - anchor_degrees);
+    let full_scale = 10000.0 * 60.0;
+    let low = css_clamp_u8_f64(minimum * 255.0 / full_scale);
+    let mid = css_clamp_u8_f64(middle * 255.0 / full_scale);
+    let high = css_clamp_u8_f64(maximum * 255.0 / full_scale);
 
     if hue < 0.0 {
         return css_pack_rgba(high, low, mid, alpha);
