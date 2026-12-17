@@ -399,6 +399,9 @@ def test_color_declarations():
         "color-mix(in srgb, red 0%, transparent)": 0x00000000,
         "color-mix(in srgb, red 100%, red 100%)": 0xFFFF0000,
         "LAB(50% none 0 / .5)": 0x80777777,
+        # Exact f32 percentage scales just below 122.5, not to the tie.
+        "hsl(0 100% 50% / 48.039215087890625%)": 0x7AFF0000,
+        "hwb(0 0% 0% / 48.039215087890625%)": 0x7AFF0000,
         # Exactly representable even in f32: 2**50 degrees wraps to 184.
         f"hsl({2**50} 100% 50%)": 0xFF00EEFF,
         # Converting turns to degrees in f32 loses the exact revolution.

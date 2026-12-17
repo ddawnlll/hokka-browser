@@ -106,12 +106,7 @@ fn css_clamp_01(x: f64) -> f64 {
     return x;
 }
 
-fn css_clamp_u8(v: f32) -> u32 {
-    guard v == v && v > 0.0 else { return 0; }
-    if v >= 255.0 { return 255; }
-    return (v + 0.5) as! u32;
-}
-
+// Round once at byte precision, before any narrowing to f32.
 fn css_clamp_u8_f64(v: f64) -> u32 {
     guard v == v && v > 0.0 else { return 0; }
     if v >= 255.0 { return 255; }
@@ -535,7 +530,8 @@ fn css_pack_hue(hue: f32, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: 
 
 // HSL and HWB share modern syntax. Only HSL accepts legacy commas.
 fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssColor, bool {
-    var vals:  f32[4] = [0.0, 0.0, 0.0, 255.0];
+    var vals: f32[3] = [0.0, 0.0, 0.0];
+    var alpha: u32 = 255;
     var count: i64    = 0;
     var legacy = false;
     var missing_hue = false;
@@ -558,7 +554,7 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
             k, err = css_next_non_ws(tok, s);
             guard err == AnserError.Ok else { return CssColor { .. }, false; }
         }
-        if !legacy && k == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none") {
+        if count < 3 && !legacy && k == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none") {
             missing_hue = count == 0;
             vals[count] = 0.0;
         } else if count == 0 {
@@ -578,11 +574,11 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
             if !css_is_finite_f32(tok.num_val) {
                 return CssColor { .. }, false;
             }
-            let opacity, valid = css_rgb_component(tok, k, 255.0, false);
+            let opacity, valid = css_rgb_component(tok, k, 255.0, !legacy);
             if !valid {
                 return CssColor { .. }, false;
             }
-            vals[3] = opacity as f32;
+            alpha = css_clamp_u8_f64(opacity);
         }
         count += 1;
     }
@@ -594,7 +590,6 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
     else {
         return CssColor { .. }, false;
     }
-    let alpha = css_clamp_u8(vals[3]);
     let rgba = if is_hwb {
         css_hwb_to_rgba(vals[0], vals[1], vals[2], alpha)
     } else {
