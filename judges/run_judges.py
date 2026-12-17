@@ -323,6 +323,9 @@ def test_color_declarations():
     cases.update({arguments: 0xFFFF0000 for arguments in valid})
     cases.update({
         "0 200% 25%": 0xFFBF0000,
+        # Tiny lightness still contributes when extended saturation amplifies it.
+        "0 1e24% 1e-20%": 0xFFFF0000,
+        "0 1e24% -1e-20%": 0xFF00FFFF,
         "0,200%,-25%": 0xFF004040,
         "0 200% 125%": 0xFFBFFFFF,
         "0 -100% 50%": 0xFF808080,
