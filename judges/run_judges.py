@@ -399,6 +399,11 @@ def test_color_declarations():
         "color-mix(in srgb, red 0%, transparent)": 0x00000000,
         "color-mix(in srgb, red 100%, red 100%)": 0xFFFF0000,
         "LAB(50% none 0 / .5)": 0x80777777,
+        # Lab-family alpha must round half bytes up and clamp finite overflow.
+        "lab(50% 0 0 / 50%)": 0x80777777,
+        "lch(50% 0 0 / 1e37)": 0xFF777777,
+        "oklab(0 0 0 / 2e38%)": 0xFF000000,
+        "oklch(0 0 0 / 48.039215087890625%)": 0x7A000000,
         # Exact f32 percentage scales just below 122.5, not to the tie.
         "hsl(0 100% 50% / 48.039215087890625%)": 0x7AFF0000,
         "hwb(0 0% 0% / 48.039215087890625%)": 0x7AFF0000,
