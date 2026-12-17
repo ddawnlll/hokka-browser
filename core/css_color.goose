@@ -493,10 +493,10 @@ fn css_hwb_to_rgba(hue: f32, white: f32, black: f32, alpha: u32) -> u32 {
         let gray = css_clamp_u8_f64((white as f64) * 255.0 / total_percent);
         return css_pack_rgba(gray, gray, gray, alpha);
     }
-    // Negative white clips to zero. Anchor at the opposite endpoint so
-    // adding large chroma back to white cannot erase the maximum channel.
-    if white < 0.0 {
-        let maximum = 100.0 - (black as f64);
+    // Anchor at the endpoint closer to zero. With either component far
+    // below zero, subtracting nearly equal large values loses small channels.
+    let maximum = 100.0 - (black as f64);
+    if css_f64_fabs(maximum) < css_f64_fabs(white) {
         return css_pack_hue(hue, 100.0 - total_percent, maximum, 60.0, alpha);
     }
     return css_pack_hue(hue, 100.0 - total_percent, white as f64, 0.0, alpha);

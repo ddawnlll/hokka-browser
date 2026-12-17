@@ -491,6 +491,8 @@ def test_color_declarations():
         # Tiny signed hues still contribute 1/3 green or blue at high chroma.
         "hwb(1e-20 0% -2e23%)": 0xFFFF5500,
         "hwb(-1e-20 0% -2e23%)": 0xFFFF0055,
+        # Negative white offsets the rising channel before clipping.
+        "hwb(1e-21 -10% -1e24%)": 0xFFFF1100,
         "hsl(0 25% 8%)": 0xFF1A0F0F,
         "hwb(90, 50%, 50%)": 0xFF0000FF,
         "hwb(0 0% 0% /)": 0xFF0000FF,
