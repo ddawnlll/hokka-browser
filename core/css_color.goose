@@ -634,20 +634,8 @@ fn css_lab_inverse(value: f64) -> f64 {
     return (116.0 * value - 16.0) * 27.0 / 24389.0;
 }
 
-// Map OKLab to display sRGB. At either lightness limit, chroma cannot
-// move the result away from black or white (CSS Color 4 gamut mapping).
+// Map interior OKLab coordinates to display sRGB.
 fn css_oklab_to_rgba(l_val: f64, a_val: f64, b_val: f64, a_u8: u32) -> CssColor {
-    // Within this margin every in-gamut color rounds to the endpoint in
-    // 8-bit sRGB. Clipping out-of-gamut channels first can leave a tint.
-    let endpoint_margin: f64 = 0.00001;
-    if l_val <= endpoint_margin || l_val >= 1.0 - endpoint_margin {
-        let gray: u32 = if l_val <= endpoint_margin { 0 } else { 255 };
-        return CssColor {
-            kind: ColorKind.Rgba,
-            rgba: css_pack_rgba(gray, gray, gray, a_u8),
-        };
-    }
-
     let l_ = l_val + 0.3963377774 * a_val + 0.2158037573 * b_val;
     let m_ = l_val - 0.1055613458 * a_val - 0.0638541728 * b_val;
     let s_ = l_val - 0.0894841775 * a_val - 1.2914855480 * b_val;
@@ -814,11 +802,18 @@ fn css_parse_lab_func(tok: CssTokenizer&, source: const u8[:], syntax: LabSyntax
 
 // Convert parsed or interpolated Lab coordinates with normalized lightness.
 fn css_lab_to_rgba(lightness: f64, a: f64, b: f64, alpha: u32, uses_d50: bool) -> CssColor {
+    // At either lightness limit, clipping out-of-gamut channels before
+    // rounding to 8-bit sRGB can tint an otherwise black or white pixel.
+    let endpoint_margin: f64 = 0.00001;
+    if lightness <= endpoint_margin || lightness >= 1.0 - endpoint_margin {
+        let gray: u32 = if lightness <= endpoint_margin { 0 } else { 255 };
+        return CssColor {
+            kind: ColorKind.Rgba,
+            rgba: css_pack_rgba(gray, gray, gray, alpha),
+        };
+    }
     if !uses_d50 {
         return css_oklab_to_rgba(lightness, a, b, alpha);
-    }
-    if lightness <= 0.0 || lightness >= 1.0 {
-        return css_linear_srgb_to_rgba(lightness, lightness, lightness, alpha);
     }
     let middle = (lightness * 100.0 + 16.0) / 116.0;
     return css_xyz_d50_to_rgba(
