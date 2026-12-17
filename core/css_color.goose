@@ -980,27 +980,30 @@ fn css_mix_srgb_channels(
 fn css_mix_lab_channels(
     c1:         CssColor,
     c2:         CssColor,
-    t1:         f64,
-    t2:         f64,
-    out_a:      f64,
-    alpha_mult: f64,
+    weight1:    f64,
+    weight2:    f64,
     space:      ColorMixSpace,
     hue_mode:   HueInterp,
 ) -> CssColor {
     let rgba1 = if c1.kind == ColorKind.Rgba { c1.rgba } else { 0 };
     let rgba2 = if c2.kind == ColorKind.Rgba { c2.rgba } else { 0 };
-    let a1: f64 = (rgba1 & 0xFF) / 255.0;
-    let a2: f64 = (rgba2 & 0xFF) / 255.0;
+    let alpha1 = (rgba1 & 0xFF) * weight1;
+    let alpha2 = (rgba2 & 0xFF) * weight2;
+    let weighted_alpha = alpha1 + alpha2;
+    if weighted_alpha == 0.0 {
+        return CssColor { kind: ColorKind.Transparent, rgba: 0 };
+    }
+    let sum = weight1 + weight2;
+    let final_a = css_clamp_u8_f64(weighted_alpha / (if sum < 100.0 { 100.0 } else { sum }));
     let uses_d50 = space == ColorMixSpace.Lab || space == ColorMixSpace.Lch;
     let polar = space == ColorMixSpace.Oklch || space == ColorMixSpace.Lch;
     let l1, oa1, ob1 = css_rgba_to_mix_lab(c1, uses_d50);
     let l2, oa2, ob2 = css_rgba_to_mix_lab(c2, uses_d50);
 
-    let ml = (l1 * a1 * t1 + l2 * a2 * t2) / out_a;
-    let final_a = css_clamp_u8_f64(out_a * alpha_mult * 255.0);
+    let ml = (l1 * alpha1 + l2 * alpha2) / weighted_alpha;
     if !polar {
-        let ma = (oa1 * a1 * t1 + oa2 * a2 * t2) / out_a;
-        let mb = (ob1 * a1 * t1 + ob2 * a2 * t2) / out_a;
+        let ma = (oa1 * alpha1 + oa2 * alpha2) / weighted_alpha;
+        let mb = (ob1 * alpha1 + ob2 * alpha2) / weighted_alpha;
         return css_lab_to_rgba(ml, ma, mb, final_a, uses_d50);
     }
 
@@ -1013,8 +1016,8 @@ fn css_mix_lab_channels(
     var h2 = css_atan2_deg(ob2, oa2);
     if ch1 < 1.0e-5 && ch2 >= 1.0e-5 { h1 = h2; }
     else if ch2 < 1.0e-5 && ch1 >= 1.0e-5 { h2 = h1; }
-    let mch = (ch1 * a1 * t1 + ch2 * a2 * t2) / out_a;
-    let mh = css_interp_hue(h1, h2, t2, hue_mode);
+    let mch = (ch1 * alpha1 + ch2 * alpha2) / weighted_alpha;
+    let mh = css_interp_hue(h1, h2, weight2 / sum, hue_mode);
     let sn, cs = css_sin_cos_deg(mh);
     return css_lab_to_rgba(ml, mch * cs, mch * sn, final_a, uses_d50);
 }
@@ -1278,19 +1281,7 @@ recursive fn css_parse_color_mix(inner: const u8[:], prefers_dark: bool, depth: 
     if space == ColorMixSpace.Srgb || space == ColorMixSpace.SrgbLinear {
         return css_mix_srgb_channels(c1, c2, w1, w2, space == ColorMixSpace.SrgbLinear), true;
     }
-    let alpha_mult: f64 = if sum < 100.0 { sum / 100.0 } else { 1.0 };
-    let t1 = w1 / sum;
-    let t2 = w2 / sum;
-
-    let a1: f64 = if c1.kind == ColorKind.Rgba { (c1.rgba & 0xFF) / 255.0 } else { 0.0 };
-    let a2: f64 = if c2.kind == ColorKind.Rgba { (c2.rgba & 0xFF) / 255.0 } else { 0.0 };
-    let out_a = a1 * t1 + a2 * t2;
-    // Unpremultiply before rounding even when positive alpha packs to zero.
-    if out_a == 0.0 {
-        return CssColor { kind: ColorKind.Transparent, rgba: 0 }, true;
-    }
-
-    return css_mix_lab_channels(c1, c2, t1, t2, out_a, alpha_mult, space, hue_method), true;
+    return css_mix_lab_channels(c1, c2, w1, w2, space, hue_method), true;
 }
 
 // Evaluates CSS Color 5 `light-dark(<light>, <dark>)`, rejecting if either arm is invalid.

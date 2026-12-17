@@ -398,6 +398,9 @@ def test_color_declarations():
         # 45 * 70 / 100 is exactly halfway between bytes 31 and 32.
         "color-mix(in srgb, #2d0000 70%, black)": 0xFF200000,
         "color-mix(in srgb, transparent, #ff00002d 70%)": 0x20FF0000,
+        # 250 at 35% gives 87.5 alpha, including underweight mixes.
+        "color-mix(in oklab, transparent, #000000fa 35%)": 0x58000000,
+        "color-mix(in lch, #000000fa 35%, transparent 15%)": 0x58000000,
         "color-mix(in srgb, red .005%, transparent)": 0x00FF0000,
         "color-mix(in srgb, red 0%, transparent)": 0x00000000,
         "color-mix(in srgb, red 100%, red 100%)": 0xFFFF0000,
