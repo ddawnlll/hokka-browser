@@ -477,15 +477,12 @@ fn css_mod_360(h_deg: f64) -> f32 {
 
 // CSS Color 4 floors negative saturation but preserves extended HSL values
 // until the converted channels are clipped to the packed RGB range.
-fn css_hsl_to_rgba(h_deg: f32, s_pct: f32, l_pct: f32, a_u8: u32) -> u32 {
-    var sat = s_pct / 100.0;
-    if sat < 0.0 {
-        sat = 0.0;
-    }
-    let lit = l_pct / 100.0;
-
-    let c = (1.0 - css_fabs(2.0 * lit - 1.0)) * sat;
-    return css_pack_hue(h_deg, c, lit - c * 0.5, a_u8);
+fn css_hsl_to_rgba(hue: f32, saturation: f32, lightness: f32, alpha: u32) -> u32 {
+    let lightness_percent = lightness as f64;
+    let saturation_percent = if saturation < 0.0 { 0.0 } else { saturation as f64 };
+    let span = 100.0 - css_f64_fabs(2.0 * lightness_percent - 100.0);
+    let chroma = span * saturation_percent / 100.0;
+    return css_pack_hue(hue, chroma, lightness_percent - chroma * 0.5, alpha);
 }
 
 // White and black consume the available chroma; normalize excess to gray.
@@ -496,33 +493,38 @@ fn css_hwb_to_rgba(hue: f32, white: f32, black: f32, alpha: u32) -> u32 {
         let gray = css_clamp_u8_f64((white as f64) * 255.0 / total_percent);
         return css_pack_rgba(gray, gray, gray, alpha);
     }
-    return css_pack_hue(hue, (1.0 - total_percent / 100.0) as f32, white / 100.0, alpha);
+    return css_pack_hue(hue, 100.0 - total_percent, white as f64, alpha);
 }
 
-// Share the hue sectors without rounding intermediate HSL or HWB channels.
-fn css_pack_hue(hue: f32, c: f32, m: f32, a_u8: u32) -> u32 {
-    let hp = hue / 60.0;
-    var hmod2 = hp;
-    if hmod2 >= 4.0 { hmod2 -= 4.0; }
-    else if hmod2 >= 2.0 { hmod2 -= 2.0; }
-    let x = c * (1.0 - css_fabs(hmod2 - 1.0));
+// Keep HSL and HWB channels in percent until packing to preserve half-byte ties.
+fn css_pack_hue(hue: f32, chroma: f64, minimum: f64, alpha: u32) -> u32 {
+    var phase = hue as f64;
+    if phase >= 240.0 {
+        phase -= 240.0;
+    } else if phase >= 120.0 {
+        phase -= 120.0;
+    }
+    let middle = chroma * (60.0 - css_f64_fabs(phase - 60.0)) / 60.0;
+    let low = css_clamp_u8_f64(minimum * 255.0 / 100.0);
+    let mid = css_clamp_u8_f64((middle + minimum) * 255.0 / 100.0);
+    let high = css_clamp_u8_f64((chroma + minimum) * 255.0 / 100.0);
 
-    var r1: f32 = 0.0;
-    var g1: f32 = 0.0;
-    var b1: f32 = 0.0;
-    if hp < 1.0 { r1 = c; g1 = x; }
-    else if hp < 2.0 { r1 = x; g1 = c; }
-    else if hp < 3.0 { g1 = c; b1 = x; }
-    else if hp < 4.0 { g1 = x; b1 = c; }
-    else if hp < 5.0 { r1 = x; b1 = c; }
-    else { r1 = c; b1 = x; }
-
-    return css_pack_rgba(
-        css_clamp_u8((r1 + m) * 255.0),
-        css_clamp_u8((g1 + m) * 255.0),
-        css_clamp_u8((b1 + m) * 255.0),
-        a_u8,
-    );
+    if hue < 60.0 {
+        return css_pack_rgba(high, mid, low, alpha);
+    }
+    if hue < 120.0 {
+        return css_pack_rgba(mid, high, low, alpha);
+    }
+    if hue < 180.0 {
+        return css_pack_rgba(low, high, mid, alpha);
+    }
+    if hue < 240.0 {
+        return css_pack_rgba(low, mid, high, alpha);
+    }
+    if hue < 300.0 {
+        return css_pack_rgba(mid, low, high, alpha);
+    }
+    return css_pack_rgba(high, low, mid, alpha);
 }
 
 // HSL and HWB share modern syntax. Only HSL accepts legacy commas.
