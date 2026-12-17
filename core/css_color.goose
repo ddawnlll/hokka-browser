@@ -721,7 +721,15 @@ fn css_parse_hue_angle(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
         if !css_is_finite_f64(angle) {
             return 0.0, false;
         }
-        return css_hue_remainder(angle, 400.0) * 0.9, true;
+        // Wrap near zero in gradians so subtracting 360 after conversion
+        // cannot lose precision at the red boundary.
+        var gradians = css_hue_remainder(angle, 400.0);
+        if gradians > 200.0 {
+            gradians -= 400.0;
+        } else if gradians < -200.0 {
+            gradians += 400.0;
+        }
+        return gradians * 0.9, true;
     }
     if ascii_eq_ignore_case(unit, "rad") { return angle * 57.29577951308232, true; }
     if ascii_eq_ignore_case(unit, "turn") { return angle * 360.0, true; }
