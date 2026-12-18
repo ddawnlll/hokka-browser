@@ -483,7 +483,13 @@ fn css_hsl_to_rgba(hue: f64, saturation: f64, lightness_percent: f64, alpha: u32
     let chroma = 2.0 * half_span * saturation_percent;
     // Center on lightness before multiplying by potentially large chroma.
     let center = lightness_percent * 60000.0;
-    let middle = center + chroma * (css_sector_tenths(hue) - 300.0);
+    // Extended saturation amplifies rounding if we scale before centering.
+    let offset = if saturation_percent > 100.0 {
+        (css_primary_distance_degrees(hue) - 30.0) * 10.0
+    } else {
+        css_sector_tenths(hue) - 300.0
+    };
+    let middle = center + chroma * offset;
     return css_pack_hue(hue, center - chroma * 300.0, middle, center + chroma * 300.0, alpha);
 }
 
@@ -501,14 +507,22 @@ fn css_hwb_to_rgba(hue: f64, white: f64, black: f64, alpha: u32) -> u32 {
     // the distance to the nearest primary before scaling it to tenths.
     var tenths = css_sector_tenths(hue);
     if black < 0.0 && hue > 60.0 {
-        let primary = if hue < 180.0 { 120.0 } else { 240.0 };
-        tenths = css_f64_fabs(hue - primary) * 10.0;
+        tenths = css_primary_distance_degrees(hue) * 10.0;
     }
     let offset = white * (600.0 - tenths) - black * tenths;
     let middle = (100.0 * tenths + offset) * 100.0;
     let minimum = white * 60000.0;
     let maximum = (100.0 - black) * 60000.0;
     return css_pack_hue(hue, minimum, middle, maximum, alpha);
+}
+
+// Distance to the nearest RGB primary for a hue in [-60, 300).
+fn css_primary_distance_degrees(hue: f64) -> f64 {
+    if hue <= 60.0 {
+        return css_f64_fabs(hue);
+    }
+    let primary = if hue < 180.0 { 120.0 } else { 240.0 };
+    return css_f64_fabs(hue - primary);
 }
 
 // Fold the hue into a rising sector in tenths of a degree.
