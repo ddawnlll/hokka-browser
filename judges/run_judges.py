@@ -342,6 +342,9 @@ def test_color_declarations():
         "3e23 100% 50%": 0xFFFF2200,
         "-3e23deg 100% 50%": 0xFFFF0022,
         "5e24 100% 50%": 0xFFFF8800,
+        # Scaling 2**53 + 1 after narrowing loses the low bit in both hues.
+        "9007199254740993e1 100% 50%": 0xFFFF0066,
+        "-9007199254740993e2deg 100% 50%": 0xFF8800FF,
         # 2**64 is exactly representable and leaves 16 grad (14.4 degrees).
         "18446744073709551616grad 100% 50%": 0xFFFF3D00,
         "-18446744073709551616grad 100% 50%": 0xFFFF003D,
