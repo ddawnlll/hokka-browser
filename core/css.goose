@@ -550,7 +550,7 @@ fn collect_node_css_vars(eng: Engine&, var_start: u32, decls: const u8[:], want_
         var depth: i32 = 0;
         while semi < decls.len {
             if decls[semi] == 40 { depth += 1; }
-            else if decls[semi] == 41 { depth -= 1; }
+            else if decls[semi] == 41 && depth > 0 { depth -= 1; }
             else if decls[semi] == 59 && depth == 0 { break; }
             semi += 1;
         }
@@ -1374,7 +1374,7 @@ fn apply_decl_block(eng: Engine&, node_idx: u32, st: Style&, decls: const u8[:],
         var depth: i32 = 0;
         while semi < decls.len {
             if decls[semi] == 40 { depth += 1; }
-            else if decls[semi] == 41 { depth -= 1; }
+            else if decls[semi] == 41 && depth > 0 { depth -= 1; }
             else if decls[semi] == 59 && depth == 0 { break; }
             semi += 1;
         }
@@ -1384,7 +1384,7 @@ fn apply_decl_block(eng: Engine&, node_idx: u32, st: Style&, decls: const u8[:],
         var d2: i32 = 0;
         while colon < decl.len {
             if decl[colon] == 40 { d2 += 1; }
-            else if decl[colon] == 41 { d2 -= 1; }
+            else if decl[colon] == 41 && d2 > 0 { d2 -= 1; }
             else if decl[colon] == 58 && d2 == 0 { break; }
             colon += 1;
         }
