@@ -12,7 +12,7 @@
 # WHAT
 #   Spins up a local ThreadingHTTPServer on 127.0.0.1 and drives `build/hokka`
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
-#   scheme/policy security checks.
+#   scheme/policy denials with no document output or extra diagnostics.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -154,8 +154,11 @@ def main() -> int:
         )
         for url, reason in denials:
             result = run(["--semantic", url], expect_rc=1)
-            if f"error: fetch failed for {url}: {reason}" not in result.stderr.splitlines():
-                raise AssertionError(f"expected {reason} for {url}, got: {result.stderr}")
+            if result.stdout:
+                raise AssertionError(f"unexpected stdout for blocked URL {url}")
+            denial = f"error: fetch failed for {url}: {reason}"
+            if result.stderr.splitlines() != [denial]:
+                raise AssertionError(f"expected only {denial!r}, got: {result.stderr!r}")
         print("[PASS] M2-SEC-1: javascript: scheme and non-localhost public URL blocked under LOCAL_ONLY policy")
     finally:
         srv.shutdown()
