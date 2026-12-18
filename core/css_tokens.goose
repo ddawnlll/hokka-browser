@@ -393,17 +393,17 @@ fn css_scale_decimal(value: f64, exp: i64) -> f64 {
     return value * res;
 }
 
-// Divide a wide significand by 10^places (1..18) before rounding to f64.
-// Both the divisor and doubled remainder fit in i64. Only long decimals
-// need this path; ordinary significands convert exactly before division.
+// Divide a wide significand by 10^places (1..26) before rounding to f64.
+// Keep powers of two in the exact binary scale: twice 5^26 fits in i64.
 fn css_wide_decimal(digits: i64, places: i64) -> f64 {
     var divisor: i64 = 1;
+    var scale: f64 = 1.0;
     var remaining = places;
     while remaining > 0 {
-        divisor *= 10;
+        divisor *= 5;
+        scale *= 0.5;
         remaining -= 1;
     }
-    var scale: f64 = 1.0;
     while digits / divisor >= 9007199254740992 {
         divisor *= 2;
         scale *= 2.0;
@@ -484,7 +484,7 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
             shift += exponent * exponent_sign;
         }
     }
-    if digits > 9007199254740992 && shift < 0 && shift >= -18 {
+    if digits > 9007199254740992 && shift < 0 && shift >= -26 {
         return css_wide_decimal(digits, -shift) * sign, is_integer;
     }
     var significand = digits as! f64;
