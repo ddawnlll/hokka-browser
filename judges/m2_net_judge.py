@@ -20,7 +20,7 @@
 #   userinfo and redirects to files must fail even after a safe hop.
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
-#   HTTP 404 request sequences preserve queries and omit fragments.
+#   HTTP 404 and denied redirect requests preserve queries and omit fragments.
 #   Exit, URL and title mismatch, 404 and denial failures omit raw command output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
@@ -43,6 +43,7 @@ REDIRECTS = {"/redir": "/index.html", "/redir-file": FILE_TARGET}
 REDIRECTS["/redir-via-local-file"] = "/redir-file"
 REDIRECTS["/redir-via-local"] = "/redir-relative-userinfo"
 REDIRECTS["/redir-via-local-absolute"] = "/redir-userinfo"
+REDIRECTS["/redir-file?token=source-marker"] = FILE_TARGET
 REDIRECTS["/redir-missing"] = "/missing-query?token=query-marker#fragment-marker"
 REDIRECTS["/redir-missing?token=source-marker"] = REDIRECTS["/redir-missing"]
 # Enter the same finite chain at either side of the broker's ten-hop limit.
@@ -314,6 +315,9 @@ def main() -> int:
         # Ten redirects reach /redir; following its Location would be hop eleven.
         denials.append((f"{base}/oversized", "response exceeded 16 MiB limit", ["/oversized"]))
         denials.append((f"{base}/redir-file", file_denial, ["/redir-file"]))
+        # Send the query only to the loopback server, never to diagnostics.
+        file_request = "/redir-file?token=source-marker"
+        denials.append((base + file_request + "#fragment-marker", file_denial, [file_request]))
         denials.append((f"{base}/redir-via-local-file", file_denial,
                         ["/redir-via-local-file", "/redir-file"]))
         denials.append((f"{base}/redir-11", limit_denial, allowed_chain))
@@ -350,7 +354,7 @@ def main() -> int:
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
                 raise AssertionError("unexpected stdout for blocked URL")
-            displayed_url = "[redacted]" if url in sensitive_urls else url
+            displayed_url = "[redacted]" if url in sensitive_urls or "?" in url else url
             denial = f"error: fetch failed for {displayed_url}: {reason}"
             if result.stderr != denial + "\n":
                 raise AssertionError(f"expected only {denial!r}")
