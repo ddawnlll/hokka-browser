@@ -86,8 +86,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(b"Not Found")
 
 
+# Pass UTF-8 bytes on POSIX even under an ASCII locale; Windows uses wide argv.
 def run(args: list[str], expect_rc: int = 0) -> subprocess.CompletedProcess:
-    res = subprocess.run([str(CLI), *args], capture_output=True, text=True)
+    arguments = args if sys.platform == "win32" else [arg.encode("utf-8") for arg in args]
+    res = subprocess.run([str(CLI), *arguments], capture_output=True, encoding="utf-8")
     if res.returncode != expect_rc:
         raise AssertionError(f"hokka {args} exited {res.returncode} (expected {expect_rc}): {res.stderr}")
     return res
