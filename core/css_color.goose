@@ -928,6 +928,18 @@ fn css_interp_hue(h1_in: f64, h2_in: f64, t: f64, mode: HueInterp) -> f64 {
     return h1 + (h2 - h1) * t;
 }
 
+// Bytes 0–10 lie on the straight segment of the sRGB transfer curve.
+// Cancel its common scale before interpolation to preserve half-byte ties.
+fn css_mix_srgb_channel(first: f64, second: f64, alpha1: f64, alpha2: f64, linear: bool) -> f64 {
+    let total = alpha1 + alpha2;
+    if !linear || (first <= 10.0 && second <= 10.0) {
+        return (first * alpha1 + second * alpha2) / total;
+    }
+    let left = css_srgb_to_linear(first / 255.0);
+    let right = css_srgb_to_linear(second / 255.0);
+    return css_linear_to_srgb((left * alpha1 + right * alpha2) / total) * 255.0;
+}
+
 // Weight alpha bytes before dividing so half-byte ties survive normalization.
 fn css_mix_srgb_channels(
     c1:         CssColor,
@@ -944,36 +956,21 @@ fn css_mix_srgb_channels(
     if weighted_alpha == 0.0 {
         return CssColor { kind: ColorKind.Transparent, rgba: 0 };
     }
-    var r1: f64 = (rgba1 >> 24) & 0xFF;
-    var g1: f64 = (rgba1 >> 16) & 0xFF;
-    var b1: f64 = (rgba1 >> 8) & 0xFF;
-    var r2: f64 = (rgba2 >> 24) & 0xFF;
-    var g2: f64 = (rgba2 >> 16) & 0xFF;
-    var b2: f64 = (rgba2 >> 8) & 0xFF;
-    if linear {
-        r1 = css_srgb_to_linear(r1 / 255.0);
-        g1 = css_srgb_to_linear(g1 / 255.0);
-        b1 = css_srgb_to_linear(b1 / 255.0);
-        r2 = css_srgb_to_linear(r2 / 255.0);
-        g2 = css_srgb_to_linear(g2 / 255.0);
-        b2 = css_srgb_to_linear(b2 / 255.0);
-    }
-    var mr = (r1 * alpha1 + r2 * alpha2) / weighted_alpha;
-    var mg = (g1 * alpha1 + g2 * alpha2) / weighted_alpha;
-    var mb = (b1 * alpha1 + b2 * alpha2) / weighted_alpha;
-    if linear {
-        mr = css_linear_to_srgb(mr) * 255.0;
-        mg = css_linear_to_srgb(mg) * 255.0;
-        mb = css_linear_to_srgb(mb) * 255.0;
-    }
+    let red = css_mix_srgb_channel(rgba1 >> 24, rgba2 >> 24, alpha1, alpha2, linear);
+    let green = css_mix_srgb_channel(
+        (rgba1 >> 16) & 0xFF, (rgba2 >> 16) & 0xFF, alpha1, alpha2, linear,
+    );
+    let blue = css_mix_srgb_channel(
+        (rgba1 >> 8) & 0xFF, (rgba2 >> 8) & 0xFF, alpha1, alpha2, linear,
+    );
     let sum = weight1 + weight2;
     let final_a = weighted_alpha / (if sum < 100.0 { 100.0 } else { sum });
     return CssColor {
         kind: ColorKind.Rgba,
         rgba: css_pack_rgba(
-            css_clamp_u8_f64(mr),
-            css_clamp_u8_f64(mg),
-            css_clamp_u8_f64(mb),
+            css_clamp_u8_f64(red),
+            css_clamp_u8_f64(green),
+            css_clamp_u8_f64(blue),
             css_clamp_u8_f64(final_a),
         ),
     };

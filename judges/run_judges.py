@@ -357,6 +357,9 @@ def test_color_declarations():
         f"color-mix(in srgb, red {large_hundred}%, lime)": 0xFFFF0000,
         f"color-mix(in srgb, red {tiny_hundred}%, lime)": 0xFFFF0000,
         "color-mix(in xyz, red, green)": 0xFFBC5C00,
+        # Low sRGB bytes share a linear segment, even alongside nonlinear channels.
+        "color-mix(in srgb-linear, #000207, #05050a)": 0xFF030409,
+        "color-mix(in xyz, #000800, #0509ff)": 0xFF0309BC,
         "color-mix(in display-p3-linear, red, green)": 0xFFBC5C00,
         "color-mix(in DISPLAY-P3-LINEAR, red 25%, lime 25%)": 0x80BCBC00,
         "color-mix(in display-p3-linear longer hue, red, lime)": 0xFF0000FF,
