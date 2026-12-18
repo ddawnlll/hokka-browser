@@ -350,10 +350,18 @@ fn css_display_p3_to_rgba(red: f64, green: f64, blue: f64, alpha: u32, syntax: R
     let linear_red = if encoded { css_srgb_to_linear(red) } else { red };
     let linear_green = if encoded { css_srgb_to_linear(green) } else { green };
     let linear_blue = if encoded { css_srgb_to_linear(blue) } else { blue };
+    let srgb_blue = 1.0982736001 * linear_blue - 0.0196375546 * linear_red - 0.0786360455 * linear_green;
+    // Both first rows sum to one and ignore blue. Preserve equal encoded
+    // channels directly: a transfer-curve round trip can lose half-byte ties.
+    if encoded && red == green {
+        let shared = css_clamp_u8_f64(red * 255.0);
+        let blue_byte = css_clamp_u8_f64(css_linear_to_srgb(srgb_blue) * 255.0);
+        return CssColor { kind: ColorKind.Rgba, rgba: css_pack_rgba(shared, shared, blue_byte, alpha) };
+    }
     return css_linear_srgb_to_rgba(
         1.2249401763 * linear_red - 0.2249401763 * linear_green,
         1.0420569547 * linear_green - 0.0420569547 * linear_red,
-        1.0982736001 * linear_blue - 0.0196375546 * linear_red - 0.0786360455 * linear_green,
+        srgb_blue,
         alpha,
     );
 }

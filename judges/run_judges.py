@@ -488,6 +488,10 @@ def test_color_declarations():
         "color(display-p3 50% 50% 50% / 50%)": 0x80808080,
         "color(display-p3 70% 70% 70%)": 0xFFB3B3B3,
         "color(display-p3 90% 90% 90%)": 0xFFE6E6E6,
+        # P3 blue does not contribute to sRGB red or green.
+        "color(display-p3 10% 10% 0)": 0xFF1A1A00,
+        "color(display-p3 30% 30% 1 / 50%)": 0x804D4DFF,
+        "color(display-p3 50% 50% 0)": 0xFF808000,
         "color(display-p3 -.5 .4 .6)": 0xFF006B9E,
         "color(display-p3 1.2 .5 .5)": 0xFFFF6F78,
         "color(display-p3 none 1 0)": 0xFF00FF00,
