@@ -4,7 +4,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 
 Verifies:
   SEC-1: Require the exact probe schema and denied reads and file creation.
-  SEC-2: Disallowed schemes and allowlist lookalikes produce no document output.
+  SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require NUL recovery, parsing through the depth limit and safe exit beyond it.
   SEC-4: Check macOS launch source for direct JS enablement, not runtime isolation.
 """
@@ -84,7 +84,7 @@ def test_disallowed_schemes_rejected():
         if result.stdout:
             raise AssertionError(f"unexpected stdout for blocked URL {url}")
         denial = f"error: fetch failed for {url}: blocked URL scheme (only http, https, file allowed)"
-        if result.returncode != 1 or denial not in result.stderr.splitlines():
+        if result.returncode != 1 or result.stderr.splitlines() != [denial]:
             raise AssertionError(f"expected scheme rejection for {url}, "
                                  f"exit={result.returncode}: {result.stderr}")
     print("[PASS] SEC-2: Disallowed schemes and allowlist lookalikes rejected")
