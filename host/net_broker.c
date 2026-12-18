@@ -25,6 +25,7 @@
 //     ASCII or C1 controls, line breaks or bidi controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
+//   - Never open a truncated file path (encoded NUL or buffer overflow).
 //   - Caps response body at 16 MiB and redirects at 10 hops.
 //   - TLS verification is never disabled (curl VERIFYPEER/VERIFYHOST on Unix;
 //     WinHTTP's default Schannel certificate validation on Windows).
@@ -49,6 +50,7 @@ static SRWLOCK g_override_lock = SRWLOCK_INIT;
 #define OVERRIDE_UNLOCK() ReleaseSRWLockExclusive(&g_override_lock)
 #else
 #include <pthread.h>
+#include <strings.h>
 static pthread_mutex_t g_override_lock = PTHREAD_MUTEX_INITIALIZER;
 #define OVERRIDE_LOCK()   pthread_mutex_lock(&g_override_lock)
 #define OVERRIDE_UNLOCK() pthread_mutex_unlock(&g_override_lock)
@@ -245,11 +247,44 @@ static int authority_has_userinfo(const char *authority) {
     return memchr(authority, '@', strcspn(authority, "/?#")) != NULL;
 }
 
+// Return the hexadecimal digit value, or -1 for a non-digit.
+static int hex_digit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+// Decode only the path. Fail before opening a prefix of the requested file.
+static int decode_file_url_path(const char *raw, char *path, size_t capacity) {
+#ifdef _WIN32
+    if (_strnicmp(raw, "localhost/", 10) == 0) raw += 9;
+#else
+    if (strncasecmp(raw, "localhost/", 10) == 0) raw += 9;
+#endif
+    size_t length = 0;
+    for (size_t i = 0; raw[i] && raw[i] != '?' && raw[i] != '#'; i++) {
+        if (length + 1 >= capacity) return 0;
+        char byte = raw[i];
+        if (byte == '%' && raw[i + 1] && raw[i + 2]) {
+            int high = hex_digit(raw[i + 1]);
+            int low = hex_digit(raw[i + 2]);
+            if (high >= 0 && low >= 0) {
+                byte = (char)((high << 4) | low);
+                if (!byte) return 0;
+                i += 2;
+            }
+        }
+        path[length++] = byte;
+    }
+    path[length] = '\0';
+    return 1;
+}
+
 #ifndef _WIN32 // ── Unix implementation (libcurl) ─────────────────────────────
 
 #include <curl/curl.h>
 #include <errno.h>
-#include <strings.h>
 #include <sys/select.h>
 
 // Sleeps `ms` milliseconds on POSIX to emulate synthetic DevTools network latency.
@@ -312,38 +347,14 @@ static int is_localhost_url(const char *url) {
     return 0;
 }
 
-static int hex_digit(char c) {
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-    return -1;
-}
-
-// Decodes a file:// path component: strips optional "localhost" authority,
-// strips ?query / #fragment, and percent-decodes %XX sequences.
-static void decode_file_url_path(const char *raw, char *out, size_t out_sz) {
-    if (strncasecmp(raw, "localhost/", 10) == 0) raw += 9; // keep leading '/'
-    size_t j = 0;
-    for (size_t i = 0; raw[i] && raw[i] != '?' && raw[i] != '#' && j + 1 < out_sz; i++) {
-        if (raw[i] == '%' && raw[i + 1] && raw[i + 2]) {
-            int hi = hex_digit(raw[i + 1]);
-            int lo = hex_digit(raw[i + 2]);
-            if (hi >= 0 && lo >= 0) {
-                out[j++] = (char)((hi << 4) | lo);
-                i += 2;
-                continue;
-            }
-        }
-        out[j++] = raw[i];
-    }
-    out[j] = '\0';
-}
-
 static HokkaFetchResult fetch_local_file(const char *raw_path) {
     HokkaFetchResult r;
     memset(&r, 0, sizeof(r));
     char path[4096];
-    decode_file_url_path(raw_path, path, sizeof(path));
+    if (!decode_file_url_path(raw_path, path, sizeof(path))) {
+        snprintf(r.error, sizeof(r.error), "invalid local file path");
+        return r;
+    }
     FILE *f = fopen(path, "rb");
     if (!f) {
         snprintf(r.error, sizeof(r.error), "cannot open local file: %.180s (%s)", path, strerror(errno));
@@ -688,39 +699,15 @@ static int is_localhost_url(const char *url) {
     return 0;
 }
 
-static int hex_digit(char c) {
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-    return -1;
-}
-
-// Decodes a file:// path component: strips optional "localhost" authority,
-// strips ?query / #fragment, and percent-decodes %XX sequences (UTF-8 bytes).
-static void decode_file_url_path(const char *raw, char *out, size_t out_sz) {
-    if (_strnicmp(raw, "localhost/", 10) == 0) raw += 9; // keep leading '/'
-    size_t j = 0;
-    for (size_t i = 0; raw[i] && raw[i] != '?' && raw[i] != '#' && j + 1 < out_sz; i++) {
-        if (raw[i] == '%' && raw[i + 1] && raw[i + 2]) {
-            int hi = hex_digit(raw[i + 1]);
-            int lo = hex_digit(raw[i + 2]);
-            if (hi >= 0 && lo >= 0) {
-                out[j++] = (char)((hi << 4) | lo);
-                i += 2;
-                continue;
-            }
-        }
-        out[j++] = raw[i];
-    }
-    out[j] = '\0';
-}
-
 // Reads a local file:// path: "/C:/foo" -> "C:\foo", opened via _wfopen.
 static HokkaFetchResult fetch_local_file(const char *raw_path) {
     HokkaFetchResult r;
     memset(&r, 0, sizeof(r));
     char path[4096];
-    decode_file_url_path(raw_path, path, sizeof(path));
+    if (!decode_file_url_path(raw_path, path, sizeof(path))) {
+        snprintf(r.error, sizeof(r.error), "invalid local file path");
+        return r;
+    }
     char *p = path;
     // Strip the leading '/' before a drive letter: "/C:/foo" -> "C:/foo".
     if (p[0] == '/' && ((p[1] >= 'A' && p[1] <= 'Z') || (p[1] >= 'a' && p[1] <= 'z')) && p[2] == ':') p++;
