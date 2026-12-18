@@ -21,7 +21,7 @@
 // INVARIANTS
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
-//   - Policy errors omit URLs with potential credentials, ASCII controls or line breaks.
+//   - Policy errors omit URLs with potential credentials, ASCII controls, line breaks or bidi controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
 //   - Caps response body at 16 MiB and redirects at 10 hops.
@@ -208,17 +208,24 @@ static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult 
     fn(&ev, ctx);
 }
 
-// Hide potential tokens and keep each denial on one line.
+// Hide potential tokens and prevent URLs from splitting or reordering denial text.
 const char *hokka_net_diagnostic_url(const char *url) {
-    for (const char *cursor = url; *cursor; ++cursor) {
-        unsigned char byte = (unsigned char)*cursor;
+    for (const unsigned char *cursor = (const unsigned char *)url; *cursor; ++cursor) {
+        unsigned char byte = *cursor;
         if (byte < 0x20 || byte == 0x7f || byte == '@' || byte == '?' || byte == '#') {
             return "[redacted]";
         }
-        // UTF-8 NEXT LINE, LINE SEPARATOR and PARAGRAPH SEPARATOR.
-        if ((byte == 0xc2 && cursor[1] == '\x85') ||
-            (byte == 0xe2 && cursor[1] == '\x80' &&
-             (cursor[2] == '\xa8' || cursor[2] == '\xa9'))) {
+        // UTF-8 NEXT LINE, Arabic Letter Mark, separators and directional controls.
+        if ((byte == 0xc2 && cursor[1] == 0x85) || (byte == 0xd8 && cursor[1] == 0x9c)) {
+            return "[redacted]";
+        }
+        if (byte == 0xe2 && cursor[1] == 0x80 &&
+            (cursor[2] == 0x8e || cursor[2] == 0x8f ||
+             (cursor[2] >= 0xa8 && cursor[2] <= 0xae))) {
+            return "[redacted]";
+        }
+        // U+2066..U+2069: directional isolates and their terminator.
+        if (byte == 0xe2 && cursor[1] == 0x81 && cursor[2] >= 0xa6 && cursor[2] <= 0xa9) {
             return "[redacted]";
         }
     }
