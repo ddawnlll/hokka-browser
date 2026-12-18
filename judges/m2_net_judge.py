@@ -21,7 +21,7 @@
 #   File and userinfo denials cover HTTP 301, 302, 303, 307 and 308.
 #   Local file paths must not truncate at encoded NUL or buffer limits.
 #   Open errors must not leak decoded paths or inject CR/LF, with either
-#   a query or a fragment alone triggering URL redaction.
+#   a query or a fragment alone triggering URL redaction even on scheme denial.
 #   Encoded NUL in a query or fragment must not invalidate a valid path.
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
@@ -326,7 +326,9 @@ def main() -> int:
             "http://localhost.invalid/",
             "http://127.0.0.1.invalid/",
         )
-        denials = [("javascript:alert(1)", "blocked URL scheme (only http, https, file allowed)", [])]
+        scheme_denial = "blocked URL scheme (only http, https, file allowed)"
+        denials = [("javascript:alert(1)" + suffix, scheme_denial, [])
+                   for suffix in ("", "?token=query-marker", "#fragment-marker")]
         denials.append((FILE_TARGET + "%00ignored", "invalid local file path", []))
         denials.append((FILE_TARGET + "/%0Aforged?marker", "cannot open local file", []))
         denials.append((FILE_TARGET + "/%0Dforged#fragment-marker", "cannot open local file", []))
