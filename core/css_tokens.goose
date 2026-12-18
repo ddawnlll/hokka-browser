@@ -367,19 +367,17 @@ fn css_consume_unquoted_url(input: const u8[:], pos: i64&, out: u8[..1024]&) -> 
     return CssTokKind.Url;
 }
 
-// Scale before narrowing to f32: large exponents can cancel a tiny fraction
-// or a large integer. Keep each factor finite, even for zero times 10^999.
-fn css_scale_decimal(significand: f64, exp: i32) -> f64 {
-    var value = significand;
+// After cancellation, 10^100 already exceeds the entire f32 range for
+// our bounded significand. Keep the factor finite even for zero times 10^999.
+fn css_scale_decimal(value: f64, exp: i64) -> f64 {
     var e = exp;
     var neg = false;
     if e < 0 {
         neg = true;
         e = -e;
     }
-    while e > 300 {
-        value *= if neg { 1.0e-300 } else { 1.0e300 };
-        e -= 300;
+    if e > 100 {
+        e = 100;
     }
     var res:  f64 = 1.0;
     var base: f64 = 10.0;
@@ -392,51 +390,77 @@ fn css_scale_decimal(significand: f64, exp: i32) -> f64 {
     return value * res;
 }
 
-fn css_consume_numeric(tok: CssTokenizer&, input: const u8[:]) -> CssTokKind {
-    var p = tok.pos;
-    defer { tok.pos = p; }
+// Consume a confirmed number prefix for both tokenizer and fast value paths.
+// Bound the significand and combine decimal shifts before scaling.
+fn css_consume_number(input: const u8[:], position: i64&) -> f32, bool {
+    var p = position;
+    defer { position = p; }
     let n = input.len;
     var sign: f64 = 1.0;
-    tok.is_int = true;
-    guard p >= 0 else { return CssTokKind.Number; }
+    var is_integer = true;
     if p < n && (input[p] == '+' || input[p] == '-') {
         if input[p] == '-' { sign = -1.0; }
         p += 1;
     }
-    var val: f64 = 0.0;
+    var significand: f64 = 0.0;
+    var shift: i64 = 0;
     while p < n && is_ascii_digit(input[p]) {
-        val = val * 10.0 + (input[p] - '0');
+        if significand < 1.0e17 {
+            significand = significand * 10.0 + (input[p] - '0');
+        } else {
+            shift += 1;
+        }
         p += 1;
     }
     if p < n && input[p] == '.' && p + 1 < n && is_ascii_digit(input[p + 1]) {
-        tok.is_int = false;
+        is_integer = false;
         p += 1;
-        var scale: f64 = 0.1;
         while p < n && is_ascii_digit(input[p]) {
-            val += (input[p] - '0') * scale;
-            scale *= 0.1;
+            if significand < 1.0e17 {
+                significand = significand * 10.0 + (input[p] - '0');
+                shift -= 1;
+            }
             p += 1;
         }
     }
     if p < n && (input[p] == 'e' || input[p] == 'E') {
-        var ep = p + 1;
-        var esign: i32 = 1;
-        if ep < n && (input[ep] == '+' || input[ep] == '-') {
-            if input[ep] == '-' { esign = -1; }
-            ep += 1;
-        }
-        if ep < n && is_ascii_digit(input[ep]) {
-            tok.is_int = false;
-            var exp: i32 = 0;
-            while ep < n && is_ascii_digit(input[ep]) {
-                if exp < 400 { exp = exp * 10 + (input[ep] - '0'); }
-                ep += 1;
+        var cursor = p + 1;
+        var exponent_sign: i64 = 1;
+        if cursor < n && (input[cursor] == '+' || input[cursor] == '-') {
+            if input[cursor] == '-' {
+                exponent_sign = -1;
             }
-            p = ep;
-            val = css_scale_decimal(val, exp * esign);
+            cursor += 1;
+        }
+        if cursor < n && is_ascii_digit(input[cursor]) {
+            is_integer = false;
+            var exponent: i64 = 0;
+            while cursor < n && is_ascii_digit(input[cursor]) {
+                // At most n digit positions can cancel the exponent.
+                if exponent < n + 100 {
+                    exponent = exponent * 10 + (input[cursor] - '0');
+                }
+                cursor += 1;
+            }
+            p = cursor;
+            shift += exponent * exponent_sign;
         }
     }
-    tok.num_val = (val * sign) as f32;
+    if shift != 0 {
+        significand = css_scale_decimal(significand, shift);
+    }
+    return (significand * sign) as f32, is_integer;
+}
+
+// Classify a numeric token by the suffix immediately following its number.
+fn css_consume_numeric(tok: CssTokenizer&, input: const u8[:]) -> CssTokKind {
+    var p = tok.pos;
+    defer { tok.pos = p; }
+    let n = input.len;
+    guard p >= 0 else { return CssTokKind.Number; }
+    let number, is_integer = css_consume_number(input, p);
+    tok.num_val = number;
+    tok.is_int = is_integer;
 
     if css_starts_ident(input, p) {
         css_consume_unit_into(input, p, tok.unit_buf, tok.text_buf);
@@ -454,58 +478,9 @@ fn css_consume_numeric(tok: CssTokenizer&, input: const u8[:]) -> CssTokKind {
 // Returns `(num_val, unit_slice, is_pct, ok)`. Rejects comments, escapes, or trailing tokens.
 fn css_fast_parse_num_unit(s: const u8[:]) -> f32, const u8[:], bool, bool {
     let n = s.len;
-    guard n > 0 else { return 0.0, "", false, false; }
-    var p:    i64 = 0;
-    var sign: f64 = 1.0;
-    if s[0] == '+' {
-        p = 1;
-    } else if s[0] == '-' {
-        sign = -1.0;
-        p = 1;
-    }
-    guard p < n else { return 0.0, "", false, false; }
-
-    var val: f64 = 0.0;
-    var has_digits = false;
-    while p < n && is_ascii_digit(s[p]) {
-        val = val * 10.0 + (s[p] - '0');
-        has_digits = true;
-        p += 1;
-    }
-    if p < n && s[p] == '.' {
-        guard p + 1 < n && is_ascii_digit(s[p + 1]) else {
-            return 0.0, "", false, false;
-        }
-        p += 1;
-        var scale: f64 = 0.1;
-        while p < n && is_ascii_digit(s[p]) {
-            val += (s[p] - '0') * scale;
-            scale *= 0.1;
-            has_digits = true;
-            p += 1;
-        }
-    }
-    guard has_digits else { return 0.0, "", false, false; }
-
-    if p < n && (s[p] == 'e' || s[p] == 'E') {
-        var ep = p + 1;
-        var esign: i32 = 1;
-        if ep < n && (s[ep] == '+' || s[ep] == '-') {
-            if s[ep] == '-' { esign = -1; }
-            ep += 1;
-        }
-        if ep < n && is_ascii_digit(s[ep]) {
-            var exp: i32 = 0;
-            while ep < n && is_ascii_digit(s[ep]) {
-                if exp < 400 { exp = exp * 10 + (s[ep] - '0'); }
-                ep += 1;
-            }
-            p = ep;
-            val = css_scale_decimal(val, exp * esign);
-        }
-    }
-
-    let num = (val * sign) as f32;
+    guard css_starts_number(s, 0) else { return 0.0, "", false, false; }
+    var p: i64 = 0;
+    let num, _ = css_consume_number(s, p);
     if p == n { return num, "", false, true; }
     if s[p] == '%' {
         return num, "", true, p + 1 == n;

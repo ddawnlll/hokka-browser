@@ -316,6 +316,9 @@ def test_headless_ppm_render():
 def test_color_declarations():
     # Both the tokenizer and fast percentage parser must scale before narrowing.
     hundred = f"{10**49}e-47"
+    # The significand alone can overflow or underflow even a double.
+    large_hundred = "1" + "0" * 410 + "e-408"
+    tiny_hundred = "." + "0" * 410 + "1e413"
     invalid = (
         "0,100% 50%", "0 100%,50%", "0,,100%,50%", "0,100%,50%,",
         "0 100% 50% /", "0 100% 50% 1", "0,100%,50% / 1", "0,100%,50",
@@ -340,6 +343,8 @@ def test_color_declarations():
         r"120d\65 g 100% 50%": 0xFF00FF00,
         r"120deg\x 100% 50%": 0xFF0000FF,
         f"0 {hundred}% 25%": 0xFF800000,
+        f"0 {large_hundred}% 25%": 0xFF800000,
+        f"0 {tiny_hundred}% 25%": 0xFF800000,
         "0,200%,-25%": 0xFF004040,
         "0 200% 125%": 0xFFBFFFFF,
         "0 -100% 50%": 0xFF808080,
@@ -349,6 +354,8 @@ def test_color_declarations():
         "color-mix(in oklab, black, white)": 0xFF636363,
         "color-mix(in srgb, red -0e999%, lime)": 0xFF00FF00,
         f"color-mix(in srgb, red {hundred}%, lime)": 0xFFFF0000,
+        f"color-mix(in srgb, red {large_hundred}%, lime)": 0xFFFF0000,
+        f"color-mix(in srgb, red {tiny_hundred}%, lime)": 0xFFFF0000,
         "color-mix(in xyz, red, green)": 0xFFBC5C00,
         "color-mix(in display-p3-linear, red, green)": 0xFFBC5C00,
         "color-mix(in DISPLAY-P3-LINEAR, red 25%, lime 25%)": 0x80BCBC00,
