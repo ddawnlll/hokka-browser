@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require valid node roles, NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Check macOS launch source for direct JS enablement, not runtime isolation.
+  SEC-4: Check macOS launch assignments, increments, decrements and JS setter calls.
 """
 
 import json
@@ -151,9 +151,14 @@ def test_default_safe_js_posture():
     if not launch or "BOOL jsEnabled;" not in source:
         raise AssertionError("missing macOS launch method or JS property")
     # Only plain assignment to NO establishes the safe default; |= NO preserves state.
-    assignment = (r"\b(?:self\s*\.\s*jsEnabled|_jsEnabled)\s*"
-                  r"(?:=(?!=)(?!\s*NO\s*;)|(?:[+*/%&|^-]|<<|>>)=)")
-    if re.search(assignment, launch[1]) or re.search(r"\[\s*self\s+setJsEnabled\s*:", launch[1]):
+    flag = r"\b(?:self\s*\.\s*jsEnabled|_jsEnabled)\b"
+    assignment = r"\s*(?:=(?!=)(?!\s*NO\s*;)|(?:[+*/%&|^-]|<<|>>)=)"
+    # Either increment or decrement can turn a zero BOOL into a nonzero value.
+    update = r"(?:\+\+|--)"
+    if (re.search(flag + assignment, launch[1])
+            or re.search(update + r"\s*" + flag, launch[1])
+            or re.search(flag + r"\s*" + update, launch[1])
+            or re.search(r"\[\s*self\s+setJsEnabled\s*:", launch[1])):
         raise AssertionError("JS must remain OFF by default until #19 is resolved")
     print("[PASS] SEC-4: no direct JS enablement in macOS launch source")
 
