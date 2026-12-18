@@ -30,7 +30,7 @@
 #   Each CLI run has a 30-second deadline. Timeout failures omit the URL.
 #   Exit, URL and title mismatch, 404 and denial failures omit raw command output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
-#   Diagnostics omit overlong URLs, userinfo, queries, fragments and
+#   Diagnostics omit URLs over 160 UTF-8 bytes, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
@@ -46,6 +46,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "build" / "hokka"
 FILE_TARGET = (ROOT / "README.md").as_uri()
+MAX_LABEL_BYTES = 160
 REDIRECTS = {"/redir": "/index.html", "/redir-file": FILE_TARGET}
 REDIRECT_STATUSES = {}
 REDIRECTS["/redir-via-local-file"] = "/redir-file"
@@ -332,14 +333,16 @@ def main() -> int:
         denials.append((FILE_TARGET + "%00ignored", "invalid local file path", []))
         denials.append((FILE_TARGET + "/%0Aforged?marker", "cannot open local file", []))
         denials.append((FILE_TARGET + "/%0Dforged#fragment-marker", "cannot open local file", []))
-        denials.append(("file:///" + "x" * 4095 + "?marker", "invalid local file path", []))
+        # Check length redaction independently of query redaction.
+        for suffix in ("", "?marker"):
+            denials.append(("file:///" + "x" * 4095 + suffix, "invalid local file path", []))
         # WinHTTP checks the next scheme explicitly; libcurl rejects it in transit.
         file_denial = "network error: Unsupported protocol"
         limit_denial = "network error: Number of redirects hit maximum amount"
         userinfo_denial = "network error: Login denied"
         if sys.platform == "win32":
             userinfo_denial = "redirect escaped LOCAL_ONLY policy: [redacted]"
-            file_label = FILE_TARGET if len(FILE_TARGET.encode("utf-8")) <= 160 else "[redacted]"
+            file_label = FILE_TARGET if len(FILE_TARGET.encode("utf-8")) <= MAX_LABEL_BYTES else "[redacted]"
             file_denial = f"blocked URL scheme (only http, https allowed): {file_label}"
             limit_denial = "too many redirects (max 10)"
         # Ten redirects reach /redir; following its Location would be hop eleven.
@@ -396,7 +399,8 @@ def main() -> int:
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
                 raise AssertionError("unexpected stdout for blocked URL")
-            redact = url in sensitive_urls or "?" in url or "#" in url
+            redact = (url in sensitive_urls or "?" in url or "#" in url
+                      or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
             displayed_url = "[redacted]" if redact else url
             denial = f"error: fetch failed for {displayed_url}: {reason}"
             if result.stderr != denial + "\n":
