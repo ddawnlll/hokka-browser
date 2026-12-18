@@ -5,7 +5,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
-  SEC-3: Require NUL recovery, parsing through the depth limit and clean stderr on exit.
+  SEC-3: Check NUL recovery, depth cutoff and clean stderr on exit.
   SEC-4: Check macOS launch source for direct JS enablement, not runtime isolation.
 """
 
@@ -98,7 +98,7 @@ def test_disallowed_schemes_rejected():
 
 
 # html and body occupy two of the 512 open elements allowed by core/limits.goose.
-# Check recovery at the limit before the over-limit stress case can stop parsing.
+# Parsing must reach the heading after 510 divs but not the one after 1500.
 def test_hostile_nested_and_nul_html():
     hostile = (b"<!doctype html><html><body>"
                + b"<div>" * 200 + b"before\x00after" + b"</div>" * 200
@@ -106,7 +106,7 @@ def test_hostile_nested_and_nul_html():
                + b"<div>" * 510 + b"at limit" + b"</div>" * 510
                + b"<h2>finished</h2>"
                + b"<div>" * 1500 + b"ok\x00tail" + b"</div>" * 1500
-               + b"</body></html>")
+               + b"<h2>past limit</h2></body></html>")
     with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as tf:
         tf.write(hostile)
         path = tf.name
@@ -123,10 +123,10 @@ def test_hostile_nested_and_nul_html():
         headings = [node.get("name") for node in nodes
                     if isinstance(node, dict) and node.get("role") == "heading"]
         if headings != ["oktail", "finished"]:
-            raise AssertionError(f"expected headings before and after deep nesting, got {headings}")
+            raise AssertionError(f"expected only oktail and finished before cutoff, got {headings}")
     finally:
         os.unlink(path)
-    print("[PASS] SEC-3: NUL recovery; heading after 510 divs; clean exit with 1500 divs")
+    print("[PASS] SEC-3: NUL recovery; heading after 510 divs; clean cutoff at 1500-div stress case")
 
 
 # The zero-initialized property stays off; the judge opt-in uses a separate
