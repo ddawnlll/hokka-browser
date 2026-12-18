@@ -372,6 +372,7 @@ def main() -> int:
         print("[PASS] M2-SEC-1: oversized body, eleventh redirect, javascript:, file redirect, public URL, loopback lookalikes and userinfo redirects blocked")
     finally:
         srv.shutdown()
+        srv.server_close()
 
     print("ALL M2 NETWORK & NAVIGATION JUDGES PASSED")
     return 0
