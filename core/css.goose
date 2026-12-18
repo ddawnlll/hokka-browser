@@ -440,21 +440,43 @@ fn apply_box_shorthand(eng: Engine&, st: Style&, val: const u8[:], margin: bool)
 }
 
 
+// Scan after var(. Return the raw identifier, optional comma (-1 if absent),
+// and closing parenthesis (input length on EOF). Ignore punctuation in tokens.
+fn css_var_arguments(input: const u8[:], start: i64) -> const u8[:], i64, i64 {
+    var tokenizer = CssTokenizer { pos: start, .. };
+    css_skip_declaration_trivia(input, tokenizer.pos);
+    let kind, status = next_css_token(tokenizer, input);
+    if status != AnserError.Ok || kind != CssTokKind.Ident {
+        return "", -1, input.len;
+    }
+    let name = input[tokenizer.start_pos..tokenizer.end_pos];
+    css_skip_declaration_trivia(input, tokenizer.pos);
+    let comma = tokenizer.pos;
+    if comma == input.len || input[comma] == ')' { return name, -1, comma; }
+    if input[comma] != ',' { return "", -1, input.len; }
+
+    var depth: i64 = 0;
+    while tokenizer.pos < input.len {
+        let token, result = next_css_token(tokenizer, input);
+        if result != AnserError.Ok { return "", -1, input.len; }
+        if token == CssTokKind.Function || token == CssTokKind.LParen {
+            depth += 1;
+        } else if token == CssTokKind.RParen {
+            if depth == 0 { return name, comma, tokenizer.start_pos; }
+            depth -= 1;
+        }
+    }
+    return name, comma, input.len;
+}
+
 // If `raw` is `var(--name, fallback)`, returns the trimmed fallback value; otherwise `raw`.
 fn unwrap_var_fallback(raw: const u8[:]) -> const u8[:] {
     var s = trim_ws(raw);
     var hops: i32 = 0;
     while hops < 3 && s.len > 5 && ascii_ieq(s[0..4], "var(") && s[s.len - 1] == 41 {
-        let inner = s[4..(s.len - 1)];
-        var depth: i32 = 0;
-        var comma: i64 = -1;
-        for i in inner.len {
-            if inner[i] == 40 { depth += 1; }
-            else if inner[i] == 41 { depth -= 1; }
-            else if inner[i] == 44 && depth == 0 { comma = i; break; }
-        }
-        if comma < 0 { break; }
-        s = trim_ws(inner[(comma + 1)..inner.len]);
+        let name, comma, closing = css_var_arguments(s, 4);
+        if comma < 0 || closing != s.len - 1 { break; }
+        s = trim_ws(s[(comma + 1)..closing]);
         hops += 1;
     }
     s
@@ -501,36 +523,22 @@ fn substitute_vars(eng: Engine&, node_idx: u32, raw: const u8[:], out: u8[>..]&)
             if i + 4 <= src.len && ascii_ieq(src[i..(i + 4)], "var(") {
                 if var_count >= 32 { break; }
                 var_count += 1;
-                var pdepth: i32 = 1;
-                var j = i + 4;
-                while j < src.len && pdepth > 0 {
-                    if src[j] == 40 { pdepth += 1; }
-                    else if src[j] == 41 { pdepth -= 1; }
-                    if pdepth > 0 { j += 1; }
-                }
-                let inner = src[(i + 4)..j];
-                var comma: i64 = -1;
-                var d2: i32 = 0;
-                for k in inner.len {
-                    if inner[k] == 40 { d2 += 1; }
-                    else if inner[k] == 41 { d2 -= 1; }
-                    else if inner[k] == 44 && d2 == 0 { comma = k; break; }
-                }
-                let name = if comma >= 0 { trim_ws(inner[0..comma]) } else { trim_ws(inner) };
+                let name, comma, closing = css_var_arguments(src, i + 4);
+                let after = if closing < src.len { closing + 1 } else { src.len };
                 let found = css_var_lookup(eng, node_idx, name);
                 if found.len > 0 {
                     for b in 0..found.len { out.push(found[b]); }
                     changed = true;
                 } else if comma >= 0 {
-                    let fb = trim_ws(inner[(comma + 1)..inner.len]);
-                    for b in 0..fb.len { out.push(fb[b]); }
+                    let fallback = trim_ws(src[(comma + 1)..closing]);
+                    for b in 0..fallback.len { out.push(fallback[b]); }
                     changed = true;
                 } else {
                     // Invalid at computed-value time: leave the text so the outer
                     // declaration parser rejects it as an unknown token.
-                    for b in i..(j + 1) { out.push(src[b]); }
+                    for b in i..after { out.push(src[b]); }
                 }
-                i = j + 1;
+                i = after;
             } else {
                 out.push(src[i]);
                 i += 1;

@@ -400,6 +400,9 @@ def test_color_declarations():
         # Comments around a property name cannot hide the next declaration.
         "red;--note:'bad\n; /*:*/ color:green": 0xFF008000,
         "red;/**/ /*;*/ --ink:green;color:var(--ink, red)": 0xFF008000,
+        # Comment punctuation cannot end var() or start its fallback.
+        "red;--ink:green;color:var(/*)*/ --ink /*,*/, red)": 0xFF008000,
+        "red;--ink:green;color:var(--ink/**/, red)": 0xFF008000,
         "red;color /*:*/ :green": 0xFF008000,
         "red;co/**/lor:green": 0xFFFF0000,
         # Decode escapes within one property identifier, not across trivia.
