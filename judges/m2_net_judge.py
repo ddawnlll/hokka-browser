@@ -14,7 +14,7 @@
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. A redirect with userinfo must be
-#   denied before contact. Diagnostics omit userinfo, queries, fragments and
+#   denied before contact. Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
@@ -169,6 +169,7 @@ def main() -> int:
             "https://example.com/",
             "https://example.com/\u200djoined\u2060text",
             "https://example.com/\u00a0space",
+            "https://example.com/".ljust(157, "x") + "\u20ac",
             "http://localhost.invalid/",
             "http://127.0.0.1.invalid/",
         )
@@ -179,12 +180,15 @@ def main() -> int:
         userinfo_denial = "network error: Login denied"
         if sys.platform == "win32":
             userinfo_denial = "redirect escaped LOCAL_ONLY policy: [redacted]"
-            file_denial = f"blocked URL scheme (only http, https allowed): {FILE_TARGET[:180]}"
+            file_label = FILE_TARGET if len(FILE_TARGET.encode("utf-8")) <= 160 else "[redacted]"
+            file_denial = f"blocked URL scheme (only http, https allowed): {file_label}"
             limit_denial = "too many redirects (max 10)"
         denials.append((f"{base}/redir-file", file_denial))
         denials.append((f"{base}/redir-11", limit_denial))
         denials.append((f"{base}/redir-userinfo", userinfo_denial))
         sensitive_urls = (userinfo_target, "https://example.com/?token=query-marker",
+                          "https://example.com/".ljust(161, "x"),
+                          "https://example.com/".ljust(179, "x") + "\u20ac",
                           "https://example.com/#fragment-marker",
                           "https://example.com/\nline-marker",
                           "https://example.com/\rreturn-marker",
