@@ -397,6 +397,11 @@ def test_color_declarations():
         r"red;co\lor/**/:green": 0xFF008000,
         r"red;\63  olor:green": 0xFFFF0000,
         r"red;color\ :green": 0xFFFF0000,
+        # Priority requires a delimiter and one decoded identifier, ignoring trivia.
+        "red!/**/IMPORTANT/**/;color:green": 0xFFFF0000,
+        r"red!\69 mportant;color:green": 0xFFFF0000,
+        "red!im/**/portant;color:green": 0xFF008000,
+        "red;--ink:green!/**/important;--ink:red;color:var(--ink)": 0xFF008000,
         # Rounding either percentage to 50 before conversion raises gray to 128.
         "hsl(0 0% 49.999999%)": 0xFF7F7F7F,
         "hwb(0 49.999999% 50.000001%)": 0xFF7F7F7F,

@@ -1023,18 +1023,43 @@ fn css_trim_ws(s: const u8[:]) -> const u8[:] {
     return s[a..b];
 }
 
-// Split only a trailing priority marker; whitespace may separate ! and important.
+// Only tokenize potential priorities. Comments and whitespace separate tokens,
+// and escapes in the final identifier are decoded by the existing tokenizer.
 fn css_strip_important(raw: const u8[:]) -> const u8[:], bool {
     let value = css_trim_ws(raw);
-    let end = value.len;
-    if end < 10 || !ascii_eq_ignore_case(value[end - 9..end], "important") {
+    var position: i64 = 0;
+    while position < value.len && value[position] != '!' {
+        position += 1;
+    }
+    if value.len - position < 10 {
         return value, false;
     }
-    let prefix = css_trim_ws(value[0..end - 9]);
-    if prefix.len == 0 || prefix[prefix.len - 1] != '!' {
-        return value, false;
+
+    var tokenizer = CssTokenizer { .. };
+    var prefix_end: i64 = 0;
+    var marker: i64 = 0;
+    var previous_bang = false;
+    var important = false;
+    while true {
+        let kind, error = css_next_non_ws(tokenizer, value);
+        if error != AnserError.Ok {
+            return value, false;
+        }
+        if kind == CssTokKind.Eof {
+            break;
+        }
+        important = previous_bang && kind == CssTokKind.Ident
+            && ascii_eq_ignore_case(tokenizer.text_buf[0..tokenizer.text_buf.len], "important");
+        previous_bang = kind == CssTokKind.Delim && tokenizer.delim == '!';
+        if previous_bang {
+            marker = prefix_end;
+        }
+        prefix_end = tokenizer.end_pos;
     }
-    return css_trim_ws(prefix[0..prefix.len - 1]), true;
+    if important {
+        return value[0..marker], true;
+    }
+    return value, false;
 }
 
 fn parse_css_wide(raw: const u8[:]) -> CssWide {
