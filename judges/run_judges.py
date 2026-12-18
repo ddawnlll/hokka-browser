@@ -382,6 +382,11 @@ def test_color_declarations():
         "red/* ( */;--ink:green;color:var(--ink, red)": 0xFF008000,
         r"red;--note:'it\'s;color:green;'": 0xFFFF0000,
         r"red;--note:\;color:green": 0xFFFF0000,
+        # Comments around a property name cannot hide the next declaration.
+        "red;--note:'bad\n; /*:*/ color:green": 0xFF008000,
+        "red;/**/ /*;*/ --ink:green;color:var(--ink, red)": 0xFF008000,
+        "red;color /*:*/ :green": 0xFF008000,
+        "red;co/**/lor:green": 0xFFFF0000,
         # Rounding either percentage to 50 before conversion raises gray to 128.
         "hsl(0 0% 49.999999%)": 0xFF7F7F7F,
         "hwb(0 49.999999% 50.000001%)": 0xFF7F7F7F,

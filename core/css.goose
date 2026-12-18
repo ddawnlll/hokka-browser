@@ -574,6 +574,41 @@ fn css_declaration_end(declarations: const u8[:], start: i64) -> i64 {
     return position;
 }
 
+// Skip whitespace and comments, but never join separate property-name tokens.
+fn css_skip_declaration_trivia(declaration: const u8[:], position: i64&) {
+    while position < declaration.len {
+        css_skip_comments(declaration, position);
+        if position == declaration.len || !css_is_ws(declaration[position]) {
+            break;
+        }
+        position += 1;
+    }
+}
+
+// Return the raw property name and colon offset, or the declaration length
+// instead of a colon if the name is missing or followed by another token.
+fn css_declaration_name(declaration: const u8[:]) -> const u8[:], i64 {
+    var position: i64 = 0;
+    css_skip_declaration_trivia(declaration, position);
+    let start = position;
+    while position < declaration.len {
+        if css_is_ident_byte(declaration[position]) {
+            position += 1;
+        } else if css_is_valid_escape(declaration, position) {
+            position += 1;
+            css_skip_escape(declaration, position);
+        } else {
+            break;
+        }
+    }
+    let name = declaration[start..position];
+    css_skip_declaration_trivia(declaration, position);
+    if name.len == 0 || position == declaration.len || declaration[position] != ':' {
+        return name, declaration.len;
+    }
+    return name, position;
+}
+
 // Collects `--name: value` declarations from `decls` for the active node
 // range starting at `var_start`, overwriting any prior entry with the same name
 // so specificity, source order, inline style, and !important cascade cleanly.
@@ -582,10 +617,8 @@ fn collect_node_css_vars(eng: Engine&, var_start: u32, decls: const u8[:], want_
     while i < decls.len {
         let semi = css_declaration_end(decls, i);
         let decl = decls[i..semi];
-        var colon: i64 = 0;
-        while colon < decl.len && decl[colon] != 58 { colon += 1; }
+        let prop, colon = css_declaration_name(decl);
         if colon < decl.len {
-            let prop = trim_ws(decl[0..colon]);
             if prop.len >= 2 && prop[0] == 45 && prop[1] == 45 {
                 let val, important = css_strip_important(decl[(colon + 1)..decl.len]);
                 if important != want_important {
@@ -1397,17 +1430,9 @@ fn apply_decl_block(eng: Engine&, node_idx: u32, st: Style&, decls: const u8[:],
     while i < decls.len {
         let semi = css_declaration_end(decls, i);
         let decl = decls[i..semi];
-        // Split on first top-level ':' so url(data:...) keeps its colon.
-        var colon: i64 = 0;
-        var d2: i32 = 0;
-        while colon < decl.len {
-            if decl[colon] == 40 { d2 += 1; }
-            else if decl[colon] == 41 && d2 > 0 { d2 -= 1; }
-            else if decl[colon] == 58 && d2 == 0 { break; }
-            colon += 1;
-        }
+        let prop, colon = css_declaration_name(decl);
         if colon < decl.len {
-            apply_declaration(eng, node_idx, st, decl[0..colon], decl[(colon + 1)..decl.len], parent, want_important);
+            apply_declaration(eng, node_idx, st, prop, decl[(colon + 1)..decl.len], parent, want_important);
         }
         i = semi + 1;
     }
@@ -1587,10 +1612,8 @@ fn parse_font_face_block(eng: Engine&, decls: const u8[:]) {
     while i < decls.len {
         let semi = css_declaration_end(decls, i);
         let decl = decls[i..semi];
-        var colon: i64 = 0;
-        while colon < decl.len && decl[colon] != 58 { colon += 1; }
+        let prop, colon = css_declaration_name(decl);
         if colon < decl.len {
-            let prop = trim_ws(decl[0..colon]);
             let val = trim_ws(decl[(colon + 1)..decl.len]);
             if ascii_ieq(prop, "font-family") {
                 let fam = unquote_css(val);
