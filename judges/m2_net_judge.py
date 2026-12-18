@@ -62,6 +62,7 @@ PAGES = {
 
 class Handler(http.server.BaseHTTPRequestHandler):
     userinfo_requested = threading.Event()
+    query_requested = threading.Event()
 
     def log_message(self, fmt, *args):
         pass
@@ -98,7 +99,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(b)
             return
         # A distinct query path prevents a dropped query from matching /missing.
-        if self.path not in ("/missing", "/missing-query?token=query-marker"):
+        if self.path == "/missing-query?token=query-marker":
+            self.query_requested.set()
+        elif self.path != "/missing":
             self.send_error(400)
             return
         self.send_response(404)
@@ -189,10 +192,14 @@ def main() -> int:
                            (redirect_url, redirect_url),
                            (f"{base}/missing-query?token=query-marker", "[redacted]"),
                            (missing_url + "#fragment-marker", "[redacted]")):
+            Handler.query_requested.clear()
             missing = run(["--semantic", url], expect_rc=1)
             expected_error = f"error: fetch failed for {label}: HTTP 404"
             if missing.stdout or missing.stderr.splitlines() != [expected_error]:
                 raise AssertionError(f"expected only {expected_error!r}, got {missing!r}")
+            # Both endpoints return 404; verify which one the broker contacted.
+            if Handler.query_requested.is_set() != (url == redirect_url or "?" in url):
+                raise AssertionError(f"unexpected HTTP request target for {url}")
         print("[PASS] M2-HTTP-4: HTTP 404 reported without query or fragment disclosure or document output")
 
         boundary = json.loads(run(["--semantic", f"{base}/at-limit"]).stdout)
