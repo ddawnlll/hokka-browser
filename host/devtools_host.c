@@ -58,6 +58,8 @@ static int file_url_to_path(const char *url, char *out, size_t cap) {
     if (strncmp(url, "file://", 7) != 0) return 0;
     const char *r = url + 7;
     if (strncmp(r, "localhost/", 10) == 0) r += 9;
+    // Never interpret a non-local authority as a relative directory.
+    if (*r != '/') return 0;
 #ifdef _WIN32
     if (r[0] == '/' && r[1] && r[2] == ':') r++;                  // "/C:/x" → "C:/x"
 #endif

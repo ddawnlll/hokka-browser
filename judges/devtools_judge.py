@@ -888,6 +888,10 @@ static void test_workspace_files(void) {
     // A remote page never gets files created for it.
     assert(hokka_devtools_host_file(dt, "https://example.com/", HOKKA_DT_FILE_NEW, HOKKA_DT_TARGET_NONE, 0, "a.css",
                                     t_resolve) == 0);
+    // A non-local file authority must not become a working-directory path.
+    assert(hokka_devtools_host_file(dt, "file://./ws.html", HOKKA_DT_FILE_NEW,
+                                    HOKKA_DT_TARGET_NONE, 0, "authority.css", t_resolve) == 0);
+    assert(!t_exists("authority.css"));
     hokka_devtools_destroy(dt);
 }
 
@@ -1117,7 +1121,7 @@ int main(void) {
                 f'"{exe}" || exit /b 1\r\n',
                 encoding="utf-8",
             )
-            res = subprocess.run(["cmd.exe", "/c", str(bat)], capture_output=True, text=True, errors="replace")
+            res = subprocess.run(["cmd.exe", "/c", str(bat)], cwd=tdp, capture_output=True, text=True, errors="replace")
             assert res.returncode == 0, f"MSVC C11 fallback test failed:\n{res.stdout}\n{res.stderr}"
             print(f"[PASS] D5 (Windows C11 fallback): {res.stdout.strip().splitlines()[-1]}")
         else:
@@ -1139,7 +1143,7 @@ int main(void) {
             ]
             c_res = subprocess.run(cmd, capture_output=True, text=True)
             assert c_res.returncode == 0, f"C11 compile failed:\n{c_res.stderr}"
-            r_res = subprocess.run([str(exe)], capture_output=True, text=True)
+            r_res = subprocess.run([str(exe)], cwd=tdp, capture_output=True, text=True)
             assert r_res.returncode == 0, f"C11 unit test failed:\n{r_res.stdout}\n{r_res.stderr}"
             print(f"[PASS] D5 (Unix C11 fallback): {r_res.stdout.strip()}")
 
