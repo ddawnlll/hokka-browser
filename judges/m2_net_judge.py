@@ -13,8 +13,8 @@
 #   Spins up a local ThreadingHTTPServer on 127.0.0.1 and drives `build/hokka`
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
-#   document output or extra diagnostics. A redirect with userinfo must be
-#   denied before contact. HTTP requests must preserve queries and omit fragments.
+#   document output or extra diagnostics. Userinfo and eleventh redirects must
+#   fail before target contact. HTTP requests preserve queries and omit fragments.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
@@ -61,6 +61,7 @@ PAGES = {
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
+    index_requested = threading.Event()
     userinfo_requested = threading.Event()
     query_requested = threading.Event()
 
@@ -82,6 +83,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.path == "/oversized":
                 self.wfile.write(b"x")
             return
+        if self.path == "/index.html":
+            self.index_requested.set()
         if self.path == "/userinfo-target":
             self.userinfo_requested.set()
         if self.path in REDIRECTS:
@@ -251,6 +254,8 @@ def main() -> int:
                        for url in sensitive_urls)
         denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}")
                        for url in blocked_hosts)
+        # The allowed ten-hop chain and forbidden eleventh hop share a target.
+        Handler.index_requested.clear()
         for url, reason in denials:
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
@@ -259,6 +264,8 @@ def main() -> int:
             denial = f"error: fetch failed for {displayed_url}: {reason}"
             if result.stderr.splitlines() != [denial]:
                 raise AssertionError(f"expected only {denial!r}, got: {result.stderr!r}")
+        if Handler.index_requested.is_set():
+            raise AssertionError("broker contacted /index.html beyond the ten-redirect limit")
         if Handler.userinfo_requested.is_set():
             raise AssertionError("LOCAL_ONLY contacted the userinfo target before denial")
         print("[PASS] M2-SEC-1: oversized body, eleventh redirect, javascript:, file redirect, public URL, loopback lookalikes and userinfo redirects blocked")
