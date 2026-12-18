@@ -42,6 +42,7 @@ FILE_TARGET = (ROOT / "README.md").as_uri()
 REDIRECTS = {"/redir": "/index.html", "/redir-file": FILE_TARGET}
 REDIRECTS["/redir-via-local-file"] = "/redir-file"
 REDIRECTS["/redir-via-local"] = "/redir-relative-userinfo"
+REDIRECTS["/redir-via-local-absolute"] = "/redir-userinfo"
 REDIRECTS["/redir-missing"] = "/missing-query?token=query-marker#fragment-marker"
 REDIRECTS["/redir-missing?token=source-marker"] = REDIRECTS["/redir-missing"]
 # Enter the same finite chain at either side of the broker's ten-hop limit.
@@ -321,6 +322,8 @@ def main() -> int:
         # A safe first hop must not exempt the next Location from policy.
         denials.append((base + "/redir-via-local", userinfo_denial,
                         ["/redir-via-local", "/redir-relative-userinfo"]))
+        denials.append((base + "/redir-via-local-absolute", userinfo_denial,
+                        ["/redir-via-local-absolute", "/redir-userinfo"]))
         sensitive_urls = (userinfo_target, "https://example.com/?token=query-marker",
                           "https://example.com/".ljust(161, "x"),
                           "https://example.com/".ljust(179, "x") + "\u20ac",
