@@ -834,6 +834,11 @@ static void test_workspace_files(void) {
 #else
     setenv("HOME", "__TMPDIR__", 1);
 #endif
+    // Resolving a sibling drops the malformed page name, not the access check.
+    assert(hokka_devtools_host_file(dt, "__TMPURI__/ws.html%00extra", HOKKA_DT_FILE_EXPORT,
+                                    HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
+    assert(!t_exists("__TMPDIR__/Downloads/pic.png"));
+
     // Export copies into Downloads and never overwrites.
     for (int i = 0; i < 2; i++)
         assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_EXPORT, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);

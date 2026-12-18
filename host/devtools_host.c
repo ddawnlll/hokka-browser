@@ -304,7 +304,11 @@ static char *fetch_url(const char *page_url, const char *href, size_t *len, Hokk
     char abs[4096], path[4096];
     if (!resolve || !resolve(page_url, href, abs, sizeof(abs))) return NULL;
     if (strncmp(abs, "file://", 7) == 0) {
-        if (strncmp(page_url, "file://", 7) != 0 || !file_url_to_path(abs, path, sizeof(path))) return NULL;
+        // Resolution can discard an invalid page filename. Validate both URLs.
+        if (!file_url_to_path(page_url, path, sizeof(path)) ||
+            !file_url_to_path(abs, path, sizeof(path))) {
+            return NULL;
+        }
         return read_path(path, len);
     }
     HokkaFetchResult res = hokka_net_fetch(abs, strncmp(page_url, "http", 4) == 0 ? HOKKA_NET_PUBLIC
