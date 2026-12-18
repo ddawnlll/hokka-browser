@@ -13,7 +13,8 @@
 #   Spins up a local ThreadingHTTPServer on 127.0.0.1 and drives `build/hokka`
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
-#   document output or extra diagnostics, including loopback-like userinfo.
+#   document output or extra diagnostics. A redirect with userinfo must be
+#   denied before the target receives a request.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -57,10 +58,14 @@ PAGES = {
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
+    userinfo_requested = threading.Event()
+
     def log_message(self, fmt, *args):
         pass
 
     def do_GET(self):
+        if self.path == "/userinfo-target":
+            self.userinfo_requested.set()
         if self.path in REDIRECTS:
             self.send_response(302)
             self.send_header("Location", REDIRECTS[self.path])
@@ -113,6 +118,9 @@ def main() -> int:
 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     port = srv.server_address[1]
+    Handler.userinfo_requested.clear()
+    userinfo_target = f"http://localhost:@127.0.0.1:{port}/userinfo-target"
+    REDIRECTS["/redir-userinfo"] = userinfo_target
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     base = f"http://127.0.0.1:{port}"
@@ -158,17 +166,20 @@ def main() -> int:
             "https://example.com/",
             "http://localhost.invalid/",
             "http://127.0.0.1.invalid/",
-            f"http://localhost:@127.0.0.1:{port}/index.html",
+            userinfo_target,
         )
         denials = [("javascript:alert(1)", "blocked URL scheme (only http, https, file allowed)")]
         # WinHTTP checks the next scheme explicitly; libcurl rejects it in transit.
         file_denial = "network error: Unsupported protocol"
         limit_denial = "network error: Number of redirects hit maximum amount"
+        userinfo_denial = "network error: Login denied"
         if sys.platform == "win32":
+            userinfo_denial = f"redirect escaped LOCAL_ONLY policy: {userinfo_target}"
             file_denial = f"blocked URL scheme (only http, https allowed): {FILE_TARGET[:180]}"
             limit_denial = "too many redirects (max 10)"
         denials.append((f"{base}/redir-file", file_denial))
         denials.append((f"{base}/redir-11", limit_denial))
+        denials.append((f"{base}/redir-userinfo", userinfo_denial))
         denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}")
                        for url in blocked_hosts)
         for url, reason in denials:
@@ -178,7 +189,9 @@ def main() -> int:
             denial = f"error: fetch failed for {url}: {reason}"
             if result.stderr.splitlines() != [denial]:
                 raise AssertionError(f"expected only {denial!r}, got: {result.stderr!r}")
-        print("[PASS] M2-SEC-1: eleventh redirect, javascript:, file redirect, public URL and loopback lookalikes blocked")
+        if Handler.userinfo_requested.is_set():
+            raise AssertionError("LOCAL_ONLY contacted the userinfo target before denial")
+        print("[PASS] M2-SEC-1: eleventh redirect, javascript:, file redirect, public URL, loopback lookalikes and userinfo redirects blocked")
     finally:
         srv.shutdown()
 
