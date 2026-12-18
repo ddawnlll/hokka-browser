@@ -3023,10 +3023,12 @@ static bool handle_keydown(WPARAM vk) {
     if (vk == VK_F5) { reload_current(); return true; }
     // A focused page control owns Backspace/Enter before scrolling keys.
     if (!ctrl && !alt && g_app.ui_state.overlay == HOKKA_OVERLAY_NONE &&
-        (vk == VK_BACK || vk == VK_RETURN)) {
+        (vk == VK_BACK || vk == VK_RETURN || vk == VK_LEFT || vk == VK_UP || vk == VK_RIGHT || vk == VK_DOWN)) {
         const uint8_t *submit_url = nullptr;
         int64_t submit_len = 0;
-        if (hokka_page_form_key(vk == VK_BACK ? 8u : 13u, 0, &submit_url, &submit_len)) {
+        uint32_t form_code = (vk == VK_BACK) ? 8u : (vk == VK_RETURN) ? 13u
+            : (vk == VK_LEFT) ? 37u : (vk == VK_UP) ? 38u : (vk == VK_RIGHT) ? 39u : 40u;
+        if (hokka_page_form_key(form_code, 0, &submit_url, &submit_len)) {
             if (submit_url && submit_len > 0) {
                 ShellTab *tab = active_tab_ptr();
                 std::string resolved = resolve_url(

@@ -234,7 +234,7 @@ fn utf8_is_valid(b: const u8[:]) -> bool {
 // Decodes `raw` to UTF-8 with the sniffed encoding [M:0.5.2§10d].
 // Returns the body offset in `raw` when the body is already valid UTF-8 and
 // is borrowed as-is (no copy). Otherwise fills `out` and returns -1.
-fn decode_html_to_utf8(raw: const u8[:], transport_charset: const u8[:], out: u8[>..]&) -> i64 {
+fn decode_html_to_utf8(raw: const u8[:], transport_charset: const u8[:], out: u8[>..]&, sniffed: i32&) -> i64 {
     var skip: i64 = 0;
     var enc: i32 = ENC_UNKNOWN;
 
@@ -263,6 +263,7 @@ fn decode_html_to_utf8(raw: const u8[:], transport_charset: const u8[:], out: u8
 
     // 4. Default UTF-8.
     if enc == ENC_UNKNOWN { enc = ENC_UTF8; }
+    sniffed = enc;
 
     let body = raw[skip..raw.len];
     out.clear();

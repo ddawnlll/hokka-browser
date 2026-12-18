@@ -466,9 +466,11 @@ fn is_head_tag(tag: u16) -> bool {
 // Parses HTML bytes `raw_src` (decoding via WHATWG encoding sniffing) into a fresh Indexed DOM [M:K1].
 // Returns the number of nodes created.
 fn html_parse(eng: Engine&, raw_src: const u8[:]) -> u32 {
-    let borrowed = decode_html_to_utf8(raw_src, eng.doc_charset[..], eng.decoded_html);
+    let borrowed = decode_html_to_utf8(raw_src, eng.doc_charset[..], eng.decoded_html, eng.doc_encoding);
     eng.doc_charset.clear();
+    let sniffed_encoding = eng.doc_encoding;
     dom_reset(eng);
+    eng.doc_encoding = sniffed_encoding; // dom_reset clears it; the sniffed encoding survives into this document (#243)
     // Valid UTF-8 is parsed straight from the input; other encodings from the decoded copy [M:K1].
     let src: const u8[:] = if borrowed >= 0 { raw_src[borrowed..raw_src.len] } else { eng.decoded_html[..] };
     let doc = alloc_node(eng, NODE_DOCUMENT, TAG_UNKNOWN);

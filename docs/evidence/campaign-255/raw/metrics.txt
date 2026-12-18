@@ -1,0 +1,17 @@
+Native window verification (Xvfb :99, 1280x800, no WM), xdotool XTest
+
+BEFORE (base fa3b92a, build/hokka-linux pre-patch):
+  RSS 49668 -> 58016 KiB, %CPU 4.7 -> 2.7 (13 s session)
+  Tab x4 + Space + type 22 + Right x3: fields stayed 17/160/0/620, no focus ring (before-03..05)
+  Click at (640,745): no flyout observed in that capture; NATIVE.md finding 1 stands (chrome-first routing)
+
+AFTER (this branch):
+  RSS 49648 -> 62272 KiB across drives (49-62 MB band, chrome pill 51-60 MB), %CPU 3.6-13.6 transient
+  Tab x1: Type size gains blue 2px outline (after-03)
+  Right x5 on Type size range: 17 -> 22, label 22px (after-04); input event restyles manuscript
+  Tab x3 + Right x2 on Measure: 620 -> 640 (after-05), matching Chromium direction (620->670 there)
+  Tab x2 to Serif: blue outline on Serif (after-06); Space activates (after2-02 serif manuscript)
+  Mouse click Serif (428,672): focus + serif (after3-01); click Sans (502,672): focus + sans (after3-02)
+  Click pill center (779,758): Suggestions flyout opens (after3-03); click below pill stays page (after3-04)
+  Click Identifier field: blue outline (after4-01); type Z, Backspace, type Q: value ends "?Q" (after4-02)
+  Click Your sentence: blue outline; type !: appends (after4-04)

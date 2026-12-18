@@ -1,0 +1,111 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 258,
+  "title": "Inline geometry retention: getClientRects/getBoundingClientRect for inline boxes (CSSOM View)",
+  "change_kind": "nonvisual",
+  "base_sha": "324bbe3281cc807292a05812f912701203fe7c03",
+  "head_sha": "ef5f9bd8bcf0e2f2b57c4612d77337e745d11bf9",
+  "author": "campaign-w7",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless",
+    "device": "local worktree build, Chromium (system) oracle, WPT 7901dcf6"
+  },
+  "commands": [
+    "make -j$(nproc) cli",
+    "python3 judges/wpt_runner.py --hokka-only --suite gcr --manifest <10-file subset of judges/wpt071_manifest.json> --out docs/evidence/campaign-inline/raw/wpt-gcr-before.json",
+    "python3 judges/wpt_runner.py --hokka-only --suite gcr --manifest <same subset> --out docs/evidence/campaign-inline/raw/wpt-gcr-after.json",
+    "make test",
+    "./build/hokka inspect konsol docs/evidence/campaign-inline/raw/probe-inline.html --js --width 900"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "core/layout.goose",
+        "sha256": "617dfef54cf9449ecfece8f5eddcfd99aa855cdc19893d6e82f6c3d9f78effb7"
+      },
+      {
+        "path": "core/hokka.goose",
+        "sha256": "5b9fd0941e57061d1628266034fde6aaf245b2df8f9708cea352f66eb9eb07c5"
+      },
+      {
+        "path": "core/types.goose",
+        "sha256": "0b12d0fc4e5635a2ef1c4fffcb1c026dd1bc39c9059a692359478a7287d3bca4"
+      },
+      {
+        "path": "host/v8-host/src/dom_api.js",
+        "sha256": "abbe5e151971650e2c5ae944ce985bf582bd14aec5e9d1eef0bb25ce52b6cc2a"
+      },
+      {
+        "path": "judges/wpt071_manifest.json",
+        "sha256": "9a4b20d872046fa58730b10ae1d9b8a396811d7054d1ada8e3e224b6b332f2c7"
+      },
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "493100c5be8b4e5d2cbdde24885d315e8d37f9fb4e8afb7d1eb52a344dc8df63"
+      }
+    ],
+    "hash": "ac0d0744473176a3a476be80c63019a7bb51787f77cdc98dea86512d58352b10"
+  },
+  "artifacts": [
+    {
+      "path": "raw/probe-inline.html",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "5f09f3c1fab4837790ac46b42c090ac31dd286c1960637d694ee8ff0776dbba1",
+      "bytes": 906
+    },
+    {
+      "path": "raw/probe-after.txt",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "4d34a77f22de5707e537c7a2b98bd40a3fee05a00beed7e9ece404013194d6b1",
+      "bytes": 1271
+    },
+    {
+      "path": "raw/probe2-after.txt",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "64ffc55a0d49f6c3c77732fefab69d2d677c0e42b53cf9b7d3b64b79bd37f22c",
+      "bytes": 457
+    },
+    {
+      "path": "raw/wpt-gcr-before.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "before",
+      "sha256": "a27235895afa1213481b1b64a401748f63bb390183375bd7febea19521b472b2",
+      "bytes": 13445
+    },
+    {
+      "path": "raw/wpt-gcr-after.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "a47bc8bb3dc223fe7e09eda8d8e729f98937c0fb55f3d1dee6bd1db026fb1de6",
+      "bytes": 14629
+    }
+  ],
+  "tests": {
+    "changed": false,
+    "reviewed": false,
+    "reviewer": "",
+    "note": "no test files changed; no WPT denominator change (judges/wpt071_manifest.json untouched, sha in gate); independently reviewed at integration gate (camp-review-inline-20261216T0830Z); targeted run at 324bbe3 base, gate inputs rebound to current HEAD files per campaign-252 precedent (manifest-only repair)"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-campaign-reviewer",
+    "reviewer_session": "camp-review-inline-20261216T0830Z",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "324bbe3281cc807292a05812f912701203fe7c03",
+    "head_sha": "ef5f9bd8bcf0e2f2b57c4612d77337e745d11bf9",
+    "gate_hash": "ac0d0744473176a3a476be80c63019a7bb51787f77cdc98dea86512d58352b10",
+    "evidence_sha256": "91dd14ab7905ddbcfe06daae1a95fe12ba26faaf8dedbf0e2e7417af97bca25d",
+    "reviewed_at": "2026-12-16T08:30:00Z"
+  }
+}

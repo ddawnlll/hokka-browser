@@ -143,10 +143,12 @@ fn hokka_set_js_enabled__doc(eng: Engine&, enabled: u8) {
 
 fn parse_html_into_eng(eng: Engine&, src: const u8[:]) -> u32 {
     // Valid UTF-8 is parsed straight from `src` with no copy; other encodings from the decoded buffer (#176).
-    let borrowed = decode_html_to_utf8(src, eng.doc_charset[..], eng.decoded_html);
+    let borrowed = decode_html_to_utf8(src, eng.doc_charset[..], eng.decoded_html, eng.doc_encoding);
     eng.doc_charset.clear();
+    let sniffed_encoding = eng.doc_encoding;
     let text: const u8[:] = if borrowed >= 0 { src[borrowed..src.len] } else { eng.decoded_html[..] };
     let _ = init_document(eng, eng, SandboxLimits { .. });
+    eng.doc_encoding = sniffed_encoding; // dom_reset clears it; the sniffed encoding survives into this document (#243)
     let smode = if eng.js_enabled != 0 { ScriptingMode.Enabled } else { ScriptingMode.Disabled };
     let _ = parse_html(eng, eng, text, smode);
     collect_html_resources(eng);
@@ -235,6 +237,19 @@ export fn hokka_doc_title() -> const u8[:] {
 // Per-document body of hokka_doc_title; `eng` is the selected document's engine [M:I1].
 fn hokka_doc_title__doc(eng: Engine&) -> const u8[:] {
     eng.text_buf[(eng.doc_meta.title_off as i64)..((eng.doc_meta.title_off + eng.doc_meta.title_len) as i64)]
+}
+
+// Returns the sniffed WHATWG encoding id of the selected document (UTF-8 until sniffed).
+export fn hokka_doc_encoding() -> i32 {
+    if doc_cur == DOC_CHROME {
+        return hokka_doc_encoding__doc(eng_chrome);
+    }
+    return hokka_doc_encoding__doc(eng_page);
+}
+
+// Per-document body of hokka_doc_encoding; `eng` is the selected document's engine [M:I1].
+fn hokka_doc_encoding__doc(eng: Engine&) -> i32 {
+    eng.doc_encoding
 }
 
 // Returns total laid-out document content height in pixels.
@@ -1208,7 +1223,8 @@ fn hokka_dom_attr_at__doc(eng: Engine&, op: u32, h: u64, idx: u32) -> const u8[:
 
 // Gets or sets raw node data slice (CharacterData, Comment, Text, Doctype, PI) (op: 0=get, 1=set).
 // Multiplexed node data & layout/style query (op: 0=get data, 1=set data,
-// 2=get Scene IR bounding rect "x,y,w,h", 3=get computed style summary) [M:M3].
+// 2=get border-box rect "x,y,w,h" forcing a fresh layout when dirty (#252),
+// 3=get computed style summary) [M:M3].
 export fn hokka_dom_data_op(op: u32, h: u64, data: const u8[:]) -> const u8[:] {
     if doc_cur == DOC_CHROME {
         return hokka_dom_data_op__doc(eng_chrome, op, h, data);
@@ -1225,34 +1241,116 @@ fn hokka_dom_data_op__doc(eng: Engine&, op: u32, h: u64, data: const u8[:]) -> c
         return "";
     }
     if op == 2 {
-        // Recompute styles & layout if scene is empty, then find bounding box for `d`.
-        if eng.scene.len == 0 {
+        // CSSOM View §getBoundingClientRect: a geometry read forces a
+        // synchronous style/layout flush when dirty (#252). The previous
+        // "scene empty only" test compared a slot id against a dense index
+        // and returned stale 0x0 for just-appended nodes. Detached nodes
+        // have no box and stay 0x0 (verified against Chromium); attached
+        // nodes answer from the border boxes layout retained, falling back
+        // to the union of their painted SceneItems.
+        var attached = false;
+        var cur = d;
+        var hops: u32 = 0;
+        while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 8192 {
+            if eng.nodes[cur].kind == NODE_DOCUMENT { attached = true; break; }
+            cur = eng.nodes[cur].parent;
+            hops += 1;
+        }
+        if !attached {
+            eng.out_buf.clear();
+            eng.out_buf.append("0,0,0,0");
+            return eng.out_buf[..];
+        }
+        if eng.style_dirty || eng.scene_dirty || eng.styles.len == 0 {
             css_compute_styles(eng);
             eng.semantic_dirty = true;
             let _ = layout_document(eng, eng.viewport_w);
         }
+        let slot = eng.nodes[d].slot_id;
         var found = false;
         var min_x: f32 = 1e9;
         var min_y: f32 = 1e9;
         var max_x: f32 = -1e9;
         var max_y: f32 = -1e9;
-        var i: u32 = 0;
-        while i < eng.scene.len {
-            let it .= eng.scene[i];
-            if it.dom_slot == d {
-                if !found || it.x < min_x { min_x = it.x; }
-                if !found || it.y < min_y { min_y = it.y; }
-                if !found || (it.x + it.w) > max_x { max_x = it.x + it.w; }
-                if !found || (it.y + it.h) > max_y { max_y = it.y + it.h; }
+        var bi: u32 = 0;
+        while bi < eng.box_rects.len {
+            let br .= eng.box_rects[bi];
+            if br.slot == slot {
+                // Union every fragment (inline boxes split per line,
+                // #inline-rects); blocks record exactly one entry.
+                if !found || br.x < min_x { min_x = br.x; }
+                if !found || br.y < min_y { min_y = br.y; }
+                if !found || (br.x + br.w) > max_x { max_x = br.x + br.w; }
+                if !found || (br.y + br.h) > max_y { max_y = br.y + br.h; }
                 found = true;
             }
-            i += 1;
+            bi += 1;
+        }
+        if !found {
+            var i: u32 = 0;
+            while i < eng.scene.len {
+                let it .= eng.scene[i];
+                if it.dom_slot == slot && it.kind != SCENE_GROUP_BEGIN && it.kind != SCENE_GROUP_END {
+                    if !found || it.x < min_x { min_x = it.x; }
+                    if !found || it.y < min_y { min_y = it.y; }
+                    if !found || (it.x + it.w) > max_x { max_x = it.x + it.w; }
+                    if !found || (it.y + it.h) > max_y { max_y = it.y + it.h; }
+                    found = true;
+                }
+                i += 1;
+            }
         }
         eng.out_buf.clear();
         if !found {
             eng.out_buf.append("0,0,0,0");
         } else {
             format(eng.out_buf, min_x as i32, ",", min_y as i32, ",", (max_x - min_x) as i32, ",", (max_y - min_y) as i32);
+        }
+        return eng.out_buf[..];
+    }
+    if op == 4 {
+        // CSSOM View \u00a7getClientRects backing query (#inline-rects): every
+        // retained fragment for this slot, in layout order, as
+        // "x,y,w,h" joined by ';'. Falls back to painted-item unions per
+        // line when layout retained nothing (e.g. replaced inline boxes).
+        var attached4 = false;
+        var cur4 = d;
+        var hops4: u32 = 0;
+        while cur4 != NONE_U32 && (cur4 as i64) < eng.nodes.len && hops4 < 8192 {
+            if eng.nodes[cur4].kind == NODE_DOCUMENT { attached4 = true; break; }
+            cur4 = eng.nodes[cur4].parent;
+            hops4 += 1;
+        }
+        eng.out_buf.clear();
+        if !attached4 { return eng.out_buf[..]; }
+        if eng.style_dirty || eng.scene_dirty || eng.styles.len == 0 {
+            css_compute_styles(eng);
+            eng.semantic_dirty = true;
+            let _ = layout_document(eng, eng.viewport_w);
+        }
+        let slot4 = eng.nodes[d].slot_id;
+        var first4 = true;
+        var bi4: u32 = 0;
+        while bi4 < eng.box_rects.len {
+            let br .= eng.box_rects[bi4];
+            if br.slot == slot4 {
+                if !first4 { eng.out_buf.append(";"); }
+                format(eng.out_buf, br.x as i32, ",", br.y as i32, ",", br.w as i32, ",", br.h as i32);
+                first4 = false;
+            }
+            bi4 += 1;
+        }
+        if first4 {
+            var i4: u32 = 0;
+            while i4 < eng.scene.len {
+                let it4 .= eng.scene[i4];
+                if it4.dom_slot == slot4 && it4.kind != SCENE_GROUP_BEGIN && it4.kind != SCENE_GROUP_END {
+                    if !first4 { eng.out_buf.append(";"); }
+                    format(eng.out_buf, it4.x as i32, ",", it4.y as i32, ",", it4.w as i32, ",", it4.h as i32);
+                    first4 = false;
+                }
+                i4 += 1;
+            }
         }
         return eng.out_buf[..];
     }
@@ -1280,7 +1378,15 @@ fn hokka_dom_data_op__doc(eng: Engine&, op: u32, h: u64, data: const u8[:]) -> c
             format(eng.out_buf, "rgb(", br, ", ", bg, ", ", bb, ")");
         }
         format(eng.out_buf, ";font-size:", st.font_size as i32, "px;font-weight:", st.font_weight,
-               ";overflow:", if st.overflow_hide != 0 { "hidden" } else { "visible" });
+               ";overflow:", if st.overflow_hide != 0 { "hidden" } else { "visible" },
+               ";border-top-width:", st.border_top_w as i32, "px",
+               ";border-right-width:", st.border_right_w as i32, "px",
+               ";border-bottom-width:", st.border_bottom_w as i32, "px",
+               ";border-left-width:", st.border_left_w as i32, "px",
+               ";padding-top:", st.pad_top as i32, "px",
+               ";padding-right:", st.pad_right as i32, "px",
+               ";padding-bottom:", st.pad_bottom as i32, "px",
+               ";padding-left:", st.pad_left as i32, "px");
         return eng.out_buf[..];
     }
     if eng.nodes[d].text_len == 0 { return ""; }

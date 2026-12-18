@@ -1,0 +1,4 @@
+Living Document native interaction trace (#255/#256, Xvfb :99, xdotool XTest)
+BEFORE (fa3b92a): Tab/Space/type/arrows left 17/160/0/620 unchanged; no focus ring.
+AFTER: Tab focuses Type size (ring); Right x5 -> 22px; Measure 620->640; Serif focus+Space/mouse -> serif manuscript; Sans mouse -> sans; pill opens only on its rect; text typing appends at caret, Backspace deletes.
+Chromium same-sequence (living-document evidence, reused): Measure 620->670 via keyboard works; Declaration readout clean. Hokka readout still shows pre-existing getPropertyPriority TypeErrors (unrelated CSSOM gap, not #255/#256).

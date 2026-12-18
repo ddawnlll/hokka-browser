@@ -1,0 +1,9 @@
+item_count 299 content_height 4802
+{'kind': 'range_track', 'x': 70, 'y': 881, 'w': 760, 'h': 16, 'color': 4287931320, 'dom_slot': 58}
+{'kind': 'range_thumb', 'x': 295, 'y': 873, 'w': 16, 'h': 16, 'color': 4279703315, 'dom_slot': 58}
+{'kind': 'range_track', 'x': 70, 'y': 942, 'w': 760, 'h': 16, 'color': 4287931320, 'dom_slot': 65}
+{'kind': 'range_thumb', 'x': 442, 'y': 934, 'w': 16, 'h': 16, 'color': 4279703315, 'dom_slot': 65}
+{'kind': 'range_track', 'x': 70, 'y': 1003, 'w': 760, 'h': 16, 'color': 4287931320, 'dom_slot': 72}
+{'kind': 'range_thumb', 'x': 252, 'y': 995, 'w': 16, 'h': 16, 'color': 4279703315, 'dom_slot': 72}
+{'kind': 'range_track', 'x': 70, 'y': 1065, 'w': 760, 'h': 16, 'color': 4287931320, 'dom_slot': 79}
+{'kind': 'range_thumb', 'x': 568, 'y': 1057, 'w': 16, 'h': 16, 'color': 4279703315, 'dom_slot': 79}

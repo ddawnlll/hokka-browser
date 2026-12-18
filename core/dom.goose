@@ -327,6 +327,7 @@ fn dom_reset(eng: Engine&) {
     eng.dispatch_path.clear();
     eng.frames.clear();
     eng.doc_meta = DocMeta { .. };
+    eng.doc_encoding = 0x1b; // UTF-8 until the next sniff; never a stale encoding of a closed document
     eng.atom_bytes.clear();
     eng.atom_spans.clear();
     eng.atom_buckets.clear();

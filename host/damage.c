@@ -70,6 +70,8 @@ _Static_assert(sizeof(HokkaDamageTracker) <= 65536,
 #define SCENE_IMAGE       3
 #define SCENE_GROUP_BEGIN 4
 #define SCENE_GROUP_END   5
+#define SCENE_RANGE_TRACK 6
+#define SCENE_RANGE_THUMB 7
 
 #define DAMAGE_COORD_CLAMP_LIMIT 1000000.0
 // Deepest opacity-group nesting the tokenizer tracks before failing closed.
@@ -643,7 +645,7 @@ static HokkaDamageRect group_descendant_union(uint32_t begin_index, uint32_t ite
         SceneItem_g child = hokka_scene_item(index);
         if (child.kind_g == SCENE_GROUP_BEGIN) { depth++; continue; }
         if (child.kind_g == SCENE_GROUP_END) { depth--; continue; }
-        if (child.kind_g != SCENE_RECT && child.kind_g != SCENE_TEXT && child.kind_g != SCENE_IMAGE) continue;
+        if (child.kind_g != SCENE_RECT && child.kind_g != SCENE_TEXT && child.kind_g != SCENE_IMAGE && child.kind_g != SCENE_RANGE_TRACK && child.kind_g != SCENE_RANGE_THUMB) continue;
         if (!isfinite(child.x_g) || !isfinite(child.y_g) || !isfinite(child.w_g) ||
             !isfinite(child.h_g) || !isfinite(child.border_width_g)) continue;  // the main walk fails closed
         united = rect_union(united, scene_item_footprint(&child, scroll_x, scroll_y, scale));
@@ -726,7 +728,7 @@ static void tokenize_scene(TokenSink *sink, HokkaDamageRect viewport,
         }
 
         if (hidden_depth > 0) continue;
-        if (item.kind_g != SCENE_RECT && item.kind_g != SCENE_TEXT && item.kind_g != SCENE_IMAGE) continue;
+        if (item.kind_g != SCENE_RECT && item.kind_g != SCENE_TEXT && item.kind_g != SCENE_IMAGE && item.kind_g != SCENE_RANGE_TRACK && item.kind_g != SCENE_RANGE_THUMB) continue;
         HokkaDamageRect footprint = scene_item_footprint(&item, scroll_x, scroll_y, scale);
         if (!footprint_touches(footprint, viewport)) continue;
         sink_check_exact_shift(sink, item.x_g, item.y_g, item.w_g, item.h_g,

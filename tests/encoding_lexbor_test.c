@@ -19,6 +19,9 @@
 int32_t hokka_encoding_lookup(const uint8_t *label, int64_t len);
 int64_t hokka_encoding_decode_utf8(int32_t enc, const uint8_t *src, int64_t n,
                                    uint8_t *out, int64_t cap);
+int64_t hokka_encoding_encode_bytes(int32_t enc, const uint32_t *cps, int64_t n,
+                                    const uint8_t *repl, int64_t repl_len,
+                                    uint8_t *out, int64_t cap);
 
 static int32_t lookup(const char *label) {
     return hokka_encoding_lookup((const uint8_t *)label, (int64_t)strlen(label));
@@ -124,12 +127,58 @@ static void test_output_bound(void) {
     printf("PASS output bound 3n+4 holds at worst case; overflow and bad ids rejected\n");
 }
 
+/* #243 — the encode leaf behind document-encoding URL serialisation.
+ * WHATWG vectors: Big5/EUC-JP/ISO-2022-JP bytes, unmappable failure without
+ * replacement, replacement substitution, and the stuck-encoder guard. */
+static void encode_one(int32_t enc, uint32_t cp, const uint8_t *repl, int64_t repl_len,
+                       const uint8_t *want, int64_t want_len, const char *label) {
+    uint8_t out[64];
+    int64_t n = hokka_encoding_encode_bytes(enc, &cp, 1, repl, repl_len, out, sizeof out);
+    if (n != want_len || memcmp(out, want, (size_t)n) != 0) {
+        fprintf(stderr, "FAIL encode %s: got %lld bytes\n", label, (long long)n);
+        assert(0);
+    }
+}
+
+static void test_encode_vectors(void) {
+    const uint8_t big5_3000[2] = {0xA1, 0x40};
+    encode_one(lookup("big5"), 0x3000, NULL, 0, big5_3000, 2, "big5 U+3000");
+    const uint8_t big5_20ac[2] = {0xA3, 0xE1};
+    encode_one(lookup("big5"), 0x20AC, NULL, 0, big5_20ac, 2, "big5 U+20AC");
+    const uint8_t euc_a5 = 0x5C;
+    encode_one(lookup("euc-jp"), 0x00A5, NULL, 0, &euc_a5, 1, "euc-jp U+00A5");
+    const uint8_t iso_a5[7] = {0x1B, 0x28, 0x4A, 0x5C, 0x1B, 0x28, 0x42};
+    encode_one(lookup("iso-2022-jp"), 0x00A5, NULL, 0, iso_a5, 7, "iso-2022-jp U+00A5");
+    const uint8_t utf8_snow[3] = {0xE2, 0x98, 0x83};
+    encode_one(lookup("utf-8"), 0x2603, NULL, 0, utf8_snow, 3, "utf-8 U+2603");
+
+    /* Unmappable without a replacement must fail (never spin, never emit). */
+    uint8_t out[64];
+    uint32_t snow = 0x2603;
+    assert(hokka_encoding_encode_bytes(lookup("big5"), &snow, 1, NULL, 0, out, sizeof out) == -1);
+    /* With the WHATWG replacement it substitutes verbatim. */
+    const char *repl = "&#9731;";
+    const uint8_t want_repl[7] = {'&', '#', '9', '7', '3', '1', ';'};
+    encode_one(lookup("big5"), snow, (const uint8_t *)repl, 7, want_repl, 7, "big5 snow repl");
+    /* Bad arguments and overflow fail cleanly. */
+    assert(hokka_encoding_encode_bytes(0x7FFF, &snow, 1, NULL, 0, out, sizeof out) == -1);
+    assert(hokka_encoding_encode_bytes(lookup("big5"), &snow, -1, NULL, 0, out, sizeof out) == -1);
+    assert(hokka_encoding_encode_bytes(lookup("big5"), &snow, 1, NULL, 0, out, 0) == -1);
+    /* A multi-codepoint run keeps ISO-2022-JP escape state continuous. */
+    uint32_t run[3] = {0x65, 0x201C, 0x201D};
+    const uint8_t want_run[11] = {0x65, 0x1B, 0x24, 0x42, 0x21, 0x48, 0x21, 0x49, 0x1B, 0x28, 0x42};
+    int64_t n = hokka_encoding_encode_bytes(lookup("iso-2022-jp"), run, 3, NULL, 0, out, sizeof out);
+    assert(n == 11 && memcmp(out, want_run, 11) == 0);
+    printf("PASS encode vectors: big5, euc-jp, iso-2022-jp, utf-8, replacement, guards\n");
+}
+
 int main(void) {
     test_lookup_aliases();
     test_legacy_vectors();
     test_malformed_input();
     test_chunks_past_scratch();
     test_output_bound();
+    test_encode_vectors();
     printf("[PASS] encoding_lexbor_test\n");
     return 0;
 }

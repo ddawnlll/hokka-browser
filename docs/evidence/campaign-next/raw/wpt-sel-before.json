@@ -1,0 +1,974 @@
+{
+  "wpt_commit": "7901dcf6",
+  "wpt_commit_full": "7901dcf61875fb2ace4a3cd4e3729c66fc9df06f",
+  "hokka_commit": "ddfc2702c697cdb1511ed04febddf02d2ea3a09d",
+  "manifest_sha256": "ff754eab874ef6d166073a489b261d8b24e95f86ddb8b296bbd558302ba5df76",
+  "environment": "headless-linux",
+  "environment_detail": {
+    "platform": "Linux-6.12.115+deb13.1-amd64-x86_64-with-glibc2.41",
+    "python": "3.13.5",
+    "machine": "x86_64"
+  },
+  "test_selection": {
+    "suite_arg": "sel",
+    "hokka_only": true,
+    "suites": [
+      "Targeted sel (subset of wpt071_manifest, unchanged denominator)"
+    ],
+    "reftest_suites": [],
+    "crashtest_suites": []
+  },
+  "not_run_ledger": [
+    {
+      "file": "css/css-content/attr-case-sensitivity-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/attr-case-sensitivity-002.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/attr-case-sensitivity-003.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/attr-case-sensitivity-004.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/attr-chained-pseudo-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/content-none-select-1.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-alt.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-display-contents.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-display-none.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-dynamic.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-gradient.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-image-alt.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-image-no-src.tentative.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-image-src.tentative.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-on-replaced-element.tentative.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-root-canvas-bg-from-body.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-root-canvas-bg.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement-root.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/element-replacement.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/pseudo-element-gradient.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/pseudo-element-image-set.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/pseudo-element-inline-box.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-002.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-003.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-004.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-005.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-006.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-007.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-008.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-009.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-010.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-011.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-012.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-013.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-014.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-015.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-016.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-017.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-018.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-019.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-020.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-021.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-022.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-023.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-024.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-025.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-026.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-027.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-028.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-029.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-030.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-031.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-032.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-033.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-034.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-035.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-002.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-003.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-004.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-letter-005.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-first-line.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-lang-dynamic-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-match-parent-001.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/css-content/quotes-slot-scoping.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "css/reference/pass_if_filler_text_underlined.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/events/event-global.worker.js",
+      "reason": "worker variant not supported by runner"
+    },
+    {
+      "file": "dom/idlharness.any.js",
+      "reason": "no window variant (globals=worker)"
+    },
+    {
+      "file": "dom/idlharness.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "dom/nodes/moveBefore/focus-preserve-render.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-as-flex-item.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/nodes/moveBefore/moveBefore-slot.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/nodes/remove-from-shadow-host-and-adopt-into-iframe.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "dom/slot-recalc.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/api-basics.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/api-surrogates-utf8.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/encodeInto-tail-unmodified.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/encodeInto.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/eof-shift_jis.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/eof-utf-8-one.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/eof-utf-8-three.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/eof-utf-8-two.html",
+      "reason": "reftest outside baseline strata"
+    },
+    {
+      "file": "encoding/idlharness.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/iso-2022-jp-decoder.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/backpressure.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-attributes.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-bad-chunks.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-ignore-bom.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-incomplete-input.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-non-utf8.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-split-character.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/decode-utf8.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/encode-bad-chunks.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/encode-utf8.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/streams/readable-writable-properties.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-arguments.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-byte-order-marks.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-copy.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-fatal-streaming.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-fatal.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-ignorebom.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-streaming.any.js#worker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textdecoder-utf16-surrogates.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "encoding/textencoder-utf16-surrogates.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    },
+    {
+      "file": "url/idlharness.any.js#dedicatedworker",
+      "reason": "worker/serviceworker variant not supported by runner"
+    }
+  ],
+  "inventory": {
+    "css": {
+      "any_js": 0,
+      "crash_html": 512,
+      "other_html": 6954,
+      "reftest_html": 11447,
+      "testharness_html": 4615,
+      "window_js": 0,
+      "worker_js": 0
+    },
+    "dom": {
+      "any_js": 10,
+      "crash_html": 38,
+      "other_html": 40,
+      "reftest_html": 5,
+      "testharness_html": 551,
+      "window_js": 32,
+      "worker_js": 1
+    },
+    "encoding": {
+      "any_js": 38,
+      "crash_html": 2,
+      "other_html": 45,
+      "reftest_html": 4,
+      "testharness_html": 111,
+      "window_js": 4,
+      "worker_js": 0
+    },
+    "html": {
+      "any_js": 0,
+      "crash_html": 84,
+      "other_html": 490,
+      "reftest_html": 513,
+      "testharness_html": 760,
+      "window_js": 22,
+      "worker_js": 0
+    },
+    "url": {
+      "any_js": 25,
+      "crash_html": 0,
+      "other_html": 0,
+      "reftest_html": 0,
+      "testharness_html": 6,
+      "window_js": 4,
+      "worker_js": 0
+    }
+  },
+  "timestamp_utc": "2026-12-15T20:54:58Z",
+  "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
+  "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
+  "execution_summary": {
+    "discovered_html": 0,
+    "selected_subtests_and_tests": 601,
+    "executed": 601,
+    "passed": 77,
+    "failed": 506,
+    "crashed": 0,
+    "timed_out": 0,
+    "runner_timeout": 0,
+    "runner_error": 0,
+    "unsupported": 0,
+    "infra_error": 0,
+    "not_run": 18,
+    "not_run_ledger_entries": 106,
+    "status_counts": {
+      "FAIL": 506,
+      "PASS": 77,
+      "NOTRUN": 18
+    }
+  },
+  "unexpected_404s": [],
+  "suites": [
+    {
+      "suite": "Targeted sel (subset of wpt071_manifest, unchanged denominator)",
+      "files_count": 18,
+      "total": 601,
+      "hokka": 77,
+      "hokka_statuses": {
+        "FAIL": 506,
+        "PASS": 77,
+        "NOTRUN": 18
+      },
+      "chrome": null,
+      "chrome_statuses": null,
+      "firefox": null,
+      "firefox_statuses": null,
+      "matched_vs_chrome": null,
+      "matched_vs_firefox": null,
+      "top_missing_apis": [
+        [
+          "el.setRangeText",
+          90
+        ],
+        [
+          "element.setRangeText",
+          56
+        ],
+        [
+          "el.setSelectionRange",
+          46
+        ],
+        [
+          "el.select",
+          23
+        ],
+        [
+          "input.select",
+          22
+        ],
+        [
+          "element.setSelectionRange",
+          20
+        ],
+        [
+          "input.setSelectionRange",
+          15
+        ],
+        [
+          "element.select",
+          10
+        ],
+        [
+          "textarea.setSelectionRange",
+          3
+        ]
+      ],
+      "failure_samples": [
+        {
+          "file": "html/semantics/forms/textfieldselection/defaultSelection.html",
+          "subtest": "Default selectionStart and selectionEnd for [object Object]",
+          "status": "FAIL",
+          "message": "assert_equals: expected (number) 0 but got (undefined) undefined"
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/defaultSelection.html",
+          "subtest": "selectionStart and selectionEnd do not change when same value set again for [object Object]",
+          "status": "FAIL",
+          "message": "assert_equals: expected (number) 0 but got (undefined) undefined"
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/defaultSelection.html",
+          "subtest": "selectionStart and selectionEnd change when value changed to upper case for [object Object]",
+          "status": "FAIL",
+          "message": "assert_equals: expected (number) 3 but got (undefined) undefined"
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: select()",
+          "status": "FAIL",
+          "message": "promise_test: Unhandled rejection with value: object \"TypeError: el.setRangeText is not a function\""
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: select() a second time (must not fire select)",
+          "status": "FAIL",
+          "message": "promise_test: Unhandled rejection with value: object \"TypeError: el.select is not a function\""
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: select() disconnected node",
+          "status": "FAIL",
+          "message": "promise_test: Unhandled rejection with value: object \"TypeError: el.select is not a function\""
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: select() event queue",
+          "status": "FAIL",
+          "message": "promise_test: Unhandled rejection with value: object \"TypeError: el.select is not a function\""
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: select() twice in disconnected node (must fire select only once)",
+          "status": "FAIL",
+          "message": "assert_equals: expected (number) 0 but got (undefined) undefined"
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: selectionStart",
+          "status": "FAIL",
+          "message": "promise_test: Unhandled rejection with value: object \"TypeError: el.setRangeText is not a function\""
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: selectionStart disconnected node",
+          "status": "FAIL",
+          "message": "assert_true: event didn't fire expected true got false"
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: selectionStart event queue",
+          "status": "FAIL",
+          "message": "assert_true: event didn't fire expected true got false"
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: selectionStart twice in disconnected node (must fire select only once)",
+          "status": "FAIL",
+          "message": "assert_equals: expected (number) 0 but got (undefined) undefined"
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: selectionEnd",
+          "status": "FAIL",
+          "message": "promise_test: Unhandled rejection with value: object \"TypeError: el.setRangeText is not a function\""
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: selectionEnd disconnected node",
+          "status": "FAIL",
+          "message": "assert_true: event didn't fire expected true got false"
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: selectionEnd event queue",
+          "status": "FAIL",
+          "message": "assert_true: event didn't fire expected true got false"
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: selectionEnd twice in disconnected node (must fire select only once)",
+          "status": "FAIL",
+          "message": "assert_equals: expected (number) 0 but got (undefined) undefined"
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: selectionDirection",
+          "status": "FAIL",
+          "message": "promise_test: Unhandled rejection with value: object \"TypeError: el.setRangeText is not a function\""
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: selectionDirection disconnected node",
+          "status": "FAIL",
+          "message": "assert_true: event didn't fire expected true got false"
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: selectionDirection event queue",
+          "status": "FAIL",
+          "message": "assert_true: event didn't fire expected true got false"
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "subtest": "textarea: selectionDirection twice in disconnected node (must fire select only once)",
+          "status": "FAIL",
+          "message": "assert_equals: expected (number) 0 but got (undefined) undefined"
+        }
+      ],
+      "files": [
+        {
+          "file": "html/semantics/forms/textfieldselection/defaultSelection.html",
+          "hokka_harness": "ERROR",
+          "hokka_message": "3 duplicate test names: \"Default selectionStart and selectionEnd for [object Object]\", \"selectionStart and selectionEnd do not change when same value set again for [object Object]\", \"selectionStart and selectionEnd change when value changed to upper case for [object Object]\"",
+          "hokka_duration_ms": 197.9,
+          "hokka_pass": 0,
+          "hokka_total": 6,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/select-event.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 525.9,
+          "hokka_pass": 30,
+          "hokka_total": 270,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/selection-after-content-change.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 140.7,
+          "hokka_pass": 0,
+          "hokka_total": 18,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/selection-not-application-textarea.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 99.9,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/selection-not-application.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 168.9,
+          "hokka_pass": 21,
+          "hokka_total": 71,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/selection-preserved-after-text-password-type-change.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 237.7,
+          "hokka_pass": 0,
+          "hokka_total": 6,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/selection-readonly-keyboard.tentative.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 156.8,
+          "hokka_pass": 0,
+          "hokka_total": 5,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/selection-set-value-after-focus.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 112.5,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/selection-start-end-extra.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 110.4,
+          "hokka_pass": 1,
+          "hokka_total": 11,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/selection-start-end.html",
+          "hokka_harness": "RUNNER_TIMEOUT",
+          "hokka_message": null,
+          "hokka_duration_ms": 156.2,
+          "hokka_pass": 3,
+          "hokka_total": 45,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/selection-value-interactions.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 106.8,
+          "hokka_pass": 2,
+          "hokka_total": 14,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/selection.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 185.1,
+          "hokka_pass": 0,
+          "hokka_total": 18,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/setSelectionRange.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 131.9,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/textarea-selection-while-parsing.xhtml",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 150.2,
+          "hokka_pass": 0,
+          "hokka_total": 1,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 234.1,
+          "hokka_pass": 16,
+          "hokka_total": 88,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/textfieldselection/textfieldselection-setSelectionRange.html",
+          "hokka_harness": "RUNNER_ERROR",
+          "hokka_message": "TypeError: input.setSelectionRange is not a function",
+          "hokka_duration_ms": 153.5,
+          "hokka_pass": 0,
+          "hokka_total": 0,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/the-input-element/selection-weekmonth.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 161.0,
+          "hokka_pass": 2,
+          "hokka_total": 6,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        },
+        {
+          "file": "html/semantics/forms/the-input-element/selection.html",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 124.6,
+          "hokka_pass": 2,
+          "hokka_total": 42,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        }
+      ]
+    }
+  ],
+  "reftest_suites": [],
+  "crashtest_suites": [],
+  "reftest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "crashtest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "totals": {
+    "total": 601,
+    "hokka": 77,
+    "hokka_pct": 12.8,
+    "chrome": null,
+    "chrome_pct": null,
+    "firefox": null,
+    "firefox_pct": null,
+    "matched_vs_chrome_pct": null,
+    "matched_vs_firefox_pct": null
+  }
+}

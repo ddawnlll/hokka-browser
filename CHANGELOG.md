@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.7.2 — Document & CSSOM Foundation (unreleased, PRs #249/#250)
+
+WPT-driven conformance work on the v0.7.1 pinned baseline (WPT `7901dcf`,
+manifest unchanged). Verified on Linux x86_64 only. **Not a public
+release**: #19 (site isolation) remains open and blocking.
+
+- **CSSStyleDeclaration (#242).** `el.style` is now backed by the `style`
+  attribute with CSSOM parse/serialize, camelCase↔kebab mapping,
+  `get/set/removeProperty`, priority, `cssText`, `item`/`length`.
+  Measured: css/ testharness 1,873 → 14,815 passes.
+- **Document API (#246).** `createAttribute(NS)`, attribute-node setters,
+  processing-instruction pseudo-attributes. dom/ +917 passes.
+- **DOMParser + DOMException (#245).** HTML/XML `parseFromString` with
+  `parsererror` fallback; exception `name`.
+- **CSS global (#244).** `CSS.supports`, `CSS.escape`, `CSS.highlights`.
+- **HTMLAnchorElement reflection in document encoding (#243, anchor
+  half).** Full URL reflection (`a.search` et al.), document-encoding
+  query encode, runner no longer overrides `<meta charset>`.
+  Measured: encoding/ 4,044 → 197,836 passes. Iframe subdocuments are
+  blocked pending the `doc_id` records design (#206) — see
+  `docs/evidence/wpt-072-243/DESIGN.md`. #19 audit: no false positives,
+  gate preserved.
+- Full acceptance: `docs/evidence/wpt-072/README.md` (19 documented
+  honest-cost file drops; 552 files gained).
+
 ## v0.7.0 — Hokka UI Everywhere (Developer Preview)
 
 Verified on Linux x86_64 only. macOS and Windows ship in the same tree with

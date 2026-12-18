@@ -1,0 +1,24 @@
+Living Document interaction trace (identical page, 4 engines)
+=========================================================
+
+Hokka v0.7.2 (0ee95db) — probe + drive :
+pre_color=red  post_fontsize=22px  post_priority=important  cssText=color: red; font-size: 22px; border-color: blue !important  after_remove_color=\"\"  dom_grown=7:grown  parse_html=HTML/1  parse_xml_bad=parsererror  supports_grid=true  supports_bogus=false  escape=\\-  url_search=?q=%C4%B0stanbul  url_q=İstanbul  layout_ms=0.00 rect=0x0" 
+
+Hokka v0.7.1 (fa3b92a) — same drive:
+THREW=TypeError: x.style.getPropertyValue is not a function  THREW=TypeError: document.createAttribute is not a function  THREW=ReferenceError: DOMParser is not defined  THREW=ReferenceError: CSS is not defined  url_search=undefined  url_q=İstanbul  layout_ms=0.00 rect=0x0" 
+
+Hokka v0.7.0 (c5de69a) — same drive (identical to v0.7.1 except layout timing):
+THREW=TypeError: x.style.getPropertyValue is not a function  THREW=TypeError: document.createAttribute is not a function  THREW=ReferenceError: DOMParser is not defined  THREW=ReferenceError: CSS is not defined  url_search=undefined  url_q=İstanbul  layout_ms=1.00 rect=0x0" 
+
+Chromium 156 — initial render + script init (headless screenshot + dump-dom):
+  Declaration block readout rendered; [init] trace line present; all sections visible (see living-document-chromium.png).
+
+Bench/image-mem (fixtures/living-document.html, 900px):
+  v070: peak 17980 KiB, parse 34245us, steady RSS 18220 KiB, scene 294
+  v071: peak 18876 KiB, parse 35264us, steady RSS 19328 KiB, scene 289
+  v072: peak 18864 KiB, parse 31174us, steady RSS 19264 KiB, scene 289
+
+Defects observed (filed as issues):
+  1. getBoundingClientRect returns 0x0 for detached/just-created nodes in all Hokka versions (layout read probe).
+  2. input[type=range] renders as text field in headless PPM painter (no slider thumb/track).
+  3. iframe.contentWindow and Element.attachShadow are undefined (known #243/#247 scope, honestly absent).

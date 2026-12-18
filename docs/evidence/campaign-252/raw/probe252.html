@@ -1,0 +1,19 @@
+<!doctype html><html><head><style>.box{width:120px;height:40px}body{margin:0}</style></head><body><div id="pre" style="width:200px;height:30px;background:red">pre</div><script>
+function fmt(r){return r.width+'x'+r.height+'@'+r.left+','+r.top}
+var d=document.createElement('div'); d.textContent='hello';
+console.log('PROBE detached:'+fmt(d.getBoundingClientRect())+' conn='+d.isConnected);
+document.body.appendChild(d);
+console.log('PROBE attached:'+fmt(d.getBoundingClientRect())+' conn='+d.isConnected+' ow='+d.offsetWidth+' oh='+d.offsetHeight+' cw='+d.clientWidth+' ch='+d.clientHeight);
+var e=document.createElement('div'); e.className='box';
+console.log('PROBE styled-detached:'+fmt(e.getBoundingClientRect())+' conn='+e.isConnected);
+document.body.appendChild(e);
+console.log('PROBE styled-attached:'+fmt(e.getBoundingClientRect()));
+var empty=document.createElement('div'); document.body.appendChild(empty);
+console.log('PROBE empty:'+fmt(empty.getBoundingClientRect())+' ow='+empty.offsetWidth);
+var pre=document.getElementById('pre');
+console.log('PROBE pre:'+fmt(pre.getBoundingClientRect())+' ow='+pre.offsetWidth+' oh='+pre.offsetHeight);
+var inp=document.createElement('input'); inp.type='range'; inp.min='0'; inp.max='100'; inp.value='25';
+document.body.appendChild(inp);
+console.log('PROBE range:'+fmt(inp.getBoundingClientRect())+' val='+inp.value+' ow='+inp.offsetWidth+' oh='+inp.offsetHeight);
+try{var crs=d.getClientRects(); console.log('PROBE rects len='+crs.length+' w='+(crs.length?crs[0].width:'-')+' h='+(crs.length?crs[0].height:'-'))}catch(x){console.log('PROBE rects threw '+x)}
+</script></body></html>

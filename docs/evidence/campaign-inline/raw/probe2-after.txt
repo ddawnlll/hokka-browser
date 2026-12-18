@@ -1,0 +1,4 @@
+konsol · sekme 1 · 3 mesaj (hata 0 · uyarı 0 · bilgi 3)
+bilgi  PROBE ab:5x5@33,0                                         file:///home/quant/src/hokka-camp-w7/.w7tmp/probe2.html#script-0:3
+bilgi  PROBE ab2:5x5@33,120                                      file:///home/quant/src/hokka-camp-w7/.w7tmp/probe2.html#script-0:4
+bilgi  PROBE ct:300x100@0,20                                     file:///home/quant/src/hokka-camp-w7/.w7tmp/probe2.html#script-0:5

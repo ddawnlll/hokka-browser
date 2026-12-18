@@ -2016,14 +2016,56 @@ recursive fn match_simple_selector(eng: Engine&, dense: u32, part: const u8[:]) 
                 }
                 return false;
             }
-            // :focus matches the element carrying autofocus (HTML §4.10.11).
-            // Without a live focus model, only autofocus is honored so authors'
-            // focus styles paint on load exactly as in Chrome. Attribute names
-            // are case-normalized to lowercase at parse time (find_attr is the
-            // case-insensitive lookup; has_attr is exact, so it cannot see them).
+            // :focus matches the live focused element (form.goose owns the
+            // focus model); autofocus elements also match on load so authors'
+            // focus styles paint exactly as in Chrome. Attribute names are
+            // case-normalized to lowercase at parse time (find_attr is the
+            // case-insensitive lookup; has_attr is exact, so it cannot see
+            // them). #255/#256: focus_dense is live, not autofocus-only.
             if ascii_ieq(pname, "focus") {
+                if dense == eng.focus_dense { continue; }
                 if find_attr(eng, dense, "autofocus").val_len > 0 || has_attr(eng, dense, "autofocus") { continue; }
                 return false;
+            }
+            if ascii_ieq(pname, "focus-visible") {
+                // Keyboard focus always shows the ring; text-entry controls
+                // show it for mouse focus too (Selectors 4 heuristic, mirrored
+                // in selector_matcher.goose sel_is_text_input_control).
+                let live_focus = dense == eng.focus_dense;
+                let auto_focus = !live_focus && (find_attr(eng, dense, "autofocus").val_len > 0 || has_attr(eng, dense, "autofocus"));
+                if !live_focus && !auto_focus { return false; }
+                if eng.focus_from_keyboard || auto_focus { continue; }
+                let tag = eng.nodes[dense].tag;
+                if tag == TAG_TEXTAREA { continue; }
+                if tag == TAG_INPUT {
+                    let ta = find_attr(eng, dense, "type");
+                    if ta.val_len == 0 { continue; }
+                    let tv = eng.text_buf[(ta.val_off as i64)..((ta.val_off + ta.val_len) as i64)];
+                    if ascii_ieq(tv, "button") || ascii_ieq(tv, "submit") || ascii_ieq(tv, "reset") ||
+                       ascii_ieq(tv, "checkbox") || ascii_ieq(tv, "radio") || ascii_ieq(tv, "range") ||
+                       ascii_ieq(tv, "color") || ascii_ieq(tv, "file") || ascii_ieq(tv, "image") ||
+                       ascii_ieq(tv, "hidden") { return false; }
+                    continue;
+                }
+                let ce = find_attr(eng, dense, "contenteditable");
+                if ce.val_len > 0 {
+                    let cv = eng.text_buf[(ce.val_off as i64)..((ce.val_off + ce.val_len) as i64)];
+                    if !ascii_ieq(cv, "false") { continue; }
+                }
+                if live_focus && dense == eng.focus_dense && eng.focus_from_keyboard { continue; }
+                return false;
+            }
+            if ascii_ieq(pname, "focus-within") {
+                var cur = eng.focus_dense;
+                var hops: i32 = 0;
+                var found = false;
+                while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 128 {
+                    if cur == dense { found = true; break; }
+                    cur = eng.nodes[cur].parent;
+                    hops += 1;
+                }
+                if !found { return false; }
+                continue;
             }
             // :hover matches the pointer's element chain. Setting hover_rules tells
             // core/pointer.goose that a hover move must restyle the page.
@@ -2056,7 +2098,7 @@ fn match_selector(eng: Engine&, dense: u32, sel: const u8[:]) -> bool {
     if s.len == 0 { return false; }
     if find_ci(s, ":hover") >= 0 { eng.hover_rules = true; }
     if eng.atom_spans.len > 0 && (eng.nodes[dense].html_tag != HtmlTag.Unknown || eng.nodes[dense].tag_atom != ATOM_NONE) {
-        let matched, err = matches_selector_str(eng, dense, s, InteractionState { hovered_node: eng.hover_dense });
+        let matched, err = matches_selector_str(eng, dense, s, InteractionState { hovered_node: eng.hover_dense, focused_node: eng.focus_dense, focus_from_keyboard: eng.focus_from_keyboard });
         if err == AnserError.Ok { return matched; }
     }
     // Walk right-to-left over simple selector parts separated by whitespace or '>'.
@@ -2214,6 +2256,13 @@ fn ua_default_style(eng: Engine&, dense: u32, tag: u16, parent_st: Style) -> Sty
             if ta.val_len > 0 && (ascii_ieq(tval, "checkbox") || ascii_ieq(tval, "radio")) {
                 st.width = 16.0; st.height = 16.0;
                 st.margin_right = 4.0;
+            } else if ta.val_len > 0 && ascii_ieq(tval, "range") {
+                // HTML §4.10.5.1.13: range has no text field chrome (#253).
+                st.width = 129.0; st.height = 16.0;
+                st.border_width = 0.0; st.border_top_w = 0.0; st.border_right_w = 0.0;
+                st.border_bottom_w = 0.0; st.border_left_w = 0.0;
+                st.border_radius = 0.0; st.bg_color = 0;
+                st.pad_top = 0.0; st.pad_bottom = 0.0; st.pad_left = 0.0; st.pad_right = 0.0;
             } else if ta.val_len > 0 && (ascii_ieq(tval, "submit") || ascii_ieq(tval, "button") || ascii_ieq(tval, "reset")) {
                 st.bg_color = 0xFFE2E8F0;
                 st.pad_top = 4.0; st.pad_bottom = 4.0; st.pad_left = 10.0; st.pad_right = 10.0;
@@ -2370,6 +2419,17 @@ fn ua_default_style(eng: Engine&, dense: u32, tag: u16, parent_st: Style) -> Sty
         st.is_monospace = 1;
     } else if tag == TAG_BR {
         st.display = DISPLAY_INLINE;
+    }
+    // UA focus ring (#255/#256): the focused element (and autofocus stand-ins)
+    // gets a solid outline unless the author already styled one. Author
+    // outline rules cascade after this default in css_compute_styles.
+    if dense == eng.focus_dense || find_attr(eng, dense, "autofocus").val_len > 0 {
+        if st.outline_style == 0 {
+            st.outline_style = 1;
+            st.outline_width = 2.0;
+            st.outline_color = 0xFF0066CC;
+            st.outline_current = 0;
+        }
     }
     st
 }

@@ -1,0 +1,15 @@
+<!doctype html><body><script>
+function L(s){console.log(s);}
+var i=document.createElement('input'); i.type='text'; i.value='abcde';
+L('init:'+i.selectionStart+','+i.selectionEnd+','+i.selectionDirection);
+i.setSelectionRange(1,3,'backward'); L('ssr:'+i.selectionStart+','+i.selectionEnd+','+i.selectionDirection);
+i.value='abcde'; L('same:'+i.selectionStart+','+i.selectionEnd+','+i.selectionDirection);
+i.value='abcdefg'; L('diff:'+i.selectionStart+','+i.selectionEnd+','+i.selectionDirection);
+var cb=document.createElement('input'); cb.type='checkbox'; L('cb:'+cb.selectionStart);
+try{cb.selectionStart=0; L('cbset:OK');}catch(e){L('cbset:'+e.name);}
+try{cb.setSelectionRange(0,0);}catch(e){L('cbssr:'+e.name);}
+var ta=document.createElement('textarea'); ta.value='hello'; L('ta:'+ta.selectionStart+','+ta.selectionEnd+','+ta.selectionDirection);
+var fired=0; i.addEventListener('select',function(e){fired++; L('EVENT trusted='+e.isTrusted+' bubbles='+e.bubbles+' cancelable='+e.cancelable);});
+i.setSelectionRange(0,1); L('syncFired='+fired);
+setTimeout(function(){L('asyncFired='+fired);},20);
+</script></body>
