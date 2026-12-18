@@ -15,7 +15,7 @@
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. Each denial permits only its exact
 #   loopback GET sequence, counting overlong request lines, other rejected
-#   requests and non-GET methods.
+#   requests and non-GET methods. Malformed URLs count without storing their text.
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
@@ -91,14 +91,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         # A rejected method must not count as the expected GET at that path.
         if self.command != "GET":
             target = f"{self.command} {target}"
-        self.request_targets.append(target)
         # Keep the forbidden target guarded even outside the denial cases.
         try:
             if urlsplit(self.path).path == "/userinfo-target":
                 self.userinfo_requested.set()
         except ValueError:
+            self.request_targets.append("[invalid request]")
             self.send_error(400)
             return False
+        self.request_targets.append(target)
         return True
 
     # Stream both sides of the inclusive body limit in bounded chunks.
