@@ -15,7 +15,7 @@
 #   the ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. A redirect with userinfo must be
 #   denied before contact. Diagnostics omit userinfo, queries, fragments and
-#   ASCII controls, Unicode line breaks and bidirectional controls.
+#   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -166,6 +166,7 @@ def main() -> int:
         blocked_hosts = (
             "https://example.com/",
             "https://example.com/\u200djoined\u2060text",
+            "https://example.com/\u00a0space",
             "http://localhost.invalid/",
             "http://127.0.0.1.invalid/",
         )
@@ -187,7 +188,10 @@ def main() -> int:
                           "https://example.com/\rreturn-marker",
                           "https://example.com/\x1b[31mcolor-marker",
                           "https://example.com/\x7fdelete-marker",
+                          "https://example.com/\u0080first-control",
                           "https://example.com/\u0085next-line",
+                          "https://example.com/\u009b31mcolor-marker",
+                          "https://example.com/\u009flast-control",
                           "https://example.com/\u2028line-separator",
                           "https://example.com/\u2029paragraph-separator")
         # Test each control alone so one redaction cannot mask a missed control.
