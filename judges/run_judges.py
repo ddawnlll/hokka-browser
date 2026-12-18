@@ -407,6 +407,8 @@ def test_color_declarations():
         "red;color:darkvar(--missing,green)": 0xFFFF0000,
         r"red;--ink:green;color:v\61 r(--ink, red)": 0xFF008000,
         r"red;--ink:v\61 r(--missing,green);color:var(--ink)": 0xFF008000,
+        # A defined empty token list contributes nothing, not the fallback.
+        "red;--empty:;color:var(--empty,red) green": 0xFF008000,
         # A fallback cannot rescue a malformed custom property name.
         "red;color:var(ink, green)": 0xFFFF0000,
         "red;color:var(-ink, green)": 0xFFFF0000,

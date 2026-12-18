@@ -479,8 +479,8 @@ fn css_may_contain_var(value: const u8[:]) -> bool {
 }
 
 // Returns the value of custom property `--name` on `node_idx` or its nearest
-// ancestor (CSS Variables §2 inheritance), or empty if unset.
-fn css_var_lookup(eng: Engine&, node_idx: u32, raw_name: const u8[:]) -> const u8[:] {
+// ancestor (CSS Variables §2 inheritance). An empty value is still present.
+fn css_var_lookup(eng: Engine&, node_idx: u32, raw_name: const u8[:]) -> const u8[:], bool {
     // The token excludes trivia; escaped trailing whitespace belongs to the name.
     var decoded: u8[..1024] = [];
     let name = css_property_name(raw_name, decoded);
@@ -493,12 +493,12 @@ fn css_var_lookup(eng: Engine&, node_idx: u32, raw_name: const u8[:]) -> const u
             let v .= eng.css_var_vals[i];
             let ns = eng.text_buf[(n.val_off as i64)..((n.val_off + n.val_len) as i64)];
             if bytes_eq(ns, name) {
-                return eng.text_buf[(v.val_off as i64)..((v.val_off + v.val_len) as i64)];
+                return eng.text_buf[(v.val_off as i64)..((v.val_off + v.val_len) as i64)], true;
             }
         }
         cur = eng.nodes[cur].parent;
     }
-    ""
+    return "", false;
 }
 
 // Substitutes every `var(--name)` / `var(--name, fallback)` in `raw` using
@@ -528,9 +528,9 @@ fn substitute_vars(eng: Engine&, node_idx: u32, raw: const u8[:], out: u8[>..]&)
                 i = tokenizer.start_pos;
                 let name, comma, closing = css_var_arguments(src, tokenizer.pos);
                 let after = if closing < src.len { closing + 1 } else { src.len };
-                let found = css_var_lookup(eng, node_idx, name);
-                if found.len > 0 {
-                    for b in 0..found.len { out.push(found[b]); }
+                let value, found = css_var_lookup(eng, node_idx, name);
+                if found {
+                    for position in 0..value.len { out.push(value[position]); }
                     changed = true;
                 } else if comma >= 0 {
                     let fallback = trim_ws(src[(comma + 1)..closing]);
