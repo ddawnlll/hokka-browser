@@ -416,7 +416,7 @@ fn css_tail_rounds_up(tail: const u8[:], distance: u64, denominator: u64, odd: b
 
 // Divide a wide significand by 10^places (0..26) before rounding to f64.
 // Keep powers of two in the exact binary scale: twice 5^26 fits in u64.
-fn css_wide_decimal(digits: u64, places: i64, tail: const u8[:]) -> f64 {
+fn css_wide_decimal(digits: u64, places: i64, tail: const u8[:], tail_factor: u64) -> f64 {
     var divisor: u64 = 1;
     var scale: f64 = 1.0;
     var remaining = places;
@@ -433,7 +433,7 @@ fn css_wide_decimal(digits: u64, places: i64, tail: const u8[:]) -> f64 {
     // Generate 53 significant bits, then round once to nearest, ties to even.
     var quotient = digits / divisor;
     var remainder = digits % divisor;
-    var denominator: u64 = 2;
+    var denominator = 2 * tail_factor;
     while quotient < 4503599627370496 {
         denominator *= 2;
         remainder *= 2;
@@ -522,7 +522,7 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
         if tail_start == n {
             tail_start = tail_end;
         }
-        return css_wide_decimal(digits, -shift, input[tail_start..tail_end]) * sign, is_integer;
+        return css_wide_decimal(digits, -shift, input[tail_start..tail_end], 1) * sign, is_integer;
     }
     // Keep the odd factor exact until conversion. The remaining power of
     // two scales without rounding; stop before multiplying past u64 max.
@@ -536,6 +536,11 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
             places -= 1;
         }
         if places == 0 {
+            // With 19 retained digits only one factor of five fits. Apply
+            // it to the omitted fraction too, before rounding the product.
+            if tail_start < tail_end {
+                return css_wide_decimal(product, 0, input[tail_start..tail_end], 5) * scale * sign, is_integer;
+            }
             return product * scale * sign, is_integer;
         }
     }

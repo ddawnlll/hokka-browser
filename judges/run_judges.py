@@ -348,6 +348,9 @@ def test_color_declarations():
         # A nonzero fractional tail breaks the binary64 tie at 10**18 + 64.
         "1000000000000000064.0 100% 50%": 0xFFAA00FF,
         "1000000000000000064.1 100% 50%": 0xFFFFCC00,
+        # The twentieth integer digit breaks a tie after scaling by ten.
+        "10000000000000005120 100% 50%": 0xFFFFEE00,
+        "10000000000000005121 100% 50%": 0xFFFF00EE,
         # 2**64 is exactly representable and leaves 16 grad (14.4 degrees).
         "18446744073709551616grad 100% 50%": 0xFFFF3D00,
         "-18446744073709551616grad 100% 50%": 0xFFFF003D,
