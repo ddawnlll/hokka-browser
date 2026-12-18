@@ -13,8 +13,8 @@
 #   Spins up a local ThreadingHTTPServer on 127.0.0.1 and drives `build/hokka`
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
-#   document output or extra diagnostics. Userinfo and eleventh redirects must
-#   fail before target contact by any method, in origin or absolute form.
+#   document output or extra diagnostics. Each denial permits only its exact
+#   loopback request sequence, counting contact before method dispatch.
 #   HTTP 404 request sequences preserve queries and omit fragments.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
@@ -63,7 +63,6 @@ PAGES = {
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    index_requested = threading.Event()
     userinfo_requested = threading.Event()
     request_targets: list[str] = []
 
@@ -75,15 +74,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not super().parse_request():
             return False
         self.request_targets.append(self.path)
+        # Keep the forbidden target guarded even outside the denial cases.
         try:
-            target_path = urlsplit(self.path).path
+            if urlsplit(self.path).path == "/userinfo-target":
+                self.userinfo_requested.set()
         except ValueError:
             self.send_error(400)
             return False
-        if target_path == "/index.html":
-            self.index_requested.set()
-        if target_path == "/userinfo-target":
-            self.userinfo_requested.set()
         return True
 
     # Stream both sides of the inclusive body limit in bounded chunks.
@@ -234,7 +231,7 @@ def main() -> int:
             "http://localhost.invalid/",
             "http://127.0.0.1.invalid/",
         )
-        denials = [("javascript:alert(1)", "blocked URL scheme (only http, https, file allowed)")]
+        denials = [("javascript:alert(1)", "blocked URL scheme (only http, https, file allowed)", [])]
         # WinHTTP checks the next scheme explicitly; libcurl rejects it in transit.
         file_denial = "network error: Unsupported protocol"
         limit_denial = "network error: Number of redirects hit maximum amount"
@@ -244,10 +241,12 @@ def main() -> int:
             file_label = FILE_TARGET if len(FILE_TARGET.encode("utf-8")) <= 160 else "[redacted]"
             file_denial = f"blocked URL scheme (only http, https allowed): {file_label}"
             limit_denial = "too many redirects (max 10)"
-        denials.append((f"{base}/oversized", "response exceeded 16 MiB limit"))
-        denials.append((f"{base}/redir-file", file_denial))
-        denials.append((f"{base}/redir-11", limit_denial))
-        denials.append((f"{base}/redir-userinfo", userinfo_denial))
+        # Ten redirects reach /redir; following its Location would be hop eleven.
+        allowed_chain = [f"/redir-{remaining}" for remaining in range(11, 1, -1)] + ["/redir"]
+        denials.append((f"{base}/oversized", "response exceeded 16 MiB limit", ["/oversized"]))
+        denials.append((f"{base}/redir-file", file_denial, ["/redir-file"]))
+        denials.append((f"{base}/redir-11", limit_denial, allowed_chain))
+        denials.append((f"{base}/redir-userinfo", userinfo_denial, ["/redir-userinfo"]))
         sensitive_urls = (userinfo_target, "https://example.com/?token=query-marker",
                           "https://example.com/".ljust(161, "x"),
                           "https://example.com/".ljust(179, "x") + "\u20ac",
@@ -265,13 +264,12 @@ def main() -> int:
         # Test each control alone so one redaction cannot mask a missed control.
         bidi_controls = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
         sensitive_urls += tuple(f"https://example.com/{control}marker" for control in bidi_controls)
-        denials.extend((url, "blocked by LOCAL_ONLY security policy: [redacted]")
+        denials.extend((url, "blocked by LOCAL_ONLY security policy: [redacted]", [])
                        for url in sensitive_urls)
-        denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}")
+        denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}", [])
                        for url in blocked_hosts)
-        # The allowed ten-hop chain and forbidden eleventh hop share a target.
-        Handler.index_requested.clear()
-        for url, reason in denials:
+        for url, reason, expected_targets in denials:
+            Handler.request_targets.clear()
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
                 raise AssertionError(f"unexpected stdout for blocked URL {url}")
@@ -279,8 +277,8 @@ def main() -> int:
             denial = f"error: fetch failed for {displayed_url}: {reason}"
             if result.stderr.splitlines() != [denial]:
                 raise AssertionError(f"expected only {denial!r}, got: {result.stderr!r}")
-        if Handler.index_requested.is_set():
-            raise AssertionError("broker contacted /index.html beyond the ten-redirect limit")
+            if Handler.request_targets != expected_targets:
+                raise AssertionError(f"expected {expected_targets}, got {Handler.request_targets}")
         if Handler.userinfo_requested.is_set():
             raise AssertionError("LOCAL_ONLY contacted the userinfo target before denial")
         print("[PASS] M2-SEC-1: oversized body, eleventh redirect, javascript:, file redirect, public URL, loopback lookalikes and userinfo redirects blocked")
