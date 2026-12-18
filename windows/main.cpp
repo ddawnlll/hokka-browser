@@ -2867,8 +2867,8 @@ static void execute_ui_action(const HokkaUiAction &act) {
             // sync_hokka_shell() below rebuilds the chrome document from
             // the new catalog. Page/tab state is untouched.
             int next_locale = (hokka_l10n_current_locale() + 1) % HOKKA_L10N_LOCALE_COUNT;
-            hokka_ui_locale_set((sl_u8){ (uint8_t *)hokka_l10n_tag_for_locale(next_locale),
-                                         (int64_t)strlen(hokka_l10n_tag_for_locale(next_locale)) });
+            hokka_ui_locale_set(sl_u8{ (uint8_t *)hokka_l10n_tag_for_locale(next_locale),
+                                       (int64_t)strlen(hokka_l10n_tag_for_locale(next_locale)) });
             hokka_l10n_settings_save(NULL);
             hokka_chrome_shell_reset();
             break;

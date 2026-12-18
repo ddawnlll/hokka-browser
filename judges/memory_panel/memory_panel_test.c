@@ -207,12 +207,13 @@ int main(int argc, char **argv) {
     HokkaChromeMemTab swap_b[1] = { { "x", NULL, 5, HOKKA_CHROME_TAB_ASLEEP, 0, 0 } };
     HokkaChromeMemView va = { 48234496ULL, 0, swap_a, 1 }, vb = { 48234496ULL, 0, swap_b, 1 };
     hokka_chrome_doc_show_memory(&va, 1024.0f);
-    hokka_chrome_doc_show_memory(&vb, 1024.0f);
     panel_text(text, sizeof text);
-    check(strstr(text, "Yeni sekme") == NULL, "NULL title/reason swap is not mistaken for no change");
     // ...and the untitled fallback now follows the catalog locale.
     check(strstr(text, hokka_l10n_text_for_name("window.untitled_new_tab")) != NULL,
           "untitled fallback text follows the active locale");
+    hokka_chrome_doc_show_memory(&vb, 1024.0f);
+    panel_text(text, sizeof text);
+    check(strstr(text, "Yeni sekme") == NULL, "NULL title/reason swap is not mistaken for no change");
 
     // 8. Open/close cycles must not pile up dead nodes (they are destroyed and compacted).
     hokka_chrome_doc_show_memory(NULL, 1024.0f);
