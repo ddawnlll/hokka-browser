@@ -77,7 +77,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def parse_request(self):
         if not super().parse_request():
             return False
-        self.request_targets.append(self.path)
+        # self.path collapses leading slashes, hiding //redir as /redir.
+        self.request_targets.append(self.requestline.split()[1])
         # Keep the forbidden target guarded even outside the denial cases.
         try:
             if urlsplit(self.path).path == "/userinfo-target":
