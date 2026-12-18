@@ -470,9 +470,8 @@ fn css_mod_360(h_deg: f64) -> f64 {
 
 // CSS Color 4 floors negative saturation but preserves extended HSL values
 // until the converted channels are clipped to the packed RGB range.
-fn css_hsl_to_rgba(hue: f64, saturation: f32, lightness: f32, alpha: u32) -> u32 {
-    let lightness_percent = lightness as f64;
-    let saturation_percent = if saturation < 0.0 { 0.0 } else { saturation as f64 };
+fn css_hsl_to_rgba(hue: f64, saturation: f64, lightness_percent: f64, alpha: u32) -> u32 {
+    let saturation_percent = if saturation < 0.0 { 0.0 } else { saturation };
     // Avoid subtracting tiny lightness from 100 and losing it before scaling.
     let half_span = if lightness_percent <= 50.0 { lightness_percent } else { 100.0 - lightness_percent };
     let chroma = 2.0 * half_span * saturation_percent;
@@ -483,19 +482,19 @@ fn css_hsl_to_rgba(hue: f64, saturation: f32, lightness: f32, alpha: u32) -> u32
 }
 
 // White and black consume the available chroma; normalize excess to gray.
-fn css_hwb_to_rgba(hue: f64, white: f32, black: f32, alpha: u32) -> u32 {
+fn css_hwb_to_rgba(hue: f64, white: f64, black: f64, alpha: u32) -> u32 {
     // Scale before division so half-byte grays round only at packing.
-    let total_percent = (white as f64) + (black as f64);
+    let total_percent = white + black;
     if total_percent >= 100.0 {
-        let gray = css_clamp_u8_f64((white as f64) * 255.0 / total_percent);
+        let gray = css_clamp_u8_f64(white * 255.0 / total_percent);
         return css_pack_rgba(gray, gray, gray, alpha);
     }
     // Cancel weighted offsets before adding the pure hue contribution.
     let tenths = css_sector_tenths(hue);
-    let offset = (white as f64) * (600.0 - tenths) - (black as f64) * tenths;
+    let offset = white * (600.0 - tenths) - black * tenths;
     let middle = (100.0 * tenths + offset) * 100.0;
-    let minimum = (white as f64) * 60000.0;
-    let maximum = (100.0 - (black as f64)) * 60000.0;
+    let minimum = white * 60000.0;
+    let maximum = (100.0 - black) * 60000.0;
     return css_pack_hue(hue, minimum, middle, maximum, alpha);
 }
 
@@ -542,7 +541,7 @@ fn css_pack_hue(hue: f64, minimum: f64, middle: f64, maximum: f64, alpha: u32) -
 fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssColor, bool {
     // Narrowing converted degrees before interpolation can break half-byte ties.
     var hue: f64 = 0.0;
-    var components: f32[2] = [0.0, 0.0];
+    var components: f64[2] = [0.0, 0.0];
     var alpha: u32 = 255;
     var count: i64    = 0;
     var legacy = false;
@@ -576,7 +575,8 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
             hue = css_mod_360(degrees);
         } else if count < 3 {
             if k == CssTokKind.Percentage || (!legacy && k == CssTokKind.Number) {
-                components[count - 1] = tok.num_val;
+                guard css_is_finite_f32(tok.num_val) else { return CssColor { .. }, false; }
+                components[count - 1] = tok.precise_number;
             } else {
                 return CssColor { .. }, false;
             }
@@ -596,10 +596,6 @@ fn css_parse_hue_func(tok: CssTokenizer&, s: const u8[:], is_hwb: bool) -> CssCo
     guard count == 3 || count == 4 else { return CssColor { .. }, false; }
     let tail, terr = css_next_non_ws(tok, s);
     guard terr == AnserError.Ok && tail == CssTokKind.Eof else { return CssColor { .. }, false; }
-    guard css_is_finite_f32(components[0]) && css_is_finite_f32(components[1])
-    else {
-        return CssColor { .. }, false;
-    }
     let rgba = if is_hwb {
         css_hwb_to_rgba(hue, components[0], components[1], alpha)
     } else {

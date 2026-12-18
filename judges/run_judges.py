@@ -354,6 +354,9 @@ def test_color_declarations():
     })
     declarations = {f"hsl({arguments})": color for arguments, color in cases.items()}
     declarations.update({
+        # Rounding either percentage to 50 before conversion raises gray to 128.
+        "hsl(0 0% 49.999999%)": 0xFF7F7F7F,
+        "hwb(0 49.999999% 50.000001%)": 0xFF7F7F7F,
         "color-mix(in oklab, black, white)": 0xFF636363,
         # With atan2 hues the blue midpoint is 4.4996, just below the tie.
         "color-mix(in oklch, #f5f403, #a5a704)": 0xFFCCCD04,

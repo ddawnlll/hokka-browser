@@ -41,6 +41,8 @@ struct CssTokenizer {
     tok_count: u32           = 0,
     start_pos: i64           = 0,
     end_pos:   i64           = 0,
+    // Preserve the parsed number for conversions sensitive to byte rounding.
+    precise_number: f64      = 0.0,
     num_val:   f32           = 0.0,
     is_int:    bool          = false,
     is_id:     bool          = false,
@@ -55,6 +57,7 @@ fn init_css_tokenizer(tok: CssTokenizer&, limits: SandboxLimits = SandboxLimits 
     tok.tok_count = 0;
     tok.start_pos = 0;
     tok.end_pos = 0;
+    tok.precise_number = 0.0;
     tok.num_val = 0.0;
     tok.is_int = false;
     tok.is_id = false;
@@ -459,6 +462,7 @@ fn css_consume_numeric(tok: CssTokenizer&, input: const u8[:]) -> CssTokKind {
     let n = input.len;
     guard p >= 0 else { return CssTokKind.Number; }
     let number, is_integer = css_consume_number(input, p);
+    tok.precise_number = number;
     tok.num_val = number as f32;
     tok.is_int = is_integer;
 
@@ -542,6 +546,7 @@ fn next_css_token(tok: CssTokenizer&, input: const u8[:]) -> CssTokKind, AnserEr
 
     if tok.text_buf.len > 0 { tok.text_buf.clear(); }
     if tok.unit_buf.len > 0 { tok.unit_buf.clear(); }
+    tok.precise_number = 0.0;
     tok.num_val = 0.0;
     tok.is_int = false;
     tok.is_id = false;
