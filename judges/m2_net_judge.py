@@ -16,7 +16,8 @@
 #   document output or extra diagnostics. Each denial permits only its exact
 #   loopback GET sequence, counting overlong request lines, other rejected
 #   requests (even on disconnect) and non-GET methods. Malformed URLs count
-#   without storing their text.
+#   without storing their text. Absolute and scheme-relative redirects with
+#   userinfo must fail before contacting the target.
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
@@ -205,6 +206,7 @@ def main() -> int:
     Handler.userinfo_requested.clear()
     userinfo_target = f"http://localhost:fixture-marker@127.0.0.1:{port}/userinfo-target"
     REDIRECTS["/redir-userinfo"] = userinfo_target
+    REDIRECTS["/redir-relative-userinfo"] = userinfo_target.removeprefix("http:")
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     base = f"http://127.0.0.1:{port}"
@@ -310,7 +312,8 @@ def main() -> int:
         denials.append((f"{base}/oversized", "response exceeded 16 MiB limit", ["/oversized"]))
         denials.append((f"{base}/redir-file", file_denial, ["/redir-file"]))
         denials.append((f"{base}/redir-11", limit_denial, allowed_chain))
-        denials.append((f"{base}/redir-userinfo", userinfo_denial, ["/redir-userinfo"]))
+        for path in ("/redir-userinfo", "/redir-relative-userinfo"):
+            denials.append((base + path, userinfo_denial, [path]))
         sensitive_urls = (userinfo_target, "https://example.com/?token=query-marker",
                           "https://example.com/".ljust(161, "x"),
                           "https://example.com/".ljust(179, "x") + "\u20ac",
