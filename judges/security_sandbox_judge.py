@@ -4,7 +4,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 
 Verifies:
   SEC-1: The disposable probe must demonstrate denied reads and file creation.
-  SEC-2: net_broker rejects disallowed schemes, including allowlist lookalikes.
+  SEC-2: Disallowed schemes and allowlist lookalikes produce no document output.
   SEC-3: Require NUL recovery, parsing through the depth limit and safe exit beyond it.
   SEC-4: Check macOS launch source for direct JS enablement, not runtime isolation.
 """
@@ -77,6 +77,8 @@ def test_disallowed_schemes_rejected():
                 "filex://127.0.0.1/file"):
         result = subprocess.run([str(CLI), "--semantic", url], capture_output=True,
                                 text=True, timeout=10)
+        if result.stdout:
+            raise AssertionError(f"unexpected stdout for blocked URL {url}")
         denial = f"error: fetch failed for {url}: blocked URL scheme (only http, https, file allowed)"
         if result.returncode != 1 or denial not in result.stderr.splitlines():
             raise AssertionError(f"expected scheme rejection for {url}, "
