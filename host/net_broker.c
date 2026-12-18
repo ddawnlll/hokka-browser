@@ -20,6 +20,7 @@
 //
 // INVARIANTS
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
+//   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
 //   - Caps response body at 16 MiB and redirects at 10 hops.
@@ -206,6 +207,11 @@ static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult 
     fn(&ev, ctx);
 }
 
+// A loopback name followed by ':' can be a username, not the host.
+static int authority_has_userinfo(const char *authority) {
+    return memchr(authority, '@', strcspn(authority, "/?#")) != NULL;
+}
+
 #ifndef _WIN32 // ── Unix implementation (libcurl) ─────────────────────────────
 
 #include <curl/curl.h>
@@ -263,6 +269,7 @@ static int is_localhost_url(const char *url) {
     const char *p = strstr(url, "://");
     if (!p) return 0;
     p += 3;
+    if (authority_has_userinfo(p)) return 0;
     if (strncasecmp(p, "localhost", 9) == 0 &&
         (p[9] == ':' || p[9] == '/' || p[9] == '\0')) return 1;
     if (strncmp(p, "127.0.0.1", 9) == 0 &&
@@ -409,6 +416,10 @@ static HokkaFetchResult net_fetch_ex_unix(const HokkaFetchRequest *req,
     struct curl_slist *hdr_list = NULL;
 
     curl_easy_setopt(curl, CURLOPT_URL, url);
+    // libcurl follows redirects internally, before the effective URL check.
+    if (policy == HOKKA_NET_LOCAL_ONLY) {
+        curl_easy_setopt(curl, CURLOPT_DISALLOW_USERNAME_IN_URL, 1L);
+    }
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "Hokka/0.6.0 (Goose; +https://github.com/ddawnlll/hokka-browser)");
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, req->redirect == HOKKA_REDIR_FOLLOW ? 1L : 0L);
     curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 10L);
@@ -631,6 +642,7 @@ static int is_localhost_url(const char *url) {
     const char *p = strstr(url, "://");
     if (!p) return 0;
     p += 3;
+    if (authority_has_userinfo(p)) return 0;
     if (_strnicmp(p, "localhost", 9) == 0 &&
         (p[9] == ':' || p[9] == '/' || p[9] == '\0')) return 1;
     if (strncmp(p, "127.0.0.1", 9) == 0 &&
