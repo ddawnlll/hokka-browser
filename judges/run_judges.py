@@ -1050,20 +1050,23 @@ def test_table_combined_spans():
     print("[PASS] Combined row and column spans")
 
 
+# Require broker denials, not CLI usage errors, and check malformed input recovery.
 def test_security_boundaries_and_hostile_input():
     # 1. Blocked URL schemes (javascript:, data:, ftp:) must be rejected by net_broker.
     for bad_url in ["javascript:alert(1)", "data:text/html,<h1>x</h1>", "ftp://example.com/a"]:
-        res = subprocess.run([str(CLI), "--url", bad_url, "--semantic"], capture_output=True, text=True)
-        assert res.returncode != 0, f"expected blocked scheme {bad_url} to fail"
-    # 2. Deeply nested hostile HTML (200 nested divs + malformed entities + huge invalid attr) must not crash.
+        result = run(["--semantic", bad_url], expect_rc=1)
+        denial = f"error: fetch failed for {bad_url}: blocked URL scheme (only http, https, file allowed)"
+        if denial not in result.stderr.splitlines():
+            raise AssertionError(f"expected scheme rejection for {bad_url}: {result.stderr}")
+    # 2. Text must survive malformed entities inside 200 nested divs.
     deep_html = "<!doctype html><html><body>" + ("<div>" * 200) + "Safe&#999999999;&#xZZZ;End" + ("</div>" * 200) + "</body></html>"
     with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
         tf.write(deep_html)
         p = Path(tf.name)
     try:
-        res = run(["--scene", str(p)])
-        sc = json.loads(res.stdout)
-        assert "Safe" in " ".join(it.get("text", "") for it in sc.get("items", []))
+        scene = json.loads(run(["--scene", str(p)]).stdout)
+        if "Safe" not in " ".join(item.get("text", "") for item in scene.get("items", [])):
+            raise AssertionError("missing text before malformed entities")
         print("[PASS] J13: Security boundaries (blocked schemes, 200-deep hostile HTML, malformed entities)")
     finally:
         p.unlink(missing_ok=True)
