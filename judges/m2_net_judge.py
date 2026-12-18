@@ -12,7 +12,8 @@
 # WHAT
 #   Spins up a local ThreadingHTTPServer on 127.0.0.1 and drives `build/hokka`
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
-#   scheme/policy denials with no document output or extra diagnostics.
+#   scheme and LOCAL_ONLY denials (including loopback lookalikes) with no
+#   document output or extra diagnostics.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -147,11 +148,14 @@ def main() -> int:
         print("[PASS] M2-HTTP-4: HTTP 404 returns nonzero error status")
 
         # 5. An unrelated fetch failure also exits 1; require each broker denial.
-        public_url = "https://example.com/"
-        denials = (
-            ("javascript:alert(1)", "blocked URL scheme (only http, https, file allowed)"),
-            (public_url, f"blocked by LOCAL_ONLY security policy: {public_url}"),
+        blocked_hosts = (
+            "https://example.com/",
+            "http://localhost.invalid/",
+            "http://127.0.0.1.invalid/",
         )
+        denials = [("javascript:alert(1)", "blocked URL scheme (only http, https, file allowed)")]
+        denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}")
+                       for url in blocked_hosts)
         for url, reason in denials:
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
@@ -159,7 +163,7 @@ def main() -> int:
             denial = f"error: fetch failed for {url}: {reason}"
             if result.stderr.splitlines() != [denial]:
                 raise AssertionError(f"expected only {denial!r}, got: {result.stderr!r}")
-        print("[PASS] M2-SEC-1: javascript: scheme and non-localhost public URL blocked under LOCAL_ONLY policy")
+        print("[PASS] M2-SEC-1: javascript:, public URL and loopback lookalikes blocked")
     finally:
         srv.shutdown()
 
