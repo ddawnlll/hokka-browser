@@ -596,6 +596,9 @@ def test_color_declarations():
         # Tiny signed hues still contribute 1/3 green or blue at high chroma.
         "hwb(1e-20 0% -2e23%)": 0xFFFF5500,
         "hwb(-1e-20 0% -2e23%)": 0xFFFF0055,
+        # One binary64 step either side of green contributes 60.396 bytes.
+        "hwb(119.9999999999999857891452847979962825775146484375 0% -1e17%)": 0xFF3CFF00,
+        "hwb(120.0000000000000142108547152020037174224853515625 0% -1e17%)": 0xFF00FF3C,
         # One turn minus 2^-53: the residual scales to 169.864 blue or green.
         "hwb(0.99999999999999988897769753748434595763683319091796875turn 0% -1e17%)": 0xFFFF00AA,
         "hwb(-0.99999999999999988897769753748434595763683319091796875turn 0% -1e17%)": 0xFFFFAA00,

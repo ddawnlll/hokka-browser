@@ -497,7 +497,13 @@ fn css_hwb_to_rgba(hue: f64, white: f64, black: f64, alpha: u32) -> u32 {
         return css_pack_rgba(gray, gray, gray, alpha);
     }
     // Cancel weighted offsets before adding the pure hue contribution.
-    let tenths = css_sector_tenths(hue);
+    // Negative blackness amplifies tiny offsets from green and blue. Take
+    // the distance to the nearest primary before scaling it to tenths.
+    var tenths = css_sector_tenths(hue);
+    if black < 0.0 && hue > 60.0 {
+        let primary = if hue < 180.0 { 120.0 } else { 240.0 };
+        tenths = css_f64_fabs(hue - primary) * 10.0;
+    }
     let offset = white * (600.0 - tenths) - black * tenths;
     let middle = (100.0 * tenths + offset) * 100.0;
     let minimum = white * 60000.0;
