@@ -931,6 +931,10 @@ fn css_interp_hue(h1_in: f64, h2_in: f64, t: f64, mode: HueInterp) -> f64 {
 fn css_mix_srgb_channel(first: f64, second: f64, alpha1: f64, alpha2: f64, linear: bool) -> f64 {
     let total = alpha1 + alpha2;
     if !linear || (first <= 10.0 && second <= 10.0) {
+        // Cancel equal contributions before decimal products can shift a tie.
+        if alpha1 == alpha2 {
+            return (first + second) * 0.5;
+        }
         return (first * alpha1 + second * alpha2) / total;
     }
     let left = css_srgb_to_linear(first / 255.0);

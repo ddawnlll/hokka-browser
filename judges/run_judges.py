@@ -368,6 +368,7 @@ def test_color_declarations():
         # 10.2% of 250 is exactly 25.5; narrowing the weight rounds down.
         "color-mix(in srgb, #fa0000 10.2%, black)": 0xFF1A0000,
         "color-mix(in srgb, black, 10.2% #00fa00)": 0xFF001A00,
+        "color-mix(in srgb, black 50.04%, white 50.04%)": 0xFF808080,
         f"color-mix(in srgb, red {hundred}%, lime)": 0xFFFF0000,
         f"color-mix(in srgb, red {large_hundred}%, lime)": 0xFFFF0000,
         f"color-mix(in srgb, red {tiny_hundred}%, lime)": 0xFFFF0000,
