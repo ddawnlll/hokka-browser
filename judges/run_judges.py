@@ -345,6 +345,9 @@ def test_color_declarations():
         # Scaling 2**53 + 1 after narrowing loses the low bit in both hues.
         "9007199254740993e1 100% 50%": 0xFFFF0066,
         "-9007199254740993e2deg 100% 50%": 0xFF8800FF,
+        # A nonzero fractional tail breaks the binary64 tie at 10**18 + 64.
+        "1000000000000000064.0 100% 50%": 0xFFAA00FF,
+        "1000000000000000064.1 100% 50%": 0xFFFFCC00,
         # 2**64 is exactly representable and leaves 16 grad (14.4 degrees).
         "18446744073709551616grad 100% 50%": 0xFFFF3D00,
         "-18446744073709551616grad 100% 50%": 0xFFFF003D,

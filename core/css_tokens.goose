@@ -414,7 +414,7 @@ fn css_tail_rounds_up(tail: const u8[:], distance: u64, denominator: u64, odd: b
     return remaining == 0 && odd;
 }
 
-// Divide a wide significand by 10^places (1..26) before rounding to f64.
+// Divide a wide significand by 10^places (0..26) before rounding to f64.
 // Keep powers of two in the exact binary scale: twice 5^26 fits in u64.
 fn css_wide_decimal(digits: u64, places: i64, tail: const u8[:]) -> f64 {
     var divisor: u64 = 1;
@@ -517,7 +517,8 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
             shift += exponent * exponent_sign;
         }
     }
-    if digits > 9007199254740992 && shift < 0 && shift >= -26 {
+    // Even at zero shift, discarded digits can break a binary64 tie.
+    if digits > 9007199254740992 && shift >= -26 && (shift < 0 || (shift == 0 && tail_start < n)) {
         if tail_start == n {
             tail_start = tail_end;
         }
