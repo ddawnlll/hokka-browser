@@ -1285,6 +1285,12 @@ recursive fn css_parse_color_mix(inner: const u8[:], prefers_dark: bool, depth: 
     // Keep identity mixes unresolved until the element's final color is known.
     // A longer hue arc can change even identical endpoints.
     if sum >= 100.0 {
+        // Normalize equal weights exactly before premultiplication so decimal
+        // products cannot round a half-byte alpha down. Keep sub-100% fading.
+        if w1 == w2 {
+            w1 = 50.0;
+            w2 = 50.0;
+        }
         if w1 == 0.0 && c2.kind == ColorKind.CurrentColor {
             return c2, true;
         }
