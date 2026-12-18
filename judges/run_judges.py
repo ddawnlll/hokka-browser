@@ -334,6 +334,9 @@ def test_color_declarations():
         # Halfway through a hue sector the middle channel equals lightness.
         "30 1e24% 50%": 0xFFFF8000,
         "210 1e24% 25%": 0xFF0040FF,
+        # One binary64 step past a rising or falling sector midpoint.
+        "30.000000000000003552713678800500929355621337890625 1e17% 50%": 0xFFFF8F00,
+        "90.0000000000000142108547152020037174224853515625 1e17% 50%": 0xFF43FF00,
         # Narrowing to float32 loses the last degree or the half turn.
         "16777217 100% 50%": 0xFF00FF48,
         "16777217deg 100% 50%": 0xFF00FF48,
