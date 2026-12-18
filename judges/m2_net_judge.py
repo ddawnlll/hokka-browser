@@ -227,6 +227,8 @@ def main() -> int:
         for url, label, expected_targets in (
             (missing_url, missing_url, ["/missing"]),
             (redirect_url, redirect_url, ["/redir-missing", query_target]),
+            # A fragment on the original URL must stay off the wire and out of diagnostics.
+            (redirect_url + "#source-marker", "[redacted]", ["/redir-missing", query_target]),
             (base + query_target, "[redacted]", [query_target]),
             (missing_url + "#fragment-marker", "[redacted]", ["/missing"]),
         ):
