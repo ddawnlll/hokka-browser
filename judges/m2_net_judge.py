@@ -37,6 +37,7 @@ CLI = ROOT / "build" / "hokka"
 FILE_TARGET = (ROOT / "README.md").as_uri()
 REDIRECTS = {"/redir": "/index.html", "/redir-file": FILE_TARGET}
 REDIRECTS["/redir-missing"] = "/missing-query?token=query-marker#fragment-marker"
+REDIRECTS["/redir-missing?token=source-marker"] = REDIRECTS["/redir-missing"]
 # Enter the same finite chain at either side of the broker's ten-hop limit.
 for remaining in range(2, 12):
     REDIRECTS[f"/redir-{remaining}"] = "/redir" if remaining == 2 else f"/redir-{remaining - 1}"
@@ -222,11 +223,14 @@ def main() -> int:
         missing_url = f"{base}/missing"
         # A failed redirect must report the original URL, not its sensitive Location.
         redirect_url = f"{base}/redir-missing"
+        source_target = "/redir-missing?token=source-marker"
         # A query must not mask a fragment leak after a real HTTP exchange.
         query_target = "/missing-query?token=query-marker"
         for url, label, expected_targets in (
             (missing_url, missing_url, ["/missing"]),
             (redirect_url, redirect_url, ["/redir-missing", query_target]),
+            # Only the first hop receives the source query; diagnostics receive neither query.
+            (base + source_target, "[redacted]", [source_target, query_target]),
             # A fragment on the original URL must stay off the wire and out of diagnostics.
             (redirect_url + "#source-marker", "[redacted]", ["/redir-missing", query_target]),
             (base + query_target, "[redacted]", [query_target]),
