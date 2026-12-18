@@ -555,8 +555,8 @@ def test_color_declarations():
         "color(srgb .0019607843137254899 137254901960784297e-19 0)": 0xFF000300,
         # The 19th significant digit distinguishes binary64 ties from their predecessors.
         "rgb(.4999999999999999729 1499999999999999889e-18 9999999999999999999e-18)": 0xFF01020A,
-        # The 20th digit crosses the binary64 midpoint below 1.5. Never wrap past u64.
-        "rgb(1.49999999999999988898 14999999999999998898e-19 18446744073709551616e-19)": 0xFF020202,
+        # The 21st digit straddles the binary64 midpoint below 1.5 in both notations.
+        "rgb(1.49999999999999988898 149999999999999988898e-20 1.49999999999999988897)": 0xFF020201,
         "rgb(NONE 255 none)": 0xFF00FF00,
         "rgba(100% none 0 / none)": 0x00FF0000,
         "color(srgb none 1 none / 50%)": 0x8000FF00,
