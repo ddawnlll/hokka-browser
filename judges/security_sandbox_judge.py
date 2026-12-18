@@ -5,7 +5,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
-  SEC-3: Check NUL recovery, exact depth cutoff, deep nesting and clean stderr.
+  SEC-3: Require valid node roles, NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Check macOS launch source for direct JS enablement, not runtime isolation.
 """
 
@@ -127,8 +127,14 @@ def check_depth_cutoff(overflow_depth):
         nodes = semantic.get("nodes") if isinstance(semantic, dict) else None
         if not isinstance(nodes, list):
             raise AssertionError("missing semantic nodes")
-        headings = [node.get("name") for node in nodes
-                    if isinstance(node, dict) and node.get("role") == "heading"]
+        headings = []
+        for node in nodes:
+            # A missing role could hide the heading after overflow.
+            role = node.get("role") if isinstance(node, dict) else None
+            if not isinstance(role, str) or not role.strip():
+                raise AssertionError(f"{overflow_depth} divs: invalid semantic node role")
+            if role == "heading":
+                headings.append(node.get("name"))
         if headings != ["oktail", "finished"]:
             raise AssertionError(f"{overflow_depth} divs: expected only oktail and finished, got {headings}")
     finally:
