@@ -844,11 +844,18 @@ static void test_workspace_files(void) {
         assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_EXPORT, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
     assert(t_file_is("__TMPDIR__/Downloads/pic.png", "PNG") && t_file_is("__TMPDIR__/Downloads/pic-2.png", "PNG"));
 
-    // Delete is a move into .hokka-trash; a path leaving the folder is refused.
+    // The exported copy's folder is a separate workspace. Its parent target
+    // must exist so a failed move cannot masquerade as an access denial.
+    t_write("__TMPDIR__/Downloads/ws.html", html);
+    snprintf(dt->assets[0].url, sizeof(dt->assets[0].url), "../pic.png");
+    assert(hokka_devtools_host_file(dt, "__TMPURI__/Downloads/ws.html", HOKKA_DT_FILE_DELETE,
+                                    HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
+    assert(t_file_is("__TMPDIR__/pic.png", "PNG"));
+
+    // The same file can be moved to trash from its own workspace.
+    snprintf(dt->assets[0].url, sizeof(dt->assets[0].url), "pic.png");
     assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_DELETE, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 1);
     assert(!t_exists("__TMPDIR__/pic.png") && t_file_is("__TMPDIR__/.hokka-trash/pic.png", "PNG"));
-    snprintf(dt->assets[0].url, sizeof(dt->assets[0].url), "../outside.png");
-    assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_DELETE, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
 
     // A decoded NUL must not select a workspace by truncating the page path.
     assert(hokka_devtools_host_file(dt, "__TMPURI__/ws.html%00extra", HOKKA_DT_FILE_NEW,
