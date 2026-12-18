@@ -472,8 +472,13 @@ static void st_icon(void *c, HokkaDevToolsPanel p, float x, float y, float s, ui
     (void)p;(void)x;(void)y;(void)s;(void)a; ((StubPainterCtx *)c)->icon_calls++;
 }
 
-// href → URL next to the page, enough for a one-level test site.
+// Preserve absolute file URLs; resolve sibling names next to the test page.
 static int t_resolve(const char *base, const char *href, char *out, size_t cap) {
+    if (strncmp(href, "file://", 7) == 0) {
+        if (strlen(href) >= cap) return 0;
+        strcpy(out, href);
+        return 1;
+    }
     const char *slash = strrchr(base, '/');
     if (!slash) return 0;
     snprintf(out, cap, "%.*s%s", (int)(slash - base + 1), base, href);
@@ -839,9 +844,16 @@ static void test_workspace_files(void) {
                                     HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
     assert(!t_exists("__TMPDIR__/Downloads/pic.png"));
 
-    // Export copies into Downloads and never overwrites.
-    for (int i = 0; i < 2; i++)
-        assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_EXPORT, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
+    // Export returns zero even on success. Only a local page may copy the
+    // same absolute file to Downloads, and a second copy must not overwrite it.
+    snprintf(dt->assets[0].url, sizeof(dt->assets[0].url), "%s", "__TMPURI__/pic.png");
+    assert(hokka_devtools_host_file(dt, "https://example.com/ws.html", HOKKA_DT_FILE_EXPORT,
+                                    HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
+    assert(!t_exists("__TMPDIR__/Downloads/pic.png"));
+    assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_EXPORT, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
+    assert(t_file_is("__TMPDIR__/Downloads/pic.png", "PNG"));
+    snprintf(dt->assets[0].url, sizeof(dt->assets[0].url), "pic.png");
+    assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_EXPORT, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
     assert(t_file_is("__TMPDIR__/Downloads/pic.png", "PNG") && t_file_is("__TMPDIR__/Downloads/pic-2.png", "PNG"));
 
     // The exported copy's folder is a separate workspace. Its parent target
