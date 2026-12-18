@@ -82,7 +82,10 @@ def test_disallowed_schemes_rejected():
                 "ftp://127.0.0.1/file", "FtP://127.0.0.1/file",
                 "data:text/html,<h1>hi</h1>", "DaTa:text/html,<h1>hi</h1>",
                 "httpx://127.0.0.1/file", "httpsx://127.0.0.1/file",
-                "filex://127.0.0.1/file"):
+                "filex://127.0.0.1/file",
+                # Digits and +, -, . continue the scheme, not just letters.
+                "file2://127.0.0.1/file", "https+unix://127.0.0.1/file",
+                "http-alt://127.0.0.1/file", "file.test://127.0.0.1/file"):
         result = subprocess.run([str(CLI), "--semantic", url], capture_output=True,
                                 text=True, timeout=10)
         if result.stdout:
