@@ -18,6 +18,7 @@
 #   requests (even on disconnect) and non-GET methods. Malformed URLs count
 #   without storing their text. Absolute and scheme-relative redirects with
 #   userinfo and redirects to files must fail even after a safe hop.
+#   File denials cover HTTP 301, 302, 303, 307 and 308.
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 and denied redirect requests preserve queries and omit fragments.
@@ -42,6 +43,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "build" / "hokka"
 FILE_TARGET = (ROOT / "README.md").as_uri()
 REDIRECTS = {"/redir": "/index.html", "/redir-file": FILE_TARGET}
+FILE_REDIRECT_STATUSES = {f"/redir-file-{status}": status for status in (301, 303, 307, 308)}
+REDIRECTS.update(dict.fromkeys(FILE_REDIRECT_STATUSES, FILE_TARGET))
 REDIRECTS["/redir-via-local-file"] = "/redir-file"
 REDIRECTS["/redir-via-local"] = "/redir-relative-userinfo"
 REDIRECTS["/redir-via-local?token=source-marker"] = "/redir-relative-userinfo"
@@ -133,7 +136,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(b"x")
             return
         if self.path in REDIRECTS:
-            self.send_response(302)
+            self.send_response(FILE_REDIRECT_STATUSES.get(self.path, 302))
             self.send_header("Location", REDIRECTS[self.path])
             self.end_headers()
             return
@@ -322,6 +325,8 @@ def main() -> int:
         # Ten redirects reach /redir; following its Location would be hop eleven.
         denials.append((f"{base}/oversized", "response exceeded 16 MiB limit", ["/oversized"]))
         denials.append((f"{base}/redir-file", file_denial, ["/redir-file"]))
+        for path in FILE_REDIRECT_STATUSES:
+            denials.append((base + path, file_denial, [path]))
         # A query must not mask a missing fragment redaction on denial.
         denials.append((f"{base}/redir-file#fragment-marker", file_denial, ["/redir-file"]))
         file_request = "/redir-file?token=source-marker"
