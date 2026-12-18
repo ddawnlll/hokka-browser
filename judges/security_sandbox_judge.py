@@ -70,7 +70,9 @@ def test_os_sandbox_probe():
 
 # Require the broker's denial, not a crash or an unrelated fetch failure.
 def test_disallowed_schemes_rejected():
-    for url in ["javascript:alert(1)", "ftp://127.0.0.1/file", "data:text/html,<h1>hi</h1>"]:
+    for url in ("javascript:alert(1)", "JaVaScRiPt:alert(1)",
+                "ftp://127.0.0.1/file", "FtP://127.0.0.1/file",
+                "data:text/html,<h1>hi</h1>", "DaTa:text/html,<h1>hi</h1>"):
         result = subprocess.run([str(CLI), "--semantic", url], capture_output=True,
                                 text=True, timeout=10)
         denial = f"error: fetch failed for {url}: blocked URL scheme (only http, https, file allowed)"
