@@ -526,7 +526,9 @@ struct DispatchFrame {
 
 // Image metadata entry discovered during HTML parsing and populated by host decoder [M:M1c].
 // dom_dense == NONE_U32 marks a CSS background-image resource (no <img> owner);
-// layout resolves it by matching src bytes against Style.bg_img_*.
+// its src_off/src_len index Engine.bg_url_buf, not text_buf, because the style
+// copy of the URL is reclaimed on every restyle. Layout resolves it by matching
+// src bytes against Style.bg_img_* (image_src_bytes()).
 struct ImageMeta {
     dom_dense: u32 = 4294967295,
     src_off:   u32 = 0,
@@ -579,6 +581,11 @@ root struct Engine {
     text_buf:       u8[>..]            = [],
     layout_text_base: u32              = 0,
     layout_text_end:  u32              = 0,
+    // text_buf[derived_text_base..derived_text_end] is text the last style and
+    // layout pass derived (CSS values, collapsed whitespace, list markers);
+    // end 0 = none. reclaim_derived_text() drops it before the next restyle.
+    derived_text_base: u32             = 0,
+    derived_text_end:  u32             = 0,
     attrs:          Attr[>..]          = [],
     styles:         Style[>..]         = [],
     css_buf:        u8[>..]            = [],
@@ -588,6 +595,7 @@ root struct Engine {
     ext_css:        Attr[>..]          = [],
     font_faces:     Attr[>..]          = [],
     images:         ImageMeta[>..]     = [],
+    bg_url_buf:     u8[>..]            = [], // CSS background image URLs (images with dom_dense = NONE_U32); outlives restyles
     // CSS custom-property table (--name -> value slices in text_buf),
     // scoped per node via [css_var_start[n] .. css_var_end[n]) so var(--x)
     // inherits and cascades per element [CSS Variables §2].

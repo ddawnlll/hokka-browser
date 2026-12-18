@@ -2636,8 +2636,50 @@ fn collect_bucket_rules(eng: Engine&, dense: u32, head: u32, rule_next: const u3
     }
 }
 
+// Drops the text the previous style and layout pass derived into text_buf
+// (custom property values, font families, url()s, collapsed whitespace,
+// list markers) when nothing was appended after it. Without this every
+// restyle (hover, resize, class change) stranded a full pass of text.
+//
+// Called by   exports that run css_compute_styles() and then layout_document()
+//             before returning; never by ensure_semantic(), which keeps the scene.
+// Fails       no-op when DOM text was appended after the region; that pass's
+//             text stays until the document closes.
+// Cost        O(1).
+fn reclaim_derived_text(eng: Engine&) {
+    if eng.derived_text_end == 0 || eng.derived_text_end < eng.derived_text_base {
+        return;
+    }
+    // SKIP: DOM text appended after the region strands that one pass; reclaiming
+    // it needs text_buf compaction or a separate derived-text arena (DEBT.md).
+    if (eng.text_buf.len as u32) != eng.derived_text_end {
+        return;
+    }
+    eng.text_buf.resize(eng.derived_text_base as i64);
+    // The scene and the styles pointed into the dropped text; the caller
+    // rebuilds both before anything paints.
+    eng.scene.clear();
+    eng.scene_dirty = true;
+    eng.layout_text_end = 0;
+    eng.derived_text_end = 0;
+}
+
+// URL bytes of image record `im`: <img> sources live in text_buf, CSS
+// background URLs in bg_url_buf (see ImageMeta).
+fn image_src_bytes(eng: Engine&, im: ImageMeta) -> const u8[:] {
+    if im.dom_dense == NONE_U32 {
+        return eng.bg_url_buf[(im.src_off as i64)..((im.src_off + im.src_len) as i64)];
+    }
+    return eng.text_buf[(im.src_off as i64)..((im.src_off + im.src_len) as i64)];
+}
+
 // Computes styles for every node in eng.nodes in pre-order (parents before children) [M:K2].
 fn css_compute_styles(eng: Engine&) {
+    // Text appended from here on is derived; it joins the previous pass's
+    // region only while that region is still the buffer's tail.
+    if eng.derived_text_end == 0 || (eng.text_buf.len as u32) != eng.derived_text_end {
+        eng.derived_text_base = eng.text_buf.len as u32;
+    }
     eng.root_font_size = 16.0; // rem on the root's font-size uses the initial font size.
     parse_doc_stylesheet(eng);
     // Build subject-keyed selector candidate buckets (#26) to avoid O(N*R) exhaustive matching.
@@ -2904,22 +2946,31 @@ fn css_compute_styles(eng: Engine&) {
         }
     }
     // Register background-image URLs as fetchable resources (dom_dense =
-    // NONE_U32) so the host decodes them like <img> src. Deduplicated by URL.
+    // NONE_U32) so the host decodes them like <img> src. Deduplicated by URL
+    // bytes: the style's copy moves on every restyle, so an offset match
+    // re-registered every background on every hover. The record keeps its
+    // own copy in bg_url_buf.
     for si in eng.styles.len {
         let st .= eng.styles[si];
         if st.bg_img_len == 0 { continue; }
+        let url_start = st.bg_img_off as i64;
+        let url_end = (st.bg_img_off + st.bg_img_len) as i64;
         var known = false;
         for k in eng.images.len {
             let im .= eng.images[k];
-            if im.dom_dense == NONE_U32 && im.src_len == st.bg_img_len && im.src_off == st.bg_img_off {
+            if im.dom_dense != NONE_U32 || im.src_len != st.bg_img_len { continue; }
+            if bytes_eq(eng.bg_url_buf[(im.src_off as i64)..((im.src_off + im.src_len) as i64)],
+                        eng.text_buf[url_start..url_end]) {
                 known = true;
                 break;
             }
         }
         if !known {
+            let src_off = eng.bg_url_buf.len as u32;
+            eng.bg_url_buf.append(eng.text_buf[url_start..url_end]);
             eng.images.push(ImageMeta {
                 dom_dense: NONE_U32,
-                src_off: st.bg_img_off,
+                src_off: src_off,
                 src_len: st.bg_img_len,
                 img_id: 0,
                 nat_w: 0,
@@ -2929,6 +2980,7 @@ fn css_compute_styles(eng: Engine&) {
         }
     }
     resolve_canvas_background(eng);
+    eng.derived_text_end = eng.text_buf.len as u32;
     eng.style_dirty = false;
     eng.scene_dirty = true;
 }

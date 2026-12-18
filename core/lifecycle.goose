@@ -103,6 +103,10 @@ fn tab_transition(eng: Engine&, tid: u32, new_state: u8) -> u32 {
         eng.slots.clear();
         eng.free_slots.clear();
         eng.text_buf.clear();
+        eng.layout_text_base = 0;   // offsets into the released text_buf
+        eng.layout_text_end = 0;
+        eng.derived_text_base = 0;
+        eng.derived_text_end = 0;
         eng.attrs.clear();
         eng.styles.clear();
         eng.grid_text.clear();
@@ -111,6 +115,7 @@ fn tab_transition(eng: Engine&, tid: u32, new_state: u8) -> u32 {
         eng.ext_css.clear();
         eng.font_faces.clear();
         eng.images.clear();
+        eng.bg_url_buf.clear();
         eng.scripts.clear();
         eng.script_flags.clear();
         eng.scene.clear();
@@ -193,7 +198,8 @@ fn adopted_image_bytes(eng: Engine&) -> u64 {
 // Core bytes one document engine holds: DOM, text/CSS, Scene/Semantic IR, images.
 fn engine_core_bytes(e: Engine&) -> u64 {
     let dom_b = (e.nodes.len as u64) * 56 + (e.slots.len as u64) * 12 + (e.attrs.len as u64) * 16;
-    let txt_b = (e.text_buf.len as u64) + (e.css_buf.len as u64) + (e.grid_text.len as u64) + (e.sem_text.len as u64);
+    let txt_b = (e.text_buf.len as u64) + (e.css_buf.len as u64) + (e.grid_text.len as u64) + (e.sem_text.len as u64)
+              + (e.bg_url_buf.len as u64);
     let ir_b  = (e.scene.len as u64) * 76 + (e.semantic.len as u64) * 32 + (e.styles.len as u64) * 88;
     return dom_b + txt_b + ir_b + adopted_image_bytes(e);
 }
@@ -219,7 +225,8 @@ fn ledger_total_bytes(eng: Engine&) -> u64 {
 // Serializes the live Hokka Resource Ledger into eng.out_buf as JSON [M:HOKKA_LEDGER].
 fn ledger_to_json(eng: Engine&) {
     let dom_b = (eng.nodes.len as u64) * 56 + (eng.slots.len as u64) * 12 + (eng.attrs.len as u64) * 16;
-    let txt_b = (eng.text_buf.len as u64) + (eng.css_buf.len as u64) + (eng.grid_text.len as u64) + (eng.sem_text.len as u64);
+    let txt_b = (eng.text_buf.len as u64) + (eng.css_buf.len as u64) + (eng.grid_text.len as u64) + (eng.sem_text.len as u64)
+              + (eng.bg_url_buf.len as u64);
     let ir_b  = (eng.scene.len as u64) * 76 + (eng.semantic.len as u64) * 32 + (eng.styles.len as u64) * 88;
     let img_b = adopted_image_bytes(eng);
     let chrome_b = chrome_doc_bytes(eng);

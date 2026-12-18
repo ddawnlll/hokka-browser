@@ -381,6 +381,7 @@ fn hokka_append_css__doc(eng: Engine&, css: const u8[:], viewport_w: f32) -> u32
         eng.css_buf.append(css);
         eng.css_buf.push(10);
         let t0 = hokka_monotonic_us();
+        reclaim_derived_text(eng);
         css_compute_styles(eng);
         eng.semantic_dirty = true;
         let t1 = hokka_monotonic_us();
@@ -625,7 +626,7 @@ export fn hokka_image_src(idx: u32) -> const u8[:] {
 fn hokka_image_src__doc(eng: Engine&, idx: u32) -> const u8[:] {
     guard idx < eng.images.len else { return ""; }
     let im .= eng.images[idx];
-    eng.text_buf[(im.src_off as i64)..((im.src_off + im.src_len) as i64)]
+    return image_src_bytes(eng, im);
 }
 
 // Records decoded image id, intrinsic dimensions and decoded variant dimensions
@@ -1262,6 +1263,7 @@ fn hokka_dom_data_op__doc(eng: Engine&, op: u32, h: u64, data: const u8[:]) -> c
             return eng.out_buf[..];
         }
         if eng.style_dirty || eng.scene_dirty || eng.styles.len == 0 {
+            reclaim_derived_text(eng);
             css_compute_styles(eng);
             eng.semantic_dirty = true;
             let _ = layout_document(eng, eng.viewport_w);
@@ -1324,6 +1326,7 @@ fn hokka_dom_data_op__doc(eng: Engine&, op: u32, h: u64, data: const u8[:]) -> c
         eng.out_buf.clear();
         if !attached4 { return eng.out_buf[..]; }
         if eng.style_dirty || eng.scene_dirty || eng.styles.len == 0 {
+            reclaim_derived_text(eng);
             css_compute_styles(eng);
             eng.semantic_dirty = true;
             let _ = layout_document(eng, eng.viewport_w);
@@ -1411,6 +1414,7 @@ fn hokka_recompute_and_layout__doc(eng: Engine&, viewport_w: f32) -> u32 {
     let vp_changed = vw != eng.viewport_w;
     eng.viewport_w = vw;
     if eng.style_dirty || vp_changed || eng.styles.len == 0 {
+        reclaim_derived_text(eng);   // clears the scene; layout below rebuilds it
         css_compute_styles(eng);
         eng.semantic_dirty = true;
     }

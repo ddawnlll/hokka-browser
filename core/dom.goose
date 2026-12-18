@@ -307,6 +307,12 @@ fn dom_reset(eng: Engine&) {
     eng.slots.clear();
     eng.free_slots.clear();
     eng.text_buf.clear();
+    // Text offsets of the closed document must not match the next one's
+    // text_buf length by chance, or a reclaim would cut its DOM text.
+    eng.layout_text_base = 0;
+    eng.layout_text_end = 0;
+    eng.derived_text_base = 0;
+    eng.derived_text_end = 0;
     eng.attrs.clear();
     eng.styles.clear();
     eng.grid_text.clear();
@@ -316,6 +322,7 @@ fn dom_reset(eng: Engine&) {
     eng.ext_css.clear();
     eng.font_faces.clear();
     eng.images.clear();
+    eng.bg_url_buf.clear();
     eng.scripts.clear();
     eng.script_flags.clear();
     eng.scene.clear();

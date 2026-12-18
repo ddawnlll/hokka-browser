@@ -37,6 +37,7 @@ when to add it. Remove the line when the shortcut is gone.
 
 | Where | Shortcut | Add when |
 |---|---|---|
+| `core/css.goose` (`reclaim_derived_text`) | A restyle reclaims the previous pass's derived text (CSS values, collapsed whitespace, list markers) only when it is still text_buf's tail; after a DOM text append (JS `textContent`, `setAttribute`, new nodes) that one pass stays until navigation. | JS-heavy pages that mutate text often show text_buf growth; then add text_buf compaction or a separate derived-text arena. |
 | `core/css.goose` / `core/layout.goose` | Grid area matching handles unescaped identifiers and declared rectangles within 32 columns, 64 rows and 32 names. | Extend #56 with escaped identifiers, named lines, implicit tracks and fallback placement. |
 | `host/net_broker.c` | WinHTTP gives no DNS/TLS phase timings; send/receive marks approximate them. | Network panel timing must be exact. |
 | `windows/image_win.cpp` | EXIF orientation is not applied. | Rotated photos show up. |
