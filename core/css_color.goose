@@ -942,7 +942,20 @@ fn css_mix_srgb_channel(first: f64, second: f64, alpha1: f64, alpha2: f64, linea
     return css_linear_to_srgb((left * alpha1 + right * alpha2) / total) * 255.0;
 }
 
-// Weight alpha bytes before dividing so half-byte ties survive normalization.
+// Factor out equal alpha before scaling by coverage: rounding two separate
+// products can move an exact half-byte tie below the rounding threshold.
+fn css_mix_alpha(rgba1: u32, rgba2: u32, weighted_alpha: f64, sum: f64) -> u32 {
+    let alpha = rgba1 & 0xFF;
+    if alpha == (rgba2 & 0xFF) {
+        if sum >= 100.0 {
+            return alpha;
+        }
+        return css_clamp_u8_f64(alpha * sum / 100.0);
+    }
+    return css_clamp_u8_f64(weighted_alpha / (if sum < 100.0 { 100.0 } else { sum }));
+}
+
+// Interpolate sRGB channels using premultiplied contributions.
 fn css_mix_srgb_channels(
     c1:         CssColor,
     c2:         CssColor,
@@ -965,15 +978,13 @@ fn css_mix_srgb_channels(
     let blue = css_mix_srgb_channel(
         (rgba1 >> 8) & 0xFF, (rgba2 >> 8) & 0xFF, alpha1, alpha2, linear,
     );
-    let sum = weight1 + weight2;
-    let final_a = weighted_alpha / (if sum < 100.0 { 100.0 } else { sum });
     return CssColor {
         kind: ColorKind.Rgba,
         rgba: css_pack_rgba(
             css_clamp_u8_f64(red),
             css_clamp_u8_f64(green),
             css_clamp_u8_f64(blue),
-            css_clamp_u8_f64(final_a),
+            css_mix_alpha(rgba1, rgba2, weighted_alpha, weight1 + weight2),
         ),
     };
 }
@@ -996,7 +1007,7 @@ fn css_mix_lab_channels(
         return CssColor { kind: ColorKind.Transparent, rgba: 0 };
     }
     let sum = weight1 + weight2;
-    let final_a = css_clamp_u8_f64(weighted_alpha / (if sum < 100.0 { 100.0 } else { sum }));
+    let final_a = css_mix_alpha(rgba1, rgba2, weighted_alpha, sum);
     let uses_d50 = space == ColorMixSpace.Lab || space == ColorMixSpace.Lch;
     let polar = space == ColorMixSpace.Oklch || space == ColorMixSpace.Lch;
     let l1, oa1, ob1 = css_rgba_to_mix_lab(c1, uses_d50);

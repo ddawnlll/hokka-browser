@@ -369,6 +369,9 @@ def test_color_declarations():
         "color-mix(in srgb, #fa0000 10.2%, black)": 0xFF1A0000,
         "color-mix(in srgb, black, 10.2% #00fa00)": 0xFF001A00,
         "color-mix(in srgb, black 50.04%, white 50.04%)": 0xFF808080,
+        # Equal alpha scales by the combined 50% coverage, exactly 127.5.
+        "color-mix(in srgb, white 0.06%, black 49.94%)": 0x80000000,
+        "color-mix(in oklab, black 49.94%, white 0.06%)": 0x80000000,
         f"color-mix(in srgb, red {hundred}%, lime)": 0xFFFF0000,
         f"color-mix(in srgb, red {large_hundred}%, lime)": 0xFFFF0000,
         f"color-mix(in srgb, red {tiny_hundred}%, lime)": 0xFFFF0000,
