@@ -64,17 +64,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    # Serve local fixtures, streaming the oversized response in bounded chunks.
+    # Stream both sides of the inclusive body limit in bounded chunks.
     def do_GET(self):
-        if self.path == "/oversized":
+        if self.path in ("/at-limit", "/oversized"):
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
             self.end_headers()
             # No Content-Length: enforce the cap on received bytes alone.
             chunk = b" " * (64 * 1024)
-            for _ in range(16 * 1024 * 1024 // len(chunk)):
+            for _ in range(16 * 1024 * 1024 // len(chunk) - 1):
                 self.wfile.write(chunk)
-            self.wfile.write(b"x")
+            # EOF closes the title so truncating even one byte changes it.
+            self.wfile.write(b"<title>limit".rjust(len(chunk)))
+            if self.path == "/oversized":
+                self.wfile.write(b"x")
             return
         if self.path == "/userinfo-target":
             self.userinfo_requested.set()
@@ -175,7 +178,12 @@ def main() -> int:
         run(["--semantic", f"{base}/missing"], expect_rc=1)
         print("[PASS] M2-HTTP-4: HTTP 404 returns nonzero error status")
 
-        # 5. An unrelated fetch failure also exits 1; require each broker denial.
+        boundary = json.loads(run(["--semantic", f"{base}/at-limit"]).stdout)
+        if boundary["document"]["title"] != "limit":
+            raise AssertionError("truncated response at the 16 MiB limit")
+        print("[PASS] M2-HTTP-5: exactly 16 MiB received through the final byte")
+
+        # 6. An unrelated fetch failure also exits 1; require each broker denial.
         blocked_hosts = (
             "https://example.com/",
             "https://example.com/\u200djoined\u2060text",
