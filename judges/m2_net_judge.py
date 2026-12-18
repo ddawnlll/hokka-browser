@@ -15,6 +15,7 @@
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. Each denial permits only its exact
 #   loopback request sequence, counting contact before method dispatch.
+#   Successful redirects visit every hop, the document and its stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
@@ -173,9 +174,15 @@ def main() -> int:
             raise AssertionError(f"external CSS color not applied: {styled[0]['color']:#x}")
         print("[PASS] M2-HTTP-1: HTTP 200 fetch + external <link rel=stylesheet> applied to Scene IR")
 
-        # 2. HTTP 302 redirect following
-        for path in ("/redir", "/redir-10"):
+        # 2. The same title is reachable even if the broker skips hops.
+        allowed_chain = [f"/redir-{remaining}" for remaining in range(11, 1, -1)] + ["/redir"]
+        for hops in (1, 10):
+            path = allowed_chain[-hops]
+            expected_targets = allowed_chain[-hops:] + ["/index.html", "/assets/theme.css"]
+            Handler.request_targets.clear()
             sem = json.loads(run(["--semantic", base + path]).stdout)
+            if Handler.request_targets != expected_targets:
+                raise AssertionError(f"expected {expected_targets}, got {Handler.request_targets}")
             if sem["document"]["title"] != "M2 Home":
                 raise AssertionError(f"unexpected redirect title for {path}: {sem['document']['title']!r}")
         print("[PASS] M2-HTTP-2: one and ten HTTP 302 redirects followed cleanly")
@@ -242,7 +249,6 @@ def main() -> int:
             file_denial = f"blocked URL scheme (only http, https allowed): {file_label}"
             limit_denial = "too many redirects (max 10)"
         # Ten redirects reach /redir; following its Location would be hop eleven.
-        allowed_chain = [f"/redir-{remaining}" for remaining in range(11, 1, -1)] + ["/redir"]
         denials.append((f"{base}/oversized", "response exceeded 16 MiB limit", ["/oversized"]))
         denials.append((f"{base}/redir-file", file_denial, ["/redir-file"]))
         denials.append((f"{base}/redir-11", limit_denial, allowed_chain))
