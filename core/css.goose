@@ -540,10 +540,13 @@ fn substitute_vars(eng: Engine&, node_idx: u32, raw: const u8[:], out: u8[>..]&)
     }
 }
 
-// Find a separator outside strings, comments and nested CSS blocks.
-// Only the matching closer can end the innermost block.
+// Return the separator index or input length. A block at-rule uses its
+// matching top-level closing brace instead of a semicolon.
 fn css_declaration_end(declarations: const u8[:], start: i64) -> i64 {
     var position = start;
+    css_skip_declaration_trivia(declarations, position);
+    let at_rule = position < declarations.len && declarations[position] == '@'
+        && css_starts_ident(declarations, position + 1);
     var closers: u8[>..] = [];
     while position < declarations.len {
         let current = declarations[position];
@@ -570,6 +573,9 @@ fn css_declaration_end(declarations: const u8[:], start: i64) -> i64 {
             closers.push('}');
         } else if closers.len > 0 && current == closers[closers.len - 1] {
             closers.pop();
+            if at_rule && current == '}' && closers.len == 0 {
+                break;
+            }
         } else if current == ';' && closers.len == 0 {
             break;
         }

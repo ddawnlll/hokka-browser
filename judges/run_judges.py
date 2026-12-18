@@ -387,6 +387,11 @@ def test_color_declarations():
         "red;--note:{;--ink:green;};color:var(--ink, red)": 0xFFFF0000,
         "red;--note:([);color:green;])": 0xFFFF0000,
         "red;--note:[{a;b}];color:green": 0xFF008000,
+        # A block at-rule ends at its closing brace, without a semicolon.
+        "red;@at {}color:green": 0xFF008000,
+        "red; /**/ @at ({}) {a{color:blue;} color:blue;}--ink:green;color:var(--ink, red)": 0xFF008000,
+        "red;@at ({} color:green;) {color:green;}": 0xFFFF0000,
+        "red;--note:{}color:green": 0xFFFF0000,
         # Comments around a property name cannot hide the next declaration.
         "red;--note:'bad\n; /*:*/ color:green": 0xFF008000,
         "red;/**/ /*;*/ --ink:green;color:var(--ink, red)": 0xFF008000,
