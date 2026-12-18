@@ -852,9 +852,12 @@ static void test_workspace_files(void) {
     assert(!t_exists("__TMPDIR__/Downloads/pic.png"));
     assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_EXPORT, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
     assert(t_file_is("__TMPDIR__/Downloads/pic.png", "PNG"));
+    // Identical bytes would hide an overwrite of the user's edited copy.
+    t_write("__TMPDIR__/Downloads/pic.png", "EDITED");
     snprintf(dt->assets[0].url, sizeof(dt->assets[0].url), "pic.png");
     assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_EXPORT, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
-    assert(t_file_is("__TMPDIR__/Downloads/pic.png", "PNG") && t_file_is("__TMPDIR__/Downloads/pic-2.png", "PNG"));
+    assert(t_file_is("__TMPDIR__/Downloads/pic.png", "EDITED"));
+    assert(t_file_is("__TMPDIR__/Downloads/pic-2.png", "PNG"));
 
     // The exported copy's folder is a separate workspace. Its parent target
     // must exist so a failed move cannot masquerade as an access denial.
@@ -874,7 +877,7 @@ static void test_workspace_files(void) {
     assert(hokka_devtools_host_file(dt, "__TMPURI__/Downloads/ws.html", HOKKA_DT_FILE_REPLACE,
                                     HOKKA_DT_TARGET_ASSET, 0, replacement, t_resolve) == 1);
     assert(t_file_is("__TMPDIR__/Downloads/pic.png", "NEW"));
-    assert(t_file_is("__TMPDIR__/Downloads/.hokka-trash/pic.png", "PNG"));
+    assert(t_file_is("__TMPDIR__/Downloads/.hokka-trash/pic.png", "EDITED"));
 
     // The parent file can be moved to trash from its own workspace.
     assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_DELETE, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 1);
