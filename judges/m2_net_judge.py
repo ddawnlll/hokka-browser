@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "build" / "hokka"
 FILE_TARGET = (ROOT / "README.md").as_uri()
 REDIRECTS = {"/redir": "/index.html", "/redir-file": FILE_TARGET}
+REDIRECTS["/redir-missing"] = "/missing-query?token=query-marker#fragment-marker"
 # Enter the same finite chain at either side of the broker's ten-hop limit.
 for remaining in range(2, 12):
     REDIRECTS[f"/redir-{remaining}"] = "/redir" if remaining == 2 else f"/redir-{remaining - 1}"
@@ -181,8 +182,11 @@ def main() -> int:
 
         # 4. Other fetch failures also exit 1; reject them and any partial document.
         missing_url = f"{base}/missing"
+        # A failed redirect must report the original URL, not its sensitive Location.
+        redirect_url = f"{base}/redir-missing"
         # A query must not mask a fragment leak after a real HTTP exchange.
         for url, label in ((missing_url, missing_url),
+                           (redirect_url, redirect_url),
                            (f"{base}/missing-query?token=query-marker", "[redacted]"),
                            (missing_url + "#fragment-marker", "[redacted]")):
             missing = run(["--semantic", url], expect_rc=1)
