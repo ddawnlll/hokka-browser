@@ -21,6 +21,7 @@
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 and denied redirect requests preserve queries and omit fragments.
+#   Each CLI run has a 30-second deadline. Timeout failures omit the URL.
 #   Exit, URL and title mismatch, 404 and denial failures omit raw command output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
@@ -156,7 +157,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
 def run(args: list[str], expect_rc: int = 0) -> subprocess.CompletedProcess[str]:
     arguments = args if sys.platform == "win32" else [arg.encode("utf-8") for arg in args]
     # Text mode silently turns a bare carriage return into a valid newline.
-    res = subprocess.run([str(CLI), *arguments], capture_output=True)
+    try:
+        res = subprocess.run([str(CLI), *arguments], capture_output=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        # TimeoutExpired includes the full command, including sensitive URLs.
+        raise AssertionError(f"hokka {args[0]} timed out") from None
     if res.returncode != expect_rc:
         raise AssertionError(f"hokka {args[0]} exited {res.returncode} (expected {expect_rc})")
     if expect_rc == 0 and res.stderr:
