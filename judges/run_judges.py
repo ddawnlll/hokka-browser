@@ -387,6 +387,11 @@ def test_color_declarations():
         "red;--note:{;--ink:green;};color:var(--ink, red)": 0xFFFF0000,
         "red;--note:([);color:green;])": 0xFFFF0000,
         "red;--note:[{a;b}];color:green": 0xFF008000,
+        # URL tokens consume brackets and bad URL remnants through the ')'.
+        "red;--note:url(a[b);color:green": 0xFF008000,
+        r"red;--note:u\72 l(a{b);--ink:green;color:var(--ink, red)": 0xFF008000,
+        "red;--note:url(a'b);color:green": 0xFF008000,
+        "red;--note:noturl(a[b);color:green": 0xFFFF0000,
         # A block at-rule ends at its closing brace, without a semicolon.
         "red;@at {}color:green": 0xFF008000,
         "red; /**/ @at ({}) {a{color:blue;} color:blue;}--ink:green;color:var(--ink, red)": 0xFF008000,

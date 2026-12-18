@@ -543,45 +543,36 @@ fn substitute_vars(eng: Engine&, node_idx: u32, raw: const u8[:], out: u8[>..]&)
 // Return the separator index or input length. A block at-rule uses its
 // matching top-level closing brace instead of a semicolon.
 fn css_declaration_end(declarations: const u8[:], start: i64) -> i64 {
-    var position = start;
-    css_skip_declaration_trivia(declarations, position);
-    let at_rule = position < declarations.len && declarations[position] == '@'
-        && css_starts_ident(declarations, position + 1);
-    var closers: u8[>..] = [];
-    while position < declarations.len {
-        let current = declarations[position];
-        if current == '\\' {
-            position += 1;
-            css_skip_escape(declarations, position);
-            continue;
+    var tokenizer = CssTokenizer { pos: start, .. };
+    css_skip_declaration_trivia(declarations, tokenizer.pos);
+    let first = tokenizer.pos;
+    var at_rule = false;
+    var closers: CssTokKind[>..] = [];
+    while tokenizer.pos < declarations.len {
+        // Strings and URL tokens own their punctuation, even in bad URLs.
+        let kind, status = next_css_token(tokenizer, declarations);
+        if status != AnserError.Ok || kind == CssTokKind.Eof {
+            return declarations.len;
         }
-        if current == '"' || current == '\'' {
-            position += 1;
-            var scratch: u8[..1024] = [];
-            css_consume_string(declarations, position, current, scratch);
-            continue;
+        if tokenizer.start_pos == first {
+            at_rule = kind == CssTokKind.AtKeyword;
         }
-        if current == '/' && position + 1 < declarations.len && declarations[position + 1] == '*' {
-            css_skip_comments(declarations, position);
-            continue;
-        }
-        if current == '(' {
-            closers.push(')');
-        } else if current == '[' {
-            closers.push(']');
-        } else if current == '{' {
-            closers.push('}');
-        } else if closers.len > 0 && current == closers[closers.len - 1] {
+        if kind == CssTokKind.LParen || kind == CssTokKind.Function {
+            closers.push(CssTokKind.RParen);
+        } else if kind == CssTokKind.LBracket {
+            closers.push(CssTokKind.RBracket);
+        } else if kind == CssTokKind.LBrace {
+            closers.push(CssTokKind.RBrace);
+        } else if closers.len > 0 && kind == closers[closers.len - 1] {
             closers.pop();
-            if at_rule && current == '}' && closers.len == 0 {
-                break;
+            if at_rule && kind == CssTokKind.RBrace && closers.len == 0 {
+                return tokenizer.start_pos;
             }
-        } else if current == ';' && closers.len == 0 {
-            break;
+        } else if kind == CssTokKind.Semicolon && closers.len == 0 {
+            return tokenizer.start_pos;
         }
-        position += 1;
     }
-    return position;
+    return declarations.len;
 }
 
 // Skip whitespace and comments, but never join separate property-name tokens.
