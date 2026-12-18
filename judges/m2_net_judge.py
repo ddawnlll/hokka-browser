@@ -14,7 +14,8 @@
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. Userinfo and eleventh redirects must
-#   fail before target contact. HTTP requests preserve queries and omit fragments.
+#   fail before target contact by any method. Requests preserve queries and
+#   omit fragments.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
@@ -68,6 +69,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    # Count contact before method dispatch, even if the server responds 501.
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        target_path = self.path.partition("?")[0].partition("#")[0]
+        if target_path == "/index.html":
+            self.index_requested.set()
+        if target_path == "/userinfo-target":
+            self.userinfo_requested.set()
+        return True
+
     # Stream both sides of the inclusive body limit in bounded chunks.
     def do_GET(self):
         if self.path in ("/at-limit", "/oversized"):
@@ -83,12 +95,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.path == "/oversized":
                 self.wfile.write(b"x")
             return
-        # A stray query or fragment still counts as contact, even on HTTP 400.
-        target_path = self.path.partition("?")[0].partition("#")[0]
-        if target_path == "/index.html":
-            self.index_requested.set()
-        if target_path == "/userinfo-target":
-            self.userinfo_requested.set()
         if self.path in REDIRECTS:
             self.send_response(302)
             self.send_header("Location", REDIRECTS[self.path])
