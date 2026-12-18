@@ -315,8 +315,10 @@ def main() -> int:
         # Ten redirects reach /redir; following its Location would be hop eleven.
         denials.append((f"{base}/oversized", "response exceeded 16 MiB limit", ["/oversized"]))
         denials.append((f"{base}/redir-file", file_denial, ["/redir-file"]))
-        # Send the query only to the loopback server, never to diagnostics.
+        # A query must not mask a missing fragment redaction on denial.
+        denials.append((f"{base}/redir-file#fragment-marker", file_denial, ["/redir-file"]))
         file_request = "/redir-file?token=source-marker"
+        denials.append((base + file_request, file_denial, [file_request]))
         denials.append((base + file_request + "#fragment-marker", file_denial, [file_request]))
         denials.append((f"{base}/redir-via-local-file", file_denial,
                         ["/redir-via-local-file", "/redir-file"]))
@@ -354,7 +356,8 @@ def main() -> int:
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
                 raise AssertionError("unexpected stdout for blocked URL")
-            displayed_url = "[redacted]" if url in sensitive_urls or "?" in url else url
+            redact = url in sensitive_urls or "?" in url or "#" in url
+            displayed_url = "[redacted]" if redact else url
             denial = f"error: fetch failed for {displayed_url}: {reason}"
             if result.stderr != denial + "\n":
                 raise AssertionError(f"expected only {denial!r}")
