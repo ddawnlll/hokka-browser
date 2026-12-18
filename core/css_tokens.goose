@@ -393,9 +393,30 @@ fn css_scale_decimal(value: f64, exp: i64) -> f64 {
     return value * res;
 }
 
+// Compare the unretained digits with the exact distance to the binary midpoint.
+// The denominator is at most 2^54, so each decimal step fits in u64.
+fn css_tail_rounds_up(tail: const u8[:], distance: u64, denominator: u64, odd: bool) -> bool {
+    if distance >= denominator {
+        return false;
+    }
+    var remaining = distance;
+    for i in 0..tail.len {
+        if tail[i] == '.' {
+            continue;
+        }
+        remaining *= 10;
+        let digit = (tail[i] - '0') as u64;
+        if digit != remaining / denominator {
+            return digit > remaining / denominator;
+        }
+        remaining %= denominator;
+    }
+    return remaining == 0 && odd;
+}
+
 // Divide a wide significand by 10^places (1..26) before rounding to f64.
 // Keep powers of two in the exact binary scale: twice 5^26 fits in u64.
-fn css_wide_decimal(digits: u64, places: i64) -> f64 {
+fn css_wide_decimal(digits: u64, places: i64, tail: const u8[:]) -> f64 {
     var divisor: u64 = 1;
     var scale: f64 = 1.0;
     var remaining = places;
@@ -412,7 +433,9 @@ fn css_wide_decimal(digits: u64, places: i64) -> f64 {
     // Generate 53 significant bits, then round once to nearest, ties to even.
     var quotient = digits / divisor;
     var remainder = digits % divisor;
+    var denominator: u64 = 2;
     while quotient < 4503599627370496 {
+        denominator *= 2;
         remainder *= 2;
         quotient *= 2;
         if remainder >= divisor {
@@ -421,7 +444,10 @@ fn css_wide_decimal(digits: u64, places: i64) -> f64 {
         }
         scale *= 0.5;
     }
-    if remainder * 2 > divisor || (remainder * 2 == divisor && (quotient & 1) != 0) {
+    // Each doubling also doubles the omitted fraction of the significand.
+    if remainder * 2 > divisor
+        || css_tail_rounds_up(tail, divisor - remainder * 2, denominator, (quotient & 1) != 0)
+    {
         quotient += 1;
     }
     return quotient * scale;
@@ -440,12 +466,16 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
         p += 1;
     }
     // The sign is separate, so all 19 retained digits fit in u64.
+    var tail_start = n;
     var digits: u64 = 0;
     var shift: i64 = 0;
     while p < n && is_ascii_digit(input[p]) {
         if digits < 1000000000000000000 {
             digits = digits * 10 + (input[p] - '0');
         } else {
+            if tail_start == n {
+                tail_start = p;
+            }
             shift += 1;
         }
         p += 1;
@@ -457,10 +487,13 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
             if digits < 1000000000000000000 {
                 digits = digits * 10 + (input[p] - '0');
                 shift -= 1;
+            } else if tail_start == n {
+                tail_start = p;
             }
             p += 1;
         }
     }
+    let tail_end = p;
     if p < n && (input[p] == 'e' || input[p] == 'E') {
         var cursor = p + 1;
         var exponent_sign: i64 = 1;
@@ -485,7 +518,10 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
         }
     }
     if digits > 9007199254740992 && shift < 0 && shift >= -26 {
-        return css_wide_decimal(digits, -shift) * sign, is_integer;
+        if tail_start == n {
+            tail_start = tail_end;
+        }
+        return css_wide_decimal(digits, -shift, input[tail_start..tail_end]) * sign, is_integer;
     }
     // Keep the odd factor exact until conversion. The remaining power of
     // two scales without rounding; stop before multiplying past u64 max.
