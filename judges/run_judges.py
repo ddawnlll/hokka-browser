@@ -540,6 +540,8 @@ def test_color_declarations():
         "color(srgb 1,0,0)": 0xFF0000FF,
         "color(unknown 1 0 0)": 0xFF0000FF,
         "rgb(1,0,0)": 0xFF010000,
+        # Adding 0.5 to the binary64 predecessor of 0.5 rounds up to 1.
+        "rgb(.49999999999999994 .5 0)": 0xFF000100,
         "rgb(NONE 255 none)": 0xFF00FF00,
         "rgba(100% none 0 / none)": 0x00FF0000,
         "color(srgb none 1 none / 50%)": 0x8000FF00,
