@@ -487,6 +487,21 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
     if digits > 9007199254740992 && shift < 0 && shift >= -26 {
         return css_wide_decimal(digits, -shift) * sign, is_integer;
     }
+    // Keep the odd factor exact until conversion. The remaining power of
+    // two scales without rounding; stop before multiplying past u64 max.
+    if digits > 9007199254740992 && shift > 0 {
+        var product = digits;
+        var scale: f64 = 1.0;
+        var places = shift;
+        while places > 0 && product <= 3689348814741910323 {
+            product *= 5;
+            scale *= 2.0;
+            places -= 1;
+        }
+        if places == 0 {
+            return product * scale * sign, is_integer;
+        }
+    }
     // 10^22 is the last exact binary64 power of ten. Move excess places
     // into the integer while it still fits in 53 bits so only the product rounds.
     if shift > 22 && digits > 0 {
