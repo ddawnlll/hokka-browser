@@ -394,9 +394,9 @@ fn css_scale_decimal(value: f64, exp: i64) -> f64 {
 }
 
 // Divide a wide significand by 10^places (1..26) before rounding to f64.
-// Keep powers of two in the exact binary scale: twice 5^26 fits in i64.
-fn css_wide_decimal(digits: i64, places: i64) -> f64 {
-    var divisor: i64 = 1;
+// Keep powers of two in the exact binary scale: twice 5^26 fits in u64.
+fn css_wide_decimal(digits: u64, places: i64) -> f64 {
+    var divisor: u64 = 1;
     var scale: f64 = 1.0;
     var remaining = places;
     while remaining > 0 {
@@ -439,11 +439,11 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
         if input[p] == '-' { sign = -1.0; }
         p += 1;
     }
-    // All 18 retained digits fit in i64. Round only after the last digit.
-    var digits: i64 = 0;
+    // The sign is separate, so all 19 retained digits fit in u64.
+    var digits: u64 = 0;
     var shift: i64 = 0;
     while p < n && is_ascii_digit(input[p]) {
-        if digits < 100000000000000000 {
+        if digits < 1000000000000000000 {
             digits = digits * 10 + (input[p] - '0');
         } else {
             shift += 1;
@@ -454,7 +454,7 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
         is_integer = false;
         p += 1;
         while p < n && is_ascii_digit(input[p]) {
-            if digits < 100000000000000000 {
+            if digits < 1000000000000000000 {
                 digits = digits * 10 + (input[p] - '0');
                 shift -= 1;
             }
