@@ -17,7 +17,7 @@
 #   loopback GET sequence, counting overlong request lines, other rejected
 #   requests (even on disconnect) and non-GET methods. Malformed URLs count
 #   without storing their text. Absolute and scheme-relative redirects with
-#   userinfo must fail before contacting the target.
+#   userinfo must fail before contacting the target, even after a safe hop.
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
@@ -40,6 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "build" / "hokka"
 FILE_TARGET = (ROOT / "README.md").as_uri()
 REDIRECTS = {"/redir": "/index.html", "/redir-file": FILE_TARGET}
+REDIRECTS["/redir-via-local"] = "/redir-relative-userinfo"
 REDIRECTS["/redir-missing"] = "/missing-query?token=query-marker#fragment-marker"
 REDIRECTS["/redir-missing?token=source-marker"] = REDIRECTS["/redir-missing"]
 # Enter the same finite chain at either side of the broker's ten-hop limit.
@@ -314,6 +315,9 @@ def main() -> int:
         denials.append((f"{base}/redir-11", limit_denial, allowed_chain))
         for path in ("/redir-userinfo", "/redir-relative-userinfo"):
             denials.append((base + path, userinfo_denial, [path]))
+        # A safe first hop must not exempt the next Location from policy.
+        denials.append((base + "/redir-via-local", userinfo_denial,
+                        ["/redir-via-local", "/redir-relative-userinfo"]))
         sensitive_urls = (userinfo_target, "https://example.com/?token=query-marker",
                           "https://example.com/".ljust(161, "x"),
                           "https://example.com/".ljust(179, "x") + "\u20ac",
