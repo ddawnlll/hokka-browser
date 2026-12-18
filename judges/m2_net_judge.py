@@ -380,9 +380,12 @@ def main() -> int:
                           "https://example.com/".ljust(158, "x") + "\u20ac",
                           "https://example.com/".ljust(179, "x") + "\u20ac",
                           "https://example.com/#fragment-marker",
+                          # NUL cannot occur in argv; bracket the remaining C0 range.
+                          "https://example.com/\x01first-control",
                           "https://example.com/\nline-marker",
                           "https://example.com/\rreturn-marker",
                           "https://example.com/\x1b[31mcolor-marker",
+                          "https://example.com/\x1flast-control",
                           "https://example.com/\x7fdelete-marker",
                           "https://example.com/\u0080first-control",
                           "https://example.com/\u0085next-line",
