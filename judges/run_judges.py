@@ -1065,8 +1065,9 @@ def test_security_boundaries_and_hostile_input():
         p = Path(tf.name)
     try:
         scene = json.loads(run(["--scene", str(p)]).stdout)
-        if "Safe" not in " ".join(item.get("text", "") for item in scene.get("items", [])):
-            raise AssertionError("missing text before malformed entities")
+        text = "".join(item.get("text", "") for item in scene.get("items", []))
+        if text != "Safe\ufffd&#xZZZ;End":
+            raise AssertionError(f"unexpected text after malformed entity recovery: {text!r}")
         print("[PASS] J13: Security boundaries (blocked schemes, 200-deep hostile HTML, malformed entities)")
     finally:
         p.unlink(missing_ok=True)
