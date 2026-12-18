@@ -83,9 +83,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.path == "/oversized":
                 self.wfile.write(b"x")
             return
-        if self.path == "/index.html":
+        # A stray query or fragment still counts as contact, even on HTTP 400.
+        target_path = self.path.partition("?")[0].partition("#")[0]
+        if target_path == "/index.html":
             self.index_requested.set()
-        if self.path == "/userinfo-target":
+        if target_path == "/userinfo-target":
             self.userinfo_requested.set()
         if self.path in REDIRECTS:
             self.send_response(302)
