@@ -21,6 +21,7 @@
 // INVARIANTS
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
+//   - Policy errors omit URLs that could contain credentials.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
 //   - Caps response body at 16 MiB and redirects at 10 hops.
@@ -207,6 +208,11 @@ static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult 
     fn(&ev, ctx);
 }
 
+// Fail closed even for malformed URLs: do not parse credentials for logging.
+const char *hokka_net_diagnostic_url(const char *url) {
+    return strchr(url, '@') ? "[redacted]" : url;
+}
+
 // A loopback name followed by ':' can be a username, not the host.
 static int authority_has_userinfo(const char *authority) {
     return memchr(authority, '@', strcspn(authority, "/?#")) != NULL;
@@ -373,7 +379,8 @@ static HokkaFetchResult net_fetch_ex_unix(const HokkaFetchRequest *req,
 
     if (net_matches_block_pattern(url)) {
         *out_blocked = 1;
-        snprintf(r.error, sizeof(r.error), "blocked by DevTools pattern: %.160s", url);
+        snprintf(r.error, sizeof(r.error), "blocked by DevTools pattern: %.160s",
+                 hokka_net_diagnostic_url(url));
         return r;
     }
 
@@ -401,7 +408,8 @@ static HokkaFetchResult net_fetch_ex_unix(const HokkaFetchRequest *req,
 
     if (policy == HOKKA_NET_LOCAL_ONLY && !is_localhost_url(url)) {
         *out_blocked = 1;
-        snprintf(r.error, sizeof(r.error), "blocked by LOCAL_ONLY security policy: %.180s", url);
+        snprintf(r.error, sizeof(r.error), "blocked by LOCAL_ONLY security policy: %.180s",
+                 hokka_net_diagnostic_url(url));
         return r;
     }
 
@@ -499,7 +507,8 @@ static HokkaFetchResult net_fetch_ex_unix(const HokkaFetchRequest *req,
 
     // Enforce LOCAL_ONLY even after redirects so a localhost redirect cannot escape to public net.
     if (policy == HOKKA_NET_LOCAL_ONLY && eff_url && !is_localhost_url(eff_url)) {
-        snprintf(r.error, sizeof(r.error), "redirect escaped LOCAL_ONLY policy: %.180s", eff_url);
+        snprintf(r.error, sizeof(r.error), "redirect escaped LOCAL_ONLY policy: %.180s",
+                 hokka_net_diagnostic_url(eff_url));
         free(sink.buf);
         free(hdr_sink.buf);
         curl_easy_cleanup(curl);
@@ -847,7 +856,8 @@ static HokkaFetchResult net_fetch_ex_win(const HokkaFetchRequest *req,
     const char *url = req->url;
     if (net_matches_block_pattern(url)) {
         *out_blocked = 1;
-        snprintf(r.error, sizeof(r.error), "blocked by DevTools pattern: %.160s", url);
+        snprintf(r.error, sizeof(r.error), "blocked by DevTools pattern: %.160s",
+                 hokka_net_diagnostic_url(url));
         return r;
     }
     if (_strnicmp(url, "file://", 7) == 0) {
@@ -869,7 +879,8 @@ static HokkaFetchResult net_fetch_ex_win(const HokkaFetchRequest *req,
     }
     if (req->policy == HOKKA_NET_LOCAL_ONLY && !is_localhost_url(url)) {
         *out_blocked = 1;
-        snprintf(r.error, sizeof(r.error), "blocked by LOCAL_ONLY security policy: %.180s", url);
+        snprintf(r.error, sizeof(r.error), "blocked by LOCAL_ONLY security policy: %.180s",
+                 hokka_net_diagnostic_url(url));
         return r;
     }
 
@@ -893,14 +904,15 @@ static HokkaFetchResult net_fetch_ex_win(const HokkaFetchRequest *req,
     for (int hop = 0; cur && !failed; hop++) {
         WinUrl wu;
         if (!crack_win_url(cur, &wu)) {
-            snprintf(r.error, sizeof(r.error), "blocked URL scheme (only http, https allowed): %.180s", cur);
+            snprintf(r.error, sizeof(r.error), "blocked URL scheme (only http, https allowed): %.180s",
+                     hokka_net_diagnostic_url(cur));
             failed = 1;
             break;
         }
         if (req->policy == HOKKA_NET_LOCAL_ONLY && !is_localhost_url(cur)) {
             snprintf(r.error, sizeof(r.error), hop == 0
                      ? "blocked by LOCAL_ONLY security policy: %.180s"
-                     : "redirect escaped LOCAL_ONLY policy: %.180s", cur);
+                     : "redirect escaped LOCAL_ONLY policy: %.180s", hokka_net_diagnostic_url(cur));
             failed = 1;
             break;
         }

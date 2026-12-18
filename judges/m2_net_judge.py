@@ -14,7 +14,7 @@
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. A redirect with userinfo must be
-#   denied before the target receives a request.
+#   denied before contact, without echoing credentials in diagnostics.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -119,7 +119,7 @@ def main() -> int:
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     port = srv.server_address[1]
     Handler.userinfo_requested.clear()
-    userinfo_target = f"http://localhost:@127.0.0.1:{port}/userinfo-target"
+    userinfo_target = f"http://localhost:fixture-marker@127.0.0.1:{port}/userinfo-target"
     REDIRECTS["/redir-userinfo"] = userinfo_target
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
@@ -166,7 +166,6 @@ def main() -> int:
             "https://example.com/",
             "http://localhost.invalid/",
             "http://127.0.0.1.invalid/",
-            userinfo_target,
         )
         denials = [("javascript:alert(1)", "blocked URL scheme (only http, https, file allowed)")]
         # WinHTTP checks the next scheme explicitly; libcurl rejects it in transit.
@@ -174,19 +173,21 @@ def main() -> int:
         limit_denial = "network error: Number of redirects hit maximum amount"
         userinfo_denial = "network error: Login denied"
         if sys.platform == "win32":
-            userinfo_denial = f"redirect escaped LOCAL_ONLY policy: {userinfo_target}"
+            userinfo_denial = "redirect escaped LOCAL_ONLY policy: [redacted]"
             file_denial = f"blocked URL scheme (only http, https allowed): {FILE_TARGET[:180]}"
             limit_denial = "too many redirects (max 10)"
         denials.append((f"{base}/redir-file", file_denial))
         denials.append((f"{base}/redir-11", limit_denial))
         denials.append((f"{base}/redir-userinfo", userinfo_denial))
+        denials.append((userinfo_target, "blocked by LOCAL_ONLY security policy: [redacted]"))
         denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}")
                        for url in blocked_hosts)
         for url, reason in denials:
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
                 raise AssertionError(f"unexpected stdout for blocked URL {url}")
-            denial = f"error: fetch failed for {url}: {reason}"
+            displayed_url = "[redacted]" if url == userinfo_target else url
+            denial = f"error: fetch failed for {displayed_url}: {reason}"
             if result.stderr.splitlines() != [denial]:
                 raise AssertionError(f"expected only {denial!r}, got: {result.stderr!r}")
         if Handler.userinfo_requested.is_set():

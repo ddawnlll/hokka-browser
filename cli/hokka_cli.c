@@ -830,7 +830,8 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
     g_trace.tls_us = doc.appconnect_us;
     g_trace.ttfb_us = doc.starttransfer_us;
     if (!doc.ok) {
-        fprintf(stderr, "error: fetch failed for %s: %s\n", target, doc.error);
+        fprintf(stderr, "error: fetch failed for %s: %s\n",
+                hokka_net_diagnostic_url(target), doc.error);
         hokka_net_free(&doc);
         return 1;
     }

@@ -11,7 +11,7 @@
 // WHAT
 //   Declares HokkaNetPolicy, HokkaFetchResult, HokkaNetEvent,
 //   hokka_net_fetch(), hokka_net_fetch_ex(), hokka_net_free(), and the
-//   DevTools observer/block/throttle hooks.
+//   DevTools observer/block/throttle hooks and diagnostic URL redaction.
 //
 // WHERE
 //   CLI / macOS / Windows shell / V8 fetch host ──calls──▶ host/net_broker.c
@@ -35,6 +35,9 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+// Returns a borrowed diagnostic label, hiding potential URL credentials.
+const char *hokka_net_diagnostic_url(const char *url);
 
 typedef enum {
     HOKKA_NET_LOCAL_ONLY = 0, // Allows file:// and http(s):// to localhost / 127.0.0.1 / [::1] only

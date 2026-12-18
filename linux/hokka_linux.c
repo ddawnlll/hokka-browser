@@ -854,7 +854,8 @@ static int lx_load_target(LxApp *app, const char *target, float viewport_w) {
     double t0 = lx_now_ms();
     HokkaFetchResult doc = hokka_net_fetch(fetch_url, HOKKA_NET_PUBLIC, NULL);
     if (!doc.ok) {
-        fprintf(stderr, "error: fetch failed for %s: %s\n", target, doc.error);
+        fprintf(stderr, "error: fetch failed for %s: %s\n",
+                hokka_net_diagnostic_url(target), doc.error);
         hokka_net_free(&doc);
         return 1;
     }
