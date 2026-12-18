@@ -403,6 +403,11 @@ def test_color_declarations():
         # Comment punctuation cannot end var() or start its fallback.
         "red;--ink:green;color:var(/*)*/ --ink /*,*/, red)": 0xFF008000,
         "red;--ink:green;color:var(--ink/**/, red)": 0xFF008000,
+        # A fallback cannot rescue a malformed custom property name.
+        "red;color:var(ink, green)": 0xFFFF0000,
+        "red;color:var(-ink, green)": 0xFFFF0000,
+        "red;color:var(--, green)": 0xFFFF0000,
+        r"red;color:var(\2d -missing, green)": 0xFF008000,
         "red;color /*:*/ :green": 0xFF008000,
         "red;co/**/lor:green": 0xFFFF0000,
         # Decode escapes within one property identifier, not across trivia.

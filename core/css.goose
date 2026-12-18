@@ -449,6 +449,10 @@ fn css_var_arguments(input: const u8[:], start: i64) -> const u8[:], i64, i64 {
     if status != AnserError.Ok || kind != CssTokKind.Ident {
         return "", -1, input.len;
     }
+    // Validate the decoded prefix before allowing a fallback. Bare -- is reserved.
+    if tokenizer.text_buf.len <= 2 || tokenizer.text_buf[0] != '-' || tokenizer.text_buf[1] != '-' {
+        return "", -1, input.len;
+    }
     let name = input[tokenizer.start_pos..tokenizer.end_pos];
     css_skip_declaration_trivia(input, tokenizer.pos);
     let comma = tokenizer.pos;
