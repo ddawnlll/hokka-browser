@@ -12,7 +12,7 @@
 # WHAT
 #   Spins up a local ThreadingHTTPServer on 127.0.0.1 and drives `build/hokka`
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
-#   scheme and LOCAL_ONLY denials (including loopback lookalikes) with no
+#   scheme, HTTP-to-file redirect and LOCAL_ONLY denials with no
 #   document output or extra diagnostics.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
@@ -26,6 +26,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "build" / "hokka"
+FILE_TARGET = (ROOT / "README.md").as_uri()
+REDIRECTS = {"/redir": "/index.html", "/redir-file": FILE_TARGET}
 
 PAGES = {
     "/index.html": (
@@ -56,9 +58,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path == "/redir":
+        if self.path in REDIRECTS:
             self.send_response(302)
-            self.send_header("Location", "/index.html")
+            self.send_header("Location", REDIRECTS[self.path])
             self.end_headers()
             return
         if self.path in PAGES:
@@ -154,6 +156,11 @@ def main() -> int:
             "http://127.0.0.1.invalid/",
         )
         denials = [("javascript:alert(1)", "blocked URL scheme (only http, https, file allowed)")]
+        # WinHTTP checks the next scheme explicitly; libcurl rejects it in transit.
+        file_denial = "network error: Unsupported protocol"
+        if sys.platform == "win32":
+            file_denial = f"blocked URL scheme (only http, https allowed): {FILE_TARGET[:180]}"
+        denials.append((f"{base}/redir-file", file_denial))
         denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}")
                        for url in blocked_hosts)
         for url, reason in denials:
@@ -163,7 +170,7 @@ def main() -> int:
             denial = f"error: fetch failed for {url}: {reason}"
             if result.stderr.splitlines() != [denial]:
                 raise AssertionError(f"expected only {denial!r}, got: {result.stderr!r}")
-        print("[PASS] M2-SEC-1: javascript:, public URL and loopback lookalikes blocked")
+        print("[PASS] M2-SEC-1: javascript:, file redirect, public URL and loopback lookalikes blocked")
     finally:
         srv.shutdown()
 
