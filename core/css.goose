@@ -540,11 +540,11 @@ fn substitute_vars(eng: Engine&, node_idx: u32, raw: const u8[:], out: u8[>..]&)
     }
 }
 
-// Finds a declaration separator outside strings, comments and functions.
-// Keep data URL semicolons and ignore unmatched closing parentheses.
+// Find a separator outside strings, comments and nested CSS blocks.
+// Only the matching closer can end the innermost block.
 fn css_declaration_end(declarations: const u8[:], start: i64) -> i64 {
     var position = start;
-    var depth: i64 = 0;
+    var closers: u8[>..] = [];
     while position < declarations.len {
         let current = declarations[position];
         if current == '\\' {
@@ -563,10 +563,14 @@ fn css_declaration_end(declarations: const u8[:], start: i64) -> i64 {
             continue;
         }
         if current == '(' {
-            depth += 1;
-        } else if current == ')' && depth > 0 {
-            depth -= 1;
-        } else if current == ';' && depth == 0 {
+            closers.push(')');
+        } else if current == '[' {
+            closers.push(']');
+        } else if current == '{' {
+            closers.push('}');
+        } else if closers.len > 0 && current == closers[closers.len - 1] {
+            closers.pop();
+        } else if current == ';' && closers.len == 0 {
             break;
         }
         position += 1;
