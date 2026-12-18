@@ -13,7 +13,7 @@
 #   Spins up a local ThreadingHTTPServer on 127.0.0.1 and drives `build/hokka`
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
-#   document output or extra diagnostics.
+#   document output or extra diagnostics, including loopback-like userinfo.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -158,6 +158,7 @@ def main() -> int:
             "https://example.com/",
             "http://localhost.invalid/",
             "http://127.0.0.1.invalid/",
+            f"http://localhost:@127.0.0.1:{port}/index.html",
         )
         denials = [("javascript:alert(1)", "blocked URL scheme (only http, https, file allowed)")]
         # WinHTTP checks the next scheme explicitly; libcurl rejects it in transit.
