@@ -20,7 +20,7 @@
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
-#   Exit, URL mismatch, 404 and denial failures omit raw command output.
+#   Exit, URL and title mismatch, 404 and denial failures omit raw command output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
@@ -231,7 +231,7 @@ def main() -> int:
             sem = json.loads(run(["--semantic", base + path]).stdout)
             check_requests(expected_targets)
             if sem["document"]["title"] != "M2 Home":
-                raise AssertionError(f"unexpected redirect title for {path}: {sem['document']['title']!r}")
+                raise AssertionError(f"expected M2 Home title after {hops} redirects")
         print("[PASS] M2-HTTP-2: one and ten HTTP 302 redirects followed cleanly")
 
         # 3. Link hit-testing + navigation to resolved page 2
@@ -251,7 +251,7 @@ def main() -> int:
         sem2 = json.loads(run(["--semantic", next_url]).stdout)
         check_requests(["/docs/page2.html"])
         if sem2["document"]["title"] != "Page Two":
-            raise AssertionError(f"unexpected navigation title: {sem2['document']['title']!r}")
+            raise AssertionError("expected Page Two title after link navigation")
         print("[PASS] M2-HTTP-3: Scene IR link hit-testing -> URL resolve -> Page 2 navigation")
 
         # 4. Other fetch failures also exit 1; reject them and any partial document.
