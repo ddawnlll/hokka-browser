@@ -276,11 +276,13 @@ extern "C" float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float f
 }
 
 // Draws text into a caller-owned ID2D1RenderTarget at (x, y) (leaf, [M:Y8]).
-// argb_color is 0xAARRGGBB. Returns 0 on success, non-zero on failure.
+// argb_color is 0xAARRGGBB; text_deco bit 0 = underline, bit 1 = line-through.
+// Returns 0 on success, non-zero on failure.
 extern "C" int hokka_win_draw_text(void *d2d_rt, float x, float y, float max_w, float max_h,
                                    uint32_t argb_color, const uint8_t *utf8, int64_t len,
                                    float font_size, uint32_t font_weight, uint8_t is_mono,
-                                   uint8_t is_italic, const uint8_t *font_family, int64_t ff_len) {
+                                   uint8_t is_italic, const uint8_t *font_family, int64_t ff_len,
+                                   uint8_t text_deco) {
     if (!d2d_rt || !utf8 || len <= 0) return 1;
     IDWriteTextLayout *layout = nullptr;
     if (FAILED(build_text_layout(utf8, len, font_size, font_weight, is_mono, is_italic,
@@ -288,6 +290,9 @@ extern "C" int hokka_win_draw_text(void *d2d_rt, float x, float y, float max_w, 
                                  max_w > 0 ? max_w : 1e6f, max_h > 0 ? max_h : 1e6f,
                                  &layout)))
         return 2;
+    DWRITE_TEXT_RANGE full_range = { 0, UINT32_MAX };
+    if (text_deco & 1u) layout->SetUnderline(TRUE, full_range);
+    if (text_deco & 2u) layout->SetStrikethrough(TRUE, full_range);
     ID2D1RenderTarget *rt = static_cast<ID2D1RenderTarget *>(d2d_rt);
     ID2D1SolidColorBrush *brush = nullptr;
     HRESULT hr = rt->CreateSolidColorBrush(
