@@ -509,7 +509,14 @@ fn css_hwb_to_rgba(hue: f64, white: f64, black: f64, alpha: u32) -> u32 {
     if black < 0.0 && hue > 60.0 {
         tenths = css_primary_distance_degrees(hue) * 10.0;
     }
-    let offset = white * (600.0 - tenths) - black * tenths;
+    // Negative whiteness likewise amplifies distances from yellow, cyan
+    // and magenta. Subtract in degrees before scaling the white weight.
+    let white_weight = if white < 0.0 {
+        (60.0 - css_primary_distance_degrees(hue)) * 10.0
+    } else {
+        600.0 - tenths
+    };
+    let offset = white * white_weight - black * tenths;
     let middle = (100.0 * tenths + offset) * 100.0;
     let minimum = white * 60000.0;
     let maximum = (100.0 - black) * 60000.0;

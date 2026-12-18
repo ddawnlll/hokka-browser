@@ -589,6 +589,9 @@ def test_color_declarations():
         "hwb(0 1% 70%)": 0xFF4D0303,
         # At full hue intensity only blackness determines the channel.
         "hwb(60 -1e24% 50%)": 0xFF808000,
+        # One binary64 step either side of yellow, amplified by negative white.
+        "hwb(59.99999999999999289457264239899814128875732421875 -1e17% 0%)": 0xFFFFE100,
+        "hwb(60.00000000000000710542735760100185871124267578125 -1e17% 0%)": 0xFFE1FF00,
         "hwb(180 50% -1e24%)": 0xFF80FFFF,
         # Equal white and black leave the sector midpoint at 50%.
         "hwb(30 -1e24% -1e24%)": 0xFFFF8000,
