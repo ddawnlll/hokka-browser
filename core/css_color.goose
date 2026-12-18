@@ -490,13 +490,8 @@ fn css_hsl_to_rgba(hue: f64, saturation: f64, lightness_percent: f64, alpha: u32
 fn css_hwb_to_rgba(hue: f64, white: f64, black: f64, alpha: u32) -> u32 {
     let total_percent = white + black;
     if total_percent >= 100.0 {
-        // Equal weights give exactly one half, even when scaling a decimal
-        // weight by 255 would round the numerator down.
-        let intensity = if white == black {
-            127.5
-        } else {
-            white * 255.0 / total_percent
-        };
+        // Normalize before scaling so decimal weights retain half-byte ties.
+        let intensity = (white / total_percent) * 255.0;
         let gray = css_clamp_u8_f64(intensity);
         return css_pack_rgba(gray, gray, gray, alpha);
     }

@@ -557,6 +557,8 @@ def test_color_declarations():
         "hwb(90 50.2% 50.2%)": 0xFF808080,
         # Normalized gray is exactly 42.5 before byte rounding.
         "hwb(0 20% 100% / 50%)": 0x802B2B2B,
+        # Scaling both weights by 1.09 preserves the 1:5 ratio (42.5).
+        "hwb(0 21.8% 109% / 50%)": 0x802B2B2B,
         # Chroma plus white reaches exactly 76.5 before byte rounding.
         "hwb(0 1% 70%)": 0xFF4D0303,
         # At full hue intensity only blackness determines the channel.
