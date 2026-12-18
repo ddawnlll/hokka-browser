@@ -19,7 +19,7 @@
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
-#   Exit, 404 and denial failures omit raw arguments and captured output.
+#   Exit, URL mismatch, 404 and denial failures omit raw command output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
@@ -180,10 +180,10 @@ def test_url_resolution():
         ("https://example.org/a/b/c.html", "?k=1", "https://example.org/a/b/c.html?k=1"),
         ("file:///tmp/dir/index.html", "../other.html", "file:///tmp/other.html"),
     ]
-    for base, rel, expect in cases:
+    for case_number, (base, rel, expect) in enumerate(cases, start=1):
         got = read_url_result(["--resolve", base, rel])
         if got != expect:
-            raise AssertionError(f"resolve({base!r}, {rel!r}) = {got!r}, expected {expect!r}")
+            raise AssertionError(f"URL resolution mismatch in case {case_number}")
     print(f"[PASS] M2-URL: {len(cases)} RFC 3986 relative URL resolution cases")
 
 
@@ -236,12 +236,12 @@ def main() -> int:
         href = read_url_result(["--hit-test", f"{base}/index.html", str(hx), str(hy), "--width", "800"])
         check_requests(home_targets)
         if href != "docs/page2.html":
-            raise AssertionError(f"hit-test returned {href!r}")
+            raise AssertionError("hit-test did not return the Page Two link")
         Handler.request_targets.clear()
         next_url = read_url_result(["--resolve", f"{base}/index.html", href])
         check_requests([])
         if next_url != f"{base}/docs/page2.html":
-            raise AssertionError(f"unexpected navigation URL: {next_url!r}")
+            raise AssertionError("Page Two navigation URL mismatch")
         sem2 = json.loads(run(["--semantic", next_url]).stdout)
         check_requests(["/docs/page2.html"])
         if sem2["document"]["title"] != "Page Two":
