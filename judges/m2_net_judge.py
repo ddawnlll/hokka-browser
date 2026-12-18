@@ -15,7 +15,8 @@
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. Each denial permits only its exact
 #   loopback request sequence, counting contact before method dispatch.
-#   Successful loads visit only the expected hops, document and stylesheet.
+#   Successful commands emit no diagnostics. Loads visit only the expected
+#   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
@@ -128,6 +129,8 @@ def run(args: list[str], expect_rc: int = 0) -> subprocess.CompletedProcess:
     res = subprocess.run([str(CLI), *arguments], capture_output=True, encoding="utf-8")
     if res.returncode != expect_rc:
         raise AssertionError(f"hokka {args} exited {res.returncode} (expected {expect_rc}): {res.stderr}")
+    if expect_rc == 0 and res.stderr:
+        raise AssertionError(f"unexpected stderr on successful {args[0]}")
     return res
 
 
