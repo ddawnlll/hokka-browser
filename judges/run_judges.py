@@ -543,6 +543,8 @@ def test_color_declarations():
         "hwb(120 0 0 / 2e38%)": 0xFF00FF00,
         "hwb(.5turn 0 0)": 0xFF00FFFF,
         "hwb(90 75% 75%)": 0xFF808080,
+        # Equal decimal weights normalize to exactly half intensity.
+        "hwb(90 50.2% 50.2%)": 0xFF808080,
         # Normalized gray is exactly 42.5 before byte rounding.
         "hwb(0 20% 100% / 50%)": 0x802B2B2B,
         # Chroma plus white reaches exactly 76.5 before byte rounding.

@@ -488,10 +488,16 @@ fn css_hsl_to_rgba(hue: f64, saturation: f64, lightness_percent: f64, alpha: u32
 
 // White and black consume the available chroma; normalize excess to gray.
 fn css_hwb_to_rgba(hue: f64, white: f64, black: f64, alpha: u32) -> u32 {
-    // Scale before division so half-byte grays round only at packing.
     let total_percent = white + black;
     if total_percent >= 100.0 {
-        let gray = css_clamp_u8_f64(white * 255.0 / total_percent);
+        // Equal weights give exactly one half, even when scaling a decimal
+        // weight by 255 would round the numerator down.
+        let intensity = if white == black {
+            127.5
+        } else {
+            white * 255.0 / total_percent
+        };
+        let gray = css_clamp_u8_f64(intensity);
         return css_pack_rgba(gray, gray, gray, alpha);
     }
     // Cancel weighted offsets before adding the pure hue contribution.
