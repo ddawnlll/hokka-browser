@@ -139,9 +139,16 @@ def main() -> int:
         run(["--semantic", f"{base}/missing"], expect_rc=1)
         print("[PASS] M2-HTTP-4: HTTP 404 returns nonzero error status")
 
-        # 5. Security policy: javascript: scheme blocked & public host blocked under LOCAL_ONLY
-        run(["--semantic", "javascript:alert(1)"], expect_rc=1)
-        run(["--semantic", "https://example.com/"], expect_rc=1)
+        # 5. An unrelated fetch failure also exits 1; require each broker denial.
+        public_url = "https://example.com/"
+        denials = (
+            ("javascript:alert(1)", "blocked URL scheme (only http, https, file allowed)"),
+            (public_url, f"blocked by LOCAL_ONLY security policy: {public_url}"),
+        )
+        for url, reason in denials:
+            result = run(["--semantic", url], expect_rc=1)
+            if f"error: fetch failed for {url}: {reason}" not in result.stderr.splitlines():
+                raise AssertionError(f"expected {reason} for {url}, got: {result.stderr}")
         print("[PASS] M2-SEC-1: javascript: scheme and non-localhost public URL blocked under LOCAL_ONLY policy")
     finally:
         srv.shutdown()
