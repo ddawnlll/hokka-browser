@@ -5,7 +5,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 Verifies:
   SEC-1: The disposable probe must demonstrate denied reads and file creation.
   SEC-2: Disallowed URL schemes (javascript:, ftp:, data:) are rejected by net_broker.
-  SEC-3: Require NUL recovery in a heading and a clean exit on deep nesting.
+  SEC-3: Require NUL recovery, parsing through the depth limit and safe exit beyond it.
   SEC-4: Check macOS launch source for direct JS enablement, not runtime isolation.
 """
 
@@ -82,12 +82,14 @@ def test_disallowed_schemes_rejected():
     print("[PASS] SEC-2: Disallowed URL schemes (javascript:, ftp:, data:) rejected")
 
 
-# A document root alone cannot prove the parser read past a NUL. Keep the
-# heading within the semantic traversal limit and retain the deep stress case.
+# html and body occupy two of the 512 open elements allowed by core/limits.goose.
+# Check recovery at the limit before the over-limit stress case can stop parsing.
 def test_hostile_nested_and_nul_html():
     hostile = (b"<!doctype html><html><body>"
                + b"<div>" * 200 + b"before\x00after" + b"</div>" * 200
                + b"<h1>ok\x00tail</h1>"
+               + b"<div>" * 510 + b"at limit" + b"</div>" * 510
+               + b"<h2>finished</h2>"
                + b"<div>" * 1500 + b"ok\x00tail" + b"</div>" * 1500
                + b"</body></html>")
     with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as tf:
@@ -100,14 +102,15 @@ def test_hostile_nested_and_nul_html():
             raise AssertionError(f"hostile HTML exit={result.returncode}: {result.stderr}")
         semantic = json.loads(result.stdout, object_pairs_hook=unique_fields)
         nodes = semantic.get("nodes") if isinstance(semantic, dict) else None
-        if not isinstance(nodes, list) or not any(
-            isinstance(node, dict) and node.get("role") == "heading"
-            and node.get("name") == "oktail" for node in nodes
-        ):
-            raise AssertionError("expected heading text on both sides of the NUL")
+        if not isinstance(nodes, list):
+            raise AssertionError("missing semantic nodes")
+        headings = [node.get("name") for node in nodes
+                    if isinstance(node, dict) and node.get("role") == "heading"]
+        if headings != ["oktail", "finished"]:
+            raise AssertionError(f"expected headings before and after deep nesting, got {headings}")
     finally:
         os.unlink(path)
-    print("[PASS] SEC-3: NUL recovery after 200 levels; clean exit with 1500 levels")
+    print("[PASS] SEC-3: NUL recovery; heading after 510 divs; clean exit with 1500 divs")
 
 
 # The zero-initialized property stays off; the judge opt-in uses a separate
