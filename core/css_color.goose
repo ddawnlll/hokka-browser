@@ -490,7 +490,10 @@ fn css_hsl_to_rgba(hue: f64, saturation: f32, lightness: f32, alpha: u32) -> u32
     // Avoid subtracting tiny lightness from 100 and losing it before scaling.
     let half_span = if lightness_percent <= 50.0 { lightness_percent } else { 100.0 - lightness_percent };
     let chroma = 2.0 * half_span * saturation_percent;
-    return css_pack_hue(hue, chroma, lightness_percent * 100.0, 30.0, alpha);
+    // Center on lightness before multiplying by potentially large chroma.
+    let center = lightness_percent * 60000.0;
+    let middle = center + chroma * (css_sector_tenths(hue) - 300.0);
+    return css_pack_hue(hue, center - chroma * 300.0, middle, center + chroma * 300.0, alpha);
 }
 
 // White and black consume the available chroma; normalize excess to gray.
@@ -501,26 +504,17 @@ fn css_hwb_to_rgba(hue: f64, white: f32, black: f32, alpha: u32) -> u32 {
         let gray = css_clamp_u8_f64((white as f64) * 255.0 / total_percent);
         return css_pack_rgba(gray, gray, gray, alpha);
     }
-    // Anchor at the endpoint or midpoint closest to zero. Subtract white
-    // and black first so large matching offsets cannot erase the 50% base.
-    let maximum = 100.0 - (black as f64);
-    let midpoint = 50.0 + ((white as f64) - black) * 0.5;
-    let chroma = (100.0 - total_percent) * 100.0;
-    if css_f64_fabs(midpoint) < css_f64_fabs(white) &&
-        css_f64_fabs(midpoint) < css_f64_fabs(maximum) {
-        return css_pack_hue(hue, chroma, midpoint * 100.0, 30.0, alpha);
-    }
-    if css_f64_fabs(maximum) < css_f64_fabs(white) {
-        return css_pack_hue(hue, chroma, maximum * 100.0, 60.0, alpha);
-    }
-    return css_pack_hue(hue, chroma, (white as f64) * 100.0, 0.0, alpha);
+    // Cancel weighted offsets before adding the pure hue contribution.
+    let tenths = css_sector_tenths(hue);
+    let offset = (white as f64) * (600.0 - tenths) - (black as f64) * tenths;
+    let middle = (100.0 * tenths + offset) * 100.0;
+    let minimum = (white as f64) * 60000.0;
+    let maximum = (100.0 - (black as f64)) * 60000.0;
+    return css_pack_hue(hue, minimum, middle, maximum, alpha);
 }
 
-// Keep channels in hundredths of a percent times 600 tenths of a degree until packing.
-// Dividing before interpolation can round a half-byte tie down.
-// Anchor HSL at lightness and HWB at the midpoint or either endpoint.
-// Subtract the anchor angle first so large chroma cannot cancel lightness.
-fn css_pack_hue(hue: f64, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: u32) -> u32 {
+// Fold the hue into a rising sector in tenths of a degree.
+fn css_sector_tenths(hue: f64) -> f64 {
     // One grad is nine tenths of a degree. Scale before folding sectors so
     // subtracting a rounded degree value cannot move a half-byte tie.
     var phase = css_f64_fabs(hue) * 10.0;
@@ -530,12 +524,11 @@ fn css_pack_hue(hue: f64, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: 
         phase -= 1200.0;
     }
     // Reflect only the falling half to preserve tiny hues.
-    let tenths = if phase <= 600.0 { phase } else { 1200.0 - phase };
-    let anchor_tenths = anchor_degrees * 10.0;
-    let scaled_anchor = anchor * 600.0;
-    let minimum = scaled_anchor - chroma * anchor_tenths;
-    let middle = scaled_anchor + chroma * (tenths - anchor_tenths);
-    let maximum = scaled_anchor + chroma * (600.0 - anchor_tenths);
+    return if phase <= 600.0 { phase } else { 1200.0 - phase };
+}
+
+// Keep channels in hundredths of a percent times 600 until packing to preserve ties.
+fn css_pack_hue(hue: f64, minimum: f64, middle: f64, maximum: f64, alpha: u32) -> u32 {
     let full_scale = 10000.0 * 600.0;
     let low = css_clamp_u8_f64(minimum * 255.0 / full_scale);
     let mid = css_clamp_u8_f64(middle * 255.0 / full_scale);

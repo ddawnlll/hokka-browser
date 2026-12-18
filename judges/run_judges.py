@@ -532,6 +532,9 @@ def test_color_declarations():
         # Equal white and black leave the sector midpoint at 50%.
         "hwb(30 -1e24% -1e24%)": 0xFFFF8000,
         "hwb(90 -1e24% -1e24% / 50%)": 0x8080FF00,
+        # At one and two thirds of a sector the weighted offsets cancel.
+        "hwb(20 -1e24% -2e24%)": 0xFFFF5500,
+        "hwb(40 -2e24% -1e24%)": 0xFFFFAA00,
         # Tiny signed hues still contribute 1/3 green or blue at high chroma.
         "hwb(1e-20 0% -2e23%)": 0xFFFF5500,
         "hwb(-1e-20 0% -2e23%)": 0xFFFF0055,
