@@ -374,6 +374,9 @@ def test_color_declarations():
     })
     declarations = {f"hsl({arguments})": color for arguments, color in cases.items()}
     declarations.update({
+        # A stray ')' must not swallow later ordinary or custom declarations.
+        "red);color:green": 0xFF008000,
+        "red);--ink:green;color:var(--ink, red)": 0xFF008000,
         # Rounding either percentage to 50 before conversion raises gray to 128.
         "hsl(0 0% 49.999999%)": 0xFF7F7F7F,
         "hwb(0 49.999999% 50.000001%)": 0xFF7F7F7F,
