@@ -403,6 +403,11 @@ def test_color_declarations():
         # Comment punctuation cannot end var() or start its fallback.
         "red;--ink:green;color:var(/*)*/ --ink /*,*/, red)": 0xFF008000,
         "red;--ink:green;color:var(--ink/**/, red)": 0xFF008000,
+        # Even unused fallbacks must be valid declaration values.
+        "red;--ink:green;color:var(--ink, blue; red)": 0xFFFF0000,
+        "red;--ink:green;color:var(--ink, blue !important)": 0xFFFF0000,
+        "red;--ink:green;color:var(--ink, [blue})": 0xFFFF0000,
+        "red;--ink:green;color:var(--ink, [a; {b!}])": 0xFF008000,
         # Substitute only complete function tokens, after decoding escapes.
         "red;color:darkvar(--missing,green)": 0xFFFF0000,
         r"red;--ink:green;color:v\61 r(--ink, red)": 0xFF008000,
