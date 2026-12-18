@@ -20,6 +20,7 @@
 #   userinfo and redirects to files must fail even after a safe hop.
 #   File and userinfo denials cover HTTP 301, 302, 303, 307 and 308.
 #   Local file paths must not truncate at encoded NUL or buffer limits.
+#   Encoded NUL in a query or fragment must not invalidate a valid path.
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 and denied redirect requests preserve queries and omit fragments.
@@ -302,6 +303,17 @@ def main() -> int:
         if boundary["document"]["title"] != "limit":
             raise AssertionError("truncated response at the 16 MiB limit")
         print("[PASS] M2-HTTP-5: exactly 16 MiB received through the final byte")
+
+        # Decode the filename, not the query or fragment that follows it.
+        fixture_url = (ROOT / "tests" / "semantic_integration.html").as_uri()
+        encoded_url = fixture_url.removesuffix(".html") + "%2Ehtml"
+        Handler.request_targets.clear()
+        for suffix in ("?ignored=%00", "#%00"):
+            document = json.loads(run(["--semantic", encoded_url + suffix]).stdout)
+            if document["document"]["title"] != "Accessible names":
+                raise AssertionError("wrong document for encoded file URL")
+        check_requests([])
+        print("[PASS] M2-FILE-1: encoded file path ignores query and fragment")
 
         # 6. An unrelated fetch failure also exits 1; require each broker denial.
         blocked_hosts = (
