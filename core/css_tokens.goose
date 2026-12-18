@@ -405,11 +405,12 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
         if input[p] == '-' { sign = -1.0; }
         p += 1;
     }
-    var significand: f64 = 0.0;
+    // All 18 retained digits fit in i64. Round only after the last digit.
+    var digits: i64 = 0;
     var shift: i64 = 0;
     while p < n && is_ascii_digit(input[p]) {
-        if significand < 1.0e17 {
-            significand = significand * 10.0 + (input[p] - '0');
+        if digits < 100000000000000000 {
+            digits = digits * 10 + (input[p] - '0');
         } else {
             shift += 1;
         }
@@ -419,8 +420,8 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
         is_integer = false;
         p += 1;
         while p < n && is_ascii_digit(input[p]) {
-            if significand < 1.0e17 {
-                significand = significand * 10.0 + (input[p] - '0');
+            if digits < 100000000000000000 {
+                digits = digits * 10 + (input[p] - '0');
                 shift -= 1;
             }
             p += 1;
@@ -449,6 +450,7 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
             shift += exponent * exponent_sign;
         }
     }
+    var significand = digits as! f64;
     if shift != 0 {
         significand = css_scale_decimal(significand, shift);
     }

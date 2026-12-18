@@ -110,7 +110,8 @@ fn css_clamp_01(x: f64) -> f64 {
 
 // Round once at byte precision, before any narrowing to f32.
 fn css_clamp_u8_f64(v: f64) -> u32 {
-    guard v == v && v > 0.0 else { return 0; }
+    // Reject NaN and values below the first tie before adding 0.5 can round them up.
+    guard v >= 0.5 else { return 0; }
     if v >= 255.0 { return 255; }
     return (v + 0.5) as! u32;
 }
