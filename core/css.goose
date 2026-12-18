@@ -540,20 +540,47 @@ fn substitute_vars(eng: Engine&, node_idx: u32, raw: const u8[:], out: u8[>..]&)
     }
 }
 
+// Finds a declaration separator outside strings, comments and functions.
+// Keep data URL semicolons and ignore unmatched closing parentheses.
+fn css_declaration_end(declarations: const u8[:], start: i64) -> i64 {
+    var position = start;
+    var depth: i64 = 0;
+    while position < declarations.len {
+        let current = declarations[position];
+        if current == '\\' {
+            position += 1;
+            css_skip_escape(declarations, position);
+            continue;
+        }
+        if current == '"' || current == '\'' {
+            position += 1;
+            var scratch: u8[..1024] = [];
+            css_consume_string(declarations, position, current, scratch);
+            continue;
+        }
+        if current == '/' && position + 1 < declarations.len && declarations[position + 1] == '*' {
+            css_skip_comments(declarations, position);
+            continue;
+        }
+        if current == '(' {
+            depth += 1;
+        } else if current == ')' && depth > 0 {
+            depth -= 1;
+        } else if current == ';' && depth == 0 {
+            break;
+        }
+        position += 1;
+    }
+    return position;
+}
+
 // Collects `--name: value` declarations from `decls` for the active node
 // range starting at `var_start`, overwriting any prior entry with the same name
 // so specificity, source order, inline style, and !important cascade cleanly.
 fn collect_node_css_vars(eng: Engine&, var_start: u32, decls: const u8[:], want_important: bool) {
     var i: i64 = 0;
     while i < decls.len {
-        var semi = i;
-        var depth: i32 = 0;
-        while semi < decls.len {
-            if decls[semi] == 40 { depth += 1; }
-            else if decls[semi] == 41 && depth > 0 { depth -= 1; }
-            else if decls[semi] == 59 && depth == 0 { break; }
-            semi += 1;
-        }
+        let semi = css_declaration_end(decls, i);
         let decl = decls[i..semi];
         var colon: i64 = 0;
         while colon < decl.len && decl[colon] != 58 { colon += 1; }
@@ -1368,16 +1395,7 @@ fn apply_declaration_value(eng: Engine&, st: Style&, prop: const u8[:], val: con
 fn apply_decl_block(eng: Engine&, node_idx: u32, st: Style&, decls: const u8[:], parent: Style, want_important: bool) {
     var i: i64 = 0;
     while i < decls.len {
-        // Split on top-level ';' only, so data: URLs with ';' inside url()
-        // do not truncate the declaration.
-        var semi = i;
-        var depth: i32 = 0;
-        while semi < decls.len {
-            if decls[semi] == 40 { depth += 1; }
-            else if decls[semi] == 41 && depth > 0 { depth -= 1; }
-            else if decls[semi] == 59 && depth == 0 { break; }
-            semi += 1;
-        }
+        let semi = css_declaration_end(decls, i);
         let decl = decls[i..semi];
         // Split on first top-level ':' so url(data:...) keeps its colon.
         var colon: i64 = 0;
@@ -1567,8 +1585,7 @@ fn parse_font_face_block(eng: Engine&, decls: const u8[:]) {
 
     var i: i64 = 0;
     while i < decls.len {
-        var semi = i;
-        while semi < decls.len && decls[semi] != 59 { semi += 1; }
+        let semi = css_declaration_end(decls, i);
         let decl = decls[i..semi];
         var colon: i64 = 0;
         while colon < decl.len && decl[colon] != 58 { colon += 1; }
