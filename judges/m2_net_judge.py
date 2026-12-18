@@ -12,7 +12,7 @@
 # WHAT
 #   Spins up a local ThreadingHTTPServer on 127.0.0.1 and drives `build/hokka`
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
-#   scheme, HTTP-to-file redirect and LOCAL_ONLY denials with no
+#   the ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
@@ -28,6 +28,9 @@ ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "build" / "hokka"
 FILE_TARGET = (ROOT / "README.md").as_uri()
 REDIRECTS = {"/redir": "/index.html", "/redir-file": FILE_TARGET}
+# Enter the same finite chain at either side of the broker's ten-hop limit.
+for remaining in range(2, 12):
+    REDIRECTS[f"/redir-{remaining}"] = "/redir" if remaining == 2 else f"/redir-{remaining - 1}"
 
 PAGES = {
     "/index.html": (
@@ -125,10 +128,11 @@ def main() -> int:
         print("[PASS] M2-HTTP-1: HTTP 200 fetch + external <link rel=stylesheet> applied to Scene IR")
 
         # 2. HTTP 302 redirect following
-        sem = json.loads(run(["--semantic", f"{base}/redir"]).stdout)
-        if sem["document"]["title"] != "M2 Home":
-            raise AssertionError(f"unexpected redirect title: {sem['document']['title']!r}")
-        print("[PASS] M2-HTTP-2: HTTP 302 redirect followed cleanly")
+        for path in ("/redir", "/redir-10"):
+            sem = json.loads(run(["--semantic", base + path]).stdout)
+            if sem["document"]["title"] != "M2 Home":
+                raise AssertionError(f"unexpected redirect title for {path}: {sem['document']['title']!r}")
+        print("[PASS] M2-HTTP-2: one and ten HTTP 302 redirects followed cleanly")
 
         # 3. Link hit-testing + navigation to resolved page 2
         link_item = [it for it in sc["items"] if it["kind"] == "text" and "Go to Page 2" in it.get("text", "")][0]
@@ -158,9 +162,12 @@ def main() -> int:
         denials = [("javascript:alert(1)", "blocked URL scheme (only http, https, file allowed)")]
         # WinHTTP checks the next scheme explicitly; libcurl rejects it in transit.
         file_denial = "network error: Unsupported protocol"
+        limit_denial = "network error: Number of redirects hit maximum amount"
         if sys.platform == "win32":
             file_denial = f"blocked URL scheme (only http, https allowed): {FILE_TARGET[:180]}"
+            limit_denial = "too many redirects (max 10)"
         denials.append((f"{base}/redir-file", file_denial))
+        denials.append((f"{base}/redir-11", limit_denial))
         denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}")
                        for url in blocked_hosts)
         for url, reason in denials:
@@ -170,7 +177,7 @@ def main() -> int:
             denial = f"error: fetch failed for {url}: {reason}"
             if result.stderr.splitlines() != [denial]:
                 raise AssertionError(f"expected only {denial!r}, got: {result.stderr!r}")
-        print("[PASS] M2-SEC-1: javascript:, file redirect, public URL and loopback lookalikes blocked")
+        print("[PASS] M2-SEC-1: eleventh redirect, javascript:, file redirect, public URL and loopback lookalikes blocked")
     finally:
         srv.shutdown()
 
