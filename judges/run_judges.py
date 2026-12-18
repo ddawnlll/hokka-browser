@@ -546,6 +546,8 @@ def test_color_declarations():
         "rgb(90.49999999999999 90.499999999999990 90.5)": 0xFF5A5A5B,
         # At 19 decimal places, 10^19 no longer fits a signed 64-bit divisor.
         "color(srgb .0019607843137254899 137254901960784297e-19 0)": 0xFF000300,
+        # The 19th significant digit distinguishes binary64 ties from their predecessors.
+        "rgb(.4999999999999999729 1499999999999999889e-18 9999999999999999999e-18)": 0xFF01020A,
         "rgb(NONE 255 none)": 0xFF00FF00,
         "rgba(100% none 0 / none)": 0x00FF0000,
         "color(srgb none 1 none / 50%)": 0x8000FF00,
