@@ -446,7 +446,10 @@ fn css_parse_rgb_func(tok: CssTokenizer&, s: const u8[:], syntax: RgbSyntax) -> 
             alpha,
         ), true;
     }
-    if syntax == RgbSyntax.DisplayP3 || syntax == RgbSyntax.DisplayP3Linear {
+    // Encoded P3 grays are already sRGB grays. Pack them directly so a
+    // transfer-curve round trip cannot move a half-byte tie below halfway.
+    let gray = vals[0] == vals[1] && vals[1] == vals[2];
+    if syntax == RgbSyntax.DisplayP3Linear || (syntax == RgbSyntax.DisplayP3 && !gray) {
         return css_display_p3_to_rgba(
             vals[0] / 255.0, vals[1] / 255.0, vals[2] / 255.0, alpha, syntax,
         ), true;

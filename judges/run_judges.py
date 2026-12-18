@@ -482,6 +482,12 @@ def test_color_declarations():
         "color(rec2020 .3 -.5 .4)": 0xFF7A0069,
         "color(rec2020 1,0,0)": 0xFF0000FF,
         "color(DISPLAY-P3 .8 40% .2 / 50%)": 0x80DB5E1F,
+        # Encoded Display P3 and sRGB share the same neutral axis.
+        "color(display-p3 10% 10% 10%)": 0xFF1A1A1A,
+        "color(display-p3 30% 30% 30%)": 0xFF4D4D4D,
+        "color(display-p3 50% 50% 50% / 50%)": 0x80808080,
+        "color(display-p3 70% 70% 70%)": 0xFFB3B3B3,
+        "color(display-p3 90% 90% 90%)": 0xFFE6E6E6,
         "color(display-p3 -.5 .4 .6)": 0xFF006B9E,
         "color(display-p3 1.2 .5 .5)": 0xFFFF6F78,
         "color(display-p3 none 1 0)": 0xFF00FF00,
