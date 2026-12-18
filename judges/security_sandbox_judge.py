@@ -5,7 +5,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 Verifies:
   SEC-1: The disposable probe must demonstrate denied reads and file creation.
   SEC-2: Disallowed URL schemes (javascript:, ftp:, data:) are rejected by net_broker.
-  SEC-3: Deeply nested HTML with a NUL yields semantic nodes and a clean exit.
+  SEC-3: Require NUL recovery in a heading and a clean exit on deep nesting.
   SEC-4: Check macOS launch source for direct JS enablement, not runtime isolation.
 """
 
@@ -82,9 +82,14 @@ def test_disallowed_schemes_rejected():
     print("[PASS] SEC-2: Disallowed URL schemes (javascript:, ftp:, data:) rejected")
 
 
-# Require both successful completion and semantic output even under python -O.
+# A document root alone cannot prove the parser read past a NUL. Keep the
+# heading within the semantic traversal limit and retain the deep stress case.
 def test_hostile_nested_and_nul_html():
-    hostile = b"<!doctype html><html><body>" + (b"<div>" * 1500) + b"ok\x00tail" + (b"</div>" * 1500) + b"</body></html>"
+    hostile = (b"<!doctype html><html><body>"
+               + b"<div>" * 200 + b"before\x00after" + b"</div>" * 200
+               + b"<h1>ok\x00tail</h1>"
+               + b"<div>" * 1500 + b"ok\x00tail" + b"</div>" * 1500
+               + b"</body></html>")
     with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as tf:
         tf.write(hostile)
         path = tf.name
@@ -95,11 +100,14 @@ def test_hostile_nested_and_nul_html():
             raise AssertionError(f"hostile HTML exit={result.returncode}: {result.stderr}")
         semantic = json.loads(result.stdout, object_pairs_hook=unique_fields)
         nodes = semantic.get("nodes") if isinstance(semantic, dict) else None
-        if not isinstance(nodes, list) or not nodes:
-            raise AssertionError("hostile HTML produced no semantic nodes")
+        if not isinstance(nodes, list) or not any(
+            isinstance(node, dict) and node.get("role") == "heading"
+            and node.get("name") == "oktail" for node in nodes
+        ):
+            raise AssertionError("expected heading text on both sides of the NUL")
     finally:
         os.unlink(path)
-    print("[PASS] SEC-3: Hostile deeply nested HTML (1500 levels + NUL bytes) survived cleanly")
+    print("[PASS] SEC-3: NUL recovery after 200 levels; clean exit with 1500 levels")
 
 
 # The zero-initialized property stays off; the judge opt-in uses a separate
