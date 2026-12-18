@@ -355,6 +355,8 @@ def test_color_declarations():
     declarations = {f"hsl({arguments})": color for arguments, color in cases.items()}
     declarations.update({
         "color-mix(in oklab, black, white)": 0xFF636363,
+        # With atan2 hues the blue midpoint is 4.4996, just below the tie.
+        "color-mix(in oklch, #f5f403, #a5a704)": 0xFFCCCD04,
         "color-mix(in srgb, red -0e999%, lime)": 0xFF00FF00,
         f"color-mix(in srgb, red {hundred}%, lime)": 0xFFFF0000,
         f"color-mix(in srgb, red {large_hundred}%, lime)": 0xFFFF0000,

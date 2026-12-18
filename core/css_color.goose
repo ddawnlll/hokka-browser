@@ -3,7 +3,7 @@
 
 // CSS Color 4/5: named colors, hex, RGB, encoded and linear sRGB and Display P3,
 // A98 RGB, Rec. 2020, ProPhoto RGB, XYZ D50/D65, HSL, HWB, Lab/LCH, OKLab/OKLCH and color-mix().
-// Standard math leaves provide range reduction for large radian hues.
+// Standard math leaves reduce large radian hues and recover polar mix angles.
 
 import std;
 import math;
@@ -236,32 +236,10 @@ fn css_sin_cos_deg(deg: f64) -> f64, f64 {
     return sine, if flip_cos { -cosine } else { cosine };
 }
 
-fn css_atan_unit(t: f64) -> f64 {
-    // High-accuracy rational approximation on [0, 1] (< 1e-6 rad error).
-    if t > 0.41421356237309503 {
-        let u = (t - 1.0) / (t + 1.0);
-        let u2 = u * u;
-        let a = u * (1.0 - u2 * (0.3333333333 - u2 * (0.2 - u2 * (0.1428571429 - u2 * 0.1111111111))));
-        return 0.7853981633974483 + a;
-    }
-    let t2 = t * t;
-    return t * (1.0 - t2 * (0.3333333333 - t2 * (0.2 - t2 * (0.1428571429 - t2 * 0.1111111111))));
-}
-
+// Normalize the standard atan2 angle before choosing the interpolation arc.
 fn css_atan2_deg(y: f64, x: f64) -> f64 {
-    if x == 0.0 && y == 0.0 { return 0.0; }
-    let ax = css_f64_fabs(x);
-    let ay = css_f64_fabs(y);
-    let rad = if ax >= ay {
-        css_atan_unit(ay / ax)
-    } else {
-        1.5707963267948966 - css_atan_unit(ax / ay)
-    };
-    var deg = rad * 57.29577951308232;
-    if x < 0.0 { deg = 180.0 - deg; }
-    if y < 0.0 { deg = -deg; }
-    if deg < 0.0 { deg += 360.0; }
-    return deg;
+    let angle = degrees(atan2(y, x));
+    return if angle < 0.0 { angle + 360.0 } else { angle };
 }
 
 // Display P3 shares the extended sRGB transfer curve, including negative values.
