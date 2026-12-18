@@ -483,6 +483,33 @@ def test_html_forms_and_password_protection():
     print("[PASS] M3-8: HTML Forms (inputs, radio/checkbox, select, textarea, FormData, submit/reset, password scrub)")
 
 
+def test_dom_parser_mime_and_url_errors():
+    html = """<!doctype html><html><body><h1 id="out">NotRun</h1><script>
+      const parser = new DOMParser();
+      const markup = '<p>Parsed</p>';
+      const rejected = [
+        () => parser.parseFromString(markup),
+        () => parser.parseFromString(markup, undefined),
+        () => parser.parseFromString(markup, null),
+        () => parser.parseFromString(markup, 'text/plain'),
+        () => parser.parseFromString(markup, 'TEXT/HTML'),
+        () => new URL('https://[invalid]'),
+      ];
+      const results = rejected.map(run => {
+        try { run(); return 'no error'; }
+        catch (error) { return error instanceof TypeError ? 'TypeError' : error.name; }
+      });
+      const parsed = parser.parseFromString(markup, 'text/html');
+      results.push(parsed.contentType, parsed.body.textContent);
+      document.getElementById('out').textContent = results.join('|');
+    </script></body></html>"""
+    sem = json.loads(run_js_html(html, "--semantic").stdout)
+    heading = next(node["name"] for node in sem["nodes"] if node["role"] == "heading")
+    expected = "|".join(["TypeError"] * 6 + ["text/html", "Parsed"])
+    assert heading == expected, f"DOMParser/URL Web IDL mismatch: {heading}"
+    print("[PASS] M3-9: DOMParser MIME validation and invalid URL TypeError")
+
+
 def main() -> int:
     if not CLI.exists():
         print(f"error: {CLI} not found", file=sys.stderr)
@@ -495,6 +522,7 @@ def main() -> int:
     test_es_modules_and_fetch_cors()
     test_mutation_observer_cssom_and_raf()
     test_html_forms_and_password_protection()
+    test_dom_parser_mime_and_url_errors()
     print("ALL M3 INTEGRATED V8 + LIVE DOM + WASM + FLEXBOX + MODULES + FETCH + FORMS JUDGES PASSED")
     return 0
 
