@@ -3,7 +3,7 @@
 Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 
 Verifies:
-  SEC-1: The disposable probe must demonstrate denied reads and file creation.
+  SEC-1: Require the exact probe schema and denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes produce no document output.
   SEC-3: Require NUL recovery, parsing through the depth limit and safe exit beyond it.
   SEC-4: Check macOS launch source for direct JS enablement, not runtime isolation.
@@ -41,6 +41,9 @@ def probe_status(exit_code, output):
         return 1
     if exit_code != 0 or not isinstance(fields, dict):
         return 1
+    # A new probe check must not silently escape verification.
+    if len(fields) != len(PROTECTIONS):
+        return 1
     return 0 if all(fields.get(name) is True for name in PROTECTIONS) else 1
 
 
@@ -50,6 +53,7 @@ def test_probe_status():
     if probe_status(0, json.dumps(complete)) != 0:
         raise AssertionError("valid probe rejected")
     invalid = ["", "{", "null", "[]", '{"sandbox_applied":false,' + json.dumps(complete)[1:]]
+    invalid.append(json.dumps({**complete, "blocked_network": False}))
     for name in PROTECTIONS:
         invalid.append(json.dumps({key: True for key in PROTECTIONS if key != name}))
         for value in (False, None, 1, "true"):
