@@ -4,7 +4,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 
 Verifies:
   SEC-1: The disposable probe must demonstrate denied reads and file creation.
-  SEC-2: Disallowed URL schemes (javascript:, ftp:, data:) are rejected by net_broker.
+  SEC-2: net_broker rejects disallowed schemes, including allowlist lookalikes.
   SEC-3: Require NUL recovery, parsing through the depth limit and safe exit beyond it.
   SEC-4: Check macOS launch source for direct JS enablement, not runtime isolation.
 """
@@ -72,14 +72,16 @@ def test_os_sandbox_probe():
 def test_disallowed_schemes_rejected():
     for url in ("javascript:alert(1)", "JaVaScRiPt:alert(1)",
                 "ftp://127.0.0.1/file", "FtP://127.0.0.1/file",
-                "data:text/html,<h1>hi</h1>", "DaTa:text/html,<h1>hi</h1>"):
+                "data:text/html,<h1>hi</h1>", "DaTa:text/html,<h1>hi</h1>",
+                "httpx://127.0.0.1/file", "httpsx://127.0.0.1/file",
+                "filex://127.0.0.1/file"):
         result = subprocess.run([str(CLI), "--semantic", url], capture_output=True,
                                 text=True, timeout=10)
         denial = f"error: fetch failed for {url}: blocked URL scheme (only http, https, file allowed)"
         if result.returncode != 1 or denial not in result.stderr.splitlines():
             raise AssertionError(f"expected scheme rejection for {url}, "
                                  f"exit={result.returncode}: {result.stderr}")
-    print("[PASS] SEC-2: Disallowed URL schemes (javascript:, ftp:, data:) rejected")
+    print("[PASS] SEC-2: Disallowed schemes and allowlist lookalikes rejected")
 
 
 # html and body occupy two of the 512 open elements allowed by core/limits.goose.
