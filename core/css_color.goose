@@ -281,10 +281,15 @@ fn css_parse_hex_color(hex: const u8[:]) -> CssColor, bool {
     return CssColor { kind: ColorKind.Rgba, rgba: css_pack_rgba(r, g, b, a) }, true;
 }
 
-// Widen before byte scaling so finite channels survive matrix conversion.
+// Keep decimal precision through byte scaling without extending the input
+// range of the transfer curves or changing how overflow is handled.
 // Resolve missing components to zero only in modern color syntax.
 fn css_rgb_component(tok: const CssTokenizer&, kind: CssTokKind, number_scale: f64, allow_missing: bool) -> f64, bool {
-    let component: f64 = tok.num_val;
+    let component = if css_is_finite_f32(tok.num_val) {
+        tok.precise_number
+    } else {
+        tok.num_val as f64
+    };
     if kind == CssTokKind.Number { return component * number_scale, true; }
     if kind == CssTokKind.Percentage { return component * 255.0 / 100.0, true; }
     return 0.0, allow_missing && kind == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none");

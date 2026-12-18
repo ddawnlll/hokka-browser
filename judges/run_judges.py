@@ -439,6 +439,8 @@ def test_color_declarations():
         "oklab(68.1317367553711% 0 0)": 0xFF999999,
         # Lab-family alpha must round half bytes up and clamp finite overflow.
         "lab(50% 0 0 / 50%)": 0x80777777,
+        "lab(50% 0 0 / 49.999999%)": 0x7F777777,
+        "color(srgb .49999999 49.999999% .5 / .49999999)": 0x7F7F7F80,
         "lch(50% 0 0 / 1e37)": 0xFF777777,
         "oklab(0 0 0 / 2e38%)": 0xFF000000,
         "oklch(0 0 0 / 48.039215087890625%)": 0x7A000000,
