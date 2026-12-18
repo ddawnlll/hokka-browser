@@ -314,6 +314,8 @@ def test_headless_ppm_render():
 
 # CSS Color 4: decode escapes, preserve fallback and clip converted channels.
 def test_color_declarations():
+    # Both the tokenizer and fast percentage parser must scale before narrowing.
+    hundred = f"{10**49}e-47"
     invalid = (
         "0,100% 50%", "0 100%,50%", "0,,100%,50%", "0,100%,50%,",
         "0 100% 50% /", "0 100% 50% 1", "0,100%,50% / 1", "0,100%,50",
@@ -333,6 +335,8 @@ def test_color_declarations():
         "18446744073709551616grad 100% 50%": 0xFFFF3D00,
         "-18446744073709551616grad 100% 50%": 0xFFFF003D,
         "1e999grad 100% 50%": 0xFF0000FF,
+        "0e999grad 100% 50%": 0xFFFF0000,
+        f"0 {hundred}% 25%": 0xFF800000,
         "0,200%,-25%": 0xFF004040,
         "0 200% 125%": 0xFFBFFFFF,
         "0 -100% 50%": 0xFF808080,
@@ -340,6 +344,8 @@ def test_color_declarations():
     declarations = {f"hsl({arguments})": color for arguments, color in cases.items()}
     declarations.update({
         "color-mix(in oklab, black, white)": 0xFF636363,
+        "color-mix(in srgb, red -0e999%, lime)": 0xFF00FF00,
+        f"color-mix(in srgb, red {hundred}%, lime)": 0xFFFF0000,
         "color-mix(in xyz, red, green)": 0xFFBC5C00,
         "color-mix(in display-p3-linear, red, green)": 0xFFBC5C00,
         "color-mix(in DISPLAY-P3-LINEAR, red 25%, lime 25%)": 0x80BCBC00,

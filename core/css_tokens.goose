@@ -362,14 +362,20 @@ fn css_consume_unquoted_url(input: const u8[:], pos: i64&, out: u8[..1024]&) -> 
     return CssTokKind.Url;
 }
 
-fn css_pow10(exp: i32) -> f64 {
+// Scale before narrowing to f32: large exponents can cancel a tiny fraction
+// or a large integer. Keep each factor finite, even for zero times 10^999.
+fn css_scale_decimal(significand: f64, exp: i32) -> f64 {
+    var value = significand;
     var e = exp;
     var neg = false;
     if e < 0 {
         neg = true;
         e = -e;
     }
-    if e > 45 { e = 45; }
+    while e > 300 {
+        value *= if neg { 1.0e-300 } else { 1.0e300 };
+        e -= 300;
+    }
     var res:  f64 = 1.0;
     var base: f64 = 10.0;
     while e > 0 {
@@ -377,8 +383,8 @@ fn css_pow10(exp: i32) -> f64 {
         base *= base;
         e >>= 1;
     }
-    if neg { return 1.0 / res; }
-    return res;
+    if neg { return value / res; }
+    return value * res;
 }
 
 fn css_consume_numeric(tok: CssTokenizer&, input: const u8[:]) -> CssTokKind {
@@ -418,11 +424,11 @@ fn css_consume_numeric(tok: CssTokenizer&, input: const u8[:]) -> CssTokKind {
             tok.is_int = false;
             var exp: i32 = 0;
             while ep < n && is_ascii_digit(input[ep]) {
-                if exp < 100 { exp = exp * 10 + (input[ep] - '0'); }
+                if exp < 400 { exp = exp * 10 + (input[ep] - '0'); }
                 ep += 1;
             }
             p = ep;
-            val *= css_pow10(exp * esign);
+            val = css_scale_decimal(val, exp * esign);
         }
     }
     tok.num_val = (val * sign) as f32;
@@ -486,11 +492,11 @@ fn css_fast_parse_num_unit(s: const u8[:]) -> f32, const u8[:], bool, bool {
         if ep < n && is_ascii_digit(s[ep]) {
             var exp: i32 = 0;
             while ep < n && is_ascii_digit(s[ep]) {
-                if exp < 100 { exp = exp * 10 + (s[ep] - '0'); }
+                if exp < 400 { exp = exp * 10 + (s[ep] - '0'); }
                 ep += 1;
             }
             p = ep;
-            val *= css_pow10(exp * esign);
+            val = css_scale_decimal(val, exp * esign);
         }
     }
 
