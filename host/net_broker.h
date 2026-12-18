@@ -36,7 +36,7 @@
 extern "C" {
 #endif
 
-// Returns a borrowed label, hiding potential URL credentials and ASCII controls.
+// Returns a borrowed label, hiding credentials, ASCII controls and line breaks.
 const char *hokka_net_diagnostic_url(const char *url);
 
 typedef enum {

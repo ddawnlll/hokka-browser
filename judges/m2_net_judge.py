@@ -15,7 +15,7 @@
 #   the ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. A redirect with userinfo must be
 #   denied before contact. Diagnostics omit userinfo, queries, fragments and
-#   ASCII controls.
+#   ASCII controls and Unicode line breaks.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -185,7 +185,10 @@ def main() -> int:
                           "https://example.com/\nline-marker",
                           "https://example.com/\rreturn-marker",
                           "https://example.com/\x1b[31mcolor-marker",
-                          "https://example.com/\x7fdelete-marker")
+                          "https://example.com/\x7fdelete-marker",
+                          "https://example.com/\u0085next-line",
+                          "https://example.com/\u2028line-separator",
+                          "https://example.com/\u2029paragraph-separator")
         denials.extend((url, "blocked by LOCAL_ONLY security policy: [redacted]")
                        for url in sensitive_urls)
         denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}")

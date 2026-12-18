@@ -21,7 +21,7 @@
 // INVARIANTS
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
-//   - Policy errors omit URLs with potential credentials or ASCII controls.
+//   - Policy errors omit URLs with potential credentials, ASCII controls or line breaks.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
 //   - Caps response body at 16 MiB and redirects at 10 hops.
@@ -208,11 +208,17 @@ static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult 
     fn(&ev, ctx);
 }
 
-// Hide potential tokens and prevent ASCII controls from altering log output.
+// Hide potential tokens and keep each denial on one line.
 const char *hokka_net_diagnostic_url(const char *url) {
     for (const char *cursor = url; *cursor; ++cursor) {
         unsigned char byte = (unsigned char)*cursor;
         if (byte < 0x20 || byte == 0x7f || byte == '@' || byte == '?' || byte == '#') {
+            return "[redacted]";
+        }
+        // UTF-8 NEXT LINE, LINE SEPARATOR and PARAGRAPH SEPARATOR.
+        if ((byte == 0xc2 && cursor[1] == '\x85') ||
+            (byte == 0xe2 && cursor[1] == '\x80' &&
+             (cursor[2] == '\xa8' || cursor[2] == '\xa9'))) {
             return "[redacted]";
         }
     }
