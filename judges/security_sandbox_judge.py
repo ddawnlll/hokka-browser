@@ -5,7 +5,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
-  SEC-3: Require NUL recovery, parsing through the depth limit and safe exit beyond it.
+  SEC-3: Require NUL recovery, parsing through the depth limit and clean stderr on exit.
   SEC-4: Check macOS launch source for direct JS enablement, not runtime isolation.
 """
 
@@ -113,7 +113,8 @@ def test_hostile_nested_and_nul_html():
     try:
         result = subprocess.run([str(CLI), "--semantic", path], capture_output=True,
                                 text=True, timeout=10)
-        if result.returncode != 0:
+        # Recoverable sanitizer errors can leave a zero exit status.
+        if result.returncode != 0 or result.stderr:
             raise AssertionError(f"hostile HTML exit={result.returncode}: {result.stderr}")
         semantic = json.loads(result.stdout, object_pairs_hook=unique_fields)
         nodes = semantic.get("nodes") if isinstance(semantic, dict) else None
