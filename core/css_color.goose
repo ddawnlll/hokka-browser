@@ -727,7 +727,14 @@ fn css_parse_hue_angle(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
         return degrees(angle), true;
     }
     if ascii_eq_ignore_case(unit, "turn") {
-        return css_hue_remainder(angle, 1.0) * 360.0, true;
+        // Subtract the nearest turn before scaling to preserve tiny red offsets.
+        var turns = css_hue_remainder(angle, 1.0);
+        if turns > 0.5 {
+            turns -= 1.0;
+        } else if turns < -0.5 {
+            turns += 1.0;
+        }
+        return turns * 360.0, true;
     }
     return 0.0, false;
 }

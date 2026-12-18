@@ -596,6 +596,9 @@ def test_color_declarations():
         # Tiny signed hues still contribute 1/3 green or blue at high chroma.
         "hwb(1e-20 0% -2e23%)": 0xFFFF5500,
         "hwb(-1e-20 0% -2e23%)": 0xFFFF0055,
+        # One turn minus 2^-53: the residual scales to 169.864 blue or green.
+        "hwb(0.99999999999999988897769753748434595763683319091796875turn 0% -1e17%)": 0xFFFF00AA,
+        "hwb(-0.99999999999999988897769753748434595763683319091796875turn 0% -1e17%)": 0xFFFFAA00,
         # Negative white offsets the rising channel before clipping.
         "hwb(1e-21 -10% -1e24%)": 0xFFFF1100,
         "hsl(0 25% 8%)": 0xFF1A0F0F,
