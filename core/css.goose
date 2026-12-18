@@ -473,17 +473,9 @@ fn css_var_arguments(input: const u8[:], start: i64) -> const u8[:], i64, i64 {
     return name, comma, input.len;
 }
 
-// If `raw` is `var(--name, fallback)`, returns the trimmed fallback value; otherwise `raw`.
-fn unwrap_var_fallback(raw: const u8[:]) -> const u8[:] {
-    var s = trim_ws(raw);
-    var hops: i32 = 0;
-    while hops < 3 && s.len > 5 && ascii_ieq(s[0..4], "var(") && s[s.len - 1] == 41 {
-        let name, comma, closing = css_var_arguments(s, 4);
-        if comma < 0 || closing != s.len - 1 { break; }
-        s = trim_ws(s[(comma + 1)..closing]);
-        hops += 1;
-    }
-    s
+// Cheap prefilter only: an escaped function name can also spell var.
+fn css_may_contain_var(value: const u8[:]) -> bool {
+    return find_ci(value, "var(") >= 0 || find_ci(value, "\\") >= 0;
 }
 
 // Returns the value of custom property `--name` on `node_idx` or its nearest
@@ -516,7 +508,7 @@ fn substitute_vars(eng: Engine&, node_idx: u32, raw: const u8[:], out: u8[>..]&)
     out.clear();
     for b in 0..raw.len { out.push(raw[b]); }
     var pass: i32 = 0;
-    while pass < 8 && find_ci(out[..], "var(") >= 0 {
+    while pass < 8 && css_may_contain_var(out[..]) {
         pass += 1;
         eng.var_sub_buf.clear();
         for b in 0..out.len { eng.var_sub_buf.push(out[b]); }
@@ -525,11 +517,16 @@ fn substitute_vars(eng: Engine&, node_idx: u32, raw: const u8[:], out: u8[>..]&)
         var i: i64 = 0;
         var var_count: i32 = 0;
         var changed = false;
-        while i < src.len {
-            if i + 4 <= src.len && ascii_ieq(src[i..(i + 4)], "var(") {
+        var tokenizer = CssTokenizer { .. };
+        while tokenizer.pos < src.len {
+            let kind, status = next_css_token(tokenizer, src);
+            if status != AnserError.Ok { break; }
+            if kind == CssTokKind.Function && ascii_ieq(tokenizer.text_buf[..], "var") {
                 if var_count >= 32 { break; }
                 var_count += 1;
-                let name, comma, closing = css_var_arguments(src, i + 4);
+                for position in i..tokenizer.start_pos { out.push(src[position]); }
+                i = tokenizer.start_pos;
+                let name, comma, closing = css_var_arguments(src, tokenizer.pos);
                 let after = if closing < src.len { closing + 1 } else { src.len };
                 let found = css_var_lookup(eng, node_idx, name);
                 if found.len > 0 {
@@ -545,11 +542,11 @@ fn substitute_vars(eng: Engine&, node_idx: u32, raw: const u8[:], out: u8[>..]&)
                     for b in i..after { out.push(src[b]); }
                 }
                 i = after;
-            } else {
-                out.push(src[i]);
-                i += 1;
+                tokenizer.pos = after;
             }
         }
+        // Preserve untouched bytes, including trivia and any unscanned suffix.
+        for position in i..src.len { out.push(src[position]); }
         if !changed { break; }
     }
 }
@@ -767,14 +764,13 @@ fn apply_declaration(eng: Engine&, node_idx: u32, st: Style&, prop_raw: const u8
         }
         return;
     }
-    if find_ci(stripped, "var(") >= 0 {
+    if css_may_contain_var(stripped) {
         var owned_copy: u8[>..] = [];
         substitute_vars(eng, node_idx, stripped, owned_copy);
         apply_declaration_value(eng, st, prop, owned_copy[..], parent);
         return;
     }
-    let val = unwrap_var_fallback(stripped);
-    apply_declaration_value(eng, st, prop, val, parent);
+    apply_declaration_value(eng, st, prop, trim_ws(stripped), parent);
 }
 
 // True if CSS `color_scheme` (0=normal/light, 1=dark, 2=light dark) resolves to dark mode.
