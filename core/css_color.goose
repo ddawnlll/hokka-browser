@@ -733,11 +733,12 @@ fn css_parse_hue_angle(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
     return 0.0, false;
 }
 
-// Widen Lab-family percentages before scaling to avoid rounding twice.
+// Keep decimal Lab coordinates through conversion without widening the input range.
 fn css_parse_ok_comp(tok: const CssTokenizer&, k: CssTokKind, pct_scale: f64) -> f64, bool {
-    if k == CssTokKind.Number { return tok.num_val, true; }
+    guard css_is_finite_f32(tok.num_val) else { return 0.0, false; }
+    if k == CssTokKind.Number { return tok.precise_number, true; }
     if k == CssTokKind.Percentage {
-        return tok.num_val * pct_scale / 100.0, true;
+        return tok.precise_number * pct_scale / 100.0, true;
     }
     if k == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none") {
         return 0.0, true;

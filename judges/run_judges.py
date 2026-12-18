@@ -437,6 +437,9 @@ def test_color_declarations():
         "LAB(50% none 0 / .5)": 0x80777777,
         # Neutral OKLab: scaling this f32 percentage in f32 drops below 152.5.
         "oklab(68.1317367553711% 0 0)": 0xFF999999,
+        # Narrowing to f32 moves each lightness across 152.5 in opposite directions.
+        "oklab(.68131735 0 0)": 0xFF999999,
+        "oklab(68.1317335% 0 0)": 0xFF989898,
         # Lab-family alpha must round half bytes up and clamp finite overflow.
         "lab(50% 0 0 / 50%)": 0x80777777,
         "lab(50% 0 0 / 49.999999%)": 0x7F777777,
