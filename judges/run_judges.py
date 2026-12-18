@@ -368,6 +368,9 @@ def test_color_declarations():
         # 10.2% of 250 is exactly 25.5; narrowing the weight rounds down.
         "color-mix(in srgb, #fa0000 10.2%, black)": 0xFF1A0000,
         "color-mix(in srgb, black, 10.2% #00fa00)": 0xFF001A00,
+        # A shared nonzero alpha cancels: 0.6% of 250 rounds from 1.5 to 2.
+        "color-mix(in srgb, #fa00007f 0.6%, #0000007f)": 0x7F020000,
+        "color-mix(in srgb, #00000033, #00fa0033 0.6%)": 0x33000200,
         "color-mix(in srgb, black 50.04%, white 50.04%)": 0xFF808080,
         # Equal overweight stops average alpha before rounding, without fading.
         "color-mix(in srgb, red 50.04%, transparent 50.04%)": 0x80FF0000,

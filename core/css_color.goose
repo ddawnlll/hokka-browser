@@ -965,11 +965,17 @@ fn css_mix_srgb_channels(
 ) -> CssColor {
     let rgba1 = if c1.kind == ColorKind.Rgba { c1.rgba } else { 0 };
     let rgba2 = if c2.kind == ColorKind.Rgba { c2.rgba } else { 0 };
-    let alpha1 = (rgba1 & 0xFF) * weight1;
-    let alpha2 = (rgba2 & 0xFF) * weight2;
+    var alpha1 = (rgba1 & 0xFF) * weight1;
+    var alpha2 = (rgba2 & 0xFF) * weight2;
     let weighted_alpha = alpha1 + alpha2;
     if weighted_alpha == 0.0 {
         return CssColor { kind: ColorKind.Transparent, rgba: 0 };
+    }
+    // Cancel common alpha for channels only: premultiplication can shift
+    // decimal weights below a half-byte tie. Coverage still uses both alphas.
+    if (rgba1 & 0xFF) == (rgba2 & 0xFF) {
+        alpha1 = weight1;
+        alpha2 = weight2;
     }
     let red = css_mix_srgb_channel(rgba1 >> 24, rgba2 >> 24, alpha1, alpha2, linear);
     let green = css_mix_srgb_channel(
