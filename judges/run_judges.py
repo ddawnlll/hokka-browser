@@ -337,6 +337,9 @@ def test_color_declarations():
         # 2**64 is exactly representable and leaves 16 grad (14.4 degrees).
         "18446744073709551616grad 100% 50%": 0xFFFF3D00,
         "-18446744073709551616grad 100% 50%": 0xFFFF003D,
+        # 2**64 radians wraps to 178.647779 degrees, not 128 degrees.
+        "18446744073709551616rad 100% 50%": 0xFF00FFF9,
+        "-18446744073709551616rad 100% 50%": 0xFF00F9FF,
         "1e999grad 100% 50%": 0xFF0000FF,
         "0e999grad 100% 50%": 0xFFFF0000,
         # Decode escaped unit letters without dropping unknown suffixes.

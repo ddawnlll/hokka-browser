@@ -3,8 +3,10 @@
 
 // CSS Color 4/5: named colors, hex, RGB, encoded and linear sRGB and Display P3,
 // A98 RGB, Rec. 2020, ProPhoto RGB, XYZ D50/D65, HSL, HWB, Lab/LCH, OKLab/OKLCH and color-mix().
+// Standard math leaves provide range reduction for large radian hues.
 
 import std;
+import math;
 import utf8;
 import limits;
 import css_tokens;
@@ -734,7 +736,16 @@ fn css_parse_hue_angle(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
         // Round the conversion once, not the factor before multiplication.
         return gradians * 9.0 / 10.0, true;
     }
-    if ascii_eq_ignore_case(unit, "rad") { return angle * 57.29577951308232, true; }
+    if ascii_eq_ignore_case(unit, "rad") {
+        if !css_is_finite_f64(angle) {
+            return 0.0, false;
+        }
+        // Converting whole turns to degrees first can erase the entire phase.
+        if css_f64_fabs(angle) > PI {
+            return degrees(atan2(sin(angle), cos(angle))), true;
+        }
+        return degrees(angle), true;
+    }
     if ascii_eq_ignore_case(unit, "turn") { return angle * 360.0, true; }
     return 0.0, false;
 }
