@@ -15,7 +15,7 @@
 #   the ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. A redirect with userinfo must be
 #   denied before contact. Diagnostics omit userinfo, queries, fragments and
-#   ASCII controls and Unicode line breaks.
+#   ASCII controls, Unicode line breaks and bidirectional controls.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -165,6 +165,7 @@ def main() -> int:
         # 5. An unrelated fetch failure also exits 1; require each broker denial.
         blocked_hosts = (
             "https://example.com/",
+            "https://example.com/\u200djoined\u2060text",
             "http://localhost.invalid/",
             "http://127.0.0.1.invalid/",
         )
@@ -189,6 +190,9 @@ def main() -> int:
                           "https://example.com/\u0085next-line",
                           "https://example.com/\u2028line-separator",
                           "https://example.com/\u2029paragraph-separator")
+        # Test each control alone so one redaction cannot mask a missed control.
+        bidi_controls = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+        sensitive_urls += tuple(f"https://example.com/{control}marker" for control in bidi_controls)
         denials.extend((url, "blocked by LOCAL_ONLY security policy: [redacted]")
                        for url in sensitive_urls)
         denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}")
