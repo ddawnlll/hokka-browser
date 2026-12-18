@@ -693,21 +693,19 @@ fn css_rgba_to_mix_lab(c: CssColor, uses_d50: bool) -> f64, f64, f64 {
     return lv, av, bv;
 }
 
-// Widen before converting units so large angles retain their hue until wrapping.
+// Keep the original angle through wrapping without widening the input range.
 fn css_parse_hue_angle(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
-    if k == CssTokKind.Number { return tok.num_val, true; }
+    guard css_is_finite_f32(tok.num_val) else { return 0.0, false; }
+    let angle = tok.precise_number;
+    if k == CssTokKind.Number { return angle, true; }
     if k == CssTokKind.Ident && ascii_eq_ignore_case(tok.text_buf[..], "none") {
         return 0.0, true;
     }
     guard k == CssTokKind.Dimension else { return 0.0, false; }
     let unit = tok.unit_buf[..];
-    let angle = tok.num_val as f64;
     if ascii_eq_ignore_case(unit, "deg") { return angle, true; }
     if ascii_eq_ignore_case(unit, "grad") {
         // Reduce first: rounding a large product can change the hue by degrees.
-        if !css_is_finite_f64(angle) {
-            return 0.0, false;
-        }
         // Wrap near zero in gradians so subtracting 360 after conversion
         // cannot lose precision at the red boundary.
         var gradians = css_hue_remainder(angle, 400.0);
@@ -720,16 +718,15 @@ fn css_parse_hue_angle(tok: const CssTokenizer&, k: CssTokKind) -> f64, bool {
         return gradians * 9.0 / 10.0, true;
     }
     if ascii_eq_ignore_case(unit, "rad") {
-        if !css_is_finite_f64(angle) {
-            return 0.0, false;
-        }
         // Converting whole turns to degrees first can erase the entire phase.
         if css_f64_fabs(angle) > PI {
             return degrees(atan2(sin(angle), cos(angle))), true;
         }
         return degrees(angle), true;
     }
-    if ascii_eq_ignore_case(unit, "turn") { return angle * 360.0, true; }
+    if ascii_eq_ignore_case(unit, "turn") {
+        return css_hue_remainder(angle, 1.0) * 360.0, true;
+    }
     return 0.0, false;
 }
 
