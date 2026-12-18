@@ -15,7 +15,7 @@
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. Userinfo and eleventh redirects must
 #   fail before target contact by any method, in origin or absolute form.
-#   Requests preserve queries and omit fragments.
+#   HTTP 404 request sequences preserve queries and omit fragments.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
@@ -65,7 +65,7 @@ PAGES = {
 class Handler(http.server.BaseHTTPRequestHandler):
     index_requested = threading.Event()
     userinfo_requested = threading.Event()
-    query_requested = threading.Event()
+    request_targets: list[str] = []
 
     def log_message(self, fmt, *args):
         pass
@@ -74,6 +74,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def parse_request(self):
         if not super().parse_request():
             return False
+        self.request_targets.append(self.path)
         try:
             target_path = urlsplit(self.path).path
         except ValueError:
@@ -115,9 +116,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(b)
             return
         # A distinct query path prevents a dropped query from matching /missing.
-        if self.path == "/missing-query?token=query-marker":
-            self.query_requested.set()
-        elif self.path != "/missing":
+        if self.path not in ("/missing-query?token=query-marker", "/missing"):
             self.send_error(400)
             return
         self.send_response(404)
@@ -204,18 +203,21 @@ def main() -> int:
         # A failed redirect must report the original URL, not its sensitive Location.
         redirect_url = f"{base}/redir-missing"
         # A query must not mask a fragment leak after a real HTTP exchange.
-        for url, label in ((missing_url, missing_url),
-                           (redirect_url, redirect_url),
-                           (f"{base}/missing-query?token=query-marker", "[redacted]"),
-                           (missing_url + "#fragment-marker", "[redacted]")):
-            Handler.query_requested.clear()
+        query_target = "/missing-query?token=query-marker"
+        for url, label, expected_targets in (
+            (missing_url, missing_url, ["/missing"]),
+            (redirect_url, redirect_url, ["/redir-missing", query_target]),
+            (base + query_target, "[redacted]", [query_target]),
+            (missing_url + "#fragment-marker", "[redacted]", ["/missing"]),
+        ):
+            Handler.request_targets.clear()
             missing = run(["--semantic", url], expect_rc=1)
             expected_error = f"error: fetch failed for {label}: HTTP 404"
             if missing.stdout or missing.stderr.splitlines() != [expected_error]:
                 raise AssertionError(f"expected only {expected_error!r}, got {missing!r}")
-            # Both endpoints return 404; verify which one the broker contacted.
-            if Handler.query_requested.is_set() != (url == redirect_url or "?" in url):
-                raise AssertionError(f"unexpected HTTP request target for {url}")
+            # A correct final 404 must not hide an extra request or a skipped hop.
+            if Handler.request_targets != expected_targets:
+                raise AssertionError(f"expected {expected_targets}, got {Handler.request_targets}")
         print("[PASS] M2-HTTP-4: HTTP 404 reported without query or fragment disclosure or document output")
 
         boundary = json.loads(run(["--semantic", f"{base}/at-limit"]).stdout)
