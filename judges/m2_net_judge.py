@@ -93,7 +93,8 @@ def test_url_resolution():
     ]
     for base, rel, expect in cases:
         got = run(["--resolve", base, rel]).stdout.strip()
-        assert got == expect, f"resolve({base!r}, {rel!r}) = {got!r}, expected {expect!r}"
+        if got != expect:
+            raise AssertionError(f"resolve({base!r}, {rel!r}) = {got!r}, expected {expect!r}")
     print(f"[PASS] M2-URL: {len(cases)} RFC 3986 relative URL resolution cases")
 
 
@@ -114,13 +115,16 @@ def main() -> int:
         # 1. HTTP 200 + external stylesheet fetched and applied
         sc = json.loads(run(["--scene", f"{base}/index.html", "--width", "800"]).stdout)
         styled = [it for it in sc["items"] if it["kind"] == "text" and "External CSS" in it.get("text", "")]
-        assert styled, "external CSS paragraph missing"
-        assert styled[0]["color"] == 0xFF0077CC, f"external CSS color not applied: {styled[0]['color']:#x}"
+        if not styled:
+            raise AssertionError("external CSS paragraph missing")
+        if styled[0]["color"] != 0xFF0077CC:
+            raise AssertionError(f"external CSS color not applied: {styled[0]['color']:#x}")
         print("[PASS] M2-HTTP-1: HTTP 200 fetch + external <link rel=stylesheet> applied to Scene IR")
 
         # 2. HTTP 302 redirect following
         sem = json.loads(run(["--semantic", f"{base}/redir"]).stdout)
-        assert sem["document"]["title"] == "M2 Home"
+        if sem["document"]["title"] != "M2 Home":
+            raise AssertionError(f"unexpected redirect title: {sem['document']['title']!r}")
         print("[PASS] M2-HTTP-2: HTTP 302 redirect followed cleanly")
 
         # 3. Link hit-testing + navigation to resolved page 2
@@ -128,11 +132,14 @@ def main() -> int:
         hx = link_item["x"] + 5
         hy = link_item["y"] + 5
         href = run(["--hit-test", f"{base}/index.html", str(hx), str(hy), "--width", "800"]).stdout.strip()
-        assert href == "docs/page2.html", f"hit-test returned {href!r}"
+        if href != "docs/page2.html":
+            raise AssertionError(f"hit-test returned {href!r}")
         next_url = run(["--resolve", f"{base}/index.html", href]).stdout.strip()
-        assert next_url == f"{base}/docs/page2.html"
+        if next_url != f"{base}/docs/page2.html":
+            raise AssertionError(f"unexpected navigation URL: {next_url!r}")
         sem2 = json.loads(run(["--semantic", next_url]).stdout)
-        assert sem2["document"]["title"] == "Page Two"
+        if sem2["document"]["title"] != "Page Two":
+            raise AssertionError(f"unexpected navigation title: {sem2['document']['title']!r}")
         print("[PASS] M2-HTTP-3: Scene IR link hit-testing -> URL resolve -> Page 2 navigation")
 
         # 4. HTTP 404 returns nonzero exit code
