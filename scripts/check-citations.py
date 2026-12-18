@@ -26,7 +26,7 @@ STABLE_TAGS = {
     *[f"I{i}" for i in range(1, 11)],
     *[f"Y{i}" for i in range(1, 9)],
     # Experiments
-    *[f"E{i}" for i in range(1, 24)],
+    *[f"E{i}" for i in range(1, 25)],
     # Gates & lanes
     "H0", "V0", "LANG_GATE", "M1c", *[f"M{i}" for i in range(2, 8)],
     *[f"K{i}" for i in range(1, 9)],
@@ -44,12 +44,14 @@ STABLE_TAGS = {
     "PORTABILITY", "DEPENDENCY_CONTRACT", "ENCODING_GATE",
     # 0.7.0 architecture (§12.1b)
     "HOKKA_BACKEND", "TIER1", "TIER2", "TIER3", "JS_ABI", "SHELL_CONTRACT", "HOKKA_UI",
+    # 0.8.0 architecture (§10h, §12.1c)
+    "TEXT_GEOMETRY", "PAINT_TRACE",
 }
 
 SCAN_DIRS = ["core", "host", "cli", "macos", "windows", "judges", "scripts"]
 SCAN_EXTS = {".goose", ".c", ".cpp", ".h", ".rs", ".m", ".mm", ".swift", ".py", ".sh", ".ps1"}
 CITE_RE = re.compile(r"\[M:([^\]]+)\]")
-SEC_RE = re.compile(r"^(?:0\.5\.[0-2]|0\.7\.0)§(\d+[a-z]?(?:\.\d+[a-z]?)?)$")
+SEC_RE = re.compile(r"^(?:0\.5\.[0-2]|0\.7\.0|0\.8\.0)§(\d+[a-z]?(?:\.\d+[a-z]?)?)$")
 REF_RE = re.compile(r"^ref(\d+)$")
 
 

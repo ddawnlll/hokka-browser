@@ -1,11 +1,19 @@
 # Hokka: The Browser That Knows How to Let Go
 
 **Research monograph and architecture design document.**
-Original monograph: Yusuf Ali Karaca (ddawnlll) · Date: 3 December 2026 · Version: 0.7.0 (research revision, 7 December 2026: algebraic rendering, compiled composition, adaptive pipeline, and self-hosted UI) · Source repository (at the time of the original monograph): `quill-browser`
+Original monograph: Yusuf Ali Karaca (ddawnlll) · Date: 3 December 2026 · Version: 0.8.0 (architecture revision, 18 December 2026: one text geometry; builds on the 0.7.0 research revision of 7 December 2026: algebraic rendering, compiled composition, adaptive pipeline, and self-hosted UI) · Source repository (at the time of the original monograph): `quill-browser`
 
 > **A resource-budgeted, scene-centred browser for the post-document web.**
 >
 > Hokka exists for a new browser architecture, not a new browser UI.
+
+**What changed in 0.8.0 (18 December 2026): one text geometry**
+- **Where text sits is decided once.** In the current tree, layout estimates the baseline as `0.75·em` plus half-leading, and each backend draws glyphs somewhere else: Cairo at `y + 0.90·em`, CoreText at `y + 0.92·em`, DirectWrite at the font's own ascent. None of them follows `line-height`. 0.8.0 makes the baseline an engine-owned value stored in the Scene IR (§10h).
+- **Font metrics have one source.** A portable C reader parses `head`, `hhea`, `OS/2` and `post` from table bytes that each platform supplies. The same font yields the same metrics on every OS by construction, not by tuning (§10h).
+- **Backends draw glyphs; they never place them.** The painter receives a face and a baseline origin. No backend computes text geometry from the font size (§10f, §10h).
+- **Decorations are scene geometry.** Underline, overline and line-through rectangles come from font metrics, are snapped to device pixels once in `host/scene_painter.c` and are painted in CSS order through the existing rectangle primitive (§10h).
+- **Verified like input.** Every shell must emit a byte-identical canonical paint trace for the same Scene IR, as `judges/input_trace` already requires for input (§12.1c, E24).
+- **Status.** Design revision only; this change contains no implementation. Native DirectWrite decorations (#261) are an interim fix that TEXT_GEOMETRY supersedes.
 
 **What changed in the 8 December 2026 architecture revision of 0.7.0: portable core and measured reuse**
 - **One engine, many target binaries.** Modern and portable build profiles share the Goose core and semantic contracts. Runtime negotiation only selects capabilities actually compiled for a target (§4.2–§4.3).
@@ -235,6 +243,10 @@ The principles below are `LOCKED`. A proposal that changes one of them is not a 
 ### Rendering corollary (0.7.0 research revision)
 
 `ARCH_DECISION`: I3, I6, I8, I9, I10 and Y5 jointly imply a proof-aware renderer. The cheapest computation is the one whose absence can be justified. A rewrite must preserve the declared visual semantics and its preconditions; a proof over real numbers is not a proof of the C or GPU implementation. Every retained coefficient, tree node, program, atlas and tile must have an owner, an invalidation event and a measured budget. No optimization may claim a win from omitting required web behavior, disabling security or weakening judges. This is a rendering contract derived from existing locked principles, not a change to them (§10b).
+
+### Text geometry corollary (0.8.0, 18 December 2026)
+
+`ARCH_DECISION`: I6, I8, I10, Y5 and SHELL_CONTRACT imply that text geometry is engine data. Font metrics are read from one portable source, layout computes the baseline, and the portable painter computes decoration geometry. Platform backends select fonts, rasterize glyphs and supply table bytes; they never derive positions from a font size. Antialiasing and hinting stay platform-native; positions do not. This is a contract derived from existing locked principles, not a change to them (§10h).
 
 ### Portability and reuse corollary (0.7.0, 8 December 2026)
 
@@ -604,6 +616,8 @@ A larger archive does not prove higher RSS, and read-only tables are not free. M
 
 Encoding, Unicode algorithms, shaping, TLS/cryptography and image codecs are reuse candidates. Hokka retains HTML/CSS/DOM ownership, layout, Scene/Semantic IR, lifecycle, rendering planner, Algebra of Pixels and authority policy. [NetSurf](https://www.netsurf-browser.org/) is a useful portable-frontend design reference, not an imported engine or proof of Win95 compatibility.
 
+**Fonts on portable targets (0.8.0).** Font discovery on Linux and the BSDs goes through fontconfig, which is the same leaf on every one of them. Hard-coded distribution paths such as `/usr/share/fonts/truetype/...` are not a port: pkgsrc and ports install fonts elsewhere, and a missing face currently aborts at the first measured word. The Tier 3 `stb_truetype.h` path obtains metrics from the same TEXT_GEOMETRY reader as every other backend; otherwise the portable profile becomes another source of text geometry (§10h).
+
 ### Why Goose?
 
 `LITERATURE` (the project's own statements) [11]:
@@ -678,6 +692,7 @@ For rendering, proof and execution evidence are complementary. Lean checks the e
 | **Site report card** | Real-site scenarios: login, messaging, video, scrolling | All | H0; warns the user, never picks the engine (§10c) |
 | **Semantic oracle** *(0.4.0)* | Accessibility tree and extracted meta/link set, compared with headless Chrome | K8 | H0 |
 | **Language gate** *(0.5.2)* | Same workloads and checksums in Goose/Rust/C; agent attempt log | Core | Passed (§11.2); re-run on compiler upgrades |
+| **Text geometry** *(0.8.0)* | Font metrics against table golden values; canonical paint trace identical on every shell; no font-size arithmetic in platform draw code | K2, K3, K7 | Proposed (§10h, §12.1c) |
 
 ### Lanes and contracts
 
@@ -1711,6 +1726,8 @@ Scene (target)
 
 Keep group begin/end or explicit hierarchy with validated nesting, paint order, resource generation and dependency versions. Spatial indices point to existing scene records. Tile lists are bounded scratch or versioned, admitted caches, never a second authoritative scene. Bounds queries must include transformed ink, antialiasing, shadows, filters, clips and masks. A layout box is not necessarily a proof of zero coverage. Scroll and transform can alter membership and support; a uniform update alone is not a universal invalidation rule.
 
+`ARCH_DECISION` (0.8.0): a glyph-run record carries its baseline origin and a reference into a shared face table, in the same way transforms and clips reference shared tables. Family, size, weight, style and metrics live once per face, not once per text record. Text `bounds[]` are ink bounds computed from face metrics and decoration extents, not a fixed fraction of the font size (§10h). In the current AoS record this begins as a `baseline` field on text items.
+
 ### The mathematical pixel contract
 
 `ARCH_DECISION` (reference semantics [R10]): let p=(x,y) be an output sample position and θ the complete relevant environment (time, opacity, scroll/transform, geometry, clip, material, backdrop, resource versions, output format). A pure semantic function evaluates a scene expression E at (p, θ); side effects, allocation, GPU dispatch and scheduling are outside this definition.
@@ -1881,7 +1898,7 @@ flowchart TB
 
 ### Text, vectors and images
 
-- **Text.** Preserve correct native shaping/positioning (CoreText on macOS, HarfBuzz where applicable). A bounded, evictable GPU glyph atlas is a target (#50), not a completed part of AR-SCC. Rasterisation and upload costs, shaping, color glyphs, fallback and clipping must be measured. Text and decoded images currently take the unreduced native path when unsupported by AR-SCC.
+- **Text.** Preserve correct native shaping (CoreText on macOS, DirectWrite on Windows, HarfBuzz on Linux and the BSDs). Positions are engine-owned and decorations are scene geometry (§10h). A bounded, evictable GPU glyph atlas is a target (#50), not a completed part of AR-SCC. Rasterisation and upload costs, shaping, color glyphs, fallback and clipping must be measured. Text and decoded images currently take the unreduced native path when unsupported by AR-SCC.
 - **Vectors.** `LITERATURE`: Windfoil computes the box-filtered winding number of quadratic Bézier contours in closed form, implemented with WebGPU. Reported results: reference coverage closer than Skia's and Slug's, with performance comparable to Slug [33].
 
   `PROVISIONAL`: as a single WGSL shader, it fits straight into the `webgpu.h` pipeline, so it is the first candidate for SVG paths, CSS shapes and large text. A library like ThorVG or Vello is added only if E9 finds Windfoil insufficient.
@@ -2179,7 +2196,7 @@ The shell side is declared in `host/hokka_platform.h` (shared with the porting k
 - input translated to `HokkaEvent`: keys as HID usages of the physical key, committed text as Unicode scalars (`TEXT`), IME composition (`PREEDIT`), pointer, wheel, focus; AltGr is its own modifier, never Ctrl+Alt;
 - OS services Hokka UI asks for by intent: clipboard, cursor shape, IME caret rectangle, window drag/button regions, file dialogs, accessibility notifications from Semantic IR (§10d).
 
-Everything else (layout, painting, focus order, text editing, menus) is Hokka UI. Acceptance: every shell emits the byte-identical canonical input trace for the same scripted action (`judges/input_trace/script.golden`), and the privileged chrome document is unreachable from web origins (§7, #19).
+Everything else (layout, painting, text geometry, focus order, text editing, menus) is Hokka UI. A shell's painter draws glyphs at the baseline origin it is given and never derives positions itself (§10h). Acceptance: every shell emits the byte-identical canonical input trace for the same scripted action (`judges/input_trace/script.golden`), the byte-identical canonical paint trace for the same Scene IR (PAINT_TRACE, §12.1c), and the privileged chrome document is unreachable from web origins (§7, #19).
 
 ---
 
@@ -2211,6 +2228,103 @@ The adapter must be a narrow non-reentrant C leaf or run through the trampoline 
 - Keep independent judges and implementation changes separate (I10). Attach exact base/head, reproducible before/after logs and compiler flags; visual multilingual integration evidence is separate.
 
 This gate belongs to the HTML foundation workstream. No library integration, issue closure or release status is implied by this design revision.
+
+---
+
+## 10h. Text: one geometry (0.8.0)
+
+`ARCH_DECISION` — TEXT_GEOMETRY. A browser that runs on every system cannot have a baseline per system.
+
+### The problem, measured from the tree
+
+| Party | Where the baseline goes today |
+|---|---|
+| `core/layout.goose`, `font_ascent()` | `0.75·em + (line-height − em) / 2`: assumes ascent plus descent equals 1 em, split 3:1, for every font |
+| Linux/BSD painter | `y + 0.90·em`, through Cairo's toy text API with a fixed `"Sans"` face; `font-family` ignored, no shaping |
+| macOS painter | `y + 0.92·em`, through CoreText |
+| Windows painter | the font's own ascent, through `DrawTextLayout` at the line-box top |
+
+No painter follows `line-height`. Linux measures with HarfBuzz and FreeType but paints with a different face, so line breaks are computed for glyphs that are not drawn. Decorations were placed with hard-coded per-platform offsets (Windows now uses native DirectWrite decorations, #261); lines are 1 px wide whatever the device-pixel ratio, Cairo strokes them across pixel boundaries, and the underline is painted after the glyphs. The cull and damage margin `0.40·em` is a guess for the same reason. These are inspection findings; the numbers that depend on specific font tables are to be confirmed by E24.
+
+### Three stages, one owner each
+
+```text
+font-family list ─▶ font selection ─▶ shaping ─▶ rasterization
+                    (platform)        (platform)  (platform, native AA)
+                         │                │
+                         ▼                ▼
+                    table bytes      glyph IDs + advances
+                         │                │
+                         ▼                ▼
+                 font table reader ─▶ layout: baseline, ink bounds ─▶ Scene IR
+                    (portable C)       (Goose)
+                                                   │
+                                                   ▼
+                                  scene_painter.c: decoration rects, pixel snapping
+                                                   │
+                                                   ▼
+                                  backend: draw glyphs at (x, baseline)
+```
+
+Platforms keep what is genuinely theirs: finding fonts, shaping with their native engine, and antialiasing. Everything that decides *where* something goes is portable.
+
+### Font metrics
+
+Each backend supplies raw table bytes (`CTFontCopyTable`, `IDWriteFontFace::TryGetFontTable`, `FT_Load_Sfnt_Table`). One portable, non-reentrant C leaf (Y8) parses `head`, `hhea`, `OS/2` and `post` into:
+
+```c
+typedef struct {            // logical px at the requested size
+    float ascent, descent, line_gap;
+    float x_height, cap_height;
+    float underline_offset, underline_thickness;
+    float strikeout_offset, strikeout_thickness;
+} HokkaFontMetrics;
+```
+
+The ascent/descent selection rule and every fallback for missing or zero values live in this one file. Native APIs do not agree on which tables they report, so their summaries are not used. Metrics are cached per face, bounded, and charged to I3.
+
+### Baseline (CSS 2.1 §10.8.1)
+
+- content height: `A + D` from the face;
+- half-leading: `(line-height − (A + D)) / 2`, which may be negative;
+- baseline offset from the line-box top: half-leading `+ A`;
+- `line-height: normal`: `A + D + line_gap`;
+- `vertical-align: middle` uses the face's x-height, not `0.25·em`.
+
+Mixed faces on one line align on their real baselines. Layout stores the baseline in the Scene IR; no later stage recomputes it.
+
+### Decorations
+
+Computed once in `host/scene_painter.c` from the face metrics and the stored baseline:
+
+| Line | Position | Thickness |
+|---|---|---|
+| underline | `baseline + underline_offset` | `underline_thickness` |
+| overline | `baseline − ascent` | `underline_thickness` |
+| line-through | `baseline − strikeout_offset` | `strikeout_thickness` |
+
+The painter needs the device-pixel ratio. Position snaps to a device pixel; thickness is `max(1 device px, round(thickness · dpr)) / dpr`. Underline and overline are painted before the glyphs and line-through after them, through the existing `draw_rect` primitive, so no backend needs decoration code. Decorations propagated across a decorating box with its own face (CSS Text Decoration 3 §2), `text-decoration-color`, `-style`, `-thickness` and `text-underline-offset` follow in 0.8.x as portable code in the same place.
+
+### Painter contract
+
+`draw_text(context, face, x, baseline_y, utf8, length, color)`. No width or height hints and no decoration flags.
+
+- **macOS:** `CGContextSetTextPosition(x, baseline)`.
+- **Windows:** `DrawTextLayout` offset by the layout's first-line baseline, or `DrawGlyphRun` at the baseline. Native `SetUnderline`/`SetStrikethrough` (#261) is removed.
+- **Linux/BSD:** shape with the same HarfBuzz/FreeType face used for measurement and draw with `cairo_show_glyphs` on a `cairo_ft_font_face_create_for_ft_face` face; faces come from fontconfig (§4.3).
+- **Tier 3:** `stb_truetype.h` rasterizes; metrics still come from the reader.
+
+### Generic families and the default face
+
+`serif`, `sans-serif`, `monospace`, `system-ui` and the initial family are resolved through one portable table. A platform answers only "which installed face is the system sans-serif?". Hokka's own documents (welcome page, chrome) declare `font-family` explicitly instead of inheriting the initial face, which differs between the platforms today.
+
+### What TEXT_GEOMETRY does not decide
+
+Pixels need not be identical across platforms: antialiasing, hinting and subpixel positioning are native. Glyph *origins*, line metrics and decoration rectangles must be identical. Whether HarfBuzz shapes on every platform, so that glyph advances are identical too, is an open question (§14, item 48).
+
+### Acceptance
+
+See §12.1c and E24.
 
 ---
 
@@ -2725,6 +2839,13 @@ The 500–800 LOC shim estimate is measured.
 
 **Output:** RSS delta, open/close latency, input latency, accessibility parity, and same numbers shown. A surface whose E23 fails keeps its native implementation.
 
+### E24 · Text geometry parity *(0.8.0)*
+**Question:** does the same font and Scene IR produce the same text geometry on every platform?
+
+**Method:** bundle Ahem and one subset of a real font with known `hhea`, `OS/2` and `post` values in `fixtures/`. On Linux, macOS, Windows and NetBSD: compare `HokkaFontMetrics` with the table values; run `host/scene_painter.c` against a recording backend and compare the canonical paint trace (glyph origins, decoration rectangles); run WPT `css/css-text-decor` with Ahem; pixel-diff a decoration fixture, allowing glyph antialiasing differences but none in decoration rectangles.
+
+**Output:** per-platform metric deltas (expected zero), paint-trace hashes, WPT results, pixel-diff report. A platform that was not run is BLOCKED.
+
 ### Evidence registry and reproduction
 
 R1–R10 are defined in the references. Rendering research is archived in research/rendering-002/, research/rendering-003/ and docs/research/rendering-002/, -003/ on main; Experiment 001 remains in the #114 research branch. The records contain scripts, raw summaries, proof audit and limitations. Preserve these files; new verification runs create new manifests instead of overwriting historical evidence. The suggested repository layout, independent of the source reports' local scratch paths:
@@ -2849,6 +2970,19 @@ Each row names its independent judge (I10). A gate passes per platform; a platfo
 | HOKKA_UI (#148, #197–#201) | Privileged chrome document, then one migrated surface at a time | E23 per surface; #19 security review of the chrome origin; native surface deleted only after parity |
 | PORTABILITY (#149, #150–#155) | Portable profile per §4.3 | E18 portable evidence; per-target records (NetBSD, OpenBSD, Win95 experiment) |
 | L10N (#238) | C99 catalog core, generated UTF-8 tables, runtime switching | `tests/l10n_test.c`, `judges/shell_frame`, hardcoded-string gate; Linux-verified, other targets BLOCKED |
+
+### 12.1c. 0.8.0 text geometry gates
+
+Order: font table reader with its tests → layout baseline → painter contract and backends, with fontconfig → central decorations → ink bounds. Decoration features beyond position and thickness are 0.8.x.
+
+| Gate | Minimum vertical slice | Judge / evidence to pass |
+|---|---|---|
+| TEXT_GEOMETRY / metrics | Portable reader, `HokkaFontMetrics`, per-face cache | Table golden values on every platform; E24 |
+| TEXT_GEOMETRY / baseline | `font_ascent()` replaced; `baseline` in Scene IR | Layout goldens re-baselined with before/after evidence; WPT pass counts do not drop |
+| PAINT_TRACE | New `draw_text` contract on every backend; recording backend | Byte-identical canonical paint trace and hash on Linux, macOS, Windows and NetBSD |
+| TEXT_GEOMETRY / decorations | Decoration rects in `scene_painter.c`; #261 native decorations removed | WPT `css/css-text-decor` (Ahem); exact decoration pixels in E24 |
+| PORTABILITY / fonts | fontconfig on Linux and the BSDs | Hokka starts and renders text on NetBSD; no hard-coded font paths |
+| Platform-math lint | Judge rejects font-size arithmetic in platform draw code | Lint passes on the integrated candidate |
 
 ### 12.2. The implementation contract for agents
 
@@ -3030,6 +3164,9 @@ At the end of every milestone, memory is measured and written into this document
 44. **Live integration:** do portable GPU kernels reduce active-scroll peak and native frame latency without incomplete painting or weakening #19? (#60, E7)
 45. **Authoritative SoA:** does migrating the actual scene, without a duplicate persistent representation, improve whole-pipeline time and memory?
 46. *(0.7.0)* **The portable profile in practice (§4.3).** Can the Goose runtime and CRT run on NetBSD/OpenBSD and in the Windows 95 legacy experiment (today it calls `SRWLOCK` and `GetTickCount64`, Vista+, and has only Linux/macOS POSIX branches)? How small can the platform adapters stay, which toolchain builds a Win95-compatible x86 binary, and what is the portable profile's RSS (scalar framebuffer, no GPU, no JS)?
+48. *(0.8.0)* **Shaping everywhere with HarfBuzz.** Native shapers keep platform behaviour but may produce different advances for the same font. HarfBuzz on every platform, with native rasterization, would make advances identical and testable through PAINT_TRACE. Does that belong in 0.8.0 or 0.8.x, and what does it cost in binary size and RSS on macOS and Windows? (§10h, E24)
+49. *(0.8.0)* **Ascent/descent table rule.** `hhea`, `OS/2` typo (when `USE_TYPO_METRICS` is set) or `OS/2` win metrics? The choice changes line heights for many fonts; compare it with the other engines on the WPT line-height tests before locking it. (§10h)
+50. *(0.8.0)* **Default face for Hokka's own documents.** `system-ui` (native look) or a bundled face loaded with `@font-face` (identical look)? (§10h)
 
 ---
 
@@ -3271,9 +3408,10 @@ CI checks that every `[M:…]` in the code resolves against this document. A bro
 |---|---|---|
 | Locked principles | I1–I10 | §1 |
 | Direction rules | Y1–Y8 | §1 |
-| Experiments | E1–E23 | §11 |
+| Experiments | E1–E24 | §11 |
 | Gates | H0, V0, LANG_GATE, M1c, M2–M7 | §12.1 |
 | 0.7.0 architecture | HOKKA_BACKEND, TIER1–TIER3, JS_ABI, SHELL_CONTRACT, HOKKA_UI | §12.1b, §4.2, §9.2c, §10f |
+| 0.8.0 architecture | TEXT_GEOMETRY, PAINT_TRACE | §10h, §12.1c |
 | Lanes | K1–K8 | §4a |
 | Research records | R1–R10 | References |
 | Evidence labels | LITERATURE, DESIGN_INFERENCE, PROVISIONAL, LOCKED, OPEN_QUESTION, REJECTED, UNVERIFIED, REPO_EVIDENCE, EXPERIMENT_REPORT, ARCH_DECISION, V0_EVIDENCE, BENCH_EVIDENCE | Document status |
