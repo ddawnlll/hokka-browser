@@ -14,7 +14,7 @@
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. Each denial permits only its exact
-#   loopback request sequence, counting contact before method dispatch.
+#   loopback GET sequence, counting other methods before dispatch.
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
@@ -78,7 +78,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not super().parse_request():
             return False
         # self.path collapses leading slashes, hiding //redir as /redir.
-        self.request_targets.append(self.requestline.split()[1])
+        target = self.requestline.split()[1]
+        # A rejected method must not count as the expected GET at that path.
+        if self.command != "GET":
+            target = f"{self.command} {target}"
+        self.request_targets.append(target)
         # Keep the forbidden target guarded even outside the denial cases.
         try:
             if urlsplit(self.path).path == "/userinfo-target":
