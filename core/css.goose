@@ -478,6 +478,20 @@ fn css_may_contain_var(value: const u8[:]) -> bool {
     return find_ci(value, "var(") >= 0 || find_ci(value, "\\") >= 0;
 }
 
+// Only a single identifier can reset a custom property. Decode escapes but
+// preserve escaped whitespace inside the identifier.
+fn css_var_keyword(value: const u8[:]) -> CssWide {
+    if value.len < 5 { return CssWide.None; }
+    var tokenizer = CssTokenizer { .. };
+    let kind, status = css_next_non_ws(tokenizer, value);
+    if status != AnserError.Ok || kind != CssTokKind.Ident { return CssWide.None; }
+    css_skip_declaration_trivia(value, tokenizer.pos);
+    if tokenizer.pos != value.len { return CssWide.None; }
+    let identifier = tokenizer.text_buf[..];
+    if css_trim_ws(identifier).len != identifier.len { return CssWide.None; }
+    return parse_css_wide(identifier);
+}
+
 // Returns the value of custom property `--name` on `node_idx` or its nearest
 // ancestor (CSS Variables §2 inheritance). An empty value is still present.
 fn css_var_lookup(eng: Engine&, node_idx: u32, raw_name: const u8[:]) -> const u8[:], bool {
@@ -493,7 +507,12 @@ fn css_var_lookup(eng: Engine&, node_idx: u32, raw_name: const u8[:]) -> const u
             let v .= eng.css_var_vals[i];
             let ns = eng.text_buf[(n.val_off as i64)..((n.val_off + n.val_len) as i64)];
             if bytes_eq(ns, name) {
-                return eng.text_buf[(v.val_off as i64)..((v.val_off + v.val_len) as i64)], true;
+                let value = eng.text_buf[(v.val_off as i64)..((v.val_off + v.val_len) as i64)];
+                let keyword = css_var_keyword(value);
+                if keyword == CssWide.Initial { return "", false; }
+                // Custom properties inherit by default, including for unset.
+                if keyword == CssWide.Inherit || keyword == CssWide.Unset { break; }
+                return value, true;
             }
         }
         cur = eng.nodes[cur].parent;

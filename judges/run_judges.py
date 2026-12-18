@@ -409,6 +409,9 @@ def test_color_declarations():
         r"red;--ink:v\61 r(--missing,green);color:var(--ink)": 0xFF008000,
         # A defined empty token list contributes nothing, not the fallback.
         "red;--empty:;color:var(--empty,red) green": 0xFF008000,
+        # A standalone initial resets the custom property to guaranteed-invalid.
+        "red;--ink:initial;color:var(--ink,green)": 0xFF008000,
+        r"red;--ink:/**/In\69 tial/**/;color:var(--ink,green)": 0xFF008000,
         # A fallback cannot rescue a malformed custom property name.
         "red;color:var(ink, green)": 0xFFFF0000,
         "red;color:var(-ink, green)": 0xFFFF0000,
@@ -1227,6 +1230,9 @@ def test_scoped_css_vars():
       <div class="container"><p>Inside</p></div>
       <p style="color: blue ! IMPORTANT; color: red">Priority</p>
       <p style="--color: blue ! important; --color: red">Variable</p>
+      <p style="--color: initial; color: var(--color, blue)">Reset</p>
+      <p style="--color: inherit; color: var(--color, blue)">Inherited</p>
+      <p style="--color: unset; color: var(--color, blue)">Unset</p>
       <p style="color: blue; color: red !importantExtra">Suffix</p>
     </body></html>"""
     with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
@@ -1237,6 +1243,8 @@ def test_scoped_css_vars():
         texts = {t["text"]: t["color"] for t in sc["items"] if t["kind"] == "text"}
         assert texts["Outside"] == 0xFFFF0000, f"expected :root red outside container, got {texts}"
         assert texts["Inside"] == 0xFF0000FF, f"expected scoped blue inside .container, got {texts}"
+        assert texts["Reset"] == 0xFF0000FF, texts
+        assert texts["Inherited"] == texts["Unset"] == 0xFFFF0000, texts
         for label in ("Priority", "Variable", "Suffix"):
             assert texts[label] == 0xFF0000FF, f"incorrect !important parsing: {texts}"
         print("[PASS] J17: CSS Variables §2 per-element cascade, inheritance, and recursive var()")
