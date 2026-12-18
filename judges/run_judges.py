@@ -336,6 +336,9 @@ def test_color_declarations():
         "-18446744073709551616grad 100% 50%": 0xFFFF003D,
         "1e999grad 100% 50%": 0xFF0000FF,
         "0e999grad 100% 50%": 0xFFFF0000,
+        # Decode escaped unit letters without dropping unknown suffixes.
+        r"120d\65 g 100% 50%": 0xFF00FF00,
+        r"120deg\x 100% 50%": 0xFF0000FF,
         f"0 {hundred}% 25%": 0xFF800000,
         "0,200%,-25%": 0xFF004040,
         "0 200% 125%": 0xFFBFFFFF,

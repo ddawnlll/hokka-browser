@@ -275,7 +275,8 @@ fn css_skip_escape(input: const u8[:], pos: i64&) {
     p += 1;
 }
 
-fn css_consume_unit_into(input: const u8[:], pos: i64&, out: u8[..32]&) {
+// Copy plain unit bytes directly; decode an escaped suffix as a CSS identifier.
+fn css_consume_unit_into(input: const u8[:], pos: i64&, out: u8[..32]&, scratch: u8[..1024]&) {
     var p = pos;
     defer { pos = p; }
     let n = input.len;
@@ -288,10 +289,14 @@ fn css_consume_unit_into(input: const u8[:], pos: i64&, out: u8[..32]&) {
             continue;
         }
         if css_is_valid_escape(input, p) {
-            p += 1;
-            css_skip_escape(input, p);
-            guard p >= 0 else { return; }
-            continue;
+            // Dimension tokens leave the tokenizer's text buffer unused.
+            css_consume_ident_into(input, p, scratch);
+            var index: i64 = 0;
+            while index < scratch.len && out.len < 32 {
+                out.push(scratch[index]);
+                index += 1;
+            }
+            scratch.clear();
         }
         break;
     }
@@ -434,7 +439,7 @@ fn css_consume_numeric(tok: CssTokenizer&, input: const u8[:]) -> CssTokKind {
     tok.num_val = (val * sign) as f32;
 
     if css_starts_ident(input, p) {
-        css_consume_unit_into(input, p, tok.unit_buf);
+        css_consume_unit_into(input, p, tok.unit_buf, tok.text_buf);
         return CssTokKind.Dimension;
     }
     if p < n && input[p] == '%' {
