@@ -393,6 +393,40 @@ fn css_scale_decimal(value: f64, exp: i64) -> f64 {
     return value * res;
 }
 
+// Divide a wide significand by 10^places (1..18) before rounding to f64.
+// Both the divisor and doubled remainder fit in i64. Only long decimals
+// need this path; ordinary significands convert exactly before division.
+fn css_wide_decimal(digits: i64, places: i64) -> f64 {
+    var divisor: i64 = 1;
+    var remaining = places;
+    while remaining > 0 {
+        divisor *= 10;
+        remaining -= 1;
+    }
+    var scale: f64 = 1.0;
+    while digits / divisor >= 9007199254740992 {
+        divisor *= 2;
+        scale *= 2.0;
+    }
+
+    // Generate 53 significant bits, then round once to nearest, ties to even.
+    var quotient = digits / divisor;
+    var remainder = digits % divisor;
+    while quotient < 4503599627370496 {
+        remainder *= 2;
+        quotient *= 2;
+        if remainder >= divisor {
+            remainder -= divisor;
+            quotient += 1;
+        }
+        scale *= 0.5;
+    }
+    if remainder * 2 > divisor || (remainder * 2 == divisor && (quotient & 1) != 0) {
+        quotient += 1;
+    }
+    return quotient * scale;
+}
+
 // Consume a confirmed number prefix for both tokenizer and fast value paths.
 // Bound the significand and combine decimal shifts before scaling.
 fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
@@ -449,6 +483,9 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
             p = cursor;
             shift += exponent * exponent_sign;
         }
+    }
+    if digits > 9007199254740992 && shift < 0 && shift >= -18 {
+        return css_wide_decimal(digits, -shift) * sign, is_integer;
     }
     var significand = digits as! f64;
     if shift != 0 {
