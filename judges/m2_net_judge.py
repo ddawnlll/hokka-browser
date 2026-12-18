@@ -15,7 +15,8 @@
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. Each denial permits only its exact
 #   loopback GET sequence, counting overlong request lines, other rejected
-#   requests and non-GET methods. Malformed URLs count without storing their text.
+#   requests (even on disconnect) and non-GET methods. Malformed URLs count
+#   without storing their text.
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
@@ -83,9 +84,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     # Count contact before method dispatch, even if the server responds 501.
     def parse_request(self):
-        if not super().parse_request():
-            # A parse failure still proves contact; never log the raw request.
-            self.request_targets.append("[invalid request]")
+        # A peer can disconnect while the parser sends its error response.
+        parsed = False
+        try:
+            parsed = super().parse_request()
+        finally:
+            if not parsed:
+                self.request_targets.append("[invalid request]")
+        if not parsed:
             return False
         # self.path collapses leading slashes, hiding //redir as /redir.
         target = self.requestline.split()[1]
