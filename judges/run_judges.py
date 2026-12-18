@@ -1050,14 +1050,16 @@ def test_table_combined_spans():
     print("[PASS] Combined row and column spans")
 
 
-# Require broker denials, not CLI usage errors, and check malformed input recovery.
+# Require only the broker denial and check malformed input recovery.
 def test_security_boundaries_and_hostile_input():
     # 1. Blocked URL schemes (javascript:, data:, ftp:) must be rejected by net_broker.
     for bad_url in ["javascript:alert(1)", "data:text/html,<h1>x</h1>", "ftp://example.com/a"]:
         result = run(["--semantic", bad_url], expect_rc=1)
         denial = f"error: fetch failed for {bad_url}: blocked URL scheme (only http, https, file allowed)"
-        if denial not in result.stderr.splitlines():
-            raise AssertionError(f"expected scheme rejection for {bad_url}: {result.stderr}")
+        if result.stdout:
+            raise AssertionError(f"unexpected stdout for blocked URL {bad_url}")
+        if result.stderr.splitlines() != [denial]:
+            raise AssertionError(f"expected only {denial!r}, got: {result.stderr!r}")
     # 2. Text must survive malformed entities inside 200 nested divs.
     deep_html = "<!doctype html><html><body>" + ("<div>" * 200) + "Safe&#999999999;&#xZZZ;End" + ("</div>" * 200) + "</body></html>"
     with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as tf:
