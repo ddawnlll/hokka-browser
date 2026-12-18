@@ -518,6 +518,10 @@ def test_color_declarations():
         "hwb(396grad 7% 43%)": 0xFF91121A,
         # At 93.6 degrees the falling red channel is exactly 30% (76.5).
         "hwb(104grad 8% 42%)": 0xFF4D9414,
+        # Reflect 86.4 degrees to 33.6 before interpolation: red is 30%.
+        "hwb(96grad 2% 48%)": 0xFF4D8505,
+        # The rising blue channel at 129.6 degrees is exactly 10%.
+        "hwb(144grad 2% 48%)": 0xFF05851A,
         "hwb(90, 50%, 50%)": 0xFF0000FF,
         "hwb(0 0% 0% /)": 0xFF0000FF,
         "hsl(NONE 100% 50%)": 0xFFFF0000,

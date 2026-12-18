@@ -511,24 +511,27 @@ fn css_hwb_to_rgba(hue: f64, white: f32, black: f32, alpha: u32) -> u32 {
     return css_pack_hue(hue, chroma, (white as f64) * 100.0, 0.0, alpha);
 }
 
-// Keep channels in hundredths of a percent times 60 degrees until packing.
+// Keep channels in hundredths of a percent times 600 tenths of a degree until packing.
 // Dividing before interpolation can round a half-byte tie down.
 // Anchor HSL at lightness and HWB at the midpoint or either endpoint.
 // Subtract the anchor angle first so large chroma cannot cancel lightness.
 fn css_pack_hue(hue: f64, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: u32) -> u32 {
-    var phase = css_f64_fabs(hue);
-    if phase >= 240.0 {
-        phase -= 240.0;
-    } else if phase >= 120.0 {
-        phase -= 120.0;
+    // One grad is nine tenths of a degree. Scale before folding sectors so
+    // subtracting a rounded degree value cannot move a half-byte tie.
+    var phase = css_f64_fabs(hue) * 10.0;
+    if phase >= 2400.0 {
+        phase -= 2400.0;
+    } else if phase >= 1200.0 {
+        phase -= 1200.0;
     }
-    // Reflect only the falling half; subtracting from 60 twice loses tiny hues.
-    let degrees = if phase <= 60.0 { phase } else { 120.0 - phase };
-    let scaled_anchor = anchor * 60.0;
-    let minimum = scaled_anchor - chroma * anchor_degrees;
-    let middle = scaled_anchor + chroma * (degrees - anchor_degrees);
-    let maximum = scaled_anchor + chroma * (60.0 - anchor_degrees);
-    let full_scale = 10000.0 * 60.0;
+    // Reflect only the falling half to preserve tiny hues.
+    let tenths = if phase <= 600.0 { phase } else { 1200.0 - phase };
+    let anchor_tenths = anchor_degrees * 10.0;
+    let scaled_anchor = anchor * 600.0;
+    let minimum = scaled_anchor - chroma * anchor_tenths;
+    let middle = scaled_anchor + chroma * (tenths - anchor_tenths);
+    let maximum = scaled_anchor + chroma * (600.0 - anchor_tenths);
+    let full_scale = 10000.0 * 600.0;
     let low = css_clamp_u8_f64(minimum * 255.0 / full_scale);
     let mid = css_clamp_u8_f64(middle * 255.0 / full_scale);
     let high = css_clamp_u8_f64(maximum * 255.0 / full_scale);
