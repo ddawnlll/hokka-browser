@@ -22,7 +22,7 @@
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
 //   - Policy errors omit overlong URLs and those with potential credentials,
-//     ASCII or C1 controls, line breaks or bidi controls.
+//     malformed UTF-8, ASCII or C1 controls, line breaks or bidi controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
@@ -217,14 +217,29 @@ const char *hokka_net_diagnostic_url(const char *url) {
     // Fit even the shortest denial field (DevTools) without splitting UTF-8.
     const ptrdiff_t max_label_bytes = 160;
     const unsigned char *start = (const unsigned char *)url;
+    int continuations = 0;
     for (const unsigned char *cursor = start; *cursor; ++cursor) {
         if (cursor - start == max_label_bytes) {
             return "[redacted]";
         }
         unsigned char byte = *cursor;
+        // Raw POSIX paths and redirect targets need not be valid UTF-8.
+        if (continuations) {
+            if (byte < 0x80 || byte > 0xbf) return "[redacted]";
+            --continuations;
+            continue;
+        }
         if (byte < 0x20 || byte == 0x7f || byte == '@' || byte == '?' || byte == '#') {
             return "[redacted]";
         }
+        if (byte < 0x80) continue;
+        // Exclude overlong sequences, surrogates and values above U+10FFFF.
+        if (byte < 0xc2 || byte > 0xf4 ||
+            (byte == 0xe0 && cursor[1] < 0xa0) || (byte == 0xed && cursor[1] >= 0xa0) ||
+            (byte == 0xf0 && cursor[1] < 0x90) || (byte == 0xf4 && cursor[1] >= 0x90)) {
+            return "[redacted]";
+        }
+        continuations = byte < 0xe0 ? 1 : byte < 0xf0 ? 2 : 3;
         // UTF-8 C1 controls (including NEXT LINE) and Arabic Letter Mark.
         if ((byte == 0xc2 && cursor[1] >= 0x80 && cursor[1] <= 0x9f) ||
             (byte == 0xd8 && cursor[1] == 0x9c)) {
@@ -240,7 +255,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
             return "[redacted]";
         }
     }
-    return url;
+    return continuations ? "[redacted]" : url;
 }
 
 // A loopback name followed by ':' can be a username, not the host.

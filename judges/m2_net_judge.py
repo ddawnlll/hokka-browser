@@ -30,7 +30,7 @@
 #   Each CLI run has a 30-second deadline. Timeout failures omit the URL.
 #   Exit, URL and title mismatch, 404 and denial failures omit raw command output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
-#   Diagnostics omit URLs over 160 UTF-8 bytes, userinfo, queries, fragments and
+#   Diagnostics omit malformed UTF-8, URLs over 160 bytes, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
@@ -164,7 +164,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 # Pass UTF-8 bytes on POSIX even under an ASCII locale; Windows uses wide argv.
 def run(args: list[str], expect_rc: int = 0) -> subprocess.CompletedProcess[str]:
-    arguments = args if sys.platform == "win32" else [arg.encode("utf-8") for arg in args]
+    arguments = args if sys.platform == "win32" else [arg.encode("utf-8", "surrogateescape") for arg in args]
     # Text mode silently turns a bare carriage return into a valid newline.
     try:
         res = subprocess.run([str(CLI), *arguments], capture_output=True, timeout=30)
@@ -323,6 +323,7 @@ def main() -> int:
             "https://example.com/",
             "https://example.com/\u200djoined\u2060text",
             "https://example.com/\u00a0space",
+            "https://example.com/\u0800\ud7ff\U00010000\U0010ffff",
             "https://example.com/".ljust(157, "x") + "\u20ac",
             "http://localhost.invalid/",
             "http://127.0.0.1.invalid/",
@@ -396,6 +397,12 @@ def main() -> int:
         # Test each control alone so one redaction cannot mask a missed control.
         bidi_controls = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
         sensitive_urls += tuple(f"https://example.com/{control}marker" for control in bidi_controls)
+        # POSIX argv permits stray bytes, overlong encodings, surrogates and truncated scalars.
+        if sys.platform != "win32":
+            malformed = (b"\x9b", b"\xff", b"\xc0\xaf", b"\xe0\x80\x80", b"\xed\xa0\x80",
+                         b"\xf0\x80\x80\x80", b"\xf4\x90\x80\x80", b"\xe2x", b"\xf0\x90")
+            sensitive_urls += tuple("https://example.com/" + suffix.decode("utf-8", "surrogateescape")
+                                    for suffix in malformed)
         denials.extend((url, "blocked by LOCAL_ONLY security policy: [redacted]", [])
                        for url in sensitive_urls)
         denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}", [])
