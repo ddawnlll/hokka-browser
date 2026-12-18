@@ -609,6 +609,19 @@ fn css_declaration_name(declaration: const u8[:]) -> const u8[:], i64 {
     return name, position;
 }
 
+// Decode property and descriptor escapes only when present. Custom property
+// collection and var() lookup use the original spelling, not this scratch.
+fn css_property_name(raw: const u8[:], decoded: u8[..1024]&) -> const u8[:] {
+    for index in 0..raw.len {
+        if raw[index] == '\\' {
+            var position: i64 = 0;
+            css_consume_ident_into(raw, position, decoded);
+            return decoded[0..decoded.len];
+        }
+    }
+    return raw;
+}
+
 // Collects `--name: value` declarations from `decls` for the active node
 // range starting at `var_start`, overwriting any prior entry with the same name
 // so specificity, source order, inline style, and !important cascade cleanly.
@@ -707,7 +720,8 @@ fn apply_declaration(eng: Engine&, node_idx: u32, st: Style&, prop_raw: const u8
     if important != want_important {
         return;
     }
-    let prop = trim_ws(prop_raw);
+    var decoded: u8[..1024] = [];
+    let prop = css_property_name(prop_raw, decoded);
     // Custom properties are collected separately; never applied as styles.
     if prop.len >= 2 && prop[0] == 45 && prop[1] == 45 { return; }
     if ascii_ieq(prop, "content") {
@@ -1612,8 +1626,10 @@ fn parse_font_face_block(eng: Engine&, decls: const u8[:]) {
     while i < decls.len {
         let semi = css_declaration_end(decls, i);
         let decl = decls[i..semi];
-        let prop, colon = css_declaration_name(decl);
+        let raw_name, colon = css_declaration_name(decl);
         if colon < decl.len {
+            var decoded: u8[..1024] = [];
+            let prop = css_property_name(raw_name, decoded);
             let val = trim_ws(decl[(colon + 1)..decl.len]);
             if ascii_ieq(prop, "font-family") {
                 let fam = unquote_css(val);
