@@ -105,7 +105,7 @@ def test_hostile_nested_and_nul_html():
     print("[PASS] SEC-3: NUL recovery; heading after 510 divs; clean cutoff at 511 and 1500")
 
 
-# Parsing must reach the heading after 510 divs but not the one after overflow.
+# Reach the heading after 510 divs but never expose the overflow marker in any role.
 def check_depth_cutoff(overflow_depth):
     hostile = (b"<!doctype html><html><body>"
                + b"<div>" * 200 + b"before\x00after" + b"</div>" * 200
@@ -133,8 +133,11 @@ def check_depth_cutoff(overflow_depth):
             role = node.get("role") if isinstance(node, dict) else None
             if not isinstance(role, str) or not role.strip():
                 raise AssertionError(f"{overflow_depth} divs: invalid semantic node role")
+            name = node.get("name")
+            if name == "past limit":
+                raise AssertionError(f"{overflow_depth} divs: overflow marker exposed as {role}")
             if role == "heading":
-                headings.append(node.get("name"))
+                headings.append(name)
         if headings != ["oktail", "finished"]:
             raise AssertionError(f"{overflow_depth} divs: expected only oktail and finished, got {headings}")
     finally:
