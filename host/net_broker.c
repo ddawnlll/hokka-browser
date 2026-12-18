@@ -21,7 +21,7 @@
 // INVARIANTS
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
-//   - Policy errors omit URLs that could contain credentials.
+//   - Policy errors omit URLs with potential credentials or ASCII controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
 //   - Caps response body at 16 MiB and redirects at 10 hops.
@@ -208,9 +208,15 @@ static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult 
     fn(&ev, ctx);
 }
 
-// Userinfo, queries and fragments can carry tokens even in malformed URLs.
+// Hide potential tokens and prevent ASCII controls from altering log output.
 const char *hokka_net_diagnostic_url(const char *url) {
-    return strpbrk(url, "@?#") ? "[redacted]" : url;
+    for (const char *cursor = url; *cursor; ++cursor) {
+        unsigned char byte = (unsigned char)*cursor;
+        if (byte < 0x20 || byte == 0x7f || byte == '@' || byte == '?' || byte == '#') {
+            return "[redacted]";
+        }
+    }
+    return url;
 }
 
 // A loopback name followed by ':' can be a username, not the host.

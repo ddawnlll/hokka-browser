@@ -14,7 +14,8 @@
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. A redirect with userinfo must be
-#   denied before contact. Diagnostics omit userinfo, queries and fragments.
+#   denied before contact. Diagnostics omit userinfo, queries, fragments and
+#   ASCII controls.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -180,7 +181,11 @@ def main() -> int:
         denials.append((f"{base}/redir-11", limit_denial))
         denials.append((f"{base}/redir-userinfo", userinfo_denial))
         sensitive_urls = (userinfo_target, "https://example.com/?token=query-marker",
-                          "https://example.com/#fragment-marker")
+                          "https://example.com/#fragment-marker",
+                          "https://example.com/\nline-marker",
+                          "https://example.com/\rreturn-marker",
+                          "https://example.com/\x1b[31mcolor-marker",
+                          "https://example.com/\x7fdelete-marker")
         denials.extend((url, "blocked by LOCAL_ONLY security policy: [redacted]")
                        for url in sensitive_urls)
         denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}")

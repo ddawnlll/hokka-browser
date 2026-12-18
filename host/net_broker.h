@@ -36,7 +36,7 @@
 extern "C" {
 #endif
 
-// Returns a borrowed diagnostic label, hiding potential URL credentials.
+// Returns a borrowed label, hiding potential URL credentials and ASCII controls.
 const char *hokka_net_diagnostic_url(const char *url);
 
 typedef enum {
