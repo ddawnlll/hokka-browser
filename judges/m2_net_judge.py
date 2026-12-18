@@ -14,7 +14,7 @@
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. A redirect with userinfo must be
-#   denied before contact, without echoing credentials in diagnostics.
+#   denied before contact. Diagnostics omit userinfo, queries and fragments.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -179,14 +179,17 @@ def main() -> int:
         denials.append((f"{base}/redir-file", file_denial))
         denials.append((f"{base}/redir-11", limit_denial))
         denials.append((f"{base}/redir-userinfo", userinfo_denial))
-        denials.append((userinfo_target, "blocked by LOCAL_ONLY security policy: [redacted]"))
+        sensitive_urls = (userinfo_target, "https://example.com/?token=query-marker",
+                          "https://example.com/#fragment-marker")
+        denials.extend((url, "blocked by LOCAL_ONLY security policy: [redacted]")
+                       for url in sensitive_urls)
         denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}")
                        for url in blocked_hosts)
         for url, reason in denials:
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
                 raise AssertionError(f"unexpected stdout for blocked URL {url}")
-            displayed_url = "[redacted]" if url == userinfo_target else url
+            displayed_url = "[redacted]" if url in sensitive_urls else url
             denial = f"error: fetch failed for {displayed_url}: {reason}"
             if result.stderr.splitlines() != [denial]:
                 raise AssertionError(f"expected only {denial!r}, got: {result.stderr!r}")

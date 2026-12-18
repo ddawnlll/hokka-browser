@@ -208,9 +208,9 @@ static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult 
     fn(&ev, ctx);
 }
 
-// Fail closed even for malformed URLs: do not parse credentials for logging.
+// Userinfo, queries and fragments can carry tokens even in malformed URLs.
 const char *hokka_net_diagnostic_url(const char *url) {
-    return strchr(url, '@') ? "[redacted]" : url;
+    return strpbrk(url, "@?#") ? "[redacted]" : url;
 }
 
 // A loopback name followed by ':' can be a username, not the host.
