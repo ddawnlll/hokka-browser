@@ -408,6 +408,10 @@ def test_color_declarations():
         "red;color:var(-ink, green)": 0xFFFF0000,
         "red;color:var(--, green)": 0xFFFF0000,
         r"red;color:var(\2d -missing, green)": 0xFF008000,
+        # Compare decoded identifiers, preserving case and escaped spaces.
+        r"red;--ink:green;color:var(--\69 nk, red)": 0xFF008000,
+        r"red;--ink:green;color:var(--\49 nk, red)": 0xFFFF0000,
+        r"red;--ink\20 :green;color:var(--ink\ , red)": 0xFF008000,
         "red;color /*:*/ :green": 0xFF008000,
         "red;co/**/lor:green": 0xFFFF0000,
         # Decode escapes within one property identifier, not across trivia.

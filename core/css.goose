@@ -488,8 +488,10 @@ fn unwrap_var_fallback(raw: const u8[:]) -> const u8[:] {
 
 // Returns the value of custom property `--name` on `node_idx` or its nearest
 // ancestor (CSS Variables §2 inheritance), or empty if unset.
-fn css_var_lookup(eng: Engine&, node_idx: u32, name_sl: const u8[:]) -> const u8[:] {
-    let name = trim_ws(name_sl);
+fn css_var_lookup(eng: Engine&, node_idx: u32, raw_name: const u8[:]) -> const u8[:] {
+    // The token excludes trivia; escaped trailing whitespace belongs to the name.
+    var decoded: u8[..1024] = [];
+    let name = css_property_name(raw_name, decoded);
     var cur = node_idx;
     while cur != NONE_U32 && cur < eng.css_var_start.len {
         let s = eng.css_var_start[cur];
@@ -622,9 +624,10 @@ fn css_declaration_name(declaration: const u8[:]) -> const u8[:], i64 {
     return name, position;
 }
 
-// Decode property and descriptor escapes only when present. Custom property
-// collection and var() lookup use the original spelling, not this scratch.
+// Decode property, descriptor and var() names without folding case.
 fn css_property_name(raw: const u8[:], decoded: u8[..1024]&) -> const u8[:] {
+    // Keep oversized names distinct rather than comparing truncated prefixes.
+    if raw.len > 1024 { return raw; }
     for index in 0..raw.len {
         if raw[index] == '\\' {
             var position: i64 = 0;
@@ -643,9 +646,11 @@ fn collect_node_css_vars(eng: Engine&, var_start: u32, decls: const u8[:], want_
     while i < decls.len {
         let semi = css_declaration_end(decls, i);
         let decl = decls[i..semi];
-        let prop, colon = css_declaration_name(decl);
+        let raw_name, colon = css_declaration_name(decl);
         if colon < decl.len {
-            if prop.len >= 2 && prop[0] == 45 && prop[1] == 45 {
+            var decoded: u8[..1024] = [];
+            let prop = css_property_name(raw_name, decoded);
+            if prop.len > 2 && prop[0] == 45 && prop[1] == 45 {
                 let val, important = css_strip_important(decl[(colon + 1)..decl.len]);
                 if important != want_important {
                     i = semi + 1;
