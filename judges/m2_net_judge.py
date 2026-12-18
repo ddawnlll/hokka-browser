@@ -17,7 +17,7 @@
 #   loopback GET sequence, counting overlong request lines, other rejected
 #   requests (even on disconnect) and non-GET methods. Malformed URLs count
 #   without storing their text. Absolute and scheme-relative redirects with
-#   userinfo must fail before contacting the target, even after a safe hop.
+#   userinfo and redirects to files must fail even after a safe hop.
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
@@ -40,6 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "build" / "hokka"
 FILE_TARGET = (ROOT / "README.md").as_uri()
 REDIRECTS = {"/redir": "/index.html", "/redir-file": FILE_TARGET}
+REDIRECTS["/redir-via-local-file"] = "/redir-file"
 REDIRECTS["/redir-via-local"] = "/redir-relative-userinfo"
 REDIRECTS["/redir-missing"] = "/missing-query?token=query-marker#fragment-marker"
 REDIRECTS["/redir-missing?token=source-marker"] = REDIRECTS["/redir-missing"]
@@ -312,6 +313,8 @@ def main() -> int:
         # Ten redirects reach /redir; following its Location would be hop eleven.
         denials.append((f"{base}/oversized", "response exceeded 16 MiB limit", ["/oversized"]))
         denials.append((f"{base}/redir-file", file_denial, ["/redir-file"]))
+        denials.append((f"{base}/redir-via-local-file", file_denial,
+                        ["/redir-via-local-file", "/redir-file"]))
         denials.append((f"{base}/redir-11", limit_denial, allowed_chain))
         for path in ("/redir-userinfo", "/redir-relative-userinfo"):
             denials.append((base + path, userinfo_denial, [path]))
