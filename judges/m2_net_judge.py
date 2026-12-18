@@ -174,9 +174,13 @@ def main() -> int:
             raise AssertionError(f"unexpected navigation title: {sem2['document']['title']!r}")
         print("[PASS] M2-HTTP-3: Scene IR link hit-testing -> URL resolve -> Page 2 navigation")
 
-        # 4. HTTP 404 returns nonzero exit code
-        run(["--semantic", f"{base}/missing"], expect_rc=1)
-        print("[PASS] M2-HTTP-4: HTTP 404 returns nonzero error status")
+        # 4. Other fetch failures also exit 1; reject them and any partial document.
+        missing_url = f"{base}/missing"
+        missing = run(["--semantic", missing_url], expect_rc=1)
+        expected_error = f"error: fetch failed for {missing_url}: HTTP 404"
+        if missing.stdout or missing.stderr.splitlines() != [expected_error]:
+            raise AssertionError(f"expected only {expected_error!r}, got {missing!r}")
+        print("[PASS] M2-HTTP-4: HTTP 404 reported without document output")
 
         boundary = json.loads(run(["--semantic", f"{base}/at-limit"]).stdout)
         if boundary["document"]["title"] != "limit":
