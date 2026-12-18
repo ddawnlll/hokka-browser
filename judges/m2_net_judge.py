@@ -176,14 +176,15 @@ def main() -> int:
 
         # 4. Other fetch failures also exit 1; reject them and any partial document.
         missing_url = f"{base}/missing"
-        # Query redaction must also hold after a real HTTP exchange.
+        # A query must not mask a fragment leak after a real HTTP exchange.
         for url, label in ((missing_url, missing_url),
-                           (missing_url + "?token=query-marker", "[redacted]")):
+                           (missing_url + "?token=query-marker", "[redacted]"),
+                           (missing_url + "#fragment-marker", "[redacted]")):
             missing = run(["--semantic", url], expect_rc=1)
             expected_error = f"error: fetch failed for {label}: HTTP 404"
             if missing.stdout or missing.stderr.splitlines() != [expected_error]:
                 raise AssertionError(f"expected only {expected_error!r}, got {missing!r}")
-        print("[PASS] M2-HTTP-4: HTTP 404 reported without query disclosure or document output")
+        print("[PASS] M2-HTTP-4: HTTP 404 reported without query or fragment disclosure or document output")
 
         boundary = json.loads(run(["--semantic", f"{base}/at-limit"]).stdout)
         if boundary["document"]["title"] != "limit":
