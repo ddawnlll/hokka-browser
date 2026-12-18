@@ -459,15 +459,30 @@ fn css_var_arguments(input: const u8[:], start: i64) -> const u8[:], i64, i64 {
     if comma == input.len || input[comma] == ')' { return name, -1, comma; }
     if input[comma] != ',' { return "", -1, input.len; }
 
-    var depth: i64 = 0;
+    // Validate the fallback before lookup, even when it won't be selected.
+    var closers: CssTokKind[>..] = [];
     while tokenizer.pos < input.len {
         let token, result = next_css_token(tokenizer, input);
-        if result != AnserError.Ok { return "", -1, input.len; }
+        if result != AnserError.Ok || token == CssTokKind.BadString || token == CssTokKind.BadUrl {
+            return "", -1, input.len;
+        }
+        if closers.len == 0 {
+            if token == CssTokKind.RParen { return name, comma, tokenizer.start_pos; }
+            if token == CssTokKind.Semicolon || (token == CssTokKind.Delim && tokenizer.delim == '!') {
+                return "", -1, input.len;
+            }
+        }
         if token == CssTokKind.Function || token == CssTokKind.LParen {
-            depth += 1;
-        } else if token == CssTokKind.RParen {
-            if depth == 0 { return name, comma, tokenizer.start_pos; }
-            depth -= 1;
+            closers.push(CssTokKind.RParen);
+        } else if token == CssTokKind.LBracket {
+            closers.push(CssTokKind.RBracket);
+        } else if token == CssTokKind.LBrace {
+            closers.push(CssTokKind.RBrace);
+        } else if token == CssTokKind.RParen || token == CssTokKind.RBracket || token == CssTokKind.RBrace {
+            if closers.len == 0 || token != closers[closers.len - 1] {
+                return "", -1, input.len;
+            }
+            closers.pop();
         }
     }
     return name, comma, input.len;
