@@ -121,7 +121,9 @@ def test_default_safe_js_posture():
                        source, re.MULTILINE | re.DOTALL)
     if not launch or "BOOL jsEnabled;" not in source:
         raise AssertionError("missing macOS launch method or JS property")
-    assignment = r"\b(?:self\s*\.\s*jsEnabled|_jsEnabled)\s*=(?!=)(?!\s*NO\s*;)"
+    # Only plain assignment to NO establishes the safe default; |= NO preserves state.
+    assignment = (r"\b(?:self\s*\.\s*jsEnabled|_jsEnabled)\s*"
+                  r"(?:=(?!=)(?!\s*NO\s*;)|(?:[+*/%&|^-]|<<|>>)=)")
     if re.search(assignment, launch[1]) or re.search(r"\[\s*self\s+setJsEnabled\s*:", launch[1]):
         raise AssertionError("JS must remain OFF by default until #19 is resolved")
     print("[PASS] SEC-4: no direct JS enablement in macOS launch source")
