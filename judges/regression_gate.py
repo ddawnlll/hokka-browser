@@ -28,6 +28,14 @@ def check_wpt_regression(baseline: dict, candidate: dict) -> list[str]:
         errs.append(f"wpt_commit mismatch: {baseline.get('wpt_commit')} != {candidate.get('wpt_commit')}")
     if baseline.get("manifest_path") != candidate.get("manifest_path"):
         errs.append(f"manifest_path changed: {baseline.get('manifest_path')} != {candidate.get('manifest_path')}")
+    # v2 reports carry manifest_sha256 (wpt071_manifest.json); a changed
+    # manifest hash with equal pass counts is a denominator change in disguise.
+    b_sha, c_sha = baseline.get("manifest_sha256"), candidate.get("manifest_sha256")
+    if b_sha and c_sha and b_sha != c_sha:
+        errs.append(f"manifest_sha256 changed: {b_sha[:12]} != {c_sha[:12]}")
+    if baseline.get("hokka_commit") and candidate.get("hokka_commit") \
+            and baseline["hokka_commit"] != candidate["hokka_commit"]:
+        pass  # different Hokka commits are expected (before/after evidence)
     b_sum = baseline.get("execution_summary", {})
     c_sum = candidate.get("execution_summary", {})
     if c_sum.get("selected_subtests_and_tests", 0) < b_sum.get("selected_subtests_and_tests", 0):

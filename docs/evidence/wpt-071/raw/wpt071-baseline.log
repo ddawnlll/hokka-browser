@@ -1,0 +1,177 @@
+Running WPT url/resources/urltestdata.json (915 vectors)...
+Running WPT css/ (testharness, v0.7.1 baseline) (4615 files) with genuine upstream testharness.js...
+Running WPT dom/ (testharness, v0.7.1 baseline) (592 files) with genuine upstream testharness.js...
+Running WPT encoding/ (testharness, v0.7.1 baseline) (149 files) with genuine upstream testharness.js...
+Running WPT html/ (testharness, v0.7.1 baseline) (782 files) with genuine upstream testharness.js...
+Running WPT url/ (testharness, v0.7.1 baseline) (35 files) with genuine upstream testharness.js...
+Running WPT css/CSS2/ (reftests, v0.7.1 baseline) (12 reftests, real PPM pixel compare)...
+Running WPT css/css-align/ (reftests, v0.7.1 baseline) (6 reftests, real PPM pixel compare)...
+Running WPT css/css-backgrounds/ (reftests, v0.7.1 baseline) (10 reftests, real PPM pixel compare)...
+Running WPT css/css-borders/ (reftests, v0.7.1 baseline) (6 reftests, real PPM pixel compare)...
+Running WPT css/css-box/ (reftests, v0.7.1 baseline) (6 reftests, real PPM pixel compare)...
+Running WPT css/css-cascade/ (reftests, v0.7.1 baseline) (8 reftests, real PPM pixel compare)...
+Running WPT css/css-color/ (reftests, v0.7.1 baseline) (8 reftests, real PPM pixel compare)...
+Running WPT css/css-color-adjust/ (reftests, v0.7.1 baseline) (6 reftests, real PPM pixel compare)...
+Running WPT css/css-conditional/ (reftests, v0.7.1 baseline) (8 reftests, real PPM pixel compare)...
+Running WPT css/css-display/ (reftests, v0.7.1 baseline) (8 reftests, real PPM pixel compare)...
+Running WPT css/css-flexbox/ (reftests, v0.7.1 baseline) (12 reftests, real PPM pixel compare)...
+Running WPT css/css-fonts/ (reftests, v0.7.1 baseline) (8 reftests, real PPM pixel compare)...
+Running WPT css/css-grid/ (reftests, v0.7.1 baseline) (8 reftests, real PPM pixel compare)...
+Running WPT css/css-images/ (reftests, v0.7.1 baseline) (6 reftests, real PPM pixel compare)...
+Running WPT css/css-masking/ (reftests, v0.7.1 baseline) (6 reftests, real PPM pixel compare)...
+Running WPT css/css-overflow/ (reftests, v0.7.1 baseline) (10 reftests, real PPM pixel compare)...
+Running WPT css/css-position/ (reftests, v0.7.1 baseline) (8 reftests, real PPM pixel compare)...
+Running WPT css/css-pseudo/ (reftests, v0.7.1 baseline) (6 reftests, real PPM pixel compare)...
+Running WPT css/css-sizing/ (reftests, v0.7.1 baseline) (10 reftests, real PPM pixel compare)...
+Running WPT css/css-syntax/ (reftests, v0.7.1 baseline) (1 reftests, real PPM pixel compare)...
+Running WPT css/css-tables/ (reftests, v0.7.1 baseline) (8 reftests, real PPM pixel compare)...
+Running WPT css/css-text/ (reftests, v0.7.1 baseline) (10 reftests, real PPM pixel compare)...
+Running WPT css/css-ui/ (reftests, v0.7.1 baseline) (8 reftests, real PPM pixel compare)...
+Running WPT css/css-values/ (reftests, v0.7.1 baseline) (8 reftests, real PPM pixel compare)...
+Running WPT css/css-variables/ (reftests, v0.7.1 baseline) (8 reftests, real PPM pixel compare)...
+Running WPT css/css-writing-modes/ (reftests, v0.7.1 baseline) (6 reftests, real PPM pixel compare)...
+Running WPT css/selectors/ (reftests, v0.7.1 baseline) (8 reftests, real PPM pixel compare)...
+Running WPT html/rendering/ (reftests, v0.7.1 baseline) (10 reftests, real PPM pixel compare)...
+Running WPT html/semantics/forms/ (reftests, v0.7.1 baseline) (8 reftests, real PPM pixel compare)...
+Running WPT css/ (crashtests, v0.7.1 baseline) (512 crashtests)...
+Running WPT dom/ (crashtests, v0.7.1 baseline) (38 crashtests)...
+Running WPT encoding/ (crashtests, v0.7.1 baseline) (2 crashtests)...
+Running WPT html/ (crashtests, v0.7.1 baseline) (84 crashtests)...
+
+=== GENUINE UPSTREAM WPT RESULTS ===
+  WARNING: unexpected 404s: ['/', '/css/css-images/animation/support/exif-orientation-6-ru.jpg', '/css/css-overflow/support/common.js', '/css/css-scroll-snap/support/common.js', '/css/css-sizing/aspect-ratio/error.png', '/css/css-syntax/foo', '/css/css-text/interpolation/resources/interpolation-test.js', '/css/css-transitions/support/helper.js', '/css/css-ui/interpolation/resources/interpolation-test.js', '/css/css-values/urls/images/test.png', '/css/mediaqueries/resources/matchmedia-utils.js', '/formaction.html', '/fullscreen/trusted-click.js', '/html/interaction/focus/the-autofocus-attribute/resources/utils.js', '/html/rendering/replaced-elements/attributes-for-embedded-content-and-images/broken', '/html/rendering/replaced-elements/attributes-for-embedded-content-and-images/error.png', '/html/rendering/replaced-elements/attributes-for-embedded-content-and-images/fuchsia.png', '/html/resources/common.js', '/html/semantics/forms/form-submission-0/a.html', '/html/semantics/forms/form-submission-0/nonexistent.html', '/html/semantics/forms/isindex-support.txt', '/html/semantics/forms/the-button-element/does_not_exist.html', '/html/semantics/forms/the-input-element/does_not_exist.html', '/html/semantics/interestfor/resources/invoker-utils.js', '/html/semantics/popovers/resources/popover-utils.js', '/images/a.jpg', '/interfaces/SVG.idl', '/interfaces/css-cascade-6.idl', '/interfaces/css-cascade.idl', '/interfaces/css-conditional-5.idl', '/interfaces/css-conditional.idl', '/interfaces/css-fonts-5.idl', '/interfaces/css-fonts.idl', '/interfaces/css-images-4.idl', '/interfaces/css-masking.idl', '/interfaces/css-pseudo.idl', '/interfaces/cssom.idl', '/interfaces/dom.idl', '/interfaces/encoding.idl', '/interfaces/fullscreen.idl', '/interfaces/html.idl', '/interfaces/streams.idl', '/interfaces/url.idl', '/intersection-observer/resources/intersection-observer-test-utils.js', '/pointerevents/pointerevent_support.js', '/resources/WebIDLParser.js', '/scroll-to-text-fragment/stash.js', '/service-workers/service-worker/resources/test-helpers.sub.js', '/visual-viewport/viewport_support.js', '/wai-aria/scripts/aria-utils.js']
+  WPT url/urltestdata.json (915 vectors) total= 915  Hokka= 912 ( 99.7%)
+  WPT css/ (testharness, v0.7.1 baseline) total=49024  Hokka=1873 (  3.8%)
+    missing APIs: [('div.style.getPropertyValue', 13306), ('CSS', 10792), ('1', 1119), ('cssRules', 583), ('button.style.setProperty', 341)]
+  WPT dom/ (testharness, v0.7.1 baseline) total=11571  Hokka=6810 ( 58.9%)
+    missing APIs: [('documentElement', 488), ('DOMParser', 480), ('pi.setAttribute', 235), ('pi.hasAttributes', 151), ('DOMException', 110)]
+  WPT encoding/ (testharness, v0.7.1 baseline) total=779119  Hokka=4044 (  0.5%)
+    missing APIs: [('substr', 216930), ('ReadableStream', 64), ('TextDecoderStream', 47), ('req.overrideMimeType', 26), ('TextEncoderStream', 2)]
+  WPT html/ (testharness, v0.7.1 baseline) total=15077  Hokka=6112 ( 40.5%)
+    missing APIs: [('input.setSelectionRange', 435), ('element.getClientRects', 194), ('DOMParser', 145), ('testElm.style.removeProperty', 125), ('document.body.insertAdjacentHTML', 121)]
+  WPT url/ (testharness, v0.7.1 baseline) total=10162  Hokka=5670 ( 55.8%)
+    missing APIs: [('DOMException', 195), ('self.open', 195), ('.formData', 70), ('self.btoa', 16), ('anchor.click', 6)]
+  TOTAL                                  total=865868  Hokka=25421 (  2.9%)
+
+=== UPSTREAM WPT RENDERING REFTESTS (REAL PPM PIXEL COMPARE) ===
+  WPT css/CSS2/ (reftests, v0.7.1 baseline)  pass= 6/12 ( 50.0%)  statuses={'PASS': 6, 'FAIL': 5, 'UNSUPPORTED': 1}
+  WPT css/css-align/ (reftests, v0.7.1 baseline) pass= 1/ 6 ( 16.7%)  statuses={'PASS': 1, 'FAIL': 5}
+  WPT css/css-backgrounds/ (reftests, v0.7.1 baseline) pass= 0/10 (  0.0%)  statuses={'RUNNER_ERROR': 1, 'FAIL': 9}
+  WPT css/css-borders/ (reftests, v0.7.1 baseline) pass= 4/ 6 ( 66.7%)  statuses={'FAIL': 2, 'PASS': 4}
+  WPT css/css-box/ (reftests, v0.7.1 baseline) pass= 0/ 6 (  0.0%)  statuses={'FAIL': 6}
+  WPT css/css-cascade/ (reftests, v0.7.1 baseline) pass= 3/ 8 ( 37.5%)  statuses={'FAIL': 5, 'PASS': 3}
+  WPT css/css-color/ (reftests, v0.7.1 baseline) pass= 4/ 8 ( 50.0%)  statuses={'FAIL': 4, 'PASS': 4}
+  WPT css/css-color-adjust/ (reftests, v0.7.1 baseline) pass= 0/ 6 (  0.0%)  statuses={'FAIL': 5, 'RUNNER_ERROR': 1}
+  WPT css/css-conditional/ (reftests, v0.7.1 baseline) pass= 5/ 8 ( 62.5%)  statuses={'PASS': 5, 'RUNNER_ERROR': 3}
+  WPT css/css-display/ (reftests, v0.7.1 baseline) pass= 0/ 8 (  0.0%)  statuses={'RUNNER_ERROR': 1, 'FAIL': 7}
+  WPT css/css-flexbox/ (reftests, v0.7.1 baseline) pass= 5/12 ( 41.7%)  statuses={'PASS': 5, 'RUNNER_ERROR': 1, 'FAIL': 6}
+  WPT css/css-fonts/ (reftests, v0.7.1 baseline) pass= 5/ 8 ( 62.5%)  statuses={'PASS': 5, 'FAIL': 3}
+  WPT css/css-grid/ (reftests, v0.7.1 baseline) pass= 0/ 8 (  0.0%)  statuses={'FAIL': 8}
+  WPT css/css-images/ (reftests, v0.7.1 baseline) pass= 2/ 6 ( 33.3%)  statuses={'RUNNER_ERROR': 1, 'PASS': 2, 'FAIL': 3}
+  WPT css/css-masking/ (reftests, v0.7.1 baseline) pass= 1/ 6 ( 16.7%)  statuses={'FAIL': 5, 'PASS': 1}
+  WPT css/css-overflow/ (reftests, v0.7.1 baseline) pass= 1/10 ( 10.0%)  statuses={'PASS': 1, 'FAIL': 7, 'RUNNER_ERROR': 2}
+  WPT css/css-position/ (reftests, v0.7.1 baseline) pass= 1/ 8 ( 12.5%)  statuses={'RUNNER_ERROR': 3, 'PASS': 1, 'FAIL': 4}
+  WPT css/css-pseudo/ (reftests, v0.7.1 baseline) pass= 0/ 6 (  0.0%)  statuses={'FAIL': 4, 'RUNNER_ERROR': 2}
+  WPT css/css-sizing/ (reftests, v0.7.1 baseline) pass= 2/10 ( 20.0%)  statuses={'PASS': 2, 'FAIL': 8}
+  WPT css/css-syntax/ (reftests, v0.7.1 baseline) pass= 0/ 1 (  0.0%)  statuses={'FAIL': 1}
+  WPT css/css-tables/ (reftests, v0.7.1 baseline) pass= 3/ 8 ( 37.5%)  statuses={'RUNNER_ERROR': 1, 'PASS': 3, 'FAIL': 4}
+  WPT css/css-text/ (reftests, v0.7.1 baseline) pass= 1/10 ( 10.0%)  statuses={'FAIL': 9, 'PASS': 1}
+  WPT css/css-ui/ (reftests, v0.7.1 baseline) pass= 0/ 8 (  0.0%)  statuses={'FAIL': 1, 'RUNNER_ERROR': 7}
+  WPT css/css-values/ (reftests, v0.7.1 baseline) pass= 3/ 8 ( 37.5%)  statuses={'FAIL': 4, 'PASS': 3, 'RUNNER_ERROR': 1}
+  WPT css/css-variables/ (reftests, v0.7.1 baseline) pass= 6/ 8 ( 75.0%)  statuses={'PASS': 6, 'FAIL': 2}
+  WPT css/css-writing-modes/ (reftests, v0.7.1 baseline) pass= 3/ 6 ( 50.0%)  statuses={'PASS': 3, 'FAIL': 3}
+  WPT css/selectors/ (reftests, v0.7.1 baseline) pass= 4/ 8 ( 50.0%)  statuses={'PASS': 4, 'UNSUPPORTED': 1, 'RUNNER_ERROR': 1, 'FAIL': 2}
+  WPT html/rendering/ (reftests, v0.7.1 baseline) pass= 5/10 ( 50.0%)  statuses={'RUNNER_ERROR': 1, 'UNSUPPORTED': 2, 'FAIL': 2, 'PASS': 5}
+  WPT html/semantics/forms/ (reftests, v0.7.1 baseline) pass= 1/ 8 ( 12.5%)  statuses={'RUNNER_ERROR': 3, 'UNSUPPORTED': 1, 'FAIL': 3, 'PASS': 1}
+  REFTEST TOTAL (selected scope)             pass=66/227 ( 29.1%)
+
+=== UPSTREAM WPT CRASHTESTS ===
+  WPT css/ (crashtests, v0.7.1 baseline)     pass=371/512 ( 72.5%)  statuses={'PASS': 371, 'FAIL': 141}
+  WPT dom/ (crashtests, v0.7.1 baseline)     pass=17/38 ( 44.7%)  statuses={'FAIL': 21, 'PASS': 17}
+  WPT encoding/ (crashtests, v0.7.1 baseline) pass= 0/ 2 (  0.0%)  statuses={'FAIL': 2}
+  WPT html/ (crashtests, v0.7.1 baseline)    pass=51/84 ( 60.7%)  statuses={'PASS': 51, 'FAIL': 33}
+Execution summary: {'discovered_html': 0, 'selected_subtests_and_tests': 866731, 'executed': 866726, 'passed': 25926, 'failed': 288874, 'crashed': 0, 'timed_out': 252, 'runner_timeout': 0, 'runner_error': 29, 'unsupported': 5, 'infra_error': 29, 'not_run': 551639, 'not_run_ledger_entries': 106, 'status_counts': {'PASS': 25926, 'FAIL': 288874, 'NOTRUN': 551639, 'TIMEOUT': 252, 'PRECONDITION_FAILED': 6, 'UNSUPPORTED': 5, 'RUNNER_ERROR': 29}}
+Saved -> build/wpt071-baseline.json and build/wpt071-baseline.html
+clusters=57 -> build/wpt071/wpt-clusters.json + wpt-queue.json
+  216930  missing-api:substr  files=1 areas={'testharness': 216930}
+   13306  missing-api:div.style.getPropertyValue  files=1 areas={'testharness': 13306}
+   10792  missing-api:CSS  files=1 areas={'testharness': 10792}
+    1850  harness-runner_error  files=1850 areas={'css': 1665, 'dom': 101, 'encoding': 35, 'html': 49}
+    1119  missing-api:1  files=1 areas={'testharness': 1119}
+     625  missing-api:DOMParser  files=2 areas={'testharness': 625}
+     583  missing-api:cssRules  files=1 areas={'testharness': 583}
+     488  missing-api:documentElement  files=1 areas={'testharness': 488}
+     435  missing-api:input.setSelectionRange  files=1 areas={'testharness': 435}
+     341  missing-api:button.style.setProperty  files=1 areas={'testharness': 341}
+     305  missing-api:DOMException  files=2 areas={'testharness': 305}
+     273  missing-api:container  files=1 areas={'testharness': 273}
+     263  missing-api:0  files=1 areas={'testharness': 263}
+     244  missing-api:ready  files=1 areas={'testharness': 244}
+     235  missing-api:pi.setAttribute  files=1 areas={'testharness': 235}
+     229  harness-runner_timeout  files=229 areas={'css': 59, 'dom': 65, 'encoding': 49, 'html': 55, 'url': 1}
+     208  missing-api:target  files=1 areas={'testharness': 208}
+     197  crashtest-fail  files=197 areas={'css': 141, 'dom': 21, 'encoding': 2, 'html': 33}
+     195  missing-api:self.open  files=1 areas={'testharness': 195}
+     194  missing-api:element.getClientRects  files=1 areas={'testharness': 194}
+queue OK: 57 items, wpt=7901dcf61875
+#1 [missing-api:substr] unlock~216930 files=1 area=testharness spec=see samples
+    first: WPT encoding/ (testharness, v0.7.1 baseline) :: substr
+    msg:   substr missing
+    issue: (unmapped)
+#2 [missing-api:div.style.getPropertyValue] unlock~13306 files=1 area=testharness spec=see samples
+    first: WPT css/ (testharness, v0.7.1 baseline) :: div.style.getPropertyValue
+    msg:   div.style.getPropertyValue missing
+    issue: (unmapped)
+#3 [missing-api:CSS] unlock~10792 files=1 area=testharness spec=see samples
+    first: WPT css/ (testharness, v0.7.1 baseline) :: CSS
+    msg:   CSS missing
+    issue: (unmapped)
+#4 [harness-runner_error] unlock~1850 files=1850 area=css spec=CSS (W3C/WHATWG)
+    first: css/CSS2/floats/float-in-block-in-inline-position-001.html :: RUNNER_ERROR
+    msg:   Cannot read properties of undefined (reading 'ready')
+    issue: (unmapped)
+#5 [missing-api:1] unlock~1119 files=1 area=testharness spec=see samples
+    first: WPT css/ (testharness, v0.7.1 baseline) :: 1
+    msg:   1 missing
+    issue: (unmapped)
+#6 [missing-api:DOMParser] unlock~625 files=2 area=testharness spec=see samples
+    first: WPT dom/ (testharness, v0.7.1 baseline) :: DOMParser
+    msg:   DOMParser missing
+    issue: (unmapped)
+#7 [missing-api:cssRules] unlock~583 files=1 area=testharness spec=see samples
+    first: WPT css/ (testharness, v0.7.1 baseline) :: cssRules
+    msg:   cssRules missing
+    issue: (unmapped)
+#8 [missing-api:documentElement] unlock~488 files=1 area=testharness spec=see samples
+    first: WPT dom/ (testharness, v0.7.1 baseline) :: documentElement
+    msg:   documentElement missing
+    issue: (unmapped)
+#9 [missing-api:input.setSelectionRange] unlock~435 files=1 area=testharness spec=see samples
+    first: WPT html/ (testharness, v0.7.1 baseline) :: input.setSelectionRange
+    msg:   input.setSelectionRange missing
+    issue: (unmapped)
+#10 [missing-api:button.style.setProperty] unlock~341 files=1 area=testharness spec=see samples
+    first: WPT css/ (testharness, v0.7.1 baseline) :: button.style.setProperty
+    msg:   button.style.setProperty missing
+    issue: (unmapped)
+#11 [missing-api:DOMException] unlock~305 files=2 area=testharness spec=see samples
+    first: WPT dom/ (testharness, v0.7.1 baseline) :: DOMException
+    msg:   DOMException missing
+    issue: (unmapped)
+#12 [missing-api:container] unlock~273 files=1 area=testharness spec=see samples
+    first: WPT css/ (testharness, v0.7.1 baseline) :: container
+    msg:   container missing
+    issue: (unmapped)
+#13 [missing-api:0] unlock~263 files=1 area=testharness spec=see samples
+    first: WPT css/ (testharness, v0.7.1 baseline) :: 0
+    msg:   0 missing
+    issue: (unmapped)
+#14 [missing-api:ready] unlock~244 files=1 area=testharness spec=see samples
+    first: WPT css/ (testharness, v0.7.1 baseline) :: ready
+    msg:   ready missing
+    issue: (unmapped)
+#15 [missing-api:pi.setAttribute] unlock~235 files=1 area=testharness spec=see samples
+    first: WPT dom/ (testharness, v0.7.1 baseline) :: pi.setAttribute
+    msg:   pi.setAttribute missing
+    issue: (unmapped)
+BASELINE_DONE

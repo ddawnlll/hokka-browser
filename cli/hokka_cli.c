@@ -1691,7 +1691,10 @@ int main(int argc, char **argv) {
         hokka_js_set_document_url(base_url, strlen(base_url));
         char js_err[1024] = {0};
         int jrc = hokka_js_run_document_scripts((float)width, 8000, js_err, sizeof(js_err));
-        size_t rcap = 1024 * 1024;
+        /* 64 MiB: large generated suites (e.g. encoding legacy form-error
+           files register >10k subtests) exceed a 1 MiB report and would be
+           silently truncated into invalid JSON. */
+        size_t rcap = 64 * 1024 * 1024;
         char *rbuf = (char *)malloc(rcap);
         size_t rlen = rbuf ? hokka_js_take_wpt_report(rbuf, rcap) : 0;
         if (rlen > 0) {

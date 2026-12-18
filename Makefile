@@ -67,7 +67,8 @@ endif
         image-mem-judge image-mem-charts \
         image-display-judge image-display-charts \
         clean macos-app linux-app ucd-conformance fuzz-font \
-        l10n l10n-check l10n-test hardcoded-strings-check
+        l10n l10n-check l10n-test hardcoded-strings-check \
+        wpt071-manifest wpt071-baseline wpt071-smoke wpt071-cluster wpt071-queue
 
 all: core v8-lib cli
 
@@ -182,6 +183,24 @@ $(BUILD_DIR)/hokka: $(CLI_OBJS) $(BUILD_DIR)/libhokka_core.a $(V8_LIB)
 
 citations:
 	python3 scripts/check-citations.py
+
+# v0.7.1 WPT foundation (pinned 7901dcf; see docs/evidence/wpt-071/README.md)
+wpt071-manifest:
+	python3 judges/wpt_manifest_gen.py
+
+wpt071-smoke: cli
+	python3 judges/wpt_runner.py --hokka-only --suite encoding_testharness \
+		--manifest judges/wpt071_manifest.json --out build/wpt071-smoke.json
+
+wpt071-baseline: cli
+	python3 judges/wpt_runner.py --hokka-only --suite all \
+		--manifest judges/wpt071_manifest.json --out build/wpt071-baseline.json
+
+wpt071-cluster:
+	python3 judges/wpt_cluster.py build/wpt071-baseline.json --out-dir build/wpt071
+
+wpt071-queue:
+	python3 judges/wpt_queue.py build/wpt071/wpt-queue.json --next 15
 
 evidence-validate:
 	python3 judges/evidence_contract.py --self-test

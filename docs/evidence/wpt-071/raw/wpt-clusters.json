@@ -1,0 +1,2825 @@
+{
+ "clusters": [
+  {
+   "areas": {
+    "testharness": 216930
+   },
+   "cluster": "missing-api:substr",
+   "count": 216930,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "substr missing",
+     "subtest": "substr"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "substr missing",
+     "subtest": "substr"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "substr missing",
+     "subtest": "substr"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "substr missing",
+     "subtest": "substr"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "substr missing",
+     "subtest": "substr"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "substr missing",
+     "subtest": "substr"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "substr missing",
+     "subtest": "substr"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "substr missing",
+     "subtest": "substr"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 13306
+   },
+   "cluster": "missing-api:div.style.getPropertyValue",
+   "count": 13306,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "div.style.getPropertyValue missing",
+     "subtest": "div.style.getPropertyValue"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "div.style.getPropertyValue missing",
+     "subtest": "div.style.getPropertyValue"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "div.style.getPropertyValue missing",
+     "subtest": "div.style.getPropertyValue"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "div.style.getPropertyValue missing",
+     "subtest": "div.style.getPropertyValue"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "div.style.getPropertyValue missing",
+     "subtest": "div.style.getPropertyValue"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "div.style.getPropertyValue missing",
+     "subtest": "div.style.getPropertyValue"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "div.style.getPropertyValue missing",
+     "subtest": "div.style.getPropertyValue"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "div.style.getPropertyValue missing",
+     "subtest": "div.style.getPropertyValue"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 10792
+   },
+   "cluster": "missing-api:CSS",
+   "count": 10792,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "CSS missing",
+     "subtest": "CSS"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "CSS missing",
+     "subtest": "CSS"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "CSS missing",
+     "subtest": "CSS"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "CSS missing",
+     "subtest": "CSS"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "CSS missing",
+     "subtest": "CSS"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "CSS missing",
+     "subtest": "CSS"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "CSS missing",
+     "subtest": "CSS"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "CSS missing",
+     "subtest": "CSS"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "css": 1665,
+    "dom": 101,
+    "encoding": 35,
+    "html": 49
+   },
+   "cluster": "harness-runner_error",
+   "count": 1850,
+   "files_affected": 1850,
+   "samples": [
+    {
+     "file": "css/CSS2/floats/float-in-block-in-inline-position-001.html",
+     "message": "Cannot read properties of undefined (reading 'ready')",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/CSS2/floats/float-no-interpolation.html",
+     "message": "target.style.setProperty is not a function",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/CSS2/floats/floats-in-inline-content-intrinsic-size-001.html",
+     "message": "Cannot read properties of undefined (reading 'ready')",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/CSS2/linebox/animations/line-height-interpolation.html",
+     "message": "Cannot read properties of undefined (reading 'cloneNode')",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/CSS2/linebox/inline-negative-margin-001.html",
+     "message": "Cannot read properties of undefined (reading 'ready')",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/CSS2/linebox/vertical-align-top-bottom-001.html",
+     "message": "Cannot read properties of undefined (reading 'ready')",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/CSS2/normal-flow/auto-margins-used-values-with-floats.tentative.html",
+     "message": "",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/CSS2/normal-flow/auto-margins-used-values.html",
+     "message": "",
+     "subtest": "RUNNER_ERROR"
+    }
+   ],
+   "spec": "CSS (W3C/WHATWG)"
+  },
+  {
+   "areas": {
+    "testharness": 1119
+   },
+   "cluster": "missing-api:1",
+   "count": 1119,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "1 missing",
+     "subtest": "1"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "1 missing",
+     "subtest": "1"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "1 missing",
+     "subtest": "1"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "1 missing",
+     "subtest": "1"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "1 missing",
+     "subtest": "1"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "1 missing",
+     "subtest": "1"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "1 missing",
+     "subtest": "1"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "1 missing",
+     "subtest": "1"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 625
+   },
+   "cluster": "missing-api:DOMParser",
+   "count": 625,
+   "files_affected": 2,
+   "samples": [
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMParser missing",
+     "subtest": "DOMParser"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMParser missing",
+     "subtest": "DOMParser"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMParser missing",
+     "subtest": "DOMParser"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMParser missing",
+     "subtest": "DOMParser"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMParser missing",
+     "subtest": "DOMParser"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMParser missing",
+     "subtest": "DOMParser"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMParser missing",
+     "subtest": "DOMParser"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMParser missing",
+     "subtest": "DOMParser"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 583
+   },
+   "cluster": "missing-api:cssRules",
+   "count": 583,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "cssRules missing",
+     "subtest": "cssRules"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "cssRules missing",
+     "subtest": "cssRules"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "cssRules missing",
+     "subtest": "cssRules"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "cssRules missing",
+     "subtest": "cssRules"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "cssRules missing",
+     "subtest": "cssRules"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "cssRules missing",
+     "subtest": "cssRules"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "cssRules missing",
+     "subtest": "cssRules"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "cssRules missing",
+     "subtest": "cssRules"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 488
+   },
+   "cluster": "missing-api:documentElement",
+   "count": 488,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "documentElement missing",
+     "subtest": "documentElement"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "documentElement missing",
+     "subtest": "documentElement"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "documentElement missing",
+     "subtest": "documentElement"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "documentElement missing",
+     "subtest": "documentElement"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "documentElement missing",
+     "subtest": "documentElement"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "documentElement missing",
+     "subtest": "documentElement"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "documentElement missing",
+     "subtest": "documentElement"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "documentElement missing",
+     "subtest": "documentElement"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 435
+   },
+   "cluster": "missing-api:input.setSelectionRange",
+   "count": 435,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.setSelectionRange missing",
+     "subtest": "input.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.setSelectionRange missing",
+     "subtest": "input.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.setSelectionRange missing",
+     "subtest": "input.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.setSelectionRange missing",
+     "subtest": "input.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.setSelectionRange missing",
+     "subtest": "input.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.setSelectionRange missing",
+     "subtest": "input.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.setSelectionRange missing",
+     "subtest": "input.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.setSelectionRange missing",
+     "subtest": "input.setSelectionRange"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 341
+   },
+   "cluster": "missing-api:button.style.setProperty",
+   "count": 341,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "button.style.setProperty missing",
+     "subtest": "button.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "button.style.setProperty missing",
+     "subtest": "button.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "button.style.setProperty missing",
+     "subtest": "button.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "button.style.setProperty missing",
+     "subtest": "button.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "button.style.setProperty missing",
+     "subtest": "button.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "button.style.setProperty missing",
+     "subtest": "button.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "button.style.setProperty missing",
+     "subtest": "button.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "button.style.setProperty missing",
+     "subtest": "button.style.setProperty"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 305
+   },
+   "cluster": "missing-api:DOMException",
+   "count": 305,
+   "files_affected": 2,
+   "samples": [
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMException missing",
+     "subtest": "DOMException"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMException missing",
+     "subtest": "DOMException"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMException missing",
+     "subtest": "DOMException"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMException missing",
+     "subtest": "DOMException"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMException missing",
+     "subtest": "DOMException"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMException missing",
+     "subtest": "DOMException"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMException missing",
+     "subtest": "DOMException"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "DOMException missing",
+     "subtest": "DOMException"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 273
+   },
+   "cluster": "missing-api:container",
+   "count": 273,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "container missing",
+     "subtest": "container"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "container missing",
+     "subtest": "container"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "container missing",
+     "subtest": "container"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "container missing",
+     "subtest": "container"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "container missing",
+     "subtest": "container"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "container missing",
+     "subtest": "container"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "container missing",
+     "subtest": "container"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "container missing",
+     "subtest": "container"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 263
+   },
+   "cluster": "missing-api:0",
+   "count": 263,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "0 missing",
+     "subtest": "0"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "0 missing",
+     "subtest": "0"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "0 missing",
+     "subtest": "0"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "0 missing",
+     "subtest": "0"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "0 missing",
+     "subtest": "0"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "0 missing",
+     "subtest": "0"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "0 missing",
+     "subtest": "0"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "0 missing",
+     "subtest": "0"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 244
+   },
+   "cluster": "missing-api:ready",
+   "count": 244,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "ready missing",
+     "subtest": "ready"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "ready missing",
+     "subtest": "ready"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "ready missing",
+     "subtest": "ready"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "ready missing",
+     "subtest": "ready"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "ready missing",
+     "subtest": "ready"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "ready missing",
+     "subtest": "ready"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "ready missing",
+     "subtest": "ready"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "ready missing",
+     "subtest": "ready"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 235
+   },
+   "cluster": "missing-api:pi.setAttribute",
+   "count": 235,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.setAttribute missing",
+     "subtest": "pi.setAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.setAttribute missing",
+     "subtest": "pi.setAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.setAttribute missing",
+     "subtest": "pi.setAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.setAttribute missing",
+     "subtest": "pi.setAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.setAttribute missing",
+     "subtest": "pi.setAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.setAttribute missing",
+     "subtest": "pi.setAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.setAttribute missing",
+     "subtest": "pi.setAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.setAttribute missing",
+     "subtest": "pi.setAttribute"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "css": 59,
+    "dom": 65,
+    "encoding": 49,
+    "html": 55,
+    "url": 1
+   },
+   "cluster": "harness-runner_timeout",
+   "count": 229,
+   "files_affected": 229,
+   "samples": [
+    {
+     "file": "css/css-cascade/import-conditions.html",
+     "message": "",
+     "subtest": "RUNNER_TIMEOUT"
+    },
+    {
+     "file": "css/css-cascade/layer-import.html",
+     "message": "",
+     "subtest": "RUNNER_TIMEOUT"
+    },
+    {
+     "file": "css/css-cascade/layer-media-query.html",
+     "message": "",
+     "subtest": "RUNNER_TIMEOUT"
+    },
+    {
+     "file": "css/css-cascade/layer-statement-before-import.html",
+     "message": "",
+     "subtest": "RUNNER_TIMEOUT"
+    },
+    {
+     "file": "css/css-color-adjust/rendering/dark-color-scheme/prefers-color-scheme-meta-dynamic.html",
+     "message": "",
+     "subtest": "RUNNER_TIMEOUT"
+    },
+    {
+     "file": "css/css-conditional/at-media-matches-002.html",
+     "message": "",
+     "subtest": "RUNNER_TIMEOUT"
+    },
+    {
+     "file": "css/css-conditional/container-queries/style-container-viewport-unit-invalidation.html",
+     "message": "",
+     "subtest": "RUNNER_TIMEOUT"
+    },
+    {
+     "file": "css/css-conditional/match-container-change-event.tentative.html",
+     "message": "",
+     "subtest": "RUNNER_TIMEOUT"
+    }
+   ],
+   "spec": "DOM Standard (WHATWG)"
+  },
+  {
+   "areas": {
+    "testharness": 208
+   },
+   "cluster": "missing-api:target",
+   "count": 208,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target missing",
+     "subtest": "target"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target missing",
+     "subtest": "target"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target missing",
+     "subtest": "target"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target missing",
+     "subtest": "target"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target missing",
+     "subtest": "target"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target missing",
+     "subtest": "target"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target missing",
+     "subtest": "target"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target missing",
+     "subtest": "target"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "css": 141,
+    "dom": 21,
+    "encoding": 2,
+    "html": 33
+   },
+   "cluster": "crashtest-fail",
+   "count": 197,
+   "files_affected": 197,
+   "samples": [
+    {
+     "file": "css/CSS2/floats/crashtests/float-dynamic-change-1.html",
+     "message": "rc=3",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/CSS2/floats/crashtests/float-dynamic-change-3.html",
+     "message": "rc=3",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/CSS2/floats/crashtests/float-dynamic-change-4.html",
+     "message": "rc=3",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/CSS2/floats/crashtests/float-dynamic-change-5.html",
+     "message": "rc=3",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/CSS2/floats/crashtests/float-dynamic-change-6.html",
+     "message": "rc=3",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/CSS2/floats/crashtests/float-dynamic-change-7.html",
+     "message": "rc=3",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/CSS2/floats/crashtests/float-dynamic-change-8.html",
+     "message": "rc=3",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/CSS2/floats/floats-saturated-position-crash.html",
+     "message": "rc=3",
+     "subtest": "FAIL"
+    }
+   ],
+   "spec": "CSS (W3C/WHATWG)"
+  },
+  {
+   "areas": {
+    "testharness": 195
+   },
+   "cluster": "missing-api:self.open",
+   "count": 195,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.open missing",
+     "subtest": "self.open"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.open missing",
+     "subtest": "self.open"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.open missing",
+     "subtest": "self.open"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.open missing",
+     "subtest": "self.open"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.open missing",
+     "subtest": "self.open"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.open missing",
+     "subtest": "self.open"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.open missing",
+     "subtest": "self.open"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.open missing",
+     "subtest": "self.open"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 194
+   },
+   "cluster": "missing-api:element.getClientRects",
+   "count": 194,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.getClientRects missing",
+     "subtest": "element.getClientRects"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.getClientRects missing",
+     "subtest": "element.getClientRects"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.getClientRects missing",
+     "subtest": "element.getClientRects"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.getClientRects missing",
+     "subtest": "element.getClientRects"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.getClientRects missing",
+     "subtest": "element.getClientRects"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.getClientRects missing",
+     "subtest": "element.getClientRects"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.getClientRects missing",
+     "subtest": "element.getClientRects"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.getClientRects missing",
+     "subtest": "element.getClientRects"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 157
+   },
+   "cluster": "missing-api:target.style.setProperty",
+   "count": 157,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target.style.setProperty missing",
+     "subtest": "target.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target.style.setProperty missing",
+     "subtest": "target.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target.style.setProperty missing",
+     "subtest": "target.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target.style.setProperty missing",
+     "subtest": "target.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target.style.setProperty missing",
+     "subtest": "target.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target.style.setProperty missing",
+     "subtest": "target.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target.style.setProperty missing",
+     "subtest": "target.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "target.style.setProperty missing",
+     "subtest": "target.style.setProperty"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 157
+   },
+   "cluster": "missing-api:insertRule",
+   "count": 157,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "insertRule missing",
+     "subtest": "insertRule"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "insertRule missing",
+     "subtest": "insertRule"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "insertRule missing",
+     "subtest": "insertRule"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "insertRule missing",
+     "subtest": "insertRule"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "insertRule missing",
+     "subtest": "insertRule"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "insertRule missing",
+     "subtest": "insertRule"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "insertRule missing",
+     "subtest": "insertRule"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "insertRule missing",
+     "subtest": "insertRule"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 151
+   },
+   "cluster": "missing-api:pi.hasAttributes",
+   "count": 151,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.hasAttributes missing",
+     "subtest": "pi.hasAttributes"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.hasAttributes missing",
+     "subtest": "pi.hasAttributes"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.hasAttributes missing",
+     "subtest": "pi.hasAttributes"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.hasAttributes missing",
+     "subtest": "pi.hasAttributes"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.hasAttributes missing",
+     "subtest": "pi.hasAttributes"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.hasAttributes missing",
+     "subtest": "pi.hasAttributes"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.hasAttributes missing",
+     "subtest": "pi.hasAttributes"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.hasAttributes missing",
+     "subtest": "pi.hasAttributes"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "css": 122,
+    "html": 5
+   },
+   "cluster": "reftest-pixel-mismatch",
+   "count": 127,
+   "files_affected": 127,
+   "samples": [
+    {
+     "file": "css/CSS2/floats/float-no-content-beside-001.html",
+     "message": "diff_pixels=8574",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/CSS2/floats/floats-placement-007.html",
+     "message": "diff_pixels=5000",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/CSS2/floats/intrinsic-size-float-and-line.html",
+     "message": "diff_pixels=10000",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/CSS2/floats/overflow-scroll-float-paint-order.html",
+     "message": "diff_pixels=15800",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/CSS2/normal-flow/margin-collapse-through-zero-height-block.html",
+     "message": "diff_pixels=20000",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/css-align/abspos/align-self-static-position-008.html",
+     "message": "diff_pixels=5000",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/css-align/abspos/justify-self-stretch-auto-margins.html",
+     "message": "diff_pixels=10000",
+     "subtest": "FAIL"
+    },
+    {
+     "file": "css/css-align/blocks/align-content-block-001.html",
+     "message": "diff_pixels=232820",
+     "subtest": "FAIL"
+    }
+   ],
+   "spec": "CSS (W3C/WHATWG)"
+  },
+  {
+   "areas": {
+    "testharness": 125
+   },
+   "cluster": "missing-api:testElm.style.removeProperty",
+   "count": 125,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "testElm.style.removeProperty missing",
+     "subtest": "testElm.style.removeProperty"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "testElm.style.removeProperty missing",
+     "subtest": "testElm.style.removeProperty"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "testElm.style.removeProperty missing",
+     "subtest": "testElm.style.removeProperty"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "testElm.style.removeProperty missing",
+     "subtest": "testElm.style.removeProperty"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "testElm.style.removeProperty missing",
+     "subtest": "testElm.style.removeProperty"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "testElm.style.removeProperty missing",
+     "subtest": "testElm.style.removeProperty"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "testElm.style.removeProperty missing",
+     "subtest": "testElm.style.removeProperty"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "testElm.style.removeProperty missing",
+     "subtest": "testElm.style.removeProperty"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 122
+   },
+   "cluster": "missing-api:targetElement.style.setProperty",
+   "count": 122,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "targetElement.style.setProperty missing",
+     "subtest": "targetElement.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "targetElement.style.setProperty missing",
+     "subtest": "targetElement.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "targetElement.style.setProperty missing",
+     "subtest": "targetElement.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "targetElement.style.setProperty missing",
+     "subtest": "targetElement.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "targetElement.style.setProperty missing",
+     "subtest": "targetElement.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "targetElement.style.setProperty missing",
+     "subtest": "targetElement.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "targetElement.style.setProperty missing",
+     "subtest": "targetElement.style.setProperty"
+    },
+    {
+     "file": "WPT css/ (testharness, v0.7.1 baseline)",
+     "message": "targetElement.style.setProperty missing",
+     "subtest": "targetElement.style.setProperty"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 121
+   },
+   "cluster": "missing-api:document.body.insertAdjacentHTML",
+   "count": 121,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "document.body.insertAdjacentHTML missing",
+     "subtest": "document.body.insertAdjacentHTML"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "document.body.insertAdjacentHTML missing",
+     "subtest": "document.body.insertAdjacentHTML"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "document.body.insertAdjacentHTML missing",
+     "subtest": "document.body.insertAdjacentHTML"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "document.body.insertAdjacentHTML missing",
+     "subtest": "document.body.insertAdjacentHTML"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "document.body.insertAdjacentHTML missing",
+     "subtest": "document.body.insertAdjacentHTML"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "document.body.insertAdjacentHTML missing",
+     "subtest": "document.body.insertAdjacentHTML"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "document.body.insertAdjacentHTML missing",
+     "subtest": "document.body.insertAdjacentHTML"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "document.body.insertAdjacentHTML missing",
+     "subtest": "document.body.insertAdjacentHTML"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 90
+   },
+   "cluster": "missing-api:el.setRangeText",
+   "count": 90,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setRangeText missing",
+     "subtest": "el.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setRangeText missing",
+     "subtest": "el.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setRangeText missing",
+     "subtest": "el.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setRangeText missing",
+     "subtest": "el.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setRangeText missing",
+     "subtest": "el.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setRangeText missing",
+     "subtest": "el.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setRangeText missing",
+     "subtest": "el.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setRangeText missing",
+     "subtest": "el.setRangeText"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 70
+   },
+   "cluster": "missing-api:.formData",
+   "count": 70,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": ".formData missing",
+     "subtest": ".formData"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": ".formData missing",
+     "subtest": ".formData"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": ".formData missing",
+     "subtest": ".formData"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": ".formData missing",
+     "subtest": ".formData"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": ".formData missing",
+     "subtest": ".formData"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": ".formData missing",
+     "subtest": ".formData"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": ".formData missing",
+     "subtest": ".formData"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": ".formData missing",
+     "subtest": ".formData"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 64
+   },
+   "cluster": "missing-api:ReadableStream",
+   "count": 64,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "ReadableStream missing",
+     "subtest": "ReadableStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "ReadableStream missing",
+     "subtest": "ReadableStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "ReadableStream missing",
+     "subtest": "ReadableStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "ReadableStream missing",
+     "subtest": "ReadableStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "ReadableStream missing",
+     "subtest": "ReadableStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "ReadableStream missing",
+     "subtest": "ReadableStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "ReadableStream missing",
+     "subtest": "ReadableStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "ReadableStream missing",
+     "subtest": "ReadableStream"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 58
+   },
+   "cluster": "missing-api:valid",
+   "count": 58,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "valid missing",
+     "subtest": "valid"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "valid missing",
+     "subtest": "valid"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "valid missing",
+     "subtest": "valid"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "valid missing",
+     "subtest": "valid"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "valid missing",
+     "subtest": "valid"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "valid missing",
+     "subtest": "valid"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "valid missing",
+     "subtest": "valid"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "valid missing",
+     "subtest": "valid"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 57
+   },
+   "cluster": "missing-api:newHTMLDocument",
+   "count": 57,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "newHTMLDocument missing",
+     "subtest": "newHTMLDocument"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "newHTMLDocument missing",
+     "subtest": "newHTMLDocument"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "newHTMLDocument missing",
+     "subtest": "newHTMLDocument"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "newHTMLDocument missing",
+     "subtest": "newHTMLDocument"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "newHTMLDocument missing",
+     "subtest": "newHTMLDocument"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "newHTMLDocument missing",
+     "subtest": "newHTMLDocument"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "newHTMLDocument missing",
+     "subtest": "newHTMLDocument"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "newHTMLDocument missing",
+     "subtest": "newHTMLDocument"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 56
+   },
+   "cluster": "missing-api:element.setRangeText",
+   "count": 56,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.setRangeText missing",
+     "subtest": "element.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.setRangeText missing",
+     "subtest": "element.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.setRangeText missing",
+     "subtest": "element.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.setRangeText missing",
+     "subtest": "element.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.setRangeText missing",
+     "subtest": "element.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.setRangeText missing",
+     "subtest": "element.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.setRangeText missing",
+     "subtest": "element.setRangeText"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "element.setRangeText missing",
+     "subtest": "element.setRangeText"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 53
+   },
+   "cluster": "missing-api:input.stepUp",
+   "count": 53,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.stepUp missing",
+     "subtest": "input.stepUp"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.stepUp missing",
+     "subtest": "input.stepUp"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.stepUp missing",
+     "subtest": "input.stepUp"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.stepUp missing",
+     "subtest": "input.stepUp"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.stepUp missing",
+     "subtest": "input.stepUp"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.stepUp missing",
+     "subtest": "input.stepUp"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.stepUp missing",
+     "subtest": "input.stepUp"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "input.stepUp missing",
+     "subtest": "input.stepUp"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 52
+   },
+   "cluster": "missing-api:KeyboardEvent",
+   "count": 52,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "KeyboardEvent missing",
+     "subtest": "KeyboardEvent"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "KeyboardEvent missing",
+     "subtest": "KeyboardEvent"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "KeyboardEvent missing",
+     "subtest": "KeyboardEvent"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "KeyboardEvent missing",
+     "subtest": "KeyboardEvent"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "KeyboardEvent missing",
+     "subtest": "KeyboardEvent"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "KeyboardEvent missing",
+     "subtest": "KeyboardEvent"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "KeyboardEvent missing",
+     "subtest": "KeyboardEvent"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "KeyboardEvent missing",
+     "subtest": "KeyboardEvent"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 47
+   },
+   "cluster": "missing-api:document.createAttribute",
+   "count": 47,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document.createAttribute missing",
+     "subtest": "document.createAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document.createAttribute missing",
+     "subtest": "document.createAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document.createAttribute missing",
+     "subtest": "document.createAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document.createAttribute missing",
+     "subtest": "document.createAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document.createAttribute missing",
+     "subtest": "document.createAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document.createAttribute missing",
+     "subtest": "document.createAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document.createAttribute missing",
+     "subtest": "document.createAttribute"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document.createAttribute missing",
+     "subtest": "document.createAttribute"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 47
+   },
+   "cluster": "missing-api:TextDecoderStream",
+   "count": 47,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "TextDecoderStream missing",
+     "subtest": "TextDecoderStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "TextDecoderStream missing",
+     "subtest": "TextDecoderStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "TextDecoderStream missing",
+     "subtest": "TextDecoderStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "TextDecoderStream missing",
+     "subtest": "TextDecoderStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "TextDecoderStream missing",
+     "subtest": "TextDecoderStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "TextDecoderStream missing",
+     "subtest": "TextDecoderStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "TextDecoderStream missing",
+     "subtest": "TextDecoderStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "TextDecoderStream missing",
+     "subtest": "TextDecoderStream"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 46
+   },
+   "cluster": "missing-api:el.setSelectionRange",
+   "count": 46,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setSelectionRange missing",
+     "subtest": "el.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setSelectionRange missing",
+     "subtest": "el.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setSelectionRange missing",
+     "subtest": "el.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setSelectionRange missing",
+     "subtest": "el.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setSelectionRange missing",
+     "subtest": "el.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setSelectionRange missing",
+     "subtest": "el.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setSelectionRange missing",
+     "subtest": "el.setSelectionRange"
+    },
+    {
+     "file": "WPT html/ (testharness, v0.7.1 baseline)",
+     "message": "el.setSelectionRange missing",
+     "subtest": "el.setSelectionRange"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "css": 12,
+    "dom": 3,
+    "html": 14,
+    "url": 13
+   },
+   "cluster": "value-mismatch",
+   "count": 42,
+   "files_affected": 4,
+   "samples": [
+    {
+     "file": "css/CSS2/floats/float-dynamic-formatting-context.html",
+     "message": "assert_equals: the element has a box while it is in flow expected 60 but got 0",
+     "subtest": "display: block gets float set to left"
+    },
+    {
+     "file": "css/CSS2/floats/float-dynamic-formatting-context.html",
+     "message": "assert_equals: the element has a box while it is in flow expected 60 but got 0",
+     "subtest": "display: flex gets float set to left"
+    },
+    {
+     "file": "css/CSS2/floats/float-dynamic-formatting-context.html",
+     "message": "assert_equals: the element has a box while it is in flow expected 60 but got 0",
+     "subtest": "display: grid gets float set to left"
+    },
+    {
+     "file": "css/CSS2/floats/float-dynamic-formatting-context.html",
+     "message": "assert_equals: the element has a box while it is in flow expected 60 but got 0",
+     "subtest": "display: flow-root gets float set to left"
+    },
+    {
+     "file": "css/CSS2/floats/float-dynamic-formatting-context.html",
+     "message": "assert_equals: the element has a box while it is in flow expected 60 but got 0",
+     "subtest": "display: inline-flex gets float set to left"
+    },
+    {
+     "file": "css/CSS2/floats/float-dynamic-formatting-context.html",
+     "message": "assert_equals: the element has a box while it is in flow expected 60 but got 0",
+     "subtest": "block-level canvas gets float set to left"
+    },
+    {
+     "file": "css/CSS2/floats/float-dynamic-formatting-context.html",
+     "message": "assert_equals: the element has a box while it is in flow expected 60 but got 0",
+     "subtest": "display: block gets float set to right"
+    },
+    {
+     "file": "css/CSS2/floats/float-dynamic-formatting-context.html",
+     "message": "assert_equals: the element has a box while it is in flow expected 60 but got 0",
+     "subtest": "display: flex gets float set to right"
+    }
+   ],
+   "spec": "HTML Standard (WHATWG)"
+  },
+  {
+   "areas": {
+    "testharness": 42
+   },
+   "cluster": "missing-api:pi.ownerDocument.createRange",
+   "count": 42,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.ownerDocument.createRange missing",
+     "subtest": "pi.ownerDocument.createRange"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.ownerDocument.createRange missing",
+     "subtest": "pi.ownerDocument.createRange"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.ownerDocument.createRange missing",
+     "subtest": "pi.ownerDocument.createRange"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.ownerDocument.createRange missing",
+     "subtest": "pi.ownerDocument.createRange"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.ownerDocument.createRange missing",
+     "subtest": "pi.ownerDocument.createRange"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.ownerDocument.createRange missing",
+     "subtest": "pi.ownerDocument.createRange"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.ownerDocument.createRange missing",
+     "subtest": "pi.ownerDocument.createRange"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "pi.ownerDocument.createRange missing",
+     "subtest": "pi.ownerDocument.createRange"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 36
+   },
+   "cluster": "missing-api:node.isDefaultNamespace",
+   "count": 36,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.isDefaultNamespace missing",
+     "subtest": "node.isDefaultNamespace"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.isDefaultNamespace missing",
+     "subtest": "node.isDefaultNamespace"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.isDefaultNamespace missing",
+     "subtest": "node.isDefaultNamespace"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.isDefaultNamespace missing",
+     "subtest": "node.isDefaultNamespace"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.isDefaultNamespace missing",
+     "subtest": "node.isDefaultNamespace"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.isDefaultNamespace missing",
+     "subtest": "node.isDefaultNamespace"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.isDefaultNamespace missing",
+     "subtest": "node.isDefaultNamespace"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.isDefaultNamespace missing",
+     "subtest": "node.isDefaultNamespace"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 34
+   },
+   "cluster": "missing-api:host.attachShadow",
+   "count": 34,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "host.attachShadow missing",
+     "subtest": "host.attachShadow"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "host.attachShadow missing",
+     "subtest": "host.attachShadow"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "host.attachShadow missing",
+     "subtest": "host.attachShadow"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "host.attachShadow missing",
+     "subtest": "host.attachShadow"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "host.attachShadow missing",
+     "subtest": "host.attachShadow"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "host.attachShadow missing",
+     "subtest": "host.attachShadow"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "host.attachShadow missing",
+     "subtest": "host.attachShadow"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "host.attachShadow missing",
+     "subtest": "host.attachShadow"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 34
+   },
+   "cluster": "missing-api:node.lookupNamespaceURI",
+   "count": 34,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.lookupNamespaceURI missing",
+     "subtest": "node.lookupNamespaceURI"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.lookupNamespaceURI missing",
+     "subtest": "node.lookupNamespaceURI"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.lookupNamespaceURI missing",
+     "subtest": "node.lookupNamespaceURI"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.lookupNamespaceURI missing",
+     "subtest": "node.lookupNamespaceURI"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.lookupNamespaceURI missing",
+     "subtest": "node.lookupNamespaceURI"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.lookupNamespaceURI missing",
+     "subtest": "node.lookupNamespaceURI"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.lookupNamespaceURI missing",
+     "subtest": "node.lookupNamespaceURI"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "node.lookupNamespaceURI missing",
+     "subtest": "node.lookupNamespaceURI"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 30
+   },
+   "cluster": "missing-api:prototype",
+   "count": 30,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "prototype missing",
+     "subtest": "prototype"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "prototype missing",
+     "subtest": "prototype"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "prototype missing",
+     "subtest": "prototype"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "prototype missing",
+     "subtest": "prototype"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "prototype missing",
+     "subtest": "prototype"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "prototype missing",
+     "subtest": "prototype"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "prototype missing",
+     "subtest": "prototype"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "prototype missing",
+     "subtest": "prototype"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "css": 25,
+    "html": 4
+   },
+   "cluster": "reftest-runner-error",
+   "count": 29,
+   "files_affected": 29,
+   "samples": [
+    {
+     "file": "css/css-backgrounds/animations/background-color-animation-custom-property.html",
+     "message": "error: V8 script execution failed (code 1): TypeError: document.getAnimations is not a function",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/css-color-adjust/rendering/dark-color-scheme/color-scheme-table-border-currentcolor-responsive.html",
+     "message": "error: V8 script execution failed (code 1): ReferenceError: table is not defined",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/css-conditional/container-queries/canvas-as-container-001.html",
+     "message": "error: V8 script execution failed (code 1): ReferenceError: target is not defined",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/css-conditional/container-queries/dialog-backdrop-remove.html",
+     "message": "error: V8 script execution failed (code 1): ReferenceError: dialog is not defined",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/css-conditional/container-queries/pseudo-elements-009.html",
+     "message": "error: V8 script execution failed (code 1): ReferenceError: getSelection is not defined",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/css-display/display-change-iframe.html",
+     "message": "error: V8 script execution failed (code 1): ReferenceError: victim is not defined",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/css-flexbox/anonymous-flex-item-006.html",
+     "message": "error: V8 script execution failed (code 1): ReferenceError: spanRemove is not defined",
+     "subtest": "RUNNER_ERROR"
+    },
+    {
+     "file": "css/css-images/color-stop-color-mix-currentcolor-invalidation.html",
+     "message": "error: V8 script execution failed (code 1): ReferenceError: t1 is not defined",
+     "subtest": "RUNNER_ERROR"
+    }
+   ],
+   "spec": "CSS (W3C/WHATWG)"
+  },
+  {
+   "areas": {
+    "testharness": 28
+   },
+   "cluster": "missing-api:document",
+   "count": 28,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document missing",
+     "subtest": "document"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document missing",
+     "subtest": "document"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document missing",
+     "subtest": "document"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document missing",
+     "subtest": "document"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document missing",
+     "subtest": "document"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document missing",
+     "subtest": "document"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document missing",
+     "subtest": "document"
+    },
+    {
+     "file": "WPT dom/ (testharness, v0.7.1 baseline)",
+     "message": "document missing",
+     "subtest": "document"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 26
+   },
+   "cluster": "missing-api:req.overrideMimeType",
+   "count": 26,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "req.overrideMimeType missing",
+     "subtest": "req.overrideMimeType"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "req.overrideMimeType missing",
+     "subtest": "req.overrideMimeType"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "req.overrideMimeType missing",
+     "subtest": "req.overrideMimeType"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "req.overrideMimeType missing",
+     "subtest": "req.overrideMimeType"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "req.overrideMimeType missing",
+     "subtest": "req.overrideMimeType"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "req.overrideMimeType missing",
+     "subtest": "req.overrideMimeType"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "req.overrideMimeType missing",
+     "subtest": "req.overrideMimeType"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "req.overrideMimeType missing",
+     "subtest": "req.overrideMimeType"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "dom": 2,
+    "encoding": 20
+   },
+   "cluster": "expected-throw-missing",
+   "count": 22,
+   "files_affected": 2,
+   "samples": [
+    {
+     "file": "dom/events/AddEventListenerOptions-signal.any.html",
+     "message": "assert_throws_js: function \"() => { et.addEventListener(\"foo\", () => {}, { signal: null }); }\" did not throw",
+     "subtest": "Passing null as the signal should throw"
+    },
+    {
+     "file": "dom/events/AddEventListenerOptions-signal.any.html",
+     "message": "assert_throws_js: function \"() => { et.addEventListener(\"foo\", null, { signal: null }); }\" did not throw",
+     "subtest": "Passing null as the signal should throw (listener is also null)"
+    },
+    {
+     "file": "encoding/api-invalid-label.any.html",
+     "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw",
+     "subtest": "Invalid label \"\\vunicode-1-1-utf-8\" should be rejected by TextDecoder."
+    },
+    {
+     "file": "encoding/api-invalid-label.any.html",
+     "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw",
+     "subtest": "Invalid label \"unicode-1-1-utf-8\\v\" should be rejected by TextDecoder."
+    },
+    {
+     "file": "encoding/api-invalid-label.any.html",
+     "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw",
+     "subtest": "Invalid label \"\\vunicode-1-1-utf-8\\v\" should be rejected by TextDecoder."
+    },
+    {
+     "file": "encoding/api-invalid-label.any.html",
+     "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw",
+     "subtest": "Invalid label \"\u00a0unicode-1-1-utf-8\" should be rejected by TextDecoder."
+    },
+    {
+     "file": "encoding/api-invalid-label.any.html",
+     "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw",
+     "subtest": "Invalid label \"unicode-1-1-utf-8\u00a0\" should be rejected by TextDecoder."
+    },
+    {
+     "file": "encoding/api-invalid-label.any.html",
+     "message": "assert_throws_js: function \"function() { new TextDecoder(input); }\" did not throw",
+     "subtest": "Invalid label \"\u00a0unicode-1-1-utf-8\u00a0\" should be rejected by TextDecoder."
+    }
+   ],
+   "spec": "Encoding Standard (WHATWG)"
+  },
+  {
+   "areas": {
+    "testharness": 16
+   },
+   "cluster": "missing-api:self.btoa",
+   "count": 16,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.btoa missing",
+     "subtest": "self.btoa"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.btoa missing",
+     "subtest": "self.btoa"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.btoa missing",
+     "subtest": "self.btoa"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.btoa missing",
+     "subtest": "self.btoa"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.btoa missing",
+     "subtest": "self.btoa"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.btoa missing",
+     "subtest": "self.btoa"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.btoa missing",
+     "subtest": "self.btoa"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "self.btoa missing",
+     "subtest": "self.btoa"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "css": 5,
+    "dom": 4,
+    "html": 6
+   },
+   "cluster": "missing-js-function",
+   "count": 15,
+   "files_affected": 7,
+   "samples": [
+    {
+     "file": "css/CSS2/floats/hit-test-floats-001.html",
+     "message": "document.elementFromPoint is not a function",
+     "subtest": "hit-test-floats-001"
+    },
+    {
+     "file": "css/CSS2/floats/hit-test-floats-002.html",
+     "message": "document.elementFromPoint is not a function",
+     "subtest": "Hit test float"
+    },
+    {
+     "file": "css/CSS2/floats/hit-test-floats-003.html",
+     "message": "document.elementFromPoint is not a function",
+     "subtest": "Miss float below something else"
+    },
+    {
+     "file": "css/CSS2/floats/hit-test-floats-004.html",
+     "message": "document.elementFromPoint is not a function",
+     "subtest": "Miss float below something else"
+    },
+    {
+     "file": "css/CSS2/floats/hit-test-floats-005.html",
+     "message": "document.elementFromPoint is not a function",
+     "subtest": "Miss clipped float"
+    },
+    {
+     "file": "dom/attributes-are-nodes.html",
+     "message": "document.createAttribute is not a function",
+     "subtest": "Attrs are subclasses of Nodes"
+    },
+    {
+     "file": "dom/attributes-are-nodes.html",
+     "message": "document.createAttribute is not a function",
+     "subtest": "appendChild with an attribute as the child should fail"
+    },
+    {
+     "file": "dom/attributes-are-nodes.html",
+     "message": "document.createAttribute is not a function",
+     "subtest": "replaceChild with an attribute as the child should fail"
+    }
+   ],
+   "spec": "HTML Standard (WHATWG)"
+  },
+  {
+   "areas": {
+    "dom": 2,
+    "url": 10
+   },
+   "cluster": "other-failure",
+   "count": 12,
+   "files_affected": 4,
+   "samples": [
+    {
+     "file": "url/resources/urltestdata.json",
+     "message": "URI malformed",
+     "subtest": "urltestdata[822]: \"http://example.org/test?%GH\" @ null"
+    },
+    {
+     "file": "url/resources/urltestdata.json",
+     "message": "URI malformed",
+     "subtest": "urltestdata[872]: \"foo://host/dir/? !\\\"$%&'()*+,-./:;<=>?@[\\\\]^_`{|}~\" @ null"
+    },
+    {
+     "file": "url/resources/urltestdata.json",
+     "message": "URI malformed",
+     "subtest": "urltestdata[873]: \"wss://host/dir/? !\\\"$%&'()*+,-./:;<=>?@[\\\\]^_`{|}~\" @ null"
+    },
+    {
+     "file": "dom/events/Event-dispatch-bubbles-false.html",
+     "message": "Invalid doctype name: ",
+     "subtest": "In window.document.cloneNode(true)"
+    },
+    {
+     "file": "dom/events/Event-dispatch-bubbles-true.html",
+     "message": "Invalid doctype name: ",
+     "subtest": "In window.document.cloneNode(true)"
+    },
+    {
+     "file": "url/IdnaTestV2.any.html",
+     "message": "Failed to construct 'URL': Invalid URL",
+     "subtest": "ToASCII(\"\u2d0d\ud8be\udccd\ua868\u05ae.\u2d1e\")"
+    },
+    {
+     "file": "url/IdnaTestV2.any.html",
+     "message": "Failed to construct 'URL': Invalid URL",
+     "subtest": "ToASCII(\"\u10ad\ud8be\udccd\ua868\u05ae.\u10be\")"
+    },
+    {
+     "file": "url/IdnaTestV2.any.html",
+     "message": "Failed to construct 'URL': Invalid URL",
+     "subtest": "ToASCII(\"\u10ad\ud8be\udccd\ua868\u05ae.\u2d1e\")"
+    }
+   ],
+   "spec": "URL Standard (WHATWG)"
+  },
+  {
+   "areas": {
+    "css": 2,
+    "dom": 6
+   },
+   "cluster": "boolean-assertion",
+   "count": 8,
+   "files_affected": 4,
+   "samples": [
+    {
+     "file": "css/CSS2/floats/inheritance.html",
+     "message": "assert_true: float doesn't seem to be supported in the computed style expected true got false",
+     "subtest": "Property float has initial value none"
+    },
+    {
+     "file": "css/CSS2/floats/inheritance.html",
+     "message": "assert_true: expected true got false",
+     "subtest": "Property float does not inherit"
+    },
+    {
+     "file": "dom/events/AddEventListenerOptions-passive.any.html",
+     "message": "assert_true: addEventListener doesn't support the passive option expected true got false",
+     "subtest": "Supports passive option on addEventListener only"
+    },
+    {
+     "file": "dom/events/Body-FrameSet-Event-Handlers.html",
+     "message": "assert_true: expected true got undefined",
+     "subtest": "Enumerate HTMLBodyElement.onblur"
+    },
+    {
+     "file": "dom/events/Event-dispatch-click.html",
+     "message": "assert_true: expected true got false",
+     "subtest": "basic with dispatchEvent()"
+    },
+    {
+     "file": "dom/events/Event-dispatch-click.html",
+     "message": "assert_true: expected true got false",
+     "subtest": "look at parents when event bubbles"
+    },
+    {
+     "file": "dom/events/Event-dispatch-click.html",
+     "message": "assert_true: child pre-click must be triggered expected true got false",
+     "subtest": "pick the first with activation behavior <input type=checkbox>"
+    },
+    {
+     "file": "dom/events/Event-dispatch-click.html",
+     "message": "assert_true: child pre-click must be triggered expected true got false",
+     "subtest": "pick the first with activation behavior <input type=radio>"
+    }
+   ],
+   "spec": "DOM Standard (WHATWG)"
+  },
+  {
+   "areas": {
+    "testharness": 6
+   },
+   "cluster": "missing-api:anchor.click",
+   "count": 6,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "anchor.click missing",
+     "subtest": "anchor.click"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "anchor.click missing",
+     "subtest": "anchor.click"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "anchor.click missing",
+     "subtest": "anchor.click"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "anchor.click missing",
+     "subtest": "anchor.click"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "anchor.click missing",
+     "subtest": "anchor.click"
+    },
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "anchor.click missing",
+     "subtest": "anchor.click"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "css": 1,
+    "dom": 1
+   },
+   "cluster": "missing-js-global",
+   "count": 2,
+   "files_affected": 2,
+   "samples": [
+    {
+     "file": "css/CSS2/floats/computed-float-position-absolute.html",
+     "message": "promise_test: Unhandled rejection with value: object \"ReferenceError: test1 is not defined\"",
+     "subtest": "The computed value of float with absolute positioning when there is no box should be \"none\""
+    },
+    {
+     "file": "dom/events/Body-FrameSet-Event-Handlers.html",
+     "message": "HTMLFrameSetElement is not defined",
+     "subtest": "Set HTMLFrameSetElement.onblur"
+    }
+   ],
+   "spec": "CSS (W3C/WHATWG)"
+  },
+  {
+   "areas": {
+    "dom": 2
+   },
+   "cluster": "harness-timeout",
+   "count": 2,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "dom/events/Event-dispatch-click.html",
+     "message": "Test timed out",
+     "subtest": "pick the first with activation behavior <a href>"
+    },
+    {
+     "file": "dom/events/Event-dispatch-click.html",
+     "message": "Test timed out",
+     "subtest": "event state during post-click handling"
+    }
+   ],
+   "spec": "DOM Standard (WHATWG)"
+  },
+  {
+   "areas": {
+    "testharness": 2
+   },
+   "cluster": "missing-api:TextEncoderStream",
+   "count": 2,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "TextEncoderStream missing",
+     "subtest": "TextEncoderStream"
+    },
+    {
+     "file": "WPT encoding/ (testharness, v0.7.1 baseline)",
+     "message": "TextEncoderStream missing",
+     "subtest": "TextEncoderStream"
+    }
+   ],
+   "spec": "see samples"
+  },
+  {
+   "areas": {
+    "testharness": 1
+   },
+   "cluster": "missing-api:isWindow",
+   "count": 1,
+   "files_affected": 1,
+   "samples": [
+    {
+     "file": "WPT url/ (testharness, v0.7.1 baseline)",
+     "message": "isWindow missing",
+     "subtest": "isWindow"
+    }
+   ],
+   "spec": "see samples"
+  }
+ ],
+ "execution_summary": {
+  "crashed": 0,
+  "discovered_html": 0,
+  "executed": 866726,
+  "failed": 288874,
+  "infra_error": 29,
+  "not_run": 551639,
+  "not_run_ledger_entries": 106,
+  "passed": 25926,
+  "runner_error": 29,
+  "runner_timeout": 0,
+  "selected_subtests_and_tests": 866731,
+  "status_counts": {
+   "FAIL": 288874,
+   "NOTRUN": 551639,
+   "PASS": 25926,
+   "PRECONDITION_FAILED": 6,
+   "RUNNER_ERROR": 29,
+   "TIMEOUT": 252,
+   "UNSUPPORTED": 5
+  },
+  "timed_out": 252,
+  "unsupported": 5
+ },
+ "hokka_commit": "1e78e2c310e39cfb6fbf52a9e1771d26f23d1793",
+ "manifest_sha256": "ff754eab874ef6d166073a489b261d8b24e95f86ddb8b296bbd558302ba5df76",
+ "schema": "hokka.wpt-clusters/v1",
+ "wpt_commit": "7901dcf61875fb2ace4a3cd4e3729c66fc9df06f"
+}
