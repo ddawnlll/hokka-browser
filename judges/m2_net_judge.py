@@ -14,8 +14,8 @@
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. Userinfo and eleventh redirects must
-#   fail before target contact by any method. Requests preserve queries and
-#   omit fragments.
+#   fail before target contact by any method, in origin or absolute form.
+#   Requests preserve queries and omit fragments.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
@@ -27,6 +27,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "build" / "hokka"
@@ -73,7 +74,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def parse_request(self):
         if not super().parse_request():
             return False
-        target_path = self.path.partition("?")[0].partition("#")[0]
+        try:
+            target_path = urlsplit(self.path).path
+        except ValueError:
+            self.send_error(400)
+            return False
         if target_path == "/index.html":
             self.index_requested.set()
         if target_path == "/userinfo-target":
