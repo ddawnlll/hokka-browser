@@ -845,8 +845,14 @@ static void test_workspace_files(void) {
     snprintf(dt->assets[0].url, sizeof(dt->assets[0].url), "../outside.png");
     assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_DELETE, HOKKA_DT_TARGET_ASSET, 0, "", t_resolve) == 0);
 
-    // A new stylesheet is created and linked; an existing name is refused.
-    assert(hokka_devtools_host_file(dt, page, HOKKA_DT_FILE_NEW, HOKKA_DT_TARGET_NONE, 0, "../x/yeni.css", t_resolve) == 1);
+    // A decoded NUL must not select a workspace by truncating the page path.
+    assert(hokka_devtools_host_file(dt, "__TMPURI__/ws.html%00extra", HOKKA_DT_FILE_NEW,
+                                    HOKKA_DT_TARGET_NONE, 0, "truncated.css", t_resolve) == 0);
+    assert(!t_exists("__TMPDIR__/truncated.css"));
+
+    // Query and fragment bytes are not part of the path. Create and link once.
+    assert(hokka_devtools_host_file(dt, "__TMPURI__/ws.html?%00#%00", HOKKA_DT_FILE_NEW,
+                                    HOKKA_DT_TARGET_NONE, 0, "../x/yeni.css", t_resolve) == 1);
     assert(t_exists("__TMPDIR__/yeni.css"));
     char got[600] = {0};
     FILE *f = fopen("__TMPDIR__/ws.html", "rb");
