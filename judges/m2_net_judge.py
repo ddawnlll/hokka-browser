@@ -12,7 +12,7 @@
 # WHAT
 #   Spins up a local ThreadingHTTPServer on 127.0.0.1 and drives `build/hokka`
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
-#   the ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
+#   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. A redirect with userinfo must be
 #   denied before contact. Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
@@ -64,7 +64,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    # Serve local fixtures, streaming the oversized response in bounded chunks.
     def do_GET(self):
+        if self.path == "/oversized":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            # No Content-Length: enforce the cap on received bytes alone.
+            chunk = b" " * (64 * 1024)
+            for _ in range(16 * 1024 * 1024 // len(chunk)):
+                self.wfile.write(chunk)
+            self.wfile.write(b"x")
+            return
         if self.path == "/userinfo-target":
             self.userinfo_requested.set()
         if self.path in REDIRECTS:
@@ -183,6 +194,7 @@ def main() -> int:
             file_label = FILE_TARGET if len(FILE_TARGET.encode("utf-8")) <= 160 else "[redacted]"
             file_denial = f"blocked URL scheme (only http, https allowed): {file_label}"
             limit_denial = "too many redirects (max 10)"
+        denials.append((f"{base}/oversized", "response exceeded 16 MiB limit"))
         denials.append((f"{base}/redir-file", file_denial))
         denials.append((f"{base}/redir-11", limit_denial))
         denials.append((f"{base}/redir-userinfo", userinfo_denial))
@@ -217,7 +229,7 @@ def main() -> int:
                 raise AssertionError(f"expected only {denial!r}, got: {result.stderr!r}")
         if Handler.userinfo_requested.is_set():
             raise AssertionError("LOCAL_ONLY contacted the userinfo target before denial")
-        print("[PASS] M2-SEC-1: eleventh redirect, javascript:, file redirect, public URL, loopback lookalikes and userinfo redirects blocked")
+        print("[PASS] M2-SEC-1: oversized body, eleventh redirect, javascript:, file redirect, public URL, loopback lookalikes and userinfo redirects blocked")
     finally:
         srv.shutdown()
 
