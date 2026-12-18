@@ -14,7 +14,7 @@
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. A redirect with userinfo must be
-#   denied before contact. HTTP requests must omit fragments.
+#   denied before contact. HTTP requests must preserve queries and omit fragments.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
@@ -96,8 +96,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b)
             return
-        # A catch-all 404 would hide a fragment leaked into the request target.
-        if self.path not in ("/missing", "/missing?token=query-marker"):
+        # A distinct query path prevents a dropped query from matching /missing.
+        if self.path not in ("/missing", "/missing-query?token=query-marker"):
             self.send_error(400)
             return
         self.send_response(404)
@@ -183,7 +183,7 @@ def main() -> int:
         missing_url = f"{base}/missing"
         # A query must not mask a fragment leak after a real HTTP exchange.
         for url, label in ((missing_url, missing_url),
-                           (missing_url + "?token=query-marker", "[redacted]"),
+                           (f"{base}/missing-query?token=query-marker", "[redacted]"),
                            (missing_url + "#fragment-marker", "[redacted]")):
             missing = run(["--semantic", url], expect_rc=1)
             expected_error = f"error: fetch failed for {label}: HTTP 404"
