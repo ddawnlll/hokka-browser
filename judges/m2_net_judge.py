@@ -14,7 +14,8 @@
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. Each denial permits only its exact
-#   loopback GET sequence, counting rejected requests and other methods.
+#   loopback GET sequence, counting overlong request lines, other rejected
+#   requests and non-GET methods.
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
@@ -72,6 +73,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         pass
+
+    # The server rejects overlong request lines before calling parse_request.
+    def send_error(self, code, message=None, explain=None):
+        if code == 414 and not self.requestline:
+            self.request_targets.append("[invalid request]")
+        super().send_error(code, message, explain)
 
     # Count contact before method dispatch, even if the server responds 501.
     def parse_request(self):
