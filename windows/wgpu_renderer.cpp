@@ -176,16 +176,9 @@ static void sp_draw_text(void *ctx, float x, float y, float w, float h,
                          uint32_t color_argb, uint8_t text_deco) {
     HokkaWinRenderer *r = (HokkaWinRenderer *)ctx;
     float fsize = (font_size > 4.0f) ? font_size : 16.0f;
-    // Same DirectWrite shaper as layout: no measurement drift.
+    // Same DirectWrite shaper as layout: no measurement drift, font-native underline/strikeout.
     hokka_win_draw_text((void *)r->rt, x, y, w, h, color_argb, utf8, len, fsize,
-                        font_weight, is_mono, is_italic, font_family, ff_len);
-    if (text_deco == 1 || text_deco == 2) {
-        // underline sits just past the baseline, strikeout mid-x.
-        float lineY = (text_deco == 1) ? (y + fsize * 0.92f + 1.5f)
-                                       : (y + fsize * 0.55f);
-        r->brush->SetColor(argb_to_colorf(color_argb));
-        r->rt->FillRectangle(D2D1::RectF(x, lineY, x + w, lineY + 1.0f), r->brush);
-    }
+                        font_weight, is_mono, is_italic, font_family, ff_len, text_deco);
 }
 
 static void sp_draw_image(void *ctx, uint32_t img_id, const uint8_t *rgba,
