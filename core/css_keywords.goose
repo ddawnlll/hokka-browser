@@ -1514,7 +1514,7 @@ fn parse_css_gradient(raw: const u8[:], prefers_dark: bool = false) -> CssGradie
         if !ok { continue; }
         out.stop_rgba[cnt] = if col.kind == ColorKind.Rgba { col.rgba } else { 0 };
         if hp {
-            var p0 = pct / 100.0;
+            var p0 = (pct as f32) / 100.0;
             if p0 < 0.0 { p0 = 0.0; } else if p0 > 1.0 { p0 = 1.0; }
             out.stop_pos[cnt] = p0;
             has_pos[cnt] = true;

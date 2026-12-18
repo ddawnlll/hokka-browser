@@ -1155,7 +1155,7 @@ recursive fn css_parse_mix_arg(
     raw:          const u8[:],
     prefers_dark: bool = false,
     depth:        i64  = 0,
-) -> CssColor, f32, bool, bool {
+) -> CssColor, f64, bool, bool {
     let s = css_trim_ws(raw);
     guard s.len > 0 else { return CssColor { .. }, 0.0, false, false; }
     var p0_s: i64 = 0;
@@ -1214,17 +1214,19 @@ recursive fn css_parse_mix_arg(
     guard n == 2 else { return CssColor { .. }, 0.0, false, false; }
     let t0 = s[p0_s..p0_e];
     let t1 = s[p1_s..p1_e];
-    if t1.len > 1 && t1[t1.len - 1] == '%' {
-        let c, cok = parse_css_color_depth(t0, prefers_dark, depth + 1);
-        let pct, pok = parse_css_number(t1[0..t1.len - 1]);
-        if cok && pok && css_is_finite_f32(pct) { return c, pct, true, true; }
+    // Keep decimal weights at interpolation precision until channel rounding.
+    let weight_first = css_starts_number(t0, 0);
+    let weight = if weight_first { t0 } else { t1 };
+    guard css_starts_number(weight, 0) else { return CssColor { .. }, 0.0, false, false; }
+    var position: i64 = 0;
+    let percentage, _ = css_consume_number(weight, position);
+    guard position + 1 == weight.len && weight[position] == '%'
+        && css_is_finite_f32(percentage as f32) else {
+        return CssColor { .. }, 0.0, false, false;
     }
-    if t0.len > 1 && t0[t0.len - 1] == '%' {
-        let c, cok = parse_css_color_depth(t1, prefers_dark, depth + 1);
-        let pct, pok = parse_css_number(t0[0..t0.len - 1]);
-        if cok && pok && css_is_finite_f32(pct) { return c, pct, true, true; }
-    }
-    return CssColor { .. }, 0.0, false, false;
+    let color_text = if weight_first { t1 } else { t0 };
+    let color, valid = parse_css_color_depth(color_text, prefers_dark, depth + 1);
+    return color, percentage, true, valid;
 }
 
 // Evaluates two-color mixes, defaulting to Oklab when the method is omitted.

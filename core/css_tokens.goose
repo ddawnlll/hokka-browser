@@ -392,7 +392,7 @@ fn css_scale_decimal(value: f64, exp: i64) -> f64 {
 
 // Consume a confirmed number prefix for both tokenizer and fast value paths.
 // Bound the significand and combine decimal shifts before scaling.
-fn css_consume_number(input: const u8[:], position: i64&) -> f32, bool {
+fn css_consume_number(input: const u8[:], position: i64&) -> f64, bool {
     var p = position;
     defer { position = p; }
     let n = input.len;
@@ -449,7 +449,7 @@ fn css_consume_number(input: const u8[:], position: i64&) -> f32, bool {
     if shift != 0 {
         significand = css_scale_decimal(significand, shift);
     }
-    return (significand * sign) as f32, is_integer;
+    return significand * sign, is_integer;
 }
 
 // Classify a numeric token by the suffix immediately following its number.
@@ -459,7 +459,7 @@ fn css_consume_numeric(tok: CssTokenizer&, input: const u8[:]) -> CssTokKind {
     let n = input.len;
     guard p >= 0 else { return CssTokKind.Number; }
     let number, is_integer = css_consume_number(input, p);
-    tok.num_val = number;
+    tok.num_val = number as f32;
     tok.is_int = is_integer;
 
     if css_starts_ident(input, p) {
@@ -480,7 +480,8 @@ fn css_fast_parse_num_unit(s: const u8[:]) -> f32, const u8[:], bool, bool {
     let n = s.len;
     guard css_starts_number(s, 0) else { return 0.0, "", false, false; }
     var p: i64 = 0;
-    let num, _ = css_consume_number(s, p);
+    let number, _ = css_consume_number(s, p);
+    let num = number as f32;
     if p == n { return num, "", false, true; }
     if s[p] == '%' {
         return num, "", true, p + 1 == n;
