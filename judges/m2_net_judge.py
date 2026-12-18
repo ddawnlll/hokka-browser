@@ -14,7 +14,8 @@
 #   through URL resolution, HTTP 200/302/404, external CSS, hit-testing, and
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. A redirect with userinfo must be
-#   denied before contact. Diagnostics omit overlong URLs, userinfo, queries, fragments and
+#   denied before contact. HTTP requests must omit fragments.
+#   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
@@ -94,6 +95,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(b)))
             self.end_headers()
             self.wfile.write(b)
+            return
+        # A catch-all 404 would hide a fragment leaked into the request target.
+        if self.path not in ("/missing", "/missing?token=query-marker"):
+            self.send_error(400)
             return
         self.send_response(404)
         self.end_headers()
