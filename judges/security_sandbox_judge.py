@@ -3,7 +3,7 @@
 Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 
 Verifies:
-  SEC-1: Require the exact probe schema and denied reads and file creation.
+  SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require NUL recovery, parsing through the depth limit and safe exit beyond it.
   SEC-4: Check macOS launch source for direct JS enablement, not runtime isolation.
@@ -34,12 +34,14 @@ def unique_fields(pairs):
 
 
 # Return a process status even under python -O; truthy numbers are not booleans.
-def probe_status(exit_code, output):
+def probe_status(exit_code, output, stderr=""):
+    if exit_code != 0 or stderr:
+        return 1
     try:
         fields = json.loads(output, object_pairs_hook=unique_fields)
     except ValueError:
         return 1
-    if exit_code != 0 or not isinstance(fields, dict):
+    if not isinstance(fields, dict):
         return 1
     # A new probe check must not silently escape verification.
     if len(fields) != len(PROTECTIONS):
@@ -52,6 +54,8 @@ def test_probe_status():
     complete = dict.fromkeys(PROTECTIONS, True)
     if probe_status(0, json.dumps(complete)) != 0:
         raise AssertionError("valid probe rejected")
+    if probe_status(0, json.dumps(complete), "unexpected diagnostic\n") != 1:
+        raise AssertionError("probe with unexpected stderr accepted")
     invalid = ["", "{", "null", "[]", '{"sandbox_applied":false,' + json.dumps(complete)[1:]]
     invalid.append(json.dumps({**complete, "blocked_network": False}))
     for name in PROTECTIONS:
@@ -65,7 +69,7 @@ def test_probe_status():
 # A missing executable, timeout or unsupported sandbox must never produce PASS.
 def test_os_sandbox_probe():
     result = subprocess.run([str(CLI), "--sandbox-probe"], capture_output=True, text=True, timeout=10)
-    status = probe_status(result.returncode, result.stdout)
+    status = probe_status(result.returncode, result.stdout, result.stderr)
     verdict = "FAIL" if status else "PASS"
     print(f"[{verdict}] SEC-1: OS sandbox probe ({platform.system()}), "
           f"exit={result.returncode}: {result.stdout.strip()} {result.stderr.strip()}".rstrip())
