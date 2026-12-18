@@ -26,6 +26,7 @@
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
+//   - Never echo decoded paths: percent escapes can introduce control bytes.
 //   - Caps response body at 16 MiB and redirects at 10 hops.
 //   - TLS verification is never disabled (curl VERIFYPEER/VERIFYHOST on Unix;
 //     WinHTTP's default Schannel certificate validation on Windows).
@@ -284,7 +285,6 @@ static int decode_file_url_path(const char *raw, char *path, size_t capacity) {
 #ifndef _WIN32 // ── Unix implementation (libcurl) ─────────────────────────────
 
 #include <curl/curl.h>
-#include <errno.h>
 #include <sys/select.h>
 
 // Sleeps `ms` milliseconds on POSIX to emulate synthetic DevTools network latency.
@@ -357,7 +357,7 @@ static HokkaFetchResult fetch_local_file(const char *raw_path) {
     }
     FILE *f = fopen(path, "rb");
     if (!f) {
-        snprintf(r.error, sizeof(r.error), "cannot open local file: %.180s (%s)", path, strerror(errno));
+        snprintf(r.error, sizeof(r.error), "cannot open local file");
         return r;
     }
     if (fseek(f, 0, SEEK_END) != 0) { fclose(f); snprintf(r.error, sizeof(r.error), "seek failed"); return r; }
@@ -716,7 +716,7 @@ static HokkaFetchResult fetch_local_file(const char *raw_path) {
     FILE *f = wpath ? _wfopen(wpath, L"rb") : NULL;
     free(wpath);
     if (!f) {
-        snprintf(r.error, sizeof(r.error), "cannot open local file: %.180s", p);
+        snprintf(r.error, sizeof(r.error), "cannot open local file");
         return r;
     }
     if (fseek(f, 0, SEEK_END) != 0) { fclose(f); snprintf(r.error, sizeof(r.error), "seek failed"); return r; }

@@ -20,6 +20,7 @@
 #   userinfo and redirects to files must fail even after a safe hop.
 #   File and userinfo denials cover HTTP 301, 302, 303, 307 and 308.
 #   Local file paths must not truncate at encoded NUL or buffer limits.
+#   Open errors must not leak decoded paths or inject extra diagnostic lines.
 #   Encoded NUL in a query or fragment must not invalidate a valid path.
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
@@ -326,6 +327,7 @@ def main() -> int:
         )
         denials = [("javascript:alert(1)", "blocked URL scheme (only http, https, file allowed)", [])]
         denials.append((FILE_TARGET + "%00ignored", "invalid local file path", []))
+        denials.append((FILE_TARGET + "/%0Aforged?marker", "cannot open local file", []))
         denials.append(("file:///" + "x" * 4095 + "?marker", "invalid local file path", []))
         # WinHTTP checks the next scheme explicitly; libcurl rejects it in transit.
         file_denial = "network error: Unsupported protocol"
