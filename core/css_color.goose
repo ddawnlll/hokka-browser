@@ -496,10 +496,15 @@ fn css_hwb_to_rgba(hue: f64, white: f32, black: f32, alpha: u32) -> u32 {
         let gray = css_clamp_u8_f64((white as f64) * 255.0 / total_percent);
         return css_pack_rgba(gray, gray, gray, alpha);
     }
-    // Anchor at the endpoint closer to zero. With either component far
-    // below zero, subtracting nearly equal large values loses small channels.
+    // Anchor at the endpoint or midpoint closest to zero. Subtract white
+    // and black first so large matching offsets cannot erase the 50% base.
     let maximum = 100.0 - (black as f64);
+    let midpoint = 50.0 + ((white as f64) - black) * 0.5;
     let chroma = (100.0 - total_percent) * 100.0;
+    if css_f64_fabs(midpoint) < css_f64_fabs(white) &&
+        css_f64_fabs(midpoint) < css_f64_fabs(maximum) {
+        return css_pack_hue(hue, chroma, midpoint * 100.0, 30.0, alpha);
+    }
     if css_f64_fabs(maximum) < css_f64_fabs(white) {
         return css_pack_hue(hue, chroma, maximum * 100.0, 60.0, alpha);
     }
@@ -508,7 +513,7 @@ fn css_hwb_to_rgba(hue: f64, white: f32, black: f32, alpha: u32) -> u32 {
 
 // Keep channels in hundredths of a percent times 60 degrees until packing.
 // Dividing before interpolation can round a half-byte tie down.
-// Anchor HSL at lightness (30 degrees) and HWB at either endpoint (0 or 60).
+// Anchor HSL at lightness and HWB at the midpoint or either endpoint.
 // Subtract the anchor angle first so large chroma cannot cancel lightness.
 fn css_pack_hue(hue: f64, chroma: f64, anchor: f64, anchor_degrees: f64, alpha: u32) -> u32 {
     var phase = css_f64_fabs(hue);

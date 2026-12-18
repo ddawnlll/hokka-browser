@@ -501,6 +501,9 @@ def test_color_declarations():
         # At full hue intensity only blackness determines the channel.
         "hwb(60 -1e24% 50%)": 0xFF808000,
         "hwb(180 50% -1e24%)": 0xFF80FFFF,
+        # Equal white and black leave the sector midpoint at 50%.
+        "hwb(30 -1e24% -1e24%)": 0xFFFF8000,
+        "hwb(90 -1e24% -1e24% / 50%)": 0x8080FF00,
         # Tiny signed hues still contribute 1/3 green or blue at high chroma.
         "hwb(1e-20 0% -2e23%)": 0xFFFF5500,
         "hwb(-1e-20 0% -2e23%)": 0xFFFF0055,
