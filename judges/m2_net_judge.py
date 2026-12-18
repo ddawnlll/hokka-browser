@@ -19,6 +19,7 @@
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
+#   Exit, 404 and denial failures omit raw arguments and captured output.
 #   Errors end in one normalized newline, not a Unicode line separator.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
@@ -145,10 +146,17 @@ def run(args: list[str], expect_rc: int = 0) -> subprocess.CompletedProcess:
     arguments = args if sys.platform == "win32" else [arg.encode("utf-8") for arg in args]
     res = subprocess.run([str(CLI), *arguments], capture_output=True, encoding="utf-8")
     if res.returncode != expect_rc:
-        raise AssertionError(f"hokka {args} exited {res.returncode} (expected {expect_rc}): {res.stderr}")
+        raise AssertionError(f"hokka {args[0]} exited {res.returncode} (expected {expect_rc})")
     if expect_rc == 0 and res.stderr:
         raise AssertionError(f"unexpected stderr on successful {args[0]}")
     return res
+
+
+# Compare exact targets without copying query strings into failure logs.
+def check_requests(expected: list[str]):
+    actual = Handler.request_targets
+    if actual != expected:
+        raise AssertionError(f"loopback sequence mismatch: expected {len(expected)} requests, got {len(actual)}")
 
 
 def test_url_resolution():
@@ -189,8 +197,7 @@ def main() -> int:
         home_targets = ["/index.html", "/assets/theme.css"]
         Handler.request_targets.clear()
         sc = json.loads(run(["--scene", f"{base}/index.html", "--width", "800"]).stdout)
-        if Handler.request_targets != home_targets:
-            raise AssertionError(f"expected {home_targets}, got {Handler.request_targets}")
+        check_requests(home_targets)
         styled = [it for it in sc["items"] if it["kind"] == "text" and "External CSS" in it.get("text", "")]
         if not styled:
             raise AssertionError("external CSS paragraph missing")
@@ -205,8 +212,7 @@ def main() -> int:
             expected_targets = allowed_chain[-hops:] + home_targets
             Handler.request_targets.clear()
             sem = json.loads(run(["--semantic", base + path]).stdout)
-            if Handler.request_targets != expected_targets:
-                raise AssertionError(f"expected {expected_targets}, got {Handler.request_targets}")
+            check_requests(expected_targets)
             if sem["document"]["title"] != "M2 Home":
                 raise AssertionError(f"unexpected redirect title for {path}: {sem['document']['title']!r}")
         print("[PASS] M2-HTTP-2: one and ten HTTP 302 redirects followed cleanly")
@@ -217,19 +223,16 @@ def main() -> int:
         hy = link_item["y"] + 5
         Handler.request_targets.clear()
         href = run(["--hit-test", f"{base}/index.html", str(hx), str(hy), "--width", "800"]).stdout.strip()
-        if Handler.request_targets != home_targets:
-            raise AssertionError(f"expected {home_targets}, got {Handler.request_targets}")
+        check_requests(home_targets)
         if href != "docs/page2.html":
             raise AssertionError(f"hit-test returned {href!r}")
         Handler.request_targets.clear()
         next_url = run(["--resolve", f"{base}/index.html", href]).stdout.strip()
-        if Handler.request_targets:
-            raise AssertionError(f"URL resolution fetched {Handler.request_targets}")
+        check_requests([])
         if next_url != f"{base}/docs/page2.html":
             raise AssertionError(f"unexpected navigation URL: {next_url!r}")
         sem2 = json.loads(run(["--semantic", next_url]).stdout)
-        if Handler.request_targets != ["/docs/page2.html"]:
-            raise AssertionError(f"expected only /docs/page2.html, got {Handler.request_targets}")
+        check_requests(["/docs/page2.html"])
         if sem2["document"]["title"] != "Page Two":
             raise AssertionError(f"unexpected navigation title: {sem2['document']['title']!r}")
         print("[PASS] M2-HTTP-3: Scene IR link hit-testing -> URL resolve -> Page 2 navigation")
@@ -255,16 +258,14 @@ def main() -> int:
             missing = run(["--semantic", url], expect_rc=1)
             expected_error = f"error: fetch failed for {label}: HTTP 404"
             if missing.stdout or missing.stderr != expected_error + "\n":
-                raise AssertionError(f"expected only {expected_error!r}, got {missing!r}")
+                raise AssertionError(f"expected only {expected_error!r} and no document output")
             # A correct final 404 must not hide an extra request or a skipped hop.
-            if Handler.request_targets != expected_targets:
-                raise AssertionError(f"expected {expected_targets}, got {Handler.request_targets}")
+            check_requests(expected_targets)
         print("[PASS] M2-HTTP-4: HTTP 404 reported without query or fragment disclosure or document output")
 
         Handler.request_targets.clear()
         boundary = json.loads(run(["--semantic", f"{base}/at-limit"]).stdout)
-        if Handler.request_targets != ["/at-limit"]:
-            raise AssertionError(f"expected only /at-limit, got {Handler.request_targets}")
+        check_requests(["/at-limit"])
         if boundary["document"]["title"] != "limit":
             raise AssertionError("truncated response at the 16 MiB limit")
         print("[PASS] M2-HTTP-5: exactly 16 MiB received through the final byte")
@@ -318,13 +319,12 @@ def main() -> int:
             Handler.request_targets.clear()
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
-                raise AssertionError(f"unexpected stdout for blocked URL {url}")
+                raise AssertionError("unexpected stdout for blocked URL")
             displayed_url = "[redacted]" if url in sensitive_urls else url
             denial = f"error: fetch failed for {displayed_url}: {reason}"
             if result.stderr != denial + "\n":
-                raise AssertionError(f"expected only {denial!r}, got: {result.stderr!r}")
-            if Handler.request_targets != expected_targets:
-                raise AssertionError(f"expected {expected_targets}, got {Handler.request_targets}")
+                raise AssertionError(f"expected only {denial!r}")
+            check_requests(expected_targets)
         if Handler.userinfo_requested.is_set():
             raise AssertionError("LOCAL_ONLY contacted the userinfo target before denial")
         print("[PASS] M2-SEC-1: oversized body, eleventh redirect, javascript:, file redirect, public URL, loopback lookalikes and userinfo redirects blocked")
