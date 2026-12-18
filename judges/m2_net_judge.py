@@ -20,7 +20,7 @@
 #   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
 #   Exit, 404 and denial failures omit raw arguments and captured output.
-#   Errors end in one LF or CRLF, never a bare CR or Unicode line separator.
+#   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
@@ -161,6 +161,15 @@ def check_requests(expected: list[str]):
         raise AssertionError(f"loopback sequence mismatch: expected {len(expected)} requests, got {len(actual)}")
 
 
+# Remove only the CLI line ending so unexpected URL whitespace fails comparison.
+def read_url_result(arguments: list[str]) -> str:
+    output = run(arguments).stdout
+    if not output.endswith("\n"):
+        raise AssertionError(f"missing line ending on {arguments[0]} result")
+    return output[:-2] if output.endswith("\r\n") else output[:-1]
+
+
+# Check relative references against their exact resolved URLs.
 def test_url_resolution():
     cases = [
         ("https://example.org/a/b/c.html", "d.html", "https://example.org/a/b/d.html"),
@@ -172,7 +181,7 @@ def test_url_resolution():
         ("file:///tmp/dir/index.html", "../other.html", "file:///tmp/other.html"),
     ]
     for base, rel, expect in cases:
-        got = run(["--resolve", base, rel]).stdout.strip()
+        got = read_url_result(["--resolve", base, rel])
         if got != expect:
             raise AssertionError(f"resolve({base!r}, {rel!r}) = {got!r}, expected {expect!r}")
     print(f"[PASS] M2-URL: {len(cases)} RFC 3986 relative URL resolution cases")
@@ -224,12 +233,12 @@ def main() -> int:
         hx = link_item["x"] + 5
         hy = link_item["y"] + 5
         Handler.request_targets.clear()
-        href = run(["--hit-test", f"{base}/index.html", str(hx), str(hy), "--width", "800"]).stdout.strip()
+        href = read_url_result(["--hit-test", f"{base}/index.html", str(hx), str(hy), "--width", "800"])
         check_requests(home_targets)
         if href != "docs/page2.html":
             raise AssertionError(f"hit-test returned {href!r}")
         Handler.request_targets.clear()
-        next_url = run(["--resolve", f"{base}/index.html", href]).stdout.strip()
+        next_url = read_url_result(["--resolve", f"{base}/index.html", href])
         check_requests([])
         if next_url != f"{base}/docs/page2.html":
             raise AssertionError(f"unexpected navigation URL: {next_url!r}")
