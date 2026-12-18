@@ -18,6 +18,7 @@
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
+#   Errors end in one normalized newline, not a Unicode line separator.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
@@ -232,7 +233,7 @@ def main() -> int:
             Handler.request_targets.clear()
             missing = run(["--semantic", url], expect_rc=1)
             expected_error = f"error: fetch failed for {label}: HTTP 404"
-            if missing.stdout or missing.stderr.splitlines() != [expected_error]:
+            if missing.stdout or missing.stderr != expected_error + "\n":
                 raise AssertionError(f"expected only {expected_error!r}, got {missing!r}")
             # A correct final 404 must not hide an extra request or a skipped hop.
             if Handler.request_targets != expected_targets:
@@ -299,7 +300,7 @@ def main() -> int:
                 raise AssertionError(f"unexpected stdout for blocked URL {url}")
             displayed_url = "[redacted]" if url in sensitive_urls else url
             denial = f"error: fetch failed for {displayed_url}: {reason}"
-            if result.stderr.splitlines() != [denial]:
+            if result.stderr != denial + "\n":
                 raise AssertionError(f"expected only {denial!r}, got: {result.stderr!r}")
             if Handler.request_targets != expected_targets:
                 raise AssertionError(f"expected {expected_targets}, got {Handler.request_targets}")
