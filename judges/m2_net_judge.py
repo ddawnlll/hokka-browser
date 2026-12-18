@@ -21,6 +21,7 @@
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 and denied redirect requests preserve queries and omit fragments.
+#   A replacement path must not inherit the source query on a safe hop.
 #   Each CLI run has a 30-second deadline. Timeout failures omit the URL.
 #   Exit, URL and title mismatch, 404 and denial failures omit raw command output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
@@ -43,6 +44,7 @@ FILE_TARGET = (ROOT / "README.md").as_uri()
 REDIRECTS = {"/redir": "/index.html", "/redir-file": FILE_TARGET}
 REDIRECTS["/redir-via-local-file"] = "/redir-file"
 REDIRECTS["/redir-via-local"] = "/redir-relative-userinfo"
+REDIRECTS["/redir-via-local?token=source-marker"] = "/redir-relative-userinfo"
 REDIRECTS["/redir-via-local-absolute"] = "/redir-userinfo"
 REDIRECTS["/redir-file?token=source-marker"] = FILE_TARGET
 REDIRECTS["/redir-missing"] = "/missing-query?token=query-marker#fragment-marker"
@@ -333,6 +335,10 @@ def main() -> int:
         # A safe first hop must not exempt the next Location from policy.
         denials.append((base + "/redir-via-local", userinfo_denial,
                         ["/redir-via-local", "/redir-relative-userinfo"]))
+        # Only the first request may contain the query, even when the next hop fails.
+        source_request = "/redir-via-local?token=source-marker"
+        denials.append((base + source_request, userinfo_denial,
+                        [source_request, "/redir-relative-userinfo"]))
         denials.append((base + "/redir-via-local-absolute", userinfo_denial,
                         ["/redir-via-local-absolute", "/redir-userinfo"]))
         sensitive_urls = (userinfo_target, "https://example.com/?token=query-marker",
