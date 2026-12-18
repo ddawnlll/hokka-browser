@@ -15,7 +15,7 @@
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. Each denial permits only its exact
 #   loopback request sequence, counting contact before method dispatch.
-#   Successful redirects visit every hop, the document and its stylesheet.
+#   Successful loads visit only the expected hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
@@ -166,7 +166,11 @@ def main() -> int:
 
     try:
         # 1. HTTP 200 + external stylesheet fetched and applied
+        home_targets = ["/index.html", "/assets/theme.css"]
+        Handler.request_targets.clear()
         sc = json.loads(run(["--scene", f"{base}/index.html", "--width", "800"]).stdout)
+        if Handler.request_targets != home_targets:
+            raise AssertionError(f"expected {home_targets}, got {Handler.request_targets}")
         styled = [it for it in sc["items"] if it["kind"] == "text" and "External CSS" in it.get("text", "")]
         if not styled:
             raise AssertionError("external CSS paragraph missing")
@@ -178,7 +182,7 @@ def main() -> int:
         allowed_chain = [f"/redir-{remaining}" for remaining in range(11, 1, -1)] + ["/redir"]
         for hops in (1, 10):
             path = allowed_chain[-hops]
-            expected_targets = allowed_chain[-hops:] + ["/index.html", "/assets/theme.css"]
+            expected_targets = allowed_chain[-hops:] + home_targets
             Handler.request_targets.clear()
             sem = json.loads(run(["--semantic", base + path]).stdout)
             if Handler.request_targets != expected_targets:
@@ -191,13 +195,21 @@ def main() -> int:
         link_item = [it for it in sc["items"] if it["kind"] == "text" and "Go to Page 2" in it.get("text", "")][0]
         hx = link_item["x"] + 5
         hy = link_item["y"] + 5
+        Handler.request_targets.clear()
         href = run(["--hit-test", f"{base}/index.html", str(hx), str(hy), "--width", "800"]).stdout.strip()
+        if Handler.request_targets != home_targets:
+            raise AssertionError(f"expected {home_targets}, got {Handler.request_targets}")
         if href != "docs/page2.html":
             raise AssertionError(f"hit-test returned {href!r}")
+        Handler.request_targets.clear()
         next_url = run(["--resolve", f"{base}/index.html", href]).stdout.strip()
+        if Handler.request_targets:
+            raise AssertionError(f"URL resolution fetched {Handler.request_targets}")
         if next_url != f"{base}/docs/page2.html":
             raise AssertionError(f"unexpected navigation URL: {next_url!r}")
         sem2 = json.loads(run(["--semantic", next_url]).stdout)
+        if Handler.request_targets != ["/docs/page2.html"]:
+            raise AssertionError(f"expected only /docs/page2.html, got {Handler.request_targets}")
         if sem2["document"]["title"] != "Page Two":
             raise AssertionError(f"unexpected navigation title: {sem2['document']['title']!r}")
         print("[PASS] M2-HTTP-3: Scene IR link hit-testing -> URL resolve -> Page 2 navigation")
@@ -224,7 +236,10 @@ def main() -> int:
                 raise AssertionError(f"expected {expected_targets}, got {Handler.request_targets}")
         print("[PASS] M2-HTTP-4: HTTP 404 reported without query or fragment disclosure or document output")
 
+        Handler.request_targets.clear()
         boundary = json.loads(run(["--semantic", f"{base}/at-limit"]).stdout)
+        if Handler.request_targets != ["/at-limit"]:
+            raise AssertionError(f"expected only /at-limit, got {Handler.request_targets}")
         if boundary["document"]["title"] != "limit":
             raise AssertionError("truncated response at the 16 MiB limit")
         print("[PASS] M2-HTTP-5: exactly 16 MiB received through the final byte")
