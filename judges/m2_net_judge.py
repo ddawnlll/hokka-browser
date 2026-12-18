@@ -20,7 +20,7 @@
 #   hops, document and stylesheet.
 #   HTTP 404 request sequences preserve queries and omit fragments.
 #   Exit, 404 and denial failures omit raw arguments and captured output.
-#   Errors end in one normalized newline, not a Unicode line separator.
+#   Errors end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit overlong URLs, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
@@ -142,14 +142,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 # Pass UTF-8 bytes on POSIX even under an ASCII locale; Windows uses wide argv.
-def run(args: list[str], expect_rc: int = 0) -> subprocess.CompletedProcess:
+def run(args: list[str], expect_rc: int = 0) -> subprocess.CompletedProcess[str]:
     arguments = args if sys.platform == "win32" else [arg.encode("utf-8") for arg in args]
-    res = subprocess.run([str(CLI), *arguments], capture_output=True, encoding="utf-8")
+    # Text mode silently turns a bare carriage return into a valid newline.
+    res = subprocess.run([str(CLI), *arguments], capture_output=True)
     if res.returncode != expect_rc:
         raise AssertionError(f"hokka {args[0]} exited {res.returncode} (expected {expect_rc})")
     if expect_rc == 0 and res.stderr:
         raise AssertionError(f"unexpected stderr on successful {args[0]}")
-    return res
+    return subprocess.CompletedProcess(res.args, res.returncode, res.stdout.decode("utf-8"),
+                                       res.stderr.decode("utf-8").replace("\r\n", "\n"))
 
 
 # Compare exact targets without copying query strings into failure logs.
