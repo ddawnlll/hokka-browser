@@ -376,6 +376,8 @@ def main() -> int:
                         ["/redir-via-local-absolute", "/redir-userinfo"]))
         sensitive_urls = (userinfo_target, "https://example.com/?token=query-marker",
                           "https://example.com/".ljust(161, "x"),
+                          # 159 characters but 161 UTF-8 bytes: count bytes, not characters.
+                          "https://example.com/".ljust(158, "x") + "\u20ac",
                           "https://example.com/".ljust(179, "x") + "\u20ac",
                           "https://example.com/#fragment-marker",
                           "https://example.com/\nline-marker",
