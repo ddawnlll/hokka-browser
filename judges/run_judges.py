@@ -382,6 +382,11 @@ def test_color_declarations():
         "red/* ( */;--ink:green;color:var(--ink, red)": 0xFF008000,
         r"red;--note:'it\'s;color:green;'": 0xFFFF0000,
         r"red;--note:\;color:green": 0xFFFF0000,
+        # Semicolons inside simple blocks cannot introduce declarations.
+        "red;--note:[;color:green;]": 0xFFFF0000,
+        "red;--note:{;--ink:green;};color:var(--ink, red)": 0xFFFF0000,
+        "red;--note:([);color:green;])": 0xFFFF0000,
+        "red;--note:[{a;b}];color:green": 0xFF008000,
         # Comments around a property name cannot hide the next declaration.
         "red;--note:'bad\n; /*:*/ color:green": 0xFF008000,
         "red;/**/ /*;*/ --ink:green;color:var(--ink, red)": 0xFF008000,
