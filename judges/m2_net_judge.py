@@ -30,7 +30,7 @@
 #   Each CLI run has a 30-second deadline. Timeout failures omit the URL.
 #   Exit, URL and title mismatch, 404 and denial failures omit raw command output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
-#   Diagnostics omit file URLs, blob handles, inline documents and scripts,
+#   Diagnostics omit file and view-source URLs, blob handles, inline documents and scripts,
 #   phone, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
 #   malformed UTF-8, URLs over 160 bytes,
 #   userinfo, queries, fragments and
@@ -340,6 +340,8 @@ def main() -> int:
             "  JaVaScRiPt:private-marker", "javascriptx:visible-marker",
             "BlOb:https://example.invalid/private-marker", "  blob:null/private-marker",
             "blobx:visible-marker", "  FiLe:///private-marker", "filex:visible-marker",
+            "view-source:file:///private-marker", "  View-Source:data:,private-marker",
+            "view-sourcex:visible-marker",
             "  TeL:+12025550123", "telx:visible-marker",
             "SmS:+12025550123", "smsx:visible-marker",
             "facetime:private-alias", "  FaceTime-Audio:123", "facetime-audiox:visible-marker",
@@ -436,7 +438,8 @@ def main() -> int:
                 raise AssertionError("unexpected stdout for blocked URL")
             redact = (url in sensitive_urls or url in split_schemes
                       or url.lstrip().lower().startswith((
-                          "data:", "javascript:", "blob:", "file:", "tel:", "sms:", "mailto:", "geo:",
+                          "data:", "javascript:", "blob:", "file:", "view-source:",
+                          "tel:", "sms:", "mailto:", "geo:",
                           "smsto:", "mms:", "mmsto:", "otpauth:", "facetime:", "facetime-audio:"))
                       or "@" in url or "?" in url or "#" in url
                       or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
