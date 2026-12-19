@@ -345,6 +345,7 @@ def main() -> int:
             "geo:0,0", "  GeO:1.25,-2.5;u=10", "geox:visible-marker",
             "  SmStO:123:private-message", "smstox:visible-marker",
             "mms:123", "mmsx:visible-marker", "MmStO:123:private-message", "mmstox:visible-marker",
+            "otpauth://totp/private-label", "  OtPaUtH://hotp/private-label", "otpauthx:visible-marker",
         ))
         denials.append((FILE_TARGET + "/private-marker", "cannot open local file", []))
         denials.append((FILE_TARGET + "%00ignored", "invalid local file path", []))
@@ -429,7 +430,7 @@ def main() -> int:
             redact = (url in sensitive_urls
                       or url.lstrip().lower().startswith((
                           "data:", "javascript:", "blob:", "file:", "tel:", "sms:", "mailto:", "geo:",
-                          "smsto:", "mms:", "mmsto:"))
+                          "smsto:", "mms:", "mmsto:", "otpauth:"))
                       or "@" in url or "?" in url or "#" in url
                       or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
             displayed_url = "[redacted]" if redact else url
