@@ -343,6 +343,7 @@ def main() -> int:
             "view-source:file:///private-marker", "  View-Source:data:,private-marker",
             "view-sourcex:visible-marker",
             "sip:private-marker", "  SiPs:private-marker", "sipsx:visible-marker",
+            "xmpp:private-alias", "  XmPp:private-alias", "xmppx:visible-marker",
             "  TeL:+12025550123", "telx:visible-marker",
             "SmS:+12025550123", "smsx:visible-marker",
             "facetime:private-alias", "  FaceTime-Audio:123", "facetime-audiox:visible-marker",
@@ -440,7 +441,7 @@ def main() -> int:
             redact = (url in sensitive_urls or url in split_schemes
                       or url.lstrip().lower().startswith((
                           "data:", "javascript:", "blob:", "file:", "view-source:",
-                          "tel:", "sip:", "sips:", "sms:", "mailto:", "geo:",
+                          "tel:", "sip:", "sips:", "xmpp:", "sms:", "mailto:", "geo:",
                           "smsto:", "mms:", "mmsto:", "otpauth:", "facetime:", "facetime-audio:"))
                       or "@" in url or "?" in url or "#" in url
                       or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
