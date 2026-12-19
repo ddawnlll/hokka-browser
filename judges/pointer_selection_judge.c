@@ -73,6 +73,60 @@ static void test_nowrap_measurement(void) {
     }
 }
 
+// Moves the pointer onto the n-th text run of the loaded page; returns its index.
+static int hover_text_run(uint32_t n) {
+    int index = nth_text(n);
+    if (index < 0) return -1;
+    SceneItem_g item = hokka_scene_item((uint32_t)index);
+    hokka_pointer_move(item.x_g + 1.0f, item.y_g + 1.0f);
+    return index;
+}
+
+// A hover move restyles only when a :hover selector prefix can match an
+// element whose hover state flips (hover_change_restyles, core/css.goose).
+static void test_hover_filter(void) {
+    static const char *SCOPED =
+        "<html><head><style>"
+        ".missing a:hover { color: #00ff00 } .box:hover .child { color: #0000ff }"
+        "</style></head><body>"
+        "<p>Plain text</p><div class=\"box\"><p class=\"child\">Child text</p></div>"
+        "<a href=\"next.html\">link</a>"
+        "</body></html>";
+    hokka_load_html((sl_u8){(uint8_t *)SCOPED, (int64_t)strlen(SCOPED)}, 800.0f);
+    hokka_pointer_leave();
+    hokka_recompute_and_layout(800.0f);
+
+    hover_text_run(0);
+    CHECK(hokka_pointer_needs_layout() == 0, "hover onto text no :hover prefix matches does not relayout");
+    hover_text_run(2);
+    CHECK(hokka_pointer_needs_layout() == 0, "a:hover under a missing ancestor does not relayout");
+
+    int child = nth_text(1);
+    uint32_t base = child >= 0 ? hokka_scene_item((uint32_t)child).color_g : 0;
+    hover_text_run(1);
+    CHECK(hokka_pointer_needs_layout() == 1, "entering .box marks layout dirty for .box:hover .child");
+    hokka_recompute_and_layout(800.0f);
+    child = nth_text(1);
+    CHECK(child >= 0 && hokka_scene_item((uint32_t)child).color_g != base, ".box:hover .child restyles the child");
+    hokka_pointer_leave();
+    CHECK(hokka_pointer_needs_layout() == 1, "leaving .box marks layout dirty again");
+    hokka_recompute_and_layout(800.0f);
+    child = nth_text(1);
+    CHECK(child >= 0 && hokka_scene_item((uint32_t)child).color_g == base, "leaving .box restores the child colour");
+
+    // :hover inside a functional pseudo-class is not reasoned about: restyle.
+    static const char *NEGATED =
+        "<html><head><style>p:not(:hover) { color: #00ff00 }</style></head>"
+        "<body><p>Negated</p></body></html>";
+    hokka_load_html((sl_u8){(uint8_t *)NEGATED, (int64_t)strlen(NEGATED)}, 800.0f);
+    hokka_pointer_leave();
+    hokka_recompute_and_layout(800.0f);
+    hover_text_run(0);
+    CHECK(hokka_pointer_needs_layout() == 1, ":not(:hover) always restyles on a hover change");
+    hokka_pointer_leave();
+    hokka_recompute_and_layout(800.0f);
+}
+
 // Run the pointer and layout checks in the same engine.
 int main(void) {
     goose_init(0, NULL);
@@ -188,6 +242,7 @@ int main(void) {
     hokka_selection_clear();
 
     test_nowrap_measurement();
+    test_hover_filter();
     goose_exit();
     printf(failures ? "RESULT: %d failure(s)\n" : "RESULT: all checks passed\n", failures);
     return failures ? 1 : 0;

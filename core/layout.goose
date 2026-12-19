@@ -456,11 +456,15 @@ fn flush_inline_frame_line(eng: Engine&, frame_idx: i64, line_top: f32, line_bot
     var gx1: f32[64] = [0.0; 64];
     var gy1: f32[64] = [0.0; 64];
     var ng: i64 = 0;
-    var kx = 0;
+    // Items before fr.scene_start cannot belong to this frame (InlineFrame.scene_start).
+    var kx = if fr.scene_start < eng.scene.len { fr.scene_start } else { eng.scene.len };
     while kx < eng.scene.len {
         let it .= eng.scene[kx];
-        if slot_in_subtree(eng, it.dom_slot, fr.dense) && it.kind != SCENE_GROUP_BEGIN && it.kind != SCENE_GROUP_END
-           && it.y < line_bot + 0.5 && (it.y + it.h) > line_top - 0.5 {
+        // Cheap line-extent tests first: the ancestor walk in slot_in_subtree
+        // ran for every scene item and made each flush O(scene × depth).
+        if it.kind != SCENE_GROUP_BEGIN && it.kind != SCENE_GROUP_END
+           && it.y < line_bot + 0.5 && (it.y + it.h) > line_top - 0.5
+           && slot_in_subtree(eng, it.dom_slot, fr.dense) {
             var found_g = false;
             var gi = 0;
             while gi < ng {
@@ -1977,6 +1981,7 @@ recursive fn layout_inline_subtree_inner(eng: Engine&, dense: u32, ic: InlineCur
                     else { 0.0 }
                 } else { 0.0 },
         clip_x: clip.x, clip_y: clip.y, clip_w: clip.w, clip_h: clip.h,
+        scene_start: eng.scene.len,
     });
     eng.frame_def_n.push(0);
     emit_pseudo_content(eng, eng.nodes[dense].before_style, ic, cur_y, in_pre, dense, clip);
@@ -3835,8 +3840,10 @@ fn layout_document(eng: Engine&, viewport_w: f32) -> u32 {
             var fk = 0;
             while fk < eng.scene.len {
                 let fit = eng.scene[fk];
-                if fdense0 != 4294967295 && slot_in_subtree(eng, fit.dom_slot, fdense0) && fit.kind != SCENE_GROUP_BEGIN && fit.kind != SCENE_GROUP_END
-                   && css_fabs(fit.y - ob.y) <= 0.5 && css_fabs((fit.y + fit.h) - (ob.y + ob.h)) <= 0.5 {
+                // Same-line tests before the ancestor walk (see flush_inline_frame_line).
+                if fdense0 != 4294967295 && fit.kind != SCENE_GROUP_BEGIN && fit.kind != SCENE_GROUP_END
+                   && css_fabs(fit.y - ob.y) <= 0.5 && css_fabs((fit.y + fit.h) - (ob.y + ob.h)) <= 0.5
+                   && slot_in_subtree(eng, fit.dom_slot, fdense0) {
                     if !have {
                         lx0 = fit.x; ly0 = fit.y; lx1 = fit.x + fit.w; ly1 = fit.y + fit.h;
                         have = true;

@@ -1,0 +1,47 @@
+ok:   scene has two paragraph text runs
+ok:   pointer over text reports CURSOR_TEXT
+ok:   hover change marks layout dirty when :hover rule exists
+ok:   p:hover restyles hovered paragraph
+ok:   unchanged hover target does not relayout
+ok:   leaving page restores paragraph colour
+ok:   hover colour differed from base colour
+ok:   pointer over link reports CURSOR_POINTER
+ok:   begin_select on text returns 1
+ok:   extend_select onto second paragraph returns 1
+ok:   selection across two runs yields at least two rects
+      selected text: [Hello world
+Second line]
+ok:   selected text starts at 'Hello'
+ok:   selection across lines inserts a newline
+ok:   begin_select off text returns 0
+ok:   clearing selection removes rects
+ok:   page_pointer move sets TEXT cursor
+ok:   page_pointer move flags relayout on :hover
+ok:   page_pointer leave resets cursor to ARROW
+ok:   page_pointer leave flags relayout on :hover
+ok:   sub-4px move is a click, not a drag
+ok:   drag >= 4px extends selection and requests redraw
+ok:   release after >= 4px move reports drag
+ok:   double-click selects word 'Hello'
+ok:   release after a double click does not follow a link
+ok:   triple-click selects whole section 'Hello world'
+ok:   select all reports a selection
+ok:   select all returns the whole page text
+ok:   text is not an image
+nowrap: 1000 words, 13999 bytes measured
+ok:   nowrap emits a single overflowing run
+ok:   nowrap measures at most two runs of text
+nowrap: 2000 words, 27999 bytes measured
+ok:   nowrap emits a single overflowing run
+ok:   nowrap measures at most two runs of text
+nowrap: 4000 words, 55999 bytes measured
+ok:   nowrap emits a single overflowing run
+ok:   nowrap measures at most two runs of text
+ok:   hover onto text no :hover prefix matches does not relayout
+ok:   a:hover under a missing ancestor does not relayout
+ok:   entering .box marks layout dirty for .box:hover .child
+ok:   .box:hover .child restyles the child
+ok:   leaving .box marks layout dirty again
+ok:   leaving .box restores the child colour
+ok:   :not(:hover) always restyles on a hover change
+RESULT: all checks passed

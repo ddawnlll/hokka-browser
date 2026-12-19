@@ -742,6 +742,8 @@ static std::string selection_text_utf8(void) {
 
 static constexpr UINT_PTR kPagePresentRetryTimer = 1; // owned by the canvas HWND
 static constexpr UINT_PTR kGpuIdleTimer          = 2; // one-shot teardown timer while GPU is idle
+static constexpr UINT_PTR kHoverRestyleTimer     = 5; // coalesces pointer-driven restyles
+static constexpr UINT     kHoverRestyleDelayMs   = 40;
 
 // Updates the active tab's ledger GPU surface bytes to match the live GPU host.
 static void sync_active_tab_gpu_bytes(void) {
@@ -854,6 +856,14 @@ static void pointer_refresh_page(void) {
     get_canvas_metrics(nullptr, nullptr, &vw);
     run_recompute_and_layout(vw);
     if (g_app.canvas_hwnd) InvalidateRect(g_app.canvas_hwnd, nullptr, FALSE);
+}
+
+// Defers a pointer-driven restyle to a short timer. Each move restarts it, so
+// a sweep across the page costs one pass at rest, and WM_TIMER is dispatched
+// only when no input is queued, so a click is handled before the restyle.
+static void schedule_pointer_refresh(void) {
+    if (!g_app.canvas_hwnd || !hokka_pointer_needs_layout()) return;
+    SetTimer(g_app.canvas_hwnd, kHoverRestyleTimer, kHoverRestyleDelayMs, nullptr);
 }
 
 // Positions canvas_hwnd to hokka_win_ui_canvas_rect and resizes the GPU surface.
@@ -3309,6 +3319,11 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
                 }
                 return 0;
             }
+            if (wParam == kHoverRestyleTimer) {
+                KillTimer(hwnd, kHoverRestyleTimer);
+                pointer_refresh_page();
+                return 0;
+            }
             break;
         case WM_ERASEBKGND:
             return 1;
@@ -3340,7 +3355,7 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             HokkaPointerResult r = hokka_page_pointer_move(&g_app.page_pt, dx, dy,
                 GET_X_LPARAM(lParam) / scale, GET_Y_LPARAM(lParam) / scale);
             g_app.page_cursor = r.cursor;
-            if (r.needs_layout) pointer_refresh_page();
+            if (r.needs_layout) schedule_pointer_refresh();
             else if (r.needs_redraw) InvalidateRect(hwnd, nullptr, FALSE);
             return 0;
         }
@@ -3350,7 +3365,7 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             if (hokka_chrome_shell_hover(-1.0f, -1.0f)) InvalidateRect(hwnd, nullptr, FALSE);
             if (g_app.ui_state.devtools_open && hokka_devtools_ui_on_mouse_move(&g_app.dt_ui, -1.0f, -1.0f))
                 InvalidateRect(hwnd, nullptr, FALSE);
-            pointer_refresh_page();
+            schedule_pointer_refresh();
             return 0;
         case WM_SETCURSOR: {
             if (LOWORD(lParam) != HTCLIENT) break;
