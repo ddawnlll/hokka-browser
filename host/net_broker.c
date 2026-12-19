@@ -276,6 +276,12 @@ const char *hokka_net_diagnostic_url(const char *url) {
         if (byte == 0xef && cursor[1] == 0xbb && cursor[2] == 0xbf) {
             return "[redacted]"; // U+FEFF zero width no-break space
         }
+        // Invisible tags can carry hidden text (U+E0001 and U+E0020..U+E007F).
+        if (byte == 0xf3 && cursor[1] == 0xa0 &&
+            (cursor[2] == 0x81 ||
+             (cursor[2] == 0x80 && (cursor[3] == 0x81 || cursor[3] >= 0xa0)))) {
+            return "[redacted]";
+        }
         if (byte == 0xe2 && cursor[1] == 0x80 &&
             (cursor[2] == 0x8b || cursor[2] == 0x8e || cursor[2] == 0x8f ||
              (cursor[2] >= 0xa8 && cursor[2] <= 0xae))) {
