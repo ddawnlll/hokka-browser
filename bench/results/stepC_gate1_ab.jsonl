@@ -1,0 +1,12 @@
+﻿{"site":"youtube","build":"b7400ba","run":1,"pws_mb":39.93,"commit_mb":59.61,"gpu_mods":"DWrite.dll,d2d1.dll,d3d11.dll,dxgi.dll"}
+{"site":"youtube","build":"HEAD","run":1,"pws_mb":38.76,"commit_mb":64,"gpu_mods":"DWrite.dll,d2d1.dll,d3d11.dll,dxgi.dll"}
+{"site":"youtube","build":"b7400ba","run":2,"pws_mb":40.71,"commit_mb":62.96,"gpu_mods":"DWrite.dll,d2d1.dll,d3d11.dll,dxgi.dll"}
+{"site":"youtube","build":"HEAD","run":2,"pws_mb":39,"commit_mb":69.13,"gpu_mods":"DWrite.dll,d2d1.dll,d3d11.dll,dxgi.dll"}
+{"site":"youtube","build":"b7400ba","run":3,"pws_mb":39.92,"commit_mb":61.32,"gpu_mods":"DWrite.dll,d2d1.dll,d3d11.dll,dxgi.dll"}
+{"site":"youtube","build":"HEAD","run":3,"pws_mb":38.54,"commit_mb":59.48,"gpu_mods":"DWrite.dll,d2d1.dll,d3d11.dll,dxgi.dll"}
+{"site":"discord","build":"b7400ba","run":1,"pws_mb":24.26,"commit_mb":52.9,"gpu_mods":"DWrite.dll,d2d1.dll,d3d11.dll,dxgi.dll"}
+{"site":"discord","build":"HEAD","run":1,"pws_mb":24.53,"commit_mb":45.01,"gpu_mods":"d2d1.dll,DWrite.dll,d3d11.dll,dxgi.dll"}
+{"site":"discord","build":"b7400ba","run":2,"pws_mb":24.51,"commit_mb":54.58,"gpu_mods":"DWrite.dll,d2d1.dll,d3d11.dll,dxgi.dll"}
+{"site":"discord","build":"HEAD","run":2,"pws_mb":18.96,"commit_mb":40.43,"gpu_mods":"d2d1.dll,DWrite.dll,d3d11.dll,dxgi.dll"}
+{"site":"discord","build":"b7400ba","run":3,"pws_mb":25.58,"commit_mb":60.18,"gpu_mods":"DWrite.dll,d2d1.dll,d3d11.dll,dxgi.dll"}
+{"site":"discord","build":"HEAD","run":3,"pws_mb":26.6,"commit_mb":53.64,"gpu_mods":"d2d1.dll,DWrite.dll,d3d11.dll,dxgi.dll"}
