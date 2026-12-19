@@ -214,8 +214,10 @@ typedef struct {
 // `api` values are wgpu.h's WGPUInstanceBackend_* bits spelled as literals,
 // because C does not accept a `static const` object as an initializer.
 #ifdef _WIN32
+// DX12-only on Windows: asking for Vulkan/All loads every vendor ICD in the
+// process (nvoglv64 even when selecting AMD iGPU). Adapter choice uses
+// powerPreference.
 static const Tier1Api kTier1Apis[] = {
-    { 1u << 0, "vulkan", 1, WGPUPowerPreference_LowPower },   // _Vulkan
     { 1u << 3, "dx12",   0, WGPUPowerPreference_Undefined },  // _DX12
 };
 #else
