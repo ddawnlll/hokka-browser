@@ -285,7 +285,7 @@ struct AppState {
     bool headless_mode = false;
     bool js_enabled = false;
     bool no_js = false;          // --no-js: no JS engine for this process [M:JS_ABI]
-    HokkaBackendTier backend_want = HOKKA_TIER_AUTO;   // --backend [M:HOKKA_BACKEND]
+    HokkaBackendTier backend_want = HOKKA_TIER_CPU;    // low-RAM GDI default; --backend overrides [M:HOKKA_BACKEND]
     bool closing = false;
     bool canvas_mouse_tracking = false;   // TME_LEAVE armed for the page child window
     uint32_t page_cursor = 0;             // CURSOR_* from hokka_pointer_move
@@ -4540,7 +4540,7 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     // backend; --no-prewarm keeps the old serial order for measurement.
     {
         bool windowed = true, prewarm = true;
-        HokkaBackendTier want = HOKKA_TIER_AUTO;
+        HokkaBackendTier want = g_app.backend_want;
         for (size_t i = 1; i < utf8_args.size(); i++) {
             const std::string &a = utf8_args[i];
             if (a == "--smoke-check" || a == "--screenshot" || a == "--capture-devtools" ||
