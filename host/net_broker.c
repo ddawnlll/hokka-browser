@@ -294,11 +294,12 @@ const char *hokka_net_diagnostic_url(const char *url) {
         strchr("0123456789+.-", scheme[0])) {
         return "[redacted]";
     }
-    // Hide absolute and dot-relative paths but preserve ordinary //host URLs.
+    // Hide absolute, dot-relative and home-relative paths but preserve ordinary //host URLs.
     for (const char *colon = scheme + prefix_length; colon; colon = strchr(colon + 1, ':')) {
         const char *payload = colon + 1;
         payload += strspn(payload, " ");
         if (strncmp(payload, "./", 2) == 0 || strncmp(payload, "../", 3) == 0 ||
+            strncmp(payload, "~/", 2) == 0 ||
             (payload[0] == '/' && (payload[1] != '/' || payload[2] == '/'))) {
             return "[redacted]";
         }
