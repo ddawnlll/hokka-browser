@@ -274,6 +274,11 @@ const char *hokka_net_diagnostic_url(const char *url) {
         strchr("0123456789+.-", scheme[0])) {
         return "[redacted]";
     }
+    // Unknown wrappers can embed a local file URL behind another scheme.
+    for (const char *colon = scheme + prefix_length; colon; colon = strchr(colon + 1, ':')) {
+        const char *payload = colon + 1;
+        if (has_url_scheme(payload + strspn(payload, " "), "file:")) return "[redacted]";
+    }
     // These schemes carry private content or recipients even without a query.
     if (continuations || has_url_scheme(scheme, "data:") || has_url_scheme(scheme, "file:") ||
         has_url_scheme(scheme, "content:") || has_url_scheme(scheme, "filesystem:") ||
