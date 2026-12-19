@@ -342,7 +342,7 @@ def main() -> int:
             "BlOb:https://example.invalid/private-marker", "  blob:null/private-marker",
             "blobx:visible-marker", "  FiLe:///private-marker", "filex:visible-marker",
             "view-source:file:///private-marker", "  View-Source:data:,private-marker",
-            "view-sourcex:visible-marker",
+            "view-sourcex:visible-marker", "web+demo.2-x:visible-marker",
             "filesystem:file:///temporary/private-marker",
             "  FileSystem:https://example.invalid/persistent/private-marker",
             "filesystemx:visible-marker",
@@ -363,7 +363,8 @@ def main() -> int:
         denials.extend((url, scheme_denial, []) for url in split_schemes)
         # A colon anywhere makes the CLI try the scheme path instead of file:.
         local_paths = ("README.md/private-marker", "/README.md/private:marker",
-                       r"C:\private-marker", "d:/private-marker", "C:private-marker")
+                       r"C:\private-marker", "d:/private-marker", "C:private-marker",
+                       "private report:marker", "2026:private-marker", "my_file:private-marker")
         denials.append((local_paths[0], "cannot open local file", []))
         denials.extend((path, scheme_denial, []) for path in local_paths[1:])
         denials.append((FILE_TARGET + "/private-marker", "cannot open local file", []))

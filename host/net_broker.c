@@ -267,8 +267,11 @@ const char *hokka_net_diagnostic_url(const char *url) {
     // The CLI reports the original path, not its file: conversion. Treat
     // single-letter prefixes as possible Windows drives, including C:relative.
     const char *scheme = url + strspn(url, " ");
-    size_t prefix_length = strcspn(scheme, ":/\\");
-    if (prefix_length <= 1 || scheme[prefix_length] != ':') {
+    // A colon in a filename is not enough: require an ASCII URL scheme.
+    size_t prefix_length = strspn(scheme, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                                         "abcdefghijklmnopqrstuvwxyz0123456789+.-");
+    if (prefix_length <= 1 || scheme[prefix_length] != ':' ||
+        strchr("0123456789+.-", scheme[0])) {
         return "[redacted]";
     }
     // These schemes carry private content or recipients even without a query.
