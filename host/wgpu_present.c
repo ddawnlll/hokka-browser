@@ -529,8 +529,13 @@ static WGPUAdapter request_adapter(WGPUInstance inst, WGPUSurface surface,
 static WGPUDevice request_device(WGPUInstance inst, WGPUAdapter adapter) {
     DeviceWait *dw = calloc(1, sizeof(*dw));
     if (!dw) return NULL;
+    WGPUDeviceExtras dex;
+    memset(&dex, 0, sizeof(dex));
+    dex.chain.sType = (WGPUSType)WGPUSType_DeviceExtras;
+    dex.memoryHints = WGPUMemoryHints_MemoryUsage;
     WGPUDeviceDescriptor ddesc = WGPU_DEVICE_DESCRIPTOR_INIT;
     ddesc.label = wgpu_str("hokka_device");
+    ddesc.nextInChain = &dex.chain;
     WGPURequestDeviceCallbackInfo dcb = WGPU_REQUEST_DEVICE_CALLBACK_INFO_INIT;
     dcb.mode = WGPUCallbackMode_AllowProcessEvents;
     dcb.callback = on_device;
