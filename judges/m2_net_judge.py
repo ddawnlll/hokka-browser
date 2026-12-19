@@ -337,6 +337,7 @@ def main() -> int:
                    for suffix in ("", "?token=query-marker", "#fragment-marker")]
         denials.append(("ftp://user:marker@localhost/", scheme_denial, []))
         denials.extend((url, scheme_denial, []) for url in (
+            "ftp://example.com/100%", "ftp://example.com/100",
             "data:,private-marker", "DaTa:text/plain,private-marker", "  DATA:,private-marker",
             "  JaVaScRiPt:private-marker", "javascriptx:visible-marker",
             "BlOb:https://example.invalid/private-marker", "  blob:null/private-marker",
@@ -489,7 +490,7 @@ def main() -> int:
                           "view-source:", "jar:", "zip:",
                           "tel:", "sip:", "sips:", "xmpp:", "skype:", "sms:", "mailto:", "geo:",
                           "smsto:", "mms:", "mmsto:", "otpauth:", "facetime:", "facetime-audio:"))
-                      or "@" in url or "?" in url or "#" in url
+                      or "@" in url or "?" in url or "#" in url or "%" in url
                       or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
             displayed_url = "[redacted]" if redact else url
             denial = f"error: fetch failed for {displayed_url}: {reason}"
