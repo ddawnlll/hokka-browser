@@ -1,0 +1,8 @@
+﻿{"open_ms":480.80,"readback_ms_median":0.635,"adapter":"AMD Radeon(TM) Graphics","helper_mods":"wgpu_native.dll,dxgi.dll","rc":0,"err":""}
+PARENT canvas=800x600 power=low exit=0 composite_ms_median=0.964 outside_diffs=0 inside_diffs=0 parent_gpu_mods=""
+{"open_ms":375.82,"readback_ms_median":1.207,"adapter":"NVIDIA GeForce RTX 3050 Laptop GPU","helper_mods":"wgpu_native.dll,dxgi.dll","rc":0,"err":""}
+PARENT canvas=800x600 power=high exit=0 composite_ms_median=0.974 outside_diffs=0 inside_diffs=0 parent_gpu_mods=""
+{"open_ms":331.44,"readback_ms_median":2.228,"adapter":"AMD Radeon(TM) Graphics","helper_mods":"wgpu_native.dll,dxgi.dll","rc":0,"err":""}
+PARENT canvas=1920x1080 power=low exit=0 composite_ms_median=4.155 outside_diffs=0 inside_diffs=0 parent_gpu_mods=""
+{"open_ms":350.70,"readback_ms_median":4.386,"adapter":"NVIDIA GeForce RTX 3050 Laptop GPU","helper_mods":"wgpu_native.dll,dxgi.dll","rc":0,"err":""}
+PARENT canvas=1920x1080 power=high exit=0 composite_ms_median=4.556 outside_diffs=0 inside_diffs=0 parent_gpu_mods=""
