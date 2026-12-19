@@ -13,7 +13,7 @@
 //   malformed UTF-8, plus Turkish/CJK/Arabic round-trips.
 //
 // WHERE
-//   Lives beside core/utf8.goose and core/entities.goose because Goose only
+//   Lives beside src/character_encoding/utf8.goose and src/html/entities.goose because Goose only
 //   resolves same-directory imports; it is built standalone by `make
 //   entities-test` and is not reachable from core/hokka.goose.
 //

@@ -32,7 +32,7 @@
 //                            ├──calls──▶ hokka_scene_* / hokka_canvas_bg_color
 //                            │            (Goose core, build/hokka_core.h)
 //                            ├──calls──▶ hokka_win_draw_text (core/shaper.c)
-//                            ├──calls──▶ hokka_image_pixels  (core/image.c)
+//                            ├──calls──▶ hokka_image_pixels  (src/images/decoder.c)
 //                            └──calls──▶ hokka_backend_*     (host/hokka_backend.c)
 //
 // INVARIANTS

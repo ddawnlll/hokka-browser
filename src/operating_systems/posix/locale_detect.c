@@ -15,7 +15,7 @@
 //   "de_DE@euro", "C", and "" all behave sensibly.
 //
 // WHERE
-//   linux/hokka_linux.c, macos/main.m ──calls──▶ this file
+//   src/operating_systems/linux/main.c, src/operating_systems/cocoa/main.m ──calls──▶ this file
 //   windows/l10n_detect_win.cpp ──same role for modern Windows / Win95──▶
 //
 // INVARIANTS

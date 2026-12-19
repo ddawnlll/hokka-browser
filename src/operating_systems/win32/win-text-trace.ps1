@@ -6,7 +6,7 @@
 # WHAT  Builds src/operating_systems/win32/win-text-trace.cpp against build/hokka_core.lib (made
 #       by src/operating_systems/win32/build-windows-app.ps1, run that first), regenerates the
 #       fixtures, traces them, and writes the JSON lines to -Out.
-# WHERE src/operating_systems/win32/win-text-trace.cpp (tool) · fixtures/text_*.html (inputs)
+# WHERE src/operating_systems/win32/win-text-trace.cpp (tool) · tests/fixtures/text_*.html (inputs)
 # ============================================================================
 param([string]$Out = 'docs/evidence/issue-44/trace.jsonl')
 

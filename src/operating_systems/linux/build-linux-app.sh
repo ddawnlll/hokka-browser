@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# src/operating_systems/linux/build-linux-app.sh — Build native Linux X11 + Cairo Hokka shell
+# src/operating_systems/src/operating_systems/linux/build-linux-app.sh — Build native Linux X11 + Cairo Hokka shell
 # ============================================================================
 #
 # WHY
@@ -10,10 +10,10 @@
 # WHAT
 #   1. Verifies Linux host and `pkg-config --exists x11 cairo`.
 #   2. Ensures build/libhokka_core.a and build/libhokka_v8.a are built.
-#   3. Compiles src/operating_systems/linux/main.c + host/{net_broker,scene_painter,
-#      devtools_core,devtools_ui,devtools_html,chrome_doc,chrome_shell}.c
+#   3. Compiles src/operating_systems/linux/main.c + src/{networking/broker,rasterization/cpu/scene_painter,
+#      developer_tools/{core,ui,html_view},browser_interface/{chrome_document,chrome_shell}}.c
 #      into build/hokka-linux.
-#   4. Runs build/hokka-linux --smoke-check fixtures/welcome.html, with and
+#   4. Runs build/hokka-linux --smoke-check tests/fixtures/welcome.html, with and
 #      without --no-js (no JS engine created [M:JS_ABI]).
 #
 # MONOGRAPH   [M:Y5] [M:I9] [M:0.5.2§10b]
@@ -78,6 +78,6 @@ CC="${CC:-cc}"
     -lm \
     -o "$BUILD_DIR/hokka-linux"
 
-"$BUILD_DIR/hokka-linux" --smoke-check "$ROOT_DIR/fixtures/welcome.html"
-"$BUILD_DIR/hokka-linux" --smoke-check "$ROOT_DIR/fixtures/welcome.html" --no-js
+"$BUILD_DIR/hokka-linux" --smoke-check "$ROOT_DIR/tests/fixtures/welcome.html"
+"$BUILD_DIR/hokka-linux" --smoke-check "$ROOT_DIR/tests/fixtures/welcome.html" --no-js
 ls -lh "$BUILD_DIR/hokka-linux"

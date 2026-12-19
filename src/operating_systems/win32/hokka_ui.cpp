@@ -3,7 +3,7 @@
 // ============================================================================
 //
 // WHY
-//   The Hokka UI chrome document (host/chrome_shell.c) draws the whole window
+//   The Hokka UI chrome document (src/browser_interface/chrome_shell.c) draws the whole window
 //   [M:I9] [M:M1c]. Some chrome logic is Windows-only and is not drawing: DWM
 //   Mica, frame hit-testing, the layout the shell places the page and DevTools
 //   in, command-palette rows, keyboard handling and Narrator cues. They stay
@@ -75,7 +75,7 @@
 #define DWMSBT_MAINWINDOW 2
 #endif
 
-// Layout constants in DIPs, kept equal to the chrome document's (host/chrome_shell.c).
+// Layout constants in DIPs, kept equal to the chrome document's (src/browser_interface/chrome_shell.c).
 static const float kTitlebarH    = 48.0f;
 static const float kSidebarW     = 272.0f;
 static const float kCaptionW     = 46.0f;

@@ -9,7 +9,7 @@
 #   SHA-256 checksum [M:I9] [M:0.5.2§10b] [M:HOKKA_BACKEND] [M:M1c].
 #
 # WHAT
-#   1. Resolves pinned goose.exe via scripts/install-goose.ps1.
+#   1. Resolves pinned goose.exe via tools/install-goose.ps1.
 #   2. SHA-256 verifies the pinned wgpu-native 418b61e8 in dependencies/wgpu_native/
 #      against its SHA256SUMS (no download; provenance in PROVENANCE.txt).
 #   3. Initializes the MSVC x64 toolchain via vswhere.exe -> vcvars64.bat
@@ -17,7 +17,7 @@
 #   4. Emits build/hokka_core.h & build/hokka_core.c from src/app.goose and
 #      compiles the C/C++ core, with the Windows text and image backends
 #      (src/operating_systems/win32/shaper_win.cpp, src/operating_systems/win32/image_win.cpp), into build/hokka_core.lib.
-#   5. Resolves & SHA-256 verifies pinned prebuilt V8 via scripts/install-v8.ps1
+#   5. Resolves & SHA-256 verifies pinned prebuilt V8 via tools/install-v8.ps1
 #      ($env:RUSTY_V8_ARCHIVE), or copies $env:HOKKA_V8_PREBUILT_LIB directly
 #      when set (skipping Cargo), producing build/hokka_v8.lib. Cargo's
 #      src/javascript/v8_host/build.rs compiles the shared JS primitives
@@ -28,16 +28,16 @@
 #      (gpu_host: on-demand GPU owner and --gpu-process helper), then links
 #      build/Hokka.exe (/SUBSYSTEM:WINDOWS) with wgpu_native.dll delay-loaded
 #      (the backend probe loads it) and required Windows SDK libraries.
-#   7. Copies wgpu_native.dll and fixtures/welcome.html into build/, runs
-#      `build/Hokka.exe --smoke-check fixtures/welcome.html` and the same
+#   7. Copies wgpu_native.dll and tests/fixtures/welcome.html into build/, runs
+#      `build/Hokka.exe --smoke-check tests/fixtures/welcome.html` and the same
 #      with `--no-js` (no JS engine created [M:JS_ABI]) (unless
 #      -SkipSmokeTest is set), and packages build/Hokka-v0.7.3-windows-x64.zip
 #      alongside its .sha256 file.
 #
 # WHERE
 #   CI / developer shell ──runs──▶ src/operating_systems/win32/build-windows-app.ps1 (this file)
-#                                   ├──calls──▶ scripts/install-goose.ps1
-#                                   ├──calls──▶ scripts/install-v8.ps1
+#                                   ├──calls──▶ tools/install-goose.ps1
+#                                   ├──calls──▶ tools/install-v8.ps1
 #                                   ├──calls──▶ cargo build --release --lib
 #                                   └──emits──▶ build/Hokka-v0.7.3-windows-x64.zip
 #
@@ -152,14 +152,14 @@ function Initialize-MsvcX64 {
 }
 
 # 1. Resolve pinned Goose v2026.5 compiler.
-$InstallGoose = Join-Path $RootDir 'scripts\install-goose.ps1'
+$InstallGoose = Join-Path $RootDir 'tools\install-goose.ps1'
 $prev = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
 $GooseExe = (& $InstallGoose | Select-Object -Last 1)
 $gooseRc = $LASTEXITCODE
 $ErrorActionPreference = $prev
 if ($gooseRc -ne 0 -or [string]::IsNullOrWhiteSpace($GooseExe)) {
-    throw "scripts/install-goose.ps1 failed (exit $gooseRc)"
+    throw "tools/install-goose.ps1 failed (exit $gooseRc)"
 }
 $GooseExe = $GooseExe.Trim()
 if (-not (Test-Path -LiteralPath $GooseExe -PathType Leaf)) {
@@ -255,8 +255,8 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $Inc
 
 Invoke-Native 'lib.exe' (@('/NOLOGO', "/OUT:$CoreLib", $CoreObj, $L10nObj, $ShaperObj, $ShaperWinObj, $ImageObj, $ImageWinObj) + $LexborObjs)
 
-# 5. Resolve prebuilt V8 via scripts/install-v8.ps1 and produce build/hokka_v8.lib.
-$InstallV8 = Join-Path $RootDir 'scripts\install-v8.ps1'
+# 5. Resolve prebuilt V8 via tools/install-v8.ps1 and produce build/hokka_v8.lib.
+$InstallV8 = Join-Path $RootDir 'tools\install-v8.ps1'
 $V8Lib     = Join-Path $BuildDir 'hokka_v8.lib'
 
 $prev = $ErrorActionPreference
@@ -265,7 +265,7 @@ $V8ArchiveOut = (& $InstallV8 | Select-Object -Last 1)
 $v8Rc = $LASTEXITCODE
 $ErrorActionPreference = $prev
 if ($v8Rc -ne 0) {
-    throw "scripts/install-v8.ps1 failed (exit $v8Rc)"
+    throw "tools/install-v8.ps1 failed (exit $v8Rc)"
 }
 
 if ($UsePrebuiltV8) {
@@ -274,7 +274,7 @@ if ($UsePrebuiltV8) {
     Copy-Item -LiteralPath $PrebuiltAbs -Destination $V8Lib -Force
 } else {
     if ([string]::IsNullOrWhiteSpace($V8ArchiveOut)) {
-        throw 'scripts/install-v8.ps1 returned an empty RUSTY_V8_ARCHIVE path'
+        throw 'tools/install-v8.ps1 returned an empty RUSTY_V8_ARCHIVE path'
     }
     $env:RUSTY_V8_ARCHIVE = $V8ArchiveOut.Trim()
     Write-Host "Using RUSTY_V8_ARCHIVE: $($env:RUSTY_V8_ARCHIVE)"
@@ -417,56 +417,56 @@ Invoke-Native 'link.exe' $LinkArgs
 $OutDll     = Join-Path $BuildDir 'wgpu_native.dll'
 $OutWelcome = Join-Path $BuildDir 'welcome.html'
 Copy-Item -LiteralPath $WgpuDll -Destination $OutDll -Force
-Copy-Item -LiteralPath (Join-Path $RootDir 'fixtures\welcome.html') -Destination $OutWelcome -Force
+Copy-Item -LiteralPath (Join-Path $RootDir 'tests\fixtures\welcome.html') -Destination $OutWelcome -Force
 
 # Chrome document judge (#197): pages cannot reach chrome or hokka: resources.
 $ChromeDocTestExe = Join-Path $BuildDir 'chrome_doc_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
-    (Join-Path $RootDir 'judges\chrome_doc\chrome_doc_test.c'), $ChromeDocObj, $NetObj, $CoreLib,
+    (Join-Path $RootDir 'tests\judges\chrome_doc\chrome_doc_test.c'), $ChromeDocObj, $NetObj, $CoreLib,
     "/Fe$ChromeDocTestExe", "/Fo$BuildDir\") + $WinSdkLibs)
-Invoke-Native $ChromeDocTestExe @((Join-Path $RootDir 'ui\chrome\chrome.html'))
+Invoke-Native $ChromeDocTestExe @((Join-Path $RootDir 'resources\chrome\chrome.html'))
 
 # Memory panel judge (#198): Hokka UI panel shows the native numbers (E23 cost).
 $MemPanelExe = Join-Path $BuildDir 'memory_panel_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
-    (Join-Path $RootDir 'judges\memory_panel\memory_panel_test.c'), $ChromeDocObj, $CoreLib,
+    (Join-Path $RootDir 'tests\judges\memory_panel\memory_panel_test.c'), $ChromeDocObj, $CoreLib,
     "/Fe$MemPanelExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
-Invoke-Native $MemPanelExe @((Join-Path $RootDir 'ui\chrome\chrome.html'))
+Invoke-Native $MemPanelExe @((Join-Path $RootDir 'resources\chrome\chrome.html'))
 
 # DevTools markup judge (#201): page text in DevTools never becomes chrome markup.
 $DtHtmlExe = Join-Path $BuildDir 'devtools_html_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
-    (Join-Path $RootDir 'judges\devtools_html\devtools_html_test.c'), $DtHtmlObj, $ChromeShellObj, $ChromeDocObj,
+    (Join-Path $RootDir 'tests\judges\devtools_html\devtools_html_test.c'), $DtHtmlObj, $ChromeShellObj, $ChromeDocObj,
     $DtUiObj, $DtCoreObj, $PainterObj, $NetObj, $CoreLib, "/Fe$DtHtmlExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
 Invoke-Native $DtHtmlExe
 
 # Shell frame judge (#148): the frame Linux and macOS draw, checked here.
 $ShellFrameExe = Join-Path $BuildDir 'shell_frame_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
-    (Join-Path $RootDir 'judges\shell_frame\shell_frame_test.c'), $ChromeShellObj, $ChromeDocObj, $NetObj, $CoreLib,
+    (Join-Path $RootDir 'tests\judges\shell_frame\shell_frame_test.c'), $ChromeShellObj, $ChromeDocObj, $NetObj, $CoreLib,
     "/Fe$ShellFrameExe", "/Fo$BuildDir\") + $WinSdkLibs)
 Invoke-Native $ShellFrameExe
 
 # Multi-document judge (#206): page and chrome engines stay independent.
 $TwoDocsExe = Join-Path $BuildDir 'two_docs_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
-    (Join-Path $RootDir 'judges\multidoc\two_docs_test.c'), $CoreLib,
+    (Join-Path $RootDir 'tests\judges\multidoc\two_docs_test.c'), $CoreLib,
     "/Fe$TwoDocsExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
-Invoke-Native $TwoDocsExe @((Join-Path $RootDir 'fixtures\welcome.html'))
+Invoke-Native $TwoDocsExe @((Join-Path $RootDir 'tests\fixtures\welcome.html'))
 
 # Input contract judge (#196): the Win32 translator must reproduce the
 # shared golden trace byte for byte.
 $TraceTestExe = Join-Path $BuildDir 'input_trace_win_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
-    (Join-Path $RootDir 'judges\input_trace\input_trace_win_test.c'), $InputWinObj, $ShellInObj,
+    (Join-Path $RootDir 'tests\judges\input_trace\input_trace_win_test.c'), $InputWinObj, $ShellInObj,
     "/Fe$TraceTestExe", "/Fo$BuildDir\"))
-Invoke-Native $TraceTestExe @((Join-Path $RootDir 'judges\input_trace\script.golden'), (Join-Path $BuildDir 'input_trace_win.txt'))
+Invoke-Native $TraceTestExe @((Join-Path $RootDir 'tests\judges\input_trace\script.golden'), (Join-Path $BuildDir 'input_trace_win.txt'))
 
 if (-not $SkipSmokeTest) {
     Write-Host '--- Running Hokka.exe smoke-check ---'
-    Invoke-Native $ExePath @('--smoke-check', (Join-Path $RootDir 'fixtures\welcome.html'))
+    Invoke-Native $ExePath @('--smoke-check', (Join-Path $RootDir 'tests\fixtures\welcome.html'))
     Write-Host '--- Running Hokka.exe --no-js smoke-check ---'
-    Invoke-Native $ExePath @('--smoke-check', (Join-Path $RootDir 'fixtures\welcome.html'), '--no-js')
+    Invoke-Native $ExePath @('--smoke-check', (Join-Path $RootDir 'tests\fixtures\welcome.html'), '--no-js')
 }
 
 $ZipName = 'Hokka-v0.7.3-windows-x64.zip'

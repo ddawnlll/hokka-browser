@@ -12,7 +12,7 @@
 //   - Frameless DPI-aware Win32 main window (1280x800, min 640x420) with
 //     Windows 11 Mica backdrop, WM_NCCALCSIZE, WM_NCHITTEST, WM_SETTINGCHANGE
 //   - Child canvas HWND covering the client area and hosting HokkaWinRenderer:
-//     the Hokka UI chrome document (host/chrome_shell.c) is the window, the
+//     the Hokka UI chrome document (src/browser_interface/chrome_shell.c) is the window, the
 //     page paints in its page rect and docked DevTools in its pane (#148 #201);
 //     windows/hokka_ui.cpp keeps chrome state, layout, keys and announcements
 //   - Async std::thread fetches (HTML, external CSS, @font-face, <img>, JS)
@@ -143,7 +143,7 @@ enum {
     WM_HOKKA_CHROME_CMD   = WM_APP + 7,   // wParam = HokkaChromeCmd, lParam = its arg, from the UIA bridge (#198)
 };
 
-// Goose core lifecycle state/reason values matching core/lifecycle.goose [M:M4].
+// Goose core lifecycle state/reason values matching src/document/lifecycle.goose [M:M4].
 // Prefixed CORE_* to avoid colliding with HOKKA_TAB_ONDISK in windows/hokka_ui.h.
 static constexpr uint8_t CORE_TAB_ACTIVE    = 0;
 static constexpr uint8_t CORE_TAB_KEEPALIVE = 1;
@@ -579,7 +579,7 @@ static std::string normalize_user_url(const std::string &raw) {
     return "https://duckduckgo.com/html/?q=" + url_encode_query(trimmed);
 }
 
-// Locates bundled fixtures/welcome.html relative to the executable or CWD.
+// Locates bundled tests/fixtures/welcome.html relative to the executable or CWD.
 static std::string bundled_welcome_url(void) {
     wchar_t exe[4096] = {};
     DWORD n = GetModuleFileNameW(nullptr, exe, 4096);
@@ -589,7 +589,7 @@ static std::string bundled_welcome_url(void) {
             size_t slash = dir.find_last_of(L"\\/");
             if (slash == std::wstring::npos) break;
             dir.resize(slash);
-            const wchar_t *suffixes[] = { L"\\welcome.html", L"\\fixtures\\welcome.html" };
+            const wchar_t *suffixes[] = { L"\\welcome.html", L"\\tests\fixtures\\welcome.html" };
             for (const wchar_t *suf : suffixes) {
                 std::wstring cand = dir + suf;
                 if (GetFileAttributesW(cand.c_str()) != INVALID_FILE_ATTRIBUTES) {
@@ -598,7 +598,7 @@ static std::string bundled_welcome_url(void) {
             }
         }
     }
-    return local_path_to_file_url(L"fixtures\\welcome.html");
+    return local_path_to_file_url(L"tests\fixtures\\welcome.html");
 }
 
 // ---- Tab & URL metadata helpers ---------------------------------------------

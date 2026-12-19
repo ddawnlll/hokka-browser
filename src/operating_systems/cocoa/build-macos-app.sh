@@ -111,7 +111,7 @@ xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     -o "$APP_DIR/Contents/MacOS/Hokka"
 
 cp "$ROOT_DIR/src/operating_systems/cocoa/Info.plist" "$APP_DIR/Contents/Info.plist"
-cp "$ROOT_DIR/fixtures/welcome.html" "$APP_DIR/Contents/Resources/welcome.html"
+cp "$ROOT_DIR/tests/fixtures/welcome.html" "$APP_DIR/Contents/Resources/welcome.html"
 
 # Ad-hoc sign (non-notarized; no Developer ID credentials available in CI).
 codesign --force --deep --sign - "$APP_DIR"

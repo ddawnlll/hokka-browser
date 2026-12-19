@@ -107,7 +107,7 @@ $(BUILD_DIR)/libhokka_core.a: $(CORE_OBJS)
 # so comment-only Goose edits skip the ~12 s C compile of the generated file.
 $(BUILD_DIR)/hokka_core.stamp: $(CORE_SRCS) toolchain/goose-version.txt
 	@mkdir -p $(BUILD_DIR)
-	@GOOSE="$$(./scripts/install-goose.sh)" && \
+	@GOOSE="$$(./tools/install-goose.sh)" && \
 	 "$$GOOSE" --standalone --header $(BUILD_DIR)/hokka_core.h.new -o $(BUILD_DIR)/hokka_core.c.new src/app.goose
 	@for f in hokka_core.c hokka_core.h; do \
 	  cmp -s $(BUILD_DIR)/$$f.new $(BUILD_DIR)/$$f && rm $(BUILD_DIR)/$$f.new || mv $(BUILD_DIR)/$$f.new $(BUILD_DIR)/$$f; \
@@ -135,20 +135,20 @@ $(BUILD_DIR)/hokka_l10n.o: src/localization/localization.c src/localization/loca
 	$(CC) -O2 -std=c99 -Wall -Wextra -c $< -o $@
 
 l10n:
-	python3 scripts/gen-l10n-tables.py
+	python3 tools/gen-l10n-tables.py
 
 l10n-check:
-	python3 scripts/gen-l10n-tables.py --check
+	python3 tools/gen-l10n-tables.py --check
 
 l10n-test: $(BUILD_DIR)/l10n_test
 	./$(BUILD_DIR)/l10n_test
 
-$(BUILD_DIR)/l10n_test: tests/l10n_test.c $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/l10n_test: tests/unit/localization/l10n_test.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -Wall -Wextra -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/l10n_test.c src/localization/settings.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/l10n_test
+	$(CC) -O1 -Wall -Wextra -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/unit/localization/l10n_test.c src/localization/settings.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/l10n_test
 
 hardcoded-strings-check:
-	python3 scripts/check-hardcoded-strings.py
+	python3 tools/check-hardcoded-strings.py
 
 v8-lib: $(V8_LIB)
 
@@ -157,10 +157,10 @@ v8-lib: $(V8_LIB)
 $(V8_LIB): src/javascript/v8_host/src/lib.rs src/javascript/v8_host/src/dom_api.js src/javascript/v8_host/src/url_api.rs src/javascript/primitives.c src/javascript/primitives.h src/javascript/v8_abi.c src/javascript/js_abi.h src/javascript/v8_runtime.h src/javascript/v8_host/build.rs src/javascript/v8_host/Cargo.toml toolchain/v8-version.txt
 	@mkdir -p $(BUILD_DIR)
 	@if [ -n "$$HOKKA_V8_PREBUILT_LIB" ]; then \
-	  ./scripts/install-v8.sh >/dev/null; \
+	  ./tools/install-v8.sh >/dev/null; \
 	  cp "$$HOKKA_V8_PREBUILT_LIB" $(V8_LIB); \
 	else \
-	  V8_ARCH="$$(./scripts/install-v8.sh)"; \
+	  V8_ARCH="$$(./tools/install-v8.sh)"; \
 	  RUSTY_V8_ARCHIVE="$$V8_ARCH" cargo build --manifest-path src/javascript/v8_host/Cargo.toml --release --lib; \
 	  V8_TARGET="$$(cargo metadata --manifest-path src/javascript/v8_host/Cargo.toml --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')"; \
 	  cp "$$V8_TARGET/release/libhokka_v8.a" $(V8_LIB); \
@@ -191,32 +191,32 @@ $(BUILD_DIR)/hokka: $(CLI_OBJS) $(BUILD_DIR)/libhokka_core.a $(V8_LIB)
 	$(CC) $(CLI_OBJS) $(V8_LIB) $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $@
 
 citations:
-	python3 scripts/check-citations.py
+	python3 tools/check-citations.py
 
 # v0.7.1 WPT foundation (pinned 7901dcf; see docs/evidence/wpt-071/README.md)
 wpt071-manifest:
-	python3 judges/wpt_manifest_gen.py
+	python3 tests/web_platform/wpt_manifest_gen.py
 
 wpt071-smoke: cli
-	python3 judges/wpt_runner.py --hokka-only --suite encoding_testharness \
-		--manifest judges/wpt071_manifest.json --out build/wpt071-smoke.json
+	python3 tests/web_platform/wpt_runner.py --hokka-only --suite encoding_testharness \
+		--manifest tests/web_platform/wpt071_manifest.json --out build/wpt071-smoke.json
 
 wpt071-baseline: cli
-	python3 judges/wpt_runner.py --hokka-only --suite all \
-		--manifest judges/wpt071_manifest.json --out build/wpt071-baseline.json
+	python3 tests/web_platform/wpt_runner.py --hokka-only --suite all \
+		--manifest tests/web_platform/wpt071_manifest.json --out build/wpt071-baseline.json
 
 wpt071-cluster:
-	python3 judges/wpt_cluster.py build/wpt071-baseline.json --out-dir build/wpt071
+	python3 tests/web_platform/wpt_cluster.py build/wpt071-baseline.json --out-dir build/wpt071
 
 wpt071-queue:
-	python3 judges/wpt_queue.py build/wpt071/wpt-queue.json --next 15
+	python3 tests/web_platform/wpt_queue.py build/wpt071/wpt-queue.json --next 15
 
 evidence-validate:
-	python3 judges/evidence_contract.py --self-test
-	python3 judges/evidence_contract.py --all docs/evidence/examples
+	python3 tests/judges/evidence_contract.py --self-test
+	python3 tests/judges/evidence_contract.py --all docs/evidence/examples
 
 h0: all
-	python3 judges/h0_runner.py
+	python3 tests/judges/h0_runner.py
 
 v8-judge: $(BUILD_DIR)/libhokka_core.a
 	cd src/javascript/v8_host && cargo run --release
@@ -224,92 +224,93 @@ v8-judge: $(BUILD_DIR)/libhokka_core.a
 memory-history-test: $(BUILD_DIR)/memory_history_test
 	./$(BUILD_DIR)/memory_history_test
 
-$(BUILD_DIR)/memory_history_test: judges/memory_history_test.c src/operating_systems/cocoa/HokkaMemoryHistory.c src/operating_systems/cocoa/HokkaMemoryHistory.h
+$(BUILD_DIR)/memory_history_test: tests/judges/memory_history_test.c src/operating_systems/cocoa/HokkaMemoryHistory.c src/operating_systems/cocoa/HokkaMemoryHistory.h
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O2 -Wall -Wextra -Isrc/operating_systems/cocoa judges/memory_history_test.c src/operating_systems/cocoa/HokkaMemoryHistory.c -o $(BUILD_DIR)/memory_history_test
+	$(CC) -O2 -Wall -Wextra -Isrc tests/judges/memory_history_test.c src/operating_systems/cocoa/HokkaMemoryHistory.c -o $(BUILD_DIR)/memory_history_test
 
 pointer-selection-test: $(BUILD_DIR)/pointer_selection_test
 	./$(BUILD_DIR)/pointer_selection_test
 
-$(BUILD_DIR)/pointer_selection_test: judges/pointer_selection_judge.c src/input/page_pointer.c src/input/page_pointer.h $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/pointer_selection_test: tests/judges/pointer_selection_judge.c src/input/page_pointer.c src/input/page_pointer.h $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) judges/pointer_selection_judge.c src/input/page_pointer.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/pointer_selection_test
+	$(CC) $(CFLAGS) tests/judges/pointer_selection_judge.c src/input/page_pointer.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/pointer_selection_test
 
 entities-test: core
-	@GOOSE="$$(./scripts/install-goose.sh)" && \
-	 "$$GOOSE" build -O1 -o $(BUILD_DIR)/entities_test tests/unit/html/entities_test.goose
+	@python3 -c 'import shutil, pathlib; d=pathlib.Path("$(BUILD_DIR)/entities_test_src"); shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True); shutil.copytree("src/html", d/"html"); shutil.copytree("src/character_encoding", d/"character_encoding"); shutil.copytree("src/document", d/"document"); shutil.copytree("src/dom", d/"dom"); shutil.copy("src/limits.goose", d/"limits.goose"); shutil.copy("tests/unit/html/entities_test.goose", d/"entities_test.goose")'
+	@GOOSE="$$(./tools/install-goose.sh)" && \
+	 "$$GOOSE" build -O1 -o $(BUILD_DIR)/entities_test $(BUILD_DIR)/entities_test_src/entities_test.goose
 	$(BUILD_DIR)/entities_test
 
 encoding-lexbor-test: $(BUILD_DIR)/encoding_lexbor_test
 	./$(BUILD_DIR)/encoding_lexbor_test
 
-$(BUILD_DIR)/encoding_lexbor_test: tests/encoding_lexbor_test.c $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/encoding_lexbor_test: tests/unit/character_encoding/lexbor_test.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -Wall -Wextra tests/encoding_lexbor_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/encoding_lexbor_test
+	$(CC) -O1 -Wall -Wextra tests/unit/character_encoding/lexbor_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/encoding_lexbor_test
 
 encoding-transport-test: $(BUILD_DIR)/encoding_transport_test
 	./$(BUILD_DIR)/encoding_transport_test
 
-$(BUILD_DIR)/encoding_transport_test: tests/encoding_transport_test.c $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/encoding_transport_test: tests/unit/character_encoding/transport_test.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) tests/encoding_transport_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/encoding_transport_test
+	$(CC) $(CFLAGS) tests/unit/character_encoding/transport_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/encoding_transport_test
 
 form-input-test: $(BUILD_DIR)/form_input_test
 	./$(BUILD_DIR)/form_input_test
 
-$(BUILD_DIR)/form_input_test: judges/form_input_judge.c $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/form_input_test: tests/judges/form_input_judge.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) judges/form_input_judge.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/form_input_test
+	$(CC) $(CFLAGS) tests/judges/form_input_judge.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/form_input_test
 
 page-click-test: $(BUILD_DIR)/page_click_test
 	./$(BUILD_DIR)/page_click_test
 
-$(BUILD_DIR)/page_click_test: judges/page_click_test.c src/input/page_pointer.c src/input/page_pointer.h src/browser_interface/chrome_shell.c src/browser_interface/chrome_document.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/page_click_test: tests/judges/page_click_test.c src/input/page_pointer.c src/input/page_pointer.h src/browser_interface/chrome_shell.c src/browser_interface/chrome_document.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include judges/page_click_test.c src/input/page_pointer.c src/browser_interface/chrome_shell.c src/browser_interface/chrome_document.c src/localization/settings.c src/operating_systems/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
+	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/judges/page_click_test.c src/input/page_pointer.c src/browser_interface/chrome_shell.c src/browser_interface/chrome_document.c src/localization/settings.c src/operating_systems/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
 
 image-transient-test: core
-	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc judges/image_transient_test.c src/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
+	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc tests/judges/image_transient_test.c src/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
 	./$(BUILD_DIR)/image_transient_test
 
 test: all citations l10n-check l10n-test hardcoded-strings-check entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test page-click-test
-	python3 judges/run_judges.py
-	python3 judges/select_control_judge.py
-	python3 judges/message_channel_judge.py
-	python3 judges/h0_runner.py
-	python3 judges/m2_net_judge.py
-	python3 judges/m3_live_dom_judge.py
-	python3 judges/m4_lifecycle_judge.py
-	python3 judges/security_sandbox_judge.py
-	python3 judges/devtools_judge.py
-	python3 tests/encoding_entities_test.py
+	python3 tests/judges/run_judges.py
+	python3 tests/judges/select_control_judge.py
+	python3 tests/judges/message_channel_judge.py
+	python3 tests/judges/h0_runner.py
+	python3 tests/judges/m2_net_judge.py
+	python3 tests/judges/m3_live_dom_judge.py
+	python3 tests/judges/m4_lifecycle_judge.py
+	python3 tests/judges/security_sandbox_judge.py
+	python3 tests/judges/devtools_judge.py
+	python3 tests/unit/html/encoding_entities_test.py
 	$(MAKE) v8-judge
 
 semantic: all
-	./$(BUILD_DIR)/hokka --semantic fixtures/welcome.html
+	./$(BUILD_DIR)/hokka --semantic tests/fixtures/welcome.html
 
 ifeq ($(UNAME_S),Darwin)
 run: macos-app
 	open ./$(BUILD_DIR)/Hokka.app
 else
 run: linux-app
-	./$(BUILD_DIR)/hokka-linux fixtures/welcome.html
+	./$(BUILD_DIR)/hokka-linux tests/fixtures/welcome.html
 endif
 
 benchmark: all
-	./$(BUILD_DIR)/hokka --bench fixtures/welcome.html
+	./$(BUILD_DIR)/hokka --bench tests/fixtures/welcome.html
 
 image-mem-judge: cli
-	python3 judges/image_memory_judge.py
+	python3 tests/judges/image_memory_judge.py
 
 image-mem-charts:
-	python3 scripts/gen-image-mem-charts.py
+	python3 tools/gen-image-mem-charts.py
 
 image-display-judge: cli
-	python3 judges/image_display_decode_judge.py
+	python3 tests/judges/image_display_decode_judge.py
 
 image-display-charts:
-	python3 scripts/gen-image-display-charts.py
+	python3 tools/gen-image-display-charts.py
 
 macos-app: core v8-lib
 	./src/operating_systems/cocoa/build-macos-app.sh

@@ -4,13 +4,13 @@
 //
 // WHY
 //   Provides a lean native Linux desktop browser shell over X11 and Cairo
-//   that renders Goose Scene IR via host/scene_painter.c, executes JS via V8,
+//   that renders Goose Scene IR via src/rasterization/cpu/scene_painter.c, executes JS via V8,
 //   and embeds the full 9-panel HokkaDevTools UI without Electron or WebKit
 //   [M:Y1] [M:Y2] [M:Y5].
 //
 // WHAT
 //   - Scene IR -> Cairo rasterizer (rectangles, rounded borders, text, images).
-//   - The window frame is Hokka UI (#148): host/chrome_shell.c builds the
+//   - The window frame is Hokka UI (#148): src/browser_interface/chrome_shell.c builds the
 //     chrome document (titlebar, memory chip, sidebar, card, flyouts, page
 //     menu, docked DevTools markup from host/devtools_html.c) and this file
 //     paints it below and above the page, as windows/main.cpp does. Clicks
@@ -31,10 +31,10 @@
 //   - Headless --smoke-check and --capture-devtools <out.png> modes.
 //
 // WHERE
-//   linux/hokka_linux.c ──calls──▶ hokka_* (Goose core)
-//                       ──calls──▶ host/net_broker.c, host/scene_painter.c
-//                       ──calls──▶ host/devtools_core.c, host/devtools_ui.c
-//                       ──calls──▶ host/devtools_html.c, host/chrome_shell.c
+//   src/operating_systems/linux/main.c ──calls──▶ hokka_* (Goose core)
+//                       ──calls──▶ host/net_broker.c, src/rasterization/cpu/scene_painter.c
+//                       ──calls──▶ src/developer_tools/core.c, src/developer_tools/ui.c
+//                       ──calls──▶ host/devtools_html.c, src/browser_interface/chrome_shell.c
 //                       ──calls──▶ host/hokka_js_abi.h (libhokka_v8.a; none with --no-js)
 //
 // INVARIANTS
@@ -696,7 +696,7 @@ static int lx_on_page(float x, float y) {
 // True when window point (x, y) is on the closed bottom command pill's own
 // geometry (#255). The pill floats over the page card, so page dispatch must
 // win everywhere else: only the pill rect itself routes to chrome.
-// Rect mirrors host/chrome_shell.c command_bar_rect (CMD_BAR_* constants).
+// Rect mirrors src/browser_interface/chrome_shell.c command_bar_rect (CMD_BAR_* constants).
 static int lx_on_command_pill(float x, float y) {
     float page_x = g_shell.sidebar_visible ? 272.0f : 0.0f;
     float page_r = g_shell.page_x + g_shell.page_w;
@@ -1534,7 +1534,7 @@ static void lx_run_command_row(LxApp *app, int row, const char *query) {
         row -= 2;
     } else row -= 1;   // the Suggestions header is not selectable
     if (row == 0) lx_open_url(app, app->current_url);
-    else if (row == 1) lx_open_url(app, "fixtures/welcome.html");
+    else if (row == 1) lx_open_url(app, "tests/fixtures/welcome.html");
     else if (row == 2) lx_toggle_devtools(app);
     else if (row == 3) lx_copy_to_clipboard(app, app->current_url);
 }
@@ -1640,7 +1640,7 @@ static void lx_run_chrome_command(LxApp *app, HokkaChromeCmd command, int32_t ar
         break;
     case HOKKA_CHROME_CMD_HOME:
         lx_close_overlay(app);
-        lx_open_url(app, "fixtures/welcome.html");
+        lx_open_url(app, "tests/fixtures/welcome.html");
         break;
     case HOKKA_CHROME_CMD_MEMORY:   lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_MEMORY); break;
     case HOKKA_CHROME_CMD_SETTINGS: lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_SETTINGS); break;
@@ -1879,7 +1879,7 @@ static void lx_handle_keypress(LxApp *app, XKeyEvent *kev, int in_dt_win) {
 // Smoke-check & headless PNG capture
 // ----------------------------------------------------------------------------
 
-// Runs headless smoke check matching macos/main.m and windows/main.cpp.
+// Runs headless smoke check matching src/operating_systems/cocoa/main.m and windows/main.cpp.
 // With `no_js`, the V8 step is replaced by a check that no JS engine exists
 // [M:JS_ABI].
 static int lx_run_smoke_check(const char *html_path, int no_js) {
@@ -1978,7 +1978,7 @@ int main(int argc, char **argv) {
         return rc;
     }
 
-    const char *target = "fixtures/welcome.html";
+    const char *target = "tests/fixtures/welcome.html";
     const char *capture_png = NULL;
     HokkaDevToolsPanel init_panel = HOKKA_DT_PANEL_SAYFA;
     int init_dt = 0;
