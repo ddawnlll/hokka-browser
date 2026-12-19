@@ -30,7 +30,7 @@
 #   Each CLI run has a 30-second deadline. Timeout failures omit the URL.
 #   Exit, URL and title mismatch, 404 and denial failures omit raw command output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
-#   Diagnostics omit inline documents and scripts, malformed UTF-8, URLs over 160 bytes, userinfo, queries, fragments and
+#   Diagnostics omit file URLs, blob handles, inline documents and scripts, malformed UTF-8, URLs over 160 bytes, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
@@ -336,12 +336,13 @@ def main() -> int:
             "data:,private-marker", "DaTa:text/plain,private-marker", "  DATA:,private-marker",
             "  JaVaScRiPt:private-marker", "javascriptx:visible-marker",
             "BlOb:https://example.invalid/private-marker", "  blob:null/private-marker",
-            "blobx:visible-marker",
+            "blobx:visible-marker", "  FiLe:///private-marker", "filex:visible-marker",
         ))
+        denials.append((FILE_TARGET + "/private-marker", "cannot open local file", []))
         denials.append((FILE_TARGET + "%00ignored", "invalid local file path", []))
         denials.append((FILE_TARGET + "/%0Aforged?marker", "cannot open local file", []))
         denials.append((FILE_TARGET + "/%0Dforged#fragment-marker", "cannot open local file", []))
-        # Check length redaction independently of query redaction.
+        # Reject oversized local paths with and without a query.
         for suffix in ("", "?marker"):
             denials.append(("file:///" + "x" * 4095 + suffix, "invalid local file path", []))
         # WinHTTP checks the next scheme explicitly; libcurl rejects it in transit.
@@ -350,8 +351,7 @@ def main() -> int:
         userinfo_denial = "network error: Login denied"
         if sys.platform == "win32":
             userinfo_denial = "redirect escaped LOCAL_ONLY policy: [redacted]"
-            file_label = FILE_TARGET if len(FILE_TARGET.encode("utf-8")) <= MAX_LABEL_BYTES else "[redacted]"
-            file_denial = f"blocked URL scheme (only http, https allowed): {file_label}"
+            file_denial = "blocked URL scheme (only http, https allowed): [redacted]"
             limit_denial = "too many redirects (max 10)"
         # Ten redirects reach /redir; following its Location would be hop eleven.
         denials.append((f"{base}/oversized", "response exceeded 16 MiB limit", ["/oversized"]))
@@ -419,7 +419,7 @@ def main() -> int:
             if result.stdout:
                 raise AssertionError("unexpected stdout for blocked URL")
             redact = (url in sensitive_urls
-                      or url.lstrip().lower().startswith(("data:", "javascript:", "blob:"))
+                      or url.lstrip().lower().startswith(("data:", "javascript:", "blob:", "file:"))
                       or "@" in url or "?" in url or "#" in url
                       or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
             displayed_url = "[redacted]" if redact else url
