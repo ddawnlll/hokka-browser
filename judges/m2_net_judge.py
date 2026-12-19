@@ -364,9 +364,12 @@ def main() -> int:
             "mms:123", "mmsx:visible-marker", "MmStO:123:private-message", "mmstox:visible-marker",
             "otpauth://totp/private-label", "  OtPaUtH://hotp/private-label", "otpauthx:visible-marker",
         ))
-        nested_files = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
-                        "archive:C:/private-marker", "outer:inner: d:private-marker")
-        denials.extend((url, scheme_denial, []) for url in nested_files)
+        nested_private = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
+                          "archive:C:/private-marker", "outer:inner: d:private-marker",
+                          "archive:ZiP:/private-marker", "outer:inner: DaTa:,private-marker",
+                          "outer:mailto:private-alias")
+        denials.extend((url, scheme_denial, []) for url in nested_private)
+        denials.append(("outer:datax:visible-marker", scheme_denial, []))
         denials.append(("archive:filex:visible-marker", scheme_denial, []))
         denials.append(("archive:de:visible-marker", scheme_denial, []))
         # Embedded URL whitespace defeats literal scheme matching; never echo the payload.
@@ -466,7 +469,7 @@ def main() -> int:
             if result.stdout:
                 raise AssertionError("unexpected stdout for blocked URL")
             redact = (url in sensitive_urls or url in split_schemes or url in local_paths
-                      or url in nested_files
+                      or url in nested_private
                       or url.lstrip().lower().startswith((
                           "data:", "javascript:", "blob:", "file:", "content:", "filesystem:",
                           "view-source:", "jar:", "zip:",

@@ -36,8 +36,8 @@
 extern "C" {
 #endif
 
-// Returns a borrowed label, hiding raw paths, even nested drive prefixes and file: URLs, filesystem:,
-// file:, content:, view-source:, jar:, zip:, data:, javascript:, blob:, tel:,
+// Returns a borrowed label, hiding raw paths, drive prefixes and these schemes even when nested:
+// filesystem:, file:, content:, view-source:, jar:, zip:, data:, javascript:, blob:, tel:,
 // sip:, sips:, xmpp:, skype:, facetime:, facetime-audio:, sms:, smsto:, mms:, mmsto:, mailto:, geo: and
 // otpauth: URLs, URLs over 160 bytes and those with potential credentials,
 // malformed UTF-8, ASCII and C1 controls,

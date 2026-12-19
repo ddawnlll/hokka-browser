@@ -212,6 +212,22 @@ static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult 
     fn(&ev, ctx);
 }
 
+// Apply the same privacy policy to outer schemes and wrapped URLs.
+static int has_private_scheme(const char *scheme) {
+    return has_url_scheme(scheme, "data:") || has_url_scheme(scheme, "file:") ||
+        has_url_scheme(scheme, "content:") || has_url_scheme(scheme, "filesystem:") ||
+        has_url_scheme(scheme, "view-source:") || has_url_scheme(scheme, "jar:") ||
+        has_url_scheme(scheme, "zip:") ||
+        has_url_scheme(scheme, "javascript:") || has_url_scheme(scheme, "blob:") ||
+        has_url_scheme(scheme, "tel:") || has_url_scheme(scheme, "otpauth:") ||
+        has_url_scheme(scheme, "sip:") || has_url_scheme(scheme, "sips:") ||
+        has_url_scheme(scheme, "xmpp:") || has_url_scheme(scheme, "skype:") ||
+        has_url_scheme(scheme, "facetime:") || has_url_scheme(scheme, "facetime-audio:") ||
+        has_url_scheme(scheme, "sms:") || has_url_scheme(scheme, "smsto:") ||
+        has_url_scheme(scheme, "mms:") || has_url_scheme(scheme, "mmsto:") ||
+        has_url_scheme(scheme, "mailto:") || has_url_scheme(scheme, "geo:");
+}
+
 // Hide potential tokens and prevent URLs from splitting or reordering denial text.
 const char *hokka_net_diagnostic_url(const char *url) {
     // Fit even the shortest denial field (DevTools) without splitting UTF-8.
@@ -274,29 +290,17 @@ const char *hokka_net_diagnostic_url(const char *url) {
         strchr("0123456789+.-", scheme[0])) {
         return "[redacted]";
     }
-    // Unknown wrappers can embed a file URL or a Windows drive path.
+    // Unknown wrappers can embed private URLs or Windows drive paths.
     for (const char *colon = scheme + prefix_length; colon; colon = strchr(colon + 1, ':')) {
         const char *payload = colon + 1;
         payload += strspn(payload, " ");
-        if (has_url_scheme(payload, "file:") ||
+        if (has_private_scheme(payload) ||
             (((payload[0] >= 'A' && payload[0] <= 'Z') ||
               (payload[0] >= 'a' && payload[0] <= 'z')) && payload[1] == ':')) {
             return "[redacted]";
         }
     }
-    // These schemes carry private content or recipients even without a query.
-    if (continuations || has_url_scheme(scheme, "data:") || has_url_scheme(scheme, "file:") ||
-        has_url_scheme(scheme, "content:") || has_url_scheme(scheme, "filesystem:") ||
-        has_url_scheme(scheme, "view-source:") || has_url_scheme(scheme, "jar:") ||
-        has_url_scheme(scheme, "zip:") ||
-        has_url_scheme(scheme, "javascript:") || has_url_scheme(scheme, "blob:") ||
-        has_url_scheme(scheme, "tel:") || has_url_scheme(scheme, "otpauth:") ||
-        has_url_scheme(scheme, "sip:") || has_url_scheme(scheme, "sips:") ||
-        has_url_scheme(scheme, "xmpp:") || has_url_scheme(scheme, "skype:") ||
-        has_url_scheme(scheme, "facetime:") || has_url_scheme(scheme, "facetime-audio:") ||
-        has_url_scheme(scheme, "sms:") || has_url_scheme(scheme, "smsto:") ||
-        has_url_scheme(scheme, "mms:") || has_url_scheme(scheme, "mmsto:") ||
-        has_url_scheme(scheme, "mailto:") || has_url_scheme(scheme, "geo:")) {
+    if (continuations || has_private_scheme(scheme)) {
         return "[redacted]";
     }
     return url;
