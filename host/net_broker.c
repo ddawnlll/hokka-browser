@@ -23,7 +23,8 @@
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
 //   - Policy errors omit file URLs, inline documents, scripts, blob handles,
 //     phone and email recipients, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
-//     malformed UTF-8, ASCII or C1 controls, line breaks or bidi controls.
+//     malformed UTF-8, ASCII or C1 controls, line breaks, invisible break
+//     controls or bidi controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
@@ -244,8 +245,12 @@ const char *hokka_net_diagnostic_url(const char *url) {
             (byte == 0xd8 && cursor[1] == 0x9c)) {
             return "[redacted]";
         }
+        // Invisible break controls can make distinct targets look identical.
+        if (byte == 0xef && cursor[1] == 0xbb && cursor[2] == 0xbf) {
+            return "[redacted]"; // U+FEFF zero width no-break space
+        }
         if (byte == 0xe2 && cursor[1] == 0x80 &&
-            (cursor[2] == 0x8e || cursor[2] == 0x8f ||
+            (cursor[2] == 0x8b || cursor[2] == 0x8e || cursor[2] == 0x8f ||
              (cursor[2] >= 0xa8 && cursor[2] <= 0xae))) {
             return "[redacted]";
         }

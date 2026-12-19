@@ -39,7 +39,7 @@ extern "C" {
 // Returns a borrowed label, hiding file:, data:, javascript:, blob:, tel:,
 // sms:, smsto:, mms:, mmsto:, mailto:, geo: and otpauth: URLs, URLs over
 // 160 bytes and those with potential credentials, malformed UTF-8, ASCII and C1 controls,
-// line breaks or bidi controls.
+// line breaks, invisible break controls or bidi controls.
 const char *hokka_net_diagnostic_url(const char *url);
 
 typedef enum {
