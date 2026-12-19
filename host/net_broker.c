@@ -265,6 +265,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
         has_url_scheme(scheme, "view-source:") ||
         has_url_scheme(scheme, "javascript:") || has_url_scheme(scheme, "blob:") ||
         has_url_scheme(scheme, "tel:") || has_url_scheme(scheme, "otpauth:") ||
+        has_url_scheme(scheme, "sip:") || has_url_scheme(scheme, "sips:") ||
         has_url_scheme(scheme, "facetime:") || has_url_scheme(scheme, "facetime-audio:") ||
         has_url_scheme(scheme, "sms:") || has_url_scheme(scheme, "smsto:") ||
         has_url_scheme(scheme, "mms:") || has_url_scheme(scheme, "mmsto:") ||
