@@ -1628,6 +1628,7 @@ static void fill_shell_view(HokkaShellView &v, uint32_t win_w, uint32_t win_h) {
 
     // 5. Command bar text and, when open, its rows.
     copy_wide_utf8(st.command_text, 256, v.command_text, sizeof(v.command_text));
+    v.command_selected_all = (st.overlay == HOKKA_OVERLAY_COMMAND && st.command_all_selected) ? 1 : 0;
     if (st.overlay == HOKKA_OVERLAY_COMMAND) {
         static HokkaUiCommandRow rows[HOKKA_SHELL_MAX_ROWS];
         v.row_count = hokka_win_ui_command_rows(g_app.ui, &st, rows, HOKKA_SHELL_MAX_ROWS, &v.row_selected);
@@ -2084,9 +2085,9 @@ static bool devtools_text_focus(void) {
            g_app.dt_ui.prompt_op || g_app.dt_ui.menu_target;
 }
 
-// True for a WM_CHAR that DevTools should take: Ctrl-only chords are
-// shortcuts, but Ctrl+Alt is AltGr and types characters.
-static bool devtools_char_allowed(void) {
+// True for a WM_CHAR that a text field should take: Ctrl-only chords are
+// shortcuts, but Ctrl+Alt is AltGr and types characters (#157).
+static bool text_char_allowed(void) {
     bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     bool alt  = (GetKeyState(VK_MENU) & 0x8000) != 0;
     return !ctrl || alt;
@@ -2677,7 +2678,7 @@ static LRESULT CALLBACK DevToolsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             break;
         }
         case WM_CHAR:
-            if (devtools_char_allowed()) {
+            if (text_char_allowed()) {
                 HokkaDevToolsAction act = hokka_devtools_ui_on_char(
                     &g_app.dt_ui, g_app.dt, static_cast<uint32_t>(wParam));
                 if (act.kind != HOKKA_DT_ACT_NONE) {
@@ -2790,6 +2791,7 @@ static void execute_ui_action(const HokkaUiAction &act) {
 
     switch (act.kind) {
         case HOKKA_UI_ACTION_NONE:
+        case HOKKA_UI_ACTION_CONSUMED:
             break;
         case HOKKA_UI_ACTION_SELECT_TAB:
         case HOKKA_UI_ACTION_WAKE_TAB:
@@ -2814,6 +2816,7 @@ static void execute_ui_action(const HokkaUiAction &act) {
             PostMessageW(g_app.main_hwnd, WM_CLOSE, 0, 0);
             break;
         case HOKKA_UI_ACTION_COMMAND_TOGGLE:
+            g_app.ui_state.command_all_selected = false;
             if (g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND) {
                 g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
             } else {
@@ -2916,6 +2919,8 @@ static bool handle_keydown(WPARAM vk) {
     bool ctrl  = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
     bool alt   = (GetKeyState(VK_MENU) & 0x8000) != 0;
+    // AltGr reports as Ctrl+Alt on Windows; it types a character, not a chord.
+    bool shortcut_ctrl = ctrl && !alt;
 
     // DevTools text focus (Kod editor, search, REPL) gets every key first,
     // before page selection copy, chrome shortcuts and page scrolling.
@@ -2940,7 +2945,7 @@ static bool handle_keydown(WPARAM vk) {
     }
 
     // Ctrl+C copies the page selection when no overlay or command bar is open.
-    if (ctrl && !shift && vk == 'C' && g_app.ui_state.overlay == HOKKA_OVERLAY_NONE) {
+    if (ctrl && !shift && !alt && vk == 'C' && g_app.ui_state.overlay == HOKKA_OVERLAY_NONE) {
         std::string sel = selection_text_utf8();
         if (!sel.empty()) {
             copy_text_to_clipboard(sel);
@@ -2952,7 +2957,7 @@ static bool handle_keydown(WPARAM vk) {
     wchar_t prev_cmd[256] = {};
     wcscpy_s(prev_cmd, g_app.ui_state.command_text);
     if (g_app.ui) {
-        HokkaUiAction act = hokka_win_ui_on_key(g_app.ui, &g_app.ui_state, vk, ctrl, shift);
+        HokkaUiAction act = hokka_win_ui_on_key(g_app.ui, &g_app.ui_state, vk, shortcut_ctrl, shift);
         bool cmd_changed = wcscmp(prev_cmd, g_app.ui_state.command_text) != 0;
         if (act.kind != HOKKA_UI_ACTION_NONE || g_app.ui_state.overlay != before_ov || cmd_changed) {
             execute_ui_action(act);
@@ -2960,7 +2965,7 @@ static bool handle_keydown(WPARAM vk) {
         }
     }
 
-    if (ctrl && shift) {
+    if (ctrl && shift && !alt) {
         if (vk == 'S') { sleep_background_tabs(); return true; }
         if (vk == 'M') {
             g_app.ui_state.overlay = (g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY)
@@ -2997,6 +3002,7 @@ static bool handle_keydown(WPARAM vk) {
         if (vk == 'W') { close_tab(); return true; }
         if (vk == 'L') {
             g_app.ui_state.command_text[0] = L'\0';
+            g_app.ui_state.command_all_selected = false;
             g_app.ui_state.overlay = (g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND)
                 ? HOKKA_OVERLAY_NONE : HOKKA_OVERLAY_COMMAND;
             sync_hokka_shell();
@@ -3715,7 +3721,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 }
             }
             if (g_app.ui && g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND &&
-                (GetKeyState(VK_CONTROL) & 0x8000) == 0) {
+                text_char_allowed()) {
                 HokkaUiAction act = hokka_win_ui_on_char(g_app.ui, &g_app.ui_state,
                                                          static_cast<wchar_t>(wParam));
                 execute_ui_action(act);
@@ -3725,7 +3731,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 g_app.ui_state.overlay == HOKKA_OVERLAY_NONE &&
                 (g_app.ui_state.devtools_mode == HOKKA_DT_WIN_SIDE ||
                  g_app.ui_state.devtools_mode == HOKKA_DT_WIN_MAX) &&
-                devtools_char_allowed()) {
+                text_char_allowed()) {
                 HokkaDevToolsAction dact = hokka_devtools_ui_on_char(
                     &g_app.dt_ui, g_app.dt, static_cast<uint32_t>(wParam));
                 if (dact.kind != HOKKA_DT_ACT_NONE) {

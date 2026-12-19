@@ -131,6 +131,7 @@ typedef struct {
     int recovered_tabs;
     uint64_t recovered_bytes;
     char command_text[768];       // typed into the command bar
+    uint8_t command_selected_all; // highlight the whole command text (Ctrl+A, #157)
     int row_count;
     int row_selected;             // keyboard cursor among non-header rows
     HokkaShellRow rows[HOKKA_SHELL_MAX_ROWS];
