@@ -34,7 +34,8 @@
 #   phone, SIP, XMPP, Skype, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
 #   malformed UTF-8, URLs over 160 bytes,
 #   userinfo, queries, fragments and
-#   ASCII and C1 controls, soft hyphens, Unicode line breaks, bidi and legacy formatting controls.
+#   ASCII and C1 controls, soft hyphens, Unicode line breaks, invisible operators,
+#   bidi and legacy formatting controls.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -427,9 +428,10 @@ def main() -> int:
                           "https://example.com/\u2029paragraph-separator")
         # Test each control alone so one redaction cannot mask a missed control.
         bidi_controls = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+        invisible_operators = "\u2061\u2062\u2063\u2064"
         legacy_controls = "\u206a\u206b\u206c\u206d\u206e\u206f"
         sensitive_urls += tuple(f"https://example.com/{control}marker"
-                                for control in bidi_controls + legacy_controls)
+                                for control in bidi_controls + invisible_operators + legacy_controls)
         # POSIX argv permits stray bytes, overlong encodings, surrogates and truncated scalars.
         if sys.platform != "win32":
             malformed = (b"\x9b", b"\xff", b"\xc0\xaf", b"\xe0\x80\x80", b"\xed\xa0\x80",
