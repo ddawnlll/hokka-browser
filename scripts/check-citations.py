@@ -25,13 +25,15 @@ STABLE_TAGS = {
     # Locked principles & direction rules
     *[f"I{i}" for i in range(1, 11)],
     *[f"Y{i}" for i in range(1, 9)],
-    # Experiments
-    *[f"E{i}" for i in range(1, 24)],
+    # Experiments (E24 from 0.8.0, E25–E33 from 0.9.0)
+    *[f"E{i}" for i in range(1, 34)],
     # Gates & lanes
     "H0", "V0", "LANG_GATE", "M1c", *[f"M{i}" for i in range(2, 8)],
     *[f"K{i}" for i in range(1, 9)],
-    # Research records
-    *[f"R{i}" for i in range(1, 11)],
+    # 0.9.0 waves (§12.1d); named W so they never collide with milestone tags
+    *[f"W{i}" for i in range(1, 7)],
+    # Research records (R11–R15 from 0.9.0)
+    *[f"R{i}" for i in range(1, 16)],
     # Algebraic rendering rule registry (distinct from research records)
     *[f"ARSC-R{i}" for i in range(1, 11)],
     # Evidence labels
@@ -44,13 +46,19 @@ STABLE_TAGS = {
     "PORTABILITY", "DEPENDENCY_CONTRACT", "ENCODING_GATE",
     # 0.7.0 architecture (§12.1b)
     "HOKKA_BACKEND", "TIER1", "TIER2", "TIER3", "JS_ABI", "SHELL_CONTRACT", "HOKKA_UI",
+    # 0.8.0 architecture (§10h, §12.1c)
+    "TEXT_GEOMETRY", "PAINT_TRACE",
+    # 0.9.0 architecture (§6.3, §10b, §10d, §10i)
+    "CPU_RENDERER", "GPU_HOST", "IMAGE_DIET", "MEMORY_GOVERNOR",
+    "SEMANTIC_PROTOCOL", "AGENT_MODE", "BOT_IDENTITY", "DENSITY_BENCH",
 }
 
 SCAN_DIRS = ["core", "host", "cli", "macos", "windows", "judges", "scripts"]
 SCAN_EXTS = {".goose", ".c", ".cpp", ".h", ".rs", ".m", ".mm", ".swift", ".py", ".sh", ".ps1"}
 CITE_RE = re.compile(r"\[M:([^\]]+)\]")
-SEC_RE = re.compile(r"^(?:0\.5\.[0-2]|0\.7\.0)§(\d+[a-z]?(?:\.\d+[a-z]?)?)$")
+SEC_RE = re.compile(r"^(?:0\.5\.[0-2]|0\.7\.0|0\.8\.0|0\.9\.0)§(\d+[a-z]?(?:\.\d+[a-z]?)?)$")
 REF_RE = re.compile(r"^ref(\d+)$")
+REF_MAX = 80  # numbered references in docs/monograph.md (64–80 added in 0.9.0)
 
 
 def load_monograph_sections(text: str) -> set[str]:
@@ -97,7 +105,7 @@ def main() -> int:
                     if sm and sm.group(1) in sections:
                         continue
                     rm = REF_RE.match(tag)
-                    if rm and 1 <= int(rm.group(1)) <= 63:
+                    if rm and 1 <= int(rm.group(1)) <= REF_MAX:
                         continue
                     rel = path.relative_to(ROOT)
                     errors.append(f"{rel}:{lineno}: unresolved monograph citation [M:{tag}]")
