@@ -36,7 +36,7 @@
 extern "C" {
 #endif
 
-// Returns a borrowed label, hiding filesystem:, file:, view-source:, data:, javascript:, blob:, tel:,
+// Returns a borrowed label, hiding raw paths, drive prefixes, filesystem:, file:, view-source:, data:, javascript:, blob:, tel:,
 // sip:, sips:, xmpp:, skype:, facetime:, facetime-audio:, sms:, smsto:, mms:, mmsto:, mailto:, geo: and
 // otpauth: URLs, URLs over 160 bytes and those with potential credentials,
 // malformed UTF-8, ASCII and C1 controls,

@@ -20,7 +20,7 @@
 #   userinfo and redirects to files must fail even after a safe hop.
 #   File and userinfo denials cover HTTP 301, 302, 303, 307 and 308.
 #   Local file paths must not truncate at encoded NUL or buffer limits.
-#   Open errors must not leak decoded paths or inject CR/LF, with either
+#   Open errors must not leak raw or decoded paths or inject CR/LF, with either
 #   userinfo, a query or a fragment alone triggering redaction even on scheme denial.
 #   Encoded NUL in a query or fragment must not invalidate a valid path.
 #   Successful commands emit no diagnostics. Loads visit only the expected
@@ -361,6 +361,11 @@ def main() -> int:
         # Embedded URL whitespace defeats literal scheme matching; never echo the payload.
         split_schemes = ("otpa\tuth://totp/private-label", "da\nta:,private-marker", "ma\rilto:private-alias")
         denials.extend((url, scheme_denial, []) for url in split_schemes)
+        # A colon anywhere makes the CLI try the scheme path instead of file:.
+        local_paths = ("README.md/private-marker", "/README.md/private:marker",
+                       r"C:\private-marker", "d:/private-marker", "C:private-marker")
+        denials.append((local_paths[0], "cannot open local file", []))
+        denials.extend((path, scheme_denial, []) for path in local_paths[1:])
         denials.append((FILE_TARGET + "/private-marker", "cannot open local file", []))
         denials.append((FILE_TARGET + "%00ignored", "invalid local file path", []))
         denials.append((FILE_TARGET + "/%0Aforged?marker", "cannot open local file", []))
@@ -447,7 +452,7 @@ def main() -> int:
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
                 raise AssertionError("unexpected stdout for blocked URL")
-            redact = (url in sensitive_urls or url in split_schemes
+            redact = (url in sensitive_urls or url in split_schemes or url in local_paths
                       or url.lstrip().lower().startswith((
                           "data:", "javascript:", "blob:", "file:", "filesystem:", "view-source:",
                           "tel:", "sip:", "sips:", "xmpp:", "skype:", "sms:", "mailto:", "geo:",

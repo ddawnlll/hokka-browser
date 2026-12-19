@@ -21,7 +21,7 @@
 // INVARIANTS
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
-//   - Policy errors omit file, filesystem and view-source URLs, inline documents, scripts, blob handles,
+//   - Policy errors omit raw paths, file, filesystem and view-source URLs, inline documents, scripts, blob handles,
 //     phone, chat and email recipients, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
 //     malformed UTF-8, ASCII or C1 controls, line breaks, invisible break
 //     controls, invisible operators, bidi controls or legacy formatting controls.
@@ -264,8 +264,14 @@ const char *hokka_net_diagnostic_url(const char *url) {
             return "[redacted]";
         }
     }
-    // These schemes carry private content or recipients even without a query.
+    // The CLI reports the original path, not its file: conversion. Treat
+    // single-letter prefixes as possible Windows drives, including C:relative.
     const char *scheme = url + strspn(url, " ");
+    size_t prefix_length = strcspn(scheme, ":/\\");
+    if (prefix_length <= 1 || scheme[prefix_length] != ':') {
+        return "[redacted]";
+    }
+    // These schemes carry private content or recipients even without a query.
     if (continuations || has_url_scheme(scheme, "data:") || has_url_scheme(scheme, "file:") ||
         has_url_scheme(scheme, "filesystem:") || has_url_scheme(scheme, "view-source:") ||
         has_url_scheme(scheme, "javascript:") || has_url_scheme(scheme, "blob:") ||
