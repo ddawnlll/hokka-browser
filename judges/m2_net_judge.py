@@ -343,6 +343,8 @@ def main() -> int:
             "blobx:visible-marker", "  FiLe:///private-marker", "filex:visible-marker",
             "content://provider/private-marker", "  CoNtEnT://provider/private-marker",
             "contentx:visible-marker",
+            "jar:file:///private-marker.jar!/index.html",
+            "  JaR:file:///C:/private-marker.jar!/index.html", "jarx:visible-marker",
             "view-source:file:///private-marker", "  View-Source:data:,private-marker",
             "view-sourcex:visible-marker", "web+demo.2-x:visible-marker", "  de:visible-marker",
             "filesystem:file:///temporary/private-marker",
@@ -458,7 +460,8 @@ def main() -> int:
                 raise AssertionError("unexpected stdout for blocked URL")
             redact = (url in sensitive_urls or url in split_schemes or url in local_paths
                       or url.lstrip().lower().startswith((
-                          "data:", "javascript:", "blob:", "file:", "content:", "filesystem:", "view-source:",
+                          "data:", "javascript:", "blob:", "file:", "content:", "filesystem:",
+                          "view-source:", "jar:",
                           "tel:", "sip:", "sips:", "xmpp:", "skype:", "sms:", "mailto:", "geo:",
                           "smsto:", "mms:", "mmsto:", "otpauth:", "facetime:", "facetime-audio:"))
                       or "@" in url or "?" in url or "#" in url

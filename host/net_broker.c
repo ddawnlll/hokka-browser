@@ -277,7 +277,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
     // These schemes carry private content or recipients even without a query.
     if (continuations || has_url_scheme(scheme, "data:") || has_url_scheme(scheme, "file:") ||
         has_url_scheme(scheme, "content:") || has_url_scheme(scheme, "filesystem:") ||
-        has_url_scheme(scheme, "view-source:") ||
+        has_url_scheme(scheme, "view-source:") || has_url_scheme(scheme, "jar:") ||
         has_url_scheme(scheme, "javascript:") || has_url_scheme(scheme, "blob:") ||
         has_url_scheme(scheme, "tel:") || has_url_scheme(scheme, "otpauth:") ||
         has_url_scheme(scheme, "sip:") || has_url_scheme(scheme, "sips:") ||
