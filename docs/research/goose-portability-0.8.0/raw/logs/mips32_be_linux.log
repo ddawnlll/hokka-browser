@@ -1,0 +1,4 @@
+core compile rc=0 sec=254.811 bytes=2174408
+probe link rc=0 sec=0.84 bytes=1965056
+run1 rc=1 sec=0.14 :: 
+run2 rc=1 sec=0.076 :: 

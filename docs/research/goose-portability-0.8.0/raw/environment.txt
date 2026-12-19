@@ -1,0 +1,63 @@
+# Environment
+Sat Dec 19 01:54:51 PM UTC 2026
+Linux 12735.example.com 6.12.115+deb13.1-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.115-2 (2026-11-01) x86_64 GNU/Linux
+
+## host
+Architecture:                            x86_64
+CPU(s):                                  6
+On-line CPU(s) list:                     0-5
+Model name:                              Intel(R) Xeon(R) CPU E5-2680 v2 @ 2.80GHz
+BogoMIPS:                                5599.99
+NUMA node0 CPU(s):                       0-5
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       5.1Gi       2.5Gi       1.7Gi       6.0Gi       6.5Gi
+
+## goose compiler
+goose v2026.5 (runtime e5a0f153665a)
+5b70aa8b6304ce4625af89f3038a5b1e85007dd284de13238ae2bae6d1d48b59  /home/quant/src/hokka-browser/.toolchain/goose-v2026.5/goose-v2026.5-linux-x64/goose
+ELF 64-bit LSB pie executable, x86-64, version 1 (GNU/Linux), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=f9a324c47e1505c39cc130605e7b538c75145d6c, for GNU/Linux 3.2.0, not stripped
+C compiler:   gcc 14.2.0, found on PATH
+              /usr/bin/cc
+C++ compiler: /usr/bin/g++
+style:        cc
+id:           gcc-14.2.0-a920ca84
+cmake:       /usr/bin/cmake (3.31.6)
+git:         /usr/bin/git (2.47.3)
+built in:     physics, gfx, audio, ui
+GOOSE_HOME:   /home/quant/.goose
+
+## pinned hashes
+512234cae1a14c15023ee6b42949a02ed9908aa37101ff999afef6a560700e07  build/hokka_core.c
+ca22918d2f04c4679beaadb431cc03b9e576af75cb619461aa8b045080206466  build/hokka_core.h
+0785bfcc596425432ed8ff2cc5774634789b9f1ef5ddae333a1c38e086bd595b  core/a11y_format.goose
+3e09a9b7604514ccd98a98d26cd55894ddc436078560176c9872b23ad1725ec5  core/a11y_roles.goose
+f4e0d84f6b0b3f46de2882c5f1a614233c7b7ace84a58433dd99ce055937d7ce  core/a11y_tree.goose
+512234cae1a14c15023ee6b42949a02ed9908aa37101ff999afef6a560700e07  build/hokka_core.c
+ca22918d2f04c4679beaadb431cc03b9e576af75cb619461aa8b045080206466  build/hokka_core.h
+core_goose_files=42 lines=39602 bytes=1594629
+generated_c_bytes=16672684 lines=119646
+hokka_base_commit=aab3e98cbd101a5f7fcec2f1903a3a07fec28cfa
+
+## fixtures
+2d095c9dbe5562e9308baa28db49aadb973d45fccb405956854b1cfe124c2605  fixtures/welcome.html
+7f57ca4053d6c2f3980d49bbc46695bcdf1512f2c88f1eb5212f21bfe3a8560e  fixtures/wikipedia_portal.html
+-rw-rw-r-- 1 quant quant   9852 Dec 19 14:21 fixtures/welcome.html
+-rw-rw-r-- 1 quant quant 122259 Dec 19 14:21 fixtures/wikipedia_portal.html
+
+## cross compilers
+gcc                        gcc (Debian 14.2.0-19) 14.2.0
+i686-linux-gnu-gcc         i686-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0
+aarch64-linux-gnu-gcc      aarch64-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0
+arm-linux-gnueabihf-gcc    arm-linux-gnueabihf-gcc (Debian 14.2.0-19) 14.2.0
+riscv64-linux-gnu-gcc      riscv64-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0
+powerpc-linux-gnu-gcc      powerpc-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0
+powerpc64-linux-gnu-gcc    powerpc64-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0
+mips-linux-gnu-gcc         mips-linux-gnu-gcc (Debian 14.2.0-13) 14.2.0
+i686-w64-mingw32-gcc       i686-w64-mingw32-gcc (GCC) 14-win32
+x86_64-w64-mingw32-gcc     x86_64-w64-mingw32-gcc (GCC) 14-win32
+qemu-aarch64               qemu-aarch64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)
+qemu-arm                   qemu-arm version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)
+qemu-riscv64               qemu-riscv64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)
+qemu-ppc                   qemu-ppc version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)
+qemu-ppc64                 qemu-ppc64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)
+qemu-mips                  qemu-mips version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)

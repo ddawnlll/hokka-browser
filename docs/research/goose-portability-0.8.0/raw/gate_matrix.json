@@ -1,0 +1,581 @@
+{
+  "baseline_big_endian_scene_hash": {
+    "fixtures/welcome.html": "7d9eb29ec399772a"
+  },
+  "baseline_scene_hash": {
+    "fixtures/welcome.html": "7d9eb29ec399772a",
+    "fixtures/wikipedia_portal.html": "92e04446023d6399"
+  },
+  "fixtures": {
+    "fixtures/welcome.html": {
+      "bytes": 9852,
+      "sha256": "2d095c9dbe5562e9308baa28db49aadb973d45fccb405956854b1cfe124c2605"
+    },
+    "fixtures/wikipedia_portal.html": {
+      "bytes": 122259,
+      "sha256": "7f57ca4053d6c2f3980d49bbc46695bcdf1512f2c88f1eb5212f21bfe3a8560e"
+    }
+  },
+  "goose": {
+    "binary_sha256_linux_x64": "5b70aa8b6304ce4625af89f3038a5b1e85007dd284de13238ae2bae6d1d48b59",
+    "release_published": "2026-12-02T22:38:39Z",
+    "runtime_hash": "e5a0f153665a",
+    "tag_commit": "3fcfb2fd38d8b96d21d7e6baa32c666ce0d60d22",
+    "version": "v2026.5"
+  },
+  "hokka": {
+    "GS_NEED_THREADS": 0,
+    "base_commit": "aab3e98cbd101a5f7fcec2f1903a3a07fec28cfa",
+    "core_goose_bytes": 1594629,
+    "core_goose_files": 42,
+    "core_goose_lines": 39602,
+    "generated_c_bytes": 16672684,
+    "generated_c_lines": 119646,
+    "generated_c_sha256": "512234cae1a14c15023ee6b42949a02ed9908aa37101ff999afef6a560700e07",
+    "mainregions": 100,
+    "mainstacks": 14,
+    "workerregions": 0
+  },
+  "schema": "hokka-goose-portability-gate/1",
+  "targets": {
+    "linux_aarch64": {
+      "arch": "aarch64",
+      "compile_status": "PASS",
+      "default": {
+        "compile": {
+          "obj_bytes": 1650744,
+          "rc": 0,
+          "sec": 214.253
+        },
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "1",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "17488",
+          "measure_calls": "4400",
+          "ptr_bytes": "8",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "16",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "17860",
+          "vmpeak_kb": "210054152",
+          "vmsize_kb": "210054148",
+          "wall_ms": "454"
+        },
+        "link": {
+          "exe_bytes": 1448456,
+          "rc": 0
+        },
+        "runs": [
+          {
+            "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=17488 vmpeak_kb=210054152 vmhwm_kb=17860 vmsize_kb=210054148 wall_ms=454",
+            "rc": 0,
+            "sec": 0.625,
+            "stderr_tail": ""
+          },
+          {
+            "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=17528 vmpeak_kb=210054148 vmhwm_kb=17912 vmsize_kb=210054144 wall_ms=544",
+            "rc": 0,
+            "sec": 0.656,
+            "stderr_tail": ""
+          }
+        ],
+        "status": "PASS"
+      },
+      "endian": "little",
+      "execution": "qemu-aarch64 -L /usr/aarch64-linux-gnu",
+      "os": "Linux",
+      "pointer_bytes": 8,
+      "requested_target": "Linux ARM64",
+      "runtime_status": "PASS"
+    },
+    "linux_arm32": {
+      "arch": "armv7l",
+      "compile_status": "PASS",
+      "default": {
+        "compile": {
+          "obj_bytes": 1347816,
+          "rc": 0,
+          "sec": 223.752
+        },
+        "fields": {},
+        "link": {
+          "exe_bytes": 1327956,
+          "rc": 0
+        },
+        "runs": [
+          {
+            "probe_line": "",
+            "rc": 1,
+            "sec": 0.347,
+            "stderr_tail": "goose runtime error: cannot reserve data stack address space\n"
+          },
+          {
+            "probe_line": "",
+            "rc": 1,
+            "sec": 0.225,
+            "stderr_tail": "goose runtime error: cannot reserve data stack address space\n"
+          }
+        ],
+        "status": "FAIL_RUNTIME"
+      },
+      "endian": "little",
+      "execution": "qemu-arm -L /usr/arm-linux-gnueabihf",
+      "fixes": {
+        "smallstack_1M": {
+          "portal_hash": "92e04446023d6399",
+          "status": "PASS",
+          "welcome_hash": "7d9eb29ec399772a"
+        }
+      },
+      "notes": "default 2 GiB reservation fails ('cannot reserve data stack address space'); 1 MiB reserve PASS with hashes identical to baseline.",
+      "os": "Linux",
+      "pointer_bytes": 4,
+      "requested_target": "Linux ARM32",
+      "runtime_status": "FAIL"
+    },
+    "linux_i386": {
+      "arch": "i386",
+      "compile_status": "PASS",
+      "default": {
+        "compile": {
+          "obj_bytes": 2215340,
+          "rc": 0,
+          "sec": 167.451
+        },
+        "fields": {},
+        "link": {
+          "exe_bytes": 2071876,
+          "rc": 0
+        },
+        "runs": [
+          {
+            "probe_line": "",
+            "rc": 1,
+            "sec": 0.023,
+            "stderr_tail": "goose runtime error: cannot reserve data stack address space\n"
+          },
+          {
+            "probe_line": "",
+            "rc": 1,
+            "sec": 0.003,
+            "stderr_tail": "goose runtime error: cannot reserve data stack address space\n"
+          }
+        ],
+        "status": "FAIL_RUNTIME"
+      },
+      "endian": "little",
+      "execution": "native on x86_64 kernel",
+      "fixes": {
+        "fexcess_precision_standard": {
+          "portal_hash": "92e04446023d6399",
+          "status": "PASS",
+          "welcome_hash": "7d9eb29ec399772a"
+        },
+        "smallstack_1M": {
+          "portal_hash": "51f05857d346b7f5",
+          "status": "PASS",
+          "vmpeak_kb": "210924",
+          "welcome_hash": "7d9eb29ec399772a"
+        },
+        "sse2_fpmath_sse": {
+          "portal_hash": "92e04446023d6399",
+          "status": "PASS",
+          "welcome_hash": "7d9eb29ec399772a"
+        }
+      },
+      "notes": "default GS_STACK_RESERVE=2 GiB: exit 1 'cannot reserve data stack address space'. With -DGS_STACK_RESERVE=1048576ull (existing --stack-reserve option) starts; portal scene_hash differs until FP flag fix (see fixes).",
+      "os": "Linux",
+      "pointer_bytes": 4,
+      "requested_target": "Linux i386",
+      "runtime_status": "FAIL"
+    },
+    "linux_mips32_be": {
+      "arch": "mips (32-bit BE)",
+      "compile_status": "PASS",
+      "default": {
+        "compile": {
+          "obj_bytes": 2174408,
+          "rc": 0,
+          "sec": 254.811
+        },
+        "fields": {},
+        "link": {
+          "exe_bytes": 1965056,
+          "rc": 0
+        },
+        "runs": [
+          {
+            "probe_line": "",
+            "rc": 1,
+            "sec": 0.14,
+            "stderr_tail": "goose runtime error: cannot reserve data stack address space\n"
+          },
+          {
+            "probe_line": "",
+            "rc": 1,
+            "sec": 0.076,
+            "stderr_tail": "goose runtime error: cannot reserve data stack address space\n"
+          }
+        ],
+        "status": "FAIL_RUNTIME"
+      },
+      "endian": "big",
+      "execution": "qemu-mips -L /usr/mips-linux-gnu",
+      "fixes": {
+        "smallstack_1M": {
+          "portal_hash": "92e04446023d6399",
+          "status": "PASS",
+          "welcome_hash": "7d9eb29ec399772a"
+        }
+      },
+      "notes": "default 2 GiB reservation fails; 1 MiB reserve PASS with hashes identical to x86-64 baseline.",
+      "os": "Linux",
+      "pointer_bytes": 4,
+      "requested_target": "MIPS",
+      "runtime_status": "FAIL"
+    },
+    "linux_ppc32_be": {
+      "arch": "powerpc (32-bit BE)",
+      "compile_status": "PASS",
+      "default": {
+        "compile": {
+          "obj_bytes": 1958104,
+          "rc": 0,
+          "sec": 259.755
+        },
+        "fields": {},
+        "link": {
+          "exe_bytes": 1960044,
+          "rc": 0
+        },
+        "runs": [
+          {
+            "probe_line": "",
+            "rc": 1,
+            "sec": 0.208,
+            "stderr_tail": "goose runtime error: cannot reserve data stack address space\n"
+          },
+          {
+            "probe_line": "",
+            "rc": 1,
+            "sec": 0.132,
+            "stderr_tail": "goose runtime error: cannot reserve data stack address space\n"
+          }
+        ],
+        "status": "FAIL_RUNTIME"
+      },
+      "endian": "big",
+      "execution": "qemu-ppc -L /usr/powerpc-linux-gnu",
+      "fixes": {
+        "smallstack_1M": {
+          "portal_hash": "92e04446023d6399",
+          "status": "PASS",
+          "welcome_hash": "7d9eb29ec399772a"
+        }
+      },
+      "notes": "default 2 GiB reservation fails; 1 MiB reserve PASS with hashes identical to x86-64 baseline.",
+      "os": "Linux",
+      "pointer_bytes": 4,
+      "requested_target": "Big-endian PowerPC (32-bit control)",
+      "runtime_status": "FAIL"
+    },
+    "linux_ppc64_be": {
+      "arch": "powerpc64 (64-bit BE)",
+      "compile_status": "PASS",
+      "default": {
+        "compile": {
+          "obj_bytes": 2462896,
+          "rc": 0,
+          "sec": 222.878
+        },
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "0",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "18912",
+          "measure_calls": "4400",
+          "ptr_bytes": "8",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "16",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "18936",
+          "vmpeak_kb": "210052120",
+          "vmsize_kb": "210052120",
+          "wall_ms": "534"
+        },
+        "link": {
+          "exe_bytes": 1844824,
+          "rc": 0
+        },
+        "runs": [
+          {
+            "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=0 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=18912 vmpeak_kb=210052120 vmhwm_kb=18936 vmsize_kb=210052120 wall_ms=534",
+            "rc": 0,
+            "sec": 0.873,
+            "stderr_tail": ""
+          },
+          {
+            "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=0 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=21016 vmpeak_kb=210052124 vmhwm_kb=21112 vmsize_kb=210052120 wall_ms=422",
+            "rc": 0,
+            "sec": 0.508,
+            "stderr_tail": ""
+          }
+        ],
+        "status": "PASS"
+      },
+      "endian": "big",
+      "execution": "qemu-ppc64 -L /usr/powerpc64-linux-gnu",
+      "notes": "big-endian 64-bit: welcome and portal scene/semantic/ledger hashes identical to x86-64 baseline (manual portal run in manual_ppc64_portal.txt). Serialization builtins (to_bytes/bytes_of/from_bytes) abort with GS_E_ENDIAN on BE and were not exercised here.",
+      "os": "Linux",
+      "pointer_bytes": 8,
+      "portal_probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=0 loaded=1164 items=1164 dom=2713 styles=172 sem=760 scene_items=1164 scene_bytes=223412 semantic_bytes=98809 content_h_bits=4539119f scene_hash=92e04446023d6399 restyle_hash=92e04446023d6399 sem_hash=c1978a04f8bb36b6 led_hash=c4af6e17a719d072 led_hash2=b32e31c317c4aab5 text_css_before=195153 text_css_after=513293 measure_calls=17464 maxrss_kb=64972 vmpeak_kb=210052704 vmhwm_kb=65248 vmsize_kb=210052700 wall_ms=15075",
+      "requested_target": "Big-endian PowerPC",
+      "runtime_status": "PASS"
+    },
+    "linux_riscv64": {
+      "arch": "riscv64",
+      "compile_status": "PASS",
+      "default": {
+        "compile": {
+          "obj_bytes": 5512160,
+          "rc": 0,
+          "sec": 342.688
+        },
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "1",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "18484",
+          "measure_calls": "4400",
+          "ptr_bytes": "8",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "16",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "18552",
+          "vmpeak_kb": "210051592",
+          "vmsize_kb": "210051592",
+          "wall_ms": "742"
+        },
+        "link": {
+          "exe_bytes": 2403288,
+          "rc": 0
+        },
+        "runs": [
+          {
+            "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=18484 vmpeak_kb=210051592 vmhwm_kb=18552 vmsize_kb=210051592 wall_ms=742",
+            "rc": 0,
+            "sec": 1.033,
+            "stderr_tail": ""
+          },
+          {
+            "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=18452 vmpeak_kb=210051596 vmhwm_kb=18568 vmsize_kb=210051596 wall_ms=561",
+            "rc": 0,
+            "sec": 0.633,
+            "stderr_tail": ""
+          }
+        ],
+        "status": "PASS"
+      },
+      "endian": "little",
+      "execution": "qemu-riscv64 -L /usr/riscv64-linux-gnu",
+      "os": "Linux",
+      "pointer_bytes": 8,
+      "requested_target": "RISC-V 64",
+      "runtime_status": "PASS"
+    },
+    "linux_x86_64": {
+      "arch": "x86_64",
+      "compile_status": "PASS",
+      "default": {
+        "compile": {
+          "obj_bytes": 2215584,
+          "rc": 0,
+          "sec": 120.8
+        },
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "1",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "13372",
+          "measure_calls": "4400",
+          "ptr_bytes": "8",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "16",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "3704",
+          "vmpeak_kb": "209822764",
+          "vmsize_kb": "209822764",
+          "wall_ms": "17"
+        },
+        "link": {
+          "exe_bytes": 1757776,
+          "rc": 0
+        },
+        "runs": [
+          {
+            "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=13372 vmpeak_kb=209822764 vmhwm_kb=3704 vmsize_kb=209822764 wall_ms=17",
+            "rc": 0,
+            "sec": 0.022,
+            "stderr_tail": ""
+          },
+          {
+            "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=13372 vmpeak_kb=209822764 vmhwm_kb=3684 vmsize_kb=209822764 wall_ms=16",
+            "rc": 0,
+            "sec": 0.02,
+            "stderr_tail": ""
+          }
+        ],
+        "status": "PASS"
+      },
+      "endian": "little",
+      "execution": "native (host)",
+      "notes": "baseline; 100 regions x (2 GiB + 1 MiB) reserved; VmPeak 209,822,760 KiB native.",
+      "os": "Linux",
+      "pointer_bytes": 8,
+      "requested_target": "Linux x86-64",
+      "runtime_status": "PASS"
+    },
+    "macos": {
+      "arch": "x86_64/arm64",
+      "compile_status": "NOT_TESTED",
+      "notes": "BLOCKED: no macOS host or SDK in the environment; compiler release archives include macos-arm64/macos-x64 (SHA256SUMS) but neither compiler nor generated core was exercised on macOS here.",
+      "os": "macOS",
+      "requested_target": "macOS",
+      "runtime_status": "BLOCKED"
+    },
+    "netbsd": {
+      "arch": "any",
+      "compile_status": "BLOCKED",
+      "notes": "BLOCKED: no NetBSD cross-toolchain or BSD sysroot in the host environment; no automated BSD VM run in this investigation. Static source note: runtime_os.h uses getentropy()/unistd.h fallback on non-Apple/non-Linux; runtime_impl stack-init bounds detection is __APPLE__/__linux__ only; not compiled or run.",
+      "os": "NetBSD",
+      "requested_target": "NetBSD",
+      "runtime_status": "BLOCKED"
+    },
+    "openbsd": {
+      "arch": "any",
+      "compile_status": "BLOCKED",
+      "notes": "BLOCKED: no OpenBSD cross-toolchain or automated VM image path in the host environment; not compiled or run.",
+      "os": "OpenBSD",
+      "requested_target": "OpenBSD",
+      "runtime_status": "BLOCKED"
+    },
+    "windows_95_i386": {
+      "arch": "i386",
+      "compile_probe": {
+        "error": "build/hokka_core.c:42:2: error: #error \"Goose requires Windows Vista or later (_WIN32_WINNT >= 0x0600)\"\n   42 | #error \"Goose requires Windows Vista or later (_WIN32_WINNT >= 0x0600)\"\n      |  ^~~~~\n",
+        "rc": 1,
+        "status": "FAIL_COMPILE"
+      },
+      "compile_status": "FAIL",
+      "endian": "little",
+      "execution": "real Win95 OSR2 QEMU guest (~/win95-vm) for PE run + compile probe on host",
+      "guest_evidence": "raw/win95_guest.md",
+      "guest_screenshots": [
+        "raw/win95/run_hello.png",
+        "raw/win95/run_gprobe.png"
+      ],
+      "notes": "i686-w64-mingw32-gcc -D_WIN32_WINNT=0x0400 fails: #error \"Goose requires Windows Vista or later (_WIN32_WINNT >= 0x0600)\" (build/hokka_core.c:42). Modern mingw-w64 PE32 (hello and Goose probe) fails in the real Win95 guest: Error Starting Program: 'A required DLL file, MSVCRT.DLL, was not found.'",
+      "os": "Windows 95B OSR2 (guest)",
+      "pointer_bytes": 4,
+      "requested_target": "Windows 95 i386",
+      "runtime_status": "FAIL"
+    },
+    "windows_i686": {
+      "arch": "i686",
+      "compile": {
+        "obj_bytes": 2400948,
+        "rc": 0,
+        "sec": 188.899
+      },
+      "compile_status": "PASS",
+      "endian": "little",
+      "execution": "cross-compiled PE only; no Windows host in environment",
+      "link": {
+        "exe_bytes": 2490135,
+        "pe_dlls": [
+          "KERNEL32.dll",
+          "msvcrt.dll"
+        ],
+        "rc": 0
+      },
+      "notes": "PE import table: KERNEL32.dll, msvcrt.dll only (GS_NEED_THREADS=0 in generated core). No Windows 10/11 host or VM here; runtime NOT tested on Windows.",
+      "os": "Windows (PE, mingw-w64)",
+      "pointer_bytes": 4,
+      "requested_target": "Windows i386 (modern control)",
+      "runtime_status": "BLOCKED"
+    },
+    "windows_x64": {
+      "arch": "x86_64",
+      "compile": {
+        "obj_bytes": 2214996,
+        "rc": 0,
+        "sec": 219.218
+      },
+      "compile_status": "PASS",
+      "endian": "little",
+      "execution": "cross-compiled PE only; no Windows host in environment",
+      "link": {
+        "exe_bytes": 2265093,
+        "pe_dlls": [
+          "KERNEL32.dll",
+          "msvcrt.dll"
+        ],
+        "rc": 0
+      },
+      "notes": "PE import table: KERNEL32.dll, msvcrt.dll only (GS_NEED_THREADS=0 in generated core). No Windows 10/11 host or VM here; runtime NOT tested on Windows.",
+      "os": "Windows (PE, mingw-w64)",
+      "pointer_bytes": 8,
+      "requested_target": "Modern Windows",
+      "runtime_status": "BLOCKED"
+    }
+  }
+}

@@ -1,0 +1,581 @@
+{
+  "aarch64_linux": {
+    "cc": "aarch64-linux-gnu-gcc",
+    "core_compile": {
+      "error": null,
+      "obj_bytes": 1650744,
+      "rc": 0,
+      "sec": 214.253,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "deterministic_scene_hash": true,
+    "fixture": "fixtures/welcome.html",
+    "kind": "linux",
+    "name": "aarch64_linux",
+    "probe_link": {
+      "error": null,
+      "exe_bytes": 1448456,
+      "rc": 0,
+      "sec": 0.716,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "qemu_user": true,
+    "runner": [
+      "qemu-aarch64",
+      "-L",
+      "/usr/aarch64-linux-gnu"
+    ],
+    "runs": [
+      {
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "1",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "17488",
+          "measure_calls": "4400",
+          "ptr_bytes": "8",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "16",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "17860",
+          "vmpeak_kb": "210054152",
+          "vmsize_kb": "210054148",
+          "wall_ms": "454"
+        },
+        "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=17488 vmpeak_kb=210054152 vmhwm_kb=17860 vmsize_kb=210054148 wall_ms=454",
+        "raw_stdout_tail": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=17488 vmpeak_kb=210054152 vmhwm_kb=17860 vmsize_kb=210054148 wall_ms=454\n",
+        "rc": 0,
+        "run": 1,
+        "sec": 0.625,
+        "stderr_tail": "",
+        "timeout": null
+      },
+      {
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "1",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "17528",
+          "measure_calls": "4400",
+          "ptr_bytes": "8",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "16",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "17912",
+          "vmpeak_kb": "210054148",
+          "vmsize_kb": "210054144",
+          "wall_ms": "544"
+        },
+        "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=17528 vmpeak_kb=210054148 vmhwm_kb=17912 vmsize_kb=210054144 wall_ms=544",
+        "raw_stdout_tail": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=17528 vmpeak_kb=210054148 vmhwm_kb=17912 vmsize_kb=210054144 wall_ms=544\n",
+        "rc": 0,
+        "run": 2,
+        "sec": 0.656,
+        "stderr_tail": "",
+        "timeout": null
+      }
+    ],
+    "status": "PASS"
+  },
+  "arm32_linux": {
+    "cc": "arm-linux-gnueabihf-gcc",
+    "core_compile": {
+      "error": null,
+      "obj_bytes": 1347816,
+      "rc": 0,
+      "sec": 223.752,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "deterministic_scene_hash": false,
+    "fixture": "fixtures/welcome.html",
+    "kind": "linux",
+    "name": "arm32_linux",
+    "probe_link": {
+      "error": null,
+      "exe_bytes": 1327956,
+      "rc": 0,
+      "sec": 1.035,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "qemu_user": true,
+    "runner": [
+      "qemu-arm",
+      "-L",
+      "/usr/arm-linux-gnueabihf"
+    ],
+    "runs": [
+      {
+        "fields": {},
+        "probe_line": "",
+        "raw_stdout_tail": "",
+        "rc": 1,
+        "run": 1,
+        "sec": 0.347,
+        "stderr_tail": "goose runtime error: cannot reserve data stack address space\n",
+        "timeout": null
+      },
+      {
+        "fields": {},
+        "probe_line": "",
+        "raw_stdout_tail": "",
+        "rc": 1,
+        "run": 2,
+        "sec": 0.225,
+        "stderr_tail": "goose runtime error: cannot reserve data stack address space\n",
+        "timeout": null
+      }
+    ],
+    "status": "FAIL_RUNTIME"
+  },
+  "i686_linux": {
+    "cc": "i686-linux-gnu-gcc",
+    "core_compile": {
+      "error": null,
+      "obj_bytes": 2215340,
+      "rc": 0,
+      "sec": 167.451,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "deterministic_scene_hash": false,
+    "fixture": "fixtures/welcome.html",
+    "kind": "linux",
+    "name": "i686_linux",
+    "probe_link": {
+      "error": null,
+      "exe_bytes": 2071876,
+      "rc": 0,
+      "sec": 0.909,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "qemu_user": false,
+    "runner": [],
+    "runs": [
+      {
+        "fields": {},
+        "probe_line": "",
+        "raw_stdout_tail": "",
+        "rc": 1,
+        "run": 1,
+        "sec": 0.023,
+        "stderr_tail": "goose runtime error: cannot reserve data stack address space\n",
+        "timeout": null
+      },
+      {
+        "fields": {},
+        "probe_line": "",
+        "raw_stdout_tail": "",
+        "rc": 1,
+        "run": 2,
+        "sec": 0.003,
+        "stderr_tail": "goose runtime error: cannot reserve data stack address space\n",
+        "timeout": null
+      }
+    ],
+    "status": "FAIL_RUNTIME"
+  },
+  "mips32_be_linux": {
+    "cc": "mips-linux-gnu-gcc",
+    "core_compile": {
+      "error": null,
+      "obj_bytes": 2174408,
+      "rc": 0,
+      "sec": 254.811,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "deterministic_scene_hash": false,
+    "fixture": "fixtures/welcome.html",
+    "kind": "linux",
+    "name": "mips32_be_linux",
+    "probe_link": {
+      "error": null,
+      "exe_bytes": 1965056,
+      "rc": 0,
+      "sec": 0.84,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "qemu_user": true,
+    "runner": [
+      "qemu-mips",
+      "-L",
+      "/usr/mips-linux-gnu"
+    ],
+    "runs": [
+      {
+        "fields": {},
+        "probe_line": "",
+        "raw_stdout_tail": "",
+        "rc": 1,
+        "run": 1,
+        "sec": 0.14,
+        "stderr_tail": "goose runtime error: cannot reserve data stack address space\n",
+        "timeout": null
+      },
+      {
+        "fields": {},
+        "probe_line": "",
+        "raw_stdout_tail": "",
+        "rc": 1,
+        "run": 2,
+        "sec": 0.076,
+        "stderr_tail": "goose runtime error: cannot reserve data stack address space\n",
+        "timeout": null
+      }
+    ],
+    "status": "FAIL_RUNTIME"
+  },
+  "ppc32_be_linux": {
+    "cc": "powerpc-linux-gnu-gcc",
+    "core_compile": {
+      "error": null,
+      "obj_bytes": 1958104,
+      "rc": 0,
+      "sec": 259.755,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "deterministic_scene_hash": false,
+    "fixture": "fixtures/welcome.html",
+    "kind": "linux",
+    "name": "ppc32_be_linux",
+    "probe_link": {
+      "error": null,
+      "exe_bytes": 1960044,
+      "rc": 0,
+      "sec": 0.845,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "qemu_user": true,
+    "runner": [
+      "qemu-ppc",
+      "-L",
+      "/usr/powerpc-linux-gnu"
+    ],
+    "runs": [
+      {
+        "fields": {},
+        "probe_line": "",
+        "raw_stdout_tail": "",
+        "rc": 1,
+        "run": 1,
+        "sec": 0.208,
+        "stderr_tail": "goose runtime error: cannot reserve data stack address space\n",
+        "timeout": null
+      },
+      {
+        "fields": {},
+        "probe_line": "",
+        "raw_stdout_tail": "",
+        "rc": 1,
+        "run": 2,
+        "sec": 0.132,
+        "stderr_tail": "goose runtime error: cannot reserve data stack address space\n",
+        "timeout": null
+      }
+    ],
+    "status": "FAIL_RUNTIME"
+  },
+  "riscv64_linux": {
+    "cc": "riscv64-linux-gnu-gcc",
+    "core_compile": {
+      "error": null,
+      "obj_bytes": 5512160,
+      "rc": 0,
+      "sec": 342.688,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "deterministic_scene_hash": true,
+    "fixture": "fixtures/welcome.html",
+    "kind": "linux",
+    "name": "riscv64_linux",
+    "probe_link": {
+      "error": null,
+      "exe_bytes": 2403288,
+      "rc": 0,
+      "sec": 2.248,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "qemu_user": true,
+    "runner": [
+      "qemu-riscv64",
+      "-L",
+      "/usr/riscv64-linux-gnu"
+    ],
+    "runs": [
+      {
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "1",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "18484",
+          "measure_calls": "4400",
+          "ptr_bytes": "8",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "16",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "18552",
+          "vmpeak_kb": "210051592",
+          "vmsize_kb": "210051592",
+          "wall_ms": "742"
+        },
+        "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=18484 vmpeak_kb=210051592 vmhwm_kb=18552 vmsize_kb=210051592 wall_ms=742",
+        "raw_stdout_tail": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=18484 vmpeak_kb=210051592 vmhwm_kb=18552 vmsize_kb=210051592 wall_ms=742\n",
+        "rc": 0,
+        "run": 1,
+        "sec": 1.033,
+        "stderr_tail": "",
+        "timeout": null
+      },
+      {
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "1",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "18452",
+          "measure_calls": "4400",
+          "ptr_bytes": "8",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "16",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "18568",
+          "vmpeak_kb": "210051596",
+          "vmsize_kb": "210051596",
+          "wall_ms": "561"
+        },
+        "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=18452 vmpeak_kb=210051596 vmhwm_kb=18568 vmsize_kb=210051596 wall_ms=561",
+        "raw_stdout_tail": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=18452 vmpeak_kb=210051596 vmhwm_kb=18568 vmsize_kb=210051596 wall_ms=561\n",
+        "rc": 0,
+        "run": 2,
+        "sec": 0.633,
+        "stderr_tail": "",
+        "timeout": null
+      }
+    ],
+    "status": "PASS"
+  },
+  "win95_compile_probe": {
+    "rc": 1,
+    "sec": 8.933,
+    "status": "FAIL_COMPILE",
+    "stderr_head": "build/hokka_core.c:42:2: error: #error \"Goose requires Windows Vista or later (_WIN32_WINNT >= 0x0600)\"\n   42 | #error \"Goose requires Windows Vista or later (_WIN32_WINNT >= 0x0600)\"\n      |  ^~~~~\n"
+  },
+  "windows_i686": {
+    "cc": "i686-w64-mingw32-gcc",
+    "core_compile": {
+      "error": null,
+      "obj_bytes": 2400948,
+      "rc": 0,
+      "sec": 188.899,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "fixture": "fixtures/welcome.html",
+    "kind": "windows",
+    "name": "windows_i686",
+    "pe_dlls": [
+      "KERNEL32.dll",
+      "msvcrt.dll"
+    ],
+    "pe_import_count": 0,
+    "pe_import_first": [],
+    "probe_link": {
+      "error": null,
+      "exe_bytes": 2490135,
+      "rc": 0,
+      "sec": 0.772,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "qemu_user": false,
+    "runner": [],
+    "status": "COMPILED_ONLY_RUNTIME_BLOCKED_NO_WINDOWS_HOST"
+  },
+  "windows_x64": {
+    "cc": "x86_64-w64-mingw32-gcc",
+    "core_compile": {
+      "error": null,
+      "obj_bytes": 2214996,
+      "rc": 0,
+      "sec": 219.218,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "fixture": "fixtures/welcome.html",
+    "kind": "windows",
+    "name": "windows_x64",
+    "pe_dlls": [
+      "KERNEL32.dll",
+      "msvcrt.dll"
+    ],
+    "pe_import_count": 0,
+    "pe_import_first": [],
+    "probe_link": {
+      "error": null,
+      "exe_bytes": 2265093,
+      "rc": 0,
+      "sec": 1.105,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "qemu_user": false,
+    "runner": [],
+    "status": "COMPILED_ONLY_RUNTIME_BLOCKED_NO_WINDOWS_HOST"
+  },
+  "x86_64_linux": {
+    "cc": "gcc",
+    "core_compile": {
+      "note": "compiled in the first foreground run",
+      "obj_bytes": 2215584,
+      "rc": 0,
+      "reused_existing": true,
+      "sec": 120.8
+    },
+    "deterministic_scene_hash": true,
+    "fixture": "fixtures/welcome.html",
+    "kind": "linux",
+    "name": "x86_64_linux",
+    "probe_link": {
+      "error": null,
+      "exe_bytes": 1757776,
+      "rc": 0,
+      "sec": 0.776,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "qemu_user": false,
+    "runner": [],
+    "runs": [
+      {
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "1",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "13372",
+          "measure_calls": "4400",
+          "ptr_bytes": "8",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "16",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "3704",
+          "vmpeak_kb": "209822764",
+          "vmsize_kb": "209822764",
+          "wall_ms": "17"
+        },
+        "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=13372 vmpeak_kb=209822764 vmhwm_kb=3704 vmsize_kb=209822764 wall_ms=17",
+        "raw_stdout_tail": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=13372 vmpeak_kb=209822764 vmhwm_kb=3704 vmsize_kb=209822764 wall_ms=17\n",
+        "rc": 0,
+        "run": 1,
+        "sec": 0.022,
+        "stderr_tail": "",
+        "timeout": null
+      },
+      {
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "1",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "13372",
+          "measure_calls": "4400",
+          "ptr_bytes": "8",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "16",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "3684",
+          "vmpeak_kb": "209822764",
+          "vmsize_kb": "209822764",
+          "wall_ms": "16"
+        },
+        "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=13372 vmpeak_kb=209822764 vmhwm_kb=3684 vmsize_kb=209822764 wall_ms=16",
+        "raw_stdout_tail": "PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=13372 vmpeak_kb=209822764 vmhwm_kb=3684 vmsize_kb=209822764 wall_ms=16\n",
+        "rc": 0,
+        "run": 2,
+        "sec": 0.02,
+        "stderr_tail": "",
+        "timeout": null
+      }
+    ],
+    "status": "PASS"
+  }
+}

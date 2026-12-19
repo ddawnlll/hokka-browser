@@ -1,0 +1,4 @@
+core compile rc=0 sec=342.688 bytes=5512160
+probe link rc=0 sec=2.248 bytes=2403288
+run1 rc=0 sec=1.033 :: PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_ha
+run2 rc=0 sec=0.633 :: PROBE ok ptr_bytes=8 sl_bytes=16 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_ha

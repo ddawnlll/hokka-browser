@@ -1,0 +1,106 @@
+{
+  "ppc64_be_linux": {
+    "cc": "powerpc64-linux-gnu-gcc",
+    "core_compile": {
+      "error": null,
+      "obj_bytes": 2462896,
+      "rc": 0,
+      "sec": 222.878,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "deterministic_scene_hash": true,
+    "fixture": "fixtures/welcome.html",
+    "kind": "linux",
+    "name": "ppc64_be_linux",
+    "probe_link": {
+      "error": null,
+      "exe_bytes": 1844824,
+      "rc": 0,
+      "sec": 1.132,
+      "stderr_tail": "",
+      "timeout": null
+    },
+    "qemu_user": true,
+    "runner": [
+      "qemu-ppc64",
+      "-L",
+      "/usr/powerpc64-linux-gnu"
+    ],
+    "runs": [
+      {
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "0",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "18912",
+          "measure_calls": "4400",
+          "ptr_bytes": "8",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "16",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "18936",
+          "vmpeak_kb": "210052120",
+          "vmsize_kb": "210052120",
+          "wall_ms": "534"
+        },
+        "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=0 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=18912 vmpeak_kb=210052120 vmhwm_kb=18936 vmsize_kb=210052120 wall_ms=534",
+        "raw_stdout_tail": "PROBE ok ptr_bytes=8 sl_bytes=16 le=0 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=18912 vmpeak_kb=210052120 vmhwm_kb=18936 vmsize_kb=210052120 wall_ms=534\n",
+        "rc": 0,
+        "run": 1,
+        "sec": 0.873,
+        "stderr_tail": "",
+        "timeout": null
+      },
+      {
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "0",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "21016",
+          "measure_calls": "4400",
+          "ptr_bytes": "8",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "16",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "21112",
+          "vmpeak_kb": "210052124",
+          "vmsize_kb": "210052120",
+          "wall_ms": "422"
+        },
+        "probe_line": "PROBE ok ptr_bytes=8 sl_bytes=16 le=0 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=21016 vmpeak_kb=210052124 vmhwm_kb=21112 vmsize_kb=210052120 wall_ms=422",
+        "raw_stdout_tail": "PROBE ok ptr_bytes=8 sl_bytes=16 le=0 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=21016 vmpeak_kb=210052124 vmhwm_kb=21112 vmsize_kb=210052120 wall_ms=422\n",
+        "rc": 0,
+        "run": 2,
+        "sec": 0.508,
+        "stderr_tail": "",
+        "timeout": null
+      }
+    ],
+    "status": "PASS"
+  }
+}

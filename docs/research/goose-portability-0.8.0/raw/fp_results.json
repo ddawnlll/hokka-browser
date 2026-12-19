@@ -1,0 +1,157 @@
+{
+  "i686_excess_std": {
+    "exe_bytes": 2080088,
+    "flags": [
+      "-fexcess-precision=standard"
+    ],
+    "link_rc": 0,
+    "link_stderr": "",
+    "runs": {
+      "fixtures/welcome.html": {
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "1",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "11776",
+          "measure_calls": "4400",
+          "ptr_bytes": "4",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "12",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "3948",
+          "vmpeak_kb": "210740",
+          "vmsize_kb": "210740",
+          "wall_ms": "20"
+        },
+        "probe_line": "PROBE ok ptr_bytes=4 sl_bytes=12 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=11776 vmpeak_kb=210740 vmhwm_kb=3948 vmsize_kb=210740 wall_ms=20",
+        "rc": 0,
+        "sec": 0,
+        "stderr_tail": ""
+      },
+      "fixtures/wikipedia_portal.html": {
+        "fields": {
+          "content_h_bits": "4539119f",
+          "dom": "2713",
+          "items": "1164",
+          "le": "1",
+          "led_hash": "c4af6e17a719d072",
+          "led_hash2": "b32e31c317c4aab5",
+          "loaded": "1164",
+          "maxrss_kb": "11776",
+          "measure_calls": "17464",
+          "ptr_bytes": "4",
+          "restyle_hash": "92e04446023d6399",
+          "scene_bytes": "223412",
+          "scene_hash": "92e04446023d6399",
+          "scene_items": "1164",
+          "sem": "760",
+          "sem_hash": "c1978a04f8bb36b6",
+          "semantic_bytes": "98809",
+          "sl_bytes": "12",
+          "styles": "172",
+          "text_css_after": "513293",
+          "text_css_before": "195153",
+          "vmhwm_kb": "5348",
+          "vmpeak_kb": "210924",
+          "vmsize_kb": "210924",
+          "wall_ms": "2183"
+        },
+        "probe_line": "PROBE ok ptr_bytes=4 sl_bytes=12 le=1 loaded=1164 items=1164 dom=2713 styles=172 sem=760 scene_items=1164 scene_bytes=223412 semantic_bytes=98809 content_h_bits=4539119f scene_hash=92e04446023d6399 restyle_hash=92e04446023d6399 sem_hash=c1978a04f8bb36b6 led_hash=c4af6e17a719d072 led_hash2=b32e31c317c4aab5 text_css_before=195153 text_css_after=513293 measure_calls=17464 maxrss_kb=11776 vmpeak_kb=210924 vmhwm_kb=5348 vmsize_kb=210924 wall_ms=2183",
+        "rc": 0,
+        "sec": 0,
+        "stderr_tail": ""
+      }
+    },
+    "status": "PASS"
+  },
+  "i686_sse2": {
+    "exe_bytes": 2054600,
+    "flags": [
+      "-msse2",
+      "-mfpmath=sse"
+    ],
+    "link_rc": 0,
+    "link_stderr": "",
+    "runs": {
+      "fixtures/welcome.html": {
+        "fields": {
+          "content_h_bits": "451a7335",
+          "dom": "220",
+          "items": "104",
+          "le": "1",
+          "led_hash": "e4c472f98c8aede2",
+          "led_hash2": "e4c472f98c8aede2",
+          "loaded": "104",
+          "maxrss_kb": "11776",
+          "measure_calls": "4400",
+          "ptr_bytes": "4",
+          "restyle_hash": "7d9eb29ec399772a",
+          "scene_bytes": "14834",
+          "scene_hash": "7d9eb29ec399772a",
+          "scene_items": "104",
+          "sem": "53",
+          "sem_hash": "b281181ce0199b10",
+          "semantic_bytes": "7935",
+          "sl_bytes": "12",
+          "styles": "24",
+          "text_css_after": "14290",
+          "text_css_before": "12113",
+          "vmhwm_kb": "3876",
+          "vmpeak_kb": "210720",
+          "vmsize_kb": "210720",
+          "wall_ms": "19"
+        },
+        "probe_line": "PROBE ok ptr_bytes=4 sl_bytes=12 le=1 loaded=104 items=104 dom=220 styles=24 sem=53 scene_items=104 scene_bytes=14834 semantic_bytes=7935 content_h_bits=451a7335 scene_hash=7d9eb29ec399772a restyle_hash=7d9eb29ec399772a sem_hash=b281181ce0199b10 led_hash=e4c472f98c8aede2 led_hash2=e4c472f98c8aede2 text_css_before=12113 text_css_after=14290 measure_calls=4400 maxrss_kb=11776 vmpeak_kb=210720 vmhwm_kb=3876 vmsize_kb=210720 wall_ms=19",
+        "rc": 0,
+        "sec": 0,
+        "stderr_tail": ""
+      },
+      "fixtures/wikipedia_portal.html": {
+        "fields": {
+          "content_h_bits": "4539119f",
+          "dom": "2713",
+          "items": "1164",
+          "le": "1",
+          "led_hash": "c4af6e17a719d072",
+          "led_hash2": "b32e31c317c4aab5",
+          "loaded": "1164",
+          "maxrss_kb": "11776",
+          "measure_calls": "17464",
+          "ptr_bytes": "4",
+          "restyle_hash": "92e04446023d6399",
+          "scene_bytes": "223412",
+          "scene_hash": "92e04446023d6399",
+          "scene_items": "1164",
+          "sem": "760",
+          "sem_hash": "c1978a04f8bb36b6",
+          "semantic_bytes": "98809",
+          "sl_bytes": "12",
+          "styles": "172",
+          "text_css_after": "513293",
+          "text_css_before": "195153",
+          "vmhwm_kb": "5396",
+          "vmpeak_kb": "210904",
+          "vmsize_kb": "210904",
+          "wall_ms": "2117"
+        },
+        "probe_line": "PROBE ok ptr_bytes=4 sl_bytes=12 le=1 loaded=1164 items=1164 dom=2713 styles=172 sem=760 scene_items=1164 scene_bytes=223412 semantic_bytes=98809 content_h_bits=4539119f scene_hash=92e04446023d6399 restyle_hash=92e04446023d6399 sem_hash=c1978a04f8bb36b6 led_hash=c4af6e17a719d072 led_hash2=b32e31c317c4aab5 text_css_before=195153 text_css_after=513293 measure_calls=17464 maxrss_kb=11776 vmpeak_kb=210904 vmhwm_kb=5396 vmsize_kb=210904 wall_ms=2117",
+        "rc": 0,
+        "sec": 0,
+        "stderr_tail": ""
+      }
+    },
+    "status": "PASS"
+  }
+}
