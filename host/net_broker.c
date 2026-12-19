@@ -298,11 +298,13 @@ const char *hokka_net_diagnostic_url(const char *url) {
     for (const char *colon = scheme + prefix_length; colon; colon = strchr(colon + 1, ':')) {
         const char *payload = colon + 1;
         payload += strspn(payload, " ");
-        if (payload[0] == '/' && (payload[1] != '/' || payload[2] == '/')) {
-            return "[redacted]";
+        // Consume only the authority delimiter, not a path after it.
+        if (strncmp(payload, "//", 2) == 0) {
+            payload += 2;
+            payload += strspn(payload, " ");
         }
-        payload += strspn(payload, " /");
-        if (strncmp(payload, "./", 2) == 0 || strncmp(payload, "../", 3) == 0 ||
+        if (payload[0] == '/' || strncmp(payload, "./", 2) == 0 ||
+            strncmp(payload, "../", 3) == 0 ||
             (payload[0] == '~' && payload[strcspn(payload, ":/")] == '/') ||
             has_private_scheme(payload) ||
             (((payload[0] >= 'A' && payload[0] <= 'Z') ||
