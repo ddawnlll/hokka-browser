@@ -1,7 +1,7 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="hokka-site/brand/hokka-mark-gece.svg">
-    <img src="hokka-site/brand/hokka-mark.svg" width="76" alt="Hokka logo">
+    <source media="(prefers-color-scheme: dark)" srcset="website/brand/hokka-mark-gece.svg">
+    <img src="website/brand/hokka-mark.svg" width="76" alt="Hokka logo">
   </picture>
   <h1>Hokka</h1>
   <p><strong>The browser that knows how to let go.</strong></p>
@@ -81,7 +81,7 @@ JavaScript (V8) <-> Host ABI <-> Goose core
 
 The core uses Goose `v2026.5`, compiled to C. The host owns OS interaction, network access and the JavaScript boundary; V8 is embedded as an execution engine, not as Chromium. Lexbor Encoding handles character transcoding. The renderer design supports modern GPU paths through `webgpu.h` and portable framebuffer paths where implemented.
 
-[Read the research monograph](docs/monograph.md) · [Porting contract](docs/PORTING.md) · [Capability matrix (historical snapshot)](docs/CAPABILITY_MATRIX.md)
+[Read the research monograph](docs/monograph.md) · [v0.9.1 migration manifest](docs/v091_migration_manifest.md) · [Porting contract](docs/PORTING.md) · [Capability matrix (historical snapshot)](docs/CAPABILITY_MATRIX.md)
 
 ### One engine, many platforms
 
@@ -128,7 +128,7 @@ We publish measurements with their workload, revision, environment and limitatio
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md), [STYLE.md](STYLE.md), [DESIGN.md](DESIGN.md) and [AGENTS.md](AGENTS.md). Keep code readable, changes small and evidence reproducible. Visual changes require comparable screenshots; documentation changes require a reviewable diff.
+Read [CONTRIBUTING.md](CONTRIBUTING.md), [STYLE.md](STYLE.md), [docs/design_principles.md](docs/design_principles.md) and [AGENTS.md](AGENTS.md). Keep code readable, changes small and evidence reproducible. Visual changes require comparable screenshots; documentation changes require a reviewable diff.
 
 A repository-wide open-source license has not yet been selected. Third-party components retain their upstream licenses.
 

@@ -107,7 +107,7 @@ def resolve_goose() -> str:
     env_goose = os.environ.get("GOOSE")
     if env_goose:
         return env_goose
-    installer = REPO_ROOT / "scripts" / "install-goose.sh"
+    installer = REPO_ROOT / "tools" / "install-goose.sh"
     if installer.exists():
         res = subprocess.run([str(installer)], cwd=REPO_ROOT, capture_output=True, text=True, check=True)
         path = res.stdout.strip().splitlines()[-1].strip()
@@ -116,7 +116,7 @@ def resolve_goose() -> str:
     found = shutil.which("goose")
     if found:
         return found
-    raise RuntimeError("goose binary not found; set GOOSE or run scripts/install-goose.sh")
+    raise RuntimeError("goose binary not found; set GOOSE or run tools/install-goose.sh")
 
 
 def ensure_ucd_files() -> None:
