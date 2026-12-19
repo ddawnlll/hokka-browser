@@ -407,6 +407,9 @@ def main() -> int:
                           "https://example.com/\u0085next-line",
                           "https://example.com/\u009b31mcolor-marker",
                           "https://example.com/\u009flast-control",
+                          "https://example.com/\u200bzero-width-space",
+                          "https://example.com/\u2060word-joiner",
+                          "https://example.com/\ufeffzero-width-no-break-space",
                           "https://example.com/\u2028line-separator",
                           "https://example.com/\u2029paragraph-separator")
         # Test each control alone so one redaction cannot mask a missed control.
