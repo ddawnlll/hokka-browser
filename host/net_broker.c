@@ -294,9 +294,13 @@ const char *hokka_net_diagnostic_url(const char *url) {
         strchr("0123456789+.-", scheme[0])) {
         return "[redacted]";
     }
-    // Wrappers may separate a private URL or drive path with slashes.
+    // A wrapped absolute path has no authority; preserve ordinary //host URLs.
     for (const char *colon = scheme + prefix_length; colon; colon = strchr(colon + 1, ':')) {
         const char *payload = colon + 1;
+        payload += strspn(payload, " ");
+        if (payload[0] == '/' && (payload[1] != '/' || payload[2] == '/')) {
+            return "[redacted]";
+        }
         payload += strspn(payload, " /");
         if (has_private_scheme(payload) ||
             (((payload[0] >= 'A' && payload[0] <= 'Z') ||
