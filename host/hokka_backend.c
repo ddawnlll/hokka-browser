@@ -80,6 +80,13 @@ static double backend_now_ms(void) {
 
 // Step times written by the last tier create(); copied into the probe (E20).
 static char g_tier_detail[256];
+// Optional adapter power override set by GpuHost before opening Tier 1.
+static HokkaBackendPower g_power_pref = HOKKA_POWER_DEFAULT;
+
+// Sets the adapter power preference used by subsequent Tier 1 GPU opens.
+void hokka_backend_set_power_preference(HokkaBackendPower pref) {
+    g_power_pref = pref;
+}
 
 #ifndef HOKKA_NO_WGPU
 // ---- Tier 1: webgpu.h over host/wgpu_present.c -----------------------------
@@ -423,7 +430,13 @@ static void *tier1_create(const HokkaBackendTarget *t, uint32_t w, uint32_t h,
 
         // 3. Adapter, device, pipeline, swapchain; owns instance + surface
         //    from here, also on failure.
-        HokkaWgpuSurface *s = hokka_wgpu_create(inst, surf, w, h, api->power,
+        WGPUPowerPreference effective_power = api->power;
+        if (g_power_pref == HOKKA_POWER_LOW) {
+            effective_power = WGPUPowerPreference_LowPower;
+        } else if (g_power_pref == HOKKA_POWER_HIGH_PERFORMANCE) {
+            effective_power = WGPUPowerPreference_HighPerformance;
+        }
+        HokkaWgpuSurface *s = hokka_wgpu_create(inst, surf, w, h, effective_power,
                                                 use_warm ? warm_adapter : NULL,
                                                 use_warm ? warm_device : NULL);
         if (!s && use_warm && warm_device) {

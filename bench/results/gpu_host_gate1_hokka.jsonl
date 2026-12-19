@@ -1,0 +1,5 @@
+﻿{"site":"blank","pws_mb":14.29,"commit_mb":35.89,"gpu_mods":"DWrite.dll,d2d1.dll,UIAutomationCore.DLL,d3d11.dll,dxgi.dll"}
+{"site":"wikipedia","pws_mb":39.51,"commit_mb":69.7,"gpu_mods":"DWrite.dll,d2d1.dll,UIAutomationCore.DLL,d3d11.dll,dxgi.dll"}
+{"site":"youtube","pws_mb":40.88,"commit_mb":64.25,"gpu_mods":"d2d1.dll,DWrite.dll,UIAutomationCore.DLL,d3d11.dll,dxgi.dll"}
+{"site":"discord","pws_mb":24.45,"commit_mb":56.38,"gpu_mods":"d2d1.dll,DWrite.dll,UIAutomationCore.DLL,d3d11.dll,dxgi.dll"}
+{"site":"images","pws_mb":38.61,"commit_mb":63.47,"gpu_mods":"DWrite.dll,d2d1.dll,UIAutomationCore.DLL,d3d11.dll,dxgi.dll"}
