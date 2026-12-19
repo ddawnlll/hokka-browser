@@ -12,7 +12,7 @@ BUILD_DIR := build
 ifeq ($(filter-out all core v8-lib cli,$(or $(MAKECMDGOALS),all)),)
   MAKEFLAGS += -j$(shell nproc 2>/dev/null || sysctl -n hw.ncpu)
 endif
-CORE_SRCS := $(wildcard core/*.goose)
+CORE_SRCS := $(wildcard src/*.goose src/*/*.goose src/*/*/*.goose)
 
 ifeq ($(UNAME_S),Darwin)
   SHAPER_CFLAGS :=
@@ -47,7 +47,7 @@ else
   endif
 endif
 
-CFLAGS ?= -O2 -Wall -Wextra -I$(BUILD_DIR) -Ihost -Icore
+CFLAGS ?= -O2 -Wall -Wextra -I$(BUILD_DIR) -Ihost -Isrc -Icore
 # SKIP: -fno-ipa-sra works around a GCC 14.2 internal compiler error (ipa-sra.cc:3898)
 # on the Goose-generated file after the per-document Engine change (#206); clang rejects it.
 IPA_SRA_FLAG := $(shell $(CC) -fno-ipa-sra -x c -c /dev/null -o /dev/null 2>/dev/null && echo -fno-ipa-sra)
@@ -91,9 +91,9 @@ $(BUILD_DIR)/lexbor/%.o: third_party/lexbor/compat/%.c
 	@mkdir -p $(BUILD_DIR)/lexbor
 	$(CC) $(LEXBOR_CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/encoding_lexbor.o: core/encoding_lexbor.c third_party/lexbor/PIN
+$(BUILD_DIR)/encoding_lexbor.o: src/character_encoding/lexbor_bridge.c third_party/lexbor/PIN
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O2 -Wall -Wextra -Ithird_party/lexbor/source -c core/encoding_lexbor.c -o $@
+	$(CC) -O2 -Wall -Wextra -Ithird_party/lexbor/source -c src/character_encoding/lexbor_bridge.c -o $@
 
 # One rule per object so an edit rebuilds only what it touches; `make -j` runs them in parallel.
 # -MMD writes header dependencies to .d files, included at the end of this file.
@@ -108,7 +108,7 @@ $(BUILD_DIR)/libhokka_core.a: $(CORE_OBJS)
 $(BUILD_DIR)/hokka_core.stamp: $(CORE_SRCS) toolchain/goose-version.txt
 	@mkdir -p $(BUILD_DIR)
 	@GOOSE="$$(./scripts/install-goose.sh)" && \
-	 "$$GOOSE" --standalone --header $(BUILD_DIR)/hokka_core.h.new -o $(BUILD_DIR)/hokka_core.c.new core/hokka.goose
+	 "$$GOOSE" --standalone --header $(BUILD_DIR)/hokka_core.h.new -o $(BUILD_DIR)/hokka_core.c.new src/app.goose
 	@for f in hokka_core.c hokka_core.h; do \
 	  cmp -s $(BUILD_DIR)/$$f.new $(BUILD_DIR)/$$f && rm $(BUILD_DIR)/$$f.new || mv $(BUILD_DIR)/$$f.new $(BUILD_DIR)/$$f; \
 	done
@@ -120,17 +120,17 @@ $(BUILD_DIR)/hokka_core.c $(BUILD_DIR)/hokka_core.h: $(BUILD_DIR)/hokka_core.sta
 $(BUILD_DIR)/hokka_core.o: $(BUILD_DIR)/hokka_core.c
 	$(CC) -O2 $(IPA_SRA_FLAG) -c $< -o $@
 
-$(BUILD_DIR)/shaper.o: core/shaper.c
+$(BUILD_DIR)/shaper.o: src/text/shaper.c
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O2 -Wall -Wextra -MMD -MP $(SHAPER_CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/image.o: core/image.c
+$(BUILD_DIR)/image.o: src/images/decoder.c
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O2 -Wall -Wextra -MMD -MP $(IMAGE_CFLAGS) -c $< -o $@
 
 # Portable C99 localization core (#238): generated tables are committed;
 # `make l10n-check` (in `make test`) fails when catalogs and tables drift.
-$(BUILD_DIR)/hokka_l10n.o: core/hokka_l10n.c core/hokka_l10n.h core/hokka_l10n_tables.h i18n/catalogs/en-US.json i18n/catalogs/tr-TR.json i18n/catalogs/de-DE.json
+$(BUILD_DIR)/hokka_l10n.o: src/localization/localization.c src/localization/localization.h src/localization/tables.h i18n/catalogs/en-US.json i18n/catalogs/tr-TR.json i18n/catalogs/de-DE.json
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O2 -std=c99 -Wall -Wextra -c $< -o $@
 
@@ -145,7 +145,7 @@ l10n-test: $(BUILD_DIR)/l10n_test
 
 $(BUILD_DIR)/l10n_test: tests/l10n_test.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -Wall -Wextra -I$(BUILD_DIR) -Ihost -Icore tests/l10n_test.c host/l10n_settings.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/l10n_test
+	$(CC) -O1 -Wall -Wextra -I$(BUILD_DIR) -Ihost -Isrc -Icore tests/l10n_test.c host/l10n_settings.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/l10n_test
 
 hardcoded-strings-check:
 	python3 scripts/check-hardcoded-strings.py
@@ -228,7 +228,7 @@ $(BUILD_DIR)/pointer_selection_test: judges/pointer_selection_judge.c host/page_
 
 entities-test: core
 	@GOOSE="$$(./scripts/install-goose.sh)" && \
-	 "$$GOOSE" build -O1 -o $(BUILD_DIR)/entities_test core/entities_test.goose
+	 "$$GOOSE" build -O1 -o $(BUILD_DIR)/entities_test tests/unit/html/entities_test.goose
 	$(BUILD_DIR)/entities_test
 
 encoding-lexbor-test: $(BUILD_DIR)/encoding_lexbor_test
@@ -257,10 +257,10 @@ page-click-test: $(BUILD_DIR)/page_click_test
 
 $(BUILD_DIR)/page_click_test: judges/page_click_test.c host/page_pointer.c host/page_pointer.h host/chrome_shell.c host/chrome_doc.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Ihost -Icore judges/page_click_test.c host/page_pointer.c host/chrome_shell.c host/chrome_doc.c host/l10n_settings.c host/l10n_detect_posix.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
+	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Ihost -Isrc -Icore judges/page_click_test.c host/page_pointer.c host/chrome_shell.c host/chrome_doc.c host/l10n_settings.c host/l10n_detect_posix.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
 
 image-transient-test: core
-	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Icore judges/image_transient_test.c core/image.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
+	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc -Icore judges/image_transient_test.c src/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
 	./$(BUILD_DIR)/image_transient_test
 
 test: all citations l10n-check l10n-test hardcoded-strings-check entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test page-click-test
