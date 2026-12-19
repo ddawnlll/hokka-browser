@@ -290,10 +290,10 @@ const char *hokka_net_diagnostic_url(const char *url) {
         strchr("0123456789+.-", scheme[0])) {
         return "[redacted]";
     }
-    // Unknown wrappers can embed private URLs or Windows drive paths.
+    // Wrappers may separate a private URL or drive path with slashes.
     for (const char *colon = scheme + prefix_length; colon; colon = strchr(colon + 1, ':')) {
         const char *payload = colon + 1;
-        payload += strspn(payload, " ");
+        payload += strspn(payload, " /\\");
         if (has_private_scheme(payload) ||
             (((payload[0] >= 'A' && payload[0] <= 'Z') ||
               (payload[0] >= 'a' && payload[0] <= 'z')) && payload[1] == ':')) {

@@ -365,12 +365,14 @@ def main() -> int:
             "otpauth://totp/private-label", "  OtPaUtH://hotp/private-label", "otpauthx:visible-marker",
         ))
         nested_private = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
+                          "archive://file:///private-marker", r"outer:inner:\\C:\private-marker",
                           "archive:C:/private-marker", "outer:inner: d:private-marker",
                           "archive:ZiP:/private-marker", "outer:inner: DaTa:,private-marker",
                           "outer:mailto:private-alias")
         denials.extend((url, scheme_denial, []) for url in nested_private)
         denials.append(("outer:datax:visible-marker", scheme_denial, []))
         denials.append(("archive:filex:visible-marker", scheme_denial, []))
+        denials.append(("archive://filex:visible-marker", scheme_denial, []))
         denials.append(("archive:de:visible-marker", scheme_denial, []))
         # Embedded URL whitespace defeats literal scheme matching; never echo the payload.
         split_schemes = ("otpa\tuth://totp/private-label", "da\nta:,private-marker", "ma\rilto:private-alias")
