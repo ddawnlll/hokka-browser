@@ -31,7 +31,7 @@
 #   Exit, URL and title mismatch, 404 and denial failures omit raw command output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit file URLs, blob handles, inline documents and scripts,
-#   tel:, sms: and mailto: recipients, malformed UTF-8, URLs over 160 bytes,
+#   tel:, sms: and mailto: recipients, geo: coordinates, malformed UTF-8, URLs over 160 bytes,
 #   userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
@@ -342,6 +342,7 @@ def main() -> int:
             "  TeL:+12025550123", "telx:visible-marker",
             "SmS:+12025550123", "smsx:visible-marker",
             "mailto:private-alias", "  MaIlTo:user%40example.invalid", "mailtox:visible-marker",
+            "geo:0,0", "  GeO:1.25,-2.5;u=10", "geox:visible-marker",
         ))
         denials.append((FILE_TARGET + "/private-marker", "cannot open local file", []))
         denials.append((FILE_TARGET + "%00ignored", "invalid local file path", []))
@@ -425,7 +426,7 @@ def main() -> int:
                 raise AssertionError("unexpected stdout for blocked URL")
             redact = (url in sensitive_urls
                       or url.lstrip().lower().startswith((
-                          "data:", "javascript:", "blob:", "file:", "tel:", "sms:", "mailto:"))
+                          "data:", "javascript:", "blob:", "file:", "tel:", "sms:", "mailto:", "geo:"))
                       or "@" in url or "?" in url or "#" in url
                       or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
             displayed_url = "[redacted]" if redact else url
