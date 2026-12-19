@@ -6,7 +6,7 @@ Linux, macOS and modern Windows are the *modern* profile; NetBSD and OpenBSD
 are explicit porting targets (*portable* profile); Windows 95 is a
 *legacy experiment* (local documents and Win32/GDI first), not a promise of
 web access. This guide is the porting contract of `#155`; the contract itself
-is `host/hokka_platform.h`. Parent issue: `#149`.
+is `src/operating_systems/platform_abi.h`. Parent issue: `#149`.
 
 ## 1. Profiles — what a target gets
 
@@ -24,7 +24,7 @@ reported, never silently approximated. A cross-build alone is not a port.
 
 ## 2. What a port implements — and nothing else
 
-Implement the six groups in `host/hokka_platform.h`. The Goose core, Scene
+Implement the six groups in `src/operating_systems/platform_abi.h`. The Goose core, Scene
 IR, the scalar rasteriser and portable C leaves are shared and do not change
 per host. Every new leaf library passes DEPENDENCY_CONTRACT first (pin,
 licence, C ABI, bounded ownership, measured cost).

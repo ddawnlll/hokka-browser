@@ -56,7 +56,7 @@ STABLE_TAGS = {
 SCAN_DIRS = ["src", "tests/judges", "tests/web_platform", "tools"]
 SCAN_EXTS = {".goose", ".c", ".cpp", ".h", ".rs", ".m", ".mm", ".swift", ".py", ".sh", ".ps1"}
 CITE_RE = re.compile(r"\[M:([^\]]+)\]")
-SEC_RE = re.compile(r"^(?:0\.5\.[0-2]|0\.7\.0|0\.8\.0|0\.9\.0)§(\d+[a-z]?(?:\.\d+[a-z]?)?)$")
+SEC_RE = re.compile(r"^(?:0\.5\.[0-2]|0\.7\.0|0\.8\.0|0\.9\.[01])§(\d+[a-z]?(?:\.\d+[a-z]?)?)$")
 REF_RE = re.compile(r"^ref(\d+)$")
 REF_MAX = 80  # numbered references in docs/monograph.md (64–80 added in 0.9.0)
 

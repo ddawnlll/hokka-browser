@@ -1,7 +1,7 @@
 # Hokka: Because Memory Matters
 
 **One engine for people and agents. Research monograph and architecture design document.**
-Author: Yusuf Ali Karaca (ddawnlll) · Version: **0.9.0** · Date: 19 December 2026 · Repository: `ddawnlll/hokka-browser` (baseline `main` at `b3e9db5`; Windows measurements from `perf/gpu-host-on-demand` at `ce259b2`)
+Author: Yusuf Ali Karaca (ddawnlll) · Version: **0.9.1** · Date: 19 December 2026 · Repository: `ddawnlll/hokka-browser` (baseline `main` at `b3e9db5`; Windows measurements from `perf/gpu-host-on-demand` at `ce259b2`)
 
 > **Hokka is a browser whose engine treats memory as the product.**
 >
@@ -1701,7 +1701,7 @@ Code cites the monograph so any reader, human or agent, can find out **why**. Th
 | Form | Example | When |
 |---|---|---|
 | Stable tag | `[M:Y8]`, `[M:I1]`, `[M:GPU_HOST]`, `[M:E25]` | Preferred. Tags survive renumbering. |
-| Versioned section | `[M:0.9.0§10b]` | When no tag fits. A bare `§10b` is not allowed. Accepted versions: 0.5.0–0.5.2, 0.7.0, 0.8.0, 0.9.0. |
+| Versioned section | `[M:0.9.0§10b]` | When no tag fits. A bare `§10b` is not allowed. Accepted versions: 0.5.0–0.5.2, 0.7.0, 0.8.0, 0.9.0, 0.9.1. |
 | Reference | `[M:ref57]`, `[M:R15]` | When code depends on an external fact or a measurement. |
 
 `make citations` checks every `[M:…]` in tracked source. A broken citation blocks integration. If code needs a rule the monograph lacks, propose the addition; don't invent the rule in a comment.
@@ -1743,6 +1743,58 @@ Tags are never reused. A retired rule keeps its tag, marked retired, so old cita
 | — | §10h text geometry (from the 0.8.0 branch), §10i agent mode, §11.4–§11.6, E24–E33, W1–W6, R11–R15, refs 64–80 |
 | §14 open questions 1–50 | Renumbered from 1; the old list stays in the archive |
 | Change log at the top of the document | In git history and `docs/monograph-0.7.0.md` |
+
+
+## Appendix C. Repository architecture in 0.9.1
+
+The v0.9.1 repository reorganization eliminates catch-all top-level directories (`core/`, `host/`, `cli/`, `linux/`, `macos/`, `windows/`, `third_party/`, `fixtures/`, `bench/`, `judges/`, `scripts/`, `i18n/`, `ui/`, `hokka-site/`) and maps every existing source file to an explicit domain owner. See [`docs/v091_migration_manifest.md`](v091_migration_manifest.md) for the complete 1,748-file accounting.
+
+```text
+hokka-browser/
+├── src/
+│   ├── app.goose                   (implemented — Goose core root & C ABI entry)
+│   ├── url.goose                   (implemented)
+│   ├── limits.goose                (implemented)
+│   ├── cli.c                       (implemented — headless CLI host)
+│   ├── document/                   (implemented — Engine root state, atoms, lifecycle)
+│   ├── dom/                        (implemented — indexed DOM & generational handles)
+│   ├── html/                       (implemented — tokenizer, tree builder, entities, forms)
+│   ├── css/                        (implemented — tokenizer, parser, selectors, cascade)
+│   ├── layout/                     (implemented — block/inline/flex/grid/table -> Scene IR)
+│   ├── rasterization/cpu/          (implemented — portable Scene IR painter)
+│   ├── compositing/                (implemented — damage.c; ar_scc/scc_compiler experimental)
+│   ├── gpu/                        (implemented — backend probe & wgpu_present)
+│   ├── semantics/                  (implemented — on-demand Semantic IR & names)
+│   ├── accessibility/              (implemented — ARIA/HTML roles, tree, format)
+│   ├── text/                       (implemented — shaping & @font-face leaf C)
+│   ├── images/                     (implemented — bounded image decoder leaf C)
+│   ├── character_encoding/         (implemented — UTF-8, sniffing, Lexbor bridge)
+│   ├── javascript/                 (implemented — JS ABI, primitives, V8 host crate)
+│   ├── networking/                 (implemented — HTTP/HTTPS & local broker)
+│   ├── events/                     (implemented — resumable Y8 dispatch state machine)
+│   ├── input/                      (implemented — pointer, selection, shell input)
+│   ├── browser_interface/          (implemented — chrome document, shell, page menu)
+│   ├── developer_tools/            (implemented — portable DevTools model, host, UI)
+│   ├── localization/               (implemented — C99 l10n core, generated tables, settings)
+│   └── operating_systems/          (implemented — platform_abi.h, posix/, linux/, cocoa/, win32/)
+├── resources/                      (implemented — localization catalogs, chrome.html)
+├── dependencies/                   (implemented — anser metadata, lexbor, wgpu_native)
+├── tests/                          (implemented — unit/, integration/, web_platform/, judges/, fixtures/)
+├── benchmarks/                     (implemented — raw benchmark results)
+├── research/                       (implemented — experiment code & raw data; see research/README.md)
+├── docs/                           (implemented — monograph, evidence/, research/ reports, manifest)
+├── tools/                          (implemented — build, check, codegen, fuzz, UCD scripts)
+├── toolchain/                      (implemented — pinned Goose & V8 versions + SHA256SUMS)
+├── website/                        (implemented — static site & research blog)
+└── .github/                        (implemented — manual-only CI & Pages workflows)
+```
+
+### Status boundary (0.9.1)
+
+- **Implemented:** Domain-organized `src/`, `dependencies/`, `resources/`, `tests/{unit,integration,web_platform,judges,fixtures}/`, `benchmarks/`, `tools/`, `website/`, updated `Makefile`, `src/javascript/v8_host/build.rs`, platform build scripts, and CI workflows.
+- **Partially implemented:** `src/app.goose` is the Goose core root compilation unit, while `main()` still resides in `src/cli.c` and `src/operating_systems/{linux/main.c,cocoa/main.m,win32/main.cpp}`. `src/document/types.goose` retains the unified `Engine` root struct and shared POD types to avoid layout/ABI changes. Oversized platform and DevTools files were moved intact.
+- **Planned (not scaffolded as empty dirs):** `scheduling/`, `workers/`, `scene/`, `rasterization/gpu/shaders/`, `agent/`, `storage/`, `security/`, `media/`, `canvas/`, `svg/`, `webgl/`, `webgpu/`, `mods/`, `processes/`, `operating_systems/{freedesktop,x11,wayland}/`, `src/memory_budget.goose`, `src/geometry.goose`, `src/command_line.goose`, `src/operating_systems/platform_abi.goose`.
+- **Retired:** Windows 95 and Windows XP compatibility targets; inactive BSD adapters are not scaffolded.
 
 ---
 
