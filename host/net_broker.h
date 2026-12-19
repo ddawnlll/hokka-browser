@@ -40,7 +40,7 @@ extern "C" {
 // sip:, sips:, xmpp:, skype:, facetime:, facetime-audio:, sms:, smsto:, mms:, mmsto:, mailto:, geo: and
 // otpauth: URLs, URLs over 160 bytes and those with potential credentials,
 // malformed UTF-8, ASCII and C1 controls,
-// line breaks, invisible break controls or bidi controls.
+// line breaks, invisible break controls, invisible operators, bidi or legacy controls.
 const char *hokka_net_diagnostic_url(const char *url);
 
 typedef enum {

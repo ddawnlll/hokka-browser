@@ -24,7 +24,7 @@
 //   - Policy errors omit file, filesystem and view-source URLs, inline documents, scripts, blob handles,
 //     phone, chat and email recipients, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
 //     malformed UTF-8, ASCII or C1 controls, line breaks, invisible break
-//     controls, bidi controls or legacy formatting controls.
+//     controls, invisible operators, bidi controls or legacy formatting controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
@@ -257,8 +257,10 @@ const char *hokka_net_diagnostic_url(const char *url) {
              (cursor[2] >= 0xa8 && cursor[2] <= 0xae))) {
             return "[redacted]";
         }
-        // U+2066..U+2069 directional isolates and U+206A..U+206F legacy controls.
-        if (byte == 0xe2 && cursor[1] == 0x81 && cursor[2] >= 0xa6 && cursor[2] <= 0xaf) {
+        // U+2061..U+2064 invisible operators, U+2066..U+206F isolates and legacy controls.
+        if (byte == 0xe2 && cursor[1] == 0x81 &&
+            ((cursor[2] >= 0xa1 && cursor[2] <= 0xa4) ||
+             (cursor[2] >= 0xa6 && cursor[2] <= 0xaf))) {
             return "[redacted]";
         }
     }
