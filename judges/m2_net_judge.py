@@ -358,6 +358,7 @@ def main() -> int:
             "skype:private-alias", "  SkYpE:private-alias", "skypex:visible-marker",
             "  TeL:+12025550123", "telx:visible-marker",
             "callto:private-marker", "  CaLlTo:private-alias", "calltox:visible-marker",
+            "fax:private-marker", "  FaX:private-marker", "faxx:visible-marker",
             "SmS:+12025550123", "smsx:visible-marker",
             "facetime:private-alias", "  FaceTime-Audio:123", "facetime-audiox:visible-marker",
             "mailto:private-alias", "  MaIlTo:user%40example.invalid", "mailtox:visible-marker",
@@ -367,6 +368,7 @@ def main() -> int:
             "otpauth://totp/private-label", "  OtPaUtH://hotp/private-label", "otpauthx:visible-marker",
         ))
         nested_private = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
+                          "wrap:FaX:private-marker",
                           # No leading slash: path redaction must not mask a missed file: scheme.
                           "archive:FiLe:private-marker",
                           "archive://file:///private-marker", r"outer:inner:\\C:\private-marker",
@@ -491,7 +493,7 @@ def main() -> int:
                       or url.lstrip().lower().startswith((
                           "data:", "javascript:", "blob:", "file:", "content:", "filesystem:",
                           "view-source:", "jar:", "zip:",
-                          "tel:", "callto:", "sip:", "sips:", "xmpp:", "skype:",
+                          "tel:", "callto:", "fax:", "sip:", "sips:", "xmpp:", "skype:",
                           "sms:", "mailto:", "geo:",
                           "smsto:", "mms:", "mmsto:", "otpauth:", "facetime:", "facetime-audio:"))
                       or "@" in url or "?" in url or "#" in url or "%" in url
