@@ -39,7 +39,7 @@ extern "C" {
 // Returns a borrowed label, hiding raw paths, drive prefixes and these schemes even when nested:
 // filesystem:, file:, content:, view-source:, jar:, zip:, data:, javascript:, blob:, tel:,
 // sip:, sips:, xmpp:, skype:, facetime:, facetime-audio:, sms:, smsto:, mms:, mmsto:, mailto:, geo: and
-// otpauth: URLs, URLs over 160 bytes and those with potential credentials,
+// otpauth: URLs, URLs over 160 bytes and those with percent signs, potential credentials,
 // malformed UTF-8, ASCII and C1 controls,
 // line breaks, invisible break controls, invisible operators, bidi or legacy controls.
 const char *hokka_net_diagnostic_url(const char *url);

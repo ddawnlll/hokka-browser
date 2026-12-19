@@ -33,7 +33,7 @@
 #   Diagnostics omit file, content, filesystem and view-source URLs, blob handles, inline documents and scripts,
 #   phone, SIP, XMPP, Skype, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
 #   malformed UTF-8, URLs over 160 bytes,
-#   userinfo, queries, fragments and
+#   percent signs, userinfo, queries, fragments and
 #   ASCII and C1 controls, soft hyphens, Unicode line breaks, invisible operators,
 #   bidi and legacy formatting controls.
 #
@@ -370,6 +370,7 @@ def main() -> int:
                           r"wrapper:\Users\private\note",
                           "outer:inner: /home/private-marker", "archive:///home/private-marker",
                           "archive:// /home/private-marker", "outer:inner://  /private-marker",
+                          "archive:%2Fhome%2Fprivate-marker", "outer:inner:file%3a%2fprivate-marker",
                           "archive:./private-marker", "outer:inner: ../private-marker",
                           "archive:~/private-marker", "outer:inner: ~/private-marker",
                           "archive:~alice/private-marker", "outer:inner: ~test-user/private-marker",
@@ -438,6 +439,7 @@ def main() -> int:
         denials.append((base + "/redir-via-local-absolute", userinfo_denial,
                         ["/redir-via-local-absolute", "/redir-userinfo"]))
         sensitive_urls = (userinfo_target, "https://example.com/?token=query-marker",
+                          "https://example.com/private%3ftoken=private-marker",
                           "https://example.com/".ljust(161, "x"),
                           # 159 characters but 161 UTF-8 bytes: count bytes, not characters.
                           "https://example.com/".ljust(158, "x") + "\u20ac",

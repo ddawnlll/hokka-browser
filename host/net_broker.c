@@ -245,7 +245,9 @@ const char *hokka_net_diagnostic_url(const char *url) {
             --continuations;
             continue;
         }
-        if (byte < 0x20 || byte == 0x7f || byte == '@' || byte == '?' || byte == '#') {
+        // Escapes can hide path or credential delimiters at any nesting depth.
+        if (byte < 0x20 || byte == 0x7f || byte == '@' || byte == '?' ||
+            byte == '#' || byte == '%') {
             return "[redacted]";
         }
         // A single backslash can start a Windows path even without a drive letter.
