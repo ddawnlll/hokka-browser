@@ -220,7 +220,7 @@ static int has_private_scheme(const char *scheme) {
         has_url_scheme(scheme, "zip:") ||
         has_url_scheme(scheme, "javascript:") || has_url_scheme(scheme, "blob:") ||
         has_url_scheme(scheme, "tel:") || has_url_scheme(scheme, "callto:") ||
-        has_url_scheme(scheme, "otpauth:") ||
+        has_url_scheme(scheme, "fax:") || has_url_scheme(scheme, "otpauth:") ||
         has_url_scheme(scheme, "sip:") || has_url_scheme(scheme, "sips:") ||
         has_url_scheme(scheme, "xmpp:") || has_url_scheme(scheme, "skype:") ||
         has_url_scheme(scheme, "facetime:") || has_url_scheme(scheme, "facetime-audio:") ||
