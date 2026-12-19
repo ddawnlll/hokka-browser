@@ -224,9 +224,9 @@ v8-judge: $(BUILD_DIR)/libhokka_core.a
 memory-history-test: $(BUILD_DIR)/memory_history_test
 	./$(BUILD_DIR)/memory_history_test
 
-$(BUILD_DIR)/memory_history_test: judges/memory_history_test.c macos/HokkaMemoryHistory.c macos/HokkaMemoryHistory.h
+$(BUILD_DIR)/memory_history_test: judges/memory_history_test.c src/operating_systems/cocoa/HokkaMemoryHistory.c src/operating_systems/cocoa/HokkaMemoryHistory.h
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O2 -Wall -Wextra -Imacos judges/memory_history_test.c macos/HokkaMemoryHistory.c -o $(BUILD_DIR)/memory_history_test
+	$(CC) -O2 -Wall -Wextra -Isrc/operating_systems/cocoa judges/memory_history_test.c src/operating_systems/cocoa/HokkaMemoryHistory.c -o $(BUILD_DIR)/memory_history_test
 
 pointer-selection-test: $(BUILD_DIR)/pointer_selection_test
 	./$(BUILD_DIR)/pointer_selection_test
@@ -312,10 +312,10 @@ image-display-charts:
 	python3 scripts/gen-image-display-charts.py
 
 macos-app: core v8-lib
-	./macos/build-macos-app.sh
+	./src/operating_systems/cocoa/build-macos-app.sh
 
 linux-app: core v8-lib
-	./linux/build-linux-app.sh
+	./src/operating_systems/linux/build-linux-app.sh
 
 ucd-conformance:
 	python3 tools/ucd_conformance.py
