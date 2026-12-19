@@ -85,6 +85,7 @@
   "page.welcome_note": "Hokka sayfaları kendi Goose motoruyla doğrudan çizer ve asla WebKit’e geri dönmez.",
   "page.network_error": "Ağ hatası",
   "page.could_not_load": "Sayfa yüklenemedi",
+  "page.could_not_load_hint": "Adresi ve bağlantınızı kontrol edip yeniden deneyin.",
   "page.semantic_ir": "Anlam IR",
   "devtools.local": "yerel",
   "devtools.local_file": "yerel dosya",
