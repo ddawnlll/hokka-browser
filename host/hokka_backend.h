@@ -91,6 +91,16 @@ typedef struct {
 
 typedef struct HokkaBackend HokkaBackend;
 
+// Optional adapter power override for subsequent Tier 1 GPU opens.
+typedef enum {
+    HOKKA_POWER_DEFAULT          = 0,  // keep API table default
+    HOKKA_POWER_LOW              = 1,  // prefer integrated / low-power GPU
+    HOKKA_POWER_HIGH_PERFORMANCE = 2   // prefer discrete / high-performance GPU
+} HokkaBackendPower;
+
+// Sets the adapter power preference used by subsequent hokka_backend_open() calls.
+void hokka_backend_set_power_preference(HokkaBackendPower pref);
+
 // Parses a --backend value: auto | gpu | gl | cpu. Unknown → HOKKA_TIER_AUTO.
 HokkaBackendTier hokka_backend_parse_tier(const char *arg);
 

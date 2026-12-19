@@ -1,0 +1,217 @@
+{
+  "timestamp": "2026-12-19T16:36:12+0300",
+  "chrome_version": "159.0.8154.108",
+  "method": "CDP Runtime.getHeapUsage (before & after HeapProfiler.collectGarbage), headless=new, --mute-audio, --autoplay-policy=user-gesture-required, 1280x720, 3 runs median",
+  "results": [
+    {
+      "site": "blank",
+      "url": "about:blank",
+      "median_used_before_gc_mb": 0.42,
+      "median_total_before_gc_mb": 1.0,
+      "median_used_after_gc_mb": 0.4,
+      "median_total_after_gc_mb": 1.0,
+      "median_dom_elements": 3,
+      "median_images": 0,
+      "runs": [
+        {
+          "run": 1,
+          "used_before_gc_mb": 0.42,
+          "total_before_gc_mb": 1.0,
+          "used_after_gc_mb": 0.4,
+          "total_after_gc_mb": 1.0,
+          "dom_elements": 3,
+          "images": 0,
+          "title": ""
+        },
+        {
+          "run": 2,
+          "used_before_gc_mb": 0.42,
+          "total_before_gc_mb": 1.0,
+          "used_after_gc_mb": 0.4,
+          "total_after_gc_mb": 1.0,
+          "dom_elements": 3,
+          "images": 0,
+          "title": ""
+        },
+        {
+          "run": 3,
+          "used_before_gc_mb": 0.42,
+          "total_before_gc_mb": 1.0,
+          "used_after_gc_mb": 0.4,
+          "total_after_gc_mb": 1.0,
+          "dom_elements": 3,
+          "images": 0,
+          "title": ""
+        }
+      ]
+    },
+    {
+      "site": "wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Operating_system",
+      "median_used_before_gc_mb": 7.98,
+      "median_total_before_gc_mb": 11.16,
+      "median_used_after_gc_mb": 4.96,
+      "median_total_after_gc_mb": 5.68,
+      "median_dom_elements": 6080,
+      "median_images": 25,
+      "runs": [
+        {
+          "run": 1,
+          "used_before_gc_mb": 6.23,
+          "total_before_gc_mb": 9.68,
+          "used_after_gc_mb": 4.96,
+          "total_after_gc_mb": 5.68,
+          "dom_elements": 6079,
+          "images": 25,
+          "title": "Operating system - Wikipedia"
+        },
+        {
+          "run": 2,
+          "used_before_gc_mb": 7.98,
+          "total_before_gc_mb": 11.66,
+          "used_after_gc_mb": 4.96,
+          "total_after_gc_mb": 5.93,
+          "dom_elements": 6080,
+          "images": 25,
+          "title": "Operating system - Wikipedia"
+        },
+        {
+          "run": 3,
+          "used_before_gc_mb": 8.06,
+          "total_before_gc_mb": 11.16,
+          "used_after_gc_mb": 4.96,
+          "total_after_gc_mb": 5.68,
+          "dom_elements": 6080,
+          "images": 25,
+          "title": "Operating system - Wikipedia"
+        }
+      ]
+    },
+    {
+      "site": "youtube",
+      "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "median_used_before_gc_mb": 70.55,
+      "median_total_before_gc_mb": 133.05,
+      "median_used_after_gc_mb": 49.99,
+      "median_total_after_gc_mb": 52.28,
+      "median_dom_elements": 5369,
+      "median_images": 65,
+      "runs": [
+        {
+          "run": 1,
+          "used_before_gc_mb": 79.72,
+          "total_before_gc_mb": 130.27,
+          "used_after_gc_mb": 49.99,
+          "total_after_gc_mb": 52.28,
+          "dom_elements": 5369,
+          "images": 65,
+          "title": "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster) - YouTube"
+        },
+        {
+          "run": 2,
+          "used_before_gc_mb": 70.55,
+          "total_before_gc_mb": 133.81,
+          "used_after_gc_mb": 49.42,
+          "total_after_gc_mb": 51.58,
+          "dom_elements": 5306,
+          "images": 65,
+          "title": "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster) - YouTube"
+        },
+        {
+          "run": 3,
+          "used_before_gc_mb": 55.63,
+          "total_before_gc_mb": 133.05,
+          "used_after_gc_mb": 50.44,
+          "total_after_gc_mb": 55.54,
+          "dom_elements": 5373,
+          "images": 66,
+          "title": "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster) - YouTube"
+        }
+      ]
+    },
+    {
+      "site": "discord",
+      "url": "https://discord.com/login",
+      "median_used_before_gc_mb": 86.88,
+      "median_total_before_gc_mb": 122.99,
+      "median_used_after_gc_mb": 52.98,
+      "median_total_after_gc_mb": 55.96,
+      "median_dom_elements": 1131,
+      "median_images": 3,
+      "runs": [
+        {
+          "run": 1,
+          "used_before_gc_mb": 54.03,
+          "total_before_gc_mb": 58.21,
+          "used_after_gc_mb": 53.03,
+          "total_after_gc_mb": 56.71,
+          "dom_elements": 1131,
+          "images": 3,
+          "title": "Discord"
+        },
+        {
+          "run": 2,
+          "used_before_gc_mb": 111.68,
+          "total_before_gc_mb": 145.61,
+          "used_after_gc_mb": 52.98,
+          "total_after_gc_mb": 55.96,
+          "dom_elements": 1131,
+          "images": 3,
+          "title": "Discord"
+        },
+        {
+          "run": 3,
+          "used_before_gc_mb": 86.88,
+          "total_before_gc_mb": 122.99,
+          "used_after_gc_mb": 52.89,
+          "total_after_gc_mb": 54.46,
+          "dom_elements": 1130,
+          "images": 2,
+          "title": "Discord"
+        }
+      ]
+    },
+    {
+      "site": "images",
+      "url": "https://commons.wikimedia.org/wiki/Main_Page",
+      "median_used_before_gc_mb": 9.86,
+      "median_total_before_gc_mb": 13.16,
+      "median_used_after_gc_mb": 6.11,
+      "median_total_after_gc_mb": 6.75,
+      "median_dom_elements": 3330,
+      "median_images": 20,
+      "runs": [
+        {
+          "run": 1,
+          "used_before_gc_mb": 9.86,
+          "total_before_gc_mb": 13.16,
+          "used_after_gc_mb": 6.11,
+          "total_after_gc_mb": 6.75,
+          "dom_elements": 3330,
+          "images": 20,
+          "title": "Wikimedia Commons"
+        },
+        {
+          "run": 2,
+          "used_before_gc_mb": 9.91,
+          "total_before_gc_mb": 12.91,
+          "used_after_gc_mb": 6.11,
+          "total_after_gc_mb": 6.75,
+          "dom_elements": 3328,
+          "images": 20,
+          "title": "Wikimedia Commons"
+        },
+        {
+          "run": 3,
+          "used_before_gc_mb": 9.74,
+          "total_before_gc_mb": 14.41,
+          "used_after_gc_mb": 6.11,
+          "total_after_gc_mb": 6.75,
+          "dom_elements": 3330,
+          "images": 20,
+          "title": "Wikimedia Commons"
+        }
+      ]
+    }
+  ]
+}

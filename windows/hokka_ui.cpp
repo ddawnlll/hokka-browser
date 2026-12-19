@@ -15,7 +15,7 @@
 //     WM_NCHITTEST (resize borders, memory chip, caption), in step with the
 //     chrome document's sizes.
 //   - Command-palette rows and page-menu icons, handed to the chrome document.
-//   - Keys: Ctrl+L, Esc, F12, palette editing/selection, menu shortcuts.
+//   - Keys: Ctrl+L, Esc, F12, palette editing/clipboard/selection, menu shortcuts.
 //   - UI Automation Narrator announcements (UiaRaiseNotificationEvent).
 //
 // WHERE
@@ -701,8 +701,63 @@ LRESULT hokka_win_ui_nchittest(HokkaWinUi *ui, const HokkaUiState *st, int x, in
     return HTCLIENT;
 }
 
-// Key input (WM_KEYDOWN). May mutate st->overlay / st->command_text.
-// Handles Ctrl+L, Esc, command-bar editing/selection and menu shortcuts.
+// Copies `text` to the Windows clipboard as CF_UNICODETEXT.
+// Returns true on success; empty text leaves the clipboard unchanged.
+static bool copy_wide_to_clipboard(HWND owner, const wchar_t *text) {
+    if (!text || !text[0]) return false;
+    size_t units = wcslen(text);
+    if (!OpenClipboard(owner)) return false;
+    bool copied = false;
+    if (EmptyClipboard()) {
+        HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, (units + 1) * sizeof(wchar_t));
+        if (memory) {
+            void *destination = GlobalLock(memory);
+            if (destination) {
+                memcpy(destination, text, (units + 1) * sizeof(wchar_t));
+                GlobalUnlock(memory);
+                if (SetClipboardData(CF_UNICODETEXT, memory)) copied = true;
+                else GlobalFree(memory);
+            } else {
+                GlobalFree(memory);
+            }
+        }
+    }
+    CloseClipboard();
+    return copied;
+}
+
+// Reads CF_UNICODETEXT into a single-line `out` buffer, dropping CR/LF and
+// other control characters (tabs become spaces). Returns characters written.
+static size_t read_clipboard_line(HWND owner, wchar_t *out, size_t cap) {
+    if (!out || cap == 0) return 0;
+    out[0] = 0;
+    if (!OpenClipboard(owner)) return 0;
+    size_t written = 0;
+    HANDLE data = GetClipboardData(CF_UNICODETEXT);
+    if (data) {
+        const wchar_t *source = static_cast<const wchar_t *>(GlobalLock(data));
+        if (source) {
+            for (const wchar_t *cursor = source; *cursor && written + 1 < cap; ++cursor) {
+                wchar_t ch = *cursor;
+                if (ch == L'\r' || ch == L'\n') continue;
+                if (ch == L'\t') ch = L' ';
+                if (ch < 0x20 || ch == 0x7F) continue;
+                out[written++] = ch;
+            }
+            // Do not leave an unpaired high surrogate at the capacity edge.
+            if (written > 0 && out[written - 1] >= 0xD800 && out[written - 1] <= 0xDBFF) written--;
+            out[written] = 0;
+            GlobalUnlock(data);
+        }
+    }
+    CloseClipboard();
+    return written;
+}
+
+// Key input (WM_KEYDOWN). May mutate st->overlay / st->command_text /
+// st->command_all_selected. Handles Ctrl+L, Esc, command-bar editing,
+// clipboard shortcuts (Ctrl+C/V/X/A) and menu shortcuts. `ctrl` is false for
+// AltGr chords, which Windows reports as Ctrl+Alt (#157).
 HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, bool ctrl, bool shift) {
     if (!ui || !st) return make_action(HOKKA_UI_ACTION_NONE);
 
@@ -710,10 +765,12 @@ HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, b
     if (ctrl && !shift && vk == 'L') {
         if (st->overlay == HOKKA_OVERLAY_COMMAND) {
             st->overlay = HOKKA_OVERLAY_NONE;
+            st->command_all_selected = false;
             return make_action(HOKKA_UI_ACTION_OVERLAY_CLOSE);
         }
         st->overlay = HOKKA_OVERLAY_COMMAND;
         st->command_text[0] = 0;
+        st->command_all_selected = false;
         ui->cmd_sel = 0;
         // State is already open; a TOGGLE action here would close it again.
         return make_action(HOKKA_UI_ACTION_NONE);
@@ -726,6 +783,7 @@ HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, b
     }
     if (vk == VK_ESCAPE && st->overlay != HOKKA_OVERLAY_NONE) {
         st->overlay = HOKKA_OVERLAY_NONE;
+        st->command_all_selected = false;
         return make_action(HOKKA_UI_ACTION_OVERLAY_CLOSE);
     }
 
@@ -751,8 +809,49 @@ HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, b
         return make_action(HOKKA_UI_ACTION_NONE);
     }
 
-    // Command bar editing, selection, and execution.
+    // Command bar editing, selection, clipboard, and execution.
     if (st->overlay == HOKKA_OVERLAY_COMMAND) {
+        // Clipboard shortcuts use the command bar's whole-text model (#157).
+        if (ctrl && !shift) {
+            if (vk == 'A') {
+                st->command_all_selected = true;
+                return make_action(HOKKA_UI_ACTION_CONSUMED);
+            }
+            if (vk == 'C') {
+                copy_wide_to_clipboard(ui->hwnd, st->command_text);
+                return make_action(HOKKA_UI_ACTION_CONSUMED);
+            }
+            if (vk == 'X') {
+                copy_wide_to_clipboard(ui->hwnd, st->command_text);
+                st->command_text[0] = 0;
+                st->command_all_selected = false;
+                ui->cmd_sel = 0;
+                return make_action(HOKKA_UI_ACTION_CONSUMED);
+            }
+            if (vk == 'V') {
+                wchar_t clipboard_line[256];
+                size_t clipboard_length = read_clipboard_line(ui->hwnd, clipboard_line, 256);
+                if (clipboard_length > 0) {
+                    if (st->command_all_selected) st->command_text[0] = 0;
+                    size_t len = wcslen(st->command_text);
+                    if (len + clipboard_length > 255) clipboard_length = 255 - len;
+                    // Keep a surrogate pair whole at the capacity edge.
+                    if (clipboard_length > 0 &&
+                        clipboard_line[clipboard_length - 1] >= 0xD800 &&
+                        clipboard_line[clipboard_length - 1] <= 0xDBFF) {
+                        clipboard_length--;
+                    }
+                    if (clipboard_length > 0) {
+                        wmemcpy(st->command_text + len, clipboard_line, clipboard_length);
+                        st->command_text[len + clipboard_length] = 0;
+                        st->command_all_selected = false;
+                        ui->cmd_sel = 0;
+                    }
+                }
+                return make_action(HOKKA_UI_ACTION_CONSUMED);
+            }
+        }
+
         CmdRow rows[16];
         int rcount = build_command_rows(st, rows, 16);
         int actionable = 0;
@@ -761,8 +860,13 @@ HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, b
         }
 
         if (vk == VK_BACK) {
-            size_t len = wcslen(st->command_text);
-            if (len > 0) st->command_text[len - 1] = 0;
+            if (st->command_all_selected) {
+                st->command_text[0] = 0;
+                st->command_all_selected = false;
+            } else {
+                size_t len = wcslen(st->command_text);
+                if (len > 0) st->command_text[len - 1] = 0;
+            }
             ui->cmd_sel = 0;
             return make_action(HOKKA_UI_ACTION_NONE);
         }
@@ -781,6 +885,7 @@ HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, b
                 if (rows[i].kind == CMD_ROW_HEADER) continue;
                 if (ord == target) {
                     st->overlay = HOKKA_OVERLAY_NONE;
+                    st->command_all_selected = false;
                     return action_from_cmd_row(st, rows[i]);
                 }
                 ord++;
@@ -796,6 +901,10 @@ HokkaUiAction hokka_win_ui_on_char(HokkaWinUi *ui, HokkaUiState *st, wchar_t ch)
         return make_action(HOKKA_UI_ACTION_NONE);
     }
     if (ch < 0x20 || ch == 0x7F) return make_action(HOKKA_UI_ACTION_NONE);
+    if (st->command_all_selected) {
+        st->command_text[0] = 0;
+        st->command_all_selected = false;
+    }
     size_t len = wcslen(st->command_text);
     if (len + 1 < 256) {
         st->command_text[len] = ch;

@@ -1,0 +1,2 @@
+﻿{"power":"low","helper_pid":10652,"breakdown":{"image_commit_mb":182.68,"mapped_commit_mb":9.57,"private_commit_mb":177.66,"total_commit_mb":369.91,"large_private_regions_mb":[31.71,31.62,30.52,30.52,13.19,5.57,4,4,4]}}
+{"power":"high","helper_pid":10772,"breakdown":{"image_commit_mb":347.89,"mapped_commit_mb":23.04,"private_commit_mb":137.51,"total_commit_mb":508.44,"large_private_regions_mb":[30.56,29.73,28.75,17.57,11.56,4.31,4.31,4.31]}}

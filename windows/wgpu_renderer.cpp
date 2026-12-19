@@ -11,7 +11,9 @@
 //
 // WHAT
 //   1. Windowed (hwnd != NULL): opens a HokkaBackend over the HWND and keeps
-//      the probe result (tier, cost, reason) for the shell to report.
+//      the probe result (tier, cost, reason) for the shell to report. Supports
+//      on-demand CPU <-> GPU switching and idle GPU teardown so CPU-only pages
+//      never load wgpu_native.dll or keep a GPU device resident.
 //   2. Headless (hwnd == NULL, --screenshot): WIC bitmap + Direct2D raster
 //      target only, no backend at all, for PNG capture.
 //   3. On each draw, rasterizes visible SceneItem records (rects, borders,
@@ -67,6 +69,9 @@ struct HokkaWinRenderer {
     // or when no tier could open) [M:HOKKA_BACKEND].
     HokkaBackend *backend;
     HokkaBackendProbe probe;
+    uint64_t retired_frame_count;   // frames presented on prior backends
+    uint64_t gpu_last_active_ms;    // GetTickCount64() of last GPU demand/draw
+    bool gpu_demanded;              // true while current page requires GPU
 
     // Raster side (always present; also the headless PNG source).
     IWICImagingFactory *wic_factory;
@@ -341,6 +346,57 @@ void hokka_win_renderer_probe(const HokkaWinRenderer *r, HokkaBackendProbe *out)
     out->tier = HOKKA_TIER_NONE;
 }
 
+// Replaces the active presentation backend with `target_tier`, destroying the
+// previous backend first so GPU allocations never overlap across a switch.
+static void switch_backend(HokkaWinRenderer *renderer, HokkaBackendTier target_tier) {
+    if (!renderer || !renderer->hwnd) return;
+    if (renderer->backend) {
+        renderer->retired_frame_count += hokka_backend_frame_count(renderer->backend);
+        hokka_backend_destroy(renderer->backend);
+        renderer->backend = nullptr;
+    }
+    HokkaBackendTarget target = { HOKKA_SURFACE_WIN32_HWND,
+                                  (void *)GetModuleHandleW(nullptr),
+                                  (void *)renderer->hwnd };
+    renderer->backend = hokka_backend_open(&target, renderer->width_px, renderer->height_px,
+                                           target_tier, &renderer->probe);
+    if (hokka_backend_tier(renderer->backend) < HOKKA_TIER_CPU) {
+        renderer->gpu_last_active_ms = GetTickCount64();
+    }
+}
+
+// Returns the currently active presentation backend tier (or HOKKA_TIER_NONE).
+HokkaBackendTier hokka_win_renderer_tier(const HokkaWinRenderer *renderer) {
+    return renderer ? hokka_backend_tier(renderer->backend) : HOKKA_TIER_NONE;
+}
+
+// Switches to GPU immediately when demanded; defers teardown until idle expiry.
+int hokka_win_renderer_set_gpu_demand(HokkaWinRenderer *renderer, bool needed) {
+    if (!renderer || !renderer->hwnd) return 0;
+    renderer->gpu_demanded = needed;
+    HokkaBackendTier current_tier = hokka_backend_tier(renderer->backend);
+    if (needed) {
+        renderer->gpu_last_active_ms = GetTickCount64();
+        if (current_tier != HOKKA_TIER_GPU) {
+            switch_backend(renderer, HOKKA_TIER_GPU);
+            current_tier = hokka_backend_tier(renderer->backend);
+        }
+        return (current_tier < HOKKA_TIER_CPU) ? 1 : 0;
+    }
+    return 0;
+}
+
+// Tears down an idle GPU backend and restores the low-RAM CPU presenter.
+bool hokka_win_renderer_reclaim_idle_gpu(HokkaWinRenderer *renderer, uint64_t idle_timeout_ms) {
+    if (!renderer || !renderer->hwnd || renderer->gpu_demanded) return false;
+    HokkaBackendTier current_tier = hokka_backend_tier(renderer->backend);
+    if (current_tier >= HOKKA_TIER_CPU) return false;
+    uint64_t now_ms = GetTickCount64();
+    if (now_ms - renderer->gpu_last_active_ms < idle_timeout_ms) return false;
+    switch_backend(renderer, HOKKA_TIER_CPU);
+    return true;
+}
+
 // Resizes the WIC raster target and, when windowed, the backend surface.
 // Makes the chrome document the whole window, with the page inside
 // (x, y, w, h) logical px and chrome items from `over_first` on top (#148).
@@ -379,6 +435,9 @@ bool hokka_win_renderer_draw_ex(HokkaWinRenderer *r, float scroll_y,
     // Upload + present are one backend call now; the split is kept for the
     // devtools frame sample (upload ms carries the whole present).
     int presented = present_wic(r);
+    if (presented && r->gpu_demanded && hokka_backend_tier(r->backend) < HOKKA_TIER_CPU) {
+        r->gpu_last_active_ms = GetTickCount64();
+    }
     double t2 = hokka_monotonic_us();
 
     if (out_stats)     *out_stats     = stats;
@@ -397,7 +456,7 @@ void hokka_win_renderer_draw(HokkaWinRenderer *r, float scroll_y) {
 
 // Returns total frames presented by this renderer (proves draw-on-demand).
 uint64_t hokka_win_renderer_frame_count(HokkaWinRenderer *r) {
-    return r ? hokka_backend_frame_count(r->backend) : 0;
+    return r ? (r->retired_frame_count + hokka_backend_frame_count(r->backend)) : 0;
 }
 
 // Rasterizes at `scroll_y` and encodes the WIC bitmap to PNG at `png_path`.

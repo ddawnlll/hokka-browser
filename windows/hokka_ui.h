@@ -67,8 +67,9 @@ struct HokkaUiTabInfo {
     bool     live;          // live connection: kept awake in background
 };
 
-// Full chrome state, owned by the shell. The UI only mutates `overlay` and
-// `command_text` (from on_key / on_char); everything else is read-only input.
+// Full chrome state, owned by the shell. The UI only mutates `overlay`,
+// `command_text` and `command_all_selected` (from on_key / on_char);
+// everything else is read-only input.
 struct HokkaUiState {
     HokkaOverlayKind overlay;
     int      theme;             // -1 follow system, 0 light, 1 dark
@@ -83,6 +84,7 @@ struct HokkaUiState {
     int      recovered_tabs;    // for the pressure InfoBar summary
     uint64_t recovered_bytes;
     wchar_t  command_text[256]; // typed into the command bar while COMMAND
+    bool     command_all_selected; // Ctrl+A selected the command text (#157)
     int      context_x;         // context menu anchor, PHYSICAL client px
     int      context_y;
     HokkaPageMenuItem ctx_items[HOKKA_PAGE_MENU_MAX];  // from hokka_page_menu_build
@@ -116,6 +118,7 @@ enum HokkaUiActionKind {
     HOKKA_UI_ACTION_SHOW_IR,
     HOKKA_UI_ACTION_DEVTOOLS_TOGGLE,
     HOKKA_UI_ACTION_LANGUAGE_CYCLE,  // cycle UI language en -> tr -> de (#238)
+    HOKKA_UI_ACTION_CONSUMED,        // handled; no shell action needed (#157)
 };
 
 struct HokkaUiAction {
@@ -164,8 +167,10 @@ void hokka_win_ui_canvas_rect(const HokkaWinUi *ui, const HokkaUiState *st, RECT
 // caption buttons are Windows' own: the shell must run DwmDefWindowProc first.
 LRESULT hokka_win_ui_nchittest(HokkaWinUi *ui, const HokkaUiState *st, int x, int y);
 
-// Key input (WM_KEYDOWN). May mutate st->overlay / st->command_text.
-// Handles Ctrl+L, Esc, command-bar editing/selection and menu shortcuts.
+// Key input (WM_KEYDOWN). May mutate st->overlay / st->command_text /
+// st->command_all_selected. Handles Ctrl+L, Esc, command-bar editing,
+// clipboard shortcuts (Ctrl+C/V/X/A) and menu shortcuts. `ctrl` must be
+// false for AltGr chords, which arrive as Ctrl+Alt on Windows (#157).
 HokkaUiAction hokka_win_ui_on_key(HokkaWinUi *ui, HokkaUiState *st, WPARAM vk, bool ctrl, bool shift);
 
 // Character input (WM_CHAR) while the command overlay is open.

@@ -91,6 +91,7 @@
 #include "page_pointer.h"
 #include "devtools_host.h"
 #include "shaper.h"
+#include "gpu_host.h"
 #include "wgpu_renderer.h"
 #include "chrome_doc.h"
 #include "chrome_shell.h"
@@ -285,7 +286,13 @@ struct AppState {
     bool headless_mode = false;
     bool js_enabled = false;
     bool no_js = false;          // --no-js: no JS engine for this process [M:JS_ABI]
-    HokkaBackendTier backend_want = HOKKA_TIER_AUTO;   // --backend [M:HOKKA_BACKEND]
+    HokkaBackendTier backend_want = HOKKA_TIER_CPU;    // low-RAM GDI default; --backend overrides [M:HOKKA_BACKEND]
+    HokkaGpuHost *gpu_host = nullptr;                  // single owner of on-demand GPU lifetime
+    HokkaGpuHostMode gpu_mode = HOKKA_GPU_MODE_HELPER_PROCESS;
+    HokkaGpuPowerPreference gpu_power = HOKKA_GPU_POWER_LOW;
+    uint32_t gpu_idle_ms = HOKKA_GPU_DEFAULT_IDLE_MS;
+    bool gpu_test_consumer = false;                    // --gpu-test-consumer lifecycle probe
+    uint32_t gpu_test_consumer_id = 0;
     bool closing = false;
     bool canvas_mouse_tracking = false;   // TME_LEAVE armed for the page child window
     uint32_t page_cursor = 0;             // CURSOR_* from hokka_pointer_move
@@ -734,6 +741,30 @@ static std::string selection_text_utf8(void) {
 }
 
 static constexpr UINT_PTR kPagePresentRetryTimer = 1; // owned by the canvas HWND
+static constexpr UINT_PTR kGpuIdleTimer          = 2; // one-shot teardown timer while GPU is idle
+
+// Updates the active tab's ledger GPU surface bytes to match the live GPU host.
+static void sync_active_tab_gpu_bytes(void) {
+    ShellTab *tab = active_tab_ptr();
+    if (!tab) return;
+    bool gpu_active = g_app.gpu_host && hokka_gpu_host_is_open(g_app.gpu_host);
+    uint32_t wpx = 1, hpx = 1;
+    get_canvas_metrics(&wpx, &hpx, nullptr);
+    hokka_tab_set_gpu_bytes(tab->tab_id,
+                            gpu_active ? static_cast<uint64_t>(wpx) * hpx * 4ULL * 2ULL : 0ULL);
+}
+
+// Reconciles the idle teardown timer with GpuHost's consumer count.
+// Pages always render on CPU; GPU opens only when an explicit consumer acquires it.
+static void sync_gpu_demand(void) {
+    if (!g_app.gpu_host || !g_app.canvas_hwnd) return;
+    sync_active_tab_gpu_bytes();
+    if (hokka_gpu_host_consumer_count(g_app.gpu_host) > 0) {
+        KillTimer(g_app.canvas_hwnd, kGpuIdleTimer);
+    } else if (hokka_gpu_host_is_open(g_app.gpu_host)) {
+        SetTimer(g_app.canvas_hwnd, kGpuIdleTimer, g_app.gpu_idle_ms, nullptr);
+    }
+}
 
 // Presents on demand; an unsuccessful present can schedule one delayed retry [M:I9].
 static void render_page(bool allow_retry) {
@@ -748,6 +779,18 @@ static void render_page(bool allow_retry) {
                                     &raster_ms, &upload_ms, &gpu_ms, &total_ms)) {
         if (allow_retry) SetTimer(g_app.canvas_hwnd, kPagePresentRetryTimer, 16, nullptr);
         return;
+    }
+    if (g_app.gpu_host && hokka_gpu_host_is_open(g_app.gpu_host)) {
+        uint32_t frame_w = 0, frame_h = 0;
+        hokka_win_renderer_size(g_app.renderer, &frame_w, &frame_h);
+        if (frame_w > 0 && frame_h > 0) {
+            uint32_t stride = frame_w * 4u;
+            std::vector<uint8_t> pixels(static_cast<size_t>(stride) * frame_h);
+            if (hokka_win_renderer_copy_frame(g_app.renderer, pixels.data(), stride)) {
+                (void)hokka_gpu_host_present_bgra(g_app.gpu_host, pixels.data(), stride,
+                                                  0, 0, frame_w, frame_h, 1);
+            }
+        }
     }
 
     if (g_app.dt) {
@@ -832,6 +875,9 @@ static void layout_children(void) {
     if (g_app.renderer) {
         hokka_win_renderer_resize(g_app.renderer, static_cast<uint32_t>(cw),
                                   static_cast<uint32_t>(ch), g_app.dpi_scale);
+    }
+    if (g_app.gpu_host) {
+        hokka_gpu_host_resize(g_app.gpu_host, static_cast<uint32_t>(cw), static_cast<uint32_t>(ch));
     }
     sync_hokka_shell();
     if (hokka_dom_node_count() > 0 && !cover_page) {
@@ -1249,6 +1295,7 @@ static void handle_doc_ready(std::unique_ptr<DocReadyMsg> msg) {
     hokka_net_free(&msg->doc);
 
     if (tab && msg->push_history) tab->scroll_y = 0.0f;
+    sync_gpu_demand();
     render_page();
     refresh_chrome_ui();
     refresh_devtools_data(final_url);
@@ -1283,6 +1330,7 @@ static void handle_css_ready(std::unique_ptr<CssReadyMsg> msg) {
     get_canvas_metrics(nullptr, nullptr, &vw);
     hokka_selection_clear();
     run_recompute_and_layout(vw);
+    sync_gpu_demand();
     render_page();
     if (ShellTab *t = active_tab_ptr()) refresh_devtools_data(tab_current_url(*t));
 }
@@ -1364,6 +1412,7 @@ static void handle_script_ready(std::unique_ptr<ScriptReadyMsg> msg) {
     get_canvas_metrics(nullptr, nullptr, &vw);
     char err[256] = {};
     (void)hokka_js_run_document_scripts(effective_layout_vw(vw), 500, err, sizeof(err));
+    sync_gpu_demand();
     render_page();
     refresh_chrome_ui();
     refresh_devtools_data(msg->final_url);
@@ -1451,7 +1500,8 @@ static void select_tab(int idx) {
     uint32_t wpx = 1, hpx = 1;
     get_canvas_metrics(&wpx, &hpx, nullptr);
     hokka_tab_transition(next->tab_id, CORE_TAB_ACTIVE);
-    hokka_tab_set_gpu_bytes(next->tab_id, static_cast<uint64_t>(wpx) * hpx * 4ULL * 2ULL);
+    bool gpu_active = g_app.renderer && hokka_win_renderer_tier(g_app.renderer) < HOKKA_TIER_CPU;
+    hokka_tab_set_gpu_bytes(next->tab_id, gpu_active ? static_cast<uint64_t>(wpx) * hpx * 4ULL * 2ULL : 0ULL);
 
     // Windows has no haptics: wake/sleep is a visual change plus a Narrator cue [SPEC.md].
     if (g_app.ui) {
@@ -1628,6 +1678,7 @@ static void fill_shell_view(HokkaShellView &v, uint32_t win_w, uint32_t win_h) {
 
     // 5. Command bar text and, when open, its rows.
     copy_wide_utf8(st.command_text, 256, v.command_text, sizeof(v.command_text));
+    v.command_selected_all = (st.overlay == HOKKA_OVERLAY_COMMAND && st.command_all_selected) ? 1 : 0;
     if (st.overlay == HOKKA_OVERLAY_COMMAND) {
         static HokkaUiCommandRow rows[HOKKA_SHELL_MAX_ROWS];
         v.row_count = hokka_win_ui_command_rows(g_app.ui, &st, rows, HOKKA_SHELL_MAX_ROWS, &v.row_selected);
@@ -2084,9 +2135,9 @@ static bool devtools_text_focus(void) {
            g_app.dt_ui.prompt_op || g_app.dt_ui.menu_target;
 }
 
-// True for a WM_CHAR that DevTools should take: Ctrl-only chords are
-// shortcuts, but Ctrl+Alt is AltGr and types characters.
-static bool devtools_char_allowed(void) {
+// True for a WM_CHAR that a text field should take: Ctrl-only chords are
+// shortcuts, but Ctrl+Alt is AltGr and types characters (#157).
+static bool text_char_allowed(void) {
     bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     bool alt  = (GetKeyState(VK_MENU) & 0x8000) != 0;
     return !ctrl || alt;
@@ -2677,7 +2728,7 @@ static LRESULT CALLBACK DevToolsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             break;
         }
         case WM_CHAR:
-            if (devtools_char_allowed()) {
+            if (text_char_allowed()) {
                 HokkaDevToolsAction act = hokka_devtools_ui_on_char(
                     &g_app.dt_ui, g_app.dt, static_cast<uint32_t>(wParam));
                 if (act.kind != HOKKA_DT_ACT_NONE) {
@@ -2790,6 +2841,7 @@ static void execute_ui_action(const HokkaUiAction &act) {
 
     switch (act.kind) {
         case HOKKA_UI_ACTION_NONE:
+        case HOKKA_UI_ACTION_CONSUMED:
             break;
         case HOKKA_UI_ACTION_SELECT_TAB:
         case HOKKA_UI_ACTION_WAKE_TAB:
@@ -2814,6 +2866,7 @@ static void execute_ui_action(const HokkaUiAction &act) {
             PostMessageW(g_app.main_hwnd, WM_CLOSE, 0, 0);
             break;
         case HOKKA_UI_ACTION_COMMAND_TOGGLE:
+            g_app.ui_state.command_all_selected = false;
             if (g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND) {
                 g_app.ui_state.overlay = HOKKA_OVERLAY_NONE;
             } else {
@@ -2916,6 +2969,8 @@ static bool handle_keydown(WPARAM vk) {
     bool ctrl  = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
     bool alt   = (GetKeyState(VK_MENU) & 0x8000) != 0;
+    // AltGr reports as Ctrl+Alt on Windows; it types a character, not a chord.
+    bool shortcut_ctrl = ctrl && !alt;
 
     // DevTools text focus (Kod editor, search, REPL) gets every key first,
     // before page selection copy, chrome shortcuts and page scrolling.
@@ -2940,7 +2995,7 @@ static bool handle_keydown(WPARAM vk) {
     }
 
     // Ctrl+C copies the page selection when no overlay or command bar is open.
-    if (ctrl && !shift && vk == 'C' && g_app.ui_state.overlay == HOKKA_OVERLAY_NONE) {
+    if (ctrl && !shift && !alt && vk == 'C' && g_app.ui_state.overlay == HOKKA_OVERLAY_NONE) {
         std::string sel = selection_text_utf8();
         if (!sel.empty()) {
             copy_text_to_clipboard(sel);
@@ -2952,7 +3007,7 @@ static bool handle_keydown(WPARAM vk) {
     wchar_t prev_cmd[256] = {};
     wcscpy_s(prev_cmd, g_app.ui_state.command_text);
     if (g_app.ui) {
-        HokkaUiAction act = hokka_win_ui_on_key(g_app.ui, &g_app.ui_state, vk, ctrl, shift);
+        HokkaUiAction act = hokka_win_ui_on_key(g_app.ui, &g_app.ui_state, vk, shortcut_ctrl, shift);
         bool cmd_changed = wcscmp(prev_cmd, g_app.ui_state.command_text) != 0;
         if (act.kind != HOKKA_UI_ACTION_NONE || g_app.ui_state.overlay != before_ov || cmd_changed) {
             execute_ui_action(act);
@@ -2960,7 +3015,7 @@ static bool handle_keydown(WPARAM vk) {
         }
     }
 
-    if (ctrl && shift) {
+    if (ctrl && shift && !alt) {
         if (vk == 'S') { sleep_background_tabs(); return true; }
         if (vk == 'M') {
             g_app.ui_state.overlay = (g_app.ui_state.overlay == HOKKA_OVERLAY_MEMORY)
@@ -2997,6 +3052,7 @@ static bool handle_keydown(WPARAM vk) {
         if (vk == 'W') { close_tab(); return true; }
         if (vk == 'L') {
             g_app.ui_state.command_text[0] = L'\0';
+            g_app.ui_state.command_all_selected = false;
             g_app.ui_state.overlay = (g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND)
                 ? HOKKA_OVERLAY_NONE : HOKKA_OVERLAY_COMMAND;
             sync_hokka_shell();
@@ -3242,6 +3298,17 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
                 render_page(false);
                 return 0;
             }
+            if (wParam == kGpuIdleTimer) {
+                KillTimer(hwnd, kGpuIdleTimer);
+                if (g_app.gpu_host && hokka_gpu_host_reclaim_if_idle(g_app.gpu_host, UINT64_MAX)) {
+                    sync_active_tab_gpu_bytes();
+                    render_page(false);
+                } else if (g_app.gpu_host && hokka_gpu_host_is_open(g_app.gpu_host) &&
+                           hokka_gpu_host_consumer_count(g_app.gpu_host) == 0) {
+                    SetTimer(hwnd, kGpuIdleTimer, g_app.gpu_idle_ms, nullptr);
+                }
+                return 0;
+            }
             break;
         case WM_ERASEBKGND:
             return 1;
@@ -3449,6 +3516,14 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 g_app.renderer = hokka_win_renderer_create(g_app.canvas_hwnd, cw, ch, g_app.dpi_scale,
                                                            g_app.backend_want);
                 report_backend_failure(g_app.renderer);
+                if (!g_app.gpu_host) {
+                    g_app.gpu_host = hokka_gpu_host_create(g_app.canvas_hwnd, cw, ch,
+                                                           g_app.gpu_mode, g_app.gpu_idle_ms);
+                }
+                if (g_app.gpu_host && g_app.gpu_test_consumer && g_app.gpu_test_consumer_id == 0) {
+                    g_app.gpu_test_consumer_id = hokka_gpu_host_acquire(
+                        g_app.gpu_host, HOKKA_GPU_CONSUMER_TEST, g_app.gpu_power, nullptr, nullptr);
+                }
             }
             layout_children();
             if (g_app.ui_state.devtools_open && g_app.ui_state.devtools_mode == HOKKA_DT_WIN_WINDOW) {
@@ -3715,7 +3790,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 }
             }
             if (g_app.ui && g_app.ui_state.overlay == HOKKA_OVERLAY_COMMAND &&
-                (GetKeyState(VK_CONTROL) & 0x8000) == 0) {
+                text_char_allowed()) {
                 HokkaUiAction act = hokka_win_ui_on_char(g_app.ui, &g_app.ui_state,
                                                          static_cast<wchar_t>(wParam));
                 execute_ui_action(act);
@@ -3725,7 +3800,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 g_app.ui_state.overlay == HOKKA_OVERLAY_NONE &&
                 (g_app.ui_state.devtools_mode == HOKKA_DT_WIN_SIDE ||
                  g_app.ui_state.devtools_mode == HOKKA_DT_WIN_MAX) &&
-                devtools_char_allowed()) {
+                text_char_allowed()) {
                 HokkaDevToolsAction dact = hokka_devtools_ui_on_char(
                     &g_app.dt_ui, g_app.dt, static_cast<uint32_t>(wParam));
                 if (dact.kind != HOKKA_DT_ACT_NONE) {
@@ -3778,6 +3853,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             g_app.closing = true;
             if (g_app.active_cancel) g_app.active_cancel->flag = 1;
             destroy_detached_devtools_window();
+            if (g_app.gpu_host) { hokka_gpu_host_destroy(g_app.gpu_host); g_app.gpu_host = nullptr; }
             if (g_app.renderer) { hokka_win_renderer_destroy(g_app.renderer); g_app.renderer = nullptr; }
             if (g_app.ui)       { hokka_win_ui_destroy(g_app.ui); g_app.ui = nullptr; }
             if (g_app.ir_font)  { DeleteObject(g_app.ir_font); g_app.ir_font = nullptr; }
@@ -4529,12 +4605,19 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
         argv_ptrs.push_back(&utf8_args.back()[0]);
     }
 
+    // Dedicated killable GPU helper process: skips Goose, V8, WinHTTP, and DevTools.
+    if (argv_ptrs.size() >= 2 && std::strcmp(argv_ptrs[1], "--gpu-process") == 0) {
+        int rc = hokka_gpu_host_run_helper_process(static_cast<int>(argv_ptrs.size()), argv_ptrs.data());
+        if (wargv) LocalFree(wargv);
+        return rc;
+    }
+
     // Tier 1's runtime + first instance build on a worker while Goose, V8
     // and the first page start (E20). Only in modes that open a windowed
     // backend; --no-prewarm keeps the old serial order for measurement.
     {
         bool windowed = true, prewarm = true;
-        HokkaBackendTier want = HOKKA_TIER_AUTO;
+        HokkaBackendTier want = g_app.backend_want;
         for (size_t i = 1; i < utf8_args.size(); i++) {
             const std::string &a = utf8_args[i];
             if (a == "--smoke-check" || a == "--screenshot" || a == "--capture-devtools" ||
@@ -4622,6 +4705,19 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
             else if (ap == "dark") g_app.ui_state.theme = 1;
         } else if (a == "--backend" && i + 1 < utf8_args.size()) {
             g_app.backend_want = hokka_backend_parse_tier(utf8_args[++i].c_str());
+        } else if (a == "--gpu-test-consumer") {
+            g_app.gpu_test_consumer = true;
+        } else if (a == "--gpu-power" && i + 1 < utf8_args.size()) {
+            const std::string &pw = utf8_args[++i];
+            g_app.gpu_power = (pw == "high" || pw == "high-performance")
+                ? HOKKA_GPU_POWER_HIGH_PERFORMANCE : HOKKA_GPU_POWER_LOW;
+        } else if (a == "--gpu-mode" && i + 1 < utf8_args.size()) {
+            const std::string &md = utf8_args[++i];
+            g_app.gpu_mode = (md == "inproc" || md == "in-process")
+                ? HOKKA_GPU_MODE_IN_PROCESS : HOKKA_GPU_MODE_HELPER_PROCESS;
+        } else if (a == "--gpu-idle-ms" && i + 1 < utf8_args.size()) {
+            int ms = atoi(utf8_args[++i].c_str());
+            if (ms >= 0) g_app.gpu_idle_ms = static_cast<uint32_t>(ms);
         } else if (a == "--probe-backend" && i + 1 < utf8_args.size()) {
             probe_backend_path = utf8_to_wide(utf8_args[++i]);
         } else if (a == "--tier-bench" && i + 1 < utf8_args.size()) {

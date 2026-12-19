@@ -547,7 +547,14 @@ static void put_command_bar(Html *h, const HokkaShellView *v) {
     put(h, "<div class=\"grow\" style=\"margin-left:10px;display:flex;align-items:center\">");
     if (open) {
         if (v->command_text[0]) {
-            put(h, "<span class=\"t14\" style=\"white-space:nowrap\">");
+            put(h, "<span class=\"t14\" style=\"white-space:nowrap");
+            if (v->command_selected_all) {
+                put(h, ";background:");
+                put_color(h, c->taze);
+                put(h, ";color:");
+                put_color(h, c->on_taze);
+            }
+            put(h, "\">");
             put_text(h, v->command_text);
             put(h, "</span>");
         }

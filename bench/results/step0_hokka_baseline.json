@@ -1,0 +1,343 @@
+﻿{
+    "timestamp":  "2026-12-19T16:31:52.8228745+03:00",
+    "git_sha":  "b7400ba",
+    "os":  "Microsoft Windows 11 Pro 10.0.26200",
+    "cpu":  "AMD Ryzen 5 5600H with Radeon Graphics",
+    "gpus":  [
+                 "NVIDIA GeForce RTX 3050 Laptop GPU (32.0.16.1091)",
+                 "AMD Radeon(TM) Graphics (31.0.12044.3)"
+             ],
+    "viewport":  "1280x720",
+    "protocol":  "release build, 3 runs, median, PROCESS_MEMORY_COUNTERS_EX2 (PrivateWorkingSetSize \u0026 PrivateUsage)",
+    "results":  [
+                    {
+                        "site":  "blank_no_js",
+                        "url":  "file:///C:/Users/lgtm/Documents/src/hokka-browser/bench/results/_blank.html",
+                        "backend":  "cpu",
+                        "js":  false,
+                        "wait_s":  3,
+                        "median_pws_mb":  14.59,
+                        "median_commit_mb":  36.3,
+                        "median_ws_mb":  39.22,
+                        "median_peak_pws_mb":  14.59,
+                        "median_peak_commit_mb":  36.3,
+                        "runs":  [
+                                     {
+                                         "run":  1,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  38.97,
+                                         "pws_mb":  14.32,
+                                         "commit_mb":  36.3,
+                                         "peak_pws_mb":  14.32,
+                                         "peak_commit_mb":  36.3,
+                                         "title":  "blank - Hokka"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  39.22,
+                                         "pws_mb":  14.59,
+                                         "commit_mb":  31.81,
+                                         "peak_pws_mb":  14.59,
+                                         "peak_commit_mb":  33.6,
+                                         "title":  "blank - Hokka"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  36.23,
+                                         "pws_mb":  13.53,
+                                         "commit_mb":  32.94,
+                                         "peak_pws_mb":  13.53,
+                                         "peak_commit_mb":  32.94,
+                                         "title":  "blank - Hokka"
+                                     }
+                                 ]
+                    },
+                    {
+                        "site":  "blank",
+                        "url":  "file:///C:/Users/lgtm/Documents/src/hokka-browser/bench/results/_blank.html",
+                        "backend":  "cpu",
+                        "js":  true,
+                        "wait_s":  3,
+                        "median_pws_mb":  14.61,
+                        "median_commit_mb":  37.61,
+                        "median_ws_mb":  38.16,
+                        "median_peak_pws_mb":  14.61,
+                        "median_peak_commit_mb":  37.61,
+                        "runs":  [
+                                     {
+                                         "run":  1,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  38.16,
+                                         "pws_mb":  14.61,
+                                         "commit_mb":  36.21,
+                                         "peak_pws_mb":  14.61,
+                                         "peak_commit_mb":  36.21,
+                                         "title":  "blank - Hokka"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  38.02,
+                                         "pws_mb":  14.43,
+                                         "commit_mb":  37.61,
+                                         "peak_pws_mb":  14.43,
+                                         "peak_commit_mb":  37.61,
+                                         "title":  "blank - Hokka"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  37.88,
+                                         "pws_mb":  14.29,
+                                         "commit_mb":  33.25,
+                                         "peak_pws_mb":  14.29,
+                                         "peak_commit_mb":  33.25,
+                                         "title":  "blank - Hokka"
+                                     }
+                                 ]
+                    },
+                    {
+                        "site":  "wikipedia",
+                        "url":  "https://en.wikipedia.org/wiki/Operating_system",
+                        "backend":  "cpu",
+                        "js":  true,
+                        "wait_s":  12,
+                        "median_pws_mb":  39.94,
+                        "median_commit_mb":  71.04,
+                        "median_ws_mb":  71.66,
+                        "median_peak_pws_mb":  40.2,
+                        "median_peak_commit_mb":  72.26,
+                        "runs":  [
+                                     {
+                                         "run":  1,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  71.18,
+                                         "pws_mb":  39.43,
+                                         "commit_mb":  70.41,
+                                         "peak_pws_mb":  39.76,
+                                         "peak_commit_mb":  71.68,
+                                         "title":  "Operating system - Wikipedia - Hokka"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  71.66,
+                                         "pws_mb":  39.94,
+                                         "commit_mb":  71.04,
+                                         "peak_pws_mb":  40.2,
+                                         "peak_commit_mb":  72.26,
+                                         "title":  "Operating system - Wikipedia - Hokka"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  69.5,
+                                         "pws_mb":  39.76,
+                                         "commit_mb":  70.16,
+                                         "peak_pws_mb":  39.93,
+                                         "peak_commit_mb":  71.21,
+                                         "title":  "Operating system - Wikipedia - Hokka"
+                                     }
+                                 ]
+                    },
+                    {
+                        "site":  "youtube",
+                        "url":  "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                        "backend":  "cpu",
+                        "js":  true,
+                        "wait_s":  12,
+                        "median_pws_mb":  33.44,
+                        "median_commit_mb":  74.17,
+                        "median_ws_mb":  63.72,
+                        "median_peak_pws_mb":  35.99,
+                        "median_peak_commit_mb":  74.83,
+                        "runs":  [
+                                     {
+                                         "run":  1,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  62.78,
+                                         "pws_mb":  32.27,
+                                         "commit_mb":  63.4,
+                                         "peak_pws_mb":  35.11,
+                                         "peak_commit_mb":  64.08,
+                                         "title":  "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster) - YouTube - Hokka"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  63.72,
+                                         "pws_mb":  33.44,
+                                         "commit_mb":  73.75,
+                                         "peak_pws_mb":  35.79,
+                                         "peak_commit_mb":  74.83,
+                                         "title":  "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster) - YouTube - Hokka"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  63.61,
+                                         "pws_mb":  33.29,
+                                         "commit_mb":  74.17,
+                                         "peak_pws_mb":  35.99,
+                                         "peak_commit_mb":  74.17,
+                                         "title":  "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster) - YouTube - Hokka"
+                                     }
+                                 ]
+                    },
+                    {
+                        "site":  "discord",
+                        "url":  "https://discord.com/login",
+                        "backend":  "cpu",
+                        "js":  true,
+                        "wait_s":  10,
+                        "median_pws_mb":  22.09,
+                        "median_commit_mb":  44.65,
+                        "median_ws_mb":  51.56,
+                        "median_peak_pws_mb":  22.09,
+                        "median_peak_commit_mb":  44.65,
+                        "runs":  [
+                                     {
+                                         "run":  1,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  50.12,
+                                         "pws_mb":  20.61,
+                                         "commit_mb":  43.18,
+                                         "peak_pws_mb":  20.61,
+                                         "peak_commit_mb":  43.18,
+                                         "title":  "Discord - Hokka"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  51.56,
+                                         "pws_mb":  22.09,
+                                         "commit_mb":  44.65,
+                                         "peak_pws_mb":  22.09,
+                                         "peak_commit_mb":  44.65,
+                                         "title":  "Discord - Hokka"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  50.49,
+                                         "pws_mb":  20.99,
+                                         "commit_mb":  44.17,
+                                         "peak_pws_mb":  20.99,
+                                         "peak_commit_mb":  44.17,
+                                         "title":  "Discord - Hokka"
+                                     }
+                                 ]
+                    },
+                    {
+                        "site":  "images",
+                        "url":  "https://commons.wikimedia.org/wiki/Main_Page",
+                        "backend":  "cpu",
+                        "js":  true,
+                        "wait_s":  12,
+                        "median_pws_mb":  39.18,
+                        "median_commit_mb":  68.04,
+                        "median_ws_mb":  78.6,
+                        "median_peak_pws_mb":  41.35,
+                        "median_peak_commit_mb":  79.36,
+                        "runs":  [
+                                     {
+                                         "run":  1,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  76.48,
+                                         "pws_mb":  39.1,
+                                         "commit_mb":  64.83,
+                                         "peak_pws_mb":  41.35,
+                                         "peak_commit_mb":  79.36,
+                                         "title":  "Wikimedia Commons - Hokka"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  78.6,
+                                         "pws_mb":  39.18,
+                                         "commit_mb":  68.04,
+                                         "peak_pws_mb":  39.7,
+                                         "peak_commit_mb":  76.75,
+                                         "title":  "Wikimedia Commons - Hokka"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  75.15,
+                                         "pws_mb":  37.96,
+                                         "commit_mb":  66.82,
+                                         "peak_pws_mb":  39.43,
+                                         "peak_commit_mb":  78.25,
+                                         "title":  "Wikimedia Commons - Hokka"
+                                     }
+                                 ]
+                    },
+                    {
+                        "site":  "blank_gpu",
+                        "url":  "file:///C:/Users/lgtm/Documents/src/hokka-browser/bench/results/_blank.html",
+                        "backend":  "wgpu",
+                        "js":  true,
+                        "wait_s":  4,
+                        "median_pws_mb":  235.25,
+                        "median_commit_mb":  266.64,
+                        "median_ws_mb":  279.64,
+                        "median_peak_pws_mb":  235.26,
+                        "median_peak_commit_mb":  266.64,
+                        "runs":  [
+                                     {
+                                         "run":  1,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  279.64,
+                                         "pws_mb":  235.25,
+                                         "commit_mb":  263.23,
+                                         "peak_pws_mb":  235.26,
+                                         "peak_commit_mb":  263.23,
+                                         "title":  "blank - Hokka"
+                                     },
+                                     {
+                                         "run":  2,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  277.71,
+                                         "pws_mb":  235.23,
+                                         "commit_mb":  264.05,
+                                         "peak_pws_mb":  235.23,
+                                         "peak_commit_mb":  264.06,
+                                         "title":  "blank - Hokka"
+                                     },
+                                     {
+                                         "run":  3,
+                                         "exited_early":  false,
+                                         "exit_code":  null,
+                                         "ws_mb":  277.62,
+                                         "pws_mb":  235.13,
+                                         "commit_mb":  266.64,
+                                         "peak_pws_mb":  235.13,
+                                         "peak_commit_mb":  266.64,
+                                         "title":  "blank - Hokka"
+                                     }
+                                 ]
+                    }
+                ]
+}

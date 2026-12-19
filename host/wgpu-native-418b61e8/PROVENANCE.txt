@@ -1,0 +1,7 @@
+﻿upstream=https://github.com/gfx-rs/wgpu-native
+fork=https://github.com/ddawnlll/wgpu-native
+commit=418b61e84a87cfb3230f11f89ec7230b43dd6f8d
+pr619_merge=b83eb6454f908f179a06e149ba212d57a1468ad0
+build_features=--no-default-features --features wgsl,dx12
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+note=Built locally with MSVC because Azure Blob artifact host (productionresultssa14.blob.core.windows.net) reset TLS connections on this network.
