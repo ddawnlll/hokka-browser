@@ -31,7 +31,8 @@
 #   Exit, URL and title mismatch, 404 and denial failures omit raw command output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit file URLs, blob handles, inline documents and scripts,
-#   phone and email recipients, SMS/MMS bodies, geo: coordinates, malformed UTF-8, URLs over 160 bytes,
+#   phone, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
+#   malformed UTF-8, URLs over 160 bytes,
 #   userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
@@ -341,6 +342,7 @@ def main() -> int:
             "blobx:visible-marker", "  FiLe:///private-marker", "filex:visible-marker",
             "  TeL:+12025550123", "telx:visible-marker",
             "SmS:+12025550123", "smsx:visible-marker",
+            "facetime:private-alias", "  FaceTime-Audio:123", "facetime-audiox:visible-marker",
             "mailto:private-alias", "  MaIlTo:user%40example.invalid", "mailtox:visible-marker",
             "geo:0,0", "  GeO:1.25,-2.5;u=10", "geox:visible-marker",
             "  SmStO:123:private-message", "smstox:visible-marker",
@@ -435,7 +437,7 @@ def main() -> int:
             redact = (url in sensitive_urls or url in split_schemes
                       or url.lstrip().lower().startswith((
                           "data:", "javascript:", "blob:", "file:", "tel:", "sms:", "mailto:", "geo:",
-                          "smsto:", "mms:", "mmsto:", "otpauth:"))
+                          "smsto:", "mms:", "mmsto:", "otpauth:", "facetime:", "facetime-audio:"))
                       or "@" in url or "?" in url or "#" in url
                       or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
             displayed_url = "[redacted]" if redact else url
