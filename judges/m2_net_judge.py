@@ -335,6 +335,8 @@ def main() -> int:
         denials.extend((url, scheme_denial, []) for url in (
             "data:,private-marker", "DaTa:text/plain,private-marker", "  DATA:,private-marker",
             "  JaVaScRiPt:private-marker", "javascriptx:visible-marker",
+            "BlOb:https://example.invalid/private-marker", "  blob:null/private-marker",
+            "blobx:visible-marker",
         ))
         denials.append((FILE_TARGET + "%00ignored", "invalid local file path", []))
         denials.append((FILE_TARGET + "/%0Aforged?marker", "cannot open local file", []))
@@ -416,7 +418,8 @@ def main() -> int:
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
                 raise AssertionError("unexpected stdout for blocked URL")
-            redact = (url in sensitive_urls or url.lstrip().lower().startswith(("data:", "javascript:"))
+            redact = (url in sensitive_urls
+                      or url.lstrip().lower().startswith(("data:", "javascript:", "blob:"))
                       or "@" in url or "?" in url or "#" in url
                       or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
             displayed_url = "[redacted]" if redact else url
