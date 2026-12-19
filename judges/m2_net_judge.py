@@ -366,6 +366,8 @@ def main() -> int:
             "otpauth://totp/private-label", "  OtPaUtH://hotp/private-label", "otpauthx:visible-marker",
         ))
         nested_private = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
+                          # No leading slash: path redaction must not mask a missed file: scheme.
+                          "archive:FiLe:private-marker",
                           "archive://file:///private-marker", r"outer:inner:\\C:\private-marker",
                           r"archive:\\private-host\private-marker",
                           r"wrapper:\Users\private\note",
