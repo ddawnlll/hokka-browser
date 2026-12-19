@@ -248,8 +248,8 @@ const char *hokka_net_diagnostic_url(const char *url) {
         if (byte < 0x20 || byte == 0x7f || byte == '@' || byte == '?' || byte == '#') {
             return "[redacted]";
         }
-        // A wrapped UNC path can expose both a host and a share without a drive letter.
-        if (byte == '\\' && cursor[1] == '\\') {
+        // A single backslash can start a Windows path even without a drive letter.
+        if (byte == '\\') {
             return "[redacted]";
         }
         if (byte < 0x80) continue;
@@ -297,7 +297,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
     // Wrappers may separate a private URL or drive path with slashes.
     for (const char *colon = scheme + prefix_length; colon; colon = strchr(colon + 1, ':')) {
         const char *payload = colon + 1;
-        payload += strspn(payload, " /\\");
+        payload += strspn(payload, " /");
         if (has_private_scheme(payload) ||
             (((payload[0] >= 'A' && payload[0] <= 'Z') ||
               (payload[0] >= 'a' && payload[0] <= 'z')) && payload[1] == ':')) {
