@@ -747,36 +747,19 @@ fn emit_background(eng: Engine&, box_x: f32, box_y: f32, box_w: f32, box_h: f32,
     var nat_h: f32 = 0.0;
     var dec_w: f32 = 0.0;
     var dec_h: f32 = 0.0;
+    // The first decoded record with the same URL bytes: the background's own
+    // record, or an <img> that already decoded the same file.
+    let want = eng.text_buf[(st.bg_img_off as i64)..((st.bg_img_off + st.bg_img_len) as i64)];
     for k in eng.images.len {
         let im .= eng.images[k];
-        if im.src_len == st.bg_img_len && im.src_off == st.bg_img_off {
+        if im.img_id == 0 || im.src_len != st.bg_img_len { continue; }
+        if bytes_eq(image_src_bytes(eng, im), want) {
             img_id = im.img_id;
             nat_w = im.nat_w as f32;
             nat_h = im.nat_h as f32;
             dec_w = im.dec_w as f32;
             dec_h = im.dec_h as f32;
             break;
-        }
-    }
-    if img_id == 0 {
-        // Fall back to byte-equal match (style interning dedup may differ).
-        var want: u8[>..] = [];
-        want.append(eng.text_buf[(st.bg_img_off as i64)..((st.bg_img_off + st.bg_img_len) as i64)]);
-        for k in eng.images.len {
-            let im .= eng.images[k];
-            if im.src_len != st.bg_img_len { continue; }
-            var eq = true;
-            for b in want.len {
-                if eng.text_buf[(im.src_off as i64) + b] != want[b] { eq = false; break; }
-            }
-            if eq {
-                img_id = im.img_id;
-                nat_w = im.nat_w as f32;
-                nat_h = im.nat_h as f32;
-                dec_w = im.dec_w as f32;
-                dec_h = im.dec_h as f32;
-                break;
-            }
         }
     }
     if img_id == 0 || nat_w <= 0.0 || nat_h <= 0.0 { return; }
@@ -3807,14 +3790,19 @@ fn layout_document(eng: Engine&, viewport_w: f32) -> u32 {
     eng.has_line_baseline = false;
     eng.line_baseline_y = 0.0;
     // Reclaim layout-generated text from the previous pass if no DOM/CSS
-    // strings were appended since then (#28).
+    // strings were appended since then (#28). A restyle in between is
+    // handled earlier by reclaim_derived_text().
+    let derived_tail = eng.derived_text_end > 0 && (eng.text_buf.len as u32) == eng.derived_text_end;
     if eng.layout_text_end > 0 && (eng.text_buf.len as u32) == eng.layout_text_end {
         eng.text_buf.resize(eng.layout_text_base as i64);
     }
     eng.layout_text_base = eng.text_buf.len as u32;
+    // This pass's text extends the derived region only if it is the tail.
+    if !derived_tail { eng.derived_text_base = eng.layout_text_base; }
     eng.content_height = 0.0;
     guard eng.doc_root != NONE_U32 else {
         eng.layout_text_end = eng.text_buf.len as u32;
+        eng.derived_text_end = eng.layout_text_end;
         eng.scene_dirty = false;
         return 0;
     }
@@ -3883,6 +3871,7 @@ fn layout_document(eng: Engine&, viewport_w: f32) -> u32 {
     eng.has_line_baseline = false;
     eng.line_baseline_y = 0.0;
     eng.layout_text_end = eng.text_buf.len as u32;
+    eng.derived_text_end = eng.layout_text_end;
     eng.content_height = cur_y;
     eng.scene_dirty = false;
     eng.scene.len as u32
