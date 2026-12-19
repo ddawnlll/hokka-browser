@@ -22,7 +22,7 @@
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
 //   - Policy errors omit file, filesystem and view-source URLs, inline documents, scripts, blob handles,
-//     phone and email recipients, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
+//     phone, chat and email recipients, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
 //     malformed UTF-8, ASCII or C1 controls, line breaks, invisible break
 //     controls or bidi controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
@@ -266,7 +266,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
         has_url_scheme(scheme, "javascript:") || has_url_scheme(scheme, "blob:") ||
         has_url_scheme(scheme, "tel:") || has_url_scheme(scheme, "otpauth:") ||
         has_url_scheme(scheme, "sip:") || has_url_scheme(scheme, "sips:") ||
-        has_url_scheme(scheme, "xmpp:") ||
+        has_url_scheme(scheme, "xmpp:") || has_url_scheme(scheme, "skype:") ||
         has_url_scheme(scheme, "facetime:") || has_url_scheme(scheme, "facetime-audio:") ||
         has_url_scheme(scheme, "sms:") || has_url_scheme(scheme, "smsto:") ||
         has_url_scheme(scheme, "mms:") || has_url_scheme(scheme, "mmsto:") ||
