@@ -369,6 +369,7 @@ def main() -> int:
                           r"archive:\\private-host\private-marker",
                           r"wrapper:\Users\private\note",
                           "outer:inner: /home/private-marker", "archive:///home/private-marker",
+                          "archive:// /home/private-marker", "outer:inner://  /private-marker",
                           "archive:./private-marker", "outer:inner: ../private-marker",
                           "archive:~/private-marker", "outer:inner: ~/private-marker",
                           "archive:~alice/private-marker", "outer:inner: ~test-user/private-marker",
