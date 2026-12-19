@@ -22,7 +22,7 @@
 // MONOGRAPH   [M:Y8] [M:0.5.2§10b]
 // ============================================================================
 
-#include "../core/shaper.h"
+#include "../src/text/shaper.h"
 
 #include <stddef.h>
 #include <stdint.h>

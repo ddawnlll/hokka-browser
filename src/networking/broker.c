@@ -1,0 +1,1069 @@
+// ============================================================================
+// src/networking/broker.c — HTTP/HTTPS & local file network broker (libcurl / WinHTTP)
+// ============================================================================
+//
+// WHY
+//   Provides Hokka's host-side network broker using mature platform TLS and
+//   HTTP (libcurl + OpenSSL on Linux, libcurl + SecureTransport on macOS,
+//   WinHTTP + Schannel on Windows) with strict scheme filtering, redirect
+//   limits, size caps, and cancellation. On Windows redirects are followed
+//   manually so scheme/LOCAL_ONLY policy is enforced at every hop.
+//
+// WHAT
+//   Implements hokka_net_fetch(), hokka_net_fetch_ex(), hokka_net_free(), and
+//   DevTools observer/blocking/throttling hooks for http://, https://, and
+//   file:// URLs under HOKKA_NET_LOCAL_ONLY or HOKKA_NET_PUBLIC policy, plus
+//   up to 16 URL overrides that serve DevTools-edited bytes (GET only).
+//
+// WHERE
+//   cli/hokka_cli.c, macos/main.m, windows/main.cpp, host/v8-host ──▶ net_broker.c
+//
+// INVARIANTS
+//   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
+//   - hokka: is never served, not even by a DevTools override: the chrome
+//     document is bundled in the binary (#197) [M:I9].
+//   - Caps response body at 16 MiB and redirects at 10 hops.
+//   - TLS verification is never disabled (curl VERIFYPEER/VERIFYHOST on Unix;
+//     WinHTTP's default Schannel certificate validation on Windows).
+//   - Observer callbacks are strictly leaf C and never call Goose [M:Y8].
+//
+// MONOGRAPH   [M:M2] [M:Y8] [M:0.5.2§4.1] [M:0.5.2§12.1]
+// ============================================================================
+
+#include "networking/broker.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+static SRWLOCK g_override_lock = SRWLOCK_INIT;
+#define OVERRIDE_LOCK()   AcquireSRWLockExclusive(&g_override_lock)
+#define OVERRIDE_UNLOCK() ReleaseSRWLockExclusive(&g_override_lock)
+#else
+#include <pthread.h>
+static pthread_mutex_t g_override_lock = PTHREAD_MUTEX_INITIALIZER;
+#define OVERRIDE_LOCK()   pthread_mutex_lock(&g_override_lock)
+#define OVERRIDE_UNLOCK() pthread_mutex_unlock(&g_override_lock)
+#endif
+
+static HokkaNetObserverFn g_net_observer = NULL;
+static void              *g_net_observer_ctx = NULL;
+static char               g_block_pattern[512] = {0};
+static uint32_t           g_added_latency_ms = 0;
+static int                g_net_offline = 0;
+
+// Registers or clears the DevTools network observer callback [M:Y8].
+void hokka_net_set_observer(HokkaNetObserverFn fn, void *ctx) {
+    g_net_observer = fn;
+    g_net_observer_ctx = ctx;
+}
+
+// Sets a URL substring block pattern (NULL or empty string clears blocking).
+void hokka_net_set_block_pattern(const char *substr_or_null) {
+    if (!substr_or_null || !substr_or_null[0]) {
+        g_block_pattern[0] = '\0';
+        return;
+    }
+    snprintf(g_block_pattern, sizeof(g_block_pattern), "%s", substr_or_null);
+}
+
+// Configures synthetic added latency (ms) and offline simulation flag.
+void hokka_net_set_throttle_ms(uint32_t added_latency_ms, int offline) {
+    g_added_latency_ms = added_latency_ms;
+    g_net_offline = offline ? 1 : 0;
+}
+
+// DevTools edit overrides: GET of exactly such a URL returns these bytes. Set
+// on the UI thread, read on fetch workers, hence the lock.
+#define NET_OVERRIDE_CAP 16
+static struct { char *url; uint8_t *data; size_t len; } g_overrides[NET_OVERRIDE_CAP];
+
+// Content type of an override, from the URL's extension (query ignored).
+static const char *override_type(const char *url) {
+    size_t n = strcspn(url, "?#");
+    if (n >= 4 && strncmp(url + n - 4, ".css", 4) == 0) return "text/css; charset=utf-8";
+    if (n >= 3 && strncmp(url + n - 3, ".js", 3) == 0) return "text/javascript; charset=utf-8";
+    if (n >= 4 && strncmp(url + n - 4, ".mjs", 4) == 0) return "text/javascript; charset=utf-8";
+    return "text/html; charset=utf-8";
+}
+
+// True for the internal hokka: scheme, which no fetch may ever serve: the
+// chrome document is bundled in the binary, never loaded by URL (#197) [M:I9].
+static int is_internal_scheme(const char *url) {
+    static const char kScheme[] = "hokka:";
+    for (int i = 0; kScheme[i]; i++) {
+        char c = url[i];
+        if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+        if (c != kScheme[i]) return 0;
+    }
+    return 1;
+}
+
+// Serves `url` from `data` (copied) until replaced; url == NULL clears all.
+// Returns 0 if memory ran out, the table is full, or `url` is a hokka: URL.
+int hokka_net_set_override(const char *url, const void *data, size_t len) {
+    if (url && url[0] && is_internal_scheme(url)) return 0;
+    if (!url || !url[0]) {
+        OVERRIDE_LOCK();
+        for (int i = 0; i < NET_OVERRIDE_CAP; i++) {
+            free(g_overrides[i].url);
+            free(g_overrides[i].data);
+            memset(&g_overrides[i], 0, sizeof(g_overrides[i]));
+        }
+        OVERRIDE_UNLOCK();
+        return 1;
+    }
+    size_t ul = strlen(url);
+    char *u = (char *)malloc(ul + 1);
+    uint8_t *d = (uint8_t *)malloc(len + 1);
+    if (!u || !d) { free(u); free(d); return 0; }
+    memcpy(u, url, ul + 1);
+    if (len) memcpy(d, data, len);
+    d[len] = 0;
+
+    int slot = -1;
+    OVERRIDE_LOCK();
+    for (int i = 0; i < NET_OVERRIDE_CAP; i++) {
+        if (g_overrides[i].url && strcmp(g_overrides[i].url, url) == 0) { slot = i; break; }
+        if (!g_overrides[i].url && slot < 0) slot = i;
+    }
+    if (slot >= 0) {
+        free(g_overrides[slot].url);
+        free(g_overrides[slot].data);
+        g_overrides[slot].url = u;
+        g_overrides[slot].data = d;
+        g_overrides[slot].len = len;
+    }
+    OVERRIDE_UNLOCK();
+    if (slot < 0) { free(u); free(d); }
+    return slot >= 0;
+}
+
+// Fills `r` from an edit override when `req` is a GET of its URL. Returns 1 if served.
+static int net_serve_override(const HokkaFetchRequest *req, HokkaFetchResult *r) {
+    if (!req || !req->url || (req->method && req->method[0] && strcmp(req->method, "GET") != 0)) return 0;
+    int hit = 0;
+    OVERRIDE_LOCK();
+    for (int i = 0; i < NET_OVERRIDE_CAP && !hit; i++) {
+        if (!g_overrides[i].url || strcmp(g_overrides[i].url, req->url) != 0) continue;
+        const char *type = override_type(req->url);
+        memset(r, 0, sizeof(*r));
+        r->data = (uint8_t *)malloc(g_overrides[i].len + 1);
+        r->final_url = (char *)malloc(strlen(req->url) + 1);
+        r->content_type = (char *)malloc(strlen(type) + 1);
+        if (r->data && r->final_url && r->content_type) {
+            memcpy(r->data, g_overrides[i].data, g_overrides[i].len + 1);
+            r->len = g_overrides[i].len;
+            memcpy(r->final_url, req->url, strlen(req->url) + 1);
+            memcpy(r->content_type, type, strlen(type) + 1);
+            r->ok = 1;
+            r->status_code = 200;
+            hit = 1;
+        } else {
+            free(r->data); free(r->final_url); free(r->content_type);
+            memset(r, 0, sizeof(*r));
+            break;
+        }
+    }
+    OVERRIDE_UNLOCK();
+    return hit;
+}
+
+// Returns 1 if `url` matches the active DevTools block substring.
+static int net_matches_block_pattern(const char *url) {
+    if (!url || !g_block_pattern[0]) return 0;
+    return strstr(url, g_block_pattern) != NULL;
+}
+
+// Notifies the registered leaf observer once a fetch finishes or is blocked [M:Y8].
+static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult *res,
+                           size_t transfer_bytes, int blocked) {
+    HokkaNetObserverFn fn = g_net_observer;
+    void *ctx = g_net_observer_ctx;
+    if (!fn) return;
+    HokkaNetEvent ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.method = (req && req->method && req->method[0]) ? req->method : "GET";
+    ev.url = (req && req->url) ? req->url : "";
+    ev.content_type = (res && res->content_type) ? res->content_type : "";
+    ev.resp_headers = (res && res->resp_headers) ? res->resp_headers : "";
+    ev.status_code = res ? res->status_code : 0;
+    ev.transfer_bytes = transfer_bytes;
+    ev.decoded_bytes = res ? res->len : 0;
+    ev.dns_us = res ? res->namelookup_us : 0.0;
+    ev.connect_us = res ? res->connect_us : 0.0;
+    ev.tls_us = res ? res->appconnect_us : 0.0;
+    ev.ttfb_us = res ? res->starttransfer_us : 0.0;
+    ev.total_us = res ? res->total_us : 0.0;
+    ev.blocked = blocked ? 1 : 0;
+    ev.ok = res ? res->ok : 0;
+    ev.error = (res && res->error[0]) ? res->error : "";
+    fn(&ev, ctx);
+}
+
+#ifndef _WIN32 // ── Unix implementation (libcurl) ─────────────────────────────
+
+#include <curl/curl.h>
+#include <errno.h>
+#include <strings.h>
+#include <sys/select.h>
+
+// Sleeps `ms` milliseconds on POSIX to emulate synthetic DevTools network latency.
+static void net_sleep_ms(uint32_t ms) {
+    if (ms == 0) return;
+    struct timeval tv;
+    tv.tv_sec = (long)(ms / 1000u);
+    tv.tv_usec = (long)((ms % 1000u) * 1000u);
+    select(0, NULL, NULL, NULL, &tv);
+}
+
+#define HOKKA_MAX_BODY_BYTES (16u * 1024u * 1024u)
+
+typedef struct {
+    uint8_t *buf;
+    size_t   len;
+    size_t   cap;
+    int      overflow;
+} MemSink;
+
+static size_t write_cb(char *ptr, size_t size, size_t nmemb, void *userdata) {
+    MemSink *s = (MemSink *)userdata;
+    size_t n = size * nmemb;
+    if (s->len + n > HOKKA_MAX_BODY_BYTES) {
+        s->overflow = 1;
+        return 0; // Abort transfer cleanly.
+    }
+    if (s->len + n + 1 > s->cap) {
+        size_t ncap = s->cap ? s->cap * 2 : 8192;
+        while (ncap < s->len + n + 1) ncap *= 2;
+        uint8_t *nb = (uint8_t *)realloc(s->buf, ncap);
+        if (!nb) return 0;
+        s->buf = nb;
+        s->cap = ncap;
+    }
+    memcpy(s->buf + s->len, ptr, n);
+    s->len += n;
+    s->buf[s->len] = 0;
+    return n;
+}
+
+static int progress_cb(void *clientp, curl_off_t dltotal, curl_off_t dlnow,
+                       curl_off_t ultotal, curl_off_t ulnow) {
+    (void)dltotal; (void)dlnow; (void)ultotal; (void)ulnow;
+    const volatile int *cancel = (const volatile int *)clientp;
+    return (cancel && *cancel) ? 1 : 0;
+}
+
+static int is_localhost_url(const char *url) {
+    const char *p = strstr(url, "://");
+    if (!p) return 0;
+    p += 3;
+    if (strncasecmp(p, "localhost", 9) == 0 &&
+        (p[9] == ':' || p[9] == '/' || p[9] == '\0')) return 1;
+    if (strncmp(p, "127.0.0.1", 9) == 0 &&
+        (p[9] == ':' || p[9] == '/' || p[9] == '\0')) return 1;
+    if (strncmp(p, "[::1]", 5) == 0 &&
+        (p[5] == ':' || p[5] == '/' || p[5] == '\0')) return 1;
+    return 0;
+}
+
+static int hex_digit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+// Decodes a file:// path component: strips optional "localhost" authority,
+// strips ?query / #fragment, and percent-decodes %XX sequences.
+static void decode_file_url_path(const char *raw, char *out, size_t out_sz) {
+    if (strncasecmp(raw, "localhost/", 10) == 0) raw += 9; // keep leading '/'
+    size_t j = 0;
+    for (size_t i = 0; raw[i] && raw[i] != '?' && raw[i] != '#' && j + 1 < out_sz; i++) {
+        if (raw[i] == '%' && raw[i + 1] && raw[i + 2]) {
+            int hi = hex_digit(raw[i + 1]);
+            int lo = hex_digit(raw[i + 2]);
+            if (hi >= 0 && lo >= 0) {
+                out[j++] = (char)((hi << 4) | lo);
+                i += 2;
+                continue;
+            }
+        }
+        out[j++] = raw[i];
+    }
+    out[j] = '\0';
+}
+
+static HokkaFetchResult fetch_local_file(const char *raw_path) {
+    HokkaFetchResult r;
+    memset(&r, 0, sizeof(r));
+    char path[4096];
+    decode_file_url_path(raw_path, path, sizeof(path));
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        snprintf(r.error, sizeof(r.error), "cannot open local file: %.180s (%s)", path, strerror(errno));
+        return r;
+    }
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); snprintf(r.error, sizeof(r.error), "seek failed"); return r; }
+    long sz = ftell(f);
+    if (sz < 0 || (size_t)sz > HOKKA_MAX_BODY_BYTES) {
+        fclose(f);
+        snprintf(r.error, sizeof(r.error), "file size out of bounds");
+        return r;
+    }
+    rewind(f);
+    r.data = (uint8_t *)malloc((size_t)sz + 1);
+    if (!r.data) { fclose(f); snprintf(r.error, sizeof(r.error), "out of memory"); return r; }
+    r.len = fread(r.data, 1, (size_t)sz, f);
+    r.data[r.len] = 0;
+    fclose(f);
+    r.ok = 1;
+    r.status_code = 200;
+    r.final_url = strdup(path);
+    r.content_type = strdup("text/html");
+    return r;
+}
+
+static size_t header_cb(char *ptr, size_t size, size_t nmemb, void *userdata) {
+    size_t n = size * nmemb;
+    MemSink *s = (MemSink *)userdata;
+    // Cap captured response headers at 64 KiB [M:I3].
+    if (s->len + n > 65536u) return n;
+    if (s->len + n + 1 > s->cap) {
+        size_t ncap = s->cap ? s->cap * 2 : 1024;
+        while (ncap < s->len + n + 1) ncap *= 2;
+        uint8_t *nb = (uint8_t *)realloc(s->buf, ncap);
+        if (!nb) return n;
+        s->buf = nb;
+        s->cap = ncap;
+    }
+    memcpy(s->buf + s->len, ptr, n);
+    s->len += n;
+    s->buf[s->len] = 0;
+    return n;
+}
+
+// Executes one HTTP/HTTPS/file fetch on Unix via libcurl and returns transfer size/block flag.
+static HokkaFetchResult net_fetch_ex_unix(const HokkaFetchRequest *req,
+                                          size_t *out_transfer_bytes,
+                                          int *out_blocked) {
+    HokkaFetchResult r;
+    memset(&r, 0, sizeof(r));
+    *out_transfer_bytes = 0;
+    *out_blocked = 0;
+    if (!req || !req->url || !req->url[0]) {
+        snprintf(r.error, sizeof(r.error), "empty URL");
+        return r;
+    }
+
+    const char *url = req->url;
+    HokkaNetPolicy policy = req->policy;
+
+    if (net_matches_block_pattern(url)) {
+        *out_blocked = 1;
+        snprintf(r.error, sizeof(r.error), "blocked by DevTools pattern: %.160s", url);
+        return r;
+    }
+
+    if (strncmp(url, "file://", 7) == 0) {
+        if (g_added_latency_ms > 0) net_sleep_ms(g_added_latency_ms);
+        r = fetch_local_file(url + 7);
+        r.total_us += (double)g_added_latency_ms * 1000.0;
+        *out_transfer_bytes = r.len;
+        return r;
+    }
+
+    if (g_net_offline) {
+        *out_blocked = 1;
+        snprintf(r.error, sizeof(r.error), "network offline (DevTools)");
+        return r;
+    }
+
+    int is_http = (strncasecmp(url, "http://", 7) == 0);
+    int is_https = (strncasecmp(url, "https://", 8) == 0);
+    if (!is_http && !is_https) {
+        *out_blocked = 1;
+        snprintf(r.error, sizeof(r.error), "blocked URL scheme (only http, https, file allowed)");
+        return r;
+    }
+
+    if (policy == HOKKA_NET_LOCAL_ONLY && !is_localhost_url(url)) {
+        *out_blocked = 1;
+        snprintf(r.error, sizeof(r.error), "blocked by LOCAL_ONLY security policy: %.180s", url);
+        return r;
+    }
+
+    CURL *curl = curl_easy_init();
+    if (!curl) {
+        snprintf(r.error, sizeof(r.error), "curl_easy_init failed");
+        return r;
+    }
+
+    MemSink sink = { NULL, 0, 0, 0 };
+    MemSink hdr_sink = { NULL, 0, 0, 0 };
+    struct curl_slist *hdr_list = NULL;
+
+    curl_easy_setopt(curl, CURLOPT_URL, url);
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "Hokka/0.6.0 (Goose; +https://github.com/ddawnlll/hokka-browser)");
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, req->redirect == HOKKA_REDIR_FOLLOW ? 1L : 0L);
+    curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 10L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+    curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http,https");
+    curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_cb);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &sink);
+    curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, header_cb);
+    curl_easy_setopt(curl, CURLOPT_HEADERDATA, &hdr_sink);
+
+    if (req->method && req->method[0] && strcasecmp(req->method, "GET") != 0) {
+        if (strcasecmp(req->method, "HEAD") == 0) {
+            curl_easy_setopt(curl, CURLOPT_NOBODY, 1L);
+        } else {
+            curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, req->method);
+        }
+    }
+    if (req->body && req->body_len > 0) {
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, req->body);
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE_LARGE, (curl_off_t)req->body_len);
+    }
+    if (req->req_headers && req->req_headers[0]) {
+        const char *p = req->req_headers;
+        while (*p) {
+            const char *nl = strpbrk(p, "\r\n");
+            size_t len = nl ? (size_t)(nl - p) : strlen(p);
+            if (len > 0 && len < 4096) {
+                char line[4096];
+                memcpy(line, p, len);
+                line[len] = 0;
+                hdr_list = curl_slist_append(hdr_list, line);
+            }
+            if (!nl) break;
+            p = nl;
+            while (*p == '\r' || *p == '\n') p++;
+        }
+        if (hdr_list) curl_easy_setopt(curl, CURLOPT_HTTPHEADER, hdr_list);
+    }
+    if (req->cancel_flag) {
+        curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+        curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, progress_cb);
+        curl_easy_setopt(curl, CURLOPT_XFERINFODATA, (void *)req->cancel_flag);
+    }
+
+    CURLcode code = curl_easy_perform(curl);
+    if (hdr_list) curl_slist_free_all(hdr_list);
+    if (code != CURLE_OK) {
+        if (sink.overflow) {
+            snprintf(r.error, sizeof(r.error), "response exceeded 16 MiB limit");
+        } else {
+            snprintf(r.error, sizeof(r.error), "network error: %s", curl_easy_strerror(code));
+        }
+        free(sink.buf);
+        free(hdr_sink.buf);
+        curl_easy_cleanup(curl);
+        return r;
+    }
+
+    long status = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+    char *eff_url = NULL;
+    curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_URL, &eff_url);
+    char *ctype = NULL;
+    curl_easy_getinfo(curl, CURLINFO_CONTENT_TYPE, &ctype);
+
+    if (req->redirect == HOKKA_REDIR_ERROR && status >= 300 && status < 400) {
+        snprintf(r.error, sizeof(r.error), "redirect disallowed by redirect=error policy");
+        free(sink.buf);
+        free(hdr_sink.buf);
+        curl_easy_cleanup(curl);
+        return r;
+    }
+
+    // Enforce LOCAL_ONLY even after redirects so a localhost redirect cannot escape to public net.
+    if (policy == HOKKA_NET_LOCAL_ONLY && eff_url && !is_localhost_url(eff_url)) {
+        snprintf(r.error, sizeof(r.error), "redirect escaped LOCAL_ONLY policy: %.180s", eff_url);
+        free(sink.buf);
+        free(hdr_sink.buf);
+        curl_easy_cleanup(curl);
+        return r;
+    }
+
+    if (g_added_latency_ms > 0) {
+        net_sleep_ms(g_added_latency_ms);
+    }
+    curl_off_t dl_bytes = 0;
+    curl_easy_getinfo(curl, CURLINFO_SIZE_DOWNLOAD_T, &dl_bytes);
+    *out_transfer_bytes = (dl_bytes > 0) ? (size_t)dl_bytes : sink.len;
+
+    r.status_code = status;
+    curl_off_t t_dns = 0, t_conn = 0, t_tls = 0, t_ttfb = 0, t_tot = 0;
+    curl_easy_getinfo(curl, CURLINFO_NAMELOOKUP_TIME_T, &t_dns);
+    curl_easy_getinfo(curl, CURLINFO_CONNECT_TIME_T, &t_conn);
+    curl_easy_getinfo(curl, CURLINFO_APPCONNECT_TIME_T, &t_tls);
+    curl_easy_getinfo(curl, CURLINFO_STARTTRANSFER_TIME_T, &t_ttfb);
+    curl_easy_getinfo(curl, CURLINFO_TOTAL_TIME_T, &t_tot);
+    r.namelookup_us = (double)t_dns;
+    r.connect_us = (double)t_conn;
+    r.appconnect_us = (double)t_tls;
+    r.starttransfer_us = (double)t_ttfb + (double)g_added_latency_ms * 1000.0;
+    r.total_us = (double)t_tot + (double)g_added_latency_ms * 1000.0;
+    r.final_url = eff_url ? strdup(eff_url) : strdup(url);
+    r.content_type = ctype ? strdup(ctype) : strdup("application/octet-stream");
+    r.resp_headers = hdr_sink.buf ? (char *)hdr_sink.buf : strdup("");
+    r.data = sink.buf ? sink.buf : (uint8_t *)calloc(1, 1);
+    r.len = sink.len;
+    r.ok = (status >= 200 && status < 400);
+    if (!r.ok) {
+        snprintf(r.error, sizeof(r.error), "HTTP %ld", status);
+    }
+    curl_easy_cleanup(curl);
+    return r;
+}
+
+// Public extended fetch entry point; delegates to Unix impl and notifies leaf observer [M:Y8].
+HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
+    size_t xfer = 0;
+    int blocked = 0;
+    HokkaFetchResult r;
+    if (net_serve_override(req, &r)) {           // DevTools edit, served as if fetched
+        emit_net_event(req, &r, r.len, 0);
+        return r;
+    }
+    r = net_fetch_ex_unix(req, &xfer, &blocked);
+    emit_net_event(req, &r, xfer, blocked);
+    return r;
+}
+
+HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
+                                 const volatile int *cancel_flag) {
+    HokkaFetchRequest req;
+    memset(&req, 0, sizeof(req));
+    req.url = url;
+    req.method = "GET";
+    req.policy = policy;
+    req.redirect = HOKKA_REDIR_FOLLOW;
+    req.cancel_flag = cancel_flag;
+    return hokka_net_fetch_ex(&req);
+}
+
+void hokka_net_free(HokkaFetchResult *res) {
+    if (!res) return;
+    free(res->data);
+    free(res->final_url);
+    free(res->content_type);
+    free(res->resp_headers);
+    memset(res, 0, sizeof(*res));
+}
+
+#else // _WIN32 ── Windows implementation (WinHTTP + Schannel) ────────────────
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <winhttp.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#pragma comment(lib, "winhttp.lib")
+
+#define HOKKA_MAX_BODY_BYTES (16u * 1024u * 1024u)
+
+typedef struct {
+    uint8_t *buf;
+    size_t   len;
+    size_t   cap;
+    int      overflow;
+} MemSink;
+
+// Appends `n` bytes to `s` (NUL-terminated), enforcing `limit`. 0 on failure.
+static int sink_append(MemSink *s, const void *ptr, size_t n, size_t limit) {
+    if (s->len + n > limit) { s->overflow = 1; return 0; }
+    if (s->len + n + 1 > s->cap) {
+        size_t ncap = s->cap ? s->cap * 2 : 8192;
+        while (ncap < s->len + n + 1) ncap *= 2;
+        uint8_t *nb = (uint8_t *)realloc(s->buf, ncap);
+        if (!nb) return 0;
+        s->buf = nb;
+        s->cap = ncap;
+    }
+    memcpy(s->buf + s->len, ptr, n);
+    s->len += n;
+    s->buf[s->len] = 0;
+    return 1;
+}
+
+// Monotonic microseconds from the performance counter (timings only).
+static double qpc_now_us(void) {
+    LARGE_INTEGER f, t;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&t);
+    return (double)t.QuadPart * 1e6 / (double)f.QuadPart;
+}
+
+// malloc'd UTF-16 copy of a UTF-8 string, or NULL on failure.
+static wchar_t *utf8_to_wide(const char *s) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0);
+    if (n <= 0) return NULL;
+    wchar_t *w = (wchar_t *)malloc((size_t)n * sizeof(wchar_t));
+    if (w) MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n);
+    return w;
+}
+
+// malloc'd UTF-8 copy of a UTF-16 string, or NULL on failure.
+static char *wide_to_utf8(const wchar_t *w) {
+    int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL);
+    if (n <= 0) return NULL;
+    char *s = (char *)malloc((size_t)n);
+    if (s) WideCharToMultiByte(CP_UTF8, 0, w, -1, s, n, NULL, NULL);
+    return s;
+}
+
+static int is_localhost_url(const char *url) {
+    const char *p = strstr(url, "://");
+    if (!p) return 0;
+    p += 3;
+    if (_strnicmp(p, "localhost", 9) == 0 &&
+        (p[9] == ':' || p[9] == '/' || p[9] == '\0')) return 1;
+    if (strncmp(p, "127.0.0.1", 9) == 0 &&
+        (p[9] == ':' || p[9] == '/' || p[9] == '\0')) return 1;
+    if (strncmp(p, "[::1]", 5) == 0 &&
+        (p[5] == ':' || p[5] == '/' || p[5] == '\0')) return 1;
+    return 0;
+}
+
+static int hex_digit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+// Decodes a file:// path component: strips optional "localhost" authority,
+// strips ?query / #fragment, and percent-decodes %XX sequences (UTF-8 bytes).
+static void decode_file_url_path(const char *raw, char *out, size_t out_sz) {
+    if (_strnicmp(raw, "localhost/", 10) == 0) raw += 9; // keep leading '/'
+    size_t j = 0;
+    for (size_t i = 0; raw[i] && raw[i] != '?' && raw[i] != '#' && j + 1 < out_sz; i++) {
+        if (raw[i] == '%' && raw[i + 1] && raw[i + 2]) {
+            int hi = hex_digit(raw[i + 1]);
+            int lo = hex_digit(raw[i + 2]);
+            if (hi >= 0 && lo >= 0) {
+                out[j++] = (char)((hi << 4) | lo);
+                i += 2;
+                continue;
+            }
+        }
+        out[j++] = raw[i];
+    }
+    out[j] = '\0';
+}
+
+// Reads a local file:// path: "/C:/foo" -> "C:\foo", opened via _wfopen.
+static HokkaFetchResult fetch_local_file(const char *raw_path) {
+    HokkaFetchResult r;
+    memset(&r, 0, sizeof(r));
+    char path[4096];
+    decode_file_url_path(raw_path, path, sizeof(path));
+    char *p = path;
+    // Strip the leading '/' before a drive letter: "/C:/foo" -> "C:/foo".
+    if (p[0] == '/' && ((p[1] >= 'A' && p[1] <= 'Z') || (p[1] >= 'a' && p[1] <= 'z')) && p[2] == ':') p++;
+    for (char *q = p; *q; q++) if (*q == '/') *q = '\\';
+    wchar_t *wpath = utf8_to_wide(p);
+    FILE *f = wpath ? _wfopen(wpath, L"rb") : NULL;
+    free(wpath);
+    if (!f) {
+        snprintf(r.error, sizeof(r.error), "cannot open local file: %.180s", p);
+        return r;
+    }
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); snprintf(r.error, sizeof(r.error), "seek failed"); return r; }
+    long sz = ftell(f);
+    if (sz < 0 || (size_t)sz > HOKKA_MAX_BODY_BYTES) {
+        fclose(f);
+        snprintf(r.error, sizeof(r.error), "file size out of bounds");
+        return r;
+    }
+    rewind(f);
+    r.data = (uint8_t *)malloc((size_t)sz + 1);
+    if (!r.data) { fclose(f); snprintf(r.error, sizeof(r.error), "out of memory"); return r; }
+    r.len = fread(r.data, 1, (size_t)sz, f);
+    r.data[r.len] = 0;
+    fclose(f);
+    r.ok = 1;
+    r.status_code = 200;
+    r.final_url = _strdup(p);
+    r.content_type = _strdup("text/html");
+    return r;
+}
+
+typedef struct {
+    int           https;
+    INTERNET_PORT port;
+    wchar_t       host[256];
+    wchar_t       path[4096]; // path + query/fragment
+} WinUrl;
+
+// Cracks an absolute URL; returns 0 for any non-http(s) scheme or overflow.
+static int crack_win_url(const char *url, WinUrl *out) {
+    wchar_t *wurl = utf8_to_wide(url);
+    if (!wurl) return 0;
+    URL_COMPONENTS uc;
+    memset(&uc, 0, sizeof(uc));
+    uc.dwStructSize = sizeof(uc);
+    uc.lpszHostName = out->host;
+    uc.dwHostNameLength = 256;
+    uc.dwUrlPathLength = (DWORD)-1;  // point into wurl instead of copying
+    uc.dwExtraInfoLength = (DWORD)-1;
+    int ok = WinHttpCrackUrl(wurl, 0, 0, &uc) &&
+             (uc.nScheme == INTERNET_SCHEME_HTTP ||
+              uc.nScheme == INTERNET_SCHEME_HTTPS);
+    if (ok) {
+        out->https = (uc.nScheme == INTERNET_SCHEME_HTTPS);
+        out->port = uc.nPort;
+        const wchar_t *p = uc.lpszUrlPath;
+        size_t plen = uc.dwUrlPathLength;
+        if (plen == 0) { p = L"/"; plen = 1; }
+        size_t elen = uc.dwExtraInfoLength;
+        if (plen + elen < 4096) {
+            memcpy(out->path, p, plen * sizeof(wchar_t));
+            if (elen) memcpy(out->path + plen, uc.lpszExtraInfo, elen * sizeof(wchar_t));
+            out->path[plen + elen] = 0;
+        } else {
+            ok = 0;
+        }
+    }
+    free(wurl);
+    return ok;
+}
+
+// Resolves a Location value (absolute, scheme-relative, or path) against base.
+// Returns a malloc'd URL; scheme/policy validation happens before it is used.
+static char *resolve_redirect(const char *base, const char *loc) {
+    size_t n = strlen(base) + strlen(loc) + 8;
+    char *out = (char *)malloc(n);
+    if (!out) return NULL;
+    if (strstr(loc, "://")) { snprintf(out, n, "%s", loc); return out; }
+    const char *auth = strstr(base, "://");
+    auth = auth ? auth + 3 : base;
+    if (loc[0] == '/' && loc[1] == '/') {          // "//host/path": keep scheme
+        snprintf(out, n, "%.*s:%s", (int)(auth - base), base, loc);
+    } else if (loc[0] == '/') {                    // absolute path: keep authority
+        const char *slash = strchr(auth, '/');
+        size_t keep = slash ? (size_t)(slash - base) : strlen(base);
+        snprintf(out, n, "%.*s%s", (int)keep, base, loc);
+    } else if (loc[0] == '?') {                    // query-only: replace query
+        snprintf(out, n, "%.*s%s", (int)strcspn(base, "?#"), base, loc);
+    } else {                                       // relative path segment
+        const char *slash = strrchr(auth, '/');
+        if (slash) snprintf(out, n, "%.*s%s", (int)(slash - base) + 1, base, loc);
+        else       snprintf(out, n, "%s/%s", base, loc);
+    }
+    return out;
+}
+
+// Reads one response header as malloc'd UTF-8, or NULL when absent.
+static char *win_query_header(HINTERNET hreq, DWORD info) {
+    DWORD len = 0;
+    WinHttpQueryHeaders(hreq, info, WINHTTP_HEADER_NAME_BY_INDEX,
+                        NULL, &len, WINHTTP_NO_HEADER_INDEX);
+    if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || len == 0) return NULL;
+    wchar_t *w = (wchar_t *)malloc((size_t)len + sizeof(wchar_t));
+    if (!w) return NULL;
+    if (!WinHttpQueryHeaders(hreq, info, WINHTTP_HEADER_NAME_BY_INDEX,
+                             w, &len, WINHTTP_NO_HEADER_INDEX)) {
+        free(w);
+        return NULL;
+    }
+    char *u = wide_to_utf8(w);
+    free(w);
+    return u;
+}
+
+// Reads the body into `sink`, honoring cancel flag, 15 s total deadline, 16 MiB cap.
+// Returns 1 on success; on failure writes `err` and returns 0.
+static int win_read_body(HINTERNET hreq, MemSink *sink, const volatile int *cancel,
+                         double t0, char *err, size_t err_sz) {
+    for (;;) {
+        if (cancel && *cancel) { snprintf(err, err_sz, "cancelled"); return 0; }
+        if (qpc_now_us() - t0 > 15e6) { snprintf(err, err_sz, "network error: total timeout (15 s)"); return 0; }
+        DWORD avail = 0;
+        if (!WinHttpQueryDataAvailable(hreq, &avail)) {
+            snprintf(err, err_sz, "network error: WinHTTP %lu", GetLastError());
+            return 0;
+        }
+        if (avail == 0) return 1;
+        char tmp[8192];
+        DWORD chunk = avail > sizeof(tmp) ? (DWORD)sizeof(tmp) : avail;
+        DWORD got = 0;
+        if (!WinHttpReadData(hreq, tmp, chunk, &got)) {
+            snprintf(err, err_sz, "network error: WinHTTP %lu", GetLastError());
+            return 0;
+        }
+        if (got == 0) return 1;
+        if (!sink_append(sink, tmp, got, HOKKA_MAX_BODY_BYTES)) {
+            snprintf(err, err_sz, sink->overflow ? "response exceeded 16 MiB limit" : "out of memory");
+            return 0;
+        }
+    }
+}
+
+// Sleeps `ms` milliseconds on Windows to emulate synthetic DevTools network latency.
+static void net_sleep_ms(uint32_t ms) {
+    if (ms > 0) Sleep((DWORD)ms);
+}
+
+// Executes one HTTP/HTTPS/file fetch on Windows via WinHTTP and returns transfer size/block flag.
+static HokkaFetchResult net_fetch_ex_win(const HokkaFetchRequest *req,
+                                         size_t *out_transfer_bytes,
+                                         int *out_blocked) {
+    HokkaFetchResult r;
+    memset(&r, 0, sizeof(r));
+    *out_transfer_bytes = 0;
+    *out_blocked = 0;
+    if (!req || !req->url || !req->url[0]) {
+        snprintf(r.error, sizeof(r.error), "empty URL");
+        return r;
+    }
+    const char *url = req->url;
+    if (net_matches_block_pattern(url)) {
+        *out_blocked = 1;
+        snprintf(r.error, sizeof(r.error), "blocked by DevTools pattern: %.160s", url);
+        return r;
+    }
+    if (_strnicmp(url, "file://", 7) == 0) {
+        if (g_added_latency_ms > 0) net_sleep_ms(g_added_latency_ms);
+        r = fetch_local_file(url + 7);
+        r.total_us += (double)g_added_latency_ms * 1000.0;
+        *out_transfer_bytes = r.len;
+        return r;
+    }
+    if (g_net_offline) {
+        *out_blocked = 1;
+        snprintf(r.error, sizeof(r.error), "network offline (DevTools)");
+        return r;
+    }
+    if (_strnicmp(url, "http://", 7) != 0 && _strnicmp(url, "https://", 8) != 0) {
+        *out_blocked = 1;
+        snprintf(r.error, sizeof(r.error), "blocked URL scheme (only http, https, file allowed)");
+        return r;
+    }
+    if (req->policy == HOKKA_NET_LOCAL_ONLY && !is_localhost_url(url)) {
+        *out_blocked = 1;
+        snprintf(r.error, sizeof(r.error), "blocked by LOCAL_ONLY security policy: %.180s", url);
+        return r;
+    }
+
+    double t0 = qpc_now_us();
+    HINTERNET session = WinHttpOpen(
+        L"Hokka/0.6.0 (Goose; +https://github.com/ddawnlll/hokka-browser)",
+        WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) {
+        snprintf(r.error, sizeof(r.error), "WinHttpOpen failed (%lu)", GetLastError());
+        return r;
+    }
+    WinHttpSetTimeouts(session, 10000, 10000, 15000, 15000); // resolve/connect 10 s, send/receive 15 s
+
+    char *cur = _strdup(url);
+    const char *method = (req->method && req->method[0]) ? req->method : "GET";
+    int send_body = (req->body && req->body_len > 0);
+    MemSink sink = { NULL, 0, 0, 0 };
+    int failed = 0;
+
+    // Manual redirect loop: re-check scheme + LOCAL_ONLY at EVERY hop [M:M2].
+    for (int hop = 0; cur && !failed; hop++) {
+        WinUrl wu;
+        if (!crack_win_url(cur, &wu)) {
+            snprintf(r.error, sizeof(r.error), "blocked URL scheme (only http, https allowed): %.180s", cur);
+            failed = 1;
+            break;
+        }
+        if (req->policy == HOKKA_NET_LOCAL_ONLY && !is_localhost_url(cur)) {
+            snprintf(r.error, sizeof(r.error), hop == 0
+                     ? "blocked by LOCAL_ONLY security policy: %.180s"
+                     : "redirect escaped LOCAL_ONLY policy: %.180s", cur);
+            failed = 1;
+            break;
+        }
+        if (req->cancel_flag && *req->cancel_flag) {
+            snprintf(r.error, sizeof(r.error), "cancelled");
+            failed = 1;
+            break;
+        }
+
+        wchar_t *wmethod = utf8_to_wide(method);
+        HINTERNET conn = WinHttpConnect(session, wu.host, wu.port, 0);
+        // TLS: WinHTTP's default Schannel certificate validation stays enabled.
+        HINTERNET hreq = conn ? WinHttpOpenRequest(conn, wmethod ? wmethod : L"GET", wu.path,
+                                                   NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                                   wu.https ? WINHTTP_FLAG_SECURE : 0) : NULL;
+        free(wmethod);
+        if (!hreq) {
+            snprintf(r.error, sizeof(r.error), "network error: WinHTTP %lu", GetLastError());
+            if (conn) WinHttpCloseHandle(conn);
+            failed = 1;
+            break;
+        }
+        DWORD disable = WINHTTP_DISABLE_REDIRECTS; // we follow redirects ourselves, per-hop policy
+        WinHttpSetOption(hreq, WINHTTP_OPTION_DISABLE_FEATURE, &disable, sizeof(disable));
+
+        wchar_t *whdrs = (req->req_headers && req->req_headers[0]) ? utf8_to_wide(req->req_headers) : NULL;
+        BOOL ok = WinHttpSendRequest(hreq,
+                                     whdrs ? whdrs : WINHTTP_NO_ADDITIONAL_HEADERS,
+                                     whdrs ? (DWORD)-1 : 0,
+                                     send_body ? (LPVOID)req->body : WINHTTP_NO_REQUEST_DATA,
+                                     send_body ? (DWORD)req->body_len : 0,
+                                     send_body ? (DWORD)req->body_len : 0, 0);
+        free(whdrs);
+        double t_send = qpc_now_us();
+        ok = ok && WinHttpReceiveResponse(hreq, NULL);
+        if (!ok) {
+            if (req->cancel_flag && *req->cancel_flag)
+                snprintf(r.error, sizeof(r.error), "cancelled");
+            else
+                snprintf(r.error, sizeof(r.error), "network error: WinHTTP %lu", GetLastError());
+            WinHttpCloseHandle(hreq);
+            WinHttpCloseHandle(conn);
+            failed = 1;
+            break;
+        }
+        // SKIP: WinHTTP exposes no per-phase DNS/TLS timings; send/receive marks approximate them.
+        r.namelookup_us = t_send - t0;
+        r.connect_us = t_send - t0;
+        r.appconnect_us = wu.https ? t_send - t0 : 0.0;
+        r.starttransfer_us = qpc_now_us() - t0;
+
+        DWORD status = 0, sz = sizeof(status);
+        WinHttpQueryHeaders(hreq, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                            WINHTTP_HEADER_NAME_BY_INDEX, &status, &sz, WINHTTP_NO_HEADER_INDEX);
+
+        char *location = (status >= 300 && status < 400)
+                         ? win_query_header(hreq, WINHTTP_QUERY_LOCATION) : NULL;
+        if (location && req->redirect == HOKKA_REDIR_ERROR) {
+            snprintf(r.error, sizeof(r.error), "redirect disallowed by redirect=error policy");
+            free(location);
+            WinHttpCloseHandle(hreq);
+            WinHttpCloseHandle(conn);
+            failed = 1;
+            break;
+        }
+        if (location && req->redirect == HOKKA_REDIR_FOLLOW) {
+            if (hop >= 10) {
+                snprintf(r.error, sizeof(r.error), "too many redirects (max 10)");
+                free(location);
+                WinHttpCloseHandle(hreq);
+                WinHttpCloseHandle(conn);
+                failed = 1;
+                break;
+            }
+            char *next = resolve_redirect(cur, location);
+            free(location);
+            if (!next) {
+                snprintf(r.error, sizeof(r.error), "out of memory");
+                WinHttpCloseHandle(hreq);
+                WinHttpCloseHandle(conn);
+                failed = 1;
+                break;
+            }
+            // 303, and 301/302 on non-GET/HEAD, rewrite the method to GET and drop the body.
+            if (status == 303 || ((status == 301 || status == 302) &&
+                                  _stricmp(method, "GET") != 0 && _stricmp(method, "HEAD") != 0)) {
+                method = "GET";
+                send_body = 0;
+            }
+            free(cur);
+            cur = next; // validated at the top of the next iteration, BEFORE any request
+            WinHttpCloseHandle(hreq);
+            WinHttpCloseHandle(conn);
+            continue;
+        }
+        free(location); // MANUAL (or 3xx without Location): return the redirect response itself
+
+        // Capture headers of the final response: "\n"-separated, capped at 64 KiB [M:I3].
+        char *raw = win_query_header(hreq, WINHTTP_QUERY_RAW_HEADERS_CRLF);
+        if (raw) {
+            char *w = raw;
+            for (const char *q = raw; *q; q++) if (*q != '\r') *w++ = *q;
+            *w = 0;
+            if (strlen(raw) > 65536u) raw[65536u] = 0;
+        }
+        char *ctype = win_query_header(hreq, WINHTTP_QUERY_CONTENT_TYPE);
+
+        int body_ok = win_read_body(hreq, &sink, req->cancel_flag, t0, r.error, sizeof(r.error));
+        WinHttpCloseHandle(hreq);
+        WinHttpCloseHandle(conn);
+        if (!body_ok) {
+            free(raw);
+            free(ctype);
+            failed = 1;
+            break;
+        }
+
+        if (g_added_latency_ms > 0) net_sleep_ms(g_added_latency_ms);
+        r.status_code = (long)status;
+        r.final_url = _strdup(cur);
+        r.content_type = ctype ? ctype : _strdup("application/octet-stream");
+        r.resp_headers = raw ? raw : _strdup("");
+        r.data = sink.buf ? sink.buf : (uint8_t *)calloc(1, 1);
+        r.len = sink.len;
+        *out_transfer_bytes = sink.len;
+        r.starttransfer_us += (double)g_added_latency_ms * 1000.0;
+        r.total_us = qpc_now_us() - t0;
+        r.ok = (status >= 200 && status < 400);
+        if (!r.ok) snprintf(r.error, sizeof(r.error), "HTTP %ld", r.status_code);
+        break;
+    }
+    if (!cur && !failed) snprintf(r.error, sizeof(r.error), "out of memory");
+    if (failed) {
+        free(sink.buf);
+        // Zero every field before `error` (its last member); keep the error text.
+        memset(&r, 0, offsetof(HokkaFetchResult, error));
+    }
+    free(cur);
+    WinHttpCloseHandle(session);
+    return r;
+}
+
+// Public extended fetch entry point; delegates to WinHTTP impl and notifies leaf observer [M:Y8].
+HokkaFetchResult hokka_net_fetch_ex(const HokkaFetchRequest *req) {
+    size_t xfer = 0;
+    int blocked = 0;
+    HokkaFetchResult r;
+    if (net_serve_override(req, &r)) {           // DevTools edit, served as if fetched
+        emit_net_event(req, &r, r.len, 0);
+        return r;
+    }
+    r = net_fetch_ex_win(req, &xfer, &blocked);
+    emit_net_event(req, &r, xfer, blocked);
+    return r;
+}
+
+HokkaFetchResult hokka_net_fetch(const char *url, HokkaNetPolicy policy,
+                                 const volatile int *cancel_flag) {
+    HokkaFetchRequest req;
+    memset(&req, 0, sizeof(req));
+    req.url = url;
+    req.method = "GET";
+    req.policy = policy;
+    req.redirect = HOKKA_REDIR_FOLLOW;
+    req.cancel_flag = cancel_flag;
+    return hokka_net_fetch_ex(&req);
+}
+
+void hokka_net_free(HokkaFetchResult *res) {
+    if (!res) return;
+    free(res->data);
+    free(res->final_url);
+    free(res->content_type);
+    free(res->resp_headers);
+    memset(res, 0, sizeof(*res));
+}
+
+#endif // _WIN32

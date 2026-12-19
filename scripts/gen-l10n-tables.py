@@ -5,7 +5,7 @@
 # WHY
 #   Translations must be human-readable and diffable, but the runtime must
 #   need no JSON parser, ICU, or gettext. This generator is the only bridge:
-#   it validates i18n/catalogs/*.json and emits core/hokka_l10n_tables.h.
+#   it validates resources/localization/catalogs/*.json and emits src/localization/tables.h.
 # 
 # WHAT
 #   - Validates: identical ID sets in every locale, valid UTF-8, balanced
@@ -18,8 +18,8 @@
 # 
 # WHERE
 #   make l10n / make l10n-check
-#   scripts/gen-l10n-tables.py ──reads──▶ i18n/catalogs/{en-US,tr-TR,de-DE}.json
-#                              ──writes──▶ core/hokka_l10n_tables.h
+#   scripts/gen-l10n-tables.py ──reads──▶ resources/localization/catalogs/{en-US,tr-TR,de-DE}.json
+#                              ──writes──▶ src/localization/tables.h
 # 
 # INVARIANTS
 #   - Deterministic: sorted names, fixed locale order en-US, tr-TR, de-DE.
@@ -37,8 +37,8 @@ from pathlib import Path
 
 LOCALES = ["en-US", "tr-TR", "de-DE"]
 ROOT = Path(__file__).resolve().parent.parent
-CATALOG_DIR = ROOT / "i18n" / "catalogs"
-OUTPUT = ROOT / "core" / "hokka_l10n_tables.h"
+CATALOG_DIR = ROOT / "resources" / "localization" / "catalogs"
+OUTPUT = ROOT / "src" / "localization" / "tables.h"
 
 PLACEHOLDER_RE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)")
 PLURAL_RE = re.compile(r"\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*,\s*plural\s*,\s*([^}]*)\}")

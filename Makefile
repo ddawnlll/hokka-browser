@@ -47,7 +47,7 @@ else
   endif
 endif
 
-CFLAGS ?= -O2 -Wall -Wextra -I$(BUILD_DIR) -Ihost -Isrc -Icore
+CFLAGS ?= -O2 -Wall -Wextra -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include
 # SKIP: -fno-ipa-sra works around a GCC 14.2 internal compiler error (ipa-sra.cc:3898)
 # on the Goose-generated file after the per-document Engine change (#206); clang rejects it.
 IPA_SRA_FLAG := $(shell $(CC) -fno-ipa-sra -x c -c /dev/null -o /dev/null 2>/dev/null && echo -fno-ipa-sra)
@@ -74,26 +74,26 @@ all: core v8-lib cli
 
 core: $(BUILD_DIR)/libhokka_core.a
 
-# Vendored Lexbor Encoding (#176, pinned in third_party/lexbor/PIN) + Hokka's leaf bridge.
-LEXBOR_CFLAGS := -O2 -std=c99 -w -Ithird_party/lexbor/source
-LEXBOR_SRCS   := $(wildcard third_party/lexbor/source/lexbor/encoding/*.c) \
-                 third_party/lexbor/source/lexbor/core/shs.c \
-                 third_party/lexbor/compat/lexbor_str_compat.c
+# Vendored Lexbor Encoding (#176, pinned in dependencies/lexbor/PIN) + Hokka's leaf bridge.
+LEXBOR_CFLAGS := -O2 -std=c99 -w -Idependencies/lexbor/source
+LEXBOR_SRCS   := $(wildcard dependencies/lexbor/source/lexbor/encoding/*.c) \
+                 dependencies/lexbor/source/lexbor/core/shs.c \
+                 dependencies/lexbor/compat/lexbor_str_compat.c
 LEXBOR_OBJS   := $(addprefix $(BUILD_DIR)/lexbor/,$(notdir $(LEXBOR_SRCS:.c=.o)))
 
-$(BUILD_DIR)/lexbor/%.o: third_party/lexbor/source/lexbor/encoding/%.c
+$(BUILD_DIR)/lexbor/%.o: dependencies/lexbor/source/lexbor/encoding/%.c
 	@mkdir -p $(BUILD_DIR)/lexbor
 	$(CC) $(LEXBOR_CFLAGS) -c $< -o $@
-$(BUILD_DIR)/lexbor/%.o: third_party/lexbor/source/lexbor/core/%.c
+$(BUILD_DIR)/lexbor/%.o: dependencies/lexbor/source/lexbor/core/%.c
 	@mkdir -p $(BUILD_DIR)/lexbor
 	$(CC) $(LEXBOR_CFLAGS) -c $< -o $@
-$(BUILD_DIR)/lexbor/%.o: third_party/lexbor/compat/%.c
+$(BUILD_DIR)/lexbor/%.o: dependencies/lexbor/compat/%.c
 	@mkdir -p $(BUILD_DIR)/lexbor
 	$(CC) $(LEXBOR_CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/encoding_lexbor.o: src/character_encoding/lexbor_bridge.c third_party/lexbor/PIN
+$(BUILD_DIR)/encoding_lexbor.o: src/character_encoding/lexbor_bridge.c dependencies/lexbor/PIN
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O2 -Wall -Wextra -Ithird_party/lexbor/source -c src/character_encoding/lexbor_bridge.c -o $@
+	$(CC) -O2 -Wall -Wextra -Idependencies/lexbor/source -c src/character_encoding/lexbor_bridge.c -o $@
 
 # One rule per object so an edit rebuilds only what it touches; `make -j` runs them in parallel.
 # -MMD writes header dependencies to .d files, included at the end of this file.
@@ -130,7 +130,7 @@ $(BUILD_DIR)/image.o: src/images/decoder.c
 
 # Portable C99 localization core (#238): generated tables are committed;
 # `make l10n-check` (in `make test`) fails when catalogs and tables drift.
-$(BUILD_DIR)/hokka_l10n.o: src/localization/localization.c src/localization/localization.h src/localization/tables.h i18n/catalogs/en-US.json i18n/catalogs/tr-TR.json i18n/catalogs/de-DE.json
+$(BUILD_DIR)/hokka_l10n.o: src/localization/localization.c src/localization/localization.h src/localization/tables.h resources/localization/catalogs/en-US.json resources/localization/catalogs/tr-TR.json resources/localization/catalogs/de-DE.json
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O2 -std=c99 -Wall -Wextra -c $< -o $@
 
@@ -145,7 +145,7 @@ l10n-test: $(BUILD_DIR)/l10n_test
 
 $(BUILD_DIR)/l10n_test: tests/l10n_test.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -Wall -Wextra -I$(BUILD_DIR) -Ihost -Isrc -Icore tests/l10n_test.c host/l10n_settings.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/l10n_test
+	$(CC) -O1 -Wall -Wextra -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/l10n_test.c src/localization/settings.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/l10n_test
 
 hardcoded-strings-check:
 	python3 scripts/check-hardcoded-strings.py
@@ -154,27 +154,36 @@ v8-lib: $(V8_LIB)
 
 # No dependency on libhokka_core.a: the staticlib links it with -bundle off, so cargo can
 # build in parallel with the Goose core under `make -j`.
-$(V8_LIB): host/v8-host/src/lib.rs host/v8-host/src/dom_api.js host/v8-host/src/url_api.rs host/js_prims.c host/js_prims.h host/hokka_js_v8.c host/hokka_js_abi.h host/hokka_v8.h host/v8-host/build.rs host/v8-host/Cargo.toml toolchain/v8-version.txt
+$(V8_LIB): src/javascript/v8_host/src/lib.rs src/javascript/v8_host/src/dom_api.js src/javascript/v8_host/src/url_api.rs src/javascript/primitives.c src/javascript/primitives.h src/javascript/v8_abi.c src/javascript/js_abi.h src/javascript/v8_runtime.h src/javascript/v8_host/build.rs src/javascript/v8_host/Cargo.toml toolchain/v8-version.txt
 	@mkdir -p $(BUILD_DIR)
 	@if [ -n "$$HOKKA_V8_PREBUILT_LIB" ]; then \
 	  ./scripts/install-v8.sh >/dev/null; \
 	  cp "$$HOKKA_V8_PREBUILT_LIB" $(V8_LIB); \
 	else \
 	  V8_ARCH="$$(./scripts/install-v8.sh)"; \
-	  RUSTY_V8_ARCHIVE="$$V8_ARCH" cargo build --manifest-path host/v8-host/Cargo.toml --release --lib; \
-	  V8_TARGET="$$(cargo metadata --manifest-path host/v8-host/Cargo.toml --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')"; \
+	  RUSTY_V8_ARCHIVE="$$V8_ARCH" cargo build --manifest-path src/javascript/v8_host/Cargo.toml --release --lib; \
+	  V8_TARGET="$$(cargo metadata --manifest-path src/javascript/v8_host/Cargo.toml --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')"; \
 	  cp "$$V8_TARGET/release/libhokka_v8.a" $(V8_LIB); \
 	fi
 
 cli: $(BUILD_DIR)/hokka
 
-CLI_OBJS := $(addprefix $(BUILD_DIR)/cli/,hokka_cli.o net_broker.o scene_painter.o devtools_core.o devtools_ui.o)
+CLI_OBJS := $(addprefix $(BUILD_DIR)/cli/,cli.o net_broker.o scene_painter.o devtools_core.o devtools_ui.o)
 
 # Every CLI object waits for the generated header, which some of them include.
-$(BUILD_DIR)/cli/%.o: cli/%.c $(BUILD_DIR)/hokka_core.h
+$(BUILD_DIR)/cli/cli.o: src/cli.c $(BUILD_DIR)/hokka_core.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
-$(BUILD_DIR)/cli/%.o: host/%.c $(BUILD_DIR)/hokka_core.h
+$(BUILD_DIR)/cli/net_broker.o: src/networking/broker.c $(BUILD_DIR)/hokka_core.h
+	@mkdir -p $(BUILD_DIR)/cli
+	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
+$(BUILD_DIR)/cli/scene_painter.o: src/rasterization/cpu/scene_painter.c $(BUILD_DIR)/hokka_core.h
+	@mkdir -p $(BUILD_DIR)/cli
+	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
+$(BUILD_DIR)/cli/devtools_core.o: src/developer_tools/core.c $(BUILD_DIR)/hokka_core.h
+	@mkdir -p $(BUILD_DIR)/cli
+	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
+$(BUILD_DIR)/cli/devtools_ui.o: src/developer_tools/ui.c $(BUILD_DIR)/hokka_core.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
 
@@ -210,7 +219,7 @@ h0: all
 	python3 judges/h0_runner.py
 
 v8-judge: $(BUILD_DIR)/libhokka_core.a
-	cd host/v8-host && cargo run --release
+	cd src/javascript/v8_host && cargo run --release
 
 memory-history-test: $(BUILD_DIR)/memory_history_test
 	./$(BUILD_DIR)/memory_history_test
@@ -222,9 +231,9 @@ $(BUILD_DIR)/memory_history_test: judges/memory_history_test.c macos/HokkaMemory
 pointer-selection-test: $(BUILD_DIR)/pointer_selection_test
 	./$(BUILD_DIR)/pointer_selection_test
 
-$(BUILD_DIR)/pointer_selection_test: judges/pointer_selection_judge.c host/page_pointer.c host/page_pointer.h $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/pointer_selection_test: judges/pointer_selection_judge.c src/input/page_pointer.c src/input/page_pointer.h $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) judges/pointer_selection_judge.c host/page_pointer.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/pointer_selection_test
+	$(CC) $(CFLAGS) judges/pointer_selection_judge.c src/input/page_pointer.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/pointer_selection_test
 
 entities-test: core
 	@GOOSE="$$(./scripts/install-goose.sh)" && \
@@ -255,12 +264,12 @@ $(BUILD_DIR)/form_input_test: judges/form_input_judge.c $(BUILD_DIR)/libhokka_co
 page-click-test: $(BUILD_DIR)/page_click_test
 	./$(BUILD_DIR)/page_click_test
 
-$(BUILD_DIR)/page_click_test: judges/page_click_test.c host/page_pointer.c host/page_pointer.h host/chrome_shell.c host/chrome_doc.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/page_click_test: judges/page_click_test.c src/input/page_pointer.c src/input/page_pointer.h src/browser_interface/chrome_shell.c src/browser_interface/chrome_document.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Ihost -Isrc -Icore judges/page_click_test.c host/page_pointer.c host/chrome_shell.c host/chrome_doc.c host/l10n_settings.c host/l10n_detect_posix.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
+	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include judges/page_click_test.c src/input/page_pointer.c src/browser_interface/chrome_shell.c src/browser_interface/chrome_document.c src/localization/settings.c src/operating_systems/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
 
 image-transient-test: core
-	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc -Icore judges/image_transient_test.c src/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
+	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc judges/image_transient_test.c src/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
 	./$(BUILD_DIR)/image_transient_test
 
 test: all citations l10n-check l10n-test hardcoded-strings-check entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test page-click-test
