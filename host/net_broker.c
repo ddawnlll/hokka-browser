@@ -299,7 +299,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
         const char *payload = colon + 1;
         payload += strspn(payload, " ");
         if (strncmp(payload, "./", 2) == 0 || strncmp(payload, "../", 3) == 0 ||
-            strncmp(payload, "~/", 2) == 0 ||
+            (payload[0] == '~' && payload[strcspn(payload, ":/")] == '/') ||
             (payload[0] == '/' && (payload[1] != '/' || payload[2] == '/'))) {
             return "[redacted]";
         }
