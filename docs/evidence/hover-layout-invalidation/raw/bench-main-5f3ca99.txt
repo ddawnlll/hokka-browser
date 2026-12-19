@@ -1,0 +1,8 @@
+parse_html          14.5 ms
+css_add              0.0 ms
+first restyle+layout   2659.4 ms  scene=4856 hash=bc89e10d9af1d490
+layout only (avg of 3)   1570.4 ms
+hover moves=37 restyles=37 avg=2699.8 ms max=2927.3 ms
+pointer_move avg=0.033 ms max=0.054 ms
+verified skips=0 mismatches=0
+scene after leave=4856 hash=bc89e10d9af1d490

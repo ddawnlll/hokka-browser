@@ -10,7 +10,8 @@
 //
 // WHAT
 //   - hokka_pointer_move / hokka_pointer_leave: track the hovered element and
-//     return a cursor kind. A hover change restyles only when a :hover rule exists.
+//     return a cursor kind. A hover change restyles only when a :hover rule
+//     can match an element whose hover state flips.
 //   - hokka_pointer_begin_select / _extend_select / _clear: a text selection in
 //     document coordinates, from one (scene item, byte offset) to another.
 //   - hokka_selection_rect(_count) and hokka_selection_text: highlight rects and
@@ -19,6 +20,7 @@
 // WHERE
 //   native shell ──pointer events──▶ hokka_pointer_* (this file)
 //   core/css.goose :hover ──calls──▶ in_hover_chain (core/dom.goose)
+//   pointer_set_hover ──calls──▶ hover_change_restyles (core/css.goose)
 //   char widths ──call──▶ measure_text (core/layout.goose, leaf extern fn)
 //
 // INVARIANTS
@@ -36,6 +38,7 @@
 import types;
 import dom;
 import layout;
+import css;      // hover_change_restyles: decides whether a hover move restyles
 
 // Cursor kinds returned to the host by hokka_pointer_move.
 const CURSOR_ARROW:   u32 = 0;
@@ -68,11 +71,16 @@ fn owner_dense(eng: Engine&, idx: i64) -> u32 {
     NONE_U32
 }
 
-// Sets the hovered element. Restyles the page only if a :hover rule exists.
+// Sets the hovered element. Restyles the page only if a :hover rule can match
+// an element whose hover state flips; a full restyle and relayout cost seconds
+// on large pages and blocked the shell's input loop on every pointer move.
 fn pointer_set_hover(eng: Engine&, dense: u32) {
     if dense == eng.hover_dense { return; }
+    let previous = eng.hover_dense;
     eng.hover_dense = dense;
-    if eng.hover_rules {
+    if !eng.hover_rules { return; }
+    // A pending restyle already reads the new hover; skip the check, keep the flags.
+    if eng.style_dirty || hover_change_restyles(eng, previous, dense) {
         eng.style_dirty = true;
         eng.scene_dirty = true;
     }

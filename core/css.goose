@@ -9,7 +9,10 @@
 //
 // WHAT
 //   - CSS rule tokenizer (strips /* comments */, splits selector lists)
-//   - Selector matching: tag, .class, #id, tag.class, descendant combinator
+//   - Selector matching: tag, .class, #id, tag.class, descendant combinator;
+//     each rule's selector is parsed once per cascade pass (ParsedRuleSelector)
+//   - Hover invalidation: hover_change_restyles decides whether a hover move
+//     can change any matched rule, so pointer moves skip needless restyles
 //   - Declaration parser: display, color, background(-color), font-size,
 //     font-weight, font-style, font-family, line-height, text-align,
 //     text-indent, margin, padding, border, border-width, border-color,
@@ -2092,6 +2095,136 @@ recursive fn match_simple_selector(eng: Engine&, dense: u32, part: const u8[:]) 
     true
 }
 
+// True if moving the hover from `previous` to `next` can change any element's
+// matched rules, so the page must restyle. False means no style can change.
+//
+// Why it is safe: a rule's result can flip only through a :hover compound
+// placed on an element whose hover state flipped (in exactly one of the two
+// hover chains). In the state where the rule matches, the selector prefix
+// that ends at that compound matches at that element. With the hover moved
+// to the element itself, the element and its ancestors keep that hover state
+// and siblings stay unhovered, so the same prefix still matches. If no prefix
+// matches any flipped element, no rule result changes.
+//
+// Called by   pointer_set_hover (core/pointer.goose).
+// Fails       returns true (restyle) for :hover inside parentheses, legacy
+//             single-colon pseudo-elements, or chains past 128 levels.
+// Cost        O(rules × selector length + hover rules × flipped elements).
+// See         [M:0.5.2§9.2]
+fn hover_change_restyles(eng: Engine&, previous: u32, next: u32) -> bool {
+    // 1. Elements whose hover state flips: in exactly one of the two chains.
+    var previous_chain: u32[>..] = [];
+    var next_chain: u32[>..] = [];
+    if !collect_hover_chain(eng, previous, previous_chain) { return true; }
+    if !collect_hover_chain(eng, next, next_chain) { return true; }
+    var flipped: u32[>..] = [];
+    append_missing_elements(eng, previous_chain, next_chain, flipped);
+    append_missing_elements(eng, next_chain, previous_chain, flipped);
+    if flipped.len == 0 { return false; }
+
+    // 2. Test each :hover prefix with the hover placed on each flipped element.
+    let saved_hover = eng.hover_dense;
+    var restyle = false;
+    for r in eng.css_rules.len {
+        let rule .= eng.css_rules[r];
+        let sel = eng.css_buf[(rule.sel_off as i64)..((rule.sel_off + rule.sel_len) as i64)];
+        if find_ci(sel, ":hover") < 0 { continue; }
+        if hover_prefixes_match(eng, sel, flipped) { restyle = true; break; }
+    }
+    eng.hover_dense = saved_hover;
+    return restyle;
+}
+
+// Pushes `start` and its ancestors onto `chain`; false if the walk is too deep.
+fn collect_hover_chain(eng: Engine&, start: u32, chain: u32[>..]&) -> bool {
+    var cur = start;
+    var hops: i32 = 0;
+    while cur != NONE_U32 && cur < eng.nodes.len {
+        if hops >= 128 { return false; }
+        chain.push(cur);
+        cur = eng.nodes[cur].parent;
+        hops += 1;
+    }
+    return true;
+}
+
+// Appends the elements of `from` that do not appear in `other` to `out`.
+fn append_missing_elements(eng: Engine&, from: const u32[:], other: const u32[:], out: u32[>..]&) {
+    for i in from.len {
+        let node = from[i];
+        if eng.nodes[node].kind != NODE_ELEMENT { continue; }
+        var shared = false;
+        for j in other.len {
+            if other[j] == node { shared = true; break; }
+        }
+        if !shared { out.push(node); }
+    }
+}
+
+// True if some prefix of `sel` that ends at a :hover compound matches one of
+// `flipped` with the hover placed on that element. Sets eng.hover_dense; the
+// caller restores it. Returns true for forms it cannot reason about.
+fn hover_prefixes_match(eng: Engine&, sel: const u8[:], flipped: const u32[:]) -> bool {
+    var depth: i32 = 0;            // ( and [ nesting
+    var compound_has_hover = false;
+    var cut: i64 = -1;             // start of a trailing ::pseudo-element, if any
+    var i: i64 = 0;
+    while i <= sel.len {
+        let at_end = i == sel.len;
+        let c: u8 = if at_end { 32 } else { sel[i] };
+        if !at_end && (c == 40 || c == 91) { depth += 1; i += 1; continue; }
+        if !at_end && (c == 41 || c == 93) { depth -= 1; i += 1; continue; }
+        if !at_end && c == 58 && hover_token_at(sel, i) {
+            if depth > 0 { return true; }  // :not(:hover), :is(...), :has(...)
+            compound_has_hover = true;
+            i += 6;
+            continue;
+        }
+        if !at_end && c == 58 && depth == 0 {
+            if i + 1 < sel.len && sel[i + 1] == 58 {
+                if cut < 0 { cut = i; }
+                i += 2;            // skip both colons of ::name
+                continue;
+            }
+            if legacy_pseudo_element_at(sel, i) { return true; }
+        }
+        let boundary = depth == 0 && (is_space(c) || c == 62 || c == 43 || c == 126);
+        if boundary {
+            if compound_has_hover {
+                let end = if cut >= 0 { cut } else { i };
+                let prefix = trim_ws(sel[0..end]);
+                for f in flipped.len {
+                    eng.hover_dense = flipped[f];
+                    if prefix.len > 0 && match_selector(eng, flipped[f], prefix) { return true; }
+                }
+            }
+            compound_has_hover = false;
+            cut = -1;
+        }
+        i += 1;
+    }
+    return false;
+}
+
+// True if `sel[i..]` is the pseudo-class `:hover` (not a longer identifier).
+fn hover_token_at(sel: const u8[:], i: i64) -> bool {
+    if i + 6 > sel.len || !ascii_ieq(sel[i..(i + 6)], ":hover") { return false; }
+    if i + 6 == sel.len { return true; }
+    let after = sel[i + 6];
+    let ident = (after >= 97 && after <= 122) || (after >= 65 && after <= 90) ||
+                (after >= 48 && after <= 57) || after == 45 || after == 95;
+    return !ident;
+}
+
+// True if `sel[i..]` starts a CSS2 single-colon pseudo-element (:first-line, :first-letter).
+fn legacy_pseudo_element_at(sel: const u8[:], i: i64) -> bool {
+    let rest = sel[(i + 1)..sel.len];
+    return (rest.len >= 10 && ascii_ieq(rest[0..10], "first-line")) ||
+           (rest.len >= 12 && ascii_ieq(rest[0..12], "first-letter")) ||
+           (rest.len >= 6 && ascii_ieq(rest[0..6], "before")) ||
+           (rest.len >= 5 && ascii_ieq(rest[0..5], "after"));
+}
+
 // Returns true if selector `sel` (supporting space descendant and `>` child combinators) matches `dense`.
 fn match_selector(eng: Engine&, dense: u32, sel: const u8[:]) -> bool {
     let s = trim_ws(sel);
@@ -2621,19 +2754,60 @@ fn classify_subject_key(part: const u8[:]) -> RuleKey {
 }
 
 // Appends matching rules from intrusive bucket `head` to `matched`, deduplicated by `seen_stamp`.
-fn collect_bucket_rules(eng: Engine&, dense: u32, head: u32, rule_next: const u32[:], stamp: u32, seen_stamp: u32[:], matched: u32[>..]& ) {
+fn collect_bucket_rules(eng: Engine&, dense: u32, head: u32, rule_next: const u32[:], stamp: u32, seen_stamp: u32[:], matched: u32[>..]&,
+                        rule_selectors: const SelectorList&, parsed_rules: const ParsedRuleSelector[:]) {
     var cur = head;
     while cur != NONE_U32 {
         if seen_stamp[cur] != stamp {
             seen_stamp[cur] = stamp;
             let rule .= eng.css_rules[cur];
             let sel = eng.css_buf[(rule.sel_off as i64)..((rule.sel_off + rule.sel_len) as i64)];
-            if match_selector(eng, dense, sel) {
+            if match_rule_selector(eng, dense, sel, rule_selectors, parsed_rules[cur]) {
                 matched.push(cur);
             }
         }
         cur = rule_next[cur];
     }
+}
+
+// One css_rules entry's selector, parsed once per cascade pass into a shared
+// SelectorList (a root struct, so it cannot sit in an array per rule).
+struct ParsedRuleSelector {
+    sel_start: u32  = 0,
+    sel_len:   u32  = 0,
+    parsed:    bool = false,   // the strict parse succeeded
+    fast:      bool = false,   // matches_selector_str answers it without parsing
+    has_hover: bool = false,
+}
+
+// Parses trimmed selector `sel` into `list` and records how match_selector
+// would evaluate it.
+fn parse_rule_selector(list: SelectorList&, sel: const u8[:]) -> ParsedRuleSelector {
+    var out = ParsedRuleSelector { has_hover: find_ci(sel, ":hover") >= 0 };
+    if sel.len == 0 { return out; }
+    let fast_kind, _, _ = sel_classify_fast(sel);
+    out.fast = fast_kind != FastSelKind.None;
+    if out.fast { return out; }
+    let start, len, err = parse_selector_list_append(list, sel, false);
+    out.parsed = err == AnserError.Ok && len > 0;
+    out.sel_start = start;
+    out.sel_len = len;
+    return out;
+}
+
+// Same result as match_selector(eng, dense, sel), reusing the selector parsed
+// by parse_rule_selector instead of parsing `sel` again. Selectors that take
+// the fast path, fail to parse, or meet a node without tag data go through
+// match_selector unchanged.
+fn match_rule_selector(eng: Engine&, dense: u32, sel: const u8[:], rule_selectors: const SelectorList&,
+                       parsed: ParsedRuleSelector) -> bool {
+    let has_tag_data = eng.nodes[dense].html_tag != HtmlTag.Unknown || eng.nodes[dense].tag_atom != ATOM_NONE;
+    if !parsed.parsed || eng.atom_spans.len == 0 || !has_tag_data {
+        return match_selector(eng, dense, sel);
+    }
+    if parsed.has_hover { eng.hover_rules = true; }
+    let state = InteractionState { hovered_node: eng.hover_dense, focused_node: eng.focus_dense, focus_from_keyboard: eng.focus_from_keyboard };
+    return sel_match_range(eng, dense, rule_selectors, parsed.sel_start, parsed.sel_start + parsed.sel_len, PseudoElem.None, state);
 }
 
 // Drops the text the previous style and layout pass derived into text_buf
@@ -2714,6 +2888,15 @@ fn css_compute_styles(eng: Engine&) {
             univ_rules.push(ri);
         }
     }
+    // Parse every rule's selector once for this pass. Matching used to re-parse
+    // the selector text for each (element, rule) candidate pair.
+    var rule_selectors = SelectorList { .. };
+    var parsed_rules: ParsedRuleSelector[>..] = [];
+    for r in eng.css_rules.len {
+        let rule .= eng.css_rules[r];
+        let sel = trim_ws(eng.css_buf[(rule.sel_off as i64)..((rule.sel_off + rule.sel_len) as i64)]);
+        parsed_rules.push(parse_rule_selector(rule_selectors, sel));
+    }
     // Custom properties (CSS Variables §2) cascade and inherit per element.
     eng.css_var_names.clear();
     eng.css_var_vals.clear();
@@ -2771,17 +2954,17 @@ fn css_compute_styles(eng: Engine&) {
                 seen_stamp[r] = stamp;
                 let rule .= eng.css_rules[r];
                 let sel = eng.css_buf[(rule.sel_off as i64)..((rule.sel_off + rule.sel_len) as i64)];
-                if match_selector(eng, i as u32, sel) { matched.push(r); }
+                if match_rule_selector(eng, i as u32, sel, rule_selectors, parsed_rules[r]) { matched.push(r); }
             }
         }
         if node.tag != TAG_UNKNOWN {
             let tb = (node.tag as u32) & 255;
-            collect_bucket_rules(eng, i as u32, tag_head[tb], rule_next, stamp, seen_stamp, matched);
+            collect_bucket_rules(eng, i as u32, tag_head[tb], rule_next, stamp, seen_stamp, matched, rule_selectors, parsed_rules);
         }
         let id_a = find_attr(eng, i as u32, "id");
         if id_a.val_len > 0 {
             let id_v = eng.text_buf[(id_a.val_off as i64)..((id_a.val_off + id_a.val_len) as i64)];
-            collect_bucket_rules(eng, i as u32, id_head[hash_ci(id_v) & 255], rule_next, stamp, seen_stamp, matched);
+            collect_bucket_rules(eng, i as u32, id_head[hash_ci(id_v) & 255], rule_next, stamp, seen_stamp, matched, rule_selectors, parsed_rules);
         }
         let cls_a = find_attr(eng, i as u32, "class");
         if cls_a.val_len > 0 {
@@ -2793,7 +2976,7 @@ fn css_compute_styles(eng: Engine&) {
                 while ci < cls_v.len && !is_space(cls_v[ci]) { ci += 1; }
                 if ci > cs {
                     let hb = hash_ci(cls_v[cs..ci]) & 255;
-                    collect_bucket_rules(eng, i as u32, cls_head[hb], rule_next, stamp, seen_stamp, matched);
+                    collect_bucket_rules(eng, i as u32, cls_head[hb], rule_next, stamp, seen_stamp, matched, rule_selectors, parsed_rules);
                 }
             }
         }

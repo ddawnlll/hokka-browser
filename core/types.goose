@@ -169,6 +169,11 @@ struct InlineFrame {
     clip_y:     f32  = 0.0,
     clip_w:     f32  = -1.0,
     clip_h:     f32  = -1.0,
+    // eng.scene.len when the frame opened. Every item of the frame's subtree
+    // is emitted after it, and scene insertions/compactions during the
+    // frame's life only touch ranges that start at or after it, so the
+    // fragment scan can begin here instead of at 0.
+    scene_start: i64 = 0,
 }
 
 // Semantic roles adapted from Anser a11y/roles.goose [M:0.5.2§10d].
