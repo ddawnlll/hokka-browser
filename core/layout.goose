@@ -296,6 +296,29 @@ fn finish_stacking_group(eng: Engine&, box_start: i64, content_start: i64, st: S
     }
 }
 
+// True if `st` establishes a block formatting context via overflow (hidden/scroll/auto).
+// Per CSS Overflow Level 3 §3.1, `overflow: clip` does NOT establish a BFC.
+fn overflow_establishes_bfc(st: Style) -> bool {
+    return st.overflow_x == OVERFLOW_HIDDEN || st.overflow_x == OVERFLOW_SCROLL || st.overflow_x == OVERFLOW_AUTO ||
+           st.overflow_y == OVERFLOW_HIDDEN || st.overflow_y == OVERFLOW_SCROLL || st.overflow_y == OVERFLOW_AUTO;
+}
+
+// Builds an axis-aware ClipRect for a box's independent overflow-x / overflow-y.
+// Unclipped axes extend far beyond the box while clipped axes match the box edge.
+fn overflow_clip_rect(outer: ClipRect, box_x: f32, box_y: f32, box_w: f32, box_h: f32, st: Style) -> ClipRect {
+    let clip_x_axis = st.overflow_x != OVERFLOW_VISIBLE;
+    let clip_y_axis = st.overflow_y != OVERFLOW_VISIBLE;
+    if !clip_x_axis && !clip_y_axis {
+        return outer;
+    }
+    let unbounded: f32 = 1000000.0;
+    let cx = if clip_x_axis { box_x } else { -unbounded };
+    let cw = if clip_x_axis { box_w } else { unbounded * 2.0 };
+    let cy = if clip_y_axis { box_y } else { -unbounded };
+    let ch = if clip_y_axis { box_h } else { unbounded * 2.0 };
+    return intersect_clip(outer, ClipRect { x: cx, y: cy, w: cw, h: ch });
+}
+
 // True when a clip rectangle has a non-negative size <= 0 on either axis.
 fn clip_is_empty(c: ClipRect) -> bool {
     (c.w >= 0.0 && c.w <= 0.0) || (c.h >= 0.0 && c.h <= 0.0)
@@ -3020,7 +3043,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
                      else if st.max_height >= 0.0 && st.min_height <= st.max_height { maximum_height }
                      else { 1000000.0 };
         let oof_clip = if st.overflow_hide != 0 {
-            intersect_clip(self_clip, ClipRect { x: bx, y: by, w: bw, h: init_h })
+            overflow_clip_rect(self_clip, bx, by, bw, init_h, st)
         } else {
             self_clip
         };
@@ -3087,7 +3110,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
         }
         if bg_i >= 0 { eng.scene[bg_i].h = bh; }
         if st.overflow_hide != 0 {
-            let final_clip = intersect_clip(self_clip, ClipRect { x: bx, y: by, w: bw, h: bh });
+            let final_clip = overflow_clip_rect(self_clip, bx, by, bw, bh, st);
             apply_final_clip(eng, children_scene_start, final_clip, dense);
         }
         let out_at = if bg_i >= 0 { bg_i } else { children_scene_start };
@@ -3133,7 +3156,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
                          else { eng.styles[eng.nodes[parent].style_idx].display };
     let independent_item = parent_display == DISPLAY_FLEX || parent_display == DISPLAY_INLINE_FLEX ||
                            parent_display == DISPLAY_GRID || parent_display == DISPLAY_INLINE_GRID;
-    let is_bfc = independent_item || eff_overflow_hide != 0 || st.display == DISPLAY_FLEX || st.display == DISPLAY_INLINE_FLEX ||
+    let is_bfc = independent_item || (eff_overflow_hide != 0 && overflow_establishes_bfc(st)) || st.display == DISPLAY_FLEX || st.display == DISPLAY_INLINE_FLEX ||
                  st.display == DISPLAY_GRID || st.display == DISPLAY_INLINE_GRID ||
                  st.display == DISPLAY_INLINE_BLOCK || tag == TAG_HTML || tag == TAG_TABLE;
     let has_top_sep = is_bfc || bw_t > 0.0 || st.pad_top > 0.0;
@@ -3192,7 +3215,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
     // Clip children if overflow: hidden is set on this block (bound height early when max-height is definite).
     let init_clip_h = if st.max_height >= 0.0 && st.min_height <= st.max_height { st.max_height } else { 1000000.0 };
     let child_clip = if eff_overflow_hide != 0 {
-        intersect_clip(clip, ClipRect { x: box_x, y: box_top, w: box_w, h: init_clip_h })
+        overflow_clip_rect(clip, box_x, box_top, box_w, init_clip_h, st)
     } else {
         clip
     };
@@ -3711,7 +3734,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
         }
     }
     let final_clip = if eff_overflow_hide != 0 {
-        let fc = intersect_clip(clip, ClipRect { x: box_x, y: box_top, w: box_w, h: box_h });
+        let fc = overflow_clip_rect(clip, box_x, box_top, box_w, box_h, st);
         apply_final_clip(eng, children_scene_start, fc, dense);
         fc
     } else {

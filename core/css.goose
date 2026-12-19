@@ -863,6 +863,76 @@ fn apply_border_side(eng: Engine&, st: Style&, sides: u8, val: const u8[:], mode
     }
 }
 
+// Parses a single CSS Overflow Level 3 keyword, or returns 255 if unrecognized.
+fn parse_overflow_axis_keyword(token: const u8[:]) -> u8 {
+    if ascii_ieq(token, "visible") { return OVERFLOW_VISIBLE; }
+    if ascii_ieq(token, "hidden")  { return OVERFLOW_HIDDEN; }
+    if ascii_ieq(token, "clip")    { return OVERFLOW_CLIP; }
+    if ascii_ieq(token, "scroll")  { return OVERFLOW_SCROLL; }
+    if ascii_ieq(token, "auto")    { return OVERFLOW_AUTO; }
+    return 255;
+}
+
+// True if a single OVERFLOW_* axis value clips descendants to the padding box.
+fn overflow_axis_clips(axis: u8) -> bool {
+    return axis == OVERFLOW_HIDDEN || axis == OVERFLOW_CLIP ||
+           axis == OVERFLOW_SCROLL || axis == OVERFLOW_AUTO;
+}
+
+// Normalizes (overflow_x, overflow_y) per CSS Overflow Level 3 §3.2 and keeps
+// the derived overflow_hide summary flag in sync.
+// SKIP: scroll containers (auto/scroll) clip to the box without rendering
+// interactive scrollbars or per-element scroll offsets yet.
+fn normalize_overflow_axes(st: Style&) {
+    let x_scroll = st.overflow_x == OVERFLOW_HIDDEN || st.overflow_x == OVERFLOW_SCROLL || st.overflow_x == OVERFLOW_AUTO;
+    let y_scroll = st.overflow_y == OVERFLOW_HIDDEN || st.overflow_y == OVERFLOW_SCROLL || st.overflow_y == OVERFLOW_AUTO;
+    if st.overflow_x == OVERFLOW_VISIBLE && y_scroll { st.overflow_x = OVERFLOW_AUTO; }
+    if st.overflow_y == OVERFLOW_VISIBLE && x_scroll { st.overflow_y = OVERFLOW_AUTO; }
+    if st.overflow_x == OVERFLOW_CLIP && y_scroll    { st.overflow_x = OVERFLOW_HIDDEN; }
+    if st.overflow_y == OVERFLOW_CLIP && x_scroll    { st.overflow_y = OVERFLOW_HIDDEN; }
+    st.overflow_hide = if overflow_axis_clips(st.overflow_x) || overflow_axis_clips(st.overflow_y) { 1 } else { 0 };
+}
+
+// Applies a CSS overflow, overflow-x, or overflow-y declaration without
+// collapsing independent axis values. Invalid declarations are ignored.
+fn apply_overflow_declaration(st: Style&, prop: const u8[:], value: const u8[:]) {
+    if ascii_ieq(prop, "overflow-x") {
+        let axis = parse_overflow_axis_keyword(value);
+        if axis != 255 { st.overflow_x = axis; }
+        return;
+    }
+    if ascii_ieq(prop, "overflow-y") {
+        let axis = parse_overflow_axis_keyword(value);
+        if axis != 255 { st.overflow_y = axis; }
+        return;
+    }
+    // Shorthand `overflow`: 1 value sets both axes; 2 values set (x, y).
+    var index: i64 = 0;
+    var count: i32 = 0;
+    var first_axis: u8 = 255;
+    var second_axis: u8 = 255;
+    while index < value.len {
+        while index < value.len && is_space(value[index]) { index += 1; }
+        let start = index;
+        while index < value.len && !is_space(value[index]) { index += 1; }
+        if index > start {
+            let parsed = parse_overflow_axis_keyword(value[start..index]);
+            if parsed == 255 { return; }
+            if count == 0 { first_axis = parsed; }
+            else if count == 1 { second_axis = parsed; }
+            else { return; }
+            count += 1;
+        }
+    }
+    if count == 1 {
+        st.overflow_x = first_axis;
+        st.overflow_y = first_axis;
+    } else if count == 2 {
+        st.overflow_x = first_axis;
+        st.overflow_y = second_axis;
+    }
+}
+
 // Applies an already-substituted declaration value.
 fn apply_declaration_value(eng: Engine&, st: Style&, prop: const u8[:], val: const u8[:], parent: Style) {
     if prop.len == 0 || val.len == 0 { return; }
@@ -1198,7 +1268,7 @@ fn apply_declaration_value(eng: Engine&, st: Style&, prop: const u8[:], val: con
     } else if ascii_ieq(prop, "box-sizing") {
         st.box_sizing = if ascii_ieq(val, "border-box") { 1 } else { 0 };
     } else if ascii_ieq(prop, "overflow") || ascii_ieq(prop, "overflow-x") || ascii_ieq(prop, "overflow-y") {
-        st.overflow_hide = if ascii_ieq(val, "hidden") || ascii_ieq(val, "clip") { 1 } else { 0 };
+        apply_overflow_declaration(st, prop, val);
     } else if ascii_ieq(prop, "order") {
         st.flex_order = parse_f32_prefix(val) as i32;
     } else if ascii_ieq(prop, "flex-direction") {
@@ -1640,11 +1710,8 @@ fn eval_media_feature(eng: Engine&, feat_raw: const u8[:]) -> i32 {
         if ascii_ieq(val, "dark") { return if eng.preferred_dark != 0 { 1 } else { 0 }; }
         return -1;
     }
-    let px = if val.len > 5 && ascii_ieq(val[0..5], "calc(") {
-        parse_length_px(eng, val[5..val.len], 16.0)
-    } else {
-        parse_length_px(eng, val, 16.0)
-    };
+    // Pass the full value so parse_length_px() recognizes calc()/min()/max()/clamp().
+    let px = parse_length_px(eng, val, 16.0);
     if ascii_ieq(name, "min-width") { return if vw >= px { 1 } else { 0 }; }
     if ascii_ieq(name, "max-width") { return if vw <= px { 1 } else { 0 }; }
     if ascii_ieq(name, "width") { return if vw == px { 1 } else { 0 }; }
@@ -2458,7 +2525,8 @@ fn style_eq(eng: Engine&, a: Style, b: Style) -> bool {
     a.pad_top == b.pad_top && a.pad_right == b.pad_right &&
     a.pad_bottom == b.pad_bottom && a.pad_left == b.pad_left &&
     a.width == b.width && a.height == b.height && a.max_width == b.max_width &&
-    a.box_sizing == b.box_sizing && a.overflow_hide == b.overflow_hide &&
+    a.box_sizing == b.box_sizing && a.overflow_x == b.overflow_x &&
+    a.overflow_y == b.overflow_y && a.overflow_hide == b.overflow_hide &&
     a.grid_col_start == b.grid_col_start && a.grid_col_span == b.grid_col_span &&
     a.grid_row_start == b.grid_row_start && a.grid_row_span == b.grid_row_span &&
     a.grid_auto_flow == b.grid_auto_flow &&
@@ -2895,6 +2963,7 @@ fn css_compute_styles(eng: Engine&) {
         if eng.nodes[i].tag == TAG_BUTTON && st.display == DISPLAY_INLINE {
             st.display = DISPLAY_INLINE_BLOCK;
         }
+        normalize_overflow_axes(st);
         resolve_currentcolor(st);
         eng.nodes[i].style_idx = intern_style(eng, st);
         eng.nodes[i].before_style = NONE_U32;

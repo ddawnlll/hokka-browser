@@ -1,0 +1,64 @@
+[17:04:46.234 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=0 styles=1 scene=0 tier=3
+[17:04:46.245 tid=17664] NAV_TO url=https://en.wikipedia.org/wiki/Operating_system push=1 nav_epoch=0
+[17:04:46.246 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=0 styles=1 scene=0 tier=3
+[17:04:46.738 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=0 styles=1 scene=0 tier=3
+[17:04:46.900 tid=17664] DOC_READY enter epoch=1 nav_epoch=1 doc_cur=0 ok=1 status=200 len=717369
+[17:04:49.415 tid=17664] DOC_READY after hokka_load_html vw=1007.2 ext_css=2 rules=240 styles=403 scene=5541 imgs=26 scripts=5
+[17:04:49.419 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=240 styles=403 scene=5541 tier=3
+[17:04:49.426 tid=17664] DOC_READY before refresh_devtools_data
+[17:04:49.713 tid=17664] DOC_READY after refresh_devtools_data
+[17:04:49.713 tid=17664] SUBRES css_n=2 doc_cur=0 final_url=https://en.wikipedia.org/wiki/Operating_system
+[17:04:49.713 tid=17664] SUBRES css[0]=https://en.wikipedia.org/w/load.php?lang=en&modules=ext.cite.parsoid.styles%7Cext.cite.styles%7Cext.imagemap.styles%7Cext.readingLists.bookmark.icons%2Cstyles%7Cext.uls.interlanguage%7Cext.visualEditor.desktopArticleTarget.noscript%7Cext.wikimediaBadges%7Cext.wikimediaBadges.ulsV2%7Cext.wikimediamessages.styles%7Cjquery.makeCollapsible.styles%7Cskins.vector.icons%2Cstyles%7Cskins.vector.search.codex.styles%7Cwikibase.client.init&only=styles&skin=vector-2022 allowed=1
+[17:04:49.713 tid=17664] SUBRES css[1]=https://en.wikipedia.org/w/load.php?lang=en&modules=site.styles&only=styles&skin=vector-2022 allowed=1
+[17:04:49.714 tid=29736] CSS_WORKER fetch start https://en.wikipedia.org/w/load.php?lang=en&modules=ext.cite.parsoid.styles%7Cext.cite.styles%7Cext.imagemap.styles%7Cext.readingLists.bookmark.icons%2Cstyles%7Cext.uls.interlanguage%7Cext.visualEditor.desktopArticleTarget.noscript%7Cext.wikimediaBadges%7Cext.wikimediaBadges.ulsV2%7Cext.wikimediamessages.styles%7Cjquery.makeCollapsible.styles%7Cskins.vector.icons%2Cstyles%7Cskins.vector.search.codex.styles%7Cwikibase.client.init&only=styles&skin=vector-2022
+[17:04:49.717 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=240 styles=403 scene=5541 tier=3
+[17:04:49.814 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=0 h=0 count=1
+[17:04:49.944 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=20 h=20 count=1
+[17:04:50.191 tid=29736] CSS_WORKER fetch done ok=1 status=200 len=206018 err= ct=text/css; charset=utf-8
+[17:04:50.191 tid=29736] CSS_WORKER fetch start https://en.wikipedia.org/w/load.php?lang=en&modules=site.styles&only=styles&skin=vector-2022
+[17:04:50.267 tid=29736] CSS_WORKER fetch done ok=1 status=200 len=6782 err= ct=text/css; charset=utf-8
+[17:04:50.267 tid=29736] CSS_WORKER posting 2 sheets epoch=1 hwnd=00000000009D0514 closing=0
+[17:04:52.006 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=240 styles=403 scene=5541 tier=3
+[17:04:52.234 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=0 h=0 count=1
+[17:04:52.235 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=0 h=0 count=1
+[17:04:52.236 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=250 h=333 count=1
+[17:04:54.278 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=240 styles=403 scene=5542 tier=3
+[17:04:54.488 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=240 styles=403 scene=5542 tier=3
+[17:04:54.493 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=207 h=305 count=1
+[17:04:56.612 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=240 styles=403 scene=5543 tier=3
+[17:04:56.892 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=250 h=198 count=1
+[17:04:59.145 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=240 styles=403 scene=5544 tier=3
+[17:04:59.459 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=250 h=152 count=1
+[17:05:01.722 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=240 styles=403 scene=5545 tier=3
+[17:05:02.018 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=240 styles=403 scene=5545 tier=3
+[17:05:02.023 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=20 h=15 count=3
+[17:05:04.247 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=240 styles=403 scene=5545 tier=3
+[17:05:04.524 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=234 h=181 count=1
+[17:05:06.722 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=240 styles=403 scene=5546 tier=3
+[17:05:06.996 tid=17664] CSS_READY enter epoch=1 nav_epoch=1 sheets=2 doc_cur=0
+[17:05:06.996 tid=17664] CSS_READY adding sheet 206018 bytes url=https://en.wikipedia.org/w/load.php?lang=en&modules=ext.cite.parsoid.styles%7Cext.cite.styles%7Cext.imagemap.styles%7Cext.readingLists.bookmark.icons%2Cstyles%7Cext.uls.interlanguage%7Cext.visualEditor.desktopArticleTarget.noscript%7Cext.wikimediaBadges%7Cext.wikimediaBadges.ulsV2%7Cext.wikimediamessages.styles%7Cjquery.makeCollapsible.styles%7Cskins.vector.icons%2Cstyles%7Cskins.vector.search.codex.styles%7Cwikibase.client.init&only=styles&skin=vector-2022
+[17:05:06.997 tid=17664] CSS_READY adding sheet 6782 bytes url=https://en.wikipedia.org/w/load.php?lang=en&modules=site.styles&only=styles&skin=vector-2022
+[17:05:06.997 tid=17664] CSS_READY before recompute rules=240 styles=403 scene=5546 doc_cur=0 vw=1007.2
+[17:05:10.636 tid=17664] CSS_READY after recompute rules=2106 styles=880 scene=4825 doc_cur=0
+[17:05:10.636 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=2106 styles=880 scene=4825 tier=3
+[17:05:10.951 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=250 h=396 count=1
+[17:05:12.714 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=2106 styles=880 scene=4826 tier=3
+[17:05:12.969 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=2106 styles=880 scene=4826 tier=3
+[17:05:12.975 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=40 h=40 count=1
+[17:05:14.647 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=2106 styles=880 scene=4825 tier=3
+[17:05:14.957 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=250 h=176 count=1
+[17:05:16.758 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=2106 styles=880 scene=4826 tier=3
+[17:05:17.060 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=500 h=260 count=1
+[17:05:18.803 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=2106 styles=880 scene=4827 tier=3
+[17:05:19.078 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=38 h=50 count=1
+[17:05:20.794 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=2106 styles=880 scene=4825 tier=3
+[17:05:21.058 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=40 h=33 count=1
+[17:05:22.787 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=2106 styles=880 scene=4824 tier=3
+[17:05:23.080 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=13 h=20 count=1
+[17:05:24.721 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=2106 styles=880 scene=4826 tier=3
+[17:05:24.937 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=2106 styles=880 scene=4826 tier=3
+[17:05:24.944 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=20 h=20 count=1
+[17:05:26.500 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=2106 styles=880 scene=4828 tier=3
+[17:05:26.767 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=20 h=20 count=1
+[17:05:28.282 tid=17664] RENDER_PAGE sy=0.0 doc_cur=0 rules=2106 styles=880 scene=4830 tier=3
+[17:05:28.497 tid=17664] IMG_READY epoch=1 nav_epoch=1 doc_cur=0 w=13 h=13 count=1

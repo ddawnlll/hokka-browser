@@ -885,6 +885,9 @@ fn is_supported_css_decl(prop: CssProp, raw_val: const u8[:]) -> bool {
             let _, ok = parse_css_number(s);
             return ok;
         },
+        // Hokka has no alpha-masking compositor; do not advertise mask support
+        // to @supports / CSS.supports, or authors drop background-image fallbacks.
+        Mask, MaskImage => { return false; },
         _ => { return true; },
     }
 }

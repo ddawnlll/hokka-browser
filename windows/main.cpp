@@ -298,6 +298,8 @@ struct AppState {
     bool was_over_seventy = false;
 
     uint64_t nav_epoch = 0;
+    uint64_t css_pending_epoch = 0;  // nonzero while external CSS for nav_epoch is in flight
+    bool     img_layout_pending = false;
     std::shared_ptr<CancelToken> active_cancel;
     std::unordered_set<std::string> loaded_font_keys;
 
@@ -734,6 +736,10 @@ static std::string selection_text_utf8(void) {
 }
 
 static constexpr UINT_PTR kPagePresentRetryTimer = 1; // owned by the canvas HWND
+static constexpr UINT_PTR kImgLayoutTimer        = 3; // coalesces bursts of IMG_READY relayouts
+static constexpr UINT_PTR kCssFallbackTimer      = 4; // paints inline styles if external CSS stalls
+static constexpr UINT     kImgLayoutDelayMs      = 120;
+static constexpr UINT     kCssFallbackDelayMs    = 1500;
 
 // Presents on demand; an unsuccessful present can schedule one delayed retry [M:I9].
 static void render_page(bool allow_retry) {
@@ -834,7 +840,7 @@ static void layout_children(void) {
                                   static_cast<uint32_t>(ch), g_app.dpi_scale);
     }
     sync_hokka_shell();
-    if (hokka_dom_node_count() > 0 && !cover_page) {
+    if (hokka_dom_node_count() > 0 && !cover_page && g_app.css_pending_epoch != g_app.nav_epoch) {
         float scale = (g_app.dpi_scale > 0.0f) ? g_app.dpi_scale : 1.0f;
         float vw = (std::max)(320.0f, static_cast<float>(w) / scale);
         hokka_selection_clear();
@@ -1106,50 +1112,9 @@ static void start_subresource_fetches(const std::string &final_url, uint64_t epo
 
     HWND hwnd = g_app.main_hwnd;
 
-    // 2. Bounded concurrent image fetch + WIC decode (max 4 worker threads).
-    if (!img_groups.empty()) {
-        auto shared_imgs = std::make_shared<std::vector<ImgGroup>>(std::move(img_groups));
-        auto next_idx = std::make_shared<std::atomic<size_t>>(0);
-        size_t workers = (std::min)(static_cast<size_t>(4), shared_imgs->size());
-        for (size_t w = 0; w < workers; w++) {
-            std::thread([shared_imgs, next_idx, epoch, cancel, hwnd]() {
-                for (;;) {
-                    if (cancel->flag || g_app.closing) return;
-                    size_t idx = next_idx->fetch_add(1);
-                    if (idx >= shared_imgs->size()) return;
-                    const ImgGroup &grp = (*shared_imgs)[idx];
-                    HokkaFetchResult im = hokka_net_fetch(grp.url.c_str(), HOKKA_NET_PUBLIC, &cancel->flag);
-                    uint32_t dw = 0, dh = 0, iw = 0, ih = 0;
-                    bool probed = im.ok && im.len > 0 && !cancel->flag &&
-                                  hokka_image_probe(im.data, im.len, &iw, &ih);
-                    uint8_t *rgba = (im.ok && im.len > 0 && !cancel->flag)
-                        ? hokka_image_decode_rgba_sized(im.data, im.len,
-                                                        grp.target_w, grp.target_h, &dw, &dh)
-                        : nullptr;
-                    if (!probed) { iw = dw; ih = dh; }
-                    hokka_net_free(&im);
-
-                    auto *msg = new ImgReadyMsg();
-                    msg->epoch = epoch;
-                    msg->rgba = rgba;
-                    msg->w = dw;
-                    msg->h = dh;
-                    msg->nat_w = iw;
-                    msg->nat_h = ih;
-                    msg->indices = grp.indices;
-                    if (!hwnd || g_app.closing || !PostMessageW(hwnd, WM_HOKKA_IMG_READY, 0, reinterpret_cast<LPARAM>(msg))) {
-                        if (msg->rgba) {
-                            hokka_image_release_reservation(static_cast<size_t>(msg->w) * msg->h * 4);
-                            hokka_image_discard(msg->rgba, msg->w, msg->h);
-                        }
-                        delete msg;
-                    }
-                }
-            }).detach();
-        }
-    }
-
-    // 3. Ordered external CSS followed by external <script src> fetches.
+    // 2. Ordered external CSS (spawned FIRST so stylesheets are never starved behind
+    //    image bursts) followed by external <script src> fetches. Always posts
+    //    WM_HOKKA_CSS_READY (even if zero sheets succeeded) so css_pending_epoch clears.
     std::thread([css_urls = std::move(css_urls), script_jobs = std::move(script_jobs),
                  final_url, epoch, cancel, hwnd, run_js, script_n]() {
         if (!css_urls.empty()) {
@@ -1194,6 +1159,51 @@ static void start_subresource_fetches(const std::string &final_url, uint64_t epo
             }
         }
     }).detach();
+
+    // 3. Bounded concurrent image fetch + WIC decode (max 4 worker threads).
+    //    Image completions adopt immediately and coalesce relayout on kImgLayoutTimer
+    //    (deferred while external CSS is pending).
+    if (!img_groups.empty()) {
+        auto shared_imgs = std::make_shared<std::vector<ImgGroup>>(std::move(img_groups));
+        auto next_idx = std::make_shared<std::atomic<size_t>>(0);
+        size_t workers = (std::min)(static_cast<size_t>(4), shared_imgs->size());
+        for (size_t w = 0; w < workers; w++) {
+            std::thread([shared_imgs, next_idx, epoch, cancel, hwnd]() {
+                for (;;) {
+                    if (cancel->flag || g_app.closing) return;
+                    size_t idx = next_idx->fetch_add(1);
+                    if (idx >= shared_imgs->size()) return;
+                    const ImgGroup &grp = (*shared_imgs)[idx];
+                    HokkaFetchResult im = hokka_net_fetch(grp.url.c_str(), HOKKA_NET_PUBLIC, &cancel->flag);
+                    uint32_t dw = 0, dh = 0, iw = 0, ih = 0;
+                    bool probed = im.ok && im.len > 0 && !cancel->flag &&
+                                  hokka_image_probe(im.data, im.len, &iw, &ih);
+                    uint8_t *rgba = (im.ok && im.len > 0 && !cancel->flag)
+                        ? hokka_image_decode_rgba_sized(im.data, im.len,
+                                                        grp.target_w, grp.target_h, &dw, &dh)
+                        : nullptr;
+                    if (!probed) { iw = dw; ih = dh; }
+                    hokka_net_free(&im);
+
+                    auto *msg = new ImgReadyMsg();
+                    msg->epoch = epoch;
+                    msg->rgba = rgba;
+                    msg->w = dw;
+                    msg->h = dh;
+                    msg->nat_w = iw;
+                    msg->nat_h = ih;
+                    msg->indices = grp.indices;
+                    if (!hwnd || g_app.closing || !PostMessageW(hwnd, WM_HOKKA_IMG_READY, 0, reinterpret_cast<LPARAM>(msg))) {
+                        if (msg->rgba) {
+                            hokka_image_release_reservation(static_cast<size_t>(msg->w) * msg->h * 4);
+                            hokka_image_discard(msg->rgba, msg->w, msg->h);
+                        }
+                        delete msg;
+                    }
+                }
+            }).detach();
+        }
+    }
 }
 
 // Applies a completed main document fetch on the UI thread [M:EXPORT_CONTRACT].
@@ -1240,7 +1250,8 @@ static void handle_doc_ready(std::unique_ptr<DocReadyMsg> msg) {
     sl_u8 src = make_slice(msg->doc.data, msg->doc.len);
     set_transport_charset(msg->doc.content_type);
     hokka_selection_clear();
-    hokka_load_html(src, effective_layout_vw(vw));
+    hokka_parse_html_only(src);
+    bool has_ext_css = (hokka_ext_css_count() > 0);
     if (g_app.dt) {
         hokka_devtools_set_document_source(
             g_app.dt, nullptr, final_url.c_str(),
@@ -1249,9 +1260,29 @@ static void handle_doc_ready(std::unique_ptr<DocReadyMsg> msg) {
     hokka_net_free(&msg->doc);
 
     if (tab && msg->push_history) tab->scroll_y = 0.0f;
-    render_page();
-    refresh_chrome_ui();
-    refresh_devtools_data(final_url);
+    if (has_ext_css) {
+        // Defer first style+layout+paint until external stylesheets arrive so we
+        // avoid a ~2.5s wasted unstyled pass and FOUC; arm a fallback timer in case
+        // a remote CSS host stalls.
+        g_app.css_pending_epoch = msg->epoch;
+        g_app.img_layout_pending = false;
+        if (g_app.canvas_hwnd) {
+            KillTimer(g_app.canvas_hwnd, kImgLayoutTimer);
+            SetTimer(g_app.canvas_hwnd, kCssFallbackTimer, kCssFallbackDelayMs, nullptr);
+        }
+        refresh_chrome_ui();
+    } else {
+        g_app.css_pending_epoch = 0;
+        g_app.img_layout_pending = false;
+        if (g_app.canvas_hwnd) {
+            KillTimer(g_app.canvas_hwnd, kImgLayoutTimer);
+            KillTimer(g_app.canvas_hwnd, kCssFallbackTimer);
+        }
+        run_recompute_and_layout(vw);
+        render_page();
+        refresh_chrome_ui();
+        refresh_devtools_data(final_url);
+    }
 
     if (g_app.ui) {
         ShellTab *act = active_tab_ptr();
@@ -1270,7 +1301,13 @@ static void handle_doc_ready(std::unique_ptr<DocReadyMsg> msg) {
 
 // Applies fetched external stylesheets and triggers @font-face downloads on UI thread.
 static void handle_css_ready(std::unique_ptr<CssReadyMsg> msg) {
-    if (!msg || msg->epoch != g_app.nav_epoch || msg->sheets.empty()) return;
+    if (!msg || msg->epoch != g_app.nav_epoch) return;
+    bool was_pending = (g_app.css_pending_epoch == msg->epoch);
+    g_app.css_pending_epoch = 0;
+    if (g_app.canvas_hwnd) {
+        KillTimer(g_app.canvas_hwnd, kCssFallbackTimer);
+        KillTimer(g_app.canvas_hwnd, kImgLayoutTimer);
+    }
     for (const CssSheetItem &sheet : msg->sheets) {
         uint32_t f_start = hokka_font_face_count();
         hokka_css_add(make_slice(sheet.bytes.data(), sheet.bytes.size()));
@@ -1279,12 +1316,16 @@ static void handle_css_ready(std::unique_ptr<CssReadyMsg> msg) {
                                    reinterpret_cast<const uint8_t *>(sheet.bytes.data()), sheet.bytes.size());
         queue_font_faces(f_start, hokka_font_face_count(), sheet.base_url, msg->epoch, g_app.active_cancel);
     }
-    float vw = 900.0f;
-    get_canvas_metrics(nullptr, nullptr, &vw);
-    hokka_selection_clear();
-    run_recompute_and_layout(vw);
-    render_page();
-    if (ShellTab *t = active_tab_ptr()) refresh_devtools_data(tab_current_url(*t));
+    if (!msg->sheets.empty() || was_pending || g_app.img_layout_pending || hokka_scene_count() == 0) {
+        g_app.img_layout_pending = false;
+        float vw = 900.0f;
+        get_canvas_metrics(nullptr, nullptr, &vw);
+        hokka_selection_clear();
+        run_recompute_and_layout(vw);
+        render_page();
+        refresh_chrome_ui();
+        if (ShellTab *t = active_tab_ptr()) refresh_devtools_data(tab_current_url(*t));
+    }
 }
 
 // Registers a fetched @font-face font on the UI thread and relayouts if current.
@@ -1296,7 +1337,7 @@ static void handle_font_ready(std::unique_ptr<FontReadyMsg> msg) {
         g_app.loaded_font_keys.erase(msg->cache_key);
         return;
     }
-    if (msg->epoch == g_app.nav_epoch) {
+    if (msg->epoch == g_app.nav_epoch && g_app.css_pending_epoch != g_app.nav_epoch) {
         float vw = 900.0f;
         get_canvas_metrics(nullptr, nullptr, &vw);
         hokka_selection_clear();
@@ -1328,12 +1369,11 @@ static void handle_img_ready(std::unique_ptr<ImgReadyMsg> msg) {
         }
     }
     if (loaded) {
-        float vw = 900.0f;
-        get_canvas_metrics(nullptr, nullptr, &vw);
-        hokka_selection_clear();
-        run_layout_only(vw);
-        render_page();
-        if (ShellTab *t = active_tab_ptr()) refresh_devtools_data(tab_current_url(*t));
+        g_app.img_layout_pending = true;
+        // Never block the UI thread per image or starve pending WM_HOKKA_CSS_READY.
+        if (g_app.css_pending_epoch != g_app.nav_epoch && g_app.canvas_hwnd) {
+            SetTimer(g_app.canvas_hwnd, kImgLayoutTimer, kImgLayoutDelayMs, nullptr);
+        }
     }
 }
 
@@ -1380,6 +1420,12 @@ static void navigate_to(const std::string &raw_input, bool push_history) {
     }
 
     g_app.nav_epoch += 1;
+    g_app.css_pending_epoch = 0;
+    g_app.img_layout_pending = false;
+    if (g_app.canvas_hwnd) {
+        KillTimer(g_app.canvas_hwnd, kImgLayoutTimer);
+        KillTimer(g_app.canvas_hwnd, kCssFallbackTimer);
+    }
     uint64_t epoch = g_app.nav_epoch;
     g_app.nav_start_us = hokka_monotonic_us();
     g_app.v8_console_active = false;
@@ -3240,6 +3286,35 @@ static LRESULT CALLBACK CanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             if (wParam == kPagePresentRetryTimer) {
                 KillTimer(hwnd, kPagePresentRetryTimer);
                 render_page(false);
+                return 0;
+            }
+            if (wParam == kImgLayoutTimer) {
+                KillTimer(hwnd, kImgLayoutTimer);
+                if (g_app.img_layout_pending && g_app.css_pending_epoch != g_app.nav_epoch) {
+                    g_app.img_layout_pending = false;
+                    float vw = 900.0f;
+                    get_canvas_metrics(nullptr, nullptr, &vw);
+                    hokka_selection_clear();
+                    run_layout_only(vw);
+                    render_page();
+                    refresh_chrome_ui();
+                    if (ShellTab *t = active_tab_ptr()) refresh_devtools_data(tab_current_url(*t));
+                }
+                return 0;
+            }
+            if (wParam == kCssFallbackTimer) {
+                KillTimer(hwnd, kCssFallbackTimer);
+                if (g_app.css_pending_epoch == g_app.nav_epoch) {
+                    g_app.css_pending_epoch = 0;
+                    g_app.img_layout_pending = false;
+                    float vw = 900.0f;
+                    get_canvas_metrics(nullptr, nullptr, &vw);
+                    hokka_selection_clear();
+                    run_recompute_and_layout(vw);
+                    render_page();
+                    refresh_chrome_ui();
+                    if (ShellTab *t = active_tab_ptr()) refresh_devtools_data(tab_current_url(*t));
+                }
                 return 0;
             }
             break;

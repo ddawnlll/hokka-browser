@@ -287,6 +287,12 @@ struct DoctypeData {
     sys_len:    u32 = 0,
 }
 
+const OVERFLOW_VISIBLE: u8 = 0;
+const OVERFLOW_HIDDEN:  u8 = 1;
+const OVERFLOW_CLIP:    u8 = 2;
+const OVERFLOW_SCROLL:  u8 = 3;
+const OVERFLOW_AUTO:    u8 = 4;
+
 // Shared computed style record [M:I6] [M:0.5.2§5].
 struct Style {
     display:       u8  = 0,
@@ -322,7 +328,9 @@ struct Style {
     height:        f32 = -1.0, // < 0 means auto
     max_width:     f32 = -1.0, // < 0 means none
     box_sizing:    u8  = 0,    // 0=content-box (CSS default), 1=border-box
-    overflow_hide: u8  = 0,    // 1=overflow:hidden
+    overflow_x:    u8  = 0,    // OVERFLOW_* (CSS Overflow Level 3)
+    overflow_y:    u8  = 0,    // OVERFLOW_* (CSS Overflow Level 3)
+    overflow_hide: u8  = 0,    // 1 if either axis clips (hidden/clip/scroll/auto)
     flex_dir:        u8  = 0,    // 0=row, 1=column
     flex_wrap:       u8  = 0,    // 0=nowrap, 1=wrap, 2=wrap-reverse
     justify:         u8  = 0,    // 0=flex-start, 1=center, 2=space-between, 3=flex-end, 4=space-around

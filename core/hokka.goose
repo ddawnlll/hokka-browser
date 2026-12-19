@@ -1381,7 +1381,11 @@ fn hokka_dom_data_op__doc(eng: Engine&, op: u32, h: u64, data: const u8[:]) -> c
             format(eng.out_buf, "rgb(", br, ", ", bg, ", ", bb, ")");
         }
         format(eng.out_buf, ";font-size:", st.font_size as i32, "px;font-weight:", st.font_weight,
-               ";overflow:", if st.overflow_hide != 0 { "hidden" } else { "visible" },
+               ";overflow:", overflow_axis_name(st.overflow_x));
+        if st.overflow_y != st.overflow_x {
+            format(eng.out_buf, " ", overflow_axis_name(st.overflow_y));
+        }
+        format(eng.out_buf,
                ";border-top-width:", st.border_top_w as i32, "px",
                ";border-right-width:", st.border_right_w as i32, "px",
                ";border-bottom-width:", st.border_bottom_w as i32, "px",
@@ -1397,6 +1401,15 @@ fn hokka_dom_data_op__doc(eng: Engine&, op: u32, h: u64, data: const u8[:]) -> c
     let e = (eng.nodes[d].text_off + eng.nodes[d].text_len) as i64;
     if e <= eng.text_buf.len { return eng.text_buf[s..e]; }
     ""
+}
+
+// Returns the CSS keyword string for an OVERFLOW_* axis constant.
+fn overflow_axis_name(axis: u8) -> const u8[:] {
+    if axis == OVERFLOW_HIDDEN { return "hidden"; }
+    if axis == OVERFLOW_CLIP   { return "clip"; }
+    if axis == OVERFLOW_SCROLL { return "scroll"; }
+    if axis == OVERFLOW_AUTO   { return "auto"; }
+    return "visible";
 }
 
 // Recomputes CSS styles and re-runs layout for `viewport_w` after JS DOM mutations [M:M3].
