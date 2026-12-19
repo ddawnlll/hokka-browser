@@ -298,13 +298,13 @@ const char *hokka_net_diagnostic_url(const char *url) {
     for (const char *colon = scheme + prefix_length; colon; colon = strchr(colon + 1, ':')) {
         const char *payload = colon + 1;
         payload += strspn(payload, " ");
-        if (strncmp(payload, "./", 2) == 0 || strncmp(payload, "../", 3) == 0 ||
-            (payload[0] == '~' && payload[strcspn(payload, ":/")] == '/') ||
-            (payload[0] == '/' && (payload[1] != '/' || payload[2] == '/'))) {
+        if (payload[0] == '/' && (payload[1] != '/' || payload[2] == '/')) {
             return "[redacted]";
         }
         payload += strspn(payload, " /");
-        if (has_private_scheme(payload) ||
+        if (strncmp(payload, "./", 2) == 0 || strncmp(payload, "../", 3) == 0 ||
+            (payload[0] == '~' && payload[strcspn(payload, ":/")] == '/') ||
+            has_private_scheme(payload) ||
             (((payload[0] >= 'A' && payload[0] <= 'Z') ||
               (payload[0] >= 'a' && payload[0] <= 'z')) && payload[1] == ':')) {
             return "[redacted]";
