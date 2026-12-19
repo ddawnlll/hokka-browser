@@ -246,6 +246,9 @@ const char *hokka_net_diagnostic_url(const char *url) {
             return "[redacted]";
         }
         // Invisible break controls can make distinct targets look identical.
+        if (byte == 0xc2 && cursor[1] == 0xad) {
+            return "[redacted]"; // U+00AD soft hyphen
+        }
         if (byte == 0xef && cursor[1] == 0xbb && cursor[2] == 0xbf) {
             return "[redacted]"; // U+FEFF zero width no-break space
         }

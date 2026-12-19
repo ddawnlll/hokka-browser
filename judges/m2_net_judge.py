@@ -34,7 +34,7 @@
 #   phone, SIP, XMPP, Skype, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
 #   malformed UTF-8, URLs over 160 bytes,
 #   userinfo, queries, fragments and
-#   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
+#   ASCII and C1 controls, soft hyphens, Unicode line breaks and bidirectional controls.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -420,6 +420,7 @@ def main() -> int:
                           "https://example.com/\u0085next-line",
                           "https://example.com/\u009b31mcolor-marker",
                           "https://example.com/\u009flast-control",
+                          "https://example.com/\u00adsoft-hyphen",
                           "https://example.com/\u200bzero-width-space",
                           "https://example.com/\ufeffzero-width-no-break-space",
                           "https://example.com/\u2028line-separator",
