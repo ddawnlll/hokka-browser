@@ -366,6 +366,7 @@ def main() -> int:
         ))
         nested_private = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
                           "archive://file:///private-marker", r"outer:inner:\\C:\private-marker",
+                          r"archive:\\private-host\private-marker",
                           "archive:C:/private-marker", "outer:inner: d:private-marker",
                           "archive:ZiP:/private-marker", "outer:inner: DaTa:,private-marker",
                           "outer:mailto:private-alias")

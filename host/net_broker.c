@@ -248,6 +248,10 @@ const char *hokka_net_diagnostic_url(const char *url) {
         if (byte < 0x20 || byte == 0x7f || byte == '@' || byte == '?' || byte == '#') {
             return "[redacted]";
         }
+        // A wrapped UNC path can expose both a host and a share without a drive letter.
+        if (byte == '\\' && cursor[1] == '\\') {
+            return "[redacted]";
+        }
         if (byte < 0x80) continue;
         // Exclude overlong sequences, surrogates and values above U+10FFFF.
         if (byte < 0xc2 || byte > 0xf4 ||
