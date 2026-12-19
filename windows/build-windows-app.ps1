@@ -4,13 +4,14 @@
 #
 # WHY
 #   Builds the native Windows application on MSVC x64 using pinned Goose
-#   v2026.5 + wgpu-native v29.0.1.1 (DX12) + Direct2D/DirectWrite + integrated
+#   v2026.5 + in-repo wgpu-native 418b61e8 (DX12) + Direct2D/DirectWrite + integrated
 #   V8 staticlib, verifies it via --smoke-check, and produces a release ZIP +
 #   SHA-256 checksum [M:I9] [M:0.5.2§10b] [M:HOKKA_BACKEND] [M:M1c].
 #
 # WHAT
 #   1. Resolves pinned goose.exe via scripts/install-goose.ps1.
-#   2. Downloads and SHA-256 verifies wgpu-native v29.0.1.1 for windows-x86_64.
+#   2. SHA-256 verifies the pinned wgpu-native 418b61e8 in host/wgpu-native-418b61e8/
+#      against its SHA256SUMS (no download; provenance in PROVENANCE.txt).
 #   3. Initializes the MSVC x64 toolchain via vswhere.exe -> vcvars64.bat
 #      (or reuses an already initialized cl.exe/lib.exe/link.exe environment).
 #   4. Emits build/hokka_core.h & build/hokka_core.c from core/hokka.goose and
@@ -23,7 +24,8 @@
 #      host/js_prims.c into that library [M:JS_ABI].
 #   6. Compiles host/net_broker.c, host/{scene_painter,page_pointer}.c, host/devtools_{core,host}.c,
 #      host/devtools_ui.c, host/{hokka_backend,wgpu_present}.c and
-#      windows/{devtools_win,wgpu_renderer,hokka_ui,main}.cpp, then links
+#      windows/{devtools_win,wgpu_renderer,gpu_host,gpu_canvas_ring,hokka_ui,main}.cpp
+#      (gpu_host: on-demand GPU owner and --gpu-process helper), then links
 #      build/Hokka.exe (/SUBSYSTEM:WINDOWS) with wgpu_native.dll delay-loaded
 #      (the backend probe loads it) and required Windows SDK libraries.
 #   7. Copies wgpu_native.dll and fixtures/welcome.html into build/, runs
@@ -40,7 +42,8 @@
 #                                   └──emits──▶ build/Hokka-v0.7.3-windows-x64.zip
 #
 # INVARIANTS
-#   - Every downloaded toolchain archive is SHA-256 verified before extraction.
+#   - Every downloaded toolchain archive is SHA-256 verified before extraction;
+#     in-repo pinned binaries (wgpu-native) are SHA-256 verified before use.
 #   - build/hokka_core.lib is built before host/v8-host so build.rs links it.
 #   - Every native compiler/linker/test invocation checks $LASTEXITCODE.
 #
@@ -60,10 +63,10 @@ $CoreDir  = Join-Path $RootDir 'core'
 $HostDir  = Join-Path $RootDir 'host'
 $WinDir   = Join-Path $RootDir 'windows'
 
-$WgpuVer     = 'v29.0.1.1'
-$WgpuArchive = 'wgpu-windows-x86_64-msvc-release.zip'
-$WgpuSha256  = '7e67d7445c42aeb85e30f88930fd8d7d83ee769e3390aeb1ada75ebf3cf78132'
-$WgpuDir     = Join-Path $RootDir ".toolchain\wgpu-$WgpuVer-windows-x86_64"
+# wgpu-native 418b61e8 is pinned in-repo (host/wgpu-native-418b61e8/PROVENANCE.txt);
+# its SHA256SUMS lists every file the build consumes.
+$WgpuDir     = Join-Path $HostDir 'wgpu-native-418b61e8'
+$WgpuSums    = Join-Path $WgpuDir 'SHA256SUMS'
 $WgpuInc     = Join-Path $WgpuDir 'include'
 $WgpuLib     = Join-Path $WgpuDir 'lib\wgpu_native.dll.lib'
 $WgpuDll     = Join-Path $WgpuDir 'lib\wgpu_native.dll'
@@ -165,38 +168,35 @@ if (-not (Test-Path -LiteralPath $GooseExe -PathType Leaf)) {
 }
 Write-Host "Using Goose: $GooseExe"
 
-# 2. Download & SHA-256 verify wgpu-native v29.0.1.1 if not already extracted.
-$WgpuReady = (Test-Path -LiteralPath $WgpuLib -PathType Leaf) -and
-             (Test-Path -LiteralPath $WgpuDll -PathType Leaf) -and
-             (Test-Path -LiteralPath (Join-Path $WgpuInc 'webgpu\webgpu.h') -PathType Leaf)
-if (-not $WgpuReady) {
-    $DownloadDir = Join-Path $RootDir '.toolchain\downloads'
-    $ZipPath     = Join-Path $DownloadDir $WgpuArchive
-    New-Item -ItemType Directory -Force -Path $DownloadDir, $WgpuDir | Out-Null
-
-    if (-not (Test-Path -LiteralPath $ZipPath -PathType Leaf)) {
-        $WgpuUrl = "https://github.com/gfx-rs/wgpu-native/releases/download/$WgpuVer/$WgpuArchive"
-        Write-Host "Downloading $WgpuUrl ..."
-        try {
-            Invoke-WebRequest -Uri $WgpuUrl -OutFile $ZipPath -UseBasicParsing
-        } catch {
-            Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue
-            throw "Failed to download ${WgpuUrl}: $($_.Exception.Message)"
-        }
+# 2. SHA-256 verify the in-repo pinned wgpu-native 418b61e8 (no download).
+if (-not (Test-Path -LiteralPath $WgpuSums -PathType Leaf)) {
+    throw "Pinned wgpu checksum list missing: $WgpuSums"
+}
+$WgpuVerified = @{}
+foreach ($line in (Get-Content -LiteralPath $WgpuSums)) {
+    if ([string]::IsNullOrWhiteSpace($line)) { continue }
+    if ($line -notmatch '^([0-9a-fA-F]{64})\s+\*?(.+)$') {
+        throw "Malformed line in ${WgpuSums}: $line"
     }
-
-    $ActualHash = (Get-FileHash -LiteralPath $ZipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($ActualHash -ne $WgpuSha256) {
-        Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue
-        throw "SHA-256 mismatch for ${WgpuArchive}: expected $WgpuSha256, got $ActualHash"
+    $Expected = $matches[1].ToLowerInvariant()
+    $Relative = $matches[2].Trim()
+    $File     = Join-Path $WgpuDir $Relative
+    if (-not (Test-Path -LiteralPath $File -PathType Leaf)) {
+        throw "Pinned wgpu file missing: $File"
     }
-
-    Write-Host "Extracting $WgpuArchive into $WgpuDir ..."
-    Expand-Archive -LiteralPath $ZipPath -DestinationPath $WgpuDir -Force
-    if (-not (Test-Path -LiteralPath $WgpuLib -PathType Leaf)) {
-        throw "Expected $WgpuLib missing after extraction."
+    $Actual = (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($Actual -ne $Expected) {
+        throw "SHA-256 mismatch for ${File}: expected $Expected, got $Actual"
+    }
+    $WgpuVerified[$Relative] = $true
+}
+# The checksum list must cover every file the build consumes below.
+foreach ($Required in @('lib/wgpu_native.dll.lib', 'lib/wgpu_native.dll', 'include/webgpu/webgpu.h', 'include/webgpu/wgpu.h')) {
+    if (-not $WgpuVerified.ContainsKey($Required)) {
+        throw "$WgpuSums does not list $Required"
     }
 }
+Write-Host "Verified $($WgpuVerified.Count) pinned wgpu-native files in $WgpuDir"
 
 # 3. Initialize MSVC x64 toolchain & ensure cargo is discoverable (unless prebuilt V8 is supplied).
 Initialize-MsvcX64
@@ -314,6 +314,8 @@ $DtHostObj   = Join-Path $BuildDir 'devtools_host.obj'
 $PageMenuObj = Join-Path $BuildDir 'page_menu.obj'
 $DtWinObj    = Join-Path $BuildDir 'devtools_win.obj'
 $RendererObj = Join-Path $BuildDir 'wgpu_renderer.obj'
+$GpuHostObj  = Join-Path $BuildDir 'gpu_host.obj'
+$GpuRingObj  = Join-Path $BuildDir 'gpu_canvas_ring.obj'
 $BackendObj  = Join-Path $BuildDir 'hokka_backend.obj'
 $InputWinObj = Join-Path $BuildDir 'input_win.obj'
 $ShellInObj  = Join-Path $BuildDir 'shell_input.obj'
@@ -347,6 +349,8 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $Incl
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $HostDir 'shell_input.c'), "/Fo$ShellInObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'devtools_win.cpp'), "/Fo$DtWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'wgpu_renderer.cpp'), "/Fo$RendererObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'gpu_host.cpp'), "/Fo$GpuHostObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'gpu_canvas_ring.cpp'), "/Fo$GpuRingObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'hokka_ui.cpp'), "/Fo$UiObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', $MainCpp, "/Fo$MainObj"))
 
@@ -397,7 +401,7 @@ $LinkArgs = @(
     $DtUiObj,
     $DtHostObj, $PageMenuObj,
     $DtWinObj,
-    $RendererObj, $BackendObj, $PresentObj, $InputWinObj, $ShellInObj, $ChromeDocObj, $ChromeShellObj, $DtHtmlObj, $ChromeUiaObj, $L10nSettingsObj, $L10nDetectWinObj,
+    $RendererObj, $GpuHostObj, $GpuRingObj, $BackendObj, $PresentObj, $InputWinObj, $ShellInObj, $ChromeDocObj, $ChromeShellObj, $DtHtmlObj, $ChromeUiaObj, $L10nSettingsObj, $L10nDetectWinObj,
     $UiObj,
     $MainObj,
     $V8Lib,
