@@ -21,7 +21,7 @@
 // INVARIANTS
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
-//   - Policy errors omit overlong URLs and those with potential credentials,
+//   - Policy errors omit data: payloads, overlong URLs and potential credentials,
 //     malformed UTF-8, ASCII or C1 controls, line breaks or bidi controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
@@ -98,14 +98,12 @@ static const char *override_type(const char *url) {
     return "text/html; charset=utf-8";
 }
 
-// True for the internal hokka: scheme, which no fetch may ever serve: the
-// chrome document is bundled in the binary, never loaded by URL (#197) [M:I9].
-static int is_internal_scheme(const char *url) {
-    static const char kScheme[] = "hokka:";
-    for (int i = 0; kScheme[i]; i++) {
+// Match a lowercase ASCII scheme including its colon, independent of locale.
+static int has_url_scheme(const char *url, const char *scheme) {
+    for (int i = 0; scheme[i]; i++) {
         char c = url[i];
         if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
-        if (c != kScheme[i]) return 0;
+        if (c != scheme[i]) return 0;
     }
     return 1;
 }
@@ -113,7 +111,7 @@ static int is_internal_scheme(const char *url) {
 // Serves `url` from `data` (copied) until replaced; url == NULL clears all.
 // Returns 0 if memory ran out, the table is full, or `url` is a hokka: URL.
 int hokka_net_set_override(const char *url, const void *data, size_t len) {
-    if (url && url[0] && is_internal_scheme(url)) return 0;
+    if (url && url[0] && has_url_scheme(url, "hokka:")) return 0;
     if (!url || !url[0]) {
         OVERRIDE_LOCK();
         for (int i = 0; i < NET_OVERRIDE_CAP; i++) {
@@ -255,7 +253,11 @@ const char *hokka_net_diagnostic_url(const char *url) {
             return "[redacted]";
         }
     }
-    return continuations ? "[redacted]" : url;
+    // A data: URL carries the document itself, even without a query string.
+    if (continuations || has_url_scheme(url + strspn(url, " "), "data:")) {
+        return "[redacted]";
+    }
+    return url;
 }
 
 // A loopback name followed by ':' can be a username, not the host.
