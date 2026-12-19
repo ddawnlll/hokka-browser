@@ -1055,7 +1055,8 @@ def test_security_boundaries_and_hostile_input():
     # 1. Blocked URL schemes (javascript:, data:, ftp:) must be rejected by net_broker.
     for bad_url in ["javascript:alert(1)", "data:text/html,<h1>x</h1>", "ftp://example.com/a"]:
         result = run(["--semantic", bad_url], expect_rc=1)
-        denial = f"error: fetch failed for {bad_url}: blocked URL scheme (only http, https, file allowed)"
+        label = "[redacted]" if bad_url.startswith(("data:", "javascript:")) else bad_url
+        denial = f"error: fetch failed for {label}: blocked URL scheme (only http, https, file allowed)"
         if result.stdout:
             raise AssertionError(f"unexpected stdout for blocked URL {bad_url}")
         if result.stderr.splitlines() != [denial]:

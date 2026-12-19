@@ -21,7 +21,7 @@
 // INVARIANTS
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
-//   - Policy errors omit data: payloads, overlong URLs and potential credentials,
+//   - Policy errors omit inline documents and scripts, overlong URLs, potential credentials,
 //     malformed UTF-8, ASCII or C1 controls, line breaks or bidi controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
@@ -253,8 +253,10 @@ const char *hokka_net_diagnostic_url(const char *url) {
             return "[redacted]";
         }
     }
-    // A data: URL carries the document itself, even without a query string.
-    if (continuations || has_url_scheme(url + strspn(url, " "), "data:")) {
+    // Inline documents and scripts can contain secrets even without a query.
+    const char *scheme = url + strspn(url, " ");
+    if (continuations || has_url_scheme(scheme, "data:") ||
+        has_url_scheme(scheme, "javascript:")) {
         return "[redacted]";
     }
     return url;

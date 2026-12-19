@@ -30,7 +30,7 @@
 #   Each CLI run has a 30-second deadline. Timeout failures omit the URL.
 #   Exit, URL and title mismatch, 404 and denial failures omit raw command output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
-#   Diagnostics omit data: payloads, malformed UTF-8, URLs over 160 bytes, userinfo, queries, fragments and
+#   Diagnostics omit inline documents and scripts, malformed UTF-8, URLs over 160 bytes, userinfo, queries, fragments and
 #   ASCII and C1 controls, Unicode line breaks and bidirectional controls.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
@@ -334,6 +334,7 @@ def main() -> int:
         denials.append(("ftp://user:marker@localhost/", scheme_denial, []))
         denials.extend((url, scheme_denial, []) for url in (
             "data:,private-marker", "DaTa:text/plain,private-marker", "  DATA:,private-marker",
+            "  JaVaScRiPt:private-marker", "javascriptx:visible-marker",
         ))
         denials.append((FILE_TARGET + "%00ignored", "invalid local file path", []))
         denials.append((FILE_TARGET + "/%0Aforged?marker", "cannot open local file", []))
@@ -415,7 +416,7 @@ def main() -> int:
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
                 raise AssertionError("unexpected stdout for blocked URL")
-            redact = (url in sensitive_urls or url.lstrip().lower().startswith("data:")
+            redact = (url in sensitive_urls or url.lstrip().lower().startswith(("data:", "javascript:"))
                       or "@" in url or "?" in url or "#" in url
                       or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
             displayed_url = "[redacted]" if redact else url

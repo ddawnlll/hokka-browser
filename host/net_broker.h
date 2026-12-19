@@ -36,8 +36,9 @@
 extern "C" {
 #endif
 
-// Returns a borrowed label, hiding data: URLs, URLs over 160 bytes and those with potential
-// credentials, malformed UTF-8, ASCII and C1 controls, line breaks or bidi controls.
+// Returns a borrowed label, hiding data: and javascript: URLs, URLs over 160
+// bytes and those with potential credentials, malformed UTF-8, ASCII and C1
+// controls, line breaks or bidi controls.
 const char *hokka_net_diagnostic_url(const char *url);
 
 typedef enum {

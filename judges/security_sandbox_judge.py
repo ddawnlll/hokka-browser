@@ -90,7 +90,8 @@ def test_disallowed_schemes_rejected():
                                 text=True, timeout=10)
         if result.stdout:
             raise AssertionError(f"unexpected stdout for blocked URL {url}")
-        denial = f"error: fetch failed for {url}: blocked URL scheme (only http, https, file allowed)"
+        label = "[redacted]" if url.lower().startswith(("data:", "javascript:")) else url
+        denial = f"error: fetch failed for {label}: blocked URL scheme (only http, https, file allowed)"
         if result.returncode != 1 or result.stderr.splitlines() != [denial]:
             raise AssertionError(f"expected scheme rejection for {url}, "
                                  f"exit={result.returncode}: {result.stderr}")
