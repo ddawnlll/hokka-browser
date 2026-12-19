@@ -85,6 +85,7 @@
   "page.welcome_note": "Hokka rendert direkt mit seiner eigenen Goose-Engine und fällt niemals auf WebKit zurück.",
   "page.network_error": "Netzwerkfehler",
   "page.could_not_load": "Seite konnte nicht geladen werden",
+  "page.could_not_load_hint": "Prüfen Sie die Adresse und Ihre Verbindung und versuchen Sie es erneut.",
   "page.semantic_ir": "Semantisches IR",
   "devtools.local": "lokal",
   "devtools.local_file": "lokale Datei",

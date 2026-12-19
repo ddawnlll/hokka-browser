@@ -77,24 +77,25 @@
 #define HOKKA_L10N_ID_MENU_SHOW_IN_SEMANTIC_IR 71
 #define HOKKA_L10N_ID_MENU_VIEW_PAGE_SOURCE 72
 #define HOKKA_L10N_ID_PAGE_COULD_NOT_LOAD 73
-#define HOKKA_L10N_ID_PAGE_ERROR_NO_DRAWING_LAYER_BODY 74
-#define HOKKA_L10N_ID_PAGE_ERROR_NO_DRAWING_LAYER_TITLE 75
-#define HOKKA_L10N_ID_PAGE_NETWORK_ERROR 76
-#define HOKKA_L10N_ID_PAGE_SEMANTIC_IR 77
-#define HOKKA_L10N_ID_PAGE_WELCOME_NOTE 78
-#define HOKKA_L10N_ID_REASON_FRONT 79
-#define HOKKA_L10N_ID_REASON_IDLE 80
-#define HOKKA_L10N_ID_REASON_KEEPALIVE 81
-#define HOKKA_L10N_ID_REASON_ONDISK 82
-#define HOKKA_L10N_ID_REASON_OPENED_ASLEEP 83
-#define HOKKA_L10N_ID_REASON_SLEEP_ALL 84
-#define HOKKA_L10N_ID_REASON_SWITCHED 85
-#define HOKKA_L10N_ID_SAVE_FILE_FALLBACK_NAME 86
-#define HOKKA_L10N_ID_SAVE_IMAGE_OPEN_SHORT 87
-#define HOKKA_L10N_ID_SAVE_LINK_OPEN_SHORT 88
-#define HOKKA_L10N_ID_SAVE_PAGE_FALLBACK_NAME 89
-#define HOKKA_L10N_ID_WINDOW_UNTITLED_NEW_TAB 90
-#define HOKKA_L10N_MESSAGE_COUNT 91
+#define HOKKA_L10N_ID_PAGE_COULD_NOT_LOAD_HINT 74
+#define HOKKA_L10N_ID_PAGE_ERROR_NO_DRAWING_LAYER_BODY 75
+#define HOKKA_L10N_ID_PAGE_ERROR_NO_DRAWING_LAYER_TITLE 76
+#define HOKKA_L10N_ID_PAGE_NETWORK_ERROR 77
+#define HOKKA_L10N_ID_PAGE_SEMANTIC_IR 78
+#define HOKKA_L10N_ID_PAGE_WELCOME_NOTE 79
+#define HOKKA_L10N_ID_REASON_FRONT 80
+#define HOKKA_L10N_ID_REASON_IDLE 81
+#define HOKKA_L10N_ID_REASON_KEEPALIVE 82
+#define HOKKA_L10N_ID_REASON_ONDISK 83
+#define HOKKA_L10N_ID_REASON_OPENED_ASLEEP 84
+#define HOKKA_L10N_ID_REASON_SLEEP_ALL 85
+#define HOKKA_L10N_ID_REASON_SWITCHED 86
+#define HOKKA_L10N_ID_SAVE_FILE_FALLBACK_NAME 87
+#define HOKKA_L10N_ID_SAVE_IMAGE_OPEN_SHORT 88
+#define HOKKA_L10N_ID_SAVE_LINK_OPEN_SHORT 89
+#define HOKKA_L10N_ID_SAVE_PAGE_FALLBACK_NAME 90
+#define HOKKA_L10N_ID_WINDOW_UNTITLED_NEW_TAB 91
+#define HOKKA_L10N_MESSAGE_COUNT 92
 
 static const char *const hokka_l10n_names[HOKKA_L10N_MESSAGE_COUNT] = {
     "app.title",
@@ -171,6 +172,7 @@ static const char *const hokka_l10n_names[HOKKA_L10N_MESSAGE_COUNT] = {
     "menu.show_in_semantic_ir",
     "menu.view_page_source",
     "page.could_not_load",
+    "page.could_not_load_hint",
     "page.error_no_drawing_layer_body",
     "page.error_no_drawing_layer_title",
     "page.network_error",
@@ -265,6 +267,7 @@ static const char *const hokka_l10n_text_en_US[HOKKA_L10N_MESSAGE_COUNT] = {
     "Show in Semantic IR",
     "View page source",
     "Could Not Load Page",
+    "Check the address and your connection, then try again.",
     "No drawing layer is available.",
     "Hokka cannot display the page",
     "Network error",
@@ -359,6 +362,7 @@ static const char *const hokka_l10n_text_tr_TR[HOKKA_L10N_MESSAGE_COUNT] = {
     "Anlam IR’da göster",
     "Sayfa kaynağını görüntüle",
     "Sayfa yüklenemedi",
+    "Adresi ve bağlantınızı kontrol edip yeniden deneyin.",
     "Kullanılabilir bir çizim katmanı yok.",
     "Hokka sayfayı gösteremiyor",
     "Ağ hatası",
@@ -453,6 +457,7 @@ static const char *const hokka_l10n_text_de_DE[HOKKA_L10N_MESSAGE_COUNT] = {
     "Im semantischen IR anzeigen",
     "Seitenquelltext anzeigen",
     "Seite konnte nicht geladen werden",
+    "Prüfen Sie die Adresse und Ihre Verbindung und versuchen Sie es erneut.",
     "Keine Zeichnungsebene verfügbar.",
     "Hokka kann die Seite nicht anzeigen",
     "Netzwerkfehler",

@@ -1063,15 +1063,40 @@ static void queue_font_faces(uint32_t start_idx, uint32_t end_idx, const std::st
     }).detach();
 }
 
-// Loads a local diagnostic HTML page when a network/file fetch fails.
+// Escapes the HTML-significant characters so error text cannot inject markup.
+static std::string escape_html_text(const std::string &text) {
+    std::string escaped;
+    escaped.reserve(text.size());
+    for (char ch : text) {
+        switch (ch) {
+            case '&': escaped += "&amp;"; break;
+            case '<': escaped += "&lt;"; break;
+            case '>': escaped += "&gt;"; break;
+            case '"': escaped += "&quot;"; break;
+            case '\'': escaped += "&#39;"; break;
+            default: escaped += ch; break;
+        }
+    }
+    return escaped;
+}
+
+// Loads the built-in error page shown when a document fetch fails.
+// `title` is already localized; `message` is the raw network error, shown as a
+// technical detail. The hint text comes from the l10n catalog.
 static void load_error_page(const std::string &title, const std::string &message) {
     std::string html =
-        "<!doctype html><html lang='en'><head><title>" + title + "</title>"
-        "<style>body{background:#f3f4f5;color:#16191d;font-family:'Segoe UI',sans-serif;margin:56px;max-width:680px;}"
-        ".err{background:#fff;border:1px solid #dc2626;border-radius:10px;padding:24px;}"
-        "h1{color:#991b1b;font-size:24px;margin-top:0;}</style></head>"
-        "<body><div class='err'><h1>" + title + "</h1><p>" + message + "</p>"
-        "<p>Hokka renders directly with its Goose engine.</p></div></body></html>";
+        "<!doctype html><html lang='" +
+        std::string(hokka_l10n_tag_for_locale(hokka_l10n_current_locale())) +
+        "'><head><meta charset='utf-8'><title>" + escape_html_text(title) + "</title>"
+        "<style>body{margin:0;padding:48px 24px;background:#f3f4f6;color:#111827;font-family:'Segoe UI',sans-serif;}"
+        ".card{max-width:560px;margin:0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:28px;}"
+        "h1{margin:0 0 12px;color:#991b1b;font-size:22px;font-weight:600;}"
+        "p{margin:0 0 16px;color:#4b5563;font-size:15px;line-height:1.5;}"
+        "code{display:block;padding:10px 12px;background:#f3f4f6;border-radius:6px;color:#6b7280;font-family:Consolas,monospace;font-size:13px;}"
+        "</style></head>"
+        "<body><div class='card'><h1>" + escape_html_text(title) + "</h1>"
+        "<p>" + std::string(hokka_l10n_text(HOKKA_L10N_ID_PAGE_COULD_NOT_LOAD_HINT)) + "</p>"
+        "<code>" + escape_html_text(message) + "</code></div></body></html>";
     float vw = 900.0f;
     get_canvas_metrics(nullptr, nullptr, &vw);
     hokka_image_clear_all();
@@ -1250,9 +1275,9 @@ static void handle_doc_ready(std::unique_ptr<DocReadyMsg> msg) {
         return;
     }
     if (!msg->doc.ok) {
-        std::string err = msg->doc.error[0] ? msg->doc.error : "Network error";
+        std::string err = msg->doc.error[0] ? msg->doc.error : hokka_l10n_text(HOKKA_L10N_ID_PAGE_NETWORK_ERROR);
         hokka_net_free(&msg->doc);
-        load_error_page("Could Not Load Page", err);
+        load_error_page(hokka_l10n_text(HOKKA_L10N_ID_PAGE_COULD_NOT_LOAD), err);
         return;
     }
 
