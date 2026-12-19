@@ -347,6 +347,9 @@ def main() -> int:
             "mms:123", "mmsx:visible-marker", "MmStO:123:private-message", "mmstox:visible-marker",
             "otpauth://totp/private-label", "  OtPaUtH://hotp/private-label", "otpauthx:visible-marker",
         ))
+        # Embedded URL whitespace defeats literal scheme matching; never echo the payload.
+        split_schemes = ("otpa\tuth://totp/private-label", "da\nta:,private-marker", "ma\rilto:private-alias")
+        denials.extend((url, scheme_denial, []) for url in split_schemes)
         denials.append((FILE_TARGET + "/private-marker", "cannot open local file", []))
         denials.append((FILE_TARGET + "%00ignored", "invalid local file path", []))
         denials.append((FILE_TARGET + "/%0Aforged?marker", "cannot open local file", []))
@@ -429,7 +432,7 @@ def main() -> int:
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
                 raise AssertionError("unexpected stdout for blocked URL")
-            redact = (url in sensitive_urls
+            redact = (url in sensitive_urls or url in split_schemes
                       or url.lstrip().lower().startswith((
                           "data:", "javascript:", "blob:", "file:", "tel:", "sms:", "mailto:", "geo:",
                           "smsto:", "mms:", "mmsto:", "otpauth:"))
