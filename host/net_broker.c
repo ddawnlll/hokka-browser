@@ -274,10 +274,15 @@ const char *hokka_net_diagnostic_url(const char *url) {
         strchr("0123456789+.-", scheme[0])) {
         return "[redacted]";
     }
-    // Unknown wrappers can embed a local file URL behind another scheme.
+    // Unknown wrappers can embed a file URL or a Windows drive path.
     for (const char *colon = scheme + prefix_length; colon; colon = strchr(colon + 1, ':')) {
         const char *payload = colon + 1;
-        if (has_url_scheme(payload + strspn(payload, " "), "file:")) return "[redacted]";
+        payload += strspn(payload, " ");
+        if (has_url_scheme(payload, "file:") ||
+            (((payload[0] >= 'A' && payload[0] <= 'Z') ||
+              (payload[0] >= 'a' && payload[0] <= 'z')) && payload[1] == ':')) {
+            return "[redacted]";
+        }
     }
     // These schemes carry private content or recipients even without a query.
     if (continuations || has_url_scheme(scheme, "data:") || has_url_scheme(scheme, "file:") ||
