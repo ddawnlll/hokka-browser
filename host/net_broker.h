@@ -36,8 +36,8 @@
 extern "C" {
 #endif
 
-// Returns a borrowed label, hiding file:, data:, javascript:, blob:, tel: and
-// sms: URLs, URLs over 160 bytes and those with potential credentials,
+// Returns a borrowed label, hiding file:, data:, javascript:, blob:, tel:,
+// sms: and mailto: URLs, URLs over 160 bytes and those with potential credentials,
 // malformed UTF-8, ASCII and C1
 // controls, line breaks or bidi controls.
 const char *hokka_net_diagnostic_url(const char *url);
