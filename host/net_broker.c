@@ -446,6 +446,11 @@ const char *hokka_net_diagnostic_url(const char *url) {
                    ((quote[2] >= 0x98 && quote[2] <= 0x9f) ||
                     quote[2] == 0xb9 || quote[2] == 0xba)) {
             payload = skip_diagnostic_spaces(separator + 3); // Curly quotes, ‹ or ›
+        } else if (quote[0] == 0xe3 && quote[1] == 0x80 &&
+                   ((quote[2] >= 0x88 && quote[2] <= 0x91) ||
+                    (quote[2] >= 0x94 && quote[2] <= 0x9f))) {
+            // CJK brackets and quotes (U+3008–3011, U+3014–301F).
+            payload = skip_diagnostic_spaces(separator + 3);
         } else if (!space_separator && !strchr(":,;|&([{<'\"`", *separator)) {
             continue;
         }
