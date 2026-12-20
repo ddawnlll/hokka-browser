@@ -450,8 +450,11 @@ const char *hokka_net_diagnostic_url(const char *url) {
         }
         if (quote[0] == 0xc2 && (quote[1] == 0xab || quote[1] == 0xbb)) {
             payload = skip_diagnostic_spaces(separator + 2); // « or »
-        } else if (quote[0] == 0xd8 && (quote[1] == 0x8c || quote[1] == 0x9b)) {
-            payload = skip_diagnostic_spaces(separator + 2); // Arabic comma or semicolon
+        } else if ((quote[0] == 0xd8 && (quote[1] == 0x8c || quote[1] == 0x9b ||
+                                        quote[1] == 0x9f)) ||
+                   (quote[0] == 0xdb && quote[1] == 0x94)) {
+            // Arabic comma, semicolon, question mark and full stop.
+            payload = skip_diagnostic_spaces(separator + 2);
         } else if (quote[0] == 0xe2 && quote[1] == 0x80 &&
                    ((quote[2] >= 0x98 && quote[2] <= 0x9f) ||
                     quote[2] == 0xb9 || quote[2] == 0xba)) {
