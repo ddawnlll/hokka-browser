@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify image-mem paths, base URL and pixels, render-ppm pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
+  SEC-4: Verify image-mem paths, input length, base URL and pixels, render-ppm pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
@@ -206,6 +206,7 @@ def test_cli_script_opt_in():
         benchmark_fixture.write_text('<!doctype html><body><script src="local.js"></script>', encoding="utf-8")
         (Path(directory) / "local.js").write_text(
             'document.body.appendChild(document.createElement("div"));', encoding="utf-8")
+        paint_bytes = paint_fixture.stat().st_size
         image = paint_fixture.with_suffix(".ppm")
         for flags, expected in (([], "static"), (["--js"], "executed"),
                                 (["--no-js"], "static"), (["--js", "--no-js"], "static"),
@@ -218,6 +219,9 @@ def test_cli_script_opt_in():
             report = json.loads(result.stdout, object_pairs_hook=unique_fields)
             if report["mode"] != "image-mem" or report["fixture"] != str(paint_fixture):
                 raise AssertionError(f"--image-mem {flags}: unexpected mode or fixture")
+            # A read ending before the script also paints a static red frame.
+            if type(report["html_bytes"]) is not int or report["html_bytes"] != paint_bytes:
+                raise AssertionError(f"--image-mem {flags}: expected {paint_bytes} HTML bytes, got {report['html_bytes']!r}")
             if report["base_url"] != f"file://{paint_fixture.resolve()}":
                 raise AssertionError(f"--image-mem {flags}: unexpected base URL {report['base_url']!r}")
             if report["ppm_out"] != str(image):
