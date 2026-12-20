@@ -368,6 +368,7 @@ def main() -> int:
             "BiTcOiN:private-recipient", "bitcoinx:visible-marker",
             "EtHeReUm:private-recipient", "ethereumx:visible-marker",
             "LiGhTnInG:private-invoice", "lightningx:visible-marker",
+            "MoNeRo:private-recipient", "monerox:visible-marker",
             "WtAi://wp/mc;12025550123", "wtaix:visible-marker",
             "fax:private-marker", "  FaX:private-marker", "faxx:visible-marker",
             "matrix:u/private-marker:example.org", "matrixx:visible-marker",
@@ -387,6 +388,7 @@ def main() -> int:
                           "outer:bitcoin:private-recipient",
                           "outer:ethereum:private-recipient",
                           "outer:lightning:private-invoice",
+                          "outer:monero:private-recipient",
                           "outer:WtAi://wp/mc;12025550123",
                           "wrap:FaX:private-marker",
                           "wrap:OtPaUtH-Migration://offline/private-marker",
@@ -549,7 +551,8 @@ def main() -> int:
                           "sip:", "sips:", "xmpp:", "skype:",
                           "im:", "matrix:", "irc:", "ircs:", "pres:", "sms:", "mailto:", "geo:",
                           "smsto:", "mms:", "mmsto:", "otpauth:", "otpauth-migration:",
-                          "facetime:", "facetime-audio:", "bitcoin:", "ethereum:", "lightning:"))
+                          "facetime:", "facetime-audio:", "bitcoin:", "ethereum:", "lightning:",
+                          "monero:"))
                       or "@" in url or "?" in url or "#" in url or "%" in url
                       or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
             displayed_url = "[redacted]" if redact else url

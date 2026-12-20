@@ -22,7 +22,7 @@
 //   - Rejects non-http(s)/file schemes (javascript:, ftp:, data:, etc.).
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
 //   - Policy errors omit raw paths, file, content, filesystem and view-source URLs, inline documents, scripts, blob handles,
-//     phone, chat and email recipients, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
+//     phone, chat, email and payment recipients, invoices, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
 //     OTP provisioning and migration URLs, malformed UTF-8, ASCII or C1 controls, line breaks, invisible break
 //     controls, wrapped private targets obscured by joiners, combining grapheme joiners, Hangul fillers, invisible operators,
 //     bidi or legacy formatting controls.
@@ -226,6 +226,7 @@ static int has_private_scheme(const char *scheme) {
         has_url_scheme(scheme, "fax:") || has_url_scheme(scheme, "otpauth:") ||
         has_url_scheme(scheme, "otpauth-migration:") || has_url_scheme(scheme, "bitcoin:") ||
         has_url_scheme(scheme, "ethereum:") || has_url_scheme(scheme, "lightning:") ||
+        has_url_scheme(scheme, "monero:") ||
         has_url_scheme(scheme, "sip:") || has_url_scheme(scheme, "sips:") ||
         has_url_scheme(scheme, "xmpp:") || has_url_scheme(scheme, "skype:") ||
         has_url_scheme(scheme, "matrix:") ||
