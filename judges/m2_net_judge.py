@@ -644,7 +644,7 @@ def main() -> int:
                           "smb:", "cifs:", "nfs:", "afp:", "dav:", "davs:", "scp:", "sftp:",
                           "webdav:", "webdavs:", "ssh:", "rsync:",
                           "git+ssh:", "ssh+git:", "svn+ssh:", "hg+ssh:",
-                          "ldap:", "ldaps:",
+                          "ldap:", "ldaps:", "ldapi:",
                           "mid:", "cid:", "mailbox:", "imap:", "imaps:", "pop3:", "pop3s:",
                           "smtp:", "smtps:",
                           "news:", "nntp:", "nntps:",
