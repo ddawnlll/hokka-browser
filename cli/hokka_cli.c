@@ -285,8 +285,7 @@ static int write_rgba_ppm(const char *path, const uint8_t *rgba, uint32_t w, uin
              fputc(rgba[i * 4 + 1], f) != EOF &&
              fputc(rgba[i * 4 + 2], f) != EOF;
     }
-    fclose(f);
-    return ok;
+    return fclose(f) == 0 && ok;
 }
 
 // Joins adopted image ids to their Scene IR boxes and initial-viewport visibility.
@@ -598,7 +597,8 @@ static void put_px_clipped(uint8_t *rgb, int W, int H, int x, int y, uint32_t ar
 
 // Renders current Goose Scene IR into a P6 PPM file using FreeType (when available) or 5x7 fallback.
 static int render_scene_ppm(const char *out_path, int W, int H) {
-    uint8_t *rgb = (uint8_t *)malloc((size_t)W * (size_t)H * 3);
+    size_t pixel_bytes = (size_t)W * (size_t)H * 3;
+    uint8_t *rgb = (uint8_t *)malloc(pixel_bytes);
     if (!rgb) return 1;
     // Clear canvas to the CSS-propagated document canvas color (default opaque white).
     uint32_t cbg = hokka_canvas_bg_color();
@@ -734,11 +734,11 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
 
     FILE *f = fopen(out_path, "wb");
     if (!f) { free(rgb); return 1; }
-    fprintf(f, "P6\n%d %d\n255\n", W, H);
-    fwrite(rgb, 1, (size_t)W * (size_t)H * 3, f);
-    fclose(f);
+    int written = fprintf(f, "P6\n%d %d\n255\n", W, H) > 0 &&
+                  fwrite(rgb, 1, pixel_bytes, f) == pixel_bytes;
+    int closed = fclose(f) == 0;
     free(rgb);
-    return 0;
+    return !written || !closed;
 }
 
 static void print_usage(void) {
@@ -1509,10 +1509,11 @@ int main(int argc, char **argv) {
             capture_image_geometry(width, height);
         }
         double draw_us = 0.0;
+        int output_failed = 0;
         if (image_ppm_out) {
             sampler_mark(&sampler, "draw");
             double d0 = now_us();
-            render_scene_ppm(image_ppm_out, width, height);
+            output_failed = render_scene_ppm(image_ppm_out, width, height);
             draw_us = now_us() - d0;
         }
         sampler_mark(&sampler, "steady");
@@ -1526,7 +1527,7 @@ int main(int argc, char **argv) {
         read_mem_detail(&steady);
 
         // #127 evidence: dump the largest adopted variant for visual comparison.
-        if (dump_decoded_out) {
+        if (dump_decoded_out && !output_failed) {
             uint32_t best_id = 0, best_w = 0, best_h = 0;
             uint64_t best_bytes = 0;
             for (uint32_t id = 1; id <= stats.table_capacity; id++) {
@@ -1535,10 +1536,14 @@ int main(int argc, char **argv) {
                 uint64_t bytes = (uint64_t)iw * ih * 4;
                 if (bytes > best_bytes) { best_id = id; best_w = iw; best_h = ih; best_bytes = bytes; }
             }
-            if (best_id) {
-                write_rgba_ppm(dump_decoded_out,
-                               hokka_image_pixels(best_id, NULL, NULL), best_w, best_h);
-            }
+            output_failed = !best_id || !write_rgba_ppm(dump_decoded_out,
+                hokka_image_pixels(best_id, NULL, NULL), best_w, best_h);
+        }
+        if (output_failed) {
+            g_active_sampler = NULL;
+            g_capture_images = 0;
+            goose_exit();
+            return 1;
         }
 
         printf("{\n  \"mode\": \"image-mem\",\n  \"fixture\": ");

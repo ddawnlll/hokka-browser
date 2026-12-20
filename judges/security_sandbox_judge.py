@@ -8,7 +8,7 @@ Verifies:
          Reject truncated local targets, malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
-         single-load input length, fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
+         single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -266,6 +266,16 @@ def test_cli_script_opt_in():
         paint_bytes = paint_fixture.stat().st_size
         benchmark_bytes = benchmark_fixture.stat().st_size
         image = paint_fixture.with_suffix(".ppm")
+        # A small scene fails at buffered close; decoded pixels also exercise short writes.
+        if Path("/dev/full").is_char_device():
+            images = ROOT / "research/rendering-001/fixtures/r10_images.html"
+            for arguments in (("--render-ppm", paint_fixture),
+                              ("--image-mem", paint_fixture, "--ppm-out"),
+                              ("--image-mem", images, "--dump-decoded")):
+                result = subprocess.run([CLI, *arguments, "/dev/full", "--width", "16",
+                                         "--height", "16"], capture_output=True, timeout=10)
+                if result.returncode != 1 or result.stdout:
+                    raise AssertionError(f"{arguments}: expected PPM write failure, got {result.returncode}")
         for flags, expected in (([], "static"), (["--js"], "executed"),
                                 (["--no-js"], "static"), (["--js", "--no-js"], "static"),
                                 (["--no-js", "--js"], "executed")):
