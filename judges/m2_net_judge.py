@@ -379,6 +379,8 @@ def main() -> int:
                           "archive:FiLe:private-marker",
                           "archive:\u00a0file:private-marker",
                           "archive:file\u00a0:private-marker",
+                          "archive:fi le:private-marker",
+                          "outer://d\u00a0a t\u3000a:,private-marker",
                           "outer://data \u3000:,private-marker",
                           "archive:// \u00a0/home/private-marker",
                           "outer:\u1680\u2000\u200a //\u202f\u205f\u3000data:,private-marker",
@@ -402,6 +404,7 @@ def main() -> int:
         denials.append(("archive://filex:visible-marker", scheme_denial, []))
         denials.append(("archive:de:visible-marker", scheme_denial, []))
         denials.append(("archive:~visible-marker", scheme_denial, []))
+        denials.append(("archive:visible marker", scheme_denial, []))
         # Embedded URL whitespace defeats literal scheme matching; never echo the payload.
         split_schemes = ("otpa\tuth://totp/private-label", "da\nta:,private-marker", "ma\rilto:private-alias")
         denials.extend((url, scheme_denial, []) for url in split_schemes)

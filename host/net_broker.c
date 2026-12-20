@@ -28,7 +28,7 @@
 //     bidi or legacy formatting controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
-//   - Wrapped private targets stay hidden with Unicode spaces around scheme colons.
+//   - Wrapped private targets stay hidden with spaces inside schemes or around colons.
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
 //   - Never echo decoded paths: percent escapes can introduce control bytes.
 //   - Caps response body at 16 MiB and redirects at 10 hops.
@@ -353,10 +353,13 @@ const char *hokka_net_diagnostic_url(const char *url) {
         if (strncmp(payload, "//", 2) == 0) {
             payload = skip_diagnostic_spaces(payload + 2);
         }
-        // A space before a nested colon defeats literal private-scheme checks.
+        // Spaces inside a nested scheme defeat literal private-scheme checks.
         const char *prefix_end = payload + strspn(payload, scheme_chars);
-        if (*prefix_end != ':' && *skip_diagnostic_spaces(prefix_end) == ':') {
-            return "[redacted]";
+        const char *next_part = skip_diagnostic_spaces(prefix_end);
+        while (next_part != prefix_end) {
+            prefix_end = next_part + strspn(next_part, scheme_chars);
+            if (*prefix_end == ':') return "[redacted]";
+            next_part = skip_diagnostic_spaces(prefix_end);
         }
         if (payload[0] == '/' || strncmp(payload, "./", 2) == 0 ||
             strncmp(payload, "../", 3) == 0 ||
