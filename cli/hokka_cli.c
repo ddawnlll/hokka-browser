@@ -34,6 +34,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -742,12 +743,12 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
 }
 
 // Reject invalid workloads rather than reporting results for a clamped count.
-static int parse_benchmark_count(const char *text, int maximum, int *count) {
+static int parse_benchmark_count(const char *text, int minimum, int maximum, int *count) {
     char *end;
     errno = 0;
     long requested = strtol(text, &end, 10);
-    if (errno || *end != '\0' || requested < 1 || requested > maximum) {
-        fprintf(stderr, "error: expected benchmark count in 1..%d\n", maximum);
+    if (errno || end == text || *end != '\0' || requested < minimum || requested > maximum) {
+        fprintf(stderr, "error: expected benchmark count in %d..%d\n", minimum, maximum);
         return 0;
     }
     *count = (int)requested;
@@ -1422,13 +1423,13 @@ static int run_cli(int argc, char **argv) {
         argi = 5;
     } else if (strcmp(mode, "--lifecycle-bench") == 0) {
         if (argc < 4) { print_usage(); return 2; }
-        if (!parse_benchmark_count(argv[3], 500, &lifecycle_tabs)) {
+        if (!parse_benchmark_count(argv[3], 1, 500, &lifecycle_tabs)) {
             return 2;
         }
         argi = 4;
     } else if (strcmp(mode, "--park-cycles") == 0) {
         if (argc < 4) { print_usage(); return 2; }
-        if (!parse_benchmark_count(argv[3], 10000, &park_cycles)) {
+        if (!parse_benchmark_count(argv[3], 1, 10000, &park_cycles)) {
             return 2;
         }
         argi = 4;
@@ -1441,7 +1442,7 @@ static int run_cli(int argc, char **argv) {
             height = atoi(argv[argi + 1]);
             argi += 2;
         } else if (strcmp(argv[argi], "--runs") == 0 && argi + 1 < argc) {
-            if (!parse_benchmark_count(argv[argi + 1], 200, &bench_runs)) {
+            if (!parse_benchmark_count(argv[argi + 1], 1, 200, &bench_runs)) {
                 return 2;
             }
             argi += 2;
@@ -1453,8 +1454,9 @@ static int run_cli(int argc, char **argv) {
             g_sized_decode = 0;
             argi += 1;
         } else if (strcmp(argv[argi], "--scroll-sim") == 0 && argi + 1 < argc) {
-            scroll_cycles = atoi(argv[argi + 1]);
-            if (scroll_cycles < 0) scroll_cycles = 0;
+            if (!parse_benchmark_count(argv[argi + 1], 0, INT_MAX, &scroll_cycles)) {
+                return 2;
+            }
             argi += 2;
         } else if (strcmp(argv[argi], "--scroll-margin") == 0 && argi + 1 < argc) {
             scroll_margin = (float)atof(argv[argi + 1]);

@@ -266,10 +266,13 @@ def test_cli_script_opt_in():
         paint_bytes = paint_fixture.stat().st_size
         benchmark_bytes = benchmark_fixture.stat().st_size
         # Invalid counts must not silently produce a different workload.
-        for arguments, maximum in ((("--bench-full", benchmark_fixture, "--runs"), 200),
-                                   (("--lifecycle-bench", benchmark_fixture), 500),
-                                   (("--park-cycles", benchmark_fixture), 10000)):
-            for count in ("1junk", "", "0", "-1", str(maximum + 1), "9" * 40):
+        for arguments, minimum, maximum in (
+            (("--bench-full", benchmark_fixture, "--runs"), 1, 200),
+            (("--lifecycle-bench", benchmark_fixture), 1, 500),
+            (("--park-cycles", benchmark_fixture), 1, 10000),
+            (("--image-mem", paint_fixture, "--scroll-sim"), 0, 2**31 - 1),
+        ):
+            for count in ("1junk", "", *map(str, range(-1, minimum)), str(maximum + 1), "9" * 40):
                 result = subprocess.run([CLI, *arguments, count], capture_output=True, timeout=10)
                 if result.returncode != 2 or result.stdout or not result.stderr:
                     raise AssertionError(f"{arguments[0]} accepted {count!r}: exit {result.returncode}")
