@@ -7,7 +7,7 @@ Verifies:
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Verify semantic, inspect and benchmark flag order, first and repeated JS fetch and execution timings,
-         final benchmark DOM mutation, exact WPT opt-out errors and macOS launch writes to the JS flag.
+         DOM mutation in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -208,6 +208,12 @@ def test_cli_script_opt_in():
             expected_nodes = default_nodes + int(enabled)
             if type(nodes_after_load) is not int or nodes_after_load != expected_nodes:
                 raise AssertionError(f"--bench-full {flags}: expected {expected_nodes} DOM nodes, got {nodes_after_load!r}")
+            # The single-load path runs external scripts outside the full benchmark loop.
+            result = subprocess.run([str(CLI), "--bench", str(benchmark_fixture), *flags],
+                                    capture_output=True, timeout=10, check=True)
+            nodes = json.loads(result.stdout, object_pairs_hook=unique_fields)["dom_nodes"]
+            if result.stderr or type(nodes) is not int or nodes != expected_nodes:
+                raise AssertionError(f"--bench {flags}: expected {expected_nodes} DOM nodes, got {nodes!r}, {result.stderr!r}")
         # WPT forces scripts on, so it must reject an explicit opt-out at option parsing.
         # Require the complete diagnostic, including its platform line ending.
         rejection = b"error: unknown option: --no-js"
@@ -217,7 +223,7 @@ def test_cli_script_opt_in():
             if (result.returncode != 2 or result.stdout
                     or result.stderr not in (rejection + b"\n", rejection + b"\r\n")):
                 raise AssertionError(f"WPT did not reject --no-js: {result}")
-    print("[PASS] SEC-4: semantic, inspect and full benchmark scripts require --js; WPT rejects --no-js")
+    print("[PASS] SEC-4: semantic, inspect and both benchmark modes require --js for scripts; WPT rejects --no-js")
 
 
 # The zero-initialized property stays off; the judge opt-in uses a separate
