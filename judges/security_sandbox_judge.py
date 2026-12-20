@@ -8,7 +8,7 @@ Verifies:
          Reject truncated local targets, malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Reject trailing arguments, misplaced profiling options, document FIFOs, unseekable batch inputs, NUL in batch headers, readerless PPM FIFOs and image paths that overwrite input or each other.
-         Require a redacted denial one byte above the 16 MiB local document cap.
+         Require redacted broker denials for FIFOs, misreported lengths and files above 16 MiB.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          invalid count, viewport, scale, margin and coordinate rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
@@ -280,17 +280,19 @@ def test_cli_script_opt_in():
         if hasattr(os, "mkfifo"):
             input_pipe = Path(directory) / "input.pipe"
             os.mkfifo(input_pipe)
-            for mode, expected_exit in (("batch", 2), ("--dom", 1)):
+            denial = b"error: fetch failed for [redacted]: cannot open local file\n"
+            for mode, expected_exit, expected_error in (("batch", 2, b""), ("--dom", 1, denial)):
                 result = subprocess.run([CLI, mode, input_pipe], capture_output=True, timeout=10)
-                if result.returncode != expected_exit or result.stdout:
-                    raise AssertionError(f"{mode} FIFO without writer: {result}")
+                if result.returncode != expected_exit or result.stdout or result.stderr != expected_error:
+                    raise AssertionError(f"unexpected {mode} denial for FIFO without writer")
         # Linux procfs reports zero length despite supplying content.
         if sys.platform == "linux" and Path("/proc/self/status").is_file():
-            for mode, expected_exit in (("batch", 2), ("--dom", 1)):
+            denial = b"error: fetch failed for [redacted]: local file read failed\n"
+            for mode, expected_exit, expected_error in (("batch", 2, b""), ("--dom", 1, denial)):
                 result = subprocess.run([CLI, mode, "/proc/self/status"],
                                         capture_output=True, timeout=10)
-                if result.returncode != expected_exit or result.stdout:
-                    raise AssertionError(f"misreported {mode} length: {result}")
+                if result.returncode != expected_exit or result.stdout or result.stderr != expected_error:
+                    raise AssertionError(f"unexpected {mode} denial for misreported length")
         # A malformed batch header must not consume payload or emit a result.
         batch = Path(directory) / "batch.bin"
         for frame in (b"D|0|0", b"D|\n", b"T|data||\n", b"D|0|0junk\n",
