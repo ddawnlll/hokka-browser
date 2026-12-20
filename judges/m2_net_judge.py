@@ -32,7 +32,7 @@
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit file, content, filesystem and view-source URLs, blob handles, inline documents and scripts,
 #   phone, SIP, XMPP, Skype, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
-#   OTP provisioning and migration URLs, wrapped private targets obscured by spaces or joiners,
+#   OTP provisioning and migration URLs, wrapped private targets obscured by spaces, Braille blanks or joiners,
 #   malformed UTF-8, URLs over 160 bytes,
 #   percent signs, userinfo, queries, fragments and
 #   ASCII and C1 controls, soft hyphens, Unicode line breaks, invisible operators,
@@ -355,6 +355,7 @@ def main() -> int:
             "  ZiP:d:private-marker.zip!/index.html", "zipx:visible-marker",
             "view-source:file:///private-marker", "  View-Source:data:,private-marker",
             "view-sourcex:visible-marker", "web+demo.2-x:visible-marker", "  de:visible-marker",
+            "outer:\u2801visible-marker",
             "filesystem:file:///temporary/private-marker",
             "  FileSystem:https://example.invalid/persistent/private-marker",
             "filesystemx:visible-marker",
@@ -401,6 +402,7 @@ def main() -> int:
                           "archive:\u00a0file:private-marker",
                           "archive:file\u00a0:private-marker",
                           "archive:fi le:private-marker",
+                          "outer:fi\u2800le:private-marker", "outer:\u2800mailto:private-alias",
                           "outer://d\u00a0a t\u3000a:,private-marker",
                           "outer://data \u3000:,private-marker",
                           "archive:// \u00a0/home/private-marker",

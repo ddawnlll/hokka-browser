@@ -28,7 +28,7 @@
 //     bidi or legacy formatting controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
-//   - Wrapped private targets stay hidden with spaces inside schemes or around colons.
+//   - Wrapped private targets stay hidden with spaces or Braille blanks inside schemes or around colons.
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
 //   - Never echo decoded paths: percent escapes can introduce control bytes.
 //   - Caps response body at 16 MiB and redirects at 10 hops.
@@ -251,6 +251,8 @@ static const char *skip_diagnostic_spaces(const char *text) {
                    (cursor[2] == 0x84 || cursor[2] == 0x85 || cursor[2] == 0x86 ||
                     (cursor[2] == 0x87 && cursor[3] <= 0xaf))) {
             cursor += 4; // U+E0100..U+E01EF
+        } else if (*cursor == 0xe2 && cursor[1] == 0xa0 && cursor[2] == 0x80) {
+            cursor += 3; // U+2800 Braille pattern blank
         } else if ((*cursor == 0xef && cursor[1] == 0xb8 && cursor[2] <= 0x8f) ||
                    (*cursor == 0xe1 && cursor[1] == 0xa0 &&
                     cursor[2] >= 0x8b && cursor[2] <= 0x8f) ||
