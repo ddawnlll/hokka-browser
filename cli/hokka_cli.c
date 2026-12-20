@@ -742,6 +742,11 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
     return !written || !closed;
 }
 
+// Never consume a switch such as --no-js as a missing text argument.
+static int has_text_argument(const char *text) {
+    return text != NULL && strncmp(text, "--", 2) != 0;
+}
+
 // Reject malformed or out-of-range integers before narrowing to int.
 static int parse_bounded_int(const char *text, int minimum, int maximum, int *value) {
     char *end;
@@ -1191,9 +1196,11 @@ static int run_cli(int argc, char **argv) {
         int emit_json = 0;
         HokkaNetPolicy policy = HOKKA_NET_LOCAL_ONLY;
         for (int i = 4; i < argc; i++) {
-            if ((strcmp(argv[i], "--se\xc3\xa7") == 0 || strcmp(argv[i], "--sec") == 0) && i + 1 < argc) {
+            if ((strcmp(argv[i], "--se\xc3\xa7") == 0 || strcmp(argv[i], "--sec") == 0) &&
+                has_text_argument(argv[i + 1])) {
                 sel_id = argv[++i];
-            } else if ((strcmp(argv[i], "--d\xc3\xbczey") == 0 || strcmp(argv[i], "--duzey") == 0) && i + 1 < argc) {
+            } else if ((strcmp(argv[i], "--d\xc3\xbczey") == 0 || strcmp(argv[i], "--duzey") == 0) &&
+                       has_text_argument(argv[i + 1])) {
                 level_str = argv[++i];
             } else if (strcmp(argv[i], "--width") == 0 && i + 1 < argc) {
                 if (!parse_bounded_int(argv[++i], 1, INT_MAX, &width)) {
@@ -1442,7 +1449,7 @@ static int run_cli(int argc, char **argv) {
     int park_cycles = 100;
     int bench_runs = 20;
     if (strcmp(mode, "--render-ppm") == 0) {
-        if (argc < 4) { print_usage(); return 2; }
+        if (!has_text_argument(argv[3])) { print_usage(); return 2; }
         ppm_out = argv[3];
         argi = 4;
     } else if (strcmp(mode, "--hit-test") == 0) {
@@ -1501,10 +1508,10 @@ static int run_cli(int argc, char **argv) {
                 return 2;
             }
             argi += 2;
-        } else if (strcmp(argv[argi], "--ppm-out") == 0 && argi + 1 < argc) {
+        } else if (strcmp(argv[argi], "--ppm-out") == 0 && has_text_argument(argv[argi + 1])) {
             image_ppm_out = argv[argi + 1];
             argi += 2;
-        } else if (strcmp(argv[argi], "--dump-decoded") == 0 && argi + 1 < argc) {
+        } else if (strcmp(argv[argi], "--dump-decoded") == 0 && has_text_argument(argv[argi + 1])) {
             dump_decoded_out = argv[argi + 1];
             argi += 2;
         } else if (strcmp(argv[argi], "--public-net") == 0) {

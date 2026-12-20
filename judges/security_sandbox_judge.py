@@ -278,6 +278,19 @@ def test_cli_script_opt_in():
         result = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
         if result.returncode or len(result.stdout.splitlines()) != 3:
             raise AssertionError(f"valid batch frames: {result}")
+        # A missing option value must not swallow a script opt-out or create a file.
+        for arguments in (
+            *(('inspect', 'sayfa', fixture, '--js', option)
+              for option in ('--sec', '--seç', '--duzey', '--düzey')),
+            ('--image-mem', paint_fixture, '--ppm-out'),
+            ('--image-mem', paint_fixture, '--dump-decoded'),
+            ('--render-ppm', paint_fixture),
+        ):
+            result = subprocess.run([CLI, *arguments, "--no-js"], cwd=directory,
+                                    capture_output=True, timeout=10)
+            if (result.returncode != 2 or result.stdout or not result.stderr
+                    or (Path(directory) / "--no-js").exists()):
+                raise AssertionError(f"{arguments} consumed --no-js: {result.returncode}")
         # Invalid counts or dimensions must not silently change the workload.
         for arguments, minimum, maximum in (
             (("--bench-full", benchmark_fixture, "--runs"), 1, 200),
