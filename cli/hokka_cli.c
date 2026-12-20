@@ -27,6 +27,7 @@
 // INVARIANTS
 //   - Calls goose_init() once on startup and goose_exit() before exit.
 //   - Returns nonzero exit codes on bad flags, I/O errors, or empty loads.
+//   - PPM outputs never wait for a FIFO reader to connect.
 //   - Never duplicates parsing, layout, or semantic logic outside Goose.
 //
 // MONOGRAPH   [M:Y8] [M:I8] [M:I9] [M:M1c] [M:0.5.2§10d]
@@ -276,10 +277,23 @@ static uint32_t g_jobs_failed = 0;
 // decode in the same binary for a before/after comparator.
 static int g_sized_decode = 1;
 
+// Fail instead of waiting indefinitely for a missing or stalled FIFO reader.
+static FILE *open_ppm_output(const char *path) {
+#ifdef O_NONBLOCK
+    int descriptor = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_NONBLOCK, 0666);
+    if (descriptor < 0) return NULL;
+    FILE *stream = fdopen(descriptor, "wb");
+    if (!stream) close(descriptor);
+    return stream;
+#else
+    return fopen(path, "wb");
+#endif
+}
+
 // Writes one decoded RGBA buffer as a binary PPM for visual comparison.
 static int write_rgba_ppm(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h) {
     if (!path || !rgba || w == 0 || h == 0) return 0;
-    FILE *f = fopen(path, "wb");
+    FILE *f = open_ppm_output(path);
     if (!f) return 0;
     int ok = fprintf(f, "P6\n%u %u\n255\n", w, h) > 0;
     for (size_t i = 0; ok && i < (size_t)w * h; i++) {
@@ -734,7 +748,7 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
         }
     }
 
-    FILE *f = fopen(out_path, "wb");
+    FILE *f = open_ppm_output(out_path);
     if (!f) { free(rgb); return 1; }
     int written = fprintf(f, "P6\n%d %d\n255\n", W, H) > 0 &&
                   fwrite(rgb, 1, pixel_bytes, f) == pixel_bytes;

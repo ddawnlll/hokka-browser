@@ -7,7 +7,7 @@ Verifies:
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
          Reject truncated local targets, malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Reject trailing arguments, misplaced profiling options and image paths that overwrite input or each other.
+  SEC-4: Reject trailing arguments, misplaced profiling options, readerless FIFOs and image paths that overwrite input or each other.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          invalid count, viewport, scale, margin and coordinate rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
@@ -376,14 +376,21 @@ def test_cli_script_opt_in():
             raise AssertionError(f"new scene alias not rejected: {result}")
         image.unlink()
         # A small scene fails at buffered close; decoded pixels also exercise short writes.
+        failing_outputs = []
         if Path("/dev/full").is_char_device():
+            failing_outputs.append(Path("/dev/full"))
+        if hasattr(os, "mkfifo"):
+            readerless_pipe = Path(directory) / "readerless.ppm"
+            os.mkfifo(readerless_pipe)
+            failing_outputs.append(readerless_pipe)
+        for destination in failing_outputs:
             for arguments in (("--render-ppm", paint_fixture),
                               ("--image-mem", paint_fixture, "--ppm-out"),
                               ("--image-mem", images, "--dump-decoded")):
-                result = subprocess.run([CLI, *arguments, "/dev/full", "--width", "16",
+                result = subprocess.run([CLI, *arguments, destination, "--width", "16",
                                          "--height", "16"], capture_output=True, timeout=10)
                 if result.returncode != 1 or result.stdout:
-                    raise AssertionError(f"{arguments}: expected PPM write failure, got {result.returncode}")
+                    raise AssertionError(f"{arguments}: expected PPM write failure for {destination}, got {result.returncode}")
         for flags, expected in (([], "static"), (["--js"], "executed"),
                                 (["--no-js"], "static"), (["--js", "--no-js"], "static"),
                                 (["--no-js", "--js"], "executed")):
