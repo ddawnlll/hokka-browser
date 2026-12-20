@@ -564,7 +564,11 @@ def main() -> int:
                           "outer:ma\ufe0filto:private-marker", "outer:da\U000e0100ta:,private-marker",
                           "outer:ma\u180bilto:private-marker", "outer:\U000e01ef/private-marker",
                           "outer:\u2060/private-marker", "outer:mailto:private-alias")
+        # Arabic comma/semicolon and ideographic full stops delimit paths, not ordinary labels.
+        separators = "\u060c\u061b\u3002\uff61"
+        nested_private += tuple(f"archive:public{separator}/private-marker" for separator in separators)
         denials.extend((url, scheme_denial, []) for url in nested_private)
+        denials.extend((f"archive:public{separator}label", scheme_denial, []) for separator in separators)
         denials.append(("outer:datax:visible-marker", scheme_denial, []))
         denials.append(("archive://example.invalid/list/public&otpauthx:visible-marker", scheme_denial, []))
         denials.append(("archive://example.invalid/list/public|otpauthx:visible-marker", scheme_denial, []))
