@@ -7,7 +7,7 @@ Verifies:
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
-         fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
+         single-load input length, fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -207,6 +207,7 @@ def test_cli_script_opt_in():
         (Path(directory) / "local.js").write_text(
             'document.body.appendChild(document.createElement("div"));', encoding="utf-8")
         paint_bytes = paint_fixture.stat().st_size
+        benchmark_bytes = benchmark_fixture.stat().st_size
         image = paint_fixture.with_suffix(".ppm")
         for flags, expected in (([], "static"), (["--js"], "executed"),
                                 (["--no-js"], "static"), (["--js", "--no-js"], "static"),
@@ -286,6 +287,10 @@ def test_cli_script_opt_in():
             single_load = json.loads(result.stdout, object_pairs_hook=unique_fields)
             if single_load["file"] != str(benchmark_fixture):
                 raise AssertionError(f"--bench {flags}: unexpected fixture {single_load['file']!r}")
+            # EOF before </script> still produces six nodes without executing local.js.
+            loaded_bytes = single_load["bytes"]
+            if type(loaded_bytes) is not int or loaded_bytes != benchmark_bytes:
+                raise AssertionError(f"--bench {flags}: expected {benchmark_bytes} bytes, got {loaded_bytes!r}")
             nodes = single_load["dom_nodes"]
             if result.stderr or type(nodes) is not int or nodes != expected_nodes:
                 raise AssertionError(f"--bench {flags}: expected {expected_nodes} DOM nodes, got {nodes!r}, {result.stderr!r}")
