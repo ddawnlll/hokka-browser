@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify CLI script opt-in and check macOS launch writes to the JS flag.
+  SEC-4: Verify CLI script opt-in, WPT opt-out rejection and macOS launch writes to the JS flag.
 """
 
 import json
@@ -166,7 +166,12 @@ def test_cli_script_opt_in():
             headings = [node["name"] for node in nodes if node["role"] == "heading"]
             if result.stderr or headings != [expected]:
                 raise AssertionError(f"CLI {flags}: expected {expected}, got {headings}, {result.stderr!r}")
-    print("[PASS] SEC-4: CLI runs inline script only with --js")
+        # WPT forces scripts on, so it must reject an explicit opt-out at option parsing.
+        result = subprocess.run([str(CLI), "--wpt", str(fixture), "--no-js"],
+                                capture_output=True, timeout=10)
+        if result.returncode != 2 or result.stdout or b"--no-js" not in result.stderr:
+            raise AssertionError(f"WPT did not reject --no-js: {result}")
+    print("[PASS] SEC-4: semantic scripts require --js; WPT rejects --no-js")
 
 
 # The zero-initialized property stays off; the judge opt-in uses a separate
