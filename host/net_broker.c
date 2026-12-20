@@ -24,7 +24,7 @@
 //   - Policy errors omit raw paths, file, content, filesystem and view-source URLs, inline documents, scripts, blob handles,
 //     phone, chat and email recipients, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
 //     malformed UTF-8, ASCII or C1 controls, line breaks, invisible break
-//     controls, invisible operators, bidi controls or legacy formatting controls.
+//     controls, combining grapheme joiners, invisible operators, bidi or legacy formatting controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
@@ -269,9 +269,12 @@ const char *hokka_net_diagnostic_url(const char *url) {
             (byte == 0xd8 && cursor[1] == 0x9c)) {
             return "[redacted]";
         }
-        // Invisible break controls can make distinct targets look identical.
+        // Invisible characters can make distinct targets look identical.
         if (byte == 0xc2 && cursor[1] == 0xad) {
             return "[redacted]"; // U+00AD soft hyphen
+        }
+        if (byte == 0xcd && cursor[1] == 0x8f) {
+            return "[redacted]"; // U+034F combining grapheme joiner
         }
         if (byte == 0xe1 && cursor[1] == 0xa0 && cursor[2] == 0x8e) {
             return "[redacted]"; // U+180E Mongolian vowel separator
