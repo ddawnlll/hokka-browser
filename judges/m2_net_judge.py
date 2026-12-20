@@ -375,6 +375,8 @@ def main() -> int:
                           # No leading slash: path redaction must not mask a missed file: scheme.
                           "archive:FiLe:private-marker",
                           "archive:\u00a0file:private-marker",
+                          "archive:file\u00a0:private-marker",
+                          "outer://data \u3000:,private-marker",
                           "archive:// \u00a0/home/private-marker",
                           "outer:\u1680\u2000\u200a //\u202f\u205f\u3000data:,private-marker",
                           "archive://file:///private-marker", r"outer:inner:\\C:\private-marker",

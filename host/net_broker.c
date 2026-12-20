@@ -28,7 +28,7 @@
 //     bidi or legacy formatting controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
-//   - Wrapped private targets stay hidden even after Unicode spaces.
+//   - Wrapped private targets stay hidden with Unicode spaces around scheme colons.
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
 //   - Never echo decoded paths: percent escapes can introduce control bytes.
 //   - Caps response body at 16 MiB and redirects at 10 hops.
@@ -338,8 +338,9 @@ const char *hokka_net_diagnostic_url(const char *url) {
     // single-letter prefixes as possible Windows drives, including C:relative.
     const char *scheme = url + strspn(url, " ");
     // A colon in a filename is not enough: require an ASCII URL scheme.
-    size_t prefix_length = strspn(scheme, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-                                         "abcdefghijklmnopqrstuvwxyz0123456789+.-");
+    static const char scheme_chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        "abcdefghijklmnopqrstuvwxyz0123456789+.-";
+    size_t prefix_length = strspn(scheme, scheme_chars);
     if (prefix_length <= 1 || scheme[prefix_length] != ':' ||
         strchr("0123456789+.-", scheme[0])) {
         return "[redacted]";
@@ -350,6 +351,11 @@ const char *hokka_net_diagnostic_url(const char *url) {
         // Consume only the authority delimiter, not a path after it.
         if (strncmp(payload, "//", 2) == 0) {
             payload = skip_diagnostic_spaces(payload + 2);
+        }
+        // A space before a nested colon defeats literal private-scheme checks.
+        const char *prefix_end = payload + strspn(payload, scheme_chars);
+        if (*prefix_end != ':' && *skip_diagnostic_spaces(prefix_end) == ':') {
+            return "[redacted]";
         }
         if (payload[0] == '/' || strncmp(payload, "./", 2) == 0 ||
             strncmp(payload, "../", 3) == 0 ||
