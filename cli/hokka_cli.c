@@ -1551,6 +1551,11 @@ static int run_cli(int argc, char **argv) {
         }
     }
 
+    // The decoded image would overwrite the scene while reporting success.
+    if (image_ppm_out && dump_decoded_out && strcmp(image_ppm_out, dump_decoded_out) == 0) {
+        fprintf(stderr, "error: --ppm-out and --dump-decoded require distinct paths\n");
+        return 2;
+    }
     if (is_wpt) enable_js = 1;
 
     uint64_t mem_cold = current_mem_kib();
