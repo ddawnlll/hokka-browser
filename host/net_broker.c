@@ -224,6 +224,7 @@ static int has_private_scheme(const char *scheme) {
         has_url_scheme(scheme, "smb:") || has_url_scheme(scheme, "cifs:") ||
         has_url_scheme(scheme, "nfs:") || has_url_scheme(scheme, "afp:") ||
         has_url_scheme(scheme, "dav:") || has_url_scheme(scheme, "davs:") ||
+        has_url_scheme(scheme, "webdav:") || has_url_scheme(scheme, "webdavs:") ||
         has_url_scheme(scheme, "scp:") || has_url_scheme(scheme, "sftp:") ||
         has_url_scheme(scheme, "content:") || has_url_scheme(scheme, "filesystem:") ||
         has_url_scheme(scheme, "view-source:") || has_url_scheme(scheme, "jar:") ||
