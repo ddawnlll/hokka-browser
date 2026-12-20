@@ -412,7 +412,11 @@ const char *hokka_net_diagnostic_url(const char *url) {
     // Visit every scheme boundary without matching suffixes of longer names.
     for (const char *separator = scheme + prefix_length; *separator;
          separator += 1 + strspn(separator + 1, scheme_chars)) {
-        const char *payload = skip_diagnostic_spaces(separator + 1);
+        const char *payload = skip_diagnostic_spaces(separator);
+        int space_separator = payload != separator;
+        if (!space_separator) {
+            payload = skip_diagnostic_spaces(separator + 1);
+        }
         // Consume only the authority delimiter, not a path after it.
         if (*separator == ':' && strncmp(payload, "//", 2) == 0) {
             payload = skip_diagnostic_spaces(payload + 2);
@@ -434,8 +438,8 @@ const char *hokka_net_diagnostic_url(const char *url) {
              (payload[0] >= 'a' && payload[0] <= 'z')) && payload[1] == ':') {
             return "[redacted]";
         }
-        // Local paths can start inside quoted or bracketed list items.
-        if (!strchr(":,;|&([{<'\"`", *separator)) continue;
+        // Local paths can start after whitespace or inside quoted or bracketed items.
+        if (!space_separator && !strchr(":,;|&([{<'\"`", *separator)) continue;
         // Ignore the same separators between dots and before the path slash.
         if (*payload == '.') {
             const char *after_dot = skip_diagnostic_spaces(payload + 1);
