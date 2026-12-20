@@ -153,6 +153,36 @@ def check_depth_cutoff(overflow_depth):
 
 
 
+# Only the last load contributes to summary.dom_nodes. Check a fresh process
+# with one load as well as a repeated load so a reset cannot hide a mutation.
+def check_full_benchmark(fixture, flags, enabled, expected_nodes, requested_runs):
+    result = subprocess.run([str(CLI), "--bench-full", str(fixture),
+                             "--runs", str(requested_runs), *flags],
+                            capture_output=True, timeout=10, check=True)
+    benchmark = json.loads(result.stdout, object_pairs_hook=unique_fields)
+    label = f"--bench-full --runs {requested_runs} {flags}"
+    if benchmark["file"] != str(fixture):
+        raise AssertionError(f"{label}: unexpected fixture {benchmark['file']!r}")
+    if result.stderr or benchmark["js_enabled"] is not enabled:
+        raise AssertionError(f"{label}: expected JS enabled={enabled}, got {result}")
+    runs = benchmark["runs"]
+    observations = benchmark["observations"]
+    if type(runs) is not int or runs != requested_runs or len(observations) != runs:
+        raise AssertionError(f"{label}: got {runs!r} runs and {len(observations)} observations")
+    for run, observation in enumerate(observations):
+        if type(observation["run"]) is not int or observation["run"] != run:
+            raise AssertionError(f"{label}: expected run {run}, got {observation}")
+        for phase in ("js_fetch_us", "js_exec_us"):
+            duration = observation[phase]
+            # JSON booleans compare equal to 0 and 1; neither is timing evidence.
+            if (type(duration) not in (int, float) or not math.isfinite(duration)
+                    or not (duration > 0 if enabled else duration == 0)):
+                raise AssertionError(f"{label} run {run}: {phase}={duration!r}, JS enabled={enabled}")
+    nodes = benchmark["summary"]["dom_nodes"]
+    if type(nodes) is not int or nodes != expected_nodes:
+        raise AssertionError(f"{label}: expected {expected_nodes} DOM nodes, got {nodes!r}")
+
+
 # Include a positive control so a broken script cannot prove JS is off.
 def test_cli_script_opt_in():
     with tempfile.TemporaryDirectory() as directory:
@@ -182,38 +212,12 @@ def test_cli_script_opt_in():
             markers = re.findall(r'<h1#marker> (\S+).*\n +#text "(.*)"$', tree, re.MULTILINE)
             if result.stderr or markers != [(expected, expected)]:
                 raise AssertionError(f"inspect {flags}: expected {expected}, got {markers}, {result.stderr!r}")
-            # The full benchmark executes scripts in its own loop. Check the measured
-            # phase as well as the requested flag, not a performance threshold.
-            result = subprocess.run([str(CLI), "--bench-full", str(benchmark_fixture), "--runs", "2", *flags],
-                                    capture_output=True, timeout=10, check=True)
-            benchmark = json.loads(result.stdout, object_pairs_hook=unique_fields)
-            if benchmark["file"] != str(benchmark_fixture):
-                raise AssertionError(f"--bench-full {flags}: unexpected fixture {benchmark['file']!r}")
             enabled = expected == "executed"
-            if result.stderr or benchmark["js_enabled"] is not enabled:
-                raise AssertionError(f"--bench-full {flags}: expected JS enabled={enabled}, got {result}")
-            # Require both loads in the same process, not two copies of the first.
-            runs = benchmark["runs"]
-            if type(runs) is not int or runs != 2 or len(benchmark["observations"]) != runs:
-                raise AssertionError(f"--bench-full {flags}: expected two runs and two observations, "
-                                     f"got {runs!r} and {len(benchmark['observations'])}")
-            for run, observation in enumerate(benchmark["observations"]):
-                if type(observation["run"]) is not int or observation["run"] != run:
-                    raise AssertionError(f"--bench-full {flags}: expected run {run}, got {observation}")
-                for phase in ("js_fetch_us", "js_exec_us"):
-                    duration = observation[phase]
-                    # JSON booleans compare equal to 0 and 1; neither is timing evidence.
-                    if (type(duration) not in (int, float) or not math.isfinite(duration)
-                            or not (duration > 0 if enabled else duration == 0)):
-                        raise AssertionError(f"--bench-full {flags} run {run}: {phase}={duration!r}, JS enabled={enabled}")
-
-            # Timings alone cannot prove the external script ran. The summary describes the last load.
-            nodes_after_load = benchmark["summary"]["dom_nodes"]
             # The fixture has six nodes before local.js appends one div. Using the
             # default run as its own baseline would hide an extra mutation in every mode.
             expected_nodes = 7 if enabled else 6
-            if type(nodes_after_load) is not int or nodes_after_load != expected_nodes:
-                raise AssertionError(f"--bench-full {flags}: expected {expected_nodes} DOM nodes, got {nodes_after_load!r}")
+            for requested_runs in (1, 2):
+                check_full_benchmark(benchmark_fixture, flags, enabled, expected_nodes, requested_runs)
             # The single-load path runs external scripts outside the full benchmark loop.
             result = subprocess.run([str(CLI), "--bench", str(benchmark_fixture), *flags],
                                     capture_output=True, timeout=10, check=True)
