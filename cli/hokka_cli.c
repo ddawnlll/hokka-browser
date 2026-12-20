@@ -1454,6 +1454,7 @@ static int run_cli(int argc, char **argv) {
     HokkaNetPolicy policy = HOKKA_NET_LOCAL_ONLY;
 
     int is_wpt = (strcmp(mode, "--wpt") == 0);
+    const int is_image_memory = strcmp(mode, "--image-mem") == 0;
     int argi = 3;
     int lifecycle_tabs = 0;
     int park_cycles = 100;
@@ -1484,7 +1485,7 @@ static int run_cli(int argc, char **argv) {
     } else if (!is_wpt && strcmp(mode, "--dom") != 0 && strcmp(mode, "--scene") != 0 &&
                strcmp(mode, "--semantic") != 0 && strcmp(mode, "--ledger") != 0 &&
                strcmp(mode, "--bench") != 0 && strcmp(mode, "--bench-full") != 0 &&
-               strcmp(mode, "--image-mem") != 0) {
+               !is_image_memory) {
         // A mistyped command must not fetch a target or run its scripts.
         fprintf(stderr, "error: unknown mode: %s\n", mode);
         return 2;
@@ -1525,10 +1526,12 @@ static int run_cli(int argc, char **argv) {
                 return 2;
             }
             argi += 2;
-        } else if (strcmp(argv[argi], "--ppm-out") == 0 && has_text_argument(argv[argi + 1])) {
+        } else if (is_image_memory && strcmp(argv[argi], "--ppm-out") == 0 &&
+                   has_text_argument(argv[argi + 1])) {
             image_ppm_out = argv[argi + 1];
             argi += 2;
-        } else if (strcmp(argv[argi], "--dump-decoded") == 0 && has_text_argument(argv[argi + 1])) {
+        } else if (is_image_memory && strcmp(argv[argi], "--dump-decoded") == 0 &&
+                   has_text_argument(argv[argi + 1])) {
             dump_decoded_out = argv[argi + 1];
             argi += 2;
         } else if (strcmp(argv[argi], "--public-net") == 0) {
@@ -1552,7 +1555,7 @@ static int run_cli(int argc, char **argv) {
     uint64_t mem_cold = current_mem_kib();
     goose_init(argc, argv);
 
-    if (strcmp(mode, "--image-mem") == 0) {
+    if (is_image_memory) {
         HokkaMemSampler sampler;
         g_capture_images = 1;
         g_active_sampler = &sampler;
