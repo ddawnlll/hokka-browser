@@ -278,6 +278,11 @@ def test_cli_script_opt_in():
         result = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
         if result.returncode or len(result.stdout.splitlines()) != 3:
             raise AssertionError(f"valid batch frames: {result}")
+        # A nonexistent target exposes any attempt to load before validating the mode.
+        result = subprocess.run([CLI, "--unknown", Path(directory) / "missing.html", "--js"],
+                                capture_output=True, timeout=10)
+        if result.returncode != 2 or result.stdout or result.stderr != b"error: unknown mode: --unknown\n":
+            raise AssertionError(f"unknown mode did not fail before loading: {result}")
         # A missing target or option value must not swallow a script opt-out or create a file.
         for arguments in (
             ('inspect', 'sayfa'),

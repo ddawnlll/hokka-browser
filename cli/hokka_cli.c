@@ -1479,6 +1479,13 @@ static int run_cli(int argc, char **argv) {
             return 2;
         }
         argi = 4;
+    } else if (!is_wpt && strcmp(mode, "--dom") != 0 && strcmp(mode, "--scene") != 0 &&
+               strcmp(mode, "--semantic") != 0 && strcmp(mode, "--ledger") != 0 &&
+               strcmp(mode, "--bench") != 0 && strcmp(mode, "--bench-full") != 0 &&
+               strcmp(mode, "--image-mem") != 0) {
+        // A mistyped command must not fetch a target or run its scripts.
+        fprintf(stderr, "error: unknown mode: %s\n", mode);
+        return 2;
     }
     while (argi < argc) {
         if (strcmp(argv[argi], "--width") == 0 && argi + 1 < argc) {
