@@ -32,7 +32,7 @@
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit file, content, filesystem and view-source URLs, blob handles, inline documents and scripts,
 #   phone, SIP, XMPP, Skype, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
-#   IMAP mailbox paths, mail message and content IDs,
+#   IMAP mailbox paths, POP3 message selectors, mail message and content IDs,
 #   OTP provisioning and migration URLs, wrapped private targets obscured by spaces, Braille blanks or joiners,
 #   malformed UTF-8, URLs over 160 bytes,
 #   percent signs, userinfo, queries, fragments and
@@ -383,6 +383,8 @@ def main() -> int:
             "CiD:private-content", "cidx:visible-marker",
             "ImAp://mail.invalid/private-folder", "imapx:visible-marker",
             "IMAPS://mail.invalid/private-folder", "imapsx:visible-marker",
+            "PoP3://mail.invalid/123", "pop3x:visible-marker",
+            "POP3S://mail.invalid/456", "pop3sx:visible-marker",
             "geo:0,0", "  GeO:1.25,-2.5;u=10", "geox:visible-marker",
             "  SmStO:123:private-message", "smstox:visible-marker",
             "mms:123", "mmsx:visible-marker", "MmStO:123:private-message", "mmstox:visible-marker",
@@ -393,6 +395,8 @@ def main() -> int:
                           "outer:mid:private-message", "outer:cid:private-content",
                           "outer:imap://mail.invalid/private-folder",
                           "outer:imaps://mail.invalid/private-folder",
+                          "outer:pop3://mail.invalid/123",
+                          "outer:pop3s://mail.invalid/456",
                           "outer:telprompt:12025550123",
                           "outer:bitcoin:private-recipient",
                           "outer:ethereum:private-recipient",
@@ -560,7 +564,7 @@ def main() -> int:
                           "tel:", "callto:", "telprompt:", "wtai:", "fax:",
                           "sip:", "sips:", "xmpp:", "skype:",
                           "im:", "matrix:", "irc:", "ircs:", "pres:", "sms:", "mailto:", "geo:",
-                          "mid:", "cid:", "imap:", "imaps:",
+                          "mid:", "cid:", "imap:", "imaps:", "pop3:", "pop3s:",
                           "smsto:", "mms:", "mmsto:", "otpauth:", "otpauth-migration:",
                           "facetime:", "facetime-audio:", "bitcoin:", "ethereum:", "lightning:",
                           "monero:"))
