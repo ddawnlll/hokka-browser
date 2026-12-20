@@ -240,6 +240,7 @@ static int has_private_scheme(const char *scheme) {
         has_url_scheme(scheme, "mid:") || has_url_scheme(scheme, "cid:") ||
         has_url_scheme(scheme, "imap:") || has_url_scheme(scheme, "imaps:") ||
         has_url_scheme(scheme, "pop3:") || has_url_scheme(scheme, "pop3s:") ||
+        has_url_scheme(scheme, "smtp:") || has_url_scheme(scheme, "smtps:") ||
         has_url_scheme(scheme, "mailto:") || has_url_scheme(scheme, "geo:");
 }
 
