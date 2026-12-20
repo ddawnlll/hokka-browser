@@ -394,6 +394,7 @@ def main() -> int:
                           "archive:// /home/private-marker", "outer:inner://  /private-marker",
                           "archive:%2Fhome%2Fprivate-marker", "outer:inner:file%3a%2fprivate-marker",
                           "archive:./private-marker", "outer:inner: ../private-marker",
+                          "archive:.\u200d/private-marker", "outer:inner://.\ufe0f. /private-marker",
                           "archive:~/private-marker", "outer:inner: ~/private-marker",
                           "archive:~alice/private-marker", "outer:inner: ~test-user/private-marker",
                           "archive://./private-marker", "outer:inner://../private-marker",
