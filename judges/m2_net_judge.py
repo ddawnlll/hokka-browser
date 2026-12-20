@@ -26,7 +26,7 @@
 #   Successful commands emit no diagnostics. Loads visit only the expected
 #   hops, document and stylesheet.
 #   HTTP 404 and denied redirect requests preserve queries and omit fragments.
-#   A replacement path must not inherit the source query on a safe hop.
+#   A safe hop before a file denial must send only its own query, not the source query.
 #   Each CLI run has a 30-second deadline. Timeout failures omit the URL.
 #   Exit, URL and title mismatch, 404 and denial failures omit raw command output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
@@ -187,8 +187,11 @@ def run(args: list[str], expect_rc: int = 0) -> subprocess.CompletedProcess[str]
 # Compare exact targets without copying query strings into failure logs.
 def check_requests(expected: list[str]):
     actual = Handler.request_targets
-    if actual != expected:
+    if len(actual) != len(expected):
         raise AssertionError(f"loopback sequence mismatch: expected {len(expected)} requests, got {len(actual)}")
+    for position, (received, required) in enumerate(zip(actual, expected), start=1):
+        if received != required:
+            raise AssertionError(f"loopback request {position} differs from expected method or target")
 
 
 # Remove only the CLI line ending so unexpected URL whitespace fails comparison.
@@ -448,6 +451,10 @@ def main() -> int:
         denials.append((base + file_request + "#fragment-marker", file_denial, [file_request]))
         denials.append((f"{base}/redir-via-local-file", file_denial,
                         ["/redir-via-local-file", "/redir-file"]))
+        # Both routes deny file access, so check the wire even on the expected error.
+        initial_request = "/redir-via-local-file?token=initial-marker"
+        REDIRECTS[initial_request] = file_request + "#fragment-marker"
+        denials.append((base + initial_request, file_denial, [initial_request, file_request]))
         denials.append((f"{base}/redir-11", limit_denial, allowed_chain))
 
         # A safe first hop must not exempt the next Location from policy.
