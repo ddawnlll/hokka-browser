@@ -71,7 +71,7 @@ int hokka_v8_run_document_scripts(float viewport_w, uint32_t timeout_ms,
 size_t hokka_v8_take_wpt_report(char *out_buf, size_t out_cap);
 
 // Resolves `rel` against optional `base` per the WHATWG URL Standard [M:Y4] [M:M2].
-// Returns 0 on success (writes NUL-terminated href to out_buf), nonzero on invalid URL.
+// Returns 0 for a complete NUL-terminated href, nonzero for invalid URLs or insufficient space.
 int hokka_whatwg_url_resolve(const char *base, size_t base_len,
                              const char *rel, size_t rel_len,
                              char *out_buf, size_t out_cap, size_t *out_len);

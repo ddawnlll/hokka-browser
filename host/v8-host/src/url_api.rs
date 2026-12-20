@@ -12,7 +12,7 @@
 //   - Native V8 callbacks for URL parsing, component getters/setters, origin
 //     serialization, and URLSearchParams operations.
 //   - `URL_BOOTSTRAP_JS` defining Web IDL `URL` and `URLSearchParams` classes.
-//   - C ABI `hokka_whatwg_url_resolve()` for CLI `--resolve` and host fetcher.
+//   - C ABI `hokka_whatwg_url_resolve()` for CLI `--resolve` (complete href or error).
 //
 // WHERE
 //   host/v8-host/src/lib.rs ──installs──▶ url_api::install_url_bindings()
@@ -340,7 +340,7 @@ pub fn install_url_bindings(scope: &mut v8::HandleScope, global: v8::Local<v8::O
 }
 
 // C ABI leaf resolver for CLI `--resolve` and host navigation [M:M2] [M:Y4].
-// Returns 0 on success (writes UTF-8 href into out_buf), 1 on invalid URL.
+// Returns 0 on success, 1 for invalid URLs or insufficient space including NUL.
 #[no_mangle]
 pub extern "C" fn hokka_whatwg_url_resolve(
     base_ptr: *const u8,
@@ -367,7 +367,10 @@ pub extern "C" fn hokka_whatwg_url_resolve(
     match parse_whatwg(rel, base) {
         Ok(u) => {
             let bytes = u.as_str().as_bytes();
-            let n = bytes.len().min(out_cap - 1);
+            let n = bytes.len();
+            if n >= out_cap {
+                return 1;
+            }
             unsafe {
                 std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, n);
                 *out_buf.add(n) = 0;
