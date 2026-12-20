@@ -1362,13 +1362,23 @@ static int run_cli(int argc, char **argv) {
         if (argc != 3) { print_usage(); return 2; }
         FILE *bf = open_batch_input(argv[2]);
         if (!bf) return 2;
-        fseek(bf, 0, SEEK_END);
+        // A failed seek can leave the position at zero, like an empty batch.
+        if (fseek(bf, 0, SEEK_END) != 0) {
+            fclose(bf);
+            return 2;
+        }
         long flen = ftell(bf);
-        fseek(bf, 0, SEEK_SET);
-        if (flen < 0) { fclose(bf); return 2; }
+        if (flen < 0 || fseek(bf, 0, SEEK_SET) != 0) {
+            fclose(bf);
+            return 2;
+        }
         uint8_t *raw = (uint8_t *)malloc((size_t)flen + 1);
-        if (!raw || (flen > 0 && fread(raw, 1, (size_t)flen, bf) != (size_t)flen)) {
-            free(raw); fclose(bf); return 2;
+        // Some virtual files report zero length but still return bytes.
+        if (!raw || fread(raw, 1, (size_t)flen, bf) != (size_t)flen ||
+            fgetc(bf) != EOF || ferror(bf)) {
+            free(raw);
+            fclose(bf);
+            return 2;
         }
         fclose(bf);
         goose_init(argc, argv);

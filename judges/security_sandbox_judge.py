@@ -7,7 +7,7 @@ Verifies:
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
          Reject truncated local targets, malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Reject trailing arguments, misplaced profiling options, unpaired batch/PPM FIFOs and image paths that overwrite input or each other.
+  SEC-4: Reject trailing arguments, misplaced profiling options, unseekable batch inputs, readerless PPM FIFOs and image paths that overwrite input or each other.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          invalid count, viewport, scale, margin and coordinate rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
@@ -273,6 +273,12 @@ def test_cli_script_opt_in():
             result = subprocess.run([CLI, "batch", batch_pipe], capture_output=True, timeout=10)
             if result.returncode != 2 or result.stdout:
                 raise AssertionError(f"batch FIFO without writer: {result}")
+        # Linux procfs reports zero length despite supplying content.
+        if sys.platform == "linux" and Path("/proc/self/status").is_file():
+            result = subprocess.run([CLI, "batch", "/proc/self/status"],
+                                    capture_output=True, timeout=10)
+            if result.returncode != 2 or result.stdout:
+                raise AssertionError(f"misreported batch length: {result}")
         # A malformed batch header must not consume payload or emit a result.
         batch = Path(directory) / "batch.bin"
         for frame in (b"D|0|0", b"D|\n", b"T|data||\n", b"D|0|0junk\n",
