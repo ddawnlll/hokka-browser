@@ -273,6 +273,9 @@ const char *hokka_net_diagnostic_url(const char *url) {
         if (byte == 0xc2 && cursor[1] == 0xad) {
             return "[redacted]"; // U+00AD soft hyphen
         }
+        if (byte == 0xe1 && cursor[1] == 0xa0 && cursor[2] == 0x8e) {
+            return "[redacted]"; // U+180E Mongolian vowel separator
+        }
         if (byte == 0xef && cursor[1] == 0xbb && cursor[2] == 0xbf) {
             return "[redacted]"; // U+FEFF zero width no-break space
         }
