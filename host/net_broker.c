@@ -226,6 +226,7 @@ static int has_private_scheme(const char *scheme, size_t scheme_length) {
         ((scheme_length >= sizeof("ssh+") && has_url_scheme(scheme, "ssh+")) ||
          (scheme_length >= sizeof("postgresql+") && has_url_scheme(scheme, "postgresql+")) ||
          (scheme_length >= sizeof("postgres+") && has_url_scheme(scheme, "postgres+")) ||
+         (scheme_length >= sizeof("mssql+") && has_url_scheme(scheme, "mssql+")) ||
          (scheme_length >= sizeof("mysql+") && has_url_scheme(scheme, "mysql+")))) {
         return 1;
     }
@@ -267,6 +268,7 @@ static int has_private_scheme(const char *scheme, size_t scheme_length) {
         has_url_scheme(scheme, "ldapi:") ||
         has_url_scheme(scheme, "postgresql:") || has_url_scheme(scheme, "postgres:") ||
         has_url_scheme(scheme, "mysql:") || has_url_scheme(scheme, "mysqlx:") ||
+        has_url_scheme(scheme, "mssql:") ||
         has_url_scheme(scheme, "redis:") || has_url_scheme(scheme, "rediss:") ||
         has_url_scheme(scheme, "mongodb:") || has_url_scheme(scheme, "mongodb+srv:") ||
         has_url_scheme(scheme, "imap:") || has_url_scheme(scheme, "imaps:") ||
