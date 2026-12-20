@@ -35,7 +35,7 @@
 #   malformed UTF-8, URLs over 160 bytes,
 #   percent signs, userinfo, queries, fragments and
 #   ASCII and C1 controls, soft hyphens, Unicode line breaks, invisible operators,
-#   bidi, combining grapheme joiner, interlinear annotation and legacy formatting controls.
+#   Hangul fillers, bidi, combining grapheme joiner, interlinear annotation and legacy formatting controls.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -326,6 +326,7 @@ def main() -> int:
         blocked_hosts = (
             "https://example.com/",
             "https://example.com/\u200djoined\u2060text",
+            "https://example.com/\u115e\u1161\u3163\u3165\uffa1",
             "https://example.com/\u00a0space",
             "https://example.com/\u0800\ud7ff\U00010000\U0010ffff",
             "https://example.com/".ljust(157, "x") + "\u20ac",
@@ -466,6 +467,10 @@ def main() -> int:
                           "https://example.com/\u009flast-control",
                           "https://example.com/\u00adsoft-hyphen",
                           "https://example.com/a\u034fb",
+                          "https://example.com/a\u115fb",
+                          "https://example.com/a\u1160b",
+                          "https://example.com/a\u3164b",
+                          "https://example.com/a\uffa0b",
                           "https://example.com/\u180emongolian-vowel-separator",
                           "https://example.com/\u200bzero-width-space",
                           "https://example.com/\ufeffzero-width-no-break-space",
