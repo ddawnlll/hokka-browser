@@ -233,7 +233,7 @@ static int has_private_scheme(const char *scheme) {
         has_url_scheme(scheme, "mailto:") || has_url_scheme(scheme, "geo:");
 }
 
-// Skip spaces and invisible joiners only in diagnostic prefixes, never for fetching.
+// Skip spaces, joiners and variation selectors only in diagnostic prefixes.
 // The label scan already rejects control characters and line separators.
 static const char *skip_diagnostic_spaces(const char *text) {
     const unsigned char *cursor = (const unsigned char *)text;
@@ -242,7 +242,14 @@ static const char *skip_diagnostic_spaces(const char *text) {
             ++cursor;
         } else if (*cursor == 0xc2 && cursor[1] == 0xa0) {
             cursor += 2;
-        } else if ((*cursor == 0xe1 && cursor[1] == 0x9a && cursor[2] == 0x80) ||
+        } else if (*cursor == 0xf3 && cursor[1] == 0xa0 &&
+                   (cursor[2] == 0x84 || cursor[2] == 0x85 || cursor[2] == 0x86 ||
+                    (cursor[2] == 0x87 && cursor[3] <= 0xaf))) {
+            cursor += 4; // U+E0100..U+E01EF
+        } else if ((*cursor == 0xef && cursor[1] == 0xb8 && cursor[2] <= 0x8f) ||
+                   (*cursor == 0xe1 && cursor[1] == 0xa0 &&
+                    cursor[2] >= 0x8b && cursor[2] <= 0x8f) ||
+                   (*cursor == 0xe1 && cursor[1] == 0x9a && cursor[2] == 0x80) ||
                    (*cursor == 0xe2 && cursor[1] == 0x80 &&
                     ((cursor[2] >= 0x80 && cursor[2] <= 0x8d) || cursor[2] == 0xaf)) ||
                    (*cursor == 0xe2 && cursor[1] == 0x81 &&
@@ -336,6 +343,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
             return "[redacted]";
         }
     }
+    if (continuations) return "[redacted]";
     // The CLI reports the original path, not its file: conversion. Treat
     // single-letter prefixes as possible Windows drives, including C:relative.
     const char *scheme = url + strspn(url, " ");
@@ -371,7 +379,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
             return "[redacted]";
         }
     }
-    if (continuations || has_private_scheme(scheme)) {
+    if (has_private_scheme(scheme)) {
         return "[redacted]";
     }
     return url;
