@@ -1316,18 +1316,32 @@ static int run_cli(int argc, char **argv) {
         while (pos < flen) {
             long nl = pos;
             while (nl < flen && raw[nl] != '\n') nl++;
-            if (nl >= flen) break;
+            if (nl >= flen || nl - pos < 3) {
+                free(raw);
+                goose_exit();
+                return 1;
+            }
             long hlen = nl - pos;
             const uint8_t *hdr = raw + pos;
             pos = nl + 1;
-            if (hlen < 3) break;
+
             const uint8_t *last_bar = NULL;
             for (long i = hlen - 1; i >= 0; i--) {
                 if (hdr[i] == '|') { last_bar = hdr + i; break; }
             }
             if (!last_bar) { free(raw); goose_exit(); return 1; }
-            long blen = strtol((const char *)(last_bar + 1), NULL, 10);
-            if (blen < 0 || pos + blen > flen) { free(raw); goose_exit(); return 1; }
+            // Bound conversion to this header, even when the length is empty.
+            raw[nl] = '\0';
+            const char *length_text = (const char *)(last_bar + 1);
+            char *length_end;
+            errno = 0;
+            long blen = strtol(length_text, &length_end, 10);
+            if (*length_text < '0' || *length_text > '9' || errno != 0 ||
+                length_end != (char *)(raw + nl) || blen > flen - pos) {
+                free(raw);
+                goose_exit();
+                return 1;
+            }
             const uint8_t *payload = raw + pos;
             pos += blen;
             if (hdr[0] == 'T' && hdr[1] == '|') {
