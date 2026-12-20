@@ -7,7 +7,7 @@ Verifies:
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Verify semantic, inspect and benchmark flag order, run counts, first and repeated JS fetch and execution timings,
-         fixture identity and DOM mutation in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
+         fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -208,9 +208,9 @@ def test_cli_script_opt_in():
 
             # Timings alone cannot prove the external script ran. The summary describes the last load.
             nodes_after_load = benchmark["summary"]["dom_nodes"]
-            if not flags:
-                default_nodes = nodes_after_load
-            expected_nodes = default_nodes + int(enabled)
+            # The fixture has six nodes before local.js appends one div. Using the
+            # default run as its own baseline would hide an extra mutation in every mode.
+            expected_nodes = 7 if enabled else 6
             if type(nodes_after_load) is not int or nodes_after_load != expected_nodes:
                 raise AssertionError(f"--bench-full {flags}: expected {expected_nodes} DOM nodes, got {nodes_after_load!r}")
             # The single-load path runs external scripts outside the full benchmark loop.
