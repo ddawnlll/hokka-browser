@@ -742,16 +742,16 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
     return !written || !closed;
 }
 
-// Reject invalid workloads rather than reporting results for a clamped count.
-static int parse_benchmark_count(const char *text, int minimum, int maximum, int *count) {
+// Reject malformed or out-of-range integers before narrowing to int.
+static int parse_bounded_int(const char *text, int minimum, int maximum, int *value) {
     char *end;
     errno = 0;
     long requested = strtol(text, &end, 10);
     if (errno || end == text || *end != '\0' || requested < minimum || requested > maximum) {
-        fprintf(stderr, "error: expected benchmark count in %d..%d\n", minimum, maximum);
+        fprintf(stderr, "error: expected integer in %d..%d\n", minimum, maximum);
         return 0;
     }
-    *count = (int)requested;
+    *value = (int)requested;
     return 1;
 }
 
@@ -1184,7 +1184,9 @@ static int run_cli(int argc, char **argv) {
             } else if ((strcmp(argv[i], "--d\xc3\xbczey") == 0 || strcmp(argv[i], "--duzey") == 0) && i + 1 < argc) {
                 level_str = argv[++i];
             } else if (strcmp(argv[i], "--width") == 0 && i + 1 < argc) {
-                width = atoi(argv[++i]);
+                if (!parse_bounded_int(argv[++i], 1, INT_MAX, &width)) {
+                    return 2;
+                }
             } else if (strcmp(argv[i], "--js") == 0) {
                 enable_js = 1;
             } else if (strcmp(argv[i], "--no-js") == 0) {
@@ -1423,26 +1425,30 @@ static int run_cli(int argc, char **argv) {
         argi = 5;
     } else if (strcmp(mode, "--lifecycle-bench") == 0) {
         if (argc < 4) { print_usage(); return 2; }
-        if (!parse_benchmark_count(argv[3], 1, 500, &lifecycle_tabs)) {
+        if (!parse_bounded_int(argv[3], 1, 500, &lifecycle_tabs)) {
             return 2;
         }
         argi = 4;
     } else if (strcmp(mode, "--park-cycles") == 0) {
         if (argc < 4) { print_usage(); return 2; }
-        if (!parse_benchmark_count(argv[3], 1, 10000, &park_cycles)) {
+        if (!parse_bounded_int(argv[3], 1, 10000, &park_cycles)) {
             return 2;
         }
         argi = 4;
     }
     while (argi < argc) {
         if (strcmp(argv[argi], "--width") == 0 && argi + 1 < argc) {
-            width = atoi(argv[argi + 1]);
+            if (!parse_bounded_int(argv[argi + 1], 1, INT_MAX, &width)) {
+                return 2;
+            }
             argi += 2;
         } else if (strcmp(argv[argi], "--height") == 0 && argi + 1 < argc) {
-            height = atoi(argv[argi + 1]);
+            if (!parse_bounded_int(argv[argi + 1], 1, INT_MAX, &height)) {
+                return 2;
+            }
             argi += 2;
         } else if (strcmp(argv[argi], "--runs") == 0 && argi + 1 < argc) {
-            if (!parse_benchmark_count(argv[argi + 1], 1, 200, &bench_runs)) {
+            if (!parse_bounded_int(argv[argi + 1], 1, 200, &bench_runs)) {
                 return 2;
             }
             argi += 2;
@@ -1454,7 +1460,7 @@ static int run_cli(int argc, char **argv) {
             g_sized_decode = 0;
             argi += 1;
         } else if (strcmp(argv[argi], "--scroll-sim") == 0 && argi + 1 < argc) {
-            if (!parse_benchmark_count(argv[argi + 1], 0, INT_MAX, &scroll_cycles)) {
+            if (!parse_bounded_int(argv[argi + 1], 0, INT_MAX, &scroll_cycles)) {
                 return 2;
             }
             argi += 2;

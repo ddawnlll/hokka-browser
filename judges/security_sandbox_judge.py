@@ -8,7 +8,7 @@ Verifies:
          Reject truncated local targets, malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
-         invalid benchmark count rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
+         invalid benchmark count and viewport rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -265,12 +265,15 @@ def test_cli_script_opt_in():
             'document.body.appendChild(document.createElement("div"));', encoding="utf-8")
         paint_bytes = paint_fixture.stat().st_size
         benchmark_bytes = benchmark_fixture.stat().st_size
-        # Invalid counts must not silently produce a different workload.
+        # Invalid counts or dimensions must not silently change the workload.
         for arguments, minimum, maximum in (
             (("--bench-full", benchmark_fixture, "--runs"), 1, 200),
             (("--lifecycle-bench", benchmark_fixture), 1, 500),
             (("--park-cycles", benchmark_fixture), 1, 10000),
             (("--image-mem", paint_fixture, "--scroll-sim"), 0, 2**31 - 1),
+            (("--scene", paint_fixture, "--width"), 1, 2**31 - 1),
+            (("--scene", paint_fixture, "--height"), 1, 2**31 - 1),
+            (("inspect", "sayfa", paint_fixture, "--width"), 1, 2**31 - 1),
         ):
             for count in ("1junk", "", *map(str, range(-1, minimum)), str(maximum + 1), "9" * 40):
                 result = subprocess.run([CLI, *arguments, count], capture_output=True, timeout=10)
