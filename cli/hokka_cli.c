@@ -27,7 +27,7 @@
 // INVARIANTS
 //   - Calls goose_init() once on startup and goose_exit() before exit.
 //   - Returns nonzero exit codes on bad flags, I/O errors, or empty loads.
-//   - PPM outputs never wait for a FIFO reader to connect.
+//   - On POSIX, batch inputs and PPM outputs never wait for a FIFO peer.
 //   - Never duplicates parsing, layout, or semantic logic outside Goose.
 //
 // MONOGRAPH   [M:Y8] [M:I8] [M:I9] [M:M1c] [M:0.5.2§10d]
@@ -276,6 +276,24 @@ static uint32_t g_jobs_failed = 0;
 // #127 display-sized decode is the default; the judge can force intrinsic
 // decode in the same binary for a before/after comparator.
 static int g_sized_decode = 1;
+
+// Batch framing requires a seekable file. Check the opened file, not its path.
+static FILE *open_batch_input(const char *path) {
+#ifdef O_NONBLOCK
+    int descriptor = open(path, O_RDONLY | O_NONBLOCK);
+    if (descriptor < 0) return NULL;
+    struct stat input;
+    if (fstat(descriptor, &input) != 0 || !S_ISREG(input.st_mode)) {
+        close(descriptor);
+        return NULL;
+    }
+    FILE *stream = fdopen(descriptor, "rb");
+    if (!stream) close(descriptor);
+    return stream;
+#else
+    return fopen(path, "rb");
+#endif
+}
 
 // Fail instead of waiting indefinitely for a missing or stalled FIFO reader.
 static FILE *open_ppm_output(const char *path) {
@@ -1342,7 +1360,7 @@ static int run_cli(int argc, char **argv) {
     }
     if (strcmp(mode, "batch") == 0) {
         if (argc != 3) { print_usage(); return 2; }
-        FILE *bf = fopen(argv[2], "rb");
+        FILE *bf = open_batch_input(argv[2]);
         if (!bf) return 2;
         fseek(bf, 0, SEEK_END);
         long flen = ftell(bf);
