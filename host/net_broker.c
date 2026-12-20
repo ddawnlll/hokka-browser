@@ -450,18 +450,21 @@ const char *hokka_net_diagnostic_url(const char *url) {
         }
         if (quote[0] == 0xc2 && (quote[1] == 0xab || quote[1] == 0xbb)) {
             payload = skip_diagnostic_spaces(separator + 2); // « or »
+        } else if (quote[0] == 0xd8 && (quote[1] == 0x8c || quote[1] == 0x9b)) {
+            payload = skip_diagnostic_spaces(separator + 2); // Arabic comma or semicolon
         } else if (quote[0] == 0xe2 && quote[1] == 0x80 &&
                    ((quote[2] >= 0x98 && quote[2] <= 0x9f) ||
                     quote[2] == 0xb9 || quote[2] == 0xba)) {
             payload = skip_diagnostic_spaces(separator + 3); // Curly quotes, ‹ or ›
         } else if (quote[0] == 0xef && quote[1] == 0xbd &&
-                   quote[2] >= 0xa2 && quote[2] <= 0xa4) {
-            // Halfwidth corner brackets and ideographic comma (U+FF62–FF64).
+                   quote[2] >= 0xa1 && quote[2] <= 0xa4) {
+            // Halfwidth ideographic full stop, corner brackets and comma (U+FF61–FF64).
             payload = skip_diagnostic_spaces(separator + 3);
         } else if (quote[0] == 0xe3 && quote[1] == 0x80 &&
-                   (quote[2] == 0x81 || (quote[2] >= 0x88 && quote[2] <= 0x91) ||
+                   (quote[2] == 0x81 || quote[2] == 0x82 ||
+                    (quote[2] >= 0x88 && quote[2] <= 0x91) ||
                     (quote[2] >= 0x94 && quote[2] <= 0x9f))) {
-            // Ideographic comma (U+3001), CJK brackets and quotes (U+3008–3011, U+3014–301F).
+            // Ideographic comma and full stop, CJK brackets and quotes.
             payload = skip_diagnostic_spaces(separator + 3);
         } else if (!space_separator && !strchr(":,;|&([{<'\"`", delimiter)) {
             continue;
