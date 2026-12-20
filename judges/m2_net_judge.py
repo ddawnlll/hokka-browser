@@ -35,7 +35,7 @@
 #   IMAP mailbox paths, POP3 message selectors, mail message and content IDs,
 #   OTP provisioning and migration URLs, wrapped private targets obscured by spaces, Braille blanks or joiners,
 #   malformed UTF-8, URLs over 160 bytes,
-#   percent signs, userinfo, path assignments, private URLs in path parameters, queries, fragments and
+#   percent signs, userinfo, path assignments, private URLs in path parameters and lists, queries, fragments and
 #   ASCII and C1 controls, soft hyphens, Unicode line breaks, invisible operators,
 #   Hangul fillers, bidi, combining grapheme joiner, interlinear annotation and legacy formatting controls.
 #
@@ -397,10 +397,12 @@ def main() -> int:
             "otpauth://totp/private-label", "  OtPaUtH://hotp/private-label", "otpauthx:visible-marker",
             "otpauth-migration://offline/private-marker", "otpauth-migrationx:visible-marker",
             "outer://host.invalid/telx:visible-marker",
+            "archive://example.invalid/list/public,otpauthx:visible-marker",
         ))
         nested_private = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
                           "archive://example.invalid/open/target=otpauth:private-marker",
                           "archive://example.invalid/open;otpauth:private-marker",
+                          "archive://example.invalid/list/public,otpauth:private-marker",
                           "outer:mid:private-message", "outer:cid:private-content",
                           "outer:imap://mail.invalid/private-folder",
                           "outer:imaps://mail.invalid/private-folder",
