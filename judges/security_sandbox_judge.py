@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
+  SEC-4: Verify rendered pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
@@ -190,6 +190,12 @@ def test_cli_script_opt_in():
         fixture.write_text('<!doctype html><h1 id="marker">static</h1>'
                            '<script>document.getElementById("marker").textContent="executed";</script>',
                            encoding="utf-8")
+        # A solid viewport makes script execution observable without font dependencies.
+        paint_fixture = Path(directory) / "paint.html"
+        paint_fixture.write_text('<!doctype html><body style="margin:0">'
+                                 '<div id="box" style="width:16px;height:16px;background:#ff0000"></div>'
+                                 '<script>document.getElementById("box").setAttribute("style",'
+                                 '"width:16px;height:16px;background:#0000ff");</script>', encoding="utf-8")
         # Keep the link at the viewport origin so the same point hits it in both states.
         link_fixture = Path(directory) / "link.html"
         link_fixture.write_text('<!doctype html><body style="margin:0"><a id="link" href="#static">link</a>'
@@ -203,6 +209,15 @@ def test_cli_script_opt_in():
         for flags, expected in (([], "static"), (["--js"], "executed"),
                                 (["--no-js"], "static"), (["--js", "--no-js"], "static"),
                                 (["--no-js", "--js"], "executed")):
+            enabled = expected == "executed"
+            image = paint_fixture.with_suffix(".ppm")
+            result = subprocess.run([str(CLI), "--render-ppm", str(paint_fixture), str(image),
+                                     "--width", "16", "--height", "16", *flags],
+                                    capture_output=True, timeout=10, check=True)
+            pixel = b"\x00\x00\xff" if enabled else b"\xff\x00\x00"
+            if result.stderr or image.read_bytes() != b"P6\n16 16\n255\n" + pixel * (16 * 16):
+                raise AssertionError(f"--render-ppm {flags}: expected RGB {tuple(pixel)}, {result.stderr!r}")
+            image.unlink()  # A missing render must not reuse the previous frame.
             result = subprocess.run([str(CLI), "--hit-test", str(link_fixture), "5", "8", *flags],
                                     capture_output=True, text=True, timeout=10, check=True)
             if result.stderr or result.stdout != f"#{expected}\n":
@@ -235,7 +250,6 @@ def test_cli_script_opt_in():
             markers = re.findall(r'<h1#marker> (\S+).*\n +#text "(.*)"\n@n\d+ +<script>', tree)
             if result.stderr or tree.count("<h1#marker>") != 1 or markers != [(expected, expected)]:
                 raise AssertionError(f"inspect {flags}: expected {expected}, got {markers}, {result.stderr!r}")
-            enabled = expected == "executed"
             # The fixture has six nodes before local.js appends one div. Using the
             # default run as its own baseline would hide an extra mutation in every mode.
             expected_nodes = 7 if enabled else 6
@@ -259,7 +273,7 @@ def test_cli_script_opt_in():
             if (result.returncode != 2 or result.stdout
                     or result.stderr not in (rejection + b"\n", rejection + b"\r\n")):
                 raise AssertionError(f"WPT did not reject --no-js: {result}")
-    print("[PASS] SEC-4: hit-test, DOM, scene, semantic, inspect and both benchmark modes require --js for scripts; WPT rejects --no-js")
+    print("[PASS] SEC-4: render-ppm, hit-test, DOM, scene, semantic, inspect and both benchmark modes require --js for scripts; WPT rejects --no-js")
 
 
 # The zero-initialized property stays off; the judge opt-in uses a separate
