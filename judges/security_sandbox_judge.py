@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify rendered pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
+  SEC-4: Verify image-mem and render-ppm pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
@@ -206,11 +206,18 @@ def test_cli_script_opt_in():
         benchmark_fixture.write_text('<!doctype html><body><script src="local.js"></script>', encoding="utf-8")
         (Path(directory) / "local.js").write_text(
             'document.body.appendChild(document.createElement("div"));', encoding="utf-8")
+        # Image profiling loads the document separately, without running scripts.
+        image = paint_fixture.with_suffix(".ppm")
+        result = subprocess.run([str(CLI), "--image-mem", str(paint_fixture), "--ppm-out", str(image),
+                                 "--width", "16", "--height", "16"],
+                                capture_output=True, timeout=10, check=True)
+        if result.stderr or image.read_bytes() != b"P6\n16 16\n255\n" + b"\xff\x00\x00" * (16 * 16):
+            raise AssertionError(f"--image-mem: expected static red frame, {result.stderr!r}")
+        image.unlink()
         for flags, expected in (([], "static"), (["--js"], "executed"),
                                 (["--no-js"], "static"), (["--js", "--no-js"], "static"),
                                 (["--no-js", "--js"], "executed")):
             enabled = expected == "executed"
-            image = paint_fixture.with_suffix(".ppm")
             result = subprocess.run([str(CLI), "--render-ppm", str(paint_fixture), str(image),
                                      "--width", "16", "--height", "16", *flags],
                                     capture_output=True, timeout=10, check=True)
@@ -273,7 +280,7 @@ def test_cli_script_opt_in():
             if (result.returncode != 2 or result.stdout
                     or result.stderr not in (rejection + b"\n", rejection + b"\r\n")):
                 raise AssertionError(f"WPT did not reject --no-js: {result}")
-    print("[PASS] SEC-4: render-ppm, hit-test, DOM, scene, semantic, inspect and both benchmark modes require --js for scripts; WPT rejects --no-js")
+    print("[PASS] SEC-4: image-mem defaults to static; render-ppm, hit-test, DOM, scene, semantic, inspect and both benchmark modes require --js for scripts; WPT rejects --no-js")
 
 
 # The zero-initialized property stays off; the judge opt-in uses a separate
