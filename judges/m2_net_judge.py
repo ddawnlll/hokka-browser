@@ -32,7 +32,7 @@
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit file, content, filesystem and view-source URLs, blob handles, inline documents and scripts,
 #   phone, SIP, XMPP, Skype, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
-#   IMAP mailbox paths, POP3 message selectors, mail message and content IDs,
+#   Local and IMAP mailbox paths, POP3 message selectors, mail message and content IDs,
 #   OTP provisioning and migration URLs, wrapped private targets obscured by spaces, Braille blanks or joiners,
 #   malformed UTF-8, URLs over 160 bytes,
 #   percent signs, userinfo, path assignments, private URLs in path parameters, lists, quotes and brackets, queries, fragments and
@@ -382,6 +382,7 @@ def main() -> int:
             "mailto:private-alias", "  MaIlTo:user%40example.invalid", "mailtox:visible-marker",
             "MiD:private-message", "midpoint:visible-marker",
             "CiD:private-content", "cidx:visible-marker",
+            "MaIlBoX://local/private-folder", "mailboxx:visible-marker",
             "ImAp://mail.invalid/private-folder", "imapx:visible-marker",
             "IMAPS://mail.invalid/private-folder", "imapsx:visible-marker",
             "PoP3://mail.invalid/123", "pop3x:visible-marker",
@@ -417,6 +418,7 @@ def main() -> int:
                           "archive:[target]mailto:private-marker",
                           "archive:public!tel:private-marker",
                           "outer:mid:private-message", "outer:cid:private-content",
+                          "outer:mailbox://local/private-folder",
                           "outer:imap://mail.invalid/private-folder",
                           "outer:imaps://mail.invalid/private-folder",
                           "outer:pop3://mail.invalid/123",
@@ -599,7 +601,7 @@ def main() -> int:
                           "tel:", "callto:", "telprompt:", "wtai:", "fax:",
                           "sip:", "sips:", "xmpp:", "skype:",
                           "im:", "matrix:", "irc:", "ircs:", "pres:", "sms:", "mailto:", "geo:",
-                          "mid:", "cid:", "imap:", "imaps:", "pop3:", "pop3s:",
+                          "mid:", "cid:", "mailbox:", "imap:", "imaps:", "pop3:", "pop3s:",
                           "smtp:", "smtps:",
                           "news:", "nntp:", "nntps:",
                           "smsto:", "mms:", "mmsto:", "otpauth:", "otpauth-migration:",
