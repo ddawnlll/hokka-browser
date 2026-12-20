@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify semantic, inspect and benchmark flag order, JS fetch and execution timings,
+  SEC-4: Verify semantic, inspect and benchmark flag order, first and repeated JS fetch and execution timings,
          exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
@@ -182,19 +182,24 @@ def test_cli_script_opt_in():
                 raise AssertionError(f"inspect {flags}: expected {expected}, got {markers}, {result.stderr!r}")
             # The full benchmark executes scripts in its own loop. Check the measured
             # phase as well as the requested flag, not a performance threshold.
-            result = subprocess.run([str(CLI), "--bench-full", str(benchmark_fixture), "--runs", "1", *flags],
+            result = subprocess.run([str(CLI), "--bench-full", str(benchmark_fixture), "--runs", "2", *flags],
                                     capture_output=True, timeout=10, check=True)
             benchmark = json.loads(result.stdout, object_pairs_hook=unique_fields)
-            observation, = benchmark["observations"]
             enabled = expected == "executed"
             if result.stderr or benchmark["js_enabled"] is not enabled:
                 raise AssertionError(f"--bench-full {flags}: expected JS enabled={enabled}, got {result}")
-            for phase in ("js_fetch_us", "js_exec_us"):
-                duration = observation[phase]
-                # JSON booleans compare equal to 0 and 1; neither is timing evidence.
-                if (type(duration) not in (int, float) or not math.isfinite(duration)
-                        or not (duration > 0 if enabled else duration == 0)):
-                    raise AssertionError(f"--bench-full {flags}: {phase}={duration!r}, JS enabled={enabled}")
+            # Require both loads in the same process, not two copies of the first.
+            for run, observation in enumerate(benchmark["observations"]):
+                if type(observation["run"]) is not int or observation["run"] != run:
+                    raise AssertionError(f"--bench-full {flags}: expected run {run}, got {observation}")
+                for phase in ("js_fetch_us", "js_exec_us"):
+                    duration = observation[phase]
+                    # JSON booleans compare equal to 0 and 1; neither is timing evidence.
+                    if (type(duration) not in (int, float) or not math.isfinite(duration)
+                            or not (duration > 0 if enabled else duration == 0)):
+                        raise AssertionError(f"--bench-full {flags} run {run}: {phase}={duration!r}, JS enabled={enabled}")
+            if len(benchmark["observations"]) != 2:
+                raise AssertionError(f"--bench-full {flags}: expected two observations")
         # WPT forces scripts on, so it must reject an explicit opt-out at option parsing.
         # Require the complete diagnostic, including its platform line ending.
         rejection = b"error: unknown option: --no-js"
