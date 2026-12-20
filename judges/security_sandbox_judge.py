@@ -3,7 +3,7 @@
 Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 
 Verifies:
-  SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
+  SEC-1: Require clean stderr, exact denial evidence and failure on lost probe output.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
          Reject truncated local targets, malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
@@ -146,15 +146,15 @@ def test_resolver_capacity():
                                  f"stdout={len(result.stdout)} bytes")
 
 
-# A buffered write can succeed even when flushing the URL fails.
-def test_resolver_output_failure():
+# A buffered write can succeed even when flushing the evidence fails.
+def test_stdout_failure():
     if not Path("/dev/full").is_char_device():
         return
     with open("/dev/full", "wb") as destination:
-        result = subprocess.run([str(CLI), "--resolve", "https://example.org/", "test"],
-                                stdout=destination, timeout=10)
-    if result.returncode != 1:
-        raise AssertionError(f"expected resolver write failure, exit={result.returncode}")
+        for arguments in (["--resolve", "https://example.org/", "test"], ["--sandbox-probe"]):
+            result = subprocess.run([CLI, *arguments], stdout=destination, timeout=10)
+            if result.returncode != 1:
+                raise AssertionError(f"expected {arguments[0]} write failure, exit={result.returncode}")
 
 
 # html and body occupy two of the 512 open elements allowed by core/limits.goose.
@@ -407,7 +407,7 @@ def main() -> int:
     test_local_target_cutoff()
     test_resolver_utf8()
     test_resolver_capacity()
-    test_resolver_output_failure()
+    test_stdout_failure()
     test_hostile_nested_and_nul_html()
     test_cli_script_opt_in()
     test_default_safe_js_posture()

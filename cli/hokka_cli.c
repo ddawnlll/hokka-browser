@@ -1079,16 +1079,13 @@ static int probe_denied(const char *path, int flags) {
     return 0;
 }
 
-// Report success only after the complete URL line reaches the output stream.
+// Check the URL line for short writes; main checks the final flush.
 static int write_resolved_url(const void *url, size_t length) {
-    if (fwrite(url, 1, length, stdout) != length || fputc('\n', stdout) == EOF) {
-        return 1;
-    }
-    return fflush(stdout) == EOF || ferror(stdout);
+    return fwrite(url, 1, length, stdout) != length || fputc('\n', stdout) == EOF;
 }
 
 // Dispatch CLI commands; the sandbox probe exits before engine initialization.
-int main(int argc, char **argv) {
+static int run_cli(int argc, char **argv) {
     if (argc >= 2 && strcmp(argv[1], "--sandbox-probe") == 0) {
         // Prove both operations work before applying policy [M:0.5.2§12.1].
         char temporary_path[] = "/tmp/hokka-probe-XXXXXX";
@@ -1991,4 +1988,11 @@ int main(int argc, char **argv) {
 
     goose_exit();
     return rc;
+}
+
+// Reject lost evidence, including buffered writes that fail only at exit.
+int main(int argc, char **argv) {
+    int status = run_cli(argc, argv);
+    if (status != 0) return status;
+    return fflush(stdout) == EOF || ferror(stdout);
 }
