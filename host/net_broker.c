@@ -31,8 +31,7 @@
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
 //   - Wrapped private targets stay hidden after colons, slashes, semicolons,
-//     commas or ampersands,
-//     even with spaces or Braille blanks inside schemes.
+//     commas, ampersands or pipes, even with spaces or Braille blanks inside schemes.
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
 //   - Never echo decoded paths: percent escapes can introduce control bytes.
 //   - Caps response body at 16 MiB and redirects at 10 hops.
@@ -375,7 +374,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
     }
     // Hide absolute, dot-relative and home-relative paths but preserve ordinary //host URLs.
     for (const char *separator = scheme + prefix_length; separator;
-         separator = strpbrk(separator + 1, ":/;,&")) {
+         separator = strpbrk(separator + 1, ":/;,&|")) {
         const char *payload = skip_diagnostic_spaces(separator + 1);
         // Consume only the authority delimiter, not a path after it.
         if (*separator == ':' && strncmp(payload, "//", 2) == 0) {
