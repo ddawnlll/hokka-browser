@@ -7,7 +7,7 @@ Verifies:
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
          Reject truncated local targets, malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Reject trailing arguments, misplaced profiling options, unseekable batch inputs, readerless PPM FIFOs and image paths that overwrite input or each other.
+  SEC-4: Reject trailing arguments, misplaced profiling options, unseekable batch inputs, NUL in batch headers, readerless PPM FIFOs and image paths that overwrite input or each other.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          invalid count, viewport, scale, margin and coordinate rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
@@ -282,15 +282,18 @@ def test_cli_script_opt_in():
         # A malformed batch header must not consume payload or emit a result.
         batch = Path(directory) / "batch.bin"
         for frame in (b"D|0|0", b"D|\n", b"T|data||\n", b"D|0|0junk\n",
+                      b"T|data|a\x00b|1\nx", b"T|data\x00||1\nx",
                       b"D|0\n", b"D|2|0\n", b"D|0|0|0\n", b"D|0\x00junk|0\n",
                       b"D|0|0\x00junk\n", b"D|0|1\n", b"D|0|99999999999999999999\n"):
             batch.write_bytes(frame)
             result = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
             if result.returncode != 1 or result.stdout:
                 raise AssertionError(f"invalid batch frame {frame!r}: {result}")
-        batch.write_bytes(b"D|0|0\nD|1|0\nT|data||1\nx")
+        batch.write_bytes(b"D|0|0\nD|1|0\nT|data||1\nxT|data||1\n\x00")
         result = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
-        if result.returncode or len(result.stdout.splitlines()) != 3:
+        records = result.stdout.splitlines()
+        if (result.returncode or len(records) != 4 or
+                json.loads(records[-1]) != {"ok": True, "out": [["Character", "\x00"]]}):
             raise AssertionError(f"valid batch frames: {result}")
         # A misspelled option must not yield a successful probe, batch or URL result.
         for arguments in (("--sandbox-probe",), ("batch", batch), ("--resolve", "https://example.org/", "test")):

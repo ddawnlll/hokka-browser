@@ -1385,8 +1385,11 @@ static int run_cli(int argc, char **argv) {
         long pos = 0;
         while (pos < flen) {
             long nl = pos;
-            while (nl < flen && raw[nl] != '\n') nl++;
-            if (nl >= flen || nl - pos < 3) {
+            // Only the length-delimited payload may contain NUL bytes.
+            while (nl < flen && raw[nl] != '\n' && raw[nl] != '\0') {
+                nl++;
+            }
+            if (nl >= flen || raw[nl] != '\n' || nl - pos < 3) {
                 free(raw);
                 goose_exit();
                 return 1;
