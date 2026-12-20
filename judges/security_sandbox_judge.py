@@ -8,6 +8,7 @@ Verifies:
          Reject truncated local targets, malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Reject trailing arguments, misplaced profiling options, document FIFOs, unseekable batch inputs, NUL in batch headers, readerless PPM FIFOs and image paths that overwrite input or each other.
+         Require a redacted denial one byte above the 16 MiB local document cap.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          invalid count, viewport, scale, margin and coordinate rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
@@ -266,6 +267,15 @@ def test_cli_script_opt_in():
             'document.body.appendChild(document.createElement("div"));', encoding="utf-8")
         paint_bytes = paint_fixture.stat().st_size
         benchmark_bytes = benchmark_fixture.stat().st_size
+        # A sparse file exercises the broker limit without allocating the body.
+        oversized = Path(directory) / "oversized.html"
+        with oversized.open("wb") as document:
+            document.truncate(16 * 1024 * 1024 + 1)
+        result = subprocess.run([CLI, "--dom", oversized], capture_output=True,
+                                text=True, timeout=10)
+        if (result.returncode != 1 or result.stdout or
+                result.stderr != "error: fetch failed for [redacted]: file size out of bounds\n"):
+            raise AssertionError("expected only a redacted local file size denial")
         # Neither the broker nor the batch reader may wait for a FIFO writer.
         if hasattr(os, "mkfifo"):
             input_pipe = Path(directory) / "input.pipe"
