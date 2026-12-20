@@ -86,13 +86,14 @@ def test_disallowed_schemes_rejected():
                 # Digits and +, -, . continue the scheme, not just letters.
                 "file2://127.0.0.1/file", "https+unix://127.0.0.1/file",
                 "http-alt://127.0.0.1/file", "file.test://127.0.0.1/file"):
-        result = subprocess.run([str(CLI), "--semantic", url], capture_output=True,
-                                text=True, timeout=10)
+        # Text mode would silently turn a bare carriage return into a newline.
+        result = subprocess.run([str(CLI), "--semantic", url], capture_output=True, timeout=10)
         if result.stdout:
             raise AssertionError(f"unexpected stdout for blocked URL {url}")
         label = "[redacted]" if url.lower().startswith(("data:", "javascript:")) else url
         denial = f"error: fetch failed for {label}: blocked URL scheme (only http, https, file allowed)"
-        if result.returncode != 1 or result.stderr != denial + "\n":
+        expected = denial.encode("ascii")
+        if result.returncode != 1 or result.stderr not in (expected + b"\n", expected + b"\r\n"):
             raise AssertionError(f"expected only {denial!r}, exit={result.returncode}")
     print("[PASS] SEC-2: Disallowed schemes and allowlist lookalikes rejected")
 
