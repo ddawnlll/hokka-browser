@@ -395,6 +395,7 @@ def main() -> int:
             "mms:123", "mmsx:visible-marker", "MmStO:123:private-message", "mmstox:visible-marker",
             "otpauth://totp/private-label", "  OtPaUtH://hotp/private-label", "otpauthx:visible-marker",
             "otpauth-migration://offline/private-marker", "otpauth-migrationx:visible-marker",
+            "outer://host.invalid/telx:visible-marker",
         ))
         nested_private = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
                           "outer:mid:private-message", "outer:cid:private-content",
@@ -419,6 +420,9 @@ def main() -> int:
                           "wrap:IrCs://example.invalid/private-channel",
                           # No leading slash: path redaction must not mask a missed file: scheme.
                           "archive:FiLe:private-marker",
+                          "outer:archive/FiLe:private-marker",
+                          "outer://host.invalid/TeL:12025550123",
+                          "outer://host.invalid/path/fi\u2800le:private-marker",
                           "archive:\u00a0file:private-marker",
                           "archive:file\u00a0:private-marker",
                           "archive:fi le:private-marker",

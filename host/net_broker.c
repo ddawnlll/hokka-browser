@@ -30,7 +30,7 @@
 //     bidi or legacy formatting controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
-//   - Wrapped private targets stay hidden with spaces or Braille blanks inside schemes or around colons.
+//   - Wrapped private targets stay hidden after colons or slashes, even with spaces or Braille blanks inside schemes.
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
 //   - Never echo decoded paths: percent escapes can introduce control bytes.
 //   - Caps response body at 16 MiB and redirects at 10 hops.
@@ -371,10 +371,11 @@ const char *hokka_net_diagnostic_url(const char *url) {
         return "[redacted]";
     }
     // Hide absolute, dot-relative and home-relative paths but preserve ordinary //host URLs.
-    for (const char *colon = scheme + prefix_length; colon; colon = strchr(colon + 1, ':')) {
-        const char *payload = skip_diagnostic_spaces(colon + 1);
+    for (const char *separator = scheme + prefix_length; separator;
+         separator = strpbrk(separator + 1, ":/")) {
+        const char *payload = skip_diagnostic_spaces(separator + 1);
         // Consume only the authority delimiter, not a path after it.
-        if (strncmp(payload, "//", 2) == 0) {
+        if (*separator == ':' && strncmp(payload, "//", 2) == 0) {
             payload = skip_diagnostic_spaces(payload + 2);
         }
         // Spaces and joiners inside a nested scheme defeat literal matching.
@@ -385,6 +386,9 @@ const char *hokka_net_diagnostic_url(const char *url) {
             if (*prefix_end == ':') return "[redacted]";
             next_part = skip_diagnostic_spaces(prefix_end);
         }
+        // A path segment can wrap a private URL without itself being a local path.
+        if (*prefix_end == ':' && has_private_scheme(payload)) return "[redacted]";
+        if (*separator == '/') continue;
         // Ignore the same separators between dots and before the path slash.
         if (*payload == '.') {
             const char *after_dot = skip_diagnostic_spaces(payload + 1);
@@ -393,7 +397,6 @@ const char *hokka_net_diagnostic_url(const char *url) {
         }
         if (payload[0] == '/' ||
             (payload[0] == '~' && payload[strcspn(payload, ":/")] == '/') ||
-            has_private_scheme(payload) ||
             (((payload[0] >= 'A' && payload[0] <= 'Z') ||
               (payload[0] >= 'a' && payload[0] <= 'z')) && payload[1] == ':')) {
             return "[redacted]";
