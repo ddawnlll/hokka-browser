@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify semantic, inspect and benchmark flag order, run counts, first and repeated JS fetch and execution timings,
+  SEC-4: Verify exact semantic and inspect heading text, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
@@ -178,8 +178,9 @@ def test_cli_script_opt_in():
             result = subprocess.run([str(CLI), "inspect", "sayfa", str(fixture), "--json", *flags],
                                     capture_output=True, timeout=10, check=True)
             tree = json.loads(result.stdout, object_pairs_hook=unique_fields)["text"]
-            markers = re.findall(r"<h1#marker> (\S+)", tree)
-            if result.stderr or markers != [expected]:
+            # Read the full text child; the heading preview includes a localized selection label.
+            markers = re.findall(r'<h1#marker> (\S+).*\n +#text "(.*)"$', tree, re.MULTILINE)
+            if result.stderr or markers != [(expected, expected)]:
                 raise AssertionError(f"inspect {flags}: expected {expected}, got {markers}, {result.stderr!r}")
             # The full benchmark executes scripts in its own loop. Check the measured
             # phase as well as the requested flag, not a performance threshold.
