@@ -136,7 +136,7 @@ def check_depth_cutoff(overflow_depth):
                 raise AssertionError(f"{overflow_depth} divs: invalid semantic node role")
             name = node.get("name")
             # Even the unnamed document exports a string; names can include descendant text.
-            if not isinstance(name, str):
+            if not isinstance(name, str) or "\x00" in name:
                 raise AssertionError(f"{overflow_depth} divs: invalid semantic node name")
             if "past limit" in name:
                 raise AssertionError(f"{overflow_depth} divs: overflow marker exposed as {role}")
