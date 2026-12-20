@@ -803,7 +803,7 @@ static void cli_v8_fetch_free(HokkaJsFetchResp *resp) {
 // external <link rel="stylesheet"> and <script src> resources via hokka_url_resolve [M:M2].
 static int load_target_with_resources(const char *target, float width, HokkaNetPolicy policy,
                                       int fetch_scripts, HokkaDevTools *dt, float dpr,
-                                      char *out_base_url, size_t base_cap,
+                                      char *base_url, size_t base_cap,
                                       size_t *out_bytes, double *out_load_us, uint32_t *out_scene_n) {
     char url_buf[4096];
     const char *fetch_url = target;
@@ -812,11 +812,13 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
         strncmp(target, "file://", 7) != 0 &&
         strstr(target, ":") == NULL) {
         char *resolved = realpath(target, NULL);
-        if (resolved) {
-            snprintf(url_buf, sizeof(url_buf), "file://%.4000s", resolved);
-            free(resolved);
-        } else {
-            snprintf(url_buf, sizeof(url_buf), "file://%.4000s", target);
+        int length = snprintf(url_buf, sizeof(url_buf), "file://%s",
+                              resolved ? resolved : target);
+        free(resolved);
+        // A truncated path can name a different, existing file.
+        if (length < 0 || (size_t)length >= sizeof(url_buf)) {
+            fprintf(stderr, "error: local file URL too long\n");
+            return 1;
         }
         fetch_url = url_buf;
     }
@@ -836,16 +838,18 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
         return 1;
     }
 
-    char base_url[4096];
+    int base_length;
     if (doc.final_url && strncmp(doc.final_url, "http", 4) == 0) {
-        snprintf(base_url, sizeof(base_url), "%s", doc.final_url);
+        base_length = snprintf(base_url, base_cap, "%s", doc.final_url);
     } else if (doc.final_url && doc.final_url[0] == '/') {
-        snprintf(base_url, sizeof(base_url), "file://%s", doc.final_url);
+        base_length = snprintf(base_url, base_cap, "file://%s", doc.final_url);
     } else {
-        snprintf(base_url, sizeof(base_url), "%s", fetch_url);
+        base_length = snprintf(base_url, base_cap, "%s", fetch_url);
     }
-    if (out_base_url && base_cap > 0) {
-        snprintf(out_base_url, base_cap, "%s", base_url);
+    if (base_length < 0 || (size_t)base_length >= base_cap) {
+        fprintf(stderr, "error: document base URL too long\n");
+        hokka_net_free(&doc);
+        return 1;
     }
 
     sl_u8 src = { doc.data, (int64_t)doc.len };

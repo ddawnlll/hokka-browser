@@ -5,7 +5,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
-         URL resolution rejects malformed UTF-8, truncated hrefs and output failures.
+         Reject truncated local targets, malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          single-load input length, fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -99,6 +99,22 @@ def test_disallowed_schemes_rejected():
         if result.returncode != 1 or result.stderr not in (expected + b"\n", expected + b"\r\n"):
             raise AssertionError(f"expected only {denial!r}, exit={result.returncode}")
     print("[PASS] SEC-2: Disallowed schemes and allowlist lookalikes rejected")
+
+
+# A missing file must not load an existing file at the old 4000-byte or buffer cutoff.
+def test_local_target_cutoff():
+    if not sys.platform.startswith("linux"):
+        return
+    with tempfile.TemporaryDirectory() as directory:
+        fixture = Path(directory).resolve() / "prefix.html"
+        fixture.write_text("<p>prefix</p>", encoding="utf-8")
+        for cutoff in (4000, 4096 - len("file://") - 1):
+            padding = "/" * (cutoff - len(os.fsencode(fixture)))
+            target = f"{fixture.parent}/{padding}{fixture.name}.missing"
+            result = subprocess.run([str(CLI), "--dom", target],
+                                    capture_output=True, timeout=10)
+            if result.returncode != 1 or result.stdout:
+                raise AssertionError(f"local cutoff {cutoff}: exit={result.returncode}")
 
 
 # POSIX argv can carry invalid UTF-8; only a genuine empty reference inherits the base here.
@@ -378,6 +394,7 @@ def main() -> int:
     if test_os_sandbox_probe():
         return 1
     test_disallowed_schemes_rejected()
+    test_local_target_cutoff()
     test_resolver_utf8()
     test_resolver_capacity()
     test_resolver_output_failure()
