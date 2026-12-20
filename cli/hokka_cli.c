@@ -742,9 +742,9 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
     return !written || !closed;
 }
 
-// Never consume a switch such as --no-js as a missing text argument.
+// Reject empty values and switches such as --no-js before loading the target.
 static int has_text_argument(const char *text) {
-    return text != NULL && strncmp(text, "--", 2) != 0;
+    return text != NULL && *text != '\0' && strncmp(text, "--", 2) != 0;
 }
 
 // Reject malformed or out-of-range integers before narrowing to int.
