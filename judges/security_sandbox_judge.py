@@ -364,9 +364,19 @@ def test_cli_script_opt_in():
                 if result.returncode != 2 or result.stdout or not result.stderr:
                     raise AssertionError(f"{arguments} failed to reject {value!r}: {result}")
         image = paint_fixture.with_suffix(".ppm")
+        images = ROOT / "research/rendering-001/fixtures/r10_images.html"
+        # Preserve the scene when both names first resolve after scene creation.
+        result = subprocess.run([CLI, "--image-mem", images, "--ppm-out", image,
+                                 "--dump-decoded", f"{image.parent}/./{image.name}",
+                                 "--width", "16", "--height", "16"],
+                                capture_output=True, timeout=10)
+        if (result.returncode != 1 or result.stdout
+                or result.stderr != b"error: --ppm-out and --dump-decoded require distinct paths\n"
+                or not image.read_bytes().startswith(b"P6\n16 16\n255\n")):
+            raise AssertionError(f"new scene alias not rejected: {result}")
+        image.unlink()
         # A small scene fails at buffered close; decoded pixels also exercise short writes.
         if Path("/dev/full").is_char_device():
-            images = ROOT / "research/rendering-001/fixtures/r10_images.html"
             for arguments in (("--render-ppm", paint_fixture),
                               ("--image-mem", paint_fixture, "--ppm-out"),
                               ("--image-mem", images, "--dump-decoded")):

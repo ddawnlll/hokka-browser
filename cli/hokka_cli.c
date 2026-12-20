@@ -1629,6 +1629,12 @@ static int run_cli(int argc, char **argv) {
         HokkaMemDetail steady;
         read_mem_detail(&steady);
 
+        // Creating the scene can make a previously missing alias resolvable.
+        if (!output_failed && paths_collide(image_ppm_out, dump_decoded_out)) {
+            fprintf(stderr, "error: --ppm-out and --dump-decoded require distinct paths\n");
+            output_failed = 1;
+        }
+
         // #127 evidence: dump the largest adopted variant for visual comparison.
         if (dump_decoded_out && !output_failed) {
             uint32_t best_id = 0, best_w = 0, best_h = 0;
