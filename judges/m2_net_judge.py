@@ -364,6 +364,7 @@ def main() -> int:
             "skype:private-alias", "  SkYpE:private-alias", "skypex:visible-marker",
             "  TeL:+12025550123", "telx:visible-marker",
             "callto:private-marker", "  CaLlTo:private-alias", "calltox:visible-marker",
+            "TeLpRoMpT:12025550123", "telpromptx:visible-marker",
             "WtAi://wp/mc;12025550123", "wtaix:visible-marker",
             "fax:private-marker", "  FaX:private-marker", "faxx:visible-marker",
             "matrix:u/private-marker:example.org", "matrixx:visible-marker",
@@ -379,6 +380,7 @@ def main() -> int:
             "otpauth-migration://offline/private-marker", "otpauth-migrationx:visible-marker",
         ))
         nested_private = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
+                          "outer:telprompt:12025550123",
                           "outer:WtAi://wp/mc;12025550123",
                           "wrap:FaX:private-marker",
                           "wrap:OtPaUtH-Migration://offline/private-marker",
@@ -537,7 +539,8 @@ def main() -> int:
                       or url.lstrip().lower().startswith((
                           "data:", "javascript:", "blob:", "file:", "content:", "filesystem:",
                           "view-source:", "jar:", "zip:",
-                          "tel:", "callto:", "wtai:", "fax:", "sip:", "sips:", "xmpp:", "skype:",
+                          "tel:", "callto:", "telprompt:", "wtai:", "fax:",
+                          "sip:", "sips:", "xmpp:", "skype:",
                           "im:", "matrix:", "irc:", "ircs:", "pres:", "sms:", "mailto:", "geo:",
                           "smsto:", "mms:", "mmsto:", "otpauth:", "otpauth-migration:",
                           "facetime:", "facetime-audio:"))
