@@ -35,7 +35,7 @@
 #   IMAP mailbox paths, POP3 message selectors, mail message and content IDs,
 #   OTP provisioning and migration URLs, wrapped private targets obscured by spaces, Braille blanks or joiners,
 #   malformed UTF-8, URLs over 160 bytes,
-#   percent signs, userinfo, queries, fragments and
+#   percent signs, userinfo, path assignments, queries, fragments and
 #   ASCII and C1 controls, soft hyphens, Unicode line breaks, invisible operators,
 #   Hangul fillers, bidi, combining grapheme joiner, interlinear annotation and legacy formatting controls.
 #
@@ -398,6 +398,7 @@ def main() -> int:
             "outer://host.invalid/telx:visible-marker",
         ))
         nested_private = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
+                          "archive://example.invalid/open/target=otpauth:private-marker",
                           "outer:mid:private-message", "outer:cid:private-content",
                           "outer:imap://mail.invalid/private-folder",
                           "outer:imaps://mail.invalid/private-folder",
@@ -514,6 +515,7 @@ def main() -> int:
         denials.append((base + "/redir-via-local-absolute", userinfo_denial,
                         ["/redir-via-local-absolute", "/redir-userinfo"]))
         sensitive_urls = (userinfo_target, "https://example.com/?token=query-marker",
+                          "https://example.invalid/open;token=private-marker",
                           "https://example.com/private%3ftoken=private-marker",
                           "https://example.com/".ljust(161, "x"),
                           # 159 characters but 161 UTF-8 bytes: count bytes, not characters.
