@@ -32,7 +32,7 @@
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit file, content, filesystem and view-source URLs, blob handles, inline documents and scripts,
 #   phone, SIP, XMPP, Skype, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
-#   malformed UTF-8, URLs over 160 bytes,
+#   wrapped private targets after Unicode spaces, malformed UTF-8, URLs over 160 bytes,
 #   percent signs, userinfo, queries, fragments and
 #   ASCII and C1 controls, soft hyphens, Unicode line breaks, invisible operators,
 #   Hangul fillers, bidi, combining grapheme joiner, interlinear annotation and legacy formatting controls.
@@ -374,6 +374,9 @@ def main() -> int:
                           "wrap:Im:private-alias", "wrap:pres:private-alias",
                           # No leading slash: path redaction must not mask a missed file: scheme.
                           "archive:FiLe:private-marker",
+                          "archive:\u00a0file:private-marker",
+                          "archive:// \u00a0/home/private-marker",
+                          "outer:\u1680\u2000\u200a //\u202f\u205f\u3000data:,private-marker",
                           "archive://file:///private-marker", r"outer:inner:\\C:\private-marker",
                           r"archive:\\private-host\private-marker",
                           r"wrapper:\Users\private\note",

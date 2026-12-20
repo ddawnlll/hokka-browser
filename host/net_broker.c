@@ -28,6 +28,7 @@
 //     bidi or legacy formatting controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
+//   - Wrapped private targets stay hidden even after Unicode spaces.
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
 //   - Never echo decoded paths: percent escapes can introduce control bytes.
 //   - Caps response body at 16 MiB and redirects at 10 hops.
@@ -231,6 +232,27 @@ static int has_private_scheme(const char *scheme) {
         has_url_scheme(scheme, "mailto:") || has_url_scheme(scheme, "geo:");
 }
 
+// Skip UTF-8 space separators only for diagnostic checks, never for fetching.
+// The label scan already rejects control characters and line separators.
+static const char *skip_diagnostic_spaces(const char *text) {
+    const unsigned char *cursor = (const unsigned char *)text;
+    for (;;) {
+        if (*cursor == ' ') {
+            ++cursor;
+        } else if (*cursor == 0xc2 && cursor[1] == 0xa0) {
+            cursor += 2;
+        } else if ((*cursor == 0xe1 && cursor[1] == 0x9a && cursor[2] == 0x80) ||
+                   (*cursor == 0xe2 && cursor[1] == 0x80 &&
+                    ((cursor[2] >= 0x80 && cursor[2] <= 0x8a) || cursor[2] == 0xaf)) ||
+                   (*cursor == 0xe2 && cursor[1] == 0x81 && cursor[2] == 0x9f) ||
+                   (*cursor == 0xe3 && cursor[1] == 0x80 && cursor[2] == 0x80)) {
+            cursor += 3;
+        } else {
+            return (const char *)cursor;
+        }
+    }
+}
+
 // Hide potential tokens and prevent URLs from splitting or reordering denial text.
 const char *hokka_net_diagnostic_url(const char *url) {
     // Fit even the shortest denial field (DevTools) without splitting UTF-8.
@@ -324,12 +346,10 @@ const char *hokka_net_diagnostic_url(const char *url) {
     }
     // Hide absolute, dot-relative and home-relative paths but preserve ordinary //host URLs.
     for (const char *colon = scheme + prefix_length; colon; colon = strchr(colon + 1, ':')) {
-        const char *payload = colon + 1;
-        payload += strspn(payload, " ");
+        const char *payload = skip_diagnostic_spaces(colon + 1);
         // Consume only the authority delimiter, not a path after it.
         if (strncmp(payload, "//", 2) == 0) {
-            payload += 2;
-            payload += strspn(payload, " ");
+            payload = skip_diagnostic_spaces(payload + 2);
         }
         if (payload[0] == '/' || strncmp(payload, "./", 2) == 0 ||
             strncmp(payload, "../", 3) == 0 ||
