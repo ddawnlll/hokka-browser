@@ -32,7 +32,7 @@
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit file, content, filesystem and view-source URLs, blob handles, inline documents and scripts,
 #   phone, SIP, XMPP, Skype, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
-#   mail message and content IDs,
+#   IMAP mailbox paths, mail message and content IDs,
 #   OTP provisioning and migration URLs, wrapped private targets obscured by spaces, Braille blanks or joiners,
 #   malformed UTF-8, URLs over 160 bytes,
 #   percent signs, userinfo, queries, fragments and
@@ -381,6 +381,8 @@ def main() -> int:
             "mailto:private-alias", "  MaIlTo:user%40example.invalid", "mailtox:visible-marker",
             "MiD:private-message", "midpoint:visible-marker",
             "CiD:private-content", "cidx:visible-marker",
+            "ImAp://mail.invalid/private-folder", "imapx:visible-marker",
+            "IMAPS://mail.invalid/private-folder", "imapsx:visible-marker",
             "geo:0,0", "  GeO:1.25,-2.5;u=10", "geox:visible-marker",
             "  SmStO:123:private-message", "smstox:visible-marker",
             "mms:123", "mmsx:visible-marker", "MmStO:123:private-message", "mmstox:visible-marker",
@@ -389,6 +391,8 @@ def main() -> int:
         ))
         nested_private = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
                           "outer:mid:private-message", "outer:cid:private-content",
+                          "outer:imap://mail.invalid/private-folder",
+                          "outer:imaps://mail.invalid/private-folder",
                           "outer:telprompt:12025550123",
                           "outer:bitcoin:private-recipient",
                           "outer:ethereum:private-recipient",
@@ -556,7 +560,7 @@ def main() -> int:
                           "tel:", "callto:", "telprompt:", "wtai:", "fax:",
                           "sip:", "sips:", "xmpp:", "skype:",
                           "im:", "matrix:", "irc:", "ircs:", "pres:", "sms:", "mailto:", "geo:",
-                          "mid:", "cid:",
+                          "mid:", "cid:", "imap:", "imaps:",
                           "smsto:", "mms:", "mmsto:", "otpauth:", "otpauth-migration:",
                           "facetime:", "facetime-audio:", "bitcoin:", "ethereum:", "lightning:",
                           "monero:"))
