@@ -400,6 +400,8 @@ def main() -> int:
             "archive://example.invalid/list/public,otpauthx:visible-marker",
             "archive://example.invalid/open(otpauthx:visible-marker)",
             'archive://example.invalid/open"otpauthx:visible-marker"',
+            "archive:open<otpauthx:visible-marker>",
+            "archive:custom+otpauth:visible-marker",
         ))
         nested_private = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
                           "archive://example.invalid/open/target=otpauth:private-marker",
@@ -411,6 +413,9 @@ def main() -> int:
                           "archive://example.invalid/open'otpauth:private-marker'",
                           'archive://example.invalid/open"otpauth:private-marker"',
                           "archive://example.invalid/open`otpauth:private-marker`",
+                          "archive:open<otpauth:private-marker>",
+                          "archive:[target]mailto:private-marker",
+                          "archive:public!tel:private-marker",
                           "outer:mid:private-message", "outer:cid:private-content",
                           "outer:imap://mail.invalid/private-folder",
                           "outer:imaps://mail.invalid/private-folder",
