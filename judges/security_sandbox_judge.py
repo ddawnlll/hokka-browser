@@ -7,7 +7,7 @@ Verifies:
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
          Reject truncated local targets, malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Reject extra arguments to fixed-arity commands and misplaced image profiling options.
+  SEC-4: Reject extra arguments to fixed-arity commands and misplaced profiling options.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          invalid count, viewport, scale, margin and coordinate rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
@@ -289,6 +289,12 @@ def test_cli_script_opt_in():
                                 capture_output=True, timeout=10)
         if result.returncode != 2 or result.stdout or result.stderr != b"error: unknown mode: --unknown\n":
             raise AssertionError(f"unknown mode did not fail before loading: {result}")
+        for mode in ("--bench", "--dom"):
+            result = subprocess.run([CLI, mode, Path(directory) / "missing.html", "--js", "--runs", "2"],
+                                    capture_output=True, timeout=10)
+            if (result.returncode != 2 or result.stdout
+                    or result.stderr != b"error: unknown option: --runs\n"):
+                raise AssertionError(f"misplaced run count reached document load: {result}")
         unused_output = Path(directory) / "unused.ppm"
         for option, value in (("--ppm-out", unused_output), ("--dump-decoded", unused_output),
                               ("--dpr", "2"), ("--scroll-sim", "1"), ("--scroll-margin", "2")):

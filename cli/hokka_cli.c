@@ -1455,6 +1455,7 @@ static int run_cli(int argc, char **argv) {
 
     int is_wpt = (strcmp(mode, "--wpt") == 0);
     const int is_image_memory = strcmp(mode, "--image-mem") == 0;
+    const int is_full_benchmark = strcmp(mode, "--bench-full") == 0;
     int argi = 3;
     int lifecycle_tabs = 0;
     int park_cycles = 100;
@@ -1484,7 +1485,7 @@ static int run_cli(int argc, char **argv) {
         argi = 4;
     } else if (!is_wpt && strcmp(mode, "--dom") != 0 && strcmp(mode, "--scene") != 0 &&
                strcmp(mode, "--semantic") != 0 && strcmp(mode, "--ledger") != 0 &&
-               strcmp(mode, "--bench") != 0 && strcmp(mode, "--bench-full") != 0 &&
+               strcmp(mode, "--bench") != 0 && !is_full_benchmark &&
                !is_image_memory) {
         // A mistyped command must not fetch a target or run its scripts.
         fprintf(stderr, "error: unknown mode: %s\n", mode);
@@ -1501,7 +1502,7 @@ static int run_cli(int argc, char **argv) {
                 return 2;
             }
             argi += 2;
-        } else if (strcmp(argv[argi], "--runs") == 0 && argi + 1 < argc) {
+        } else if (is_full_benchmark && strcmp(argv[argi], "--runs") == 0 && argi + 1 < argc) {
             if (!parse_bounded_int(argv[argi + 1], 1, 200, &bench_runs)) {
                 return 2;
             }
@@ -1689,7 +1690,7 @@ static int run_cli(int argc, char **argv) {
         return 0;
     }
 
-    if (strcmp(mode, "--bench-full") == 0) {
+    if (is_full_benchmark) {
         double *frts = (double *)calloc((size_t)bench_runs, sizeof(double));
         double *cpus = (double *)calloc((size_t)bench_runs, sizeof(double));
         uint64_t mem_peak_max = mem_cold;
