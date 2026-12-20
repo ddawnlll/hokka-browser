@@ -429,6 +429,11 @@ const char *hokka_net_diagnostic_url(const char *url) {
         if (*prefix_end == ':' && has_private_scheme(payload, prefix_end - payload)) {
             return "[redacted]";
         }
+        // A drive-relative path can also appear in a list or path segment.
+        if (((payload[0] >= 'A' && payload[0] <= 'Z') ||
+             (payload[0] >= 'a' && payload[0] <= 'z')) && payload[1] == ':') {
+            return "[redacted]";
+        }
         if (*separator != ':') continue;
         // Ignore the same separators between dots and before the path slash.
         if (*payload == '.') {
@@ -437,9 +442,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
             if (*after_dot == '/') return "[redacted]";
         }
         if (payload[0] == '/' ||
-            (payload[0] == '~' && payload[strcspn(payload, ":/")] == '/') ||
-            (((payload[0] >= 'A' && payload[0] <= 'Z') ||
-              (payload[0] >= 'a' && payload[0] <= 'z')) && payload[1] == ':')) {
+            (payload[0] == '~' && payload[strcspn(payload, ":/")] == '/')) {
             return "[redacted]";
         }
     }
