@@ -279,6 +279,10 @@ const char *hokka_net_diagnostic_url(const char *url) {
         if (byte == 0xef && cursor[1] == 0xbb && cursor[2] == 0xbf) {
             return "[redacted]"; // U+FEFF zero width no-break space
         }
+        // Interlinear annotation controls can hide or reposition text (U+FFF9..U+FFFB).
+        if (byte == 0xef && cursor[1] == 0xbf && cursor[2] >= 0xb9 && cursor[2] <= 0xbb) {
+            return "[redacted]";
+        }
         // Invisible tags can carry hidden text (U+E0001 and U+E0020..U+E007F).
         if (byte == 0xf3 && cursor[1] == 0xa0 &&
             (cursor[2] == 0x81 ||
