@@ -167,10 +167,13 @@ def test_cli_script_opt_in():
             if result.stderr or headings != [expected]:
                 raise AssertionError(f"CLI {flags}: expected {expected}, got {headings}, {result.stderr!r}")
         # WPT forces scripts on, so it must reject an explicit opt-out at option parsing.
-        result = subprocess.run([str(CLI), "--wpt", str(fixture), "--no-js"],
-                                capture_output=True, timeout=10)
-        if result.returncode != 2 or result.stdout or b"--no-js" not in result.stderr:
-            raise AssertionError(f"WPT did not reject --no-js: {result}")
+        # Usage text also mentions --no-js; require the option-specific error.
+        for flags in (["--no-js"], ["--js", "--no-js"], ["--no-js", "--js"]):
+            result = subprocess.run([str(CLI), "--wpt", str(fixture), *flags],
+                                    capture_output=True, timeout=10)
+            if (result.returncode != 2 or result.stdout
+                    or result.stderr.splitlines() != [b"error: unknown option: --no-js"]):
+                raise AssertionError(f"WPT did not reject --no-js: {result}")
     print("[PASS] SEC-4: semantic scripts require --js; WPT rejects --no-js")
 
 
