@@ -265,17 +265,18 @@ def test_cli_script_opt_in():
             'document.body.appendChild(document.createElement("div"));', encoding="utf-8")
         paint_bytes = paint_fixture.stat().st_size
         benchmark_bytes = benchmark_fixture.stat().st_size
-        # A malformed batch length must not consume payload or emit a result.
+        # A malformed batch header must not consume payload or emit a result.
         batch = Path(directory) / "batch.bin"
         for frame in (b"D|0|0", b"D|\n", b"T|data||\n", b"D|0|0junk\n",
+                      b"D|0\n", b"D|2|0\n", b"D|0|0|0\n", b"D|0\x00junk|0\n",
                       b"D|0|0\x00junk\n", b"D|0|1\n", b"D|0|99999999999999999999\n"):
             batch.write_bytes(frame)
             result = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
             if result.returncode != 1 or result.stdout:
                 raise AssertionError(f"invalid batch frame {frame!r}: {result}")
-        batch.write_bytes(b"D|0|0\nT|data||1\nx")
+        batch.write_bytes(b"D|0|0\nD|1|0\nT|data||1\nx")
         result = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
-        if result.returncode or len(result.stdout.splitlines()) != 2:
+        if result.returncode or len(result.stdout.splitlines()) != 3:
             raise AssertionError(f"valid batch frames: {result}")
         # Invalid counts or dimensions must not silently change the workload.
         for arguments, minimum, maximum in (

@@ -1374,7 +1374,8 @@ static int run_cli(int argc, char **argv) {
                         printf("{\"ok\":false,\"err\":\"TokenizerError\"}\n");
                     }
                 }
-            } else if (hdr[0] == 'D' && hdr[1] == '|') {
+            } else if (hdr[0] == 'D' && hdr[1] == '|' && last_bar == hdr + 3 &&
+                       (hdr[2] == '0' || hdr[2] == '1')) {
                 hokka_doc_reset();
                 sl_u8 sl = { (uint8_t *)payload, (int64_t)blen };
                 hokka_parse_html_only(sl);
