@@ -23,7 +23,8 @@
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
 //   - Policy errors omit raw paths, file, content, filesystem and view-source URLs, inline documents, scripts, blob handles,
 //     phone, chat, email and payment recipients, invoices, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
-//     SMB/CIFS shares, local and IMAP mailbox paths, POP3 message selectors, mail message and content IDs,
+//     SMB/CIFS shares, SCP/SFTP paths, local and IMAP mailbox paths,
+//     POP3 message selectors, mail message and content IDs,
 //     OTP provisioning and migration URLs, path assignments,
 //     malformed UTF-8, ASCII or C1 controls, line breaks, invisible break
 //     controls, wrapped private targets obscured by joiners, combining grapheme joiners, Hangul fillers, invisible operators,
@@ -221,6 +222,7 @@ static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult 
 static int has_private_scheme(const char *scheme) {
     return has_url_scheme(scheme, "data:") || has_url_scheme(scheme, "file:") ||
         has_url_scheme(scheme, "smb:") || has_url_scheme(scheme, "cifs:") ||
+        has_url_scheme(scheme, "scp:") || has_url_scheme(scheme, "sftp:") ||
         has_url_scheme(scheme, "content:") || has_url_scheme(scheme, "filesystem:") ||
         has_url_scheme(scheme, "view-source:") || has_url_scheme(scheme, "jar:") ||
         has_url_scheme(scheme, "zip:") ||
