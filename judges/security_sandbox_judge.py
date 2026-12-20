@@ -8,7 +8,7 @@ Verifies:
          Reject truncated local targets, malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
-         invalid benchmark count and viewport rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
+         invalid count, viewport, scale, margin and coordinate rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -279,6 +279,16 @@ def test_cli_script_opt_in():
                 result = subprocess.run([CLI, *arguments, count], capture_output=True, timeout=10)
                 if result.returncode != 2 or result.stdout or not result.stderr:
                     raise AssertionError(f"{arguments[0]} accepted {count!r}: exit {result.returncode}")
+        invalid_numbers = ("", "1junk", "nan", "inf", "1e50", "1e-60")
+        for arguments, values in (
+            (("--image-mem", paint_fixture, "--dpr"), (*invalid_numbers, "0", "-1")),
+            (("--image-mem", paint_fixture, "--scroll-margin"), (*invalid_numbers, "-1")),
+            (("--hit-test", link_fixture, "0"), invalid_numbers),
+        ):
+            for value in values:
+                result = subprocess.run([CLI, *arguments, value], capture_output=True, timeout=10)
+                if result.returncode != 2 or result.stdout or not result.stderr:
+                    raise AssertionError(f"{arguments} failed to reject {value!r}: {result}")
         image = paint_fixture.with_suffix(".ppm")
         # A small scene fails at buffered close; decoded pixels also exercise short writes.
         if Path("/dev/full").is_char_device():

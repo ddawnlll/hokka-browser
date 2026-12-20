@@ -755,6 +755,18 @@ static int parse_bounded_int(const char *text, int minimum, int maximum, int *va
     return 1;
 }
 
+// Parse at engine precision so overflow cannot slip through a narrowing cast.
+static int parse_finite_float(const char *text, float *value) {
+    char *end;
+    errno = 0;
+    float requested = strtof(text, &end);
+    if (errno || end == text || *end != '\0' || !isfinite(requested)) {
+        return 0;
+    }
+    *value = requested;
+    return 1;
+}
+
 static void print_usage(void) {
     fprintf(stderr,
         "Hokka headless CLI (Goose core + libcurl network broker)\n"
@@ -1402,7 +1414,7 @@ static int run_cli(int argc, char **argv) {
     const char *dump_decoded_out = NULL;
     int scroll_cycles = 0;
     float scroll_margin = 128.0f;
-    double dpr = 1.0;
+    float dpr = 1.0f;
     float hit_x = 0.0f, hit_y = 0.0f;
     int width = 900;
     int height = 700;
@@ -1420,8 +1432,10 @@ static int run_cli(int argc, char **argv) {
         argi = 4;
     } else if (strcmp(mode, "--hit-test") == 0) {
         if (argc < 5) { print_usage(); return 2; }
-        hit_x = (float)atof(argv[3]);
-        hit_y = (float)atof(argv[4]);
+        if (!parse_finite_float(argv[3], &hit_x) || !parse_finite_float(argv[4], &hit_y)) {
+            fprintf(stderr, "error: --hit-test requires finite coordinates\n");
+            return 2;
+        }
         argi = 5;
     } else if (strcmp(mode, "--lifecycle-bench") == 0) {
         if (argc < 4) { print_usage(); return 2; }
@@ -1453,8 +1467,10 @@ static int run_cli(int argc, char **argv) {
             }
             argi += 2;
         } else if (strcmp(argv[argi], "--dpr") == 0 && argi + 1 < argc) {
-            dpr = atof(argv[argi + 1]);
-            if (dpr <= 0.0) dpr = 1.0;
+            if (!parse_finite_float(argv[argi + 1], &dpr) || dpr <= 0.0f) {
+                fprintf(stderr, "error: --dpr requires a positive finite number\n");
+                return 2;
+            }
             argi += 2;
         } else if (strcmp(argv[argi], "--no-sized-decode") == 0) {
             g_sized_decode = 0;
@@ -1465,8 +1481,10 @@ static int run_cli(int argc, char **argv) {
             }
             argi += 2;
         } else if (strcmp(argv[argi], "--scroll-margin") == 0 && argi + 1 < argc) {
-            scroll_margin = (float)atof(argv[argi + 1]);
-            if (scroll_margin < 0.0f) scroll_margin = 0.0f;
+            if (!parse_finite_float(argv[argi + 1], &scroll_margin) || scroll_margin < 0.0f) {
+                fprintf(stderr, "error: --scroll-margin requires a nonnegative finite number\n");
+                return 2;
+            }
             argi += 2;
         } else if (strcmp(argv[argi], "--ppm-out") == 0 && argi + 1 < argc) {
             image_ppm_out = argv[argi + 1];
@@ -1507,7 +1525,7 @@ static int run_cli(int argc, char **argv) {
         double t_load_us = 0.0;
         uint32_t scene_n = 0;
         int load_rc = load_target_with_resources(
-            html_path, (float)width, policy, 0, NULL, (float)dpr, base_url, sizeof(base_url),
+            html_path, (float)width, policy, 0, NULL, dpr, base_url, sizeof(base_url),
             &html_len, &t_load_us, &scene_n);
         if (load_rc != 0) {
             sampler_stop(&sampler);
