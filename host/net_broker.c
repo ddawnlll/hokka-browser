@@ -227,7 +227,8 @@ static int has_private_scheme(const char *scheme) {
         has_url_scheme(scheme, "dav:") || has_url_scheme(scheme, "davs:") ||
         has_url_scheme(scheme, "webdav:") || has_url_scheme(scheme, "webdavs:") ||
         has_url_scheme(scheme, "ssh:") || has_url_scheme(scheme, "rsync:") ||
-        has_url_scheme(scheme, "git+ssh:") || has_url_scheme(scheme, "svn+ssh:") ||
+        has_url_scheme(scheme, "git+ssh:") || has_url_scheme(scheme, "ssh+git:") ||
+        has_url_scheme(scheme, "svn+ssh:") ||
         has_url_scheme(scheme, "scp:") || has_url_scheme(scheme, "sftp:") ||
         has_url_scheme(scheme, "content:") || has_url_scheme(scheme, "filesystem:") ||
         has_url_scheme(scheme, "view-source:") || has_url_scheme(scheme, "jar:") ||
