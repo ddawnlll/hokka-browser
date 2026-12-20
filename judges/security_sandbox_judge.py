@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify semantic flag order, exact WPT opt-out errors and macOS launch writes to the JS flag.
+  SEC-4: Verify semantic and inspect flag order, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -167,6 +167,13 @@ def test_cli_script_opt_in():
             headings = [node["name"] for node in nodes if node["role"] == "heading"]
             if result.stderr or headings != [expected]:
                 raise AssertionError(f"CLI {flags}: expected {expected}, got {headings}, {result.stderr!r}")
+            # Inspect parses flags separately. Match the heading, not the script source.
+            result = subprocess.run([str(CLI), "inspect", "sayfa", str(fixture), "--json", *flags],
+                                    capture_output=True, timeout=10, check=True)
+            tree = json.loads(result.stdout, object_pairs_hook=unique_fields)["text"]
+            markers = re.findall(r"<h1#marker> (\S+)", tree)
+            if result.stderr or markers != [expected]:
+                raise AssertionError(f"inspect {flags}: expected {expected}, got {markers}, {result.stderr!r}")
         # WPT forces scripts on, so it must reject an explicit opt-out at option parsing.
         # Require the complete diagnostic, including its platform line ending.
         rejection = b"error: unknown option: --no-js"
@@ -176,7 +183,7 @@ def test_cli_script_opt_in():
             if (result.returncode != 2 or result.stdout
                     or result.stderr not in (rejection + b"\n", rejection + b"\r\n")):
                 raise AssertionError(f"WPT did not reject --no-js: {result}")
-    print("[PASS] SEC-4: semantic scripts require --js; WPT rejects --no-js")
+    print("[PASS] SEC-4: semantic and inspect scripts require --js; WPT rejects --no-js")
 
 
 # The zero-initialized property stays off; the judge opt-in uses a separate
