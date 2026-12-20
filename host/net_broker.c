@@ -36,6 +36,7 @@
 //   - Wrapped private targets stay hidden after any non-scheme character,
 //     even with spaces or Braille blanks inside schemes.
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
+//   - Local bodies must match their measured size and end at clean EOF.
 //   - POSIX local fetches accept only regular files and never wait for FIFO writers.
 //   - Never echo decoded paths: percent escapes can introduce control bytes.
 //   - Caps response body at 16 MiB and redirects at 10 hops.
@@ -532,6 +533,28 @@ static int decode_file_url_path(const char *raw, char *path, size_t capacity) {
     return 1;
 }
 
+// Publish only a complete body. The caller bounds length and closes the stream.
+static void read_local_body(FILE *file, size_t length, HokkaFetchResult *result) {
+    if (fseek(file, 0, SEEK_SET) != 0) {
+        snprintf(result->error, sizeof(result->error), "seek failed");
+        return;
+    }
+    uint8_t *body = (uint8_t *)malloc(length + 1);
+    if (!body) {
+        snprintf(result->error, sizeof(result->error), "out of memory");
+        return;
+    }
+    if (fread(body, 1, length, file) != length || fgetc(file) != EOF || ferror(file)) {
+        free(body);
+        snprintf(result->error, sizeof(result->error), "local file read failed");
+        return;
+    }
+    body[length] = 0;
+    result->data = body;
+    result->len = length;
+    result->ok = 1;
+}
+
 #ifndef _WIN32 // ── Unix implementation (libcurl) ─────────────────────────────
 
 #include <curl/curl.h>
@@ -626,13 +649,9 @@ static HokkaFetchResult fetch_local_file(const char *raw_path) {
         snprintf(r.error, sizeof(r.error), "file size out of bounds");
         return r;
     }
-    rewind(f);
-    r.data = (uint8_t *)malloc((size_t)sz + 1);
-    if (!r.data) { fclose(f); snprintf(r.error, sizeof(r.error), "out of memory"); return r; }
-    r.len = fread(r.data, 1, (size_t)sz, f);
-    r.data[r.len] = 0;
+    read_local_body(f, (size_t)sz, &r);
     fclose(f);
-    r.ok = 1;
+    if (!r.ok) return r;
     r.status_code = 200;
     r.final_url = strdup(path);
     r.content_type = strdup("text/html");
@@ -985,13 +1004,9 @@ static HokkaFetchResult fetch_local_file(const char *raw_path) {
         snprintf(r.error, sizeof(r.error), "file size out of bounds");
         return r;
     }
-    rewind(f);
-    r.data = (uint8_t *)malloc((size_t)sz + 1);
-    if (!r.data) { fclose(f); snprintf(r.error, sizeof(r.error), "out of memory"); return r; }
-    r.len = fread(r.data, 1, (size_t)sz, f);
-    r.data[r.len] = 0;
+    read_local_body(f, (size_t)sz, &r);
     fclose(f);
-    r.ok = 1;
+    if (!r.ok) return r;
     r.status_code = 200;
     r.final_url = _strdup(p);
     r.content_type = _strdup("text/html");

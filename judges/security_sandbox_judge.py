@@ -276,10 +276,11 @@ def test_cli_script_opt_in():
                     raise AssertionError(f"{mode} FIFO without writer: {result}")
         # Linux procfs reports zero length despite supplying content.
         if sys.platform == "linux" and Path("/proc/self/status").is_file():
-            result = subprocess.run([CLI, "batch", "/proc/self/status"],
-                                    capture_output=True, timeout=10)
-            if result.returncode != 2 or result.stdout:
-                raise AssertionError(f"misreported batch length: {result}")
+            for mode, expected_exit in (("batch", 2), ("--dom", 1)):
+                result = subprocess.run([CLI, mode, "/proc/self/status"],
+                                        capture_output=True, timeout=10)
+                if result.returncode != expected_exit or result.stdout:
+                    raise AssertionError(f"misreported {mode} length: {result}")
         # A malformed batch header must not consume payload or emit a result.
         batch = Path(directory) / "batch.bin"
         for frame in (b"D|0|0", b"D|\n", b"T|data||\n", b"D|0|0junk\n",
