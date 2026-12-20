@@ -549,6 +549,8 @@ def main() -> int:
                           'archive:"../private-marker"', "archive:{./private-marker}",
                           "archive:'~/private-marker'", "archive:< /home/private-marker>",
                           "archive:public,`/home/private-marker`", "archive:`../private-marker`",
+                          "archive:“/home/private-marker”", "archive:‘../private-marker’",
+                          "archive:public,„ ~/private-marker“",
                           "archive:public /home/private-marker", "archive:public ../private-marker",
                           "archive:public\u00a0~/private-marker", "archive:public\u3000./private-marker",
                           "archive:ZiP:/private-marker", "outer:inner: DaTa:,private-marker",
@@ -566,6 +568,7 @@ def main() -> int:
         denials.append(("archive:~visible-marker", scheme_denial, []))
         denials.append(("archive:visible marker", scheme_denial, []))
         denials.append(("archive:`visible-marker`", scheme_denial, []))
+        denials.append(("archive:“visible-marker”", scheme_denial, []))
         # Embedded URL whitespace defeats literal scheme matching; never echo the payload.
         split_schemes = ("otpa\tuth://totp/private-label", "da\nta:,private-marker", "ma\rilto:private-alias")
         denials.extend((url, scheme_denial, []) for url in split_schemes)

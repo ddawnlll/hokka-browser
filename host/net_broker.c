@@ -439,7 +439,13 @@ const char *hokka_net_diagnostic_url(const char *url) {
             return "[redacted]";
         }
         // Local paths can start after whitespace or inside quoted or bracketed items.
-        if (!space_separator && !strchr(":,;|&([{<'\"`", *separator)) continue;
+        const unsigned char *quote = (const unsigned char *)separator;
+        if (quote[0] == 0xe2 && quote[1] == 0x80 &&
+            quote[2] >= 0x98 && quote[2] <= 0x9f) {
+            payload = skip_diagnostic_spaces(separator + 3); // U+2018..U+201F
+        } else if (!space_separator && !strchr(":,;|&([{<'\"`", *separator)) {
+            continue;
+        }
         // Ignore the same separators between dots and before the path slash.
         if (*payload == '.') {
             const char *after_dot = skip_diagnostic_spaces(payload + 1);
