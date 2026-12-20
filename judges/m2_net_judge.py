@@ -543,6 +543,8 @@ def main() -> int:
                           "archive://~/private-marker", "outer:inner://~alice/private-marker",
                           "archive:C:/private-marker", "outer:inner: d:private-marker",
                           "archive:folder/C:private-marker", "archive:public,d:private-marker",
+                          "archive:public,~/private-marker", "archive:public;../private-marker",
+                          "archive:public|/home/private-marker", "archive:public&./private-marker",
                           "archive:ZiP:/private-marker", "outer:inner: DaTa:,private-marker",
                           "outer:ma\u200cilto:private-marker", "outer:da\u200dta:,private-marker",
                           "outer:ma\ufe0filto:private-marker", "outer:da\U000e0100ta:,private-marker",

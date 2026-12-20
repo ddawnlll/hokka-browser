@@ -434,7 +434,8 @@ const char *hokka_net_diagnostic_url(const char *url) {
              (payload[0] >= 'a' && payload[0] <= 'z')) && payload[1] == ':') {
             return "[redacted]";
         }
-        if (*separator != ':') continue;
+        // List items can start with local paths just like scheme payloads.
+        if (!strchr(":,;|&", *separator)) continue;
         // Ignore the same separators between dots and before the path slash.
         if (*payload == '.') {
             const char *after_dot = skip_diagnostic_spaces(payload + 1);
