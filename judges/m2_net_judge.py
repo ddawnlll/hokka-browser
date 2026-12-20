@@ -561,7 +561,7 @@ def main() -> int:
                           "outer:ma\u180bilto:private-marker", "outer:\U000e01ef/private-marker",
                           "outer:\u2060/private-marker", "outer:mailto:private-alias")
         # Archive and punctuation separators delimit paths, not ordinary labels.
-        separators = "\u060c\u061b\u061f\u06d4\u3002\uff61＆＝？＃!！"
+        separators = (*"\u060c\u061b\u061f\u06d4\u3002\uff61＆＝？＃!！", "->", "－＞")
         nested_private += tuple(f"archive:public{separator}/private-marker" for separator in separators)
         denials.extend((url, scheme_denial, []) for url in nested_private)
         denials.extend((f"archive:public{separator}label", scheme_denial, []) for separator in separators)
