@@ -32,7 +32,7 @@
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit file, content, filesystem and view-source URLs, blob handles, inline documents and scripts,
 #   phone, SIP, XMPP, Skype, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
-#   Local and IMAP mailbox paths, POP3 message selectors, mail message and content IDs,
+#   SMB/CIFS shares, local and IMAP mailbox paths, POP3 message selectors, mail message and content IDs,
 #   OTP provisioning and migration URLs, wrapped private targets obscured by spaces, Braille blanks or joiners,
 #   malformed UTF-8, URLs over 160 bytes,
 #   percent signs, userinfo, path assignments, private URLs in path parameters, lists, quotes and brackets, queries, fragments and
@@ -349,6 +349,8 @@ def main() -> int:
             "  JaVaScRiPt:private-marker", "javascriptx:visible-marker",
             "BlOb:https://example.invalid/private-marker", "  blob:null/private-marker",
             "blobx:visible-marker", "  FiLe:///private-marker", "filex:visible-marker",
+            "SmB://server.invalid/private-share", "smbx:visible-marker",
+            "CiFs://server.invalid/private-share", "cifsx:visible-marker",
             "content://provider/private-marker", "  CoNtEnT://provider/private-marker",
             "contentx:visible-marker",
             "jar:file:///private-marker.jar!/index.html",
@@ -441,6 +443,8 @@ def main() -> int:
                           # No leading slash: path redaction must not mask a missed file: scheme.
                           "archive:FiLe:private-marker",
                           "outer:archive/FiLe:private-marker",
+                          "outer:smb://server.invalid/private-share",
+                          "outer:archive/cifs://server.invalid/private-share",
                           "archive://example.invalid/list/public&otpauth:private-marker",
                           "archive://example.invalid/list/public|otpauth:private-marker",
                           "outer://host.invalid/TeL:12025550123",
@@ -601,7 +605,7 @@ def main() -> int:
                           "tel:", "callto:", "telprompt:", "wtai:", "fax:",
                           "sip:", "sips:", "xmpp:", "skype:",
                           "im:", "matrix:", "irc:", "ircs:", "pres:", "sms:", "mailto:", "geo:",
-                          "mid:", "cid:", "mailbox:", "imap:", "imaps:", "pop3:", "pop3s:",
+                          "smb:", "cifs:", "mid:", "cid:", "mailbox:", "imap:", "imaps:", "pop3:", "pop3s:",
                           "smtp:", "smtps:",
                           "news:", "nntp:", "nntps:",
                           "smsto:", "mms:", "mmsto:", "otpauth:", "otpauth-migration:",
