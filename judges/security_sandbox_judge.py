@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Check macOS launch assignments, increments, decrements and JS setter calls.
+  SEC-4: Verify CLI script opt-in and check macOS launch writes to the JS flag.
 """
 
 import json
@@ -151,6 +151,23 @@ def check_depth_cutoff(overflow_depth):
 
 
 
+# Run the same trusted fixture twice so a broken script cannot prove JS is off.
+def test_cli_script_opt_in():
+    with tempfile.TemporaryDirectory() as directory:
+        fixture = Path(directory) / "script.html"
+        fixture.write_text('<!doctype html><h1 id="marker">static</h1>'
+                           '<script>document.getElementById("marker").textContent="executed";</script>',
+                           encoding="utf-8")
+        for flags, expected in (([], "static"), (["--js"], "executed")):
+            result = subprocess.run([str(CLI), "--semantic", str(fixture), *flags],
+                                    capture_output=True, timeout=10, check=True)
+            nodes = json.loads(result.stdout, object_pairs_hook=unique_fields)["nodes"]
+            headings = [node["name"] for node in nodes if node["role"] == "heading"]
+            if result.stderr or headings != [expected]:
+                raise AssertionError(f"CLI {flags}: expected {expected}, got {headings}, {result.stderr!r}")
+    print("[PASS] SEC-4: CLI runs inline script only with --js")
+
+
 # The zero-initialized property stays off; the judge opt-in uses a separate
 # method and the user-triggered site toggle writes through weakSelf.
 def test_default_safe_js_posture():
@@ -183,6 +200,7 @@ def main() -> int:
         return 1
     test_disallowed_schemes_rejected()
     test_hostile_nested_and_nul_html()
+    test_cli_script_opt_in()
     test_default_safe_js_posture()
     print("ALL NEGATIVE SECURITY & SANDBOX JUDGES PASSED (#19 remains open until production site isolation)")
     return 0
