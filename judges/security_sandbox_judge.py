@@ -7,7 +7,7 @@ Verifies:
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Verify semantic, inspect and benchmark flag order, first and repeated JS fetch and execution timings,
-         exact WPT opt-out errors and macOS launch writes to the JS flag.
+         final benchmark DOM mutation, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -162,8 +162,9 @@ def test_cli_script_opt_in():
                            encoding="utf-8")
         # A local external script makes an unintended fetch observable even if execution is off.
         benchmark_fixture = Path(directory) / "benchmark.html"
-        benchmark_fixture.write_text('<!doctype html><script src="local.js"></script>', encoding="utf-8")
-        (Path(directory) / "local.js").write_text("void 0;", encoding="utf-8")
+        benchmark_fixture.write_text('<!doctype html><body><script src="local.js"></script>', encoding="utf-8")
+        (Path(directory) / "local.js").write_text(
+            'document.body.appendChild(document.createElement("div"));', encoding="utf-8")
         for flags, expected in (([], "static"), (["--js"], "executed"),
                                 (["--no-js"], "static"), (["--js", "--no-js"], "static"),
                                 (["--no-js", "--js"], "executed")):
@@ -200,6 +201,13 @@ def test_cli_script_opt_in():
                         raise AssertionError(f"--bench-full {flags} run {run}: {phase}={duration!r}, JS enabled={enabled}")
             if len(benchmark["observations"]) != 2:
                 raise AssertionError(f"--bench-full {flags}: expected two observations")
+            # Timings alone cannot prove the external script ran. The summary describes the last load.
+            nodes_after_load = benchmark["summary"]["dom_nodes"]
+            if not flags:
+                default_nodes = nodes_after_load
+            expected_nodes = default_nodes + int(enabled)
+            if type(nodes_after_load) is not int or nodes_after_load != expected_nodes:
+                raise AssertionError(f"--bench-full {flags}: expected {expected_nodes} DOM nodes, got {nodes_after_load!r}")
         # WPT forces scripts on, so it must reject an explicit opt-out at option parsing.
         # Require the complete diagnostic, including its platform line ending.
         rejection = b"error: unknown option: --no-js"
