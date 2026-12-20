@@ -4,7 +4,7 @@
 //
 // WHY
 //   Implements the WHATWG URL Standard (`new URL`, `URLSearchParams`, and host
-//   URL resolution) using the spec-compliant Servo `url` crate (rust-url) as a
+//   URL resolution) using the `ada-url` crate as a
 //   leaf library [M:Y4] [M:M2] [M:M3], unifying JS URL APIs, navigation, and
 //   origin calculation on one parser.
 //
@@ -340,7 +340,7 @@ pub fn install_url_bindings(scope: &mut v8::HandleScope, global: v8::Local<v8::O
 }
 
 // C ABI leaf resolver for CLI `--resolve` and host navigation [M:M2] [M:Y4].
-// Returns 0 on success, 1 for invalid URLs or insufficient space including NUL.
+// Returns 0 on success, 1 for invalid UTF-8, invalid URLs or insufficient space including NUL.
 #[no_mangle]
 pub extern "C" fn hokka_whatwg_url_resolve(
     base_ptr: *const u8,
@@ -354,17 +354,21 @@ pub extern "C" fn hokka_whatwg_url_resolve(
     if rel_ptr.is_null() || out_buf.is_null() || out_cap == 0 {
         return 1;
     }
-    let rel = unsafe {
-        std::str::from_utf8(std::slice::from_raw_parts(rel_ptr, rel_len)).unwrap_or("")
+    // An empty reference is valid and resolves to the base; never substitute it.
+    let relative_bytes = unsafe { std::slice::from_raw_parts(rel_ptr, rel_len) };
+    let Ok(relative) = std::str::from_utf8(relative_bytes) else {
+        return 1;
     };
     let base = if base_ptr.is_null() || base_len == 0 {
         None
     } else {
-        Some(unsafe {
-            std::str::from_utf8(std::slice::from_raw_parts(base_ptr, base_len)).unwrap_or("")
-        })
+        let base_bytes = unsafe { std::slice::from_raw_parts(base_ptr, base_len) };
+        let Ok(base_url) = std::str::from_utf8(base_bytes) else {
+            return 1;
+        };
+        Some(base_url)
     };
-    match parse_whatwg(rel, base) {
+    match parse_whatwg(relative, base) {
         Ok(u) => {
             let bytes = u.as_str().as_bytes();
             let n = bytes.len();

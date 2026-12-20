@@ -5,7 +5,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
-         URL resolution never reports a truncated href as successful.
+         URL resolution rejects malformed UTF-8 and truncated hrefs.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          single-load input length, fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -99,6 +99,22 @@ def test_disallowed_schemes_rejected():
         if result.returncode != 1 or result.stderr not in (expected + b"\n", expected + b"\r\n"):
             raise AssertionError(f"expected only {denial!r}, exit={result.returncode}")
     print("[PASS] SEC-2: Disallowed schemes and allowlist lookalikes rejected")
+
+
+# POSIX argv can carry invalid UTF-8; only a genuine empty reference inherits the base here.
+def test_resolver_utf8():
+    if os.name != "posix":
+        return
+    base = b"https://example.org/"
+    for base_url, relative, status, output in (
+        (base, b"", 0, base + b"\n"),
+        (base, b"\xff", 1, b""),
+        (b"\xff", base, 1, b""),
+    ):
+        result = subprocess.run([str(CLI), "--resolve", base_url, relative],
+                                capture_output=True, timeout=10)
+        if result.returncode != status or result.stdout != output:
+            raise AssertionError(f"unexpected resolver result: {result!r}")
 
 
 # Exercise both sides of the CLI's 8192-byte buffer, including the final NUL.
@@ -351,6 +367,7 @@ def main() -> int:
     if test_os_sandbox_probe():
         return 1
     test_disallowed_schemes_rejected()
+    test_resolver_utf8()
     test_resolver_capacity()
     test_hostile_nested_and_nul_html()
     test_cli_script_opt_in()
