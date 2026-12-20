@@ -8,7 +8,7 @@ Verifies:
          Reject truncated local targets, malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
-         single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
+         invalid benchmark count rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -265,6 +265,14 @@ def test_cli_script_opt_in():
             'document.body.appendChild(document.createElement("div"));', encoding="utf-8")
         paint_bytes = paint_fixture.stat().st_size
         benchmark_bytes = benchmark_fixture.stat().st_size
+        # Invalid counts must not silently produce a different workload.
+        for arguments, maximum in ((("--bench-full", benchmark_fixture, "--runs"), 200),
+                                   (("--lifecycle-bench", benchmark_fixture), 500),
+                                   (("--park-cycles", benchmark_fixture), 10000)):
+            for count in ("1junk", "", "0", "-1", str(maximum + 1), "9" * 40):
+                result = subprocess.run([CLI, *arguments, count], capture_output=True, timeout=10)
+                if result.returncode != 2 or result.stdout or not result.stderr:
+                    raise AssertionError(f"{arguments[0]} accepted {count!r}: exit {result.returncode}")
         image = paint_fixture.with_suffix(".ppm")
         # A small scene fails at buffered close; decoded pixels also exercise short writes.
         if Path("/dev/full").is_char_device():

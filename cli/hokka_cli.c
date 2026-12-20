@@ -741,6 +741,19 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
     return !written || !closed;
 }
 
+// Reject invalid workloads rather than reporting results for a clamped count.
+static int parse_benchmark_count(const char *text, int maximum, int *count) {
+    char *end;
+    errno = 0;
+    long requested = strtol(text, &end, 10);
+    if (errno || *end != '\0' || requested < 1 || requested > maximum) {
+        fprintf(stderr, "error: expected benchmark count in 1..%d\n", maximum);
+        return 0;
+    }
+    *count = (int)requested;
+    return 1;
+}
+
 static void print_usage(void) {
     fprintf(stderr,
         "Hokka headless CLI (Goose core + libcurl network broker)\n"
@@ -1409,15 +1422,15 @@ static int run_cli(int argc, char **argv) {
         argi = 5;
     } else if (strcmp(mode, "--lifecycle-bench") == 0) {
         if (argc < 4) { print_usage(); return 2; }
-        lifecycle_tabs = atoi(argv[3]);
-        if (lifecycle_tabs < 1) lifecycle_tabs = 1;
-        if (lifecycle_tabs > 500) lifecycle_tabs = 500;
+        if (!parse_benchmark_count(argv[3], 500, &lifecycle_tabs)) {
+            return 2;
+        }
         argi = 4;
     } else if (strcmp(mode, "--park-cycles") == 0) {
         if (argc < 4) { print_usage(); return 2; }
-        park_cycles = atoi(argv[3]);
-        if (park_cycles < 1) park_cycles = 1;
-        if (park_cycles > 10000) park_cycles = 10000;
+        if (!parse_benchmark_count(argv[3], 10000, &park_cycles)) {
+            return 2;
+        }
         argi = 4;
     }
     while (argi < argc) {
@@ -1428,9 +1441,9 @@ static int run_cli(int argc, char **argv) {
             height = atoi(argv[argi + 1]);
             argi += 2;
         } else if (strcmp(argv[argi], "--runs") == 0 && argi + 1 < argc) {
-            bench_runs = atoi(argv[argi + 1]);
-            if (bench_runs < 1) bench_runs = 1;
-            if (bench_runs > 200) bench_runs = 200;
+            if (!parse_benchmark_count(argv[argi + 1], 200, &bench_runs)) {
+                return 2;
+            }
             argi += 2;
         } else if (strcmp(argv[argi], "--dpr") == 0 && argi + 1 < argc) {
             dpr = atof(argv[argi + 1]);
