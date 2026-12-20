@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify exact DOM, semantic and inspect heading text, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
+  SEC-4: Verify exact DOM, scene, semantic and inspect heading text, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
@@ -204,6 +204,13 @@ def test_cli_script_opt_in():
             headings = re.findall(r'^ +<h1> .*\n +#text "(.*)"$', result.stdout, re.MULTILINE)
             if result.stderr or headings != [expected]:
                 raise AssertionError(f"--dom {flags}: expected {expected}, got {headings}, {result.stderr!r}")
+            # The heading is the only visible text in this scene.
+            result = subprocess.run([str(CLI), "--scene", str(fixture), *flags],
+                                    capture_output=True, timeout=10, check=True)
+            items = json.loads(result.stdout, object_pairs_hook=unique_fields)["items"]
+            visible_text = [item["text"] for item in items if item["kind"] == "text"]
+            if result.stderr or visible_text != [expected]:
+                raise AssertionError(f"--scene {flags}: expected {expected}, got {visible_text}, {result.stderr!r}")
             result = subprocess.run([str(CLI), "--semantic", str(fixture), *flags],
                                     capture_output=True, timeout=10, check=True)
             nodes = json.loads(result.stdout, object_pairs_hook=unique_fields)["nodes"]
@@ -242,7 +249,7 @@ def test_cli_script_opt_in():
             if (result.returncode != 2 or result.stdout
                     or result.stderr not in (rejection + b"\n", rejection + b"\r\n")):
                 raise AssertionError(f"WPT did not reject --no-js: {result}")
-    print("[PASS] SEC-4: DOM, semantic, inspect and both benchmark modes require --js for scripts; WPT rejects --no-js")
+    print("[PASS] SEC-4: DOM, scene, semantic, inspect and both benchmark modes require --js for scripts; WPT rejects --no-js")
 
 
 # The zero-initialized property stays off; the judge opt-in uses a separate
