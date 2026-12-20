@@ -370,8 +370,13 @@ const char *hokka_net_diagnostic_url(const char *url) {
             if (*prefix_end == ':') return "[redacted]";
             next_part = skip_diagnostic_spaces(prefix_end);
         }
-        if (payload[0] == '/' || strncmp(payload, "./", 2) == 0 ||
-            strncmp(payload, "../", 3) == 0 ||
+        // Ignore the same separators between dots and before the path slash.
+        if (*payload == '.') {
+            const char *after_dot = skip_diagnostic_spaces(payload + 1);
+            if (*after_dot == '.') after_dot = skip_diagnostic_spaces(after_dot + 1);
+            if (*after_dot == '/') return "[redacted]";
+        }
+        if (payload[0] == '/' ||
             (payload[0] == '~' && payload[strcspn(payload, ":/")] == '/') ||
             has_private_scheme(payload) ||
             (((payload[0] >= 'A' && payload[0] <= 'Z') ||
