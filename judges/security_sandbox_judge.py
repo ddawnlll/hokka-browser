@@ -5,7 +5,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
-         URL resolution rejects malformed UTF-8 and truncated hrefs.
+         URL resolution rejects malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          single-load input length, fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -128,6 +128,17 @@ def test_resolver_capacity():
         if result.returncode != status or result.stdout != output:
             raise AssertionError(f"{len(base + relative)}-byte href: exit={result.returncode}, "
                                  f"stdout={len(result.stdout)} bytes")
+
+
+# A buffered write can succeed even when flushing the URL fails.
+def test_resolver_output_failure():
+    if not Path("/dev/full").is_char_device():
+        return
+    with open("/dev/full", "wb") as destination:
+        result = subprocess.run([str(CLI), "--resolve", "https://example.org/", "test"],
+                                stdout=destination, timeout=10)
+    if result.returncode != 1:
+        raise AssertionError(f"expected resolver write failure, exit={result.returncode}")
 
 
 # html and body occupy two of the 512 open elements allowed by core/limits.goose.
@@ -369,6 +380,7 @@ def main() -> int:
     test_disallowed_schemes_rejected()
     test_resolver_utf8()
     test_resolver_capacity()
+    test_resolver_output_failure()
     test_hostile_nested_and_nul_html()
     test_cli_script_opt_in()
     test_default_safe_js_posture()

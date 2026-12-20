@@ -1075,6 +1075,14 @@ static int probe_denied(const char *path, int flags) {
     return 0;
 }
 
+// Report success only after the complete URL line reaches the output stream.
+static int write_resolved_url(const void *url, size_t length) {
+    if (fwrite(url, 1, length, stdout) != length || fputc('\n', stdout) == EOF) {
+        return 1;
+    }
+    return fflush(stdout) == EOF || ferror(stdout);
+}
+
 // Dispatch CLI commands; the sandbox probe exits before engine initialization.
 int main(int argc, char **argv) {
     if (argc >= 2 && strcmp(argv[1], "--sandbox-probe") == 0) {
@@ -1356,9 +1364,7 @@ int main(int argc, char **argv) {
         size_t out_len = 0;
         if (hokka_whatwg_url_resolve(argv[2], strlen(argv[2]), argv[3], strlen(argv[3]),
                                      out, sizeof(out), &out_len) == 0) {
-            fwrite(out, 1, out_len, stdout);
-            fputc('\n', stdout);
-            return 0;
+            return write_resolved_url(out, out_len);
         }
         return 1;
 #else
@@ -1367,10 +1373,9 @@ int main(int argc, char **argv) {
         sl_u8 r = { (uint8_t *)argv[3], (int64_t)strlen(argv[3]) };
         int64_t len = 0;
         const uint8_t *out = hokka_url_resolve(b, r, &len);
-        fwrite(out, 1, (size_t)len, stdout);
-        fputc('\n', stdout);
+        int status = write_resolved_url(out, (size_t)len);
         goose_exit();
-        return 0;
+        return status;
 #endif
     }
 
