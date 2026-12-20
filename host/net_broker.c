@@ -24,7 +24,7 @@
 //   - Policy errors omit raw paths, file, content, filesystem and view-source URLs, inline documents, scripts, blob handles,
 //     phone, chat, email and payment recipients, invoices, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
 //     SMB/CIFS/NFS/AFP and WebDAV shares, SSH/SCP/SFTP and rsync paths, repository URLs over SSH,
-//     PostgreSQL, MySQL, Redis and MongoDB connection URLs, local and IMAP mailbox paths,
+//     PostgreSQL and MySQL URLs with or without drivers, Redis and MongoDB URLs, local and IMAP mailbox paths,
 //     POP3 message selectors, mail message and content IDs,
 //     OTP provisioning and migration URLs, path assignments,
 //     malformed UTF-8, ASCII or C1 controls, line breaks, invisible break
@@ -221,9 +221,12 @@ static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult 
 
 // Apply the same privacy policy to outer schemes and wrapped URLs.
 static int has_private_scheme(const char *scheme, size_t scheme_length) {
-    // SSH can precede the repository type in an authority URL (ssh+type://).
-    if (scheme_length > sizeof("ssh+") - 1 && has_url_scheme(scheme, "ssh+") &&
-        strncmp(scheme + scheme_length, "://", 3) == 0) {
+    // Authority URLs may qualify SSH with a repository type or a database with a driver.
+    if (strncmp(scheme + scheme_length, "://", 3) == 0 &&
+        ((scheme_length >= sizeof("ssh+") && has_url_scheme(scheme, "ssh+")) ||
+         (scheme_length >= sizeof("postgresql+") && has_url_scheme(scheme, "postgresql+")) ||
+         (scheme_length >= sizeof("postgres+") && has_url_scheme(scheme, "postgres+")) ||
+         (scheme_length >= sizeof("mysql+") && has_url_scheme(scheme, "mysql+")))) {
         return 1;
     }
     // Match the transport suffix before the colon, regardless of repository type.
