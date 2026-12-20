@@ -30,7 +30,7 @@
 //     bidi or legacy formatting controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
-//   - Wrapped private targets stay hidden after colons, slashes or semicolons,
+//   - Wrapped private targets stay hidden after colons, slashes, semicolons or commas,
 //     even with spaces or Braille blanks inside schemes.
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
 //   - Never echo decoded paths: percent escapes can introduce control bytes.
@@ -374,7 +374,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
     }
     // Hide absolute, dot-relative and home-relative paths but preserve ordinary //host URLs.
     for (const char *separator = scheme + prefix_length; separator;
-         separator = strpbrk(separator + 1, ":/;")) {
+         separator = strpbrk(separator + 1, ":/;,")) {
         const char *payload = skip_diagnostic_spaces(separator + 1);
         // Consume only the authority delimiter, not a path after it.
         if (*separator == ':' && strncmp(payload, "//", 2) == 0) {
@@ -388,7 +388,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
             if (*prefix_end == ':') return "[redacted]";
             next_part = skip_diagnostic_spaces(prefix_end);
         }
-        // A path segment or parameter can wrap a private URL without being a local path.
+        // A path segment, parameter or list item can wrap a private URL.
         if (*prefix_end == ':' && has_private_scheme(payload)) return "[redacted]";
         if (*separator != ':') continue;
         // Ignore the same separators between dots and before the path slash.
