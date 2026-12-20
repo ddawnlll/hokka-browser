@@ -5,7 +5,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
-  SEC-3: Require node roles and string names, NUL recovery, exact depth cutoff and clean stderr.
+  SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Check macOS launch assignments, increments, decrements and JS setter calls.
 """
 
@@ -108,9 +108,10 @@ def test_hostile_nested_and_nul_html():
 
 # Reach the heading after 510 divs but never expose the overflow marker in any role.
 def check_depth_cutoff(overflow_depth):
-    hostile = (b"<!doctype html><html><body>"
+    # A heading exposes the nested text in Semantic IR; bare div text is omitted.
+    hostile = (b"<!doctype html><html><body><h2>"
                + b"<div>" * 200 + b"before\x00after" + b"</div>" * 200
-               + b"<h1>ok\x00tail</h1>"
+               + b"</h2><h1>ok\x00tail</h1>"
                + b"<div>" * 510 + b"at limit" + b"</div>" * 510
                + b"<h2>finished</h2>"
                + b"<div>" * overflow_depth + b"ok\x00tail" + b"</div>" * overflow_depth
@@ -142,8 +143,9 @@ def check_depth_cutoff(overflow_depth):
                 raise AssertionError(f"{overflow_depth} divs: overflow marker exposed as {role}")
             if role == "heading":
                 headings.append(name)
-        if headings != ["oktail", "finished"]:
-            raise AssertionError(f"{overflow_depth} divs: expected only oktail and finished, got {headings}")
+        expected = ["beforeafter", "oktail", "finished"]
+        if headings != expected:
+            raise AssertionError(f"{overflow_depth} divs: expected {expected}, got {headings}")
     finally:
         os.unlink(path)
 
