@@ -227,6 +227,7 @@ static int has_private_scheme(const char *scheme) {
         has_url_scheme(scheme, "sip:") || has_url_scheme(scheme, "sips:") ||
         has_url_scheme(scheme, "xmpp:") || has_url_scheme(scheme, "skype:") ||
         has_url_scheme(scheme, "matrix:") ||
+        has_url_scheme(scheme, "irc:") || has_url_scheme(scheme, "ircs:") ||
         has_url_scheme(scheme, "im:") || has_url_scheme(scheme, "pres:") ||
         has_url_scheme(scheme, "facetime:") || has_url_scheme(scheme, "facetime-audio:") ||
         has_url_scheme(scheme, "sms:") || has_url_scheme(scheme, "smsto:") ||
