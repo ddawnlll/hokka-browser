@@ -366,6 +366,7 @@ def main() -> int:
             "callto:private-marker", "  CaLlTo:private-alias", "calltox:visible-marker",
             "TeLpRoMpT:12025550123", "telpromptx:visible-marker",
             "BiTcOiN:private-recipient", "bitcoinx:visible-marker",
+            "EtHeReUm:private-recipient", "ethereumx:visible-marker",
             "WtAi://wp/mc;12025550123", "wtaix:visible-marker",
             "fax:private-marker", "  FaX:private-marker", "faxx:visible-marker",
             "matrix:u/private-marker:example.org", "matrixx:visible-marker",
@@ -383,6 +384,7 @@ def main() -> int:
         nested_private = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
                           "outer:telprompt:12025550123",
                           "outer:bitcoin:private-recipient",
+                          "outer:ethereum:private-recipient",
                           "outer:WtAi://wp/mc;12025550123",
                           "wrap:FaX:private-marker",
                           "wrap:OtPaUtH-Migration://offline/private-marker",
@@ -545,7 +547,7 @@ def main() -> int:
                           "sip:", "sips:", "xmpp:", "skype:",
                           "im:", "matrix:", "irc:", "ircs:", "pres:", "sms:", "mailto:", "geo:",
                           "smsto:", "mms:", "mmsto:", "otpauth:", "otpauth-migration:",
-                          "facetime:", "facetime-audio:", "bitcoin:"))
+                          "facetime:", "facetime-audio:", "bitcoin:", "ethereum:"))
                       or "@" in url or "?" in url or "#" in url or "%" in url
                       or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
             displayed_url = "[redacted]" if redact else url
