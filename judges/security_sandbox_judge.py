@@ -198,11 +198,12 @@ def test_cli_script_opt_in():
         for flags, expected in (([], "static"), (["--js"], "executed"),
                                 (["--no-js"], "static"), (["--js", "--no-js"], "static"),
                                 (["--no-js", "--js"], "executed")):
-            # The DOM dump also includes the script source. Check only the h1 child.
+            # In both dumps the script must follow the sole heading child.
+            # Checking only the first child misses an appended execution marker.
             result = subprocess.run([str(CLI), "--dom", str(fixture), *flags],
                                     capture_output=True, text=True, timeout=10, check=True)
-            headings = re.findall(r'^ +<h1> .*\n +#text "(.*)"$', result.stdout, re.MULTILINE)
-            if result.stderr or headings != [expected]:
+            headings = re.findall(r'^ +<h1> .*\n +#text "(.*)"\n +<script>', result.stdout, re.MULTILINE)
+            if result.stderr or result.stdout.count("<h1>") != 1 or headings != [expected]:
                 raise AssertionError(f"--dom {flags}: expected {expected}, got {headings}, {result.stderr!r}")
             # The heading is the only visible text in this scene.
             result = subprocess.run([str(CLI), "--scene", str(fixture), *flags],
@@ -222,8 +223,8 @@ def test_cli_script_opt_in():
                                     capture_output=True, timeout=10, check=True)
             tree = json.loads(result.stdout, object_pairs_hook=unique_fields)["text"]
             # Read the full text child; the heading preview includes a localized selection label.
-            markers = re.findall(r'<h1#marker> (\S+).*\n +#text "(.*)"$', tree, re.MULTILINE)
-            if result.stderr or markers != [(expected, expected)]:
+            markers = re.findall(r'<h1#marker> (\S+).*\n +#text "(.*)"\n@n\d+ +<script>', tree)
+            if result.stderr or tree.count("<h1#marker>") != 1 or markers != [(expected, expected)]:
                 raise AssertionError(f"inspect {flags}: expected {expected}, got {markers}, {result.stderr!r}")
             enabled = expected == "executed"
             # The fixture has six nodes before local.js appends one div. Using the
