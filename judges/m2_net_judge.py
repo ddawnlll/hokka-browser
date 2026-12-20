@@ -425,6 +425,7 @@ def main() -> int:
                           "archive:FiLe:private-marker",
                           "outer:archive/FiLe:private-marker",
                           "archive://example.invalid/list/public&otpauth:private-marker",
+                          "archive://example.invalid/list/public|otpauth:private-marker",
                           "outer://host.invalid/TeL:12025550123",
                           "outer://host.invalid/path/fi\u2800le:private-marker",
                           "archive:\u00a0file:private-marker",
@@ -456,6 +457,7 @@ def main() -> int:
         denials.extend((url, scheme_denial, []) for url in nested_private)
         denials.append(("outer:datax:visible-marker", scheme_denial, []))
         denials.append(("archive://example.invalid/list/public&otpauthx:visible-marker", scheme_denial, []))
+        denials.append(("archive://example.invalid/list/public|otpauthx:visible-marker", scheme_denial, []))
         denials.append(("archive:filex:visible-marker", scheme_denial, []))
         denials.append(("archive://filex:visible-marker", scheme_denial, []))
         denials.append(("archive:de:visible-marker", scheme_denial, []))
