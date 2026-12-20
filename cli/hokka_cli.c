@@ -12,7 +12,7 @@
 //     --sandbox-probe                    Check filesystem denials in this process only
 //     --dom <file>                       Print Indexed DOM tree
 //     --scene <file> [--width N]         Print Scene IR JSON
-//     --semantic <file>                  Print Semantic IR JSON
+//     --semantic <file> [--js|--no-js]   Print Semantic IR JSON (scripts off by default)
 //     --render-ppm <file> <out.ppm> [--width N --height N]
 //                                        Rasterize Scene IR to P6 PPM
 //     --bench <file> [--width N]         Measure parse/layout/semantic & RSS
@@ -747,16 +747,16 @@ static void print_usage(void) {
         "Usage:\n"
         "  hokka --dom <file-or-url> [--public-net]\n"
         "  hokka --scene <file-or-url> [--width N] [--public-net]\n"
-        "  hokka --semantic <file-or-url> [--public-net]\n"
+        "  hokka --semantic <file-or-url> [--js|--no-js] [--public-net]\n"
         "  hokka --render-ppm <file-or-url> <out.ppm> [--width N --height N]\n"
         "  hokka --hit-test <file-or-url> <x> <y> [--width N]\n"
         "  hokka --resolve <base-url> <rel-url>\n"
         "  hokka --bench <file-or-url> [--width N]\n"
         "  hokka --image-mem <file-or-url> [--width N --height N --dpr N --ppm-out out.ppm]\n"
         "        [--no-sized-decode] [--scroll-sim N] [--scroll-margin PX]\n"
-        "  hokka --bench-full <file-or-url> [--width N --height N --runs N --js]\n"
+        "  hokka --bench-full <file-or-url> [--width N --height N --runs N] [--js|--no-js]\n"
         "  hokka inspect <sayfa|konsol|kod|ag|ağ|zaman|bellek|depo|sahne|denetim> <file-or-url>\n"
-        "                [--seç <id>] [--düzey <lvl>] [--width N] [--js] [--json] [--public-net]\n");
+        "                [--seç <id>] [--düzey <lvl>] [--width N] [--js|--no-js] [--json] [--public-net]\n");
 }
 
 #ifdef HOKKA_WITH_V8
@@ -1164,6 +1164,8 @@ int main(int argc, char **argv) {
                 width = atoi(argv[++i]);
             } else if (strcmp(argv[i], "--js") == 0) {
                 enable_js = 1;
+            } else if (strcmp(argv[i], "--no-js") == 0) {
+                enable_js = 0;
             } else if (strcmp(argv[i], "--json") == 0) {
                 emit_json = 1;
             } else if (strcmp(argv[i], "--public-net") == 0) {
@@ -1385,6 +1387,7 @@ int main(int argc, char **argv) {
     int enable_js = 0;
     HokkaNetPolicy policy = HOKKA_NET_LOCAL_ONLY;
 
+    int is_wpt = (strcmp(mode, "--wpt") == 0);
     int argi = 3;
     int lifecycle_tabs = 0;
     int park_cycles = 100;
@@ -1450,13 +1453,16 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[argi], "--js") == 0) {
             enable_js = 1;
             argi += 1;
+        } else if (!is_wpt && strcmp(argv[argi], "--no-js") == 0) {
+            // WPT requires scripts; reject --no-js there rather than ignoring it.
+            enable_js = 0;
+            argi += 1;
         } else {
             fprintf(stderr, "error: unknown option: %s\n", argv[argi]);
             return 2;
         }
     }
 
-    int is_wpt = (strcmp(mode, "--wpt") == 0);
     if (is_wpt) enable_js = 1;
 
     uint64_t mem_cold = current_mem_kib();

@@ -151,14 +151,15 @@ def check_depth_cutoff(overflow_depth):
 
 
 
-# Run the same trusted fixture twice so a broken script cannot prove JS is off.
+# Include a positive control so a broken script cannot prove JS is off.
 def test_cli_script_opt_in():
     with tempfile.TemporaryDirectory() as directory:
         fixture = Path(directory) / "script.html"
         fixture.write_text('<!doctype html><h1 id="marker">static</h1>'
                            '<script>document.getElementById("marker").textContent="executed";</script>',
                            encoding="utf-8")
-        for flags, expected in (([], "static"), (["--js"], "executed")):
+        for flags, expected in (([], "static"), (["--js"], "executed"),
+                                (["--no-js"], "static"), (["--js", "--no-js"], "static")):
             result = subprocess.run([str(CLI), "--semantic", str(fixture), *flags],
                                     capture_output=True, timeout=10, check=True)
             nodes = json.loads(result.stdout, object_pairs_hook=unique_fields)["nodes"]
