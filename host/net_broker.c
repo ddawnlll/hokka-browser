@@ -24,7 +24,7 @@
 //   - Policy errors omit raw paths, file, content, filesystem and view-source URLs, inline documents, scripts, blob handles,
 //     phone, chat, email and payment recipients, invoices, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
 //     IMAP mailbox paths, POP3 message selectors, mail message and content IDs,
-//     OTP provisioning and migration URLs,
+//     OTP provisioning and migration URLs, path assignments,
 //     malformed UTF-8, ASCII or C1 controls, line breaks, invisible break
 //     controls, wrapped private targets obscured by joiners, combining grapheme joiners, Hangul fillers, invisible operators,
 //     bidi or legacy formatting controls.
@@ -295,8 +295,9 @@ const char *hokka_net_diagnostic_url(const char *url) {
             continue;
         }
         // Escapes can hide path or credential delimiters at any nesting depth.
+        // Path parameters can carry tokens even without a query string.
         if (byte < 0x20 || byte == 0x7f || byte == '@' || byte == '?' ||
-            byte == '#' || byte == '%') {
+            byte == '#' || byte == '%' || byte == '=') {
             return "[redacted]";
         }
         // A single backslash can start a Windows path even without a drive letter.
