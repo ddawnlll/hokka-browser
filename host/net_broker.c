@@ -23,7 +23,8 @@
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
 //   - Policy errors omit raw paths, file, content, filesystem and view-source URLs, inline documents, scripts, blob handles,
 //     phone, chat, email and payment recipients, invoices, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
-//     mail message and content IDs, OTP provisioning and migration URLs, malformed UTF-8, ASCII or C1 controls, line breaks, invisible break
+//     IMAP mailbox paths, mail message and content IDs, OTP provisioning and migration URLs,
+//     malformed UTF-8, ASCII or C1 controls, line breaks, invisible break
 //     controls, wrapped private targets obscured by joiners, combining grapheme joiners, Hangul fillers, invisible operators,
 //     bidi or legacy formatting controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
@@ -236,6 +237,7 @@ static int has_private_scheme(const char *scheme) {
         has_url_scheme(scheme, "sms:") || has_url_scheme(scheme, "smsto:") ||
         has_url_scheme(scheme, "mms:") || has_url_scheme(scheme, "mmsto:") ||
         has_url_scheme(scheme, "mid:") || has_url_scheme(scheme, "cid:") ||
+        has_url_scheme(scheme, "imap:") || has_url_scheme(scheme, "imaps:") ||
         has_url_scheme(scheme, "mailto:") || has_url_scheme(scheme, "geo:");
 }
 
