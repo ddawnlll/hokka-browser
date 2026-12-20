@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify semantic, inspect and benchmark flag order, first and repeated JS fetch and execution timings,
+  SEC-4: Verify semantic, inspect and benchmark flag order, run counts, first and repeated JS fetch and execution timings,
          DOM mutation in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
@@ -190,6 +190,10 @@ def test_cli_script_opt_in():
             if result.stderr or benchmark["js_enabled"] is not enabled:
                 raise AssertionError(f"--bench-full {flags}: expected JS enabled={enabled}, got {result}")
             # Require both loads in the same process, not two copies of the first.
+            runs = benchmark["runs"]
+            if type(runs) is not int or runs != 2 or len(benchmark["observations"]) != runs:
+                raise AssertionError(f"--bench-full {flags}: expected two runs and two observations, "
+                                     f"got {runs!r} and {len(benchmark['observations'])}")
             for run, observation in enumerate(benchmark["observations"]):
                 if type(observation["run"]) is not int or observation["run"] != run:
                     raise AssertionError(f"--bench-full {flags}: expected run {run}, got {observation}")
@@ -199,8 +203,7 @@ def test_cli_script_opt_in():
                     if (type(duration) not in (int, float) or not math.isfinite(duration)
                             or not (duration > 0 if enabled else duration == 0)):
                         raise AssertionError(f"--bench-full {flags} run {run}: {phase}={duration!r}, JS enabled={enabled}")
-            if len(benchmark["observations"]) != 2:
-                raise AssertionError(f"--bench-full {flags}: expected two observations")
+
             # Timings alone cannot prove the external script ran. The summary describes the last load.
             nodes_after_load = benchmark["summary"]["dom_nodes"]
             if not flags:
