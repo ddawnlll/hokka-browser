@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify semantic and inspect flag order, exact WPT opt-out errors and macOS launch writes to the JS flag.
+  SEC-4: Verify semantic, inspect and benchmark flag order, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -174,6 +174,17 @@ def test_cli_script_opt_in():
             markers = re.findall(r"<h1#marker> (\S+)", tree)
             if result.stderr or markers != [expected]:
                 raise AssertionError(f"inspect {flags}: expected {expected}, got {markers}, {result.stderr!r}")
+            # The full benchmark executes scripts in its own loop. Check the measured
+            # phase as well as the requested flag, not a performance threshold.
+            result = subprocess.run([str(CLI), "--bench-full", str(fixture), "--runs", "1", *flags],
+                                    capture_output=True, timeout=10, check=True)
+            benchmark = json.loads(result.stdout, object_pairs_hook=unique_fields)
+            observation, = benchmark["observations"]
+            enabled = expected == "executed"
+            duration = observation["js_exec_us"]
+            if (result.stderr or benchmark["js_enabled"] is not enabled
+                    or not (duration > 0 if enabled else duration == 0)):
+                raise AssertionError(f"--bench-full {flags}: expected JS enabled={enabled}, got {result}")
         # WPT forces scripts on, so it must reject an explicit opt-out at option parsing.
         # Require the complete diagnostic, including its platform line ending.
         rejection = b"error: unknown option: --no-js"
@@ -183,7 +194,7 @@ def test_cli_script_opt_in():
             if (result.returncode != 2 or result.stdout
                     or result.stderr not in (rejection + b"\n", rejection + b"\r\n")):
                 raise AssertionError(f"WPT did not reject --no-js: {result}")
-    print("[PASS] SEC-4: semantic and inspect scripts require --js; WPT rejects --no-js")
+    print("[PASS] SEC-4: semantic, inspect and full benchmark scripts require --js; WPT rejects --no-js")
 
 
 # The zero-initialized property stays off; the judge opt-in uses a separate
