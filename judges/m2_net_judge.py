@@ -32,7 +32,8 @@
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit file, content, filesystem and view-source URLs, blob handles, inline documents and scripts,
 #   phone, SIP, XMPP, Skype, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
-#   wrapped private targets after Unicode spaces, malformed UTF-8, URLs over 160 bytes,
+#   OTP provisioning and migration URLs, wrapped private targets after Unicode spaces,
+#   malformed UTF-8, URLs over 160 bytes,
 #   percent signs, userinfo, queries, fragments and
 #   ASCII and C1 controls, soft hyphens, Unicode line breaks, invisible operators,
 #   Hangul fillers, bidi, combining grapheme joiner, interlinear annotation and legacy formatting controls.
@@ -368,9 +369,11 @@ def main() -> int:
             "  SmStO:123:private-message", "smstox:visible-marker",
             "mms:123", "mmsx:visible-marker", "MmStO:123:private-message", "mmstox:visible-marker",
             "otpauth://totp/private-label", "  OtPaUtH://hotp/private-label", "otpauthx:visible-marker",
+            "otpauth-migration://offline/private-marker", "otpauth-migrationx:visible-marker",
         ))
         nested_private = ("archive:FiLe:///private-marker", "outer:inner: file:///private-marker",
                           "wrap:FaX:private-marker",
+                          "wrap:OtPaUtH-Migration://offline/private-marker",
                           "wrap:Im:private-alias", "wrap:pres:private-alias",
                           # No leading slash: path redaction must not mask a missed file: scheme.
                           "archive:FiLe:private-marker",
@@ -514,7 +517,8 @@ def main() -> int:
                           "view-source:", "jar:", "zip:",
                           "tel:", "callto:", "fax:", "sip:", "sips:", "xmpp:", "skype:",
                           "im:", "pres:", "sms:", "mailto:", "geo:",
-                          "smsto:", "mms:", "mmsto:", "otpauth:", "facetime:", "facetime-audio:"))
+                          "smsto:", "mms:", "mmsto:", "otpauth:", "otpauth-migration:",
+                          "facetime:", "facetime-audio:"))
                       or "@" in url or "?" in url or "#" in url or "%" in url
                       or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
             displayed_url = "[redacted]" if redact else url
