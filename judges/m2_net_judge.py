@@ -32,7 +32,7 @@
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit file, content, filesystem and view-source URLs, blob handles, inline documents and scripts,
 #   phone, SIP, XMPP, Skype, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
-#   OTP provisioning and migration URLs, wrapped private targets after Unicode spaces,
+#   OTP provisioning and migration URLs, wrapped private targets obscured by spaces or joiners,
 #   malformed UTF-8, URLs over 160 bytes,
 #   percent signs, userinfo, queries, fragments and
 #   ASCII and C1 controls, soft hyphens, Unicode line breaks, invisible operators,
@@ -397,7 +397,8 @@ def main() -> int:
                           "archive://~/private-marker", "outer:inner://~alice/private-marker",
                           "archive:C:/private-marker", "outer:inner: d:private-marker",
                           "archive:ZiP:/private-marker", "outer:inner: DaTa:,private-marker",
-                          "outer:mailto:private-alias")
+                          "outer:ma\u200cilto:private-marker", "outer:da\u200dta:,private-marker",
+                          "outer:\u2060/private-marker", "outer:mailto:private-alias")
         denials.extend((url, scheme_denial, []) for url in nested_private)
         denials.append(("outer:datax:visible-marker", scheme_denial, []))
         denials.append(("archive:filex:visible-marker", scheme_denial, []))

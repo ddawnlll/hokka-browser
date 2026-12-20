@@ -24,7 +24,7 @@
 //   - Policy errors omit raw paths, file, content, filesystem and view-source URLs, inline documents, scripts, blob handles,
 //     phone, chat and email recipients, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
 //     OTP provisioning and migration URLs, malformed UTF-8, ASCII or C1 controls, line breaks, invisible break
-//     controls, combining grapheme joiners, Hangul fillers, invisible operators,
+//     controls, wrapped private targets obscured by joiners, combining grapheme joiners, Hangul fillers, invisible operators,
 //     bidi or legacy formatting controls.
 //   - hokka: is never served, not even by a DevTools override: the chrome
 //     document is bundled in the binary (#197) [M:I9].
@@ -233,7 +233,7 @@ static int has_private_scheme(const char *scheme) {
         has_url_scheme(scheme, "mailto:") || has_url_scheme(scheme, "geo:");
 }
 
-// Skip UTF-8 space separators only for diagnostic checks, never for fetching.
+// Skip spaces and invisible joiners only in diagnostic prefixes, never for fetching.
 // The label scan already rejects control characters and line separators.
 static const char *skip_diagnostic_spaces(const char *text) {
     const unsigned char *cursor = (const unsigned char *)text;
@@ -244,8 +244,9 @@ static const char *skip_diagnostic_spaces(const char *text) {
             cursor += 2;
         } else if ((*cursor == 0xe1 && cursor[1] == 0x9a && cursor[2] == 0x80) ||
                    (*cursor == 0xe2 && cursor[1] == 0x80 &&
-                    ((cursor[2] >= 0x80 && cursor[2] <= 0x8a) || cursor[2] == 0xaf)) ||
-                   (*cursor == 0xe2 && cursor[1] == 0x81 && cursor[2] == 0x9f) ||
+                    ((cursor[2] >= 0x80 && cursor[2] <= 0x8d) || cursor[2] == 0xaf)) ||
+                   (*cursor == 0xe2 && cursor[1] == 0x81 &&
+                    (cursor[2] == 0x9f || cursor[2] == 0xa0)) ||
                    (*cursor == 0xe3 && cursor[1] == 0x80 && cursor[2] == 0x80)) {
             cursor += 3;
         } else {
@@ -353,7 +354,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
         if (strncmp(payload, "//", 2) == 0) {
             payload = skip_diagnostic_spaces(payload + 2);
         }
-        // Spaces inside a nested scheme defeat literal private-scheme checks.
+        // Spaces and joiners inside a nested scheme defeat literal matching.
         const char *prefix_end = payload + strspn(payload, scheme_chars);
         const char *next_part = skip_diagnostic_spaces(prefix_end);
         while (next_part != prefix_end) {
