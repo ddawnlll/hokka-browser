@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify image-mem report identity and pixels, render-ppm pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
+  SEC-4: Verify image-mem input and output paths and pixels, render-ppm pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
@@ -218,6 +218,8 @@ def test_cli_script_opt_in():
             report = json.loads(result.stdout, object_pairs_hook=unique_fields)
             if report["mode"] != "image-mem" or report["fixture"] != str(paint_fixture):
                 raise AssertionError(f"--image-mem {flags}: unexpected mode or fixture")
+            if report["ppm_out"] != str(image):
+                raise AssertionError(f"--image-mem {flags}: unexpected ppm_out {report['ppm_out']!r}")
             if result.stderr or image.read_bytes() != b"P6\n16 16\n255\n" + b"\xff\x00\x00" * (16 * 16):
                 raise AssertionError(f"--image-mem {flags}: expected static red frame, {result.stderr!r}")
             image.unlink()
