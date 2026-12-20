@@ -278,8 +278,12 @@ def test_cli_script_opt_in():
         result = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
         if result.returncode or len(result.stdout.splitlines()) != 3:
             raise AssertionError(f"valid batch frames: {result}")
-        # A missing option value must not swallow a script opt-out or create a file.
+        # A missing target or option value must not swallow a script opt-out or create a file.
         for arguments in (
+            ('inspect', 'sayfa'),
+            ('--dom',),
+            ('--wpt',),
+            ('batch',),
             *(('inspect', 'sayfa', fixture, '--js', option)
               for option in ('--sec', '--seç', '--duzey', '--düzey')),
             ('--image-mem', paint_fixture, '--ppm-out'),

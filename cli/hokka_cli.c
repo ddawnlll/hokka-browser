@@ -1171,7 +1171,10 @@ static int run_cli(int argc, char **argv) {
 
     const char *mode = argv[1];
     if (strcmp(mode, "inspect") == 0) {
-        if (argc < 4) { print_usage(); return 2; }
+        if (!has_text_argument(argv[3])) {
+            print_usage();
+            return 2;
+        }
         const char *pstr = argv[2];
         HokkaDevToolsPanel panel = HOKKA_DT_PANEL_SAYFA;
         if (strcmp(pstr, "sayfa") == 0) panel = HOKKA_DT_PANEL_SAYFA;
@@ -1305,6 +1308,11 @@ static int run_cli(int argc, char **argv) {
         hokka_devtools_destroy(dt);
         goose_exit();
         return 0;
+    }
+    // URL resolution takes URL strings, not a document path or batch file.
+    if (strcmp(mode, "--resolve") != 0 && !has_text_argument(argv[2])) {
+        print_usage();
+        return 2;
     }
     if (strcmp(mode, "batch") == 0) {
         FILE *bf = fopen(argv[2], "rb");
