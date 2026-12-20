@@ -365,6 +365,7 @@ def main() -> int:
             "  TeL:+12025550123", "telx:visible-marker",
             "callto:private-marker", "  CaLlTo:private-alias", "calltox:visible-marker",
             "fax:private-marker", "  FaX:private-marker", "faxx:visible-marker",
+            "matrix:u/private-marker:example.org", "matrixx:visible-marker",
             "SmS:+12025550123", "smsx:visible-marker",
             "facetime:private-alias", "  FaceTime-Audio:123", "facetime-audiox:visible-marker",
             "mailto:private-alias", "  MaIlTo:user%40example.invalid", "mailtox:visible-marker",
@@ -378,6 +379,7 @@ def main() -> int:
                           "wrap:FaX:private-marker",
                           "wrap:OtPaUtH-Migration://offline/private-marker",
                           "wrap:Im:private-alias", "wrap:pres:private-alias",
+                          "wrap:MaTrIx:u/private-marker:example.org",
                           # No leading slash: path redaction must not mask a missed file: scheme.
                           "archive:FiLe:private-marker",
                           "archive:\u00a0file:private-marker",
@@ -530,7 +532,7 @@ def main() -> int:
                           "data:", "javascript:", "blob:", "file:", "content:", "filesystem:",
                           "view-source:", "jar:", "zip:",
                           "tel:", "callto:", "fax:", "sip:", "sips:", "xmpp:", "skype:",
-                          "im:", "pres:", "sms:", "mailto:", "geo:",
+                          "im:", "matrix:", "pres:", "sms:", "mailto:", "geo:",
                           "smsto:", "mms:", "mmsto:", "otpauth:", "otpauth-migration:",
                           "facetime:", "facetime-audio:"))
                       or "@" in url or "?" in url or "#" in url or "%" in url
