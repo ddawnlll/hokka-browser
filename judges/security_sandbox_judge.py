@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify exact DOM, scene, semantic and inspect heading text, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
+  SEC-4: Verify exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          fixture identity and exact DOM counts in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
@@ -190,6 +190,11 @@ def test_cli_script_opt_in():
         fixture.write_text('<!doctype html><h1 id="marker">static</h1>'
                            '<script>document.getElementById("marker").textContent="executed";</script>',
                            encoding="utf-8")
+        # Keep the link at the viewport origin so the same point hits it in both states.
+        link_fixture = Path(directory) / "link.html"
+        link_fixture.write_text('<!doctype html><body style="margin:0"><a id="link" href="#static">link</a>'
+                                '<script>document.getElementById("link").setAttribute("href","#executed");</script>',
+                                encoding="utf-8")
         # A local external script makes an unintended fetch observable even if execution is off.
         benchmark_fixture = Path(directory) / "benchmark.html"
         benchmark_fixture.write_text('<!doctype html><body><script src="local.js"></script>', encoding="utf-8")
@@ -198,6 +203,10 @@ def test_cli_script_opt_in():
         for flags, expected in (([], "static"), (["--js"], "executed"),
                                 (["--no-js"], "static"), (["--js", "--no-js"], "static"),
                                 (["--no-js", "--js"], "executed")):
+            result = subprocess.run([str(CLI), "--hit-test", str(link_fixture), "5", "8", *flags],
+                                    capture_output=True, text=True, timeout=10, check=True)
+            if result.stderr or result.stdout != f"#{expected}\n":
+                raise AssertionError(f"--hit-test {flags}: expected #{expected}, got {result}")
             # In both dumps the script must follow the sole heading child.
             # Checking only the first child misses an appended execution marker.
             result = subprocess.run([str(CLI), "--dom", str(fixture), *flags],
@@ -250,7 +259,7 @@ def test_cli_script_opt_in():
             if (result.returncode != 2 or result.stdout
                     or result.stderr not in (rejection + b"\n", rejection + b"\r\n")):
                 raise AssertionError(f"WPT did not reject --no-js: {result}")
-    print("[PASS] SEC-4: DOM, scene, semantic, inspect and both benchmark modes require --js for scripts; WPT rejects --no-js")
+    print("[PASS] SEC-4: hit-test, DOM, scene, semantic, inspect and both benchmark modes require --js for scripts; WPT rejects --no-js")
 
 
 # The zero-initialized property stays off; the judge opt-in uses a separate
