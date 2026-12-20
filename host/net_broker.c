@@ -23,7 +23,7 @@
 //   - LOCAL_ONLY rejects HTTP userinfo before trusting a loopback host prefix.
 //   - Policy errors omit raw paths, file, content, filesystem and view-source URLs, inline documents, scripts, blob handles,
 //     phone, chat, email and payment recipients, invoices, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
-//     SMB/CIFS/NFS/AFP and WebDAV shares, SSH/SCP/SFTP and rsync paths, Git and SVN over SSH,
+//     SMB/CIFS/NFS/AFP and WebDAV shares, SSH/SCP/SFTP and rsync paths, repository URLs over SSH,
 //     local and IMAP mailbox paths,
 //     POP3 message selectors, mail message and content IDs,
 //     OTP provisioning and migration URLs, path assignments,
@@ -220,15 +220,20 @@ static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult 
 }
 
 // Apply the same privacy policy to outer schemes and wrapped URLs.
-static int has_private_scheme(const char *scheme) {
+static int has_private_scheme(const char *scheme, size_t scheme_length) {
+    // Match the transport suffix before the colon, regardless of repository type.
+    const size_t suffix_length = sizeof("+ssh") - 1;
+    if (scheme_length > suffix_length &&
+        has_url_scheme(scheme + scheme_length - suffix_length, "+ssh:")) {
+        return 1;
+    }
     return has_url_scheme(scheme, "data:") || has_url_scheme(scheme, "file:") ||
         has_url_scheme(scheme, "smb:") || has_url_scheme(scheme, "cifs:") ||
         has_url_scheme(scheme, "nfs:") || has_url_scheme(scheme, "afp:") ||
         has_url_scheme(scheme, "dav:") || has_url_scheme(scheme, "davs:") ||
         has_url_scheme(scheme, "webdav:") || has_url_scheme(scheme, "webdavs:") ||
         has_url_scheme(scheme, "ssh:") || has_url_scheme(scheme, "rsync:") ||
-        has_url_scheme(scheme, "git+ssh:") || has_url_scheme(scheme, "ssh+git:") ||
-        has_url_scheme(scheme, "svn+ssh:") ||
+        has_url_scheme(scheme, "ssh+git:") ||
         has_url_scheme(scheme, "scp:") || has_url_scheme(scheme, "sftp:") ||
         has_url_scheme(scheme, "content:") || has_url_scheme(scheme, "filesystem:") ||
         has_url_scheme(scheme, "view-source:") || has_url_scheme(scheme, "jar:") ||
@@ -401,7 +406,9 @@ const char *hokka_net_diagnostic_url(const char *url) {
             next_part = skip_diagnostic_spaces(prefix_end);
         }
         // A path segment, parameter or list item can wrap a private URL.
-        if (*prefix_end == ':' && has_private_scheme(payload)) return "[redacted]";
+        if (*prefix_end == ':' && has_private_scheme(payload, prefix_end - payload)) {
+            return "[redacted]";
+        }
         if (*separator != ':') continue;
         // Ignore the same separators between dots and before the path slash.
         if (*payload == '.') {
@@ -416,7 +423,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
             return "[redacted]";
         }
     }
-    if (has_private_scheme(scheme)) {
+    if (has_private_scheme(scheme, prefix_length)) {
         return "[redacted]";
     }
     return url;
