@@ -24,7 +24,7 @@
 //   - Policy errors omit raw paths, file, content, filesystem and view-source URLs, inline documents, scripts, blob handles,
 //     phone, chat, email and payment recipients, invoices, SMS/MMS bodies, geo: coordinates, overlong URLs, potential credentials,
 //     SMB/CIFS/NFS/AFP and WebDAV shares, SSH/SCP/SFTP and rsync paths, repository URLs over SSH,
-//     PostgreSQL connection URLs, local and IMAP mailbox paths,
+//     PostgreSQL, MySQL, Redis and MongoDB connection URLs, local and IMAP mailbox paths,
 //     POP3 message selectors, mail message and content IDs,
 //     OTP provisioning and migration URLs, path assignments,
 //     malformed UTF-8, ASCII or C1 controls, line breaks, invisible break
@@ -260,6 +260,7 @@ static int has_private_scheme(const char *scheme, size_t scheme_length) {
         has_url_scheme(scheme, "postgresql:") || has_url_scheme(scheme, "postgres:") ||
         has_url_scheme(scheme, "mysql:") || has_url_scheme(scheme, "mysqlx:") ||
         has_url_scheme(scheme, "redis:") || has_url_scheme(scheme, "rediss:") ||
+        has_url_scheme(scheme, "mongodb:") || has_url_scheme(scheme, "mongodb+srv:") ||
         has_url_scheme(scheme, "imap:") || has_url_scheme(scheme, "imaps:") ||
         has_url_scheme(scheme, "pop3:") || has_url_scheme(scheme, "pop3s:") ||
         has_url_scheme(scheme, "smtp:") || has_url_scheme(scheme, "smtps:") ||
