@@ -107,7 +107,7 @@ static const char *override_type(const char *url) {
     return "text/html; charset=utf-8";
 }
 
-// Match a lowercase ASCII scheme including its colon, independent of locale.
+// Match a lowercase ASCII scheme or transport prefix, independent of locale.
 static int has_url_scheme(const char *url, const char *scheme) {
     for (int i = 0; scheme[i]; i++) {
         char c = url[i];
@@ -221,6 +221,11 @@ static void emit_net_event(const HokkaFetchRequest *req, const HokkaFetchResult 
 
 // Apply the same privacy policy to outer schemes and wrapped URLs.
 static int has_private_scheme(const char *scheme, size_t scheme_length) {
+    // SSH can precede the repository type in an authority URL (ssh+type://).
+    if (scheme_length > sizeof("ssh+") - 1 && has_url_scheme(scheme, "ssh+") &&
+        strncmp(scheme + scheme_length, "://", 3) == 0) {
+        return 1;
+    }
     // Match the transport suffix before the colon, regardless of repository type.
     const size_t suffix_length = sizeof("+ssh") - 1;
     if (scheme_length > suffix_length &&
