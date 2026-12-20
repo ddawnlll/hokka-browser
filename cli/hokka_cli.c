@@ -41,6 +41,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 #include <pthread.h>
@@ -740,6 +741,16 @@ static int render_scene_ppm(const char *out_path, int W, int H) {
     int closed = fclose(f) == 0;
     free(rgb);
     return !written || !closed;
+}
+
+// Catch identical names before creation and existing aliases (including hard links).
+static int paths_collide(const char *first, const char *second) {
+    if (!first || !second) return 0;
+    if (strcmp(first, second) == 0) return 1;
+
+    struct stat first_file, second_file;
+    return stat(first, &first_file) == 0 && stat(second, &second_file) == 0 &&
+           first_file.st_dev == second_file.st_dev && first_file.st_ino == second_file.st_ino;
 }
 
 // Reject empty values and switches such as --no-js before loading the target.
@@ -1551,8 +1562,16 @@ static int run_cli(int argc, char **argv) {
         }
     }
 
-    // The decoded image would overwrite the scene while reporting success.
-    if (image_ppm_out && dump_decoded_out && strcmp(image_ppm_out, dump_decoded_out) == 0) {
+    // Output files are opened with truncation. Keep the document and both images separate.
+    const char *local_input = html_path;
+    if (strncmp(html_path, "file://", 7) == 0) local_input += 7;
+    else if (strchr(html_path, ':')) local_input = NULL;
+    if (paths_collide(local_input, ppm_out) || paths_collide(local_input, image_ppm_out) ||
+        paths_collide(local_input, dump_decoded_out)) {
+        fprintf(stderr, "error: image output would overwrite input\n");
+        return 2;
+    }
+    if (paths_collide(image_ppm_out, dump_decoded_out)) {
         fprintf(stderr, "error: --ppm-out and --dump-decoded require distinct paths\n");
         return 2;
     }
