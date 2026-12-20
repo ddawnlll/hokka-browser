@@ -225,6 +225,7 @@ static int has_private_scheme(const char *scheme) {
         has_url_scheme(scheme, "telprompt:") || has_url_scheme(scheme, "wtai:") ||
         has_url_scheme(scheme, "fax:") || has_url_scheme(scheme, "otpauth:") ||
         has_url_scheme(scheme, "otpauth-migration:") || has_url_scheme(scheme, "bitcoin:") ||
+        has_url_scheme(scheme, "ethereum:") ||
         has_url_scheme(scheme, "sip:") || has_url_scheme(scheme, "sips:") ||
         has_url_scheme(scheme, "xmpp:") || has_url_scheme(scheme, "skype:") ||
         has_url_scheme(scheme, "matrix:") ||
