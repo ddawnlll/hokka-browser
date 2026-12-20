@@ -92,9 +92,8 @@ def test_disallowed_schemes_rejected():
             raise AssertionError(f"unexpected stdout for blocked URL {url}")
         label = "[redacted]" if url.lower().startswith(("data:", "javascript:")) else url
         denial = f"error: fetch failed for {label}: blocked URL scheme (only http, https, file allowed)"
-        if result.returncode != 1 or result.stderr.splitlines() != [denial]:
-            raise AssertionError(f"expected scheme rejection for {url}, "
-                                 f"exit={result.returncode}: {result.stderr}")
+        if result.returncode != 1 or result.stderr != denial + "\n":
+            raise AssertionError(f"expected only {denial!r}, exit={result.returncode}")
     print("[PASS] SEC-2: Disallowed schemes and allowlist lookalikes rejected")
 
 
