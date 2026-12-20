@@ -435,7 +435,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
             return "[redacted]";
         }
         // Local paths can start inside quoted or bracketed list items.
-        if (!strchr(":,;|&([{<'\"", *separator)) continue;
+        if (!strchr(":,;|&([{<'\"`", *separator)) continue;
         // Ignore the same separators between dots and before the path slash.
         if (*payload == '.') {
             const char *after_dot = skip_diagnostic_spaces(payload + 1);
