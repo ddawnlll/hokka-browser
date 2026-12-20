@@ -401,6 +401,8 @@ def main() -> int:
                           "archive:C:/private-marker", "outer:inner: d:private-marker",
                           "archive:ZiP:/private-marker", "outer:inner: DaTa:,private-marker",
                           "outer:ma\u200cilto:private-marker", "outer:da\u200dta:,private-marker",
+                          "outer:ma\ufe0filto:private-marker", "outer:da\U000e0100ta:,private-marker",
+                          "outer:ma\u180bilto:private-marker", "outer:\U000e01ef/private-marker",
                           "outer:\u2060/private-marker", "outer:mailto:private-alias")
         denials.extend((url, scheme_denial, []) for url in nested_private)
         denials.append(("outer:datax:visible-marker", scheme_denial, []))
