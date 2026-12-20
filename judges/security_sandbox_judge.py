@@ -6,10 +6,12 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify semantic, inspect and benchmark flag order, exact WPT opt-out errors and macOS launch writes to the JS flag.
+  SEC-4: Verify semantic, inspect and benchmark flag order, finite JS timings,
+         exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
+import math
 import os
 import platform
 import re
@@ -182,7 +184,9 @@ def test_cli_script_opt_in():
             observation, = benchmark["observations"]
             enabled = expected == "executed"
             duration = observation["js_exec_us"]
+            # JSON booleans compare equal to 0 and 1; neither is timing evidence.
             if (result.stderr or benchmark["js_enabled"] is not enabled
+                    or type(duration) not in (int, float) or not math.isfinite(duration)
                     or not (duration > 0 if enabled else duration == 0)):
                 raise AssertionError(f"--bench-full {flags}: expected JS enabled={enabled}, got {result}")
         # WPT forces scripts on, so it must reject an explicit opt-out at option parsing.
