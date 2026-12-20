@@ -1506,7 +1506,7 @@ static int run_cli(int argc, char **argv) {
                 return 2;
             }
             argi += 2;
-        } else if (strcmp(argv[argi], "--dpr") == 0 && argi + 1 < argc) {
+        } else if (is_image_memory && strcmp(argv[argi], "--dpr") == 0 && argi + 1 < argc) {
             if (!parse_finite_float(argv[argi + 1], &dpr) || dpr <= 0.0f) {
                 fprintf(stderr, "error: --dpr requires a positive finite number\n");
                 return 2;
@@ -1515,12 +1515,12 @@ static int run_cli(int argc, char **argv) {
         } else if (strcmp(argv[argi], "--no-sized-decode") == 0) {
             g_sized_decode = 0;
             argi += 1;
-        } else if (strcmp(argv[argi], "--scroll-sim") == 0 && argi + 1 < argc) {
+        } else if (is_image_memory && strcmp(argv[argi], "--scroll-sim") == 0 && argi + 1 < argc) {
             if (!parse_bounded_int(argv[argi + 1], 0, INT_MAX, &scroll_cycles)) {
                 return 2;
             }
             argi += 2;
-        } else if (strcmp(argv[argi], "--scroll-margin") == 0 && argi + 1 < argc) {
+        } else if (is_image_memory && strcmp(argv[argi], "--scroll-margin") == 0 && argi + 1 < argc) {
             if (!parse_finite_float(argv[argi + 1], &scroll_margin) || scroll_margin < 0.0f) {
                 fprintf(stderr, "error: --scroll-margin requires a nonnegative finite number\n");
                 return 2;
