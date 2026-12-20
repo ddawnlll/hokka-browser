@@ -1118,6 +1118,7 @@ static int write_resolved_url(const void *url, size_t length) {
 // Dispatch CLI commands; the sandbox probe exits before engine initialization.
 static int run_cli(int argc, char **argv) {
     if (argc >= 2 && strcmp(argv[1], "--sandbox-probe") == 0) {
+        if (argc != 2) { print_usage(); return 2; }
         // Prove both operations work before applying policy [M:0.5.2§12.1].
         char temporary_path[] = "/tmp/hokka-probe-XXXXXX";
         int readable = open("/etc/passwd", O_RDONLY);
@@ -1315,6 +1316,7 @@ static int run_cli(int argc, char **argv) {
         return 2;
     }
     if (strcmp(mode, "batch") == 0) {
+        if (argc != 3) { print_usage(); return 2; }
         FILE *bf = fopen(argv[2], "rb");
         if (!bf) return 2;
         fseek(bf, 0, SEEK_END);
@@ -1417,7 +1419,7 @@ static int run_cli(int argc, char **argv) {
     }
 
     if (strcmp(mode, "--resolve") == 0) {
-        if (argc < 4) { print_usage(); return 2; }
+        if (argc != 4) { print_usage(); return 2; }
 #ifdef HOKKA_WITH_V8
         char out[8192];
         size_t out_len = 0;

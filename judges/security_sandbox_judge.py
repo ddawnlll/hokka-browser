@@ -7,7 +7,8 @@ Verifies:
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
          Reject truncated local targets, malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
+  SEC-4: Reject extra arguments to fixed-arity commands.
+         Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          invalid count, viewport, scale, margin and coordinate rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
@@ -278,6 +279,11 @@ def test_cli_script_opt_in():
         result = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
         if result.returncode or len(result.stdout.splitlines()) != 3:
             raise AssertionError(f"valid batch frames: {result}")
+        # A misspelled option must not yield a successful probe, batch or URL result.
+        for arguments in (("--sandbox-probe",), ("batch", batch), ("--resolve", "https://example.org/", "test")):
+            result = subprocess.run([CLI, *arguments, "--unknown"], capture_output=True, timeout=10)
+            if result.returncode != 2 or result.stdout or not result.stderr:
+                raise AssertionError(f"unexpected trailing argument accepted: {result}")
         # A nonexistent target exposes any attempt to load before validating the mode.
         result = subprocess.run([CLI, "--unknown", Path(directory) / "missing.html", "--js"],
                                 capture_output=True, timeout=10)
