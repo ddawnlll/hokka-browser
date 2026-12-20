@@ -344,6 +344,7 @@ def main() -> int:
         denials.append(("ftp://user:marker@localhost/", scheme_denial, []))
         denials.extend((url, scheme_denial, []) for url in (
             "ftp://example.com/100%", "ftp://example.com/100",
+            "ftp://example.invalid/open;token=private-marker", "ftp://example.invalid/open;token",
             "data:,private-marker", "DaTa:text/plain,private-marker", "  DATA:,private-marker",
             "  JaVaScRiPt:private-marker", "javascriptx:visible-marker",
             "BlOb:https://example.invalid/private-marker", "  blob:null/private-marker",
@@ -584,7 +585,7 @@ def main() -> int:
                           "smsto:", "mms:", "mmsto:", "otpauth:", "otpauth-migration:",
                           "facetime:", "facetime-audio:", "bitcoin:", "ethereum:", "lightning:",
                           "monero:"))
-                      or "@" in url or "?" in url or "#" in url or "%" in url
+                      or "@" in url or "?" in url or "#" in url or "%" in url or "=" in url
                       or len(url.encode("utf-8")) > MAX_LABEL_BYTES)
             displayed_url = "[redacted]" if redact else url
             denial = f"error: fetch failed for {displayed_url}: {reason}"
