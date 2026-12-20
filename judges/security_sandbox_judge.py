@@ -6,7 +6,7 @@ Verifies:
   SEC-1: Require clean stderr and exact probe evidence of denied reads and file creation.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
-  SEC-4: Verify CLI script opt-in, WPT opt-out rejection and macOS launch writes to the JS flag.
+  SEC-4: Verify semantic flag order, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -159,7 +159,8 @@ def test_cli_script_opt_in():
                            '<script>document.getElementById("marker").textContent="executed";</script>',
                            encoding="utf-8")
         for flags, expected in (([], "static"), (["--js"], "executed"),
-                                (["--no-js"], "static"), (["--js", "--no-js"], "static")):
+                                (["--no-js"], "static"), (["--js", "--no-js"], "static"),
+                                (["--no-js", "--js"], "executed")):
             result = subprocess.run([str(CLI), "--semantic", str(fixture), *flags],
                                     capture_output=True, timeout=10, check=True)
             nodes = json.loads(result.stdout, object_pairs_hook=unique_fields)["nodes"]
@@ -167,12 +168,13 @@ def test_cli_script_opt_in():
             if result.stderr or headings != [expected]:
                 raise AssertionError(f"CLI {flags}: expected {expected}, got {headings}, {result.stderr!r}")
         # WPT forces scripts on, so it must reject an explicit opt-out at option parsing.
-        # Usage text also mentions --no-js; require the option-specific error.
+        # Require the complete diagnostic, including its platform line ending.
+        rejection = b"error: unknown option: --no-js"
         for flags in (["--no-js"], ["--js", "--no-js"], ["--no-js", "--js"]):
             result = subprocess.run([str(CLI), "--wpt", str(fixture), *flags],
                                     capture_output=True, timeout=10)
             if (result.returncode != 2 or result.stdout
-                    or result.stderr.splitlines() != [b"error: unknown option: --no-js"]):
+                    or result.stderr not in (rejection + b"\n", rejection + b"\r\n")):
                 raise AssertionError(f"WPT did not reject --no-js: {result}")
     print("[PASS] SEC-4: semantic scripts require --js; WPT rejects --no-js")
 
