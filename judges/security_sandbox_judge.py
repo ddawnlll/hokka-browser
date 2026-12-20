@@ -237,15 +237,18 @@ def test_cli_script_opt_in():
                 raise AssertionError(f"--render-ppm {flags}: expected RGB {tuple(pixel)}, {result.stderr!r}")
             image.unlink()  # A missing render must not reuse the previous frame.
             result = subprocess.run([str(CLI), "--hit-test", str(link_fixture), "5", "8", *flags],
-                                    capture_output=True, text=True, timeout=10, check=True)
-            if result.stderr or result.stdout != f"#{expected}\n":
+                                    capture_output=True, timeout=10, check=True)
+            # Universal newline conversion would accept a bare CR as a complete record.
+            href = f"#{expected}".encode("ascii")
+            if result.stderr or result.stdout not in (href + b"\n", href + b"\r\n"):
                 raise AssertionError(f"--hit-test {flags}: expected #{expected}, got {result}")
             # In both dumps the script must follow the sole heading child.
             # Checking only the first child misses an appended execution marker.
             result = subprocess.run([str(CLI), "--dom", str(fixture), *flags],
-                                    capture_output=True, text=True, timeout=10, check=True)
-            headings = re.findall(r'^ +<h1> .*\n +#text "(.*)"\n +<script>', result.stdout, re.MULTILINE)
-            if result.stderr or result.stdout.count("<h1>") != 1 or headings != [expected]:
+                                    capture_output=True, timeout=10, check=True)
+            dump = result.stdout.decode("utf-8").replace("\r\n", "\n")
+            headings = re.findall(r'^ +<h1> .*\n +#text "(.*)"\n +<script>', dump, re.MULTILINE)
+            if result.stderr or dump.count("<h1>") != 1 or headings != [expected]:
                 raise AssertionError(f"--dom {flags}: expected {expected}, got {headings}, {result.stderr!r}")
             # The heading is the only visible text in this scene.
             result = subprocess.run([str(CLI), "--scene", str(fixture), *flags],
