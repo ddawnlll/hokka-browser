@@ -440,6 +440,14 @@ const char *hokka_net_diagnostic_url(const char *url) {
         }
         // Local paths can start after whitespace or inside quoted or bracketed items.
         const unsigned char *quote = (const unsigned char *)separator;
+        int delimiter = quote[0];
+        // Fold fullwidth ASCII (U+FF01–FF5E) only for the path delimiter test.
+        if (quote[0] == 0xef &&
+            ((quote[1] == 0xbc && quote[2] >= 0x81 && quote[2] <= 0xbf) ||
+             (quote[1] == 0xbd && quote[2] >= 0x80 && quote[2] <= 0x9e))) {
+            delimiter = (quote[1] == 0xbc ? 0x20 : 0x60) + (quote[2] & 0x3f);
+            payload = skip_diagnostic_spaces(separator + 3);
+        }
         if (quote[0] == 0xc2 && (quote[1] == 0xab || quote[1] == 0xbb)) {
             payload = skip_diagnostic_spaces(separator + 2); // « or »
         } else if (quote[0] == 0xe2 && quote[1] == 0x80 &&
@@ -451,7 +459,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
                     (quote[2] >= 0x94 && quote[2] <= 0x9f))) {
             // CJK brackets and quotes (U+3008–3011, U+3014–301F).
             payload = skip_diagnostic_spaces(separator + 3);
-        } else if (!space_separator && !strchr(":,;|&([{<'\"`", *separator)) {
+        } else if (!space_separator && !strchr(":,;|&([{<'\"`", delimiter)) {
             continue;
         }
         // Ignore the same separators between dots and before the path slash.
