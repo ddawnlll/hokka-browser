@@ -469,7 +469,7 @@ const char *hokka_net_diagnostic_url(const char *url) {
                     (quote[2] >= 0x94 && quote[2] <= 0x9f))) {
             // Ideographic comma and full stop, CJK brackets and quotes.
             payload = skip_diagnostic_spaces(separator + 3);
-        } else if (!space_separator && !strchr(":,;|&=?#([{<'\"`", delimiter)) {
+        } else if (!space_separator && !strchr(":,;|&=?#!([{<'\"`", delimiter)) {
             continue;
         }
         // Ignore the same separators between dots and before the path slash.
