@@ -7,7 +7,7 @@ Verifies:
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Verify semantic, inspect and benchmark flag order, run counts, first and repeated JS fetch and execution timings,
-         DOM mutation in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
+         fixture identity and DOM mutation in both benchmark modes, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -186,6 +186,8 @@ def test_cli_script_opt_in():
             result = subprocess.run([str(CLI), "--bench-full", str(benchmark_fixture), "--runs", "2", *flags],
                                     capture_output=True, timeout=10, check=True)
             benchmark = json.loads(result.stdout, object_pairs_hook=unique_fields)
+            if benchmark["file"] != str(benchmark_fixture):
+                raise AssertionError(f"--bench-full {flags}: unexpected fixture {benchmark['file']!r}")
             enabled = expected == "executed"
             if result.stderr or benchmark["js_enabled"] is not enabled:
                 raise AssertionError(f"--bench-full {flags}: expected JS enabled={enabled}, got {result}")
@@ -214,7 +216,10 @@ def test_cli_script_opt_in():
             # The single-load path runs external scripts outside the full benchmark loop.
             result = subprocess.run([str(CLI), "--bench", str(benchmark_fixture), *flags],
                                     capture_output=True, timeout=10, check=True)
-            nodes = json.loads(result.stdout, object_pairs_hook=unique_fields)["dom_nodes"]
+            single_load = json.loads(result.stdout, object_pairs_hook=unique_fields)
+            if single_load["file"] != str(benchmark_fixture):
+                raise AssertionError(f"--bench {flags}: unexpected fixture {single_load['file']!r}")
+            nodes = single_load["dom_nodes"]
             if result.stderr or type(nodes) is not int or nodes != expected_nodes:
                 raise AssertionError(f"--bench {flags}: expected {expected_nodes} DOM nodes, got {nodes!r}, {result.stderr!r}")
         # WPT forces scripts on, so it must reject an explicit opt-out at option parsing.
