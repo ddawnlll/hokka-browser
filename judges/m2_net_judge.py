@@ -15,7 +15,8 @@
 #   the 16 MiB body cap, ten-redirect limit, scheme, HTTP-to-file and LOCAL_ONLY denials with no
 #   document output or extra diagnostics. Each denial permits only its exact
 #   loopback GET sequence, counting overlong request lines, other rejected
-#   requests (even on disconnect) and non-GET methods. Malformed URLs count
+#   requests (even on disconnect) and non-GET methods. Late observations
+#   carry over to the next check rather than being erased. Malformed URLs count
 #   without storing their text. Absolute and scheme-relative redirects with
 #   userinfo and redirects to files must fail even after a safe hop.
 #   File and userinfo denials cover HTTP 301, 302, 303, 307 and 308.
@@ -196,6 +197,8 @@ def check_requests(expected: list[str]):
     for position, (received, required) in enumerate(zip(actual, expected), start=1):
         if received != required:
             raise AssertionError(f"loopback request {position} differs from expected method or target")
+    # Consume only the verified prefix; a handler may append during comparison.
+    del actual[:len(expected)]
 
 
 # Remove only the CLI line ending so unexpected URL whitespace fails comparison.
@@ -244,7 +247,6 @@ def main() -> int:
     try:
         # 1. HTTP 200 + external stylesheet fetched and applied
         home_targets = ["/index.html", "/assets/theme.css"]
-        Handler.request_targets.clear()
         sc = json.loads(run(["--scene", f"{base}/index.html", "--width", "800"]).stdout)
         check_requests(home_targets)
         styled = [it for it in sc["items"] if it["kind"] == "text" and "External CSS" in it.get("text", "")]
@@ -259,7 +261,6 @@ def main() -> int:
         for hops in (1, 10):
             path = allowed_chain[-hops]
             expected_targets = allowed_chain[-hops:] + home_targets
-            Handler.request_targets.clear()
             sem = json.loads(run(["--semantic", base + path]).stdout)
             check_requests(expected_targets)
             if sem["document"]["title"] != "M2 Home":
@@ -270,12 +271,10 @@ def main() -> int:
         link_item = [it for it in sc["items"] if it["kind"] == "text" and "Go to Page 2" in it.get("text", "")][0]
         hx = link_item["x"] + 5
         hy = link_item["y"] + 5
-        Handler.request_targets.clear()
         href = read_url_result(["--hit-test", f"{base}/index.html", str(hx), str(hy), "--width", "800"])
         check_requests(home_targets)
         if href != "docs/page2.html":
             raise AssertionError("hit-test did not return the Page Two link")
-        Handler.request_targets.clear()
         next_url = read_url_result(["--resolve", f"{base}/index.html", href])
         check_requests([])
         if next_url != f"{base}/docs/page2.html":
@@ -303,7 +302,6 @@ def main() -> int:
             (base + query_target, "[redacted]", [query_target]),
             (missing_url + "#fragment-marker", "[redacted]", ["/missing"]),
         ):
-            Handler.request_targets.clear()
             missing = run(["--semantic", url], expect_rc=1)
             expected_error = f"error: fetch failed for {label}: HTTP 404"
             if missing.stdout or missing.stderr != expected_error + "\n":
@@ -312,7 +310,6 @@ def main() -> int:
             check_requests(expected_targets)
         print("[PASS] M2-HTTP-4: HTTP 404 reported without query or fragment disclosure or document output")
 
-        Handler.request_targets.clear()
         boundary = json.loads(run(["--semantic", f"{base}/at-limit"]).stdout)
         check_requests(["/at-limit"])
         if boundary["document"]["title"] != "limit":
@@ -322,7 +319,6 @@ def main() -> int:
         # Decode the filename, not the query or fragment that follows it.
         fixture_url = (ROOT / "tests" / "semantic_integration.html").as_uri()
         encoded_url = fixture_url.removesuffix(".html") + "%2Ehtml"
-        Handler.request_targets.clear()
         for suffix in ("?ignored=%00", "#%00"):
             document = json.loads(run(["--semantic", encoded_url + suffix]).stdout)
             if document["document"]["title"] != "Accessible names":
@@ -691,7 +687,6 @@ def main() -> int:
         denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}", [])
                        for url in blocked_hosts)
         for case_number, (url, reason, expected_targets) in enumerate(denials, start=1):
-            Handler.request_targets.clear()
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
                 raise AssertionError(f"denial case {case_number}: unexpected stdout")
@@ -735,6 +730,7 @@ def main() -> int:
         srv.shutdown()
         srv.server_close()
 
+    check_requests([])
     print("ALL M2 NETWORK & NAVIGATION JUDGES PASSED")
     return 0
 
