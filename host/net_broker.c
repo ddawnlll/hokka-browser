@@ -36,6 +36,7 @@
 //   - Wrapped private targets stay hidden after any non-scheme character,
 //     even with spaces or Braille blanks inside schemes.
 //   - Never open a truncated file path (encoded NUL or buffer overflow).
+//   - POSIX local fetches accept only regular files and never wait for FIFO writers.
 //   - Never echo decoded paths: percent escapes can introduce control bytes.
 //   - Caps response body at 16 MiB and redirects at 10 hops.
 //   - TLS verification is never disabled (curl VERIFYPEER/VERIFYHOST on Unix;
@@ -60,8 +61,11 @@ static SRWLOCK g_override_lock = SRWLOCK_INIT;
 #define OVERRIDE_LOCK()   AcquireSRWLockExclusive(&g_override_lock)
 #define OVERRIDE_UNLOCK() ReleaseSRWLockExclusive(&g_override_lock)
 #else
+#include <fcntl.h>
 #include <pthread.h>
 #include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
 static pthread_mutex_t g_override_lock = PTHREAD_MUTEX_INITIALIZER;
 #define OVERRIDE_LOCK()   pthread_mutex_lock(&g_override_lock)
 #define OVERRIDE_UNLOCK() pthread_mutex_unlock(&g_override_lock)
@@ -601,8 +605,17 @@ static HokkaFetchResult fetch_local_file(const char *raw_path) {
         snprintf(r.error, sizeof(r.error), "invalid local file path");
         return r;
     }
-    FILE *f = fopen(path, "rb");
+    // Check the opened descriptor so a path replacement cannot bypass the check.
+    int descriptor = open(path, O_RDONLY | O_NONBLOCK | O_NOCTTY);
+    struct stat input;
+    FILE *f = NULL;
+    if (descriptor >= 0 && fstat(descriptor, &input) == 0 && S_ISREG(input.st_mode)) {
+        f = fdopen(descriptor, "rb");
+    }
     if (!f) {
+        if (descriptor >= 0) {
+            close(descriptor);
+        }
         snprintf(r.error, sizeof(r.error), "cannot open local file");
         return r;
     }
