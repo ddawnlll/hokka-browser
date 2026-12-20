@@ -271,6 +271,7 @@ static int has_private_scheme(const char *scheme, size_t scheme_length) {
         has_url_scheme(scheme, "postgresql:") || has_url_scheme(scheme, "postgres:") ||
         has_url_scheme(scheme, "mysql:") || has_url_scheme(scheme, "mysqlx:") ||
         has_url_scheme(scheme, "mssql:") || has_url_scheme(scheme, "sqlite:") ||
+        has_url_scheme(scheme, "duckdb:") ||
         has_url_scheme(scheme, "redis:") || has_url_scheme(scheme, "rediss:") ||
         has_url_scheme(scheme, "mongodb:") || has_url_scheme(scheme, "mongodb+srv:") ||
         has_url_scheme(scheme, "imap:") || has_url_scheme(scheme, "imaps:") ||
