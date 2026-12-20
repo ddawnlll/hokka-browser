@@ -28,7 +28,7 @@
 #   HTTP 404 and denied redirect requests preserve queries and omit fragments.
 #   A safe hop before a file denial must send only its own query, not the source query.
 #   Each CLI run has a 30-second deadline. Timeout failures omit the URL.
-#   Exit, URL and title mismatch, 404 and denial failures omit raw command output.
+#   Denial mismatches identify the case by number, never by URL or raw output.
 #   Errors and URL results end in one LF or CRLF, never a bare CR or Unicode line separator.
 #   Diagnostics omit file, content, filesystem and view-source URLs, blob handles, inline documents and scripts,
 #   phone, SIP, XMPP, Skype, FaceTime and email recipients, SMS/MMS bodies, geo: coordinates,
@@ -566,11 +566,11 @@ def main() -> int:
                        for url in sensitive_urls)
         denials.extend((url, f"blocked by LOCAL_ONLY security policy: {url}", [])
                        for url in blocked_hosts)
-        for url, reason, expected_targets in denials:
+        for case_number, (url, reason, expected_targets) in enumerate(denials, start=1):
             Handler.request_targets.clear()
             result = run(["--semantic", url], expect_rc=1)
             if result.stdout:
-                raise AssertionError("unexpected stdout for blocked URL")
+                raise AssertionError(f"denial case {case_number}: unexpected stdout")
             redact = (url in sensitive_urls or url in split_schemes or url in local_paths
                       or url in nested_private
                       or url.lstrip().lower().startswith((
@@ -590,8 +590,11 @@ def main() -> int:
             displayed_url = "[redacted]" if redact else url
             denial = f"error: fetch failed for {displayed_url}: {reason}"
             if result.stderr != denial + "\n":
-                raise AssertionError(f"expected only {denial!r}")
-            check_requests(expected_targets)
+                raise AssertionError(f"denial case {case_number}: unexpected stderr")
+            try:
+                check_requests(expected_targets)
+            except AssertionError as mismatch:
+                raise AssertionError(f"denial case {case_number}: {mismatch}") from None
         if Handler.userinfo_requested.is_set():
             raise AssertionError("LOCAL_ONLY contacted the userinfo target before denial")
         print("[PASS] M2-SEC-1: oversized body, eleventh redirect, javascript:, file redirect, public URL, loopback lookalikes and userinfo redirects blocked")
