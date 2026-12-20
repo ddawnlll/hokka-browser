@@ -159,6 +159,8 @@ def test_default_safe_js_posture():
         raise AssertionError("missing macOS launch method or JS property")
     # Only plain assignment to NO establishes the safe default; |= NO preserves state.
     flag = r"\b(?:self\s*\.\s*jsEnabled|_jsEnabled)\b"
+    # Parentheses around the assignment or update target do not change the write.
+    flag = rf"(?:{flag}|\(\s*{flag}\s*\))"
     assignment = r"\s*(?:=(?!=)(?!\s*NO\s*;)|(?:[+*/%&|^-]|<<|>>)=)"
     # Either increment or decrement can turn a zero BOOL into a nonzero value.
     update = r"(?:\+\+|--)"
