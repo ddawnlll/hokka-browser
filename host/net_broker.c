@@ -259,6 +259,7 @@ static int has_private_scheme(const char *scheme, size_t scheme_length) {
         has_url_scheme(scheme, "ldapi:") ||
         has_url_scheme(scheme, "postgresql:") || has_url_scheme(scheme, "postgres:") ||
         has_url_scheme(scheme, "mysql:") || has_url_scheme(scheme, "mysqlx:") ||
+        has_url_scheme(scheme, "redis:") || has_url_scheme(scheme, "rediss:") ||
         has_url_scheme(scheme, "imap:") || has_url_scheme(scheme, "imaps:") ||
         has_url_scheme(scheme, "pop3:") || has_url_scheme(scheme, "pop3s:") ||
         has_url_scheme(scheme, "smtp:") || has_url_scheme(scheme, "smtps:") ||
