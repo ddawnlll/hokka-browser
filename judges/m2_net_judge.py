@@ -35,7 +35,7 @@
 #   malformed UTF-8, URLs over 160 bytes,
 #   percent signs, userinfo, queries, fragments and
 #   ASCII and C1 controls, soft hyphens, Unicode line breaks, invisible operators,
-#   bidi, interlinear annotation and legacy formatting controls.
+#   bidi, combining grapheme joiner, interlinear annotation and legacy formatting controls.
 #
 # MONOGRAPH   [M:M2] [M:I10] [M:0.5.2§4.1] [M:0.5.2§12.1]
 # ============================================================================
@@ -465,6 +465,7 @@ def main() -> int:
                           "https://example.com/\u009b31mcolor-marker",
                           "https://example.com/\u009flast-control",
                           "https://example.com/\u00adsoft-hyphen",
+                          "https://example.com/a\u034fb",
                           "https://example.com/\u180emongolian-vowel-separator",
                           "https://example.com/\u200bzero-width-space",
                           "https://example.com/\ufeffzero-width-no-break-space",
