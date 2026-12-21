@@ -5,7 +5,8 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 Verifies:
   SEC-1: Require clean stderr, exact denial evidence and failure on lost probe output.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
-         Require path-free errors on both sides of the local URL limit; reject malformed UTF-8, truncated hrefs and output failures.
+         Preserve literal filenames and require path-free errors on both sides of the local URL limit.
+         Reject malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Reject trailing arguments, misplaced profiling options, document FIFOs, unseekable batch inputs, NUL in batch headers, readerless PPM FIFOs and image paths that overwrite input or each other.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
@@ -110,6 +111,16 @@ def test_local_target_cutoff():
     with tempfile.TemporaryDirectory() as directory:
         fixture = Path(directory).resolve() / "prefix.html"
         fixture.write_text("<p>prefix</p>", encoding="utf-8")
+        # URL syntax in a raw filename must not select the existing prefix.
+        for suffix in ("#fragment", "?query", "%00"):
+            literal = fixture.with_name(fixture.name + suffix)
+            literal.write_text("<p>literal</p>", encoding="utf-8")
+            for target in (str(literal), literal.as_uri()):
+                result = subprocess.run([str(CLI), "--dom", target],
+                                        capture_output=True, timeout=10)
+                if result.returncode or result.stderr or b'#text "literal"' not in result.stdout:
+                    raise AssertionError(f"wrong local file for literal {suffix}")
+
         # A one-byte overflow would truncate to the existing fixture.
         max_path_bytes = 4096 - len("file://") - 1
         missing = b"error: fetch failed for [redacted]: cannot open local file\n"

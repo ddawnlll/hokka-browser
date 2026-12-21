@@ -28,6 +28,7 @@
 //   - Calls goose_init() once on startup and goose_exit() before exit.
 //   - Returns nonzero exit codes on bad flags, I/O errors, or empty loads.
 //   - On POSIX, batch inputs and PPM outputs never wait for a FIFO peer.
+//   - Literal file paths survive broker URL decoding without changing targets.
 //   - Never duplicates parsing, layout, or semantic logic outside Goose.
 //
 // MONOGRAPH   [M:Y8] [M:I8] [M:I9] [M:M1c] [M:0.5.2§10d]
@@ -873,6 +874,34 @@ static void cli_v8_fetch_free(HokkaJsFetchResp *resp) {
 }
 #endif
 
+// Escape the bytes interpreted by the broker in a decoded path, not an input URL.
+// Return the URL length or -1 if the complete URL and terminator do not fit.
+static int format_file_url(char *url, size_t capacity, const char *path) {
+    static const char prefix[] = "file://";
+    static const char hex[] = "0123456789ABCDEF";
+    size_t length = sizeof(prefix) - 1;
+    if (capacity <= length) {
+        return -1;
+    }
+    memcpy(url, prefix, length);
+    while (*path) {
+        unsigned char byte = (unsigned char)*path++;
+        int escape = byte == '%' || byte == '?' || byte == '#';
+        if (capacity - length <= (escape ? 3u : 1u)) {
+            return -1;
+        }
+        if (escape) {
+            url[length++] = '%';
+            url[length++] = hex[byte >> 4];
+            url[length++] = hex[byte & 15];
+        } else {
+            url[length++] = (char)byte;
+        }
+    }
+    url[length] = '\0';
+    return (int)length;
+}
+
 // Loads a local path or URL through the network broker, then fetches any
 // external <link rel="stylesheet"> and <script src> resources via hokka_url_resolve [M:M2].
 static int load_target_with_resources(const char *target, float width, HokkaNetPolicy policy,
@@ -886,11 +915,10 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
         strncmp(target, "file://", 7) != 0 &&
         strstr(target, ":") == NULL) {
         char *resolved = realpath(target, NULL);
-        int length = snprintf(url_buf, sizeof(url_buf), "file://%s",
-                              resolved ? resolved : target);
+        int length = format_file_url(url_buf, sizeof(url_buf), resolved ? resolved : target);
         free(resolved);
         // A truncated path can name a different, existing file.
-        if (length < 0 || (size_t)length >= sizeof(url_buf)) {
+        if (length < 0) {
             fprintf(stderr, "error: local file URL too long\n");
             return 1;
         }
@@ -916,7 +944,7 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
     if (doc.final_url && strncmp(doc.final_url, "http", 4) == 0) {
         base_length = snprintf(base_url, base_cap, "%s", doc.final_url);
     } else if (doc.final_url && doc.final_url[0] == '/') {
-        base_length = snprintf(base_url, base_cap, "file://%s", doc.final_url);
+        base_length = format_file_url(base_url, base_cap, doc.final_url);
     } else {
         base_length = snprintf(base_url, base_cap, "%s", fetch_url);
     }
