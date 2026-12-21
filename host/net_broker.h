@@ -45,7 +45,8 @@ extern "C" {
 const char *hokka_net_diagnostic_url(const char *url);
 
 // Decode bytes after file:// for fetch and CLI output collision checks.
-// Returns zero on embedded NUL or insufficient space; discard partial output.
+// Requires an empty or localhost authority and a slash before the path.
+// Returns zero on invalid input or insufficient space; discard partial output.
 int hokka_net_decode_file_url_path(const char *raw, char *path, size_t capacity);
 
 typedef enum {

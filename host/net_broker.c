@@ -515,6 +515,10 @@ int hokka_net_decode_file_url_path(const char *raw, char *path, size_t capacity)
 #else
     if (strncasecmp(raw, "localhost/", 10) == 0) raw += 9;
 #endif
+    // Never interpret a nonlocal authority as a relative directory.
+    if (raw[0] != '/') {
+        return 0;
+    }
     size_t length = 0;
     for (size_t i = 0; raw[i] && raw[i] != '?' && raw[i] != '#'; i++) {
         if (length + 1 >= capacity) return 0;

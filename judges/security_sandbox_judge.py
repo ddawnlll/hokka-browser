@@ -111,6 +111,17 @@ def test_local_target_cutoff():
     with tempfile.TemporaryDirectory() as directory:
         fixture = Path(directory).resolve() / "prefix.html"
         fixture.write_text("<p>prefix</p>", encoding="utf-8")
+        # A nonlocal authority must not select a directory under the working directory.
+        local_url = "file://LOCALHOST" + fixture.as_posix()
+        result = subprocess.run([CLI, "--dom", local_url], capture_output=True, timeout=10)
+        if result.returncode or b'#text "prefix"' not in result.stdout:
+            raise AssertionError("localhost file URL did not load")
+        remote_url = f"file://{fixture.parent.name}/{fixture.name}"
+        result = subprocess.run([CLI, "--dom", remote_url], cwd=fixture.parent.parent,
+                                capture_output=True, timeout=10)
+        if (result.returncode != 1 or result.stdout or
+                result.stderr != b"error: fetch failed for [redacted]: invalid local file path\n"):
+            raise AssertionError(f"nonlocal file authority not rejected: {result}")
         # URL syntax in a raw filename must not select the existing prefix.
         for suffix in ("#fragment", "?query", "%00", ":part", os.fsdecode(b"\xff"),
                        os.fsdecode(b"\xe2\x82"), "\t", " ", "\\", "café水🌲"):
