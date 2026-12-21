@@ -10,7 +10,7 @@ Verifies:
          Reject malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Reject trailing arguments, misplaced profiling options, document FIFOs, unseekable batch inputs, NUL in batch headers, readerless PPM FIFOs and image paths that overwrite input or each other.
-         Require usage-only trailing argument errors and clean stderr for valid and malformed batch frames.
+         Require exact missing and trailing argument errors and clean stderr for valid and malformed batch frames.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -427,23 +427,25 @@ def test_cli_script_opt_in():
                     or result.stderr != f"error: unknown option: {option}\n".encode()):
                 raise AssertionError(f"misplaced image option reached document load: {result}")
         # A missing target or option value must not swallow a script opt-out or create a file.
-        for arguments in (
-            ('inspect', 'sayfa'),
-            ('--dom',),
-            ('--wpt',),
-            ('batch',),
-            *(('inspect', 'sayfa', fixture, '--js', option)
+        for arguments, denial in (
+            (('inspect', 'sayfa'), usage.stderr),
+            (('--dom',), usage.stderr),
+            (('--wpt',), usage.stderr),
+            (('batch',), usage.stderr),
+            (('--render-ppm', paint_fixture), usage.stderr),
+            *((('inspect', 'sayfa', fixture, '--js', option),
+               f'error: unknown inspect option: {option}{os.linesep}'.encode())
               for option in ('--sec', '--seç', '--duzey', '--düzey')),
-            ('--image-mem', paint_fixture, '--ppm-out'),
-            ('--image-mem', paint_fixture, '--dump-decoded'),
-            ('--render-ppm', paint_fixture),
+            *((('--image-mem', paint_fixture, option),
+               f'error: unknown option: {option}{os.linesep}'.encode())
+              for option in ('--ppm-out', '--dump-decoded')),
         ):
             for value in ("", "--no-js"):
                 result = subprocess.run([CLI, *arguments, value], cwd=directory,
                                         capture_output=True, timeout=10)
-                if (result.returncode != 2 or result.stdout or not result.stderr
+                if (result.returncode != 2 or result.stdout or result.stderr != denial
                         or (Path(directory) / "--no-js").exists()):
-                    raise AssertionError(f"{arguments} failed to reject {value!r}: {result.returncode}")
+                    raise AssertionError(f"unexpected {arguments[0]} denial for {value!r}: exit={result.returncode}")
         # Invalid counts or dimensions must not silently change the workload.
         for arguments, minimum, maximum in (
             (("--bench-full", benchmark_fixture, "--runs"), 1, 200),
