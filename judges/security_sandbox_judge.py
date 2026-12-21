@@ -8,7 +8,7 @@ Verifies:
          Require path-free errors on both sides of the local URL limit; reject malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Reject trailing arguments, misplaced profiling options, document FIFOs, unseekable batch inputs, NUL in batch headers, readerless PPM FIFOs and image paths that overwrite input or each other.
-         Require redacted broker denials for FIFOs, misreported lengths and files above 16 MiB.
+         Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          invalid count, viewport, scale, margin and coordinate rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
@@ -276,15 +276,24 @@ def test_cli_script_opt_in():
             'document.body.appendChild(document.createElement("div"));', encoding="utf-8")
         paint_bytes = paint_fixture.stat().st_size
         benchmark_bytes = benchmark_fixture.stat().st_size
-        # A sparse file exercises the broker limit without allocating the body.
-        oversized = Path(directory) / "oversized.html"
-        with oversized.open("wb") as document:
-            document.truncate(16 * 1024 * 1024 + 1)
-        result = subprocess.run([CLI, "--dom", oversized], capture_output=True,
-                                text=True, timeout=10)
-        if (result.returncode != 1 or result.stdout or
-                result.stderr != "error: fetch failed for [redacted]: file size out of bounds\n"):
-            raise AssertionError("expected only a redacted local file size denial")
+        # Check the inclusive broker limit by byte count, not parsed DOM size.
+        limit_bytes = 16 * 1024 * 1024
+        boundary = Path(directory) / "boundary.html"
+        with boundary.open("wb") as document:
+            document.truncate(limit_bytes)
+        result = subprocess.run([CLI, "--bench", boundary], capture_output=True,
+                                timeout=10, check=True)
+        loaded_bytes = json.loads(result.stdout, object_pairs_hook=unique_fields)["bytes"]
+        if result.stderr or type(loaded_bytes) is not int or loaded_bytes != limit_bytes:
+            raise AssertionError("expected a complete 16 MiB local file load")
+        with boundary.open("ab") as document:
+            document.write(b"x")
+        denial = b"error: fetch failed for [redacted]: file size out of bounds"
+        for mode in ("--bench", "--dom"):
+            result = subprocess.run([CLI, mode, boundary], capture_output=True, timeout=10)
+            if (result.returncode != 1 or result.stdout or
+                    result.stderr not in (denial + b"\n", denial + b"\r\n")):
+                raise AssertionError(f"expected only a redacted {mode} local file size denial")
         # Neither the broker nor the batch reader may wait for a FIFO writer.
         if hasattr(os, "mkfifo"):
             input_pipe = Path(directory) / "input.pipe"
