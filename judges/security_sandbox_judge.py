@@ -10,7 +10,7 @@ Verifies:
          Reject malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Reject trailing arguments, misplaced profiling options, document FIFOs, unseekable batch inputs, NUL in batch headers, readerless PPM FIFOs and image paths that overwrite input or each other.
-         Require clean stderr for valid and malformed batch frames.
+         Require usage-only trailing argument errors and clean stderr for valid and malformed batch frames.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          invalid count, viewport, scale, margin and coordinate rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -373,22 +373,25 @@ def test_cli_script_opt_in():
         if (result.returncode or result.stderr or len(records) != 4 or
                 json.loads(records[-1]) != {"ok": True, "out": [["Character", "\x00"]]}):
             raise AssertionError(f"unexpected valid batch response: exit={result.returncode}, records={len(records)}")
-        # A misspelled option must not yield a successful probe, batch or URL result.
+        # Compare with argument-free usage so diagnostics cannot echo the batch path or URL.
+        usage = subprocess.run([CLI], capture_output=True, timeout=10)
+        if usage.returncode != 2 or usage.stdout or b"Usage:" not in usage.stderr:
+            raise AssertionError(f"unexpected CLI usage response: exit={usage.returncode}")
         for arguments in (("--sandbox-probe",), ("batch", batch), ("--resolve", "https://example.org/", "test")):
             result = subprocess.run([CLI, *arguments, "--unknown"], capture_output=True, timeout=10)
-            if result.returncode != 2 or result.stdout or not result.stderr:
-                raise AssertionError(f"unexpected trailing argument accepted: {result}")
+            if result.returncode != 2 or result.stdout or result.stderr != usage.stderr:
+                raise AssertionError(f"unexpected {arguments[0]} trailing argument response: exit={result.returncode}")
         # A nonexistent target exposes any attempt to load before validating the mode.
         result = subprocess.run([CLI, "--unknown", Path(directory) / "missing.html", "--js"],
                                 capture_output=True, timeout=10)
         if result.returncode != 2 or result.stdout or result.stderr != b"error: unknown mode: --unknown\n":
-            raise AssertionError(f"unknown mode did not fail before loading: {result}")
+            raise AssertionError(f"unknown mode did not fail before loading: exit={result.returncode}")
         for mode in ("--bench", "--dom"):
             result = subprocess.run([CLI, mode, Path(directory) / "missing.html", "--js", "--runs", "2"],
                                     capture_output=True, timeout=10)
             if (result.returncode != 2 or result.stdout
                     or result.stderr != b"error: unknown option: --runs\n"):
-                raise AssertionError(f"misplaced run count reached document load: {result}")
+                raise AssertionError(f"unexpected {mode} misplaced run count response: exit={result.returncode}")
         source = Path(directory) / "source.html"
         source.write_bytes(b"<p>keep</p>")
         alias = Path(directory) / "alias.ppm"
