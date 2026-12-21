@@ -13,7 +13,7 @@ Verifies:
          Require usage-only trailing argument errors and clean stderr for valid and malformed batch frames.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
-         invalid count, viewport, scale, margin and coordinate rejection, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
+         invalid count and viewport rejection, exact scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -459,15 +459,20 @@ def test_cli_script_opt_in():
                 if result.returncode != 2 or result.stdout or not result.stderr:
                     raise AssertionError(f"{arguments[0]} accepted {count!r}: exit {result.returncode}")
         invalid_numbers = ("", "1junk", "nan", "inf", "1e50", "1e-60")
-        for arguments, values in (
-            (("--image-mem", paint_fixture, "--dpr"), (*invalid_numbers, "0", "-1")),
-            (("--image-mem", paint_fixture, "--scroll-margin"), (*invalid_numbers, "-1")),
-            (("--hit-test", link_fixture, "0"), invalid_numbers),
+        coordinate_error = b"error: --hit-test requires finite coordinates"
+        for arguments, values, suffix, denial in (
+            (("--image-mem", paint_fixture, "--dpr"), (*invalid_numbers, "0", "-1"), (),
+             b"error: --dpr requires a positive finite number"),
+            (("--image-mem", paint_fixture, "--scroll-margin"), (*invalid_numbers, "-1"), (),
+             b"error: --scroll-margin requires a nonnegative finite number"),
+            (("--hit-test", link_fixture), invalid_numbers, ("0",), coordinate_error),
+            (("--hit-test", link_fixture, "0"), invalid_numbers, (), coordinate_error),
         ):
             for value in values:
-                result = subprocess.run([CLI, *arguments, value], capture_output=True, timeout=10)
-                if result.returncode != 2 or result.stdout or not result.stderr:
-                    raise AssertionError(f"{arguments} failed to reject {value!r}: {result}")
+                result = subprocess.run([CLI, *arguments, value, *suffix], capture_output=True, timeout=10)
+                if (result.returncode != 2 or result.stdout
+                        or result.stderr not in (denial + b"\n", denial + b"\r\n")):
+                    raise AssertionError(f"expected only {denial!r}, exit={result.returncode}")
         image = paint_fixture.with_suffix(".ppm")
         images = ROOT / "research/rendering-001/fixtures/r10_images.html"
         # Preserve the scene when both names first resolve after scene creation.
