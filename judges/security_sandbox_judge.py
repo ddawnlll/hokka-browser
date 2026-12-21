@@ -124,7 +124,8 @@ def test_local_target_cutoff():
                                     capture_output=True, timeout=10)
             if (result.returncode != 1 or result.stdout or
                     result.stderr != b"error: fetch failed for [redacted]: invalid local file path\n"):
-                raise AssertionError(f"nonlocal file authority not rejected: {result}")
+                # A failed redaction check must not repeat the path or CLI output.
+                raise AssertionError(f"unexpected nonlocal file denial: exit={result.returncode}")
         # URL syntax in a raw filename must not select the existing prefix.
         for suffix in ("#fragment", "?query", "%00", ":part", os.fsdecode(b"\xff"),
                        os.fsdecode(b"\xe2\x82"), "\t", " ", "\\", "café水🌲"):
