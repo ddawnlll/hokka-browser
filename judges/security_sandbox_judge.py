@@ -357,12 +357,14 @@ def test_cli_script_opt_in():
                                         capture_output=True, timeout=10)
                 if result.returncode != expected_exit or result.stdout or result.stderr != expected_error:
                     raise AssertionError(f"unexpected {mode} denial for misreported length")
-        # A malformed batch header must not consume payload or emit a result.
+        # Supply complete payloads for malformed tokenizer headers so a short
+        # read cannot mask a missing or extra field separator.
         batch = Path(directory) / "batch.bin"
         # strtol accepts signs and leading whitespace. Zero needs no payload,
         # so a short read cannot mask a missing leading-digit check.
         for frame in (b"D|0|0", b"D|\n", b"T|data||\n", b"D|0|0junk\n",
                       b"D|0|+0\n", b"D|0|-0\n", b"D|0| 0\n",
+                      b"T|data|1\nx", b"T|data|||1\nx",
                       b"T|data|a\x00b|1\nx", b"T|data\x00||1\nx",
                       b"D|0\n", b"D|2|0\n", b"D|0|0|0\n", b"D|0\x00junk|0\n",
                       b"D|0|0\x00junk\n", b"D|0|1\n", b"D|0|99999999999999999999\n"):
