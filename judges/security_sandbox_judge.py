@@ -10,7 +10,7 @@ Verifies:
          Reject malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Reject trailing arguments, misplaced profiling options, document FIFOs, unseekable batch inputs, NUL in batch headers, readerless PPM FIFOs and image paths that overwrite input or each other.
-         Require exact missing and trailing argument errors, ordered batch results and clean stderr for valid and malformed frames.
+         Require exact missing and trailing argument errors, ordered batch results and rejection of truncated frames after valid ones.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -381,6 +381,12 @@ def test_cli_script_opt_in():
             fields = json.loads(record, object_pairs_hook=unique_fields)
             if not isinstance(fields, dict) or fields.get("ok") is not True or fields != {"ok": True, "out": expected}:
                 raise AssertionError(f"unexpected batch result at frame {index}")
+        # A short final payload must fail without changing the completed records.
+        with batch.open("ab") as stream:
+            stream.write(b"D|0|1\n")
+        truncated = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+        if truncated.returncode != 1 or truncated.stderr or truncated.stdout != result.stdout:
+            raise AssertionError(f"unexpected truncated batch response: exit={truncated.returncode}")
         # Compare with argument-free usage so diagnostics cannot echo the batch path or URL.
         usage = subprocess.run([CLI], capture_output=True, timeout=10)
         if usage.returncode != 2 or usage.stdout or b"Usage:" not in usage.stderr:
