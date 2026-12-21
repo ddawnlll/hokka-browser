@@ -5,7 +5,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 Verifies:
   SEC-1: Require clean stderr, exact denial evidence and failure on lost probe output.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
-         Require clean localhost loads and redacted denials for nonlocal authorities.
+         Require clean localhost loads and redacted denials for nonlocal authorities and encoded NULs.
          Preserve literal filenames and their escaped base URLs; require path-free errors on both sides of the local URL limit.
          Reject malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
@@ -117,15 +117,19 @@ def test_local_target_cutoff():
         result = subprocess.run([CLI, "--dom", local_url], capture_output=True, timeout=10)
         if result.returncode or result.stderr or b'#text "prefix"' not in result.stdout:
             raise AssertionError("localhost file URL did not load cleanly")
-        for remote_url in (f"file://{fixture.parent.name}/{fixture.name}",
-                           local_url.replace("LOCALHOST", "localhost.invalid", 1),
-                           local_url.replace("LOCALHOST", "localhost@remote.invalid", 1)):
-            result = subprocess.run([CLI, "--dom", remote_url], cwd=fixture.parent.parent,
+        for invalid_url in (
+            f"file://{fixture.parent.name}/{fixture.name}",
+            local_url.replace("LOCALHOST", "localhost.invalid", 1),
+            local_url.replace("LOCALHOST", "localhost@remote.invalid", 1),
+            # Decoding a NUL must not truncate the path to the readable prefix.
+            fixture.as_uri() + "%00suffix",
+        ):
+            result = subprocess.run([CLI, "--dom", invalid_url], cwd=fixture.parent.parent,
                                     capture_output=True, timeout=10)
             if (result.returncode != 1 or result.stdout or
                     result.stderr != b"error: fetch failed for [redacted]: invalid local file path\n"):
                 # A failed redaction check must not repeat the path or CLI output.
-                raise AssertionError(f"unexpected nonlocal file denial: exit={result.returncode}")
+                raise AssertionError(f"unexpected invalid file URL denial: exit={result.returncode}")
         # URL syntax in a raw filename must not select the existing prefix.
         for suffix in ("#fragment", "?query", "%00", ":part", os.fsdecode(b"\xff"),
                        os.fsdecode(b"\xe2\x82"), "\t", " ", "\\", "café水🌲"):
