@@ -13,7 +13,7 @@ Verifies:
          Require usage-only trailing argument errors and clean stderr for valid and malformed batch frames.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
-         invalid count and viewport rejection, exact scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
+         exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -454,10 +454,12 @@ def test_cli_script_opt_in():
             (("--scene", paint_fixture, "--height"), 1, 2**31 - 1),
             (("inspect", "sayfa", paint_fixture, "--width"), 1, 2**31 - 1),
         ):
+            denial = f"error: expected integer in {minimum}..{maximum}".encode()
             for count in ("1junk", "", *map(str, range(-1, minimum)), str(maximum + 1), "9" * 40):
                 result = subprocess.run([CLI, *arguments, count], capture_output=True, timeout=10)
-                if result.returncode != 2 or result.stdout or not result.stderr:
-                    raise AssertionError(f"{arguments[0]} accepted {count!r}: exit {result.returncode}")
+                if (result.returncode != 2 or result.stdout
+                        or result.stderr not in (denial + b"\n", denial + b"\r\n")):
+                    raise AssertionError(f"{arguments[0]} expected only {denial!r}, exit={result.returncode}")
         invalid_numbers = ("", "1junk", "nan", "inf", "1e50", "1e-60")
         coordinate_error = b"error: --hit-test requires finite coordinates"
         for arguments, values, suffix, denial in (
