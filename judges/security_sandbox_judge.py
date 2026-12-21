@@ -5,7 +5,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 Verifies:
   SEC-1: Require clean stderr, exact denial evidence and failure on lost probe output.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
-         Require path-free local cutoff errors; reject malformed UTF-8, truncated hrefs and output failures.
+         Require path-free errors on both sides of the local URL limit; reject malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Reject trailing arguments, misplaced profiling options, document FIFOs, unseekable batch inputs, NUL in batch headers, readerless PPM FIFOs and image paths that overwrite input or each other.
          Require redacted broker denials for FIFOs, misreported lengths and files above 16 MiB.
@@ -110,16 +110,22 @@ def test_local_target_cutoff():
     with tempfile.TemporaryDirectory() as directory:
         fixture = Path(directory).resolve() / "prefix.html"
         fixture.write_text("<p>prefix</p>", encoding="utf-8")
-        for cutoff, denial in (
-            (4000, b"error: fetch failed for [redacted]: cannot open local file\n"),
-            (4096 - len("file://") - 1, b"error: local file URL too long\n"),
+        # A one-byte overflow would truncate to the existing fixture.
+        max_path_bytes = 4096 - len("file://") - 1
+        missing = b"error: fetch failed for [redacted]: cannot open local file\n"
+        too_long = b"error: local file URL too long\n"
+        for prefix_bytes, suffix, denial in (
+            (4000, ".missing", missing),
+            (max_path_bytes - 1, "x", missing),
+            (max_path_bytes, "x", too_long),
+            (max_path_bytes, ".missing", too_long),
         ):
-            padding = "/" * (cutoff - len(os.fsencode(fixture)))
-            target = f"{fixture.parent}/{padding}{fixture.name}.missing"
+            padding = "/" * (prefix_bytes - len(os.fsencode(fixture)))
+            target = f"{fixture.parent}/{padding}{fixture.name}{suffix}"
             result = subprocess.run([str(CLI), "--dom", target],
                                     capture_output=True, timeout=10)
             if result.returncode != 1 or result.stdout or result.stderr != denial:
-                raise AssertionError(f"unexpected local denial at cutoff {cutoff}")
+                raise AssertionError(f"unexpected local denial for {len(os.fsencode(target))} bytes")
 
 
 # POSIX argv can carry invalid UTF-8; only a genuine empty reference inherits the base here.
