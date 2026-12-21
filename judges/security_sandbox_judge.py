@@ -405,14 +405,15 @@ def test_cli_script_opt_in():
             result = subprocess.run([CLI, *arguments], capture_output=True, timeout=10)
             if (source.read_bytes() != b"<p>keep</p>" or result.returncode != 2 or result.stdout
                     or result.stderr != b"error: image output would overwrite input\n"):
-                raise AssertionError(f"input collision not rejected: {result}")
+                # Never echo local paths or unexpected subprocess output on collision failures.
+                raise AssertionError(f"unexpected {arguments[0]} input collision denial: exit={result.returncode}")
         unused_output = Path(directory) / "unused.ppm"
         result = subprocess.run([CLI, "--image-mem", Path(directory) / "missing.html",
                                  "--ppm-out", unused_output, "--dump-decoded", unused_output],
                                 capture_output=True, timeout=10)
         if (result.returncode != 2 or result.stdout or unused_output.exists()
                 or result.stderr != b"error: --ppm-out and --dump-decoded require distinct paths\n"):
-            raise AssertionError(f"identical image outputs not rejected before loading: {result}")
+            raise AssertionError(f"unexpected image output collision denial: exit={result.returncode}")
         for option, value in (("--ppm-out", unused_output), ("--dump-decoded", unused_output),
                               ("--dpr", "2"), ("--scroll-sim", "1"), ("--scroll-margin", "2")):
             result = subprocess.run([CLI, "--dom", Path(directory) / "missing.html",
