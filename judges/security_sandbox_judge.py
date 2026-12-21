@@ -112,7 +112,8 @@ def test_local_target_cutoff():
         fixture = Path(directory).resolve() / "prefix.html"
         fixture.write_text("<p>prefix</p>", encoding="utf-8")
         # URL syntax in a raw filename must not select the existing prefix.
-        for suffix in ("#fragment", "?query", "%00"):
+        for suffix in ("#fragment", "?query", "%00", os.fsdecode(b"\xff"),
+                       os.fsdecode(b"\xe2\x82"), "\t", " ", "\\", "café水🌲"):
             literal = fixture.with_name(fixture.name + suffix)
             literal.write_text("<p>literal</p>", encoding="utf-8")
             for target in (str(literal), literal.as_uri()):
@@ -126,6 +127,11 @@ def test_local_target_cutoff():
                 report = json.loads(result.stdout, object_pairs_hook=unique_fields)
                 if result.stderr or report["base_url"] != literal.as_uri():
                     raise AssertionError(f"wrong local base URL for {target!r}")
+                # Each undecodable filesystem byte gets one replacement character.
+                expected = "".join("\ufffd" if "\udc80" <= char <= "\udcff" else char
+                                   for char in target)
+                if report["fixture"] != expected:
+                    raise AssertionError(f"wrong fixture name for {target!r}")
 
         # A one-byte overflow would truncate to the existing fixture.
         max_path_bytes = 4096 - len("file://") - 1

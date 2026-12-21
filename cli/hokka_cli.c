@@ -420,7 +420,28 @@ static void run_scroll_simulation(int cycles, float margin, float view_h) {
     if (g_residency.resident_min == UINT64_MAX) g_residency.resident_min = 0;
 }
 
-// Writes a JSON string with escaped control characters.
+// Return the width of a non-ASCII UTF-8 scalar, or zero for malformed input.
+// Stop at the first missing continuation so a truncated string stays in bounds.
+static int json_scalar_width(const unsigned char *bytes) {
+    unsigned char lead = bytes[0];
+    if (lead < 0xc2 || lead > 0xf4) {
+        return 0;
+    }
+    int width = lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
+    for (int index = 1; index < width; index++) {
+        if ((bytes[index] & 0xc0) != 0x80) {
+            return 0;
+        }
+    }
+    // Exclude overlong sequences, surrogates and values above U+10FFFF.
+    if ((lead == 0xe0 && bytes[1] < 0xa0) || (lead == 0xed && bytes[1] >= 0xa0) ||
+        (lead == 0xf0 && bytes[1] < 0x90) || (lead == 0xf4 && bytes[1] >= 0x90)) {
+        return 0;
+    }
+    return width;
+}
+
+// Escape controls and replace malformed bytes in diagnostic strings, not paths on disk.
 static void print_json_string(FILE *f, const char *s) {
     fputc('"', f);
     for (; *s; s++) {
@@ -436,6 +457,14 @@ static void print_json_string(FILE *f, const char *s) {
             fputs("\\t", f);
         } else if (c < 0x20) {
             fprintf(f, "\\u%04x", c);
+        } else if (c >= 0x80) {
+            int width = json_scalar_width((const unsigned char *)s);
+            if (!width) {
+                fputs("\\ufffd", f);
+                continue;
+            }
+            fwrite(s, 1, (size_t)width, f);
+            s += width - 1;
         } else {
             fputc(c, f);
         }
@@ -874,7 +903,7 @@ static void cli_v8_fetch_free(HokkaJsFetchResp *resp) {
 }
 #endif
 
-// Escape the bytes interpreted by the broker in a decoded path, not an input URL.
+// Keep separators and unreserved ASCII; even non-UTF-8 paths must yield valid JSON.
 // Return the URL length or -1 if the complete URL and terminator do not fit.
 static int format_file_url(char *url, size_t capacity, const char *path) {
     static const char prefix[] = "file://";
@@ -886,7 +915,9 @@ static int format_file_url(char *url, size_t capacity, const char *path) {
     memcpy(url, prefix, length);
     while (*path) {
         unsigned char byte = (unsigned char)*path++;
-        int escape = byte == '%' || byte == '?' || byte == '#';
+        int escape = !((byte >= 'a' && byte <= 'z') ||
+                       (byte >= 'A' && byte <= 'Z') ||
+                       (byte >= '0' && byte <= '9') || strchr("/-._~", byte));
         if (capacity - length <= (escape ? 3u : 1u)) {
             return -1;
         }
