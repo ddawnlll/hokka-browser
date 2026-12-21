@@ -5,7 +5,7 @@ Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
 Verifies:
   SEC-1: Require clean stderr, exact denial evidence and failure on lost probe output.
   SEC-2: Disallowed schemes and allowlist lookalikes emit only the broker denial.
-         Preserve literal filenames and require path-free errors on both sides of the local URL limit.
+         Preserve literal filenames and their escaped base URLs; require path-free errors on both sides of the local URL limit.
          Reject malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Reject trailing arguments, misplaced profiling options, document FIFOs, unseekable batch inputs, NUL in batch headers, readerless PPM FIFOs and image paths that overwrite input or each other.
@@ -120,6 +120,12 @@ def test_local_target_cutoff():
                                         capture_output=True, timeout=10)
                 if result.returncode or result.stderr or b'#text "literal"' not in result.stdout:
                     raise AssertionError(f"wrong local file for literal {suffix}")
+                # Fetch can succeed even if relative resources inherit a truncated base.
+                result = subprocess.run([CLI, "--image-mem", target],
+                                        capture_output=True, timeout=10, check=True)
+                report = json.loads(result.stdout, object_pairs_hook=unique_fields)
+                if result.stderr or report["base_url"] != literal.as_uri():
+                    raise AssertionError(f"wrong local base URL for {target!r}")
 
         # A one-byte overflow would truncate to the existing fixture.
         max_path_bytes = 4096 - len("file://") - 1
