@@ -941,10 +941,8 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
                                       size_t *out_bytes, double *out_load_us, uint32_t *out_scene_n) {
     char url_buf[4096];
     const char *fetch_url = target;
-    if (strncmp(target, "http://", 7) != 0 &&
-        strncmp(target, "https://", 8) != 0 &&
-        strncmp(target, "file://", 7) != 0 &&
-        strstr(target, ":") == NULL) {
+    // Only a colon before the first slash can introduce a URL scheme.
+    if (target[strcspn(target, "/:")] != ':') {
         char *resolved = realpath(target, NULL);
         int length = format_file_url(url_buf, sizeof(url_buf), resolved ? resolved : target);
         free(resolved);

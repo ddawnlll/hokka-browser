@@ -112,7 +112,7 @@ def test_local_target_cutoff():
         fixture = Path(directory).resolve() / "prefix.html"
         fixture.write_text("<p>prefix</p>", encoding="utf-8")
         # URL syntax in a raw filename must not select the existing prefix.
-        for suffix in ("#fragment", "?query", "%00", os.fsdecode(b"\xff"),
+        for suffix in ("#fragment", "?query", "%00", ":part", os.fsdecode(b"\xff"),
                        os.fsdecode(b"\xe2\x82"), "\t", " ", "\\", "café水🌲"):
             literal = fixture.with_name(fixture.name + suffix)
             literal.write_text("<p>literal</p>", encoding="utf-8")
