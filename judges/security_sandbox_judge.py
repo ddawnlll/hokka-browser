@@ -134,6 +134,9 @@ def test_local_target_cutoff():
         for prefix_bytes, suffix, denial in (
             (4000, ".missing", missing),
             (max_path_bytes - 1, "x", missing),
+            # A literal '#' needs all three bytes of %23 before the terminator.
+            (max_path_bytes - 3, "#", missing),
+            (max_path_bytes - 2, "#", too_long),
             (max_path_bytes, "x", too_long),
             (max_path_bytes, ".missing", too_long),
         ):
