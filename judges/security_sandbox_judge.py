@@ -373,7 +373,14 @@ def test_cli_script_opt_in():
         source.write_bytes(b"<p>keep</p>")
         alias = Path(directory) / "alias.ppm"
         alias.hardlink_to(source)
+        collision_inputs = []
+        if os.name == "posix":
+            collision_inputs.append(source.as_uri() + "?query#fragment")
+            colon_path = Path(directory) / "source:part.html"
+            colon_path.hardlink_to(source)
+            collision_inputs.extend((colon_path, colon_path.as_uri()))
         for arguments in (("--render-ppm", source, source),
+                          *(("--render-ppm", target, alias) for target in collision_inputs),
                           ("--image-mem", source, "--ppm-out", alias),
                           ("--image-mem", f"file://{source}", "--dump-decoded", source)):
             result = subprocess.run([CLI, *arguments], capture_output=True, timeout=10)

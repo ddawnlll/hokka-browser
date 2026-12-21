@@ -44,6 +44,10 @@ extern "C" {
 // line breaks, invisible break controls, invisible operators, bidi or legacy controls.
 const char *hokka_net_diagnostic_url(const char *url);
 
+// Decode bytes after file:// for fetch and CLI output collision checks.
+// Returns zero on embedded NUL or insufficient space; discard partial output.
+int hokka_net_decode_file_url_path(const char *raw, char *path, size_t capacity);
+
 typedef enum {
     HOKKA_NET_LOCAL_ONLY = 0, // Allows file:// and http(s):// to localhost / 127.0.0.1 / [::1] only
     HOKKA_NET_PUBLIC     = 1  // Allows http(s):// to public hosts with TLS verification + file://

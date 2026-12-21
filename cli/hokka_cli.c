@@ -933,6 +933,11 @@ static int format_file_url(char *url, size_t capacity, const char *path) {
     return (int)length;
 }
 
+// Only a colon before the first slash can introduce a URL scheme.
+static int target_is_path(const char *target) {
+    return target[strcspn(target, "/:")] != ':';
+}
+
 // Loads a local path or URL through the network broker, then fetches any
 // external <link rel="stylesheet"> and <script src> resources via hokka_url_resolve [M:M2].
 static int load_target_with_resources(const char *target, float width, HokkaNetPolicy policy,
@@ -941,8 +946,7 @@ static int load_target_with_resources(const char *target, float width, HokkaNetP
                                       size_t *out_bytes, double *out_load_us, uint32_t *out_scene_n) {
     char url_buf[4096];
     const char *fetch_url = target;
-    // Only a colon before the first slash can introduce a URL scheme.
-    if (target[strcspn(target, "/:")] != ':') {
+    if (target_is_path(target)) {
         char *resolved = realpath(target, NULL);
         int length = format_file_url(url_buf, sizeof(url_buf), resolved ? resolved : target);
         free(resolved);
@@ -1665,9 +1669,12 @@ static int run_cli(int argc, char **argv) {
     }
 
     // Output files are opened with truncation. Keep the document and both images separate.
-    const char *local_input = html_path;
-    if (strncmp(html_path, "file://", 7) == 0) local_input += 7;
-    else if (strchr(html_path, ':')) local_input = NULL;
+    char decoded_input[4096];
+    const char *local_input = target_is_path(html_path) ? html_path : NULL;
+    if (strncmp(html_path, "file://", 7) == 0 &&
+        hokka_net_decode_file_url_path(html_path + 7, decoded_input, sizeof(decoded_input))) {
+        local_input = decoded_input;
+    }
     if (paths_collide(local_input, ppm_out) || paths_collide(local_input, image_ppm_out) ||
         paths_collide(local_input, dump_decoded_out)) {
         fprintf(stderr, "error: image output would overwrite input\n");

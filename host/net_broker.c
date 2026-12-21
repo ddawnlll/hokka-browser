@@ -508,7 +508,8 @@ static int hex_digit(char c) {
 }
 
 // Decode only the path. Fail before opening a prefix of the requested file.
-static int decode_file_url_path(const char *raw, char *path, size_t capacity) {
+int hokka_net_decode_file_url_path(const char *raw, char *path, size_t capacity) {
+    if (!raw || !path || !capacity) return 0;
 #ifdef _WIN32
     if (_strnicmp(raw, "localhost/", 10) == 0) raw += 9;
 #else
@@ -624,7 +625,7 @@ static HokkaFetchResult fetch_local_file(const char *raw_path) {
     HokkaFetchResult r;
     memset(&r, 0, sizeof(r));
     char path[4096];
-    if (!decode_file_url_path(raw_path, path, sizeof(path))) {
+    if (!hokka_net_decode_file_url_path(raw_path, path, sizeof(path))) {
         snprintf(r.error, sizeof(r.error), "invalid local file path");
         return r;
     }
@@ -982,7 +983,7 @@ static HokkaFetchResult fetch_local_file(const char *raw_path) {
     HokkaFetchResult r;
     memset(&r, 0, sizeof(r));
     char path[4096];
-    if (!decode_file_url_path(raw_path, path, sizeof(path))) {
+    if (!hokka_net_decode_file_url_path(raw_path, path, sizeof(path))) {
         snprintf(r.error, sizeof(r.error), "invalid local file path");
         return r;
     }
