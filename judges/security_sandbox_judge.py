@@ -13,7 +13,7 @@ Verifies:
          Require exact missing and trailing argument errors and clean stderr for valid and malformed batch frames.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
-         exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
+         exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
 """
 
 import json
@@ -503,8 +503,8 @@ def test_cli_script_opt_in():
                               ("--image-mem", images, "--dump-decoded")):
                 result = subprocess.run([CLI, *arguments, destination, "--width", "16",
                                          "--height", "16"], capture_output=True, timeout=10)
-                if result.returncode != 1 or result.stdout:
-                    raise AssertionError(f"{arguments}: expected PPM write failure for {destination}, got {result.returncode}")
+                if result.returncode != 1 or result.stdout or result.stderr:
+                    raise AssertionError(f"{arguments[0]}: expected silent PPM write failure, exit={result.returncode}")
         for flags, expected in (([], "static"), (["--js"], "executed"),
                                 (["--no-js"], "static"), (["--js", "--no-js"], "static"),
                                 (["--no-js", "--js"], "executed")):
