@@ -10,7 +10,7 @@ Verifies:
          Reject malformed UTF-8, truncated hrefs and output failures.
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Reject trailing arguments, misplaced profiling options, document FIFOs, unseekable batch inputs, NUL in batch headers, readerless PPM FIFOs and image paths that overwrite input or each other.
-         Require exact missing and trailing argument errors, ordered batch results and a stop at the first malformed or truncated frame.
+         Require exact missing and trailing argument errors, ordered batch results, failure on lost output and a stop at the first malformed or truncated frame.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -382,6 +382,15 @@ def test_cli_script_opt_in():
             fields = json.loads(record, object_pairs_hook=unique_fields)
             if not isinstance(fields, dict) or fields.get("ok") is not True or fields != {"ok": True, "out": expected}:
                 raise AssertionError(f"unexpected batch result at frame {index}")
+        # Exercise both a failed final flush and write errors during the batch.
+        if Path("/dev/full").is_char_device():
+            with open("/dev/full", "wb") as destination:
+                for copies in (1, 128):
+                    batch.write_bytes(valid_frames * copies)
+                    failed = subprocess.run([CLI, "batch", batch], stdout=destination,
+                                            stderr=subprocess.PIPE, timeout=10)
+                    if failed.returncode != 1 or failed.stderr:
+                        raise AssertionError(f"expected silent batch write failure for {copies} copies")
         # Preserve completed records, but never resume after a bad header.
         for suffix in (b"D|0|1\n", b"D|2|0\nD|0|0\n"):
             batch.write_bytes(valid_frames + suffix)
