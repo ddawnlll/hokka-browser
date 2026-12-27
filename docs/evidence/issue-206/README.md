@@ -178,3 +178,35 @@ Batch 6 verified locally (Linux, this worktree, base `11f823c`):
 Raw log: raw/judges-batch6.log. #206 stays OPEN: the variable-document
 record stage (doc_id records in shared arrays for iframes/DOMParser)
 remains; #243 remains blocked on that stage.
+
+Batch 7 (this commit, base `136d6a0`, judge-first): nodes and attributes
+report their owning document (stage 1). Handles already carry the
+document tag in their top bit, so `hokka_dom_node_doc_id(handle)` and
+`hokka_dom_attr_doc_id(handle, idx)` (via the one multiplexed
+`hokka_dom_doc_id_query`) resolve the handle in the engine its tag
+names — never `doc_cur` — and return DOC_PAGE/DOC_CHROME. Null or
+destroyed handles and out-of-range attribute indexes return NONE_U32,
+never a neighbouring document's id. No struct grows, so ledger byte
+accounting is unchanged. A new judge,
+`judges/multidoc/node_doc_id_test.c`, walks both documents' trees and
+requires every parser-minted node and attribute to name its own
+document, from either selection. Judge correction folded in:
+`hokka_dom_create_by_name` takes `sl_u8`, not `char*`.
+
+Batch 7 verified locally (Linux, this worktree, base `136d6a0`):
+- `make multidoc-test` PASS: node_doc_id (page nodes/attrs doc 0,
+  chrome doc 1, selection-independent; destroyed handle invalid),
+  two_docs PASS (page 142/chrome 7, 200 cycles growth 0 KiB),
+  scene_doc_id PASS, ledger_doc_bytes PASS (page=39781 chrome=2608);
+  core_snapshot unchanged (dom `afd8f0618564a522`, scene
+  `4ca1509b333d7406`, sem `8c4134413dacff63`).
+- `make page-click-test` exit 0 (CLICKED OK, flex reflow,
+  MessageChannel ping/clone); `make citations` PASS (1255).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`: 912/915
+  (99.7%, wpt_commit 7901dcf) — identical baseline; 3 pre-existing
+  FAILs, 0 crashed/timed-out.
+
+Raw log: raw/judges-batch7.log. #206 stays OPEN: the variable-document
+record stage (doc_id records in shared arrays for iframes/DOMParser)
+remains; #243 remains blocked on that stage.

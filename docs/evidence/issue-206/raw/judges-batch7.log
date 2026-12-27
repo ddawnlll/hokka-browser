@@ -1,0 +1,33 @@
+# #206 batch 7 — node/attr doc_id raw judge log (Linux, this worktree)
+# Base 136d6a0, fix 74b0f19. Commands regenerate: make multidoc-test,
+# make page-click-test, make citations,
+# python3 judges/regression_gate.py --help / --self-test,
+# python3 judges/wpt_runner.py --hokka-only --suite url
+
+$ make multidoc-test
+chrome cycles: private 5544 KiB after 20, 5544 KiB after 200 (growth 0 KiB)
+two_docs (#206) PASS: page 142 items, chrome 7 items, isolation and close verified
+scene_doc_id (#206) PASS: page items doc_id 0, chrome items doc_id 1
+ledger_doc_bytes (#206) PASS: page=39781 chrome=2608 bytes, close returns 0
+node_doc_id (#206) PASS: page nodes/attrs doc 0, chrome nodes/attrs doc 1, selection-independent
+welcome.html dom=afd8f0618564a522 scene=4ca1509b333d7406 sem=8c4134413dacff63 n=142
+make_exit=0
+
+$ make page-click-test
+pc_exit=0 (CLICKED OK, flex reflow, input value, MessageChannel ping/clone)
+
+$ make citations
+citation check passed: 1255 citations verified against docs/monograph.md
+cit_exit=0
+
+$ python3 judges/regression_gate.py --help
+help_exit=0
+$ python3 judges/regression_gate.py --self-test
+[PASS] GATE-SELFTEST: injected WPT, denominator, FRT p95, Peak RSS, and SHA regressions all rejected
+self_exit=0
+
+$ python3 judges/wpt_runner.py --hokka-only --suite url
+WPT url/urltestdata.json (915 vectors) total= 915  Hokka= 912 ( 99.7%)
+TOTAL                                  total= 915  Hokka= 912 ( 99.7%)
+Execution summary: {'discovered_html': 0, 'selected_subtests_and_tests': 915, 'executed': 915, 'passed': 912, 'failed': 3, 'crashed': 0, 'timed_out': 0, 'unsupported': 0, 'infra_error': 0, 'not_run': 0}
+wpt_exit=0
