@@ -426,6 +426,7 @@ struct SemanticNode {
     role:          A11yRole = A11yRole.Generic,
     level:         u8  = 0, // 1..6 for headings
     flags:         u8  = 0,
+    doc_id:        u16 = 0, // owning document: DOC_PAGE / DOC_CHROME (#206 batch 8)
     dom_slot:      u32 = 0,
     parent:        u32 = 4294967295,
     name_off:      u32 = 0,

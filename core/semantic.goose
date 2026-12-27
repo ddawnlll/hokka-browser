@@ -20,7 +20,9 @@
 //
 // INVARIANTS
 //   - Hidden subtrees are excluded; hidden IDREF targets can still name nodes.
-//   - Every SemanticNode carries the source DOM slot_id for joining with Scene IR.
+//   - Every SemanticNode carries the source DOM slot_id for joining with Scene IR,
+//     and its owning doc_id, so a bridge can tell page nodes from chrome nodes
+//     without trusting selection state (#206 batch 8).
 //   - All JSON strings are properly escaped; invalid UTF-8 bytes are safe.
 //
 // MONOGRAPH   [M:I1] [M:Y5] [M:K8] [M:0.5.2§10d] [M:M1c]
@@ -81,6 +83,7 @@ fn project_semantic_element(eng: Engine&,
     let index = eng.semantic.len as u32;
     eng.semantic.push(SemanticNode {
         role: role, level: level, dom_slot: node.slot_id, parent: parent,
+        doc_id: eng.doc_id,
         flags: if focusable && !disabled { SEM_FLAG_FOCUSABLE } else { 0 },
         name_off: start as u32, name_len: (eng.sem_text.len - start) as u32,
         href_off: href.val_off, href_len: href.val_len,
@@ -120,7 +123,8 @@ fn ensure_semantic(eng: Engine&) {
     eng.semantic_dirty = false;
     guard eng.doc_root != NONE_U32 else { return; }
     eng.semantic.push(SemanticNode {
-        role: A11yRole.Engine, dom_slot: eng.nodes[eng.doc_root].slot_id,
+        role: A11yRole.Engine, doc_id: eng.doc_id,
+        dom_slot: eng.nodes[eng.doc_root].slot_id,
         name_off: eng.doc_meta.title_off, name_len: eng.doc_meta.title_len,
     });
     var ids = dictionary<const u8[:], u32> {};
@@ -266,7 +270,7 @@ fn semantic_to_json(eng: Engine&) {
         append_json_str(eng.out_buf, semantic_export_role(sn.role));
         eng.out_buf.append(", \"aria_role\": ");
         append_json_str(eng.out_buf, a11y_role_name(sn.role));
-        format(eng.out_buf, ", \"level\": ", sn.level, ", \"dom_slot\": ", sn.dom_slot);
+        format(eng.out_buf, ", \"level\": ", sn.level, ", \"doc_id\": ", sn.doc_id, ", \"dom_slot\": ", sn.dom_slot);
         if (sn.flags & SEM_FLAG_FOCUSABLE) != 0 {
             let handle = make_handle(eng, sn.dom_slot, eng.slots[sn.dom_slot].gen);
             format(eng.out_buf, ", \"ref\": \"e", handle, "\"");
