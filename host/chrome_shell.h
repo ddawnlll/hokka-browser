@@ -18,13 +18,13 @@
 //     (docked DevTools, command bar, flyouts, menus) paint above it.
 //   - hokka_chrome_shell_theme() / _place(): the Windows palette and frame
 //     geometry, for shells without their own (Linux, macOS).
-//   - Commands: the data-hokka-cmd value ("name" or "name:arg") at a point,
-//     mapped through the allowlist of host/chrome_doc.c.
+//   - Commands: the data-hokka-command value ("name" or "name:arg") at a point,
+//     mapped through the allowlist of host/browser_ui.c.
 //
 // WHERE
 //   shell (windows/main.cpp, linux/hokka_linux.c, macos/main.m)
 //         ──fills HokkaShellView──▶ chrome_shell.c (this)
-//                                 │ loads HTML through host/chrome_doc.c
+//                                 │ loads HTML through host/browser_ui.c
 //                                 ▼
 //                             chrome engine (eng_chrome)
 //   renderer ──paints──▶ chrome [0, over_first) · page in page rect · chrome [over_first, end)
@@ -43,7 +43,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "chrome_doc.h"
+#include "browser_ui.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -192,7 +192,7 @@ int hokka_chrome_shell_over_hit(float x, float y);
 
 // The allowlisted command under (x, y) in window DIPs, NONE if there is none;
 // `arg` gets its "name:arg" argument (-1 when it has none).
-HokkaChromeCmd hokka_chrome_shell_command_at(float x, float y, int32_t *arg);
+HokkaBrowserUiCmd hokka_chrome_shell_command_at(float x, float y, int32_t *arg);
 
 // Generated HTML of the last show(), for tests. Valid until the next show().
 const char *hokka_chrome_shell_html(size_t *len);

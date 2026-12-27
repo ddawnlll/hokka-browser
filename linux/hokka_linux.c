@@ -14,7 +14,7 @@
 //     chrome document (titlebar, memory chip, sidebar, card, flyouts, page
 //     menu, docked DevTools markup from host/devtools_html.c) and this file
 //     paints it below and above the page, as windows/main.cpp does. Clicks
-//     run its allowlisted data-hokka-cmd commands. The window manager keeps
+//     run its allowlisted data-hokka-command commands. The window manager keeps
 //     its own caption buttons; the Cairo HokkaDevToolsPainter draws only the
 //     detached (Pencere) DevTools window.
 //   - NOT BUILT OR RUN on Linux since the Hokka UI frame landed: must be
@@ -1598,13 +1598,13 @@ static void lx_run_page_menu(LxApp *app, int cmd) {
 // one tab, no history and the window manager's caption buttons.
 // SKIP: back/forward, new tab, the IR view, the JS switch
 //       and the caption commands do nothing here yet — DEBT.md.
-static void lx_run_chrome_command(LxApp *app, HokkaChromeCmd command, int32_t arg) {
+static void lx_run_chrome_command(LxApp *app, HokkaBrowserUiCmd command, int32_t arg) {
     switch (command) {
-    case HOKKA_CHROME_CMD_COMMAND:
+    case HOKKA_BROWSER_UI_CMD_COMMAND:
         if (app->overlay == HOKKA_SHELL_OVERLAY_COMMAND) lx_close_overlay(app);
         else lx_open_command_bar(app);
         return;
-    case HOKKA_CHROME_CMD_COMMAND_ROW: {
+    case HOKKA_BROWSER_UI_CMD_COMMAND_ROW: {
         if (app->overlay != HOKKA_SHELL_OVERLAY_COMMAND) return;
         char query[768];
         snprintf(query, sizeof(query), "%s", app->command_text);
@@ -1613,17 +1613,17 @@ static void lx_run_chrome_command(LxApp *app, HokkaChromeCmd command, int32_t ar
         lx_redraw_all(app);
         return;
     }
-    case HOKKA_CHROME_CMD_RELOAD:
+    case HOKKA_BROWSER_UI_CMD_RELOAD:
         lx_close_overlay(app);
         lx_open_url(app, app->current_url);
         break;
-    case HOKKA_CHROME_CMD_HOME:
+    case HOKKA_BROWSER_UI_CMD_HOME:
         lx_close_overlay(app);
         lx_open_url(app, "fixtures/welcome.html");
         break;
-    case HOKKA_CHROME_CMD_MEMORY:   lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_MEMORY); break;
-    case HOKKA_CHROME_CMD_SETTINGS: lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_SETTINGS); break;
-    case HOKKA_CHROME_CMD_LANGUAGE: {
+    case HOKKA_BROWSER_UI_CMD_MEMORY:   lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_MEMORY); break;
+    case HOKKA_BROWSER_UI_CMD_SETTINGS: lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_SETTINGS); break;
+    case HOKKA_BROWSER_UI_CMD_LANGUAGE: {
         // Runtime switch (#238): cycle en -> tr -> de, persist, rebuild
         // the chrome document from the new catalog. The page document,
         // URL, scroll and JS state are untouched.
@@ -1634,21 +1634,21 @@ static void lx_run_chrome_command(LxApp *app, HokkaChromeCmd command, int32_t ar
         hokka_chrome_shell_reset();
         break;
     }
-    case HOKKA_CHROME_CMD_THEME:
+    case HOKKA_BROWSER_UI_CMD_THEME:
         app->theme_choice = arg < 0 ? -1 : (arg > 0 ? 1 : 0);
         app->dt_ui.dark = app->theme_choice == 1;
         break;
-    case HOKKA_CHROME_CMD_DEVTOOLS:
+    case HOKKA_BROWSER_UI_CMD_DEVTOOLS:
         lx_close_overlay(app);
         lx_toggle_devtools(app);
         return;
-    case HOKKA_CHROME_CMD_MENU:
+    case HOKKA_BROWSER_UI_CMD_MENU:
         lx_close_overlay(app);
         lx_run_page_menu(app, arg);
         return;
-    case HOKKA_CHROME_CMD_TAB:
-    case HOKKA_CHROME_CMD_SLEEP_BACKGROUND:    // no background tabs to put to sleep
-    case HOKKA_CHROME_CMD_INFO_CLOSE:
+    case HOKKA_BROWSER_UI_CMD_TAB:
+    case HOKKA_BROWSER_UI_CMD_SLEEP_BACKGROUND:    // no background tabs to put to sleep
+    case HOKKA_BROWSER_UI_CMD_INFO_CLOSE:
         lx_close_overlay(app);
         break;
     default:
@@ -2163,8 +2163,8 @@ int main(int argc, char **argv) {
             // 1. The frame first: its commands, then a press that closes a flyout.
             if (!is_dt_win && ev.xbutton.button == Button1) {
                 int32_t command_arg = -1;
-                HokkaChromeCmd command = hokka_chrome_shell_command_at(bx, by, &command_arg);
-                if (command != HOKKA_CHROME_CMD_NONE) {
+                HokkaBrowserUiCmd command = hokka_chrome_shell_command_at(bx, by, &command_arg);
+                if (command != HOKKA_BROWSER_UI_CMD_NONE) {
                     lx_run_chrome_command(&app, command, command_arg);
                     break;
                 }

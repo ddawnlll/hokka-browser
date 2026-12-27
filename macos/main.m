@@ -1048,24 +1048,24 @@ static void HKFillShellTab(HokkaTab *tab, HokkaShellTab *entry) {
 // Runs a command of the Hokka UI frame (#148).
 // SKIP: command-flyout rows and the page menu never reach here — the ⌘L bar
 //       and NSMenu stay native on macOS (DEBT.md).
-- (void)runChromeCommand:(HokkaChromeCmd)command arg:(int32_t)arg {
+- (void)runChromeCommand:(HokkaBrowserUiCmd)command arg:(int32_t)arg {
     switch (command) {
-    case HOKKA_CHROME_CMD_BACK:             [self backAction:nil]; break;
-    case HOKKA_CHROME_CMD_FORWARD:          [self forwardAction:nil]; break;
-    case HOKKA_CHROME_CMD_RELOAD:           [self reloadAction:nil]; break;
-    case HOKKA_CHROME_CMD_HOME:             [self openWelcomeAction:nil]; break;
-    case HOKKA_CHROME_CMD_MEMORY:           [self toggleMemoryPanelAction:nil]; break;
-    case HOKKA_CHROME_CMD_SLEEP_BACKGROUND: [self sleepBackgroundTabsAction:nil]; break;
-    case HOKKA_CHROME_CMD_NEW_TAB:          [self newTabAction:nil]; break;
-    case HOKKA_CHROME_CMD_COMMAND:          [self focusLocationAction:nil]; break;
-    case HOKKA_CHROME_CMD_SHOW_IR:          [self showSemanticIRAction:nil]; break;
-    case HOKKA_CHROME_CMD_JS_TOGGLE:        [self toggleJSAction:nil]; break;
-    case HOKKA_CHROME_CMD_DEVTOOLS:         [self toggleDevToolsAction:nil]; break;
-    case HOKKA_CHROME_CMD_INFO_CLOSE:       [self closeShellFlyouts]; break;
-    case HOKKA_CHROME_CMD_MINIMIZE:         [self.window miniaturize:nil]; break;
-    case HOKKA_CHROME_CMD_MAXIMIZE:         [self.window zoom:nil]; break;
-    case HOKKA_CHROME_CMD_CLOSE:            [self.window performClose:nil]; break;
-    case HOKKA_CHROME_CMD_LANGUAGE: {
+    case HOKKA_BROWSER_UI_CMD_BACK:             [self backAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_FORWARD:          [self forwardAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_RELOAD:           [self reloadAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_HOME:             [self openWelcomeAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_MEMORY:           [self toggleMemoryPanelAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_SLEEP_BACKGROUND: [self sleepBackgroundTabsAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_NEW_TAB:          [self newTabAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_COMMAND:          [self focusLocationAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_SHOW_IR:          [self showSemanticIRAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_JS_TOGGLE:        [self toggleJSAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_DEVTOOLS:         [self toggleDevToolsAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_INFO_CLOSE:       [self closeShellFlyouts]; break;
+    case HOKKA_BROWSER_UI_CMD_MINIMIZE:         [self.window miniaturize:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_MAXIMIZE:         [self.window zoom:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_CLOSE:            [self.window performClose:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_LANGUAGE: {
         // Runtime switch (#238): cycle en -> tr -> de, persist; syncShell
         // rebuilds the chrome document. Page/tab state is untouched.
         int nextLocale = (hokka_l10n_current_locale() + 1) % HOKKA_L10N_LOCALE_COUNT;
@@ -1075,18 +1075,18 @@ static void HKFillShellTab(HokkaTab *tab, HokkaShellTab *entry) {
         hokka_chrome_shell_reset();
         break;
     }
-    case HOKKA_CHROME_CMD_TAB:
+    case HOKKA_BROWSER_UI_CMD_TAB:
         self.memoryPanelOpen = NO;
         self.settingsOpen = NO;
         [self selectTabAtIndex:arg];
         break;
-    case HOKKA_CHROME_CMD_SETTINGS: {
+    case HOKKA_BROWSER_UI_CMD_SETTINGS: {
         BOOL open = !self.settingsOpen;
         self.memoryPanelOpen = NO;
         self.settingsOpen = open;
         break;
     }
-    case HOKKA_CHROME_CMD_THEME:
+    case HOKKA_BROWSER_UI_CMD_THEME:
         self.themeChoice = arg < 0 ? -1 : (arg > 0 ? 1 : 0);
         NSApp.appearance = self.themeChoice < 0 ? nil
                          : [NSAppearance appearanceNamed:(self.themeChoice ? NSAppearanceNameDarkAqua
@@ -2508,7 +2508,7 @@ static void HKFillShellTab(HokkaTab *tab, HokkaShellTab *entry) {
     self.shellFront = [[HokkaShellLayerView alloc] initWithFrame:root.bounds front:YES];
     [root addSubview:self.shellFront];
     for (HokkaShellLayerView *layer in @[ self.shellBack, self.shellFront ]) {
-        layer.onCommand = ^(HokkaChromeCmd command, int32_t arg) { [weakSelf runChromeCommand:command arg:arg]; };
+        layer.onCommand = ^(HokkaBrowserUiCmd command, int32_t arg) { [weakSelf runChromeCommand:command arg:arg]; };
         layer.flyoutOpen = ^BOOL { return [weakSelf shellFlyoutOpen]; };
         layer.onDismiss = ^{ [weakSelf closeShellFlyouts]; };
         layer.onHoverChange = ^{

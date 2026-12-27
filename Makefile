@@ -236,9 +236,9 @@ $(BUILD_DIR)/form_input_test: judges/form_input_judge.c $(BUILD_DIR)/libhokka_co
 page-click-test: $(BUILD_DIR)/page_click_test
 	./$(BUILD_DIR)/page_click_test
 
-$(BUILD_DIR)/page_click_test: judges/page_click_test.c host/page_pointer.c host/page_pointer.h host/chrome_shell.c host/chrome_doc.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/page_click_test: judges/page_click_test.c host/page_pointer.c host/page_pointer.h host/chrome_shell.c host/browser_ui.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Ihost -Icore judges/page_click_test.c host/page_pointer.c host/chrome_shell.c host/chrome_doc.c host/l10n_settings.c host/l10n_detect_posix.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
+	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Ihost -Icore judges/page_click_test.c host/page_pointer.c host/chrome_shell.c host/browser_ui.c host/l10n_settings.c host/l10n_detect_posix.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
 
 image-transient-test: core
 	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Icore judges/image_transient_test.c core/image.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test

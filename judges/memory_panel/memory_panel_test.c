@@ -7,7 +7,7 @@
 //   the numbers the native panel shows, and its cost must be reported (E23).
 //
 // WHAT
-//   Feeds host/chrome_doc.c a fixed memory view (the struct the Windows shell
+//   Feeds host/browser_ui.c a fixed memory view (the struct the Windows shell
 //   fills from the same HokkaUiState the native flyout draws) and checks:
 //   - the panel's text holds every native string and number;
 //   - the MB formatter matches windows/hokka_theme.h hokka_win_format_mb;
@@ -19,7 +19,7 @@
 //
 // WHERE
 //   windows/build-windows-app.ps1 ──builds/runs──▶ this test
-//   ──calls──▶ host/chrome_doc.c, core exports
+//   ──calls──▶ host/browser_ui.c, core exports
 //
 // INVARIANTS
 //   - Judge and implementation change in separate commits [M:I10].
@@ -37,7 +37,7 @@
 #include <psapi.h>
 
 #include "hokka_core.h"
-#include "chrome_doc.h"
+#include "browser_ui.h"
 #include "hokka_l10n.h"
 
 static int g_fail = 0;
@@ -80,10 +80,10 @@ static uint64_t private_bytes(void) {
     return pmc.PrivateUsage;
 }
 
-// Expects hokka_chrome_format_mb(bytes) == want (hokka_win_format_mb's output).
+// Expects hokka_browser_ui_format_mb(bytes) == want (hokka_win_format_mb's output).
 static void check_fmt(uint64_t bytes, const char *want) {
     char got[32];
-    hokka_chrome_format_mb(bytes, got, sizeof got);
+    hokka_browser_ui_format_mb(bytes, got, sizeof got);
     if (strcmp(got, want) != 0) { printf("FAIL format_mb(%llu) = \"%s\", want \"%s\"\n",
                                          (unsigned long long)bytes, got, want); g_fail = 1; }
 }
@@ -93,7 +93,7 @@ int main(int argc, char **argv) {
     // The panel renders in the active catalog locale; pin Turkish here so
     // the historical parity strings below stay the specification (#238).
     hokka_l10n_set_locale("tr-TR");
-    const char *chrome_path = (argc > 1) ? argv[1] : "ui/chrome/chrome.html";
+    const char *chrome_path = (argc > 1) ? argv[1] : "ui/browser.html";
     size_t clen = 0;
     uint8_t *chrome = slurp(chrome_path, &clen);
     if (!chrome) { fprintf(stderr, "missing %s\n", chrome_path); return 2; }
@@ -106,15 +106,15 @@ int main(int argc, char **argv) {
     check_fmt(1073741824ULL, "1024 MB");
 
     // 2. A workload: foreground, live background, asleep with a core reason, on disk.
-    float strip = hokka_chrome_doc_load(chrome, clen, 1024.0f);
-    HokkaChromeMemTab tabs[4] = {
-        { "Hokka v0.7.0", "", 46, HOKKA_CHROME_TAB_AWAKE, 0, 1 },
-        { "chat.example", "", 31, HOKKA_CHROME_TAB_AWAKE, 1, 0 },
-        { "docs.example", "Uyutuldu \xC2\xB7 10 dakikad\xC4\xB1r bak\xC4\xB1lmad\xC4\xB1", 2, HOKKA_CHROME_TAB_ASLEEP, 0, 0 },
-        { "old.example", "", 0, HOKKA_CHROME_TAB_ONDISK, 0, 0 },
+    float strip = hokka_browser_ui_load(chrome, clen, 1024.0f);
+    HokkaBrowserUiMemTab tabs[4] = {
+        { "Hokka v0.7.0", "", 46, HOKKA_BROWSER_UI_TAB_AWAKE, 0, 1 },
+        { "chat.example", "", 31, HOKKA_BROWSER_UI_TAB_AWAKE, 1, 0 },
+        { "docs.example", "Uyutuldu \xC2\xB7 10 dakikad\xC4\xB1r bak\xC4\xB1lmad\xC4\xB1", 2, HOKKA_BROWSER_UI_TAB_ASLEEP, 0, 0 },
+        { "old.example", "", 0, HOKKA_BROWSER_UI_TAB_ONDISK, 0, 0 },
     };
-    HokkaChromeMemView v = { 48234496ULL, 0, tabs, 4 };
-    float open_h = hokka_chrome_doc_show_memory(&v, 1024.0f);
+    HokkaBrowserUiMemView v = { 48234496ULL, 0, tabs, 4 };
+    float open_h = hokka_browser_ui_show_memory(&v, 1024.0f);
     check(open_h > strip + 100.0f, "open panel grows the strip");
 
     // 3. Every native string and number is in the panel.
@@ -135,24 +135,24 @@ int main(int argc, char **argv) {
     // 4. The sleep button is an allowlisted command somewhere in the panel.
     int sleep_hit = 0;
     for (float y = strip; y < open_h && !sleep_hit; y += 2.0f) {
-        if (hokka_chrome_doc_command_at(512.0f, y) == HOKKA_CHROME_CMD_SLEEP_BACKGROUND) sleep_hit = 1;
+        if (hokka_browser_ui_command_at(512.0f, y) == HOKKA_BROWSER_UI_CMD_SLEEP_BACKGROUND) sleep_hit = 1;
     }
-    check(sleep_hit, "sleep button maps to HOKKA_CHROME_CMD_SLEEP_BACKGROUND");
-    check(hokka_chrome_cmd_from_name((const uint8_t *)"memory", 6) == HOKKA_CHROME_CMD_MEMORY,
+    check(sleep_hit, "sleep button maps to HOKKA_BROWSER_UI_CMD_SLEEP_BACKGROUND");
+    check(hokka_browser_ui_cmd_from_name((const uint8_t *)"memory", 6) == HOKKA_BROWSER_UI_CMD_MEMORY,
           "memory is an allowlisted command");
 
     // 4b. Screen readers get the panel through Semantic IR: the snapshot the
     //     platform bridges (UIA today) read carries roles, names and commands.
-    static HokkaChromeA11yNode ax[256];
-    int axn = hokka_chrome_doc_a11y(ax, 256);
+    static HokkaBrowserUiA11yNode ax[256];
+    int axn = hokka_browser_ui_a11y(ax, 256);
     int saw_back = 0, saw_region = 0, saw_row = 0, saw_sleep = 0, parents_ok = 1;
     for (int i = 0; i < axn; i++) {
         if (ax[i].parent >= i) parents_ok = 0;
-        if (!strcmp(ax[i].role, "button") && !strcmp(ax[i].name, "Geri") && ax[i].cmd == HOKKA_CHROME_CMD_BACK) saw_back = 1;
+        if (!strcmp(ax[i].role, "button") && !strcmp(ax[i].name, "Geri") && ax[i].cmd == HOKKA_BROWSER_UI_CMD_BACK) saw_back = 1;
         if (!strcmp(ax[i].role, "region") && !strcmp(ax[i].name, "Bellek paneli")) saw_region = 1;
         if (!strcmp(ax[i].role, "listitem") &&
             !strcmp(ax[i].name, "chat.example, 31 MB, Canl\xC4\xB1 ba\xC4\x9Flant\xC4\xB1 \xC2\xB7 uyan\xC4\xB1k tutuluyor")) saw_row = 1;
-        if (!strcmp(ax[i].role, "button") && ax[i].cmd == HOKKA_CHROME_CMD_SLEEP_BACKGROUND && ax[i].w > 0.0f) saw_sleep = 1;
+        if (!strcmp(ax[i].role, "button") && ax[i].cmd == HOKKA_BROWSER_UI_CMD_SLEEP_BACKGROUND && ax[i].w > 0.0f) saw_sleep = 1;
     }
     check(parents_ok, "a11y snapshot is in preorder (parent before child)");
     check(saw_back, "a11y: back button carries the back command");
@@ -161,7 +161,7 @@ int main(int argc, char **argv) {
     check(saw_sleep, "a11y: sleep button is invocable and on screen");
 
     // 5. Closing empties the panel and restores the strip.
-    float closed_h = hokka_chrome_doc_show_memory(NULL, 1024.0f);
+    float closed_h = hokka_browser_ui_show_memory(NULL, 1024.0f);
     check(closed_h == strip, "closing restores the strip height");
     panel_text(text, sizeof text);
     check(text[0] == 0, "closed panel holds no text");
@@ -169,17 +169,17 @@ int main(int argc, char **argv) {
     // 6. E23: open/close latency and memory growth over repeated cycles.
     LARGE_INTEGER f, t0, t1;
     QueryPerformanceFrequency(&f);
-    for (int i = 0; i < 20; i++) { hokka_chrome_doc_show_memory(&v, 1024.0f); hokka_chrome_doc_show_memory(NULL, 1024.0f); }
+    for (int i = 0; i < 20; i++) { hokka_browser_ui_show_memory(&v, 1024.0f); hokka_browser_ui_show_memory(NULL, 1024.0f); }
     uint64_t before = private_bytes();
     double open_ms = 0.0, close_ms = 0.0;
     const int cycles = 200;
     for (int i = 0; i < cycles; i++) {
         QueryPerformanceCounter(&t0);
-        hokka_chrome_doc_show_memory(&v, 1024.0f);
+        hokka_browser_ui_show_memory(&v, 1024.0f);
         QueryPerformanceCounter(&t1);
         open_ms += (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)f.QuadPart;
         QueryPerformanceCounter(&t0);
-        hokka_chrome_doc_show_memory(NULL, 1024.0f);
+        hokka_browser_ui_show_memory(NULL, 1024.0f);
         QueryPerformanceCounter(&t1);
         close_ms += (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)f.QuadPart;
     }
@@ -187,10 +187,10 @@ int main(int argc, char **argv) {
     check(growth < 1024 * 1024, "200 open/close cycles grow private bytes < 1 MiB");
 
     // 7. Refreshing an open panel with unchanged data rebuilds nothing.
-    hokka_chrome_doc_show_memory(&v, 1024.0f);
+    hokka_browser_ui_show_memory(&v, 1024.0f);
     uint64_t steady = private_bytes();
     QueryPerformanceCounter(&t0);
-    for (int i = 0; i < cycles; i++) hokka_chrome_doc_show_memory(&v, 1024.0f);
+    for (int i = 0; i < cycles; i++) hokka_browser_ui_show_memory(&v, 1024.0f);
     QueryPerformanceCounter(&t1);
     double same_ms = (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)f.QuadPart / cycles;
     int64_t same_growth = (int64_t)private_bytes() - (int64_t)steady;
@@ -199,15 +199,15 @@ int main(int argc, char **argv) {
 
     // 7b. A changed view refreshes the open panel (the skip only hides no-ops).
     tabs[1].mb = 37;
-    hokka_chrome_doc_show_memory(&v, 1024.0f);
+    hokka_browser_ui_show_memory(&v, 1024.0f);
     panel_text(text, sizeof text);
     check(strstr(text, "37 MB") != NULL && strstr(text, "31 MB") == NULL, "changed MB refreshes the open panel");
     tabs[1].mb = 31;
-    HokkaChromeMemTab swap_a[1] = { { NULL, "x", 5, HOKKA_CHROME_TAB_ASLEEP, 0, 0 } };
-    HokkaChromeMemTab swap_b[1] = { { "x", NULL, 5, HOKKA_CHROME_TAB_ASLEEP, 0, 0 } };
-    HokkaChromeMemView va = { 48234496ULL, 0, swap_a, 1 }, vb = { 48234496ULL, 0, swap_b, 1 };
-    hokka_chrome_doc_show_memory(&va, 1024.0f);
-    hokka_chrome_doc_show_memory(&vb, 1024.0f);
+    HokkaBrowserUiMemTab swap_a[1] = { { NULL, "x", 5, HOKKA_BROWSER_UI_TAB_ASLEEP, 0, 0 } };
+    HokkaBrowserUiMemTab swap_b[1] = { { "x", NULL, 5, HOKKA_BROWSER_UI_TAB_ASLEEP, 0, 0 } };
+    HokkaBrowserUiMemView va = { 48234496ULL, 0, swap_a, 1 }, vb = { 48234496ULL, 0, swap_b, 1 };
+    hokka_browser_ui_show_memory(&va, 1024.0f);
+    hokka_browser_ui_show_memory(&vb, 1024.0f);
     panel_text(text, sizeof text);
     check(strstr(text, "Yeni sekme") == NULL, "NULL title/reason swap is not mistaken for no change");
     // ...and the untitled fallback now follows the catalog locale.
@@ -215,7 +215,7 @@ int main(int argc, char **argv) {
           "untitled fallback text follows the active locale");
 
     // 8. Open/close cycles must not pile up dead nodes (they are destroyed and compacted).
-    hokka_chrome_doc_show_memory(NULL, 1024.0f);
+    hokka_browser_ui_show_memory(NULL, 1024.0f);
     hokka_doc_select(1);
     uint32_t closed_nodes = hokka_dom_node_count();
     hokka_doc_select(0);

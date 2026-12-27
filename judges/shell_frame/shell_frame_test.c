@@ -24,7 +24,7 @@
 //
 // WHERE
 //   windows/build-windows-app.ps1 ──builds/runs──▶ this test
-//   ──calls──▶ host/chrome_shell.c, host/chrome_doc.c, core exports
+//   ──calls──▶ host/chrome_shell.c, host/browser_ui.c, core exports
 //
 // INVARIANTS
 //   - Judge and implementation change in separate commits [M:I10].
@@ -67,7 +67,7 @@ static void reset_view(float width, float height) {
 
 // Counts the 4-DIP grid points over the window that map to `command`
 // (with `arg`, unless arg is -2).
-static int command_points(HokkaChromeCmd command, int32_t arg) {
+static int command_points(HokkaBrowserUiCmd command, int32_t arg) {
     int count = 0;
     for (float y = 0.0f; y < g_view.height; y += 4.0f) {
         for (float x = 0.0f; x < g_view.width; x += 4.0f) {
@@ -127,7 +127,7 @@ static void check_linux_frame(void) {
     g_view.theme_choice = -1;
     g_view.js_enabled = 1;
     g_view.tab_count = 1;
-    snprintf(g_view.tabs[0].title, sizeof(g_view.tabs[0].title), "<b data-hokka-cmd=\"close\">x</b> & y");
+    snprintf(g_view.tabs[0].title, sizeof(g_view.tabs[0].title), "<b data-hokka-command=\"close\">x</b> & y");
     snprintf(g_view.tabs[0].host, sizeof(g_view.tabs[0].host), "example.com");
     snprintf(g_view.tabs[0].path, sizeof(g_view.tabs[0].path), "/a?b=1");
     g_view.tabs[0].mb = 40;
@@ -145,13 +145,13 @@ static void check_linux_frame(void) {
 
     size_t length = 0;
     const char *html = hokka_chrome_shell_html(&length);
-    check(html && strstr(html, "&lt;b data-hokka-cmd=") != NULL, "Linux frame: tab title is escaped");
-    check(command_points(HOKKA_CHROME_CMD_CLOSE, -2) == 0, "Linux frame: no caption buttons, title gives no close");
-    check(command_points(HOKKA_CHROME_CMD_TAB, 0) > 0, "Linux frame: the one tab is clickable");
-    check(command_points(HOKKA_CHROME_CMD_MEMORY, -2) > 0, "Linux frame: memory chip is clickable");
-    check(command_points(HOKKA_CHROME_CMD_MENU, HOKKA_PM_RELOAD) > 0, "Linux frame: page menu entry runs its command");
-    check(command_points(HOKKA_CHROME_CMD_MENU, HOKKA_PM_COPY_PAGE_URL) > 0, "Linux frame: second menu entry too");
-    check(command_points(HOKKA_CHROME_CMD_MENU, -1) == 0, "Linux frame: the separator runs nothing");
+    check(html && strstr(html, "&lt;b data-hokka-command=") != NULL, "Linux frame: tab title is escaped");
+    check(command_points(HOKKA_BROWSER_UI_CMD_CLOSE, -2) == 0, "Linux frame: no caption buttons, title gives no close");
+    check(command_points(HOKKA_BROWSER_UI_CMD_TAB, 0) > 0, "Linux frame: the one tab is clickable");
+    check(command_points(HOKKA_BROWSER_UI_CMD_MEMORY, -2) > 0, "Linux frame: memory chip is clickable");
+    check(command_points(HOKKA_BROWSER_UI_CMD_MENU, HOKKA_PM_RELOAD) > 0, "Linux frame: page menu entry runs its command");
+    check(command_points(HOKKA_BROWSER_UI_CMD_MENU, HOKKA_PM_COPY_PAGE_URL) > 0, "Linux frame: second menu entry too");
+    check(command_points(HOKKA_BROWSER_UI_CMD_MENU, -1) == 0, "Linux frame: the separator runs nothing");
 }
 
 // 4. A frame filled like macos/main.m syncShell: the mark moves past the traffic lights.
@@ -168,7 +168,7 @@ static void check_macos_frame(void) {
     const char *html = hokka_chrome_shell_html(&length);
     check(html && strstr(html, "left:88.00px;top:16px") != NULL, "macOS frame: mark 72 DIP right");
     check(html && strstr(html, "left:116.00px;top:0") != NULL, "macOS frame: title 72 DIP right");
-    check(command_points(HOKKA_CHROME_CMD_SETTINGS, -2) > 0, "macOS frame: settings is clickable");
+    check(command_points(HOKKA_BROWSER_UI_CMD_SETTINGS, -2) > 0, "macOS frame: settings is clickable");
 }
 
 // 5. Runtime language switch (#238): the same view rebuilds in tr/de/en
@@ -197,9 +197,9 @@ static void check_language_switch(void) {
         const char *html = hokka_chrome_shell_html(&length);
         check(reloaded == 1, "language switch reloads the chrome document");
         check(html && strstr(html, words[i]) != NULL, "chrome shows the switched language word");
-        check(html && strstr(html, "data-hokka-cmd=\"language\"") != NULL,
+        check(html && strstr(html, "data-hokka-command=\"language\"") != NULL,
               "settings popover carries the language command");
-        check(command_points(HOKKA_CHROME_CMD_LANGUAGE, -2) > 0,
+        check(command_points(HOKKA_BROWSER_UI_CMD_LANGUAGE, -2) > 0,
               "language row is clickable in every locale");
     }
     hokka_ui_locale_set((sl_u8){ (uint8_t *)"en-US", 5 });
@@ -250,7 +250,7 @@ static void fill_command_rows(const char *query, int selected) {
 }
 
 // Finds one grid point mapping to `command`/`arg`; returns 1 and sets x/y.
-static int find_command_point(HokkaChromeCmd command, int32_t arg, float *out_x, float *out_y) {
+static int find_command_point(HokkaBrowserUiCmd command, int32_t arg, float *out_x, float *out_y) {
     for (float y = 0.0f; y < g_view.height; y += 4.0f)
         for (float x = 0.0f; x < g_view.width; x += 4.0f) {
             int32_t got = -1;
@@ -276,9 +276,9 @@ static void check_command_bar(void) {
     g_view.overlay = HOKKA_SHELL_OVERLAY_NONE;
     hokka_chrome_shell_place(&g_view, HOKKA_SHELL_DEVTOOLS_CLOSED, 0.0f);
     hokka_chrome_shell_show(&g_view);
-    check(command_points(HOKKA_CHROME_CMD_COMMAND, -2) > 0, "command bar closed: pill maps to COMMAND");
+    check(command_points(HOKKA_BROWSER_UI_CMD_COMMAND, -2) > 0, "command bar closed: pill maps to COMMAND");
     float px = 0.0f, py = 0.0f;
-    check(find_command_point(HOKKA_CHROME_CMD_COMMAND, -2, &px, &py) && py > 700.0f,
+    check(find_command_point(HOKKA_BROWSER_UI_CMD_COMMAND, -2, &px, &py) && py > 700.0f,
           "command bar closed: pill sits at the bottom");
 
     // Open, empty query: header + 4 static rows (indices 1..4).
@@ -286,13 +286,13 @@ static void check_command_bar(void) {
     fill_command_rows("", 0);
     hokka_chrome_shell_reset();
     hokka_chrome_shell_show(&g_view);
-    check(command_points(HOKKA_CHROME_CMD_COMMAND, -2) > 0, "command bar open-empty: pill still maps to COMMAND");
+    check(command_points(HOKKA_BROWSER_UI_CMD_COMMAND, -2) > 0, "command bar open-empty: pill still maps to COMMAND");
     for (int row = 1; row <= 4; row++) {
         char what[96];
         snprintf(what, sizeof(what), "command bar open-empty: row %d maps to COMMAND_ROW", row);
-        check(command_points(HOKKA_CHROME_CMD_COMMAND_ROW, row) > 0, what);
+        check(command_points(HOKKA_BROWSER_UI_CMD_COMMAND_ROW, row) > 0, what);
     }
-    check(command_points(HOKKA_CHROME_CMD_COMMAND_ROW, 0) == 0, "command bar open-empty: header row runs nothing");
+    check(command_points(HOKKA_BROWSER_UI_CMD_COMMAND_ROW, 0) == 0, "command bar open-empty: header row runs nothing");
     size_t length = 0;
     const char *html = hokka_chrome_shell_html(&length);
     check(html && strstr(html, hokka_l10n_text(HOKKA_L10N_ID_CHROME_SUGGESTIONS)) != NULL,
@@ -307,7 +307,7 @@ static void check_command_bar(void) {
     for (int row = 0; row <= 5; row++) {
         char what[96];
         snprintf(what, sizeof(what), "command bar open-query: row %d maps to COMMAND_ROW", row);
-        check(command_points(HOKKA_CHROME_CMD_COMMAND_ROW, row) > 0, what);
+        check(command_points(HOKKA_BROWSER_UI_CMD_COMMAND_ROW, row) > 0, what);
     }
 
     // Copy round trip (the shell side of Ctrl+C / copy-row): the page

@@ -6,7 +6,7 @@
 //   DevTools now draws as markup inside the privileged chrome document
 //   (host/devtools_html.c). Console, DOM and network text come from the web
 //   page. If any of it reached the markup unescaped, a page could add an
-//   element with a data-hokka-cmd attribute and drive the browser chrome.
+//   element with a data-hokka-command attribute and drive the browser chrome.
 //
 // WHAT
 //   Logs a console message and source made of hostile markup, renders the
@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
     check(dt != NULL, "devtools state");
     if (!dt) return 1;
     hokka_devtools_add_log(dt, HOKKA_DT_LOG_ERROR,
-                           "<div data-hokka-cmd=\"close\">x</div> & <script>", "<b data-hokka-cmd=\"memory\">", 7, "");
+                           "<div data-hokka-command=\"close\">x</div> & <script>", "<b data-hokka-command=\"memory\">", 7, "");
     HokkaDevToolsUI ui;
     hokka_devtools_ui_init(&ui);
     ui.panel = HOKKA_DT_PANEL_KONSOL;
@@ -77,7 +77,7 @@ int main(int argc, char **argv) {
     check(markup != NULL && len > 0, "markup built");
     if (!markup) return 1;
     // The words stay as text; only a raw '<' would make them markup.
-    check(!contains(markup, len, "<div data-hokka-cmd") && !contains(markup, len, "<b data-hokka-cmd"),
+    check(!contains(markup, len, "<div data-hokka-command") && !contains(markup, len, "<b data-hokka-command"),
           "page text added a chrome command element");
     check(!contains(markup, len, "<script"), "page text added a raw tag");
     check(contains(markup, len, "&lt;div"), "page text is escaped, not dropped");
@@ -93,7 +93,7 @@ int main(int argc, char **argv) {
     for (float y = 2.0f; y < h; y += 6.0f) {
         for (float x = 2.0f; x < w; x += 6.0f) {
             int32_t arg = 0;
-            if (hokka_chrome_shell_command_at(x, y, &arg) != HOKKA_CHROME_CMD_NONE) commands++;
+            if (hokka_chrome_shell_command_at(x, y, &arg) != HOKKA_BROWSER_UI_CMD_NONE) commands++;
         }
     }
     check(commands == 0, "a point of the DevTools pane maps to a chrome command");

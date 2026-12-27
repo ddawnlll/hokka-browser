@@ -30,7 +30,7 @@
 #include "hokka_js_abi.h"
 #include "page_pointer.h"
 #include "chrome_shell.h"
-#include "chrome_doc.h"
+#include "browser_ui.h"
 
 float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
                             uint32_t font_weight, uint8_t is_mono, uint8_t is_italic,

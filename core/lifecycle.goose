@@ -201,7 +201,7 @@ fn engine_core_bytes(e: Engine&) -> u64 {
 // Bytes of the privileged chrome document, charged to the page ledger (#197).
 // The chrome ledger itself does not count them twice, and a closed chrome
 // document (no nodes; only the default style slot left) counts as 0.
-fn chrome_doc_bytes(eng: Engine&) -> u64 {
+fn browser_ui_bytes(eng: Engine&) -> u64 {
     if eng.doc_tag != 0 || eng_chrome.nodes.len == 0 {
         return 0;
     }
@@ -213,7 +213,7 @@ fn chrome_doc_bytes(eng: Engine&) -> u64 {
 fn ledger_total_bytes(eng: Engine&) -> u64 {
     var gpu_b: u64 = 0;
     for i in eng.tabs.len { gpu_b += eng.tabs[i].gpu_bytes; }
-    return engine_core_bytes(eng) + chrome_doc_bytes(eng) + gpu_b;
+    return engine_core_bytes(eng) + browser_ui_bytes(eng) + gpu_b;
 }
 
 // Serializes the live Hokka Resource Ledger into eng.out_buf as JSON [M:HOKKA_LEDGER].
@@ -222,7 +222,7 @@ fn ledger_to_json(eng: Engine&) {
     let txt_b = (eng.text_buf.len as u64) + (eng.css_buf.len as u64) + (eng.grid_text.len as u64) + (eng.sem_text.len as u64);
     let ir_b  = (eng.scene.len as u64) * 76 + (eng.semantic.len as u64) * 32 + (eng.styles.len as u64) * 88;
     let img_b = adopted_image_bytes(eng);
-    let chrome_b = chrome_doc_bytes(eng);
+    let chrome_b = browser_ui_bytes(eng);
     var gpu_b: u64 = 0;
     for i in eng.tabs.len { gpu_b += eng.tabs[i].gpu_bytes; }
     let total = dom_b + txt_b + ir_b + img_b + chrome_b + gpu_b;
@@ -235,7 +235,7 @@ fn ledger_to_json(eng: Engine&) {
         ",\n  \"core_text_css_bytes\": ", txt_b,
         ",\n  \"core_ir_bytes\": ", ir_b,
         ",\n  \"image_bytes\": ", img_b,
-        ",\n  \"chrome_doc_bytes\": ", chrome_b,
+        ",\n  \"browser_ui_bytes\": ", chrome_b,
         ",\n  \"gpu_surface_bytes\": ", gpu_b,
         ",\n  \"tabs\": [\n");
     for i in eng.tabs.len {

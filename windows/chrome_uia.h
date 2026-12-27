@@ -8,8 +8,8 @@
 //
 // WHAT
 //   A UIA fragment root on the canvas HWND whose elements are a snapshot of
-//   the chrome document's Semantic IR (host/chrome_doc.c). Buttons expose the
-//   Invoke pattern; invoking posts `invoke_msg` (wParam = HokkaChromeCmd) to
+//   the chrome document's Semantic IR (host/browser_ui.c). Buttons expose the
+//   Invoke pattern; invoking posts `invoke_msg` (wParam = HokkaBrowserUiCmd) to
 //   the canvas, where the shell runs the allowlisted command.
 //
 // WHERE
@@ -29,7 +29,7 @@
 
 #include <windows.h>
 
-#include "chrome_doc.h"
+#include "browser_ui.h"
 
 struct HokkaChromeUia;
 
@@ -38,7 +38,7 @@ HokkaChromeUia *hokka_chrome_uia_create(HWND canvas, UINT invoke_msg);
 
 // Replaces the snapshot (`n` nodes) and tells UIA clients the tree changed.
 // `scale` is physical px per chrome document px.
-void hokka_chrome_uia_update(HokkaChromeUia *u, const HokkaChromeA11yNode *nodes, int n, float scale);
+void hokka_chrome_uia_update(HokkaChromeUia *u, const HokkaBrowserUiA11yNode *nodes, int n, float scale);
 
 // Answers WM_GETOBJECT for the UIA root; false when the message is not ours.
 bool hokka_chrome_uia_get_object(HokkaChromeUia *u, WPARAM wp, LPARAM lp, LRESULT *out);

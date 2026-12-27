@@ -23,7 +23,7 @@ when to add it. Remove the line when the shortcut is gone.
 
 | Where | Shortcut | Add when |
 |---|---|---|
-| `host/chrome_doc.c` | Each real memory-panel rebuild appends ~1.4 KiB to the chrome engine's text buffer; only nodes are compacted. | The core gets text-buffer compaction, or long sessions show the growth. |
+| `host/browser_ui.c` | Each real memory-panel rebuild appends ~1.4 KiB to the chrome engine's text buffer; only nodes are compacted. | The core gets text-buffer compaction, or long sessions show the growth. |
 | `windows/main.cpp` | The first panel toggles grow the working set ~6 MB once (the removed native chrome grew ~1 MB); flat from 50 to 200 cycles, so not a leak, but the source (first chrome raster / text caches) is not traced. | RAM budgets tighten. |
 | `windows/chrome_uia.cpp` | Only the chrome document has a UIA tree; page content is read through announcements only. | Page accessibility moves to Semantic IR on Windows. |
 

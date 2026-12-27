@@ -60,7 +60,7 @@ static const CGFloat kShellTitlebarHeight = 48.0;
 }
 
 // The command under view point `point`, NONE when there is none.
-- (HokkaChromeCmd)commandAt:(NSPoint)point arg:(int32_t *)arg {
+- (HokkaBrowserUiCmd)commandAt:(NSPoint)point arg:(int32_t *)arg {
     *arg = -1;
     return hokka_chrome_shell_command_at((float)point.x, (float)point.y, arg);
 }
@@ -73,7 +73,7 @@ static const CGFloat kShellTitlebarHeight = 48.0;
     if (self.flyoutOpen && self.flyoutOpen()) return self;
     int32_t arg = -1;
     NSPoint local = [self convertPoint:pointInSuperview fromView:self.superview];
-    return [self commandAt:local arg:&arg] != HOKKA_CHROME_CMD_NONE ? self : nil;
+    return [self commandAt:local arg:&arg] != HOKKA_BROWSER_UI_CMD_NONE ? self : nil;
 }
 
 // Runs the command under the press; else closes a flyout, or drags the
@@ -81,8 +81,8 @@ static const CGFloat kShellTitlebarHeight = 48.0;
 - (void)mouseDown:(NSEvent *)event {
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
     int32_t arg = -1;
-    HokkaChromeCmd command = [self commandAt:point arg:&arg];
-    if (command != HOKKA_CHROME_CMD_NONE) {
+    HokkaBrowserUiCmd command = [self commandAt:point arg:&arg];
+    if (command != HOKKA_BROWSER_UI_CMD_NONE) {
         if (self.onCommand) self.onCommand(command, arg);
         return;
     }
