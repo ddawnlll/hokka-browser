@@ -1,0 +1,5 @@
+base a6388d952ea65002d1f49261594e7f4a346e3756 -> head c9c6300869887c84b994f7c2ce1fc6623536a325
+git ls-tree base: host/chrome_doc.{c,h}, judges/chrome_doc/chrome_doc_test.c, ui/chrome/chrome.html present
+git grep -c chrome_doc|ui/chrome|data-hokka-cmd @base (host core judges ui Makefile scripts linux macos windows): 134 lines
+head: ui/browser.html, host/browser_ui.{c,h}, judges/browser_ui/browser_ui_test.c; zero live chrome_doc/data-hokka-cmd/HOKKA_CHROME_CMD_/HokkaChromeCmd/hokka_chrome_doc_ refs
+kept by design (not named in #240): generated l10n IDs (HOKKA_L10N_ID_CHROME_*), eng_chrome/DOC_CHROME core engine, host/chrome_shell.*, windows/chrome_uia.*

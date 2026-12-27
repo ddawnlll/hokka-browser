@@ -1,0 +1,7 @@
+browser_ui (#197) PASS: strip 36.6 px, 4 allowlisted commands, hokka: refused, ledger 9167 bytes
+page-click-test: exit 0 (CLICKED OK, typed Hokka!, MessageChannel PASS)
+make core: exit 0
+check-hardcoded-strings: OK (7 migrated files clean)
+gen-l10n-tables --check: OK (91 messages x 3 locales)
+regression_gate --self-test: PASS (injected WPT/denominator/FRT/RSS/SHA rejected)
+wpt_runner --hokka-only --suite url: 912/915 passed (99.7%), 3 failed, 0 crashed

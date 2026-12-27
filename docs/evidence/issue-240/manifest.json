@@ -1,0 +1,112 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 240,
+  "title": "Rename internal chrome terminology to browser UI (paths, API, data-hokka-command)",
+  "change_kind": "nonvisual",
+  "base_sha": "a6388d952ea65002d1f49261594e7f4a346e3756",
+  "head_sha": "c9c6300869887c84b994f7c2ce1fc6623536a325",
+  "author": "antigravity",
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64",
+    "runtime": "headless"
+  },
+  "commands": [
+    "make core -j2",
+    "cc -O1 -g -Wall -Wextra -Ibuild -Ihost -Icore judges/browser_ui/browser_ui_test.c host/browser_ui.c host/net_broker.c build/libhokka_core.a -lharfbuzz -lfreetype -lpng16 -ljpeg -lcurl -lm -lpthread -lz -o build/browser_ui_test && ./build/browser_ui_test ui/browser.html",
+    "make page-click-test",
+    "python3 scripts/check-hardcoded-strings.py && python3 scripts/gen-l10n-tables.py --check",
+    "python3 judges/regression_gate.py --self-test",
+    "python3 judges/wpt_runner.py --hokka-only --suite url",
+    "python3 judges/evidence_contract.py docs/evidence/issue-240 --no-review"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "judges/browser_ui/browser_ui_test.c",
+        "sha256": "b03ca777c0a87b2eeac7899f9d12687ae9e6f019bcdeeb2411717ea1da70e3a8"
+      },
+      {
+        "path": "judges/memory_panel/memory_panel_test.c",
+        "sha256": "af74ed7c16792c51d9cdeb045da94ab1ced2b24487657d2fc97cca37ac54a268"
+      },
+      {
+        "path": "judges/regression_gate.py",
+        "sha256": "71ac627aa90d550575edde3ae57a8e893618b55d5f58117b5b2678fd5d54f6ab"
+      },
+      {
+        "path": "judges/wpt_runner.py",
+        "sha256": "673f861589ff140f76dc01ee8a7986b763d4ab945bb17c4595d6a9fa390b5744"
+      },
+      {
+        "path": "judges/evidence_contract.py",
+        "sha256": "d3eadf94296a88fa5c3b695b14abfcde7132ab46d668453b3280391a2c1895f7"
+      },
+      {
+        "path": "scripts/check-hardcoded-strings.py",
+        "sha256": "66ef62ec79903c335b01cb159859015899394e76f62dab7b70db5b5f14bac45a"
+      },
+      {
+        "path": "scripts/gen-l10n-tables.py",
+        "sha256": "6ce7d713883e86721c0e7224e65ef6e265a2c28a8555f93dfa7dde6552fabbc1"
+      },
+      {
+        "path": "host/browser_ui.c",
+        "sha256": "3e23196911506aff33239aa18403207b3e97b96af173612709316451261b97ac"
+      },
+      {
+        "path": "host/browser_ui.h",
+        "sha256": "3627b03beae01140f85b3288f747ff1f911a1ffd5881de92f4a56d2286d94c0e"
+      },
+      {
+        "path": "ui/browser.html",
+        "sha256": "4f491265c2ccae666f21b74a59ace881ab86fe57637bde757ddc4692bd1b41a6"
+      }
+    ],
+    "hash": "f1398a363883c9e43ee7fa3ea82d5c96f68959b83547fd42a7da6ad4c0462e36"
+  },
+  "artifacts": [
+    {
+      "path": "raw/judges.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "e4559e05938f1cd72f6c02566505799927cd8698dd0d4d336a6148dfa8050173",
+      "bytes": 457
+    },
+    {
+      "path": "raw/rename-audit.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "3d6d253789a745438a436fc5fc72c835f475877fef902a7b5fdc0912f6610b1e",
+      "bytes": 660
+    },
+    {
+      "path": "raw/diff-stat.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "579ab1f29c215f080a547e73140ba28a75d8d22ea8f11f3606ae47241f6d258a",
+      "bytes": 93
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": false,
+    "reviewer": "pending-independent-review",
+    "note": "browser_ui judge PASS (strip 36.6px, 4 allowlisted commands, hokka: refused, ledger 9167B); page-click-test PASS; WPT url subset 912/915 unchanged. memory_panel judge is Windows-only (windows.h/psapi) \u2014 not run on Linux; its source was rename-migrated only. Windows/macOS builds not run here (BLOCKED, no runtime). Assertions unchanged by rename; independent test review outstanding."
+  },
+  "review": {
+    "verdict": "BLOCKED",
+    "reviewer": "pending-independent-review",
+    "reviewer_session": "",
+    "independent_of_author": false,
+    "permissions": "none",
+    "base_sha": "a6388d952ea65002d1f49261594e7f4a346e3756",
+    "head_sha": "c9c6300869887c84b994f7c2ce1fc6623536a325",
+    "gate_hash": "f1398a363883c9e43ee7fa3ea82d5c96f68959b83547fd42a7da6ad4c0462e36",
+    "evidence_sha256": "ac34da25bb8eb076172b72d9a81e3941608762aa985bbc438a7867456af85cb1",
+    "reviewed_at": "2026-12-27T00:00:00Z"
+  }
+}
