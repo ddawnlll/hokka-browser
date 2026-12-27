@@ -1,0 +1,70 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/pointer_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/pointer_route_doc_test
+judges/multidoc/pointer_route_doc_test.c: In function ‘routed_selection_text’:
+judges/multidoc/pointer_route_doc_test.c:214:9: error: implicit declaration of function ‘hokka_pointer_op_text’; did you mean ‘hokka_pointer_leave’? [-Wimplicit-function-declaration]
+  214 |         hokka_pointer_op_text(PTR_TEXT_SELECTION, doc_id, 0, 0, slice_of(""), &len);
+      |         ^~~~~~~~~~~~~~~~~~~~~
+      |         hokka_pointer_leave
+judges/multidoc/pointer_route_doc_test.c:214:9: error: initialization of ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+judges/multidoc/pointer_route_doc_test.c: In function ‘main’:
+judges/multidoc/pointer_route_doc_test.c:277:11: error: implicit declaration of function ‘hokka_pointer_op’; did you mean ‘hokka_pointer_move’? [-Wimplicit-function-declaration]
+  277 |     (void)hokka_pointer_op(PTR_LEAVE, DOC_PAGE, 0, 0, 0);
+      |           ^~~~~~~~~~~~~~~~
+      |           hokka_pointer_move
+judges/multidoc/pointer_route_doc_test.c:290:65: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint64_t’ {aka ‘long unsigned int’} [-Wsign-compare]
+  290 |     check(hokka_pointer_op(PTR_NEEDS_LAYOUT, DOC_PAGE, 0, 0, 0) == page_nl_before &&
+      |                                                                 ^~
+judges/multidoc/pointer_route_doc_test.c:329:23: error: implicit declaration of function ‘hokka_pointer_op_rect’; did you mean ‘hokka_pointer_leave’? [-Wimplicit-function-declaration]
+  329 |         SelRect_g r = hokka_pointer_op_rect(DOC_PAGE, 0);
+      |                       ^~~~~~~~~~~~~~~~~~~~~
+      |                       hokka_pointer_leave
+judges/multidoc/pointer_route_doc_test.c:329:23: error: invalid initializer
+judges/multidoc/pointer_route_doc_test.c:333:23: error: invalid initializer
+  333 |         SelRect_g z = hokka_pointer_op_rect(DOC_CHROME, 0);
+      |                       ^~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/pointer_route_doc_test.c:391:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  391 |     slice = hokka_pointer_op_text(PTR_TEXT_HREF, DOC_PAGE, pl_x, pl_y, slice_of(""), &slen);
+      |           ^
+judges/multidoc/pointer_route_doc_test.c:395:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  395 |     slice = hokka_pointer_op_text(PTR_TEXT_HREF, DOC_CHROME, pl_x, pl_y, slice_of(""), &slen);
+      |           ^
+judges/multidoc/pointer_route_doc_test.c:398:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  398 |     slice = hokka_pointer_op_text(PTR_TEXT_HREF, DOC_CHROME, cc_x, cc_y, slice_of(""), &slen);
+      |           ^
+judges/multidoc/pointer_route_doc_test.c:400:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  400 |     slice = hokka_pointer_op_text(PTR_TEXT_ATTR, DOC_CHROME, cc_x, cc_y,
+      |           ^
+judges/multidoc/pointer_route_doc_test.c:405:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  405 |     slice = hokka_pointer_op_text(PTR_TEXT_ATTR, DOC_PAGE, cc_x, cc_y,
+      |           ^
+judges/multidoc/pointer_route_doc_test.c:409:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  409 |     slice = hokka_pointer_op_text(PTR_TEXT_IMAGE, DOC_PAGE, page_img_x, page_img_y,
+      |           ^
+judges/multidoc/pointer_route_doc_test.c:414:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  414 |     slice = hokka_pointer_op_text(PTR_TEXT_IMAGE, DOC_CHROME, chrome_img_x, chrome_img_y,
+      |           ^
+judges/multidoc/pointer_route_doc_test.c:419:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  419 |     slice = hokka_pointer_op_text(PTR_TEXT_IMAGE, DOC_CHROME, page_img_x, page_img_y,
+      |           ^
+judges/multidoc/pointer_route_doc_test.c:439:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  439 |     slice = hokka_pointer_op_text(99, DOC_PAGE, pw_x, pw_y, slice_of(""), &slen);
+      |           ^
+judges/multidoc/pointer_route_doc_test.c:441:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  441 |     slice = hokka_pointer_op_text(PTR_TEXT_HREF, 7, pl_x, pl_y, slice_of(""), &slen);
+      |           ^
+judges/multidoc/pointer_route_doc_test.c:443:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  443 |     slice = hokka_pointer_op_text(PTR_TEXT_SELECTION, 7, 0, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/pointer_route_doc_test.c:446:23: error: invalid initializer
+  446 |         SelRect_g z = hokka_pointer_op_rect(7, 0);
+      |                       ^~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/pointer_route_doc_test.c:449:25: error: invalid initializer
+  449 |         SelRect_g oob = hokka_pointer_op_rect(DOC_PAGE, 9999);
+      |                         ^~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/pointer_route_doc_test.c:453:73: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint64_t’ {aka ‘long unsigned int’} [-Wsign-compare]
+  453 |     check(hokka_pointer_op(PTR_SELECTION_RECT_COUNT, DOC_PAGE, 0, 0, 0) == page_rects_before &&
+      |                                                                         ^~
+judges/multidoc/pointer_route_doc_test.c:454:75: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint64_t’ {aka ‘long unsigned int’} [-Wsign-compare]
+  454 |           hokka_pointer_op(PTR_SELECTION_RECT_COUNT, DOC_CHROME, 0, 0, 0) == chrome_rects_before,
+      |                                                                           ^~
+make: *** [Makefile:322: build/pointer_route_doc_test] Error 1
+EXIT=2
