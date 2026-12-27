@@ -1,0 +1,37 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/create_node2_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/create_node2_route_doc_test
+judges/multidoc/create_node2_route_doc_test.c: In function ‘main’:
+judges/multidoc/create_node2_route_doc_test.c:141:26: error: too few arguments to function ‘hokka_doc_url_op_text’
+  141 |     uint64_t chrome_pi = hokka_doc_url_op_text(DOC_URL_OP_CREATE_NODE2, DOC_CHROME,
+      |                          ^~~~~~~~~~~~~~~~~~~~~
+In file included from judges/multidoc/create_node2_route_doc_test.c:71:
+build/hokka_core.h:2222:17: note: declared here
+ 2222 | const uint8_t * hokka_doc_url_op_text(gs_u32 gs_export_arg0_84, gs_u32 gs_export_arg1_42, gs_u32 gs_export_arg2_22, sl_u8 gs_export_arg3_13, sl_u8 gs_export_arg4_7, gs_i64 *gs_export_len_115);
+      |                 ^~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/create_node2_route_doc_test.c:157:24: error: too few arguments to function ‘hokka_doc_url_op_text’
+  157 |     uint64_t page_pi = hokka_doc_url_op_text(DOC_URL_OP_CREATE_NODE2, DOC_PAGE,
+      |                        ^~~~~~~~~~~~~~~~~~~~~
+build/hokka_core.h:2222:17: note: declared here
+ 2222 | const uint8_t * hokka_doc_url_op_text(gs_u32 gs_export_arg0_84, gs_u32 gs_export_arg1_42, gs_u32 gs_export_arg2_22, sl_u8 gs_export_arg3_13, sl_u8 gs_export_arg4_7, gs_i64 *gs_export_len_115);
+      |                 ^~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/create_node2_route_doc_test.c:177:33: error: too few arguments to function ‘hokka_doc_url_op_text’
+  177 |     uint64_t chrome_text_node = hokka_doc_url_op_text(DOC_URL_OP_CREATE_NODE2, DOC_CHROME,
+      |                                 ^~~~~~~~~~~~~~~~~~~~~
+build/hokka_core.h:2222:17: note: declared here
+ 2222 | const uint8_t * hokka_doc_url_op_text(gs_u32 gs_export_arg0_84, gs_u32 gs_export_arg1_42, gs_u32 gs_export_arg2_22, sl_u8 gs_export_arg3_13, sl_u8 gs_export_arg4_7, gs_i64 *gs_export_len_115);
+      |                 ^~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/create_node2_route_doc_test.c:190:11: error: too few arguments to function ‘hokka_doc_url_op_text’
+  190 |     check(hokka_doc_url_op_text(99, DOC_PAGE, NODE_PI,
+      |           ^~~~~~~~~~~~~~~~~~~~~
+build/hokka_core.h:2222:17: note: declared here
+ 2222 | const uint8_t * hokka_doc_url_op_text(gs_u32 gs_export_arg0_84, gs_u32 gs_export_arg1_42, gs_u32 gs_export_arg2_22, sl_u8 gs_export_arg3_13, sl_u8 gs_export_arg4_7, gs_i64 *gs_export_len_115);
+      |                 ^~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/create_node2_route_doc_test.c:192:11: error: too few arguments to function ‘hokka_doc_url_op_text’
+  192 |           hokka_doc_url_op_text(DOC_URL_OP_CREATE_NODE2, DOC_UNKNOWN, NODE_PI,
+      |           ^~~~~~~~~~~~~~~~~~~~~
+build/hokka_core.h:2222:17: note: declared here
+ 2222 | const uint8_t * hokka_doc_url_op_text(gs_u32 gs_export_arg0_84, gs_u32 gs_export_arg1_42, gs_u32 gs_export_arg2_22, sl_u8 gs_export_arg3_13, sl_u8 gs_export_arg4_7, gs_i64 *gs_export_len_115);
+      |                 ^~~~~~~~~~~~~~~~~~~~~
+make: *** [Makefile:357: build/create_node2_route_doc_test] Error 1
+build_exit=2
+/usr/bin/bash: line 33: ./build/create_node2_route_doc_test: No such file or directory
+run_exit=127
