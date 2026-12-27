@@ -1,0 +1,13 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/hover_rules_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/hover_rules_route_doc_test
+FAIL pointer_op(hover_rules, page) is 1 from page selection
+FAIL page hover move stamps op 9 owner; rules flags pinned
+FAIL chrome routed leave leaves both rules flags pinned
+FAIL op 12 answers page=1/chrome=0 from chrome selection
+FAIL repeated hover_rules reads never mutate either engine
+FAIL destroyed owner leaves hover_rules at 1 (document state, no node gate)
+FAIL appended :hover sheet stamps page flag; chrome stays 0
+FAIL appended :hover sheet stamps chrome flag from page selection; page pinned
+FAIL unknown-doc/op hover_rules reads mutate no flags, nodes or bytes
+FAIL legacy move under page leaves both rules flags; pinned reads stand
+RESULT FAIL
+exit=1
