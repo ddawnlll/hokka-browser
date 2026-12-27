@@ -278,3 +278,50 @@ raw/judges-batch9-supplementary.log, raw/judges-batch9-wpt.log. #206
 stays OPEN: the variable-document record stage (doc_id records in
 shared arrays for iframes/DOMParser) remains; #243 remains blocked on
 that stage.
+
+Batch 10 (this commit, base `f2f2905`, judge-first): node reads resolve
+in the handle's document; script prims refuse foreign handles (stage 1,
+mirroring batch 9). `hokka_dom_get_text`, `hokka_dom_get_attr`,
+`hokka_dom_tag_name`, `hokka_dom_is_alive` and `hokka_dom_attr_at` now
+route by the handle's document tag (`handle_doc_id` probe, page then
+chrome); a handle neither engine owns (null/stale/foreign) reads
+empty/0. No signature change; the `__doc` bodies are unchanged.
+Security gate: routing alone widens the script surface — the `__hk_*`
+FFI globals are script-reachable in every realm and handles are
+predictable (`gen|tag<<32|slot`), so a page script enumerating forged
+chrome handles would read the privileged document (verified pre-gate:
+raw/judges-batch10-forged-pre.log, LEAK slots 0-9 incl. the chrome
+secret). `host/js_prims.c` therefore gates every handle-taking prim on
+`handle_in_selected_document` (`hokka_dom_node_doc_id` ==
+`hokka_doc_current`): reads, mutations, `find_by_id_in`, `data_op` and
+`destroy` answer empty/0 for foreign handles in JS, while trusted C
+host callers (shell, DevTools) keep the routed core reads. New judges:
+`node_read_doc_test.c` (core reads selection-independent; null/stale)
+and `v8_forged_handle_test.c` (real page/chrome realms; forged reads
+empty, own reads normal). `two_docs_test` is_alive legs updated to the
+batch-10 contract (resolve in owning engine + doc_id names).
+
+Batch 10 verified locally (Linux, this worktree, base `f2f2905`):
+- RED pre-fix: node_read_doc_test 9 FAIL legs exit 1 (cross-selection
+  reads empty; baselines + null/stale pass). Pre-gate forged probe:
+  page JS read chrome secret/text/attrs via forged handles (exit 1).
+- `make multidoc-test` PASS: node_read_doc (both documents readable
+  from either selection; null/stale empty), v8_forged_handle (no leak;
+  own-node controls pass both realms), two_docs PASS (page 142/chrome
+  7, 200 cycles growth 0 KiB), scene_doc_id PASS, ledger_doc_bytes
+  PASS (page=39781 chrome=2608), node_doc_id PASS, sem_doc_id PASS,
+  node_info_doc PASS; core_snapshot unchanged (dom `afd8f0618564a522`,
+  scene `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make page-click-test` exit 0 (CLICKED OK, flex reflow,
+  MessageChannel ping/clone); `make citations` PASS (1276).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`: 912/915
+  (99.7%, wpt_commit 7901dcf) — identical baseline; 3 pre-existing
+  FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch10.log, raw/judges-batch10-red.log,
+raw/judges-batch10-forged-pre.log,
+raw/judges-batch10-supplementary.log, raw/judges-batch10-wpt.log. #206
+stays OPEN: the variable-document record stage (doc_id records in
+shared arrays for iframes/DOMParser) remains; #243 remains blocked on
+that stage.
