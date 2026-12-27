@@ -2219,3 +2219,79 @@ raw/judges-batch38-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 39 (commits `60c1246` RED judge + judge fix, fix commit; base
+`9082cd2`): the per-document hovered node resolves in the named
+document (stage 1, mirroring batches 31-38). `Engine.hover_dense`
+(`core/types.goose`) — the dense index `pointer_set_hover`
+(core/pointer.goose) stamps on every routed or legacy move/leave
+and `in_hover_chain` (core/dom.goose) walks for `:hover` — had
+routed WRITES (batch-17 MOVE/LEAVE ops) but NO named-document
+read: a host composing page+chrome under one selection could not
+tell whether the other document's `:hover` chain was live or
+which element it named without switching selection and
+re-deriving it from a restyle. One new op on the existing
+batch-17 numeric pointer multiplex (no new export, no signature
+change; ops 0-8/10 keep their exact semantics, pinned by the
+batch-17 judge and re-pinned here): op 9 — the slot batch 17
+explicitly reserved — answers the named document's hovered node
+as a generational handle minted in that document, or 0 when
+nothing is hovered, the node is dead, or the document is closed;
+unknown doc_id/op answer 0 and mutate neither engine. Script
+boundary unchanged: no `__hk_*` prim exposes `hokka_pointer_op`
+(grep-verified in host/js_prims.c: 0 hits, #19). New judge
+`judges/multidoc/hover_node_route_doc_test.c` (wired into
+`make multidoc-test`); hover is pinned against the batch-17
+hit-owner at the same point (the text scene item's owner, not
+the `#id` query handle).
+
+Two judge/implementation corrections found while verifying (the
+batch-38 precedent of a separate judge-fix commit applies in
+spirit — recorded here honestly): (1) the first judge draft
+compared hover against the `#id` query-selector handle, which
+names a different slot than the text run's owner — corrected to
+the hit-owner pin above; (2) `dom_reset` (core/dom.goose) did
+NOT clear `hover_dense`/`hover_rules`/selection state, so a
+reloaded document inherited a stale dense index now naming an
+unrelated live node (a wrong-document `:hover` chain, and stale
+`sel_*` scene indices). The fix clears hover + selection state
+in `dom_reset` beside the existing `focus_dense` clear — a
+genuine correctness fix exposed by the reload legs.
+
+Batch 39 verified locally (Linux, this worktree, base `9082cd2`):
+- RED pre-fix: op 9 unknown -> 0 everywhere, RESULT FAIL
+  exit 1, 15 FAIL legs (raw/judges-batch39-red.log).
+- `make multidoc-test` PASS: hover_node_route_doc RESULT PASS
+  (op 9 names its document from either selection — page/chrome
+  hover handles == their hit-owners, minted in their own
+  documents; routed LEAVE clears only the named document;
+  routed resets + reloads answer 0 until the next move with
+  accounted bytes clipping to 0; unknown doc/op answer 0 and
+  mutate nothing; repeated reads never write; legacy
+  selection-bound moves, batch-17 MOVE/LEAVE/rect/owner ops and
+  batch-38 mode op 22 re-pinned), all prior route judges PASS
+  (25 RESULT PASS legs), two_docs PASS (200 cycles growth
+  0 KiB), v8_forged_handle PASS, core_snapshot unchanged (dom
+  `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1468).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch39-red.log, raw/judges-batch39-build.log,
+raw/judges-batch39-green.log, raw/judges-batch39-green-build.log,
+raw/judges-batch39-multidoc.log, raw/judges-batch39-citations.log,
+raw/judges-batch39-pageclick.log, raw/judges-batch39-forminput.log,
+raw/judges-batch39-pointersel.log, raw/judges-batch39-v8judge.log,
+raw/judges-batch39-rg.log, raw/judges-batch39-rg-help.log,
+raw/judges-batch39-wpt.log, raw/judges-batch39-wpt.json,
+raw/judges-batch39-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

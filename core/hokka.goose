@@ -2688,8 +2688,19 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
 // kind), 1 LEAVE, 2 NEEDS_LAYOUT, 3 SELECT_CLICK, 4 BEGIN_SELECT,
 // 5 EXTEND_SELECT, 6 SELECTION_ALL, 7 SELECTION_CLEAR,
 // 8 SELECTION_RECT_COUNT, 10 HIT_TEST_OWNER (handle minted in the
-// named document). Op 9 is reserved. Unknown ops and unknown
-// doc_ids answer 0 and mutate neither engine. Script boundary
+// named document). Batch 39 fills the reserved op 9: the named
+// document's hovered node (`Engine.hover_dense`, stamped by
+// `pointer_set_hover` on every routed or legacy move/leave — the
+// element under the pointer the `:hover` walk reads — answered as
+// a generational handle minted in that document, or 0 when nothing
+// is hovered, the node is dead, or the document is closed). The
+// hover WRITES already ride ops 0/1 (pinned by the batch-17
+// judge), but until this op a host composing both documents under
+// one selection could learn the hovered element only by switching
+// selection and re-deriving it from a `:hover` restyle; ops 0-8/10
+// keep their exact pinned semantics. No legacy read export exists
+// for this handle, so nothing changes semantics. Unknown ops and
+// unknown doc_ids answer 0 and mutate neither engine. Script boundary
 // unchanged: no `__hk_*` prim exposes this export (host/js_prims.c
 // has no pointer prim, #19).
 export fn hokka_pointer_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
@@ -2719,6 +2730,10 @@ fn hokka_pointer_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_bytes:
     if op == 6 { return hokka_selection_all__doc(eng) as u64; }
     if op == 7 { hokka_selection_clear__doc(eng); return 0; }
     if op == 8 { return hokka_selection_rect_count__doc(eng) as u64; }
+    if op == 9 {
+        if eng.hover_dense == NONE_U32 { return 0; }
+        return node_handle(eng, eng.hover_dense);
+    }
     if op == 10 { return hokka_hit_test_owner__doc(eng, point_x, point_y); }
     0
 }

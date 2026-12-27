@@ -346,6 +346,14 @@ fn dom_reset(eng: Engine&) {
     eng.default_runs = 0;
     eng.pending_intent = ACT_IDLE;
     eng.focus_dense = NONE_U32;
+    eng.hover_dense = NONE_U32;
+    eng.hover_rules = false;
+    eng.sel_active = false;
+    eng.sel_anchor_item = NONE_U32;
+    eng.sel_anchor_off = 0;
+    eng.sel_focus_item = NONE_U32;
+    eng.sel_focus_off = 0;
+    eng.sel_rects.clear();
     eng.pending_arg = 0;
     // Seed default Style[0] so every node always has a valid style index.
     eng.styles.push(Style { .. });
