@@ -390,7 +390,7 @@ struct SceneItem {
     is_italic:    u8  = 0,
     text_deco:    u8  = 0, // 0=none, 1=underline, 2=line-through
     font_weight:  u16 = 400,
-    pad1:         u16 = 0,
+    doc_id:       u16 = 0, // owning document: DOC_PAGE / DOC_CHROME (#206 stage 2)
     x:            f32 = 0.0,
     y:            f32 = 0.0,
     w:            f32 = 0.0,
@@ -609,6 +609,7 @@ root struct Engine {
     scripting:      ScriptingMode      = ScriptingMode.Disabled,
     limits:         SandboxLimits      = SandboxLimits { .. },
     doc_tag:        u32                = 0, // handle tag: 0 page, DOC_CHROME_TAG chrome (#206)
+    doc_id:         u16                = 0, // this engine's document id, stamped on every SceneItem it mints (#206 stage 2)
 }
 
 // Document engines [M:I1]. Each fixed document owns a whole Engine, so documents

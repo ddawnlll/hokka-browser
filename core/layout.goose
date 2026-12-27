@@ -276,12 +276,14 @@ fn finish_stacking_group(eng: Engine&, box_start: i64, content_start: i64, st: S
             let before = eng.scene.len;
             eng.scene.push(SceneItem {
                 kind: SCENE_GROUP_BEGIN,
+                doc_id: eng.doc_id,
                 x: gx0, y: gy0, w: gx1 - gx0, h: gy1 - gy0,
                 opacity: st.opacity, dom_slot: slot, dom_gen: gen
             });
             let _ = insert_scene_tail_at(eng, box_start, before);
             eng.scene.push(SceneItem {
                 kind: SCENE_GROUP_END,
+                doc_id: eng.doc_id,
                 x: gx0, y: gy0, w: gx1 - gx0, h: gy1 - gy0,
                 dom_slot: slot, dom_gen: gen
             });
@@ -360,7 +362,7 @@ fn emit_rect(eng: Engine&, x: f32, y: f32, w: f32, h: f32, bg: u32, bcol: u32, b
         is_italic: 0,
         text_deco: 0,
         font_weight: 400,
-        pad1: 0,
+        doc_id: eng.doc_id,
         x: x,
         y: y,
         w: w,
@@ -404,7 +406,7 @@ fn emit_text(eng: Engine&, x: f32, y: f32, w: f32, h: f32, st: Style, text_off: 
         is_italic: st.is_italic,
         text_deco: st.text_deco,
         font_weight: st.font_weight,
-        pad1: 0,
+        doc_id: eng.doc_id,
         x: x,
         y: y,
         w: w,
@@ -450,7 +452,7 @@ fn emit_image_src(eng: Engine&, x: f32, y: f32, w: f32, h: f32, img_id: u32,
         is_italic: 0,
         text_deco: 0,
         font_weight: 400,
-        pad1: 0,
+        doc_id: eng.doc_id,
         x: x,
         y: y,
         w: w,

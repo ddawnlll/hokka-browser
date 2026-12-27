@@ -307,7 +307,8 @@ fn scene_to_json(eng: Engine&) {
         append_json_str(eng.out_buf, kname);
         format(eng.out_buf, ", \"x\": ", it.x as i32, ", \"y\": ", it.y as i32,
                ", \"w\": ", it.w as i32, ", \"h\": ", it.h as i32,
-               ", \"color\": ", it.color, ", \"dom_slot\": ", it.dom_slot);
+               ", \"color\": ", it.color, ", \"dom_slot\": ", it.dom_slot,
+               ", \"doc_id\": ", it.doc_id);
         if it.clip_w >= 0.0 && it.clip_h >= 0.0 {
             format(eng.out_buf, ", \"clip_x\": ", it.clip_x as i32, ", \"clip_y\": ", it.clip_y as i32,
                    ", \"clip_w\": ", it.clip_w as i32, ", \"clip_h\": ", it.clip_h as i32);

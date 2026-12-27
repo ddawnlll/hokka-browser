@@ -61,8 +61,12 @@ extern fn hokka_monotonic_us() -> f64;
 // Initializes default style table on goose_init startup.
 fn main() {
     // Every document engine starts with the default style slot 0; the chrome
-    // engine tags its handles so they never resolve in the page engine.
+    // engine tags its handles so they never resolve in the page engine, and
+    // stamps its id on every SceneItem so hosts can compose both documents
+    // in one frame without trusting selection state (#206 stage 2).
     eng_chrome.doc_tag = DOC_CHROME_TAG;
+    eng_page.doc_id = DOC_PAGE as u16;
+    eng_chrome.doc_id = DOC_CHROME as u16;
     if eng_page.styles.len == 0 {
         eng_page.styles.push(Style { .. });
     }
