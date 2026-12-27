@@ -1,0 +1,10 @@
+sizeof SceneItem_g = 108
+page rect h   = 41.000000 (want 41.0 if root=20.5)
+chrome rect h = 18.500000 (want 18.5 if root=9.25)
+page nodes    = 10
+chrome nodes  = 10
+default rect h = 32.000000 (want 32.0 if root=16.0)
+page(20.5) again h = 41.000000
+after routed reset: page nodes = 0
+after reset+default h = 32.000000 (want 32.0 if reset restores 16.0)
+unknown scene count = 0 (want 0)

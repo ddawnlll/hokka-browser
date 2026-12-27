@@ -1,0 +1,7 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/root_font_size_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/root_font_size_route_doc_test
+judges/multidoc/root_font_size_route_doc_test.c: In function ‘main’:
+judges/multidoc/root_font_size_route_doc_test.c:169:26: error: implicit declaration of function ‘hokka_root_font_size_op’ [-Wimplicit-function-declaration]
+  169 |         float got_page = hokka_root_font_size_op(DOC_PAGE);
+      |                          ^~~~~~~~~~~~~~~~~~~~~~~
+make: *** [Makefile:387: build/root_font_size_route_doc_test] Error 1
+EXIT=2
