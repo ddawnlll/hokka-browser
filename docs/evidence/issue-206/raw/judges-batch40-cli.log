@@ -1,0 +1,1 @@
+gcc build/cli/hokka_cli.o build/cli/net_broker.o build/cli/scene_painter.o build/cli/devtools_core.o build/cli/devtools_ui.o build/libhokka_v8.a build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lcurl -lstdc++ -lpthread -ldl -lm -o build/hokka

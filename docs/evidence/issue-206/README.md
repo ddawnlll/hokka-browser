@@ -2295,3 +2295,74 @@ raw/judges-batch39-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 40 (commits `04dafa5` RED judge, fix commit; base `62e00ac`):
+the per-document focused node resolves in the named document
+(stage 1, mirroring batches 31-39). `Engine.focus_dense`
+(`core/types.goose`) — the editable control holding keyboard
+focus, stamped by `hokka_input_at__doc` (core/form.goose) on a
+click and cleared on a miss, read by the keyboard/value/submit
+bodies — had routed WRITES (batch-15 AT_IN_DOC, batch-20
+KEY_IN_DOC/SUBMIT_IN_DOC) and a routed boolean (batch-15 op 1
+FOCUSED) plus VALUE, but NO named-document read of the focused
+node itself: a host composing page+chrome under one selection
+could not tell WHICH control in the other document holds focus,
+or address it by handle, without switching selection. One new op
+on the existing batch-31 u64 numeric multiplex (no new export,
+no signature change; ops 0-22 keep their exact semantics, pinned
+by the batch-31..38 judges and re-pinned here for ops 0/5):
+op 23 answers the named document's focused node as a
+generational handle minted in that document, or 0 when no live
+editable control holds focus. The handle rides this multiplex
+(the batch-38 precedent) because `hokka_dom_focus_op` returns
+u32 and cannot carry a 64-bit handle; the body applies the same
+`is_live` + `is_editable` gate op 1 uses, so a destroyed or
+unlinked control answers 0, and `dom_reset` clears the dense
+index, so a closed document answers 0. Unknown doc_id/op answer
+0 and mutate neither engine. Script boundary unchanged: no
+`__hk_*` prim exposes `hokka_doc_mode_op` (grep-verified in
+host/js_prims.c: 0 hits, #19). New judge
+`judges/multidoc/focused_node_route_doc_test.c` (wired into
+`make multidoc-test`). One judge correction folded in during
+GREEN (fixture/API bug, core correct throughout): the judge was
+first written against a focus-multiplex op, which cannot carry
+the handle; it now pins the batch-38 u64 precedent (op 23).
+
+Batch 40 verified locally (Linux, this worktree, base `62e00ac`):
+- RED pre-fix: op 23 unknown -> 0 everywhere, RESULT FAIL
+  exit 1, 16 FAIL legs (raw/judges-batch40-red.log).
+- `make multidoc-test` PASS: focused_node_route_doc RESULT PASS
+  (op 23 names its document from either selection — page `#page-q` /
+  chrome `#chrome-q` inputs, minted in their own documents; a
+  routed AT_IN_DOC miss clears only the named document; a routed
+  KEY_IN_DOC edits only the named value and moves no focus;
+  destroying the focused node answers 0 while the survivor stands
+  pinned; routed resets + reloads answer 0 until the next click
+  with accounted bytes clipping to 0; unknown doc/op answer 0 and
+  mutate nothing; repeated reads never write; legacy input_at,
+  batch-15/20 focus ops and batch-39 hover op 9 re-pinned), all
+  prior route judges PASS (26 RESULT PASS legs), two_docs PASS
+  (page 142/chrome 7, 200 cycles growth 0 KiB), v8_forged_handle
+  PASS, core_snapshot unchanged (dom `afd8f0618564a522`, scene
+  `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1474).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch40-red.log, raw/judges-batch40-build.log,
+raw/judges-batch40-green.log, raw/judges-batch40-multidoc.log,
+raw/judges-batch40-citations.log, raw/judges-batch40-pageclick.log,
+raw/judges-batch40-forminput.log, raw/judges-batch40-pointersel.log,
+raw/judges-batch40-v8judge.log, raw/judges-batch40-rg.log,
+raw/judges-batch40-rg-help.log, raw/judges-batch40-cli.log,
+raw/judges-batch40-wpt.log, raw/judges-batch40-wpt.json,
+raw/judges-batch40-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

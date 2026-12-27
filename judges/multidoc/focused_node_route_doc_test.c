@@ -97,11 +97,12 @@
 #define DOC_NODE_COUNT 0u
 
 // Batch-15/20 focus ops re-pinned here: 1 FOCUSED, 5 AT_IN_DOC,
-// 6 KEY_IN_DOC; 7 the focused node (batch 40).
+// 6 KEY_IN_DOC. The focused node (batch 40) rides the batch-31
+// u64 mode multiplex as op 23 (batch-38 precedent).
 #define FOCUS_FOCUSED       1u
 #define FOCUS_AT_IN_DOC     5u
 #define FOCUS_KEY_IN_DOC    6u
-#define FOCUS_FOCUSED_NODE  7u
+#define MODE_FOCUSED_NODE   23u
 
 // Batch-20 focus text op re-pinned here: 5 SUBMIT_IN_DOC (and 2
 // VALUE via the text multiplex).
@@ -216,12 +217,12 @@ int main(int argc, char **argv) {
               "page/chrome input handles are distinct (setup)");
 
         (void)hokka_doc_select(DOC_PAGE);
-        uint64_t focused = hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0);
+        uint64_t focused = hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE);
         check(focused == page_q,
-              "focus_op(focused_node, page) is page input from page selection");
-        focused = hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0);
+              "mode_op(focused_node, page) is page input from page selection");
+        focused = hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME);
         check(focused == chrome_q,
-              "focus_op(focused_node, chrome) is chrome input from page selection");
+              "mode_op(focused_node, chrome) is chrome input from page selection");
         check(hokka_dom_node_doc_id(page_q) == DOC_PAGE &&
               hokka_dom_node_doc_id(chrome_q) == DOC_CHROME,
               "focused handles name their own documents (setup control)");
@@ -241,12 +242,12 @@ int main(int argc, char **argv) {
         (void)hokka_doc_select(DOC_CHROME);
         uint64_t page_nodes0 = hokka_doc_state_op(DOC_NODE_COUNT, DOC_PAGE, 0, 0, 0);
         uint64_t chrome_nodes0 = hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0);
-        uint64_t page_focused = hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0);
-        uint64_t chrome_focused = hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0);
+        uint64_t page_focused = hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE);
+        uint64_t chrome_focused = hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME);
         check(page_focused == page_q && chrome_focused == chrome_q,
-              "focused_node op names each document from chrome selection");
-        check(hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0) == page_q &&
-              hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0) == chrome_q &&
+              "mode_op(focused_node) names each document from chrome selection");
+        check(hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == page_q &&
+              hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME) == chrome_q &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_PAGE, 0, 0, 0) == page_nodes0 &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0) == chrome_nodes0 &&
               hokka_dom_focus_op(FOCUS_FOCUSED, DOC_PAGE, 0, 0) == 1 &&
@@ -264,10 +265,10 @@ int main(int argc, char **argv) {
         uint64_t chrome_nodes0 = hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0);
         check(hokka_dom_focus_op(FOCUS_AT_IN_DOC, DOC_PAGE, 5000, 600000) == 0,
               "routed AT_IN_DOC(page miss) returns 0 (pinned)");
-        check(hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0) == 0 &&
+        check(hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == 0 &&
               hokka_dom_focus_op(FOCUS_FOCUSED, DOC_PAGE, 0, 0) == 0,
               "page focus answers 0 after its routed miss");
-        check(hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0) == chrome_q &&
+        check(hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME) == chrome_q &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0) == chrome_nodes0,
               "page miss leaves chrome focus and nodes pinned");
         {
@@ -277,7 +278,7 @@ int main(int argc, char **argv) {
         }
         // Restore page focus, then type into page only (pinned write).
         check(hokka_dom_focus_op(FOCUS_AT_IN_DOC, DOC_PAGE, page_x, page_y) == 1 &&
-              hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0) == page_q,
+              hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == page_q,
               "page focus restores on routed click (pinned)");
         check(hokka_dom_focus_op(FOCUS_KEY_IN_DOC, DOC_PAGE, 0, 'x') == 0,
               "routed KEY_IN_DOC printable key returns 0 (pinned)");
@@ -287,21 +288,21 @@ int main(int argc, char **argv) {
             const uint8_t *qp = hokka_dom_focus_op_text(FOCUS_TEXT_VALUE, DOC_CHROME, 0, 0, &qlen);
             check(slice_eq(pp, plen, "q0x") && slice_eq(qp, qlen, "qq0"),
                   "routed key edits only the named document's value (pinned)");
-            check(hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0) == page_q &&
-                  hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0) == chrome_q,
+            check(hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == page_q &&
+                  hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME) == chrome_q,
                   "routed key moves no focus (pinned)");
         }
 
         (void)hokka_doc_select(DOC_CHROME);
         check(hokka_dom_focus_op(FOCUS_AT_IN_DOC, DOC_CHROME, 5000, 600000) == 0,
               "routed AT_IN_DOC(chrome miss) returns 0 (pinned)");
-        check(hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0) == 0 &&
+        check(hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME) == 0 &&
               hokka_dom_focus_op(FOCUS_FOCUSED, DOC_CHROME, 0, 0) == 0,
               "chrome focus answers 0 after its routed miss");
-        check(hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0) == page_q,
+        check(hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == page_q,
               "chrome miss leaves page focus pinned");
         check(hokka_dom_focus_op(FOCUS_AT_IN_DOC, DOC_CHROME, chrome_x, chrome_y) == 1 &&
-              hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0) == chrome_q,
+              hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME) == chrome_q,
               "chrome focus restores on routed click (pinned)");
         (void)hokka_doc_select(DOC_PAGE);
     }
@@ -313,11 +314,11 @@ int main(int argc, char **argv) {
     {
         (void)hokka_doc_select(DOC_PAGE);
         check(hokka_dom_destroy(page_q) == 1, "trusted destroy of focused input returns 1 (setup)");
-        check(hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0) == 0 &&
+        check(hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == 0 &&
               hokka_dom_focus_op(FOCUS_FOCUSED, DOC_PAGE, 0, 0) == 0 &&
               hokka_dom_is_alive(page_q) == 0,
               "destroyed focused node answers 0 (stale gate)");
-        check(hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0) == chrome_q &&
+        check(hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME) == chrome_q &&
               hokka_dom_focus_op(FOCUS_FOCUSED, DOC_CHROME, 0, 0) == 1,
               "page destroy leaves chrome focus pinned");
     }
@@ -331,16 +332,16 @@ int main(int argc, char **argv) {
         uint64_t chrome_nodes0 = hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0);
         uint64_t w = hokka_doc_lifecycle_op(LIFE_RESET, DOC_PAGE, 0, 0, 0);
         check(w == 1, "routed RESET return stays 1 (pinned)");
-        check(hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0) == 0 &&
+        check(hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == 0 &&
               hokka_dom_focus_op(FOCUS_FOCUSED, DOC_PAGE, 0, 0) == 0,
               "page focus answers 0 after its routed reset (closed document)");
         check(hokka_ledger_doc_bytes(DOC_PAGE) == 0,
               "accounted page bytes clip to 0 after the routed reset (pinned)");
-        check(hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0) == chrome_q &&
+        check(hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME) == chrome_q &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0) == chrome_nodes0,
               "page reset leaves chrome focus and nodes pinned");
         check(legacy_load(kPageHtml) > 0 &&
-              hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0) == 0 &&
+              hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == 0 &&
               hokka_dom_focus_op(FOCUS_FOCUSED, DOC_PAGE, 0, 0) == 0,
               "reloaded page focus answers 0 until the next click");
         page_q = hokka_dom_doc_query(1, DOC_PAGE, slice_of("#page-q"), 0);
@@ -348,26 +349,26 @@ int main(int argc, char **argv) {
         if (page_item >= 0) item_point((uint32_t)page_item, &page_x, &page_y);
         check(page_q != 0 && (page_x || page_y) &&
               hokka_dom_focus_op(FOCUS_AT_IN_DOC, DOC_PAGE, page_x, page_y) == 1 &&
-              hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0) == page_q,
+              hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == page_q,
               "reloaded page focus names its input after a routed click");
     }
     {
         (void)hokka_doc_select(DOC_CHROME);
         uint64_t w = hokka_doc_lifecycle_op(LIFE_RESET, DOC_CHROME, 0, 0, 0);
         check(w == 1, "routed chrome RESET return stays 1 (pinned)");
-        check(hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0) == 0 &&
+        check(hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME) == 0 &&
               hokka_dom_focus_op(FOCUS_FOCUSED, DOC_CHROME, 0, 0) == 0,
               "chrome focus answers 0 after its routed reset");
         check(legacy_load(kChromeHtml) > 0 &&
-              hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0) == 0,
+              hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME) == 0,
               "reloaded chrome focus answers 0 until the next click");
         chrome_q = hokka_dom_doc_query(1, DOC_CHROME, slice_of("#chrome-q"), 0);
         int chrome_item = find_text_item("qq0");
         if (chrome_item >= 0) item_point((uint32_t)chrome_item, &chrome_x, &chrome_y);
         check(chrome_q != 0 && (chrome_x || chrome_y) &&
               hokka_dom_focus_op(FOCUS_AT_IN_DOC, DOC_CHROME, chrome_x, chrome_y) == 1 &&
-              hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0) == chrome_q &&
-              hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0) == page_q,
+              hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME) == chrome_q &&
+              hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == page_q,
               "reloaded chrome focus names its input; page focus pinned");
         (void)hokka_doc_select(DOC_PAGE);
     }
@@ -386,14 +387,14 @@ int main(int argc, char **argv) {
         snprintf(pval, sizeof(pval), "%.*s", (int)(plen > 63 ? 63 : plen), pp ? (const char *)pp : "");
         const uint8_t *qp = hokka_dom_focus_op_text(FOCUS_TEXT_VALUE, DOC_CHROME, 0, 0, &qlen);
         snprintf(qval, sizeof(qval), "%.*s", (int)(qlen > 63 ? 63 : qlen), qp ? (const char *)qp : "");
-        check(hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_UNKNOWN, 0, 0) == 0,
+        check(hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_UNKNOWN) == 0,
               "focus_op(focused_node) with unknown doc_id answers 0");
         int unknown_op_zero =
             hokka_dom_focus_op(99, DOC_PAGE, page_x, page_y) == 0 &&
             hokka_dom_focus_op(99, DOC_CHROME, chrome_x, chrome_y) == 0;
         check(unknown_op_zero, "focus_op with unknown op answers 0");
-        check(hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0) == page_q &&
-              hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0) == chrome_q &&
+        check(hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == page_q &&
+              hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME) == chrome_q &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_PAGE, 0, 0, 0) == page_nodes &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0) == chrome_nodes &&
               hokka_ledger_doc_bytes(DOC_PAGE) == page_bytes &&
@@ -408,8 +409,8 @@ int main(int argc, char **argv) {
     {
         (void)hokka_doc_select(DOC_PAGE);
         check(hokka_input_at(page_x / 1000.0f, page_y / 1000.0f) == 1 &&
-              hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0) == page_q &&
-              hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0) == chrome_q,
+              hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == page_q &&
+              hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME) == chrome_q,
               "legacy input_at under page focuses page input; chrome pinned");
         {
             int64_t plen = 0;
@@ -419,8 +420,8 @@ int main(int argc, char **argv) {
         }
         (void)hokka_doc_select(DOC_CHROME);
         check(hokka_input_at(chrome_x / 1000.0f, chrome_y / 1000.0f) == 1 &&
-              hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_CHROME, 0, 0) == chrome_q &&
-              hokka_dom_focus_op(FOCUS_FOCUSED_NODE, DOC_PAGE, 0, 0) == page_q,
+              hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_CHROME) == chrome_q &&
+              hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == page_q,
               "legacy input_at under chrome focuses chrome input; page pinned");
         {
             int64_t qlen = 0;

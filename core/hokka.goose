@@ -457,6 +457,7 @@ fn hokka_doc_mode__doc(eng: Engine&, op: u32) -> u64 {
         if eng.canvas_bg_node == NONE_U32 { return 0; }
         return node_handle(eng, eng.canvas_bg_node);
     }
+    if op == 23 { return hokka_input_focused_node__doc(eng); }
     0
 }
 
@@ -530,9 +531,28 @@ fn hokka_doc_mode__doc(eng: Engine&, op: u32) -> u64 {
 // learn the origin only by switching selection and re-deriving it
 // from the painted scene. Unlike the host-config ops 2/3/5/6-21,
 // the origin is stamped document state, so `dom_reset` clears it
-// (a closed document answers 0). An unknown doc_id answers all-zeros and an
-// unknown op answers 0; neither mutates either engine. No legacy
-// export exists for this handle, so nothing changes semantics.
+// (a closed document answers 0). Batch 40 widens the same
+// multiplex with op 23: the named document's focused node
+// (`Engine.focus_dense`, stamped by `hokka_input_at__doc` on a
+// click and cleared on a miss — a routed AT_IN_DOC and the legacy
+// selection-bound `hokka_input_at` alike) answered as a
+// generational handle minted in that document, or 0 when no live
+// editable control holds focus. The batch-15 focus family routes
+// the focus WRITES (AT_IN_DOC / KEY_IN_DOC / SUBMIT_IN_DOC) and
+// reads only the boolean (op 1 FOCUSED) plus the VALUE
+// (`hokka_dom_focus_op_text` op 2), but the focused node itself had
+// no named-document read: a host composing both documents under
+// one selection could not tell WHICH control in the other
+// document holds focus, or address it by handle, without switching
+// selection. The handle rides this u64 multiplex (the batch-38
+// precedent) because `hokka_dom_focus_op` returns u32. The body
+// applies the same `is_live` + `is_editable` gate op 1 uses, so a
+// destroyed or unlinked control answers 0, and `dom_reset` clears
+// the dense index, so a closed document answers 0. An unknown
+// doc_id answers all-zeros and an unknown op answers 0; neither
+// mutates either engine. No legacy read export exists for this
+// handle (only the boolean `hokka_input_focused`), so nothing
+// changes semantics.
 // Script boundary unchanged: no `__hk_*` prim exposes this export
 // (host/js_prims.c has no mode prim, #19).
 export fn hokka_doc_mode_op(op: u32, doc_id: u32) -> u64 {
@@ -1523,16 +1543,18 @@ fn hokka_dom_doc_query__doc(eng: Engine&, op: u32, text: const u8[:], kind: u32)
 // (legacy keyboard semantics; returns 1 when the key submitted a
 // form, else 0). Text ops live in hokka_dom_focus_op_text: 2 VALUE =
 // document `doc_id`'s focused value, 4 SUBMIT = the SELECTED
-// document's form URL. Batch 20 adds in-document keyboard ops that
+// Batch 20 adds in-document keyboard ops that
 // take the document from `doc_id` instead of doc_cur: 5 AT_IN_DOC
 // (arg1/arg2 = x/y milli in the NAMED document; a miss clears only
 // that document's focus), 6 KEY_IN_DOC (arg1 = key code, arg2 =
 // codepoint; applies to the NAMED document's focused control;
 // returns 1 when the key submitted, the op-3 shape), and text op 5
-// SUBMIT_IN_DOC (the NAMED document's form URL). Ops 0/3/4 keep their
-// exact legacy selection-bound semantics. Unknown ops/doc_ids answer
-// 0/"" and touch neither engine. Script boundary unchanged: no
-// `__hk_*` prim exposes these exports (#19).
+// SUBMIT_IN_DOC (the NAMED document's form URL). Ops
+// 0/1/2(text)/3/4(text)/5/6 keep their exact pinned semantics. The
+// focused-node handle rides `hokka_doc_mode_op` op 23 (batch 40,
+// batch-38 precedent). Unknown ops/doc_ids answer 0/"" and touch
+// neither engine. Script boundary unchanged: no `__hk_*` prim
+// exposes these exports (#19).
 export fn hokka_dom_focus_op(op: u32, doc_id: u32, arg1: u32, arg2: u32) -> u32 {
     if op == 0 || op == 3 {
         if doc_cur == DOC_CHROME {

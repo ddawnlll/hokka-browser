@@ -184,6 +184,18 @@ fn hokka_input_focused__doc(eng: Engine&) -> u32 {
     if is_live(eng, eng.focus_dense) && is_editable(eng, eng.focus_dense) { 1 } else { 0 }
 }
 
+// Per-document body of `hokka_doc_mode_op` op 23 (batch 40, #206);
+// `eng` is the document `doc_id` names [M:I1]. Answers the focused
+// node as a generational handle minted in that document, through
+// the same `is_live` + `is_editable` gate the boolean above uses:
+// a destroyed/unlinked control or a closed document answers 0.
+fn hokka_input_focused_node__doc(eng: Engine&) -> u64 {
+    if is_live(eng, eng.focus_dense) && is_editable(eng, eng.focus_dense) {
+        return node_handle(eng, eng.focus_dense);
+    }
+    0
+}
+
 // Appends `s` to `out` using WHATWG application/x-www-form-urlencoded
 // encoding: space->'+', alphanumerics and '*', '-', '.', '_' literal,
 // all else %XX over UTF-8 bytes.
