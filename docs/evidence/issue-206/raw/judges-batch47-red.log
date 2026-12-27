@@ -1,0 +1,82 @@
+# RED run - batch 47 collection counts (pre-fix)
+2026-12-27T22:55:16Z
+7f4cf30
+/usr/bin/ld: build/libhokka_core.a(shaper.o): in function `resolve_linux_ft_face':
+shaper.c:(.text+0x1ca): undefined reference to `FT_Init_FreeType'
+/usr/bin/ld: shaper.c:(.text+0x212): undefined reference to `FT_New_Face'
+/usr/bin/ld: shaper.c:(.text+0x262): undefined reference to `FT_New_Face'
+/usr/bin/ld: shaper.c:(.text+0x2b2): undefined reference to `FT_New_Face'
+/usr/bin/ld: shaper.c:(.text+0x302): undefined reference to `FT_New_Face'
+/usr/bin/ld: shaper.c:(.text+0x352): undefined reference to `FT_New_Face'
+/usr/bin/ld: build/libhokka_core.a(shaper.o):shaper.c:(.text+0x3a2): more undefined references to `FT_New_Face' follow
+/usr/bin/ld: build/libhokka_core.a(shaper.o): in function `resolve_linux_ft_face':
+shaper.c:(.text+0x457): undefined reference to `hb_buffer_create'
+/usr/bin/ld: build/libhokka_core.a(shaper.o): in function `hokka_measure_text_px':
+shaper.c:(.text+0x565): undefined reference to `FT_Set_Char_Size'
+/usr/bin/ld: shaper.c:(.text+0x56d): undefined reference to `hb_ft_font_create_referenced'
+/usr/bin/ld: shaper.c:(.text+0x57c): undefined reference to `hb_buffer_reset'
+/usr/bin/ld: shaper.c:(.text+0x592): undefined reference to `hb_buffer_add_utf8'
+/usr/bin/ld: shaper.c:(.text+0x59e): undefined reference to `hb_buffer_guess_segment_properties'
+/usr/bin/ld: shaper.c:(.text+0x5b1): undefined reference to `hb_shape'
+/usr/bin/ld: shaper.c:(.text+0x5ca): undefined reference to `hb_buffer_get_glyph_positions'
+/usr/bin/ld: shaper.c:(.text+0x5f3): undefined reference to `hb_font_destroy'
+/usr/bin/ld: build/libhokka_core.a(shaper.o): in function `hokka_paint_text_rgb':
+shaper.c:(.text+0x755): undefined reference to `FT_Set_Char_Size'
+/usr/bin/ld: shaper.c:(.text+0x75f): undefined reference to `hb_ft_font_create_referenced'
+/usr/bin/ld: shaper.c:(.text+0x770): undefined reference to `hb_buffer_reset'
+/usr/bin/ld: shaper.c:(.text+0x78c): undefined reference to `hb_buffer_add_utf8'
+/usr/bin/ld: shaper.c:(.text+0x798): undefined reference to `hb_buffer_guess_segment_properties'
+/usr/bin/ld: shaper.c:(.text+0x7ad): undefined reference to `hb_shape'
+/usr/bin/ld: shaper.c:(.text+0x7c4): undefined reference to `hb_buffer_get_glyph_infos'
+/usr/bin/ld: shaper.c:(.text+0x7d9): undefined reference to `hb_buffer_get_glyph_positions'
+/usr/bin/ld: shaper.c:(.text+0x89f): undefined reference to `FT_Load_Glyph'
+/usr/bin/ld: shaper.c:(.text+0xaf8): undefined reference to `hb_font_destroy'
+/usr/bin/ld: build/libhokka_core.a(image.o): in function `decode_jpeg_rgba':
+image.c:(.text+0x2430): undefined reference to `jpeg_std_error'
+/usr/bin/ld: image.c:(.text+0x248f): undefined reference to `jpeg_destroy_decompress'
+/usr/bin/ld: image.c:(.text+0x24c6): undefined reference to `jpeg_CreateDecompress'
+/usr/bin/ld: image.c:(.text+0x24d7): undefined reference to `jpeg_mem_src'
+/usr/bin/ld: image.c:(.text+0x24e4): undefined reference to `jpeg_read_header'
+/usr/bin/ld: image.c:(.text+0x26b1): undefined reference to `jpeg_start_decompress'
+/usr/bin/ld: image.c:(.text+0x26ff): undefined reference to `jpeg_destroy_decompress'
+/usr/bin/ld: image.c:(.text+0x2714): undefined reference to `jpeg_destroy_decompress'
+/usr/bin/ld: image.c:(.text+0x2744): undefined reference to `jpeg_destroy_decompress'
+/usr/bin/ld: image.c:(.text+0x28be): undefined reference to `jpeg_read_scanlines'
+/usr/bin/ld: image.c:(.text+0x2997): undefined reference to `jpeg_finish_decompress'
+/usr/bin/ld: image.c:(.text+0x299f): undefined reference to `jpeg_destroy_decompress'
+/usr/bin/ld: image.c:(.text+0x2f48): undefined reference to `jpeg_destroy_decompress'
+/usr/bin/ld: build/libhokka_core.a(image.o): in function `hokka_image_decode_rgba_sized':
+image.c:(.text+0x3e78): undefined reference to `png_image_begin_read_from_memory'
+/usr/bin/ld: image.c:(.text+0x3eaa): undefined reference to `png_image_free'
+/usr/bin/ld: image.c:(.text+0x3fa3): undefined reference to `png_image_free'
+/usr/bin/ld: image.c:(.text+0x4071): undefined reference to `png_image_finish_read'
+/usr/bin/ld: image.c:(.text+0x40a8): undefined reference to `png_image_free'
+collect2: error: ld returned 1 exit status
+build_exit=1
+/usr/bin/bash: line 33: ./build/collection_counts_route_doc_test: No such file or directory
+run_exit=127
+build_exit=0
+FAIL ops 43-45 stand at listeners=1/tabs=0/frames=0 after load
+FAIL chrome add advances chrome listeners only (+1)
+FAIL remove tombstones: chrome listener count still stands at 2
+FAIL page add advances page listeners only; chrome pinned
+FAIL first page tab mints id 1; page tabs only (+1)
+FAIL second page tab mints id 2; page tabs advance (+1)
+FAIL tab transition moves no count in either document (pinned op 11)
+FAIL routed chrome tab mints id 1 in chrome only
+FAIL chrome begin raises chrome frames only (+1)
+FAIL nested chrome begin stacks chrome frames to 2
+FAIL buried next poll moves no depth (pinned protocol error)
+FAIL both chrome frames end; chrome frames back to 0 (rest)
+FAIL routed page begin from chrome selection raises page frames only
+FAIL abort_to(0) under chrome selection unwinds chrome only; page frame live
+FAIL page abort_to(0) unwinds the page frame; both at rest
+FAIL legacy page listener add advances page listeners only (selection-bound)
+FAIL legacy page tab register advances page tabs only (selection-bound)
+FAIL legacy chrome listener add advances chrome listeners only
+FAIL legacy chrome tab register advances chrome tabs only
+FAIL reloaded page re-registers from the fresh stamp; tabs accumulated
+FAIL reloaded chrome re-registers; page triples pinned
+FAIL batch-45/46 counters and frame depth stand after reloads (pinned)
+RESULT FAIL
+run_exit=1
