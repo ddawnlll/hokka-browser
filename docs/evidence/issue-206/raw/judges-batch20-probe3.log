@@ -1,0 +1,9 @@
+page load=1
+PAGE (fresh) scene_count=1
+  [0] kind=1 x=8.000000 y=32.000000 w=194.000000 h=38.000000 dom_slot=10 img=0 text_len=0
+chrome load=1
+CHROME (fresh) scene_count=1
+  [0] kind=1 x=8.000000 y=32.000000 w=194.000000 h=38.000000 dom_slot=10 img=0 text_len=0
+chrome legacy input_at(105,51)=1 focused=1
+chrome legacy value after x: len=1 'x'
+chrome kind1[0] centre(105.000000,51.000000) at=1 focused=1

@@ -1,0 +1,54 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/residue_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/residue_route_doc_test
+judges/multidoc/residue_route_doc_test.c: In function ‘main’:
+judges/multidoc/residue_route_doc_test.c:410:59: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 216 [-Wformat-truncation=]
+  410 |                  "url_resolve(chrome) root-relative (got '%s')", buf);
+      |                                                           ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:409:9: note: ‘snprintf’ output between 43 and 8234 bytes into a destination of size 256
+  409 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  410 |                  "url_resolve(chrome) root-relative (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:413:70: warning: ‘%s’ directive output may be truncated writing up to 255 bytes into a region of size 205 [-Wformat-truncation=]
+  413 |                  "page tokens bytes survive chrome url_resolve (got '%s', before '%s')",
+      |                                                                      ^~
+  414 |                  tokens_before, tokens_before);
+      |                  ~~~~~~~~~~~~~                                        
+judges/multidoc/residue_route_doc_test.c:412:9: note: ‘snprintf’ output between 65 and 575 bytes into a destination of size 256
+  412 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  413 |                  "page tokens bytes survive chrome url_resolve (got '%s', before '%s')",
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  414 |                  tokens_before, tokens_before);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:457:48: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 227 [-Wformat-truncation=]
+  457 |                  "tokens(chrome, rcdata) (got '%s')", buf2);
+      |                                                ^~     ~~~~
+judges/multidoc/residue_route_doc_test.c:456:9: note: ‘snprintf’ output between 32 and 8223 bytes into a destination of size 256
+  456 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  457 |                  "tokens(chrome, rcdata) (got '%s')", buf2);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:499:59: warning: ‘%s’ directive output may be truncated writing up to 255 bytes into a region of size 216 [-Wformat-truncation=]
+  499 |                  "page value is hi after KEY_IN_DOC (got '%s')", val);
+      |                                                           ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:498:9: note: ‘snprintf’ output between 43 and 298 bytes into a destination of size 256
+  498 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  499 |                  "page value is hi after KEY_IN_DOC (got '%s')", val);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:508:45: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 230 [-Wformat-truncation=]
+  508 |                  "SUBMIT_IN_DOC(page) (got '%s')", buf);
+      |                                             ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:507:9: note: ‘snprintf’ output between 29 and 8220 bytes into a destination of size 256
+  507 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  508 |                  "SUBMIT_IN_DOC(page) (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:539:47: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 228 [-Wformat-truncation=]
+  539 |                  "SUBMIT_IN_DOC(chrome) (got '%s')", buf);
+      |                                               ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:538:9: note: ‘snprintf’ output between 31 and 8222 bytes into a destination of size 256
+  538 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  539 |                  "SUBMIT_IN_DOC(chrome) (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

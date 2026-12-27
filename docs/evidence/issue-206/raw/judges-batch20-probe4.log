@@ -1,0 +1,12 @@
+page load=1
+chrome load=1
+routed meta(chrome) ret=0
+routed recompute(chrome) scenes=2
+chrome scene_count(own sel)=2
+  [0] kind=3 x=8.000000 y=16.000000 w=80.000000 h=50.000000 dom_slot=8 img=202
+  [1] kind=1 x=8.000000 y=87.599998 w=194.000000 h=38.000000 dom_slot=10 img=0
+AT_IN_DOC(chrome) from page sel=0 focused_chrome=0
+chrome value after KEY_IN_DOC x: len=0 ''
+legacy input_at under chrome sel=0 focused=0
+focus_op AT(doc=PAGE) under chrome sel=0 focused_chrome=0
+page focused after all=0

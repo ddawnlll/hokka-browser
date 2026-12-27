@@ -292,8 +292,13 @@ int main(int argc, char **argv) {
     const uint8_t *slice = 0;
 
     // 1. Page and chrome side by side (legacy loads). Probe-verified:
-    //    each has exactly one <img> and one wide input box; the page
-    //    input centre is (105000, 51000) milli-px in both fixtures.
+    //    each has exactly one <img> and one wide input box; at load
+    //    the input centre is (105000, 51000) milli-px in both
+    //    fixtures. Leg 3's routed chrome meta + recompute emits the
+    //    chrome image item and pushes the chrome input down (its
+    //    centre moves to about y=106600 milli-px — probe4-batch20),
+    //    so legs 6/8 re-read centres live under each selection
+    //    instead of reusing these load-time points.
     (void)hokka_doc_select(DOC_PAGE);
     check(legacy_load(kPageHtml, (int64_t)sizeof(kPageHtml) - 1) == 1,
           "page renders one item (setup)");
@@ -310,6 +315,8 @@ int main(int argc, char **argv) {
     input_center_milli(&chrome_cx, &chrome_cy);
     check(chrome_cx == 105000 && chrome_cy == 51000,
           "chrome input centre is the probed point (setup)");
+    (void)chrome_cx;
+    (void)chrome_cy;
 
     // 2. Routed TARGET_SIZE names the requested document from EITHER
     //    selection (probe: page nat 120x90 -> 120x80, chrome nat
@@ -507,7 +514,15 @@ int main(int argc, char **argv) {
         routed_value(DOC_CHROME, val, sizeof(val));
         check(val[0] == '\0', "chrome value still empty after page Enter");
 
-        // Mirror image: drive chrome from page selection.
+        // Mirror image: drive chrome from page selection. Re-read
+        // chrome's live input centre under chrome selection first:
+        // leg 3's routed recompute emitted chrome's image item and
+        // pushed its input down (probe4-batch20), so the load-time
+        // point no longer lands on the input.
+        (void)hokka_doc_select(DOC_CHROME);
+        input_center_milli(&chrome_cx, &chrome_cy);
+        check(chrome_cx != 0 && chrome_cy != 0,
+              "chrome input centre re-read after routed recompute (setup)");
         (void)hokka_doc_select(DOC_PAGE);
         check(hokka_dom_focus_op(FOCUS_OP_AT_IN_DOC, DOC_CHROME, chrome_cx, chrome_cy) == 1,
               "AT_IN_DOC(chrome) focuses chrome input from page selection");
@@ -605,16 +620,32 @@ int main(int argc, char **argv) {
         check(buf2[0] == '\0' && routed_focused(DOC_CHROME) == 0,
               "legacy page keyboard path did not touch chrome");
         // Legacy AT/KEY/SUBMIT via the batch-15 selected semantics
-        // stay selection-bound (re-pin): op 0 AT under chrome must
-        // not focus page; op 4 SUBMIT under chrome (no chrome focus)
-        // is empty.
+        // stay selection-bound (re-pin): op 0 AT under chrome
+        // resolves in chrome (never page), and op 4 SUBMIT under
+        // chrome answers chrome's own state ("" — no chrome focus in
+        // this leg). The page point is re-read live under page
+        // selection first: leg 8's legacy page recompute pushed the
+        // page input down, so the stale load-time point would miss
+        // in BOTH documents and pin nothing (probe4-batch20 mirror:
+        // a point missing the selected input clears its focus and
+        // answers 0, which the next two checks observe directly —
+        // page focus/value stay pinned via the routed reads).
+        (void)hokka_doc_select(DOC_PAGE);
+        input_center_milli(&page_cx, &page_cy);
+        check(page_cx != 0 && page_cy != 0,
+              "page input centre re-read for legacy pin (setup)");
         (void)hokka_doc_select(DOC_CHROME);
         check(hokka_dom_focus_op(0, DOC_PAGE, page_cx, page_cy) == 0,
-              "legacy focus AT under chrome does not focus page input");
+              "legacy focus AT under chrome misses chrome input (page point not applied to chrome)");
         slice = hokka_dom_focus_op_text(4, DOC_PAGE, 0, 0, &slen);
         check(slen == 0, "legacy focus SUBMIT under chrome (no chrome focus) is empty");
         routed_value(DOC_PAGE, buf2, sizeof(buf2));
         check(strcmp(buf2, "z") == 0, "page value pinned after legacy chrome ops");
+        check(routed_focused(DOC_PAGE) == 1,
+              "page focus pinned after legacy AT under chrome");
+        (void)hokka_doc_select(DOC_PAGE);
+        check(hokka_dom_focus_op(0, DOC_PAGE, page_cx, page_cy) == 1,
+              "legacy focus AT under page focuses page input at the same point");
     }
 
     if (g_fail) {

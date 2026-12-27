@@ -931,3 +931,97 @@ raw/probe2-batch19.c, raw/probe3-batch19.c, raw/probe4-batch19.c.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 20 (commits `f33ed36` RED judge + probes, fix commit; base
+`b507c56`): the multi-argument residue named by batch 19 resolves
+in the named document without consulting `doc_cur` (stage 1,
+mirroring batches 7-19). The remaining selection-bound family whose
+shape the existing multiplexes could not carry:
+`hokka_image_set_meta_decoded` (seven fields) and
+`hokka_image_target_size` (idx, nat w/h, viewport, DPR) resolved
+only in the selected engine; `hokka_url_resolve(base, rel)` and
+`hokka_html5lib_tokens(src, state_id, last_tag)` carry two slices
+and write the selected engine's out_buf, so resolving for the other
+document required switching selection and clobbered the caller's
+pending slice; and the form keyboard path (batch 15 routed only the
+focus READS) — `hokka_input_at`/`hokka_input_key`/
+`hokka_form_submit` — could not drive the other document's input
+without switching. Numeric `hokka_image_op`: 0 SET_META_DECODED
+(arg1 = image index, arg2 = failed 0/1, arg_bytes =
+img_id<<56 | nat_w<<40 | nat_h<<24 | dec_w<<12 | dec_h — 12-bit
+dimension fields, 0..4095, the layout copy cap, so the full decoded
+record rides the u64 without loss), 1 TARGET_SIZE (arg1 = index,
+arg2 = nat_w<<12 | nat_h, arg_bytes = viewport milli<<32 | DPR
+milli-units; 0 viewport -> the body's 900.0 floor). Text
+`hokka_doc_url_op_text`: 0 URL_RESOLVE (text = base, text2 = rel),
+1 HTML5LIB_TOKENS (text = source, arg1 = state id, text2 = last
+tag) — each writing the NAMED document's out_buf. Focus extensions:
+`hokka_dom_focus_op` 5 AT_IN_DOC (x/y milli in the named document;
+a miss clears only that document's focus) and 6 KEY_IN_DOC (key
+code/codepoint in the named document; returns 1 on submit, the op-3
+shape), plus `hokka_dom_focus_op_text` 5 SUBMIT_IN_DOC (the named
+document's form URL). Ops 0/3/4 keep their exact legacy
+selection-bound semantics. All delegate to the existing
+per-document bodies unchanged. Unknown ops/doc_ids answer
+0/"" and mutate neither engine; the legacy selection-bound exports
+keep their exact semantics (pinned by the judge). No signature
+change to any existing export. Script boundary unchanged: no
+`__hk_*` prim exposes any of these exports (verified by grep over
+host/js_prims.c: 0 hits for image_op/doc_url_op/in-doc focus ops,
+#19) — routing widens only the trusted C/Rust host surface. New
+judge `judges/multidoc/residue_route_doc_test.c` (wired into
+`make multidoc-test`); judge corrections folded in during GREEN
+(fixture bug, core correct throughout, probes at
+raw/probe3-batch20.c, raw/probe4-batch20.c): leg 3's routed chrome
+meta + recompute emits chrome's image item and pushes its input
+down (centre ~106600 milli-px, probe4), so the chrome AT_IN_DOC leg
+and the legacy pin re-read live centres under each selection
+instead of reusing load-time points; the legacy AT pin now also
+observes page focus staying 1 after AT under chrome and the same
+point focusing page under page selection. Probe-verified
+discriminators: target sizes page 120x80 vs chrome 160x100, forms
+/search?q=hi vs /chrome-search?cq=x, per-engine out_buf isolation
+(a page tokens slice keeps its bytes across a chrome url_resolve —
+probe2-batch20; one shared buffer would overwrite the head).
+
+Batch 20 verified locally (Linux, this worktree, base `b507c56`):
+- RED pre-fix: `hokka_image_op`/`hokka_doc_url_op_text` undeclared,
+  build exit 1 (raw/judges-batch20-red.log).
+- `make multidoc-test` PASS: residue_route_doc RESULT PASS
+  (routed meta/target-size/url/tokens/form per document from either
+  selection, unknown op/doc refusals mutate nothing, legacy exports
+  pinned selection-bound), scene_route_doc PASS,
+  doc_lifecycle_route_doc PASS, pointer_route_doc PASS,
+  doc_state_route_doc PASS, doc_query_route_doc PASS,
+  dispatch_teardown_doc PASS, dispatch_route_doc PASS,
+  handle_route_doc PASS, v8_forged_handle PASS, two_docs PASS
+  (page 142/chrome 7, 200 cycles growth 0 KiB), scene_doc_id
+  PASS, ledger_doc_bytes PASS (page=39781 chrome=2608),
+  node_doc_id PASS, sem_doc_id PASS, node_info_doc PASS,
+  node_read_doc PASS, node_write_doc PASS; core_snapshot
+  unchanged (dom `afd8f0618564a522`, scene `4ca1509b333d7406`,
+  sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1351).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch20-red.log, raw/judges-batch20-probe.log,
+raw/judges-batch20-probe2.log, raw/judges-batch20-probe3.log,
+raw/judges-batch20-probe4.log, raw/judges-batch20-build.log,
+raw/judges-batch20-build2.log, raw/judges-batch20-core.log,
+raw/judges-batch20-green.log, raw/judges-batch20-multidoc.log,
+raw/judges-batch20-citations.log, raw/judges-batch20-pageclick.log,
+raw/judges-batch20-forminput.log, raw/judges-batch20-pointersel.log,
+raw/judges-batch20-v8judge.log, raw/judges-batch20-rg.log,
+raw/judges-batch20-wpt.log, raw/judges-batch20-wpt.json,
+raw/probe-batch20.c, raw/probe2-batch20.c, raw/probe3-batch20.c,
+raw/probe4-batch20.c.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.
