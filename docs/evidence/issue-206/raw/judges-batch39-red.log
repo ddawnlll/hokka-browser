@@ -1,0 +1,16 @@
+FAIL pointer_op(hover_node, page) is page button from page selection
+FAIL pointer_op(hover_node, chrome) is chrome button from page selection
+FAIL hover_node op names each document from chrome selection
+FAIL repeated hover_node reads never mutate either engine
+FAIL page leave leaves chrome hover and nodes pinned
+FAIL page hover restores on routed move (pinned)
+FAIL chrome leave leaves page hover pinned
+FAIL chrome hover restores on routed move (pinned)
+FAIL page reset leaves chrome hover and nodes pinned
+FAIL reloaded page hover names its button after a routed move
+FAIL reloaded chrome hover names its button; page hover pinned
+FAIL unknown-doc/op hover reads mutate no hover, nodes or bytes
+FAIL legacy move under page hovers page button (pinned)
+FAIL batch-17 owner op and batch-38 canvas origin stand untouched (pinned)
+FAIL legacy move under chrome hovers chrome button; page pinned
+RESULT FAIL
