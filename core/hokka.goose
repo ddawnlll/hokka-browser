@@ -387,6 +387,22 @@ fn hokka_doc_mode__doc(eng: Engine&, op: u32) -> u64 {
     if op == 3 { return eng.preferred_dark as u64; }
     if op == 4 { return eng.semantic_epoch; }
     if op == 5 { return eng.budget_bytes; }
+    if op == 6 { return eng.limits.max_nodes as u64; }
+    if op == 7 { return eng.limits.max_attrs as u64; }
+    if op == 8 { return eng.limits.max_text_bytes as u64; }
+    if op == 9 { return eng.limits.max_atoms as u64; }
+    if op == 10 { return eng.limits.max_depth as u64; }
+    if op == 11 { return eng.limits.max_tokens as u64; }
+    if op == 12 { return eng.limits.max_css_rules as u64; }
+    if op == 13 { return eng.limits.max_css_decls as u64; }
+    if op == 14 { return eng.limits.max_css_bytes as u64; }
+    if op == 15 { return eng.limits.max_stylesheets as u64; }
+    if op == 16 { return eng.limits.max_import_depth as u64; }
+    if op == 17 { return eng.limits.max_display_cmds as u64; }
+    if op == 18 { return eng.limits.max_display_text_bytes as u64; }
+    if op == 19 { return eng.limits.max_layout_boxes as u64; }
+    if op == 20 { return eng.limits.max_layout_lines as u64; }
+    if op == 21 { return eng.limits.max_layout_runs as u64; }
     0
 }
 
@@ -432,7 +448,21 @@ fn hokka_doc_mode__doc(eng: Engine&, op: u32) -> u64 {
 // reset/load and a closed document still reports it). Until this
 // op a host composing both documents under one selection could
 // learn a budget only by switching selection and parsing the
-// ledger JSON. An unknown doc_id answers all-zeros and an
+// ledger JSON. Batch 35 widens the same multiplex with ops 6-21:
+// the named document's sixteen live `Engine.limits`
+// (`SandboxLimits`, core/limits.goose) ceilings — `max_nodes`,
+// `max_attrs`, `max_text_bytes`, `max_atoms`, `max_depth`,
+// `max_tokens`, `max_css_rules`, `max_css_decls`, `max_css_bytes`,
+// `max_stylesheets`, `max_import_depth`, `max_display_cmds`,
+// `max_display_text_bytes`, `max_layout_boxes`, `max_layout_lines`,
+// `max_layout_runs`, in declaration order — restamped by
+// `init_document` on every parse and enforced throughout the
+// parser, style and semantic walks. Host contract config like
+// `budget_bytes`, so `dom_reset` never touches them: they stand at
+// the `SandboxLimits { .. }` defaults across a routed reset/load
+// and a closed document still reports them. Until these ops a host
+// composing both documents under one selection could learn either
+// ceiling set only by inferring it from parse failures. An unknown doc_id answers all-zeros and an
 // unknown op answers 0; neither mutates either engine. No legacy
 // export exists for these scalars, so nothing changes semantics.
 // Script boundary unchanged: no `__hk_*` prim exposes this export

@@ -1949,3 +1949,69 @@ raw/judges-batch34-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 35 (commits `1723efb` RED judge, fix commit; base `e5f2a31`):
+the per-document sandbox ceilings resolve in the named document
+(stage 1, mirroring batches 31-34). `Engine.limits`
+(`SandboxLimits`, core/limits.goose) — the sixteen per-document
+resource ceilings (`max_nodes`, `max_attrs`, `max_text_bytes`,
+`max_atoms`, `max_depth`, `max_tokens`, `max_css_rules`,
+`max_css_decls`, `max_css_bytes`, `max_stylesheets`,
+`max_import_depth`, `max_display_cmds`,
+`max_display_text_bytes`, `max_layout_boxes`,
+`max_layout_lines`, `max_layout_runs`) restamped by
+`init_document` on every parse and enforced throughout the
+parser, style and semantic walks — had no read at all: a host
+driver composing page+chrome under one selection could learn
+either ceiling set only by inferring it from parse failures. Sixteen
+new ops on the existing batch-31 multiplex (no new export, no
+signature change; ops 0-5 keep their exact semantics, pinned by
+the batch-31/32/33/34 judges and re-pinned here): ops 6-21 answer
+the named document's live ceilings in declaration order, or 0 for
+an unknown doc_id; unknown ops answer 0; neither mutates either
+engine (reading a ceiling writes nothing). The ceilings are host
+contract config like `budget_bytes` (batch 34): `dom_reset` never
+touches them and `init_document` restamps the `SandboxLimits
+{ .. }` defaults on every parse, so each figure stands at its
+default across a routed reset/load and a closed document still
+reports its ceilings (pinned). Script boundary unchanged: no
+`__hk_*` prim exposes `hokka_doc_mode_op` (grep-verified in
+host/js_prims.c: 0 hits, #19). New judge
+`judges/multidoc/sandbox_limits_route_doc_test.c` (wired into
+`make multidoc-test`).
+
+Batch 35 verified locally (Linux, this worktree, base `e5f2a31`):
+- RED pre-fix: ops 6-21 unknown -> 0 everywhere, RESULT FAIL
+  exit 1, 35 FAIL legs (raw/judges-batch35-red.log).
+- `make multidoc-test` PASS: sandbox_limits_route_doc RESULT PASS
+  (ops 6-21 name their document from either selection and stand
+  at the sixteen `SandboxLimits { .. }` defaults for both
+  documents; ceilings stand across routed resets of either
+  document from either selection while accounted bytes clip to
+  0 and the other document stands pinned; unknown doc/op answer
+  0 and mutate nothing; repeated reads never write; legacy reset
+  keeps both ceiling sets standing; batch-31..34 ops re-pinned),
+  all prior route judges PASS, two_docs PASS (200 cycles growth
+  0 KiB), v8_forged_handle PASS, core_snapshot unchanged (dom
+  `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1440).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch35-red.log, raw/judges-batch35-green.log,
+raw/judges-batch35-multidoc.log, raw/judges-batch35-citations.log,
+raw/judges-batch35-pageclick.log, raw/judges-batch35-forminput.log,
+raw/judges-batch35-pointersel.log, raw/judges-batch35-v8judge.log,
+raw/judges-batch35-rg.log, raw/judges-batch35-rg-help.log,
+raw/judges-batch35-wpt.log, raw/judges-batch35-wpt.json,
+raw/judges-batch35-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.
