@@ -1,0 +1,24 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dirty_flags_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dirty_flags_route_doc_test
+FAIL page dirty tuple is scene=0/style=0/semantic=1 after load
+FAIL chrome dirty tuple is scene=0/style=0/semantic=1 after load
+FAIL ops 35-37 answer both tuples from chrome selection
+FAIL repeated dirty reads never mutate either engine
+FAIL routed css-add stands page at scene=1/style=1/semantic=1
+FAIL page css-add leaves chrome tuple and needs_layout pinned
+FAIL routed recompute consumes page to scene=0/style=0/semantic=1
+FAIL routed parse-only stands chrome at scene=1/style=1/semantic=1
+FAIL chrome parse-only leaves page tuple pinned
+FAIL routed layout consumes chrome scene only (0/1/1)
+FAIL chrome layout leaves page tuple pinned
+FAIL chrome mutation stands chrome at 1/1/1 from page selection
+FAIL chrome mutation leaves page tuple pinned
+FAIL page semantic count leaves chrome tuple pinned
+FAIL page tuple stands 1/1/1 after its routed reset (closed document)
+FAIL page reset leaves chrome tuple and nodes pinned
+FAIL reloaded page tuple answers 0/0/1
+FAIL chrome tuple stands 1/1/1 after its routed reset
+FAIL reloaded chrome tuple answers 0/0/1
+FAIL reloaded chrome resolves; page tuple pinned
+FAIL unknown-doc/op dirty reads mutate no tuples, nodes or bytes
+RESULT FAIL
+exit=1
