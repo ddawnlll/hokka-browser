@@ -1,0 +1,13 @@
+page load=1
+chrome load=1
+page_marker=4294967304 chrome_marker=9223372041149743112 page_doc=0 chrome_doc=1
+chrome before='chrome words here'
+set_text(page_marker) under chrome sel=1
+page scene after set='page words here'
+chrome scene after set='chrome words here'
+routed recompute(page,800000)=1
+page scene after recompute='page mutated words'
+chrome scene after recompute='chrome words here'
+chrome scene_count=1 page scene_count=1
+legacy page scene_text='page mutated words'
+legacy chrome scene_text='chrome words here'

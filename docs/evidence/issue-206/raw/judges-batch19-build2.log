@@ -1,0 +1,34 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/scene_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/scene_route_doc_test
+judges/multidoc/scene_route_doc_test.c: In function ‘main’:
+judges/multidoc/scene_route_doc_test.c:222:62: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 213 [-Wformat-truncation=]
+  222 |                  "scene_text(chrome,0) is chrome words (got '%s')", buf);
+      |                                                              ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:221:9: note: ‘snprintf’ output between 46 and 8237 bytes into a destination of size 256
+  221 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  222 |                  "scene_text(chrome,0) is chrome words (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:282:75: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 200 [-Wformat-truncation=]
+  282 |                  "page scene text is mutated after routed recompute (got '%s')", buf);
+      |                                                                           ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:281:9: note: ‘snprintf’ output between 59 and 8250 bytes into a destination of size 256
+  281 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  282 |                  "page scene text is mutated after routed recompute (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:359:57: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 218 [-Wformat-truncation=]
+  359 |                  "tab_reason(page,1) is idle text (got '%s')", buf);
+      |                                                         ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:358:9: note: ‘snprintf’ output between 41 and 8232 bytes into a destination of size 256
+  358 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  359 |                  "tab_reason(page,1) is idle text (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:363:68: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 207 [-Wformat-truncation=]
+  363 |                  "tab_reason(chrome,1) is opened-asleep text (got '%s')", buf);
+      |                                                                    ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:362:9: note: ‘snprintf’ output between 52 and 8243 bytes into a destination of size 256
+  362 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  363 |                  "tab_reason(chrome,1) is opened-asleep text (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

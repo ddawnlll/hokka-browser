@@ -11,7 +11,7 @@
 //   Imports all core Goose modules and exports the host-callable API for
 //   document selection (page / chrome engine, #206), document loading, HTML/CSS/layout, Scene IR queries, Semantic IR JSON,
 //   DOM/handles, V0 resumable event dispatch, memory compaction/trim, and
-//   per-document routed pointer/state multiplexes (batches 15-17).
+//   per-document routed pointer/state multiplexes (batches 15-19).
 //
 // WHERE
 //   C CLI / Rust V8 host / macOS AppKit ──calls──▶ core/hokka.goose (this file)
@@ -2090,7 +2090,15 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // 25 image-set-meta (arg1 = image index, arg_bytes = host img id;
 // intrinsic-size back-compat dimensions 0, failed 0),
 // 26 canvas background color, 27 content height in milli-px,
-// 28 script-is-module (arg1 = script index). Unknown ops and unknown
+// 28 script-is-module (arg1 = script index),
+// 29 recompute-and-layout (arg1 = viewport width milli-px,
+// 1024.0 when 0 — the op-20 convention; restyles + relayouts the
+// named document, returns its scene count; batch 19),
+// 30 step-queue (arg1 = intent kind, arg_bytes = intent arg;
+// returns 0; batch 19), 31 step (returns and consumes the named
+// document's next intent; batch 19), 32 step-arg (returns the
+// named document's last queued arg without consuming; batch 19).
+// Unknown ops and unknown
 // doc_ids answer 0 and mutate neither engine. Script boundary
 // unchanged: no `__hk_*` prim exposes this export (host/js_prims.c
 // gate unaffected, #19).
@@ -2150,6 +2158,16 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if arg1 >= eng.script_flags.len { return 0; }
         return eng.script_flags[arg1] as u64;
     }
+    if op == 29 {
+        let width = if arg1 == 0 { 1024.0 } else { (arg1 as f32) / 1000.0 };
+        return hokka_recompute_and_layout__doc(eng, width) as u64;
+    }
+    if op == 30 {
+        hokka_step_queue__doc(eng, arg1, arg_bytes);
+        return 0;
+    }
+    if op == 31 { return hokka_step__doc(eng) as u64; }
+    if op == 32 { return hokka_step_arg__doc(eng); }
     0
 }
 
@@ -2163,7 +2181,10 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // index, text = source; returns the boolean as "1"/"0" through the
 // existing per-document body), 13 append-css (text = CSS bytes;
 // restyles and relayouts the named document at the legacy 900.0
-// floor; returns ""), 14 semantic table (text = attribute name).
+// floor; returns ""), 14 semantic table (text = attribute name),
+// 15 scene text (arg1 = scene index; batch 19), 16 scene font
+// family (arg1 = scene index; batch 19), 17 tab reason (arg1 =
+// tab id; batch 19), 18 html5lib tree dump (batch 19).
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -2208,6 +2229,10 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
         semantic_table(eng, text);
         return eng.out_buf[..];
     }
+    if op == 15 { return hokka_scene_text__doc(eng, arg1); }
+    if op == 16 { return hokka_scene_font_family__doc(eng, arg1); }
+    if op == 17 { return hokka_tab_reason__doc(eng, arg1); }
+    if op == 18 { return hokka_html5lib_tree_dump__doc(eng); }
     ""
 }
 
@@ -2305,6 +2330,26 @@ export fn hokka_pointer_op_rect(doc_id: u32, idx: u32) -> SelRect {
         return hokka_selection_rect__doc(eng_chrome, idx);
     }
     SelRect { .. }
+}
+
+// Multiplexed per-document SceneItem read (batch 19, #206).
+// SceneItem is a 150-byte by-value record (geometry, color, doc_id
+// stamp, text/font offsets) and cannot ride the u64 numeric
+// multiplex without loss, so the item read gets its own
+// struct-returning multiplex, mirroring hokka_pointer_op_rect:
+// item `idx` of the document `doc_id` names, or the zero item for
+// an unknown doc_id or an out-of-range index. The legacy
+// selection-bound hokka_scene_item keeps its exact semantics
+// (pinned by the batch-19 judge). Script boundary unchanged: no
+// `__hk_*` prim exposes this export (#19).
+export fn hokka_scene_item_op(doc_id: u32, idx: u32) -> SceneItem {
+    if doc_id == DOC_PAGE {
+        return hokka_scene_item__doc(eng_page, idx);
+    }
+    if doc_id == DOC_CHROME {
+        return hokka_scene_item__doc(eng_chrome, idx);
+    }
+    SceneItem { .. }
 }
 
 // Multiplexed per-document lifecycle operation (batch 18, #206).

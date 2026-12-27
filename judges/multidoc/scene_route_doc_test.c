@@ -269,9 +269,12 @@ int main(int argc, char **argv) {
         uint64_t chrome_scene0 = hokka_doc_state_op(DOC_STATE_SCENE_COUNT, DOC_CHROME, 0, 0, 0);
         int64_t clen0 = 0;
         char chrome_before[256];
-        copy_text(hokka_doc_state_op_text(DOC_STATE_TEXT_SCENE_TEXT, DOC_CHROME, 0,
-                                          slice_of(""), &clen0),
-                  clen0, chrome_before, sizeof(chrome_before));
+        // Capture in two statements: passing clen0 as an argument
+        // alongside the call that writes it would read the stale
+        // value (probe4-batch19: len printed 17 but bytes empty).
+        const uint8_t *chrome_slice = hokka_doc_state_op_text(
+            DOC_STATE_TEXT_SCENE_TEXT, DOC_CHROME, 0, slice_of(""), &clen0);
+        copy_text(chrome_slice, clen0, chrome_before, sizeof(chrome_before));
         uint64_t got = hokka_doc_state_op(DOC_STATE_RECOMPUTE, DOC_PAGE, 800000, 0, 0);
         snprintf(label, sizeof(label),
                  "routed recompute(page) returns scene count 1 (got %llu)",
@@ -282,8 +285,10 @@ int main(int argc, char **argv) {
                  "page scene text is mutated after routed recompute (got '%s')", buf);
         check(strcmp(buf, "page mutated words") == 0, label);
         routed_text(DOC_STATE_TEXT_SCENE_TEXT, DOC_CHROME, 0, buf, sizeof(buf));
-        check(strcmp(buf, chrome_before) == 0,
-              "chrome scene text untouched by page recompute");
+        snprintf(label, sizeof(label),
+                 "chrome scene text untouched by page recompute (got '%s', before '%s')",
+                 buf, chrome_before);
+        check(strcmp(buf, chrome_before) == 0, label);
         check(hokka_doc_state_op(DOC_STATE_SCENE_COUNT, DOC_CHROME, 0, 0, 0) == chrome_scene0,
               "chrome scene count untouched by page recompute");
         // Clean recompute coalesces: same count, text stable.

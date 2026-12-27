@@ -1,0 +1,5 @@
+set_text=1
+ routed_text op=15 doc=0 len=15 'page words here'
+direct chrome capture len=17 ptr=0x7f1a58994e6c
+chrome words here
+ routed_text op=15 doc=1 len=17 'chrome words here'

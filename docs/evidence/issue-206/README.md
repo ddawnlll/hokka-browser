@@ -845,3 +845,89 @@ raw/probe-batch18.c, raw/probe2-batch18.c. #206 stays OPEN:
 the variable-document record stage (doc_id records in shared
 arrays for iframes/DOMParser) remains; #243 remains blocked on
 that stage.
+
+Batch 19 (commits `6fef41d` RED judge + probes, fix commit; base
+`5d2722d`): Scene IR item/text reads, recompute-and-layout,
+trampoline step queue, tab reason and html5lib tree dump resolve
+in the named document without consulting `doc_cur` (stage 1,
+mirroring batches 7-18). The remaining selection-bound family
+whose shape the existing multiplexes could not carry:
+`hokka_scene_item` returns a 150-byte SceneItem by value (the
+batch-17 `hokka_pointer_op_rect` precedent: one struct multiplex
+`hokka_scene_item_op(doc_id, idx)`, zero item for unknown
+doc/index); `hokka_scene_text`/`hokka_scene_font_family` read the
+selected engine's text buffer; `hokka_recompute_and_layout`
+restyled only the selected engine (the batch-18 dark leg had to
+recompute under each document's own selection for this reason);
+`hokka_step_queue`/`hokka_step`/`hokka_step_arg` addressed only
+the selected engine's pending intent; `hokka_tab_reason` read
+only the selected tab ledger; `hokka_html5lib_tree_dump`
+serialised only the selected engine. Numeric extensions to
+`hokka_doc_state_op`: 29 recompute (arg1 = viewport milli-px,
+1024.0 when 0), 30 step-queue (arg1 = kind, arg_bytes = arg),
+31 step (consume), 32 step-arg (no consume). Text extensions to
+`hokka_doc_state_op_text`: 15 scene text, 16 scene font family,
+17 tab reason, 18 html5lib tree dump. All delegate to the
+existing per-document bodies unchanged. Unknown ops/doc_ids
+answer 0/""/zero-item and mutate neither engine; the legacy
+selection-bound exports keep their exact semantics (pinned by
+the judge). No signature change to any existing export. Script
+boundary unchanged: no `__hk_*` prim exposes any of these
+exports (verified by grep over host/js_prims.c: 0 hits for
+scene_item_op/step-queue/scene-text routing, #19) — routing
+widens only the trusted C/Rust host surface. New judge
+`judges/multidoc/scene_route_doc_test.c` (wired into
+`make multidoc-test`); judge corrections folded in during GREEN
+(fixture bugs, core correct throughout, verified by throwaway
+probes preserved at raw/probe-batch19.c, raw/probe2-batch19.c,
+raw/probe3-batch19.c, raw/probe4-batch19.c): the chrome-before
+capture passed a length out-param alongside the call writing it
+(C argument evaluation order read the stale 0 — probe4 shows
+len=17 with empty bytes), fixed by capturing in two statements;
+remaining multi-argument reads (image-set-meta-decoded full
+dimensions, image-target-size, url-resolve two-slice shape,
+html5lib-tokens state shape, form input_at/key/submit keyboard
+path) stay selection-bound by design and are named as the
+residue for batch 20.
+
+Batch 19 verified locally (Linux, this worktree, base `5d2722d`):
+- RED pre-fix: `hokka_scene_item_op` undeclared, build exit 1
+  (raw/judges-batch19-red.log).
+- `make multidoc-test` PASS: scene_route_doc RESULT PASS
+  (routed item/text/font/recompute/step/tab-reason/tree per
+  document from either selection, unknown op/doc refusals mutate
+  nothing, legacy exports pinned selection-bound),
+  doc_lifecycle_route_doc PASS, pointer_route_doc PASS,
+  doc_state_route_doc PASS, doc_query_route_doc PASS,
+  dispatch_teardown_doc PASS, dispatch_route_doc PASS,
+  handle_route_doc PASS, v8_forged_handle PASS, two_docs PASS
+  (page 142/chrome 7, 200 cycles growth 0 KiB), scene_doc_id
+  PASS, ledger_doc_bytes PASS (page=39781 chrome=2608),
+  node_doc_id PASS, sem_doc_id PASS, node_info_doc PASS,
+  node_read_doc PASS, node_write_doc PASS; core_snapshot
+  unchanged (dom `afd8f0618564a522`, scene `4ca1509b333d7406`,
+  sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1343).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch19-red.log, raw/judges-batch19-probe.log,
+raw/judges-batch19-probe2.log, raw/judges-batch19-probe3.log,
+raw/judges-batch19-probe4.log, raw/judges-batch19-build.log,
+raw/judges-batch19-build2.log, raw/judges-batch19-build3.log,
+raw/judges-batch19-build4.log, raw/judges-batch19-green.log,
+raw/judges-batch19-multidoc.log, raw/judges-batch19-citations.log,
+raw/judges-batch19-pageclick.log, raw/judges-batch19-forminput.log,
+raw/judges-batch19-pointersel.log, raw/judges-batch19-v8judge.log,
+raw/judges-batch19-rg.log, raw/judges-batch19-wpt.log,
+raw/judges-batch19-wpt.json, raw/probe-batch19.c,
+raw/probe2-batch19.c, raw/probe3-batch19.c, raw/probe4-batch19.c.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

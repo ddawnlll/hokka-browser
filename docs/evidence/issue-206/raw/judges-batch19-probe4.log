@@ -1,0 +1,16 @@
+items page doc=0 chrome doc=1 kinds 2 2 slots 9 9
+chrome text='chrome words here'
+page text='page words here'
+chrome font='ChromeFont,sans-serif'
+page font='PageFont,sans-serif'
+chrome 9999=''
+zero9999 kind=0 doc=0 w=0.000000
+zero unk kind=0 doc=0
+mirror page item doc=0
+mirror page text='page words here'
+set_text=1
+page after set='page words here'
+chrome_before len=17 ''
+recompute page=1
+page after recompute='page mutated words'
+chrome after='chrome words here' equal=0

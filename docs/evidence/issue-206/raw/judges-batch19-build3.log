@@ -1,0 +1,46 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/scene_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/scene_route_doc_test
+judges/multidoc/scene_route_doc_test.c: In function ‘main’:
+judges/multidoc/scene_route_doc_test.c:222:62: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 213 [-Wformat-truncation=]
+  222 |                  "scene_text(chrome,0) is chrome words (got '%s')", buf);
+      |                                                              ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:221:9: note: ‘snprintf’ output between 46 and 8237 bytes into a destination of size 256
+  221 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  222 |                  "scene_text(chrome,0) is chrome words (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:282:75: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 200 [-Wformat-truncation=]
+  282 |                  "page scene text is mutated after routed recompute (got '%s')", buf);
+      |                                                                           ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:281:9: note: ‘snprintf’ output between 59 and 8250 bytes into a destination of size 256
+  281 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  282 |                  "page scene text is mutated after routed recompute (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:286:71: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 204 [-Wformat-truncation=]
+  286 |                  "chrome scene text untouched by page recompute (got '%s', before '%s')",
+      |                                                                       ^~
+  287 |                  buf, chrome_before);
+      |                  ~~~                                                   
+judges/multidoc/scene_route_doc_test.c:285:9: note: ‘snprintf’ output between 66 and 8512 bytes into a destination of size 256
+  285 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  286 |                  "chrome scene text untouched by page recompute (got '%s', before '%s')",
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  287 |                  buf, chrome_before);
+      |                  ~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:361:57: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 218 [-Wformat-truncation=]
+  361 |                  "tab_reason(page,1) is idle text (got '%s')", buf);
+      |                                                         ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:360:9: note: ‘snprintf’ output between 41 and 8232 bytes into a destination of size 256
+  360 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  361 |                  "tab_reason(page,1) is idle text (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:365:68: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 207 [-Wformat-truncation=]
+  365 |                  "tab_reason(chrome,1) is opened-asleep text (got '%s')", buf);
+      |                                                                    ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:364:9: note: ‘snprintf’ output between 52 and 8243 bytes into a destination of size 256
+  364 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  365 |                  "tab_reason(chrome,1) is opened-asleep text (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
