@@ -409,3 +409,64 @@ raw/judges-batch12-pageclick.log, raw/judges-batch12-citations.log,
 raw/judges-batch12-rg.log, raw/judges-batch12-wpt.log. #206 stays OPEN:
 the variable-document record stage (doc_id records in shared arrays
 for iframes/DOMParser) remains; #243 remains blocked on that stage.
+
+Batch 13 (commits `790874a` RED judge, `99b73c3` + `fe31956` judge
+corrections, `6da640b` fix; base `0ab895e`): dispatch begins, frame
+steps and listener removal resolve in the owning document (stage 1,
+mirroring batches 9-12). Batch 12 deliberately left dispatch
+selection-bound because frame/listener ids were untagged sequential
+counters minted identically by both engines. Chrome listener and
+frame ids now mint with `DOC_CHROME_TAG` set (the stored records keep
+the plain per-engine counters; page ids stay plain), so
+`hokka_dispatch_begin` routes by its target handle's tag
+(`handle_doc_id` probe, page then chrome; a target neither engine
+owns answers 0 and begins nothing), `hokka_dispatch_next`/`end` route
+by the frame id's tag (delivered chrome listener ids are stamped),
+and `hokka_listener_remove` routes by the listener id's tag. Id 0
+answers 0 without touching either engine (never minted; no orphan
+counted). Interleaved page+chrome frames coexist — each engine's
+stack, frozen path and listener scan stay its own, so a trusted host
+driver no longer switches selection around dispatch. Abort/depth/
+stop/cancel/orphan/default-run reads stay selection-bound (they act
+on the selected engine's top frame/counters and take no id or handle
+to route by). The dispatch state machine is unchanged. No signature
+change. Script boundary unchanged: no `__hk_*` prim exposes dispatch
+or listener ids (`host/js_prims.c` has no such prim), so id-tag
+routing widens only the trusted C/Rust host surface — no js_prims
+gate was needed. New judge `judges/multidoc/dispatch_route_doc_test.c`
+(wired into `make multidoc-test`); the batch-12 judge's two
+foreign-target-refused legs are superseded by this batch (its
+registration legs unchanged).
+
+Batch 13 verified locally (Linux, this worktree, base `790874a`):
+- RED pre-fix: dispatch_route_doc_test 17 FAIL legs exit 1
+  (cross-selection begins return 0, chrome ids untagged/colliding,
+  orphan poll counted in the selected engine).
+- `make multidoc-test` PASS: dispatch_route_doc (begins/next/end and
+  listener_remove in the owning document from either selection;
+  interleaved frames; buried-frame protocol errors counted in the
+  owning engine only; null/stale/forged refused), handle_route_doc
+  PASS, v8_forged_handle PASS, two_docs PASS (page 142/chrome 7,
+  200 cycles growth 0 KiB), scene_doc_id PASS, ledger_doc_bytes PASS
+  (page=39781 chrome=2608), node_doc_id PASS, sem_doc_id PASS,
+  node_info_doc PASS, node_read_doc PASS, node_write_doc PASS;
+  core_snapshot unchanged (dom `afd8f0618564a522`,
+  scene `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS (nested dispatch, live remove/add,
+  real TerminateExecution teardown depth=0; tagged ids round-trip
+  through the Rust trampoline unchanged for the page document).
+- `make page-click-test` exit 0 (CLICKED OK, flex reflow,
+  MessageChannel ping/clone); `make citations` PASS (1294).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`: 912/915
+  (99.7%, wpt_commit 7901dcf) — identical baseline; 3 pre-existing
+  FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch13.log, raw/judges-batch13-red.log,
+raw/judges-batch13-green.log, raw/judges-batch13-core.log,
+raw/judges-batch13-pageclick.log, raw/judges-batch13-citations.log,
+raw/judges-batch13-rg.log, raw/judges-batch13-wpt.log,
+raw/judges-batch13-v8judge.log. #206 stays OPEN: the variable-document
+record stage (doc_id records in shared arrays for iframes/DOMParser)
+remains; #243 remains blocked on that stage.

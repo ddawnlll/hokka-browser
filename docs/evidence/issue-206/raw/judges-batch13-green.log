@@ -1,0 +1,7 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_route_doc_test
+make: 'build/handle_route_doc_test' is up to date.
+FAIL buried-frame poll counted once in the PAGE engine
+FAIL select chrome for orphan legs
+DISPATCH_EXIT:1
+handle_route_doc (#206) PASS: create_element, listener_add and semantic refs resolve in the handle's document
+HANDLE_EXIT:0

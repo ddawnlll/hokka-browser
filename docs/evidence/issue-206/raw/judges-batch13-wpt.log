@@ -1,0 +1,8 @@
+Running WPT url/resources/urltestdata.json (915 vectors)...
+
+=== GENUINE UPSTREAM WPT RESULTS ===
+  WPT url/urltestdata.json (915 vectors) total= 915  Hokka= 912 ( 99.7%)
+  TOTAL                                  total= 915  Hokka= 912 ( 99.7%)
+Execution summary: {'discovered_html': 0, 'selected_subtests_and_tests': 915, 'executed': 915, 'passed': 912, 'failed': 3, 'crashed': 0, 'timed_out': 0, 'unsupported': 0, 'infra_error': 0, 'not_run': 0}
+Saved -> /home/quant/src/hokka-336h/build/wpt-report.json and /home/quant/src/hokka-336h/build/wpt-report.html
+WPT_EXIT:0

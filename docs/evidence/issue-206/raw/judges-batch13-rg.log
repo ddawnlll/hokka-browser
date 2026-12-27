@@ -1,0 +1,2 @@
+python3 judges/regression_gate.py --help -> exit 0
+python3 judges/regression_gate.py --self-test -> [PASS] GATE-SELFTEST (full: judges-batch13-supplementary.log)

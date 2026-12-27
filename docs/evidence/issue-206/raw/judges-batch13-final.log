@@ -1,0 +1,4 @@
+python3 scripts/check-citations.py
+citation check passed: 1294 citations verified against docs/monograph.md
+dispatch_route_doc (#206) PASS: dispatch begin/next/end and listener_remove resolve in the owning document
+EXIT:0

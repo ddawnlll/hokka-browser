@@ -1,0 +1,213 @@
+core/hokka.goose:1271: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+    if op == 0 { return n.kind as u64; }
+                        ^~~~~~~~~~~~~
+core/hokka.goose:1277: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 6 { return n.attr_count as u64; }
+                        ^~~~~~~~~~~~~~~~~~~
+core/form.goose:43: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard dense != NONE_U32 && (dense as i64) < eng.nodes.len else { return false; }
+                                ^~~~~~~~~~~~
+core/form.goose:62: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard dense != NONE_U32 && (dense as i64) < eng.nodes.len else { return false; }
+                                ^~~~~~~~~~~~
+core/form.goose:89: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 128 {
+                                          ^~~~~~~~~~
+core/form.goose:133: warning: redundant `as u32`: va.val_len is already u32
+    if (va.val_len as u32) >= FORM_MAX_VALUE { return ""; }
+        ^~~~~~~~~~~~~~~~~
+core/form.goose:211: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return; }
+           ^~~~~~~~~~~~
+core/form.goose:256: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 128 {
+                              ^~~~~~~~~~
+core/lifecycle.goose:187: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+            b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+                                       ^~~~~~~~~~~~~~~
+core/semantic.goose:191: warning: redundant `as i64`: (i * 4) is already i64
+        let k = (i * 4) as i64;
+                 ^~~~~~~~~~~~~
+core/layout.goose:515: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_w = im.nat_w as f32;
+                    ^~~~~~~~~~~~~~~
+core/layout.goose:516: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_h = im.nat_h as f32;
+                    ^~~~~~~~~~~~~~~
+core/layout.goose:517: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            dec_w = im.dec_w as f32;
+                    ^~~~~~~~~~~~~~~
+core/layout.goose:518: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            dec_h = im.dec_h as f32;
+                    ^~~~~~~~~~~~~~~
+core/layout.goose:531: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                if eng.text_buf[(im.src_off as i64) + b] != want[b] { eq = false; break; }
+                                 ^~~~~~~~~~~~~~~~~
+core/layout.goose:535: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+                nat_w = im.nat_w as f32;
+                        ^~~~~~~~~~~~~~~
+core/layout.goose:536: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+                nat_h = im.nat_h as f32;
+                        ^~~~~~~~~~~~~~~
+core/layout.goose:537: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+                dec_w = im.dec_w as f32;
+                        ^~~~~~~~~~~~~~~
+core/layout.goose:538: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+                dec_h = im.dec_h as f32;
+                        ^~~~~~~~~~~~~~~
+core/layout.goose:573: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+        first_x = px - ((px / iw) as i64) as f32 * iw;
+                         ^~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:577: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+        first_y = py - ((py / ih) as i64) as f32 * ih;
+                         ^~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:621: warning: redundant `as f32`: a u8 converts to f32 implicitly here
+            v = v * 10.0 + ((c - 48) as f32);
+                             ^~~~~~~~~~~~~~
+core/layout.goose:822: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                if da.val_len > 0 && (da.val_off as i64) < eng.text_buf.len {
+                                      ^~~~~~~~~~~~~~~~~
+core/layout.goose:824: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                    hokka_svg_path(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy, paint.fill, eo);
+                                                                    ^~~~~~~~~~~~~~~~~
+core/layout.goose:827: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                    hokka_svg_stroke(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy,
+                                                                      ^~~~~~~~~~~~~~~~~
+core/layout.goose:913: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_w = eng.images[k].nat_w as f32;
+                    ^~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:914: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_h = eng.images[k].nat_h as f32;
+                    ^~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:974: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+    if (n as f32) < capped { n + 1 } else { n }
+        ^~~~~~~~
+core/layout.goose:1026: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    ((tw as u64) << 32) | (th as u64)
+                           ^~~~~~~~~
+core/layout.goose:1246: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                var cp: u32 = b0 as u32;
+                              ^~~~~~~~~
+core/layout.goose:1248: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                    cp = ((b0 & 0x1F) as u32 << 6) | ((eng.text_buf[wend + 1] & 0x3F) as u32);
+                                                       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1251: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                    cp = ((b0 & 0x0F) as u32 << 12) | ((eng.text_buf[wend + 1] & 0x3F) as u32 << 6) | ((eng.text_buf[wend + 2] & 0x3F) as u32);
+                                                                                                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1254: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                    cp = ((b0 & 0x07) as u32 << 18) | ((eng.text_buf[wend + 1] & 0x3F) as u32 << 12) | ((eng.text_buf[wend + 2] & 0x3F) as u32 << 6) | ((eng.text_buf[wend + 3] & 0x3F) as u32);
+                                                                                                                                                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1738: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    let value = css_trim_ws(eng.text_buf[start..start + (attribute.val_len as i64)]);
+                                                         ^~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1748: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+        span = span * 10 + ((value[index] - '0') as i64);
+                             ^~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1862: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+                let extra = (preferred - width) / (span as f32);
+                                                   ^~~~~~~~~~~
+core/layout.goose:2178: warning: redundant `as i64`: a u16 converts to i64 implicitly here
+            col_cnt = cnt as i64;
+                      ^~~~~~~~~~
+core/layout.goose:2186: warning: redundant `as i64`: a u16 converts to i64 implicitly here
+        if ok && cnt > 0 { explicit_rows = cnt as i64; }
+                                           ^~~~~~~~~~
+core/layout.goose:2366: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+    var used_col_w: f32 = if col_cnt > 1 { st.gap * ((col_cnt - 1) as f32) } else { 0.0 };
+                                                      ^~~~~~~~~~~~~~~~~~~
+core/layout.goose:2877: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+                let each = free_h / (auto_cnt as f32);
+                                     ^~~~~~~~~~~~~~~
+core/css.goose:65: warning: redundant `as f32`: a u8 converts to f32 implicitly here
+        val = val * 10.0 + ((t[i] - 48) as f32);
+                             ^~~~~~~~~~~~~~~~~
+core/css.goose:72: warning: redundant `as f32`: a u8 converts to f32 implicitly here
+            val += ((t[i] - 48) as f32) * frac;
+                     ^~~~~~~~~~~~~~~~~
+core/css.goose:398: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    (1 as u64 << 32) | (argb_val as u64)
+                        ^~~~~~~~~~~~~~~
+core/css.goose:821: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return (1 as u64 << 32) | (c as u64);
+                                   ^~~~~~~~
+core/css.goose:825: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return (1 as u64 << 32) | (c as u64);
+                                   ^~~~~~~~
+core/css.goose:2577: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+        h = (h ^ (c as u32)) * 16777619;
+                  ^~~~~~~~
+core/css.goose:2865: warning: redundant `as i64`: eng.css_layers.len is already i64
+            var rev_l = (eng.css_layers.len as i64) - 1;
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/css.goose:2869: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                    if rule.pseudo != 0 || (rule.layer_order as i64) != rev_l { continue; }
+                                            ^~~~~~~~~~~~~~~~~~~~~~~
+core/css.goose:2900: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+                if (eng.css_rules[matched[m]].pseudo as i64) == pk { has_p = true; break; }
+                    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/css.goose:2924: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+                if (rule.pseudo as i64) != pk { continue; }
+                    ^~~~~~~~~~~~~~~~~~
+core/css.goose:2930: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+                if (rule.pseudo as i64) != pk { continue; }
+                    ^~~~~~~~~~~~~~~~~~
+core/html.goose:266: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            if c >= 48 && c <= 57 { cp = cp * 16 + ((c - 48) as u32); }
+                                                                     ^~~~~~~~~~~~~~
+core/html.goose:267: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            else if c >= 97 && c <= 102 { cp = cp * 16 + ((c - 87) as u32); }
+                                                                           ^~~~~~~~~~~~~~
+core/html.goose:268: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            else if c >= 65 && c <= 70 { cp = cp * 16 + ((c - 55) as u32); }
+                                                                          ^~~~~~~~~~~~~~
+core/html.goose:274: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            if c >= 48 && c <= 57 { cp = cp * 10 + ((c - 48) as u32); }
+                                                                     ^~~~~~~~~~~~~~
+core/dispatch.goose:77: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 4096 {
+                              ^~~~~~~~~~
+core/dom.goose:39: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    ((tagged as u64) << 32) | (slot_id as u64)
+                               ^~~~~~~~~~~~~~
+core/dom.goose:53: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (sid as i64) < eng.slots.len else { return NONE_U32; }
+           ^~~~~~~~~~
+core/dom.goose:57: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if s.dense == NONE_U32 || (s.dense as i64) >= eng.nodes.len { return NONE_U32; }
+                               ^~~~~~~~~~~~~~
+core/dom.goose:64: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return 0; }
+           ^~~~~~~~~~~~
+core/dom.goose:66: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (sid as i64) < eng.slots.len else { return 0; }
+           ^~~~~~~~~~
+core/dom.goose:112: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (parent as i64) < eng.nodes.len && (child as i64) < eng.nodes.len else { return; }
+           ^~~~~~~~~~~~~
+core/dom.goose:112: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (parent as i64) < eng.nodes.len && (child as i64) < eng.nodes.len else { return; }
+                                              ^~~~~~~~~~~~
+core/dom.goose:176: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return false; }
+           ^~~~~~~~~~~~
+core/dom.goose:203: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return false; }
+           ^~~~~~~~~~~~
+core/dom.goose:210: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if (sid as i64) < eng.slots.len {
+        ^~~~~~~~~~
+core/dom.goose:275: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+        if (dst as i64) != i {
+            ^~~~~~~~~~
+core/dom.goose:294: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+        if (sid as i64) < eng.slots.len && eng.slots[sid as i64].alive {
+            ^~~~~~~~~~
+core/dom.goose:298: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if eng.doc_root != NONE_U32 && (eng.doc_root as i64) < remap.len {
+                                    ^~~~~~~~~~~~~~~~~~~
+core/dom.goose:453: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return Attr { .. }; }
+           ^~~~~~~~~~~~
+gcc -O2 -fno-ipa-sra -c build/hokka_core.c -o build/hokka_core.o
+rm -f build/libhokka_core.a
+ar rcs build/libhokka_core.a build/hokka_core.o build/hokka_l10n.o build/shaper.o build/image.o build/encoding_lexbor.o build/lexbor/decode.o build/lexbor/encode.o build/lexbor/encoding.o build/lexbor/multi_res.o build/lexbor/range_res.o build/lexbor/res.o build/lexbor/single_res.o build/lexbor/shs.o build/lexbor/lexbor_str_compat.o
