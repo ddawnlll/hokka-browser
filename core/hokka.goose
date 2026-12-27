@@ -453,6 +453,10 @@ fn hokka_doc_mode__doc(eng: Engine&, op: u32) -> u64 {
     if op == 19 { return eng.limits.max_layout_boxes as u64; }
     if op == 20 { return eng.limits.max_layout_lines as u64; }
     if op == 21 { return eng.limits.max_layout_runs as u64; }
+    if op == 22 {
+        if eng.canvas_bg_node == NONE_U32 { return 0; }
+        return node_handle(eng, eng.canvas_bg_node);
+    }
     0
 }
 
@@ -512,9 +516,23 @@ fn hokka_doc_mode__doc(eng: Engine&, op: u32) -> u64 {
 // the `SandboxLimits { .. }` defaults across a routed reset/load
 // and a closed document still reports them. Until these ops a host
 // composing both documents under one selection could learn either
-// ceiling set only by inferring it from parse failures. An unknown doc_id answers all-zeros and an
+// ceiling set only by inferring it from parse failures. Batch 38
+// widens the same multiplex with op 22: the named document's
+// canvas-background origin node (`Engine.canvas_bg_node`, stamped
+// by `resolve_canvas_background` on every style recompute — the
+// `<html>` element when its background wins, else the `<body>`
+// element when `<html>` is transparent and `<body>` propagates,
+// else none — answered as a generational handle minted in that
+// document, or 0 when nothing propagated). The companion canvas
+// colour already rides batch-16 op 26, but a colour equal to the
+// default cannot distinguish an explicit propagation from none,
+// and a host composing both documents under one selection could
+// learn the origin only by switching selection and re-deriving it
+// from the painted scene. Unlike the host-config ops 2/3/5/6-21,
+// the origin is stamped document state, so `dom_reset` clears it
+// (a closed document answers 0). An unknown doc_id answers all-zeros and an
 // unknown op answers 0; neither mutates either engine. No legacy
-// export exists for these scalars, so nothing changes semantics.
+// export exists for this handle, so nothing changes semantics.
 // Script boundary unchanged: no `__hk_*` prim exposes this export
 // (host/js_prims.c has no mode prim, #19).
 export fn hokka_doc_mode_op(op: u32, doc_id: u32) -> u64 {

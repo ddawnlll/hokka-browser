@@ -2153,3 +2153,69 @@ raw/judges-batch37-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 38 (commits `945a9e7` RED judge, `3e996d4` judge fix, fix
+commit; base `b8c2242`): the per-document canvas-background origin
+node resolves in the named document (stage 1, mirroring batches
+31-37). `Engine.canvas_bg_node` (`core/types.goose`) — the dense
+index `resolve_canvas_background` (core/css.goose, CSS
+Backgrounds §2.11.2) stamps on every style recompute: the
+`<html>` element when its background wins, else the `<body>`
+element when `<html>` is transparent and `<body>` propagates,
+else `NONE_U32` — had a routed companion colour (batch-16 op 26)
+but NO named-document read of the origin itself: a host composing
+page+chrome under one selection could not tell whether a canvas
+colour came from `<html>`, from `<body>`, or from the default
+(a colour equal to the default reads identically to no
+propagation). One new op on the existing batch-31 numeric
+multiplex (no new export, no signature change; ops 0-21 keep
+their exact semantics, pinned by the batch-31..35 judges and
+re-pinned here for ops 0/5): op 22 answers the named document's
+origin as a generational handle minted in that document, or 0
+when nothing propagated; unknown doc_id/op answer 0 and mutate
+neither engine. Unlike the host-config mode ops the origin is
+stamped document state, so `dom_reset` clears it (a closed
+document answers 0, pinned). Script boundary unchanged: no
+`__hk_*` prim exposes `hokka_doc_mode_op` (grep-verified in
+host/js_prims.c: 0 hits, #19). New judge
+`judges/multidoc/canvas_bg_node_route_doc_test.c` (wired into
+`make multidoc-test`).
+
+Batch 38 verified locally (Linux, this worktree, base `b8c2242`):
+- RED pre-fix: op 22 unknown -> 0 everywhere, RESULT FAIL
+  exit 1, 8 FAIL legs (raw/judges-batch38-red.log).
+- `make multidoc-test` PASS: canvas_bg_node_route_doc RESULT PASS
+  (op 22 names its document from either selection — page `<body>`
+  origin for background:#112233, chrome `<html>` origin for
+  background:#445566, minted in their own documents; plain and
+  `display:none`-`<html>` documents answer 0 while the survivor
+  stands pinned; routed resets clear the origin with accounted
+  bytes clipping to 0; unknown doc/op answer 0 and mutate
+  nothing; repeated reads never write; legacy selection-bound
+  canvas colour, batch-16 colour op 26, batch-31..37 mode/text
+  ops re-pinned), all prior route judges PASS (24 RESULT PASS
+  legs), two_docs PASS (200 cycles growth 0 KiB),
+  v8_forged_handle PASS, core_snapshot unchanged (dom
+  `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1463).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch38-red.log, raw/judges-batch38-build.log,
+raw/judges-batch38-green.log, raw/judges-batch38-green-build.log,
+raw/judges-batch38-multidoc.log, raw/judges-batch38-citations.log,
+raw/judges-batch38-pageclick.log, raw/judges-batch38-forminput.log,
+raw/judges-batch38-pointersel.log, raw/judges-batch38-v8judge.log,
+raw/judges-batch38-rg.log, raw/judges-batch38-rg-help.log,
+raw/judges-batch38-wpt.log, raw/judges-batch38-wpt.json,
+raw/judges-batch38-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.
