@@ -1,0 +1,21 @@
+./build/two_docs_test fixtures/welcome.html
+chrome cycles: private 5428 KiB after 20, 5428 KiB after 200 (growth 0 KiB)
+two_docs (#206) PASS: page 142 items, chrome 7 items, isolation and close verified
+./build/scene_doc_id_test fixtures/welcome.html
+scene_doc_id (#206) PASS: page items doc_id 0, chrome items doc_id 1
+./build/ledger_doc_bytes_test fixtures/welcome.html
+ledger_doc_bytes (#206) PASS: page=39781 chrome=2608 bytes, close returns 0
+./build/node_doc_id_test fixtures/welcome.html
+node_doc_id (#206) PASS: page nodes/attrs doc 0, chrome nodes/attrs doc 1, selection-independent
+./build/sem_doc_id_test fixtures/welcome.html
+sem_doc_id (#206) PASS: page semantic nodes doc_id 0, chrome semantic nodes doc_id 1
+./build/node_info_doc_test fixtures/welcome.html
+node_info_doc (#206) PASS: node_info resolves in the handle's owning document, selection-independent
+./build/node_read_doc_test fixtures/welcome.html
+node_read_doc (#206) PASS: node reads resolve in the handle's owning document, selection-independent
+./build/node_write_doc_test fixtures/welcome.html
+node_write_doc (#206) PASS: node writes resolve in the handle's owning document, selection-independent
+./build/core_snapshot fixtures/welcome.html
+welcome.html dom=afd8f0618564a522 scene=4ca1509b333d7406 sem=efd68a939062bed7 n=142
+./build/v8_forged_handle_test
+[{"level":"info","message":"PROBE own alive=1 tag=p text=page-own-text","source":"inline-script-1","line":1,"col":53,"null_origin_expr":"","stack":""},{"level":"info","message":"PROBE forged scan done","source":"inline-script-1","line":1,"col":1299,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE chrome own tag=input val=chrome-secret-value text=chrome-tab-text","source":"inline-script-1","line":1,"col":49,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE own alive=1 tag=p text=page-own-text","source":"inline-script-1","line":1,"col":53,"null_origin_expr":"","stack":""},{"level":"info","message":"PROBE forged scan done","source":"inline-script-1","line":1,"col":1299,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE chrome own tag=input val=chrome-secret-value text=chrome-tab-text","source":"inline-script-1","line":1,"col":49,"null_origin_expr":"","stack":""}]v8_forged_handle (#206/#19) PASS: page JS forged chrome handles read empty and write nothing

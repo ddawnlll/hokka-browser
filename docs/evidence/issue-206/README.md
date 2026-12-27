@@ -325,3 +325,46 @@ raw/judges-batch10-supplementary.log, raw/judges-batch10-wpt.log. #206
 stays OPEN: the variable-document record stage (doc_id records in
 shared arrays for iframes/DOMParser) remains; #243 remains blocked on
 that stage.
+
+Batch 11 (base `6b3c569`, judge-first): node writes resolve in the
+handle's document (stage 1, mirroring batches 9+10). The ten remaining
+handle-taking DOM exports — `hokka_dom_set_text`, `hokka_dom_set_attr`,
+`hokka_dom_attr_mut`, `hokka_dom_data_op`, `hokka_dom_unlink`,
+`hokka_dom_destroy`, `hokka_dom_destroy_children`,
+`hokka_dom_find_by_id_in`, `hokka_dom_append_child` and
+`hokka_dom_tree_op` — now route by the handle's document tag
+(`handle_doc_id` probe, page then chrome); a handle neither engine owns
+(null/stale/foreign) answers 0/empty. Tree operations between two
+handles resolve parent+child (and a non-null ref) through the new
+`handle_pair_doc_id` probe and refuse a mixed-document pair with 0,
+changing neither tree. No signature change; the `__doc` bodies are
+unchanged; creation/query exports keep following the selection.
+Script boundary unchanged: `host/js_prims.c` already gates every
+handle-taking prim on the selected document (batch 10), so page JS
+forging chrome handles still reads empty and now also writes nothing.
+
+Batch 11 verified locally (Linux, this worktree, base `6b3c569`):
+- RED pre-fix: node_write_doc_test 30 FAIL legs exit 1 (every
+  cross-selection write mutated nothing; baselines + null/stale +
+  mixed-pair refusals pass).
+- `make multidoc-test` PASS: node_write_doc (writes land in the
+  handle's own document from either selection, verified by routed
+  read-backs; mixed pairs refused), v8_forged_handle extended (forged
+  writes answer 0/`""`, chrome document byte-identical post-attack),
+  two_docs PASS (page 142/chrome 7, 200 cycles growth 0 KiB),
+  scene_doc_id PASS, ledger_doc_bytes PASS (page=39781 chrome=2608),
+  node_doc_id PASS, sem_doc_id PASS, node_info_doc PASS,
+  node_read_doc PASS; core_snapshot unchanged (dom `afd8f0618564a522`,
+  scene `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make page-click-test` exit 0 (CLICKED OK, flex reflow,
+  MessageChannel ping/clone); `make citations` PASS (1281).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`: 912/915
+  (99.7%, wpt_commit 7901dcf) — identical baseline; 3 pre-existing
+  FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch11.log, raw/judges-batch11-red.log,
+raw/judges-batch11-pageclick.log, raw/judges-batch11-citations.log,
+raw/judges-batch11-rg.log, raw/judges-batch11-wpt.log. #206 stays OPEN:
+the variable-document record stage (doc_id records in shared arrays
+for iframes/DOMParser) remains; #243 remains blocked on that stage.
