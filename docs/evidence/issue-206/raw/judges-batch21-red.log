@@ -1,0 +1,39 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/stage_timings_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/stage_timings_route_doc_test
+judges/multidoc/stage_timings_route_doc_test.c: In function ‘main’:
+judges/multidoc/stage_timings_route_doc_test.c:142:38: error: implicit declaration of function ‘hokka_stage_timings_op’; did you mean ‘hokka_stage_timings’? [-Wimplicit-function-declaration]
+  142 |         StageTimings_g routed_page = hokka_stage_timings_op(DOC_PAGE);
+      |                                      ^~~~~~~~~~~~~~~~~~~~~~
+      |                                      hokka_stage_timings
+judges/multidoc/stage_timings_route_doc_test.c:142:38: error: invalid initializer
+judges/multidoc/stage_timings_route_doc_test.c:150:40: error: invalid initializer
+  150 |         StageTimings_g routed_chrome = hokka_stage_timings_op(DOC_CHROME);
+      |                                        ^~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/stage_timings_route_doc_test.c:158:40: error: invalid initializer
+  158 |         StageTimings_g routed_chrome = hokka_stage_timings_op(DOC_CHROME);
+      |                                        ^~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/stage_timings_route_doc_test.c:161:38: error: invalid initializer
+  161 |         StageTimings_g routed_page = hokka_stage_timings_op(DOC_PAGE);
+      |                                      ^~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/stage_timings_route_doc_test.c:169:31: error: invalid initializer
+  169 |         StageTimings_g zero = hokka_stage_timings_op(DOC_UNKNOWN);
+      |                               ^~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/stage_timings_route_doc_test.c:173:29: error: incompatible type for argument 1 of ‘timings_equal’
+  173 |         check(timings_equal(hokka_stage_timings_op(DOC_PAGE), page_triple) &&
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |                             |
+      |                             int
+judges/multidoc/stage_timings_route_doc_test.c:80:41: note: expected ‘StageTimings_g’ but argument is of type ‘int’
+   80 | static int timings_equal(StageTimings_g a, StageTimings_g b) {
+      |                          ~~~~~~~~~~~~~~~^
+judges/multidoc/stage_timings_route_doc_test.c:174:29: error: incompatible type for argument 1 of ‘timings_equal’
+  174 |               timings_equal(hokka_stage_timings_op(DOC_CHROME), chrome_triple),
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |                             |
+      |                             int
+judges/multidoc/stage_timings_route_doc_test.c:80:41: note: expected ‘StageTimings_g’ but argument is of type ‘int’
+   80 | static int timings_equal(StageTimings_g a, StageTimings_g b) {
+      |                          ~~~~~~~~~~~~~~~^
+judges/multidoc/stage_timings_route_doc_test.c:201:33: error: invalid initializer
+  201 |         StageTimings_g routed = hokka_stage_timings_op(DOC_PAGE);
+      |                                 ^~~~~~~~~~~~~~~~~~~~~~
+make: *** [Makefile:342: build/stage_timings_route_doc_test] Error 1

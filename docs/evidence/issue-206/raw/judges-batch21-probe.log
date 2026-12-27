@@ -1,0 +1,5 @@
+page(legacy under page) html=40804.425 css=179.614 layout=4972.056 frac_html=0.425
+chrome(legacy under chrome) html=658.431 css=72.009 layout=283.128 frac_html=0.431
+legacy under chrome selection == chrome triple: 1
+op16 html(page)=40804 legacy=40804.425 lost_frac=0.425
+page==chrome html triple: 0 (want 0: disjoint records)
