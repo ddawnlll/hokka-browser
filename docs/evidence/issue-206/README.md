@@ -1417,3 +1417,79 @@ raw/probe-batch26.c.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 27 (commits `191aad1` RED judge, fix commit; base `4fa6c39`):
+the viewport height resolves in the named document (stage 1).
+`Engine.viewport_h` had no writer anywhere in `core/*.goose`, so
+vh units, the MQ4 height features and fixed-position ref_h
+resolved against the stuck 700.0 default in every document,
+whatever the routed width or selection (probe-verified: a 50vh
+box measures 350.0 and a fixed bottom bar sits at y=680). The
+legacy exports take only a width, and the routed legs mirror
+them: batch-18 lifecycle LOAD documents arg1/arg2 as width but
+reads only arg1, batch-16 ops 20/29 read only arg1, batch-25
+append-width reads only arg1 — the batch-24 lesson at the
+argument grain. Missing-operand ops on the existing multiplexes
+(no new export, no signature change; width-only legs keep their
+exact semantics, pinned by the judge, mirroring batches 22-26):
+lifecycle LOAD_HTML_HEIGHT (numeric op 6 / text op 3: arg1 =
+width milli 0 -> 900.0, arg2 = height milli 0 -> 700.0 default;
+stamps both before styling via a new `hokka_load_html__doc_h`
+body — a width-only load leaves the height standing, pinned),
+doc-state LAYOUT_HEIGHT op 33 / RECOMPUTE_HEIGHT op 34 (arg1 =
+width milli 0 -> 1024.0; arg2 = height milli 0 -> keep current;
+a non-zero height forces the restyle vh px values need, since
+vh-class units freeze into computed styles at style time),
+doc-state-text APPEND_CSS_HEIGHT op 20 (arg1 = height milli — the
+text multiplex carries one numeric arg — 0 -> keep current;
+append at the current width). All height reads now go through
+`viewport_height_px` (stamped height, else the 700.0 default a
+width-only load leaves standing). Script boundary unchanged: no
+`__hk_*` prim exposes any of these exports (grep-verified in
+host/js_prims.c: 0 hits, #19). New judge
+`judges/multidoc/viewport_height_route_doc_test.c` (wired into
+`make multidoc-test`); two judge corrections folded in during
+GREEN (fixture bugs, core correct throughout, verified by
+throwaway probes preserved at raw/probe-batch27.c and
+raw/probe-batch27c.c): the numeric load empties its target
+document so its pin reads scene counts, and baselines after a
+1200 leg reload through the routed zero-height load because a
+width-only load leaves the stamped height standing by design.
+
+Batch 27 verified locally (Linux, this worktree, base `4fa6c39`):
+- RED pre-fix: height ops unknown -> boxes stay 350.0 at the
+  stuck 700, RESULT FAIL exit 1, 15 FAIL legs
+  (raw/judges-batch27-red.log).
+- `make multidoc-test` PASS: viewport_height_route_doc RESULT
+  PASS (routed load at 1200 gives a 600.0 50vh box in the named
+  document only from either selection — 200 gives 100.0, 0 keeps
+  700; width-only loads keep the stamped height; layout_height
+  moves the fixed bar to y=1180; recompute_height fires the
+  min-height:1000 media rule (123.0) in the named document only;
+  append_css_height sizes a late sheet (600.0) named-only;
+  unknown op/doc answer 0/"" and mutate nothing; legacy exports
+  and batch-18/16/25 width-only legs pinned), all prior route
+  judges PASS, two_docs PASS (page 142/chrome 7, 200 cycles
+  growth 0 KiB), v8_forged_handle PASS, core_snapshot unchanged
+  (dom `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1391).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch27-red.log,
+raw/judges-batch27-multidoc.log, raw/judges-batch27-citations.log,
+raw/judges-batch27-pageclick.log, raw/judges-batch27-forminput.log,
+raw/judges-batch27-pointersel.log, raw/judges-batch27-v8judge.log,
+raw/judges-batch27-rg.log, raw/judges-batch27-wpt.log,
+raw/judges-batch27-wpt.json, raw/judges-batch27-wpt.html,
+raw/probe-batch27.c, raw/probe-batch27c.c.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

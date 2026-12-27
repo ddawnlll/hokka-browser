@@ -1581,7 +1581,7 @@ recursive fn layout_inline_subtree_inner(eng: Engine&, dense: u32, ic: InlineCur
                         -1.0, -1.0, if ic.cb_w >= 0.0 { ic.cb_x } else { 0.0 },
                         if ic.cb_w >= 0.0 { ic.cb_y } else { 0.0 },
                         if ic.cb_w >= 0.0 { ic.cb_w } else { eng.viewport_w },
-                        if ic.cb_w >= 0.0 { ic.cb_h } else { eng.viewport_h }, ic.containing_h);
+                        if ic.cb_w >= 0.0 { ic.cb_h } else { viewport_height_px(eng) }, ic.containing_h);
         eng.has_line_baseline = prev_has_base;
         eng.line_baseline_y = prev_base_y;
         if !ic.has_content { ic.line_start_idx = eng.scene.len; }
@@ -1616,7 +1616,7 @@ recursive fn layout_inline_subtree_inner(eng: Engine&, dense: u32, ic: InlineCur
         layout_block_ex(eng, dense, ic.x, max_w, ib_y, ib_m, in_pre, 0, clip, ib_w, -1.0,
                         if ic.cb_w >= 0.0 { ic.cb_x } else { 0.0 }, if ic.cb_w >= 0.0 { ic.cb_y } else { 0.0 },
                         if ic.cb_w >= 0.0 { ic.cb_w } else { eng.viewport_w },
-                        if ic.cb_w >= 0.0 { ic.cb_h } else { eng.viewport_h }, ic.containing_h);
+                        if ic.cb_w >= 0.0 { ic.cb_h } else { viewport_height_px(eng) }, ic.containing_h);
         let ib_h = (ib_y + margin_resolve(ib_m)) - ic.y;
         let box_baseline = if st.overflow_hide == 0 && eng.has_line_baseline {
             eng.line_baseline_y - ic.y
@@ -2163,7 +2163,7 @@ fn grid_parse_tracks(eng: Engine&, st: Style, inner_w: f32, container_h: f32,
         font_size_px: st.font_size,
         root_font_size_px: eng.root_font_size,
         vw_px: eng.viewport_w,
-        vh_px: eng.viewport_h,
+        vh_px: viewport_height_px(eng),
         prefers_dark: eng.preferred_dark != 0,
     };
     var calc_nodes: CalcNode[>..] = [];
@@ -2481,7 +2481,7 @@ fn body_propagates_overflow(eng: Engine&, dense: u32, st: Style) -> bool {
 recursive fn layout_block(eng: Engine&, dense: u32, x: f32, avail_w: f32, cur_y: f32&, pending_m: MarginState&,
                           in_pre: bool, li_index: u32, clip: ClipRect) {
     layout_block_ex(eng, dense, x, avail_w, cur_y, pending_m, in_pre, li_index, clip,
-                    -1.0, -1.0, 0.0, 0.0, eng.viewport_w, eng.viewport_h, -1.0);
+                    -1.0, -1.0, 0.0, 0.0, eng.viewport_w, viewport_height_px(eng), -1.0);
 }
 
 // Lays out a block subtree rooted at `dense` inside `(x, avail_w)` at `cur_y`,
@@ -2550,7 +2550,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
         let base_x = if st.position == POS_FIXED { 0.0 } else { cb_x };
         let base_y = if st.position == POS_FIXED { 0.0 } else { cb_y };
         let ref_w = if st.position == POS_FIXED { eng.viewport_w } else { cb_w };
-        let ref_h = if st.position == POS_FIXED { eng.viewport_h } else { cb_h };
+        let ref_h = if st.position == POS_FIXED { viewport_height_px(eng) } else { cb_h };
         resolve_box_style(st, ref_w, ref_h);
         let left = st.pos_left > -1e8;
         let right = st.pos_right > -1e8;
@@ -2700,7 +2700,7 @@ recursive fn layout_block_inner(eng: Engine&, dense: u32, x: f32, avail_w: f32, 
     }
 
     let tag = eng.nodes[dense].tag;
-    let eff_parent_h = if tag == TAG_HTML && parent_h < 0.0 { eng.viewport_h } else { parent_h };
+    let eff_parent_h = if tag == TAG_HTML && parent_h < 0.0 { viewport_height_px(eng) } else { parent_h };
     resolve_box_style(st, avail_w, eff_parent_h);
     let scene_start_for_rel = eng.scene.len;
 

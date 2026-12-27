@@ -95,7 +95,7 @@ struct CalcUnits {
 
 // Snapshots the document's viewport and root font size for unit conversion.
 fn unit_ctx(eng: Engine&) -> CalcUnits {
-    return CalcUnits { vw: eng.viewport_w, vh: eng.viewport_h, rem: eng.root_font_size };
+    return CalcUnits { vw: eng.viewport_w, vh: viewport_height_px(eng), rem: eng.root_font_size };
 }
 
 // Converts a numeric value + CSS unit suffix into pixels, or returns -1e9 on unknown unit.
@@ -1730,7 +1730,7 @@ fn eval_media_feature(eng: Engine&, feat_raw: const u8[:]) -> i32 {
     let name = trim_ws(f[0..colon]);
     let val = trim_ws(f[(colon + 1)..f.len]);
     let vw = eng.viewport_w;
-    let vh = eng.viewport_h;
+    let vh = viewport_height_px(eng);
     if ascii_ieq(name, "prefers-color-scheme") {
         if ascii_ieq(val, "light") { return if eng.preferred_dark == 0 { 1 } else { 0 }; }
         if ascii_ieq(val, "dark") { return if eng.preferred_dark != 0 { 1 } else { 0 }; }

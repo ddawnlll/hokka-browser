@@ -181,6 +181,12 @@ static int near_f(float a, float b) {
     return d < 0.1f;
 }
 
+// Fixture discipline: loads go through the routed zero-height load
+// (arg2=0 -> 700.0) whenever a leg needs the 700 baseline after an
+// earlier 1200 leg, because a width-only legacy load leaves the
+// stamped height standing by design (leg 5 pins that). The legacy
+// load_frame helper is used only where the baseline is fresh.
+
 static const char kVhHtml[] =
     "<!doctype html><html><head><title>t</title>"
     "<style>div{height:50vh;width:10px;background:#f00}</style>"
@@ -309,11 +315,16 @@ int main(int argc, char **argv) {
     }
 
     // 7. Numeric lifecycle op 6 at height 1200 into chrome from
-    //    page selection, then a width-only text load back: the
-    //    empty-source numeric parse lands in chrome only.
+    //    page selection: the empty-source parse lands in chrome
+    //    only (page count/box pinned); the text leg then sizes
+    //    chrome to 600.0 and page is kept at 350.0 by reloading it
+    //    width-only (a width-only load leaves the height standing,
+    //    so page must be reset to the 700 default through a routed
+    //    zero-height load — pinned by leg 6).
     {
         (void)hokka_doc_select(DOC_PAGE);
-        (void)load_frame(kVhHtml);
+        (void)hokka_doc_lifecycle_op_text(LIFE_TEXT_LOAD_HTML_HEIGHT, DOC_PAGE,
+                                          1024000, 0, slice_of(kVhHtml), &len);
         uint64_t page_n = scenes_of(DOC_PAGE);
         (void)hokka_doc_lifecycle_op(LIFE_LOAD_HTML_HEIGHT, DOC_CHROME,
                                      1024000, 1200000, 0);
@@ -324,15 +335,18 @@ int main(int argc, char **argv) {
                                           1024000, 1200000, slice_of(kVhHtml), &len);
         check(near_f(first_rect_height_of(DOC_CHROME), 600.0f),
               "text load_height(chrome,1200) after numeric leg sizes chrome");
+        (void)hokka_doc_select(DOC_PAGE);
     }
 
     // 8. Doc-state LAYOUT_HEIGHT re-sizes vh and moves the fixed
     //    bar in the named document only, from either selection.
     {
         (void)hokka_doc_select(DOC_PAGE);
-        (void)load_frame(kVhHtml);
+        (void)hokka_doc_lifecycle_op_text(LIFE_TEXT_LOAD_HTML_HEIGHT, DOC_PAGE,
+                                          1024000, 0, slice_of(kVhHtml), &len);
         (void)hokka_doc_select(DOC_CHROME);
-        (void)load_frame(kVhHtml);
+        (void)hokka_doc_lifecycle_op_text(LIFE_TEXT_LOAD_HTML_HEIGHT, DOC_CHROME,
+                                          1024000, 0, slice_of(kVhHtml), &len);
         (void)hokka_doc_select(DOC_PAGE);
         (void)hokka_doc_state_op(DOC_STATE_LAYOUT_HEIGHT, DOC_CHROME,
                                  1024000, 1200000, 0);
@@ -342,11 +356,13 @@ int main(int argc, char **argv) {
                  "layout_height(chrome,1200) from page: chrome box %.1f, page box %.1f",
                  (double)chrome_h, (double)page_h);
         check(near_f(chrome_h, 600.0f) && near_f(page_h, 350.0f), label);
-        // Fixed bar: reload both, move chrome's bar to y=1180.
+        // Fixed bar: reload both at 700, move chrome's bar to y=1180.
         (void)hokka_doc_select(DOC_PAGE);
-        (void)load_frame(kFixedHtml);
+        (void)hokka_doc_lifecycle_op_text(LIFE_TEXT_LOAD_HTML_HEIGHT, DOC_PAGE,
+                                          1024000, 0, slice_of(kFixedHtml), &len);
         (void)hokka_doc_select(DOC_CHROME);
-        (void)load_frame(kFixedHtml);
+        (void)hokka_doc_lifecycle_op_text(LIFE_TEXT_LOAD_HTML_HEIGHT, DOC_CHROME,
+                                          1024000, 0, slice_of(kFixedHtml), &len);
         (void)hokka_doc_select(DOC_PAGE);
         (void)hokka_doc_state_op(DOC_STATE_LAYOUT_HEIGHT, DOC_CHROME,
                                  1024000, 1200000, 0);
@@ -363,9 +379,11 @@ int main(int argc, char **argv) {
     //    document only; a zero-height recompute keeps it standing.
     {
         (void)hokka_doc_select(DOC_PAGE);
-        (void)load_frame(kHeightMediaHtml);
+        (void)hokka_doc_lifecycle_op_text(LIFE_TEXT_LOAD_HTML_HEIGHT, DOC_PAGE,
+                                          1024000, 0, slice_of(kHeightMediaHtml), &len);
         (void)hokka_doc_select(DOC_CHROME);
-        (void)load_frame(kHeightMediaHtml);
+        (void)hokka_doc_lifecycle_op_text(LIFE_TEXT_LOAD_HTML_HEIGHT, DOC_CHROME,
+                                          1024000, 0, slice_of(kHeightMediaHtml), &len);
         (void)hokka_doc_select(DOC_PAGE);
         (void)hokka_doc_state_op(DOC_STATE_RECOMPUTE_HEIGHT, DOC_CHROME,
                                  1024000, 1200000, 0);
@@ -390,7 +408,8 @@ int main(int argc, char **argv) {
             "<body><div></div></body></html>";
         const char *vh_sheet = "div{height:50vh;width:10px;background:#f00}";
         (void)hokka_doc_select(DOC_PAGE);
-        (void)load_frame(kVhHtml);
+        (void)hokka_doc_lifecycle_op_text(LIFE_TEXT_LOAD_HTML_HEIGHT, DOC_PAGE,
+                                          1024000, 0, slice_of(kVhHtml), &len);
         (void)hokka_doc_select(DOC_CHROME);
         (void)load_frame(base_html);
         (void)hokka_doc_select(DOC_PAGE);
@@ -471,7 +490,8 @@ int main(int argc, char **argv) {
         check(near_f(first_rect_height_of(DOC_CHROME), 600.0f),
               "chrome at 1200 before legacy pin (setup)");
         (void)hokka_doc_select(DOC_PAGE);
-        (void)load_frame(kVhHtml);
+        (void)hokka_doc_lifecycle_op_text(LIFE_TEXT_LOAD_HTML_HEIGHT, DOC_PAGE,
+                                          1024000, 0, slice_of(kVhHtml), &len);
         float page_h = first_rect_height_of(DOC_PAGE);
         float chrome_h = first_rect_height_of(DOC_CHROME);
         snprintf(label, sizeof(label),

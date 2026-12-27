@@ -196,6 +196,32 @@ fn hokka_load_html__doc(eng: Engine&, src: const u8[:], viewport_w: f32) -> u32 
     n
 }
 
+// Height-carrying load body (batch 27, #206): stamps `viewport_h`
+// before styling — the height @media features and vh units read it
+// during css_compute_styles, exactly where the width stamps today —
+// then runs the identical parse/style/layout sequence. The width
+// keeps the legacy 900.0 floor; `viewport_h` arrives already
+// resolved by the caller (milli-px converted, 0 -> the 700.0 Engine
+// default), so the height is live even on a width-fallback load.
+// The width-only body above is untouched and leaves the height
+// standing across a later load in the same document (pinned).
+fn hokka_load_html__doc_h(eng: Engine&, src: const u8[:], viewport_w: f32,
+                          viewport_h: f32) -> u32 {
+    eng.viewport_h = viewport_h;
+    eng.viewport_w = if viewport_w > 64.0 { viewport_w } else { 900.0 }; // @media needs the width before styling
+    let t0 = hokka_monotonic_us();
+    let _ = parse_html_into_eng(eng, src);
+    let t1 = hokka_monotonic_us();
+    css_compute_styles(eng);
+    let t2 = hokka_monotonic_us();
+    let n = layout_document(eng, viewport_w);
+    let t3 = hokka_monotonic_us();
+    eng.timings.html_parse_us = t1 - t0;
+    eng.timings.css_compute_us = t2 - t1;
+    eng.timings.layout_us = t3 - t2;
+    n
+}
+
 // Re-runs layout for a new viewport width without re-parsing HTML or CSS [M:0.5.2§9.2].
 export fn hokka_layout(viewport_w: f32) -> u32 {
     if doc_cur == DOC_CHROME {
@@ -1653,6 +1679,52 @@ fn hokka_recompute_and_layout__doc(eng: Engine&, viewport_w: f32) -> u32 {
     eng.scene.len as u32
 }
 
+// Height-carrying recompute body (batch 27, #206): stamps a non-zero
+// `viewport_h` and forces the style pass the height change needs —
+// height @media features and vh units live in computed styles, so a
+// height-only resize must restyle even when the width is unchanged
+// (the width-only body coalesces on vw alone and would skip it).
+// A zero `viewport_h` is a pure width relayout through the existing
+// body unchanged (the height keeps standing, pinned).
+fn hokka_recompute_and_layout__doc_h(eng: Engine&, viewport_w: f32,
+                                     viewport_h: f32) -> u32 {
+    if viewport_h == 0.0 {
+        return hokka_recompute_and_layout__doc(eng, viewport_w);
+    }
+    let vh_changed = viewport_h != eng.viewport_h;
+    eng.viewport_h = viewport_h;
+    eng.style_dirty = eng.style_dirty || vh_changed;
+    hokka_recompute_and_layout__doc(eng, viewport_w)
+}
+
+// Length-unit viewport height used by vh-class units and MQ4
+// height features: the stamped height when positive, otherwise the
+// 700.0 default a width-only load leaves standing (batch 27, #206).
+fn viewport_height_px(eng: Engine&) -> f32 {
+    if eng.viewport_h > 0.0 { eng.viewport_h } else { 700.0 }
+}
+
+// Height-carrying layout body (batch 27, #206): stamps a non-zero
+// `viewport_h` and forces a layout pass at the current width —
+// vh-class units were resolved into computed styles at style time
+// (their px values are frozen in the Style records), so a
+// height-only resize must restyle before relayouting, exactly as
+// the recompute body does; the width coalesce in
+// hokka_layout__doc would otherwise skip both at an unchanged
+// width. A zero `viewport_h` keeps the document's current height
+// and is a pure width relayout (pinned).
+fn hokka_layout__doc_h(eng: Engine&, viewport_w: f32, viewport_h: f32) -> u32 {
+    if viewport_h == 0.0 {
+        return hokka_layout__doc(eng, viewport_w);
+    }
+    if viewport_h != eng.viewport_h {
+        eng.viewport_h = viewport_h;
+        eng.style_dirty = true;
+        eng.scene_dirty = true;
+    }
+    hokka_recompute_and_layout__doc(eng, viewport_w)
+}
+
 // Compacts dead holes out of eng.nodes and returns the number of removed slots.
 export fn hokka_compact() -> u32 {
     if doc_cur == DOC_CHROME {
@@ -2159,7 +2231,15 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // 30 step-queue (arg1 = intent kind, arg_bytes = intent arg;
 // returns 0; batch 19), 31 step (returns and consumes the named
 // document's next intent; batch 19), 32 step-arg (returns the
-// named document's last queued arg without consuming; batch 19).
+// named document's last queued arg without consuming; batch 19),
+// 33 layout-height (arg1 = viewport width milli-px, 1024.0 when 0;
+// arg2 = viewport height milli-px, 0 keeps the document's current
+// height and is a pure width layout; a non-zero height restyles
+// then relayouts — vh-class px values are frozen in computed
+// styles; batch 27), 34 recompute-height (arg1 =
+// width milli, 1024.0 when 0; arg2 = height milli, 0 keeps the
+// current height and is a pure width relayout; a non-zero height
+// forces the restyle height media queries need; batch 27).
 // Unknown ops and unknown
 // doc_ids answer 0 and mutate neither engine. Script boundary
 // unchanged: no `__hk_*` prim exposes this export (host/js_prims.c
@@ -2230,6 +2310,16 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     }
     if op == 31 { return hokka_step__doc(eng) as u64; }
     if op == 32 { return hokka_step_arg__doc(eng); }
+    if op == 33 {
+        let width = if arg1 == 0 { 1024.0 } else { (arg1 as f32) / 1000.0 };
+        let height = (arg2 as f32) / 1000.0;
+        return hokka_layout__doc_h(eng, width, height) as u64;
+    }
+    if op == 34 {
+        let width = if arg1 == 0 { 1024.0 } else { (arg1 as f32) / 1000.0 };
+        let height = (arg2 as f32) / 1000.0;
+        return hokka_recompute_and_layout__doc_h(eng, width, height) as u64;
+    }
     0
 }
 
@@ -2252,6 +2342,10 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // 900.0, so a host appending a late sheet to the named document
 // relayouts it at the wrong width — @media (max-width:500px) rules
 // never fire). Op 13 keeps its pinned 900.0 semantics.
+// 20 append-css-height (arg1 = viewport height milli-px, 0 -> keep
+// the document's current height; text = CSS bytes; batch 27: the
+// text multiplex carries one numeric arg, so the height rides
+// arg1 and the append relayouts at the document's current width).
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -2303,6 +2397,17 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
     if op == 19 {
         let width = if arg1 == 0 { 900.0 } else { (arg1 as f32) / 1000.0 };
         let _ = hokka_append_css__doc(eng, text, width);
+        return "";
+    }
+    if op == 20 {
+        // Batch 27: stamp the height (0 keeps it standing), then
+        // append/restyle/relayout through the existing body at the
+        // document's current width — the one numeric arg carries
+        // the height (batch-25 op 19 keeps carrying the width).
+        if arg1 != 0 {
+            eng.viewport_h = (arg1 as f32) / 1000.0;
+        }
+        let _ = hokka_append_css__doc(eng, text, eng.viewport_w);
         return "";
     }
     ""
@@ -2610,15 +2715,20 @@ fn hokka_doc_url_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8[:
 // existing per-document bodies unchanged; the legacy selection-bound
 // exports keep their exact semantics (pinned by the batch-18 judge).
 // Ops: 0 RESET (closes the named document; returns 1), 1 LOAD_HTML
-// (arg1/arg2 = viewport width milli-px; arg_bytes = source length —
-// the source bytes themselves ride the text multiplex, op 0, because
-// a u64 cannot carry a slice; with arg_bytes == 0 the numeric shape
-// performs the same empty-source parse the legacy body would), 2
-// PARSE_HTML_ONLY (arg_bytes = source length), 3 SET_JS_ENABLED
-// (arg1 = 0/1), 4 SET_PREFERRED_DARK (arg1 = 0/1), 5 STRESS_ALLOC
-// (arg1 = byte count; returns the stored length). LOAD_HTML and
-// PARSE_HTML_ONLY return the named document's scene/node count from
-// their `__doc` bodies. Unknown ops and unknown doc_ids answer 0 and
+// (arg1 = viewport width milli-px, arg2 unused; arg_bytes = source
+// length — the source bytes themselves ride the text multiplex,
+// op 0, because a u64 cannot carry a slice; with arg_bytes == 0 the
+// numeric shape performs the same empty-source parse the legacy
+// body would), 2 PARSE_HTML_ONLY (arg_bytes = source length), 3
+// SET_JS_ENABLED (arg1 = 0/1), 4 SET_PREFERRED_DARK (arg1 = 0/1), 5
+// STRESS_ALLOC (arg1 = byte count; returns the stored length),
+// 6 LOAD_HTML_HEIGHT (arg1 = viewport width milli-px, 0 -> the
+// 900.0 floor in the body; arg2 = viewport height milli-px, 0 ->
+// the 700.0 Engine default; batch 27 — the height operand the
+// width-only load never carried, stamped before styling so vh
+// units and height @media features resolve in the named
+// document). LOAD_HTML and PARSE_HTML_ONLY return the named
+// document's scene/node count from their `__doc` bodies. Unknown ops and unknown doc_ids answer 0 and
 // mutate neither engine. Script boundary unchanged: no `__hk_*` prim
 // exposes this export (host/js_prims.c has no lifecycle prim, #19).
 export fn hokka_doc_lifecycle_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
@@ -2656,18 +2766,27 @@ fn hokka_doc_lifecycle_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_
     if op == 5 {
         return hokka_stress_alloc__doc(eng, arg1) as u64;
     }
+    if op == 6 {
+        let width = if arg1 == 0 { 900.0 } else { (arg1 as f32) / 1000.0 };
+        let height = if arg2 == 0 { 700.0 } else { (arg2 as f32) / 1000.0 };
+        return hokka_load_html__doc_h(eng, "", width, height) as u64;
+    }
     0
 }
 
 // Multiplexed per-document lifecycle text operation (batch 18, #206).
 // Slice-carrying lifecycle ops in the document `doc_id` names:
-// 0 LOAD_HTML (text = source bytes; arg1/arg2 = viewport width
-// milli-px; returns the scene count as "1" when non-zero, "0" when
-// zero — the numeric count rides LIFE_LOAD_HTML in the numeric
-// multiplex), 1 PARSE_HTML_ONLY (text = source bytes; returns the
-// node count the same way), 2 SET_DOC_CHARSET (text = charset label;
-// returns ""). Unknown ops and unknown doc_ids answer "" and mutate
-// neither engine. Script boundary unchanged: no `__hk_*` prim exposes
+// 0 LOAD_HTML (text = source bytes; arg1 = viewport width
+// milli-px, arg2 unused; returns the scene count as "1" when
+// non-zero, "0" when zero — the numeric count rides
+// LIFE_LOAD_HTML in the numeric multiplex), 1 PARSE_HTML_ONLY
+// (text = source bytes; returns the node count the same way), 2
+// SET_DOC_CHARSET (text = charset label; returns ""), 3
+// LOAD_HTML_HEIGHT (text = source bytes; arg1 = viewport width
+// milli-px, 0 -> the 900.0 floor; arg2 = viewport height
+// milli-px, 0 -> the 700.0 Engine default; batch 27; returns the
+// scene count as "1"/"0" like op 0). Unknown ops and unknown
+// doc_ids answer "" and mutate neither engine. Script boundary unchanged: no `__hk_*` prim exposes
 // this export (#19).
 export fn hokka_doc_lifecycle_op_text(op: u32, doc_id: u32, arg1: u32, arg2: u32, text: const u8[:]) -> const u8[:] {
     if doc_id == DOC_PAGE {
@@ -2696,6 +2815,13 @@ fn hokka_doc_lifecycle_op_text__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32,
     if op == 2 {
         hokka_set_doc_charset__doc(eng, text);
         return "";
+    }
+    if op == 3 {
+        let width = if arg1 == 0 { 900.0 } else { (arg1 as f32) / 1000.0 };
+        let height = if arg2 == 0 { 700.0 } else { (arg2 as f32) / 1000.0 };
+        let scene_count = hokka_load_html__doc_h(eng, text, width, height);
+        if scene_count != 0 { return "1"; }
+        return "0";
     }
     ""
 }
