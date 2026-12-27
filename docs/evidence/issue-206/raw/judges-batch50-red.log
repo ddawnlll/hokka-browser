@@ -1,0 +1,25 @@
+FAIL page transient stands at layout rests: scene_z/line=0, baseline=(0,0), var_sub>0, decoded/pending/tree=0, doc_root names the root handle
+FAIL get_text(page title) fills page out_buf exactly (14); chrome pinned; depth back to 0
+FAIL get_text(chrome title) fills chrome out_buf exactly (16); page pinned
+FAIL get_text(page btn) from chrome selection fills page out_buf; chrome pinned
+FAIL op 76 names chrome pending arg (777); page arg stands at 0
+FAIL repeated op-76 peeks never consume; routed op-32 arg agrees (pinned)
+FAIL legacy step_arg under chrome selection agrees with op 76 (pinned)
+FAIL consuming step disarms the kind; pending arg STANDS at 777 (pinned)
+FAIL op 76 names page pending arg (31337) from chrome selection; intent agrees
+FAIL page queue leaves chrome transient values pinned (arg stands at 777)
+FAIL page consuming step disarms kind; arg stands; op-32 agrees (pinned)
+FAIL page stress stands at 4096; chrome stress pinned at 0
+FAIL page stress readable from chrome selection (4096)
+FAIL chrome stress stands at 8192; page pinned at 4096
+FAIL chrome stress cleared to 0; page pinned at 4096
+FAIL latin-1 load: page decoded copy stands > 0; target resolves
+FAIL routed page recompute: transients at rest, var_sub re-stamped > 0, scene non-empty
+FAIL page reset restamps out_buf/pending_arg/doc_root to 0/0/NONE_U32
+FAIL page reset leaves scene_z/line/baseline/var_sub/stress/decoded/tree standing (stale by construction, pinned)
+FAIL reloaded page re-parses to fresh transient stamps; doc_root live again
+FAIL chrome reset restamps out_buf/pending_arg/doc_root to 0/0/NONE_U32
+FAIL chrome reset leaves stress (2048) and the other scratch standing (stale by construction, pinned)
+FAIL reloaded chrome fresh stamps; stress survives reload (dom_reset never touches it, pinned)
+FAIL batch-45/47/49 pinned reads stand (pinned)
+RESULT FAIL
