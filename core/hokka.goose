@@ -1103,6 +1103,59 @@ fn hokka_dom_create_node__doc(eng: Engine&, kind: u32, name: const u8[:], data: 
     node_handle(eng, dense)
 }
 
+// Returns the id of the document that owns handle `h`, resolved from the
+// handle's document tag without consulting `doc_cur` (#206 stage 1): a
+// host-side record can name a node's document from either selection.
+// Returns NONE_U32 for a null or stale (destroyed) handle, so a dead
+// handle never reports a neighbouring document.
+const DOC_ID_INVALID: u32 = NONE_U32;
+
+fn handle_doc_id(eng: Engine&, h: u64) -> u32 {
+    if h == 0 { return DOC_ID_INVALID; }
+    if resolve_handle(eng, h) == NONE_U32 { return DOC_ID_INVALID; }
+    if eng.doc_tag != 0 { return DOC_CHROME; }
+    DOC_PAGE
+}
+
+// Multiplexed DOM attr document query (op: 0=node doc_id, 1=attr doc_id).
+// `h` is a generational handle; `arg` is the attribute index for op 1.
+// Resolves the handle in the document its tag names by routing through
+// the owning engine, so the answer never depends on doc_cur.
+export fn hokka_dom_doc_id_query(op: u32, h: u64, arg: u32) -> u32 {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_doc_id_query__doc(eng_page, op, h, arg);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
+        return hokka_dom_doc_id_query__doc(eng_chrome, op, h, arg);
+    }
+    DOC_ID_INVALID
+}
+
+// Per-document body of hokka_dom_doc_id_query; `eng` owns handle `h` [M:I1].
+fn hokka_dom_doc_id_query__doc(eng: Engine&, op: u32, h: u64, arg: u32) -> u32 {
+    if op == 1 {
+        let d = resolve_handle(eng, h);
+        guard d != NONE_U32 else { return DOC_ID_INVALID; }
+        guard arg < eng.nodes[d].attr_count else { return DOC_ID_INVALID; }
+        if eng.doc_tag != 0 { return DOC_CHROME; }
+        return DOC_PAGE;
+    }
+    handle_doc_id(eng, h)
+}
+
+// Returns the id of the document owning handle `h` (op 0), or the document
+// owning attribute `arg` of `h` (op 1); NONE_U32 for a null/stale handle or
+// an out-of-range attribute index (#206 stage 1).
+export fn hokka_dom_node_doc_id(h: u64) -> u32 {
+    return hokka_dom_doc_id_query(0, h, 0);
+}
+
+// Returns the id of the document owning attribute `idx` of handle `h`;
+// NONE_U32 for a null/stale handle or an out-of-range index (#206 stage 1).
+export fn hokka_dom_attr_doc_id(h: u64, idx: u32) -> u32 {
+    return hokka_dom_doc_id_query(1, h, idx);
+}
+
 // Multiplexed DOM node metadata query (op: 0=kind, 1=parent, 2=first, 3=last, 4=prev, 5=next, 6=attr_count).
 export fn hokka_dom_node_info(h: u64, op: u32) -> u64 {
     if doc_cur == DOC_CHROME {

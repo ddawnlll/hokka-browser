@@ -148,7 +148,7 @@ int main(int argc, char **argv) {
     check(hokka_dom_node_doc_id(0) == DOC_INVALID, "null handle reports invalid");
 
     // 4. A destroyed handle names no document.
-    uint64_t doomed = hokka_dom_create_by_name("div");
+    uint64_t doomed = hokka_dom_create_by_name((sl_u8){ (uint8_t *)"div", 3 });
     check(doomed != 0, "created a node to destroy");
     check(hokka_dom_node_doc_id(doomed) == DOC_PAGE, "fresh node names the page");
     check(hokka_dom_destroy(doomed) == 1, "node destroyed");

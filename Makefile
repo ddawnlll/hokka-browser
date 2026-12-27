@@ -247,10 +247,11 @@ image-transient-test: core
 # Multi-document judge (#206): page and chrome documents live side by side;
 # closing one leaves the other unchanged and returns its memory. The same
 # judge runs on Windows (psapi private bytes) and on Linux (/proc smaps).
-multidoc-test: $(BUILD_DIR)/two_docs_test $(BUILD_DIR)/scene_doc_id_test $(BUILD_DIR)/ledger_doc_bytes_test $(BUILD_DIR)/core_snapshot
+multidoc-test: $(BUILD_DIR)/two_docs_test $(BUILD_DIR)/scene_doc_id_test $(BUILD_DIR)/ledger_doc_bytes_test $(BUILD_DIR)/node_doc_id_test $(BUILD_DIR)/core_snapshot
 	./$(BUILD_DIR)/two_docs_test fixtures/welcome.html
 	./$(BUILD_DIR)/scene_doc_id_test fixtures/welcome.html
 	./$(BUILD_DIR)/ledger_doc_bytes_test fixtures/welcome.html
+	./$(BUILD_DIR)/node_doc_id_test fixtures/welcome.html
 	./$(BUILD_DIR)/core_snapshot fixtures/welcome.html
 
 $(BUILD_DIR)/two_docs_test: judges/multidoc/two_docs_test.c $(BUILD_DIR)/libhokka_core.a
@@ -264,6 +265,10 @@ $(BUILD_DIR)/scene_doc_id_test: judges/multidoc/scene_doc_id_test.c $(BUILD_DIR)
 $(BUILD_DIR)/ledger_doc_bytes_test: judges/multidoc/ledger_doc_bytes_test.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) judges/multidoc/ledger_doc_bytes_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/ledger_doc_bytes_test
+
+$(BUILD_DIR)/node_doc_id_test: judges/multidoc/node_doc_id_test.c $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) judges/multidoc/node_doc_id_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/node_doc_id_test
 
 $(BUILD_DIR)/core_snapshot: judges/multidoc/core_snapshot.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
