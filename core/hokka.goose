@@ -2246,7 +2246,12 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // floor; returns ""), 14 semantic table (text = attribute name),
 // 15 scene text (arg1 = scene index; batch 19), 16 scene font
 // family (arg1 = scene index; batch 19), 17 tab reason (arg1 =
-// tab id; batch 19), 18 html5lib tree dump (batch 19).
+// tab id; batch 19), 18 html5lib tree dump (batch 19),
+// 19 append-css-width (arg1 = viewport width milli-px, 0 -> the
+// legacy 900.0 floor; text = CSS bytes; batch 25: op 13 hardcodes
+// 900.0, so a host appending a late sheet to the named document
+// relayouts it at the wrong width — @media (max-width:500px) rules
+// never fire). Op 13 keeps its pinned 900.0 semantics.
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -2295,6 +2300,11 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
     if op == 16 { return hokka_scene_font_family__doc(eng, arg1); }
     if op == 17 { return hokka_tab_reason__doc(eng, arg1); }
     if op == 18 { return hokka_html5lib_tree_dump__doc(eng); }
+    if op == 19 {
+        let width = if arg1 == 0 { 900.0 } else { (arg1 as f32) / 1000.0 };
+        let _ = hokka_append_css__doc(eng, text, width);
+        return "";
+    }
     ""
 }
 

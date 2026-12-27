@@ -1,0 +1,3 @@
+Running as unit: run-p1084479-i118505108.scope; invocation ID: 65916ea71dc34aaa8400e0dd7814ca27
+python3 scripts/check-citations.py
+citation check passed: 1380 citations verified against docs/monograph.md

@@ -1287,3 +1287,62 @@ raw/judges-batch24-wpt.json, raw/judges-batch24-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 25 (commits `7623891` RED judge, fix commit; base
+`be510ba`): an append-css viewport width resolves in the named
+document (stage 1). Batch 16's "every legacy export resolves in
+its named document" held at export granularity, not at argument
+granularity: `hokka_append_css(css, viewport_w)` takes an
+explicit width (the Linux and CLI hosts pass the live viewport),
+but the batch-16 named-document text route (`hokka_doc_state_op_text`
+op 13) carries only the CSS slice and hardcodes the legacy
+900.0 floor — a host appending a late sheet to the chrome
+document from page selection relayouted it at 900px whatever the
+real viewport was, so `@media (max-width:500px)` rules never
+fired and width-relative boxes sized to the wrong container.
+One new op on the existing text multiplex
+(`hokka_doc_state_op_text` op 19 APPEND_CSS_WIDTH,
+arg1 = viewport width milli-px, 0 -> the 900.0 floor), delegating
+to the existing `hokka_append_css__doc` body unchanged; the
+probe-verified discriminator is a long-paragraph fixture loaded
+at 1024 (2 items, content height 70.4, max edge ~1008) whose
+narrow-media sheet wraps it only at 400px (3 items, edge ~388).
+The legacy `hokka_append_css` and batch-16 op 13 keep their
+exact semantics (both pinned by the judge); script boundary
+unchanged: no `__hk_*` prim exposes `hokka_doc_state_op_text`
+(grep-verified in host/js_prims.c: 0 hits, #19). New judge
+`judges/multidoc/append_css_width_route_doc_test.c` (wired
+into `make multidoc-test`).
+
+Batch 25 verified locally (Linux, this worktree, base `be510ba`):
+- RED pre-fix: op 19 unknown -> no wrap, RESULT FAIL exit 1
+  (raw/judges-batch25-red.log).
+- `make multidoc-test` PASS: append_css_width_route_doc RESULT
+  PASS (400px append wraps only the named document from either
+  selection — height grows, widest item fits 400px via batch-19
+  scene reads, other document pinned; 1024px append keeps the
+  load baseline; zero width keeps the 900 floor; unknown
+  op/doc answer "" and mutate nothing; legacy append_css and
+  op-13 pins hold), all prior route judges PASS, two_docs PASS
+  (page 142/chrome 7, 200 cycles growth 0 KiB), v8_forged_handle
+  PASS, core_snapshot unchanged (dom `afd8f0618564a522`, scene
+  `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1380).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch25-red.log,
+raw/judges-batch25-multidoc.log, raw/judges-batch25-citations.log,
+raw/judges-batch25-pageclick.log, raw/judges-batch25-forminput.log,
+raw/judges-batch25-pointersel.log, raw/judges-batch25-v8judge.log,
+raw/judges-batch25-rg.log, raw/judges-batch25-wpt.log,
+raw/judges-batch25-wpt.json, raw/judges-batch25-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.
