@@ -20,6 +20,7 @@ Verifies:
          Pin T-frame length bounds shared with D: digit-first decimals, long-zero acceptance, strtol overflow and short payloads, bare and as suffixes.
          Pin isolated header conjuncts: D hdr[1] and mode byte, sub-3-byte and bar-less headers, empty lengths, missing T second bar, leading NUL, and counted payloads that embed fake headers.
          Pin T hdr[1] rejection, empty-state headers, one-bar T headers in every named state, NUL at hdr[1] and minus-one length-text handling, bare and as suffixes.
+         Pin exact INT_MAX-length short payloads, non-decimal length spellings (hex/underscore), CR-only header lines, NUL inside state/mode fields, trailing lone-newline/header-less suffixes after counted payloads, and three-frame concatenation, bare and as suffixes.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -858,6 +859,58 @@ def test_cli_script_opt_in():
         fields = json.loads(records[1], object_pairs_hook=unique_fields)
         if fields != {"ok": True, "out": [["Character", "y"]]}:
             raise AssertionError(f"unexpected D+T second result: {fields!r}")
+        # Remaining unpinned framing edges share the same gates in
+        # cli/hokka_cli.c: an exact INT_MAX length is a short payload
+        # (blen > flen-pos), hex/underscore spellings fail the trailing-
+        # text check after strtol, a CR alone never terminates a header
+        # (only '\\n' does), and a NUL inside the state or mode field ends
+        # the header scan. After a counted payload, a lone newline or a
+        # header-less tail is a <3-byte / missing-newline failure keeping
+        # only completed records; three concatenated frames stay ordered.
+        for frame in (b"D|0|2147483647\nx", b"D|1|2147483647\nx",
+                      b"T|data||2147483647\nx", b"T|rcdata|title|2147483647\nx",
+                      b"D|0|0x1\nx", b"D|1|0x0\n", b"D|0|1_0\nx",
+                      b"T|data||0x1\nx", b"T|data||1_0\nx",
+                      b"D|0|0\rD|0|0\n", b"D|0|0\r\n",
+                      b"T|da\x00ta||1\nx", b"T|data\x00||1\nx",
+                      b"D|\x00|0\n", b"T|data||1\x00\nx"):
+            batch.write_bytes(frame)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stdout or rejected.stderr:
+                raise AssertionError(f"expected silent rejection of framing-edge frame {frame!r}: exit={rejected.returncode}")
+        for suffix in (b"D|0|2147483647\nx", b"T|data||2147483647\nx",
+                       b"D|0|0x1\nx", b"T|data||0x1\nx",
+                       b"\n", b"extra", b"Q"):
+            batch.write_bytes(b"D|0|0\n" + suffix)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stderr or rejected.stdout != expected_prefix:
+                raise AssertionError(f"unexpected framing-edge suffix {suffix!r}: exit={rejected.returncode}")
+        for prefix, suffix in ((b"D|0|1\nx", b"\n"), (b"T|data||1\nx", b"\n"),
+                               (b"T|data||0\n", b"extra"), (b"D|0|1\nx", b"Q")):
+            batch.write_bytes(prefix + suffix)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stderr or not rejected.stdout.endswith(b"}\n"):
+                raise AssertionError(f"unexpected counted-payload trailing suffix {prefix + suffix!r}: exit={rejected.returncode}")
+            if rejected.stdout.count(b"\n") != 1:
+                raise AssertionError(f"expected exactly one completed record before trailing suffix {prefix + suffix!r}")
+        batch.write_bytes(b"T|data||1\nxT|data||1\nyT|data||1\nz")
+        complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+        records = complete.stdout.splitlines()
+        if complete.returncode or complete.stderr or len(records) != 3:
+            raise AssertionError(f"unexpected triple-T batch: exit={complete.returncode}")
+        for record, expected_char in zip(records, ("x", "y", "z")):
+            fields = json.loads(record, object_pairs_hook=unique_fields)
+            if fields != {"ok": True, "out": [["Character", expected_char]]}:
+                raise AssertionError(f"unexpected triple-T result: {fields!r}")
+        batch.write_bytes(b"D|0|0\nD|1|0\nD|0|0\n")
+        complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+        records = complete.stdout.splitlines()
+        if complete.returncode or complete.stderr or len(records) != 3:
+            raise AssertionError(f"unexpected triple-D batch: exit={complete.returncode}")
+        for record in records:
+            fields = json.loads(record, object_pairs_hook=unique_fields)
+            if fields != {"ok": True, "out": empty_document}:
+                raise AssertionError(f"unexpected triple-D result: {fields!r}")
         # Batch framing requires a seekable regular file: character devices
         # and directories are usage failures, never empty batches. Missing
         # files share that silent exit (open_batch_input / fseek checks).
