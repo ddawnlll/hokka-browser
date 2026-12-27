@@ -1548,9 +1548,9 @@ fn hokka_stress_alloc__doc(eng: Engine&, n_bytes: u32) -> u32 {
 // Adds a listener on handle `h`. Returns listener ID, or 0 on invalid handle.
 // Resolves `h` in the engine its document tag names (batch-12 routing,
 // #206), so registration lands in the handle's own document from either
-// selection; the listener is then consumed by a dispatch begun under
-// that document's selection (dispatch frames carry no document tag and
-// stay selection-bound). A handle neither engine owns answers 0.
+// selection. Chrome listeners mint tagged ids (batch 13: id |
+// DOC_CHROME_TAG) so removal routes by id; page ids stay plain. A handle
+// neither engine owns answers 0.
 export fn hokka_listener_add(h: u64, kind: u32, capture: u32, once: u32) -> u32 {
     if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
         return hokka_listener_add__doc(eng_page, h, kind, capture, once);
@@ -1567,9 +1567,17 @@ fn hokka_listener_add__doc(eng: Engine&, h: u64, kind: u32, capture: u32, once: 
 }
 
 // Removes listener `lid`. Returns 1 if removed, 0 if not found.
+// Routes by the id's document tag (batch-13 tagging, #206): a chrome
+// listener id (DOC_CHROME_TAG set) is removed in the chrome engine and
+// a plain id in the page engine, from either selection; an id neither
+// engine holds answers 0. `lid == 0` answers 0 without touching either
+// engine (0 is never minted).
 export fn hokka_listener_remove(lid: u32) -> u32 {
-    if doc_cur == DOC_CHROME {
-        return hokka_listener_remove__doc(eng_chrome, lid);
+    if lid == 0 {
+        return 0;
+    }
+    if (lid & DOC_CHROME_TAG) != 0 {
+        return hokka_listener_remove__doc(eng_chrome, lid & DOC_CHROME_TAG_CLEAR);
     }
     return hokka_listener_remove__doc(eng_page, lid);
 }
@@ -1580,11 +1588,19 @@ fn hokka_listener_remove__doc(eng: Engine&, lid: u32) -> u32 {
 }
 
 // Begins an event dispatch on `target_h`. Returns frame_id, or 0 on invalid target [M:DISPATCH_SM].
+// Routes by the target handle's document tag (batch-13 routing, #206),
+// mirroring batches 9-12: the frame is pushed in the target's owning
+// engine from either selection, and chrome frames mint tagged ids so
+// next/end route by id. A target neither engine owns answers 0 and
+// begins nothing.
 export fn hokka_dispatch_begin(target_h: u64, kind: u32) -> u32 {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, target_h) != DOC_ID_INVALID {
+        return hokka_dispatch_begin__doc(eng_page, target_h, kind);
+    }
+    if handle_doc_id(eng_chrome, target_h) != DOC_ID_INVALID {
         return hokka_dispatch_begin__doc(eng_chrome, target_h, kind);
     }
-    return hokka_dispatch_begin__doc(eng_page, target_h, kind);
+    0
 }
 
 // Per-document body of hokka_dispatch_begin; `eng` is the selected document's engine [M:I1].
@@ -1593,9 +1609,20 @@ fn hokka_dispatch_begin__doc(eng: Engine&, target_h: u64, kind: u32) -> u32 {
 }
 
 // Returns the next listener ID for `frame_id`, or 0 when dispatch is complete [M:DISPATCH_SM].
+// Routes by the frame id's document tag (batch-13 tagging, #206): the
+// owning engine advances its top frame and stamps the chrome tag on
+// delivered listener ids. `frame_id == 0` answers 0 without touching
+// either engine's orphan counter (0 is never minted).
 export fn hokka_dispatch_next(frame_id: u32) -> u32 {
-    if doc_cur == DOC_CHROME {
-        return hokka_dispatch_next__doc(eng_chrome, frame_id);
+    if frame_id == 0 {
+        return 0;
+    }
+    if (frame_id & DOC_CHROME_TAG) != 0 {
+        let lid = hokka_dispatch_next__doc(eng_chrome, frame_id & DOC_CHROME_TAG_CLEAR);
+        if lid == 0 {
+            return 0;
+        }
+        return lid | DOC_CHROME_TAG;
     }
     return hokka_dispatch_next__doc(eng_page, frame_id);
 }
@@ -1606,9 +1633,15 @@ fn hokka_dispatch_next__doc(eng: Engine&, frame_id: u32) -> u32 {
 }
 
 // Ends `frame_id` normally; returns 1 if default action ran, 0 if canceled.
+// Routes by the frame id's document tag (batch-13 tagging, #206), from
+// either selection; `frame_id == 0` answers 0 without touching either
+// engine's orphan counter (0 is never minted).
 export fn hokka_dispatch_end(frame_id: u32) -> u32 {
-    if doc_cur == DOC_CHROME {
-        return hokka_dispatch_end__doc(eng_chrome, frame_id);
+    if frame_id == 0 {
+        return 0;
+    }
+    if (frame_id & DOC_CHROME_TAG) != 0 {
+        return hokka_dispatch_end__doc(eng_chrome, frame_id & DOC_CHROME_TAG_CLEAR);
     }
     return hokka_dispatch_end__doc(eng_page, frame_id);
 }

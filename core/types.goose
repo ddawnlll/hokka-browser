@@ -620,6 +620,7 @@ const DOC_PAGE: u32 = 0;
 const DOC_CHROME: u32 = 1;
 const DOC_COUNT: u32 = 2;
 const DOC_CHROME_TAG: u32 = 2147483648; // top bit of a handle's generation field
+const DOC_CHROME_TAG_CLEAR: u32 = 2147483647; // DOC_CHROME_TAG cleared: plain per-engine id (#206 batch 13)
 var eng_page: Engine = Engine { .. };
 var eng_chrome: Engine = Engine { .. };
 var doc_cur: u32 = 0;

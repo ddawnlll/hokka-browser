@@ -36,6 +36,10 @@ import types;
 import dom;
 
 // Registers a listener on generational handle `h`. Returns listener ID, or 0 if invalid.
+// The minted id is tagged with the owning document (batch 13, #206):
+// chrome ids carry DOC_CHROME_TAG so `hokka_listener_remove` and the
+// trampoline's next-step routing never consult the selection; the
+// stored Listener.id stays the plain per-engine counter.
 fn listener_add(eng: Engine&, h: u64, kind: u32, capture: bool, once: bool) -> u32 {
     let dense = resolve_handle(eng, h);
     guard dense != NONE_U32 else { return 0; }
@@ -50,6 +54,7 @@ fn listener_add(eng: Engine&, h: u64, kind: u32, capture: bool, once: bool) -> u
         once: once,
         removed: false,
     });
+    if eng.doc_tag != 0 { return lid | eng.doc_tag; }
     lid
 }
 
@@ -78,6 +83,10 @@ fn freeze_path(eng: Engine&, target_dense: u32) -> u32 {
 }
 
 // Starts a resumable dispatch on handle `target_h`. Returns frame_id, or 0 on invalid target.
+// The minted id is tagged with the owning document (batch 13, #206):
+// chrome frames carry DOC_CHROME_TAG so `hokka_dispatch_next`/`end`
+// route by id from either selection; the stored frame_id stays the
+// plain per-engine counter.
 fn dispatch_begin(eng: Engine&, target_h: u64, kind: u32) -> u32 {
     let dense = resolve_handle(eng, target_h);
     guard dense != NONE_U32 else { return 0; }
@@ -110,6 +119,7 @@ fn dispatch_begin(eng: Engine&, target_h: u64, kind: u32) -> u32 {
         stopped: false,
         canceled: false,
     });
+    if eng.doc_tag != 0 { return fid | eng.doc_tag; }
     fid
 }
 
