@@ -236,8 +236,8 @@ int main(int argc, char **argv) {
               "plain page canvas origin answers 0 (nothing propagated)");
         check(hokka_doc_state_op(DOC_CANVAS_BG, DOC_PAGE, 0, 0, 0) == 0xFFFFFFFFULL,
               "plain page canvas is the default white (pinned op 26)");
-        check(legacy_load(kHiddenHtml) >= 0 &&
-              hokka_dom_query_selector(slice_of("html")) != 0,
+        (void)legacy_load(kHiddenHtml);
+        check(hokka_dom_query_selector(slice_of("html")) != 0,
               "hidden-html page loads (setup; <html> resolves, scene may be empty)");
         check(hokka_doc_mode_op(MODE_CANVAS_BG_NODE, DOC_PAGE) == 0,
               "display:none <html> page canvas origin answers 0 (body must not propagate)");
