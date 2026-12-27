@@ -359,6 +359,9 @@ def test_cli_script_opt_in():
                     raise AssertionError(f"unexpected {mode} denial for misreported length")
         # Supply complete payloads for malformed tokenizer headers so a short
         # read cannot mask a missing or extra field separator.
+        # Frame kinds and states are exact bytes: an unknown kind, a lowercase
+        # or uppercase variant, a CRLF terminator and a blank line are all
+        # framing failures, never skipped or case-folded.
         batch = Path(directory) / "batch.bin"
         # strtol accepts signs and leading whitespace. Zero needs no payload,
         # so a short read cannot mask a missing leading-digit check.
@@ -367,7 +370,9 @@ def test_cli_script_opt_in():
                       b"T|data|1\nx", b"T|data|||1\nx",
                       b"T|data|a\x00b|1\nx", b"T|data\x00||1\nx",
                       b"D|0\n", b"D|2|0\n", b"D|0|0|0\n", b"D|0\x00junk|0\n",
-                      b"D|0|0\x00junk\n", b"D|0|1\n", b"D|0|99999999999999999999\n"):
+                      b"D|0|0\x00junk\n", b"D|0|1\n", b"D|0|99999999999999999999\n",
+                      b"X|0|0\n", b"d|0|0\n", b"t|data||1\nx", b"D|0|0\r\n",
+                      b"\n", b"T|DATA||1\nx"):
             batch.write_bytes(frame)
             result = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
             if result.returncode != 1 or result.stdout or result.stderr:
@@ -394,7 +399,9 @@ def test_cli_script_opt_in():
                     if failed.returncode != 1 or failed.stderr:
                         raise AssertionError(f"expected silent batch write failure for {copies} copies")
         # Preserve completed records, but never resume after a bad header.
-        for suffix in (b"D|0|1\n", b"D|2|0\nD|0|0\n", b"T|foo||1\nx", b"T|foo||1\nxD|0|0\n"):
+        for suffix in (b"D|0|1\n", b"D|2|0\nD|0|0\n", b"T|foo||1\nx", b"T|foo||1\nxD|0|0\n",
+                       b"X|0|0\n", b"d|0|0\n", b"D|0|0\r\n", b"\n", b"D|0|0",
+                       b"T|DATA||1\nx", b"t|data||1\nxD|0|0\n"):
             batch.write_bytes(valid_frames + suffix)
             rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
             if rejected.returncode != 1 or rejected.stderr or rejected.stdout != result.stdout:
