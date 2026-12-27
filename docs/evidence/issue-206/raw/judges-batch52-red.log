@@ -1,0 +1,24 @@
+$ make (incremental core) + manual RED build of doc_residue_route_doc_test (batch 52)
+make-exit:0
+$ cc judges/multidoc/doc_residue_route_doc_test.c build/libhokka_core.a ...
+cc-exit:0
+$ ./build/doc_residue_route_doc_test fixtures/welcome.html
+FAIL page raw dense fields equal handle-form slot words (89-91)
+FAIL chrome raw dense fields equal handle-form slot words (89-91)
+FAIL identity words: page (0,0), chrome (CHROME_TAG,1), handle top words agree (93/94)
+FAIL chrome scene item doc_id agrees with op-94 doc_id (pinned)
+FAIL routed height load stamps raw 1200000 page-only; pair answers 1200/700 (92)
+FAIL reloaded page residue fresh and handle forms agree (setup control)
+FAIL width-only relayout leaves raw heights standing (pinned)
+FAIL page focus_dense live before destroy (setup)
+FAIL page canvas_bg_node live before destroy (setup)
+FAIL destroyed canvas origin: raw op-91 keeps stale dense, handle form/color answer cleared/default (divergence)
+FAIL page reset: raw dense fields NONE_U32; identity + standing raw height kept
+FAIL reloaded page re-stamps canvas residue fresh; focus/hover await interaction; height stands
+FAIL chrome reset: raw dense fields NONE_U32; identity kept; raw height was never stamped (0)
+FAIL reloaded chrome re-stamps canvas residue fresh; identity kept
+FAIL batch-16/38/39/40/48/51 pinned reads stand (meta stamps, canvas colours, empty hovers)
+RESULT FAIL
+exit:1
+$ grep -n hokka_doc_state_op host/js_prims.c
+grep found: 1 (1 = no match, #19 boundary holds)
