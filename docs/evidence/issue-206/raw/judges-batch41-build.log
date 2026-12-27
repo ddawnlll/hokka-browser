@@ -1,0 +1,4 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/selection_active_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/selection_active_route_doc_test
+judges/multidoc/selection_active_route_doc_test.c:136:12: warning: ‘slice_eq’ defined but not used [-Wunused-function]
+  136 | static int slice_eq(const uint8_t *p, int64_t len, const char *want) {
+      |            ^~~~~~~~

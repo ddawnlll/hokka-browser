@@ -1,0 +1,21 @@
+FAIL pointer_op(sel_active, page) is 1 from page selection
+FAIL pointer_op(sel_active, chrome) is 1 from page selection
+FAIL op 11 answers 1 in each document from chrome selection
+FAIL repeated sel_active reads never mutate either engine
+FAIL page clear leaves chrome flag and nodes pinned
+FAIL page flag restores on routed begin-select (pinned)
+FAIL chrome clear leaves page flag pinned
+FAIL chrome flag restores on routed begin-select (pinned)
+FAIL page miss leaves chrome flag pinned
+FAIL page flag restores after the miss (pinned)
+FAIL destroyed owner leaves the flag at 1 (document state, no node gate)
+FAIL page destroy leaves chrome flag pinned
+FAIL page reset leaves chrome flag and nodes pinned
+FAIL reloaded page flag answers 1 after a routed begin-select
+FAIL reloaded chrome flag answers 1; page flag pinned
+FAIL unknown-doc/op sel_active reads mutate no flags, nodes or bytes
+FAIL legacy begin_select under page raises page flag; chrome pinned
+FAIL legacy clear under page clears only page flag (pinned)
+FAIL legacy begin_select under chrome raises chrome flag; page pinned
+FAIL legacy clear under chrome clears only chrome flag (pinned)
+RESULT FAIL
