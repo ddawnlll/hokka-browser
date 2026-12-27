@@ -2710,17 +2710,26 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
 // kind), 1 LEAVE, 2 NEEDS_LAYOUT, 3 SELECT_CLICK, 4 BEGIN_SELECT,
 // 5 EXTEND_SELECT, 6 SELECTION_ALL, 7 SELECTION_CLEAR,
 // 8 SELECTION_RECT_COUNT, 10 HIT_TEST_OWNER (handle minted in the
-// named document). Batch 39 fills the reserved op 9: the named
-// document's hovered node (`Engine.hover_dense`, stamped by
-// `pointer_set_hover` on every routed or legacy move/leave — the
-// element under the pointer the `:hover` walk reads — answered as
-// a generational handle minted in that document, or 0 when nothing
-// is hovered, the node is dead, or the document is closed). The
-// hover WRITES already ride ops 0/1 (pinned by the batch-17
-// judge), but until this op a host composing both documents under
-// one selection could learn the hovered element only by switching
-// selection and re-deriving it from a `:hover` restyle; ops 0-8/10
-// keep their exact pinned semantics. No legacy read export exists
+// named document). Batch 41 fills op 11: the named document's live
+// selection-active flag (`Engine.sel_active`, stamped true by every
+// selection-begin body — a routed BEGIN_SELECT / SELECT_CLICK /
+// EXTEND_SELECT / SELECTION_ALL and the legacy selection-bound
+// writes alike — and cleared by `selection_clear` on a routed
+// SELECTION_CLEAR, a click miss, a reflow or a reset; answered
+// 0/1). The selection WRITES already ride ops 3-7 (pinned by the
+// batch-17 judge) and the rect count (op 8) plus selected text
+// (text op 3) already read the selection's extent, but until this
+// op a host composing both documents under one selection could
+// not tell whether the other document holds an active selection —
+// the rect count answers 0 for an active zero-width caret and the
+// text answers "" for an empty-but-active selection, so neither
+// distinguishes "no selection" from "active caret" without
+// switching selection. Unlike the batch-39 hover handle, the flag
+// is document state, not a node gate: destroying the selected
+// text's owner still answers 1 (the host clears on reflow); only
+// clear/miss/reset clear it, and `dom_reset` clears it beside
+// hover/focus, so a closed document answers 0. Ops 0-10 keep
+// their exact pinned semantics. No legacy read export exists
 // for this handle, so nothing changes semantics. Unknown ops and
 // unknown doc_ids answer 0 and mutate neither engine. Script boundary
 // unchanged: no `__hk_*` prim exposes this export (host/js_prims.c
@@ -2757,6 +2766,10 @@ fn hokka_pointer_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_bytes:
         return node_handle(eng, eng.hover_dense);
     }
     if op == 10 { return hokka_hit_test_owner__doc(eng, point_x, point_y); }
+    if op == 11 {
+        if eng.sel_active { return 1; }
+        return 0;
+    }
     0
 }
 

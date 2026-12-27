@@ -2366,3 +2366,81 @@ raw/judges-batch40-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 41 (commits `ac0cde9` RED judge, fix commit; base `44d3a73`):
+the per-document selection-active flag resolves in the named
+document (stage 1, mirroring batches 31-40). `Engine.sel_active`
+(`bool`, `core/types.goose`) — stamped true by every
+selection-begin body (`hokka_pointer_select_click__doc`,
+`select_word_at`, `select_section_at`, `hokka_selection_all__doc`
+in `core/pointer.goose`) and cleared by `selection_clear` on a
+routed SELECTION_CLEAR, a click miss, a reflow, or `dom_reset` —
+had routed WRITES (batch-17 SELECT_CLICK/BEGIN/EXTEND/ALL/CLEAR)
+plus routed rect-count (op 8) and selected-text (text op 3)
+reads, but NO named-document read of the flag itself: the rect
+count answers 0 for an active zero-width caret
+(`rebuild_sel_rects` pushes no rect when `e <= s`) and the text
+answers "" for an empty-but-active selection, so neither
+distinguishes "no selection" from "active caret" — a host
+composing page+chrome under one selection (e.g. to enable
+Copy, or preserve the selection across a reflow) had to switch
+selection and probe, and still could not tell. One new op on
+the existing batch-17 numeric pointer multiplex (no new export,
+no signature change; ops 0-10 keep their exact semantics,
+pinned by the batch-17/39 judges and re-pinned here for ops
+8/9): op 11 answers the named document's live `sel_active`
+(0/1). Unlike the batch-39 hover handle the flag is document
+state, not a node gate: destroying the selected text's owner
+still answers 1 (the host clears on reflow); only
+clear/miss/reset clear it, and `dom_reset` clears the selection
+state beside hover/focus (batch-39 fix), so a closed document
+answers 0. Unknown doc_id/op answer 0 and mutate neither
+engine. Script boundary unchanged: no `__hk_*` prim exposes
+`hokka_pointer_op` (grep-verified in `host/js_prims.c`: 0 hits,
+#19). New judge
+`judges/multidoc/selection_active_route_doc_test.c` (wired into
+`make multidoc-test`). Judge slips fixed in-judge during RED
+(core correct throughout): the routed `PTR_BEGIN_SELECT` miss
+leg was missing its `arg_bytes`, and the text-multiplex pin
+needed the `slice_of("")` + len out-param shape.
+
+Batch 41 verified locally (Linux, this worktree, base `44d3a73`):
+- RED pre-fix: op 11 unknown -> 0 everywhere, RESULT FAIL
+  exit 1, 20 FAIL legs (raw/judges-batch41-red.log).
+- `make multidoc-test` PASS: selection_active_route_doc RESULT
+  PASS (op 11 answers 1 for an active caret in each document
+  from either selection — rect count still 0, which is the
+  point; a routed SELECTION_CLEAR and a routed begin-select
+  miss each clear only the named document; destroying the
+  selected owner leaves the flag at 1 while chrome stands
+  pinned; routed resets + reloads answer 0 until the next
+  begin-select with accounted bytes clipping to 0; unknown
+  doc/op answer 0 and mutate nothing; repeated reads never
+  write; legacy begin-select/clear, batch-17 pointer ops,
+  batch-39 hover op 9 and batch-40 focused-node op 23
+  re-pinned), all prior route judges PASS (27 RESULT PASS
+  legs), two_docs PASS (200 cycles growth 0 KiB),
+  v8_forged_handle PASS, core_snapshot unchanged (dom
+  `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1479).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch41-red.log, raw/judges-batch41-build.log,
+raw/judges-batch41-green.log, raw/judges-batch41-green-build.log,
+raw/judges-batch41-multidoc.log, raw/judges-batch41-citations.log,
+raw/judges-batch41-pageclick.log, raw/judges-batch41-forminput.log,
+raw/judges-batch41-pointersel.log, raw/judges-batch41-v8judge.log,
+raw/judges-batch41-rg.log, raw/judges-batch41-rg-help.log,
+raw/judges-batch41-wpt.log, raw/judges-batch41-wpt.json,
+raw/judges-batch41-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.
