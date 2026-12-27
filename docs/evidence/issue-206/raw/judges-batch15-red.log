@@ -1,0 +1,39 @@
+RED run: doc_query_route_doc_test against pre-fix core (batch 14, base 993318d)
+judges/multidoc/doc_query_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_query_route_doc_test.c:220:30: error: implicit declaration of function ‘hokka_dom_doc_query’; did you mean ‘hokka_dom_doc_id_query’? [-Wimplicit-function-declaration]
+  220 |     uint64_t q_chrome_addr = hokka_dom_doc_query(DOC_QUERY_OP_GET_BY_ID, DOC_CHROME,
+      |                              ^~~~~~~~~~~~~~~~~~~
+      |                              hokka_dom_doc_id_query
+judges/multidoc/doc_query_route_doc_test.c:356:15: error: implicit declaration of function ‘hokka_dom_focus_op’; did you mean ‘hokka_dom_data_op’? [-Wimplicit-function-declaration]
+  356 |         check(hokka_dom_focus_op(FOCUS_OP_AT, 0, 0, (int64_t)(cx * 1000.0f),
+      |               ^~~~~~~~~~~~~~~~~~
+      |               hokka_dom_data_op
+judges/multidoc/doc_query_route_doc_test.c:366:13: error: implicit declaration of function ‘hokka_dom_focus_op_text’; did you mean ‘hokka_dom_set_text’? [-Wimplicit-function-declaration]
+  366 |     slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, DOC_PAGE, 0, 0, 0, &slen);
+      |             ^~~~~~~~~~~~~~~~~~~~~~~
+      |             hokka_dom_set_text
+judges/multidoc/doc_query_route_doc_test.c:366:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  366 |     slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, DOC_PAGE, 0, 0, 0, &slen);
+      |           ^
+judges/multidoc/doc_query_route_doc_test.c:371:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  371 |     slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, DOC_CHROME, 0, 0, 0, &slen);
+      |           ^
+judges/multidoc/doc_query_route_doc_test.c:377:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  377 |     slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, DOC_PAGE, 0, 0, 0, &slen);
+      |           ^
+judges/multidoc/doc_query_route_doc_test.c:393:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  393 |     slice = hokka_dom_focus_op_text(FOCUS_OP_SUBMIT, 0, 0, 0, 0, &slen);
+      |           ^
+judges/multidoc/doc_query_route_doc_test.c:398:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  398 |     slice = hokka_dom_focus_op_text(FOCUS_OP_SUBMIT, 0, 0, 0, 0, &slen);
+      |           ^
+judges/multidoc/doc_query_route_doc_test.c:404:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  404 |     slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, DOC_PAGE, 0, 0, 0, &slen);
+      |           ^
+judges/multidoc/doc_query_route_doc_test.c:408:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  408 |     slice = hokka_dom_focus_op_text(99, DOC_PAGE, 0, 0, 0, &slen);
+      |           ^
+judges/multidoc/doc_query_route_doc_test.c:412:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  412 |     slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, 7, 0, 0, 0, &slen);
+      |           ^
+build_exit=1
