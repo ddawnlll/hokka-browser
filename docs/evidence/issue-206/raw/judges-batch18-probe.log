@@ -1,0 +1,57 @@
+js-off load scene.. scripts=1 title=js-off title len=9 bytes: 70 72 6f 62 65 2d 64 6f 63 |probe-doc|
+js-off script0 len=8 bytes: 76 61 72 20 78 3d 31 3b |var x=1;|
+js-off dump len=285 bytes: 23 64 6f 63 75 6d 65 6e 74 20 28 6e 6f 64 65 73 3d 31 30 2c 20 73 74 79 6c 65 73 3d 34 2c 20 72 75 6c 65 73 3d 30 29 0a 20 20 3c 68 74 6d 6c 3e 20 5b 73 6c 6f 74 3d 31 20 73 74 79 6c 65 3d 30 5d 0a 20 20 20 20 3c 68 65 61 64 3e 20 5b 73 6c 6f 74 3d 32 20 73 74 79 6c 65 3d 31 5d 0a 20 20 20 20 20 20 3c 74 69 74 6c 65 3e 20 5b 73 6c 6f 74 3d 33 20 73 74 79 6c 65 3d 31 5d 0a 20 20 20 20 20 20 20 20 23 74 65 78 74 20 22 70 72 6f 62 65 2d 64 6f 63 22 0a 20 20 20 20 3c 62 6f 64 79 3e 20 5b 73 6c 6f 74 3d 35 20 73 74 79 6c 65 3d 32 5d 0a 20 20 20 20 20 20 3c 73 63 72 69 70 74 3e 20 5b 73 6c 6f 74 3d 36 20 73 74 79 6c 65 3d 31 5d 0a 20 20 20 20 20 20 20 20 23 74 65 78 74 20 22 76 61 72 20 78 3d 31 3b 22 0a 20 20 20 20 20 20 3c 70 3e 20 5b 73 6c 6f 74 3d 38 20 73 74 79 6c 65 3d 33 5d 0a 20 20 20 20 20 20 20 20 23 74 65 78 74 20 22 68 65 6c 6c 6f 22 0a ||
+js-on scripts=1
+js-on script0 len=8 bytes: 76 61 72 20 78 3d 31 3b |var x=1;|
+js-on dump len=285 bytes: 23 64 6f 63 75 6d 65 6e 74 20 28 6e 6f 64 65 73 3d 31 30 2c 20 73 74 79 6c 65 73 3d 34 2c 20 72 75 6c 65 73 3d 30 29 0a 20 20 3c 68 74 6d 6c 3e 20 5b 73 6c 6f 74 3d 31 20 73 74 79 6c 65 3d 30 5d 0a 20 20 20 20 3c 68 65 61 64 3e 20 5b 73 6c 6f 74 3d 32 20 73 74 79 6c 65 3d 31 5d 0a 20 20 20 20 20 20 3c 74 69 74 6c 65 3e 20 5b 73 6c 6f 74 3d 33 20 73 74 79 6c 65 3d 31 5d 0a 20 20 20 20 20 20 20 20 23 74 65 78 74 20 22 70 72 6f 62 65 2d 64 6f 63 22 0a 20 20 20 20 3c 62 6f 64 79 3e 20 5b 73 6c 6f 74 3d 35 20 73 74 79 6c 65 3d 32 5d 0a 20 20 20 20 20 20 3c 73 63 72 69 70 74 3e 20 5b 73 6c 6f 74 3d 36 20 73 74 79 6c 65 3d 31 5d 0a 20 20 20 20 20 20 20 20 23 74 65 78 74 20 22 76 61 72 20 78 3d 31 3b 22 0a 20 20 20 20 20 20 3c 70 3e 20 5b 73 6c 6f 74 3d 38 20 73 74 79 6c 65 3d 33 5d 0a 20 20 20 20 20 20 20 20 23 74 65 78 74 20 22 68 65 6c 6c 6f 22 0a ||
+noscript js-off dump len=260 bytes: 23 64 6f 63 75 6d 65 6e 74 20 28 6e 6f 64 65 73 3d 39 2c 20 73 74 79 6c 65 73 3d 34 2c 20 72 75 6c 65 73 3d 30 29 0a 20 20 3c 68 74 6d 6c 3e 20 5b 73 6c 6f 74 3d 31 20 73 74 79 6c 65 3d 30 5d 0a 20 20 20 20 3c 68 65 61 64 3e 20 5b 73 6c 6f 74 3d 32 20 73 74 79 6c 65 3d 31 5d 0a 20 20 20 20 3c 62 6f 64 79 3e 20 5b 73 6c 6f 74 3d 33 20 73 74 79 6c 65 3d 32 5d 0a 20 20 20 20 20 20 3c 65 6c 65 6d 3e 20 5b 73 6c 6f 74 3d 34 20 73 74 79 6c 65 3d 31 5d 0a 20 20 20 20 20 20 20 20 3c 70 3e 20 5b 73 6c 6f 74 3d 35 20 73 74 79 6c 65 3d 33 5d 0a 20 20 20 20 20 20 20 20 20 20 23 74 65 78 74 20 22 6e 6f 73 63 72 69 70 74 2d 74 65 78 74 22 0a 20 20 20 20 20 20 3c 70 3e 20 5b 73 6c 6f 74 3d 37 20 73 74 79 6c 65 3d 33 5d 0a 20 20 20 20 20 20 20 20 23 74 65 78 74 20 22 6d 61 69 6e 22 0a ||
+js-off noscript contains text=1
+noscript js-on dump len=236 bytes: 23 64 6f 63 75 6d 65 6e 74 20 28 6e 6f 64 65 73 3d 38 2c 20 73 74 79 6c 65 73 3d 34 2c 20 72 75 6c 65 73 3d 30 29 0a 20 20 3c 68 74 6d 6c 3e 20 5b 73 6c 6f 74 3d 31 20 73 74 79 6c 65 3d 30 5d 0a 20 20 20 20 3c 68 65 61 64 3e 20 5b 73 6c 6f 74 3d 32 20 73 74 79 6c 65 3d 31 5d 0a 20 20 20 20 3c 62 6f 64 79 3e 20 5b 73 6c 6f 74 3d 33 20 73 74 79 6c 65 3d 32 5d 0a 20 20 20 20 20 20 3c 65 6c 65 6d 3e 20 5b 73 6c 6f 74 3d 34 20 73 74 79 6c 65 3d 31 5d 0a 20 20 20 20 20 20 20 20 23 74 65 78 74 20 22 3c 70 3e 6e 6f 73 63 72 69 70 74 2d 74 65 78 74 3c 2f 70 3e 22 0a 20 20 20 20 20 20 3c 70 3e 20 5b 73 6c 6f 74 3d 36 20 73 74 79 6c 65 3d 33 5d 0a 20 20 20 20 20 20 20 20 23 74 65 78 74 20 22 6d 61 69 6e 22 0a |#document (nodes=8, styles=4, rules=0)
+  <html> [slot=1 style=0]
+    <head> [slot=2 style=1]
+    <body> [slot=3 style=2]
+      <elem> [slot=4 style=1]
+        #text "<p>noscript-text</p>"
+      <p> [slot=6 style=3]
+        #text "main"
+|
+js-on noscript contains text=1
+light canvas=ffffffff scene=1
+dark-after-recompute n=1 canvas=ff101010 scene=1
+dark-load canvas=ff101010 scene=1
+charset-1254 dump len=171 bytes: 23 64 6f 63 75 6d 65 6e 74 20 28 6e 6f 64 65 73 3d 36 2c 20 73 74 79 6c 65 73 3d 34 2c 20 72 75 6c 65 73 3d 30 29 0a 20 20 3c 68 74 6d 6c 3e 20 5b 73 6c 6f 74 3d 31 20 73 74 79 6c 65 3d 30 5d 0a 20 20 20 20 3c 68 65 61 64 3e 20 5b 73 6c 6f 74 3d 32 20 73 74 79 6c 65 3d 31 5d 0a 20 20 20 20 3c 62 6f 64 79 3e 20 5b 73 6c 6f 74 3d 33 20 73 74 79 6c 65 3d 32 5d 0a 20 20 20 20 20 20 3c 70 3e 20 5b 73 6c 6f 74 3d 34 20 73 74 79 6c 65 3d 33 5d 0a 20 20 20 20 20 20 20 20 23 74 65 78 74 20 22 63 68 61 72 c4 b1 22 0a |#document (nodes=6, styles=4, rules=0)
+  <html> [slot=1 style=0]
+    <head> [slot=2 style=1]
+    <body> [slot=3 style=2]
+      <p> [slot=4 style=3]
+        #text "charı"
+|
+contains c5 9f? 0
+charset-none dump len=172 bytes: 23 64 6f 63 75 6d 65 6e 74 20 28 6e 6f 64 65 73 3d 36 2c 20 73 74 79 6c 65 73 3d 34 2c 20 72 75 6c 65 73 3d 30 29 0a 20 20 3c 68 74 6d 6c 3e 20 5b 73 6c 6f 74 3d 31 20 73 74 79 6c 65 3d 30 5d 0a 20 20 20 20 3c 68 65 61 64 3e 20 5b 73 6c 6f 74 3d 32 20 73 74 79 6c 65 3d 31 5d 0a 20 20 20 20 3c 62 6f 64 79 3e 20 5b 73 6c 6f 74 3d 33 20 73 74 79 6c 65 3d 32 5d 0a 20 20 20 20 20 20 3c 70 3e 20 5b 73 6c 6f 74 3d 34 20 73 74 79 6c 65 3d 33 5d 0a 20 20 20 20 20 20 20 20 23 74 65 78 74 20 22 63 68 61 72 ef bf bd 22 0a |#document (nodes=6, styles=4, rules=0)
+  <html> [slot=1 style=0]
+    <head> [slot=2 style=1]
+    <body> [slot=3 style=2]
+      <p> [slot=4 style=3]
+        #text "char�"
+|
+no-charset contains c5 9f? 0
+ledger_doc(page)=1135 total=1135 dom_nodes_op0=10
+stress_alloc(4096)=4096 ledger_doc(page)=1135 total=1135
+ledger json after stress len=255 bytes: 7b 0a 20 20 22 62 75 64 67 65 74 5f 62 79 74 65 73 22 3a 20 31 30 37 33 37 34 31 38 32 34 2c 0a 20 20 22 74 6f 74 61 6c 5f 61 63 63 6f 75 6e 74 65 64 5f 62 79 74 65 73 22 3a 20 31 31 33 35 2c 0a 20 20 22 70 61 67 65 5f 62 79 74 65 73 22 3a 20 31 31 33 35 2c 0a 20 20 22 63 6f 72 65 5f 64 6f 6d 5f 62 79 74 65 73 22 3a 20 36 38 30 2c 0a 20 20 22 63 6f 72 65 5f 74 65 78 74 5f 63 73 73 5f 62 79 74 65 73 22 3a 20 32 37 2c 0a 20 20 22 63 6f 72 65 5f 69 72 5f 62 79 74 65 73 22 3a 20 34 32 38 2c 0a 20 20 22 69 6d 61 67 65 5f 62 79 74 65 73 22 3a 20 30 2c 0a 20 20 22 62 72 6f 77 73 65 72 5f 75 69 5f 62 79 74 65 73 22 3a 20 30 2c 0a 20 20 22 67 70 75 5f 73 75 72 66 61 63 65 5f 62 79 74 65 73 22 3a 20 30 2c 0a 20 20 22 74 61 62 73 22 3a 20 5b 0a 0a 20 20 5d 0a 7d 0a |{
+  "budget_bytes": 1073741824,
+  "total_accounted_bytes": 1135,
+  "page_bytes": 1135,
+  "core_dom_bytes": 680,
+  "core_text_css_bytes": 27,
+  "core_ir_bytes": 428,
+  "image_bytes": 0,
+  "browser_ui_bytes": 0,
+  "gpu_surface_bytes": 0,
+  "tabs": [
+
+  ]
+}
+|
+parse_only nodes=10 scripts=1 styles=1 scene=0 title=parse_only title len=9 bytes: 70 72 6f 62 65 2d 64 6f 63 |probe-doc|
+after reset: doc_bytes=0 nodes_op0=0 title_len=0
+PROBE DONE

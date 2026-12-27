@@ -1,0 +1,27 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_lifecycle_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_lifecycle_route_doc_test
+judges/multidoc/doc_lifecycle_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_lifecycle_route_doc_test.c:241:24: error: implicit declaration of function ‘hokka_doc_lifecycle_op_text’; did you mean ‘hokka_doc_state_op_text’? [-Wimplicit-function-declaration]
+  241 |         uint64_t got = hokka_doc_lifecycle_op_text(
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |                        hokka_doc_state_op_text
+judges/multidoc/doc_lifecycle_route_doc_test.c:321:15: error: implicit declaration of function ‘hokka_doc_lifecycle_op’; did you mean ‘hokka_doc_state_op’? [-Wimplicit-function-declaration]
+  321 |         (void)hokka_doc_lifecycle_op(LIFE_SET_JS_ENABLED, DOC_CHROME, 1, 0, 0);
+      |               ^~~~~~~~~~~~~~~~~~~~~~
+      |               hokka_doc_state_op
+judges/multidoc/doc_lifecycle_route_doc_test.c:476:15: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  476 |         slice = hokka_doc_lifecycle_op_text(99, DOC_PAGE, 0, 0, slice_of(kPageHtml), &slen);
+      |               ^
+judges/multidoc/doc_lifecycle_route_doc_test.c:478:15: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  478 |         slice = hokka_doc_lifecycle_op_text(
+      |               ^
+judges/multidoc/doc_lifecycle_route_doc_test.c:481:15: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  481 |         slice = hokka_doc_lifecycle_op_text(
+      |               ^
+judges/multidoc/doc_lifecycle_route_doc_test.c:221:20: warning: variable ‘slice’ set but not used [-Wunused-but-set-variable]
+  221 |     const uint8_t *slice = 0;
+      |                    ^~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c: At top level:
+judges/multidoc/doc_lifecycle_route_doc_test.c:129:12: warning: ‘slice_eq’ defined but not used [-Wunused-function]
+  129 | static int slice_eq(const uint8_t *ptr, int64_t len, const char *want) {
+      |            ^~~~~~~~
+make: *** [Makefile:327: build/doc_lifecycle_route_doc_test] Error 1
