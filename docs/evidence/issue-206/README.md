@@ -243,3 +243,38 @@ raw/judges-batch8-supplementary.log, raw/judges-batch8-wpt.log. #206
 stays OPEN: the variable-document record stage (doc_id records in
 shared arrays for iframes/DOMParser) remains; #243 remains blocked on
 that stage.
+
+Batch 9 (this commit, base `1f6d2e9`, judge-first): `hokka_dom_node_info`
+resolves in the handle's document (stage 1, mirroring batch 7).
+Batch 7 made a node's owning document reportable without consulting
+`doc_cur`, but the tree queries behind it still resolved only in the
+selected engine — a page handle read while chrome was selected (or
+vice versa) returned 0 or the wrong tree. The export now routes by
+the handle's document tag (`handle_doc_id` probe, page then chrome,
+the same pattern as `hokka_dom_doc_id_query`); a handle neither
+engine owns (null/stale/foreign) reports 0. Handle-returning ops
+keep minting in the owning engine, so children and parents carry
+the owning document's tag. No signature change; the `__doc` body is
+unchanged. New judge `judges/multidoc/node_info_doc_test.c` walks
+both trees via ops 2/5/6 from EITHER selection and pins chrome
+`#addr` attr count/parent readable from page selection.
+
+Batch 9 verified locally (Linux, this worktree, base `1f6d2e9`):
+- `make multidoc-test` PASS: node_info_doc (both trees walkable from
+  either selection; null handle 0), two_docs PASS (page 142/chrome
+  7, 200 cycles growth 0 KiB), scene_doc_id PASS, ledger_doc_bytes
+  PASS (page=39781 chrome=2608), node_doc_id PASS, sem_doc_id PASS;
+  core_snapshot unchanged (dom `afd8f0618564a522`,
+  scene `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make page-click-test` exit 0 (CLICKED OK, flex reflow,
+  MessageChannel ping/clone); `make citations` PASS (1265).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`: 912/915
+  (99.7%, wpt_commit 7901dcf) — identical baseline; 3 pre-existing
+  FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch9.log, raw/judges-batch9-red.log,
+raw/judges-batch9-supplementary.log, raw/judges-batch9-wpt.log. #206
+stays OPEN: the variable-document record stage (doc_id records in
+shared arrays for iframes/DOMParser) remains; #243 remains blocked on
+that stage.
