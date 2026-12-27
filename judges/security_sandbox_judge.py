@@ -911,6 +911,56 @@ def test_cli_script_opt_in():
             fields = json.loads(record, object_pairs_hook=unique_fields)
             if fields != {"ok": True, "out": empty_document}:
                 raise AssertionError(f"unexpected triple-D result: {fields!r}")
+        batch.write_bytes(b"D|0|0\nD|1|1\nx")
+        complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+        records = complete.stdout.splitlines()
+        if complete.returncode or complete.stderr or len(records) != 2:
+            raise AssertionError(f"unexpected D|0|0/D|1|1 concat batch: exit={complete.returncode}")
+        for record, expected in zip(records, (empty_document, '| <html>\n|   <head>\n|   <body>\n|     "x"\n')):
+            fields = json.loads(record, object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
+                raise AssertionError(f"unexpected D|0|0/D|1|1 concat result: {fields!r}")
+        # strtol range gate at the last(long) boundary: an exact LONG_MAX
+        # length is a short counted payload (blen > flen-pos), and
+        # LONG_MAX+1 trips errno==ERANGE before any wrap can occur --
+        # bare, with leading zeros, and as suffixes in both D modes and T.
+        # A T header with no terminating newline at EOF stops the batch
+        # like D, and a CR or tab inside the state or last-tag field is
+        # data (never a match), while an empty last-tag never closes a
+        # tag state; an embedded NUL in the last-tag field ends the
+        # header scan, so the frame is rejected.
+        for frame in (b"D|0|9223372036854775807\nx", b"D|1|9223372036854775807\nx",
+                      b"T|data||9223372036854775807\nx",
+                      b"T|rcdata|title|9223372036854775807\nx",
+                      b"D|0|0009223372036854775807\nx",
+                      b"D|0|9223372036854775808\n", b"T|data||9223372036854775808\nx",
+                      b"T|data\r||1\nx", b"T|rcdata\r|title|8\n</title>",
+                      b"T|data\t||1\nx", b"T|data||1", b"D|0|0",
+                      b"T|data|\x00|1\nx", b"T|data|ti\x00tle|1\nx"):
+            batch.write_bytes(frame)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stdout or rejected.stderr:
+                raise AssertionError(f"expected silent rejection of LONG_MAX/CR/tab frame {frame[:48]!r}: exit={rejected.returncode}")
+        for suffix in (b"D|0|9223372036854775807\nx", b"T|data||9223372036854775807\nx",
+                       b"T|data||1", b"T|data\r||1\nx"):
+            batch.write_bytes(b"D|0|0\n" + suffix)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stderr or rejected.stdout != expected_prefix:
+                raise AssertionError(f"unexpected LONG_MAX/CR/tab suffix {suffix[:48]!r}: exit={rejected.returncode}")
+        for frame, expected in (
+                (tokenizer_frame(b"rcdata", b"title\r", b"</title>"), [["Character", "</title>"]]),
+                (tokenizer_frame(b"rcdata", b"\rtitle", b"</title>"), [["Character", "</title>"]]),
+                (tokenizer_frame(b"rcdata", b"title\t", b"</title>"), [["Character", "</title>"]]),
+                (tokenizer_frame(b"script", b"", b"</script>"), [["Character", "</script>"]]),
+                (tokenizer_frame(b"rawtext", b"", b"</xmp>"), [["Character", "</xmp>"]])):
+            batch.write_bytes(frame)
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(records) != 1:
+                raise AssertionError(f"unexpected CR/tab last-tag batch {frame[:48]!r}: exit={complete.returncode}")
+            fields = json.loads(records[0], object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
+                raise AssertionError(f"unexpected CR/tab last-tag result for {frame[:48]!r}: {fields!r}")
         # Batch framing requires a seekable regular file: character devices
         # and directories are usage failures, never empty batches. Missing
         # files share that silent exit (open_batch_input / fseek checks).
