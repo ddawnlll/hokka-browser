@@ -15,7 +15,8 @@
 //   refused; 200 chrome load/close cycles do not grow private memory.
 //
 // WHERE
-//   windows/build-windows-app.ps1 ──builds/runs──▶ this test ──▶ core exports
+//   windows/build-windows-app.ps1 or `make multidoc-test` ──builds/runs──▶
+//   this test ──▶ core exports
 //
 // INVARIANTS
 //   - Judge and implementation change in separate commits [M:I10].
@@ -23,9 +24,13 @@
 //
 // MONOGRAPH   [M:I10] [M:I9] [M:I1] [M:HOKKA_UI]
 // ============================================================================
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <psapi.h>
+#else
+#include <unistd.h>
+#endif
 
 #include <stdint.h>
 #include <stdio.h>
@@ -78,11 +83,28 @@ static uint32_t load(const char *html, int64_t len) {
     return hokka_load_html(s, 1024.0f);
 }
 
-// Private bytes of this process.
+// Private bytes of this process. Windows feeds this judge from
+// GetProcessMemoryInfo; POSIX reads the same-physical-page counted-once
+// Private_Clean/Private_Dirty of /proc/self/smaps_rollup (Linux).
 static size_t private_bytes(void) {
+#ifdef _WIN32
     PROCESS_MEMORY_COUNTERS_EX pmc;
     GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&pmc, sizeof(pmc));
     return pmc.PrivateUsage;
+#else
+    FILE *f = fopen("/proc/self/smaps_rollup", "r");
+    if (!f) return 0;
+    char line[256];
+    size_t total = 0;
+    while (fgets(line, sizeof(line), f)) {
+        if (strncmp(line, "Private_Clean:", 14) == 0 ||
+            strncmp(line, "Private_Dirty:", 14) == 0) {
+            total += (size_t)strtoull(line + 14, NULL, 10) * 1024;
+        }
+    }
+    fclose(f);
+    return total;
+#endif
 }
 
 static const char kChrome[] =

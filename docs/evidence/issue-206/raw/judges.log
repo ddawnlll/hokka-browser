@@ -1,0 +1,22 @@
+base: c16baab3d1c1af061d89529ca3e0c57f4e433d47
+branch: integrate/hermes-336h
+--- make multidoc-test ---
+./build/two_docs_test fixtures/welcome.html
+chrome cycles: private 5660 KiB after 20, 5660 KiB after 200 (growth 0 KiB)
+two_docs (#206) PASS: page 142 items, chrome 7 items, isolation and close verified
+./build/core_snapshot fixtures/welcome.html
+welcome.html dom=afd8f0618564a522 scene=d3bff6648ee843f8 sem=8c4134413dacff63 n=142
+--- regression_gate --self-test ---
+[PASS] GATE-SELFTEST: injected WPT, denominator, FRT p95, Peak RSS, and SHA regressions all rejected
+--- wpt_runner --hokka-only --suite url ---
+
+=== GENUINE UPSTREAM WPT RESULTS ===
+  WPT url/urltestdata.json (915 vectors) total= 915  Hokka= 912 ( 99.7%)
+  TOTAL                                  total= 915  Hokka= 912 ( 99.7%)
+Execution summary: {'discovered_html': 0, 'selected_subtests_and_tests': 915, 'executed': 915, 'passed': 912, 'failed': 3, 'crashed': 0, 'timed_out': 0, 'unsupported': 0, 'infra_error': 0, 'not_run': 0}
+Saved -> /home/quant/src/hokka-336h/build/wpt-report.json and /home/quant/src/hokka-336h/build/wpt-report.html
+--- citations/l10n/strings ---
+python3 scripts/gen-l10n-tables.py --check
+gen-l10n-tables: OK (91 messages x 3 locales)
+python3 scripts/check-hardcoded-strings.py
+check-hardcoded-strings: OK (7 migrated files clean)

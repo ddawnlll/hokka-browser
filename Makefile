@@ -62,7 +62,7 @@ endif
 
 .PHONY: all core v8-lib cli v8-judge encoding-lexbor-test \
         memory-history-test pointer-selection-test \
-        form-input-test image-transient-test page-click-test \
+        form-input-test image-transient-test page-click-test multidoc-test \
         h0 test run semantic benchmark citations evidence-validate \
         image-mem-judge image-mem-charts \
         image-display-judge image-display-charts \
@@ -244,7 +244,22 @@ image-transient-test: core
 	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Icore judges/image_transient_test.c core/image.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
 	./$(BUILD_DIR)/image_transient_test
 
-test: all citations l10n-check l10n-test hardcoded-strings-check entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test page-click-test
+# Multi-document judge (#206): page and chrome documents live side by side;
+# closing one leaves the other unchanged and returns its memory. The same
+# judge runs on Windows (psapi private bytes) and on Linux (/proc smaps).
+multidoc-test: $(BUILD_DIR)/two_docs_test $(BUILD_DIR)/core_snapshot
+	./$(BUILD_DIR)/two_docs_test fixtures/welcome.html
+	./$(BUILD_DIR)/core_snapshot fixtures/welcome.html
+
+$(BUILD_DIR)/two_docs_test: judges/multidoc/two_docs_test.c $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) judges/multidoc/two_docs_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/two_docs_test
+
+$(BUILD_DIR)/core_snapshot: judges/multidoc/core_snapshot.c $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) judges/multidoc/core_snapshot.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/core_snapshot
+
+test: all citations l10n-check l10n-test hardcoded-strings-check entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test page-click-test multidoc-test
 	python3 judges/run_judges.py
 	python3 judges/select_control_judge.py
 	python3 judges/message_channel_judge.py
