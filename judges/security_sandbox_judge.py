@@ -12,6 +12,7 @@ Verifies:
   SEC-4: Reject trailing arguments, misplaced profiling options, document FIFOs, unseekable batch inputs, NUL in batch headers, readerless PPM FIFOs and image paths that overwrite input or each other.
          Require exact missing and trailing argument errors, ordered batch results, failure on lost output and a stop at the first malformed or truncated frame.
          Accept leading-zero decimal lengths and empty regular batches; require silent usage failure for non-regular batch inputs.
+         Pin acceptance of every tokenizer state with its last-tag match rule, and D-mode equivalence.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -426,6 +427,78 @@ def test_cli_script_opt_in():
                 fields = json.loads(record, object_pairs_hook=unique_fields)
                 if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
                     raise AssertionError(f"unexpected complete batch result for {frame!r}")
+        # Every tokenizer state is accepted (data, rcdata, rawtext, script,
+        # plaintext, cdata) so a future narrowing cannot pass silently. In
+        # rcdata/rawtext/script only a matching last tag closes the state;
+        # plaintext and cdata never tag-tokenize their payload. D modes 0
+        # and 1 are equivalent tree dumps (cli/hokka_cli.c ignores hdr[2]
+        # beyond the 0/1 check); pin exact bytes so a divergence is visible.
+        def tokenizer_frame(state, last_tag, payload):
+            return (b"T|" + state + b"|" + last_tag + b"|"
+                    + str(len(payload)).encode() + b"\n" + payload)
+        state_frames = (
+            tokenizer_frame(b"rcdata", b"title", b"</title>"),
+            tokenizer_frame(b"rcdata", b"title", b"</foo>"),
+            tokenizer_frame(b"rawtext", b"xmp", b"</xmp>"),
+            tokenizer_frame(b"script", b"script", b"</script>"),
+            tokenizer_frame(b"script", b"script", b"</style>"),
+            tokenizer_frame(b"plaintext", b"", b"<b>x</b>"),
+            tokenizer_frame(b"cdata", b"", b"<![CDATA[x]]>"),
+            tokenizer_frame(b"data", b"", b"<![CDATA[x]]>"),
+        )
+        state_outputs = (
+            [["EndTag", "title"]],
+            [["Character", "</foo>"]],
+            [["EndTag", "xmp"]],
+            [["EndTag", "script"]],
+            [["Character", "</style>"]],
+            [["Character", "<b>x</b>"]],
+            [["Character", "<![CDATA[x"]],
+            [["Comment", "[CDATA[x]]"]],
+        )
+        for frame, expected in zip(state_frames, state_outputs):
+            batch.write_bytes(frame)
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(records) != 1:
+                raise AssertionError(f"unexpected tokenizer-state batch {frame!r}: exit={complete.returncode}")
+            fields = json.loads(records[0], object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
+                raise AssertionError(f"unexpected tokenizer-state result for {frame!r}")
+        # All six states in one batch keep ordered, independent results.
+        combined = b"".join(tokenizer_frame(state, b"", b"x") for state in
+                            (b"data", b"rcdata", b"rawtext", b"script", b"plaintext", b"cdata"))
+        batch.write_bytes(combined)
+        complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+        combined_records = complete.stdout.splitlines()
+        if complete.returncode or complete.stderr or len(combined_records) != 6:
+            raise AssertionError(f"unexpected combined-state batch: exit={complete.returncode}")
+        for record in combined_records:
+            fields = json.loads(record, object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields != {"ok": True, "out": [["Character", "x"]]}:
+                raise AssertionError("unexpected combined-state result")
+        # D modes 0 and 1 emit identical tree dumps for the same payload.
+        script_payload = b"<script>x</script>"
+        script_dump = "| <html>\n|   <head>\n|     <script>\n|       \"x\"\n|   <body>\n"
+        for frame in (b"D|0|18\n" + script_payload, b"D|1|18\n" + script_payload):
+            batch.write_bytes(frame)
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(records) != 1:
+                raise AssertionError(f"unexpected D-mode batch {frame!r}: exit={complete.returncode}")
+            fields = json.loads(records[0], object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields != {"ok": True, "out": script_dump}:
+                raise AssertionError(f"unexpected D-mode result for {frame!r}")
+        # Near-miss state names after a valid frame stop the batch, keeping
+        # only the completed record (mirrors the unknown-kind suffix rule).
+        for suffix in (b"T|DATA||1\nx", b"T|dat||1\nx", b"T|dataa||1\nx", b"T|CDATA||1\nx"):
+            batch.write_bytes(b"D|0|0\n" + suffix)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            expected_prefix = (
+                b'{"ok":true,"out":"| <html>\\n|   <head>\\n|   <body>\\n"}\n')
+            if (rejected.returncode != 1 or rejected.stderr
+                    or rejected.stdout != expected_prefix):
+                raise AssertionError(f"unexpected near-miss state suffix {suffix!r}: exit={rejected.returncode}")
         # Batch framing requires a seekable regular file: character devices
         # and directories are usage failures, never empty batches. Missing
         # files share that silent exit (open_batch_input / fseek checks).
