@@ -399,7 +399,11 @@ int main(int argc, char **argv) {
             SceneItem_g it = hokka_scene_item_op(DOC_PAGE, (uint32_t)i);
             if (it.kind_g == 3) {
                 seen++;
-                if (seen == 1) { found_id = it.img_id_g; found_w = it.w_g; found_h = it.h_g; }
+                // idx 0 is unstamped in this fresh fixture, so the
+                // idx-1 item is the FIRST kind-3 item (seen == 0;
+                // probe-batch28b) — batch 26's walker counted a
+                // stamped idx 0 beside it.
+                if (seen == 0) { found_id = it.img_id_g; found_w = it.w_g; found_h = it.h_g; }
             }
         }
         snprintf(label, sizeof(label),

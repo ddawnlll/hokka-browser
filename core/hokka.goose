@@ -2582,6 +2582,17 @@ export fn hokka_stage_timings_op(doc_id: u32) -> StageTimings {
 // arg_bytes = viewport width milli-px (0 -> 900.0, the legacy
 // floor in the body) in bits 20..63 and DPR in milli-units in bits
 // 0..19, so 1250 means 1.25; returns (width << 32) | height).
+// Batch 28 widens the stamp once more without touching ops 0-3:
+// 4 SET_META_DECODED_FULL_DIMS (arg1 = image index in bits 0..30
+// with the failed flag in bit 31 — the DOC_CHROME_TAG packing
+// idiom; an index >= 2^31 is out of range in every engine, so the
+// flag can never alias a live image — arg2 = nat_w in bits
+// 16..31 and nat_h in bits 0..15, 16-bit fields like op 3's,
+// arg_bytes = the FULL u32 img_id in bits 32..63 with dec_w in
+// bits 16..31 and dec_h in bits 0..15; returns 0). Op 2's
+// dimensions clamp to 8 bits, so op 4 is the only routed stamp
+// that carries a real decode's dimensions; ops 0-3 keep their
+// pinned semantics.
 // Ops 0/1 keep their exact truncating packed semantics (both
 // pinned by the batch-26 judge): op 0's 8-bit img_id and 12-bit
 // dimensions silently stamp the wrong decoded image for ids or
@@ -2649,6 +2660,23 @@ fn hokka_image_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_bytes: u
         let dpr_milli = (arg_bytes & 1048575) as u32;
         let dpr = (dpr_milli as f32) / 1000.0;
         return hokka_image_target_size__doc(eng, arg1, natural_w, natural_h, viewport_w, dpr);
+    }
+    if op == 4 {
+        // Full-dims stamp (batch 28): the failed flag rides arg1's
+        // top bit beside the index (the DOC_CHROME_TAG idiom), so
+        // arg2 and arg_bytes carry the full record — 16-bit natural
+        // dims in arg2, the full u32 img_id and 16-bit decoded
+        // dims in arg_bytes — where op 2 clamped them to 8 bits.
+        let image_idx = arg1 & 2147483647;
+        let failed: u8 = if (arg1 & 2147483648) != 0 { 1 } else { 0 };
+        let image_id = (arg_bytes >> 32) as u32;
+        let natural_w = arg2 >> 16;
+        let natural_h = arg2 & 65535;
+        let decoded_w = ((arg_bytes >> 16) & 65535) as u32;
+        let decoded_h = (arg_bytes & 65535) as u32;
+        hokka_image_set_meta_decoded__doc(eng, image_idx, image_id, natural_w, natural_h,
+                                          decoded_w, decoded_h, failed);
+        return 0;
     }
     0
 }

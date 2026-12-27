@@ -1493,3 +1493,69 @@ raw/probe-batch27.c, raw/probe-batch27c.c.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 28 (commits `cb4f1e0` RED judge, fix commit; base `d343828`):
+decoded-image dimensions resolve losslessly in the named document
+(stage 1). Batch 26 widened only the img_id on `hokka_image_op`
+op 2; its four dimensions clamp to 8-bit fields (0..255), so every
+real decode (>255 px per axis; decoder cap 4096) stamps a 255x255
+record in the named document — the intrinsic box collapses
+(probe-batch28 leg B: legacy 5000x4500 -> 1008x907.2, op 2 ->
+255x255) and a CSS background's source rect fills the box instead
+of the decoded variant's slice (leg F: legacy dec 1000x900 ->
+src 40x20 in a 200x100 box; op 2 -> 200x100). One new op on the
+existing multiplex (no new export, no signature change; ops 0-3
+keep their exact semantics, pinned by the judge incl. by both
+prior image judges, mirroring batches 22-27): op 4
+SET_META_DECODED_FULL_DIMS (arg1 = image index in bits 0..30 with
+the failed flag in bit 31 — the DOC_CHROME_TAG packing idiom; an
+index >= 2^31 is out of range in every engine — arg2 = nat_w in
+bits 16..31 / nat_h in bits 0..15, 16-bit fields like batch-26
+op 3, above the 4096 decoder cap and the 16384 layout cap;
+arg_bytes = full u32 img_id in bits 32..63 with dec_w in bits
+16..31 / dec_h in bits 0..15), delegating to the existing
+`hokka_image_set_meta_decoded__doc` body unchanged. Script
+boundary unchanged: no `__hk_*` prim exposes `hokka_image_op`
+(grep-verified in host/js_prims.c: 0 image-prim hits, #19). New
+judge `judges/multidoc/image_dims_route_doc_test.c` (wired into
+`make multidoc-test`); one judge correction folded in during
+GREEN (fixture bug, core correct throughout, verified by
+throwaway probe preserved at raw/probe-batch28b.c): the leg-6
+walker counts the idx-1 item as the first kind-3 item because
+idx 0 is unstamped in that fresh fixture (batch 26's walker
+counted a stamped idx 0 beside it).
+
+Batch 28 verified locally (Linux, this worktree, base `d343828`):
+- RED pre-fix: op 4 unknown -> no stamp, RESULT FAIL exit 1,
+  9 FAIL legs (raw/judges-batch28-red.log).
+- `make multidoc-test` PASS: image_dims_route_doc RESULT PASS
+  (op4 stamps the full record in the named document only from
+  either selection — 5000x4500 -> 1008x907.2, 10000x5000 and
+  40000x20000 exact at 1008x504, background dec 1000x900 -> src
+  40x20, cap dims 4096 at the 6000x5400 CSS box, failed bit does
+  not alias the index; unknown op/doc/idx answer 0 and mutate
+  nothing; legacy exports and batch-20/26 ops pinned), all prior
+  route judges PASS, two_docs PASS (page 142/chrome 7, 200 cycles
+  growth 0 KiB), v8_forged_handle PASS, core_snapshot unchanged
+  (dom `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1397).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch28-red.log,
+raw/judges-batch28-multidoc.log, raw/judges-batch28-citations.log,
+raw/judges-batch28-pageclick.log, raw/judges-batch28-forminput.log,
+raw/judges-batch28-pointersel.log, raw/judges-batch28-v8judge.log,
+raw/judges-batch28-rg.log, raw/judges-batch28-wpt.log,
+raw/judges-batch28-wpt.json, raw/judges-batch28-wpt.html,
+raw/probe-batch28.c, raw/probe-batch28b.c.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.
