@@ -1,0 +1,9 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/pointer_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/pointer_route_doc_test
+judges/multidoc/pointer_route_doc_test.c: In function ‘main’:
+BUILD_EXIT=0
+FAIL page image item present (probe)
+FAIL chrome image item present (probe)
+FAIL image(page) from chrome selection (len 0)
+FAIL image(chrome) from chrome selection
+RESULT FAIL
+RUNEXIT=1

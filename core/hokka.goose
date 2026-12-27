@@ -10,7 +10,8 @@
 // WHAT
 //   Imports all core Goose modules and exports the host-callable API for
 //   document selection (page / chrome engine, #206), document loading, HTML/CSS/layout, Scene IR queries, Semantic IR JSON,
-//   DOM/handles, V0 resumable event dispatch, and memory compaction/trim.
+//   DOM/handles, V0 resumable event dispatch, memory compaction/trim, and
+//   per-document routed pointer/state multiplexes (batches 15-17).
 //
 // WHERE
 //   C CLI / Rust V8 host / macOS AppKit ──calls──▶ core/hokka.goose (this file)
@@ -2208,6 +2209,102 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
         return eng.out_buf[..];
     }
     ""
+}
+
+// Multiplexed per-document pointer query (batch 17, #206). Hover and
+// text selection are per-engine state (eng.hover_dense, eng.sel_*),
+// but the pointer family in core/pointer.goose resolved only in
+// doc_cur's engine, so a trusted host driver hit-testing the chrome
+// document under page selection silently got the page's cursor, the
+// page's selection text, or a handle minted in the wrong engine.
+// This numeric multiplex routes by the explicit doc_id
+// (DOC_PAGE/DOC_CHROME) from either selection; the legacy
+// selection-bound exports keep their exact semantics (pinned by the
+// batch-17 judge). Point coordinates ride arg1/arg2 in milli-pixels
+// (x, y); op 3 SELECT_CLICK takes the click count in arg_bytes
+// (0 behaves as a plain click). Ops: 0 MOVE (returns the cursor
+// kind), 1 LEAVE, 2 NEEDS_LAYOUT, 3 SELECT_CLICK, 4 BEGIN_SELECT,
+// 5 EXTEND_SELECT, 6 SELECTION_ALL, 7 SELECTION_CLEAR,
+// 8 SELECTION_RECT_COUNT, 10 HIT_TEST_OWNER (handle minted in the
+// named document). Op 9 is reserved. Unknown ops and unknown
+// doc_ids answer 0 and mutate neither engine. Script boundary
+// unchanged: no `__hk_*` prim exposes this export (host/js_prims.c
+// has no pointer prim, #19).
+export fn hokka_pointer_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
+    if doc_id == DOC_PAGE {
+        return hokka_pointer_op__doc(eng_page, op, arg1, arg2, arg_bytes);
+    }
+    if doc_id == DOC_CHROME {
+        return hokka_pointer_op__doc(eng_chrome, op, arg1, arg2, arg_bytes);
+    }
+    0
+}
+
+// Per-document body of hokka_pointer_op; `eng` is the document
+// `doc_id` names [M:I1].
+fn hokka_pointer_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
+    let point_x = (arg1 as f32) / 1000.0;
+    let point_y = (arg2 as f32) / 1000.0;
+    if op == 0 { return hokka_pointer_move__doc(eng, point_x, point_y) as u64; }
+    if op == 1 { hokka_pointer_leave__doc(eng); return 0; }
+    if op == 2 { return hokka_pointer_needs_layout__doc(eng) as u64; }
+    if op == 3 {
+        let click_count = if arg_bytes == 0 { 1 } else { arg_bytes as u32 };
+        return hokka_pointer_select_click__doc(eng, point_x, point_y, click_count) as u64;
+    }
+    if op == 4 { return hokka_pointer_begin_select__doc(eng, point_x, point_y) as u64; }
+    if op == 5 { return hokka_pointer_extend_select__doc(eng, point_x, point_y) as u64; }
+    if op == 6 { return hokka_selection_all__doc(eng) as u64; }
+    if op == 7 { hokka_selection_clear__doc(eng); return 0; }
+    if op == 8 { return hokka_selection_rect_count__doc(eng) as u64; }
+    if op == 10 { return hokka_hit_test_owner__doc(eng, point_x, point_y); }
+    0
+}
+
+// Multiplexed per-document pointer text query (batch 17, #206).
+// Slice-returning pointer ops in the document `doc_id` names:
+// 0 HIT_TEST_HREF, 1 HIT_TEST_ATTR (text = attribute name),
+// 2 HIT_TEST_IMAGE (arg1/arg2 = x/y milli for all three),
+// 3 SELECTION_TEXT. Misses, unknown ops and unknown doc_ids answer
+// "" and mutate nothing. Script boundary unchanged: no `__hk_*` prim
+// exposes this export (#19).
+export fn hokka_pointer_op_text(op: u32, doc_id: u32, arg1: u32, arg2: u32, text: const u8[:]) -> const u8[:] {
+    if doc_id == DOC_PAGE {
+        return hokka_pointer_op_text__doc(eng_page, op, arg1, arg2, text);
+    }
+    if doc_id == DOC_CHROME {
+        return hokka_pointer_op_text__doc(eng_chrome, op, arg1, arg2, text);
+    }
+    ""
+}
+
+// Per-document body of hokka_pointer_op_text; `eng` is the document
+// `doc_id` names [M:I1].
+fn hokka_pointer_op_text__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, text: const u8[:]) -> const u8[:] {
+    let point_x = (arg1 as f32) / 1000.0;
+    let point_y = (arg2 as f32) / 1000.0;
+    if op == 0 { return hokka_hit_test_href__doc(eng, point_x, point_y); }
+    if op == 1 { return hit_test_attr(eng, point_x, point_y, text); }
+    if op == 2 { return hokka_hit_test_image__doc(eng, point_x, point_y); }
+    if op == 3 { return hokka_selection_text__doc(eng); }
+    ""
+}
+
+// Multiplexed per-document selection rect query (batch 17, #206).
+// SelRect carries signed float geometry and cannot ride the u64
+// numeric multiplex without loss, so the rect read gets its own
+// struct-returning multiplex: rectangle `idx` of the document
+// `doc_id` names, or the zero rect for an unknown doc_id or an
+// out-of-range index. Script boundary unchanged: no `__hk_*` prim
+// exposes this export (#19).
+export fn hokka_pointer_op_rect(doc_id: u32, idx: u32) -> SelRect {
+    if doc_id == DOC_PAGE {
+        return hokka_selection_rect__doc(eng_page, idx);
+    }
+    if doc_id == DOC_CHROME {
+        return hokka_selection_rect__doc(eng_chrome, idx);
+    }
+    SelRect { .. }
 }
 
 // --- UI locale (#238) ---

@@ -55,7 +55,8 @@
 //   - MOVE/LEAVE/NEEDS_LAYOUT name the requested document from
 //     EITHER selection (page link = CURSOR_POINTER, text =
 //     CURSOR_TEXT; a chrome-only hover move dirties only chrome's
-//     needs-layout flag — the page flag is pinned unchanged);
+//     needs-layout flag — the page flag, consumed by a relayout
+//     first, is pinned unchanged);
 //   - selection writes (BEGIN_SELECT / EXTEND_SELECT / SELECT_CLICK
 //     incl. double-click word select / SELECTION_ALL / CLEAR) land
 //     in the NAMED document only (other document's rect count and
@@ -153,19 +154,21 @@ static uint32_t load_frame(const char *html, int64_t len) {
 static const char kPageHtml[] =
     "<html><head><style>"
     "p { color: #ff0000 } p:hover { color: #0000ff }"
+    "img { width: 40px; height: 30px }"
     "</style></head><body>"
     "<p>page words here</p>"
     "<a href=\"next.html\">next</a>"
-    "<img src=page.png>"
+    "<img src=page.png width=40 height=30>"
     "</body></html>";
 
 static const char kChromeHtml[] =
     "<html><head><style>"
     "p { color: #00ff00 } p:hover { color: #ffff00 }"
+    "img { width: 40px; height: 30px }"
     "</style></head><body>"
     "<p>chrome words here</p>"
     "<button data-hokka-command=\"chrome-cmd\">cmd</button>"
-    "<img src=chrome.png>"
+    "<img src=chrome.png width=40 height=30>"
     "</body></html>";
 
 // Finds the first scene text item whose text contains `needle` under
@@ -228,6 +231,14 @@ int main(int argc, char **argv) {
     // 1. Page document under page selection; capture geometry probes.
     (void)hokka_doc_select(DOC_PAGE);
     check(load_frame(kPageHtml, (int64_t)sizeof(kPageHtml) - 1) > 0, "page renders");
+    // An <img> emits a SCENE_IMAGE item only once the host supplies
+    // decoded dimensions (layout_img_inline early-returns on
+    // img_id == 0): record meta under the owning selection and
+    // relayout BEFORE capturing any geometry probe (the relayout
+    // rebuilds the scene, so pre-meta points would be stale).
+    check(hokka_image_count() == 1, "page image discovered (probe)");
+    hokka_image_set_meta_decoded(0, 101, 40, 30, 40, 30, 0);
+    (void)hokka_recompute_and_layout(800.0f);
     int page_words = find_text_item("page words");
     int page_link = find_text_item("next");
     check(page_words >= 0 && page_link >= 0, "page text runs present (probe)");
@@ -251,6 +262,9 @@ int main(int argc, char **argv) {
     // 2. Chrome document next to it; same shape, different values.
     check(hokka_doc_select(DOC_CHROME) == DOC_PAGE, "select chrome");
     check(load_frame(kChromeHtml, (int64_t)sizeof(kChromeHtml) - 1) > 0, "chrome renders");
+    check(hokka_image_count() == 1, "chrome image discovered (probe)");
+    hokka_image_set_meta_decoded(0, 202, 40, 30, 40, 30, 0);
+    (void)hokka_recompute_and_layout(800.0f);
     int chrome_words = find_text_item("chrome words");
     int chrome_cmd = find_text_item("cmd");
     check(chrome_words >= 0 && chrome_cmd >= 0, "chrome text runs present (probe)");
@@ -281,6 +295,18 @@ int main(int argc, char **argv) {
     check(hokka_pointer_op(PTR_MOVE, DOC_PAGE, pw_x, pw_y, 0) == CURSOR_TEXT, label);
     snprintf(label, sizeof(label), "move(page link)=POINTER from page selection");
     check(hokka_pointer_op(PTR_MOVE, DOC_PAGE, pl_x, pl_y, 0) == CURSOR_POINTER, label);
+    // NEEDS_LAYOUT semantics (pointer_selection_judge): the flag is
+    // scene_dirty — set by the first hover change, sticky until a
+    // relayout, and NOT cleared by reading it. Pin the routing
+    // contract instead: a chrome-only hover change must not SET the
+    // page flag. Consume the page flag via a relayout under page
+    // selection first (probe-verified), then a chrome move must
+    // leave the page flag 0 while chrome's own flag reads 1.
+    (void)hokka_recompute_and_layout(800.0f);
+    page_nl_before = hokka_pointer_op(PTR_NEEDS_LAYOUT, DOC_PAGE, 0, 0, 0);
+    snprintf(label, sizeof(label), "page needs_layout consumed by relayout (got %llu)",
+             (unsigned long long)page_nl_before);
+    check(page_nl_before == 0, label);
     snprintf(label, sizeof(label), "move(chrome text)=TEXT from page selection");
     check(hokka_pointer_op(PTR_MOVE, DOC_CHROME, cw_x, cw_y, 0) == CURSOR_TEXT, label);
     snprintf(label, sizeof(label),
@@ -313,13 +339,20 @@ int main(int argc, char **argv) {
     snprintf(label, sizeof(label), "begin_select(page text)=1 from chrome selection");
     check(hokka_pointer_op(PTR_BEGIN_SELECT, DOC_PAGE, pw_x, pw_y, 0) == 1, label);
     uint64_t page_rects = hokka_pointer_op(PTR_SELECTION_RECT_COUNT, DOC_PAGE, 0, 0, 0);
-    snprintf(label, sizeof(label), "page rect count >0 after routed begin (got %llu)",
+    // A plain click collapses anchor==focus, so sel_rects rebuilds
+    // empty (probe-verified: begin_select then rect_count == 0 on
+    // the legacy path too); the rect appears on EXTEND below.
+    snprintf(label, sizeof(label), "page rect count after begin is 0 (got %llu)",
              (unsigned long long)page_rects);
-    check(page_rects >= 1, label);
+    check(page_rects == 0, label);
     check(hokka_pointer_op(PTR_SELECTION_RECT_COUNT, DOC_CHROME, 0, 0, 0) == 0,
           "chrome rect count still 0 after page begin_select");
     check(hokka_pointer_op(PTR_EXTEND_SELECT, DOC_PAGE, pl_x, pl_y, 0) == 1,
           "extend_select(page) from chrome selection");
+    page_rects = hokka_pointer_op(PTR_SELECTION_RECT_COUNT, DOC_PAGE, 0, 0, 0);
+    snprintf(label, sizeof(label), "page rect count after extend >0 (got %llu)",
+             (unsigned long long)page_rects);
+    check(page_rects >= 1, label);
     routed_selection_text(DOC_PAGE, buf, sizeof(buf));
     snprintf(label, sizeof(label), "page selection text names page (got '%s')", buf);
     check(contains(buf, "page words") && !contains(buf, "chrome words"), label);

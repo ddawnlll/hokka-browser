@@ -1,0 +1,71 @@
+=== multidoc-test ===
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/two_docs_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/two_docs_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/scene_doc_id_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/scene_doc_id_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ledger_doc_bytes_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ledger_doc_bytes_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_doc_id_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_doc_id_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/sem_doc_id_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/sem_doc_id_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_info_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_info_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_read_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_read_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_write_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_write_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/handle_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/handle_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_teardown_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_teardown_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_query_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_query_route_doc_test
+judges/multidoc/doc_query_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_query_route_doc_test.c:412:89: warning: ‘%s’ directive output may be truncated writing up to 255 bytes into a region of size 204 [-Wformat-truncation=]
+  412 |     snprintf(label, sizeof(label), "focus_op SUBMIT page form from page selection (got '%s')", got);
+      |                                                                                         ^~     ~~~
+judges/multidoc/doc_query_route_doc_test.c:412:5: note: ‘snprintf’ output between 55 and 310 bytes into a destination of size 256
+  412 |     snprintf(label, sizeof(label), "focus_op SUBMIT page form from page selection (got '%s')", got);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_state_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_state_route_doc_test
+judges/multidoc/doc_state_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_state_route_doc_test.c:327:82: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 211 [-Wformat-truncation=]
+  327 |     snprintf(label, sizeof(label), "text title(page) from chrome selection (got '%s')", buf);
+      |                                                                                  ^~     ~~~
+judges/multidoc/doc_state_route_doc_test.c:327:5: note: ‘snprintf’ output between 48 and 8239 bytes into a destination of size 256
+  327 |     snprintf(label, sizeof(label), "text title(page) from chrome selection (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_state_route_doc_test.c:331:84: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 209 [-Wformat-truncation=]
+  331 |     snprintf(label, sizeof(label), "text title(chrome) from chrome selection (got '%s')", buf);
+      |                                                                                    ^~     ~~~
+judges/multidoc/doc_state_route_doc_test.c:331:5: note: ‘snprintf’ output between 50 and 8241 bytes into a destination of size 256
+  331 |     snprintf(label, sizeof(label), "text title(chrome) from chrome selection (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/core_snapshot.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/core_snapshot
+gcc -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -Ibuild -Ihost -Icore judges/multidoc/v8_forged_handle_test.c build/libhokka_v8.a build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lcurl -lstdc++ -lpthread -ldl -lm -o build/v8_forged_handle_test
+./build/two_docs_test fixtures/welcome.html
+chrome cycles: private 5796 KiB after 20, 5796 KiB after 200 (growth 0 KiB)
+two_docs (#206) PASS: page 142 items, chrome 7 items, isolation and close verified
+./build/scene_doc_id_test fixtures/welcome.html
+scene_doc_id (#206) PASS: page items doc_id 0, chrome items doc_id 1
+./build/ledger_doc_bytes_test fixtures/welcome.html
+ledger_doc_bytes (#206) PASS: page=39781 chrome=2608 bytes, close returns 0
+./build/node_doc_id_test fixtures/welcome.html
+node_doc_id (#206) PASS: page nodes/attrs doc 0, chrome nodes/attrs doc 1, selection-independent
+./build/sem_doc_id_test fixtures/welcome.html
+sem_doc_id (#206) PASS: page semantic nodes doc_id 0, chrome semantic nodes doc_id 1
+./build/node_info_doc_test fixtures/welcome.html
+node_info_doc (#206) PASS: node_info resolves in the handle's owning document, selection-independent
+./build/node_read_doc_test fixtures/welcome.html
+node_read_doc (#206) PASS: node reads resolve in the handle's owning document, selection-independent
+./build/node_write_doc_test fixtures/welcome.html
+node_write_doc (#206) PASS: node writes resolve in the handle's owning document, selection-independent
+./build/handle_route_doc_test fixtures/welcome.html
+handle_route_doc (#206) PASS: create_element, listener_add and semantic refs resolve in the handle's document
+./build/dispatch_route_doc_test fixtures/welcome.html
+dispatch_route_doc (#206) PASS: dispatch begin/next/end and listener_remove resolve in the owning document
+./build/dispatch_teardown_doc_test fixtures/welcome.html
+dispatch_teardown_doc (#206) PASS: dispatch teardown resolves in the frame's document
+./build/doc_query_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_state_route_doc_test fixtures/welcome.html
+INFO timings legacy page html=893.147949 css=36.110840 layout=166.491211
+RESULT PASS
+./build/pointer_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/core_snapshot fixtures/welcome.html
+welcome.html dom=afd8f0618564a522 scene=4ca1509b333d7406 sem=efd68a939062bed7 n=142
+./build/v8_forged_handle_test
+[{"level":"info","message":"PROBE own alive=1 tag=p text=page-own-text","source":"inline-script-1","line":1,"col":53,"null_origin_expr":"","stack":""},{"level":"info","message":"PROBE forged scan done","source":"inline-script-1","line":1,"col":1299,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE chrome own tag=input val=chrome-secret-value text=chrome-tab-text","source":"inline-script-1","line":1,"col":49,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE own alive=1 tag=p text=page-own-text","source":"inline-script-1","line":1,"col":53,"null_origin_expr":"","stack":""},{"level":"info","message":"PROBE forged scan done","source":"inline-script-1","line":1,"col":1299,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE chrome own tag=input val=chrome-secret-value text=chrome-tab-text","source":"inline-script-1","line":1,"col":49,"null_origin_expr":"","stack":""}]v8_forged_handle (#206/#19) PASS: page JS forged chrome handles read empty and write nothing
+MULTIDOC_EXIT=0

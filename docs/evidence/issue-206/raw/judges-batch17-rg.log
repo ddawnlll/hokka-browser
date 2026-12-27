@@ -1,0 +1,9 @@
+=== citations ===
+python3 scripts/check-citations.py
+citation check passed: 1328 citations verified against docs/monograph.md
+CIT_EXIT=0
+=== regression --help ===
+HELP_EXIT=0
+=== regression --self-test ===
+[PASS] GATE-SELFTEST: injected WPT, denominator, FRT p95, Peak RSS, and SHA regressions all rejected
+RG_EXIT=0

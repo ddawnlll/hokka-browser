@@ -694,3 +694,79 @@ raw/judges-batch16-wpt.log, raw/probe-batch16.c. #206 stays OPEN:
 the variable-document record stage (doc_id records in shared
 arrays for iframes/DOMParser) remains; #243 remains blocked on
 that stage.
+
+Batch 17 (commits `9f35bb0` RED judge + probe, fix commit; base
+`912f82f`): pointer, selection and hit-test resolve in the named
+document without consulting `doc_cur` (stage 1, mirroring batches
+7-16). Hover (eng.hover_dense) and text selection
+(eng.sel_anchor/focus/rects) are per-engine state, but the pointer
+family in `core/pointer.goose` — move/leave/needs-layout,
+select-click/begin/extend, selection all/clear/rect-count/rect/
+text, hit-test owner — resolved only in the selected engine, as did
+`hokka_hit_test_href/attr/image` in `hokka.goose`; a trusted host
+driver hit-testing the chrome document under page selection
+silently got the page's cursor, selection text, or a handle minted
+in the wrong engine. Three multiplexed exports (Goose exports are
+budget-capped), one per return shape: `hokka_pointer_op(op,
+doc_id, arg1, arg2, arg_bytes)` carries the numeric and handle ops
+(0 move, 1 leave, 2 needs-layout, 3 select-click with arg_bytes =
+click count, 4 begin-select, 5 extend-select, 6 selection-all,
+7 selection-clear, 8 rect-count, 10 hit-test-owner; point
+coordinates ride arg1/arg2 in milli-pixels) delegating to the
+existing per-document bodies unchanged; `hokka_pointer_op_text(op,
+doc_id, arg1, arg2, text)` carries href/attr/image slice reads
+plus selection text; `hokka_pointer_op_rect(doc_id, idx)` returns
+the SelRect by value (signed float geometry cannot ride the u64
+multiplex). Unknown ops/doc_ids answer 0/""/zero-rect and mutate
+neither engine; the legacy selection-bound exports keep their
+exact semantics (pinned by the judge). No signature change to any
+existing export. Script boundary unchanged: no `__hk_*` prim
+exposes any pointer export (`host/js_prims.c` has no pointer prim
+at all, #19) — routing widens only the trusted C/Rust host surface.
+New judge `judges/multidoc/pointer_route_doc_test.c` (wired into
+`make multidoc-test`); judge corrections folded in during GREEN
+(fixture bugs, core behavior correct throughout, verified by a
+throwaway probe preserved at raw/probe-batch17.c): an <img> emits
+its SCENE_IMAGE item only after the host records decoded meta
+(legacy selection-bound `hokka_image_set_meta_decoded` + relayout,
+the host decode contract), so the fixture supplies meta before
+capturing geometry probes; the needs-layout flag is sticky
+`scene_dirty` (consumed by relayout, not by reading), so the leg
+consumes the page flag first and pins that a chrome-only hover
+move sets only chrome's flag; a plain click collapses
+anchor==focus and rebuilds zero rects even on the legacy path, so
+the rect leg pins count 0 after begin and >0 after extend.
+
+Batch 17 verified locally (Linux, this worktree, base `912f82f`):
+- RED pre-fix: the three exports undeclared, build exit 2
+  (raw/judges-batch17-red.log).
+- `make multidoc-test` PASS: pointer_route_doc RESULT PASS
+  (routed move/href/attr/image and selection writes per document
+  from either selection, unknown op/doc refusals mutate nothing,
+  legacy exports pinned selection-bound), doc_state_route_doc
+  PASS, doc_query_route_doc PASS, dispatch_teardown_doc PASS,
+  dispatch_route_doc PASS, handle_route_doc PASS,
+  v8_forged_handle PASS, two_docs PASS (page 142/chrome 7,
+  200 cycles growth 0 KiB), scene_doc_id PASS, ledger_doc_bytes
+  PASS (page=39781 chrome=2608), node_doc_id PASS, sem_doc_id
+  PASS, node_info_doc PASS, node_read_doc PASS, node_write_doc
+  PASS; core_snapshot unchanged (dom `afd8f0618564a522`,
+  scene `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0
+  (CLICKED OK); `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1328).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch17-red.log, raw/judges-batch17-green.log,
+raw/judges-batch17-green2.log, raw/judges-batch17-green3.log,
+raw/judges-batch17-green4.log, raw/judges-batch17-multidoc.log,
+raw/judges-batch17-supplementary.log, raw/judges-batch17-rg.log,
+raw/judges-batch17-wpt.log, raw/probe-batch17.c. #206 stays OPEN:
+the variable-document record stage (doc_id records in shared
+arrays for iframes/DOMParser) remains; #243 remains blocked on
+that stage.

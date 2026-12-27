@@ -1,0 +1,12 @@
+BUILD_EXIT=0
+FAIL move(page link)=POINTER from page selection
+FAIL move(page link)=POINTER from chrome selection
+FAIL extend_select(page) from chrome selection
+FAIL page rect count after extend >0 (got 0)
+FAIL page selection text names page (got '')
+FAIL page rect(0) is a live rect (y=0.000000 h=0.000000)
+FAIL page selection unchanged by chrome select_all
+FAIL page rects kept after chrome clear
+FAIL href(page link) from chrome selection (len 0)
+RESULT FAIL
+RUNEXIT=1
