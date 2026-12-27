@@ -42,11 +42,13 @@
 //     / batch-16 op 28. Restamped to 0 by `dom_reset`.
 //   - `Engine.sem_text.len` — the Semantic IR name arena: `ensure_
 //     semantic` clears it and appends every projected node's name.
-//     NOTE: op 8 (the semantic count) calls `ensure_semantic`, so
-//     after an op-8 read sem_text stands at its rebuilt length; a
-//     bare read here does NOT build (pure). Observable only through
-//     ledger bytes (fused). Restamped to 0 by `dom_reset` AND by
-//     every `ensure_semantic` rebuild.
+//     NOTE: `hokka_load_html` does NOT build the Semantic IR — it
+//     builds lazily on the first semantic consumer (op 8 or a
+//     semantic-table/JSON read), so sem_text stands at 0 right
+//     after a load until op 8 runs; a bare op-61 read never builds
+//     it (pure). Observable only through ledger bytes (fused).
+//     Restamped to 0 by `dom_reset` AND by every `ensure_semantic`
+//     rebuild.
 //   - `Engine.sel_rects.len` — selection highlight rectangles,
 //     rebuilt by pointer selection (`rebuild_sel_rects` clears and
 //     re-pushes per covered text item). Observable through the
@@ -120,11 +122,11 @@
 //   - a routed recompute re-stores grid text (grid_text>0 again,
 //     windows==nodes) and re-collects the custom property in the
 //     NAMED document only; the other document is pinned by snapshot;
-//   - op 8 (semantic count) on the named document builds only that
-//     document's sem_text (>0 after); a bare op-61 read before any
-//     build on a freshly loaded document stands at 0 and builds
-//     nothing (purity pinned against the op-8 count staying
-//     consistent with a dirty semantic tree);
+//   - op 8 (semantic count) on the named document builds that
+//     document's Semantic IR (count > 0) and op 61 then reports the
+//     built arena (> 0); a bare op-61 read on a freshly loaded
+//     document stands at 0 and builds nothing (purity pinned — the
+//     load builds semantics lazily, on the first consumer);
 //   - selection: `hokka_selection_all` under the page selection grows
 //     only page sel_rects (>0); the routed op-62 read from chrome
 //     selection still names page; `hokka_selection_clear` under the
@@ -304,14 +306,19 @@ int main(int argc, char **argv) {
     uint64_t page_btn = 0, chrome_btn = 0;
 
     // 1. Page and chrome side by side (legacy loads under each
-    //    selection — fixture setup). A bare op-61 read on the fresh
-    //    page must stand at 0 (nothing built the Semantic IR yet);
-    //    op 8 then builds it. After a full load + build, page stands
-    //    at grid>0/windows==nodes/flags==2/sem>0/sel==0/atoms-bytes>0/
-    //    buckets==128/layout_end==text tail; chrome at its own
-    //    grid/flags==1/windows==nodes/sel==0. Reads come from page
-    //    selection throughout; the mirror read from chrome selection
-    //    in leg 2.
+    //    selection — fixture setup). `hokka_load_html` builds the
+    //    Semantic IR lazily, so page_fresh sem stands at 0 until the
+    //    op-8 read below builds it (the op-61 purity point: the bare
+    //    read does not build). After a full load + op-8 build page
+    //    stands at grid>0/windows==nodes/flags==2/sem>0/sel==0/
+    //    atom_bytes>0/buckets==128/layout_end==text_bytes (arena tail
+    //    right after layout), with base == atom_bytes (52 seeds,
+    //    nothing interned after seeding on these fixtures); chrome
+    //    at its own grid/flags==1/windows==nodes/sel==0. Reads come
+    //    from page selection for page and chrome selection for
+    //    chrome (the legacy flag/rect reads are selection-bound, so
+    //    each is checked under its own document's selection); leg 2
+    //    then re-reads both from the other selection.
     SecondaryLengths page_fresh;
     {
         (void)hokka_doc_select(DOC_PAGE);
@@ -320,7 +327,7 @@ int main(int argc, char **argv) {
         check(page_btn != 0, "page #pagebtn resolves (setup)");
         page_fresh = lengths_of(DOC_PAGE);
         check(page_fresh.sem_text_bytes == 0,
-              "fresh page sem_text stands at 0 before any semantic build (pure read builds nothing)");
+              "fresh page sem_text stands at 0 before any semantic build (the bare read builds nothing — purity)");
 
         (void)hokka_doc_select(DOC_CHROME);
         check(legacy_load(kChromeHtml) > 0, "chrome loads (setup)");

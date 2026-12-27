@@ -2895,3 +2895,61 @@ raw/judges-batch48-wpt.json, raw/judges-batch48-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 49 (this commit, bases `ebe6baf`/`628f23a`): ops 57-67 on
+`hokka_doc_state_op` answer the named document's second-tier storage
+lengths — `grid_text.len` (grid track-list/area-name arena; appended
+per applied grid declaration, restamped by `dom_reset` and every
+style recompute), `css_var_start.len`/`css_var_end.len` (one window
+row per node per recompute; never cleared by `dom_reset`),
+`script_flags.len` (one module-bit byte per recorded script, lockstep
+with `scripts`), `sem_text.len` (Semantic IR name arena; PURE — never
+calls `ensure_semantic`, unlike op 8, so a freshly loaded document
+still answers 0 until a semantic consumer builds it),
+`sel_rects.len` (selection highlight rectangles, 0 at rest),
+`atom_bytes.len` (52 seed bytes plus per-new-name appends),
+`atom_buckets.len` (power-of-two atom hash table, seeded at 128),
+`layout_text_base`/`layout_text_end` (layout text-reclaim stamps;
+restamped by every layout, never by reset) and `base_atom_bytes`
+(post-seed custom-atom baseline; never restamped by reset). Until
+these ops none of the nine had a named-document read: ledger bytes
+fuse grid/semantic text into one figure, script flags and selection
+rects were readable only under their own selection, and the rest were
+observable nowhere else. All eleven reads are pure; ops 0-56 keep
+exact semantics. `dom_reset` restamps six to 0 (grid/flags/sem/sel/
+atom_bytes/buckets) but never the css-var windows, the layout stamps
+or `base_atom_bytes`, so a closed document keeps reporting those last
+values (stale by construction, pinned). No `__hk_*` prim exposes it
+(#19, grep-verified host/js_prims.c: 0). New judge
+`judges/multidoc/secondary_lengths_route_doc_test.c` (RED
+`628f23a`: 10 FAIL legs, exit 1; GREEN after the fix): disjoint grid/
+script fixtures per document, windows==nodes after load and after
+routed recomputes, flags=2 (module,classic)/1 (classic) with the
+batch-16 op-28 and legacy `hokka_script_is_module` reads agreeing,
+sem_text 0 fresh then >0 after op 8, selection rects grow/clear under
+their own selection and read back from the other, resets restamp six
+with windows/layout/base standing stale, reloads re-parse fresh,
+unknown doc/op answer 0 mutating nothing, batch-48 lengths and
+batch-47 counts re-pinned.
+
+Verified (Linux, bases ebe6baf/628f23a): RED pre-fix RESULT FAIL
+exit 1 (10 legs); `secondary_lengths_route_doc` RESULT PASS;
+`make multidoc-test` PASS (35 RESULT PASS legs, two_docs 200 cycles
+growth 0 KiB, v8_forged_handle PASS, core_snapshot unchanged dom
+`afd8f0618564a522` scene `4ca1509b333d7406` sem `efd68a939062bed7`);
+`make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+`make form-input-test` ALL PASS; `make pointer-selection-test` all
+checks passed; `make citations` PASS (1525);
+`regression_gate --help` exit 0 + `--self-test` PASS; WPT url 912/915
+identical baseline (7901dcf), 0 crashed/timed-out. Evidence:
+docs/evidence/issue-206/raw/judges-batch49*.log. #206 stays OPEN:
+the variable-document record stage remains; #243 blocked on it.
+Not pushed to main.
+
+Raw logs: raw/judges-batch49-red.log, raw/judges-batch49-build.log,
+raw/judges-batch49-green.log, raw/judges-batch49-multidoc.log,
+raw/judges-batch49-citations.log, raw/judges-batch49-pageclick.log,
+raw/judges-batch49-forminput.log, raw/judges-batch49-pointersel.log,
+raw/judges-batch49-v8judge.log, raw/judges-batch49-rg.log,
+raw/judges-batch49-rg-help.log, raw/judges-batch49-wpt.log,
+raw/judges-batch49-wpt.json, raw/judges-batch49-wpt.html.

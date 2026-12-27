@@ -247,7 +247,7 @@ image-transient-test: core
 # Multi-document judge (#206): page and chrome documents live side by side;
 # closing one leaves the other unchanged and returns its memory. The same
 # judge runs on Windows (psapi private bytes) and on Linux (/proc smaps).
-multidoc-test: $(BUILD_DIR)/two_docs_test $(BUILD_DIR)/scene_doc_id_test $(BUILD_DIR)/ledger_doc_bytes_test $(BUILD_DIR)/node_doc_id_test $(BUILD_DIR)/sem_doc_id_test $(BUILD_DIR)/node_info_doc_test $(BUILD_DIR)/node_read_doc_test $(BUILD_DIR)/node_write_doc_test $(BUILD_DIR)/handle_route_doc_test $(BUILD_DIR)/dispatch_route_doc_test $(BUILD_DIR)/dispatch_teardown_doc_test $(BUILD_DIR)/doc_query_route_doc_test $(BUILD_DIR)/doc_state_route_doc_test $(BUILD_DIR)/pointer_route_doc_test $(BUILD_DIR)/doc_lifecycle_route_doc_test $(BUILD_DIR)/scene_route_doc_test $(BUILD_DIR)/residue_route_doc_test $(BUILD_DIR)/stage_timings_route_doc_test $(BUILD_DIR)/content_height_route_doc_test $(BUILD_DIR)/root_mint_route_doc_test $(BUILD_DIR)/create_node2_route_doc_test $(BUILD_DIR)/append_css_width_route_doc_test $(BUILD_DIR)/image_full_route_doc_test $(BUILD_DIR)/viewport_height_route_doc_test $(BUILD_DIR)/image_dims_route_doc_test $(BUILD_DIR)/viewport_route_doc_test $(BUILD_DIR)/root_font_size_route_doc_test $(BUILD_DIR)/doc_mode_route_doc_test $(BUILD_DIR)/preferred_dark_route_doc_test $(BUILD_DIR)/semantic_epoch_route_doc_test $(BUILD_DIR)/budget_bytes_route_doc_test $(BUILD_DIR)/sandbox_limits_route_doc_test $(BUILD_DIR)/doc_meta_route_doc_test $(BUILD_DIR)/doc_charset_route_doc_test $(BUILD_DIR)/canvas_bg_node_route_doc_test $(BUILD_DIR)/hover_node_route_doc_test $(BUILD_DIR)/focused_node_route_doc_test $(BUILD_DIR)/selection_active_route_doc_test $(BUILD_DIR)/hover_rules_route_doc_test $(BUILD_DIR)/dirty_flags_route_doc_test $(BUILD_DIR)/selection_endpoint_route_doc_test $(BUILD_DIR)/trampoline_counters_route_doc_test $(BUILD_DIR)/dispatch_counters_route_doc_test $(BUILD_DIR)/collection_counts_route_doc_test $(BUILD_DIR)/storage_lengths_route_doc_test $(BUILD_DIR)/core_snapshot $(BUILD_DIR)/v8_forged_handle_test
+multidoc-test: $(BUILD_DIR)/two_docs_test $(BUILD_DIR)/scene_doc_id_test $(BUILD_DIR)/ledger_doc_bytes_test $(BUILD_DIR)/node_doc_id_test $(BUILD_DIR)/sem_doc_id_test $(BUILD_DIR)/node_info_doc_test $(BUILD_DIR)/node_read_doc_test $(BUILD_DIR)/node_write_doc_test $(BUILD_DIR)/handle_route_doc_test $(BUILD_DIR)/dispatch_route_doc_test $(BUILD_DIR)/dispatch_teardown_doc_test $(BUILD_DIR)/doc_query_route_doc_test $(BUILD_DIR)/doc_state_route_doc_test $(BUILD_DIR)/pointer_route_doc_test $(BUILD_DIR)/doc_lifecycle_route_doc_test $(BUILD_DIR)/scene_route_doc_test $(BUILD_DIR)/residue_route_doc_test $(BUILD_DIR)/stage_timings_route_doc_test $(BUILD_DIR)/content_height_route_doc_test $(BUILD_DIR)/root_mint_route_doc_test $(BUILD_DIR)/create_node2_route_doc_test $(BUILD_DIR)/append_css_width_route_doc_test $(BUILD_DIR)/image_full_route_doc_test $(BUILD_DIR)/viewport_height_route_doc_test $(BUILD_DIR)/image_dims_route_doc_test $(BUILD_DIR)/viewport_route_doc_test $(BUILD_DIR)/root_font_size_route_doc_test $(BUILD_DIR)/doc_mode_route_doc_test $(BUILD_DIR)/preferred_dark_route_doc_test $(BUILD_DIR)/semantic_epoch_route_doc_test $(BUILD_DIR)/budget_bytes_route_doc_test $(BUILD_DIR)/sandbox_limits_route_doc_test $(BUILD_DIR)/doc_meta_route_doc_test $(BUILD_DIR)/doc_charset_route_doc_test $(BUILD_DIR)/canvas_bg_node_route_doc_test $(BUILD_DIR)/hover_node_route_doc_test $(BUILD_DIR)/focused_node_route_doc_test $(BUILD_DIR)/selection_active_route_doc_test $(BUILD_DIR)/hover_rules_route_doc_test $(BUILD_DIR)/dirty_flags_route_doc_test $(BUILD_DIR)/selection_endpoint_route_doc_test $(BUILD_DIR)/trampoline_counters_route_doc_test $(BUILD_DIR)/dispatch_counters_route_doc_test $(BUILD_DIR)/collection_counts_route_doc_test $(BUILD_DIR)/storage_lengths_route_doc_test $(BUILD_DIR)/secondary_lengths_route_doc_test $(BUILD_DIR)/core_snapshot $(BUILD_DIR)/v8_forged_handle_test
 	./$(BUILD_DIR)/two_docs_test fixtures/welcome.html
 	./$(BUILD_DIR)/scene_doc_id_test fixtures/welcome.html
 	./$(BUILD_DIR)/ledger_doc_bytes_test fixtures/welcome.html
@@ -293,6 +293,7 @@ multidoc-test: $(BUILD_DIR)/two_docs_test $(BUILD_DIR)/scene_doc_id_test $(BUILD
 	./$(BUILD_DIR)/dispatch_counters_route_doc_test fixtures/welcome.html
 	./$(BUILD_DIR)/collection_counts_route_doc_test fixtures/welcome.html
 	./$(BUILD_DIR)/storage_lengths_route_doc_test fixtures/welcome.html
+	./$(BUILD_DIR)/secondary_lengths_route_doc_test fixtures/welcome.html
 	./$(BUILD_DIR)/core_snapshot fixtures/welcome.html
 	./$(BUILD_DIR)/v8_forged_handle_test
 
@@ -475,6 +476,10 @@ $(BUILD_DIR)/collection_counts_route_doc_test: judges/multidoc/collection_counts
 $(BUILD_DIR)/storage_lengths_route_doc_test: judges/multidoc/storage_lengths_route_doc_test.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) judges/multidoc/storage_lengths_route_doc_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/storage_lengths_route_doc_test
+
+$(BUILD_DIR)/secondary_lengths_route_doc_test: judges/multidoc/secondary_lengths_route_doc_test.c $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) judges/multidoc/secondary_lengths_route_doc_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/secondary_lengths_route_doc_test
 
 $(BUILD_DIR)/v8_forged_handle_test: judges/multidoc/v8_forged_handle_test.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)

@@ -2606,6 +2606,33 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // never touches the css-var rows, so a closed document keeps
 // reporting its last cascade's row count (stale by construction).
 // Ops 0-45 keep their exact pinned semantics.
+// Batch 49 fills ops 57-67: the named document's second-tier storage
+// lengths — `Engine.grid_text.len` the grid track-list/area-name arena
+// (appended per applied grid declaration; restamped by `dom_reset`
+// and by every style recompute), `Engine.css_var_start.len` /
+// `css_var_end.len` the per-node custom-property windows (one row per
+// node per recompute; never cleared by `dom_reset`),
+// `Engine.script_flags.len` the per-script module bits (lockstep with
+// `scripts`; restamped by `dom_reset`), `Engine.sem_text.len` the
+// Semantic IR name arena (PURE read — unlike op 8 it never builds;
+// restamped by `dom_reset` and every semantic rebuild),
+// `Engine.sel_rects.len` selection highlight rectangles (rebuilt by
+// pointer selection; 0 at rest), `Engine.atom_bytes.len` the
+// interned-name byte arena (52 seeds plus per-new-name appends) and
+// `Engine.atom_buckets.len` the atom hash table (power-of-two, seeded
+// at 128), `Engine.layout_text_base` / `layout_text_end` the layout
+// text-reclaim stamps (restamped by every layout, never by reset),
+// and `Engine.base_atom_bytes` the post-seed custom-atom baseline
+// (never restamped by reset). Until these ops none of the nine had a
+// named-document read: ledger bytes fuse grid/semantic text into one
+// figure, script flags and selection rects were readable only under
+// their own selection, and the rest were observable nowhere else.
+// All eleven reads are pure. `dom_reset` restamps six of them to 0
+// (grid_text/script_flags/sem_text/sel_rects/atom_bytes/atom_buckets)
+// but never the css-var windows, the layout stamps or
+// base_atom_bytes, so a closed document keeps reporting those last
+// values (stale by construction). Ops 0-56 keep their exact pinned
+// semantics.
 export fn hokka_doc_state_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
     if doc_id == DOC_PAGE {
         return hokka_doc_state_op__doc(eng_page, op, arg1, arg2, arg_bytes);
@@ -2775,6 +2802,48 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     if op == 54 { return eng.css_var_names.len as u64; }
     if op == 55 { return eng.css_var_vals.len as u64; }
     if op == 56 { return eng.atom_spans.len as u64; }
+    // Batch 49 (#206): the second-tier storage lengths by DOCUMENT.
+    // Op 57 answers `grid_text.len` (grid track-list/area-name arena;
+    // `store_grid_text` appends per applied grid declaration;
+    // restamped to 0 by `dom_reset` and by every style recompute),
+    // ops 58/59 `css_var_start.len` / `css_var_end.len` (one window
+    // row per node, pushed by `css_compute_styles` after clearing;
+    // never cleared by `dom_reset`, so a closed document keeps
+    // reporting its last cascade's window count), op 60
+    // `script_flags.len` (one module-bit byte per recorded script,
+    // pushed in lockstep with `scripts`; restamped to 0 by
+    // `dom_reset`), op 61 `sem_text.len` (Semantic IR name arena;
+    // PURE — unlike op 8 it never calls `ensure_semantic`, so a
+    // document nobody has built yet still answers 0; restamped to 0
+    // by `dom_reset` and by every semantic rebuild), op 62
+    // `sel_rects.len` (selection highlight rectangles; rebuilt by
+    // pointer selection, 0 at rest; restamped to 0 by `dom_reset`
+    // and `selection_clear`), op 63 `atom_bytes.len` (interned-name
+    // byte arena: the 52 seeds plus one append per newly interned
+    // name; restamped to 0 by `dom_reset`), op 64
+    // `atom_buckets.len` (open-addressed atom hash table, power-of-
+    // two, doubled past 70% load; restamped to 0 by `dom_reset`,
+    // re-seeded to 128 on the next parse), ops 65/66
+    // `layout_text_base` / `layout_text_end` (the layout text-arena
+    // reclaim stamps; restamped by every `layout_document`, never by
+    // `dom_reset`), and op 67 `base_atom_bytes` (custom-atom byte
+    // baseline stamped after seeding; never restamped by
+    // `dom_reset`). Until op 57 none of the nine had a named-
+    // document read — ledger bytes fuse grid/semantic text into one
+    // figure, script flags and selection rects were readable only
+    // under their own selection, and the rest were observable
+    // nowhere else. All eleven reads are pure.
+    if op == 57 { return eng.grid_text.len as u64; }
+    if op == 58 { return eng.css_var_start.len as u64; }
+    if op == 59 { return eng.css_var_end.len as u64; }
+    if op == 60 { return eng.script_flags.len as u64; }
+    if op == 61 { return eng.sem_text.len as u64; }
+    if op == 62 { return eng.sel_rects.len as u64; }
+    if op == 63 { return eng.atom_bytes.len as u64; }
+    if op == 64 { return eng.atom_buckets.len as u64; }
+    if op == 65 { return eng.layout_text_base as u64; }
+    if op == 66 { return eng.layout_text_end as u64; }
+    if op == 67 { return eng.base_atom_bytes as u64; }
     0
 }
 
