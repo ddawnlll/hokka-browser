@@ -19,6 +19,7 @@ Verifies:
          Pin D-mode 1 equivalence under CRLF, NUL, invalid-UTF-8 and long-zero lengths, bare and as suffixes.
          Pin T-frame length bounds shared with D: digit-first decimals, long-zero acceptance, strtol overflow and short payloads, bare and as suffixes.
          Pin isolated header conjuncts: D hdr[1] and mode byte, sub-3-byte and bar-less headers, empty lengths, missing T second bar, leading NUL, and counted payloads that embed fake headers.
+         Pin T hdr[1] rejection, empty-state headers, one-bar T headers in every named state, NUL at hdr[1] and minus-one length-text handling, bare and as suffixes.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -813,6 +814,50 @@ def test_cli_script_opt_in():
             fields = json.loads(records[0], object_pairs_hook=unique_fields)
             if not isinstance(fields, dict) or fields != {"ok": True, "out": fake_header_dump}:
                 raise AssertionError(f"unexpected counted fake-header result for {token!r}: {fields!r}")
+        # T's hdr[1] bar, an empty state field, and one-bar T headers in
+        # every named state are isolated framing failures (the final else
+        # in cli/hokka_cli.c), bare and as suffixes. A NUL at hdr[1] ends
+        # the header scan like any other NUL. "-1" length text fails the
+        # digit-first gate before strtol can yield a negative count.
+        for frame in (b"Txdata||1\nx", b"T data||1\nx", b"T||0\n", b"T||x|1\nx",
+                      b"T||\n", b"D||\n", b"T|rcdata|1\nx", b"T|script|1\nx",
+                      b"T|rawtext|1\nx", b"T\x00data||1\nx", b"D\x00|0|0\n",
+                      b"T|data||-1\nx", b"D|0|-1\nx"):
+            batch.write_bytes(frame)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stdout or rejected.stderr:
+                raise AssertionError(f"expected silent rejection of T-context header frame {frame!r}: exit={rejected.returncode}")
+        for suffix in (b"D|0\n", b"T||\n", b"D||\n", b"T||0\n", b"T|||0\n",
+                       b"D|0|\n", b"Txdata||1\nx", b"T data||1\nx", b"\x00",
+                       b"T|12\nxy", b"T|data||-1\nx"):
+            batch.write_bytes(b"D|0|0\n" + suffix)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stderr or rejected.stdout != expected_prefix:
+                raise AssertionError(f"unexpected T-context header suffix {suffix!r}: exit={rejected.returncode}")
+        # Counted payloads are data even back-to-back: a T record followed
+        # by a D record (and vice versa) yields exactly two ordered records.
+        batch.write_bytes(b"T|data||1\nxD|0|0\n")
+        complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+        records = complete.stdout.splitlines()
+        if complete.returncode or complete.stderr or len(records) != 2:
+            raise AssertionError(f"unexpected T+D concatenated batch: exit={complete.returncode}")
+        fields = json.loads(records[0], object_pairs_hook=unique_fields)
+        if fields != {"ok": True, "out": [["Character", "x"]]}:
+            raise AssertionError(f"unexpected T+D first result: {fields!r}")
+        fields = json.loads(records[1], object_pairs_hook=unique_fields)
+        if fields != {"ok": True, "out": empty_document}:
+            raise AssertionError(f"unexpected T+D second result: {fields!r}")
+        batch.write_bytes(b"D|1|1\nxT|data||1\ny")
+        complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+        records = complete.stdout.splitlines()
+        if complete.returncode or complete.stderr or len(records) != 2:
+            raise AssertionError(f"unexpected D+T concatenated batch: exit={complete.returncode}")
+        fields = json.loads(records[0], object_pairs_hook=unique_fields)
+        if fields != {"ok": True, "out": '| <html>\n|   <head>\n|   <body>\n|     "x"\n'}:
+            raise AssertionError(f"unexpected D+T first result: {fields!r}")
+        fields = json.loads(records[1], object_pairs_hook=unique_fields)
+        if fields != {"ok": True, "out": [["Character", "y"]]}:
+            raise AssertionError(f"unexpected D+T second result: {fields!r}")
         # Batch framing requires a seekable regular file: character devices
         # and directories are usage failures, never empty batches. Missing
         # files share that silent exit (open_batch_input / fseek checks).
