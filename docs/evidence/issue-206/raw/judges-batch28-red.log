@@ -1,0 +1,10 @@
+FAIL op4(chrome) stamps full record (id=4294967295 box=0.0x0.0, want 104296 1008.0x907.2)
+FAIL op4(page) stamps full record (id=4294967295 box=0.0x0.0, want 207777 1008.0x840.0)
+FAIL op4 dims 10000x5000 exact (id=4294967295 box=0.0x0.0, want 310001 1008.0x504.0)
+FAIL op4 dims 40000x20000 exact (id=4294967295 box=0.0x0.0, want 310002 1008.0x504.0)
+FAIL op4 page bg dec src (id=4294967295 box=0.0x0.0 src=0.0x0.0, want 777 200.0x100.0 src 40.0x20.0)
+FAIL op4 chrome bg dec src (id=4294967295 src=0.0x0.0, want 778 src 40.0x20.0)
+FAIL page bg pinned after chrome op4 stamp
+FAIL op4 cap dims stamp page idx1 (id=4294967295 box=0.0x0.0, want 4096 6000.0x5400.0)
+FAIL op4 failed bit does not alias idx (id=4294967295, want 555001)
+RESULT FAIL

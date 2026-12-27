@@ -1,0 +1,19 @@
+A legacy page 5000x4500 id104296 + recompute
+A doc=0 scenes=1: [img id=104296 box=1008.0x907.2 src=-1.0x-1.0]
+A doc=1 scenes=0:
+B op2 chrome clamped 255 (batch26 pin)
+B doc=1 scenes=1: [img id=104296 box=255.0x255.0 src=-1.0x-1.0]
+C op4-split dims decision: nat uses u32 cap, dec uses u32 no-clamp
+ op4 ret=0
+C page after op4 guess doc=0 scenes=1: [img id=104296 box=1008.0x907.2 src=-1.0x-1.0]
+C doc=1 scenes=1: [img id=104296 box=255.0x255.0 src=-1.0x-1.0]
+D op4 again with arg2 as failed+nat? try arg2 packed nat in high? just re-stamp same idx different arg2 low bits
+D doc=0 scenes=1: [img id=104296 box=1008.0x907.2 src=-1.0x-1.0]
+E bg fixture legacy dec
+ images=1
+E legacy bg doc=0 scenes=1: [img id=777 box=200.0x100.0 src=40.0x20.0]
+F bg op2 clamp dec 255
+F doc=1 scenes=1: [img id=777 box=200.0x100.0 src=200.0x100.0]
+# interpretation: A legacy no-attr box 1008x907.2 (5000x4500 capped avail, ratio .9).
+# B op2-clamp chrome box 255x255 (batch26 pin). E legacy bg src 40x20 (dec 1000x900 scaled into 200x100 box no-repeat).
+# F op2-clamp bg src 200x100 (dec 255 fills box) - dec-field loss visible on bg path.
