@@ -210,3 +210,36 @@ Batch 7 verified locally (Linux, this worktree, base `136d6a0`):
 Raw log: raw/judges-batch7.log. #206 stays OPEN: the variable-document
 record stage (doc_id records in shared arrays for iframes/DOMParser)
 remains; #243 remains blocked on that stage.
+
+Batch 8 (this commit, base `7a93b75`, judge-first): Semantic IR nodes
+carry their owning `doc_id` (stage 2, mirroring batch 5). `SemanticNode`
+gains `doc_id: u16` between `flags` and `dom_slot` — the exact hole
+`flags` + padding left, so the C struct grows by 0 bytes (32 B, ledger
+accounting unchanged). Both mints stamp `eng.doc_id` (the Engine root in
+`ensure_semantic` and `project_semantic_element`); `semantic_to_json`
+mirrors it as `"doc_id": N` per node. `semantic_table` (the TSV bridge
+format) is untouched. New judge `judges/multidoc/sem_doc_id_test.c`
+parses the emitted JSON text and requires page nodes to name 0 and
+chrome nodes to name 1 — and never the other id — from either selection.
+Judge correction folded in: none needed; the RED run pre-fix failed all
+four legs (exit 1) against a throwaway BUILD_DIR core.
+
+Batch 8 verified locally (Linux, this worktree, base `7a93b75`):
+- `make multidoc-test` PASS: sem_doc_id (page nodes doc_id 0, chrome
+  nodes doc_id 1, selection-independent), two_docs PASS (page 142/chrome
+  7, 200 cycles growth 0 KiB), scene_doc_id PASS, ledger_doc_bytes PASS
+  (page=39781 chrome=2608), node_doc_id PASS; core_snapshot unchanged
+  except sem (dom `afd8f0618564a522`, scene `4ca1509b333d7406` unchanged,
+  sem `8c4134413dacff63` -> `efd68a939062bed7` by the new field).
+- `make page-click-test` exit 0 (CLICKED OK, flex reflow,
+  MessageChannel ping/clone); `make citations` PASS (1260).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`: 912/915
+  (99.7%, wpt_commit 7901dcf) — identical baseline; 3 pre-existing
+  FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch8.log, raw/judges-batch8-red.log,
+raw/judges-batch8-supplementary.log, raw/judges-batch8-wpt.log. #206
+stays OPEN: the variable-document record stage (doc_id records in
+shared arrays for iframes/DOMParser) remains; #243 remains blocked on
+that stage.

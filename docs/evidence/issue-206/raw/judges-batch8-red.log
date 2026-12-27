@@ -1,0 +1,6 @@
+== RED run: sem_doc_id_test against pre-fix core (base 270c6de) ==
+FAIL every page semantic node carries doc_id 0
+FAIL every chrome semantic node carries doc_id 1
+FAIL page semantic nodes still carry doc_id 0 after chrome
+FAIL chrome semantic nodes still carry doc_id 1 after page
+exit 1
