@@ -1559,3 +1559,75 @@ raw/probe-batch28.c, raw/probe-batch28b.c.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 29 (commits `a378ecd` RED judge, fix commit; base `7164706`):
+the viewport geometry resolves losslessly in the named document
+(stage 1, mirroring batches 21/22). Batch 27 made the viewport pair
+a per-document stamped operand (routed loads stamp width+height
+before styling), but every legacy surface either writes width only
+(`hokka_load_html`/`hokka_layout`/`hokka_recompute_and_layout`/
+`hokka_append_css` return scene counts) or reads the SELECTED
+document lossily (scene JSON carries `"viewport_w"` truncated to
+i32 and no height field at all), so a host composing both documents
+under one selection could not read back the geometry it stamped —
+fractional widths (1024.5) truncate to 1024 in JSON and heights are
+observable only through vh side effects. One new `ViewportSize
+{ width_px, height_px }` record (core/types.goose, beside
+`StageTimings`/`SelRect`) and one struct-returning multiplex
+`hokka_viewport_op(doc_id)` (no new signature change to any existing
+export): the named document's exact stamped pair — the height
+through `viewport_height_px`, so a width-only document answers its
+standing 700.0 default rather than a raw 0.0 — or the zero pair for
+an unknown doc_id. No legacy export changes semantics (scene JSON
+keeps its pinned i32 width, pinned by the judge). Script boundary
+unchanged: no `__hk_*` prim exposes the new export (grep-verified
+in host/js_prims.c: 0 hits, #19). New judge
+`judges/multidoc/viewport_route_doc_test.c` (wired into
+`make multidoc-test`); two judge corrections folded in during GREEN
+(fixture bugs, core correct throughout, verified by throwaway probes
+preserved at raw/probe-batch29.c and raw/probe-batch29b.c): the vh
+fixtures need a `<style>` sheet (probe-batch29: inline `style=` on a
+text-bearing div emits no kind-1 rect; the sheet form sizes the box
+600.125 at the stamped height and the viewport reads back
+1024.5 x 1200.25 exactly), and the width-only leg drives routed
+layout op 20 instead of a width-only load (probe-batch29b: a
+width-only load — numeric empty-source or text — stamps the width
+but emits a skeleton scene, while op 20 re-emits the page scene at
+800.0 with the 1200.25 height standing, letting the vh pin read the
+relaid box).
+
+Batch 29 verified locally (Linux, this worktree, base `7164706`):
+- RED pre-fix: `ViewportSize`/`hokka_viewport_op` undeclared, build
+  exit 2 (raw/judges-batch29-red.log).
+- `make multidoc-test` PASS: viewport_route_doc RESULT PASS
+  (op answers the exact stamped pair in the named document only
+  from either selection — page 1024.5x1200.25, chrome 400.75x200.5,
+  sub-pixel fractions the i32 JSON field loses; width-only op-20
+  relayout moves the width to 800.0 with the height standing;
+  unknown doc answers the zero pair and mutates nothing; legacy
+  scene-JSON i32 pins and batch-27 vh side effects hold), all
+  prior route judges PASS, two_docs PASS (page 142/chrome 7, 200
+  cycles growth 0 KiB), v8_forged_handle PASS, core_snapshot
+  unchanged (dom `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1404).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch29-red.log, raw/judges-batch29-build.log,
+raw/judges-batch29-green.log, raw/judges-batch29-multidoc.log,
+raw/judges-batch29-citations.log, raw/judges-batch29-pageclick.log,
+raw/judges-batch29-forminput.log, raw/judges-batch29-pointersel.log,
+raw/judges-batch29-v8judge.log, raw/judges-batch29-rg.log,
+raw/judges-batch29-wpt.log, raw/judges-batch29-wpt.json,
+raw/judges-batch29-wpt.html, raw/probe-batch29.c,
+raw/probe-batch29.log, raw/probe-batch29b.c, raw/probe-batch29b.log.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

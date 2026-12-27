@@ -83,6 +83,8 @@
 #define LIFE_TEXT_LOAD_HTML_HEIGHT   3u
 // Pinned width-only lifecycle load (height must keep standing).
 #define LIFE_LOAD_HTML               1u
+// Batch-16 width-only layout op (arg1 = width milli, 1024.0 when 0).
+#define DOC_STATE_LAYOUT             20u
 
 static int g_fail = 0;
 
@@ -97,22 +99,27 @@ static int viewport_equal(ViewportSize_g a, ViewportSize_g b) {
     return a.width_px_g == b.width_px_g && a.height_px_g == b.height_px_g;
 }
 
+// Fixtures mirror the batch-27 vh discriminator: a <style> sheet
+// (inline style= on a text-bearing div emits no kind-1 rect).
 static const char kPageHtml[] =
-    "<!doctype html><html><head><title>page-viewport</title></head><body>"
-    "<div style=\"width:10px;height:50vh;background:#f00\">page box</div>"
-    "</body></html>";
+    "<!doctype html><html><head><title>page-viewport</title>"
+    "<style>div{height:50vh;width:10px;background:#f00}</style>"
+    "</head><body><div></div></body></html>";
 static const char kChromeHtml[] =
-    "<!doctype html><html><head><title>chrome-viewport</title></head><body>"
-    "<div style=\"width:10px;height:50vh;background:#00f\">chrome box</div>"
-    "</body></html>";
+    "<!doctype html><html><head><title>chrome-viewport</title>"
+    "<style>div{height:50vh;width:10px;background:#00f}</style>"
+    "</head><body><div></div></body></html>";
 
 // Stamps `html` into the named document at fractional geometry
-// through the batch-27 text route (fixture setup only).
+// through the batch-27 text route (fixture setup only). The text
+// multiplex returns a slice, so the length out-param rides along
+// (the batch-27 judge's `&len` discipline).
 static void routed_load_height(uint32_t doc_id, const char *html,
                                uint32_t width_milli, uint32_t height_milli) {
     sl_u8 s = {(uint8_t *)html, (int64_t)strlen(html)};
+    int64_t len = 0;
     (void)hokka_doc_lifecycle_op_text(LIFE_TEXT_LOAD_HTML_HEIGHT, doc_id,
-                                      width_milli, height_milli, s);
+                                      width_milli, height_milli, s, &len);
 }
 
 // Named-document scene count (mutation pin).
@@ -205,10 +212,16 @@ int main(int argc, char **argv) {
         (void)hokka_doc_select(DOC_PAGE);
     }
 
-    // 4. Width-only routed load leaves the stamped height standing
-    //    (batch-27 semantics mirrored at the read grain).
+    // 4. Width-only routed relayout leaves the stamped height
+    //    standing (batch-27 semantics mirrored at the read grain).
+    //    Probe-verified (raw/probe-batch29b): a width-only load
+    //    (numeric empty-source OR text) stamps the width but emits
+    //    a skeleton scene, while routed layout op 20 at the new
+    //    width re-emits the page scene with the height standing —
+    //    so the leg drives op 20 and the leg-6 vh pin reads the
+    //    relaid box.
     {
-        (void)hokka_doc_lifecycle_op(LIFE_LOAD_HTML, DOC_PAGE, 800000u, 0, 0);
+        (void)hokka_doc_state_op(DOC_STATE_LAYOUT, DOC_PAGE, 800000u, 0, 0);
         ViewportSize_g got_page = hokka_viewport_op(DOC_PAGE);
         check(got_page.width_px_g == 800.0f && got_page.height_px_g == kPageWant.height_px_g,
               "width-only load moves the width and leaves the stamped height standing");

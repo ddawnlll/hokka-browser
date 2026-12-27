@@ -1,0 +1,4 @@
+make: Entering directory '/home/quant/src/hokka-336h'
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/viewport_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/viewport_route_doc_test
+make: Leaving directory '/home/quant/src/hokka-336h'
+RESULT PASS

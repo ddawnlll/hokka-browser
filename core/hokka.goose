@@ -302,6 +302,42 @@ export fn hokka_content_height_op(doc_id: u32) -> f32 {
     0.0
 }
 
+// Per-document body of hokka_viewport_op; `eng` is the document
+// `doc_id` names [M:I1].
+fn hokka_viewport__doc(eng: Engine&) -> ViewportSize {
+    ViewportSize { width_px: eng.viewport_w, height_px: viewport_height_px(eng) }
+}
+
+// Multiplexed per-document viewport read (batch 29, #206). The
+// viewport pair is per-document stamped state (batch 27 routed
+// loads stamp width+height before styling), but every legacy
+// surface either writes width only (`hokka_load_html`,
+// `hokka_layout`, `hokka_recompute_and_layout`, `hokka_append_css`
+// return scene counts) or reads the SELECTED document lossily
+// (scene JSON carries `"viewport_w"` truncated to i32 and no
+// height at all), so a host composing both documents under one
+// selection could not read back the geometry it stamped —
+// fractional widths truncate, heights are observable only through
+// vh side effects. The pair is two f32s and cannot ride the u64
+// numeric multiplex without loss, so the read gets its own
+// struct-returning multiplex, mirroring `hokka_stage_timings_op`:
+// the document `doc_id` names' exact stamped pair (the height
+// through `viewport_height_px`, so a width-only document answers
+// its standing 700.0 default rather than a raw 0.0), or the zero
+// pair for an unknown doc_id. No legacy export changes semantics
+// (scene JSON keeps its pinned i32 width — pinned by the batch-29
+// judge). Script boundary unchanged: no `__hk_*` prim exposes
+// this export (host/js_prims.c has no viewport-read prim, #19).
+export fn hokka_viewport_op(doc_id: u32) -> ViewportSize {
+    if doc_id == DOC_PAGE {
+        return hokka_viewport__doc(eng_page);
+    }
+    if doc_id == DOC_CHROME {
+        return hokka_viewport__doc(eng_chrome);
+    }
+    ViewportSize { .. }
+}
+
 // Returns the resolved ARGB viewport canvas background color (CSS Backgrounds §2.11.2) [M:0.5.2§10b].
 export fn hokka_canvas_bg_color() -> u32 {
     if doc_cur == DOC_CHROME {

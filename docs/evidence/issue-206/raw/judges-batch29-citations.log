@@ -1,0 +1,4 @@
+make: Entering directory '/home/quant/src/hokka-336h'
+python3 scripts/check-citations.py
+citation check passed: 1404 citations verified against docs/monograph.md
+make: Leaving directory '/home/quant/src/hokka-336h'

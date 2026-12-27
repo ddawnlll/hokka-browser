@@ -1,0 +1,9 @@
+load_h doc=0 reply len=1 bytes=1
+after page stamp doc=0 viewport 1024.500000 x 1200.250000 scenes=1 nodes=10
+load_h doc=1 reply len=1 bytes=1
+after chrome stamp doc=1 viewport 400.750000 x 200.500000 scenes=1 nodes=10
+page after chrome stamp doc=0 viewport 1024.500000 x 1200.250000 scenes=1 nodes=10
+width-only text load reply len=1 bytes=1
+page after width-only text load doc=0 viewport 1024.500000 x 1200.250000 scenes=0 nodes=10
+layout op20 reply scenes=2
+page after layout op doc=0 viewport 800.000000 x 1200.250000 scenes=2 nodes=10

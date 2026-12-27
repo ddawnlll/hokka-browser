@@ -521,6 +521,14 @@ struct SelRect {
     h: f32 = 0.0,
 }
 
+// One document's stamped viewport geometry in CSS pixels (returned by
+// value to hosts, batch 29): the exact f32 pair the batch-27 routed
+// loads stamped, never the i32-truncated scene-JSON field [M:I1].
+struct ViewportSize {
+    width_px:  f32 = 0.0,
+    height_px: f32 = 0.0,
+}
+
 // Global engine root struct: every dynamic field owns its own Goose data stack [M:EXPORT_CONTRACT].
 root struct Engine {
     nodes:          Node[>..]          = [],
