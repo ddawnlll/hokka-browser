@@ -394,7 +394,7 @@ def test_cli_script_opt_in():
                     if failed.returncode != 1 or failed.stderr:
                         raise AssertionError(f"expected silent batch write failure for {copies} copies")
         # Preserve completed records, but never resume after a bad header.
-        for suffix in (b"D|0|1\n", b"D|2|0\nD|0|0\n"):
+        for suffix in (b"D|0|1\n", b"D|2|0\nD|0|0\n", b"T|foo||1\nx", b"T|foo||1\nxD|0|0\n"):
             batch.write_bytes(valid_frames + suffix)
             rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
             if rejected.returncode != 1 or rejected.stderr or rejected.stdout != result.stdout:

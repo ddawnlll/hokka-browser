@@ -1494,7 +1494,10 @@ static int run_cli(int argc, char **argv) {
                 else if (st_len == 5 && memcmp(hdr + 2, "cdata", 5) == 0) st_id = 5;
                 else st_ok = 0;
                 if (!st_ok) {
-                    printf("{\"ok\":false,\"err\":\"BadState\"}\n");
+                    // An unrecognized state is a malformed frame, not a per-case
+                    // result: stop like every other bad header, keeping the
+                    // completed records and exiting nonzero (#19).
+                    free(raw); goose_exit(); return 1;
                 } else {
                     sl_u8 src_sl = { (uint8_t *)payload, (int64_t)blen };
                     sl_u8 lt_sl = { (uint8_t *)(p1 + 1), (int64_t)(p2 - (p1 + 1)) };
