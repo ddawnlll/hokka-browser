@@ -1,0 +1,36 @@
+judges/multidoc/scene_route_doc_test.c: In function ‘main’:
+judges/multidoc/scene_route_doc_test.c:210:33: error: implicit declaration of function ‘hokka_scene_item_op’; did you mean ‘hokka_scene_item’? [-Wimplicit-function-declaration]
+  210 |         SceneItem_g page_item = hokka_scene_item_op(DOC_PAGE, 0);
+      |                                 ^~~~~~~~~~~~~~~~~~~
+      |                                 hokka_scene_item
+judges/multidoc/scene_route_doc_test.c:210:33: error: invalid initializer
+judges/multidoc/scene_route_doc_test.c:211:35: error: invalid initializer
+  211 |         SceneItem_g chrome_item = hokka_scene_item_op(DOC_CHROME, 0);
+      |                                   ^~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:236:28: error: incompatible type for argument 1 of ‘item_is_zero’
+  236 |         check(item_is_zero(hokka_scene_item_op(DOC_CHROME, 9999)),
+      |                            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |                            |
+      |                            int
+judges/multidoc/scene_route_doc_test.c:177:37: note: expected ‘SceneItem_g’ but argument is of type ‘int’
+  177 | static int item_is_zero(SceneItem_g it) {
+      |                         ~~~~~~~~~~~~^~
+judges/multidoc/scene_route_doc_test.c:238:28: error: incompatible type for argument 1 of ‘item_is_zero’
+  238 |         check(item_is_zero(hokka_scene_item_op(DOC_UNKNOWN, 0)),
+      |                            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |                            |
+      |                            int
+judges/multidoc/scene_route_doc_test.c:177:37: note: expected ‘SceneItem_g’ but argument is of type ‘int’
+  177 | static int item_is_zero(SceneItem_g it) {
+      |                         ~~~~~~~~~~~~^~
+judges/multidoc/scene_route_doc_test.c:244:33: error: invalid initializer
+  244 |         SceneItem_g page_item = hokka_scene_item_op(DOC_PAGE, 0);
+      |                                 ^~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:407:28: error: incompatible type for argument 1 of ‘item_is_zero’
+  407 |         check(item_is_zero(hokka_scene_item_op(DOC_UNKNOWN, 0)),
+      |                            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |                            |
+      |                            int
+judges/multidoc/scene_route_doc_test.c:177:37: note: expected ‘SceneItem_g’ but argument is of type ‘int’
+  177 | static int item_is_zero(SceneItem_g it) {
+      |                         ~~~~~~~~~~~~^~

@@ -1,0 +1,29 @@
+page scene=1 nodes=10
+ page item 0 kind=2 doc=0 x=8.0 y=16.0 w=133.9 h=19.2 color=4279308561 dom_slot=9 text=page words here font=PageFont, sans-serif
+page scene_text(9999) len=0 []
+chrome scene=1 nodes=10
+ chrome item 0 kind=2 doc=1 text=chrome words here font=ChromeFont, sans-serif
+chrome html5lib-tree head len=188 [| <html>
+|   <head>
+|     <title>
+|       "chrome-scene"
+|     <style>
+|       "p { font-family: ChromeFont, sans-serif;]
+page html5lib-tree head len=182 [| <html>
+|   <head>
+|     <title>
+|       "page-scene"
+|     <style>
+|       "p { font-family: PageFont, sans-serif; col]
+page recompute(800)=1 scene_count=1
+page recompute(801)=1 scene_count=1
+page recompute(800)=1
+page step before queue=5 arg=0
+page step_arg after queue(1,4242)=4242 immediate step=5 after=1 arg=4242
+chrome step (page queued/consumed) =5 arg=0
+chrome step_arg=777 step=3
+page step after chrome queue/step=5 arg=4242
+page tab=1 reason=In front · awake
+page tab_set_reason(3 idle)=1 reason=Put to sleep · not viewed for 10 min
+chrome tab=1 set_reason(5)=1 reason=Opened asleep · waiting until selected
+chrome unknown tab 999 reason len check: unknown len=0 []
