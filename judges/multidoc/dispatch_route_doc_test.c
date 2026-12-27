@@ -265,10 +265,14 @@ int main(int argc, char **argv) {
           "cross-removed chrome listener delivers nothing");
 
     // 8. Refusals: null/stale/forged targets begin nothing; forged
-    //    frame ids answer 0 from next/end; and a same-engine protocol
-    //    poll (next on a frame id that is not the owning engine's top,
-    //    e.g. an ended frame) stays a protocol error inside its own
-    //    engine — the OTHER engine's orphan count must not move.
+    //    frame ids on an empty stack answer 0 from next/end without
+    //    counting an orphan (the stack-empty guard, pinned directly);
+    //    and a protocol poll of a BURIED frame (outer begun, inner
+    //    begun, poll the outer) is counted once in its OWNING engine
+    //    while the other engine's orphan count does not move. Buried
+    //    frames need a live stack: an ended frame on an empty stack
+    //    takes the guard path and counts nothing — by design, pinned
+    //    by the forged-id legs above.
     check(hokka_dispatch_begin(0, 9101) == 0, "null target begins no frame");
     check(hokka_dispatch_begin(kForgedPageDead, 9101) == 0, "forged-dead page target refused");
     check(hokka_dispatch_begin(kForgedChromeDead, 9101) == 0, "forged-dead chrome target refused");
@@ -276,23 +280,40 @@ int main(int argc, char **argv) {
     check(hokka_dispatch_begin(chrome_stale, 9103) == 0, "stale chrome target refused");
     check(hokka_dispatch_next(0) == 0, "null frame next answers 0");
     check(hokka_dispatch_end(0) == 0, "null frame end answers 0");
-    check(hokka_dispatch_next(kForgedFramePage) == 0, "forged page frame next answers 0");
-    check(hokka_dispatch_end(kForgedFramePage) == 0, "forged page frame end answers 0");
-    check(hokka_dispatch_next(kForgedFrameChrome) == 0, "forged chrome frame next answers 0");
-    check(hokka_dispatch_end(kForgedFrameChrome) == 0, "forged chrome frame end answers 0");
+    check(hokka_dispatch_next(kForgedFramePage) == 0, "forged page frame next answers 0 (empty stack)");
+    check(hokka_dispatch_end(kForgedFramePage) == 0, "forged page frame end answers 0 (empty stack)");
+    check(hokka_dispatch_next(kForgedFrameChrome) == 0, "forged chrome frame next answers 0 (empty stack)");
+    check(hokka_dispatch_end(kForgedFrameChrome) == 0, "forged chrome frame end answers 0 (empty stack)");
+    // Buried-frame protocol polls, one per engine, from the OTHER
+    // selection (page engine is reached while chrome stays selected
+    // and vice versa — the tag routes, selection does not).
+    uint32_t buried_page_outer = hokka_dispatch_begin(page_marker, 9101);
+    uint32_t buried_page_inner = hokka_dispatch_begin(page_marker, 9101);
+    check(buried_page_outer != 0 && buried_page_inner != 0, "buried page frames begun");
+    check(buried_page_outer != buried_page_inner, "buried page frame ids distinct");
     uint32_t page_orphans_before = hokka_dispatch_orphans();
-    check(hokka_dispatch_next(page_frame_a) == 0,
-          "ended page frame next answers 0 (owning engine protocol error)");
+    check(hokka_dispatch_next(buried_page_outer) == 0,
+          "buried page frame next answers 0 (owning engine protocol error)");
     check(hokka_dispatch_orphans() == page_orphans_before + 1,
-          "ended-frame poll counted once in the PAGE engine");
+          "buried-frame poll counted once in the PAGE engine");
+    check(hokka_dispatch_end(buried_page_inner) == 1, "buried page inner frame ends");
+    check(hokka_dispatch_end(buried_page_outer) == 1, "buried page outer frame ends after inner");
     check(hokka_doc_select(DOC_CHROME) == DOC_PAGE, "select chrome for orphan legs");
     check(hokka_dispatch_orphans() == page_orphans_before,
-          "chrome orphan count untouched by the page protocol poll");
+          "chrome orphan count untouched by page protocol poll");
+    uint32_t buried_chrome_outer = hokka_dispatch_begin(chrome_back, 9103);
+    uint32_t buried_chrome_inner = hokka_dispatch_begin(chrome_back, 9103);
+    check(buried_chrome_outer != 0 && buried_chrome_inner != 0, "buried chrome frames begun");
+    check(buried_chrome_outer != buried_chrome_inner, "buried chrome frame ids distinct");
     uint32_t chrome_orphans_before = hokka_dispatch_orphans();
-    check(hokka_dispatch_next(chrome_frame_a) == 0,
-          "ended chrome frame next answers 0 from chrome selection");
+    check(hokka_doc_select(DOC_PAGE) == DOC_CHROME, "select page for chrome buried poll");
+    check(hokka_dispatch_next(buried_chrome_outer) == 0,
+          "buried chrome frame next answers 0 from page selection");
+    check(hokka_doc_select(DOC_CHROME) == DOC_PAGE, "select chrome to read its orphan count");
     check(hokka_dispatch_orphans() == chrome_orphans_before + 1,
-          "ended-frame poll counted once in the CHROME engine");
+          "buried-frame poll counted once in the CHROME engine");
+    check(hokka_dispatch_end(buried_chrome_inner) == 1, "buried chrome inner frame ends");
+    check(hokka_dispatch_end(buried_chrome_outer) == 1, "buried chrome outer frame ends after inner");
 
     // 9. The documents themselves survived every cross-selection call.
     check(text_eq(page_marker, "page-text"), "page marker unchanged");

@@ -29,10 +29,10 @@
 //   focusable handle resolves in that document. Parent 0 keeps today's
 //   meaning (mint in the selected document). Also pins: a null, stale
 //   or forged-dead handle is refused (0, nothing minted/registered),
-//   a wrong epoch resolves 0 even in the owning document, and
-//   `hokka_dispatch_begin` deliberately stays selection-bound — frame
-//   ids carry no document tag, so begin/next/end must run under the
-//   owning selection (the trampoline contract), unlike registration.
+//   a wrong epoch resolves 0 even in the owning document. (Batch 12
+//   also pinned dispatch staying selection-bound; batch 13 supersedes
+//   that — dispatch now routes by target/frame tag from either
+//   selection, see dispatch_route_doc_test.c.)
 //
 // WHERE
 //   `make multidoc-test` ──builds/runs──▶ this test ──▶ core exports
@@ -258,17 +258,17 @@ int main(int argc, char **argv) {
     check(hokka_listener_add(kForgedPageDead, 9001, 0, 0) == 0,
           "forged-dead listener_add refused (chrome selection)");
 
-    // 7. Dispatch consumes the cross-registered listeners — but only
-    //    under the owning selection: begin/next/end stay
-    //    selection-bound (frame ids carry no document tag), so a
-    //    foreign target begins no frame at all.
+    // 7. Dispatch consumes the cross-registered listeners — under the
+    //    owning selection here (batch 13 routes begin/next/end by
+    //    target/frame tag from either selection; that contract lives
+    //    in dispatch_route_doc_test.c). This judge keeps the
+    //    registration legs: the cross-registered listener is delivered
+    //    by a dispatch in the owning selection.
     check(hokka_doc_select(DOC_PAGE) == DOC_CHROME, "select page for page dispatch legs");
     check_dispatch_delivers(page_marker, 9003, page_baseline_listener,
                             "page baseline listener");
     check_dispatch_delivers(page_marker, 9001, page_cross_listener,
                             "page cross-registered listener");
-    check(hokka_dispatch_begin(chrome_back, 9002) == 0,
-          "dispatch_begin refuses a chrome target from page selection");
     check(hokka_listener_remove(page_baseline_listener) == 1,
           "page baseline listener removed in page selection");
     check(hokka_listener_remove(page_cross_listener) == 1,
@@ -279,8 +279,6 @@ int main(int argc, char **argv) {
                             "chrome baseline listener");
     check_dispatch_delivers(chrome_back, 9002, chrome_cross_listener,
                             "chrome cross-registered listener");
-    check(hokka_dispatch_begin(page_marker, 9001) == 0,
-          "dispatch_begin refuses a page target from chrome selection");
     check(hokka_listener_remove(chrome_baseline_listener) == 1,
           "chrome baseline listener removed in chrome selection");
     check(hokka_listener_remove(chrome_cross_listener) == 1,
