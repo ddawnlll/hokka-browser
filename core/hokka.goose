@@ -1183,6 +1183,95 @@ fn hokka_dom_create_node__doc(eng: Engine&, kind: u32, name: const u8[:], data: 
     node_handle(eng, dense)
 }
 
+// Multiplexed document query (batch 15, #206): op 0=get_element_by_id,
+// 1=query_selector, 2=doc_root, 3=create_by_name (text names the tag),
+// 4=create_node (text is the kind-`kind` node's name/data; see
+// hokka_dom_create_node). `doc_id` names the document explicitly
+// (DOC_PAGE/DOC_CHROME) instead of following doc_cur, so a trusted host
+// driver can query or mint in either live document from either
+// selection; the legacy unrooted exports above keep their exact
+// selection-bound semantics. An unknown doc_id or op answers 0 and
+// mints nothing. Script boundary unchanged: no `__hk_*` prim exposes
+// this export (host/js_prims.c gate unaffected, #19).
+export fn hokka_dom_doc_query(op: u32, doc_id: u32, text: const u8[:], kind: u32) -> u64 {
+    if doc_id == DOC_PAGE {
+        return hokka_dom_doc_query__doc(eng_page, op, text, kind);
+    }
+    if doc_id == DOC_CHROME {
+        return hokka_dom_doc_query__doc(eng_chrome, op, text, kind);
+    }
+    0
+}
+
+// Per-document body of hokka_dom_doc_query; `eng` is the document `doc_id` names [M:I1].
+fn hokka_dom_doc_query__doc(eng: Engine&, op: u32, text: const u8[:], kind: u32) -> u64 {
+    if op == 0 { return hokka_dom_get_by_id__doc(eng, text); }
+    if op == 1 { return hokka_dom_query_selector__doc(eng, text); }
+    if op == 2 { return hokka_dom_doc_root__doc(eng); }
+    if op == 3 { return hokka_dom_create_by_name__doc(eng, text); }
+    if op == 4 { return hokka_dom_create_node__doc(eng, kind, text, ""); }
+    0
+}
+
+// Multiplexed per-document focus query (batch 15, #206). Focus state
+// (eng.focus_dense) is per-document, but the legacy focus exports read
+// only the selected engine, so a host record carrying "the page input
+// is focused" across a chrome selection read empty. Ops: 0 AT =
+// focus_at(arg1/1000, arg2/1000) in the SELECTED document (legacy
+// point semantics, returns 1 when focus moved); 1 FOCUSED = 1 when
+// document `doc_id`'s engine holds a live editable focus, else 0;
+// 3 KEY = apply key (arg1, arg2) to the SELECTED document's focus
+// (legacy keyboard semantics; returns 1 when the key submitted a
+// form, else 0). Text ops live in hokka_dom_focus_op_text: 2 VALUE =
+// document `doc_id`'s focused value, 4 SUBMIT = the SELECTED
+// document's form URL. Unknown ops/doc_ids answer 0/"" and touch
+// neither engine. Script boundary unchanged: no `__hk_*` prim
+// exposes these exports (#19).
+export fn hokka_dom_focus_op(op: u32, doc_id: u32, arg1: u32, arg2: u32) -> u32 {
+    if op == 0 || op == 3 {
+        if doc_cur == DOC_CHROME {
+            return hokka_dom_focus_op__selected(eng_chrome, op, arg1, arg2);
+        }
+        return hokka_dom_focus_op__selected(eng_page, op, arg1, arg2);
+    }
+    if op == 1 {
+        if doc_id == DOC_PAGE { return hokka_input_focused__doc(eng_page); }
+        if doc_id == DOC_CHROME { return hokka_input_focused__doc(eng_chrome); }
+        return 0;
+    }
+    0
+}
+
+// Selected-document body of the focus ops that keep legacy keyboard
+// semantics (batch 15): `eng` is doc_cur's engine [M:I1].
+fn hokka_dom_focus_op__selected(eng: Engine&, op: u32, arg1: u32, arg2: u32) -> u32 {
+    if op == 0 {
+        return hokka_input_at__doc(eng, (arg1 as f32) / 1000.0, (arg2 as f32) / 1000.0);
+    }
+    if op == 3 {
+        let submitted = hokka_input_key__doc(eng, arg1, arg2);
+        return if submitted.len > 0 { 1 } else { 0 };
+    }
+    0
+}
+
+// Multiplexed per-document focus text query (batch 15, #206): op 2
+// VALUE returns document `doc_id`'s focused value ("" for an unknown
+// doc_id); op 4 SUBMIT returns the SELECTED document's form URL
+// (legacy semantics). Unknown ops answer "".
+export fn hokka_dom_focus_op_text(op: u32, doc_id: u32, arg1: u32, arg2: u32) -> const u8[:] {
+    if op == 2 {
+        if doc_id == DOC_PAGE { return hokka_input_value__doc(eng_page); }
+        if doc_id == DOC_CHROME { return hokka_input_value__doc(eng_chrome); }
+        return "";
+    }
+    if op == 4 {
+        if doc_cur == DOC_CHROME { return hokka_form_submit__doc(eng_chrome); }
+        return hokka_form_submit__doc(eng_page);
+    }
+    ""
+}
+
 // Returns the id of the document that owns handle `h`, resolved from the
 // handle's document tag without consulting `doc_cur` (#206 stage 1): a
 // host-side record can name a node's document from either selection.

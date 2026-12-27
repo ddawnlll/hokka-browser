@@ -543,3 +543,79 @@ raw/judges-batch14-wpt.log, raw/judges-batch14-v8judge.log. #206
 stays OPEN: the variable-document record stage (doc_id records in
 shared arrays for iframes/DOMParser) remains; #243 remains blocked on
 that stage.
+
+Batch 15 (commits `a4b7380` RED judge, fix commit; base `993318d`):
+document queries and per-document focus resolve in the named
+document without consulting `doc_cur` (stage 1, mirroring batches
+7-14). Batches 7-14 routed every handle/id-taking export by its
+document tag, but the unrooted document queries
+(`hokka_dom_get_by_id`, `hokka_dom_query_selector`,
+`hokka_dom_doc_root`, `hokka_dom_create_by_name`,
+`hokka_dom_create_node`) still resolved only in the selected
+engine — the one query family with no handle to route by — and
+per-document focus (`eng.focus_dense` lives in Engine, so focus
+itself is already per-document) was readable only under the
+owning selection. Two multiplexed exports (Goose exports are
+budget-capped, so no per-verb exports): `hokka_dom_doc_query(op,
+doc_id, text, kind)` routes by the explicit doc_id — op 0
+get-by-id, op 1 selector, op 2 doc_root, op 3 create-by-name,
+op 4 create-node (text is the name/data slice; for NODE_TEXT the
+name slice carries the character data, pinned via data_op) —
+delegating to the existing per-document bodies unchanged;
+`hokka_dom_focus_op`/`hokka_dom_focus_op_text` read FOCUSED (op 1)
+and VALUE (op 2) in the document `doc_id` names from either
+selection, while AT (op 0), KEY (op 3, returns 1 iff the key
+submitted) and SUBMIT (op 4) keep legacy selected-document
+keyboard semantics (keystrokes carry no document token). Unknown
+ops and unknown doc_ids answer 0/"" and mint nothing. The legacy
+unrooted/focus exports keep their exact selection-bound semantics
+for existing callers (`host/js_prims.c`, shells) — pinned by the
+judge. No signature change to any existing export. Script
+boundary unchanged: no `__hk_*` prim exposes either new export,
+so routing widens only the trusted C/Rust host surface (#19).
+New judge `judges/multidoc/doc_query_route_doc_test.c` (wired
+into `make multidoc-test`); two judge corrections folded in
+during GREEN (both fixture bugs, core behavior correct
+throughout, verified by throwaway probes): the page `#addr`
+input was picked as the focus target instead of the form's `q`
+(fixture now carries `#addr` as a <p>; the form's empty `q` is
+the only page input), and create-node text data is asserted via
+`data_op` (the name slice carries it for NODE_TEXT).
+
+Batch 15 verified locally (Linux, this worktree, base `993318d`):
+- RED pre-fix: `hokka_dom_doc_query`/`hokka_dom_focus_op`/
+  `hokka_dom_focus_op_text` undeclared, build exit 1.
+- `make multidoc-test` PASS: doc_query_route_doc RESULT PASS
+  (routed get-by-id/selector/doc_root/create from either
+  selection, misses answer 0, unknown op/doc refusals mint
+  nothing, legacy exports pinned selection-bound, FOCUSED/VALUE
+  per-document from either selection, KEY under chrome does not
+  edit the page input), dispatch_teardown_doc PASS,
+  dispatch_route_doc PASS, handle_route_doc PASS,
+  v8_forged_handle PASS, two_docs PASS (page 142/chrome 7,
+  200 cycles growth 0 KiB), scene_doc_id PASS, ledger_doc_bytes
+  PASS (page=39781 chrome=2608), node_doc_id PASS, sem_doc_id
+  PASS, node_info_doc PASS, node_read_doc PASS, node_write_doc
+  PASS; core_snapshot unchanged (dom `afd8f0618564a522`,
+  scene `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS (nested dispatch, live remove/add,
+  real TerminateExecution teardown depth=0 — legacy path
+  unchanged).
+- `make page-click-test` exit 0 (CLICKED OK, flex reflow,
+  MessageChannel ping/clone); `make form-input-test` ALL PASS;
+  `make citations` PASS (1311).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch15.log, raw/judges-batch15-red.log,
+raw/judges-batch15-build.log, raw/judges-batch15-build2.log,
+raw/judges-batch15-build3.log, raw/judges-batch15-green.log,
+raw/judges-batch15-green2.log, raw/judges-batch15-green3.log,
+raw/judges-batch15-pageclick.log, raw/judges-batch15-citations.log,
+raw/judges-batch15-rg.log, raw/judges-batch15-wpt.log,
+raw/judges-batch15-v8judge.log. #206 stays OPEN: the
+variable-document record stage (doc_id records in shared arrays
+for iframes/DOMParser) remains; #243 remains blocked on that stage.

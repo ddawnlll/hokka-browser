@@ -1,0 +1,8 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_query_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_query_route_doc_test
+judges/multidoc/doc_query_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_query_route_doc_test.c:395:89: warning: ‘%s’ directive output may be truncated writing up to 255 bytes into a region of size 204 [-Wformat-truncation=]
+  395 |     snprintf(label, sizeof(label), "focus_op SUBMIT page form from page selection (got '%s')", got);
+      |                                                                                         ^~     ~~~
+judges/multidoc/doc_query_route_doc_test.c:395:5: note: ‘snprintf’ output between 55 and 310 bytes into a destination of size 256
+  395 |     snprintf(label, sizeof(label), "focus_op SUBMIT page form from page selection (got '%s')", got);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

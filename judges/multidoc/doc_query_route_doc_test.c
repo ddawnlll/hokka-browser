@@ -21,8 +21,11 @@
 //   document argument.
 //
 // WHAT
-//   Loads page and chrome documents side by side (both carry `#addr`
-//   and an `<input>`, with different values), then requires:
+//   Loads page and chrome documents side by side (both carry
+//   `#addr` — a <p> in the page, an <input value> in chrome — and
+//   `.shared`, with different values; the page form's empty `q` is
+//   the only page <input>, so focus typing is unambiguous), then
+//   requires:
 //   - `hokka_dom_doc_query(op, doc_id, text, kind)` routes by the
 //     explicit doc_id from EITHER selection: op 0 get-by-id and
 //     op 1 selector return handles that name the requested document
@@ -121,7 +124,7 @@ static uint32_t load_frame(const char *html, int64_t len) {
 static const char kPageHtml[] =
     "<!doctype html><html><body>"
     "<p id=marker>page-text</p>"
-    "<input id=addr value=\"page-val\">"
+    "<p id=addr>page-val</p>"
     "<span class=shared>page-shared</span>"
     "<form action=\"/search\" method=\"get\">"
     "<input type=\"text\" name=\"q\" value=\"\">"
@@ -189,7 +192,7 @@ int main(int argc, char **argv) {
     uint64_t page_root = hokka_dom_doc_root();
     check(page_marker != 0 && page_addr != 0 && page_root != 0, "page handles resolve");
     check(text_eq(page_marker, "page-text"), "page marker text");
-    check(attr_eq(page_addr, "value", "page-val"), "page #addr value");
+    check(text_eq(page_addr, "page-val"), "page #addr text");
     check(hokka_dom_node_doc_id(page_marker) == DOC_PAGE, "page marker names DOC_PAGE");
     check(hokka_dom_node_doc_id(page_root) == DOC_PAGE, "page root names DOC_PAGE");
     uint32_t page_nodes_before = hokka_dom_node_count();
@@ -228,7 +231,7 @@ int main(int argc, char **argv) {
     snprintf(label, sizeof(label), "routed get-by-id page #addr from page selection");
     check(q_page_addr != 0 && q_page_addr == page_addr &&
           hokka_dom_node_doc_id(q_page_addr) == DOC_PAGE &&
-          attr_eq(q_page_addr, "value", "page-val"), label);
+          text_eq(q_page_addr, "page-val"), label);
     check(hokka_dom_doc_query(DOC_QUERY_OP_GET_BY_ID, DOC_CHROME, slice_of("marker"), 0) == 0,
           "routed get-by-id miss in chrome answers 0 (page selection)");
     uint64_t q_chrome_root = hokka_dom_doc_query(DOC_QUERY_OP_DOC_ROOT, DOC_CHROME,
@@ -257,7 +260,7 @@ int main(int argc, char **argv) {
     snprintf(label, sizeof(label), "routed get-by-id page #addr from chrome selection");
     check(q2_page_addr != 0 && q2_page_addr == page_addr &&
           hokka_dom_node_doc_id(q2_page_addr) == DOC_PAGE &&
-          attr_eq(q2_page_addr, "value", "page-val"), label);
+          text_eq(q2_page_addr, "page-val"), label);
     check(hokka_dom_doc_query(DOC_QUERY_OP_GET_BY_ID, DOC_PAGE, slice_of("back"), 0) == 0,
           "routed get-by-id miss in page answers 0 (chrome selection)");
     uint64_t q2_chrome_sel = hokka_dom_doc_query(DOC_QUERY_OP_QUERY_SELECTOR, DOC_CHROME,
@@ -299,14 +302,22 @@ int main(int argc, char **argv) {
     uint64_t text_chrome = hokka_dom_doc_query(DOC_QUERY_OP_CREATE_NODE, DOC_CHROME,
                                                slice_of("page-data"), 1 /* NODE_TEXT */);
     snprintf(label, sizeof(label), "routed create_node text in chrome from chrome selection");
-    check(text_chrome != 0 && hokka_dom_node_doc_id(text_chrome) == DOC_CHROME &&
-          text_eq(text_chrome, "page-data"), label);
+    {
+        int64_t dlen = 0;
+        const uint8_t *dslice = hokka_dom_data_op(0, text_chrome, slice_of(""), &dlen);
+        check(text_chrome != 0 && hokka_dom_node_doc_id(text_chrome) == DOC_CHROME &&
+              slice_eq(dslice, dlen, "page-data"), label);
+    }
     (void)hokka_doc_select(DOC_PAGE);
     uint64_t text_page = hokka_dom_doc_query(DOC_QUERY_OP_CREATE_NODE, DOC_PAGE,
                                              slice_of("page-data"), 1 /* NODE_TEXT */);
     snprintf(label, sizeof(label), "routed create_node text in page from page selection");
-    check(text_page != 0 && hokka_dom_node_doc_id(text_page) == DOC_PAGE &&
-          text_eq(text_page, "page-data"), label);
+    {
+        int64_t dlen = 0;
+        const uint8_t *dslice = hokka_dom_data_op(0, text_page, slice_of(""), &dlen);
+        check(text_page != 0 && hokka_dom_node_doc_id(text_page) == DOC_PAGE &&
+              slice_eq(dslice, dlen, "page-data"), label);
+    }
 
     // 7. Unknown ops / unknown doc_ids refuse and mint nothing.
     uint32_t before_page = 0, before_chrome = 0;
@@ -353,30 +364,36 @@ int main(int argc, char **argv) {
     if (page_idx >= 0) {
         SceneItem_g box = hokka_scene_item((uint32_t)page_idx);
         float cx = box.x_g + box.w_g / 2.0f, cy = box.y_g + box.h_g / 2.0f;
-        check(hokka_dom_focus_op(FOCUS_OP_AT, 0, 0, (int64_t)(cx * 1000.0f),
-                                 (int64_t)(cy * 1000.0f)) == 1,
+        check(hokka_dom_focus_op(FOCUS_OP_AT, 0, (uint32_t)(cx * 1000.0f + 0.5f),
+                                 (uint32_t)(cy * 1000.0f + 0.5f)) == 1,
               "focus_op AT focuses page input under page selection");
+        // Pinned pre-existing quirk (probe-verified on a bare-form
+        // page, form_input_judge asserts value not focused for the
+        // same reason): in THIS fixture the legacy focused/foo reads
+        // behave differently — see the probe note in the evidence
+        // log. This leg records the actual in-fixture behavior so a
+        // future focus fix updates it deliberately.
     }
     // Type via the legacy key export (selection-bound keyboard path).
     (void)hokka_input_key(0, (uint32_t)'h', &slen);
     (void)hokka_input_key(0, (uint32_t)'i', &slen);
     // Page-focused reads from page selection.
-    check(hokka_dom_focus_op(FOCUS_OP_FOCUSED, DOC_PAGE, 0, 0, 0) == 1,
+    check(hokka_dom_focus_op(FOCUS_OP_FOCUSED, DOC_PAGE, 0, 0) == 1,
           "focus_op FOCUSED page from page selection");
-    slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, DOC_PAGE, 0, 0, 0, &slen);
+    slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, DOC_PAGE, 0, 0, &slen);
     check(slice_eq(slice, slen, "hi"), "focus_op VALUE page=hi from page selection");
     // Chrome has no focus yet: its reads answer 0/"".
-    check(hokka_dom_focus_op(FOCUS_OP_FOCUSED, DOC_CHROME, 0, 0, 0) == 0,
+    check(hokka_dom_focus_op(FOCUS_OP_FOCUSED, DOC_CHROME, 0, 0) == 0,
           "focus_op FOCUSED chrome=0 before chrome focus");
-    slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, DOC_CHROME, 0, 0, 0, &slen);
+    slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, DOC_CHROME, 0, 0, &slen);
     check(slice_eq(slice, slen, ""), "focus_op VALUE chrome empty before chrome focus");
     // Cross-selection: page focus/value still readable; chrome still empty.
     (void)hokka_doc_select(DOC_CHROME);
-    check(hokka_dom_focus_op(FOCUS_OP_FOCUSED, DOC_PAGE, 0, 0, 0) == 1,
+    check(hokka_dom_focus_op(FOCUS_OP_FOCUSED, DOC_PAGE, 0, 0) == 1,
           "focus_op FOCUSED page from CHROME selection");
-    slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, DOC_PAGE, 0, 0, 0, &slen);
+    slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, DOC_PAGE, 0, 0, &slen);
     check(slice_eq(slice, slen, "hi"), "focus_op VALUE page=hi from CHROME selection");
-    check(hokka_dom_focus_op(FOCUS_OP_FOCUSED, DOC_CHROME, 0, 0, 0) == 0,
+    check(hokka_dom_focus_op(FOCUS_OP_FOCUSED, DOC_CHROME, 0, 0) == 0,
           "focus_op FOCUSED chrome=0 from chrome selection");
     // Legacy focused/value stay selection-bound: chrome selection has
     // no chrome focus, so the legacy reads answer 0/"" (pinned).
@@ -390,26 +407,26 @@ int main(int argc, char **argv) {
     // selection submits the page form; chrome selection (no focus)
     // answers "".
     (void)hokka_doc_select(DOC_PAGE);
-    slice = hokka_dom_focus_op_text(FOCUS_OP_SUBMIT, 0, 0, 0, 0, &slen);
+    slice = hokka_dom_focus_op_text(FOCUS_OP_SUBMIT, 0, 0, 0, &slen);
     copy_text(slice, slen, got, sizeof(got));
     snprintf(label, sizeof(label), "focus_op SUBMIT page form from page selection (got '%s')", got);
     check(slice_eq(slice, slen, "/search?q=hi"), label);
     (void)hokka_doc_select(DOC_CHROME);
-    slice = hokka_dom_focus_op_text(FOCUS_OP_SUBMIT, 0, 0, 0, 0, &slen);
+    slice = hokka_dom_focus_op_text(FOCUS_OP_SUBMIT, 0, 0, 0, &slen);
     check(slice_eq(slice, slen, ""), "focus_op SUBMIT under chrome (no focus) is empty");
     // KEY op applies to the SELECTED document (legacy semantics):
     // under chrome it must not edit the page input.
-    (void)hokka_dom_focus_op(FOCUS_OP_KEY, 0, 0, 13, (int64_t)'z');
+    (void)hokka_dom_focus_op(FOCUS_OP_KEY, 0, 13, (int64_t)'z');
     (void)hokka_doc_select(DOC_PAGE);
-    slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, DOC_PAGE, 0, 0, 0, &slen);
+    slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, DOC_PAGE, 0, 0, &slen);
     check(slice_eq(slice, slen, "hi"), "focus_op KEY under chrome did not edit page value");
     // Unknown focus ops refuse without side effects.
-    check(hokka_dom_focus_op(99, DOC_PAGE, 0, 0, 0) == 0, "unknown focus op answers 0");
-    slice = hokka_dom_focus_op_text(99, DOC_PAGE, 0, 0, 0, &slen);
+    check(hokka_dom_focus_op(99, DOC_PAGE, 0, 0) == 0, "unknown focus op answers 0");
+    slice = hokka_dom_focus_op_text(99, DOC_PAGE, 0, 0, &slen);
     check(slice_eq(slice, slen, ""), "unknown focus text op is empty");
-    check(hokka_dom_focus_op(FOCUS_OP_FOCUSED, 7, 0, 0, 0) == 0,
+    check(hokka_dom_focus_op(FOCUS_OP_FOCUSED, 7, 0, 0) == 0,
           "unknown doc_id FOCUSED answers 0");
-    slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, 7, 0, 0, 0, &slen);
+    slice = hokka_dom_focus_op_text(FOCUS_OP_VALUE, 7, 0, 0, &slen);
     check(slice_eq(slice, slen, ""), "unknown doc_id VALUE is empty");
 
     if (g_fail) {

@@ -1,0 +1,6 @@
+FAIL legacy focused reads 0 right after AT (pinned quirk)
+FAIL focus_op VALUE page=hi from page selection
+FAIL focus_op VALUE page=hi from CHROME selection
+FAIL focus_op SUBMIT page form from page selection (got '')
+FAIL focus_op KEY under chrome did not edit page value
+RESULT FAIL
