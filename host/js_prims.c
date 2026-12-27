@@ -66,6 +66,8 @@ extern const uint8_t *hokka_dom_data_op(uint32_t op, uint64_t h, HkSl data, int6
 extern const uint8_t *hokka_dom_tag_name(uint64_t h, int64_t *out_len);
 extern uint32_t hokka_dom_is_alive(uint64_t h);
 extern uint32_t hokka_dom_destroy(uint64_t h);
+extern uint32_t hokka_doc_current(void);
+extern uint32_t hokka_dom_node_doc_id(uint64_t h);
 
 // ada C API (deps/ada_c.h of ada-url 4.x).
 typedef void *HkAdaUrl;
@@ -323,6 +325,22 @@ static const uint8_t *goose_text(const uint8_t *p, int64_t len, uint64_t *out_le
     return p;
 }
 
+// True when `h` belongs to the currently selected document (#206/#19).
+//
+// The core routes read-side handle queries by the handle's document
+// tag so trusted host callers (the shell, DevTools) can inspect either
+// live document from either selection. Script-reachable `__hk_*`
+// prims must not inherit that reach: handles are predictable
+// (gen|tag<<32|slot), so page JS could otherwise forge chrome handles
+// and read the privileged document. Every handle-taking prim below
+// therefore answers empty/0 for a foreign handle (null, stale, or
+// owned by the other document); only the selected document's own
+// handles pass. Selection follows the realm: callbacks run inside the
+// owning realm while its document is selected.
+static int handle_in_selected_document(uint64_t h) {
+    return h != 0 && hokka_dom_node_doc_id(h) == hokka_doc_current();
+}
+
 // Handle of the document root node.
 uint64_t hk_js_doc_root(void) {
     return hokka_dom_doc_root();
@@ -336,16 +354,23 @@ uint64_t hk_js_create_node(uint32_t kind, const uint8_t *name, uint64_t name_len
 
 // Reads node property `op` (parent, siblings, kind, …) of `h`.
 uint64_t hk_js_node_info(uint64_t h, uint32_t op) {
+    if (!handle_in_selected_document(h)) return 0;
     return hokka_dom_node_info(h, op);
 }
 
 // Applies tree mutation `op` (append, insert, remove, …).
 uint32_t hk_js_tree_op(uint32_t op, uint64_t parent_h, uint64_t child_h, uint64_t ref_h) {
+    if (!handle_in_selected_document(parent_h) ||
+        !handle_in_selected_document(child_h) ||
+        (ref_h != 0 && !handle_in_selected_document(ref_h))) {
+        return 0;
+    }
     return hokka_dom_tree_op(op, parent_h, child_h, ref_h);
 }
 
 // Finds the element with `id` under `root_h`; 0 if none.
 uint64_t hk_js_find_by_id_in(uint64_t root_h, const uint8_t *id, uint64_t id_len) {
+    if (!handle_in_selected_document(root_h)) return 0;
     return hokka_dom_find_by_id_in(root_h, to_sl(id, id_len));
 }
 
@@ -358,6 +383,7 @@ const uint8_t *hk_js_doc_title(uint64_t *out_len) {
 
 // Tag name of element `h`.
 const uint8_t *hk_js_tag_name(uint64_t h, uint64_t *out_len) {
+    if (!handle_in_selected_document(h)) { *out_len = 0; return 0; }
     int64_t len = 0;
     const uint8_t *p = hokka_dom_tag_name(h, &len);
     return goose_text(p, len, out_len);
@@ -365,6 +391,7 @@ const uint8_t *hk_js_tag_name(uint64_t h, uint64_t *out_len) {
 
 // Text content of `h`.
 const uint8_t *hk_js_get_text(uint64_t h, uint64_t *out_len) {
+    if (!handle_in_selected_document(h)) { *out_len = 0; return 0; }
     int64_t len = 0;
     const uint8_t *p = hokka_dom_get_text(h, &len);
     return goose_text(p, len, out_len);
@@ -372,12 +399,14 @@ const uint8_t *hk_js_get_text(uint64_t h, uint64_t *out_len) {
 
 // Replaces the text content of `h`.
 uint32_t hk_js_set_text(uint64_t h, const uint8_t *txt, uint64_t txt_len) {
+    if (!handle_in_selected_document(h)) return 0;
     return hokka_dom_set_text(h, to_sl(txt, txt_len));
 }
 
 // Value of attribute `name` on `h`.
 const uint8_t *hk_js_get_attr(uint64_t h, const uint8_t *name, uint64_t name_len,
                               uint64_t *out_len) {
+    if (!handle_in_selected_document(h)) { *out_len = 0; return 0; }
     int64_t len = 0;
     const uint8_t *p = hokka_dom_get_attr(h, to_sl(name, name_len), &len);
     return goose_text(p, len, out_len);
@@ -386,16 +415,19 @@ const uint8_t *hk_js_get_attr(uint64_t h, const uint8_t *name, uint64_t name_len
 // Sets attribute `name` on `h` to `val`.
 uint32_t hk_js_set_attr(uint64_t h, const uint8_t *name, uint64_t name_len,
                         const uint8_t *val, uint64_t val_len) {
+    if (!handle_in_selected_document(h)) return 0;
     return hokka_dom_set_attr(h, to_sl(name, name_len), to_sl(val, val_len));
 }
 
 // Attribute mutation/query `op` (remove, has, toggle, …) for `name`.
 uint32_t hk_js_attr_mut(uint32_t op, uint64_t h, const uint8_t *name, uint64_t name_len) {
+    if (!handle_in_selected_document(h)) return 0;
     return hokka_dom_attr_mut(op, h, to_sl(name, name_len));
 }
 
 // Name or value (per `op`) of the attribute at `idx` on `h`.
 const uint8_t *hk_js_attr_at(uint32_t op, uint64_t h, uint32_t idx, uint64_t *out_len) {
+    if (!handle_in_selected_document(h)) { *out_len = 0; return 0; }
     int64_t len = 0;
     const uint8_t *p = hokka_dom_attr_at(op, h, idx, &len);
     return goose_text(p, len, out_len);
@@ -404,6 +436,7 @@ const uint8_t *hk_js_attr_at(uint32_t op, uint64_t h, uint32_t idx, uint64_t *ou
 // Character-data operation `op` on `h` with argument `data`.
 const uint8_t *hk_js_data_op(uint32_t op, uint64_t h, const uint8_t *data, uint64_t data_len,
                              uint64_t *out_len) {
+    if (!handle_in_selected_document(h)) { *out_len = 0; return 0; }
     int64_t len = 0;
     const uint8_t *p = hokka_dom_data_op(op, h, to_sl(data, data_len), &len);
     return goose_text(p, len, out_len);
@@ -411,11 +444,13 @@ const uint8_t *hk_js_data_op(uint32_t op, uint64_t h, const uint8_t *data, uint6
 
 // 1 if `h` names a live node.
 uint32_t hk_js_is_alive(uint64_t h) {
+    if (!handle_in_selected_document(h)) return 0;
     return hokka_dom_is_alive(h);
 }
 
 // Destroys detached node `h`.
 uint32_t hk_js_destroy_node(uint64_t h) {
+    if (!handle_in_selected_document(h)) return 0;
     return hokka_dom_destroy(h);
 }
 

@@ -893,14 +893,20 @@ fn hokka_dom_destroy__doc(eng: Engine&, h: u64) -> u32 {
 }
 
 // Returns 1 if generational handle `h` still refers to a live node, else 0.
+// Resolves `h` in the engine its document tag names (batch-9 routing,
+// #206), so a handle carried across a selection still reports live;
+// a handle neither engine owns (null/stale/foreign) reports 0.
 export fn hokka_dom_is_alive(h: u64) -> u32 {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_is_alive__doc(eng_page, h);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_dom_is_alive__doc(eng_chrome, h);
     }
-    return hokka_dom_is_alive__doc(eng_page, h);
+    0
 }
 
-// Per-document body of hokka_dom_is_alive; `eng` is the selected document's engine [M:I1].
+// Per-document body of hokka_dom_is_alive; `eng` owns handle `h` [M:I1].
 fn hokka_dom_is_alive__doc(eng: Engine&, h: u64) -> u32 {
     if resolve_handle(eng, h) != NONE_U32 { 1 } else { 0 }
 }
@@ -973,14 +979,20 @@ fn hokka_dom_append_child__doc(eng: Engine&, parent_h: u64, child_h: u64) -> u32
 }
 
 // Returns the textContent of handle `h` in eng.out_buf [M:M3].
+// Resolves `h` in the engine its document tag names (batch-9 routing,
+// #206), so a handle carried across a selection still reads its own
+// text; a handle neither engine owns (null/stale/foreign) reads "".
 export fn hokka_dom_get_text(h: u64) -> const u8[:] {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_get_text__doc(eng_page, h);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_dom_get_text__doc(eng_chrome, h);
     }
-    return hokka_dom_get_text__doc(eng_page, h);
+    ""
 }
 
-// Per-document body of hokka_dom_get_text; `eng` is the selected document's engine [M:I1].
+// Per-document body of hokka_dom_get_text; `eng` owns handle `h` [M:I1].
 fn hokka_dom_get_text__doc(eng: Engine&, h: u64) -> const u8[:] {
     eng.out_buf.clear();
     let d = resolve_handle(eng, h);
@@ -1005,14 +1017,20 @@ fn hokka_dom_set_text__doc(eng: Engine&, h: u64, txt: const u8[:]) -> u32 {
 }
 
 // Gets attribute `name` on handle `h` (exact match) [M:M3].
+// Resolves `h` in the engine its document tag names (batch-9 routing,
+// #206), so a handle carried across a selection still reads its own
+// attribute; a handle neither engine owns (null/stale/foreign) reads "".
 export fn hokka_dom_get_attr(h: u64, name: const u8[:]) -> const u8[:] {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_get_attr__doc(eng_page, h, name);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_dom_get_attr__doc(eng_chrome, h, name);
     }
-    return hokka_dom_get_attr__doc(eng_page, h, name);
+    ""
 }
 
-// Per-document body of hokka_dom_get_attr; `eng` is the selected document's engine [M:I1].
+// Per-document body of hokka_dom_get_attr; `eng` owns handle `h` [M:I1].
 fn hokka_dom_get_attr__doc(eng: Engine&, h: u64, name: const u8[:]) -> const u8[:] {
     let d = resolve_handle(eng, h);
     guard d != NONE_U32 else { return ""; }
@@ -1037,14 +1055,20 @@ fn hokka_dom_set_attr__doc(eng: Engine&, h: u64, name: const u8[:], val: const u
 }
 
 // Returns the element tag name or processing instruction target for handle `h` [M:M3].
+// Resolves `h` in the engine its document tag names (batch-9 routing,
+// #206), so a handle carried across a selection still reads its own
+// tag; a handle neither engine owns (null/stale/foreign) reads "".
 export fn hokka_dom_tag_name(h: u64) -> const u8[:] {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_tag_name__doc(eng_page, h);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_dom_tag_name__doc(eng_chrome, h);
     }
-    return hokka_dom_tag_name__doc(eng_page, h);
+    ""
 }
 
-// Per-document body of hokka_dom_tag_name; `eng` is the selected document's engine [M:I1].
+// Per-document body of hokka_dom_tag_name; `eng` owns handle `h` [M:I1].
 fn hokka_dom_tag_name__doc(eng: Engine&, h: u64) -> const u8[:] {
     let d = resolve_handle(eng, h);
     guard d != NONE_U32 else { return ""; }
@@ -1248,14 +1272,21 @@ fn hokka_dom_attr_mut__doc(eng: Engine&, op: u32, h: u64, name: const u8[:]) -> 
 }
 
 // Multiplexed attribute enumeration (op: 0=name at idx, 1=val at idx).
+// Resolves `h` in the engine its document tag names (batch-9 routing,
+// #206), so a handle carried across a selection still enumerates its
+// own attributes; a handle neither engine owns (null/stale/foreign)
+// reads "".
 export fn hokka_dom_attr_at(op: u32, h: u64, idx: u32) -> const u8[:] {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_attr_at__doc(eng_page, op, h, idx);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_dom_attr_at__doc(eng_chrome, op, h, idx);
     }
-    return hokka_dom_attr_at__doc(eng_page, op, h, idx);
+    ""
 }
 
-// Per-document body of hokka_dom_attr_at; `eng` is the selected document's engine [M:I1].
+// Per-document body of hokka_dom_attr_at; `eng` owns handle `h` [M:I1].
 fn hokka_dom_attr_at__doc(eng: Engine&, op: u32, h: u64, idx: u32) -> const u8[:] {
     let d = resolve_handle(eng, h);
     guard d != NONE_U32 else { return ""; }

@@ -11,8 +11,12 @@
 // WHAT
 //   Loads fixtures/welcome.html as the page (DOC_PAGE = 0) and a small chrome
 //   document (DOC_CHROME = 1), then checks: page output is unchanged by the
-//   chrome load and close; handles do not cross engines; invalid selection is
-//   refused; 200 chrome load/close cycles do not grow private memory.
+//   chrome load and close; a core handle resolves only in its owning engine
+//   (batches 7/9/10 routing — the handle's document tag names the engine, so
+//   trusted host callers can inspect either document from either selection,
+//   while script-reachable prims refuse foreign handles outright, pinned by
+//   judges/multidoc/v8_forged_handle_test.c); invalid selection is refused;
+//   200 chrome load/close cycles do not grow private memory.
 //
 // WHERE
 //   windows/build-windows-app.ps1 or `make multidoc-test` ──builds/runs──▶
@@ -142,13 +146,19 @@ int main(int argc, char **argv) {
     check(chrome_print.dom != page_print.dom, "chrome DOM differs from page DOM");
     uint64_t chrome_root = hokka_dom_doc_root();
     check(hokka_dom_is_alive(chrome_root) == 1, "chrome root handle resolves in chrome");
-    check(hokka_dom_is_alive(page_root) == 0, "page handle does not resolve in chrome");
+    // Batch 10: core is_alive routes by the handle's tag (batch-9 pattern),
+    // so the page root still reports live here; it resolves in the page
+    // engine, never as a chrome node. Script isolation is pinned by
+    // v8_forged_handle_test, not by this trusted-core query.
+    check(hokka_dom_is_alive(page_root) == 1, "page root still resolves (in page) from chrome");
+    check(hokka_dom_node_doc_id(page_root) == DOC_PAGE, "page root names the page from chrome");
     check(hokka_dom_get_by_id((sl_u8){ (uint8_t *)"addr", 4 }) != 0, "chrome finds its own #addr");
 
     // 3. The page is untouched by the chrome load.
     hokka_doc_select(DOC_PAGE);
     check(same(fingerprint(), page_print), "page output unchanged after chrome load");
-    check(hokka_dom_is_alive(chrome_root) == 0, "chrome handle does not resolve in page");
+    check(hokka_dom_is_alive(chrome_root) == 1, "chrome root still resolves (in chrome) from page");
+    check(hokka_dom_node_doc_id(chrome_root) == DOC_CHROME, "chrome root names chrome from page");
     check(hokka_dom_get_by_id((sl_u8){ (uint8_t *)"addr", 4 }) == 0, "page cannot find chrome #addr");
 
     // 4. Invalid selection is refused and changes nothing.

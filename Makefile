@@ -247,14 +247,16 @@ image-transient-test: core
 # Multi-document judge (#206): page and chrome documents live side by side;
 # closing one leaves the other unchanged and returns its memory. The same
 # judge runs on Windows (psapi private bytes) and on Linux (/proc smaps).
-multidoc-test: $(BUILD_DIR)/two_docs_test $(BUILD_DIR)/scene_doc_id_test $(BUILD_DIR)/ledger_doc_bytes_test $(BUILD_DIR)/node_doc_id_test $(BUILD_DIR)/sem_doc_id_test $(BUILD_DIR)/node_info_doc_test $(BUILD_DIR)/core_snapshot
+multidoc-test: $(BUILD_DIR)/two_docs_test $(BUILD_DIR)/scene_doc_id_test $(BUILD_DIR)/ledger_doc_bytes_test $(BUILD_DIR)/node_doc_id_test $(BUILD_DIR)/sem_doc_id_test $(BUILD_DIR)/node_info_doc_test $(BUILD_DIR)/node_read_doc_test $(BUILD_DIR)/core_snapshot $(BUILD_DIR)/v8_forged_handle_test
 	./$(BUILD_DIR)/two_docs_test fixtures/welcome.html
 	./$(BUILD_DIR)/scene_doc_id_test fixtures/welcome.html
 	./$(BUILD_DIR)/ledger_doc_bytes_test fixtures/welcome.html
 	./$(BUILD_DIR)/node_doc_id_test fixtures/welcome.html
 	./$(BUILD_DIR)/sem_doc_id_test fixtures/welcome.html
 	./$(BUILD_DIR)/node_info_doc_test fixtures/welcome.html
+	./$(BUILD_DIR)/node_read_doc_test fixtures/welcome.html
 	./$(BUILD_DIR)/core_snapshot fixtures/welcome.html
+	./$(BUILD_DIR)/v8_forged_handle_test
 
 $(BUILD_DIR)/two_docs_test: judges/multidoc/two_docs_test.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
@@ -279,6 +281,14 @@ $(BUILD_DIR)/sem_doc_id_test: judges/multidoc/sem_doc_id_test.c $(BUILD_DIR)/lib
 $(BUILD_DIR)/node_info_doc_test: judges/multidoc/node_info_doc_test.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) judges/multidoc/node_info_doc_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/node_info_doc_test
+
+$(BUILD_DIR)/node_read_doc_test: judges/multidoc/node_read_doc_test.c $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) judges/multidoc/node_read_doc_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/node_read_doc_test
+
+$(BUILD_DIR)/v8_forged_handle_test: judges/multidoc/v8_forged_handle_test.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Ihost -Icore judges/multidoc/v8_forged_handle_test.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/v8_forged_handle_test
 
 $(BUILD_DIR)/core_snapshot: judges/multidoc/core_snapshot.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
