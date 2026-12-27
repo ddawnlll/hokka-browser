@@ -2787,7 +2787,29 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
 // selection, so a closed document answers 0. Ops 0-11 keep
 // their exact pinned semantics. No legacy read export exists
 // for this flag (only the needs_layout side effect), so nothing
-// changes semantics. Unknown ops and
+// changes semantics. Batch 44 fills ops 13-16: the named
+// document's live selection endpoints (`Engine.sel_anchor_item` /
+// `sel_anchor_off` / `sel_focus_item` / `sel_focus_off`, stamped
+// by every selection-begin body and by SELECTION_ALL, with the
+// focus pair following EXTEND_SELECT; core/pointer.goose). The
+// selection WRITES already ride ops 3-7 and the rect count (op 8),
+// selected text (text op 3) and active flag (op 11) already read
+// the selection, but until these ops a host composing both
+// documents under one selection could not tell WHERE the other
+// document's selection starts or ends, which end is the anchor,
+// or whether a drag landed backwards — the derived rects/text
+// normalize the pair, drop zero-width carets and lose direction.
+// The reads return the raw fields ungated (like ops 11/12 the
+// flag is not a node gate; unlike op 11 the fields are not gated
+// on `sel_active` either): `selection_clear` clears only the flag
+// and rects, leaving the last endpoints standing, while
+// `dom_reset` restamps them to NONE_U32/0 beside hover/focus/
+// selection, so a closed document answers 4294967295/0/
+// 4294967295/0 and a cleared-but-loaded document still reports
+// where its selection last stood (op 11 reads liveness). Ops
+// 0-12 keep their exact pinned semantics. No legacy read export
+// exists for the endpoints (only the derived rect/text reads), so
+// nothing changes semantics. Unknown ops and
 // unknown doc_ids answer 0 and mutate neither engine. Script boundary
 // unchanged: no `__hk_*` prim exposes this export (host/js_prims.c
 // has no pointer prim, #19).
@@ -2831,6 +2853,10 @@ fn hokka_pointer_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_bytes:
         if eng.hover_rules { return 1; }
         return 0;
     }
+    if op == 13 { return eng.sel_anchor_item as u64; }
+    if op == 14 { return eng.sel_anchor_off as u64; }
+    if op == 15 { return eng.sel_focus_item as u64; }
+    if op == 16 { return eng.sel_focus_off as u64; }
     0
 }
 

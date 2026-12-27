@@ -2596,3 +2596,85 @@ raw/judges-batch43-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 44 (commits `4eea088` RED judge, fix commit; base
+`1940c08`): the per-document selection endpoints resolve in the
+named document (stage 1, mirroring batches 39-43).
+`Engine.sel_anchor_item/off` and `sel_focus_item/off`
+(`u32` each, `core/types.goose`) — stamped by every
+selection-begin body and by `hokka_selection_all__doc`, with the
+focus pair following `hokka_pointer_extend_select__doc`
+(`core/pointer.goose`) — had NO named-document reads: the
+batch-17 pointer family routes every selection WRITE (ops 3-7)
+and reads the rect count (op 8), the selected text (text op 3)
+and since batch 41 the active flag (op 11), but the endpoints
+themselves were observable only through the derived rects/text,
+which normalize the pair (start/end swapped when focus precedes
+anchor), drop zero-width carets (rect count 0), and lose
+direction entirely. A host composing page+chrome under one
+selection could not tell where the other document's selection
+starts or ends, which end is the anchor (the fixed end when
+extending), or whether a drag landed backwards — e.g. to
+restore or extend the chrome selection while the page is
+selected — without switching selection and re-deriving it from
+rects/text that cannot represent a caret or a reversed drag.
+Four new ops on the existing batch-17 numeric pointer multiplex
+(no new export, no signature change; ops 0-12 keep their exact
+semantics, pinned by the batch-17/39/41/42 judges and re-pinned
+here for ops 4/5/6/8/11): ops 13/14/15/16 answer the named
+document's live `sel_anchor_item` / `sel_anchor_off` /
+`sel_focus_item` / `sel_focus_off`. The reads are pure and
+return the raw fields ungated: `selection_clear` clears only
+the flag and rects, leaving the last endpoints standing
+(cleared-but-loaded documents still report them; op 11 reads
+liveness), while `dom_reset` restamps them to NONE_U32/0 beside
+hover/focus/selection (`core/dom.goose`), so a closed document
+answers 4294967295/0/4294967295/0. Unknown doc_id/op answer 0
+(not the NONE stamp) and mutate neither engine. Script boundary
+unchanged: no `__hk_*` prim exposes `hokka_pointer_op`. New
+judge `judges/multidoc/selection_endpoint_route_doc_test.c`
+(wired into `make multidoc-test`). Judge slips: none required —
+the RED judge passed GREEN first run.
+
+Batch 44 verified locally (Linux, this worktree, base
+`1940c08`, RED `4eea088`):
+- RED pre-fix: ops 13-16 unknown -> 0 everywhere, RESULT FAIL
+  exit 1, 11 FAIL legs (raw/judges-batch44-red.log).
+- `make multidoc-test` PASS: selection_endpoint_route_doc
+  RESULT PASS (both tuples stand at the reset stamp before any
+  selection; a routed BEGIN_SELECT stands anchor=focus at each
+  document's caret; a far EXTEND_SELECT moves only the focus
+  pair with the anchor pinned and chrome pinned; SELECTION_ALL
+  stands anchor=(first item,0), focus=(last item,len) per
+  document; SELECTION_CLEAR drops the active flag but leaves
+  the endpoints standing; routed resets restamp NONE/0/NONE/0
+  with accounted bytes clipping to 0, reloads stand at the
+  stamp until the next begin-select; unknown doc/op answer 0
+  and mutate nothing; legacy begin-select/clear under each
+  selection, batch-39 hover op 9, batch-40 focused node,
+  batch-41 sel-active op 11 and batch-42 hover-rules op 12
+  re-pinned), all prior route judges PASS (30 RESULT PASS
+  legs), two_docs PASS (200 cycles growth 0 KiB),
+  v8_forged_handle PASS, core_snapshot unchanged (dom
+  `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1494).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch44-red.log, raw/judges-batch44-green.log,
+raw/judges-batch44-multidoc.log, raw/judges-batch44-citations.log,
+raw/judges-batch44-pageclick.log, raw/judges-batch44-forminput.log,
+raw/judges-batch44-pointersel.log, raw/judges-batch44-v8judge.log,
+raw/judges-batch44-rg.log, raw/judges-batch44-rg-help.log,
+raw/judges-batch44-wpt.log, raw/judges-batch44-wpt.json,
+raw/judges-batch44-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.
