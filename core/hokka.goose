@@ -1157,14 +1157,21 @@ export fn hokka_dom_attr_doc_id(h: u64, idx: u32) -> u32 {
 }
 
 // Multiplexed DOM node metadata query (op: 0=kind, 1=parent, 2=first, 3=last, 4=prev, 5=next, 6=attr_count).
+// Resolves `h` in the engine its document tag names (batch-7 routing,
+// #206), so a host record built from either document's handles stays
+// readable from either selection; a handle neither engine owns (null,
+// stale, or foreign) reports 0 in every engine.
 export fn hokka_dom_node_info(h: u64, op: u32) -> u64 {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_node_info__doc(eng_page, h, op);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_dom_node_info__doc(eng_chrome, h, op);
     }
-    return hokka_dom_node_info__doc(eng_page, h, op);
+    0
 }
 
-// Per-document body of hokka_dom_node_info; `eng` is the selected document's engine [M:I1].
+// Per-document body of hokka_dom_node_info; `eng` owns handle `h` [M:I1].
 fn hokka_dom_node_info__doc(eng: Engine&, h: u64, op: u32) -> u64 {
     let d = resolve_handle(eng, h);
     guard d != NONE_U32 else { return 0; }
