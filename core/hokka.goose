@@ -299,6 +299,25 @@ fn hokka_doc_robots__doc(eng: Engine&) -> const u8[:] {
     eng.text_buf[(eng.doc_meta.robots_off as i64)..((eng.doc_meta.robots_off + eng.doc_meta.robots_len) as i64)]
 }
 
+// Per-document body of the armed transport charset hint read
+// (batch 37, #206); `eng` is the document `doc_id` names [M:I1].
+// The hint is the `Engine.doc_charset` (`u8[>..]`, core/types.goose)
+// label stamped by `hokka_set_doc_charset__doc` — the legacy
+// `hokka_set_doc_charset` export and the batch-18 lifecycle text
+// op 2 — and consumed then cleared by every `parse_html_into_eng`
+// (core/hokka.goose) via `decode_html_to_utf8`. Unlike the
+// batch-36 meta ranges it lives in its own buffer, not
+// `text_buf`, so it survives the `dom_reset` restamp of `DocMeta`:
+// like `budget_bytes` (batch 34) and the sixteen limits
+// (batch 35) it is host contract config for the next load, and a
+// closed document still reports the hint it was armed with. An
+// unarmed document holds an empty buffer and answers "" — the
+// same empty slice a just-loaded document answers after its hint
+// was consumed.
+fn hokka_doc_charset__doc(eng: Engine&) -> const u8[:] {
+    eng.doc_charset[..]
+}
+
 // Returns total laid-out document content height in pixels.
 export fn hokka_content_height() -> f32 {
     if doc_cur == DOC_CHROME {
@@ -2558,6 +2577,12 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // document from either selection; ops 0-20 keep their pinned
 // semantics, so a closed document answers "" for every meta slice
 // after `dom_reset` restamps `DocMeta { .. }`).
+// 25 charset hint (batch 37: the named document's live armed
+// transport charset label in `Engine.doc_charset` — written by
+// the legacy `hokka_set_doc_charset` / batch-18 lifecycle text
+// op 2, consumed then cleared by its next load, and NOT cleared
+// by `dom_reset`, so a closed document still reports the hint it
+// was armed with; unarmed answers "").
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -2626,6 +2651,7 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
     if op == 22 { return hokka_doc_description__doc(eng); }
     if op == 23 { return hokka_doc_canonical__doc(eng); }
     if op == 24 { return hokka_doc_robots__doc(eng); }
+    if op == 25 { return hokka_doc_charset__doc(eng); }
     ""
 }
 

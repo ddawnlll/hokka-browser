@@ -2084,3 +2084,72 @@ raw/judges-batch36-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 37 (commits `76505e8` RED judge, fix commit; base `b110399`):
+the per-document transport charset hint resolves in the named
+document (stage 1, mirroring batches 31-36). `Engine.doc_charset`
+(`u8[>..]`, core/types.goose) — the per-document armed transport
+charset label stamped by `hokka_set_doc_charset__doc` (legacy
+`hokka_set_doc_charset`, core/hokka.goose) and consumed then
+cleared by every `parse_html_into_eng` via `decode_html_to_utf8`
+— had a routed write (batch-18 lifecycle text op 2,
+`SET_DOC_CHARSET` arms only the named document) but NO
+named-document read at all: a host driver composing page+chrome
+under one selection could arm either document's hint in place but
+could not read it back without switching selection and inferring
+the arming from a later decode. One new op on the existing
+batch-16 text multiplex (no new export, no signature change; ops
+0-24 keep their exact semantics, pinned by the batch-16/19/25/27/36
+judges and re-pinned here for ops 0/21): op 25 answers the named
+document's live `doc_charset` slice, or "" for an unknown doc_id;
+unknown ops answer ""; neither mutates either engine (reading the
+hint writes nothing). Unlike the batch-36 meta ranges the hint
+lives in its own buffer, not `text_buf`, so it survives the
+`dom_reset` restamp: like `budget_bytes` (batch 34) and the
+sixteen limits (batch 35) it is host contract config for the next
+load — a closed document still reports the hint it was armed
+with, and a just-loaded document answers "" because its load
+consumed the hint (pinned both ways). Script boundary unchanged:
+no `__hk_*` prim exposes `hokka_doc_state_op_text` (grep-verified
+in host/js_prims.c: 0 hits, #19). New judge
+`judges/multidoc/doc_charset_route_doc_test.c` (wired into
+`make multidoc-test`).
+
+Batch 37 verified locally (Linux, this worktree, base `b110399`):
+- RED pre-fix: op 25 unknown -> "" everywhere, RESULT FAIL
+  exit 1, 9 FAIL legs (raw/judges-batch37-red.log).
+- `make multidoc-test` PASS: doc_charset_route_doc RESULT PASS
+  (op 25 names its document from either selection — page
+  windows-1254 armed from chrome selection, chrome iso-8859-9
+  armed from page selection; the batch-18 0xFD load consumes
+  page's hint (op 25 "" there, dump carries U+0131) while chrome's
+  hint and nodes stand pinned; both hints survive routed resets
+  of either document from either selection while accounted bytes
+  clip to 0; unknown doc/op answer "" and mutate nothing; repeated
+  reads never write; legacy selection-bound setter, legacy and
+  routed title/lang, batch-31..36 mode ops re-pinned), all prior
+  route judges PASS (23 RESULT PASS legs), two_docs PASS (200
+  cycles growth 0 KiB), v8_forged_handle PASS, core_snapshot
+  unchanged (dom `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1457).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch37-red.log, raw/judges-batch37-build.log,
+raw/judges-batch37-green.log, raw/judges-batch37-green-build.log,
+raw/judges-batch37-multidoc.log, raw/judges-batch37-citations.log,
+raw/judges-batch37-pageclick.log, raw/judges-batch37-forminput.log,
+raw/judges-batch37-pointersel.log, raw/judges-batch37-v8judge.log,
+raw/judges-batch37-rg.log, raw/judges-batch37-rg-help.log,
+raw/judges-batch37-wpt.log, raw/judges-batch37-wpt.json,
+raw/judges-batch37-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.
