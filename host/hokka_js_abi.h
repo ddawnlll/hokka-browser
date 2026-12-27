@@ -58,11 +58,13 @@ const char *hokka_js_engine_name(void);
 // ---- document --------------------------------------------------------------
 
 // Sets the document URL (UTF-8) for window.location / document.URL and
-// advances the navigation epoch [M:0.5.2§6.1]. No-op before init.
+// advances the navigation epoch of the Goose-selected document [M:0.5.2§6.1].
+// No-op before init. The other document's URL/epoch/realm are untouched (#206).
 void hokka_js_set_document_url(const char *url, size_t url_len);
 
-// Current navigation epoch, and its advance on navigation/stop. Allocation-free;
-// valid with or without an engine [M:0.5.2§6.1].
+// Current navigation epoch of the Goose-selected document, and its advance
+// on navigation/stop. Allocation-free; valid with or without an engine
+// [M:0.5.2§6.1].
 uint64_t hokka_js_doc_epoch(void);
 uint64_t hokka_js_bump_doc_epoch(void);
 

@@ -33,6 +33,10 @@
 //   - Engine-neutral logic (the `__hk_*` primitive bodies, #19 CORS/origin
 //     policy, module-specifier resolution) lives in host/js_prims.c; this
 //     file only converts V8 values and holds V8-bound state [M:JS_ABI].
+//   - V8 state is per Goose document (#206): document URL, navigation
+//     epoch and the parked realm are keyed by the document
+//     `hokka_doc_current()` selects, so page scripts, console eval and
+//     trusted clicks can never run inside another document's realm.
 //
 // MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:DISPATCH_SM] [M:0.5.2§6.1] [M:0.5.2§6.3] [M:0.5.2§6.4] [M:0.5.2§9.2] [M:JS_ABI]
 // ============================================================================
@@ -57,6 +61,7 @@ pub struct SlU8 {
 }
 
 extern "C" {
+    fn hokka_doc_current() -> u32;
     fn hokka_script_count() -> u32;
     fn hokka_script_is_module(idx: u32) -> u32;
     fn hokka_script_src(idx: u32, out_len: *mut i64) -> *const u8;
@@ -139,7 +144,25 @@ fn prim_status_text(status: i32) -> String {
 
 static V8_INIT: Once = Once::new();
 static V8_PLATFORM: OnceLock<v8::SharedRef<v8::Platform>> = OnceLock::new();
-static DOC_EPOCH: AtomicU64 = AtomicU64::new(1);
+// Per-document navigation epochs (#206): index 0 is the page, 1 the
+// chrome document; `current_doc_index` maps any other value to the page.
+static DOC_EPOCHS: [AtomicU64; 2] = [AtomicU64::new(1), AtomicU64::new(1)];
+
+const DOC_PAGE_INDEX: usize = 0;
+const DOC_CHROME_INDEX: usize = 1;
+
+// Slot of the Goose document `hokka_doc_current()` selects (0 or 1).
+fn current_doc_index() -> usize {
+    match unsafe { hokka_doc_current() } {
+        1 => DOC_CHROME_INDEX,
+        _ => DOC_PAGE_INDEX,
+    }
+}
+
+// Current navigation epoch of the selected document [M:0.5.2§6.1]
+fn current_doc_epoch() -> u64 {
+    DOC_EPOCHS[current_doc_index()].load(Ordering::SeqCst)
+}
 
 #[repr(C)]
 pub struct HokkaV8FetchResp {
@@ -221,7 +244,7 @@ fn broker_fetch(
     body: &[u8],
     redirect_mode: i32,
 ) -> BrokerResponse {
-    let doc_url = DOC_URL.with(|u| u.borrow().clone());
+    let doc_url = current_doc_url();
     let cb = FETCH_CB.lock().ok().and_then(|g| *g);
     let (c_method, c_url, c_hdrs) = (nul_terminated(method), nul_terminated(url), nul_terminated(req_headers));
     let mut raw = HokkaV8FetchResp {
@@ -296,14 +319,14 @@ fn broker_fetch(
 // Returns the current monotonic document navigation epoch [M:0.5.2§6.1].
 #[no_mangle]
 pub extern "C" fn hokka_v8_doc_epoch() -> u64 {
-    DOC_EPOCH.load(Ordering::SeqCst)
+    current_doc_epoch()
 }
 
 // Advances the navigation epoch immediately on navigation/stop [M:0.5.2§6.1].
 #[no_mangle]
 pub extern "C" fn hokka_v8_bump_doc_epoch() -> u64 {
     drop_active_vm();
-    DOC_EPOCH.fetch_add(1, Ordering::SeqCst) + 1
+    DOC_EPOCHS[current_doc_index()].fetch_add(1, Ordering::SeqCst) + 1
 }
 
 #[no_mangle]
@@ -410,14 +433,26 @@ impl Drop for ActiveVm {
 }
 
 thread_local! {
-    static REALM: RefCell<Option<RealmState>> = const { RefCell::new(None) };
-    static DOC_URL: RefCell<String> = const { RefCell::new(String::new()) };
+    // Per-document slots (#206): index 0 page, 1 chrome. The active one is
+    // always `current_doc_index()`; callbacks run inside the owning realm.
+    static REALMS: RefCell<[Option<RealmState>; 2]> = const { RefCell::new([None, None]) };
+    static DOC_URLS: RefCell<[String; 2]> = const { RefCell::new([String::new(), String::new()]) };
     static LAST_WPT_REPORT: RefCell<String> = const { RefCell::new(String::new()) };
     static CONSOLE_LOGS: RefCell<Vec<ConsoleEntry>> = const { RefCell::new(Vec::new()) };
     static NULL_ORIGINS: RefCell<Vec<NullOrigin>> = const { RefCell::new(Vec::new()) };
     static LAST_HEAP_STATS: RefCell<HokkaV8HeapStats> = RefCell::new(HokkaV8HeapStats::default());
     static LAST_STORAGE_JSON: RefCell<String> = const { RefCell::new(String::new()) };
-    static ACTIVE_VM: RefCell<Option<ActiveVm>> = const { RefCell::new(None) };
+    static ACTIVE_VMS: RefCell<[Option<ActiveVm>; 2]> = const { RefCell::new([None, None]) };
+}
+
+// Runs `f` with the selected document's realm slot.
+fn with_realm<R>(f: impl FnOnce(&mut Option<RealmState>) -> R) -> R {
+    REALMS.with(|r| f(&mut r.borrow_mut()[current_doc_index()]))
+}
+
+// Selected document's URL (window.location / fetch origin base).
+fn current_doc_url() -> String {
+    DOC_URLS.with(|u| u.borrow()[current_doc_index()].clone())
 }
 
 const MAX_CONSOLE_ENTRIES: usize = 2048;
@@ -449,8 +484,9 @@ fn snapshot_storage_in_scope(scope: &mut v8::HandleScope) -> String {
     EMPTY_STORAGE_JSON.to_string()
 }
 
+// Drops and disposes the selected document's parked realm (#206).
 fn drop_active_vm() {
-    let taken = ACTIVE_VM.with(|a| a.borrow_mut().take());
+    let taken = ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()].take());
     if let Some(mut vm) = taken {
         vm.with_entered(|iso, ctx_g, _| {
             let stats = heap_stats_from_isolate(iso);
@@ -648,8 +684,8 @@ pub extern "C" fn hokka_v8_set_document_url(url: *const u8, url_len: usize) {
         let slice = unsafe { std::slice::from_raw_parts(url, url_len) };
         String::from_utf8_lossy(slice).into_owned()
     };
-    DOC_URL.with(|u| *u.borrow_mut() = s);
-    DOC_EPOCH.fetch_add(1, Ordering::SeqCst);
+    DOC_URLS.with(|u| u.borrow_mut()[current_doc_index()] = s);
+    DOC_EPOCHS[current_doc_index()].fetch_add(1, Ordering::SeqCst);
 }
 
 #[no_mangle]
@@ -704,7 +740,7 @@ fn cb_doc_title(scope: &mut v8::HandleScope, _a: v8::FunctionCallbackArguments, 
 }
 
 fn cb_doc_url(scope: &mut v8::HandleScope, _a: v8::FunctionCallbackArguments, mut rv: v8::ReturnValue) {
-    let u = DOC_URL.with(|d| d.borrow().clone());
+    let u = current_doc_url();
     rv.set(v8::String::new(scope, &u).unwrap().into());
 }
 
@@ -876,7 +912,7 @@ fn cb_destroy_node(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgume
 }
 
 fn cb_recompute_layout(_scope: &mut v8::HandleScope, _args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
-    let vw = REALM.with(|r| r.borrow().as_ref().map(|s| s.viewport_w).unwrap_or(900.0));
+    let vw = with_realm(|r| r.as_ref().map(|s| s.viewport_w).unwrap_or(900.0));
     unsafe { hk_js_recompute_layout(vw) };
 }
 
@@ -900,15 +936,15 @@ fn cb_net_fetch(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments
     };
 
     // Check document navigation epoch so stale requests never complete into a new document [M:0.5.2§6.1].
-    let expected_epoch = REALM.with(|r| r.borrow().as_ref().map(|s| s.doc_epoch).unwrap_or(0));
-    if unsafe { hk_js_epoch_stale(expected_epoch, DOC_EPOCH.load(Ordering::SeqCst)) } != 0 {
+    let expected_epoch = with_realm(|r| r.as_ref().map(|s| s.doc_epoch).unwrap_or(0));
+    if unsafe { hk_js_epoch_stale(expected_epoch, current_doc_epoch()) } != 0 {
         set_i32(scope, "status", 0);
         set_str(scope, "error", "navigation cancelled fetch");
         rv.set(obj.into());
         return;
     }
 
-    let doc_url = DOC_URL.with(|u| u.borrow().clone());
+    let doc_url = current_doc_url();
     let (_, resolved) = prim_text_call(|out, cap, need| unsafe {
         hk_js_resolve_fetch_url(raw_url.as_ptr(), raw_url.len() as u64,
                                 doc_url.as_ptr(), doc_url.len() as u64, out, cap, need)
@@ -960,9 +996,8 @@ fn compile_and_cache_module<'s>(
     code: &str,
     visiting: &mut HashSet<String>,
 ) -> Result<v8::Local<'s, v8::Module>, String> {
-    if let Some(existing) = REALM.with(|r| {
-        r.borrow()
-            .as_ref()
+    if let Some(existing) = with_realm(|r| {
+        r.as_ref()
             .and_then(|s| s.module_cache.get(url).map(|g| v8::Local::new(scope, g)))
     }) {
         return Ok(existing);
@@ -999,8 +1034,8 @@ fn compile_and_cache_module<'s>(
     // Cache immediately BEFORE loading dependencies so cyclic imports resolve to this module [M:M3].
     let id_hash = module.get_identity_hash().get();
     let global_mod = v8::Global::new(tc, module);
-    REALM.with(|r| {
-        if let Some(st) = r.borrow_mut().as_mut() {
+    with_realm(|r| {
+        if let Some(st) = r.as_mut() {
             st.module_cache.insert(url.to_string(), global_mod);
             st.module_urls.insert(id_hash, url.to_string());
         }
@@ -1008,15 +1043,14 @@ fn compile_and_cache_module<'s>(
 
     // Recursively fetch and compile static import dependencies.
     let reqs = module.get_module_requests();
-    let doc_url = DOC_URL.with(|u| u.borrow().clone());
+    let doc_url = current_doc_url();
     for i in 0..reqs.length() {
         let Some(req_val) = reqs.get(tc, i) else { continue };
         let Ok(req) = v8::Local::<v8::ModuleRequest>::try_from(req_val) else { continue };
         let spec = req.get_specifier().to_rust_string_lossy(tc);
         let dep_url = resolve_module_specifier(&spec, url)?;
-        let already_cached = REALM.with(|r| {
-            r.borrow()
-                .as_ref()
+        let already_cached = with_realm(|r| {
+            r.as_ref()
                 .map(|s| s.module_cache.contains_key(&dep_url))
                 .unwrap_or(false)
         });
@@ -1050,16 +1084,14 @@ fn v8_resolve_module_cb<'s>(
     let scope = &mut unsafe { v8::CallbackScope::new(context) };
     let spec = specifier.to_rust_string_lossy(scope);
     let ref_hash = referrer.get_identity_hash().get();
-    let ref_url = REALM.with(|r| {
-        r.borrow()
-            .as_ref()
+    let ref_url = with_realm(|r| {
+        r.as_ref()
             .and_then(|s| s.module_urls.get(&ref_hash).cloned())
             .unwrap_or_default()
     });
     let dep_url = resolve_module_specifier(&spec, &ref_url).ok()?;
-    REALM.with(|r| {
-        r.borrow()
-            .as_ref()
+    with_realm(|r| {
+        r.as_ref()
             .and_then(|s| s.module_cache.get(&dep_url).map(|g| v8::Local::new(scope, g)))
     })
 }
@@ -1103,8 +1135,8 @@ fn cb_set_timeout(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgumen
         for i in 2..args.length() {
             extra_args.push(v8::Global::new(scope, args.get(i)));
         }
-        let id = REALM.with(|r| {
-            if let Some(st) = r.borrow_mut().as_mut() {
+        let id = with_realm(|r| {
+            if let Some(st) = r.as_mut() {
                 let mut id: u32 = 0;
                 if unsafe { hk_js_timer_admit(st.timers.len() as u64, &mut st.next_timer_id, &mut id) } != 0 {
                     st.timers.push(TimerEntry {
@@ -1129,8 +1161,8 @@ fn cb_clear_timeout(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgum
     if id == 0 {
         return;
     }
-    REALM.with(|r| {
-        if let Some(st) = r.borrow_mut().as_mut() {
+    with_realm(|r| {
+        if let Some(st) = r.as_mut() {
             for t in &mut st.timers {
                 if t.id == id {
                     t.cancelled = true;
@@ -1233,8 +1265,8 @@ pub extern "C" fn hokka_v8_run_document_scripts(
 
     hokka_v8_init();
     LAST_WPT_REPORT.with(|rep| rep.borrow_mut().clear());
-    let cur_epoch = DOC_EPOCH.load(Ordering::SeqCst);
-    REALM.with(|r| *r.borrow_mut() = Some(RealmState::new(viewport_w, cur_epoch)));
+    let cur_epoch = current_doc_epoch();
+    with_realm(|r| *r = Some(RealmState::new(viewport_w, cur_epoch)));
 
     let mut exit_code: c_int = 0;
     let mut err_msg = String::new();
@@ -1267,7 +1299,7 @@ pub extern "C" fn hokka_v8_run_document_scripts(
         let global = ctx.global(scope);
         install_dom_bindings(scope, global);
 
-        let doc_url = DOC_URL.with(|u| u.borrow().clone());
+        let doc_url = current_doc_url();
         for i in 0..script_count {
             let code = unsafe {
                 let mut len: i64 = 0;
@@ -1415,9 +1447,8 @@ pub extern "C" fn hokka_v8_run_document_scripts(
         if exit_code != 2 {
             loop {
                 let report_ready = LAST_WPT_REPORT.with(|r| !r.borrow().is_empty());
-                let next_entry = REALM.with(|r| {
-                    let mut b = r.borrow_mut();
-                    let st = b.as_mut()?;
+                let next_entry = with_realm(|r| {
+                    let st = r.as_mut()?;
                     let mut best_idx: Option<usize> = None;
                     let mut best_delay = u32::MAX;
                     for (idx, e) in st.timers.iter().enumerate() {
@@ -1475,7 +1506,7 @@ pub extern "C" fn hokka_v8_run_document_scripts(
 
     done.store(true, Ordering::SeqCst);
     let _ = wd.join();
-    REALM.with(|r| *r.borrow_mut() = None);
+    with_realm(|r| *r = None);
 
     let stats = heap_stats_from_isolate(&mut isolate);
     LAST_HEAP_STATS.with(|s| *s.borrow_mut() = stats);
@@ -1485,8 +1516,8 @@ pub extern "C" fn hokka_v8_run_document_scripts(
         drop(isolate);
     } else {
         unsafe { isolate.exit() };
-        ACTIVE_VM.with(|a| {
-            *a.borrow_mut() = Some(ActiveVm {
+        ACTIVE_VMS.with(|a| {
+            a.borrow_mut()[current_doc_index()] = Some(ActiveVm {
                 isolate,
                 context: Some(global_ctx),
                 viewport_w,
@@ -1505,13 +1536,13 @@ pub extern "C" fn hokka_v8_run_document_scripts(
 // Ensures an active V8 realm exists for the current Goose document (e.g. for console
 // evaluation on static pages with 0 <script> tags).
 fn ensure_active_vm(viewport_w: f32) {
-    let has_vm = ACTIVE_VM.with(|a| a.borrow().is_some());
+    let has_vm = ACTIVE_VMS.with(|a| a.borrow()[current_doc_index()].is_some());
     if has_vm {
         return;
     }
     hokka_v8_init();
-    let cur_epoch = DOC_EPOCH.load(Ordering::SeqCst);
-    REALM.with(|r| *r.borrow_mut() = Some(RealmState::new(viewport_w, cur_epoch)));
+    let cur_epoch = current_doc_epoch();
+    with_realm(|r| *r = Some(RealmState::new(viewport_w, cur_epoch)));
     let mut isolate = v8::Isolate::new(Default::default());
     let g_ctx = {
         let hs = &mut v8::HandleScope::new(&mut isolate);
@@ -1527,8 +1558,8 @@ fn ensure_active_vm(viewport_w: f32) {
     let stats = heap_stats_from_isolate(&mut isolate);
     LAST_HEAP_STATS.with(|s| *s.borrow_mut() = stats);
     unsafe { isolate.exit() };
-    ACTIVE_VM.with(|a| {
-        *a.borrow_mut() = Some(ActiveVm {
+    ACTIVE_VMS.with(|a| {
+        a.borrow_mut()[current_doc_index()] = Some(ActiveVm {
             isolate,
             context: Some(g_ctx),
             viewport_w,
@@ -1631,21 +1662,20 @@ fn eval_in_realm(
     let rewritten = preprocess_console_expr(raw_expr);
     ensure_active_vm(viewport_w);
 
-    let mut vm_opt = ACTIVE_VM.with(|a| a.borrow_mut().take());
+    let mut vm_opt = ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()].take());
     let Some(ref mut vm) = vm_opt else {
         return 1;
     };
 
     let (result_str, is_err, vw) = vm.with_entered(|iso, ctx_g, vw| {
-        let cur_epoch = DOC_EPOCH.load(Ordering::SeqCst);
+        let cur_epoch = current_doc_epoch();
         // Re-enter the live realm: keep its pending timers (MessagePort
         // delivery rides them), refresh only viewport + epoch. A fresh
         // RealmState would silently drop async follow-up work [M:M3].
-        REALM.with(|r| {
-            let mut b = r.borrow_mut();
-            match b.as_mut() {
+        with_realm(|r| {
+            match r.as_mut() {
                 Some(st) => { st.viewport_w = vw; st.doc_epoch = cur_epoch; }
-                None => *b = Some(RealmState::new(vw, cur_epoch)),
+                None => *r = Some(RealmState::new(vw, cur_epoch)),
             }
         });
 
@@ -1710,9 +1740,8 @@ fn eval_in_realm(
         // so a trusted click's async follow-up completes in this eval.
         // Bounded: 100 firings, then the page keeps its remaining timers.
         for _ in 0..100 {
-            let next_entry = REALM.with(|r| {
-                let mut b = r.borrow_mut();
-                let st = b.as_mut()?;
+            let next_entry = with_realm(|r| {
+                let st = r.as_mut()?;
                 let mut best_idx: Option<usize> = None;
                 let mut best_delay = u32::MAX;
                 for (idx, e) in st.timers.iter().enumerate() {
@@ -1748,13 +1777,13 @@ fn eval_in_realm(
 
         let stor = snapshot_storage_in_scope(tc);
         LAST_STORAGE_JSON.with(|s| *s.borrow_mut() = stor);
-        REALM.with(|r| *r.borrow_mut() = None);
+        with_realm(|r| *r = None);
         (out.0, out.1, vw)
     });
 
     let stats = vm.with_entered(|iso, _, _| heap_stats_from_isolate(iso));
     LAST_HEAP_STATS.with(|s| *s.borrow_mut() = stats);
-    ACTIVE_VM.with(|a| *a.borrow_mut() = vm_opt);
+    ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()] = vm_opt);
 
     unsafe { hokka_recompute_and_layout(vw) };
 
@@ -1772,7 +1801,7 @@ pub extern "C" fn hokka_v8_heap_stats(out: *mut HokkaV8HeapStats) -> c_int {
     if out.is_null() {
         return 1;
     }
-    let mut vm_opt = ACTIVE_VM.with(|a| a.borrow_mut().take());
+    let mut vm_opt = ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()].take());
     let stats = if let Some(ref mut vm) = vm_opt {
         let s = vm.with_entered(|iso, _, _| heap_stats_from_isolate(iso));
         LAST_HEAP_STATS.with(|l| *l.borrow_mut() = s);
@@ -1780,7 +1809,7 @@ pub extern "C" fn hokka_v8_heap_stats(out: *mut HokkaV8HeapStats) -> c_int {
     } else {
         LAST_HEAP_STATS.with(|l| *l.borrow())
     };
-    ACTIVE_VM.with(|a| *a.borrow_mut() = vm_opt);
+    ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()] = vm_opt);
     unsafe { *out = stats };
     0
 }
@@ -1789,7 +1818,7 @@ pub extern "C" fn hokka_v8_heap_stats(out: *mut HokkaV8HeapStats) -> c_int {
 // and refreshes recorded heap statistics [M:0.5.2§6.4].
 #[no_mangle]
 pub extern "C" fn hokka_v8_low_memory_notification() {
-    let mut vm_opt = ACTIVE_VM.with(|a| a.borrow_mut().take());
+    let mut vm_opt = ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()].take());
     if let Some(ref mut vm) = vm_opt {
         let stats = vm.with_entered(|iso, ctx_g, _| {
             iso.memory_pressure_notification(v8::MemoryPressureLevel::Critical);
@@ -1807,14 +1836,14 @@ pub extern "C" fn hokka_v8_low_memory_notification() {
         });
         LAST_HEAP_STATS.with(|l| *l.borrow_mut() = stats);
     }
-    ACTIVE_VM.with(|a| *a.borrow_mut() = vm_opt);
+    ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()] = vm_opt);
 }
 
 // Copies a JSON snapshot of document.cookie, localStorage, and sessionStorage
 // entries into `out_buf`. Returns bytes written (excluding NUL) [M:M3].
 #[no_mangle]
 pub extern "C" fn hokka_v8_storage_json(out_buf: *mut c_char, out_cap: usize) -> usize {
-    let mut vm_opt = ACTIVE_VM.with(|a| a.borrow_mut().take());
+    let mut vm_opt = ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()].take());
     let json = if let Some(ref mut vm) = vm_opt {
         let stor = vm.with_entered(|iso, ctx_g, _| {
             let hs = &mut v8::HandleScope::new(iso);
@@ -1834,7 +1863,7 @@ pub extern "C" fn hokka_v8_storage_json(out_buf: *mut c_char, out_cap: usize) ->
             }
         })
     };
-    ACTIVE_VM.with(|a| *a.borrow_mut() = vm_opt);
+    ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()] = vm_opt);
     copy_str_to_c_buf(&json, out_buf, out_cap)
 }
 
@@ -1847,6 +1876,7 @@ mod tests {
         fn goose_init(argc: c_int, argv: *mut *mut c_char);
         fn hokka_doc_reset();
         fn hokka_load_html(src: SlU8, viewport_w: f32) -> u32;
+        fn hokka_doc_select(doc: u32) -> u32;
     }
 
     // ---- #147 step 1: the pre-move Rust policy, kept verbatim as an oracle ----
@@ -2288,5 +2318,80 @@ mod tests {
         let mut hs3 = HokkaV8HeapStats::default();
         assert_eq!(hokka_v8_heap_stats(&mut hs3), 0);
         assert!(hs3.total_heap_bytes > 0 && hs3.used_heap_bytes > 0);
+    }
+
+    // #206 stage 4 negative test: a script in document A cannot reach
+    // document B. Page and chrome realms (globals, location) stay apart
+    // across selection switches; each parked realm survives the other.
+    #[test]
+    fn test_v8_realms_isolated_per_document() {
+        fn eval_str(expr: &[u8]) -> String {
+            let mut obuf = vec![0i8; 1024];
+            let mut is_err: c_int = -1;
+            let rc = hokka_v8_eval_console(
+                expr.as_ptr() as *const c_char,
+                expr.len(),
+                obuf.as_mut_ptr(),
+                obuf.len(),
+                &mut is_err,
+            );
+            assert_eq!(rc, 0);
+            assert_eq!(is_err, 0, "eval failed: {:?}", String::from_utf8_lossy(expr));
+            unsafe { CStr::from_ptr(obuf.as_ptr()) }.to_string_lossy().into_owned()
+        }
+
+        unsafe { goose_init(0, std::ptr::null_mut()) };
+        hokka_v8_init();
+
+        // Page document (DOC_PAGE = 0) with a script.
+        let page_html = br#"<!doctype html><html><body><p id="page-marker">page</p>
+        <script>window.__page_secret = 'page-only';</script></body></html>"#;
+        unsafe {
+            assert_eq!(hokka_doc_select(0), 0);
+            hokka_doc_reset();
+            hokka_load_html(to_sl(page_html), 900.0);
+        }
+        let page_url = b"https://page.test/start";
+        hokka_v8_set_document_url(page_url.as_ptr(), page_url.len());
+        let mut err_buf = [0i8; 512];
+        assert_eq!(
+            hokka_v8_run_document_scripts(900.0, 1000, err_buf.as_mut_ptr(), err_buf.len()),
+            0
+        );
+        assert_eq!(eval_str(b"window.__page_secret").trim_matches('"'), "page-only");
+        assert_eq!(eval_str(b"location.href").trim_matches('"'), "https://page.test/start");
+
+        // Chrome document (DOC_CHROME = 1) next to the page: fresh realm,
+        // own URL, and the page global must not leak into it.
+        let chrome_html = br#"<!doctype html><html><body><p id="chrome-marker">chrome</p></body></html>"#;
+        unsafe {
+            assert_eq!(hokka_doc_select(1), 0);
+            hokka_doc_reset();
+            hokka_load_html(to_sl(chrome_html), 900.0);
+        }
+        let chrome_url = b"hokka://chrome";
+        hokka_v8_set_document_url(chrome_url.as_ptr(), chrome_url.len());
+        assert_eq!(
+            eval_str(b"typeof window.__page_secret").trim_matches('"'),
+            "undefined"
+        );
+        assert_eq!(eval_str(b"location.href").trim_matches('"'), "hokka://chrome");
+        assert_eq!(
+            eval_str(b"!!document.getElementById('chrome-marker')").trim_matches('"'),
+            "true"
+        );
+
+        // Back to the page: its parked realm and URL survive the switch.
+        unsafe {
+            assert_eq!(hokka_doc_select(0), 1);
+        }
+        assert_eq!(eval_str(b"window.__page_secret").trim_matches('"'), "page-only");
+        assert_eq!(eval_str(b"location.href").trim_matches('"'), "https://page.test/start");
+        assert_eq!(
+            eval_str(b"!!document.getElementById('page-marker')").trim_matches('"'),
+            "true"
+        );
+
+        drop_active_vm();
     }
 }

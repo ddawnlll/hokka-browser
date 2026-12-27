@@ -20,3 +20,50 @@ python3 scripts/gen-l10n-tables.py --check
 gen-l10n-tables: OK (91 messages x 3 locales)
 python3 scripts/check-hardcoded-strings.py
 check-hardcoded-strings: OK (7 migrated files clean)
+--- batch 2: per-document V8 realms (base f0456a4) ---
+cargo test --lib (host/v8-host, RUSTY_V8_ARCHIVE=.toolchain/v8-v136.0.0/...)
+running 6 tests
+test tests::test_js_prims_broker_policy ... ok
+test tests::test_js_prims_policy_matches_legacy_rust ... ok
+test tests::test_parked_isolate_low_memory_probe ... ok
+test tests::test_preprocess_console_expr_rewrites_at_n_tokens_outside_strings ... ok
+test tests::test_v8_devtools_exports_end_to_end ... ok
+test tests::test_v8_realms_isolated_per_document ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+exit 0 (single-threaded; dead doc_index field removed, warning-free rebuild)
+
+--- make page-click-test ---
+doc_cur(after show)=0
+fired=1
+out text="CLICKED OK" err=0
+demos scripts rc=0
+demos owner slot=65
+demos fired=1
+flex-output="Bravo now flex-grows 4x: the row reflows live." err=0
+input click fired=1 focused=1
+typed consumed=1 value=Hokka! (len=6)
+ping scripts rc=0
+ping fired=1 js-output="Ping pong completed 5 hops over MessageChannel." err=0
+clone fired=1 js-output="Cloned: {}; sender buffer detached to 0 bytes." err=0
+exit 0
+
+--- make multidoc-test (batch 2 rerun) ---
+./build/two_docs_test fixtures/welcome.html
+chrome cycles: private 5676 KiB after 20, 5676 KiB after 200 (growth 0 KiB)
+two_docs (#206) PASS: page 142 items, chrome 7 items, isolation and close verified
+./build/core_snapshot fixtures/welcome.html
+welcome.html dom=afd8f0618564a522 scene=d3bff6648ee843f8 sem=8c4134413dacff63 n=142
+exit 0
+
+--- regression_gate --help / --self-test ---
+help exit 0
+[PASS] GATE-SELFTEST: injected WPT, denominator, FRT p95, Peak RSS, and SHA regressions all rejected
+self-test exit 0
+
+--- wpt_runner --hokka-only --suite url (batch 2) ---
+
+=== GENUINE UPSTREAM WPT RESULTS ===
+  WPT url/urltestdata.json (915 vectors) total= 915  Hokka= 912 ( 99.7%)
+  TOTAL                                  total= 915  Hokka= 912 ( 99.7%)
+Execution summary: {'discovered_html': 0, 'selected_subtests_and_tests': 915, 'executed': 915, 'passed': 912, 'failed': 3, 'crashed': 0, 'timed_out': 0, 'unsupported': 0, 'infra_error': 0, 'not_run': 0}
+exit 0 (identical to batch-1/#240 baseline; 3 pre-existing FAILs)
