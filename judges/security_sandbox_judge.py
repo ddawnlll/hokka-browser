@@ -21,6 +21,7 @@ Verifies:
          Pin isolated header conjuncts: D hdr[1] and mode byte, sub-3-byte and bar-less headers, empty lengths, missing T second bar, leading NUL, and counted payloads that embed fake headers.
          Pin T hdr[1] rejection, empty-state headers, one-bar T headers in every named state, NUL at hdr[1] and minus-one length-text handling, bare and as suffixes.
          Pin exact INT_MAX-length short payloads, non-decimal length spellings (hex/underscore), CR-only header lines, NUL inside state/mode fields, trailing lone-newline/header-less suffixes after counted payloads, and three-frame concatenation, bare and as suffixes.
+         Pin ProcessingInstruction token shapes (valid targets, reserved xml/xml-stylesheet bogus comments, EOF truncation, NUL/CR/control data) and the per-record TokenizerError limit path (attr/token/text caps at exact boundaries, batch continuation after an error record).
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -961,6 +962,141 @@ def test_cli_script_opt_in():
             fields = json.loads(records[0], object_pairs_hook=unique_fields)
             if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
                 raise AssertionError(f"unexpected CR/tab last-tag result for {frame[:48]!r}: {fields!r}")
+        # ProcessingInstruction tokens (core/tokenizer.goose
+        # tok_parse_processing_instruction): a valid target keeps its case
+        # and data verbatim (only a bare ?> or > terminates; a lone ?
+        # stays data), while an invalid start byte, a NUL delimiter or a
+        # reserved xml / xml-stylesheet target (case-insensitive) reconsumes
+        # from '?' as a bogus comment. EOF inside target or data yields no
+        # token, and CR in PI data normalizes to LF like character data.
+        for payload, expected in (
+                (b"<?pi data?>", [["ProcessingInstruction", "pi", "data"]]),
+                (b"<?pi?>", [["ProcessingInstruction", "pi", ""]]),
+                (b"<?pi>", [["ProcessingInstruction", "pi", ""]]),
+                (b"<?Pi_Mix-1 some text?>",
+                 [["ProcessingInstruction", "Pi_Mix-1", "some text"]]),
+                (b"<?_pi data?>", [["ProcessingInstruction", "_pi", "data"]]),
+                (b"<?p i?>", [["ProcessingInstruction", "p", "i"]]),
+                (b"<?pi-x data?>", [["ProcessingInstruction", "pi-x", "data"]]),
+                (b"<?xmlfoo bar?>", [["ProcessingInstruction", "xmlfoo", "bar"]]),
+                (b"<?xml-stylesheetx a?>",
+                 [["ProcessingInstruction", "xml-stylesheetx", "a"]]),
+                (b"<?pi\ta?>", [["ProcessingInstruction", "pi", "a"]]),
+                (b"<?pi\na?>", [["ProcessingInstruction", "pi", "a"]]),
+                (b"<?pi?x>", [["ProcessingInstruction", "pi", "?x"]]),
+                (b"<?pi a?b?>", [["ProcessingInstruction", "pi", "a?b"]]),
+                (b"<?pi a\x00b?>", [["ProcessingInstruction", "pi", "a\x00b"]]),
+                (b"<?pi a\x01b?>", [["ProcessingInstruction", "pi", "a\x01b"]]),
+                (b"<?pi a\rb?>", [["ProcessingInstruction", "pi", "a\nb"]]),
+                (b"<?xml version=\"1.0\"?>", [["Comment", '?xml version="1.0"?']]),
+                (b"<?XML?>", [["Comment", "?XML?"]]),
+                (b"<?xml-stylesheet href=\"x\"?>",
+                 [["Comment", '?xml-stylesheet href="x"?']]),
+                (b"<?XML STYLESHEET x?>", [["Comment", "?XML STYLESHEET x?"]]),
+                (b"<?1pi data?>", [["Comment", "?1pi data?"]]),
+                (b"<? pi?>", [["Comment", "? pi?"]]),
+                (b"<?pi\x00data?>", [["Comment", "?pi\ufffddata?"]]),
+                (b"<?pi", []),
+                (b"<?", []),
+                (b"<?pi data", []),
+                (b"a<?pi b?>c",
+                 [["Character", "a"], ["ProcessingInstruction", "pi", "b"],
+                  ["Character", "c"]])):
+            batch.write_bytes(tokenizer_frame(b"data", b"", payload))
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(records) != 1:
+                raise AssertionError(f"unexpected PI batch {payload!r}: exit={complete.returncode}")
+            fields = json.loads(records[0], object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
+                raise AssertionError(f"unexpected PI result for {payload!r}: {fields!r}")
+        # A tokenizer limit failure is a per-record error, never a batch
+        # failure (cli/hokka_cli.c emits {"ok":false,"err":"TokenizerError"}
+        # and continues): SandboxLimits caps (core/limits.goose) are
+        # max_attrs=524288 stored attributes per tag, max_tokens=1048576
+        # tokens per frame and max_text_bytes=33554432 bytes per text
+        # buffer. Exact-limit payloads succeed; one past the cap yields
+        # exactly the error record, and following frames still run.
+        error_record = b'{"ok":false,"err":"TokenizerError"}\n'
+        for count in (524288,):
+            payload = b"<a" + b"".join(b" a%d=1" % index for index in range(count)) + b">"
+            batch.write_bytes(tokenizer_frame(b"data", b"", payload))
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=60)
+            if complete.returncode or complete.stderr or len(complete.stdout.splitlines()) != 1:
+                raise AssertionError("unexpected exact-max attrs batch")
+            fields = json.loads(complete.stdout.decode("utf-8"), object_pairs_hook=unique_fields)
+            tokens = fields["out"]
+            if (not fields.get("ok") or len(tokens) != 1 or tokens[0][0] != "StartTag"
+                    or tokens[0][1] != "a" or len(tokens[0][2]) != count):
+                raise AssertionError("unexpected exact-max attrs result")
+        over_attr = b"<a" + b"".join(b" a%d=1" % index for index in range(524289)) + b">"
+        batch.write_bytes(tokenizer_frame(b"data", b"", over_attr))
+        rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=60)
+        if rejected.returncode or rejected.stderr or rejected.stdout != error_record:
+            raise AssertionError(f"unexpected over-max attrs batch: exit={rejected.returncode}")
+        for payload in (
+                b"x" * 33554432,
+                b"<" + b"a" * 33554432 + b">",
+                b'<a b="' + b"v" * 33554431 + b'">'):
+            batch.write_bytes(tokenizer_frame(b"data", b"", payload))
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=60)
+            if complete.returncode or complete.stderr or len(complete.stdout.splitlines()) != 1:
+                raise AssertionError(f"unexpected exact-max text batch {payload[:24]!r}")
+            fields = json.loads(complete.stdout.decode("utf-8"), object_pairs_hook=unique_fields)
+            if not fields.get("ok"):
+                raise AssertionError(f"exact-max text batch failed: {payload[:24]!r}")
+        for payload in (
+                b"x" * 33554433,
+                b"<" + b"a" * 33554433 + b">",
+                b'<a b="' + b"v" * 33554432 + b'">',
+                b"<!--" + b"c" * 33554433 + b"-->",
+                b"<?pi " + b"d" * 33554433 + b"?>",
+                b"<?" + b"!" * 33554433 + b">",
+                b"<!DOCTYPE " + b"n" * 33554433 + b">"):
+            batch.write_bytes(tokenizer_frame(b"data", b"", payload))
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=60)
+            if rejected.returncode or rejected.stderr or rejected.stdout != error_record:
+                raise AssertionError(f"unexpected over-max text batch {payload[:24]!r}: exit={rejected.returncode}")
+        batch.write_bytes(tokenizer_frame(b"data", b"", b"<!--x-->" * 1048576))
+        complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=60)
+        if complete.returncode or complete.stderr or len(complete.stdout.splitlines()) != 1:
+            raise AssertionError("unexpected exact-max tokens batch")
+        fields = json.loads(complete.stdout.decode("utf-8"), object_pairs_hook=unique_fields)
+        if fields["out"] != [["Comment", "x"]] * 1048576:
+            raise AssertionError("unexpected exact-max tokens result")
+        batch.write_bytes(tokenizer_frame(b"data", b"", b"<!--x-->" * 1048577))
+        rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=60)
+        if rejected.returncode or rejected.stderr or rejected.stdout != error_record:
+            raise AssertionError(f"unexpected over-max tokens batch: exit={rejected.returncode}")
+        # The error record never stops the batch: the next frame runs, and
+        # records before and after it keep their order.
+        error_frame = tokenizer_frame(b"data", b"", over_attr)
+        for frames, expected_names in (
+                ((error_frame, b"D|0|0\n"), ("error", "empty")),
+                ((error_frame, tokenizer_frame(b"data", b"", b"y")), ("error", "char"))):
+            batch.write_bytes(b"".join(frames))
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=60)
+            records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(records) != 2:
+                raise AssertionError(f"unexpected error-continuation batch: exit={complete.returncode}")
+            if records[0] + b"\n" != error_record:
+                raise AssertionError("unexpected error-continuation first record")
+            fields = json.loads(records[1], object_pairs_hook=unique_fields)
+            expected = ({"ok": True, "out": empty_document} if expected_names[1] == "empty"
+                        else {"ok": True, "out": [["Character", "y"]]})
+            if fields != expected:
+                raise AssertionError(f"unexpected error-continuation second result: {fields!r}")
+        batch.write_bytes(b"D|0|0\n" + error_frame + b"D|0|0\n")
+        complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=60)
+        records = complete.stdout.splitlines()
+        if complete.returncode or complete.stderr or len(records) != 3:
+            raise AssertionError(f"unexpected valid-error-valid batch: exit={complete.returncode}")
+        if records[1] + b"\n" != error_record:
+            raise AssertionError("unexpected valid-error-valid middle record")
+        for record in (records[0], records[2]):
+            fields = json.loads(record, object_pairs_hook=unique_fields)
+            if fields != {"ok": True, "out": empty_document}:
+                raise AssertionError(f"unexpected valid-error-valid result: {fields!r}")
         # Batch framing requires a seekable regular file: character devices
         # and directories are usage failures, never empty batches. Missing
         # files share that silent exit (open_batch_input / fseek checks).
