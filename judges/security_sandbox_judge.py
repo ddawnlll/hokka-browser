@@ -18,6 +18,7 @@ Verifies:
          Pin exact D-mode/state fields, long-zero and overflowing lengths, short payloads, header whitespace, empty payloads in every state, D NUL payloads and long last-tag fields.
          Pin D-mode 1 equivalence under CRLF, NUL, invalid-UTF-8 and long-zero lengths, bare and as suffixes.
          Pin T-frame length bounds shared with D: digit-first decimals, long-zero acceptance, strtol overflow and short payloads, bare and as suffixes.
+         Pin isolated header conjuncts: D hdr[1] and mode byte, sub-3-byte and bar-less headers, empty lengths, missing T second bar, leading NUL, and counted payloads that embed fake headers.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -776,6 +777,42 @@ def test_cli_script_opt_in():
             rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
             if rejected.returncode != 1 or rejected.stderr or rejected.stdout != expected_prefix:
                 raise AssertionError(f"unexpected T length framing suffix {suffix[:40]!r}: exit={rejected.returncode}")
+        # Isolated header conjuncts each stop the batch silently (bare), or
+        # keep only the completed record (as suffix): D's second bar byte
+        # (hdr[1]) and mode byte (hdr[2] not '0'/'1'), headers shorter than
+        # 3 bytes, headers with no bar at all, empty length fields, a T
+        # header missing its second bar (p1 == NULL, incl. the 1-bar
+        # "T|1" that otherwise parses as a length), a counted payload
+        # abbreviated to a lone NUL, and a leading NUL before a valid
+        # header. Conversely a counted D payload is data even when it
+        # embeds a complete fake header: exactly one record whose dump
+        # carries the payload text verbatim.
+        for frame in (b"D\n", b"T|\n", b"ab\n", b"abc\n", b"||0\n",
+                      b"D0|0\n", b"Dx0|0\n", b"D|x|0\n", b"D| |0\n",
+                      b"\x00", b"\x00D|0|0\n", b"D|0|\n", b"T|data||\n",
+                      b"T|1\nx", b"T|12\nxy", b"T|0\n",
+                      b"T|data|1\nx", b"T|data1\nx", b"T|plaintext|1\nx"):
+            batch.write_bytes(frame)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stdout or rejected.stderr:
+                raise AssertionError(f"expected silent rejection of isolated header frame {frame!r}: exit={rejected.returncode}")
+        for suffix in (b"D\n", b"Dx0|0\n", b"D|x|0\n", b"\x00D|0|0\n",
+                       b"D|0|\n", b"T|1\nx", b"T|data|1\nx"):
+            batch.write_bytes(b"D|0|0\n" + suffix)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stderr or rejected.stdout != expected_prefix:
+                raise AssertionError(f"unexpected isolated header suffix {suffix!r}: exit={rejected.returncode}")
+        fake_header_dump = '| <html>\n|   <head>\n|   <body>\n|     "x\nD|0|0\n"\n'
+        for token in (b"D|0|", b"D|1|"):
+            payload = b"x\nD|0|0\n"
+            batch.write_bytes(token + str(len(payload)).encode() + b"\n" + payload)
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(records) != 1:
+                raise AssertionError(f"unexpected counted fake-header batch {token!r}: exit={complete.returncode}")
+            fields = json.loads(records[0], object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields != {"ok": True, "out": fake_header_dump}:
+                raise AssertionError(f"unexpected counted fake-header result for {token!r}: {fields!r}")
         # Batch framing requires a seekable regular file: character devices
         # and directories are usage failures, never empty batches. Missing
         # files share that silent exit (open_batch_input / fseek checks).
