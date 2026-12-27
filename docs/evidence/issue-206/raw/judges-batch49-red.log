@@ -1,0 +1,11 @@
+FAIL page secondary stands at grid>0/windows==nodes/flags=2(module,classic)/sem>0/sel=0/buckets=128/layout_end==text after load+build
+FAIL chrome secondary stands at grid>0/windows==nodes/flags=1(classic)/sem>0/sel=0/buckets=128/layout_end==text after load+build
+FAIL routed chrome recompute: grid re-stored, windows==nodes, flags/atoms pinned
+FAIL routed page recompute: grid re-stored, windows==nodes, flags/atoms pinned
+FAIL page selection_all: page sel_rects > 0 (legacy count agrees); chrome pinned
+FAIL chrome selection_all: chrome sel_rects > 0 (legacy count agrees); page pinned
+FAIL page reset leaves windows/layout stamps/base_atom_bytes standing (stale by construction, pinned)
+FAIL reloaded page re-parses to fresh secondary stamps
+FAIL chrome reset leaves windows/layout stamps/base_atom_bytes standing (stale by construction, pinned)
+FAIL reloaded chrome re-parses to fresh secondary stamps
+RESULT FAIL
