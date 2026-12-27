@@ -1,0 +1,16 @@
+FAIL load_height(chrome,1024x1200) from page: chrome box 350.0, page box 350.0
+FAIL load_height(page,1024x1200) from chrome: page box 350.0, chrome box 350.0
+FAIL load_height(chrome,1024x200): chrome box 350.0
+FAIL page untouched by chrome 200px load (pinned)
+FAIL width-only load(page) after 1200 load keeps box 350.0
+FAIL text load_height(chrome,1200) after numeric leg sizes chrome
+FAIL layout_height(chrome,1200) from page: chrome box 350.0, page box 350.0
+FAIL layout_height(chrome,1200) moves fixed bar to y=680.0
+FAIL recompute_height(chrome,1200): chrome media h=0.0, page h=0.0
+FAIL recompute_height arg2=0 keeps 1200 standing (pinned)
+FAIL append_css_height(chrome,1200): chrome box -1.0, page box 350.0
+FAIL layout_height(page,1200) sizes page (setup)
+FAIL width-only layout(page) keeps 1200 height: box 350.0
+FAIL chrome at 1200 before legacy pin (setup)
+FAIL legacy load(page) under page: page box 350.0, chrome box -1.0
+RESULT FAIL
