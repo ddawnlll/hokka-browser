@@ -2724,3 +2724,56 @@ raw/judges-batch45-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+### Batch 46 — dispatch counters resolve in the named document
+
+- New ops 41/42 on `hokka_doc_state_op` answer the named
+  document's live `orphan_frames` (protocol-error polls: a buried
+  next/end poll increments it by 1 in the owning engine) and
+  `default_runs` (completed default actions: a normal
+  non-canceled end increments it by 1; `core/dispatch.goose`).
+  Batch 14 routed them only through the frame-tagged
+  `hokka_dispatch_frame_op` (ops 5/6 — frame 0 reads the
+  SELECTED engine, any other id routes by its top-bit tag alone)
+  or the selection-bound legacy reads, so a host composing both
+  documents under one selection needed a live frame id (or a
+  selection switch) to name a document's counters; with no
+  dispatch in flight there is no token at all. `dom_reset`
+  restamps both to 0/0 (closed document answers 0/0); ops 0-40
+  keep exact pinned semantics. No `__hk_*` prim exposes it (#19,
+  grep-verified in `host/js_prims.c`: 0 hits).
+  Judge: `dispatch_counters_route_doc_test` (both documents stand
+  at 0/0 after load; a routed end advances only the named
+  document's default-runs by exactly 1, mirror image; a canceled
+  end advances neither; a buried next-poll and a buried end-poll
+  advance only the owning document's orphans by exactly 1 from
+  either selection and leave both frames live; repeated reads
+  never write; legacy selection-bound ends advance the selected
+  document only and the legacy reads agree under their own
+  selection; routed resets restamp 0/0 with bytes clipping to 0;
+  unknown doc/op answer 0 and mutate nothing; batch-14 frame ops
+  4/5/6, batch-43 dirty flags and batch-45 trampoline counters
+  re-pinned), all prior route judges PASS (32 RESULT PASS legs),
+  two_docs PASS (200 cycles growth 0 KiB), v8_forged_handle PASS,
+  core_snapshot unchanged (dom `afd8f0618564a522`, scene
+  `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1508).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch46-red.log, raw/judges-batch46-build.log,
+raw/judges-batch46-green.log, raw/judges-batch46-multidoc.log,
+raw/judges-batch46-citations.log, raw/judges-batch46-pageclick.log,
+raw/judges-batch46-forminput.log, raw/judges-batch46-pointersel.log,
+raw/judges-batch46-v8judge.log, raw/judges-batch46-rg.log,
+raw/judges-batch46-rg-help.log, raw/judges-batch46-wpt.log,
+raw/judges-batch46-wpt.json, raw/judges-batch46-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

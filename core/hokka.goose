@@ -2548,6 +2548,20 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // `dom_reset` restamps them to 0/1/1 (closed document answers
 // 0/1/1), so a host never mistakes a closed document for a loaded
 // one. Ops 0-37 keep their exact pinned semantics.
+// Batch 46 fills ops 41/42: the named document's dispatch counters
+// (`Engine.orphan_frames` protocol-error polls and
+// `Engine.default_runs` completed default actions;
+// core/dispatch.goose). Batch 14 routed them only through the
+// frame-tagged `hokka_dispatch_frame_op` (ops 5/6), whose token is
+// a frame id — frame 0 reads the SELECTED engine and any other
+// value routes by its top-bit tag alone — so a host composing both
+// documents under one selection could not read either counter by
+// DOCUMENT without a live frame id carrying that document's tag
+// (or switching selection); with no dispatch in flight there is
+// no token at all. Ops 41/42 answer the live counters by doc_id.
+// Both reads are pure, and `dom_reset` restamps them to 0/0
+// (closed document answers 0/0). Ops 0-40 keep their exact pinned
+// semantics.
 export fn hokka_doc_state_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
     if doc_id == DOC_PAGE {
         return hokka_doc_state_op__doc(eng_page, op, arg1, arg2, arg_bytes);
@@ -2648,6 +2662,19 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     if op == 38 { return eng.pending_intent as u64; }
     if op == 39 { return eng.next_lis_id as u64; }
     if op == 40 { return eng.next_frame_id as u64; }
+    // Batch 46 (#206): the dispatch counters by DOCUMENT. Op 41
+    // answers `orphan_frames` (protocol-error polls: a buried
+    // next/end poll increments it by 1 in the owning engine) and
+    // op 42 `default_runs` (completed default actions: a normal
+    // non-canceled end increments it by 1). Until op 41 both were
+    // readable only through the frame-tagged batch-14 multiplex
+    // (ops 5/6 — frame 0 reads the selected engine, any other id
+    // routes by its top-bit tag alone) or the selection-bound
+    // legacy reads, so a host needed a live frame id (or a
+    // selection switch) to name a document's counters. Both reads
+    // are pure; `dom_reset` restamps them to 0/0.
+    if op == 41 { return eng.orphan_frames as u64; }
+    if op == 42 { return eng.default_runs as u64; }
     0
 }
 
