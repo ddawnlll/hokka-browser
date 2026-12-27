@@ -14,6 +14,7 @@ Verifies:
          Accept leading-zero decimal lengths and empty regular batches; require silent usage failure for non-regular batch inputs.
          Pin acceptance of every tokenizer state with its last-tag match rule, and D-mode equivalence.
          Pin case-insensitive last-tag matching (spaces are significant), exact D/T JSON escaping, and doctype/self-closing/attribute token shapes.
+         Pin extra-bar T-header rejection, invalid-UTF-8 replacement, valid multibyte preservation, raw DEL and CRLF normalization.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -578,6 +579,61 @@ def test_cli_script_opt_in():
             if (rejected.returncode != 1 or rejected.stderr
                     or rejected.stdout != expected_prefix):
                 raise AssertionError(f"unexpected near-miss state suffix {suffix!r}: exit={rejected.returncode}")
+        # A T header has exactly three bars (state, last tag, length). An
+        # extra bar makes p2 != last_bar, so the frame is malformed: reject
+        # bare, and after a valid frame keep only the completed record.
+        # Lengths count payload bytes, so a newline + fake header inside a
+        # counted payload is data, never a new frame.
+        for frame in (b"T|data|a|b|1\nx", b"T|data||a|1\nx", b"T|data|a||1\nx"):
+            batch.write_bytes(frame)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stdout or rejected.stderr:
+                raise AssertionError(f"expected silent rejection of extra-bar T frame {frame!r}")
+        batch.write_bytes(b"D|0|0\nT|data|a|b|1\nx")
+        rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+        if rejected.returncode != 1 or rejected.stderr or rejected.stdout != expected_prefix:
+            raise AssertionError(f"extra-bar suffix not stopped after valid frame: exit={rejected.returncode}")
+        for payload, expected in (
+                (b"x\nD|0|0\n", [["Character", "x\nD|0|0\n"]]),
+                ("é🌲".encode("utf-8"), [["Character", "é🌲"]]),
+                (b"\xff", [["Character", "\ufffd"]]),
+                (b"\xff\xff", [["Character", "\ufffd\ufffd"]]),
+                (b"\xc3(", [["Character", "\ufffd("]]),
+                (b"\xc0\xaf", [["Character", "\ufffd\ufffd"]]),
+                (b"\xc3", [["Character", "\ufffd"]]),
+        ):
+            batch.write_bytes(tokenizer_frame(b"data", b"", payload))
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            utf8_records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(utf8_records) != 1:
+                raise AssertionError(f"unexpected UTF-8 batch {payload!r}: exit={complete.returncode}")
+            fields = json.loads(utf8_records[0], object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
+                raise AssertionError(f"unexpected UTF-8 result for {payload!r}: {fields!r}")
+        # CRLF and a trailing CR both normalize to LF in character data;
+        # DEL (0x7f) is not < 0x20, so it passes through raw in D and T.
+        for frame, expected in (
+                (tokenizer_frame(b"data", b"", b"a\r\nb"), [["Character", "a\nb"]]),
+                (tokenizer_frame(b"data", b"", b"a\r"), [["Character", "a\n"]]),
+                (tokenizer_frame(b"data", b"", b"a\x7fb"), [["Character", "a\x7fb"]]),
+        ):
+            batch.write_bytes(frame)
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            cr_records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(cr_records) != 1:
+                raise AssertionError(f"unexpected CR/DEL batch {frame!r}: exit={complete.returncode}")
+            fields = json.loads(cr_records[0], object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
+                raise AssertionError(f"unexpected CR/DEL result for {frame!r}: {fields!r}")
+        batch.write_bytes(b"D|0|4\na\r\nb")
+        complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+        d_cr = '| <html>\n|   <head>\n|   <body>\n|     "a\nb"\n'
+        d_records = complete.stdout.splitlines()
+        if complete.returncode or complete.stderr or len(d_records) != 1:
+            raise AssertionError("unexpected D CRLF batch")
+        fields = json.loads(d_records[0], object_pairs_hook=unique_fields)
+        if not isinstance(fields, dict) or fields != {"ok": True, "out": d_cr}:
+            raise AssertionError(f"unexpected D CRLF result: {fields!r}")
         # Batch framing requires a seekable regular file: character devices
         # and directories are usage failures, never empty batches. Missing
         # files share that silent exit (open_batch_input / fseek checks).
