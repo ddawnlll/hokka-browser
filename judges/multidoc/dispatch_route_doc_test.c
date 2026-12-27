@@ -286,7 +286,10 @@ int main(int argc, char **argv) {
     check(hokka_dispatch_end(kForgedFrameChrome) == 0, "forged chrome frame end answers 0 (empty stack)");
     // Buried-frame protocol polls, one per engine, from the OTHER
     // selection (page engine is reached while chrome stays selected
-    // and vice versa — the tag routes, selection does not).
+    // and vice versa — the tag routes, selection does not). Orphan
+    // COUNTERS stay selection-bound reads (no id argument), so each
+    // engine's count is read under its own selection.
+    check(hokka_doc_select(DOC_PAGE) == DOC_CHROME, "select page to read its buried counters");
     uint32_t buried_page_outer = hokka_dispatch_begin(page_marker, 9101);
     uint32_t buried_page_inner = hokka_dispatch_begin(page_marker, 9101);
     check(buried_page_outer != 0 && buried_page_inner != 0, "buried page frames begun");
