@@ -1,0 +1,13 @@
+FAIL doc_mode_op(preferred_dark, chrome) from page selection is 1 (got 0)
+FAIL preferred_dark names its documents from chrome selection
+FAIL routed stamp flips page's live preferred_dark hint
+FAIL page stamp leaves chrome's hint pinned dark
+FAIL hints stand after the recomputes
+FAIL chrome light stamp leaves page's hint pinned dark
+FAIL any-nonzero stamp arg normalises to 1 (pinned)
+FAIL chrome re-stamp leaves page's hint pinned
+FAIL unknown-doc/op doc_mode_op mutates no hint and no nodes
+FAIL page hint stands across the routed reset (host config)
+FAIL page reset leaves chrome's hint pinned
+FAIL legacy setter stamps only the selected document (pinned)
+RESULT FAIL
