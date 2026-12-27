@@ -1,0 +1,16 @@
+FAIL page ref resolves from chrome selection
+FAIL chrome ref resolves from page selection
+FAIL chrome child names the chrome document
+FAIL chrome child's parent is the chrome parent
+FAIL page child names the page document
+FAIL page child's parent is the page parent
+FAIL forged-dead page parent refused from chrome selection
+FAIL stale chrome parent refused from chrome selection
+FAIL forged-dead chrome parent refused from page selection
+FAIL stale chrome parent refused from page selection
+FAIL forged-dead page parent refused from page selection
+FAIL foreign-parent creates left the page node count untouched
+FAIL chrome listener_add from page selection
+FAIL page listener_add from chrome selection
+FAIL page cross listener removed in page selection
+FAIL chrome cross listener removed in chrome selection
