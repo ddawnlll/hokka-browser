@@ -1,0 +1,7 @@
+FAIL op2(chrome) stamps full id/dims (id=4294967295 box=0.0x0.0, want 104296 1008.0x907.2)
+FAIL op2(page) stamps full id (id=4294967295 box=0.0x0.0)
+FAIL op2 cap dims stamp page idx1 (id=4294967295 box=0.0x0.0, want 4096 6000.0x5400.0)
+FAIL op3 target(page idx1) is 5000x4500 (got w=0 h=0)
+FAIL op3 target(page idx1, dpr 1.25) is nat-capped 5000x4500 (got w=0 h=0)
+RESULT FAIL
+exit=1
