@@ -18,8 +18,9 @@
 //   while the survivor's bytes are unchanged. A never-loaded document
 //   and an out-of-range id also report 0. `hokka_ledger_json()` must
 //   carry `"page_bytes"` and `"browser_ui_bytes"` with the same values
-//   from either selection (no double count: total = page + chrome +
-//   gpu when page selected; chrome ledger total excludes page).
+//   from either selection (chrome bytes are charged to the page ledger
+//   only, never double-counted: the chrome-selected ledger reports
+//   `browser_ui_bytes` 0 and carries its own bytes via the API).
 //
 // WHERE
 //   `make multidoc-test` ──builds/runs──▶ this test ──▶ core exports
@@ -123,8 +124,8 @@ int main(int argc, char **argv) {
     text = ledger_text();
     check(text && json_number(text, "page_bytes") == (int64_t)page_bytes,
           "chrome ledger JSON carries page_bytes");
-    check(text && json_number(text, "browser_ui_bytes") == (int64_t)chrome_bytes,
-          "chrome ledger JSON carries browser_ui_bytes");
+    check(text && json_number(text, "browser_ui_bytes") == 0,
+          "chrome ledger does not double-count its own bytes");
     free(text);
     hokka_doc_select(DOC_PAGE);
 

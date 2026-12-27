@@ -1681,6 +1681,14 @@ fn hokka_ledger_json__doc(eng: Engine&) -> const u8[:] {
     eng.out_buf[..]
 }
 
+// Returns accounted core bytes of one document by doc_id (DOC_PAGE or
+// DOC_CHROME), independent of which document is selected; 0 for an unknown
+// id or a closed document. Lets a host record per-document bytes before
+// hokka_doc_reset() and verify the return after trim (#206 stage 3).
+export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
+    ledger_doc_bytes(doc_id)
+}
+
 // --- UI locale (#238) ---
 // Locale is process-wide, not per-document: the chrome and the page share
 // one catalog, and switching must not disturb either Engine. These exports

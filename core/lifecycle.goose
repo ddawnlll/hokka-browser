@@ -198,14 +198,28 @@ fn engine_core_bytes(e: Engine&) -> u64 {
     return dom_b + txt_b + ir_b + adopted_image_bytes(e);
 }
 
+// Core bytes of one document by doc_id: DOC_PAGE or DOC_CHROME, else 0.
+// A closed document (reset; only the default style slot left) counts as 0,
+// so a host can record the figure before close and verify the return after
+// (#206 stage 3) [M:HOKKA_LEDGER]. Reads neither document's selection.
+fn ledger_doc_bytes(doc_id: u32) -> u64 {
+    if doc_id == DOC_PAGE {
+        if eng_page.nodes.len == 0 { return 0; }
+        return engine_core_bytes(eng_page);
+    }
+    if doc_id == DOC_CHROME {
+        if eng_chrome.nodes.len == 0 { return 0; }
+        return engine_core_bytes(eng_chrome);
+    }
+    0
+}
+
 // Bytes of the privileged chrome document, charged to the page ledger (#197).
 // The chrome ledger itself does not count them twice, and a closed chrome
 // document (no nodes; only the default style slot left) counts as 0.
 fn browser_ui_bytes(eng: Engine&) -> u64 {
-    if eng.doc_tag != 0 || eng_chrome.nodes.len == 0 {
-        return 0;
-    }
-    return engine_core_bytes(eng_chrome);
+    if eng.doc_tag != 0 { return 0; }
+    return ledger_doc_bytes(DOC_CHROME);
 }
 
 // Computes total accounted core + GPU bytes across the active engine, the
@@ -223,6 +237,7 @@ fn ledger_to_json(eng: Engine&) {
     let ir_b  = (eng.scene.len as u64) * 76 + (eng.semantic.len as u64) * 32 + (eng.styles.len as u64) * 88;
     let img_b = adopted_image_bytes(eng);
     let chrome_b = browser_ui_bytes(eng);
+    let page_b = ledger_doc_bytes(DOC_PAGE);
     var gpu_b: u64 = 0;
     for i in eng.tabs.len { gpu_b += eng.tabs[i].gpu_bytes; }
     let total = dom_b + txt_b + ir_b + img_b + chrome_b + gpu_b;
@@ -231,6 +246,7 @@ fn ledger_to_json(eng: Engine&) {
     format(eng.out_buf,
         "{\n  \"budget_bytes\": ", eng.budget_bytes,
         ",\n  \"total_accounted_bytes\": ", total,
+        ",\n  \"page_bytes\": ", page_b,
         ",\n  \"core_dom_bytes\": ", dom_b,
         ",\n  \"core_text_css_bytes\": ", txt_b,
         ",\n  \"core_ir_bytes\": ", ir_b,
