@@ -117,9 +117,10 @@
 //     value is re-appended, the record is not re-pushed); the mirror
 //     image from chrome selection advances only page;
 //   - a routed `set_text` advances only the NAMED document's
-//     text_buf by exactly the text length (+ value bytes), with
-//     attrs/slots/atoms pinned (the text node reuses a free slot
-//     when one exists — slots pinned either way);
+//     text_buf by exactly the text length; attrs/atoms pinned.
+//     `set_node_text` unlinks children WITHOUT freeing their slots
+//     (script handles survive), so the replacement text node mints
+//     a fresh slot (+1, free list pinned) — pinned exactly;
 //   - destroying nodes frees slots (+1 free per destroy, slots
 //     pinned); creating nodes reuses free slots first (free falls,
 //     slots pinned), and only mints a fresh slot past the free list
@@ -362,7 +363,11 @@ int main(int argc, char **argv) {
     //    updating the same name in place pushes none. The name and
     //    value bytes land in text_buf (growth > 0, not pinned equal
     //    because `set_attr` appends the value first, then the name
-    //    only on the new-record path).
+    //    only on the new-record path). The PAGE leg below pins the
+    //    relocation case: #marker does NOT own the attrs tail (the
+    //    #pagebtn id record follows it), so `set_attr` copies its
+    //    existing records to the tail (+1 copy) and pushes the new
+    //    record (+1) — exactly +2, monotonic.
     {
         (void)hokka_doc_select(DOC_PAGE);
         StorageLengths page0 = lengths_of(DOC_PAGE);
@@ -393,20 +398,22 @@ int main(int argc, char **argv) {
                                  slice_of("pv")) == 1,
               "routed page set_attr (new name) from chrome selection (setup)");
         StorageLengths page21 = lengths_of(DOC_PAGE);
-        check(page21.attrs == page20.attrs + 1 &&
+        check(page21.attrs == page20.attrs + 2 &&
               page21.text_bytes > page20.text_bytes &&
               page21.atoms == page20.atoms &&
               lengths_eq(lengths_of(DOC_CHROME), chrome20),
-              "page new-name set_attr: page attrs +1, text grows, atoms pinned; chrome pinned");
+              "page new-name set_attr: relocation +2 attrs (1 copy + 1 new), text grows, atoms pinned; chrome pinned");
         (void)hokka_doc_select(DOC_PAGE);
     }
 
     // 4. Routed text writes advance only the NAMED document's
-    //    text_buf, by exactly the text length; attrs/slots/atoms
-    //    pinned (the replacement text node reuses the freed slot of
-    //    the detached child when one is free — slots pinned either
-    //    way; a fresh slot would show as +1, which this leg forbids
-    //    because the detached child's slot was just freed).
+    //    text_buf, by exactly the text length; attrs/atoms pinned.
+    //    `set_node_text` UNLINKS children without freeing their
+    //    slots (script references survive by design — unlike
+    //    destroy), so the replacement text node mints a FRESH slot:
+    //    slots +1 exactly, free list pinned. (If a child were later
+    //    destroyed the slot would free then; this leg pins the
+    //    unlink-without-free semantics.)
     {
         (void)hokka_doc_select(DOC_PAGE);
         StorageLengths page0 = lengths_of(DOC_PAGE);
@@ -415,10 +422,11 @@ int main(int argc, char **argv) {
               "routed chrome set_text from page selection (setup)");
         StorageLengths chrome1 = lengths_of(DOC_CHROME);
         check(chrome1.text_bytes == chrome0.text_bytes + strlen("batch48-text") &&
-              chrome1.attrs == chrome0.attrs && chrome1.slots == chrome0.slots &&
+              chrome1.attrs == chrome0.attrs && chrome1.slots == chrome0.slots + 1 &&
+              chrome1.free_slots == chrome0.free_slots &&
               chrome1.atoms == chrome0.atoms &&
               lengths_eq(lengths_of(DOC_PAGE), page0),
-              "chrome set_text: text_buf +len exactly; attrs/slots/atoms pinned; page pinned");
+              "chrome set_text: text_buf +len, fresh slot +1 (unlink-without-free), free/attrs/atoms pinned; page pinned");
 
         (void)hokka_doc_select(DOC_CHROME);
         StorageLengths chrome10 = lengths_of(DOC_CHROME);
@@ -427,10 +435,11 @@ int main(int argc, char **argv) {
               "routed page set_text from chrome selection (setup)");
         StorageLengths page11 = lengths_of(DOC_PAGE);
         check(page11.text_bytes == page10.text_bytes + strlen("batch48-ptext") &&
-              page11.attrs == page10.attrs && page11.slots == page10.slots &&
+              page11.attrs == page10.attrs && page11.slots == page10.slots + 1 &&
+              page11.free_slots == page10.free_slots &&
               page11.atoms == page10.atoms &&
               lengths_eq(lengths_of(DOC_CHROME), chrome10),
-              "page set_text: text_buf +len exactly; others pinned; chrome pinned");
+              "page set_text: text_buf +len, fresh slot +1, free/attrs/atoms pinned; chrome pinned");
         (void)hokka_doc_select(DOC_PAGE);
     }
 
@@ -454,11 +463,10 @@ int main(int argc, char **argv) {
               "chrome target re-resolved after reload (setup)");
         (void)hokka_doc_select(DOC_PAGE);
         StorageLengths chrome2 = lengths_of(DOC_CHROME);
-        check(chrome2.free_slots == 0 && chrome2.doctypes == 1 &&
-              lengths_eq(lengths_of(DOC_PAGE), lengths_of(DOC_PAGE)),
+        check(chrome2.free_slots == 0 && chrome2.doctypes == 1,
               "reloaded chrome stands free=0/doctypes=1 (fresh stamp)");
-        check(chrome2.slots == chrome1.slots,
-              "chrome reload re-mints slots; count stands (pinned: fresh document)");
+        check(chrome2.slots == chrome0.slots - 1,
+              "chrome reload re-mints slots to its parsed count (fresh document; chrome0 includes the leg-4 set_text slot)");
 
         // Destroy two page nodes, then create: first create reuses a
         // free slot, second create mints fresh only if the free list
@@ -675,7 +683,7 @@ int main(int argc, char **argv) {
     //     anything (all eleven lengths, both node counts and both
     //     accounted bytes pinned across the refusal).
     {
-        check(hokka_doc_state_op(DOC_STATE_LISTENER_COUNT, DOC_PAGE, 0, 0, 0) >= 1 &&
+        check(hokka_doc_state_op(DOC_STATE_LISTENER_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_STATE_TAB_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_STATE_FRAME_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_dispatch_frame_op(FRAME_OP_DEPTH, 0, 0) == 0 &&

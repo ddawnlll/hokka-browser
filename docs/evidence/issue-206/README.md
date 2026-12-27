@@ -2833,3 +2833,65 @@ raw/judges-batch47-wpt.json, raw/judges-batch47-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+### Batch 48 — storage lengths resolve in the named document
+
+- New ops 46-56 on `hokka_doc_state_op` answer the named
+  document's remaining live storage lengths: `attrs.len`
+  (records ever pushed; `set_attr` extends a tail-owning range or
+  relocates it, `remove_attr` relocates survivors — monotonic
+  between resets), `slots.len` (generational mints), `text_buf.len`
+  (append-only arena; layout may reclaim a trailing slice),
+  `css_buf.len` (append-only stylesheet arena), `free_slots.len`
+  (slots awaiting reuse), `dispatch_path.len` (frozen ancestors;
+  0 at rest), `doctypes.len`, `css_layers.len` (re-cleared and
+  re-interned by every style recompute),
+  `css_var_names.len`/`css_var_vals.len` (lockstep rows),
+  `atom_spans.len` (52 seeds + newly interned names)
+  (`core/types.goose`, `core/dom.goose`, `core/css.goose`,
+  `core/dispatch.goose`, `core/html_dom.goose`). Until these ops
+  none of the eleven had a named-document read — ledger bytes fuse
+  attrs/slots/text into one figure, path length was frame depth in
+  another unit, and layers/vars/atoms/doctypes were observable
+  nowhere else. All eleven reads are pure. `dom_reset` restamps
+  nine of them to 0 but never the css-var rows (cleared only
+  inside `css_compute_styles`), so a closed document keeps
+  reporting its last cascade (pinned, not repaired); ops 0-45
+  keep exact pinned semantics. No `__hk_*` prim exposes it (#19,
+  grep-verified in `host/js_prims.c`: 0 hits).
+  Judge: `storage_lengths_route_doc_test` (load stamps per
+  document; listener/tab pins move no length; routed set_attr
+  tail +1 / same-name +0 records, page relocation +2 (1 copy +
+  1 new), atoms pinned (lookup never interns); routed set_text
+  text_buf +len with fresh slot +1 (unlink-without-free);
+  destroy frees +1, create reuses then mints; dispatch path
+  doubles on nesting, pops on end, buried polls move nothing;
+  css_add and routed css-add +sheet+1newline in the named
+  document only; recomputes re-intern layers/vars; resets restamp
+  nine lengths to 0 with css-var rows standing stale, reloads
+  re-seed atoms >=52; unknown doc/op answer 0 mutating nothing;
+  batch-47 counts re-pinned), all prior route judges PASS
+  (34 RESULT PASS legs), two_docs PASS (200 cycles growth 0 KiB),
+  v8_forged_handle PASS, core_snapshot unchanged (dom
+  `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1520).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch48-red.log, raw/judges-batch48-build.log,
+raw/judges-batch48-green.log, raw/judges-batch48-multidoc.log,
+raw/judges-batch48-citations.log, raw/judges-batch48-pageclick.log,
+raw/judges-batch48-forminput.log, raw/judges-batch48-pointersel.log,
+raw/judges-batch48-v8judge.log, raw/judges-batch48-rg.log,
+raw/judges-batch48-rg-help.log, raw/judges-batch48-wpt.log,
+raw/judges-batch48-wpt.json, raw/judges-batch48-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

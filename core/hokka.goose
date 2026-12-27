@@ -2578,6 +2578,34 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // those arrays) but never touches tabs (host lifecycle state
 // outlives documents; a closed document still reports its tab
 // count). Ops 0-42 keep their exact pinned semantics.
+// Batch 48 fills ops 46-56: the named document's remaining live
+// storage lengths — `Engine.attrs.len` attribute records ever
+// pushed (`set_attr` extends a tail-owning range in place or
+// relocates it; `remove_attr` relocates survivors; both monotonic
+// between resets), `Engine.slots.len` generational slot mints,
+// `Engine.text_buf.len` the append-only text arena (parse/writes
+// append; layout may reclaim a trailing slice to
+// `layout_text_base`), `Engine.css_buf.len` the append-only
+// stylesheet arena, `Engine.free_slots.len` slots awaiting reuse,
+// `Engine.dispatch_path.len` frozen ancestors (grows per begin,
+// shrinks on end/abort, 0 at rest), `Engine.doctypes.len` doctype
+// records, `Engine.css_layers.len` interned `@layer` names
+// (re-cleared and re-interned by every style recompute),
+// `Engine.css_var_names.len` / `css_var_vals.len` per-element
+// custom-property rows (lockstep; cleared only inside
+// `css_compute_styles`, never by `dom_reset`), and
+// `Engine.atom_spans.len` interned names (52 well-known seeds plus
+// one per newly interned name). Until these ops none of the
+// eleven had a named-document read: ledger bytes fuse
+// attrs/slots/text into one figure that cannot be split back
+// apart, path length was observable only through frame depth (a
+// different unit), and layers/vars/atoms/doctypes were
+// observable nowhere else. All eleven reads are pure.
+// `dom_reset` restamps nine of them to 0 (attrs/slots/text_buf/
+// css_buf/free_slots/dispatch_path/doctypes/css_layers/atoms) but
+// never touches the css-var rows, so a closed document keeps
+// reporting its last cascade's row count (stale by construction).
+// Ops 0-45 keep their exact pinned semantics.
 export fn hokka_doc_state_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
     if doc_id == DOC_PAGE {
         return hokka_doc_state_op__doc(eng_page, op, arg1, arg2, arg_bytes);
@@ -2709,6 +2737,44 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     if op == 43 { return eng.listeners.len as u64; }
     if op == 44 { return eng.tabs.len as u64; }
     if op == 45 { return eng.frames.len as u64; }
+    // Batch 48 (#206): the remaining storage lengths by DOCUMENT.
+    // Op 46 answers `attrs.len` (records ever pushed; `set_attr`
+    // extends a tail-owning range in place or relocates it to the
+    // tail, `remove_attr` relocates survivors — both monotonic
+    // between resets), op 47 `slots.len` (generational slot mints;
+    // `alloc_node` pops a free slot or mints fresh), op 48
+    // `text_buf.len` (append-only arena; layout may reclaim a
+    // trailing slice back to `layout_text_base`), op 49
+    // `css_buf.len` (append-only stylesheet arena), op 50
+    // `free_slots.len` (slots awaiting reuse; `destroy_node`
+    // pushes, `alloc_node` pops), op 51 `dispatch_path.len`
+    // (frozen ancestors: begins grow it by the target's ancestor
+    // count, ends/aborts shrink it, 0 at rest), op 52
+    // `doctypes.len` (one record per created doctype token),
+    // op 53 `css_layers.len` (interned `@layer` names; cleared
+    // and re-interned by every style recompute), ops 54/55
+    // `css_var_names.len` / `css_var_vals.len` (per-element
+    // custom-property rows, pushed in lockstep), and op 56
+    // `atom_spans.len` (interned names: the 52 well-known seeds
+    // plus one per newly interned name). Until op 46 none of the
+    // eleven had a named-document read — ledger bytes fuse
+    // attrs/slots/text into one figure, path length was only
+    // frame depth in another unit, and layers/vars/atoms/doctypes
+    // were observable nowhere else. All eleven reads are pure;
+    // `dom_reset` restamps nine of them to 0 but never the
+    // css-var rows (cleared only inside `css_compute_styles`),
+    // so a closed document keeps reporting its last cascade.
+    if op == 46 { return eng.attrs.len as u64; }
+    if op == 47 { return eng.slots.len as u64; }
+    if op == 48 { return eng.text_buf.len as u64; }
+    if op == 49 { return eng.css_buf.len as u64; }
+    if op == 50 { return eng.free_slots.len as u64; }
+    if op == 51 { return eng.dispatch_path.len as u64; }
+    if op == 52 { return eng.doctypes.len as u64; }
+    if op == 53 { return eng.css_layers.len as u64; }
+    if op == 54 { return eng.css_var_names.len as u64; }
+    if op == 55 { return eng.css_var_vals.len as u64; }
+    if op == 56 { return eng.atom_spans.len as u64; }
     0
 }
 
