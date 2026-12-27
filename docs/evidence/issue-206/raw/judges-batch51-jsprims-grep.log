@@ -1,0 +1,69 @@
+$ make (incremental core) + manual RED build of doc_meta_stamps_route_doc_test
+make-exit:0
+$ cc judges/multidoc/doc_meta_stamps_route_doc_test.c build/libhokka_core.a ...
+/usr/bin/ld: build/libhokka_core.a(shaper.o): in function `resolve_linux_ft_face':
+shaper.c:(.text+0x1ca): undefined reference to `FT_Init_FreeType'
+/usr/bin/ld: shaper.c:(.text+0x212): undefined reference to `FT_New_Face'
+/usr/bin/ld: shaper.c:(.text+0x262): undefined reference to `FT_New_Face'
+/usr/bin/ld: shaper.c:(.text+0x2b2): undefined reference to `FT_New_Face'
+/usr/bin/ld: shaper.c:(.text+0x302): undefined reference to `FT_New_Face'
+/usr/bin/ld: shaper.c:(.text+0x352): undefined reference to `FT_New_Face'
+/usr/bin/ld: build/libhokka_core.a(shaper.o):shaper.c:(.text+0x3a2): more undefined references to `FT_New_Face' follow
+/usr/bin/ld: build/libhokka_core.a(shaper.o): in function `resolve_linux_ft_face':
+shaper.c:(.text+0x457): undefined reference to `hb_buffer_create'
+/usr/bin/ld: build/libhokka_core.a(shaper.o): in function `hokka_measure_text_px':
+shaper.c:(.text+0x565): undefined reference to `FT_Set_Char_Size'
+/usr/bin/ld: shaper.c:(.text+0x56d): undefined reference to `hb_ft_font_create_referenced'
+/usr/bin/ld: shaper.c:(.text+0x57c): undefined reference to `hb_buffer_reset'
+/usr/bin/ld: shaper.c:(.text+0x592): undefined reference to `hb_buffer_add_utf8'
+/usr/bin/ld: shaper.c:(.text+0x59e): undefined reference to `hb_buffer_guess_segment_properties'
+/usr/bin/ld: shaper.c:(.text+0x5b1): undefined reference to `hb_shape'
+/usr/bin/ld: shaper.c:(.text+0x5ca): undefined reference to `hb_buffer_get_glyph_positions'
+/usr/bin/ld: shaper.c:(.text+0x5f3): undefined reference to `hb_font_destroy'
+/usr/bin/ld: build/libhokka_core.a(shaper.o): in function `hokka_paint_text_rgb':
+shaper.c:(.text+0x755): undefined reference to `FT_Set_Char_Size'
+/usr/bin/ld: shaper.c:(.text+0x75f): undefined reference to `hb_ft_font_create_referenced'
+/usr/bin/ld: shaper.c:(.text+0x770): undefined reference to `hb_buffer_reset'
+/usr/bin/ld: shaper.c:(.text+0x78c): undefined reference to `hb_buffer_add_utf8'
+/usr/bin/ld: shaper.c:(.text+0x798): undefined reference to `hb_buffer_guess_segment_properties'
+/usr/bin/ld: shaper.c:(.text+0x7ad): undefined reference to `hb_shape'
+/usr/bin/ld: shaper.c:(.text+0x7c4): undefined reference to `hb_buffer_get_glyph_infos'
+/usr/bin/ld: shaper.c:(.text+0x7d9): undefined reference to `hb_buffer_get_glyph_positions'
+/usr/bin/ld: shaper.c:(.text+0x89f): undefined reference to `FT_Load_Glyph'
+/usr/bin/ld: shaper.c:(.text+0xaf8): undefined reference to `hb_font_destroy'
+/usr/bin/ld: build/libhokka_core.a(image.o): in function `decode_jpeg_rgba':
+image.c:(.text+0x2430): undefined reference to `jpeg_std_error'
+/usr/bin/ld: image.c:(.text+0x248f): undefined reference to `jpeg_destroy_decompress'
+/usr/bin/ld: image.c:(.text+0x24c6): undefined reference to `jpeg_CreateDecompress'
+/usr/bin/ld: image.c:(.text+0x24d7): undefined reference to `jpeg_mem_src'
+/usr/bin/ld: image.c:(.text+0x24e4): undefined reference to `jpeg_read_header'
+/usr/bin/ld: image.c:(.text+0x26b1): undefined reference to `jpeg_start_decompress'
+/usr/bin/ld: image.c:(.text+0x26ff): undefined reference to `jpeg_destroy_decompress'
+/usr/bin/ld: image.c:(.text+0x2714): undefined reference to `jpeg_destroy_decompress'
+/usr/bin/ld: image.c:(.text+0x2744): undefined reference to `jpeg_destroy_decompress'
+/usr/bin/ld: image.c:(.text+0x28be): undefined reference to `jpeg_read_scanlines'
+/usr/bin/ld: image.c:(.text+0x2997): undefined reference to `jpeg_finish_decompress'
+/usr/bin/ld: image.c:(.text+0x299f): undefined reference to `jpeg_destroy_decompress'
+/usr/bin/ld: image.c:(.text+0x2f48): undefined reference to `jpeg_destroy_decompress'
+/usr/bin/ld: build/libhokka_core.a(image.o): in function `hokka_image_decode_rgba_sized':
+image.c:(.text+0x3e78): undefined reference to `png_image_begin_read_from_memory'
+/usr/bin/ld: image.c:(.text+0x3eaa): undefined reference to `png_image_free'
+/usr/bin/ld: image.c:(.text+0x3fa3): undefined reference to `png_image_free'
+/usr/bin/ld: image.c:(.text+0x4071): undefined reference to `png_image_finish_read'
+/usr/bin/ld: image.c:(.text+0x40a8): undefined reference to `png_image_free'
+collect2: error: ld returned 1 exit status
+exit:1
+$ (link line from make -n transient_route_doc_test, names substituted)
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_meta_stamps_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_meta_stamps_route_doc_test
+FAIL page meta lengths exact (16/5/16/25/12); all ranges live in page arena
+FAIL legacy page title slice length equals op-80 title_len (pinned)
+FAIL chrome meta lengths exact (18/5/23/27/0); ranges live; unstamped robots (0,0)
+FAIL legacy chrome title slice length equals op-80 title_len (pinned)
+FAIL page meta offsets increase in parse order (lang<title<desc<robots<canonical, pinned)
+FAIL chrome meta offsets increase in parse order (lang<title<desc<canonical, pinned)
+FAIL reloaded page re-stamps fresh live meta ranges (lengths exact, title_off live)
+FAIL reloaded chrome re-stamps fresh live ranges (robots stays (0,0))
+RESULT FAIL
+exit:1
+$ grep -n hokka_doc_state_op host/js_prims.c
+grep found: 1 (1 = no match, #19 boundary holds)
