@@ -1,0 +1,2 @@
+Running as unit: run-p1222439-i118643049.scope; invocation ID: 2ead52ea8f0a48e89febda080c6d3987
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_meta_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_meta_route_doc_test

@@ -268,6 +268,37 @@ fn hokka_doc_title__doc(eng: Engine&) -> const u8[:] {
     eng.text_buf[(eng.doc_meta.title_off as i64)..((eng.doc_meta.title_off + eng.doc_meta.title_len) as i64)]
 }
 
+// Per-document body of the remaining DocMeta slice reads (batch 36,
+// #206); `eng` is the document `doc_id` names [M:I1]. Ranges are the
+// `DocMeta` (core/types.goose) off/len pairs stamped by
+// `record_element_meta` (core/html.goose) into `text_buf` on every
+// parse: lang from `<html lang>`, description/robots from
+// `<meta name=... content=...>`, canonical from
+// `<link rel=canonical href=...>`. An unstamped field holds a zero
+// range and answers "" — the same empty slice the semantic JSON
+// document record serializes for it (core/semantic.goose).
+fn hokka_doc_lang__doc(eng: Engine&) -> const u8[:] {
+    eng.text_buf[(eng.doc_meta.lang_off as i64)..((eng.doc_meta.lang_off + eng.doc_meta.lang_len) as i64)]
+}
+
+// Per-document body of the description meta read (batch 36, #206);
+// `eng` is the document `doc_id` names [M:I1].
+fn hokka_doc_description__doc(eng: Engine&) -> const u8[:] {
+    eng.text_buf[(eng.doc_meta.desc_off as i64)..((eng.doc_meta.desc_off + eng.doc_meta.desc_len) as i64)]
+}
+
+// Per-document body of the canonical meta read (batch 36, #206);
+// `eng` is the document `doc_id` names [M:I1].
+fn hokka_doc_canonical__doc(eng: Engine&) -> const u8[:] {
+    eng.text_buf[(eng.doc_meta.canonical_off as i64)..((eng.doc_meta.canonical_off + eng.doc_meta.canonical_len) as i64)]
+}
+
+// Per-document body of the robots meta read (batch 36, #206);
+// `eng` is the document `doc_id` names [M:I1].
+fn hokka_doc_robots__doc(eng: Engine&) -> const u8[:] {
+    eng.text_buf[(eng.doc_meta.robots_off as i64)..((eng.doc_meta.robots_off + eng.doc_meta.robots_len) as i64)]
+}
+
 // Returns total laid-out document content height in pixels.
 export fn hokka_content_height() -> f32 {
     if doc_cur == DOC_CHROME {
@@ -2521,6 +2552,12 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // the document's current height; text = CSS bytes; batch 27: the
 // text multiplex carries one numeric arg, so the height rides
 // arg1 and the append relayouts at the document's current width).
+// 21 lang, 22 description, 23 canonical, 24 robots (batch 36: the
+// four remaining `DocMeta` stamped ranges — `<html lang>`, meta
+// description/robots, canonical href — answered in the named
+// document from either selection; ops 0-20 keep their pinned
+// semantics, so a closed document answers "" for every meta slice
+// after `dom_reset` restamps `DocMeta { .. }`).
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -2585,6 +2622,10 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
         let _ = hokka_append_css__doc(eng, text, eng.viewport_w);
         return "";
     }
+    if op == 21 { return hokka_doc_lang__doc(eng); }
+    if op == 22 { return hokka_doc_description__doc(eng); }
+    if op == 23 { return hokka_doc_canonical__doc(eng); }
+    if op == 24 { return hokka_doc_robots__doc(eng); }
     ""
 }
 
