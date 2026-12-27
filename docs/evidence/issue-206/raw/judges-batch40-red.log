@@ -1,0 +1,17 @@
+FAIL focus_op(focused_node, page) is page input from page selection
+FAIL focus_op(focused_node, chrome) is chrome input from page selection
+FAIL focused_node op names each document from chrome selection
+FAIL repeated focused_node reads never mutate either engine
+FAIL page miss leaves chrome focus and nodes pinned
+FAIL page focus restores on routed click (pinned)
+FAIL routed key moves no focus (pinned)
+FAIL chrome miss leaves page focus pinned
+FAIL chrome focus restores on routed click (pinned)
+FAIL page destroy leaves chrome focus pinned
+FAIL page reset leaves chrome focus and nodes pinned
+FAIL reloaded page focus names its input after a routed click
+FAIL reloaded chrome focus names its input; page focus pinned
+FAIL unknown-doc/op focused reads mutate no focus, values, nodes or bytes
+FAIL legacy input_at under page focuses page input; chrome pinned
+FAIL legacy input_at under chrome focuses chrome input; page pinned
+RESULT FAIL
