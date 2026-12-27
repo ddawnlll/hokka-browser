@@ -152,3 +152,29 @@ Batch 5 verified locally (Linux, this worktree, base `57f3d0e`):
 Raw log: raw/judges.log. #206 stays OPEN: stage 3 (close-path
 per-document ledger reporting preceding trim) and the variable-document
 record stage remain; #243 remains blocked on that stage.
+
+Batch 6 (this commit, base `db95aff`, judge `11f823c`): stage 3 close-path
+per-document ledger reporting. `hokka_ledger_doc_bytes(doc_id)` returns one
+document's accounted core bytes independent of selection; unknown id or a
+closed document (no nodes, only the default style slot) reports 0.
+`ledger_to_json` gains `"page_bytes"`; `browser_ui_bytes` routes through
+`ledger_doc_bytes(DOC_CHROME)` so the chrome figure is selection-independent
+and never double-counted (chrome-selected ledger still reports
+`browser_ui_bytes` 0). New judge `judges/multidoc/ledger_doc_bytes_test.c`
+was corrected during GREEN: it first asserted chrome bytes in the
+chrome-selected JSON, which the no-double-count rule forbids; the check now
+pins that rule plus `page_bytes` from either selection.
+
+Batch 6 verified locally (Linux, this worktree, base `11f823c`):
+- `make multidoc-test` PASS: ledger_doc_bytes page=39781 chrome=2608 bytes,
+  close returns 0, survivor unchanged; two_docs PASS (page 142/chrome 7,
+  200 cycles growth 0 KiB); scene_doc_id PASS; core_snapshot unchanged
+  (dom `afd8f0618564a522`, scene `4ca1509b333d7406`, sem `8c4134413dacff63`).
+- `make page-click-test` exit 0; `make citations` PASS (1249).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`: 912/915 (99.7%,
+  wpt_commit 7901dcf) — identical baseline; 3 pre-existing FAILs.
+
+Raw log: raw/judges-batch6.log. #206 stays OPEN: the variable-document
+record stage (doc_id records in shared arrays for iframes/DOMParser)
+remains; #243 remains blocked on that stage.
