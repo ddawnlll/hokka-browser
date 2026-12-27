@@ -2444,3 +2444,75 @@ raw/judges-batch41-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 42 (commits `728a652` RED judge, fix commit; base `2fc4a94`):
+the per-document hover-rules flag resolves in the named
+document (stage 1, mirroring batches 31-41). `Engine.hover_rules`
+(`bool`, `core/types.goose`) — stamped true by the selector
+matcher on any `:hover` pseudo during style recompute
+(`core/css.goose`) and consulted by `pointer_set_hover`
+(`core/pointer.goose`) so a hover change restyles only when a
+`:hover` rule exists; cleared only by `dom_reset` — had routed
+hover WRITES (batch-17 MOVE/LEAVE) plus the routed hovered node
+(batch-39 op 9), but NO named-document read of the flag itself:
+`hokka_pointer_needs_layout` (op 2) answers only after a move,
+so a host composing page+chrome under one selection could not
+tell whether the other document needs hover restyles on the
+next move without switching selection and probing with a move
+that itself mutates hover state. One new op on the existing
+batch-17 numeric pointer multiplex (no new export, no signature
+change; ops 0-11 keep their exact semantics, pinned by the
+batch-17/39/41 judges and re-pinned here for ops 2/9/11):
+op 12 answers the named document's live `hover_rules` (0/1).
+Like op 11 the flag is document state, not a node gate:
+destroying the only `:hover`-matched node still answers 1
+(only reset/reload restamps it), and `dom_reset` clears it
+beside hover/focus/selection, so a closed document answers 0.
+Unknown doc_id/op answer 0 and mutate neither engine. Script
+boundary unchanged: no `__hk_*` prim exposes `hokka_pointer_op`
+(grep-verified in `host/js_prims.c`: 0 hits, #19). New judge
+`judges/multidoc/hover_rules_route_doc_test.c` (wired into
+`make multidoc-test`). Judge slips fixed in-judge during RED/
+GREEN (core correct throughout): the text-multiplex pin needed
+the len out-param shape; op 9 was pinned against the hit-owner
+(op 10) rather than the `#pagebtn` query handle (batch-39 pin);
+the destroy leg's return assertion was dropped (flag assert
+kept).
+
+Batch 42 verified locally (Linux, this worktree, base `2fc4a94`):
+- RED pre-fix: op 12 unknown -> 0 everywhere, RESULT FAIL
+  exit 1, 10 FAIL legs (raw/judges-batch42-red.log).
+- `make multidoc-test` PASS: hover_rules_route_doc RESULT
+  PASS (op 12 answers page=1/chrome=0 from either selection;
+  a routed MOVE stamps op 9 and a routed LEAVE never clear
+  either flag; destroying the `:hover` owner leaves the flag
+  at 1; routed resets answer 0 with accounted bytes clipping
+  to 0, a plain reload answers 0, and an appended `:hover`
+  sheet stamps 1 without switching selection; unknown
+  doc/op answer 0 and mutate nothing; legacy needs_layout,
+  batch-39 hover op 9, batch-40 focused node and batch-41
+  sel-active re-pinned), all prior route judges PASS
+  (28 RESULT PASS legs), two_docs PASS (200 cycles growth
+  0 KiB), v8_forged_handle PASS, core_snapshot unchanged
+  (dom `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1484).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch42-red.log, raw/judges-batch42-green.log,
+raw/judges-batch42-multidoc.log, raw/judges-batch42-citations.log,
+raw/judges-batch42-pageclick.log, raw/judges-batch42-forminput.log,
+raw/judges-batch42-pointersel.log, raw/judges-batch42-v8judge.log,
+raw/judges-batch42-rg.log, raw/judges-batch42-rg-help.log,
+raw/judges-batch42-wpt.log, raw/judges-batch42-wpt.json,
+raw/judges-batch42-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

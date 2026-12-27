@@ -2730,7 +2730,26 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
 // clear/miss/reset clear it, and `dom_reset` clears it beside
 // hover/focus, so a closed document answers 0. Ops 0-10 keep
 // their exact pinned semantics. No legacy read export exists
-// for this handle, so nothing changes semantics. Unknown ops and
+// for this handle, so nothing changes semantics. Batch 42 fills
+// op 12: the named document's live hover-rules flag
+// (`Engine.hover_rules`, stamped true by the selector matcher on
+// any `:hover` pseudo during style recompute — core/css.goose —
+// and consulted by `pointer_set_hover` so a hover change
+// restyles only when a `:hover` rule exists; answered 0/1). The
+// hover WRITES already ride ops 0/1 and the hovered node (op 9)
+// already reads the hover target, but until this op a host
+// composing both documents under one selection could not tell
+// whether the other document needs hover restyles on the next
+// move without switching selection and probing with a move that
+// itself mutates hover state — `hokka_pointer_needs_layout`
+// (op 2) answers only after the fact. Like op 11 the flag is
+// document state, not a node gate: destroying the only
+// `:hover`-matched node still answers 1 (only reset/reload
+// restamps it), and `dom_reset` clears it beside hover/focus/
+// selection, so a closed document answers 0. Ops 0-11 keep
+// their exact pinned semantics. No legacy read export exists
+// for this flag (only the needs_layout side effect), so nothing
+// changes semantics. Unknown ops and
 // unknown doc_ids answer 0 and mutate neither engine. Script boundary
 // unchanged: no `__hk_*` prim exposes this export (host/js_prims.c
 // has no pointer prim, #19).
@@ -2768,6 +2787,10 @@ fn hokka_pointer_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_bytes:
     if op == 10 { return hokka_hit_test_owner__doc(eng, point_x, point_y); }
     if op == 11 {
         if eng.sel_active { return 1; }
+        return 0;
+    }
+    if op == 12 {
+        if eng.hover_rules { return 1; }
         return 0;
     }
     0

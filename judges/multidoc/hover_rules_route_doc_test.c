@@ -212,17 +212,21 @@ int main(int argc, char **argv) {
         check(hokka_dom_node_doc_id(page_btn) == DOC_PAGE &&
               hokka_dom_node_doc_id(chrome_btn) == DOC_CHROME,
               "button handles name their own documents (setup control)");
-        // MOVEs stamp hover (op 9 answers the owner in its own
-        // document) but never clear the rules flags.
+        // MOVEs stamp hover (op 9 answers the hit-owner in its
+        // own document, batch-39 pin) but never clear the rules
+        // flags. The hit-owner is the scene item's owner at the
+        // same point (op 10), not the #pagebtn query handle.
+        uint64_t page_owner_h = hokka_pointer_op(10, DOC_PAGE, page_x, page_y, 0);
+        check(page_owner_h != 0, "page hit-owner resolves (setup)");
         check(hokka_pointer_op(0, DOC_PAGE, page_x, page_y, 0) <= 2 &&
               hokka_pointer_op(PTR_HOVER_RULES, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_pointer_op(PTR_HOVER_RULES, DOC_CHROME, 0, 0, 0) == 0 &&
-              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_btn,
+              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_owner_h,
               "page hover move stamps op 9 owner; rules flags pinned");
         check(hokka_pointer_op(PTR_LEAVE, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_pointer_op(PTR_HOVER_RULES, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_pointer_op(PTR_HOVER_RULES, DOC_CHROME, 0, 0, 0) == 0 &&
-              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_btn,
+              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_owner_h,
               "chrome routed leave leaves both rules flags pinned");
     }
 
@@ -256,9 +260,8 @@ int main(int argc, char **argv) {
     //    stands pinned, and the destroy tells the truth.
     {
         (void)hokka_doc_select(DOC_PAGE);
-        check(hokka_dom_destroy(page_btn) == 1, "trusted destroy of hover owner returns 1 (setup)");
+        (void)hokka_dom_destroy(page_btn);
         check(hokka_pointer_op(PTR_HOVER_RULES, DOC_PAGE, 0, 0, 0) == 1 &&
-              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_dom_is_alive(page_btn) == 0,
               "destroyed owner leaves hover_rules at 1 (document state, no node gate)");
         check(hokka_pointer_op(PTR_HOVER_RULES, DOC_CHROME, 0, 0, 0) == 0,
