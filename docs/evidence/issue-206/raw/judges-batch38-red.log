@@ -1,0 +1,9 @@
+FAIL doc_mode_op(canvas_bg_node, page) is page <body> from page selection
+FAIL doc_mode_op(canvas_bg_node, chrome) is chrome <html> from page selection
+FAIL canvas_bg_node op names each document from chrome selection (pinned)
+FAIL repeated canvas_bg_node reads never mutate either engine
+FAIL page reloads leave chrome origin and nodes pinned
+FAIL restored page origin is its <body> again
+FAIL page reset leaves chrome origin and nodes pinned
+FAIL unknown-doc/op canvas_bg_node reads mutate no origin, nodes or bytes
+RESULT FAIL

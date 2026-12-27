@@ -1,0 +1,5 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/canvas_bg_node_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/canvas_bg_node_route_doc_test
+judges/multidoc/canvas_bg_node_route_doc_test.c: In function ‘main’:
+judges/multidoc/canvas_bg_node_route_doc_test.c:239:40: warning: comparison of unsigned expression in ‘>= 0’ is always true [-Wtype-limits]
+  239 |         check(legacy_load(kHiddenHtml) >= 0 &&
+      |                                        ^~
