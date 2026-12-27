@@ -371,6 +371,54 @@ export fn hokka_root_font_size_op(doc_id: u32) -> f32 {
     0.0
 }
 
+// Per-document body of hokka_doc_mode_op; `eng` is the document
+// `doc_id` names [M:I1].
+fn hokka_doc_mode__doc(eng: Engine&, op: u32) -> u64 {
+    if op == 0 {
+        if eng.quirks == QuirksMode.NoQuirks { return 0; }
+        if eng.quirks == QuirksMode.LimitedQuirks { return 1; }
+        return 2;
+    }
+    if op == 1 {
+        if eng.scripting == ScriptingMode.Enabled { return 1; }
+        return 0;
+    }
+    if op == 2 { return eng.js_enabled as u64; }
+    0
+}
+
+// Multiplexed per-document mode read (batch 31, #206). Quirks mode
+// and scripting mode are per-document stamped enums —
+// `Engine.quirks` stamped by tb_quirks_for_doctype from the doctype
+// token (a missing doctype stamps Quirks), `Engine.scripting`
+// stamped from `js_enabled` when the document is parsed — but
+// neither had a host read at all: a host composing both documents
+// under one selection could only derive quirks from selector
+// case-sensitivity and scripting from the <noscript> parsed shape.
+// Both are small integers and ride one numeric multiplex
+// (`hokka_doc_mode_op`, batch-22/29/30 argument grain — a new
+// export, not a widening of the batch-16-pinned
+// hokka_doc_state_op): op 0 answers the named document's quirks
+// (0 NoQuirks, 1 LimitedQuirks, 2 Quirks — core/limits.goose
+// declaration order), op 1 its scripting (0 Disabled, 1 Enabled —
+// declaration order), op 2 its live `js_enabled` arming flag (0/1;
+// it differs from op 1 between a routed SET_JS_ENABLED and the
+// re-parse that consumes it, and a host arming the next load needs
+// the live value). An unknown doc_id answers all-zeros and an
+// unknown op answers 0; neither mutates either engine. No legacy
+// export exists for these scalars, so nothing changes semantics.
+// Script boundary unchanged: no `__hk_*` prim exposes this export
+// (host/js_prims.c has no mode prim, #19).
+export fn hokka_doc_mode_op(op: u32, doc_id: u32) -> u64 {
+    if doc_id == DOC_PAGE {
+        return hokka_doc_mode__doc(eng_page, op);
+    }
+    if doc_id == DOC_CHROME {
+        return hokka_doc_mode__doc(eng_chrome, op);
+    }
+    0
+}
+
 // Returns the resolved ARGB viewport canvas background color (CSS Backgrounds §2.11.2) [M:0.5.2§10b].
 export fn hokka_canvas_bg_color() -> u32 {
     if doc_cur == DOC_CHROME {

@@ -332,6 +332,7 @@ fn dom_reset(eng: Engine&) {
     eng.atom_buckets.clear();
     eng.doctypes.clear();
     eng.quirks = QuirksMode.NoQuirks;
+    eng.scripting = ScriptingMode.Disabled;
     eng.doc_root = NONE_U32;
     eng.content_height = 0.0;
     eng.canvas_bg = 4294967295;

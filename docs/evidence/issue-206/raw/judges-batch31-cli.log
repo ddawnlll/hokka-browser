@@ -1,0 +1,87 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore -MMD -MP -DHOKKA_USE_HARFBUZZ -I/usr/include/harfbuzz -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/glib-2.0 -I/usr/lib/x86_64-linux-gnu/glib-2.0/include -I/usr/include/sysprof-6 -pthread  -DHOKKA_WITH_V8 -c cli/hokka_cli.c -o build/cli/hokka_cli.o
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore -MMD -MP -DHOKKA_USE_HARFBUZZ -I/usr/include/harfbuzz -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/glib-2.0 -I/usr/lib/x86_64-linux-gnu/glib-2.0/include -I/usr/include/sysprof-6 -pthread  -DHOKKA_WITH_V8 -c host/net_broker.c -o build/cli/net_broker.o
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore -MMD -MP -DHOKKA_USE_HARFBUZZ -I/usr/include/harfbuzz -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/glib-2.0 -I/usr/lib/x86_64-linux-gnu/glib-2.0/include -I/usr/include/sysprof-6 -pthread  -DHOKKA_WITH_V8 -c host/scene_painter.c -o build/cli/scene_painter.o
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore -MMD -MP -DHOKKA_USE_HARFBUZZ -I/usr/include/harfbuzz -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/glib-2.0 -I/usr/lib/x86_64-linux-gnu/glib-2.0/include -I/usr/include/sysprof-6 -pthread  -DHOKKA_WITH_V8 -c host/devtools_core.c -o build/cli/devtools_core.o
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore -MMD -MP -DHOKKA_USE_HARFBUZZ -I/usr/include/harfbuzz -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/glib-2.0 -I/usr/lib/x86_64-linux-gnu/glib-2.0/include -I/usr/include/sysprof-6 -pthread  -DHOKKA_WITH_V8 -c host/devtools_ui.c -o build/cli/devtools_ui.o
+host/devtools_ui.c:2242:13: warning: ‘url_host’ defined but not used [-Wunused-function]
+ 2242 | static void url_host(const char *url, char *out, size_t cap) {
+      |             ^~~~~~~~
+host/devtools_core.c: In function ‘parse_storage_array.part.0’:
+host/devtools_core.c:107:25: warning: ‘%s’ directive output may be truncated writing up to 191 bytes into a region of size 128 [-Wformat-truncation=]
+  107 |     snprintf(dst, cap, "%s", src);
+      |                         ^~
+In function ‘copy_cstr’,
+    inlined from ‘copy_cstr’ at host/devtools_core.c:104:13,
+    inlined from ‘parse_storage_array.part.0’ at host/devtools_core.c:1207:9:
+host/devtools_core.c:107:5: note: ‘snprintf’ output between 1 and 192 bytes into a destination of size 128
+  107 |     snprintf(dst, cap, "%s", src);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+host/devtools_core.c: In function ‘hokka_devtools_rebuild_issues.part.0.constprop’:
+host/devtools_core.c:107:25: warning: ‘%s’ directive output may be truncated writing up to 159 bytes into a region of size 96 [-Wformat-truncation=]
+  107 |     snprintf(dst, cap, "%s", src);
+      |                         ^~
+In function ‘copy_cstr’,
+    inlined from ‘copy_cstr’ at host/devtools_core.c:104:13,
+    inlined from ‘hokka_devtools_rebuild_issues.part.0.constprop’ at host/devtools_core.c:2001:37:
+host/devtools_core.c:107:5: note: ‘snprintf’ output between 1 and 160 bytes into a destination of size 96
+  107 |     snprintf(dst, cap, "%s", src);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+host/devtools_core.c: In function ‘hokka_devtools_rebuild_issues.part.0.constprop’:
+host/devtools_core.c:2000:85: warning: ‘%s’ directive output may be truncated writing up to 159 bytes into a region of size 95 [-Wformat-truncation=]
+ 2000 |             if (le->source[0] && le->line > 0) snprintf(src_ref, sizeof(src_ref), ":%s:%u", le->source, le->line);
+      |                                                                                     ^~
+host/devtools_core.c:2000:83: note: directive argument in the range [1, 4294967295]
+ 2000 |             if (le->source[0] && le->line > 0) snprintf(src_ref, sizeof(src_ref), ":%s:%u", le->source, le->line);
+      |                                                                                   ^~~~~~~~
+host/devtools_core.c:2000:48: note: ‘snprintf’ output between 4 and 172 bytes into a destination of size 96
+ 2000 |             if (le->source[0] && le->line > 0) snprintf(src_ref, sizeof(src_ref), ":%s:%u", le->source, le->line);
+      |                                                ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+host/devtools_core.c:2015:48: warning: ‘%s’ directive output may be truncated writing up to 127 bytes into a region of size between 83 and 92 [-Wformat-truncation=]
+ 2015 |             snprintf(sref, sizeof(sref), "#r%u %s", nr->id, nr->short_name);
+      |                                                ^~
+host/devtools_core.c:2015:13: note: ‘snprintf’ output between 5 and 141 bytes into a destination of size 96
+ 2015 |             snprintf(sref, sizeof(sref), "#r%u %s", nr->id, nr->short_name);
+      |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+host/devtools_core.c:2017:43: warning: ‘ · ’ directive output may be truncated writing 4 bytes into a region of size between 1 and 256 [-Wformat-truncation=]
+ 2017 |             snprintf(det, sizeof(det), "%s · %s", nr->error[0] ? nr->error : "Ağ hatası", nr->url);
+      |                                           ^~~
+host/devtools_core.c:2017:13: note: ‘snprintf’ output between 5 and 771 bytes into a destination of size 256
+ 2017 |             snprintf(det, sizeof(det), "%s · %s", nr->error[0] ? nr->error : "Ağ hatası", nr->url);
+      |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+host/devtools_core.c: In function ‘enrich_dom_node_walk’:
+host/devtools_core.c:107:25: warning: ‘%s’ directive output may be truncated writing up to 95 bytes into a region of size 64 [-Wformat-truncation=]
+  107 |     snprintf(dst, cap, "%s", src);
+      |                         ^~
+......
+ 1470 |             if (ascii_ieq_n(k, "id", 2) && k[2] == '\0') copy_cstr(target->id_attr, sizeof(target->id_attr), v);
+      |                                                                                                              ~
+In function ‘copy_cstr’,
+    inlined from ‘copy_cstr’ at host/devtools_core.c:104:13,
+    inlined from ‘enrich_dom_node_walk’ at host/devtools_core.c:1470:58:
+host/devtools_core.c:107:5: note: ‘snprintf’ output between 1 and 96 bytes into a destination of size 64
+  107 |     snprintf(dst, cap, "%s", src);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+host/devtools_ui.c: In function ‘render_bellek_panel’:
+host/devtools_ui.c:3228:44: warning: ‘%s’ directive output may be truncated writing up to 191 bytes into a region of size between 140 and 149 [-Wformat-truncation=]
+ 3228 |     snprintf(sub, sizeof(sub), "sekme %u · %s", dt->tab_idx, dt->doc_origin[0] ? dt->doc_origin : hokka_l10n_text(HOKKA_L10N_ID_DEVTOOLS_LOCAL));
+      |                                            ^~
+host/devtools_ui.c:3228:5: note: ‘snprintf’ output between 12 and 212 bytes into a destination of size 160
+ 3228 |     snprintf(sub, sizeof(sub), "sekme %u · %s", dt->tab_idx, dt->doc_origin[0] ? dt->doc_origin : hokka_l10n_text(HOKKA_L10N_ID_DEVTOOLS_LOCAL));
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In function ‘copy_cstr’,
+    inlined from ‘copy_cstr’ at host/devtools_core.c:104:13,
+    inlined from ‘collect_scene_ir’ at host/devtools_core.c:1666:17,
+    inlined from ‘hokka_devtools_refresh_from_core’ at host/devtools_core.c:2112:5:
+host/devtools_core.c:107:5: warning: ‘snprintf’ argument 4 overlaps destination object ‘<unknown>’ [-Wrestrict]
+  107 |     snprintf(dst, cap, "%s", src);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+host/devtools_ui.c: In function ‘hokka_devtools_ui_render’:
+host/devtools_ui.c:1258:57: warning: ‘%s’ directive output may be truncated writing up to 159 bytes into a region of size 128 [-Wformat-truncation=]
+ 1258 |     if (dt->edit_status[0]) snprintf(sel, sizeof(sel), "%s", dt->edit_status);
+      |                                                         ^~
+In function ‘render_status_bar’,
+    inlined from ‘hokka_devtools_ui_render’ at host/devtools_ui.c:3899:5:
+host/devtools_ui.c:1258:29: note: ‘snprintf’ output between 1 and 160 bytes into a destination of size 128
+ 1258 |     if (dt->edit_status[0]) snprintf(sel, sizeof(sel), "%s", dt->edit_status);
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc build/cli/hokka_cli.o build/cli/net_broker.o build/cli/scene_painter.o build/cli/devtools_core.o build/cli/devtools_ui.o build/libhokka_v8.a build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lcurl -lstdc++ -lpthread -ldl -lm -o build/hokka

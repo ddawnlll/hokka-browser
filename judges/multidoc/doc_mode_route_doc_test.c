@@ -69,8 +69,12 @@
 //     system id — tb_quirks_for_doctype), in the document it was
 //     loaded into only;
 //   - a routed reset closes the named document back to the Engine
-//     defaults (NoQuirks/Disabled, the reset stamps rloc
-//     core/dom.goose), the survivor pinned;
+//     defaults (NoQuirks/Disabled — the reset stamps in
+//     core/dom.goose, batch 31 mirroring the quirks stamp; the
+//     js_enabled arming flag is host config like preferred_dark,
+//     not cleared state, and stands pinned), the survivor pinned,
+//     and a default-fixture reload after the reset + re-arm-off
+//     parses Disabled/NoQuirks;
 //   - unknown doc_id / unknown op answer 0 and mutate nothing (both
 //     documents' modes and node counts pinned across the refusal);
 //   - legacy pins: the batch-30 root font read and the batch-29
@@ -145,7 +149,9 @@ static const char kDefaultHtml[] =
     "<body><p>default words</p></body></html>";
 
 // Legacy load of `html` into the selected document (fixture setup
-// only; js arming is the caller's job before this runs).
+// only; js arming is the caller's job before this runs — the arming
+// flag is captured across the load's internal reset and consumed
+// by the parse, exactly as a host shell arms it).
 static uint32_t legacy_load(const char *html) {
     sl_u8 s = {(uint8_t *)html, (int64_t)strlen(html)};
     hokka_doc_reset();
@@ -278,19 +284,25 @@ int main(int argc, char **argv) {
     }
 
     // 7. Routed reset closes the named document back to the Engine
-    //    defaults (NoQuirks/Disabled, armed flag cleared — the
-    //    core/dom.goose reset stamps); the survivor is pinned.
+    //    defaults (NoQuirks/Disabled — batch 31 restamps scripting
+    //    in dom_reset, mirroring the quirks stamp); the survivor is
+    //    pinned. The js_enabled arming flag is host config like
+    //    preferred_dark, not cleared state: it stands pinned at its
+    //    armed value (1, from leg 4) across the reset, and the
+    //    reload leg re-arms it off through the legacy setter first,
+    //    exactly as a host shell would.
     {
         (void)hokka_doc_lifecycle_op(LIFE_RESET, DOC_PAGE, 0, 0, 0);
         check(hokka_doc_mode_op(MODE_QUIRKS, DOC_PAGE) == QUIRKS_NONE &&
               hokka_doc_mode_op(MODE_SCRIPTING, DOC_PAGE) == SCRIPTING_DISABLED &&
-              hokka_doc_mode_op(MODE_JS_ENABLED, DOC_PAGE) == 0,
-              "page modes are the Engine defaults after routed reset");
+              hokka_doc_mode_op(MODE_JS_ENABLED, DOC_PAGE) == 1,
+              "page modes are the Engine defaults after routed reset (arming stands)");
         check(hokka_doc_mode_op(MODE_QUIRKS, DOC_CHROME) == QUIRKS_LIMITED &&
               hokka_doc_mode_op(MODE_SCRIPTING, DOC_CHROME) == SCRIPTING_ENABLED &&
               hokka_doc_mode_op(MODE_JS_ENABLED, DOC_CHROME) == 1,
               "page reset leaves chrome's modes pinned");
         (void)hokka_doc_select(DOC_PAGE);
+        hokka_set_js_enabled(0);
         (void)legacy_load(kDefaultHtml);
         check(hokka_doc_mode_op(MODE_SCRIPTING, DOC_PAGE) == SCRIPTING_DISABLED &&
               hokka_doc_mode_op(MODE_QUIRKS, DOC_PAGE) == QUIRKS_NONE,

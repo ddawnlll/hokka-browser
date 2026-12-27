@@ -1694,3 +1694,79 @@ raw/probe-batch30.c, raw/probe-batch30.log.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+## Batch 31 — quirks/scripting modes resolve in the named document
+
+Two per-document stamped enums still had no host read at all:
+`Engine.quirks` (`QuirksMode`, stamped by
+`tb_quirks_for_doctype` from the doctype token — a missing doctype
+stamps Quirks, a bare `<!doctype html>` stamps NoQuirks, HTML 4.01
+Transitional with a system id stamps LimitedQuirks) and
+`Engine.scripting` (`ScriptingMode`, stamped from `js_enabled`
+when a document is parsed). A host composing page+chrome under one
+selection could only derive them from side effects (selector
+case-sensitivity; the `<noscript>` parsed shape). One new numeric
+multiplex `hokka_doc_mode_op(op, doc_id)` (batch-22/29/30 argument
+grain — a new export, not a widening of the batch-16-pinned
+`hokka_doc_state_op`): op 0 = quirks (0 NoQuirks, 1
+LimitedQuirks, 2 Quirks — `core/limits.goose` declaration order),
+op 1 = scripting (0 Disabled, 1 Enabled — declaration order),
+op 2 = the live `js_enabled` arming flag (distinct from op 1
+between a routed SET_JS_ENABLED and the re-parse that consumes
+it). Unknown doc_id answers all-zeros, unknown op answers 0;
+neither mutates either engine. No legacy export exists for these
+scalars, so nothing changes semantics. Script boundary unchanged:
+no `__hk_*` prim exposes the new export (grep-verified in
+host/js_prims.c: 0 hits, #19).
+
+One reset-stamp fix rides along: `dom_reset` restamped quirks but
+not scripting, so a closed document kept its last parse's
+scripting stamp; it now restamps `ScriptingMode.Disabled`
+alongside, mirroring the quirks stamp. The `js_enabled` arming
+flag is deliberately NOT cleared (it is host config like
+`preferred_dark`, which reset also leaves standing, and the legacy
+arm-then-load shell contract depends on it surviving the load's
+internal reset) — pinned by the judge. New judge
+`judges/multidoc/doc_mode_route_doc_test.c` (wired into
+`make multidoc-test`).
+
+Batch 31 verified locally (Linux, this worktree, base `9eb2ca6`):
+- RED pre-fix: `hokka_doc_mode_op` implicit declaration, build
+  exit 2 (raw/judges-batch31-red.log).
+- `doc_mode_route_doc` RESULT PASS: the routed read names
+  page NoQuirks/Disabled/armed-0 and chrome Quirks/Enabled/
+  armed-1 from either selection, moves only the named document's
+  arming flag on a routed SET_JS_ENABLED (stamp stands until a
+  re-parse consumes it, then stamps in that document only),
+  answers LimitedQuirks/1 for the HTML 4.01 Transitional doctype
+  in its own document only, restores Disabled/NoQuirks after a
+  routed reset (arming flag standing, pinned), answers all-zeros
+  for an unknown doc_id and 0 for an unknown op mutating no mode
+  and no nodes, and leaves the batch-29 viewport pair, the
+  batch-30 root font read, and the batch-18 routed write's
+  pinned return untouched.
+- `make multidoc-test` PASS: all route judges PASS, two_docs
+  PASS (200 cycles growth 0 KiB), v8_forged_handle PASS,
+  core_snapshot unchanged (dom `afd8f0618564a522`, scene
+  `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1416).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS (raw/judges-batch31-rg-help.log,
+  raw/judges-batch31-rg.log).
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch31-red.log, raw/judges-batch31-build.log,
+raw/judges-batch31-multidoc.log, raw/judges-batch31-citations.log,
+raw/judges-batch31-pageclick.log, raw/judges-batch31-forminput.log,
+raw/judges-batch31-pointersel.log, raw/judges-batch31-v8judge.log,
+raw/judges-batch31-rg.log, raw/judges-batch31-rg-help.log,
+raw/judges-batch31-cli.log, raw/judges-batch31-wpt.log,
+raw/judges-batch31-wpt-url.json, raw/judges-batch31-wpt-url.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.
