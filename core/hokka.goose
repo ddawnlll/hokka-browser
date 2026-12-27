@@ -386,6 +386,7 @@ fn hokka_doc_mode__doc(eng: Engine&, op: u32) -> u64 {
     if op == 2 { return eng.js_enabled as u64; }
     if op == 3 { return eng.preferred_dark as u64; }
     if op == 4 { return eng.semantic_epoch; }
+    if op == 5 { return eng.budget_bytes; }
     0
 }
 
@@ -421,7 +422,17 @@ fn hokka_doc_mode__doc(eng: Engine&, op: u32) -> u64 {
 // reset/load moves only the named document's counter — and read
 // here without bumping it). Until this op a host composing both
 // documents under one selection could learn an epoch only by
-// switching selection and parsing the semantic JSON. An unknown doc_id answers all-zeros and an
+// switching selection and parsing the semantic JSON. Batch 34
+// widens the same multiplex with op 5: the named document's live
+// `budget_bytes` (the 1 GiB Hokka contract figure
+// [M:0.5.2§6.3] stamped into every ledger JSON snapshot and the
+// denominator the per-document accounted bytes clip against;
+// host contract config like `js_enabled`, so `dom_reset` never
+// touches it — it stands at the contract figure across a routed
+// reset/load and a closed document still reports it). Until this
+// op a host composing both documents under one selection could
+// learn a budget only by switching selection and parsing the
+// ledger JSON. An unknown doc_id answers all-zeros and an
 // unknown op answers 0; neither mutates either engine. No legacy
 // export exists for these scalars, so nothing changes semantics.
 // Script boundary unchanged: no `__hk_*` prim exposes this export

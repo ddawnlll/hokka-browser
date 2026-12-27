@@ -1888,3 +1888,64 @@ raw/judges-batch33-wpt.json, raw/judges-batch33-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 34 (commits `4600053` RED judge, fix commit; base `830fc32`):
+the live ledger budget resolves in the named document (stage 1,
+mirroring batches 31-33). `Engine.budget_bytes` — the 1 GiB Hokka
+contract figure [M:0.5.2§6.3] stamped into every ledger JSON
+snapshot (core/lifecycle.goose) and the denominator the
+per-document accounted bytes (`hokka_ledger_doc_bytes`, stage 3)
+clip against — had no direct read: a host driver composing
+page+chrome under one selection could learn either budget only
+by switching selection and parsing the ledger JSON (the host's
+`budget_bytes` settings parsing does exactly that, per
+selection). One new op on the existing batch-31 multiplex (no
+new export, no signature change; ops 0-4 keep their exact
+semantics, pinned by the batch-31/32/33 judges and re-pinned
+here): op 5 answers the named document's live budget, or 0 for
+an unknown doc_id; unknown ops answer 0; neither mutates either
+engine (reading the budget writes nothing). The budget is host
+contract config like `js_enabled` (batch 31): dom_reset never
+touches it, so it stands at the contract figure across a routed
+reset/load and a closed document still reports it (pinned).
+Script boundary unchanged: no `__hk_*` prim exposes
+`hokka_doc_mode_op` (grep-verified in host/js_prims.c: 0 hits,
+#19). New judge `judges/multidoc/budget_bytes_route_doc_test.c`
+(wired into `make multidoc-test`).
+
+Batch 34 verified locally (Linux, this worktree, base `830fc32`):
+- RED pre-fix: op 5 unknown -> 0 everywhere, RESULT FAIL exit 1,
+  7 FAIL legs (raw/judges-batch34-red.log).
+- `make multidoc-test` PASS: budget_bytes_route_doc RESULT PASS
+  (op 5 names its document from either selection and agrees with
+  each document's routed ledger `budget_bytes` JSON; both budgets
+  stand at the 1 GiB contract figure across routed resets of
+  either document from either selection while accounted bytes
+  clip to 0 and the other document stands pinned; unknown doc/op
+  answer 0 and mutate nothing; repeated reads never write;
+  legacy reset keeps both budgets standing; batch-31/32/33 ops
+  re-pinned), all prior route judges PASS, two_docs PASS (200
+  cycles growth 0 KiB), v8_forged_handle PASS, core_snapshot
+  unchanged (dom `afd8f0618564a522`, scene `4ca1509b333d7406`,
+  sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1434).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch34-red.log, raw/judges-batch34-red-build.log,
+raw/judges-batch34-build.log, raw/judges-batch34-green.log,
+raw/judges-batch34-multidoc.log, raw/judges-batch34-citations.log,
+raw/judges-batch34-pageclick.log, raw/judges-batch34-forminput.log,
+raw/judges-batch34-pointersel.log, raw/judges-batch34-v8judge.log,
+raw/judges-batch34-rg.log, raw/judges-batch34-rg-help.log,
+raw/judges-batch34-wpt.log, raw/judges-batch34-wpt.json,
+raw/judges-batch34-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.
