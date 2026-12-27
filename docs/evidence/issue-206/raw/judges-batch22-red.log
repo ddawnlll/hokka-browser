@@ -1,0 +1,7 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/content_height_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/content_height_route_doc_test
+judges/multidoc/content_height_route_doc_test.c: In function ‘main’:
+judges/multidoc/content_height_route_doc_test.c:133:29: error: implicit declaration of function ‘hokka_content_height_op’; did you mean ‘hokka_content_height’? [-Wimplicit-function-declaration]
+  133 |         float routed_page = hokka_content_height_op(DOC_PAGE);
+      |                             ^~~~~~~~~~~~~~~~~~~~~~~
+      |                             hokka_content_height
+make: *** [Makefile:346: build/content_height_route_doc_test] Error 1

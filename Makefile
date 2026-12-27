@@ -341,6 +341,10 @@ $(BUILD_DIR)/stage_timings_route_doc_test: judges/multidoc/stage_timings_route_d
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) judges/multidoc/stage_timings_route_doc_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/stage_timings_route_doc_test
 
+$(BUILD_DIR)/content_height_route_doc_test: judges/multidoc/content_height_route_doc_test.c $(BUILD_DIR)/libhokka_core.a
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) judges/multidoc/content_height_route_doc_test.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/content_height_route_doc_test
+
 $(BUILD_DIR)/v8_forged_handle_test: judges/multidoc/v8_forged_handle_test.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Ihost -Icore judges/multidoc/v8_forged_handle_test.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/v8_forged_handle_test
