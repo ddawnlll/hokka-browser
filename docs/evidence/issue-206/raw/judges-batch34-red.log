@@ -1,0 +1,8 @@
+FAIL doc_mode_op(budget_bytes, page) is the live page budget from page selection (got 0, want 1073741824)
+FAIL doc_mode_op(budget_bytes, chrome) is the live chrome budget from page selection (got 0, want 1073741824)
+FAIL both budgets stand at the 1 GiB contract figure
+FAIL page budget stands at the contract figure across a routed reset
+FAIL budgets stand across the routed chrome reset from chrome selection
+FAIL unknown-doc/op doc_mode_op mutates no budget, nodes or bytes
+FAIL legacy reset keeps both budgets at the contract figure (pinned)
+RESULT FAIL
