@@ -1,0 +1,147 @@
+make: Entering directory '/home/quant/src/hokka-336h'
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/viewport_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/viewport_route_doc_test
+judges/multidoc/viewport_route_doc_test.c:96:27: error: unknown type name ‘ViewportSize_g’
+   96 | static int viewport_equal(ViewportSize_g a, ViewportSize_g b) {
+      |                           ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:96:45: error: unknown type name ‘ViewportSize_g’
+   96 | static int viewport_equal(ViewportSize_g a, ViewportSize_g b) {
+      |                                             ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c: In function ‘routed_load_height’:
+judges/multidoc/viewport_route_doc_test.c:114:11: error: too few arguments to function ‘hokka_doc_lifecycle_op_text’
+  114 |     (void)hokka_doc_lifecycle_op_text(LIFE_TEXT_LOAD_HTML_HEIGHT, doc_id,
+      |           ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from judges/multidoc/viewport_route_doc_test.c:75:
+build/hokka_core.h:2224:17: note: declared here
+ 2224 | const uint8_t * hokka_doc_lifecycle_op_text(gs_u32 gs_export_arg0_86, gs_u32 gs_export_arg1_44, gs_u32 gs_export_arg2_24, gs_u32 gs_export_arg3_15, sl_u8 gs_export_arg4_9, gs_i64 *gs_export_len_117);
+      |                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c: In function ‘main’:
+judges/multidoc/viewport_route_doc_test.c:150:11: error: unknown type name ‘ViewportSize_g’
+  150 |     const ViewportSize_g kPageWant = {1024.5f, 1200.25f};
+      |           ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:150:48: warning: excess elements in scalar initializer
+  150 |     const ViewportSize_g kPageWant = {1024.5f, 1200.25f};
+      |                                                ^~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:150:48: note: (near initialization for ‘kPageWant’)
+judges/multidoc/viewport_route_doc_test.c:151:11: error: unknown type name ‘ViewportSize_g’
+  151 |     const ViewportSize_g kChromeWant = {400.75f, 200.5f};
+      |           ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:151:50: warning: excess elements in scalar initializer
+  151 |     const ViewportSize_g kChromeWant = {400.75f, 200.5f};
+      |                                                  ^~~~~~
+judges/multidoc/viewport_route_doc_test.c:151:50: note: (near initialization for ‘kChromeWant’)
+judges/multidoc/viewport_route_doc_test.c:163:12: error: implicit declaration of function ‘viewport_equal’ [-Wimplicit-function-declaration]
+  163 |     check(!viewport_equal(kPageWant, kChromeWant),
+      |            ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:169:36: error: request for member ‘width_px_g’ in something not a structure or union
+  169 |     check((float)(int32_t)kPageWant.width_px_g != kPageWant.width_px_g &&
+      |                                    ^
+judges/multidoc/viewport_route_doc_test.c:169:60: error: request for member ‘width_px_g’ in something not a structure or union
+  169 |     check((float)(int32_t)kPageWant.width_px_g != kPageWant.width_px_g &&
+      |                                                            ^
+judges/multidoc/viewport_route_doc_test.c:170:38: error: request for member ‘width_px_g’ in something not a structure or union
+  170 |           (float)(int32_t)kChromeWant.width_px_g != kChromeWant.width_px_g,
+      |                                      ^
+judges/multidoc/viewport_route_doc_test.c:170:64: error: request for member ‘width_px_g’ in something not a structure or union
+  170 |           (float)(int32_t)kChromeWant.width_px_g != kChromeWant.width_px_g,
+      |                                                                ^
+judges/multidoc/viewport_route_doc_test.c:176:9: error: unknown type name ‘ViewportSize_g’
+  176 |         ViewportSize_g got_page = hokka_viewport_op(DOC_PAGE);
+      |         ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:176:35: error: implicit declaration of function ‘hokka_viewport_op’ [-Wimplicit-function-declaration]
+  176 |         ViewportSize_g got_page = hokka_viewport_op(DOC_PAGE);
+      |                                   ^~~~~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:180:26: error: request for member ‘width_px_g’ in something not a structure or union
+  180 |                  got_page.width_px_g, got_page.height_px_g,
+      |                          ^
+judges/multidoc/viewport_route_doc_test.c:180:47: error: request for member ‘height_px_g’ in something not a structure or union
+  180 |                  got_page.width_px_g, got_page.height_px_g,
+      |                                               ^
+judges/multidoc/viewport_route_doc_test.c:181:27: error: request for member ‘width_px_g’ in something not a structure or union
+  181 |                  kPageWant.width_px_g, kPageWant.height_px_g);
+      |                           ^
+judges/multidoc/viewport_route_doc_test.c:181:49: error: request for member ‘height_px_g’ in something not a structure or union
+  181 |                  kPageWant.width_px_g, kPageWant.height_px_g);
+      |                                                 ^
+judges/multidoc/viewport_route_doc_test.c:183:9: error: unknown type name ‘ViewportSize_g’
+  183 |         ViewportSize_g got_chrome = hokka_viewport_op(DOC_CHROME);
+      |         ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:187:28: error: request for member ‘width_px_g’ in something not a structure or union
+  187 |                  got_chrome.width_px_g, got_chrome.height_px_g,
+      |                            ^
+judges/multidoc/viewport_route_doc_test.c:187:51: error: request for member ‘height_px_g’ in something not a structure or union
+  187 |                  got_chrome.width_px_g, got_chrome.height_px_g,
+      |                                                   ^
+judges/multidoc/viewport_route_doc_test.c:188:29: error: request for member ‘width_px_g’ in something not a structure or union
+  188 |                  kChromeWant.width_px_g, kChromeWant.height_px_g);
+      |                             ^
+judges/multidoc/viewport_route_doc_test.c:188:53: error: request for member ‘height_px_g’ in something not a structure or union
+  188 |                  kChromeWant.width_px_g, kChromeWant.height_px_g);
+      |                                                     ^
+judges/multidoc/viewport_route_doc_test.c:195:9: error: unknown type name ‘ViewportSize_g’
+  195 |         ViewportSize_g got_chrome = hokka_viewport_op(DOC_CHROME);
+      |         ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:198:9: error: unknown type name ‘ViewportSize_g’
+  198 |         ViewportSize_g got_page = hokka_viewport_op(DOC_PAGE);
+      |         ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:202:26: error: request for member ‘width_px_g’ in something not a structure or union
+  202 |                  got_page.width_px_g, got_page.height_px_g,
+      |                          ^
+judges/multidoc/viewport_route_doc_test.c:202:47: error: request for member ‘height_px_g’ in something not a structure or union
+  202 |                  got_page.width_px_g, got_page.height_px_g,
+      |                                               ^
+judges/multidoc/viewport_route_doc_test.c:203:27: error: request for member ‘width_px_g’ in something not a structure or union
+  203 |                  kPageWant.width_px_g, kPageWant.height_px_g);
+      |                           ^
+judges/multidoc/viewport_route_doc_test.c:203:49: error: request for member ‘height_px_g’ in something not a structure or union
+  203 |                  kPageWant.width_px_g, kPageWant.height_px_g);
+      |                                                 ^
+judges/multidoc/viewport_route_doc_test.c:212:9: error: unknown type name ‘ViewportSize_g’
+  212 |         ViewportSize_g got_page = hokka_viewport_op(DOC_PAGE);
+      |         ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:213:23: error: request for member ‘width_px_g’ in something not a structure or union
+  213 |         check(got_page.width_px_g == 800.0f && got_page.height_px_g == kPageWant.height_px_g,
+      |                       ^
+judges/multidoc/viewport_route_doc_test.c:213:56: error: request for member ‘height_px_g’ in something not a structure or union
+  213 |         check(got_page.width_px_g == 800.0f && got_page.height_px_g == kPageWant.height_px_g,
+      |                                                        ^
+judges/multidoc/viewport_route_doc_test.c:213:81: error: request for member ‘height_px_g’ in something not a structure or union
+  213 |         check(got_page.width_px_g == 800.0f && got_page.height_px_g == kPageWant.height_px_g,
+      |                                                                                 ^
+judges/multidoc/viewport_route_doc_test.c:215:9: error: unknown type name ‘ViewportSize_g’
+  215 |         ViewportSize_g got_chrome = hokka_viewport_op(DOC_CHROME);
+      |         ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:212:24: warning: variable ‘got_page’ set but not used [-Wunused-but-set-variable]
+  212 |         ViewportSize_g got_page = hokka_viewport_op(DOC_PAGE);
+      |                        ^~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:222:9: error: unknown type name ‘ViewportSize_g’
+  222 |         ViewportSize_g zero = hokka_viewport_op(DOC_UNKNOWN);
+      |         ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:223:19: error: request for member ‘width_px_g’ in something not a structure or union
+  223 |         check(zero.width_px_g == 0.0f && zero.height_px_g == 0.0f,
+      |                   ^
+judges/multidoc/viewport_route_doc_test.c:223:46: error: request for member ‘height_px_g’ in something not a structure or union
+  223 |         check(zero.width_px_g == 0.0f && zero.height_px_g == 0.0f,
+      |                                              ^
+judges/multidoc/viewport_route_doc_test.c:225:9: error: unknown type name ‘ViewportSize_g’
+  225 |         ViewportSize_g page_now = hokka_viewport_op(DOC_PAGE);
+      |         ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:226:9: error: unknown type name ‘ViewportSize_g’
+  226 |         ViewportSize_g chrome_now = hokka_viewport_op(DOC_CHROME);
+      |         ^~~~~~~~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:227:23: error: request for member ‘width_px_g’ in something not a structure or union
+  227 |         check(page_now.width_px_g == 800.0f &&
+      |                       ^
+judges/multidoc/viewport_route_doc_test.c:228:23: error: request for member ‘height_px_g’ in something not a structure or union
+  228 |               page_now.height_px_g == kPageWant.height_px_g &&
+      |                       ^
+judges/multidoc/viewport_route_doc_test.c:228:48: error: request for member ‘height_px_g’ in something not a structure or union
+  228 |               page_now.height_px_g == kPageWant.height_px_g &&
+      |                                                ^
+judges/multidoc/viewport_route_doc_test.c:225:24: warning: variable ‘page_now’ set but not used [-Wunused-but-set-variable]
+  225 |         ViewportSize_g page_now = hokka_viewport_op(DOC_PAGE);
+      |                        ^~~~~~~~
+judges/multidoc/viewport_route_doc_test.c:222:24: warning: variable ‘zero’ set but not used [-Wunused-but-set-variable]
+  222 |         ViewportSize_g zero = hokka_viewport_op(DOC_UNKNOWN);
+      |                        ^~~~
+make: *** [Makefile:382: build/viewport_route_doc_test] Error 1
+make: Leaving directory '/home/quant/src/hokka-336h'
