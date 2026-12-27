@@ -1,0 +1,196 @@
+judges/multidoc/doc_state_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_state_route_doc_test.c:259:11: error: implicit declaration of function ‘hokka_doc_state_op’; did you mean ‘hokka_dom_data_op’? [-Wimplicit-function-declaration]
+  259 |     check(hokka_doc_state_op(DOC_COUNT_NODES, DOC_PAGE, 0, 0, 0) == 15, label);
+      |           ^~~~~~~~~~~~~~~~~~
+      |           hokka_dom_data_op
+judges/multidoc/doc_state_route_doc_test.c:262:67: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  262 |     check(hokka_doc_state_op(DOC_COUNT_STYLES, DOC_PAGE, 0, 0, 0) == page_styles &&
+      |                                                                   ^~
+judges/multidoc/doc_state_route_doc_test.c:265:70: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  265 |     check(hokka_doc_state_op(DOC_COUNT_CSS_RULES, DOC_PAGE, 0, 0, 0) == base_page_rules &&
+      |                                                                      ^~
+judges/multidoc/doc_state_route_doc_test.c:266:72: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  266 |           hokka_doc_state_op(DOC_COUNT_CSS_RULES, DOC_CHROME, 0, 0, 0) == base_chrome_rules,
+      |                                                                        ^~
+judges/multidoc/doc_state_route_doc_test.c:268:68: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  268 |     check(hokka_doc_state_op(DOC_COUNT_SCRIPTS, DOC_PAGE, 0, 0, 0) == base_page_scripts &&
+      |                                                                    ^~
+judges/multidoc/doc_state_route_doc_test.c:269:70: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  269 |           hokka_doc_state_op(DOC_COUNT_SCRIPTS, DOC_CHROME, 0, 0, 0) == base_chrome_scripts,
+      |                                                                      ^~
+judges/multidoc/doc_state_route_doc_test.c:271:68: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  271 |     check(hokka_doc_state_op(DOC_COUNT_EXT_CSS, DOC_PAGE, 0, 0, 0) == page_ext &&
+      |                                                                    ^~
+judges/multidoc/doc_state_route_doc_test.c:274:67: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  274 |     check(hokka_doc_state_op(DOC_COUNT_IMAGES, DOC_PAGE, 0, 0, 0) == page_images &&
+      |                                                                   ^~
+judges/multidoc/doc_state_route_doc_test.c:277:71: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  277 |     check(hokka_doc_state_op(DOC_COUNT_FONT_FACES, DOC_PAGE, 0, 0, 0) == page_fonts &&
+      |                                                                       ^~
+judges/multidoc/doc_state_route_doc_test.c:280:72: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  280 |     check(hokka_doc_state_op(DOC_COUNT_SCENE_ITEMS, DOC_PAGE, 0, 0, 0) == page_scene &&
+      |                                                                        ^~
+judges/multidoc/doc_state_route_doc_test.c:283:75: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  283 |     check(hokka_doc_state_op(DOC_COUNT_SEMANTIC_NODES, DOC_PAGE, 0, 0, 0) == page_sem &&
+      |                                                                           ^~
+judges/multidoc/doc_state_route_doc_test.c:286:64: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  286 |     check(hokka_doc_state_op(DOC_CANVAS_BG, DOC_PAGE, 0, 0, 0) == page_canvas &&
+      |                                                                ^~
+judges/multidoc/doc_state_route_doc_test.c:287:66: warning: comparison of integer expressions of different signedness: ‘int’ and ‘unsigned int’ [-Wsign-compare]
+  287 |           hokka_doc_state_op(DOC_CANVAS_BG, DOC_CHROME, 0, 0, 0) == 0xffabcdefu,
+      |                                                                  ^~
+judges/multidoc/doc_state_route_doc_test.c:289:75: warning: comparison of integer expressions of different signedness: ‘int’ and ‘unsigned int’ [-Wsign-compare]
+  289 |     check(hokka_doc_state_op(DOC_CONTENT_HEIGHT_MILLI, DOC_PAGE, 0, 0, 0) ==
+      |                                                                           ^~
+judges/multidoc/doc_state_route_doc_test.c:319:64: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  319 |     check(hokka_doc_state_op(DOC_CANVAS_BG, DOC_PAGE, 0, 0, 0) == page_canvas &&
+      |                                                                ^~
+judges/multidoc/doc_state_route_doc_test.c:320:66: warning: comparison of integer expressions of different signedness: ‘int’ and ‘unsigned int’ [-Wsign-compare]
+  320 |           hokka_doc_state_op(DOC_CANVAS_BG, DOC_CHROME, 0, 0, 0) == 0xffabcdefu,
+      |                                                                  ^~
+judges/multidoc/doc_state_route_doc_test.c:325:13: error: implicit declaration of function ‘hokka_doc_state_op_text’; did you mean ‘hokka_dom_focus_op_text’? [-Wimplicit-function-declaration]
+  325 |     slice = hokka_doc_state_op_text(DOC_TEXT_TITLE, DOC_PAGE, 0, slice_of(""), &slen);
+      |             ^~~~~~~~~~~~~~~~~~~~~~~
+      |             hokka_dom_focus_op_text
+judges/multidoc/doc_state_route_doc_test.c:325:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  325 |     slice = hokka_doc_state_op_text(DOC_TEXT_TITLE, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:329:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  329 |     slice = hokka_doc_state_op_text(DOC_TEXT_TITLE, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:336:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  336 |     slice = hokka_doc_state_op_text(DOC_TEXT_TITLE, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:339:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  339 |     slice = hokka_doc_state_op_text(DOC_TEXT_EXT_CSS_HREF, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:342:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  342 |     slice = hokka_doc_state_op_text(DOC_TEXT_EXT_CSS_HREF, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:345:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  345 |     slice = hokka_doc_state_op_text(DOC_TEXT_EXT_CSS_HREF, DOC_PAGE, 99, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:347:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  347 |     slice = hokka_doc_state_op_text(DOC_TEXT_SCRIPT_SRC, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:349:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  349 |     slice = hokka_doc_state_op_text(DOC_TEXT_SCRIPT_SRC, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:351:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  351 |     slice = hokka_doc_state_op_text(DOC_TEXT_SCRIPT_CODE, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:353:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  353 |     slice = hokka_doc_state_op_text(DOC_TEXT_SCRIPT_CODE, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:355:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  355 |     slice = hokka_doc_state_op_text(DOC_TEXT_FONT_FACE_FAMILY, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:357:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  357 |     slice = hokka_doc_state_op_text(DOC_TEXT_FONT_FACE_FAMILY, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:359:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  359 |     slice = hokka_doc_state_op_text(DOC_TEXT_FONT_FACE_SRC, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:361:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  361 |     slice = hokka_doc_state_op_text(DOC_TEXT_FONT_FACE_SRC, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:363:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  363 |     slice = hokka_doc_state_op_text(DOC_TEXT_IMAGE_SRC, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:365:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  365 |     slice = hokka_doc_state_op_text(DOC_TEXT_IMAGE_SRC, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:367:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  367 |     slice = hokka_doc_state_op_text(DOC_TEXT_IMAGE_SRC, DOC_CHROME, 1, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:369:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  369 |     slice = hokka_doc_state_op_text(DOC_TEXT_IMAGE_SRC, DOC_PAGE, 1, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:372:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  372 |     slice = hokka_doc_state_op_text(DOC_TEXT_SCENE_JSON, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:376:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  376 |     slice = hokka_doc_state_op_text(DOC_TEXT_SCENE_JSON, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:380:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  380 |     slice = hokka_doc_state_op_text(DOC_TEXT_SEMANTIC_JSON, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:384:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  384 |     slice = hokka_doc_state_op_text(DOC_TEXT_SEMANTIC_JSON, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:388:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  388 |     slice = hokka_doc_state_op_text(DOC_TEXT_DOM_DUMP, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:392:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  392 |     slice = hokka_doc_state_op_text(DOC_TEXT_DOM_DUMP, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:396:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  396 |     slice = hokka_doc_state_op_text(DOC_TEXT_LEDGER_JSON, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:400:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  400 |     slice = hokka_doc_state_op_text(DOC_TEXT_LEDGER_JSON, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:404:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  404 |     slice = hokka_doc_state_op_text(DOC_TEXT_SEMANTIC_TABLE, DOC_PAGE, 0, slice_of("id"), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:406:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  406 |     slice = hokka_doc_state_op_text(DOC_TEXT_SEMANTIC_TABLE, DOC_CHROME, 0, slice_of("id"), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:474:68: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  474 |     check(hokka_doc_state_op(DOC_COUNT_NODES, DOC_CHROME, 0, 0, 0) == base_chrome_nodes,
+      |                                                                    ^~
+judges/multidoc/doc_state_route_doc_test.c:487:66: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  487 |     check(hokka_doc_state_op(DOC_COUNT_NODES, DOC_PAGE, 0, 0, 0) == base_page_nodes &&
+      |                                                                  ^~
+judges/multidoc/doc_state_route_doc_test.c:488:68: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  488 |           hokka_doc_state_op(DOC_COUNT_NODES, DOC_CHROME, 0, 0, 0) == base_chrome_nodes,
+      |                                                                    ^~
+judges/multidoc/doc_state_route_doc_test.c:493:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  493 |     slice = hokka_doc_state_op_text(DOC_TEXT_IMAGE_SRC, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:501:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  501 |     slice = hokka_doc_state_op_text(DOC_TEXT_CSS_ADD, DOC_PAGE, 0,
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:511:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  511 |     slice = hokka_doc_state_op_text(DOC_TEXT_APPEND_CSS, DOC_CHROME, 0,
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:524:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  524 |     slice = hokka_doc_state_op_text(DOC_TEXT_SCRIPT_SET_CODE, DOC_PAGE, 0,
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:527:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  527 |     slice = hokka_doc_state_op_text(DOC_TEXT_SCRIPT_CODE, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:530:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  530 |     slice = hokka_doc_state_op_text(DOC_TEXT_SCRIPT_CODE, DOC_CHROME, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:534:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  534 |     slice = hokka_doc_state_op_text(DOC_TEXT_SCRIPT_SET_CODE, DOC_PAGE, 99,
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:537:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  537 |     slice = hokka_doc_state_op_text(DOC_TEXT_SCRIPT_CODE, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:586:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  586 |     slice = hokka_doc_state_op_text(99, DOC_PAGE, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:588:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  588 |     slice = hokka_doc_state_op_text(DOC_TEXT_TITLE, 7, 0, slice_of(""), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:590:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  590 |     slice = hokka_doc_state_op_text(DOC_TEXT_CSS_ADD, 7, 0, slice_of("p{}"), &slen);
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:592:11: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  592 |     slice = hokka_doc_state_op_text(DOC_TEXT_SCRIPT_SET_CODE, 7, 0,
+      |           ^
+judges/multidoc/doc_state_route_doc_test.c:595:66: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  595 |     check(hokka_doc_state_op(DOC_COUNT_NODES, DOC_PAGE, 0, 0, 0) == before_page_nodes &&
+      |                                                                  ^~
+judges/multidoc/doc_state_route_doc_test.c:596:68: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  596 |           hokka_doc_state_op(DOC_COUNT_NODES, DOC_CHROME, 0, 0, 0) == before_chrome_nodes,
+      |                                                                    ^~
+judges/multidoc/doc_state_route_doc_test.c:598:72: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  598 |     check(hokka_doc_state_op(DOC_TAB_STATE, DOC_PAGE, page_tab2, 0, 0) ==
+      |                                                                        ^~
+judges/multidoc/doc_state_route_doc_test.c:600:76: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  600 |           hokka_doc_state_op(DOC_TAB_STATE, DOC_CHROME, chrome_tab1, 0, 0) ==
+      |                                                                            ^~
+build_exit=1
