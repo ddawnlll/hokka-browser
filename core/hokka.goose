@@ -2633,6 +2633,39 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // base_atom_bytes, so a closed document keeps reporting those last
 // values (stale by construction). Ops 0-56 keep their exact pinned
 // semantics.
+// Batch 50 fills ops 68-78: the named document's transient/third-tier
+// scratch — `Engine.scene_z.len` the stacking-context z side table
+// (kept in lockstep with `scene` by `ensure_scene_z` during layout;
+// cleared at the end of every `layout_document`, so 0 at rest),
+// `Engine.line_items.len` the atomic line-box items (pushed/flushed
+// inside layout; cleared at the end of every `layout_document`),
+// `Engine.has_line_baseline` / `line_baseline_y` the in-flight
+// line-baseline stamp (set inside layout incl. the flex/grid/table
+// save/restore discipline; restamped (false, 0) at the end of every
+// `layout_document`; op 71 answers milli-px, the op-27 convention),
+// `Engine.var_sub_buf.len` the var()-substitution scratch copy (left
+// holding the last substituted declaration at rest; cleared and
+// refilled per substitution pass; never cleared by `dom_reset`),
+// `Engine.out_buf.len` the shared result buffer (filled by
+// textContent/URL/form/tree-dump reads; cleared by `dom_reset`),
+// `Engine.stress_buf.len` the judged-memory stress allocation
+// (selection-bound `hokka_stress_alloc`; never touched by
+// `dom_reset`), `Engine.decoded_html.len` the non-UTF-8 decode copy
+// (0 for a borrowed UTF-8 parse; written before `dom_reset` inside
+// `html_parse`, so a load's reset leaves it standing),
+// `Engine.pending_arg` the companion of `pending_intent` (stamped
+// together by `queue_intent`; `step_next` disarms the kind but
+// never clears the arg; PURE read — never consumes, unlike op 31;
+// restamped to 0 by `dom_reset`), `Engine.tree_depth` the shared
+// recursion guard (0 at rest outside every walk), and
+// `Engine.doc_root` the dense document-node index (NONE_U32 when
+// no document stands; restamped by `dom_reset`). Until these ops
+// none of the eleven had a named-document read. All eleven reads
+// are pure. `dom_reset` restamps three of them (out_buf/
+// pending_arg/doc_root) but never scene_z/line_items/baseline/
+// var_sub_buf/stress_buf/decoded_html/tree_depth, so a closed
+// document keeps reporting those last values (stale by
+// construction). Ops 0-67 keep their exact pinned semantics.
 export fn hokka_doc_state_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
     if doc_id == DOC_PAGE {
         return hokka_doc_state_op__doc(eng_page, op, arg1, arg2, arg_bytes);
@@ -2844,6 +2877,41 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     if op == 65 { return eng.layout_text_base as u64; }
     if op == 66 { return eng.layout_text_end as u64; }
     if op == 67 { return eng.base_atom_bytes as u64; }
+    // Batch 50 (#206): the transient/third-tier scratch by DOCUMENT.
+    // Op 68 answers `scene_z.len` (stacking z side table, lockstep
+    // with `scene` during layout, cleared at every layout's end),
+    // op 69 `line_items.len` (atomic line-box items, cleared at
+    // every layout's end), op 70 `has_line_baseline` (0/1), op 71
+    // `line_baseline_y` in milli-px (the op-27 convention; restamped
+    // to (0,0) at every layout's end, never by `dom_reset`),
+    // op 72 `var_sub_buf.len` (var() substitution scratch, left
+    // holding the last substituted declaration; never cleared by
+    // `dom_reset`), op 73 `out_buf.len` (shared result buffer;
+    // restamped to 0 by `dom_reset`), op 74 `stress_buf.len`
+    // (judged-memory stress allocation; never touched by
+    // `dom_reset`), op 75 `decoded_html.len` (non-UTF-8 decode copy,
+    // 0 when borrowed; written before `dom_reset` inside
+    // `html_parse`), op 76 `pending_arg` (PURE companion of op 38:
+    // `step_next` disarms the kind but never clears the arg, so a
+    // consumed intent's arg stands; restamped to 0 by `dom_reset`),
+    // op 77 `tree_depth` (recursion guard, 0 at rest), op 78
+    // `doc_root` (dense document-node index, NONE_U32 = 4294967295
+    // when no document stands; restamped by `dom_reset`). All
+    // eleven reads are pure.
+    if op == 68 { return eng.scene_z.len as u64; }
+    if op == 69 { return eng.line_items.len as u64; }
+    if op == 70 {
+        if eng.has_line_baseline { return 1; }
+        return 0;
+    }
+    if op == 71 { return (eng.line_baseline_y * 1000.0) as u64; }
+    if op == 72 { return eng.var_sub_buf.len as u64; }
+    if op == 73 { return eng.out_buf.len as u64; }
+    if op == 74 { return eng.stress_buf.len as u64; }
+    if op == 75 { return eng.decoded_html.len as u64; }
+    if op == 76 { return eng.pending_arg; }
+    if op == 77 { return eng.tree_depth as u64; }
+    if op == 78 { return eng.doc_root as u64; }
     0
 }
 

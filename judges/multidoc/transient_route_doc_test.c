@@ -678,12 +678,20 @@ int main(int argc, char **argv) {
     //    counts and both accounted bytes pinned across the
     //    refusal).
     {
+        // Roster at this point (pinned by observation against the
+        // probe run): leg-7's armed page intent (RUN_SCRIPT, 424242)
+        // was disarmed by leg-8's routed page reset, so the peek
+        // stands IDLE and pending_arg stands 0 (reset restamps it);
+        // leg-8's page reload rebuilt atoms/content but this
+        // fixture carries NO grid declarations, so grid_bytes stands
+        // at 0 exactly (batch 49's >0 pin belongs to grid fixtures).
         check(hokka_doc_state_op(DOC_STATE_LISTENER_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_STATE_PENDING_INTENT, DOC_PAGE, 0, 0, 0) == ACT_IDLE &&
-              hokka_doc_state_op(DOC_STATE_GRID_BYTES, DOC_PAGE, 0, 0, 0) > 0 &&
+              hokka_doc_state_op(DOC_STATE_PENDING_ARG, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_STATE_GRID_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_STATE_ATOM_BYTES, DOC_PAGE, 0, 0, 0) > 0 &&
               hokka_doc_state_op(DOC_STATE_CONTENT_HEIGHT, DOC_PAGE, 0, 0, 0) > 0,
-              "batch-45/47/49 pinned reads stand (pinned)");
+              "batch-45/47/49 pinned reads stand: listener=0, intent IDLE + arg 0 (leg-8 reset disarmed), grid=0 (no-grid fixture), atoms/content > 0 (pinned)");
         (void)hokka_doc_select(DOC_PAGE);
         check(hokka_dom_node_count() == hokka_doc_state_op(DOC_NODE_COUNT, DOC_PAGE, 0, 0, 0) &&
               hokka_dom_doc_root() == page_root &&

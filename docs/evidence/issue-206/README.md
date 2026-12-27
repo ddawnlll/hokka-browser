@@ -2953,3 +2953,61 @@ raw/judges-batch49-forminput.log, raw/judges-batch49-pointersel.log,
 raw/judges-batch49-v8judge.log, raw/judges-batch49-rg.log,
 raw/judges-batch49-rg-help.log, raw/judges-batch49-wpt.log,
 raw/judges-batch49-wpt.json, raw/judges-batch49-wpt.html.
+
+Batch 50 (this commit, bases `5909ec2`/`f2d4dc7`): ops 68-78 on
+`hokka_doc_state_op` answer the named document's transient/third-tier
+scratch — `scene_z.len` (stacking z side table, lockstep with `scene`
+during layout, cleared at every layout's end), `line_items.len`
+(atomic line-box items, cleared at every layout's end),
+`has_line_baseline` (0/1) and `line_baseline_y` in milli-px (the
+op-27 convention; restamped (0,0) at every layout's end, never by
+reset), `var_sub_buf.len` (var()-substitution scratch, left holding
+the last substituted declaration; never cleared by reset),
+`out_buf.len` (shared result buffer; restamped to 0 by reset),
+`stress_buf.len` (judged-memory stress allocation; never touched by
+reset), `decoded_html.len` (non-UTF-8 decode copy, 0 when borrowed;
+written before reset inside `html_parse`), `pending_arg` (PURE
+companion of op 38: `step_next` disarms the kind but never clears
+the arg, so a consumed intent's arg stands; restamped to 0 by
+reset), `tree_depth` (recursion guard, 0 at rest) and `doc_root`
+(dense document-node index, NONE_U32 when no document stands;
+restamped by reset). Until these ops none of the eleven had a
+named-document read. All eleven reads are pure; ops 0-67 keep exact
+semantics. `dom_reset` restamps three to 0 (out_buf/pending_arg/
+doc_root) but never scene_z/line_items/baseline/var_sub/stress/
+decoded/tree_depth, so a closed document keeps reporting those last
+values (stale by construction, pinned). No `__hk_*` prim exposes it
+(#19, grep-verified host/js_prims.c: 0). New judge
+`judges/multidoc/transient_route_doc_test.c` (RED `f2d4dc7`: 24 FAIL
+legs, exit 1; GREEN after the fix): layout-transient rests after
+loads/recomputes, exact out_buf fills for title/button text from
+either selection, pending-arg peek/stand semantics with op-32 and
+legacy agreement, exact stress alloc/clear per document, latin-1
+decode copy vs borrowed UTF-8, resets restamping three with the
+rest standing stale, reloads re-parsing fresh (stress surviving),
+unknown doc/op answering 0 mutating nothing, batch-45/47/49 reads
+re-pinned at their exact observed roster (intent IDLE, grid 0 on
+the no-grid fixture).
+
+Verified (Linux, bases 5909ec2/f2d4dc7): RED pre-fix RESULT FAIL
+exit 1 (24 legs); `transient_route_doc` RESULT PASS;
+`make multidoc-test` PASS (36 RESULT PASS legs, two_docs 200 cycles
+growth 0 KiB, v8_forged_handle PASS, core_snapshot unchanged dom
+`afd8f0618564a522` scene `4ca1509b333d7406` sem `efd68a939062bed7`);
+`make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+`make form-input-test` ALL PASS; `make pointer-selection-test` all
+checks passed; `make citations` PASS (1531);
+`regression_gate --help` exit 0 + `--self-test` PASS; WPT url 912/915
+identical baseline (7901dcf), 0 crashed/timed-out. Evidence:
+docs/evidence/issue-206/raw/judges-batch50*.log. #206 stays OPEN:
+the variable-document record stage remains; #243 blocked on it.
+Not pushed to main.
+
+Raw logs: raw/judges-batch50-red.log, raw/judges-batch50-build.log,
+raw/judges-batch50-green.log, raw/judges-batch50-multidoc.log,
+raw/judges-batch50-citations.log, raw/judges-batch50-pageclick.log,
+raw/judges-batch50-forminput.log, raw/judges-batch50-pointersel.log,
+raw/judges-batch50-v8judge.log, raw/judges-batch50-rg.log,
+raw/judges-batch50-rg-help.log, raw/judges-batch50-wpt.log,
+raw/judges-batch50-wpt.json, raw/judges-batch50-wpt.html,
+raw/judges-batch50-jsprims-grep.log.
