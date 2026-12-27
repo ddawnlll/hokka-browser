@@ -15,6 +15,7 @@ Verifies:
          Pin acceptance of every tokenizer state with its last-tag match rule, and D-mode equivalence.
          Pin case-insensitive last-tag matching (spaces are significant), exact D/T JSON escaping, and doctype/self-closing/attribute token shapes.
          Pin extra-bar T-header rejection, invalid-UTF-8 replacement, valid multibyte preservation, raw DEL and CRLF normalization.
+         Pin exact D-mode/state fields, long-zero and overflowing lengths, short payloads, header whitespace, empty payloads in every state, D NUL payloads and long last-tag fields.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -634,6 +635,68 @@ def test_cli_script_opt_in():
         fields = json.loads(d_records[0], object_pairs_hook=unique_fields)
         if not isinstance(fields, dict) or fields != {"ok": True, "out": d_cr}:
             raise AssertionError(f"unexpected D CRLF result: {fields!r}")
+        # D mode is exactly one byte, '0' or '1' at hdr[2] with the last bar
+        # at hdr+3 (cli/hokka_cli.c): multi-digit, long-zero, empty and
+        # whitespace-padded modes are framing failures, bare and as suffixes.
+        # Lengths are strtol-bounded (64-bit long): values above INT_MAX and
+        # 2^32 must not wrap to a small accepted count, while arbitrarily
+        # many leading zeros still denote the same small count. Short
+        # counted payloads (D or T) stop the batch keeping completed records.
+        for frame in (b"D|00|0\n", b"D|01|0\n", b"D|10|0\n", b"D||0\n",
+                      b"D|00000000000000000001|0\n", b"D|0|2147483648\nx",
+                      b"D|0|4294967296\n", b"D|0|4294967297\nx",
+                      b"D|0|9999999999\nx", b"D|0|18446744073709551616\n",
+                      b"D|0|0002147483648\nx", b"D|0|" + b"9" * 5000 + b"\nx",
+                      b"T|||1\nx", b"T|data |||1\nx", b"T| data|||1\nx",
+                      b" D|0|0\n", b"\tD|0|0\n", b"D|0|0 \n", b"D|0|0\t\n",
+                      b"T|data||1 \nx", b"D|0|5\nxy", b"T|data||5\nxy"):
+            batch.write_bytes(frame)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stdout or rejected.stderr:
+                raise AssertionError(f"expected silent rejection of batch frame {frame!r}: exit={rejected.returncode}")
+        for suffix in (b"D|00|0\n", b"D|0|4294967296\n", b"D|0|4294967297\nx",
+                       b"T|||1\nx", b"D|0|5\nxy", b"T|data||5\nxy"):
+            batch.write_bytes(b"D|0|0\n" + suffix)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stderr or rejected.stdout != expected_prefix:
+                raise AssertionError(f"unexpected framing suffix {suffix!r}: exit={rejected.returncode}")
+        for frame, outputs in (
+                (b"D|0|" + b"0" * 100 + b"\n", [empty_document]),
+                (b"D|0|" + b"0" * 5000 + b"1\nx",
+                 ["| <html>\n|   <head>\n|   <body>\n|     \"x\"\n"]),
+                (b"D|0|00000000000000000001\nx",
+                 ["| <html>\n|   <head>\n|   <body>\n|     \"x\"\n"]),
+                (b"D|0|3\na\x00b",
+                 ["| <html>\n|   <head>\n|   <body>\n|     \"ab\"\n"])):
+            batch.write_bytes(frame)
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(records) != len(outputs):
+                raise AssertionError(f"unexpected long-zero/NUL batch {frame[:40]!r}: exit={complete.returncode}")
+            for record, expected in zip(records, outputs):
+                fields = json.loads(record, object_pairs_hook=unique_fields)
+                if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
+                    raise AssertionError(f"unexpected long-zero/NUL result for {frame[:40]!r}")
+        # Every state accepts an empty counted payload as an empty token
+        # list, and a long last-tag field is data (ignored in data state),
+        # never a framing or truncation failure.
+        for state in (b"data", b"rcdata", b"rawtext", b"script", b"plaintext", b"cdata"):
+            batch.write_bytes(tokenizer_frame(state, b"", b""))
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(records) != 1:
+                raise AssertionError(f"unexpected empty-payload batch for state {state!r}")
+            fields = json.loads(records[0], object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields != {"ok": True, "out": []}:
+                raise AssertionError(f"unexpected empty-payload result for state {state!r}")
+        batch.write_bytes(tokenizer_frame(b"data", b"a" * 100000, b"x"))
+        complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+        records = complete.stdout.splitlines()
+        if complete.returncode or complete.stderr or len(records) != 1:
+            raise AssertionError("unexpected long last-tag batch")
+        fields = json.loads(records[0], object_pairs_hook=unique_fields)
+        if not isinstance(fields, dict) or fields != {"ok": True, "out": [["Character", "x"]]}:
+            raise AssertionError("unexpected long last-tag result")
         # Batch framing requires a seekable regular file: character devices
         # and directories are usage failures, never empty batches. Missing
         # files share that silent exit (open_batch_input / fseek checks).
