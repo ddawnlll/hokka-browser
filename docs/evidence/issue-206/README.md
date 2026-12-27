@@ -2678,3 +2678,49 @@ raw/judges-batch44-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+### Batch 45 — trampoline counters resolve in the named document
+
+- New ops 38-40 on `hokka_doc_state_op` answer the named
+  document's live `pending_intent` (raw armed kind peeked without
+  consuming — 0 = nothing queued, NOT the op-31 derivation),
+  `next_lis_id` and `next_frame_id` (plain per-engine counters;
+  the routed mints tag chrome's). `dom_reset` restamps all three
+  to 0/1/1 (closed document answers 0/1/1); ops 0-37 keep exact
+  pinned semantics. No new legacy read export exists for any of
+  the three (batch-19 ops 30-32 queue/consume/arg; batch-14 frame
+  ops 5/6 read orphans/default-runs), so nothing changes
+  semantics. No `__hk_*` prim exposes it (#19).
+  Judge: `trampoline_counters_route_doc_test` (both documents
+  stand at 0/1/1 after load; routed registration/begin advance
+  only the named counter by exactly 1 and mint the pre-read id,
+  tagged for chrome; armed intent peeks without disarming and
+  falls to idle only after the consuming step; removal/end never
+  rewind; legacy selection-bound writes advance the selected
+  document only; routed resets restamp 0/1/1 with bytes clipping
+  to 0; unknown doc/op answer 0 and mutate nothing; batch-19
+  step ops, batch-14 frame counters and batch-43 dirty flags
+  re-pinned), all prior route judges PASS (31 RESULT PASS legs),
+  two_docs PASS (200 cycles growth 0 KiB), v8_forged_handle PASS,
+  core_snapshot unchanged (dom `afd8f0618564a522`, scene
+  `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1501).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch45-red.log, raw/judges-batch45-green.log,
+raw/judges-batch45-multidoc.log, raw/judges-batch45-citations.log,
+raw/judges-batch45-pageclick.log, raw/judges-batch45-forminput.log,
+raw/judges-batch45-pointersel.log, raw/judges-batch45-v8judge.log,
+raw/judges-batch45-rg.log, raw/judges-batch45-rg-help.log,
+raw/judges-batch45-wpt.log, raw/judges-batch45-wpt.json,
+raw/judges-batch45-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

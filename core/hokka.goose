@@ -2531,10 +2531,23 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // exact pinned semantics. No legacy read export exists for the
 // style/semantic flags (scene dirtiness rides only the
 // selection-bound needs_layout side effect), so nothing changes
-// semantics. Unknown ops and unknown
+// semantics. Unknown ops and
 // doc_ids answer 0 and mutate neither engine. Script boundary
 // unchanged: no `__hk_*` prim exposes this export (host/js_prims.c
 // gate unaffected, #19).
+// Batch 45 fills ops 38-40: the named document's trampoline
+// counters (`Engine.pending_intent` armed kind peeked raw — 0 =
+// nothing queued, NOT the op-31 consuming derivation — plus
+// `next_lis_id` / `next_frame_id`, the plain counters the routed
+// listener/frame mints advance; core/dispatch.goose). Until op 38
+// the armed kind was observable only by consuming it (op 31
+// `step_next` clears it and derives ACT_SUBMIT_GPU/ACT_WAIT_OS),
+// and the next-id counters had no read at all — only the minted
+// ids themselves, selection-bound orphan/default-run reads
+// (batch-14 frame ops 5/6) aside. All three reads are pure, and
+// `dom_reset` restamps them to 0/1/1 (closed document answers
+// 0/1/1), so a host never mistakes a closed document for a loaded
+// one. Ops 0-37 keep their exact pinned semantics.
 export fn hokka_doc_state_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
     if doc_id == DOC_PAGE {
         return hokka_doc_state_op__doc(eng_page, op, arg1, arg2, arg_bytes);
@@ -2623,6 +2636,18 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if eng.semantic_dirty { return 1; }
         return 0;
     }
+    // Batch 45 (#206): the trampoline counters and the armed
+    // intent peek. Op 38 answers the raw `pending_intent` armed
+    // kind (0 = nothing queued) WITHOUT consuming it — op 31
+    // `step_next` clears it and derives ACT_SUBMIT_GPU/
+    // ACT_WAIT_OS, so the standing kind was observable only by
+    // disarming it. Ops 39/40 answer the plain next-id counters
+    // `listener_add`/`dispatch_begin` will mint from (the routed
+    // exports tag chrome mints; the counters stay untagged).
+    // All three are restamped by `dom_reset` (0/1/1).
+    if op == 38 { return eng.pending_intent as u64; }
+    if op == 39 { return eng.next_lis_id as u64; }
+    if op == 40 { return eng.next_frame_id as u64; }
     0
 }
 
