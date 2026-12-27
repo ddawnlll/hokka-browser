@@ -17,6 +17,7 @@ Verifies:
          Pin extra-bar T-header rejection, invalid-UTF-8 replacement, valid multibyte preservation, raw DEL and CRLF normalization.
          Pin exact D-mode/state fields, long-zero and overflowing lengths, short payloads, header whitespace, empty payloads in every state, D NUL payloads and long last-tag fields.
          Pin D-mode 1 equivalence under CRLF, NUL, invalid-UTF-8 and long-zero lengths, bare and as suffixes.
+         Pin T-frame length bounds shared with D: digit-first decimals, long-zero acceptance, strtol overflow and short payloads, bare and as suffixes.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -739,6 +740,42 @@ def test_cli_script_opt_in():
             rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
             if rejected.returncode != 1 or rejected.stderr or rejected.stdout != expected_prefix:
                 raise AssertionError(f"unexpected D|1 framing suffix {suffix!r}: exit={rejected.returncode}")
+        # T lengths share the digit-first strtol gate with D (cli/hokka_cli.c
+        # validates blen before the T/D dispatch): long-zero spellings of a
+        # small count are accepted, while INT_MAX+1, 2^32 wraps, strtol
+        # overflow, non-digit/whitespace spellings and short counted
+        # payloads stop the batch silently, bare and as suffixes.
+        for frame, expected in (
+                (b"T|data||" + b"0" * 5000 + b"1\nx", [["Character", "x"]]),
+                (b"T|data||00000000000000000001\nx", [["Character", "x"]])):
+            batch.write_bytes(frame)
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(records) != 1:
+                raise AssertionError(f"unexpected T long-zero batch {frame[:40]!r}: exit={complete.returncode}")
+            fields = json.loads(records[0], object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
+                raise AssertionError(f"unexpected T long-zero result for {frame[:40]!r}")
+        for frame in (b"T|data||\n", b"T|data||1junk\nx", b"T|data||+1\nx",
+                      b"T|data|| 1\nx", b"T|data||1 \nx", b"T|data||1\t\nx",
+                      b"T|data||2147483648\nx", b"T|data||4294967296\n",
+                      b"T|data||4294967297\nx", b"T|data||9999999999\nx",
+                      b"T|data||18446744073709551616\n",
+                      b"T|data||0002147483648\nx",
+                      b"T|data||" + b"9" * 5000 + b"\nx",
+                      b"T|rcdata|title|2147483648\nx",
+                      b"T|script|script|4294967296\n",
+                      b"T|data||5\nxy"):
+            batch.write_bytes(frame)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stdout or rejected.stderr:
+                raise AssertionError(f"expected silent rejection of T length frame {frame[:40]!r}: exit={rejected.returncode}")
+        for suffix in (b"T|data||2147483648\nx", b"T|data||" + b"9" * 5000 + b"\nx",
+                       b"T|data||5\nxy"):
+            batch.write_bytes(b"D|0|0\n" + suffix)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stderr or rejected.stdout != expected_prefix:
+                raise AssertionError(f"unexpected T length framing suffix {suffix[:40]!r}: exit={rejected.returncode}")
         # Batch framing requires a seekable regular file: character devices
         # and directories are usage failures, never empty batches. Missing
         # files share that silent exit (open_batch_input / fseek checks).
