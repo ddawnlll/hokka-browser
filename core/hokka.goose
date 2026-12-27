@@ -338,6 +338,39 @@ export fn hokka_viewport_op(doc_id: u32) -> ViewportSize {
     ViewportSize { .. }
 }
 
+// Per-document body of hokka_root_font_size_op; `eng` is the document
+// `doc_id` names [M:I1].
+fn hokka_root_font_size__doc(eng: Engine&) -> f32 {
+    eng.root_font_size
+}
+
+// Multiplexed per-document root font size read (batch 30, #206). The
+// root font size is per-document stamped state — the live rem base
+// `calc_units` hands to length resolution, reset to 16.0 and
+// restamped from the <html> style on every recompute
+// (core/css.goose) — but unlike content height (batch 22) and the
+// viewport pair (batch 29) it had no host read at all: a host
+// composing both documents under one selection could only derive it
+// from a 2rem box's laid-out height. It is a single f32 and cannot
+// ride the u64 numeric multiplex without loss (a sub-milli root
+// such as `font-size:16.0009px` truncates under any milli-px
+// encoding), so the read gets its own float-returning multiplex,
+// mirroring `hokka_content_height_op`: the document `doc_id` names'
+// exact stamped size (16.0 for a never-recomputed document, whose
+// field still holds the default), or 0.0 for an unknown doc_id. No
+// legacy export exists for this scalar, so nothing changes
+// semantics. Script boundary unchanged: no `__hk_*` prim exposes
+// this export (host/js_prims.c has no root-font prim, #19).
+export fn hokka_root_font_size_op(doc_id: u32) -> f32 {
+    if doc_id == DOC_PAGE {
+        return hokka_root_font_size__doc(eng_page);
+    }
+    if doc_id == DOC_CHROME {
+        return hokka_root_font_size__doc(eng_chrome);
+    }
+    0.0
+}
+
 // Returns the resolved ARGB viewport canvas background color (CSS Backgrounds §2.11.2) [M:0.5.2§10b].
 export fn hokka_canvas_bg_color() -> u32 {
     if doc_cur == DOC_CHROME {

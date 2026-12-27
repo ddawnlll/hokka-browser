@@ -1631,3 +1631,66 @@ raw/probe-batch29.log, raw/probe-batch29b.c, raw/probe-batch29b.log.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+## Batch 30 — root font size resolves losslessly in the named document
+
+One per-document f32 scalar still had no host read at all:
+`Engine.root_font_size` (default 16.0) — the live rem base
+`calc_units` hands to length resolution (core/css.goose:98), reset
+to 16.0 and restamped from the `<html>` style on every recompute
+(core/css.goose:2677, :2885). Unlike content height (batch 22) and
+the viewport pair (batch 29) it had no named-document read: a host
+composing page+chrome under one selection could only derive it
+from a 2rem box's laid-out height. One float-returning multiplex
+`hokka_root_font_size_op(doc_id)` (batch-22 precedent, no signature
+change to any existing export): the named document's exact stamped
+f32 — 16.0 for a never-recomputed document, whose field still holds
+the default — or 0.0 for an unknown doc_id. The read cannot ride
+the u64 numeric multiplex without loss (a sub-milli root such as
+`font-size:16.0009px` truncates under any milli-px encoding).
+Script boundary unchanged: no `__hk_*` prim exposes the new export
+(grep-verified in host/js_prims.c: 0 hits, #19). New judge
+`judges/multidoc/root_font_size_route_doc_test.c` (wired into
+`make multidoc-test`); the side-effect discriminator was
+probe-verified before the judge was written (raw/probe-batch30.c:
+`html{font-size:20.5px}` → 2rem box 41.0 in page, `9.25px` → 18.5
+in chrome, default 32.0, and a routed reset closes the named
+document back to the 16.0 default).
+
+Batch 30 verified locally (Linux, this worktree, base `188862a`):
+- RED pre-fix: `hokka_root_font_size_op` undeclared, build exit 2
+  (raw/judges-batch30-red.log).
+- `root_font_size_route_doc` RESULT PASS: the routed read names
+  page 20.5 / chrome 9.25 from either selection, keeps the
+  sub-milli fraction of `16.0009px` (exact f32 vs strtof — a
+  milli-px u64 route would answer 16.0 and fail), survives a
+  width-only routed relayout with the stamp standing, answers 0.0
+  for an unknown doc_id mutating neither root nor nodes, restores
+  the 16.0 default after a routed reset (2rem side effect agrees),
+  and leaves chrome pinned throughout; batch-29 viewport pair
+  pinned untouched.
+- `make multidoc-test` PASS: all route judges PASS, two_docs PASS
+  (page 142/chrome 7, 200 cycles growth 0 KiB), v8_forged_handle
+  PASS, core_snapshot unchanged (dom `afd8f0618564a522`, scene
+  `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1410).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS (raw/judges-batch30-rg-help.log, raw/judges-batch30-rg.log).
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch30-red.log, raw/judges-batch30-build.log,
+raw/judges-batch30-multidoc.log, raw/judges-batch30-citations.log,
+raw/judges-batch30-pageclick.log, raw/judges-batch30-forminput.log,
+raw/judges-batch30-pointersel.log, raw/judges-batch30-v8judge.log,
+raw/judges-batch30-rg.log, raw/judges-batch30-rg-help.log,
+raw/judges-batch30-cli.log, raw/judges-batch30-wpt.log,
+raw/judges-batch30-wpt-url.json, raw/judges-batch30-wpt-url.html,
+raw/probe-batch30.c, raw/probe-batch30.log.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.
