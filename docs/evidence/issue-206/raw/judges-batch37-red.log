@@ -1,0 +1,10 @@
+FAIL doc_state_op_text(charset, page) from page selection
+FAIL doc_state_op_text(charset, chrome) from page selection
+FAIL charset op names each document from chrome selection (pinned)
+FAIL page load consuming its hint leaves chrome hint and nodes pinned
+FAIL page charset hint survives a routed reset (dom_reset never touches it)
+FAIL page reset leaves chrome hint and nodes pinned
+FAIL both charset hints survive the routed chrome reset from chrome selection
+FAIL unknown-doc/op charset reads mutate no hint, nodes or bytes
+FAIL legacy charset setter under page arms page only (pinned)
+RESULT FAIL
