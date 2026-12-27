@@ -84,8 +84,41 @@ Batch 3 verified locally (Linux, this worktree, base `bd70dd3`):
 - `python3 judges/wpt_runner.py --hokka-only --suite url`: 912/915
   (99.7%) — identical to batch-1/2 baseline; 3 pre-existing FAILs.
 
+Batch 4 (this commit, base `8b8ceda`): host-wide low-memory notification
+reaches both parked isolates. Batches 2–3 keyed every V8 observable by
+the Goose-selected document, and `hokka_v8_low_memory_notification`
+followed the same rule — but its callers are OS memory-pressure handlers
+(windows/macos/linux shells), so pressure arriving while chrome was
+selected never reclaimed the page isolate's heap (and vice versa), despite
+the "isolate(s)" contract. It now iterates both `[page, chrome]` slots,
+notifies each parked isolate, and writes each heap snapshot to its own
+slot via the new `set_last_heap_stats_at` helper. Entering a parked
+isolate runs no script and reads no DOM, so the unselected document is
+untouched apart from reclaiming its heap — no cross-document access.
+No ABI signature change. Extended `test_v8_realms_isolated_per_document`
+(heap phase): page garbage (50k objects) grows the page heap, is dropped,
+and low-memory pressure delivered while chrome is selected must still
+reclaim the page heap below the garbage peak, with page state intact.
+
+Batch 4 verified locally (Linux, this worktree, base `8b8ceda`):
+- `cargo test --lib` (host/v8-host, rusty_v8 v136): 6 passed, 0 failed —
+  incl. extended isolation test (heap phase) and the parked-isolate
+  low-memory probe. RED before the fix: page heap 1,159,896 -> 7,052,568
+  used bytes unreclaimed while chrome selected.
+- `make core` exit 0; `make multidoc-test` PASS (page 142/chrome 7,
+  200 cycles growth 0 KiB; core_snapshot hashes unchanged:
+  dom `afd8f0618564a522`, scene `d3bff6648ee843f8`, sem `8c4134413dacff63`).
+- `make page-click-test` exit 0 (CLICKED OK, flex reflow, MessageChannel;
+  required a worktree-local `CARGO_TARGET_DIR` rebuild — the shared
+  `~/.cache/tetik-target` artifact referenced foreign-tree symbols
+  `hokka_doc_encoding`/`hokka_encoding_encode_bytes`; stale
+  `build/libhokka_v8.a` also had to be refreshed).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`: 912/915
+  (99.7%) — identical to batch-1/2/3 baseline; 3 pre-existing FAILs.
+
 Raw log: raw/judges.log. #206 stays OPEN: the variable-document stage
 (records in shared arrays keyed by doc_id for a variable number of
-documents) is not done — batches 2–3 complete the two fixed documents'
-V8 realms and observables. #243 (iframe subdocuments) remains blocked
-on that stage.
+documents) is not done — batches 2–4 complete the two fixed documents'
+V8 realms, observables and pressure handling. #243 (iframe
+subdocuments) remains blocked on that stage.

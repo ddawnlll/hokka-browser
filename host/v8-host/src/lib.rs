@@ -465,6 +465,13 @@ fn set_last_heap_stats(stats: HokkaV8HeapStats) {
     LAST_HEAP_STATS.with(|s| s.borrow_mut()[current_doc_index()] = stats);
 }
 
+// Stores document slot `doc_index`'s heap snapshot (#206). Host-wide
+// notifications (low-memory pressure) refresh slots that are not the
+// Goose-selected document, so they cannot use `current_doc_index()`.
+fn set_last_heap_stats_at(doc_index: usize, stats: HokkaV8HeapStats) {
+    LAST_HEAP_STATS.with(|s| s.borrow_mut()[doc_index] = stats);
+}
+
 // Stores the selected document's storage snapshot (#206).
 fn set_last_storage_json(json: String) {
     LAST_STORAGE_JSONS.with(|s| s.borrow_mut()[current_doc_index()] = json);
@@ -1830,29 +1837,35 @@ pub extern "C" fn hokka_v8_heap_stats(out: *mut HokkaV8HeapStats) -> c_int {
     0
 }
 
-// Notifies active V8 isolate(s) with low memory pressure / GC notification
-// and refreshes recorded heap statistics [M:0.5.2§6.4].
+// Notifies every parked V8 isolate with low memory pressure / GC
+// notification and refreshes each recorded heap statistic [M:0.5.2§6.4].
+// Pressure is host-wide (OS memory warning), so both documents' isolates
+// are notified even though only one is Goose-selected (#206 batch 4):
+// entering a parked isolate runs no script and reads no DOM, so the
+// unselected document's state is untouched apart from reclaiming its heap.
 #[no_mangle]
 pub extern "C" fn hokka_v8_low_memory_notification() {
-    let mut vm_opt = ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()].take());
-    if let Some(ref mut vm) = vm_opt {
-        let stats = vm.with_entered(|iso, ctx_g, _| {
-            iso.memory_pressure_notification(v8::MemoryPressureLevel::Critical);
-            iso.low_memory_notification();
-            {
-                let hs = &mut v8::HandleScope::new(iso);
-                let ctx = v8::Local::new(hs, ctx_g);
-                let sc = &mut v8::ContextScope::new(hs, ctx);
-                if let Some(plat) = V8_PLATFORM.get() {
-                    while v8::Platform::pump_message_loop(plat, sc, false) {}
+    for doc_index in [DOC_PAGE_INDEX, DOC_CHROME_INDEX] {
+        let mut vm_opt = ACTIVE_VMS.with(|a| a.borrow_mut()[doc_index].take());
+        if let Some(ref mut vm) = vm_opt {
+            let stats = vm.with_entered(|iso, ctx_g, _| {
+                iso.memory_pressure_notification(v8::MemoryPressureLevel::Critical);
+                iso.low_memory_notification();
+                {
+                    let hs = &mut v8::HandleScope::new(iso);
+                    let ctx = v8::Local::new(hs, ctx_g);
+                    let sc = &mut v8::ContextScope::new(hs, ctx);
+                    if let Some(plat) = V8_PLATFORM.get() {
+                        while v8::Platform::pump_message_loop(plat, sc, false) {}
+                    }
+                    sc.perform_microtask_checkpoint();
                 }
-                sc.perform_microtask_checkpoint();
-            }
-            heap_stats_from_isolate(iso)
-        });
-        set_last_heap_stats(stats);
+                heap_stats_from_isolate(iso)
+            });
+            set_last_heap_stats_at(doc_index, stats);
+        }
+        ACTIVE_VMS.with(|a| a.borrow_mut()[doc_index] = vm_opt);
     }
-    ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()] = vm_opt);
 }
 
 // Copies a JSON snapshot of document.cookie, localStorage, and sessionStorage
@@ -2443,6 +2456,45 @@ mod tests {
         let page_storage2 = storage_json_here();
         assert!(page_storage2.contains("page-value"),
                 "page storage lost after switch: {page_storage2}");
+
+        // Heap phase (#206 batch 4): low-memory notification is a host-wide
+        // pressure signal, so it must reach both parked isolates even while
+        // chrome is selected — the page heap must actually reclaim there.
+        fn heap_stats_here() -> HokkaV8HeapStats {
+            let mut stats = HokkaV8HeapStats::default();
+            assert_eq!(hokka_v8_heap_stats(&mut stats), 0);
+            stats
+        }
+        let page_heap_before = heap_stats_here();
+        assert!(page_heap_before.used_heap_bytes > 0);
+        assert_eq!(
+            eval_str(b"window.__page_garbage = []; for (let i = 0; i < 50000; i++) window.__page_garbage.push({i: i, s: 'page-garbage-' + i}); 'made'").trim_matches('"'),
+            "made"
+        );
+        let page_heap_peak = heap_stats_here();
+        assert!(
+            page_heap_peak.used_heap_bytes > page_heap_before.used_heap_bytes,
+            "garbage must grow page heap: {page_heap_before:?} -> {page_heap_peak:?}"
+        );
+        assert_eq!(
+            eval_str(b"window.__page_garbage = null; 'dropped'").trim_matches('"'),
+            "dropped"
+        );
+        // Pressure arrives while chrome is selected; the page isolate is
+        // parked unselected and must still be notified.
+        unsafe {
+            assert_eq!(hokka_doc_select(1), 0);
+        }
+        hokka_v8_low_memory_notification();
+        unsafe {
+            assert_eq!(hokka_doc_select(0), 1);
+        }
+        let page_heap_after = heap_stats_here();
+        assert!(
+            page_heap_after.used_heap_bytes < page_heap_peak.used_heap_bytes,
+            "low-memory while chrome selected must reclaim page heap: peak {page_heap_peak:?} -> after {page_heap_after:?}"
+        );
+        assert_eq!(eval_str(b"window.__page_secret").trim_matches('"'), "page-only");
 
         drop_active_vm();
     }
