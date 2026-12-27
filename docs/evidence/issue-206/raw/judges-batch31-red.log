@@ -1,0 +1,9 @@
+RED batch31 pre-fix build of doc_mode_route_doc_test (base 9eb2ca6)
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_mode_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_mode_route_doc_test
+judges/multidoc/doc_mode_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_mode_route_doc_test.c:181:23: error: implicit declaration of function ‘hokka_doc_mode_op’; did you mean ‘hokka_doc_state_op’? [-Wimplicit-function-declaration]
+  181 |         uint64_t pq = hokka_doc_mode_op(MODE_QUIRKS, DOC_PAGE);
+      |                       ^~~~~~~~~~~~~~~~~
+      |                       hokka_doc_state_op
+make: *** [Makefile:392: build/doc_mode_route_doc_test] Error 1
+exit=2
