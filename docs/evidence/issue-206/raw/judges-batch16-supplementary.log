@@ -1,0 +1,73 @@
+python3 scripts/check-citations.py
+citation check passed: 1320 citations verified against docs/monograph.md
+citations_exit=0
+cd host/v8-host && cargo run --release
+   Compiling hokka-v8-host v0.2.0 (/home/quant/src/hokka-336h/host/v8-host)
+    Finished `release` profile [optimized] target(s) in 10.18s
+     Running `target/release/hokka-v8-host`
+[PASS] V0-1: intent-driven step, real V8 eval, and one-way JS->Goose export
+[PASS] V0-2: nested dispatch, live remove/add, real JS throw, capture/target/bubble
+[PASS] V0-3: real TerminateExecution in nested dispatch (60.7 ms, depth=0, isolate recovered)
+[PASS] V0-4: generational handles unlink/destroy + compaction
+[PASS] V0-5: memory reclamation with V8 alive (RSS KiB: start=27592, peak=94716, after_trim=27592)
+[PASS] V0-6: wrapper identity, UTF-8/astral strings, and GC finalization (finalized=51)
+[PASS] V0-7: Promise & microtask checkpoint ordering (sync,p1:1,p2:2)
+[PASS] V0-8: real V8 ES Modules with cyclic dependency (result=42)
+[PASS] V0-9: real V8 WebAssembly sync + async compile smoke (42:42)
+[PASS] V0-10: multi-isolate lifecycle & arbitrary-order disposal (4 isolates, order 2->0->3->1)
+ALL V0 REAL-V8 JUDGES PASSED
+v8_exit=0
+gcc -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -Ibuild -Ihost -Icore judges/page_click_test.c host/page_pointer.c host/chrome_shell.c host/browser_ui.c host/l10n_settings.c host/l10n_detect_posix.c build/libhokka_v8.a build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lcurl -lstdc++ -lpthread -ldl -lm -o build/page_click_test
+judges/page_click_test.c: In function ‘main’:
+judges/page_click_test.c:53:21: warning: initialization discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+   53 |     sl_u8 bytes = { (const uint8_t *)html, (int64_t)strlen(html) };
+      |                     ^
+judges/page_click_test.c:95:22: warning: initialization discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+   95 |     sl_u8 fbytes = { (const uint8_t *)fbuf, (int64_t)flen };
+      |                      ^
+judges/page_click_test.c:111:22: warning: initialization discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+  111 |     sl_u8 ibytes = { (const uint8_t *)iform, (int64_t)strlen(iform) };
+      |                      ^
+judges/page_click_test.c:122:22: warning: initialization discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+  122 |     sl_u8 pbytes = { (const uint8_t *)fbuf, (int64_t)flen };
+      |                      ^
+./build/page_click_test
+scripts rc=0 
+scene[0] kind=1 x=8 y=8 w=222 h=70 slot=5
+scene[1] kind=2 x=19 y=13 w=40 h=19 slot=6
+scene[2] kind=2 x=8 y=94 w=88 h=19 slot=8
+owner handle=4294967301 slot=5
+page rect x=273 y=49 w=751 h=591 doc_cur(before show)=0
+doc_cur(after show)=0
+fired=1
+out text="CLICKED OK" err=0
+demos scripts rc=0 
+demos owner slot=65
+demos fired=1
+flex-output="Bravo now flex-grows 4x: the row reflows live." err=0
+input click fired=1 focused=1
+typed consumed=1 value=Hokka! (len=6)
+ping scripts rc=0 
+ping fired=1 js-output="Ping pong completed 5 hops over MessageChannel." err=0
+clone fired=1 js-output="Cloned: {}; sender buffer detached to 0 bytes." err=0
+pageclick_exit=0
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/form_input_judge.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/form_input_test
+./build/form_input_test
+ok:   scene has a search input box
+ok:   click focuses the search input
+ok:   printable key does not submit
+ok:   printable key does not submit
+ok:   printable key does not submit
+ok:   printable key does not submit
+ok:   typed hoka is stored in value
+ok:   backspace does not submit
+ok:   backspace deletes one char
+ok:   retyped a restores hoka
+ok:   UTF-8 key encodes two bytes
+ok:   backspace deletes a whole UTF-8 char
+ok:   retyped a restores hoka again
+ok:   Space encodes as + in GET query
+ok:   click off input clears focus
+ok:   unfocused value is empty
+ALL PASS
+form_exit=0

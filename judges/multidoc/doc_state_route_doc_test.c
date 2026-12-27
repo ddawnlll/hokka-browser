@@ -415,19 +415,18 @@ int main(int argc, char **argv) {
     check(page_tab1 == 1 && page_tab2 == 2, label);
     check(hokka_doc_state_op(DOC_TAB_STATE, DOC_PAGE, page_tab1, 0, 0) == TAB_ACTIVE,
           "tab state(page,t1)=Active");
-    check(hokka_doc_state_op(DOC_TAB_GPU_BYTES, DOC_PAGE, page_tab1, 0, 0,
-                             0) == 4096,
+    check(hokka_doc_state_op(DOC_TAB_GPU_BYTES, DOC_PAGE, page_tab1, 0, 0) == 4096,
           "tab gpu(page,t1)=4096 (arg1=tab_id)");
     hokka_doc_select(DOC_CHROME);
     uint32_t chrome_tab1 = hokka_doc_state_op(DOC_TAB_REGISTER, DOC_CHROME, 0, 0, 777);
     snprintf(label, sizeof(label), "tab register(chrome) id 1 (got %u)", chrome_tab1);
     check(chrome_tab1 == 1, label);
     check(hokka_doc_state_op(DOC_TAB_STATE, DOC_CHROME, chrome_tab1, 0, 0) == TAB_ACTIVE &&
-          hokka_doc_state_op(DOC_TAB_GPU_BYTES, DOC_CHROME, chrome_tab1, 0, 0, 0) == 777,
+          hokka_doc_state_op(DOC_TAB_GPU_BYTES, DOC_CHROME, chrome_tab1, 0, 0) == 777,
           "tab state/gpu(chrome,t1) independent");
     // Page tabs untouched by the chrome register.
     check(hokka_doc_state_op(DOC_TAB_STATE, DOC_PAGE, page_tab1, 0, 0) == TAB_ACTIVE &&
-          hokka_doc_state_op(DOC_TAB_GPU_BYTES, DOC_PAGE, page_tab1, 0, 0, 0) == 4096,
+          hokka_doc_state_op(DOC_TAB_GPU_BYTES, DOC_PAGE, page_tab1, 0, 0) == 4096,
           "page tab untouched by chrome register");
     // Chrome has no tab 2: pinned legacy fallbacks.
     check(hokka_doc_state_op(DOC_TAB_STATE, DOC_CHROME, 2, 0, 0) == TAB_DISCARDED,
@@ -614,7 +613,7 @@ int main(int argc, char **argv) {
     check(slice_eq(slice, slen, "page.css"),
           "legacy ext_css under page names page (pinned)");
     slice = hokka_script_code(0, &slen);
-    check(slice_eq(slice, slen, "var q=1;"),
+    check(slice_eq(slice, slen, "var _x=1;"),
           "legacy script_code under page names page (pinned)");
     (void)hokka_doc_select(DOC_CHROME);
     slice = hokka_doc_title(&slen);

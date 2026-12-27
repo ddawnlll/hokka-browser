@@ -2060,6 +2060,156 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
     ledger_doc_bytes(doc_id)
 }
 
+// Multiplexed per-document state query (batch 16, #206). The document-
+// state read family (counts, metadata, ledger totals, tab lifecycle)
+// and the numeric mutation family (layout, append-css, tab transitions)
+// historically resolved only in doc_cur's engine, so a host record
+// naming "the chrome document's node count" under page selection
+// silently got the page's figure. This export routes by the explicit
+// doc_id (DOC_PAGE/DOC_CHROME) from either selection; the legacy
+// selection-bound exports keep their exact semantics (pinned by the
+// batch-16 judge). Ops returning u64 ride here: counts (0 nodes,
+// 1 styles, 2 css rules, 3 scripts, 4 ext-css, 5 images,
+// 6 font-faces, 7 scene items, 8 semantic nodes), 9 sleep-background
+// (arg1 = active tab id, in the named document), 10 tab-register
+// (arg_bytes = initial GPU bytes), 11 tab-transition (arg1 = tab id,
+// arg2 = new state), 12 tab-state (arg1 = tab id; 4 Discarded for an
+// unknown tab, the legacy fallback), 13 tab-gpu-bytes (arg1 = tab id),
+// 14 tab-set-reason (arg1 = tab id, arg2 = reason), 15 tab-set-gpu-
+// bytes (arg1 = tab id, arg_bytes = GPU bytes), 16/17/18 stage
+// timings in microseconds truncated to u64 (html/css/layout),
+// 19 ledger total bytes of the named document, 20 layout
+// (arg1 = viewport width in px milli, 1024.0 when 0),
+// 21 css-add is a no-op here (slice-carrying writes ride the text
+// multiplex), 22 append-css (arg1 = viewport width milli, 900.0
+// floor; empty text re-emits the named document's scene),
+// 23 compact (rebuilds the named document's slots; returns the
+// pre-compact slot count in that document), 24 trim (returns
+// trim_memory() of the process, 1; memory is process-wide),
+// 25 image-set-meta (arg1 = image index, arg_bytes = host img id;
+// intrinsic-size back-compat dimensions 0, failed 0),
+// 26 canvas background color, 27 content height in milli-px,
+// 28 script-is-module (arg1 = script index). Unknown ops and unknown
+// doc_ids answer 0 and mutate neither engine. Script boundary
+// unchanged: no `__hk_*` prim exposes this export (host/js_prims.c
+// gate unaffected, #19).
+export fn hokka_doc_state_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
+    if doc_id == DOC_PAGE {
+        return hokka_doc_state_op__doc(eng_page, op, arg1, arg2, arg_bytes);
+    }
+    if doc_id == DOC_CHROME {
+        return hokka_doc_state_op__doc(eng_chrome, op, arg1, arg2, arg_bytes);
+    }
+    0
+}
+
+// Per-document body of hokka_doc_state_op; `eng` is the document `doc_id`
+// names [M:I1].
+fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
+    if op == 0 { return eng.nodes.len as u64; }
+    if op == 1 { return eng.styles.len as u64; }
+    if op == 2 { return eng.css_rules.len as u64; }
+    if op == 3 { return eng.scripts.len as u64; }
+    if op == 4 { return eng.ext_css.len as u64; }
+    if op == 5 { return eng.images.len as u64; }
+    if op == 6 { return eng.font_faces.len as u64; }
+    if op == 7 { return eng.scene.len as u64; }
+    if op == 8 { ensure_semantic(eng); return eng.semantic.len as u64; }
+    if op == 9 { return tabs_sleep_background(eng, arg1) as u64; }
+    if op == 10 { return tab_register(eng, arg_bytes) as u64; }
+    if op == 11 { return tab_transition(eng, arg1, arg2 as u8) as u64; }
+    if op == 12 { return tab_get_state(eng, arg1) as u64; }
+    if op == 13 { return tab_get_gpu_bytes(eng, arg1); }
+    if op == 14 { return tab_set_reason(eng, arg1, arg2 as u8) as u64; }
+    if op == 15 { return tab_set_gpu_bytes(eng, arg1, arg_bytes) as u64; }
+    if op == 16 { return eng.timings.html_parse_us as u64; }
+    if op == 17 { return eng.timings.css_compute_us as u64; }
+    if op == 18 { return eng.timings.layout_us as u64; }
+    if op == 19 { return ledger_total_bytes(eng); }
+    if op == 20 {
+        let width = if arg1 == 0 { 1024.0 } else { (arg1 as f32) / 1000.0 };
+        return hokka_layout__doc(eng, width) as u64;
+    }
+    if op == 22 {
+        let width = if arg1 == 0 { 900.0 } else { (arg1 as f32) / 1000.0 };
+        return hokka_append_css__doc(eng, "", width) as u64;
+    }
+    if op == 23 { return hokka_compact__doc(eng) as u64; }
+    if op == 24 {
+        if trim_memory() { return 1; }
+        return 0;
+    }
+    if op == 25 {
+        hokka_image_set_meta__doc(eng, arg1, arg_bytes as u32, 0, 0, 0);
+        return 0;
+    }
+    if op == 26 { return eng.canvas_bg as u64; }
+    if op == 27 { return (eng.content_height * 1000.0) as u64; }
+    if op == 28 {
+        if arg1 >= eng.script_flags.len { return 0; }
+        return eng.script_flags[arg1] as u64;
+    }
+    0
+}
+
+// Multiplexed per-document state text query (batch 16, #206). Slice
+// reads and slice-carrying writes for the document-state family:
+// 0 title, 1 ext-css href (arg1 = index), 2 script src (arg1),
+// 3 script code (arg1), 4 font-face family (arg1), 5 font-face src
+// (arg1), 6 image src (arg1), 7 scene JSON, 8 semantic JSON,
+// 9 dom dump, 10 ledger JSON, 11 css-add (text = CSS bytes appended
+// without restyling; returns ""), 12 script-set-code (arg1 = script
+// index, text = source; returns the boolean as "1"/"0" through the
+// existing per-document body), 13 append-css (text = CSS bytes;
+// restyles and relayouts the named document at the legacy 900.0
+// floor; returns ""), 14 semantic table (text = attribute name).
+// Out-of-range indices and unknown ops/doc_ids answer "" and mutate
+// nothing. Script boundary unchanged: no `__hk_*` prim exposes this
+// export (#19).
+export fn hokka_doc_state_op_text(op: u32, doc_id: u32, arg1: u32, text: const u8[:]) -> const u8[:] {
+    if doc_id == DOC_PAGE {
+        return hokka_doc_state_op_text__doc(eng_page, op, arg1, text);
+    }
+    if doc_id == DOC_CHROME {
+        return hokka_doc_state_op_text__doc(eng_chrome, op, arg1, text);
+    }
+    ""
+}
+
+// Per-document body of hokka_doc_state_op_text; `eng` is the document
+// `doc_id` names [M:I1].
+fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8[:]) -> const u8[:] {
+    if op == 0 { return hokka_doc_title__doc(eng); }
+    if op == 1 { return hokka_ext_css_href__doc(eng, arg1); }
+    if op == 2 { return hokka_script_src__doc(eng, arg1); }
+    if op == 3 { return hokka_script_code__doc(eng, arg1); }
+    if op == 4 { return hokka_font_face_family__doc(eng, arg1); }
+    if op == 5 { return hokka_font_face_src__doc(eng, arg1); }
+    if op == 6 { return hokka_image_src__doc(eng, arg1); }
+    if op == 7 { return hokka_scene_json__doc(eng); }
+    if op == 8 { return hokka_semantic_json__doc(eng); }
+    if op == 9 { return hokka_dom_dump__doc(eng); }
+    if op == 10 { return hokka_ledger_json__doc(eng); }
+    if op == 11 {
+        hokka_css_add__doc(eng, text);
+        return "";
+    }
+    if op == 12 {
+        let ok = hokka_script_set_code__doc(eng, arg1, text);
+        if ok != 0 { return "1"; }
+        return "0";
+    }
+    if op == 13 {
+        let _ = hokka_append_css__doc(eng, text, 900.0);
+        return "";
+    }
+    if op == 14 {
+        semantic_table(eng, text);
+        return eng.out_buf[..];
+    }
+    ""
+}
+
 // --- UI locale (#238) ---
 // Locale is process-wide, not per-document: the chrome and the page share
 // one catalog, and switching must not disturb either Engine. These exports

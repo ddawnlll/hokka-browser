@@ -1,0 +1,14 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_state_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_state_route_doc_test
+judges/multidoc/doc_state_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_state_route_doc_test.c:327:82: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 211 [-Wformat-truncation=]
+  327 |     snprintf(label, sizeof(label), "text title(page) from chrome selection (got '%s')", buf);
+      |                                                                                  ^~     ~~~
+judges/multidoc/doc_state_route_doc_test.c:327:5: note: ‘snprintf’ output between 48 and 8239 bytes into a destination of size 256
+  327 |     snprintf(label, sizeof(label), "text title(page) from chrome selection (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_state_route_doc_test.c:331:84: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 209 [-Wformat-truncation=]
+  331 |     snprintf(label, sizeof(label), "text title(chrome) from chrome selection (got '%s')", buf);
+      |                                                                                    ^~     ~~~
+judges/multidoc/doc_state_route_doc_test.c:331:5: note: ‘snprintf’ output between 50 and 8241 bytes into a destination of size 256
+  331 |     snprintf(label, sizeof(label), "text title(chrome) from chrome selection (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

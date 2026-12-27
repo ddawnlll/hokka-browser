@@ -619,3 +619,78 @@ raw/judges-batch15-rg.log, raw/judges-batch15-wpt.log,
 raw/judges-batch15-v8judge.log. #206 stays OPEN: the
 variable-document record stage (doc_id records in shared arrays
 for iframes/DOMParser) remains; #243 remains blocked on that stage.
+
+Batch 16 (commits `2008ab9` RED judge + probe, fix commit; base
+`aec2c2f`): per-document state and numeric/text mutations resolve
+in the named document without consulting `doc_cur` (stage 1,
+mirroring batches 7-15). The unrooted document-state family — counts
+(nodes/styles/CSS rules/scripts/ext-CSS/images/font-faces/scene/
+semantic), metadata (title/content height/canvas/timings), entry
+slices (ext-CSS/script/font/image), CSS append paths, layout,
+Scene/Semantic/ledger/dom dumps, and the M4 tab ledger — had no
+document token and read only `doc_cur`. Two multiplexed exports
+(Goose exports are budget-capped): `hokka_doc_state_op(op,
+doc_id, arg1, arg2, arg_bytes)` carries numeric reads (ops 0-8
+counts, 9 sleep-background, 10-15 tab register/transition/state/
+gpu-bytes/set-reason/set-gpu-bytes, 16-18 stage timings truncated
+to u64 microseconds, 19 ledger total, 20 layout, 22 append-css
+empty, 23 compact, 24 trim, 25 image-set-meta, 26 canvas color,
+27 content height milli-px, 28 script-is-module) delegating to
+the existing per-document bodies (`ensure_semantic` before the
+semantic count, `ledger_total_bytes`, `hokka_layout__doc`,
+`hokka_append_css__doc`, `hokka_compact__doc`, `trim_memory`,
+`hokka_image_set_meta__doc`); `hokka_doc_state_op_text(op,
+doc_id, arg1, text)` carries slice reads (0 title, 1 ext-CSS
+href, 2 script src, 3 script code, 4/5 font-face family/src,
+6 image src, 7 scene JSON, 8 semantic JSON, 9 dom dump,
+10 ledger JSON, 14 semantic table) plus slice writes (11 css-add,
+12 script-set-code returning the boolean as "1"/"0", 13
+append-css). Unknown ops/doc_ids answer 0/"" and mutate neither
+engine; the legacy selection-bound exports keep their exact
+semantics (pinned by the judge). No signature change to any
+existing export. Script boundary unchanged: no `__hk_*` prim
+exposes either new export, so routing widens only the trusted
+C/Rust host surface (#19). New judge
+`judges/multidoc/doc_state_route_doc_test.c` (wired into
+`make multidoc-test`); judge corrections folded in during GREEN
+(fixture bugs, core behavior correct throughout, verified by
+throwaway probes preserved at raw/probe-batch16.c): three
+`DOC_TAB_GPU_BYTES` calls carried a stray sixth argument, and
+the stage-timings section re-parses the page fixture, so the
+legacy script-code pin reads the re-parsed `var _x=1;`.
+
+Batch 16 verified locally (Linux, this worktree, base `aec2c2f`):
+- RED pre-fix: `hokka_doc_state_op`/`hokka_doc_state_op_text`
+  undeclared, build exit 1 (raw/judges-batch16-red.log).
+- `make multidoc-test` PASS: doc_state_route_doc RESULT PASS
+  (routed counts/metadata/timings/ledger/tab reads and
+  layout/css/script writes per document from either selection,
+  unknown op/doc refusals mutate nothing, legacy exports pinned
+  selection-bound), doc_query_route_doc PASS,
+  dispatch_teardown_doc PASS, dispatch_route_doc PASS,
+  handle_route_doc PASS, v8_forged_handle PASS, two_docs PASS
+  (page 142/chrome 7, 200 cycles growth 0 KiB), scene_doc_id
+  PASS, ledger_doc_bytes PASS (page=39781 chrome=2608),
+  node_doc_id PASS, sem_doc_id PASS, node_info_doc PASS,
+  node_read_doc PASS, node_write_doc PASS; core_snapshot
+  unchanged (dom `afd8f0618564a522`, scene `4ca1509b333d7406`,
+  sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS (nested dispatch, live remove/add,
+  real TerminateExecution teardown depth=0 — legacy path
+  unchanged).
+- `make page-click-test` exit 0; `make form-input-test` ALL PASS;
+  `make citations` PASS (1320).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch16.log, raw/judges-batch16-red.log,
+raw/judges-batch16-build.log, raw/judges-batch16-build2.log,
+raw/judges-batch16-build3.log, raw/judges-batch16-multidoc.log,
+raw/judges-batch16-supplementary.log, raw/judges-batch16-rg.log,
+raw/judges-batch16-wpt.log, raw/probe-batch16.c. #206 stays OPEN:
+the variable-document record stage (doc_id records in shared
+arrays for iframes/DOMParser) remains; #243 remains blocked on
+that stage.
