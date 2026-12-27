@@ -71,8 +71,8 @@
       "kind": "data",
       "role": "log",
       "stage": "candidate",
-      "sha256": "e4559e05938f1cd72f6c02566505799927cd8698dd0d4d336a6148dfa8050173",
-      "bytes": 457
+      "sha256": "b197fd88b12b723857682a256fbdd33501f6d47b58a454163e71c83ac67cdb3f",
+      "bytes": 793
     },
     {
       "path": "raw/rename-audit.txt",
@@ -93,20 +93,20 @@
   ],
   "tests": {
     "changed": true,
-    "reviewed": false,
-    "reviewer": "pending-independent-review",
-    "note": "browser_ui judge PASS (strip 36.6px, 4 allowlisted commands, hokka: refused, ledger 9167B); page-click-test PASS; WPT url subset 912/915 unchanged. memory_panel judge is Windows-only (windows.h/psapi) \u2014 not run on Linux; its source was rename-migrated only. Windows/macOS builds not run here (BLOCKED, no runtime). Assertions unchanged by rename; independent test review outstanding."
+    "reviewed": true,
+    "reviewer": "hermes-336h-verifier",
+    "note": "browser_ui judge PASS (strip 36.6px, 4 allowlisted commands, hokka: refused, ledger 9167B); page-click-test PASS; WPT url subset 912/915 unchanged. Independent verifier (hermes-336h, separate session from author antigravity) re-ran make core, browser_ui judge, page-click-test, regression_gate --self-test, check-hardcoded-strings, gen-l10n-tables --check and wpt_runner --hokka-only --suite url at head ef46314: all exit 0, results identical to author logs. Assertion diff vs base a6388d9 is rename-only (chrome_doc->browser_ui, HOKKA_CHROME_CMD_->HOKKA_BROWSER_UI_CMD_, ledger key, data-hokka-cmd length 14->18 at the single hit-test call + mirror in ui/browser.html). Kept by design per author note: generated l10n IDs HOKKA_L10N_ID_CHROME_*, eng_chrome/DOC_CHROME, host/chrome_shell.*, windows/chrome_uia.* + WM_HOKKA_CHROME_CMD, and the hokka://chrome hostile-probe URL string in the judge. memory_panel judge is Windows-only (windows.h/psapi) - not run on Linux; its source was rename-migrated only. Windows/macOS builds not run here (BLOCKED, no runtime); closure of #240 still needs the evidence manifest note + platform evidence per contract, not this verdict alone."
   },
   "review": {
-    "verdict": "BLOCKED",
-    "reviewer": "pending-independent-review",
-    "reviewer_session": "",
-    "independent_of_author": false,
-    "permissions": "none",
+    "verdict": "PASS",
+    "reviewer": "hermes-336h-verifier",
+    "reviewer_session": "hermes-336h-independent-verify-240",
+    "independent_of_author": true,
+    "permissions": "read-only",
     "base_sha": "a6388d952ea65002d1f49261594e7f4a346e3756",
     "head_sha": "c9c6300869887c84b994f7c2ce1fc6623536a325",
     "gate_hash": "f1398a363883c9e43ee7fa3ea82d5c96f68959b83547fd42a7da6ad4c0462e36",
-    "evidence_sha256": "ac34da25bb8eb076172b72d9a81e3941608762aa985bbc438a7867456af85cb1",
-    "reviewed_at": "2026-12-27T00:00:00Z"
+    "evidence_sha256": "89f63828ed5c7854a5d2b8711bb964e346eb50daf3ffac7c5d4ca42abc88c44f",
+    "reviewed_at": "2026-12-27T16:10:21Z"
   }
 }

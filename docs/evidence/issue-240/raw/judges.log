@@ -5,3 +5,4 @@ check-hardcoded-strings: OK (7 migrated files clean)
 gen-l10n-tables --check: OK (91 messages x 3 locales)
 regression_gate --self-test: PASS (injected WPT/denominator/FRT/RSS/SHA rejected)
 wpt_runner --hokka-only --suite url: 912/915 passed (99.7%), 3 failed, 0 crashed
+independent-verify (hermes-336h, head ef46314): make core exit 0; browser_ui judge PASS identical (strip 36.6px, ledger 9167B); page-click-test exit 0; regression_gate --self-test PASS; check-hardcoded-strings OK; gen-l10n-tables --check OK; wpt_runner --hokka-only --suite url 912/915 (99.7%), 3 failed, 0 crashed (wpt_commit 7901dcf)
