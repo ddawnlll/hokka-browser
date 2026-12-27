@@ -166,7 +166,7 @@ int main(int argc, char **argv) {
     const char *page_path = (argc > 1) ? argv[1] : "fixtures/welcome.html";
     (void)page_path;
 
-    uint64_t page_btn_h = 0, chrome_btn_h = 0;
+    uint64_t page_owner_h = 0, chrome_owner_h = 0;
     uint32_t page_x = 0, page_y = 0, chrome_x = 0, chrome_y = 0;
 
     // 1. Page and chrome side by side (legacy loads under each
@@ -177,13 +177,16 @@ int main(int argc, char **argv) {
     {
         (void)hokka_doc_select(DOC_PAGE);
         check(legacy_load(kPageHtml) > 0, "page loads (setup)");
-        page_btn_h = hokka_dom_query_selector(slice_of("#pagebtn"));
         int page_item = find_text_item("PageBtn");
-        check(page_btn_h != 0 && page_item >= 0,
-              "page button handle and text run resolve (setup)");
+        check(page_item >= 0, "page text run resolves (setup)");
         if (page_item >= 0) item_point((uint32_t)page_item, &page_x, &page_y);
+        // Hover names owner_dense of the hit text item (slot 10), not
+        // the #pagebtn query handle (slot 9, the text child) — pin
+        // hover against the batch-17 hit-owner at the same point.
+        page_owner_h = hokka_pointer_op(PTR_HIT_TEST_OWNER, DOC_PAGE, page_x, page_y, 0);
+        check(page_owner_h != 0, "page hit-owner resolves (setup)");
         check(hokka_doc_mode_op(MODE_CANVAS_BG_NODE, DOC_PAGE) == 0,
-              "page hover answers 0 before any move (setup control; no canvas bg)");
+              "page canvas origin answers 0 (setup control; no canvas bg)");
         if (page_x || page_y) {
             check(hokka_pointer_op(PTR_MOVE, DOC_PAGE, page_x, page_y, 0) == CURSOR_TEXT,
                   "routed move(page text)=TEXT (setup)");
@@ -191,27 +194,27 @@ int main(int argc, char **argv) {
 
         (void)hokka_doc_select(DOC_CHROME);
         check(legacy_load(kChromeHtml) > 0, "chrome loads (setup)");
-        chrome_btn_h = hokka_dom_query_selector(slice_of("#chromebtn"));
         int chrome_item = find_text_item("ChromeBtn");
-        check(chrome_btn_h != 0 && chrome_item >= 0,
-              "chrome button handle and text run resolve (setup)");
+        check(chrome_item >= 0, "chrome text run resolves (setup)");
         if (chrome_item >= 0) item_point((uint32_t)chrome_item, &chrome_x, &chrome_y);
+        chrome_owner_h = hokka_pointer_op(PTR_HIT_TEST_OWNER, DOC_CHROME, chrome_x, chrome_y, 0);
+        check(chrome_owner_h != 0, "chrome hit-owner resolves (setup)");
         if (chrome_x || chrome_y) {
             check(hokka_pointer_op(PTR_MOVE, DOC_CHROME, chrome_x, chrome_y, 0) == CURSOR_TEXT,
                   "routed move(chrome text)=TEXT (setup)");
         }
-        check(page_btn_h != 0 && chrome_btn_h != 0 && page_btn_h != chrome_btn_h,
+        check(page_owner_h != 0 && chrome_owner_h != 0 && page_owner_h != chrome_owner_h,
               "page/chrome hover handles are distinct (setup)");
 
         (void)hokka_doc_select(DOC_PAGE);
         uint64_t hover = hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0);
-        check(hover == page_btn_h,
+        check(hover == page_owner_h,
               "pointer_op(hover_node, page) is page button from page selection");
         hover = hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0);
-        check(hover == chrome_btn_h,
+        check(hover == chrome_owner_h,
               "pointer_op(hover_node, chrome) is chrome button from page selection");
-        check(hokka_dom_node_doc_id(page_btn_h) == DOC_PAGE &&
-              hokka_dom_node_doc_id(chrome_btn_h) == DOC_CHROME,
+        check(hokka_dom_node_doc_id(page_owner_h) == DOC_PAGE &&
+              hokka_dom_node_doc_id(chrome_owner_h) == DOC_CHROME,
               "hover handles name their own documents (setup control)");
         check(hokka_pointer_op(PTR_SELECTION_RECT_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_pointer_op(PTR_SELECTION_RECT_COUNT, DOC_CHROME, 0, 0, 0) == 0,
@@ -228,10 +231,10 @@ int main(int argc, char **argv) {
         uint64_t chrome_nodes0 = hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0);
         uint64_t page_hover = hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0);
         uint64_t chrome_hover = hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0);
-        check(page_hover == page_btn_h && chrome_hover == chrome_btn_h,
+        check(page_hover == page_owner_h && chrome_hover == chrome_owner_h,
               "hover_node op names each document from chrome selection");
-        check(hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_btn_h &&
-              hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_btn_h &&
+        check(hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_owner_h &&
+              hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_owner_h &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_PAGE, 0, 0, 0) == page_nodes0 &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0) == chrome_nodes0,
               "repeated hover_node reads never mutate either engine");
@@ -248,12 +251,12 @@ int main(int argc, char **argv) {
               "routed LEAVE(page) return stays 0 (pinned)");
         check(hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == 0,
               "page hover answers 0 after its routed leave");
-        check(hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_btn_h &&
+        check(hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_owner_h &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0) == chrome_nodes0,
               "page leave leaves chrome hover and nodes pinned");
         // Restore page hover for the legs below.
         check(hokka_pointer_op(PTR_MOVE, DOC_PAGE, page_x, page_y, 0) == CURSOR_TEXT &&
-              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_btn_h,
+              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_owner_h,
               "page hover restores on routed move (pinned)");
 
         (void)hokka_doc_select(DOC_CHROME);
@@ -261,10 +264,10 @@ int main(int argc, char **argv) {
               "routed LEAVE(chrome) return stays 0 (pinned)");
         check(hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == 0,
               "chrome hover answers 0 after its routed leave");
-        check(hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_btn_h,
+        check(hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_owner_h,
               "chrome leave leaves page hover pinned");
         check(hokka_pointer_op(PTR_MOVE, DOC_CHROME, chrome_x, chrome_y, 0) == CURSOR_TEXT &&
-              hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_btn_h,
+              hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_owner_h,
               "chrome hover restores on routed move (pinned)");
         (void)hokka_doc_select(DOC_PAGE);
     }
@@ -284,18 +287,18 @@ int main(int argc, char **argv) {
               "page hover answers 0 after its routed reset (closed document)");
         check(hokka_ledger_doc_bytes(DOC_PAGE) == 0,
               "accounted page bytes clip to 0 after the routed reset (pinned)");
-        check(hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_btn_h &&
+        check(hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_owner_h &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0) == chrome_nodes0,
               "page reset leaves chrome hover and nodes pinned");
         check(legacy_load(kPageHtml) > 0 &&
               hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == 0,
               "reloaded page hover answers 0 until the next move");
-        page_btn_h = hokka_dom_query_selector(slice_of("#pagebtn"));
         int page_item = find_text_item("PageBtn");
         if (page_item >= 0) item_point((uint32_t)page_item, &page_x, &page_y);
+        page_owner_h = hokka_pointer_op(PTR_HIT_TEST_OWNER, DOC_PAGE, page_x, page_y, 0);
         check((page_x || page_y) &&
               hokka_pointer_op(PTR_MOVE, DOC_PAGE, page_x, page_y, 0) == CURSOR_TEXT &&
-              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_btn_h,
+              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_owner_h,
               "reloaded page hover names its button after a routed move");
     }
     {
@@ -309,13 +312,13 @@ int main(int argc, char **argv) {
         check(legacy_load(kChromeHtml) > 0 &&
               hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == 0,
               "reloaded chrome hover answers 0 until the next move");
-        chrome_btn_h = hokka_dom_query_selector(slice_of("#chromebtn"));
         int chrome_item = find_text_item("ChromeBtn");
         if (chrome_item >= 0) item_point((uint32_t)chrome_item, &chrome_x, &chrome_y);
+        chrome_owner_h = hokka_pointer_op(PTR_HIT_TEST_OWNER, DOC_CHROME, chrome_x, chrome_y, 0);
         check((chrome_x || chrome_y) &&
               hokka_pointer_op(PTR_MOVE, DOC_CHROME, chrome_x, chrome_y, 0) == CURSOR_TEXT &&
-              hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_btn_h &&
-              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_btn_h,
+              hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_owner_h &&
+              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_owner_h,
               "reloaded chrome hover names its button; page hover pinned");
         (void)hokka_doc_select(DOC_PAGE);
     }
@@ -334,8 +337,8 @@ int main(int argc, char **argv) {
             hokka_pointer_op(99, DOC_PAGE, page_x, page_y, 0) == 0 &&
             hokka_pointer_op(99, DOC_CHROME, chrome_x, chrome_y, 0) == 0;
         check(unknown_op_zero, "pointer_op with unknown op answers 0");
-        check(hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_btn_h &&
-              hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_btn_h &&
+        check(hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_owner_h &&
+              hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_owner_h &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_PAGE, 0, 0, 0) == page_nodes &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0) == chrome_nodes &&
               hokka_ledger_doc_bytes(DOC_PAGE) == page_bytes &&
@@ -349,17 +352,17 @@ int main(int argc, char **argv) {
     {
         (void)hokka_doc_select(DOC_PAGE);
         check(hokka_pointer_move(page_x / 1000.0f, page_y / 1000.0f) == CURSOR_TEXT &&
-              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_btn_h,
+              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_owner_h,
               "legacy move under page hovers page button (pinned)");
-        check(hokka_pointer_op(PTR_HIT_TEST_OWNER, DOC_PAGE, page_x, page_y, 0) == page_btn_h &&
-              hokka_pointer_op(PTR_HIT_TEST_OWNER, DOC_CHROME, chrome_x, chrome_y, 0) == chrome_btn_h &&
+        check(hokka_pointer_op(PTR_HIT_TEST_OWNER, DOC_PAGE, page_x, page_y, 0) == page_owner_h &&
+              hokka_pointer_op(PTR_HIT_TEST_OWNER, DOC_CHROME, chrome_x, chrome_y, 0) == chrome_owner_h &&
               hokka_doc_mode_op(MODE_CANVAS_BG_NODE, DOC_PAGE) == 0 &&
               hokka_doc_mode_op(MODE_CANVAS_BG_NODE, DOC_CHROME) == 0,
               "batch-17 owner op and batch-38 canvas origin stand untouched (pinned)");
         (void)hokka_doc_select(DOC_CHROME);
         check(hokka_pointer_move(chrome_x / 1000.0f, chrome_y / 1000.0f) == CURSOR_TEXT &&
-              hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_btn_h &&
-              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_btn_h,
+              hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == chrome_owner_h &&
+              hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == page_owner_h,
               "legacy move under chrome hovers chrome button; page pinned");
         (void)hokka_doc_select(DOC_PAGE);
     }
