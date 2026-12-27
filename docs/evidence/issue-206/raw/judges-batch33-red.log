@@ -1,0 +1,14 @@
+FAIL doc_mode_op(semantic_epoch, page) is the live page epoch from page selection (got 0, want 2)
+FAIL doc_mode_op(semantic_epoch, chrome) is the live chrome epoch from page selection (got 0, want 2)
+FAIL page ref resolves with the routed page epoch (pinned)
+FAIL chrome ref resolves with the routed chrome epoch from page selection (pinned)
+FAIL routed reset advances page epoch by exactly 1 (got 0, want 1)
+FAIL routed reset advances chrome epoch by exactly 1 from chrome selection (got 0, want 1)
+FAIL routed load advances page epoch by exactly 1 (got 0, want 1)
+FAIL page epoch agrees across selected JSON, routed JSON and op 4
+FAIL rebuilt page ref resolves with the new routed epoch from chrome selection
+FAIL routed load advances chrome epoch by exactly 1 (got 0, want 1)
+FAIL chrome epoch agrees across selected JSON, routed JSON and op 4
+FAIL rebuilt chrome ref resolves with the new routed epoch from page selection
+FAIL legacy reset advances only the selected page epoch by 1 (got 0, want 1)
+RESULT FAIL
