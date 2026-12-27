@@ -1,0 +1,11 @@
+load scenes=1
+image_count=1
+url root-relative len=26 'https://chrome.example/abs'
+url scheme-relative len=21 'https://cdn.example/z'
+tokens rcdata title len=45 '[["Character","<title>x"],["EndTag","title"]]'
+tokens state99 len=55 '[["StartTag","p",{}],["Character","hi"],["EndTag","p"]]'
+saved tokens ptr=0x7fe002b0da00 len=55 '[["StartTag","p",{}],["Character","hi"],["EndTag","p"]]'
+after url_resolve saved bytes still 'https://example.com/a/"Character","hi"],["EndTag","p"]]' (len 55)
+input idx=0
+at=1 focused=1
+miss=0 focused_after=0

@@ -1,0 +1,24 @@
+page load=1 img_count=0
+page img_src len=5 'p.png'
+page target(120x90,v1024,dpr2)=515396075600 (w=120 h=80)
+page target nat0=257698037800
+page target oob=0
+url_resolve rel len=29 'https://example.com/a/d?x=1#f'
+url_resolve empty-rel len=22 'https://example.com/a/'
+tokens data len=55 '[["StartTag","p",{}],["Character","hi"],["EndTag","p"]]'
+tokens data-eof len=40 '[["StartTag","p",{}],["Character","hi"]]'
+page input idx=0
+page input rect x=8.000000 y=32.000000 w=194.000000 h=38.000000 cx=105.000000 cy=51.000000
+legacy input_at=1 focused=1
+page value after hi len=2 'hi'
+page key Enter submit len=12 '/search?q=hi'
+chrome load=1 img_count=0
+chrome img_src len=5 'c.png'
+chrome target(160x100,v1024,dpr2)=687194767460 (w=160 h=100)
+chrome input idx=0
+chrome input rect x=8.000000 y=32.000000 w=194.000000 h=38.000000 cx=105.000000 cy=51.000000
+legacy chrome input_at=1 focused=1
+chrome value after x len=1 'x'
+chrome form_submit len=19 '/chrome-search?cq=x'
+page scene kind3 before meta=0 count=1
+page scene kind3 after meta=1 img_id=501 count=3

@@ -1,0 +1,19 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/residue_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/residue_route_doc_test
+judges/multidoc/residue_route_doc_test.c: In function ‘routed_url_text’:
+judges/multidoc/residue_route_doc_test.c:204:28: error: implicit declaration of function ‘hokka_doc_url_op_text’; did you mean ‘hokka_doc_state_op_text’? [-Wimplicit-function-declaration]
+  204 |     const uint8_t *slice = hokka_doc_url_op_text(op, doc_id, arg1, first, second, &len);
+      |                            ^~~~~~~~~~~~~~~~~~~~~
+      |                            hokka_doc_state_op_text
+judges/multidoc/residue_route_doc_test.c:204:28: error: initialization of ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+judges/multidoc/residue_route_doc_test.c: In function ‘main’:
+judges/multidoc/residue_route_doc_test.c:321:29: error: implicit declaration of function ‘hokka_image_op’; did you mean ‘hokka_image_src’? [-Wimplicit-function-declaration]
+  321 |         uint64_t page_box = hokka_image_op(IMAGE_OP_TARGET_SIZE, DOC_PAGE, 0, arg2, arg_bytes);
+      |                             ^~~~~~~~~~~~~~
+      |                             hokka_image_src
+judges/multidoc/residue_route_doc_test.c:337:82: warning: comparison is always false due to limited range of data type [-Wtype-limits]
+  337 |         check(hokka_image_op(IMAGE_OP_TARGET_SIZE, DOC_PAGE, 0, arg2, arg_bytes) ==
+      |                                                                                  ^~
+judges/multidoc/residue_route_doc_test.c:468:15: error: assignment to ‘const uint8_t *’ {aka ‘const unsigned char *’} from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
+  468 |         slice = hokka_doc_url_op_text(99, DOC_PAGE, 0, first, first, &ulen);
+      |               ^
+make: *** [Makefile:337: build/residue_route_doc_test] Error 1
