@@ -1,0 +1,2 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/content_height_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/content_height_route_doc_test
+RESULT PASS

@@ -1088,3 +1088,65 @@ raw/judges-batch21-wpt.html, raw/probe-batch21.c.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 22 (commits `84595d3` RED judge, fix commit; base
+`68d7897`): content height resolves losslessly in the named document
+(stage 1, mirroring batches 19-21). The last float-scalar read whose
+named-document route was lossy: `hokka_content_height()` returns the
+selected engine's f32 laid-out height by value from `doc_cur` only,
+and the batch-16 numeric route (op 27) answers milli-pixels truncated
+to u64 (`(eng.content_height * 1000.0) as u64`), so a host composing
+both documents under one selection could not read the other
+document's height at full f32 precision (a sub-milli-pixel fraction
+is discarded by op 27). One float-returning multiplex
+`hokka_content_height_op(doc_id)` (stage_timings_op precedent; 0.0
+for unknown doc_id), delegating to the existing per-document body
+unchanged. The batch-16 op 27 keeps its truncating milli-pixel
+semantics and the legacy selection-bound export keeps its exact
+semantics (both pinned by the judge); no signature change. Script
+boundary unchanged: no `__hk_*` prim exposes the new export
+(grep-verified in host/js_prims.c: 0 hits, #19). New judge
+`judges/multidoc/content_height_route_doc_test.c` (wired into
+`make multidoc-test`). With this batch every float-scalar legacy
+read has a lossless named-document route; what remains of #206
+stage 1 is the variable-document record stage (`doc_id` records in
+shared arrays for iframes/DOMParser), which #243 waits on.
+
+Batch 22 verified locally (Linux, this worktree, base `68d7897`):
+- RED pre-fix: `hokka_content_height_op` undeclared, build exit 2
+  (raw/judges-batch22-red.log).
+- `make multidoc-test` PASS: content_height_route_doc RESULT PASS
+  (routed height exact from either selection, unknown doc answers 0.0
+  and mutates nothing, truncated op-27 and legacy read pinned
+  selection-bound), stage_timings_route_doc PASS,
+  residue_route_doc PASS, scene_route_doc PASS,
+  doc_lifecycle_route_doc PASS, pointer_route_doc PASS,
+  doc_state_route_doc PASS, doc_query_route_doc PASS,
+  dispatch_teardown_doc PASS, dispatch_route_doc PASS,
+  handle_route_doc PASS, v8_forged_handle PASS, two_docs PASS
+  (page 142/chrome 7, 200 cycles growth 0 KiB), scene_doc_id PASS,
+  ledger_doc_bytes PASS (page=39781 chrome=2608), node_doc_id PASS,
+  sem_doc_id PASS, node_info_doc PASS, node_read_doc PASS,
+  node_write_doc PASS; core_snapshot unchanged (dom
+  `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1363).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch22-red.log, raw/judges-batch22-build.log,
+raw/judges-batch22-green.log, raw/judges-batch22-multidoc.log,
+raw/judges-batch22-citations.log, raw/judges-batch22-pageclick.log,
+raw/judges-batch22-forminput.log, raw/judges-batch22-pointersel.log,
+raw/judges-batch22-v8judge.log, raw/judges-batch22-rg.log,
+raw/judges-batch22-wpt.log, raw/judges-batch22-wpt.json,
+raw/judges-batch22-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

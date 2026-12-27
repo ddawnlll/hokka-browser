@@ -11,7 +11,7 @@
 //   Imports all core Goose modules and exports the host-callable API for
 //   document selection (page / chrome engine, #206), document loading, HTML/CSS/layout, Scene IR queries, Semantic IR JSON,
 //   DOM/handles, V0 resumable event dispatch, memory compaction/trim, and
-//   per-document routed pointer/state multiplexes (batches 15-21).
+//   per-document routed pointer/state multiplexes (batches 15-22).
 //
 // WHERE
 //   C CLI / Rust V8 host / macOS AppKit ──calls──▶ core/hokka.goose (this file)
@@ -253,6 +253,27 @@ export fn hokka_content_height() -> f32 {
 // Per-document body of hokka_content_height; `eng` is the selected document's engine [M:I1].
 fn hokka_content_height__doc(eng: Engine&) -> f32 {
     eng.content_height
+}
+
+// Multiplexed per-document content-height read (batch 22, #206).
+// Content height is a single f32 laid-out scalar and cannot ride the
+// u64 numeric multiplex without loss — the batch-16 numeric op 27
+// answers milli-pixels truncated to u64 — so the lossless read gets
+// its own float-returning multiplex, mirroring
+// hokka_stage_timings_op: the document `doc_id` names' exact height,
+// or 0.0 for an unknown doc_id. The legacy selection-bound
+// hokka_content_height keeps its exact semantics, and op 27 keeps
+// its truncating milli-pixel semantics (both pinned by the batch-22
+// judge). Script boundary unchanged: no `__hk_*` prim exposes this
+// export (host/js_prims.c has no height prim, #19).
+export fn hokka_content_height_op(doc_id: u32) -> f32 {
+    if doc_id == DOC_PAGE {
+        return hokka_content_height__doc(eng_page);
+    }
+    if doc_id == DOC_CHROME {
+        return hokka_content_height__doc(eng_chrome);
+    }
+    0.0
 }
 
 // Returns the resolved ARGB viewport canvas background color (CSS Backgrounds §2.11.2) [M:0.5.2§10b].

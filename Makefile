@@ -247,7 +247,7 @@ image-transient-test: core
 # Multi-document judge (#206): page and chrome documents live side by side;
 # closing one leaves the other unchanged and returns its memory. The same
 # judge runs on Windows (psapi private bytes) and on Linux (/proc smaps).
-multidoc-test: $(BUILD_DIR)/two_docs_test $(BUILD_DIR)/scene_doc_id_test $(BUILD_DIR)/ledger_doc_bytes_test $(BUILD_DIR)/node_doc_id_test $(BUILD_DIR)/sem_doc_id_test $(BUILD_DIR)/node_info_doc_test $(BUILD_DIR)/node_read_doc_test $(BUILD_DIR)/node_write_doc_test $(BUILD_DIR)/handle_route_doc_test $(BUILD_DIR)/dispatch_route_doc_test $(BUILD_DIR)/dispatch_teardown_doc_test $(BUILD_DIR)/doc_query_route_doc_test $(BUILD_DIR)/doc_state_route_doc_test $(BUILD_DIR)/pointer_route_doc_test $(BUILD_DIR)/doc_lifecycle_route_doc_test $(BUILD_DIR)/scene_route_doc_test $(BUILD_DIR)/residue_route_doc_test $(BUILD_DIR)/stage_timings_route_doc_test $(BUILD_DIR)/core_snapshot $(BUILD_DIR)/v8_forged_handle_test
+multidoc-test: $(BUILD_DIR)/two_docs_test $(BUILD_DIR)/scene_doc_id_test $(BUILD_DIR)/ledger_doc_bytes_test $(BUILD_DIR)/node_doc_id_test $(BUILD_DIR)/sem_doc_id_test $(BUILD_DIR)/node_info_doc_test $(BUILD_DIR)/node_read_doc_test $(BUILD_DIR)/node_write_doc_test $(BUILD_DIR)/handle_route_doc_test $(BUILD_DIR)/dispatch_route_doc_test $(BUILD_DIR)/dispatch_teardown_doc_test $(BUILD_DIR)/doc_query_route_doc_test $(BUILD_DIR)/doc_state_route_doc_test $(BUILD_DIR)/pointer_route_doc_test $(BUILD_DIR)/doc_lifecycle_route_doc_test $(BUILD_DIR)/scene_route_doc_test $(BUILD_DIR)/residue_route_doc_test $(BUILD_DIR)/stage_timings_route_doc_test $(BUILD_DIR)/content_height_route_doc_test $(BUILD_DIR)/core_snapshot $(BUILD_DIR)/v8_forged_handle_test
 	./$(BUILD_DIR)/two_docs_test fixtures/welcome.html
 	./$(BUILD_DIR)/scene_doc_id_test fixtures/welcome.html
 	./$(BUILD_DIR)/ledger_doc_bytes_test fixtures/welcome.html
@@ -266,6 +266,7 @@ multidoc-test: $(BUILD_DIR)/two_docs_test $(BUILD_DIR)/scene_doc_id_test $(BUILD
 	./$(BUILD_DIR)/scene_route_doc_test fixtures/welcome.html
 	./$(BUILD_DIR)/residue_route_doc_test fixtures/welcome.html
 	./$(BUILD_DIR)/stage_timings_route_doc_test fixtures/welcome.html
+	./$(BUILD_DIR)/content_height_route_doc_test fixtures/welcome.html
 	./$(BUILD_DIR)/core_snapshot fixtures/welcome.html
 	./$(BUILD_DIR)/v8_forged_handle_test
 
