@@ -1,0 +1,29 @@
+FAIL page set_text from chrome selection
+FAIL page set_text landed (read from chrome selection)
+FAIL page set_attr from chrome selection
+FAIL page set_attr landed (read from chrome selection)
+FAIL page has_attr from chrome selection
+FAIL page remove_attr from chrome selection
+FAIL page remove_attr landed
+FAIL page data_op get from chrome selection
+FAIL page data_op get after set from chrome selection
+FAIL page contains from chrome selection
+FAIL page find_by_id_in rooted at page root from chrome selection
+FAIL page remove_child from chrome selection
+FAIL page append_child from chrome selection
+FAIL page contains true after cross-selection append
+FAIL chrome set_text from page selection
+FAIL chrome set_text landed (read from page selection)
+FAIL chrome set_attr from page selection
+FAIL chrome set_attr landed (read from page selection)
+FAIL chrome remove_attr from page selection
+FAIL chrome contains from page selection
+FAIL page unlink from chrome selection
+FAIL page set_text on unlinked node from chrome selection
+FAIL page re-append unlinked node from chrome selection
+FAIL page destroy_children from chrome selection removes one child
+FAIL destroyed child handle stale from chrome selection
+FAIL page destroy from chrome selection
+FAIL destroyed page handle stale from chrome selection
+FAIL page marker unchanged by foreign attempts
+FAIL chrome back unchanged by foreign attempts
