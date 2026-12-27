@@ -1150,3 +1150,70 @@ raw/judges-batch22-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 23 (commits `0c65a45` RED judge, fix commit; base
+`3043205`): an unparented element mints as the named document's root
+(stage 1, mirroring batches 15-22). The last selection-bound mint:
+`hokka_dom_create_element(0, tag)` mints only in the selected engine,
+and when that engine has no root it stamps the new node as `doc_root`
+(`hokka_dom_create_element__doc`) — the only root-stamping mint in
+the core. The batch-15 named-document route (`hokka_dom_doc_query`
+ops 3/4) mints detached nodes in the named document but never stamps
+`doc_root`, so a host driver resetting (or never loading) the chrome
+document could not mint its root from either selection without
+switching selection (which also clobbers pending slices). One new op
+on the existing multiplex, no new export and no signature change:
+op 5 CREATE_ELEMENT_ROOT (`kind` = raw u16 tag id, e.g. 9 for div)
+delegates to the existing `hokka_dom_create_element__doc(eng, 0,
+tag)` body unchanged — mint, tag lookup, doc_root-if-empty — in the
+document `doc_id` names from either selection. The legacy
+selection-bound export keeps its exact semantics (pinned by the
+judge, mirroring the batch-12 parent-0 pin); script boundary
+unchanged: no `__hk_*` prim exposes `hokka_dom_doc_query`
+(grep-verified in host/js_prims.c: 0 hits, #19). New judge
+`judges/multidoc/root_mint_route_doc_test.c` (wired into
+`make multidoc-test`). With this batch every legacy export resolves
+in its named document; what remains of #206 stage 1 is the
+variable-document record stage (`doc_id` records in shared arrays
+for iframes/DOMParser), which #243 waits on.
+
+Batch 23 verified locally (Linux, this worktree, base `3043205`):
+- RED pre-fix: `hokka_dom_doc_query` op 5 unknown, answers 0;
+  root_mint_route_doc RESULT FAIL (9 checks), exit 1
+  (raw/judges-batch23-red.log).
+- `make multidoc-test` PASS: root_mint_route_doc RESULT PASS
+  (routed root mint exact from either selection incl. tag/doc_id/
+  doc_root reads, second mint detached and root unmoved, unknown-doc
+  refusal mints nothing, legacy parent-0 mint pinned
+  selection-bound), content_height_route_doc PASS,
+  stage_timings_route_doc PASS, residue_route_doc PASS,
+  scene_route_doc PASS, doc_lifecycle_route_doc PASS,
+  pointer_route_doc PASS, doc_state_route_doc PASS,
+  doc_query_route_doc PASS, dispatch_teardown_doc PASS,
+  dispatch_route_doc PASS, handle_route_doc PASS,
+  v8_forged_handle PASS, two_docs PASS (page 142/chrome 7, 200
+  cycles growth 0 KiB), scene_doc_id PASS, ledger_doc_bytes PASS
+  (page=39781 chrome=2608), node_doc_id PASS, sem_doc_id PASS,
+  node_info_doc PASS, node_read_doc PASS, node_write_doc PASS;
+  core_snapshot unchanged (dom `afd8f0618564a522`, scene
+  `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1369).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch23-red.log, raw/judges-batch23-build.log,
+raw/judges-batch23-green.log, raw/judges-batch23-multidoc.log,
+raw/judges-batch23-citations.log, raw/judges-batch23-pageclick.log,
+raw/judges-batch23-forminput.log, raw/judges-batch23-pointersel.log,
+raw/judges-batch23-v8judge.log, raw/judges-batch23-rg.log,
+raw/judges-batch23-wpt.log, raw/judges-batch23-wpt.json,
+raw/judges-batch23-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

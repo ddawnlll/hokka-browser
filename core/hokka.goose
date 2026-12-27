@@ -11,7 +11,7 @@
 //   Imports all core Goose modules and exports the host-callable API for
 //   document selection (page / chrome engine, #206), document loading, HTML/CSS/layout, Scene IR queries, Semantic IR JSON,
 //   DOM/handles, V0 resumable event dispatch, memory compaction/trim, and
-//   per-document routed pointer/state multiplexes (batches 15-22).
+//   per-document routed pointer/state multiplexes (batches 15-23).
 //
 // WHERE
 //   C CLI / Rust V8 host / macOS AppKit ──calls──▶ core/hokka.goose (this file)
@@ -1208,7 +1208,11 @@ fn hokka_dom_create_node__doc(eng: Engine&, kind: u32, name: const u8[:], data: 
 // Multiplexed document query (batch 15, #206): op 0=get_element_by_id,
 // 1=query_selector, 2=doc_root, 3=create_by_name (text names the tag),
 // 4=create_node (text is the kind-`kind` node's name/data; see
-// hokka_dom_create_node). `doc_id` names the document explicitly
+// hokka_dom_create_node), 5=create_root (batch 23: an unparented element
+// of tag `kind` — `kind` is the raw u16 tag id, e.g. 9 for div;
+// delegates to hokka_dom_create_element__doc(eng, 0, tag), so it stamps
+// the named document's doc_root when that document has none and mints
+// detached otherwise). `doc_id` names the document explicitly
 // (DOC_PAGE/DOC_CHROME) instead of following doc_cur, so a trusted host
 // driver can query or mint in either live document from either
 // selection; the legacy unrooted exports above keep their exact
@@ -1232,6 +1236,7 @@ fn hokka_dom_doc_query__doc(eng: Engine&, op: u32, text: const u8[:], kind: u32)
     if op == 2 { return hokka_dom_doc_root__doc(eng); }
     if op == 3 { return hokka_dom_create_by_name__doc(eng, text); }
     if op == 4 { return hokka_dom_create_node__doc(eng, kind, text, ""); }
+    if op == 5 { return hokka_dom_create_element__doc(eng, 0, kind as u16); }
     0
 }
 
