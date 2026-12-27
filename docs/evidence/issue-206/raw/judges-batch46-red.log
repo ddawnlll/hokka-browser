@@ -1,0 +1,14 @@
+FAIL chrome end advances chrome default-runs only (+1)
+FAIL page end advances page default-runs only; chrome pinned
+FAIL repeated counter reads never mutate either engine
+FAIL buried poll advances page orphans only (+1)
+FAIL page orphans read from CHROME selection without switching (new)
+FAIL page default-runs advance by the two ends; orphans pinned
+FAIL buried end poll advances chrome orphans only (+1)
+FAIL chrome default-runs advance by the two ends; orphans pinned
+FAIL legacy end advances page default-runs only (selection-bound)
+FAIL legacy reads agree with ops 41/42 under page selection (pinned)
+FAIL frame 0 still reads the selected (page) engine (pinned)
+FAIL legacy reads under chrome selection are chrome's own (pinned)
+FAIL legacy end advances chrome default-runs only; page pinned
+RESULT FAIL
