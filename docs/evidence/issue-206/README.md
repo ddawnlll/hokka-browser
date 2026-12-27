@@ -470,3 +470,76 @@ raw/judges-batch13-rg.log, raw/judges-batch13-wpt.log,
 raw/judges-batch13-v8judge.log. #206 stays OPEN: the variable-document
 record stage (doc_id records in shared arrays for iframes/DOMParser)
 remains; #243 remains blocked on that stage.
+
+Batch 14 (commits `a36294a` RED judge, `eafcf66` judge correction,
+fix commit; base `741a673`): dispatch teardown resolves in the frame's
+document (stage 1, mirroring batch 13). Batch 13 routed begin/next/end
+by handle/id tag but left the teardown half selection-bound: the
+saved-depth capture (`hokka_dispatch_depth`), `abort_to(depth)`, stop,
+cancel and the orphan/default-run counters all read whichever engine
+was selected, so a nested dispatch in document A terminated (V8
+`TerminateExecution`, the every-exit-path teardown of [M:DISPATCH_SM])
+while document B was selected leaked A's frames and orphaned its
+frozen path, and a depth captured under the interrupting selection
+named the wrong stack. Batch 14 adds ONE multiplexed export,
+`hokka_dispatch_frame_op(op, frame_id, arg)` — Goose exports are
+budget-capped, so no new per-verb exports — routing by the frame id's
+batch-13 document tag exactly like next/end: op 0 DEPTH and ops
+5/6 ORPHANS/DEFAULT_RUNS read the owning engine (frame 0 reads the
+selected engine, the legacy capture point); op 1 ABORT_TO tears the
+frame's document down to the plain depth in `arg`; op 2 ABORT_FRAME
+pops the named top frame (and anything begun inside it) with no
+default action, needing no selected-stack depth at all; op 3 STOP /
+op 4 CANCEL set stopped/canceled on the named frame — top frame only,
+since a listener runs on the top frame and mutating a buried frame
+would corrupt the outer dispatch. Frame 0 names no frame: mutating
+ops answer 0 and touch neither engine (mirroring batch-13 next(0)/
+end(0)); unknown ops answer 0. The dispatch STATE MACHINE is
+unchanged (`dispatch_stop`/`dispatch_cancel`/`dispatch_abort_to` keep
+their bodies; three top-frame helpers join them in
+`core/dispatch.goose`). The legacy exports keep their exact
+selection-bound semantics for existing callers — pinned by the judge —
+so the Rust trampoline (`host/v8-host/src/main.rs`, judge-only) and
+the monograph protocol are untouched; the page-selection path is
+identical for page frames, so even a future migration is a drop-in.
+No signature change to any existing export. Script boundary
+unchanged: no `__hk_*` prim exposes frame ids, and the one real-host
+cancel binding keeps the legacy export — routing widens only the
+trusted C/Rust host surface (#19). New judge
+`judges/multidoc/dispatch_teardown_doc_test.c` (wired into
+`make multidoc-test`); a judge correction folded in during GREEN:
+four section-entry selection expectations named the wrong previous
+document (core behavior was correct throughout; every routing leg
+passed).
+
+Batch 14 verified locally (Linux, this worktree, base `741a673`):
+- RED pre-fix: `hokka_dispatch_frame_op` undeclared, build exit 2.
+- `make multidoc-test` PASS: dispatch_teardown_doc (depth/abort_to/
+  abort_frame/stop/cancel/counters in the owning document from either
+  selection; buried frames refuse stop/cancel/abort-frame; frame 0 /
+  forged / unknown-op refusals mutate nothing; legacy abort_to pinned
+  selection-bound), dispatch_route_doc PASS, handle_route_doc PASS,
+  v8_forged_handle PASS, two_docs PASS (page 142/chrome 7,
+  200 cycles growth 0 KiB), scene_doc_id PASS, ledger_doc_bytes PASS
+  (page=39781 chrome=2608), node_doc_id PASS, sem_doc_id PASS,
+  node_info_doc PASS, node_read_doc PASS, node_write_doc PASS;
+  core_snapshot unchanged (dom `afd8f0618564a522`,
+  scene `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS (nested dispatch, live remove/add,
+  real TerminateExecution teardown depth=0 — legacy path unchanged).
+- `make page-click-test` exit 0 (CLICKED OK, flex reflow,
+  MessageChannel ping/clone); `make citations` PASS (1303).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`: 912/915
+  (99.7%, wpt_commit 7901dcf) — identical baseline; 3 pre-existing
+  FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch14.log, raw/judges-batch14-red.log,
+raw/judges-batch14-green.log, raw/judges-batch14-route13.log,
+raw/judges-batch14-build.log, raw/judges-batch14-pageclick.log,
+raw/judges-batch14-citations.log, raw/judges-batch14-rg.log,
+raw/judges-batch14-wpt.log, raw/judges-batch14-v8judge.log. #206
+stays OPEN: the variable-document record stage (doc_id records in
+shared arrays for iframes/DOMParser) remains; #243 remains blocked on
+that stage.

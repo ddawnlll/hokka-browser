@@ -1732,6 +1732,64 @@ fn hokka_dispatch_default_runs__doc(eng: Engine&) -> u32 {
     eng.default_runs
 }
 
+// Multiplexed dispatch frame teardown (op: 0=depth, 1=abort_to,
+// 2=abort_frame, 3=stop, 4=cancel, 5=orphans, 6=default_runs).
+// Routes by the frame id's document tag (batch-14 tagging, #206,
+// mirroring batch-13 next/end): the operation runs in the frame's
+// owning engine from either selection — a chrome frame id
+// (DOC_CHROME_TAG set) acts on the chrome engine, a plain id on the
+// page engine. `arg` carries the plain saved depth for op 1 and is
+// ignored otherwise. Depth and the counter reads need no live frame:
+// the tag alone names the engine, and frame 0 reads the SELECTED
+// engine (the legacy capture-point reads). The mutating ops (2/3/4)
+// act only when the named frame is its engine's top frame; frame 0
+// names no frame and answers 0 without touching either engine.
+// Unknown ops answer 0. The legacy exports above keep their exact
+// selection-bound semantics for existing callers [M:DISPATCH_SM].
+export fn hokka_dispatch_frame_op(op: u32, frame_id: u32, arg: u32) -> u32 {
+    let plain_frame_id = frame_id & DOC_CHROME_TAG_CLEAR;
+    if (frame_id & DOC_CHROME_TAG) != 0 {
+        return hokka_dispatch_frame_op__doc(eng_chrome, op, plain_frame_id, arg);
+    }
+    if frame_id != 0 {
+        return hokka_dispatch_frame_op__doc(eng_page, op, plain_frame_id, arg);
+    }
+    if doc_cur == DOC_CHROME {
+        return hokka_dispatch_frame_op__doc(eng_chrome, op, plain_frame_id, arg);
+    }
+    hokka_dispatch_frame_op__doc(eng_page, op, plain_frame_id, arg)
+}
+
+// Per-document body of hokka_dispatch_frame_op; `eng` owns the frame
+// named by `plain_frame_id` (the tag already routed the call here)
+// [M:I1].
+fn hokka_dispatch_frame_op__doc(eng: Engine&, op: u32, plain_frame_id: u32,
+                                 arg: u32) -> u32 {
+    if op == 0 { return eng.frames.len as u32; }
+    if op == 1 {
+        // Plain-depth teardown in the frame's document (the
+        // abort_to(depth) protocol). Frame 0 names no frame, so it
+        // tears the selected engine — the legacy meaning.
+        dispatch_abort_to(eng, arg);
+        return 1;
+    }
+    if op == 5 { return eng.orphan_frames; }
+    if op == 6 { return eng.default_runs; }
+    // Mutating ops name a live top frame; a plain 0 never names one.
+    if plain_frame_id == 0 { return 0; }
+    if op == 2 {
+        return if dispatch_abort_frame(eng, plain_frame_id) { 1 } else { 0 };
+    }
+    if op == 3 {
+        return if dispatch_stop_frame(eng, plain_frame_id) { 1 } else { 0 };
+    }
+    if op == 4 {
+        return if dispatch_cancel_frame(eng, plain_frame_id) { 1 } else { 0 };
+    }
+    // Unknown op: answer 0 and change nothing.
+    0
+}
+
 // Queues an intent for the blind trampoline [M:TRAMPOLINE].
 export fn hokka_step_queue(kind: u32, arg: u64) {
     if doc_cur == DOC_CHROME {

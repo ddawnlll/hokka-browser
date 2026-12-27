@@ -1,0 +1,23 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_teardown_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_teardown_doc_test
+judges/multidoc/dispatch_teardown_doc_test.c: In function ‘main’:
+judges/multidoc/dispatch_teardown_doc_test.c:212:11: error: implicit declaration of function ‘hokka_dispatch_frame_op’; did you mean ‘hokka_dispatch_stop’? [-Wimplicit-function-declaration]
+  212 |     check(hokka_dispatch_frame_op(DISPATCH_OP_DEPTH, 0, 0) == 0,
+      |           ^~~~~~~~~~~~~~~~~~~~~~~
+      |           hokka_dispatch_stop
+judges/multidoc/dispatch_teardown_doc_test.c:454:79: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  454 |     check(hokka_dispatch_frame_op(DISPATCH_OP_ORPHANS, counter_page_inner, 0) == page_orphans_before + 1,
+      |                                                                               ^~
+judges/multidoc/dispatch_teardown_doc_test.c:470:81: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  470 |     check(hokka_dispatch_frame_op(DISPATCH_OP_ORPHANS, counter_chrome_inner, 0) == chrome_orphans_before + 1,
+      |                                                                                 ^~
+judges/multidoc/dispatch_teardown_doc_test.c:472:79: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  472 |     check(hokka_dispatch_frame_op(DISPATCH_OP_ORPHANS, counter_page_outer, 0) == page_orphans_before + 1,
+      |                                                                               ^~
+judges/multidoc/dispatch_teardown_doc_test.c:485:81: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  485 |     check(hokka_dispatch_frame_op(DISPATCH_OP_DEFAULT_RUNS, runs_live_frame, 0) == runs_page_before + 1,
+      |                                                                                 ^~
+judges/multidoc/dispatch_teardown_doc_test.c:487:80: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  487 |     check(hokka_dispatch_frame_op(DISPATCH_OP_DEFAULT_RUNS, DOC_CHROME_TAG, 0) == runs_chrome_before,
+      |                                                                                ^~
+make: *** [Makefile:307: build/dispatch_teardown_doc_test] Error 1
+exit=2

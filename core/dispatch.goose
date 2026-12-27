@@ -219,16 +219,56 @@ fn dispatch_abort_to(eng: Engine&, saved_depth: u32) {
     }
 }
 
-// Stops further propagation of the active top dispatch frame.
+// Stops propagation of the top dispatch frame in `eng`.
 fn dispatch_stop(eng: Engine&) {
     guard eng.frames.len > 0 else { return; }
     eng.frames[eng.frames.len - 1].stopped = true;
+}
+
+// Stops propagation of frame `frame_id` when it is `eng`'s top frame
+// (batch 14, #206). Returns true when the stop landed. A buried frame
+// refuses: a listener runs on the top frame, so mutating a buried
+// frame would corrupt the outer dispatch. No orphan is counted — a
+// routing refusal is not a protocol poll.
+fn dispatch_stop_frame(eng: Engine&, frame_id: u32) -> bool {
+    guard eng.frames.len > 0 else { return false; }
+    let top_i = eng.frames.len - 1;
+    if eng.frames[top_i].frame_id != frame_id { return false; }
+    eng.frames[top_i].stopped = true;
+    true
 }
 
 // Marks the active top dispatch frame as default-prevented.
 fn dispatch_cancel(eng: Engine&) {
     guard eng.frames.len > 0 else { return; }
     eng.frames[eng.frames.len - 1].canceled = true;
+}
+
+// Cancels the default action of frame `frame_id` when it is `eng`'s
+// top frame (batch 14, #206). Returns true when the cancel landed; a
+// buried or forged frame refuses and changes nothing.
+fn dispatch_cancel_frame(eng: Engine&, frame_id: u32) -> bool {
+    guard eng.frames.len > 0 else { return false; }
+    let top_i = eng.frames.len - 1;
+    if eng.frames[top_i].frame_id != frame_id { return false; }
+    eng.frames[top_i].canceled = true;
+    true
+}
+
+// Tears down frame `frame_id` and anything begun inside it when it is
+// `eng`'s top frame (batch 14, #206), without running default actions.
+// The frame-scoped form of dispatch_abort_to: the caller names the
+// frame, so no selected-stack depth is needed. Returns true when the
+// frame was popped; a buried or forged frame refuses (inner frames
+// unwind first, exactly as in dispatch_next/dispatch_end).
+fn dispatch_abort_frame(eng: Engine&, frame_id: u32) -> bool {
+    guard eng.frames.len > 0 else { return false; }
+    let top_i = eng.frames.len - 1;
+    if eng.frames[top_i].frame_id != frame_id { return false; }
+    let pstart = eng.frames[top_i].path_start;
+    eng.frames.pop();
+    eng.dispatch_path.resize(pstart as i64);
+    true
 }
 
 // Queues an intent for the blind trampoline to execute on the next hokka_step [M:TRAMPOLINE].
