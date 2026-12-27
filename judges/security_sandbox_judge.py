@@ -13,6 +13,7 @@ Verifies:
          Require exact missing and trailing argument errors, ordered batch results, failure on lost output and a stop at the first malformed or truncated frame.
          Accept leading-zero decimal lengths and empty regular batches; require silent usage failure for non-regular batch inputs.
          Pin acceptance of every tokenizer state with its last-tag match rule, and D-mode equivalence.
+         Pin case-insensitive last-tag matching (spaces are significant), exact D/T JSON escaping, and doctype/self-closing/attribute token shapes.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -489,6 +490,84 @@ def test_cli_script_opt_in():
             fields = json.loads(records[0], object_pairs_hook=unique_fields)
             if not isinstance(fields, dict) or fields != {"ok": True, "out": script_dump}:
                 raise AssertionError(f"unexpected D-mode result for {frame!r}")
+        # The last-tag match lowercases ASCII on both sides (set_last_start_tag),
+        # so title/TITLE/TiTle all close rcdata; surrounding spaces are part of
+        # the name and never match. Data/plaintext ignore the field entirely.
+        for frame, expected in (
+                (tokenizer_frame(b"rcdata", b"TITLE", b"</title>"), [["EndTag", "title"]]),
+                (tokenizer_frame(b"rcdata", b"TiTle", b"</title>"), [["EndTag", "title"]]),
+                (tokenizer_frame(b"rcdata", b"title", b"</TITLE>"), [["EndTag", "title"]]),
+                (tokenizer_frame(b"rawtext", b"XMP", b"</xmp>"), [["EndTag", "xmp"]]),
+                (tokenizer_frame(b"script", b"SCRIPT", b"</script>"), [["EndTag", "script"]]),
+                (tokenizer_frame(b"rcdata", b"title ", b"</title>"), [["Character", "</title>"]]),
+                (tokenizer_frame(b"rcdata", b" title", b"</title>"), [["Character", "</title>"]]),
+                (tokenizer_frame(b"rcdata", b"", b"</title>"), [["Character", "</title>"]]),
+                (tokenizer_frame(b"rcdata", b"title", b"</title/>"), [["EndTag", "title"]]),
+                (tokenizer_frame(b"rcdata", b"title", b"</title x>"), [["EndTag", "title"]]),
+                (tokenizer_frame(b"data", b"title", b"</title>"), [["EndTag", "title"]]),
+                (tokenizer_frame(b"plaintext", b"title", b"</title>"), [["Character", "</title>"]]),
+        ):
+            batch.write_bytes(frame)
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(records) != 1:
+                raise AssertionError(f"unexpected last-tag batch {frame!r}: exit={complete.returncode}")
+            fields = json.loads(records[0], object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
+                raise AssertionError(f"unexpected last-tag result for {frame!r}")
+        # D and T records are single-line JSON: quotes and backslashes are
+        # escaped, CR normalizes to LF in parsed text, tab stays \t, other
+        # controls become \u00XX, and raw bytes outside the tree dump or
+        # character data never split or corrupt the record. Pin the parsed
+        # values (not just framing) so an escaping change is visible.
+        for payload, expected_text in (
+                (b'"quoted"', '""quoted""'),
+                (b"back\\slash", "back\\slash"),
+                (b"a\rb", "a\nb"),
+                (b"a\tb", "a\tb"),
+                (b"a\x01b", "a\x01b"),
+                (b"a\x1fb", "a\x1fb"),
+                (b"<p title=\"x\">y</p>", None),
+        ):
+            batch.write_bytes(b"D|0|" + str(len(payload)).encode() + b"\n" + payload)
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(records) != 1:
+                raise AssertionError(f"unexpected D-escape batch {payload!r}")
+            fields = json.loads(records[0], object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields.get("ok") is not True:
+                raise AssertionError(f"unexpected D-escape result for {payload!r}")
+            if expected_text is not None and expected_text not in fields["out"]:
+                raise AssertionError(f"unexpected D-escape text for {payload!r}: {fields['out']!r}")
+        # Exact full dump for the attribute case pins title="x" quoting too.
+        batch.write_bytes(b"D|0|18\n<p title=\"x\">y</p>")
+        complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+        attribute_dump = "| <html>\n|   <head>\n|   <body>\n|     <p>\n|       title=\"x\"\n|       \"y\"\n"
+        attribute_records = complete.stdout.splitlines()
+        if complete.returncode or complete.stderr or len(attribute_records) != 1:
+            raise AssertionError("unexpected D attribute batch")
+        attribute_fields = json.loads(attribute_records[0], object_pairs_hook=unique_fields)
+        if attribute_fields != {"ok": True, "out": attribute_dump}:
+            raise AssertionError(f"unexpected D attribute dump: {attribute_fields!r}")
+        for payload, expected in (
+                (b'"q"', [["Character", '"q"']]),
+                (b"a\\b", [["Character", "a\\b"]]),
+                (b"a\x01b", [["Character", "a\x01b"]]),
+                (b"a\rb", [["Character", "a\nb"]]),
+                (b"a\tb", [["Character", "a\tb"]]),
+                (b"a\nb", [["Character", "a\nb"]]),
+                (b"<!DOCTYPE html>", [["DOCTYPE", "html", None, None, True]]),
+                (b"<br/>", [["StartTag", "br", {}, True]]),
+                (b"<a b=1 c='2' d=\"3\">", [["StartTag", "a", {"b": "1", "c": "2", "d": "3"}]]),
+        ):
+            batch.write_bytes(tokenizer_frame(b"data", b"", payload))
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(records) != 1:
+                raise AssertionError(f"unexpected T-escape/shape batch {payload!r}")
+            fields = json.loads(records[0], object_pairs_hook=unique_fields)
+            if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
+                raise AssertionError(f"unexpected T-escape/shape result for {payload!r}")
         # Near-miss state names after a valid frame stop the batch, keeping
         # only the completed record (mirrors the unknown-kind suffix rule).
         for suffix in (b"T|DATA||1\nx", b"T|dat||1\nx", b"T|dataa||1\nx", b"T|CDATA||1\nx"):
