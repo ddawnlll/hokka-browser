@@ -24,8 +24,11 @@
 //   `hokka_doc_url_op_text`, the shape built for two-slice exports):
 //   op 2 CREATE_NODE2 (kind = node kind, text = name, text2 = data)
 //   delegates to the existing `hokka_dom_create_node__doc` body
-//   unchanged in the document `doc_id` names from either selection.
-//   No new export, no signature change; the legacy
+//   unchanged in the document `doc_id` names from either selection;
+//   the multiplex answers the minted handle as decimal digits over
+//   its slice return (the batch-16 op-12 "1"/"0" precedent — the host
+//   parses the digits back), and "" for unknown ops/doc_ids. No new
+//   export, no signature change; the legacy
 //   `hokka_dom_create_node` and the batch-15 op-4 route keep their exact
 //   semantics (both pinned by the judge, mirroring the batch-23
 //   legacy pin). Script boundary unchanged: no `__hk_*` prim exposes
@@ -84,8 +87,9 @@
 #define DOC_STATE_OP_NODES       0u
 
 // core/types.goose node kinds (host C surface passes raw ids).
-#define NODE_TEXT 2u
-#define NODE_PI   6u
+#define NODE_ELEMENT 1u
+#define NODE_TEXT    2u
+#define NODE_PI      6u
 
 static int g_fail = 0;
 
@@ -115,6 +119,29 @@ static int data_eq(uint64_t h, const char *want) {
     return slice_eq(slice, len, want);
 }
 
+// Parses the decimal handle digits a slice-returning multiplex
+// answered (batch-16 op-12 precedent); 0 for "" or non-digits.
+static uint64_t parse_handle(const uint8_t *ptr, int64_t len) {
+    if (!ptr || len <= 0) return 0;
+    uint64_t value = 0;
+    for (int64_t i = 0; i < len; ++i) {
+        if (ptr[i] < '0' || ptr[i] > '9') return 0;
+        value = value * 10u + (uint64_t)(ptr[i] - '0');
+    }
+    return value;
+}
+
+// Mints a node via the batch-24 two-slice route (handle digits ->
+// u64, 0 on refusal).
+static uint64_t create_node2(uint32_t doc_id, uint32_t kind,
+                             const char *name, const char *data) {
+    int64_t len = 0;
+    const uint8_t *slice = hokka_doc_url_op_text(DOC_URL_OP_CREATE_NODE2, doc_id,
+                                                 kind, slice_of(name),
+                                                 slice_of(data), &len);
+    return parse_handle(slice, len);
+}
+
 // Routed node count of the document `doc_id` names (selection-free).
 static uint64_t nodes_of(uint32_t doc_id) {
     return hokka_doc_state_op(DOC_STATE_OP_NODES, doc_id, 0, 0, 0);
@@ -138,9 +165,8 @@ int main(int argc, char **argv) {
     // 2. Routed two-slice PI mint from PAGE selection names chrome:
     //    kind PI, data carried, page untouched.
     (void)hokka_doc_select(DOC_PAGE);
-    uint64_t chrome_pi = hokka_doc_url_op_text(DOC_URL_OP_CREATE_NODE2, DOC_CHROME,
-                                               NODE_PI, slice_of("xml-stylesheet"),
-                                               slice_of("chrome-data"));
+    uint64_t chrome_pi = create_node2(DOC_CHROME, NODE_PI,
+                                      "xml-stylesheet", "chrome-data");
     snprintf(label, sizeof(label),
              "create_node2(chrome, PI) from page selection mints a live chrome PI "
              "carrying its data (handle=%llu)",
@@ -154,9 +180,8 @@ int main(int argc, char **argv) {
 
     // 3. Mirror image from CHROME selection: page gets its PI with its
     //    own data; the chrome PI is untouched and both stay readable.
-    uint64_t page_pi = hokka_doc_url_op_text(DOC_URL_OP_CREATE_NODE2, DOC_PAGE,
-                                             NODE_PI, slice_of("xml-stylesheet"),
-                                             slice_of("page-data"));
+    uint64_t page_pi = create_node2(DOC_PAGE, NODE_PI,
+                                    "xml-stylesheet", "page-data");
     snprintf(label, sizeof(label),
              "create_node2(page, PI) from chrome selection mints a live page PI "
              "carrying its data (handle=%llu)",
@@ -174,9 +199,8 @@ int main(int argc, char **argv) {
 
     // 4. Two-slice TEXT mint with an empty name (the script
     //    createTextNode shape) carries its data in the named document.
-    uint64_t chrome_text_node = hokka_doc_url_op_text(DOC_URL_OP_CREATE_NODE2, DOC_CHROME,
-                                                      NODE_TEXT, slice_of(""),
-                                                      slice_of("chrome-text"));
+    uint64_t chrome_text_node = create_node2(DOC_CHROME, NODE_TEXT,
+                                             "", "chrome-text");
     snprintf(label, sizeof(label),
              "create_node2(chrome, TEXT) carries its data (handle=%llu)",
              (unsigned long long)chrome_text_node);
@@ -187,11 +211,14 @@ int main(int argc, char **argv) {
           "page untouched by chrome text mint");
 
     // 5. Unknown op / unknown doc_id refuse and mint nothing anywhere.
-    check(hokka_doc_url_op_text(99, DOC_PAGE, NODE_PI,
-                                slice_of("t"), slice_of("d")) == 0 &&
-          hokka_doc_url_op_text(DOC_URL_OP_CREATE_NODE2, DOC_UNKNOWN, NODE_PI,
-                                slice_of("t"), slice_of("d")) == 0,
-          "unknown op / unknown doc_id create_node2 answer 0");
+    {
+        int64_t refuse_len = 0;
+        const uint8_t *refuse_slice = hokka_doc_url_op_text(
+            99, DOC_PAGE, NODE_PI, slice_of("t"), slice_of("d"), &refuse_len);
+        check(parse_handle(refuse_slice, refuse_len) == 0 &&
+              create_node2(DOC_UNKNOWN, NODE_PI, "t", "d") == 0,
+              "unknown op / unknown doc_id create_node2 answer 0");
+    }
     check(nodes_of(DOC_PAGE) == 1 && nodes_of(DOC_CHROME) == 2,
           "refused create_node2 mints nothing in either document");
 
@@ -211,12 +238,16 @@ int main(int argc, char **argv) {
           data_eq(legacy_page, "legacy-page") && nodes_of(DOC_CHROME) == 3,
           "legacy create_node under page mints in page only (pinned)");
 
-    // 7. Batch-15 op-4 pin: the one-slice route still mints a TEXT
-    //    node whose data is its text slice, in the named document.
-    uint64_t op4_text = hokka_dom_doc_query(DOC_QUERY_OP_CREATE_NODE, DOC_PAGE,
-                                            slice_of("op4-data"), NODE_TEXT);
-    check(op4_text != 0 && hokka_dom_node_doc_id(op4_text) == DOC_PAGE &&
-          data_eq(op4_text, "op4-data"),
+    // 7. Batch-15 op-4 pin: the one-slice route still mints in the
+    //    named document — at kind 1 (ELEMENT) its text slice rides as
+    //    the node's name/data (the body stores `name` for ELEMENT and
+    //    only `data` for PI/TEXT/COMMENT, which is exactly why op 4
+    //    cannot carry a PI mint; the batch-15 judge passes kind 1).
+    uint64_t op4_node = hokka_dom_doc_query(DOC_QUERY_OP_CREATE_NODE, DOC_PAGE,
+                                            slice_of("op4-data"), NODE_ELEMENT);
+    check(op4_node != 0 && hokka_dom_node_doc_id(op4_node) == DOC_PAGE &&
+          hokka_dom_node_info(op4_node, 0) == NODE_ELEMENT &&
+          data_eq(op4_node, "op4-data"),
           "batch-15 op-4 create_node pin unchanged (one-slice shape)");
 
     if (g_fail) {

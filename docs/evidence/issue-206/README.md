@@ -1217,3 +1217,73 @@ raw/judges-batch23-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 24 (commits `6e811ca` RED judge, fix commit; base
+`377983a`): a two-slice node mint resolves in the named document
+(stage 1). Batch 23's "every legacy export resolves in its named
+document" held at export granularity, not at slice granularity:
+`hokka_dom_create_node(kind, name, data)` carries TWO slices and
+mints only in the selected engine, and the batch-15 named-document
+route (`hokka_dom_doc_query` op 4) has one slice slot and passes
+data="" — so for PI/TEXT/COMMENT kinds (whose
+`hokka_dom_create_node__doc` body stores only `data`) a
+named-document mint silently produced an empty node, and the
+script caller that needs both slices
+(`createProcessingInstruction` → `__hk_create_node(K_PI, target,
+data)`) had no named-document route at all. One new op on the
+existing batch-20 two-slice multiplex (`hokka_doc_url_op_text` op 2
+CREATE_NODE2, arg1 = node kind, text = name, text2 = data),
+delegating to the existing `hokka_dom_create_node__doc` body
+unchanged; the multiplex answers the minted handle as decimal
+digits over its slice return (the batch-16 op-12 precedent).
+The legacy `hokka_dom_create_node` and the batch-15 op-4 route
+keep their exact semantics (both pinned by the judge); script
+boundary unchanged: no `__hk_*` prim exposes
+`hokka_doc_url_op_text` (grep-verified in host/js_prims.c: 0
+hits, #19); `hk_js_create_node` keeps the selection-bound export.
+New judge `judges/multidoc/create_node2_route_doc_test.c` (wired
+into `make multidoc-test`). One judge correction recorded: the
+batch-15 judge's op-4 "text node" checks pass kind 1 (ELEMENT,
+mislabeled NODE_TEXT in its comment) — at kind 1 the body stores
+`name`, which is why those checks pass; the batch-24 pin uses
+kind 1 explicitly and does not widen op 4.
+
+Batch 24 verified locally (Linux, this worktree, base `377983a`):
+- RED pre-fix: the two-slice multiplex has no create-node op;
+  judge build exit 2 (raw/judges-batch24-red.log).
+- `make multidoc-test` PASS: create_node2_route_doc RESULT PASS
+  (routed PI mints carry name+data in the named document from
+  either selection, both PIs keep their own data, two-slice TEXT
+  mint carries data, unknown op/doc answers "" and mints nothing,
+  legacy create_node and batch-15 op-4 pinned), root_mint_route_doc
+  PASS, content_height_route_doc PASS, stage_timings_route_doc
+  PASS, residue_route_doc PASS, scene_route_doc PASS,
+  doc_lifecycle_route_doc PASS, pointer_route_doc PASS,
+  doc_state_route_doc PASS, doc_query_route_doc PASS,
+  dispatch_teardown_doc PASS, dispatch_route_doc PASS,
+  handle_route_doc PASS, v8_forged_handle PASS, two_docs PASS
+  (page 142/chrome 7, 200 cycles growth 0 KiB), scene_doc_id PASS,
+  ledger_doc_bytes PASS (page=39781 chrome=2608), node_doc_id PASS,
+  sem_doc_id PASS, node_info_doc PASS, node_read_doc PASS,
+  node_write_doc PASS; core_snapshot unchanged (dom
+  `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1375).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch24-red.log, raw/judges-batch24-build.log,
+raw/judges-batch24-multidoc.log, raw/judges-batch24-citations.log,
+raw/judges-batch24-pageclick.log, raw/judges-batch24-forminput.log,
+raw/judges-batch24-pointersel.log, raw/judges-batch24-v8judge.log,
+raw/judges-batch24-rg.log, raw/judges-batch24-wpt.log,
+raw/judges-batch24-wpt.json, raw/judges-batch24-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

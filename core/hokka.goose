@@ -1212,7 +1212,10 @@ fn hokka_dom_create_node__doc(eng: Engine&, kind: u32, name: const u8[:], data: 
 // of tag `kind` — `kind` is the raw u16 tag id, e.g. 9 for div;
 // delegates to hokka_dom_create_element__doc(eng, 0, tag), so it stamps
 // the named document's doc_root when that document has none and mints
-// detached otherwise). `doc_id` names the document explicitly
+// detached otherwise). Op 4 carries one slice only; the full
+// two-slice hokka_dom_create_node(kind, name, data) route is op 2 of
+// hokka_doc_url_op_text (batch 24, pinned by its judge). `doc_id`
+// names the document explicitly
 // (DOC_PAGE/DOC_CHROME) instead of following doc_cur, so a trusted host
 // driver can query or mint in either live document from either
 // selection; the legacy unrooted exports above keep their exact
@@ -2506,7 +2509,11 @@ fn hokka_image_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_bytes: u
 // semantics (pinned by the batch-20 judge).
 // Ops: 0 URL_RESOLVE (text = base, text2 = rel), 1 HTML5LIB_TOKENS
 // (text = source, arg1 = tokenizer state id, text2 = last tag;
-// unknown states fall back to data, the legacy body behaviour).
+// unknown states fall back to data, the legacy body behaviour),
+// 2 CREATE_NODE2 (batch 24: arg1 = node kind, text = name,
+// text2 = data; delegates to hokka_dom_create_node__doc, so a
+// named-document PI mint carries both slices — the batch-15 op-4
+// one-slice route passes data="" and keeps its pinned semantics).
 // Unknown ops and unknown doc_ids answer "" and mutate neither
 // engine. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -2525,6 +2532,17 @@ export fn hokka_doc_url_op_text(op: u32, doc_id: u32, arg1: u32, text: const u8[
 fn hokka_doc_url_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8[:], text2: const u8[:]) -> const u8[:] {
     if op == 0 { return hokka_url_resolve__doc(eng, text, text2); }
     if op == 1 { return hokka_html5lib_tokens__doc(eng, text, arg1, text2); }
+    if op == 2 {
+        // Handle replies ride out_buf as decimal text, the op-12
+        // script-set-code precedent: the multiplex return type is a
+        // slice, so the minted handle answers as digits (the host
+        // parses it back). An empty data slice still mints (the
+        // legacy body stores nothing), never a refusal.
+        let minted = hokka_dom_create_node__doc(eng, arg1, text, text2);
+        eng.out_buf.clear();
+        format(eng.out_buf, minted);
+        return eng.out_buf[..];
+    }
     ""
 }
 
