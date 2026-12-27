@@ -11,7 +11,7 @@
 //   Imports all core Goose modules and exports the host-callable API for
 //   document selection (page / chrome engine, #206), document loading, HTML/CSS/layout, Scene IR queries, Semantic IR JSON,
 //   DOM/handles, V0 resumable event dispatch, memory compaction/trim, and
-//   per-document routed pointer/state multiplexes (batches 15-20).
+//   per-document routed pointer/state multiplexes (batches 15-21).
 //
 // WHERE
 //   C CLI / Rust V8 host / macOS AppKit ──calls──▶ core/hokka.goose (this file)
@@ -2383,6 +2383,27 @@ export fn hokka_scene_item_op(doc_id: u32, idx: u32) -> SceneItem {
         return hokka_scene_item__doc(eng_chrome, idx);
     }
     SceneItem { .. }
+}
+
+// Multiplexed per-document stage-timings read (batch 21, #206).
+// StageTimings is a 24-byte by-value triple of f64 microseconds and
+// cannot ride the u64 numeric multiplex without loss — the batch-16
+// numeric ops 16-18 answer each field truncated to u64 — so the
+// lossless read gets its own struct-returning multiplex, mirroring
+// hokka_scene_item_op: the document `doc_id` names' triple, or the
+// zero triple for an unknown doc_id. The legacy selection-bound
+// hokka_stage_timings keeps its exact semantics, and ops 16-18 keep
+// their truncating semantics (both pinned by the batch-21 judge).
+// Script boundary unchanged: no `__hk_*` prim exposes this export
+// (host/js_prims.c has no timings prim, #19).
+export fn hokka_stage_timings_op(doc_id: u32) -> StageTimings {
+    if doc_id == DOC_PAGE {
+        return hokka_stage_timings__doc(eng_page);
+    }
+    if doc_id == DOC_CHROME {
+        return hokka_stage_timings__doc(eng_chrome);
+    }
+    StageTimings { .. }
 }
 
 // Multiplexed per-document image operation (batch 20, #206).
