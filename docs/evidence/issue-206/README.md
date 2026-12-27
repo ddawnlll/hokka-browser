@@ -3011,3 +3011,63 @@ raw/judges-batch50-v8judge.log, raw/judges-batch50-rg.log,
 raw/judges-batch50-rg-help.log, raw/judges-batch50-wpt.log,
 raw/judges-batch50-wpt.json, raw/judges-batch50-wpt.html,
 raw/judges-batch50-jsprims-grep.log.
+
+Batch 51 (this commit, bases `cfb6a64`/`283b4f8`): ops 79-88 on
+`hokka_doc_state_op` answer the named document's DocMeta
+offset/length stamps — `doc_meta.title_off`/`title_len` (first
+`<title>` text range in `text_buf`), `lang_off`/`lang_len`
+(`<html lang>`), `desc_off`/`desc_len` (`<meta name=description
+content>`), `canonical_off`/`canonical_len` (`<link
+rel=canonical href>`) and `robots_off`/`robots_len` (`<meta
+name=robots content>`), the last four pairs stamped by
+`record_element_meta` on every parse. Batches 36/37 already
+routed the SLICES (text ops 0/21-24, charset text op 25), but
+the live off/len PAIRS were observable nowhere else: `text_buf`
+offsets are arena-internal (batch 48 answers only its total
+length), so a host composing page+chrome under one selection
+could read either document's meta text yet never learn where it
+stands in that document's arena. All ten reads are pure; ops
+0-78 keep exact semantics. `dom_reset` restamps all ten to 0
+(`DocMeta { .. }`), so a closed document answers 0 ten times
+over and reloads re-stamp fresh live ranges. No `__hk_*` prim
+exposes it (#19, grep-verified host/js_prims.c: 0). New judge
+`judges/multidoc/doc_meta_stamps_route_doc_test.c` (RED
+`283b4f8`: 8 FAIL legs, exit 1; GREEN after the fix): exact
+lengths (16/5/16/25/12 page, 18/5/23/27/0 chrome with unstamped
+robots at (0,0)), every range live inside its own arena
+(off+len <= op-48 text_buf length), text-op slices byte-agreeing
+as oracle, parse-order offset monotonicity, recomputes moving
+no stamp, resets restamping all ten in the named document only,
+reloads re-stamping fresh, unknown doc/op answering 0 mutating
+nothing, batch-16/36/37/48/49/50 reads re-pinned.
+
+Verified (Linux, bases cfb6a64/283b4f8): RED pre-fix RESULT FAIL
+exit 1 (8 legs); `doc_meta_stamps_route_doc` RESULT PASS;
+`make multidoc-test` PASS (37 RESULT PASS legs, two_docs 200
+cycles growth 0 KiB, v8_forged_handle PASS, core_snapshot
+unchanged dom `afd8f0618564a522` scene `4ca1509b333d7406` sem
+`efd68a939062bed7`); `make v8-judge` ALL V0 PASS (10/10);
+`make page-click-test` exit 0; `make form-input-test` ALL PASS;
+`make pointer-selection-test` all checks passed; `make
+citations` PASS (1537); `regression_gate --help` exit 0 +
+`--self-test` PASS; WPT url (--hokka-only) 912/915 identical to
+batch-50 baseline (7901dcf; suites differ only in
+`hokka_duration_ms`), 0 crashed/timed-out; full
+`regression_gate --wpt-baseline batch50 --wpt-candidate
+batch51`: wpt_regression_gate PASS, overall FAIL only on
+pre-existing m2_net denial-case failures that reproduce
+identically on the clean batch-50 base (raw/
+judges-batch51-m2net.log) — unrelated to this change; the
+batch-50 precedent recorded the self-test line only. Evidence:
+docs/evidence/issue-206/raw/judges-batch51*.log. #206 stays
+OPEN: the variable-document record stage remains; #243 blocked
+on it. Not pushed to main.
+
+Raw logs: raw/judges-batch51-red.log, raw/judges-batch51-build.log,
+raw/judges-batch51-multidoc.log, raw/judges-batch51-citations.log,
+raw/judges-batch51-page-click.log, raw/judges-batch51-form-input.log,
+raw/judges-batch51-pointer-selection.log, raw/judges-batch51-v8judge.log,
+raw/judges-batch51-rg.log, raw/judges-batch51-rg-help.log,
+raw/judges-batch51-m2net.log, raw/judges-batch51-wpt.log,
+raw/judges-batch51-wpt.json, raw/judges-batch51-wpt.html,
+raw/judges-batch51-jsprims-grep.log.

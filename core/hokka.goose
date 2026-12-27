@@ -2666,6 +2666,27 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // var_sub_buf/stress_buf/decoded_html/tree_depth, so a closed
 // document keeps reporting those last values (stale by
 // construction). Ops 0-67 keep their exact pinned semantics.
+// Batch 51 fills ops 79-88: the named document's DocMeta
+// offset/length stamps — `Engine.doc_meta.title_off`/`title_len`
+// (the first `<title>` text range in `text_buf`, stamped by
+// `collect_html_resources` and the parse text path),
+// `lang_off`/`lang_len` (`<html lang>`), `desc_off`/`desc_len`
+// (`<meta name=description content>`), `canonical_off`/
+// `canonical_len` (`<link rel=canonical href>`), and
+// `robots_off`/`robots_len` (`<meta name=robots content>`), the
+// last four stamped by `record_element_meta` (core/html.goose) on
+// every parse. Batches 36/37 already routed the SLICES (text ops
+// 0/21-24, the charset hint text op 25), but the live off/len
+// PAIRS were observable nowhere else: `text_buf` offsets are
+// arena-internal (batch 48 answers only its total length), so a
+// host composing page+chrome under one selection could read
+// either document's meta text yet never learn where it stands in
+// that document's arena — nor pin that a closed document's
+// ranges were restamped to (0,0) while its arena length keeps the
+// pre-reset figure. All ten reads are pure; `dom_reset` restamps
+// all ten to 0 (`DocMeta { .. }`), so a closed document answers
+// 0 ten times over and reloads re-stamp fresh live ranges. Ops
+// 0-78 keep their exact pinned semantics.
 export fn hokka_doc_state_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
     if doc_id == DOC_PAGE {
         return hokka_doc_state_op__doc(eng_page, op, arg1, arg2, arg_bytes);
@@ -2912,6 +2933,35 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     if op == 76 { return eng.pending_arg; }
     if op == 77 { return eng.tree_depth as u64; }
     if op == 78 { return eng.doc_root as u64; }
+    // Batch 51 (#206): the DocMeta offset/length stamps by DOCUMENT.
+    // Ops 79/80 `doc_meta.title_off`/`title_len` (first `<title>`
+    // text range in `text_buf`; stamped by `collect_html_resources`
+    // and the parse text path), 81/82 `lang_off`/`lang_len`
+    // (`<html lang>`), 83/84 `desc_off`/`desc_len` (`<meta
+    // name=description content>`), 85/86 `canonical_off`/
+    // `canonical_len` (`<link rel=canonical href>`), 87/88
+    // `robots_off`/`robots_len` (`<meta name=robots content>`); the
+    // last four pairs are stamped by `record_element_meta`
+    // (core/html.goose) on every parse. Batches 36/37 already
+    // routed the SLICES (text ops 0/21-24, charset text op 25),
+    // but the live off/len PAIRS were observable nowhere else:
+    // `text_buf` offsets are arena-internal (op 48 answers only
+    // the arena's total length), so a host composing page+chrome
+    // under one selection could read either document's meta text
+    // yet never learn where it stands in that document's arena.
+    // All ten reads are pure; `dom_reset` restamps all ten to 0
+    // (`DocMeta { .. }`), so a closed document answers 0 ten times
+    // over and reloads re-stamp fresh live ranges.
+    if op == 79 { return eng.doc_meta.title_off as u64; }
+    if op == 80 { return eng.doc_meta.title_len as u64; }
+    if op == 81 { return eng.doc_meta.lang_off as u64; }
+    if op == 82 { return eng.doc_meta.lang_len as u64; }
+    if op == 83 { return eng.doc_meta.desc_off as u64; }
+    if op == 84 { return eng.doc_meta.desc_len as u64; }
+    if op == 85 { return eng.doc_meta.canonical_off as u64; }
+    if op == 86 { return eng.doc_meta.canonical_len as u64; }
+    if op == 87 { return eng.doc_meta.robots_off as u64; }
+    if op == 88 { return eng.doc_meta.robots_len as u64; }
     0
 }
 

@@ -1,0 +1,32 @@
+$ python3 judges/m2_net_judge.py (candidate, batch 51)
+[PASS] M2-URL: 7 RFC 3986 relative URL resolution cases
+[PASS] M2-HTTP-1: HTTP 200 fetch + external <link rel=stylesheet> applied to Scene IR
+[PASS] M2-HTTP-2: one and ten HTTP 302 redirects followed cleanly
+[PASS] M2-HTTP-3: Scene IR link hit-testing -> URL resolve -> Page 2 navigation
+[PASS] M2-HTTP-4: HTTP 404 reported without query or fragment disclosure or document output
+[PASS] M2-HTTP-5: exactly 16 MiB received through the final byte
+[PASS] M2-FILE-1: encoded file path ignores query and fragment
+Traceback (most recent call last):
+  File "/home/quant/src/hokka-336h/judges/m2_net_judge.py", line 739, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/home/quant/src/hokka-336h/judges/m2_net_judge.py", line 721, in main
+    raise AssertionError(f"denial case {case_number}: unexpected stderr")
+AssertionError: denial case 402: unexpected stderr
+exit:1
+$ python3 judges/m2_net_judge.py (pre-fix base cfb6a64 via git stash of fix only)
+[PASS] M2-URL: 7 RFC 3986 relative URL resolution cases
+[PASS] M2-HTTP-1: HTTP 200 fetch + external <link rel=stylesheet> applied to Scene IR
+[PASS] M2-HTTP-2: one and ten HTTP 302 redirects followed cleanly
+[PASS] M2-HTTP-3: Scene IR link hit-testing -> URL resolve -> Page 2 navigation
+[PASS] M2-HTTP-4: HTTP 404 reported without query or fragment disclosure or document output
+[PASS] M2-HTTP-5: exactly 16 MiB received through the final byte
+[PASS] M2-FILE-1: encoded file path ignores query and fragment
+Traceback (most recent call last):
+  File "/home/quant/src/hokka-336h/judges/m2_net_judge.py", line 739, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/home/quant/src/hokka-336h/judges/m2_net_judge.py", line 725, in main
+    raise AssertionError(f"denial case {case_number}: {mismatch}") from None
+AssertionError: denial case 118: loopback sequence mismatch: expected 0 requests, got 1
+exit:1
