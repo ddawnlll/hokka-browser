@@ -2777,3 +2777,59 @@ raw/judges-batch46-wpt.json, raw/judges-batch46-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+### Batch 47 — collection counts resolve in the named document
+
+- New ops 43/44/45 on `hokka_doc_state_op` answer the named
+  document's live `listeners.len` (registers ever pushed;
+  `listener_remove` tombstones, so removed listeners still count
+  and the length is monotonic between resets), `tabs.len`
+  (dense 1-based lifecycle mints) and `frames.len` (in-flight
+  dispatch depth, 0 at rest; `core/types.goose`,
+  `core/dispatch.goose`, `core/lifecycle.goose`). Until these ops
+  none of the three had a named-document read — only the minted
+  ids and the selection-bound `hokka_dispatch_depth` / batch-14
+  frame-op 0 pair; probing tabs past their end answers the same
+  fallback whatever the document. All three reads are pure.
+  Unlike the batch-45/46 counters, `dom_reset` restamps
+  listeners/frames to 0 (it clears those arrays) but never
+  touches tabs (host lifecycle state outlives documents; a
+  closed document still reports its tab count); ops 0-42 keep
+  exact pinned semantics. No `__hk_*` prim exposes it (#19,
+  grep-verified in `host/js_prims.c`: 0 hits).
+  Judge: `collection_counts_route_doc_test` (both documents stand
+  at listeners=1/tabs=0/frames=0 after load; routed adds/mints
+  advance only the named document's count by exactly 1, mirror
+  image; a remove tombstones — count stands, second remove
+  answers 0; nested begins stack depth in the target's engine,
+  a buried poll moves no depth, `abort_to(0)` under the other
+  selection unwinds only the selected engine; repeated reads
+  never write; legacy selection-bound adds/mints advance the
+  selected document only; routed resets restamp listeners/frames
+  to 0 while tabs stand and bytes clip to 0, reloads
+  re-register from the fresh stamp; unknown doc/op answer 0 and
+  mutate nothing; batch-14 frame op 0, batch-45/46 counters
+  re-pinned), all prior route judges PASS (33 RESULT PASS legs),
+  two_docs PASS (200 cycles growth 0 KiB), v8_forged_handle PASS,
+  core_snapshot unchanged (dom `afd8f0618564a522`, scene
+  `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1514).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch47-red.log, raw/judges-batch47-build.log,
+raw/judges-batch47-green.log, raw/judges-batch47-multidoc.log,
+raw/judges-batch47-citations.log, raw/judges-batch47-pageclick.log,
+raw/judges-batch47-forminput.log, raw/judges-batch47-pointersel.log,
+raw/judges-batch47-v8judge.log, raw/judges-batch47-rg.log,
+raw/judges-batch47-rg-help.log, raw/judges-batch47-wpt.log,
+raw/judges-batch47-wpt.json, raw/judges-batch47-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

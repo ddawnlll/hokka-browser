@@ -1,0 +1,3 @@
+cc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/collection_counts_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/collection_counts_route_doc_test
+RESULT PASS
+run_exit=0

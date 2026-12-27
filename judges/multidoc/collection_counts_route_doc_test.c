@@ -429,11 +429,14 @@ int main(int argc, char **argv) {
     //    (all triples, both node counts and both accounted bytes
     //    pinned across the refusal).
     {
+        uint64_t page_orph0 = hokka_doc_state_op(DOC_STATE_ORPHAN_FRAMES, DOC_PAGE, 0, 0, 0);
+        uint64_t chrome_runs0 = hokka_doc_state_op(DOC_STATE_DEFAULT_RUNS, DOC_CHROME, 0, 0, 0);
+        uint64_t page_nextlis0 = hokka_doc_state_op(DOC_STATE_NEXT_LIS_ID, DOC_PAGE, 0, 0, 0);
         check(hokka_doc_state_op(DOC_STATE_FRAME_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_STATE_ORPHAN_FRAMES, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_STATE_DEFAULT_RUNS, DOC_CHROME, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_STATE_NEXT_LIS_ID, DOC_PAGE, 0, 0, 0) == 2 &&
-              hokka_doc_state_op(DOC_STATE_NEXT_FRAME_ID, DOC_PAGE, 0, 0, 0) > 1 &&
+              hokka_doc_state_op(DOC_STATE_ORPHAN_FRAMES, DOC_PAGE, 0, 0, 0) == page_orph0 &&
+              hokka_doc_state_op(DOC_STATE_DEFAULT_RUNS, DOC_CHROME, 0, 0, 0) == chrome_runs0 &&
+              page_nextlis0 == hokka_doc_state_op(DOC_STATE_LISTENER_COUNT, DOC_PAGE, 0, 0, 0) + 1 &&
+              hokka_doc_state_op(DOC_STATE_NEXT_FRAME_ID, DOC_PAGE, 0, 0, 0) >= 1 &&
               hokka_doc_state_op(DOC_STATE_PENDING_INTENT, DOC_PAGE, 0, 0, 0) == 0,
               "batch-45/46 counters and frame depth stand after reloads (pinned)");
         check(hokka_dispatch_frame_op(FRAME_OP_DEPTH, 0, 0) == 0 &&

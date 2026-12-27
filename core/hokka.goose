@@ -2562,6 +2562,22 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // Both reads are pure, and `dom_reset` restamps them to 0/0
 // (closed document answers 0/0). Ops 0-40 keep their exact pinned
 // semantics.
+// Batch 47 fills ops 43-45: the named document's live collection
+// lengths (`Engine.listeners.len` listeners ever registered —
+// `listener_remove` only tombstones, so the length counts
+// tombstones and is monotonic between resets;
+// `Engine.tabs.len` lifecycle tabs minted at dense 1-based ids;
+// `Engine.frames.len` in-flight dispatch depth, the one count
+// that returns to 0 at rest). Until these ops none of the three
+// had a named-document read: registers were observable only
+// through the minted ids and the selection-bound
+// `hokka_dispatch_depth` / batch-14 frame-op 0 pair, and probing
+// tabs past their end answers the same fallback whatever the
+// document. All three reads are pure. Unlike the batch-45/46
+// counters, `dom_reset` restamps listeners/frames to 0 (it clears
+// those arrays) but never touches tabs (host lifecycle state
+// outlives documents; a closed document still reports its tab
+// count). Ops 0-42 keep their exact pinned semantics.
 export fn hokka_doc_state_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
     if doc_id == DOC_PAGE {
         return hokka_doc_state_op__doc(eng_page, op, arg1, arg2, arg_bytes);
@@ -2675,6 +2691,24 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // are pure; `dom_reset` restamps them to 0/0.
     if op == 41 { return eng.orphan_frames as u64; }
     if op == 42 { return eng.default_runs as u64; }
+    // Batch 47 (#206): the live collection lengths by DOCUMENT.
+    // Op 43 answers `listeners.len` (records ever pushed by
+    // `listener_add`; `listener_remove` tombstones in place, so
+    // removed listeners still count and the length is monotonic
+    // between `dom_reset`s), op 44 `tabs.len` (dense 1-based
+    // lifecycle tab mints; `dom_reset` never clears the array —
+    // host lifecycle state outlives documents, so a closed
+    // document still reports its tab count), and op 45
+    // `frames.len` (in-flight dispatch depth: begins push, ends
+    // and aborts pop, buried polls move nothing, 0 at rest).
+    // Until op 43 none of the three had a named-document read —
+    // only the minted ids, the selection-bound
+    // `hokka_dispatch_depth` and the batch-14 frame-op 0 pair read
+    // frames by selection/frame tag. All three reads are pure;
+    // `dom_reset` restamps listeners/frames to 0 and leaves tabs.
+    if op == 43 { return eng.listeners.len as u64; }
+    if op == 44 { return eng.tabs.len as u64; }
+    if op == 45 { return eng.frames.len as u64; }
     0
 }
 
