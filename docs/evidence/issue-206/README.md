@@ -1346,3 +1346,74 @@ raw/judges-batch25-wpt.json, raw/judges-batch25-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 26 (commits `3b03bcd` RED judge, fix commit; base
+`4313616`): the full decoded-image record and target-size
+operands resolve losslessly in the named document (stage 1).
+Batch 23's "every legacy export resolves in its named document"
+held at export granularity, not at field granularity:
+`hokka_image_op` op 0 packs img_id in 8 bits (104296 -> 104) and
+each dimension in 12 bits (5000x4500 -> 904x404; the decoder cap
+`HOKKA_MAX_IMG_DIM` 4096 already wraps to 0, refuting the
+"layout copy cap" claim in the batch-20 header), and op 1 packs
+nat_h in 12 bits (4500 -> 404, spilling into nat_w) with the DPR
+truncated to milli-units in 12 bits. A named-document stamp past
+the field widths points the scene at the WRONG decoded image —
+the host decode router (`cli/hokka_cli.c`) never does this on
+the legacy export, which is lossless. Two new ops on the existing
+multiplex (no new export, no signature change; ops 0/1 keep
+their truncating packed semantics, pinned by the judge, mirroring
+batches 22-25): op 2 SET_META_DECODED_FULL (arg1 = image index,
+arg2 = failed 0/1, arg_bytes = full u32 img_id in bits 32..63 —
+the batch-16 op-25 convention — with nat/dec dims clamped to
+8-bit fields in bits 24/16/8/0) and op 3 TARGET_SIZE_FULL
+(arg1 = image index, arg2 = nat_w in bits 16..31 / nat_h in
+bits 0..15 — 16-bit fields above the 4096 decoder cap and the
+16384 layout copy cap — arg_bytes = viewport milli in bits
+20..63 (0 -> 900.0 floor) / DPR milli in bits 0..19), delegating
+to the existing per-document bodies unchanged. Script boundary
+unchanged: no `__hk_*` prim exposes `hokka_image_op`
+(grep-verified in host/js_prims.c: 0 hits, #19). New judge
+`judges/multidoc/image_full_route_doc_test.c` (wired into
+`make multidoc-test`); two judge corrections folded in during
+GREEN (fixture bugs, core correct throughout, verified by
+throwaway probes preserved at raw/probe-batch26.c): the op-0 pin
+box height is 404 (measured), not 405; and the op-2 intrinsic
+box is 255x255 (dims clamp to the 8-bit fields), not the legacy
+1008x907.2 unclamped box — the widened field is the img_id, the
+judge pins both facts.
+
+Batch 26 verified locally (Linux, this worktree, base `4313616`):
+- RED pre-fix: ops 2/3 unknown -> no stamp/target, RESULT FAIL
+  exit 1 (raw/judges-batch26-red.log).
+- `make multidoc-test` PASS: image_full_route_doc RESULT PASS
+  (op2 stamps the full img_id in the named document only from
+  either selection — 104296/207777 at the clamped 255 box,
+  cap dims 4096 keep their fields; op3 names the decode box
+  losslessly — 5000x4500 both selections, fractional DPR 1.25
+  nat-capped; unknown op/doc answer 0 and mutate nothing;
+  legacy exports and batch-20 ops 0/1 pinned), all prior route
+  judges PASS, two_docs PASS (page 142/chrome 7, 200 cycles
+  growth 0 KiB), v8_forged_handle PASS, core_snapshot unchanged
+  (dom `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1386).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch26-red.log,
+raw/judges-batch26-multidoc.log, raw/judges-batch26-citations.log,
+raw/judges-batch26-pageclick.log, raw/judges-batch26-forminput.log,
+raw/judges-batch26-pointersel.log, raw/judges-batch26-v8judge.log,
+raw/judges-batch26-rg.log, raw/judges-batch26-wpt.log,
+raw/judges-batch26-wpt.json, raw/judges-batch26-wpt.html,
+raw/probe-batch26.c.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

@@ -2466,10 +2466,25 @@ export fn hokka_stage_timings_op(doc_id: u32) -> StageTimings {
 // arg2 = nat_w in bits 12..31 and nat_h in bits 0..11, arg_bytes =
 // viewport width milli-px (0 -> 900.0, the legacy floor in the body)
 // in bits 32..63 and DPR in milli-units in bits 0..11, so 2000 means
-// 2.0; returns (width << 32) | height). Out-of-range indices answer
-// 0. Unknown ops and unknown doc_ids answer 0 and mutate neither
-// engine. Script boundary unchanged: no `__hk_*` prim exposes this
-// export (host/js_prims.c has no image prim, #19).
+// 2.0; returns (width << 32) | height). Batch 26 widens the same
+// multiplex without touching ops 0/1: 2 SET_META_DECODED_FULL
+// (arg1 = image index, arg2 = failed 0/1, arg_bytes = the FULL u32
+// img_id in bits 32..63 — the batch-16 op-25 convention — and
+// nat_w/nat_h/dec_w/dec_h clamped to 8 bits each in bits 24/16/8/0;
+// returns 0), 3 TARGET_SIZE_FULL (arg1 = image index, arg2 =
+// nat_w in bits 16..31 and nat_h in bits 0..15 — 16-bit fields,
+// above the decoder cap 4096 and the layout copy cap 16384 —
+// arg_bytes = viewport width milli-px (0 -> 900.0, the legacy
+// floor in the body) in bits 20..63 and DPR in milli-units in bits
+// 0..19, so 1250 means 1.25; returns (width << 32) | height).
+// Ops 0/1 keep their exact truncating packed semantics (both
+// pinned by the batch-26 judge): op 0's 8-bit img_id and 12-bit
+// dimensions silently stamp the wrong decoded image for ids or
+// dimensions past the field widths, which the host decode router
+// (cli/hokka_cli.c) never does on the legacy export. Out-of-range
+// indices answer 0. Unknown ops and unknown doc_ids answer 0 and
+// mutate neither engine. Script boundary unchanged: no `__hk_*`
+// prim exposes this export (host/js_prims.c has no image prim, #19).
 export fn hokka_image_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
     if doc_id == DOC_PAGE {
         return hokka_image_op__doc(eng_page, op, arg1, arg2, arg_bytes);
@@ -2499,6 +2514,34 @@ fn hokka_image_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_bytes: u
         let viewport_milli = (arg_bytes >> 32) as u32;
         let viewport_w = if viewport_milli == 0 { 900.0 } else { (viewport_milli as f32) / 1000.0 };
         let dpr_milli = (arg_bytes & 4095) as u32;
+        let dpr = (dpr_milli as f32) / 1000.0;
+        return hokka_image_target_size__doc(eng, arg1, natural_w, natural_h, viewport_w, dpr);
+    }
+    if op == 2 {
+        // Full-record stamp (batch 26): the u32 img_id rides all
+        // of arg_bytes' high half (the batch-16 op-25 convention),
+        // each dimension clamped to the 255 field the low half
+        // carries — widened only where the u64 multiplex has room,
+        // the batch-20 op-0 ids/dims beyond its fields stay pinned.
+        let image_id = (arg_bytes >> 32) as u32;
+        let natural_w = ((arg_bytes >> 24) & 255) as u32;
+        let natural_h = ((arg_bytes >> 16) & 255) as u32;
+        let decoded_w = ((arg_bytes >> 8) & 255) as u32;
+        let decoded_h = (arg_bytes & 255) as u32;
+        hokka_image_set_meta_decoded__doc(eng, arg1, image_id, natural_w, natural_h,
+                                          decoded_w, decoded_h, arg2 as u8);
+        return 0;
+    }
+    if op == 3 {
+        // Full-operand target size (batch 26): 16-bit natural dims
+        // (above the 4096 decoder cap and the 16384 layout copy
+        // cap) and a 20-bit DPR milli field (fractional DPRs ride
+        // exactly, unlike op 1's truncated milli share).
+        let natural_w = arg2 >> 16;
+        let natural_h = arg2 & 65535;
+        let viewport_milli = (arg_bytes >> 20) as u32;
+        let viewport_w = if viewport_milli == 0 { 900.0 } else { (viewport_milli as f32) / 1000.0 };
+        let dpr_milli = (arg_bytes & 1048575) as u32;
         let dpr = (dpr_milli as f32) / 1000.0;
         return hokka_image_target_size__doc(eng, arg1, natural_w, natural_h, viewport_w, dpr);
     }

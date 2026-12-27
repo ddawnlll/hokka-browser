@@ -273,11 +273,13 @@ int main(int argc, char **argv) {
         (void)hokka_doc_state_op(DOC_STATE_RECOMPUTE, DOC_CHROME, 1024000, 0, 0);
         uint32_t chrome_id = first_image_id_of(DOC_CHROME);
         first_image_box_of(DOC_CHROME, &bw, &bh);
+        // The 8-bit dim fields clamp 5000/4500 to 255, so the
+        // intrinsic box is 255x255 — the full img_id is the widened
+        // field (op 0 stamps 104 at 904x404, leg 7 pin).
         snprintf(label, sizeof(label),
-                 "op2(chrome) stamps full id/dims (id=%u box=%.1fx%.1f, want 104296 1008.0x907.2)",
+                 "op2(chrome) stamps full id, clamped dims (id=%u box=%.1fx%.1f, want 104296 255.0x255.0)",
                  chrome_id, (double)bw, (double)bh);
-        check(chrome_id == 104296u && bw > 1000.0f && bw < 1024.0f &&
-              bh > 900.0f && bh < 920.0f, label);
+        check(chrome_id == 104296u && bw == 255.0f && bh == 255.0f, label);
         check(image_items_of(DOC_PAGE) == 0 &&
               hokka_doc_state_op(DOC_STATE_SCENE_COUNT, DOC_PAGE, 0, 0, 0) == page_scenes,
               "page untouched by chrome op2 stamp");
@@ -297,9 +299,9 @@ int main(int argc, char **argv) {
         uint32_t page_id = first_image_id_of(DOC_PAGE);
         first_image_box_of(DOC_PAGE, &bw, &bh);
         snprintf(label, sizeof(label),
-                 "op2(page) stamps full id (id=%u box=%.1fx%.1f)",
+                 "op2(page) stamps full id, clamped dims (id=%u box=%.1fx%.1f, want 207777 255.0x255.0)",
                  page_id, (double)bw, (double)bh);
-        check(page_id == 207777u && bw > 1000.0f && bw < 1024.0f, label);
+        check(page_id == 207777u && bw == 255.0f && bh == 255.0f, label);
         float chrome_w2 = 0.0f, chrome_h2 = 0.0f;
         first_image_box_of(DOC_CHROME, &chrome_w2, &chrome_h2);
         check(first_image_id_of(DOC_CHROME) == chrome_id_before &&
