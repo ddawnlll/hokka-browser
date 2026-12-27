@@ -678,14 +678,20 @@ fn hokka_semantic_count__doc(eng: Engine&) -> u32 {
 
 // Resolves an eN ref (N passed as a 64-bit handle) with its snapshot's
 // ref_epoch. Returns 0 for hidden, detached, disabled, or obsolete refs.
+// Routes by the handle's document tag (batch-12 routing, #206): the ref
+// resolves against the owning document's epoch and Semantic IR from
+// either selection; a handle neither engine owns resolves 0.
 export fn hokka_semantic_resolve_ref(epoch: u64, handle: u64) -> u64 {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, handle) != DOC_ID_INVALID {
+        return hokka_semantic_resolve_ref__doc(eng_page, epoch, handle);
+    }
+    if handle_doc_id(eng_chrome, handle) != DOC_ID_INVALID {
         return hokka_semantic_resolve_ref__doc(eng_chrome, epoch, handle);
     }
-    return hokka_semantic_resolve_ref__doc(eng_page, epoch, handle);
+    0
 }
 
-// Per-document body of hokka_semantic_resolve_ref; `eng` is the selected document's engine [M:I1].
+// Per-document body of hokka_semantic_resolve_ref; `eng` owns handle `handle` [M:I1].
 fn hokka_semantic_resolve_ref__doc(eng: Engine&, epoch: u64, handle: u64) -> u64 {
     resolve_semantic_ref(eng, epoch, handle)
 }
@@ -826,14 +832,29 @@ fn hokka_dom_node_count__doc(eng: Engine&) -> u32 {
 
 // Creates a new element node with `tag` and appends it to `parent_h` (0 for root).
 // Returns the new node's 64-bit generational handle.
+// Resolves a non-zero `parent_h` in the engine its document tag names
+// (batch-12 routing, #206), so a trusted host driver attaching under a
+// page parent while chrome is selected mints in the page document;
+// parent 0 keeps minting in the selected document. A parent neither
+// engine owns (stale/foreign) answers 0 and mints nothing.
 export fn hokka_dom_create_element(parent_h: u64, tag: u16) -> u64 {
+    if parent_h != 0 {
+        if handle_doc_id(eng_page, parent_h) != DOC_ID_INVALID {
+            return hokka_dom_create_element__doc(eng_page, parent_h, tag);
+        }
+        if handle_doc_id(eng_chrome, parent_h) != DOC_ID_INVALID {
+            return hokka_dom_create_element__doc(eng_chrome, parent_h, tag);
+        }
+        return 0;
+    }
     if doc_cur == DOC_CHROME {
         return hokka_dom_create_element__doc(eng_chrome, parent_h, tag);
     }
     return hokka_dom_create_element__doc(eng_page, parent_h, tag);
 }
 
-// Per-document body of hokka_dom_create_element; `eng` is the selected document's engine [M:I1].
+// Per-document body of hokka_dom_create_element; `eng` owns a non-zero
+// `parent_h`, or is the selected document when `parent_h` is 0 [M:I1].
 fn hokka_dom_create_element__doc(eng: Engine&, parent_h: u64, tag: u16) -> u64 {
     let dense = alloc_node(eng, NODE_ELEMENT, tag);
     eng.nodes[dense].html_tag = lookup_html_tag(tag_name(tag));
@@ -1525,14 +1546,22 @@ fn hokka_stress_alloc__doc(eng: Engine&, n_bytes: u32) -> u32 {
 // --- V0 Y8 Resumable Event Dispatch & Trampoline ---
 
 // Adds a listener on handle `h`. Returns listener ID, or 0 on invalid handle.
+// Resolves `h` in the engine its document tag names (batch-12 routing,
+// #206), so registration lands in the handle's own document from either
+// selection; the listener is then consumed by a dispatch begun under
+// that document's selection (dispatch frames carry no document tag and
+// stay selection-bound). A handle neither engine owns answers 0.
 export fn hokka_listener_add(h: u64, kind: u32, capture: u32, once: u32) -> u32 {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_listener_add__doc(eng_page, h, kind, capture, once);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_listener_add__doc(eng_chrome, h, kind, capture, once);
     }
-    return hokka_listener_add__doc(eng_page, h, kind, capture, once);
+    0
 }
 
-// Per-document body of hokka_listener_add; `eng` is the selected document's engine [M:I1].
+// Per-document body of hokka_listener_add; `eng` owns handle `h` [M:I1].
 fn hokka_listener_add__doc(eng: Engine&, h: u64, kind: u32, capture: u32, once: u32) -> u32 {
     listener_add(eng, h, kind, capture != 0, once != 0)
 }
