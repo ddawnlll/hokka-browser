@@ -384,6 +384,7 @@ fn hokka_doc_mode__doc(eng: Engine&, op: u32) -> u64 {
         return 0;
     }
     if op == 2 { return eng.js_enabled as u64; }
+    if op == 3 { return eng.preferred_dark as u64; }
     0
 }
 
@@ -404,7 +405,14 @@ fn hokka_doc_mode__doc(eng: Engine&, op: u32) -> u64 {
 // declaration order), op 2 its live `js_enabled` arming flag (0/1;
 // it differs from op 1 between a routed SET_JS_ENABLED and the
 // re-parse that consumes it, and a host arming the next load needs
-// the live value). An unknown doc_id answers all-zeros and an
+// the live value). Batch 32 widens the same multiplex with op 3:
+// the named document's live `preferred_dark` host hint (0/1 — the
+// value the next style recompute will read for `color-scheme: light
+// dark`; the routed write is batch-18 lifecycle op 4, and until
+// this op the hint was observable only through the recomputed
+// canvas, batch-16 op 26, which cannot distinguish "light" from
+// "never stamped" on a document that does not opt in or has not
+// recomputed). An unknown doc_id answers all-zeros and an
 // unknown op answers 0; neither mutates either engine. No legacy
 // export exists for these scalars, so nothing changes semantics.
 // Script boundary unchanged: no `__hk_*` prim exposes this export

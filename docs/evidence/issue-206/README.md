@@ -1770,3 +1770,61 @@ raw/judges-batch31-wpt-url.json, raw/judges-batch31-wpt-url.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 32 (commits `c02a953` RED judge, fix commit; base `c177268`):
+the live preferred-dark hint resolves in the named document
+(stage 1, mirroring batch 31). `Engine.preferred_dark` — the host
+dark hint stamped by `hokka_set_preferred_dark` (routed per
+document since batch 18, lifecycle op 4) and consumed only when a
+page opts into `color-scheme: light dark` — was the last
+per-document live hint with no direct read: a host driver composing
+page+chrome under one selection could only infer it from the
+recomputed canvas (batch-16 op 26), which cannot distinguish
+"light" from "never stamped" on a document that does not opt in or
+has not recomputed since the stamp. One new op on the existing
+batch-31 multiplex (no new export, no signature change; ops 0-2
+keep their exact semantics, pinned by the batch-31 judge and
+re-pinned here): op 3 answers the named document's live hint
+(0/1 — the value the next style recompute will read), or 0 for an
+unknown doc_id; unknown ops answer 0; neither mutates either
+engine. The hint is host config like `js_enabled` (batch 31):
+dom_reset never touches it, so it stands across a routed reset
+(pinned). Script boundary unchanged: no `__hk_*` prim exposes
+`hokka_doc_mode_op` (grep-verified in host/js_prims.c: 0 hits,
+#19). New judge `judges/multidoc/preferred_dark_route_doc_test.c`
+(wired into `make multidoc-test`).
+
+Batch 32 verified locally (Linux, this worktree, base `c177268`):
+- RED pre-fix: op 3 unknown -> 0 everywhere, RESULT FAIL exit 1,
+  12 FAIL legs (raw/judges-batch32-red.log).
+- `make multidoc-test` PASS: preferred_dark_route_doc RESULT PASS
+  (op 3 names its document from either selection — page 0/chrome 1;
+  routed stamps move only the named hint, any-nonzero normalises
+  to 1, the stamp alone moves no canvas until a routed recompute;
+  unknown doc/op answer 0 and mutate nothing; the hint stands
+  across a routed reset; legacy setter pinned selection-bound;
+  batch-31 ops re-pinned), all prior route judges PASS, two_docs
+  PASS (page 142/chrome 7, 200 cycles growth 0 KiB),
+  v8_forged_handle PASS, core_snapshot unchanged (dom
+  `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1421).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch32-red.log, raw/judges-batch32-red-build.log,
+raw/judges-batch32-green.log, raw/judges-batch32-multidoc.log,
+raw/judges-batch32-citations.log, raw/judges-batch32-pageclick.log,
+raw/judges-batch32-forminput.log, raw/judges-batch32-pointersel.log,
+raw/judges-batch32-v8judge.log, raw/judges-batch32-rg.log,
+raw/judges-batch32-rg-help.log, raw/judges-batch32-wpt.log,
+raw/judges-batch32-wpt.json, raw/judges-batch32-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.
