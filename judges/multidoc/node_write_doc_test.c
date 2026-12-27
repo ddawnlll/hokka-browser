@@ -243,8 +243,8 @@ int main(int argc, char **argv) {
     check(hokka_dom_append_child(life_parent, life_child) == 1,
           "page re-append unlinked node from chrome selection");
 
-    check(hokka_dom_destroy_children(life_parent) == 1,
-          "page destroy_children from chrome selection removes one child");
+    check(hokka_dom_destroy_children(life_parent) == 2,
+          "page destroy_children from chrome selection removes child and its text");
     check(hokka_dom_is_alive(life_child) == 0, "destroyed child handle stale from chrome selection");
     check(text_eq(life_child, ""), "destroyed child reads empty from chrome selection");
 
