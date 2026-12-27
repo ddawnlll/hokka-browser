@@ -1,0 +1,28 @@
+FAIL ops 38-40 stand at the reset stamp (0/1/1) after load
+FAIL consuming step derives WAIT_OS; peek still stands 0 (pinned op 31)
+FAIL routed listener_add(chrome) mints the pre-read plain id (tagged)
+FAIL chrome registration advances chrome next-lis only (+1)
+FAIL second chrome registration mints the next id (pinned tagging)
+FAIL routed listener_add(page) mints the pre-read plain id from chrome selection
+FAIL page registration advances page next-lis only; chrome pinned
+FAIL repeated counter reads never mutate either engine
+FAIL routed dispatch_begin(chrome) mints the pre-read plain frame id (tagged)
+FAIL chrome begin advances chrome next-frame only (+1); page pinned
+FAIL ending the frame never rewinds next-frame (monotonic)
+FAIL routed dispatch_begin(page) mints the pre-read plain frame id from chrome selection
+FAIL page begin advances page next-frame only; chrome pinned
+FAIL peek names chrome armed intent only (page still idle)
+FAIL repeated peeks never disarm; arg agrees (pinned op 32)
+FAIL peek names page armed intent from chrome selection; chrome idle
+FAIL legacy listener_add under page selection mints its pre-read id
+FAIL legacy registration advances page counter only (selection-bound)
+FAIL legacy queue arms page intent only; legacy arg agrees (pinned)
+FAIL legacy queue under chrome selection arms chrome only
+FAIL page counters stand at the reset stamp (closed document)
+FAIL reloaded page counters stand at the stamp until registration
+FAIL reloaded page resolves; first registration mints 1, counter to 2
+FAIL chrome counters stand at the reset stamp
+FAIL reloaded chrome counters stand at the stamp
+FAIL reloaded chrome mints tagged 1; page counters pinned
+RESULT FAIL
+exit=1
