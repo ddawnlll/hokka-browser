@@ -385,6 +385,7 @@ fn hokka_doc_mode__doc(eng: Engine&, op: u32) -> u64 {
     }
     if op == 2 { return eng.js_enabled as u64; }
     if op == 3 { return eng.preferred_dark as u64; }
+    if op == 4 { return eng.semantic_epoch; }
     0
 }
 
@@ -412,7 +413,15 @@ fn hokka_doc_mode__doc(eng: Engine&, op: u32) -> u64 {
 // this op the hint was observable only through the recomputed
 // canvas, batch-16 op 26, which cannot distinguish "light" from
 // "never stamped" on a document that does not opt in or has not
-// recomputed). An unknown doc_id answers all-zeros and an
+// recomputed). Batch 33 widens the same multiplex with op 4: the
+// named document's live `semantic_epoch` (the Semantic IR
+// snapshot counter stamped into every `ref_epoch` and consumed
+// by the batch-12 routed `hokka_semantic_resolve_ref`; advanced
+// by exactly 1 per `dom_reset` in that document only — a routed
+// reset/load moves only the named document's counter — and read
+// here without bumping it). Until this op a host composing both
+// documents under one selection could learn an epoch only by
+// switching selection and parsing the semantic JSON. An unknown doc_id answers all-zeros and an
 // unknown op answers 0; neither mutates either engine. No legacy
 // export exists for these scalars, so nothing changes semantics.
 // Script boundary unchanged: no `__hk_*` prim exposes this export

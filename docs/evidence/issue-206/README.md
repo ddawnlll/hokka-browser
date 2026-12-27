@@ -1828,3 +1828,63 @@ raw/judges-batch32-wpt.json, raw/judges-batch32-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 33 (commits `a0d87f9` RED judge, fix commit; base `c6e5380`):
+the live semantic epoch resolves in the named document (stage 1,
+mirroring batches 31-32). `Engine.semantic_epoch` — the Semantic IR
+snapshot counter stamped into every `ref_epoch` field
+(core/semantic.goose) and consumed by the batch-12 routed
+`hokka_semantic_resolve_ref` — had no direct read: a host driver
+composing page+chrome under one selection could learn either
+epoch only by switching selection and parsing the semantic JSON
+(the batch-12 judge's per-selection helper), and a routed
+reset/load of the other document advances its epoch underneath a
+record the first selection no longer names. One new op on the
+existing batch-31 multiplex (no new export, no signature change;
+ops 0-3 keep their exact semantics, pinned by the batch-31/32
+judges and re-pinned here): op 4 answers the named document's
+live epoch, or 0 for an unknown doc_id; unknown ops answer 0;
+neither mutates either engine (reading never bumps the epoch —
+only `dom_reset` does, +1 per reset in that document only).
+Script boundary unchanged: no `__hk_*` prim exposes
+`hokka_doc_mode_op` (grep-verified in host/js_prims.c: 0 hits,
+#19). New judge
+`judges/multidoc/semantic_epoch_route_doc_test.c` (wired into
+`make multidoc-test`).
+
+Batch 33 verified locally (Linux, this worktree, base `c6e5380`):
+- RED pre-fix: op 4 unknown -> 0 everywhere, RESULT FAIL exit 1,
+  13 FAIL legs (raw/judges-batch33-red.log).
+- `make multidoc-test` PASS: semantic_epoch_route_doc RESULT PASS
+  (op 4 names its document from either selection and agrees with
+  each document's routed `ref_epoch` JSON; a routed reset/load
+  advances only the named epoch by exactly 1 while the other
+  document's epoch and nodes stay pinned; rebuilt refs resolve
+  with the new routed epoch from the other selection and the
+  stale epoch is refused; unknown doc/op answer 0 and mutate
+  nothing; repeated reads never bump; legacy selection-bound
+  reset pinned; batch-31/32 ops re-pinned), all prior route
+  judges PASS, two_docs PASS (200 cycles growth 0 KiB),
+  v8_forged_handle PASS, core_snapshot unchanged (dom
+  `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+  `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1426).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch33-red.log, raw/judges-batch33-red-build.log,
+raw/judges-batch33-green.log, raw/judges-batch33-multidoc.log,
+raw/judges-batch33-citations.log, raw/judges-batch33-pageclick.log,
+raw/judges-batch33-forminput.log, raw/judges-batch33-pointersel.log,
+raw/judges-batch33-v8judge.log, raw/judges-batch33-rg.log,
+raw/judges-batch33-rg-help.log, raw/judges-batch33-wpt.log,
+raw/judges-batch33-wpt.json, raw/judges-batch33-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.
