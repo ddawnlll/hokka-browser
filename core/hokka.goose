@@ -847,11 +847,19 @@ fn hokka_dom_create_element__doc(eng: Engine&, parent_h: u64, tag: u16) -> u64 {
 }
 
 // Detaches a node from its parent while keeping its generational handle valid [M:0.5.2§5].
+// Resolves `h` in the engine its document tag names (batch-11 routing,
+// #206), so a trusted host record can dismantle a node of either
+// document from either selection; a handle neither engine owns
+// (null/stale/foreign) answers 0. Script-reachable prims stay gated on
+// the selected document in host/js_prims.c (batch-10 forged-handle gate).
 export fn hokka_dom_unlink(h: u64) -> u32 {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_unlink__doc(eng_page, h);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_dom_unlink__doc(eng_chrome, h);
     }
-    return hokka_dom_unlink__doc(eng_page, h);
+    0
 }
 
 // Per-document body of hokka_dom_unlink; `eng` is the selected document's engine [M:I1].
@@ -863,11 +871,16 @@ fn hokka_dom_unlink__doc(eng: Engine&, h: u64) -> u32 {
 
 // Destroys all descendants of `h` (host-owned subtrees only, e.g. chrome UI
 // panels; handles into it go stale) and returns how many died [M:HANDLE].
+// Resolves `h` in the engine its document tag names (batch-11 routing,
+// #206); a handle neither engine owns answers 0.
 export fn hokka_dom_destroy_children(h: u64) -> u32 {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_destroy_children__doc(eng_page, h);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_dom_destroy_children__doc(eng_chrome, h);
     }
-    return hokka_dom_destroy_children__doc(eng_page, h);
+    0
 }
 
 // Per-document body of hokka_dom_destroy_children; `eng` is the selected document's engine [M:I1].
@@ -878,11 +891,16 @@ fn hokka_dom_destroy_children__doc(eng: Engine&, h: u64) -> u32 {
 }
 
 // Destroys a node and bumps its slot generation so stale handles fail [M:HANDLE].
+// Resolves `h` in the engine its document tag names (batch-11 routing,
+// #206); a handle neither engine owns answers 0.
 export fn hokka_dom_destroy(h: u64) -> u32 {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_destroy__doc(eng_page, h);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_dom_destroy__doc(eng_chrome, h);
     }
-    return hokka_dom_destroy__doc(eng_page, h);
+    0
 }
 
 // Per-document body of hokka_dom_destroy; `eng` is the selected document's engine [M:I1].
@@ -961,11 +979,18 @@ fn hokka_dom_create_by_name__doc(eng: Engine&, tag_str: const u8[:]) -> u64 {
 }
 
 // Appends `child_h` as the last child of `parent_h` (unlinking from any old parent first) [M:M3].
+// Resolves both handles in the engine their document tags name
+// (batch-11 routing, #206): the append runs only when parent and child
+// name the same live document; a mixed-document pair answers 0 and
+// changes nothing in either tree.
 export fn hokka_dom_append_child(parent_h: u64, child_h: u64) -> u32 {
-    if doc_cur == DOC_CHROME {
+    if handle_pair_doc_id(eng_page, parent_h, child_h) != DOC_ID_INVALID {
+        return hokka_dom_append_child__doc(eng_page, parent_h, child_h);
+    }
+    if handle_pair_doc_id(eng_chrome, parent_h, child_h) != DOC_ID_INVALID {
         return hokka_dom_append_child__doc(eng_chrome, parent_h, child_h);
     }
-    return hokka_dom_append_child__doc(eng_page, parent_h, child_h);
+    0
 }
 
 // Per-document body of hokka_dom_append_child; `eng` is the selected document's engine [M:I1].
@@ -1002,11 +1027,16 @@ fn hokka_dom_get_text__doc(eng: Engine&, h: u64) -> const u8[:] {
 }
 
 // Sets the textContent of handle `h`, invalidating layout and Semantic IR [M:M3].
+// Resolves `h` in the engine its document tag names (batch-11 routing,
+// #206); a handle neither engine owns answers 0.
 export fn hokka_dom_set_text(h: u64, txt: const u8[:]) -> u32 {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_set_text__doc(eng_page, h, txt);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_dom_set_text__doc(eng_chrome, h, txt);
     }
-    return hokka_dom_set_text__doc(eng_page, h, txt);
+    0
 }
 
 // Per-document body of hokka_dom_set_text; `eng` is the selected document's engine [M:I1].
@@ -1040,11 +1070,16 @@ fn hokka_dom_get_attr__doc(eng: Engine&, h: u64, name: const u8[:]) -> const u8[
 }
 
 // Sets attribute `name` to `val` on handle `h`, invalidating style/layout [M:M3].
+// Resolves `h` in the engine its document tag names (batch-11 routing,
+// #206); a handle neither engine owns answers 0.
 export fn hokka_dom_set_attr(h: u64, name: const u8[:], val: const u8[:]) -> u32 {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_set_attr__doc(eng_page, h, name, val);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_dom_set_attr__doc(eng_chrome, h, name, val);
     }
-    return hokka_dom_set_attr__doc(eng_page, h, name, val);
+    0
 }
 
 // Per-document body of hokka_dom_set_attr; `eng` is the selected document's engine [M:I1].
@@ -1141,6 +1176,18 @@ fn handle_doc_id(eng: Engine&, h: u64) -> u32 {
     DOC_PAGE
 }
 
+// True when both handles resolve live in `eng` (#206 batch 11): a tree
+// operation between two handles runs only inside one document, so a
+// mixed-document pair never mutates either tree. Returns the document
+// id `eng` names, or DOC_ID_INVALID when either handle is null, stale,
+// or foreign to `eng`.
+fn handle_pair_doc_id(eng: Engine&, first_h: u64, second_h: u64) -> u32 {
+    if handle_doc_id(eng, first_h) == DOC_ID_INVALID { return DOC_ID_INVALID; }
+    if handle_doc_id(eng, second_h) == DOC_ID_INVALID { return DOC_ID_INVALID; }
+    if eng.doc_tag != 0 { return DOC_CHROME; }
+    DOC_PAGE
+}
+
 // Multiplexed DOM attr document query (op: 0=node doc_id, 1=attr doc_id).
 // `h` is a generational handle; `arg` is the attribute index for op 1.
 // Resolves the handle in the document its tag names by routing through
@@ -1211,11 +1258,20 @@ fn hokka_dom_node_info__doc(eng: Engine&, h: u64, op: u32) -> u64 {
 }
 
 // Multiplexed DOM tree mutation (op: 0=insert_before, 1=remove_child, 2=contains).
+// Resolves parent and child in the engine their document tags name
+// (batch-11 routing, #206): the operation runs only when parent and
+// child (and a non-null ref) name the same live document; a
+// mixed-document operation answers 0 and changes nothing.
 export fn hokka_dom_tree_op(op: u32, parent_h: u64, child_h: u64, ref_h: u64) -> u32 {
-    if doc_cur == DOC_CHROME {
+    if handle_pair_doc_id(eng_page, parent_h, child_h) != DOC_ID_INVALID
+        && (ref_h == 0 || handle_doc_id(eng_page, ref_h) != DOC_ID_INVALID) {
+        return hokka_dom_tree_op__doc(eng_page, op, parent_h, child_h, ref_h);
+    }
+    if handle_pair_doc_id(eng_chrome, parent_h, child_h) != DOC_ID_INVALID
+        && (ref_h == 0 || handle_doc_id(eng_chrome, ref_h) != DOC_ID_INVALID) {
         return hokka_dom_tree_op__doc(eng_chrome, op, parent_h, child_h, ref_h);
     }
-    return hokka_dom_tree_op__doc(eng_page, op, parent_h, child_h, ref_h);
+    0
 }
 
 // Per-document body of hokka_dom_tree_op; `eng` is the selected document's engine [M:I1].
@@ -1239,11 +1295,16 @@ fn hokka_dom_tree_op__doc(eng: Engine&, op: u32, parent_h: u64, child_h: u64, re
 }
 
 // Tree-order case-sensitive getElementById rooted at `root_h` (Document or DocumentFragment).
+// Resolves `root_h` in the engine its document tag names (batch-11
+// routing, #206); a handle neither engine owns answers 0.
 export fn hokka_dom_find_by_id_in(root_h: u64, id: const u8[:]) -> u64 {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, root_h) != DOC_ID_INVALID {
+        return hokka_dom_find_by_id_in__doc(eng_page, root_h, id);
+    }
+    if handle_doc_id(eng_chrome, root_h) != DOC_ID_INVALID {
         return hokka_dom_find_by_id_in__doc(eng_chrome, root_h, id);
     }
-    return hokka_dom_find_by_id_in__doc(eng_page, root_h, id);
+    0
 }
 
 // Per-document body of hokka_dom_find_by_id_in; `eng` is the selected document's engine [M:I1].
@@ -1255,11 +1316,16 @@ fn hokka_dom_find_by_id_in__doc(eng: Engine&, root_h: u64, id: const u8[:]) -> u
 }
 
 // Multiplexed attribute presence/removal (op: 0=has_attr, 1=remove_attr).
+// Resolves `h` in the engine its document tag names (batch-11 routing,
+// #206); a handle neither engine owns answers 0.
 export fn hokka_dom_attr_mut(op: u32, h: u64, name: const u8[:]) -> u32 {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_attr_mut__doc(eng_page, op, h, name);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_dom_attr_mut__doc(eng_chrome, op, h, name);
     }
-    return hokka_dom_attr_mut__doc(eng_page, op, h, name);
+    0
 }
 
 // Per-document body of hokka_dom_attr_mut; `eng` is the selected document's engine [M:I1].
@@ -1304,11 +1370,16 @@ fn hokka_dom_attr_at__doc(eng: Engine&, op: u32, h: u64, idx: u32) -> const u8[:
 // Gets or sets raw node data slice (CharacterData, Comment, Text, Doctype, PI) (op: 0=get, 1=set).
 // Multiplexed node data & layout/style query (op: 0=get data, 1=set data,
 // 2=get Scene IR bounding rect "x,y,w,h", 3=get computed style summary) [M:M3].
+// Resolves `h` in the engine its document tag names (batch-11 routing,
+// #206); a handle neither engine owns reads "" and sets nothing.
 export fn hokka_dom_data_op(op: u32, h: u64, data: const u8[:]) -> const u8[:] {
-    if doc_cur == DOC_CHROME {
+    if handle_doc_id(eng_page, h) != DOC_ID_INVALID {
+        return hokka_dom_data_op__doc(eng_page, op, h, data);
+    }
+    if handle_doc_id(eng_chrome, h) != DOC_ID_INVALID {
         return hokka_dom_data_op__doc(eng_chrome, op, h, data);
     }
-    return hokka_dom_data_op__doc(eng_page, op, h, data);
+    ""
 }
 
 // Per-document body of hokka_dom_data_op; `eng` is the selected document's engine [M:I1].

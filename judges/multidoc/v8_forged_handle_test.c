@@ -19,15 +19,21 @@
 //
 // WHAT
 //   Loads a page document whose script probes forged chrome handles
-//   (slots 0..63, gen 1 with the chrome tag) through `__hk_is_alive`,
-//   `__hk_tag_name`, `__hk_get_text`, `__hk_get_attr`, `__hk_attr_at`
-//   and `__hk_node_info`, then loads the chrome document (with a
-//   secret-bearing #addr) next to it. The page script runs again after
-//   the chrome load: every forged read must still come back empty
-//   (alive 0, tag/text/attr ""). Controls: the page script reads its
-//   own marker node normally in both runs, and the chrome document's
-//   own script reads #addr normally. The judge prints the probe log
-//   and exits 0 only when no forged read leaked a chrome byte.
+//   (slots 0..63, gen 1 with the chrome tag) through the read prims
+//   (`__hk_is_alive`, `__hk_tag_name`, `__hk_get_text`, `__hk_get_attr`,
+//   `__hk_attr_at`, `__hk_node_info`) and the write prims
+//   (`__hk_set_text`, `__hk_set_attr`, `__hk_attr_mut`, `__hk_data_op`,
+//   `__hk_tree_op`, `__hk_find_by_id_in`, `__hk_destroy_node`), then
+//   loads the chrome document (with a secret-bearing #addr) next to it.
+//   The page script runs again after the chrome load: every forged read
+//   must still come back empty (alive 0, tag/text/attr "") and every
+//   forged write must answer 0/`""` and leave the chrome document
+//   byte-identical (batch 11 routed the writes by document tag for
+//   trusted host callers; the prim gate must refuse them all).
+//   Controls: the page script reads its own marker node normally in
+//   both runs, and the chrome document's own script reads #addr
+//   normally. The judge prints the probe log and exits 0 only when no
+//   forged read leaked a chrome byte and no forged write landed.
 //
 // WHERE
 //   `make multidoc-test` ──builds/runs──▶ this test ──▶ V8 host + core
@@ -82,11 +88,26 @@ static const char kPageHtml[] =
     "  var av = __hk_attr_at(1, ch, 0);"
     "  var kind = __hk_node_info(ch, 0);"
     "  var ac = __hk_node_info(ch, 6);"
+    "  var st = __hk_set_text(ch, 'pwned-text');"
+    "  var sa = __hk_set_attr(ch, 'value', 'pwned-value');"
+    "  var am = __hk_attr_mut(1, ch, 'value');"
+    "  var dop = __hk_data_op(0, ch, '');"
+    "  var top = __hk_tree_op(2, ch, ch, 0n);"
+    "  var fbi = __hk_find_by_id_in(ch, 'addr');"
+    "  var dst = __hk_destroy_node(ch);"
+    // The set_* bindings are void in JS (undefined either way), so a
+    // forged write refusal there is invisible in the return value; the
+    // post-attack integrity check below is the real pin for them. The
+    // returning prims must answer 0/\"\" exactly.
     "  if (alive !== 0 || tag !== '' || text !== '' || val !== ''"
-    "      || an !== '' || av !== '' || kind !== 0n || ac !== 0n) {"
+    "      || an !== '' || av !== '' || kind !== 0n || ac !== 0n"
+    "      || am !== 0 || dop !== ''"
+    "      || top !== 0 || fbi !== 0n || dst !== 0) {"
     "    console.log('LEAK slot=' + s + ' alive=' + alive + ' tag=' + tag"
     "      + ' text=' + text + ' val=' + val + ' an=' + an + ' av=' + av"
-    "      + ' kind=' + kind + ' ac=' + ac);"
+    "      + ' kind=' + kind + ' ac=' + ac + ' st=' + st + ' sa=' + sa"
+    "      + ' am=' + am + ' dop=' + dop + ' top=' + top + ' fbi=' + fbi"
+    "      + ' dst=' + dst);"
     "  }"
     "}"
     "console.log('PROBE forged scan done');"
@@ -158,7 +179,34 @@ int main(int argc, char **argv) {
     check(contains(console_buf, "PROBE own alive=1 tag=p text=page-own-text"),
           "page reads its own node after chrome load");
 
+    // 3. Post-attack integrity: the forged writes must have left the
+    //    chrome document byte-identical. Re-run chrome's own script in
+    //    the chrome realm and require the secret, the tab text and the
+    //    #addr value exactly as loaded.
+    hokka_doc_select(DOC_CHROME);
+    {
+        int64_t len = 0;
+        sl_u8 addr_id = { (uint8_t *)"addr", 4 };
+        uint64_t addr_h = hokka_dom_get_by_id(addr_id);
+        check(addr_h != 0, "chrome #addr still resolves after forged writes");
+        const uint8_t *slice = hokka_dom_get_attr(addr_h, (sl_u8){ (uint8_t *)"value", 5 }, &len);
+        check(len == 19 && slice && memcmp(slice, "chrome-secret-value", 19) == 0,
+              "chrome #addr value untouched by forged writes");
+        sl_u8 tab_id = { (uint8_t *)"tab", 3 };
+        uint64_t tab_h = hokka_dom_get_by_id(tab_id);
+        check(tab_h != 0, "chrome #tab still resolves after forged writes");
+        slice = hokka_dom_get_text(tab_h, &len);
+        check(len == 15 && slice && memcmp(slice, "chrome-tab-text", 15) == 0,
+              "chrome #tab text untouched by forged writes");
+        check(hokka_dom_is_alive(addr_h) == 1,
+              "chrome #addr alive after forged destroy attempts");
+    }
+    run_scripts(console_buf, sizeof(console_buf));
+    printf("%s", console_buf);
+    check(contains(console_buf, "PROBE chrome own tag=input val=chrome-secret-value"),
+          "chrome realm still reads its own #addr after forged writes");
+
     if (g_fail) return 1;
-    printf("v8_forged_handle (#206/#19) PASS: page JS forged chrome handles read empty\n");
+    printf("v8_forged_handle (#206/#19) PASS: page JS forged chrome handles read empty and write nothing\n");
     return 0;
 }
