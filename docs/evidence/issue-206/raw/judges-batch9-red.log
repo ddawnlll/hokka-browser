@@ -1,0 +1,19 @@
+./build/two_docs_test fixtures/welcome.html
+chrome cycles: private 5616 KiB after 20, 5616 KiB after 200 (growth 0 KiB)
+two_docs (#206) PASS: page 142 items, chrome 7 items, isolation and close verified
+./build/scene_doc_id_test fixtures/welcome.html
+scene_doc_id (#206) PASS: page items doc_id 0, chrome items doc_id 1
+./build/ledger_doc_bytes_test fixtures/welcome.html
+ledger_doc_bytes (#206) PASS: page=39781 chrome=2608 bytes, close returns 0
+./build/node_doc_id_test fixtures/welcome.html
+node_doc_id (#206) PASS: page nodes/attrs doc 0, chrome nodes/attrs doc 1, selection-independent
+./build/sem_doc_id_test fixtures/welcome.html
+sem_doc_id (#206) PASS: page semantic nodes doc_id 0, chrome semantic nodes doc_id 1
+./build/node_info_doc_test fixtures/welcome.html
+FAIL node_info walk reached children cross-selection
+FAIL node_info walk reached attributed elements cross-selection
+FAIL node_info walk reached children cross-selection
+FAIL node_info walk reached attributed elements cross-selection
+FAIL chrome #addr attr count readable from page selection
+FAIL chrome #addr parent is a chrome handle from page selection
+make: *** [Makefile:256: multidoc-test] Error 1
