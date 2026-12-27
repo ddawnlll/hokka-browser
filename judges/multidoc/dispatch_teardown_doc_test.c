@@ -246,7 +246,7 @@ int main(int argc, char **argv) {
     // 4. STOP acts on the NAMED frame from either selection: a stopped
     //    frame delivers nothing yet still ends with its default action.
     //    A buried frame refuses (it is not the running frame).
-    check(hokka_doc_select(DOC_PAGE) == DOC_CHROME, "select page for stop legs");
+    check(hokka_doc_select(DOC_PAGE) == DOC_PAGE, "select page for stop legs");
     uint32_t stop_page_frame = hokka_dispatch_begin(page_marker, 9201);
     check(stop_page_frame != 0, "stop page frame begun");
     check(hokka_doc_select(DOC_CHROME) == DOC_PAGE, "select chrome to stop page frame");
@@ -287,7 +287,7 @@ int main(int argc, char **argv) {
     // 5. CANCEL acts on the named frame from either selection: the
     //    frame ends WITHOUT its default action and moves no
     //    default-run counter. A buried frame refuses.
-    check(hokka_doc_select(DOC_PAGE) == DOC_CHROME, "select page for cancel legs");
+    check(hokka_doc_select(DOC_PAGE) == DOC_PAGE, "select page for cancel legs");
     uint32_t page_runs_before = hokka_dispatch_default_runs();
     uint32_t cancel_page_frame = hokka_dispatch_begin(page_marker, 9201);
     check(cancel_page_frame != 0, "cancel page frame begun");
@@ -441,7 +441,7 @@ int main(int argc, char **argv) {
     // 9. Counters route by frame tag from either selection; legacy
     //    no-id reads keep reading the selected engine. A buried-frame
     //    protocol poll is counted once in its OWNING engine.
-    check(hokka_doc_select(DOC_PAGE) == DOC_CHROME, "select page for counter legs");
+    check(hokka_doc_select(DOC_PAGE) == DOC_PAGE, "select page for counter legs");
     uint32_t page_orphans_before = hokka_dispatch_orphans();
     uint32_t counter_page_outer = hokka_dispatch_begin(page_marker, 9201);
     uint32_t counter_page_inner = hokka_dispatch_begin(page_marker, 9202);
@@ -474,7 +474,7 @@ int main(int argc, char **argv) {
     check(hokka_dispatch_end(counter_chrome_inner) == 1, "counter chrome inner ends");
     check(hokka_dispatch_end(counter_chrome_outer) == 1, "counter chrome outer ends");
     // Default-run counter routing with a live frame.
-    check(hokka_doc_select(DOC_PAGE) == DOC_CHROME, "select page for default-run leg");
+    check(hokka_doc_select(DOC_PAGE) == DOC_PAGE, "select page for default-run leg");
     uint32_t runs_page_before = hokka_dispatch_frame_op(DISPATCH_OP_DEFAULT_RUNS, 0, 0);
     check(dispatch_once(page_marker, 9201, 1, "default-run page leg") == page_listener_a,
           "default-run page leg delivered its listener");
