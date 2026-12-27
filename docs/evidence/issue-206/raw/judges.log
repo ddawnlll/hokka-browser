@@ -144,3 +144,54 @@ WPT url/urltestdata.json (915 vectors) total= 915  Hokka= 912 ( 99.7%)
 TOTAL                                  total= 915  Hokka= 912 ( 99.7%)
 Execution summary: {'executed': 915, 'passed': 912, 'failed': 3, 'crashed': 0, 'timed_out': 0}
 exit 0 (identical to batch-1/2/3 baseline; 3 pre-existing FAILs)
+--- batch 5 (base 57f3d0e, commit 1ac7837) — Scene IR doc_id, Linux ---
+RED (before fix):
+  make multidoc-test -> judges/multidoc/scene_doc_id_test.c:53:15: error:
+  'SceneItem_g' has no member named 'doc_id_g'  [make Error 1]
+
+--- make multidoc-test (batch 5) ---
+chrome cycles: private 5588 KiB after 20, 5588 KiB after 200 (growth 0 KiB)
+two_docs (#206) PASS: page 142 items, chrome 7 items, isolation and close verified
+scene_doc_id (#206) PASS: page items doc_id 0, chrome items doc_id 1
+welcome.html dom=afd8f0618564a522 scene=4ca1509b333d7406 sem=8c4134413dacff63 n=142
+exit 0
+(scene hash moved d3bff6648ee843f8 -> 4ca1509b333d7406 by the new field only;
+dom/sem unchanged)
+
+--- cargo test --lib (batch 5, worktree-local CARGO_TARGET_DIR) ---
+running 6 tests
+test tests::test_js_prims_broker_policy ... ok
+test tests::test_js_prims_policy_matches_legacy_rust ... ok
+test tests::test_parked_isolate_low_memory_probe ... ok
+test tests::test_preprocess_console_expr_rewrites_at_n_tokens_outside_strings ... ok
+test tests::test_v8_devtools_exports_end_to_end ... ok
+test tests::test_v8_realms_isolated_per_document ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored
+exit 0
+
+--- make page-click-test (batch 5) ---
+out text="CLICKED OK" err=0
+flex-output="Bravo now flex-grows 4x: the row reflows live." err=0
+input click fired=1 focused=1
+typed consumed=1 value=Hokka! (len=6)
+ping fired=1 js-output="Ping pong completed 5 hops over MessageChannel." err=0
+clone fired=1 js-output="Cloned: {}; sender buffer detached to 0 bytes." err=0
+exit 0
+
+--- make cli (batch 5) ---
+exit 0 (rebuilt against the new header; build/hokka linked)
+
+--- make citations (batch 5) ---
+citation check passed: 1243 citations verified against docs/monograph.md
+exit 0
+
+--- regression_gate --help / --self-test (batch 5) ---
+help exit 0
+[PASS] GATE-SELFTEST: injected WPT, denominator, FRT p95, Peak RSS, and SHA regressions all rejected
+self-test exit 0
+
+--- wpt_runner --hokka-only --suite url (batch 5) ---
+WPT url/urltestdata.json (915 vectors) total= 915  Hokka= 912 ( 99.7%)
+TOTAL                                  total= 915  Hokka= 912 ( 99.7%)
+Execution summary: {'executed': 915, 'passed': 912, 'failed': 3, 'crashed': 0, 'timed_out': 0}
+exit 0 (identical to batch-1/2/3/4 baseline; 3 pre-existing FAILs; wpt_commit 7901dcf)

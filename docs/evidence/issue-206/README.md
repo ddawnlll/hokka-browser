@@ -122,3 +122,33 @@ Raw log: raw/judges.log. #206 stays OPEN: the variable-document stage
 documents) is not done — batches 2–4 complete the two fixed documents'
 V8 realms, observables and pressure handling. #243 (iframe
 subdocuments) remains blocked on that stage.
+
+Batch 5 (this commit, base `57f3d0e`, judge-first): Scene IR items carry
+their owning `doc_id` (stage 2). `SceneItem.pad1` (u16, written 0 at
+three mints, never read by any host) becomes `doc_id` — same slot, same
+struct size, so no ABI size change. `Engine` gains `doc_id` (set in
+`main()`: page `DOC_PAGE`, chrome `DOC_CHROME`, next to the existing
+`doc_tag`), and every mint stamps `eng.doc_id`: `emit_rect` /
+`emit_text` / `emit_image_src` plus the `SCENE_GROUP_BEGIN`/`END`
+wrappers in `finish_stacking_group`. `scene_to_json` mirrors it as
+`"doc_id": N`. Hosts that ignore the field are unaffected; the
+generated header exposes it as `doc_id_g`. New judge
+`judges/multidoc/scene_doc_id_test.c` (RED first: build failure, no
+`doc_id_g` member) requires every page item to carry 0 and every chrome
+item to carry 1, through both `hokka_scene_item()` and the JSON.
+
+Batch 5 verified locally (Linux, this worktree, base `57f3d0e`):
+- `make multidoc-test` PASS: scene_doc_id (page items doc_id 0, chrome
+  items doc_id 1), two_docs PASS (page 142/chrome 7, 200 cycles growth
+  0 KiB); core_snapshot dom `afd8f0618564a522` and sem `8c4134413dacff63`
+  unchanged, scene `d3bff6648ee843f8` -> `4ca1509b333d7406` (moves only
+  by the new field).
+- `cargo test --lib` 6/6 PASS incl. per-document realm isolation;
+  `make page-click-test` exit 0; `make cli` exit 0 (rebuilt against the
+  new header); `make citations` PASS (1243); regression_gate `--help`
+  exit 0 + `--self-test` PASS; wpt_runner `--hokka-only --suite url`
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline.
+
+Raw log: raw/judges.log. #206 stays OPEN: stage 3 (close-path
+per-document ledger reporting preceding trim) and the variable-document
+record stage remain; #243 remains blocked on that stage.
