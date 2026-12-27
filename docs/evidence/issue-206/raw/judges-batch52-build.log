@@ -1,0 +1,5 @@
+$ grep -n hokka_doc_state_op host/js_prims.c
+grep found: 1 (1 = no match, #19 boundary holds)
+$ ./build/doc_residue_route_doc_test fixtures/welcome.html (final GREEN)
+RESULT PASS
+exit:0

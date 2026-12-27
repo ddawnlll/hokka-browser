@@ -2687,6 +2687,30 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // all ten to 0 (`DocMeta { .. }`), so a closed document answers
 // 0 ten times over and reloads re-stamp fresh live ranges. Ops
 // 0-78 keep their exact pinned semantics.
+// Batch 52 fills ops 89-94: the named document's raw
+// dense-index residue and identity words — `Engine.hover_dense`
+// (the raw hovered-node dense index read by the `:hover` walk;
+// the batch-39 handle form re-resolves it, so NONE_U32 and stale
+// stamps were observable nowhere else), `focus_dense` (the raw
+// focused-control dense index; the batch-40 handle form gates on
+// live+editable, so a since-destroyed control's residue was
+// observable nowhere else), `canvas_bg_node` (the raw
+// canvas-origin dense index; the batch-38 handle form answers 0
+// for none-propagated and for a destroyed origin whose slot was
+// reused (generation moved on); a lone destroy still mints the
+// stale handle — `node_handle` guards only slot liveness),
+// `viewport_h` in milli-px (the RAW stamped height; the
+// batch-29 pair answers the 700.0 fallback for a non-positive
+// raw field, so a standing 700.0 stamp — the field's own type
+// default — is indistinguishable there from the fallback),
+// `doc_tag` (the handle-tag word minted
+// into every handle) and `doc_id` (the identity stamped on every
+// SceneItem/SemanticNode). All six reads are pure; the three
+// dense fields are restamped to NONE_U32 by `dom_reset` and
+// re-stamped fresh by reloads/interaction, while the identity
+// words and the raw viewport height standing value survive
+// resets (`dom_reset` never touches `doc_tag`/`doc_id`/
+// `viewport_h`). Ops 0-88 keep their exact pinned semantics.
 export fn hokka_doc_state_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
     if doc_id == DOC_PAGE {
         return hokka_doc_state_op__doc(eng_page, op, arg1, arg2, arg_bytes);
@@ -2962,6 +2986,31 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     if op == 86 { return eng.doc_meta.canonical_len as u64; }
     if op == 87 { return eng.doc_meta.robots_off as u64; }
     if op == 88 { return eng.doc_meta.robots_len as u64; }
+    // Batch 52 (#206): the raw dense-index residue and identity
+    // words by DOCUMENT. Ops 89/90/91 answer the RAW
+    // `hover_dense` (stamped by `pointer_set_hover`, read by the
+    // `:hover` walk), `focus_dense` (stamped by
+    // `hokka_input_at__doc`, read by the keyboard bodies) and
+    // `canvas_bg_node` (stamped by `resolve_canvas_background`)
+    // dense indices. Their handle forms (pointer op 9, doc-mode
+    // ops 23/22) re-resolve/gate them, so NONE_U32 at rest and a
+    // destroyed node's stale residue were observable nowhere
+    // else — the raw reads pin both. Op 92 answers the RAW
+    // `viewport_h` in milli-px (the batch-29 pair answers the
+    // 700.0 fallback instead, hiding a non-positive raw stamp;
+    // the field's own default is 700.0). Ops 93/94
+    // answer `doc_tag` (the handle tag minted by `make_handle`)
+    // and `doc_id` (stamped on every SceneItem/SemanticNode).
+    // All six reads are pure; `dom_reset` restamps the three
+    // dense fields to NONE_U32 but never touches the identity
+    // words or the raw height, so a closed document keeps
+    // answering those.
+    if op == 89 { return eng.hover_dense as u64; }
+    if op == 90 { return eng.focus_dense as u64; }
+    if op == 91 { return eng.canvas_bg_node as u64; }
+    if op == 92 { return (eng.viewport_h * 1000.0) as u64; }
+    if op == 93 { return eng.doc_tag as u64; }
+    if op == 94 { return eng.doc_id as u64; }
     0
 }
 

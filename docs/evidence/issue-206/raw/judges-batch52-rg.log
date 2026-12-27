@@ -1,0 +1,12 @@
+$ python3 judges/regression_gate.py --wpt-baseline batch51 --wpt-candidate batch52
+[PASS] citations: citation check passed: 1543 citations verified against docs/monograph.md
+[PASS] engine_judges: ALL ENGINE JUDGES PASSED
+[FAIL] m2_net: AssertionError: denial case 185: loopback sequence mismatch: expected 0 requests, got 1
+[PASS] m3_live_dom: ALL M3 INTEGRATED V8 + LIVE DOM + WASM + FLEXBOX + MODULES + FETCH + FORMS JUDGES PASSED
+[PASS] m4_lifecycle: ALL M4 LIFECYCLE & LEDGER JUDGES PASSED
+[PASS] typography_51: ALL TYPOGRAPHY & UNICODE JUDGES PASSED
+[PASS] security_sandbox_19: ALL NEGATIVE SECURITY & SANDBOX JUDGES PASSED (#19 remains open until production site isolation)
+[PASS] v8_judge:      Running `target/release/hokka-v8-host`
+[PASS] wpt_regression_gate
+Gate report -> /home/quant/src/hokka-336h/build/regression-gate-report.json (overall_pass=False)
+rg-wpt-exit:1

@@ -3071,3 +3071,57 @@ raw/judges-batch51-rg.log, raw/judges-batch51-rg-help.log,
 raw/judges-batch51-m2net.log, raw/judges-batch51-wpt.log,
 raw/judges-batch51-wpt.json, raw/judges-batch51-wpt.html,
 raw/judges-batch51-jsprims-grep.log.
+
+Batch 52 (this commit, bases `d785980`/`d01d5a1`): ops 89-94 on
+`hokka_doc_state_op` answer the named document's raw dense-index
+residue and identity words — `hover_dense` (raw hovered-node
+index read by the `:hover` walk; the batch-39 handle form
+re-resolves it), `focus_dense` (raw focused-control index; the
+batch-40 handle form gates on live+editable), `canvas_bg_node`
+(raw canvas-origin index; the batch-38 handle form answers 0 for
+none-propagated and for a destroyed origin whose slot was reused),
+`viewport_h` milli-px (the RAW stamp; the batch-29 pair answers
+the 700.0 fallback for non-positive raw values, and the field's
+own type default is 700.0), `doc_tag` (the handle-tag word) and
+`doc_id` (stamped on every SceneItem/SemanticNode). All six reads
+are pure; ops 0-88 keep exact semantics. `dom_reset` restamps the
+three dense fields to NONE_U32 but never touches the identity
+words or the raw height, so a closed document keeps answering
+those. With this batch every `Engine` field (core/types.goose)
+has a named-document read. No `__hk_*` prim exposes it (#19,
+grep-verified host/js_prims.c: 0). New judge
+`judges/multidoc/doc_residue_route_doc_test.c` (RED `d01d5a1`:
+15 FAIL legs, exit 1; GREEN after the fix): raw dense fields
+equal handle-form slot words, destroyed-focus/canvas
+residue-vs-handle divergence (probe-pinned), raw height 700000
+standing / 1200000 routed, identity words (0,0)/(CHROME_TAG,1)
+with generation-tagged handle top words, resets restamping the
+three dense fields to NONE_U32 in the named document only,
+unknown doc/op answering 0 mutating nothing, batch-
+16/38/39/40/48/51 reads re-pinned.
+
+Verified (Linux, bases d785980/d01d5a1): RED pre-fix RESULT FAIL
+exit 1 (15 legs); `doc_residue_route_doc` RESULT PASS;
+`make multidoc-test` PASS (38 RESULT PASS legs, two_docs 200
+cycles growth 0 KiB, v8_forged_handle PASS, core_snapshot
+unchanged dom `afd8f0618564a522` scene `4ca1509b333d7406` sem
+`efd68a939062bed7`); `make v8-judge` ALL V0 PASS (10/10);
+`make page-click-test` exit 0; `make form-input-test` ALL PASS;
+`make pointer-selection-test` all checks passed; `make
+citations` PASS (1543); `regression_gate --help` exit 0 +
+`--self-test` PASS; WPT url (--hokka-only) 912/915 identical to
+batch-51 baseline (suites differ only in `hokka_duration_ms`),
+0 crashed/timed-out; full `regression_gate`: wpt_regression_gate
+PASS, overall FAIL only on the pre-existing m2_net denial-case
+failure documented since batch 51 — unrelated to this change.
+Evidence: docs/evidence/issue-206/raw/judges-batch52*.log.
+#206 stays OPEN: the variable-document record stage remains;
+#243 blocked on it. Not pushed to main.
+
+Raw logs: raw/judges-batch52-red.log,
+raw/judges-batch52-build.log, raw/judges-batch52-multidoc.log,
+raw/judges-batch52-citations.log, raw/judges-batch52-misc.log,
+raw/judges-batch52-v8judge.log, raw/judges-batch52-rg.log,
+raw/judges-batch52-rg-help.log, raw/judges-batch52-wpt.log,
+raw/judges-batch52-wpt.json, raw/judges-batch52-wpt.html,
+raw/judges-batch52-jsprims-grep.log.

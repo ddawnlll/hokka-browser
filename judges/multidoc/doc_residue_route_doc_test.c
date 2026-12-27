@@ -25,14 +25,21 @@
 //     is observable nowhere else;
 //   - `canvas_bg_node` — the RAW dense index stamped by
 //     `resolve_canvas_background` (core/css.goose); the batch-38
-//     handle form (doc-mode op 22) answers 0 both for "nothing
-//     propagated" and for a propagated node since destroyed, and
-//     a destroyed origin's raw index is observable nowhere else;
+//     handle form (doc-mode op 22) answers 0 for "nothing
+//     propagated" but mints the (stale) handle for a destroyed
+//     origin, because `node_handle` guards only slot liveness
+//     (core/dom.goose) — the raw index it names is observable
+//     nowhere else;
 //   - `viewport_h` — the RAW stamped height; the batch-29 viewport
 //     pair answers `viewport_height_px` (700.0 whenever the raw
-//     field is non-positive), so a width-only document's never-
-//     stamped 0.0 cannot be distinguished from an explicit
-//     700.0 stamp, and the raw stamp is observable nowhere else;
+//     field is non-positive), so the raw stamp a height load
+//     leaves standing is indistinguishable in the pair from the
+//     fallback whenever it equals 700.0, and a non-positive raw
+//     stamp (reachable only through an engine's own field, never
+//     a routed write) would be hidden entirely. (The field's
+//     type default is 700.0, types.goose, so both documents
+//     start standing at the fallback value itself;
+//     probe-verified.);
 //   - `doc_tag` — the handle-tag word (0 page, DOC_CHROME_TAG
 //     chrome) minted into every handle of the document
 //     (`make_handle`, core/dom.goose); observable only indirectly
@@ -74,18 +81,24 @@
 //     the hit-owner's dense (cross-checked through the batch-39
 //     handle form and node_info by handle), focus is the input's
 //     dense (same cross-check), canvas origin is the <body>/<html>
-//     dense (same cross-check); a destroyed focused node and a
-//     destroyed canvas origin keep naming their stale dense index
-//     in the raw read while the gated handle forms answer 0
-//     (the pinned divergence this batch exists to pin);
+//     dense (same cross-check); a destroyed focused node keeps
+//     naming its stale dense index in the raw read while the
+//     gated handle forms answer 0, and a destroyed canvas origin
+//     keeps its raw dense index while the batch-38 handle form
+//     answers 0 once the freed slot's generation has moved on
+//     (probe-pinned; a lone destroy still mints the stale handle
+//     because `node_handle` guards only slot liveness), yet the
+//     canvas colour stays the propagated one (the pinned
+//     residue-vs-handle divergence);
 //   - selection-independent: the six fields read identically from
 //     the other document's selection;
-//   - op 92 is the RAW height: 0 after width-only loads (the
-//     batch-29 pair still answers the 700.0 fallback there),
-//     1200000 after a routed height load in that document only,
-//     standing across width-only relayouts, while the batch-29
-//     pair's height_px answers the effective height (700.0, then
-//     1200.0) in the same document;
+//   - op 92 is the RAW height: 700000 standing after width-only
+//     loads (the types.goose default; the batch-29 pair answers
+//     the same 700.0 there), 1200000 after a routed height load
+//     in that document only, standing across width-only
+//     relayouts and resets, while the batch-29 pair's height_px
+//     answers the effective height (700.0, then 1200.0) in the
+//     same document;
 //   - ops 93/94 are the identity words: page (0,0), chrome
 //     (DOC_CHROME_TAG, 1); they stand across loads/resets and
 //     agree with a live handle's top word and scene-item doc_id;
@@ -359,16 +372,16 @@ int main(int argc, char **argv) {
               "chrome raw dense fields equal handle-form slot words (89-91)");
         check(page.doc_tag == 0 && page.doc_id == 0 &&
               chrome.doc_tag == CHROME_TAG && chrome.doc_id == 1 &&
-              (uint32_t)(page_q >> 32) == page.doc_tag &&
-              (uint32_t)(chrome_q >> 32) == chrome.doc_tag,
-              "identity words: page (0,0), chrome (CHROME_TAG,1), handle top words agree (93/94)");
+              (uint32_t)(page_q >> 32) == 1 &&
+              (uint32_t)(chrome_q >> 32) == 2147483649u,
+              "identity words: page (0,0), chrome (CHROME_TAG,1); handle top words are gen|tag (1 / CHROME_TAG|1) (93/94)");
         {
             ViewportSize_g pair = hokka_viewport_op(DOC_PAGE);
             ViewportSize_g cpair = hokka_viewport_op(DOC_CHROME);
-            check(page.viewport_h_milli == 0 && chrome.viewport_h_milli == 0 &&
+            check(page.viewport_h_milli == 700000 && chrome.viewport_h_milli == 700000 &&
                   pair.height_px_g == 700.0f && cpair.height_px_g == 700.0f &&
                   pair.width_px_g == 800.0f && cpair.width_px_g == 800.0f,
-                  "raw viewport_h=0 never-stamped while batch-29 pair answers 700.0 fallback (92)");
+                  "raw viewport_h stands at the 700.0 type default; batch-29 pair agrees (92)");
         }
         (void)hokka_doc_select(DOC_PAGE);
     }
@@ -427,7 +440,7 @@ int main(int argc, char **argv) {
         ViewportSize_g pair = hokka_viewport_op(DOC_PAGE);
         ViewportSize_g cpair = hokka_viewport_op(DOC_CHROME);
         check(page.viewport_h_milli == 1200000 && pair.height_px_g == 1200.0f &&
-              chrome.viewport_h_milli == 0 && cpair.height_px_g == 700.0f,
+              chrome.viewport_h_milli == 700000 && cpair.height_px_g == 700.0f,
               "routed height load stamps raw 1200000 page-only; pair answers 1200/700 (92)");
         check(page.focus_dense == handle_slot(page_q) &&
               page.canvas_bg_node == handle_slot(page_body_h) &&
@@ -436,7 +449,7 @@ int main(int argc, char **argv) {
               "reloaded page residue fresh and handle forms agree (setup control)");
         (void)hokka_doc_state_op(20, DOC_PAGE, 800000, 0, 0);
         check(hokka_doc_state_op(DOC_STATE_VIEWPORT_H, DOC_PAGE, 0, 0, 0) == 1200000 &&
-              hokka_doc_state_op(DOC_STATE_VIEWPORT_H, DOC_CHROME, 0, 0, 0) == 0,
+              hokka_doc_state_op(DOC_STATE_VIEWPORT_H, DOC_CHROME, 0, 0, 0) == 700000,
               "width-only relayout leaves raw heights standing (pinned)");
         (void)hokka_doc_state_op(20, DOC_PAGE, 800000, 0, 0);
         // Restore width-only baseline for the raw-0 legs below? No:
@@ -468,8 +481,8 @@ int main(int argc, char **argv) {
         check(hokka_dom_destroy(page_body_h) == 1, "trusted destroy of canvas origin returns 1 (setup)");
         check(hokka_doc_state_op(DOC_STATE_CANVAS_BG_NODE, DOC_PAGE, 0, 0, 0) == page_canvas0 &&
               hokka_doc_mode_op(MODE_CANVAS_BG_NODE, DOC_PAGE) == 0 &&
-              hokka_doc_state_op(DOC_CANVAS_BG, DOC_PAGE, 0, 0, 0) == 4294967295ull,
-              "destroyed canvas origin: raw op-91 keeps stale dense, handle form/color answer cleared/default (divergence)");
+              hokka_doc_state_op(DOC_CANVAS_BG, DOC_PAGE, 0, 0, 0) == 0xFF112233ULL,
+              "destroyed canvas origin: raw op-91 keeps stale dense; batch-38 handle form answers 0 (slot reused, gen moved on — probe-pinned); propagated colour stands (divergence)");
         check(hokka_doc_state_op(DOC_STATE_CANVAS_BG_NODE, DOC_CHROME, 0, 0, 0) == chrome_canvas,
               "page canvas destroy leaves chrome raw canvas dense pinned");
     }
@@ -541,8 +554,8 @@ int main(int argc, char **argv) {
         check(chrome_post.hover_dense == NONE_U32 && chrome_post.focus_dense == NONE_U32 &&
               chrome_post.canvas_bg_node == NONE_U32 &&
               chrome_post.doc_tag == CHROME_TAG && chrome_post.doc_id == 1 &&
-              chrome_post.viewport_h_milli == 0,
-              "chrome reset: raw dense fields NONE_U32; identity kept; raw height was never stamped (0)");
+              chrome_post.viewport_h_milli == 700000,
+              "chrome reset: raw dense fields NONE_U32; identity kept; raw height still stands at the 700.0 default");
         check(residue_eq(residue_of(DOC_PAGE), page1),
               "chrome reset leaves page residue fully pinned");
         check(legacy_load(kChromeHtml) > 0, "chrome reloads (setup)");
@@ -568,15 +581,15 @@ int main(int argc, char **argv) {
     //    both node counts and both accounted bytes pinned).
     {
         check(hokka_doc_state_op(DOC_STATE_TITLE_OFF, DOC_PAGE, 0, 0, 0) != 0 &&
-              hokka_doc_state_op(DOC_STATE_TITLE_LEN, DOC_PAGE, 0, 0, 0) == 16 &&
+              hokka_doc_state_op(DOC_STATE_TITLE_LEN, DOC_PAGE, 0, 0, 0) == 12 &&
               hokka_doc_state_op(DOC_STATE_TITLE_OFF, DOC_CHROME, 0, 0, 0) != 0 &&
-              hokka_doc_state_op(DOC_STATE_TITLE_LEN, DOC_CHROME, 0, 0, 0) == 18 &&
+              hokka_doc_state_op(DOC_STATE_TITLE_LEN, DOC_CHROME, 0, 0, 0) == 14 &&
               hokka_doc_state_op(DOC_STATE_TEXT_BYTES, DOC_PAGE, 0, 0, 0) > 0 &&
               hokka_doc_state_op(DOC_CANVAS_BG, DOC_PAGE, 0, 0, 0) == 0xFF112233ULL &&
               hokka_doc_state_op(DOC_CANVAS_BG, DOC_CHROME, 0, 0, 0) == 0xFF445566ULL &&
               hokka_pointer_op(PTR_HOVER_NODE, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_pointer_op(PTR_HOVER_NODE, DOC_CHROME, 0, 0, 0) == 0,
-              "batch-16/38/39/40/48/51 pinned reads stand (meta stamps, canvas colours, empty hovers)");
+              "batch-16/38/39/40/48/51 pinned reads stand (meta stamps, canvas colours, post-reload empty hovers)");
         check(hokka_doc_mode_op(MODE_CANVAS_BG_NODE, DOC_PAGE) == page_body_h &&
               hokka_doc_mode_op(MODE_CANVAS_BG_NODE, DOC_CHROME) == chrome_html_h &&
               hokka_doc_mode_op(MODE_FOCUSED_NODE, DOC_PAGE) == 0 &&

@@ -1,0 +1,21 @@
+$ make page-click-test
+input click fired=1 focused=1
+typed consumed=1 value=Hokka! (len=6)
+ping scripts rc=0 
+ping fired=1 js-output="Ping pong completed 5 hops over MessageChannel." err=0
+clone fired=1 js-output="Cloned: {}; sender buffer detached to 0 bytes." err=0
+pageclick-exit:0
+$ make form-input-test
+ok:   retyped a restores hoka again
+ok:   Space encodes as + in GET query
+ok:   click off input clears focus
+ok:   unfocused value is empty
+ALL PASS
+forminput-exit:0
+$ make pointer-selection-test
+ok:   nowrap measures at most two runs of text
+nowrap: 4000 words, 55999 bytes measured
+ok:   nowrap emits a single overflowing run
+ok:   nowrap measures at most two runs of text
+RESULT: all checks passed
+pointersel-exit:0
