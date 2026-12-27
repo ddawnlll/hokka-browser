@@ -1,0 +1,11 @@
+FAIL doc_state_op_text(lang, page) from page selection
+FAIL doc_state_op_text(lang, chrome) from page selection
+FAIL doc_state_op_text(description, page) from page selection
+FAIL doc_state_op_text(description, chrome) from page selection
+FAIL doc_state_op_text(canonical, page) from page selection
+FAIL doc_state_op_text(canonical, chrome) from page selection
+FAIL doc_state_op_text(robots, page) from page selection
+FAIL meta ops name each document from chrome selection (pinned)
+FAIL page reset leaves chrome meta slices and nodes pinned
+FAIL unknown-doc/op meta reads mutate no slice, nodes or bytes
+RESULT FAIL
