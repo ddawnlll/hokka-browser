@@ -1,0 +1,13 @@
+== RED run: node_read_doc_test against pre-fix core (batch 10) ==
+base: 5e7d74c build/libhokka_core.a (pre-fix, batch 9)
+link OK
+FAIL page root alive from chrome selection
+FAIL page root tag readable from chrome selection
+FAIL page title text readable from chrome selection
+FAIL chrome #addr from page selection: is_alive
+FAIL chrome #addr from page selection: tag_name
+FAIL chrome #addr from page selection: get_attr(value)
+FAIL chrome #addr from page selection: attr_at op0 idx0
+FAIL chrome #addr from page selection: attr_at op1 idx0
+FAIL page root tag readable from chrome selection after destroy leg
+exit=1
