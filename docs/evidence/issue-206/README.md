@@ -2516,3 +2516,83 @@ raw/judges-batch42-wpt.html.
 #206 stays OPEN: the variable-document record stage (doc_id
 records in shared arrays for iframes/DOMParser) remains; #243
 remains blocked on that stage.
+
+Batch 43 (commits `80043bc` RED judge, fix commit; base `4b7c2ff`):
+the per-document dirty flags resolve in the named document
+(stage 1, mirroring batches 31-42). `Engine.scene_dirty` /
+`style_dirty` / `semantic_dirty` (`bool`, `core/types.goose`) —
+scene stamped true by every DOM/CSS mutation and by style
+recompute and cleared only by `layout_document`; style beside it
+cleared only by `css_compute_styles`; semantic beside them on
+mutation and recompute, cleared only by `ensure_semantic` — had
+NO named-document reads at all: scene dirtiness was observable
+only through the selection-bound `hokka_pointer_needs_layout`
+(pointer op 2) or the coalesce behaviour of a layout/recompute
+call, and style/semantic dirtiness only as side effects. A host
+composing page+chrome under one selection could not tell whether
+the other document needs a relayout, a restyle, or a semantic
+rebuild without switching selection and probing — and probing
+with a layout (ops 20/29) or semantic (op 8) read consumes the
+very flag it meant to observe. Three new ops on the existing
+batch-16 numeric document-state multiplex (no new export, no
+signature change; ops 0-34 keep their exact semantics, pinned by
+the batch-16/19/27 judges and re-pinned here for ops 0/8/20/29):
+ops 35/36/37 answer the named document's live `scene_dirty` /
+`style_dirty` / `semantic_dirty` (0/1 each). The reads are pure:
+none invokes `ensure_semantic` or a layout pass, so repeated
+reads never consume a flag (the semantic column stays 1 across
+reads — pinned). Unlike the batch-41/42 flags, `dom_reset` STANDS
+all three true (a closed document still needs its first
+style/layout/semantic pass), so a closed document answers 1/1/1;
+a full load answers 0/0/1 (semantic never rebuilt yet). Pointer
+op 2 keeps its pinned needs-layout semantics (it reads the same
+scene flag under its pointer-family name — re-pinned against op
+35). Unknown doc_id/op answer 0 and mutate neither engine. Script
+boundary unchanged: no `__hk_*` prim exposes `hokka_doc_state_op`
+(grep-verified in `host/js_prims.c`: 0 hits, #19). New judge
+`judges/multidoc/dirty_flags_route_doc_test.c` (wired into
+`make multidoc-test`). Judge slips: none required — the RED judge
+passed GREEN first run; flag transitions were probe-verified
+against the pointer-op-2 proxy before pinning (`layout_document`
+clears scene only, hence the parse-only + layout leg stands at
+0/1/1).
+
+Batch 43 verified locally (Linux, this worktree, base `4b7c2ff`):
+- RED pre-fix: ops 35-37 unknown -> 0 everywhere, RESULT FAIL
+  exit 1, 21 FAIL legs (raw/judges-batch43-red.log).
+- `make multidoc-test` PASS: dirty_flags_route_doc RESULT
+  PASS (both documents stand 0/0/1 after load from either
+  selection with op 2 agreeing; a routed css-add stands page at
+  1/1/1 while chrome stands pinned and the routed recompute
+  consumes page to 0/0/1; a routed parse-only stands chrome at
+  1/1/1 and the routed layout consumes chrome scene only
+  (0/1/1); a legacy multi-doc set_attr on the chrome handle
+  dirties only chrome; the routed semantic count consumes page's
+  semantic column only (0/0/0); routed resets stand 1/1/1 with
+  accounted bytes clipping to 0, reloads answer 0/0/1; unknown
+  doc/op answer 0 and mutate nothing; legacy needs_layout,
+  batch-41 sel-active, batch-42 hover-rules and batch-40 focused
+  node re-pinned), all prior route judges PASS (29 RESULT PASS
+  legs), two_docs PASS (200 cycles growth 0 KiB), v8_forged_handle
+  PASS, core_snapshot unchanged (dom `afd8f0618564a522`, scene
+  `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0;
+  `make form-input-test` ALL PASS;
+  `make pointer-selection-test` RESULT all checks passed;
+  `make citations` PASS (1489).
+- `python3 judges/regression_gate.py --help` exit 0;
+  `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch43-red.log, raw/judges-batch43-green.log,
+raw/judges-batch43-multidoc.log, raw/judges-batch43-citations.log,
+raw/judges-batch43-pageclick.log, raw/judges-batch43-forminput.log,
+raw/judges-batch43-pointersel.log, raw/judges-batch43-v8judge.log,
+raw/judges-batch43-rg.log, raw/judges-batch43-rg-help.log,
+raw/judges-batch43-wpt.log, raw/judges-batch43-wpt.json,
+raw/judges-batch43-wpt.html.
+#206 stays OPEN: the variable-document record stage (doc_id
+records in shared arrays for iframes/DOMParser) remains; #243
+remains blocked on that stage.

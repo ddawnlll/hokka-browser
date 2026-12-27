@@ -2505,7 +2505,33 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // width milli, 1024.0 when 0; arg2 = height milli, 0 keeps the
 // current height and is a pure width relayout; a non-zero height
 // forces the restyle height media queries need; batch 27).
-// Unknown ops and unknown
+// Batch 43 fills ops 35-37: the named document's live dirty tuple
+// (`Engine.scene_dirty` / `style_dirty` / `semantic_dirty`,
+// core/types.goose; answered 0/1 each). Scene dirtiness is stamped
+// true by every DOM/CSS mutation and by style recompute
+// (`css_compute_styles`, core/css.goose) and cleared only by
+// `layout_document` (core/layout.goose); style dirtiness beside it
+// and cleared only by `css_compute_styles`; semantic dirtiness
+// beside them on mutation and by a style recompute and cleared
+// only by `ensure_semantic` (core/semantic.goose). Until these ops
+// a host composing both documents under one selection could learn
+// the other document's needs only by switching selection and
+// probing — and probing with a layout or semantic read consumes
+// the very flag it meant to observe (op 8 rebuilds, op 20/29
+// relayout) — while style/semantic dirtiness had no read at all,
+// only the side effects of a coalesced recompute or a semantic
+// rebuild. The reads are pure: none of the three ops invokes
+// `ensure_semantic` or a layout pass, so repeated reads never
+// consume a flag. Unlike the batch-41/42 flags, `dom_reset` STANDS
+// all three true (a closed document still needs its first
+// style/layout/semantic pass), so a closed document answers 1/1/1;
+// a full load answers 0/0/1 (semantic never rebuilt yet). Pointer
+// op 2 keeps its pinned needs-layout semantics (it reads the same
+// scene flag under its pointer-family name). Ops 0-34 keep their
+// exact pinned semantics. No legacy read export exists for the
+// style/semantic flags (scene dirtiness rides only the
+// selection-bound needs_layout side effect), so nothing changes
+// semantics. Unknown ops and unknown
 // doc_ids answer 0 and mutate neither engine. Script boundary
 // unchanged: no `__hk_*` prim exposes this export (host/js_prims.c
 // gate unaffected, #19).
@@ -2584,6 +2610,18 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         let width = if arg1 == 0 { 1024.0 } else { (arg1 as f32) / 1000.0 };
         let height = (arg2 as f32) / 1000.0;
         return hokka_recompute_and_layout__doc_h(eng, width, height) as u64;
+    }
+    if op == 35 {
+        if eng.scene_dirty { return 1; }
+        return 0;
+    }
+    if op == 36 {
+        if eng.style_dirty { return 1; }
+        return 0;
+    }
+    if op == 37 {
+        if eng.semantic_dirty { return 1; }
+        return 0;
     }
     0
 }
