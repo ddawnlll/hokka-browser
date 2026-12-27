@@ -11,6 +11,7 @@ Verifies:
   SEC-3: Require node roles and string names, nested and direct NUL recovery, exact depth cutoff and clean stderr.
   SEC-4: Reject trailing arguments, misplaced profiling options, document FIFOs, unseekable batch inputs, NUL in batch headers, readerless PPM FIFOs and image paths that overwrite input or each other.
          Require exact missing and trailing argument errors, ordered batch results, failure on lost output and a stop at the first malformed or truncated frame.
+         Accept leading-zero decimal lengths and empty regular batches; require silent usage failure for non-regular batch inputs.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -406,6 +407,35 @@ def test_cli_script_opt_in():
             rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
             if rejected.returncode != 1 or rejected.stderr or rejected.stdout != result.stdout:
                 raise AssertionError(f"unexpected response to batch suffix {suffix!r}: exit={rejected.returncode}")
+        # Length fields are digit-first decimals: leading zeros denote the same
+        # count, never a distinct or octal value. An empty regular file is a
+        # complete batch with no records, not a truncated frame.
+        for frame, outputs in (
+                (b"D|0|00\n", [empty_document]),
+                (b"D|0|01\nx", ["| <html>\n|   <head>\n|   <body>\n|     \"x\"\n"]),
+                (b"T|data||01\nx", [[["Character", "x"]]]),
+                (b"T|data||00\n", [[]]),
+                (b"", [])):
+            batch.write_bytes(frame)
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            complete_records = complete.stdout.splitlines()
+            if (complete.returncode or complete.stderr
+                    or len(complete_records) != len(outputs)):
+                raise AssertionError(f"unexpected complete batch {frame!r}: exit={complete.returncode}")
+            for record, expected in zip(complete_records, outputs):
+                fields = json.loads(record, object_pairs_hook=unique_fields)
+                if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
+                    raise AssertionError(f"unexpected complete batch result for {frame!r}")
+        # Batch framing requires a seekable regular file: character devices
+        # and directories are usage failures, never empty batches. Missing
+        # files share that silent exit (open_batch_input / fseek checks).
+        batch_targets = [Path(directory), Path(directory) / "missing.bin"]
+        if Path("/dev/null").is_char_device():
+            batch_targets.append(Path("/dev/null"))
+        for target in batch_targets:
+            rejected = subprocess.run([CLI, "batch", target], capture_output=True, timeout=10)
+            if rejected.returncode != 2 or rejected.stdout or rejected.stderr:
+                raise AssertionError(f"unexpected non-regular batch input {target}: exit={rejected.returncode}")
         # Compare with argument-free usage so diagnostics cannot echo the batch path or URL.
         usage = subprocess.run([CLI], capture_output=True, timeout=10)
         if usage.returncode != 2 or usage.stdout or b"Usage:" not in usage.stderr:
