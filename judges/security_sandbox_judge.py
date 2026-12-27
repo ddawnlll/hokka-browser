@@ -16,6 +16,7 @@ Verifies:
          Pin case-insensitive last-tag matching (spaces are significant), exact D/T JSON escaping, and doctype/self-closing/attribute token shapes.
          Pin extra-bar T-header rejection, invalid-UTF-8 replacement, valid multibyte preservation, raw DEL and CRLF normalization.
          Pin exact D-mode/state fields, long-zero and overflowing lengths, short payloads, header whitespace, empty payloads in every state, D NUL payloads and long last-tag fields.
+         Pin D-mode 1 equivalence under CRLF, NUL, invalid-UTF-8 and long-zero lengths, bare and as suffixes.
          Accept exactly 16 MiB; require redacted broker denials for FIFOs, misreported lengths and larger files.
          Verify image-mem paths, input length, base URL and pixels, render-ppm output record and pixels, exact DOM, scene, semantic and inspect heading text, hit-test href, flag order, benchmark run counts, first and repeated JS fetch and execution timings,
          exact count, viewport, scale, margin and both coordinate errors, single-load input length, fixture identity and exact DOM counts in both benchmark modes, silent PPM write failures, exact WPT opt-out errors and macOS launch writes to the JS flag.
@@ -697,6 +698,47 @@ def test_cli_script_opt_in():
         fields = json.loads(records[0], object_pairs_hook=unique_fields)
         if not isinstance(fields, dict) or fields != {"ok": True, "out": [["Character", "x"]]}:
             raise AssertionError("unexpected long last-tag result")
+        # D modes 0 and 1 share one dump path (cli/hokka_cli.c gates only on
+        # hdr[2] being '0' or '1'). Pin that equivalence under the payloads
+        # and length spellings previously pinned for mode 0 only: CRLF
+        # normalization, counted NULs, invalid UTF-8, long-zero lengths.
+        # Malformed mode-1 headers fail silently, bare and as suffixes.
+        for payload, expected in (
+                (b"a\r\nb", '| <html>\n|   <head>\n|   <body>\n|     "a\nb"\n'),
+                (b"a\x00b", '| <html>\n|   <head>\n|   <body>\n|     "ab"\n'),
+                (b"\xff", '| <html>\n|   <head>\n|   <body>\n|     "\ufffd"\n'),
+                (b"\xff\xc3(", '| <html>\n|   <head>\n|   <body>\n|     "\ufffd\ufffd("\n')):
+            for token in (b"D|0|", b"D|1|"):
+                batch.write_bytes(token + str(len(payload)).encode() + b"\n" + payload)
+                complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+                records = complete.stdout.splitlines()
+                if complete.returncode or complete.stderr or len(records) != 1:
+                    raise AssertionError(f"unexpected {token!r} equivalence batch {payload!r}")
+                fields = json.loads(records[0], object_pairs_hook=unique_fields)
+                if not isinstance(fields, dict) or fields != {"ok": True, "out": expected}:
+                    raise AssertionError(f"unexpected {token!r} equivalence result for {payload!r}")
+        for frame in (b"D|1|" + b"0" * 5000 + b"1\nx",
+                      b"D|1|00000000000000000001\nx"):
+            batch.write_bytes(frame)
+            complete = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            records = complete.stdout.splitlines()
+            if complete.returncode or complete.stderr or len(records) != 1:
+                raise AssertionError(f"unexpected D|1 long-zero batch {frame[:40]!r}")
+            fields = json.loads(records[0], object_pairs_hook=unique_fields)
+            if (not isinstance(fields, dict)
+                    or fields != {"ok": True, "out": '| <html>\n|   <head>\n|   <body>\n|     "x"\n'}):
+                raise AssertionError(f"unexpected D|1 long-zero result for {frame[:40]!r}")
+        for frame in (b"D|1|\n", b"D|1|0junk\n", b"D|11|0\n", b"D|10|0\n",
+                      b"D|1|2147483648\nx", b"D|1|5\nxy"):
+            batch.write_bytes(frame)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stdout or rejected.stderr:
+                raise AssertionError(f"expected silent rejection of D|1 frame {frame!r}: exit={rejected.returncode}")
+        for suffix in (b"D|1|\n", b"D|11|0\n", b"D|1|5\nxy"):
+            batch.write_bytes(b"D|0|0\n" + suffix)
+            rejected = subprocess.run([CLI, "batch", batch], capture_output=True, timeout=10)
+            if rejected.returncode != 1 or rejected.stderr or rejected.stdout != expected_prefix:
+                raise AssertionError(f"unexpected D|1 framing suffix {suffix!r}: exit={rejected.returncode}")
         # Batch framing requires a seekable regular file: character devices
         # and directories are usage failures, never empty batches. Missing
         # files share that silent exit (open_batch_input / fseek checks).
