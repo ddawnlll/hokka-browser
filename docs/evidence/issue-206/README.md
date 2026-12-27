@@ -770,3 +770,78 @@ raw/judges-batch17-wpt.log, raw/probe-batch17.c. #206 stays OPEN:
 the variable-document record stage (doc_id records in shared
 arrays for iframes/DOMParser) remains; #243 remains blocked on
 that stage.
+
+Batch 18 (commits `8ef7510` RED judge + probes, fix commit; base
+`c20a467`): document lifecycle resolves in the named document
+without consulting `doc_cur` (stage 1, mirroring batches 7-17).
+The lifecycle family — `hokka_doc_reset`, `hokka_load_html`,
+`hokka_parse_html_only`, `hokka_set_doc_charset`,
+`hokka_set_js_enabled`, `hokka_set_preferred_dark`,
+`hokka_stress_alloc` — took no handle or id and acted only on the
+selected engine, so a trusted host driver rebuilding the chrome
+document under page selection silently rebuilt the page. Two
+multiplexed exports (Goose exports are budget-capped), one per
+input shape: `hokka_doc_lifecycle_op(op, doc_id, arg1, arg2,
+arg_bytes)` carries reset (returns 1), load (arg1 = viewport width
+milli-px; arg_bytes = 0 performs the empty-source parse whose
+bytes ride the text multiplex), parse-only, js-enabled and
+preferred-dark flag sets (arg1 = 0/1), and stress-alloc (arg1 =
+bytes, returns the stored length), delegating to the existing
+per-document bodies unchanged; `hokka_doc_lifecycle_op_text(op,
+doc_id, arg1, arg2, text)` carries load/parse source bytes
+(returning the boolean scene/node flag as "1"/"0", mirroring the
+batch-16 script-set-code convention) and the charset label. Unknown
+ops/doc_ids answer 0/"" and mutate neither engine; the legacy
+selection-bound exports keep their exact semantics (pinned by the
+judge). No signature change to any existing export. Script
+boundary unchanged: no `__hk_*` prim exposes either new export,
+so routing widens only the trusted C/Rust host surface (#19).
+New judge `judges/multidoc/doc_lifecycle_route_doc_test.c`
+(wired into `make multidoc-test`); judge corrections folded in
+during GREEN (fixture bugs, core behavior correct throughout,
+verified by throwaway probes preserved at raw/probe-batch18.c
+and raw/probe2-batch18.c): the text multiplex returns a slice,
+so call sites pass the length out-param; the batch-16 routed
+layout op never recomputes styles, so the dark-canvas leg verifies
+via a recompute under each document's own selection; the reset
+legs re-establish titled fixtures first (earlier sections had
+replaced both documents); an empty numeric load parses to a
+4-node skeleton (scene 0), pinned against the legacy count.
+
+Batch 18 verified locally (Linux, this worktree, base `c20a467`):
+- RED pre-fix: the two exports undeclared, build exit 2
+  (raw/judges-batch18-red.log).
+- `make multidoc-test` PASS: doc_lifecycle_route_doc RESULT
+  PASS (routed load/parse/reset/js/charset/dark/stress per
+  document from either selection, unknown op/doc refusals mutate
+  nothing, legacy exports pinned selection-bound),
+  pointer_route_doc PASS, doc_state_route_doc PASS,
+  doc_query_route_doc PASS, dispatch_teardown_doc PASS,
+  dispatch_route_doc PASS, handle_route_doc PASS,
+  v8_forged_handle PASS, two_docs PASS (page 142/chrome 7,
+  200 cycles growth 0 KiB), scene_doc_id PASS, ledger_doc_bytes
+  PASS (page=39781 chrome=2608), node_doc_id PASS, sem_doc_id
+  PASS, node_info_doc PASS, node_read_doc PASS, node_write_doc
+  PASS; core_snapshot unchanged (dom `afd8f0618564a522`,
+  scene `4ca1509b333d7406`, sem `efd68a939062bed7`).
+- `make v8-judge` ALL V0 PASS; `make page-click-test` exit 0
+  (CLICKED OK); `make form-input-test` ALL PASS;
+  `make citations` PASS (1336).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test`
+  PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`:
+  912/915 (99.7%, wpt_commit 7901dcf) — identical baseline;
+  3 pre-existing FAILs, 0 crashed/timed-out.
+
+Raw logs: raw/judges-batch18-red.log, raw/judges-batch18-probe.log,
+raw/judges-batch18-probe2.log, raw/judges-batch18-build.log,
+raw/judges-batch18-build2.log, raw/judges-batch18-build3.log,
+raw/judges-batch18-green.log, raw/judges-batch18-green2.log,
+raw/judges-batch18-multidoc.log, raw/judges-batch18-citations.log,
+raw/judges-batch18-pageclick.log, raw/judges-batch18-forminput.log,
+raw/judges-batch18-v8judge.log, raw/judges-batch18-rg.log,
+raw/judges-batch18-wpt.log, raw/judges-batch18-wpt.json,
+raw/probe-batch18.c, raw/probe2-batch18.c. #206 stays OPEN:
+the variable-document record stage (doc_id records in shared
+arrays for iframes/DOMParser) remains; #243 remains blocked on
+that stage.

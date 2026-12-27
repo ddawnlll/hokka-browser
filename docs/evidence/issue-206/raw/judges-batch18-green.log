@@ -1,0 +1,4 @@
+FAIL page canvas dark after routed dark+layout (got ffffffff)
+FAIL page title survives chrome reset
+FAIL numeric load(page,empty) answers its node count (got 0)
+RESULT FAIL

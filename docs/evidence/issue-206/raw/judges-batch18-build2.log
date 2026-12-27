@@ -1,0 +1,30 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_lifecycle_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_lifecycle_route_doc_test
+judges/multidoc/doc_lifecycle_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_lifecycle_route_doc_test.c:221:20: warning: variable ‘slice’ set but not used [-Wunused-but-set-variable]
+  221 |     const uint8_t *slice = 0;
+      |                    ^~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c: At top level:
+judges/multidoc/doc_lifecycle_route_doc_test.c:129:12: warning: ‘slice_eq’ defined but not used [-Wunused-function]
+  129 | static int slice_eq(const uint8_t *ptr, int64_t len, const char *want) {
+      |            ^~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_lifecycle_route_doc_test.c:249:69: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 228 [-Wformat-truncation=]
+  249 |         snprintf(label, sizeof(label), "page title is page-v2 (got '%s')", buf);
+      |                                                                     ^~     ~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:249:9: note: ‘snprintf’ output between 31 and 8222 bytes into a destination of size 256
+  249 |         snprintf(label, sizeof(label), "page title is page-v2 (got '%s')", buf);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:253:61: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 214 [-Wformat-truncation=]
+  253 |                  "chrome title untouched by page load (got '%s')", buf);
+      |                                                             ^~     ~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:252:9: note: ‘snprintf’ output between 45 and 8236 bytes into a destination of size 256
+  252 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  253 |                  "chrome title untouched by page load (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:270:73: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 224 [-Wformat-truncation=]
+  270 |         snprintf(label, sizeof(label), "chrome title is chrome-v2 (got '%s')", buf);
+      |                                                                         ^~     ~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:270:9: note: ‘snprintf’ output between 35 and 8226 bytes into a destination of size 256
+  270 |         snprintf(label, sizeof(label), "chrome title is chrome-v2 (got '%s')", buf);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

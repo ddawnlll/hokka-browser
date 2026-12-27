@@ -1,0 +1,12 @@
+A1 light canvas=ffffffff
+A1 legacy-dark+recompute canvas=ff101010
+A2 routed-dark+routed-layout (page sel) canvas=ffffffff
+A2 then legacy recompute canvas=ff101010
+A3 routed-dark(chrome sel)+routed-layout canvas=ffffffff
+A3 then legacy recompute canvas=ff101010
+A4 scene(page)=1
+B page title before: 'S'
+B page title after routed chrome reset: 'S' bytes=975 nodes=8
+C legacy load_html("") scene=0 nodes=4
+C numeric empty load nodes=4
+PROBE2 DONE

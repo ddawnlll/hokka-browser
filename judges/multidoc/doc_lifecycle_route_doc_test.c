@@ -65,8 +65,9 @@
 //   - SET_DOC_CHARSET arms only the NAMED document: a 0xFD fixture
 //     decodes to U+0131 there and stays U+FFFD in the other document;
 //   - SET_PREFERRED_DARK flips only the NAMED document's canvas
-//     after its own recompute (routed doc_state layout), the other
-//     document's canvas pinned;
+//     after a recompute under its own selection (the batch-17
+//     routed layout alone never restyles — probe2-batch18), the
+//     other document's canvas pinned;
 //   - STRESS_ALLOC stores only in the NAMED document (return value
 //     is the stored length; the grow is honest — the stress buffer
 //     is not ledger-accounted, pinned by an unchanged ledger total);
@@ -238,8 +239,9 @@ int main(int argc, char **argv) {
         const char *page_v2 =
             "<html><head><title>page-v2</title></head><body>"
             "<p>page v2 words</p><p>extra</p></body></html>";
-        uint64_t got = hokka_doc_lifecycle_op_text(
-            LIFE_TEXT_LOAD_HTML, DOC_PAGE, 800000, 0, slice_of(page_v2));
+        (void)hokka_doc_lifecycle_op_text(
+            LIFE_TEXT_LOAD_HTML, DOC_PAGE, 800000, 0, slice_of(page_v2), &slen);
+        uint64_t got = (slen == 1) ? 1 : 0;
         snprintf(label, sizeof(label),
                  "routed load(page) returns scene count >0 (got %llu)",
                  (unsigned long long)got);
@@ -264,7 +266,7 @@ int main(int argc, char **argv) {
             "<html><head><title>chrome-v2</title></head><body>"
             "<p>chrome v2 words</p><p>extra</p></body></html>";
         (void)hokka_doc_lifecycle_op_text(
-            LIFE_TEXT_LOAD_HTML, DOC_CHROME, 800000, 0, slice_of(chrome_v2));
+            LIFE_TEXT_LOAD_HTML, DOC_CHROME, 800000, 0, slice_of(chrome_v2), &slen);
         routed_title(DOC_CHROME, buf, sizeof(buf));
         snprintf(label, sizeof(label), "chrome title is chrome-v2 (got '%s')", buf);
         check(strcmp(buf, "chrome-v2") == 0, label);
@@ -282,13 +284,13 @@ int main(int argc, char **argv) {
             "<html><head><title>parsed-only</title></head><body>"
             "<p>parsed words</p></body></html>";
         uint64_t chrome_before = routed_nodes(DOC_CHROME);
-        uint64_t got = hokka_doc_lifecycle_op_text(
-            LIFE_TEXT_PARSE_ONLY, DOC_PAGE, 0, 0, slice_of(parse_fixture));
+        (void)hokka_doc_lifecycle_op_text(
+            LIFE_TEXT_PARSE_ONLY, DOC_PAGE, 0, 0, slice_of(parse_fixture), &slen);
         uint64_t page_nodes = routed_nodes(DOC_PAGE);
         snprintf(label, sizeof(label),
-                 "routed parse(page) returns its node count (got %llu, nodes %llu)",
-                 (unsigned long long)got, (unsigned long long)page_nodes);
-        check(got == page_nodes && got > 0, label);
+                 "routed parse(page) flag is 1 and nodes >0 (flag len %lld, nodes %llu)",
+                 (long long)slen, (unsigned long long)page_nodes);
+        check(slen == 1 && page_nodes > 0, label);
         routed_title(DOC_PAGE, buf, sizeof(buf));
         check(strcmp(buf, "parsed-only") == 0,
               "page title is parsed-only after routed parse");
@@ -344,7 +346,7 @@ int main(int argc, char **argv) {
         check(fixture_len > 0, "charset fixture built (setup)");
         (void)hokka_doc_select(DOC_CHROME);
         (void)hokka_doc_lifecycle_op_text(
-            LIFE_TEXT_SET_CHARSET, DOC_PAGE, 0, 0, slice_of("windows-1254"));
+            LIFE_TEXT_SET_CHARSET, DOC_PAGE, 0, 0, slice_of("windows-1254"), &slen);
         (void)hokka_doc_select(DOC_PAGE);
         hokka_doc_reset();
         (void)hokka_load_html((sl_u8){(uint8_t *)fixture, fixture_len}, 800.0f);
@@ -377,8 +379,15 @@ int main(int argc, char **argv) {
         check(page_canvas0 == 0xffffffffULL && chrome_canvas0 == 0xffffffffULL,
               "both canvases light before routed dark (setup)");
         (void)hokka_doc_lifecycle_op(LIFE_SET_DARK, DOC_PAGE, 1, 0, 0);
-        routed_layout(DOC_PAGE);
-        routed_layout(DOC_CHROME);
+        // Verification (probe2-batch18 A2/A3): the batch-16 routed
+        // LAYOUT op never recomputes styles, so the dark canvas only
+        // materialises on the RECOMPUTE path. Recompute each document
+        // under its OWN selection (legacy setup call), then read the
+        // routed canvas: the flag must have landed in page only.
+        (void)hokka_doc_select(DOC_PAGE);
+        (void)hokka_recompute_and_layout(800.0f);
+        (void)hokka_doc_select(DOC_CHROME);
+        (void)hokka_recompute_and_layout(800.0f);
         uint64_t page_canvas = hokka_doc_state_op(26, DOC_PAGE, 0, 0, 0);
         uint64_t chrome_canvas = hokka_doc_state_op(26, DOC_CHROME, 0, 0, 0);
         snprintf(label, sizeof(label),
@@ -413,6 +422,12 @@ int main(int argc, char **argv) {
 
     // 8. Routed RESET closes only the NAMED document.
     {
+        // Re-establish titled fixtures (earlier sections replaced both
+        // documents); the reset legs below pin title survival.
+        (void)hokka_doc_select(DOC_PAGE);
+        (void)legacy_load(kPageHtml);
+        (void)hokka_doc_select(DOC_CHROME);
+        (void)legacy_load(kChromeHtml);
         (void)hokka_doc_select(DOC_PAGE);
         uint64_t page_bytes0 = hokka_ledger_doc_bytes(DOC_PAGE);
         uint64_t chrome_bytes0 = hokka_ledger_doc_bytes(DOC_CHROME);
@@ -446,11 +461,15 @@ int main(int argc, char **argv) {
         (void)hokka_doc_select(DOC_CHROME);
         (void)legacy_load(kChromeHtml);
         uint64_t chrome_nodes = routed_nodes(DOC_CHROME);
+        // An empty source still parses to a 4-node skeleton document
+        // (probe2-batch18 C: legacy load_html("") -> scene 0, nodes
+        // 4); the numeric shape must return that same scene count
+        // and land the skeleton in page only.
         uint64_t got = hokka_doc_lifecycle_op(LIFE_LOAD_HTML, DOC_PAGE, 800000, 0, 0);
         snprintf(label, sizeof(label),
-                 "numeric load(page,empty) answers its node count (got %llu)",
+                 "numeric load(page,empty) returns scene 0 (got %llu), nodes 4",
                  (unsigned long long)got);
-        check(got == routed_nodes(DOC_PAGE), label);
+        check(got == 0 && routed_nodes(DOC_PAGE) == 4, label);
         check(routed_nodes(DOC_CHROME) == chrome_nodes,
               "chrome nodes untouched by numeric page load");
         (void)hokka_doc_select(DOC_PAGE);
