@@ -1,4 +1,4 @@
-# Issue #206 — multi-document judge on Linux + per-document V8 realms
+# Issue #206 — multi-document judge on Linux + per-document V8 realms & observables
 
 Batch 1 (`f0456a4`, base `c16baab`): `judges/multidoc/two_docs_test.c`
 gains a POSIX `private_bytes()` (Private_Clean + Private_Dirty from
@@ -53,7 +53,39 @@ Batch 2 verified locally (Linux, this worktree, base `f0456a4`):
   (99.7%) — identical to the #206 batch-1 / #240 baseline; 3 pre-existing
   FAILs, 0 crashed/timed-out.
 
+Batch 3 (this commit, base `bd70dd3`): per-document host observables.
+Batch 2 split URL/epoch/realm/parked VM per document, but console logs,
+null-origin hints, heap/storage snapshots and the WPT report stayed
+single globals — so selecting the chrome document still read the page's
+console/storage (observable leak across the #19 boundary), and page
+`run_document_scripts` clears wiped chrome state. `CONSOLE_LOGS`,
+`NULL_ORIGINS`, `LAST_HEAP_STATS`, `LAST_STORAGE_JSON` and
+`LAST_WPT_REPORT` are now `[page, chrome]` slots (`CONSOLE_LOGS[2]`,
+`NULL_ORIGINS[2]`, `LAST_HEAP_STATS[2]`, `LAST_STORAGE_JSONS[2]`,
+`LAST_WPT_REPORTS[2]`) keyed by `current_doc_index()`; every reader/
+writer (callbacks, `resolve_null_origin`, `push_console_entry`,
+`run_document_scripts` clears, `eval_in_realm`, heap/storage exports,
+`drop_active_vm`, `ensure_active_vm`) reads/writes only the selected
+slot, via `set_last_heap_stats` / `set_last_storage_json` helpers.
+No ABI signature change. Extended
+`test_v8_realms_isolated_per_document`: page script writes
+`localStorage page-key=page-value` + `console.log('page-boot')`; chrome
+sees neither in `hokka_v8_console_json`/`hokka_v8_storage_json`, and
+`hokka_v8_console_clear()` on chrome leaves the page slot intact.
+
+Batch 3 verified locally (Linux, this worktree, base `bd70dd3`):
+- `cargo test --lib` (host/v8-host, rusty_v8 v136): 6 passed, 0 failed,
+  warning-free rebuild — incl. extended isolation test.
+- `make core` exit 0; `make multidoc-test` PASS (page 142/chrome 7,
+  200 cycles growth 0 KiB; core_snapshot hashes unchanged:
+  dom `afd8f0618564a522`, scene `d3bff6648ee843f8`, sem `8c4134413dacff63`).
+- `make page-click-test` exit 0 (CLICKED OK, flex reflow, MessageChannel).
+- `python3 judges/regression_gate.py --help` exit 0; `--self-test` PASS.
+- `python3 judges/wpt_runner.py --hokka-only --suite url`: 912/915
+  (99.7%) — identical to batch-1/2 baseline; 3 pre-existing FAILs.
+
 Raw log: raw/judges.log. #206 stays OPEN: the variable-document stage
 (records in shared arrays keyed by doc_id for a variable number of
-documents) is not done — this batch completes the two fixed documents'
-V8 realms. #243 (iframe subdocuments) remains blocked on that stage.
+documents) is not done — batches 2–3 complete the two fixed documents'
+V8 realms and observables. #243 (iframe subdocuments) remains blocked
+on that stage.

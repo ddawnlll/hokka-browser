@@ -34,9 +34,12 @@
 //     policy, module-specifier resolution) lives in host/js_prims.c; this
 //     file only converts V8 values and holds V8-bound state [M:JS_ABI].
 //   - V8 state is per Goose document (#206): document URL, navigation
-//     epoch and the parked realm are keyed by the document
-//     `hokka_doc_current()` selects, so page scripts, console eval and
-//     trusted clicks can never run inside another document's realm.
+//     epoch, the parked realm and its observables (console logs,
+//     null-origin hints, heap/storage snapshots, WPT report) are keyed
+//     by the document `hokka_doc_current()` selects (index 0 page,
+//     1 chrome), so page scripts, console eval and trusted clicks can
+//     never run inside — or leak observables into — another document's
+//     realm.
 //
 // MONOGRAPH   [M:Y8] [M:M3] [M:HANDLE] [M:DISPATCH_SM] [M:0.5.2§6.1] [M:0.5.2§6.3] [M:0.5.2§6.4] [M:0.5.2§9.2] [M:JS_ABI]
 // ============================================================================
@@ -437,11 +440,13 @@ thread_local! {
     // always `current_doc_index()`; callbacks run inside the owning realm.
     static REALMS: RefCell<[Option<RealmState>; 2]> = const { RefCell::new([None, None]) };
     static DOC_URLS: RefCell<[String; 2]> = const { RefCell::new([String::new(), String::new()]) };
-    static LAST_WPT_REPORT: RefCell<String> = const { RefCell::new(String::new()) };
-    static CONSOLE_LOGS: RefCell<Vec<ConsoleEntry>> = const { RefCell::new(Vec::new()) };
-    static NULL_ORIGINS: RefCell<Vec<NullOrigin>> = const { RefCell::new(Vec::new()) };
-    static LAST_HEAP_STATS: RefCell<HokkaV8HeapStats> = RefCell::new(HokkaV8HeapStats::default());
-    static LAST_STORAGE_JSON: RefCell<String> = const { RefCell::new(String::new()) };
+    // Per-document observables (#206): console/null-origin/heap/storage/WPT
+    // state belongs to the selected document only; see `with_*` helpers.
+    static LAST_WPT_REPORTS: RefCell<[String; 2]> = const { RefCell::new([String::new(), String::new()]) };
+    static CONSOLE_LOGS: RefCell<[Vec<ConsoleEntry>; 2]> = const { RefCell::new([Vec::new(), Vec::new()]) };
+    static NULL_ORIGINS: RefCell<[Vec<NullOrigin>; 2]> = const { RefCell::new([Vec::new(), Vec::new()]) };
+    static LAST_HEAP_STATS: RefCell<[HokkaV8HeapStats; 2]> = const { RefCell::new([HokkaV8HeapStats { total_heap_bytes: 0, used_heap_bytes: 0, heap_limit_bytes: 0, external_memory_bytes: 0, malloced_bytes: 0, peak_malloced_bytes: 0 }, HokkaV8HeapStats { total_heap_bytes: 0, used_heap_bytes: 0, heap_limit_bytes: 0, external_memory_bytes: 0, malloced_bytes: 0, peak_malloced_bytes: 0 }]) };
+    static LAST_STORAGE_JSONS: RefCell<[String; 2]> = const { RefCell::new([String::new(), String::new()]) };
     static ACTIVE_VMS: RefCell<[Option<ActiveVm>; 2]> = const { RefCell::new([None, None]) };
 }
 
@@ -453,6 +458,16 @@ fn with_realm<R>(f: impl FnOnce(&mut Option<RealmState>) -> R) -> R {
 // Selected document's URL (window.location / fetch origin base).
 fn current_doc_url() -> String {
     DOC_URLS.with(|u| u.borrow()[current_doc_index()].clone())
+}
+
+// Stores the selected document's heap snapshot (#206).
+fn set_last_heap_stats(stats: HokkaV8HeapStats) {
+    LAST_HEAP_STATS.with(|s| s.borrow_mut()[current_doc_index()] = stats);
+}
+
+// Stores the selected document's storage snapshot (#206).
+fn set_last_storage_json(json: String) {
+    LAST_STORAGE_JSONS.with(|s| s.borrow_mut()[current_doc_index()] = json);
 }
 
 const MAX_CONSOLE_ENTRIES: usize = 2048;
@@ -490,12 +505,12 @@ fn drop_active_vm() {
     if let Some(mut vm) = taken {
         vm.with_entered(|iso, ctx_g, _| {
             let stats = heap_stats_from_isolate(iso);
-            LAST_HEAP_STATS.with(|s| *s.borrow_mut() = stats);
+            set_last_heap_stats(stats);
             let hs = &mut v8::HandleScope::new(iso);
             let ctx = v8::Local::new(hs, ctx_g);
             let sc = &mut v8::ContextScope::new(hs, ctx);
             let stor = snapshot_storage_in_scope(sc);
-            LAST_STORAGE_JSON.with(|s| *s.borrow_mut() = stor);
+            set_last_storage_json(stor);
         });
         drop(vm);
     }
@@ -551,7 +566,7 @@ fn resolve_null_origin(msg: &str, source: &str, line: u32) -> String {
         return String::new();
     }
     NULL_ORIGINS.with(|origins| {
-        let list = origins.borrow();
+        let list = &origins.borrow()[current_doc_index()];
         if list.is_empty() {
             return String::new();
         }
@@ -570,7 +585,7 @@ fn resolve_null_origin(msg: &str, source: &str, line: u32) -> String {
 
 fn push_console_entry(entry: ConsoleEntry) {
     CONSOLE_LOGS.with(|logs| {
-        let mut v = logs.borrow_mut();
+        let v = &mut logs.borrow_mut()[current_doc_index()];
         if v.len() >= MAX_CONSOLE_ENTRIES {
             v.remove(0);
         }
@@ -693,8 +708,8 @@ pub extern "C" fn hokka_v8_take_wpt_report(out_buf: *mut i8, out_cap: usize) -> 
     if out_buf.is_null() || out_cap == 0 {
         return 0;
     }
-    LAST_WPT_REPORT.with(|rep| {
-        let s = std::mem::take(&mut *rep.borrow_mut());
+    LAST_WPT_REPORTS.with(|rep| {
+        let s = std::mem::take(&mut rep.borrow_mut()[current_doc_index()]);
         if s.is_empty() {
             return 0;
         }
@@ -746,7 +761,7 @@ fn cb_doc_url(scope: &mut v8::HandleScope, _a: v8::FunctionCallbackArguments, mu
 
 fn cb_wpt_report(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
     let payload = args.get(0).to_rust_string_lossy(scope);
-    LAST_WPT_REPORT.with(|rep| *rep.borrow_mut() = payload);
+    LAST_WPT_REPORTS.with(|rep| rep.borrow_mut()[current_doc_index()] = payload);
 }
 
 fn cb_record_null_origin(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArguments, _rv: v8::ReturnValue) {
@@ -754,7 +769,7 @@ fn cb_record_null_origin(scope: &mut v8::HandleScope, args: v8::FunctionCallback
     let source = args.get(1).to_rust_string_lossy(scope);
     let line = args.get(2).uint32_value(scope).unwrap_or(0);
     NULL_ORIGINS.with(|origins| {
-        let mut v = origins.borrow_mut();
+        let v = &mut origins.borrow_mut()[current_doc_index()];
         if v.len() >= MAX_NULL_ORIGINS {
             v.remove(0);
         }
@@ -1254,9 +1269,9 @@ pub extern "C" fn hokka_v8_run_document_scripts(
     err_cap: usize,
 ) -> c_int {
     drop_active_vm();
-    CONSOLE_LOGS.with(|c| c.borrow_mut().clear());
-    NULL_ORIGINS.with(|n| n.borrow_mut().clear());
-    LAST_STORAGE_JSON.with(|s| s.borrow_mut().clear());
+    CONSOLE_LOGS.with(|c| c.borrow_mut()[current_doc_index()].clear());
+    NULL_ORIGINS.with(|n| n.borrow_mut()[current_doc_index()].clear());
+    LAST_STORAGE_JSONS.with(|s| s.borrow_mut()[current_doc_index()].clear());
 
     let script_count = unsafe { hokka_script_count() };
     if script_count == 0 {
@@ -1264,7 +1279,7 @@ pub extern "C" fn hokka_v8_run_document_scripts(
     }
 
     hokka_v8_init();
-    LAST_WPT_REPORT.with(|rep| rep.borrow_mut().clear());
+    LAST_WPT_REPORTS.with(|rep| rep.borrow_mut()[current_doc_index()].clear());
     let cur_epoch = current_doc_epoch();
     with_realm(|r| *r = Some(RealmState::new(viewport_w, cur_epoch)));
 
@@ -1446,7 +1461,7 @@ pub extern "C" fn hokka_v8_run_document_scripts(
         // Drain scheduled setTimeout callbacks in ascending delay_ms order + microtasks.
         if exit_code != 2 {
             loop {
-                let report_ready = LAST_WPT_REPORT.with(|r| !r.borrow().is_empty());
+                let report_ready = LAST_WPT_REPORTS.with(|r| !r.borrow()[current_doc_index()].is_empty());
                 let next_entry = with_realm(|r| {
                     let st = r.as_mut()?;
                     let mut best_idx: Option<usize> = None;
@@ -1500,7 +1515,7 @@ pub extern "C" fn hokka_v8_run_document_scripts(
         }
 
         let stor = snapshot_storage_in_scope(scope);
-        LAST_STORAGE_JSON.with(|s| *s.borrow_mut() = stor);
+        set_last_storage_json(stor);
         g_ctx
     };
 
@@ -1509,7 +1524,7 @@ pub extern "C" fn hokka_v8_run_document_scripts(
     with_realm(|r| *r = None);
 
     let stats = heap_stats_from_isolate(&mut isolate);
-    LAST_HEAP_STATS.with(|s| *s.borrow_mut() = stats);
+    set_last_heap_stats(stats);
 
     if exit_code == 2 {
         drop(global_ctx);
@@ -1552,11 +1567,11 @@ fn ensure_active_vm(viewport_w: f32) {
         let global = ctx.global(scope);
         install_dom_bindings(scope, global);
         let stor = snapshot_storage_in_scope(scope);
-        LAST_STORAGE_JSON.with(|s| *s.borrow_mut() = stor);
+        set_last_storage_json(stor);
         g
     };
     let stats = heap_stats_from_isolate(&mut isolate);
-    LAST_HEAP_STATS.with(|s| *s.borrow_mut() = stats);
+    set_last_heap_stats(stats);
     unsafe { isolate.exit() };
     ACTIVE_VMS.with(|a| {
         a.borrow_mut()[current_doc_index()] = Some(ActiveVm {
@@ -1572,7 +1587,8 @@ fn ensure_active_vm(viewport_w: f32) {
 #[no_mangle]
 pub extern "C" fn hokka_v8_console_json(out_buf: *mut c_char, out_cap: usize) -> usize {
     let json = CONSOLE_LOGS.with(|logs| {
-        let entries = logs.borrow();
+        let borrowed = logs.borrow();
+        let entries = &borrowed[current_doc_index()];
         let mut out = String::from("[");
         for (idx, e) in entries.iter().enumerate() {
             if idx > 0 {
@@ -1603,8 +1619,8 @@ pub extern "C" fn hokka_v8_console_json(out_buf: *mut c_char, out_cap: usize) ->
 // Clears all captured V8 console messages and null-origin hints [M:M3].
 #[no_mangle]
 pub extern "C" fn hokka_v8_console_clear() {
-    CONSOLE_LOGS.with(|logs| logs.borrow_mut().clear());
-    NULL_ORIGINS.with(|origins| origins.borrow_mut().clear());
+    CONSOLE_LOGS.with(|logs| logs.borrow_mut()[current_doc_index()].clear());
+    NULL_ORIGINS.with(|origins| origins.borrow_mut()[current_doc_index()].clear());
 }
 
 // Evaluates a DevTools console expression against the active document state,
@@ -1776,13 +1792,13 @@ fn eval_in_realm(
         }
 
         let stor = snapshot_storage_in_scope(tc);
-        LAST_STORAGE_JSON.with(|s| *s.borrow_mut() = stor);
+        set_last_storage_json(stor);
         with_realm(|r| *r = None);
         (out.0, out.1, vw)
     });
 
     let stats = vm.with_entered(|iso, _, _| heap_stats_from_isolate(iso));
-    LAST_HEAP_STATS.with(|s| *s.borrow_mut() = stats);
+    set_last_heap_stats(stats);
     ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()] = vm_opt);
 
     unsafe { hokka_recompute_and_layout(vw) };
@@ -1804,10 +1820,10 @@ pub extern "C" fn hokka_v8_heap_stats(out: *mut HokkaV8HeapStats) -> c_int {
     let mut vm_opt = ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()].take());
     let stats = if let Some(ref mut vm) = vm_opt {
         let s = vm.with_entered(|iso, _, _| heap_stats_from_isolate(iso));
-        LAST_HEAP_STATS.with(|l| *l.borrow_mut() = s);
+        set_last_heap_stats(s);
         s
     } else {
-        LAST_HEAP_STATS.with(|l| *l.borrow())
+        LAST_HEAP_STATS.with(|l| l.borrow()[current_doc_index()])
     };
     ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()] = vm_opt);
     unsafe { *out = stats };
@@ -1834,7 +1850,7 @@ pub extern "C" fn hokka_v8_low_memory_notification() {
             }
             heap_stats_from_isolate(iso)
         });
-        LAST_HEAP_STATS.with(|l| *l.borrow_mut() = stats);
+        set_last_heap_stats(stats);
     }
     ACTIVE_VMS.with(|a| a.borrow_mut()[current_doc_index()] = vm_opt);
 }
@@ -1851,11 +1867,12 @@ pub extern "C" fn hokka_v8_storage_json(out_buf: *mut c_char, out_cap: usize) ->
             let sc = &mut v8::ContextScope::new(hs, ctx);
             snapshot_storage_in_scope(sc)
         });
-        LAST_STORAGE_JSON.with(|s| *s.borrow_mut() = stor.clone());
+        set_last_storage_json(stor.clone());
         stor
     } else {
-        LAST_STORAGE_JSON.with(|s| {
-            let cur = s.borrow();
+        LAST_STORAGE_JSONS.with(|s| {
+            let borrowed = s.borrow();
+            let cur = &borrowed[current_doc_index()];
             if cur.is_empty() {
                 EMPTY_STORAGE_JSON.to_string()
             } else {
@@ -2345,7 +2362,9 @@ mod tests {
 
         // Page document (DOC_PAGE = 0) with a script.
         let page_html = br#"<!doctype html><html><body><p id="page-marker">page</p>
-        <script>window.__page_secret = 'page-only';</script></body></html>"#;
+        <script>window.__page_secret = 'page-only';
+        localStorage.setItem('page-key', 'page-value');
+        console.log('page-boot');</script></body></html>"#;
         unsafe {
             assert_eq!(hokka_doc_select(0), 0);
             hokka_doc_reset();
@@ -2360,6 +2379,24 @@ mod tests {
         );
         assert_eq!(eval_str(b"window.__page_secret").trim_matches('"'), "page-only");
         assert_eq!(eval_str(b"location.href").trim_matches('"'), "https://page.test/start");
+        // Page observables (#206): console + storage belong to the page slot.
+        fn console_json_here() -> String {
+            let mut cbuf = vec![0i8; 8192];
+            let clen = hokka_v8_console_json(cbuf.as_mut_ptr(), cbuf.len());
+            assert!(clen > 0);
+            unsafe { CStr::from_ptr(cbuf.as_ptr()) }.to_string_lossy().into_owned()
+        }
+        fn storage_json_here() -> String {
+            let mut sbuf = vec![0i8; 4096];
+            let slen = hokka_v8_storage_json(sbuf.as_mut_ptr(), sbuf.len());
+            assert!(slen > 0);
+            unsafe { CStr::from_ptr(sbuf.as_ptr()) }.to_string_lossy().into_owned()
+        }
+        let page_console = console_json_here();
+        assert!(page_console.contains("page-boot"), "page console missing: {page_console}");
+        let page_storage = storage_json_here();
+        assert!(page_storage.contains("page-key") && page_storage.contains("page-value"),
+                "page storage missing: {page_storage}");
 
         // Chrome document (DOC_CHROME = 1) next to the page: fresh realm,
         // own URL, and the page global must not leak into it.
@@ -2380,6 +2417,15 @@ mod tests {
             eval_str(b"!!document.getElementById('chrome-marker')").trim_matches('"'),
             "true"
         );
+        // Negative (#19/#206): page console/storage must not leak into chrome.
+        let chrome_console = console_json_here();
+        assert!(!chrome_console.contains("page-boot"),
+                "chrome console leaked page log: {chrome_console}");
+        let chrome_storage = storage_json_here();
+        assert!(!chrome_storage.contains("page-value"),
+                "chrome storage leaked page value: {chrome_storage}");
+        // Clearing chrome console must not clear the page slot (checked below).
+        hokka_v8_console_clear();
 
         // Back to the page: its parked realm and URL survive the switch.
         unsafe {
@@ -2391,6 +2437,12 @@ mod tests {
             eval_str(b"!!document.getElementById('page-marker')").trim_matches('"'),
             "true"
         );
+        let page_console2 = console_json_here();
+        assert!(page_console2.contains("page-boot"),
+                "page console lost after chrome clear: {page_console2}");
+        let page_storage2 = storage_json_here();
+        assert!(page_storage2.contains("page-value"),
+                "page storage lost after switch: {page_storage2}");
 
         drop_active_vm();
     }
