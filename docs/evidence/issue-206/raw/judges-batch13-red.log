@@ -1,0 +1,20 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_route_doc_test
+BUILD_EXIT:0
+FAIL chrome listener ids carry the chrome tag
+FAIL chrome and page listener ids never collide
+FAIL page dispatch_begin from chrome selection
+FAIL chrome dispatch_begin from page selection
+FAIL chrome frame id carries the chrome tag
+FAIL chrome and page frame ids never collide
+FAIL chrome frame delivers its listener from page selection
+FAIL chrome frame default action ran (page selection)
+FAIL page frame delivers its listener from chrome selection
+FAIL page frame default action ran (chrome selection)
+FAIL interleaved begins succeed
+FAIL interleaved page frame delivers after chrome finished
+FAIL interleaved page default ran
+FAIL page kind 9101 after removal: dispatch_begin
+FAIL ended-frame poll counted once in the PAGE engine
+FAIL select chrome for orphan legs
+FAIL ended-frame poll counted once in the CHROME engine
+RUN_EXIT:1
