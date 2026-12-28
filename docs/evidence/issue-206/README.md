@@ -4036,3 +4036,70 @@ raw/judges-batch67-forminput.log,
 raw/judges-batch67-pointersel.log,
 raw/judges-batch67-citations.log,
 raw/probe-batch67.c, raw/probe2-batch67.c.
+
+## Batch 68 — DOM Node records resolve in named document
+
+The DOM Node records (`nodes`, `core/types.goose` `struct Node`,
+`core/dom.goose` `alloc_node`) had no named-document value read
+by dense index: batch 16 routed only their count (doc-state
+op 0), and the handle-keyed `hokka_dom_node_info` reports just
+seven HANDLE fields (kind + parent/first/last/prev/next handles
++ attr_count) for a resolved live handle, while the tag/style/
+text/attr windows and the raw stamps behind them were
+reachable only by switching selection and re-deriving them
+from handle-keyed text bridges (tag name, text content, attr
+enumeration) that never name the record, its slot, its style
+index, or its text/attr arena windows. New `hokka_node_op`
+answers `nodes[idx]` of the named document on a struct-
+returning multiplex (the batch-67 `hokka_style_op` shape; a
+20-field record cannot ride the u64 multiplex without loss),
+dense-keyed, pure reads (never a resolve, compact, restyle,
+or dirty stamp). All fields answer RAW (dense links are
+NONE_U32 when absent, never masked to 0; tag_atom/template/
+pseudo/doctype stamps answer NONE_U32 when unset). FALLBACK
+DISCIPLINE (probe-verified): `Node { .. }` stamps the DECLARED
+defaults (NONE_U32 links, zero stamps, Html namespace,
+Unknown html_tag), so the fallback is field-identical to a
+fresh `alloc_node` record before linking; only the count
+(op 0) separates closed from live. Non-text records stamp
+text_off NONE_U32 / text_len 0 (probe-verified); only text
+nodes carry a real arena window. Lifecycle (probe-verified,
+core/dom.goose `alloc_node`/`destroy_node` + `dom_reset`):
+mints stamp NONE_U32 links, a fresh slot_id, style_idx 0,
+text 0/0, attr_start at the attrs tail, the minted tag/kind,
+flags 0; linking stamps parent/sibling dense words in place;
+`destroy_node` sets the DEAD flag bit but leaves the record
+standing (dead residue still answers by dense index);
+`dom_reset` clears `nodes` outright, so a closed document
+answers the fallback record at every index. Legacy op 0 +
+`hokka_dom_node_info` untouched. No `__hk_*` prim (#19,
+grep-verified host/js_prims.c: 0). New judge wired into
+multidoc-test.
+
+Verified (Linux, bases b127153/daa0e14): RED pre-fix build
+fail exit 1 (`hokka_node_op` undeclared); `node_record_route_doc`
+RESULT PASS; make multidoc-test PASS (54 RESULT PASS legs,
+two_docs growth 0 KiB, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); make
+v8-judge ALL V0 PASS 10/10 (clean CARGO_TARGET_DIR retry —
+stale ~/.cache/tetik-target resolved manifest_dir to
+/home/quant/src; fresh target dir passes); page-click exit 0;
+form-input ALL PASS; pointer-selection all checks passed;
+citations 1633 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url 912/915, 3 failed, 0
+crashed/timed_out (identical to batch 67). Evidence:
+docs/evidence/issue-206/raw/judges-batch68*.log. #206 stays
+OPEN. Not pushed to main.
+
+Raw logs: raw/judges-batch68-red.log,
+raw/judges-batch68-probe.log, raw/probe-batch68.c,
+raw/judges-batch68-noderecord.log,
+raw/judges-batch68-multidoc.log, raw/judges-batch68-v8.log,
+raw/judges-batch68-rg-help.log,
+raw/judges-batch68-rg-selftest.log, raw/judges-batch68-wpt.log,
+raw/judges-batch68-wpt.json, raw/judges-batch68-wpt.html,
+raw/judges-batch68-jsprims-grep.log,
+raw/judges-batch68-pageclick.log,
+raw/judges-batch68-forminput.log,
+raw/judges-batch68-pointersel.log,
+raw/judges-batch68-citations.log.

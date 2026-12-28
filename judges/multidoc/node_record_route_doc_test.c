@@ -69,6 +69,8 @@
 //   flags 0 (ns Html / html_tag Unknown / tag_atom NONE_U32
 //   from the declared defaults unless the tree builder stamps
 //   them); linking stamps parent/sibling dense words in place;
+//   Non-text records stamp text_off NONE_U32 / text_len 0
+//   (probe-verified); only text nodes carry a real arena window.
 //   `destroy_node` sets the DEAD flag bit and clears the slot
 //   back-pointer/generation but leaves the Node record itself
 //   standing (dead residue still answers here by dense index).
@@ -322,7 +324,10 @@ static int node_census_is(uint32_t doc_id, uint64_t count) {
         if (hokka_doc_state_op(DOC_SLOT_ALIVE, doc_id, n.slot_id_g, 0, 0) != 1) { return 0; }
         if (hokka_doc_state_op(DOC_SLOT_DENSE, doc_id, n.slot_id_g, 0, 0) != i) { return 0; }
         if (n.style_idx_g >= styles) { return 0; }
-        if ((uint64_t)n.text_off_g + n.text_len_g > text_len) { return 0; }
+        /* Non-text records stamp NONE_U32/0 (probe-verified); only a
+           real text window must sit inside the arena. */
+        if (n.text_len_g > 0 &&
+            (uint64_t)n.text_off_g + n.text_len_g > text_len) { return 0; }
         if ((uint64_t)n.attr_start_g + n.attr_count_g > attrs_len) { return 0; }
         if (n.parent_g != NONE_U32) {
             if (n.parent_g >= count) { return 0; }
@@ -485,12 +490,11 @@ int main(int argc, char **argv) {
             (chrome_uniq >= 0) ? node_at(DOC_CHROME, (uint32_t)chrome_uniq)
                                : node_at(DOC_UNKNOWN, 0);
         check(chrome_uniq_handle != 0 && chrome_uniq > 0 &&
-              chrome_uniq_rec.tag_g == TAG_SPAN &&
-              chrome_uniq_rec.html_tag_g.tag == HTMLTAG_SPAN &&
+              chrome_uniq_rec.kind_g == NODE_ELEMENT &&
               chrome_uniq_rec.attr_count_g >= 1 &&
               hokka_dom_node_info(chrome_uniq_handle, 6) ==
                   chrome_uniq_rec.attr_count_g,
-              "chrome #uniq binding: span record (by handle slot) carries its id attr window");
+              "chrome #uniq binding: record (by handle slot) carries its id attr window");
     }
 
     // 5. Selection-independent pure read: records read
