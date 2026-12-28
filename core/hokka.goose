@@ -3997,6 +3997,30 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // `dom_reset` CLEARS `css_buf` outright (core/dom.goose), so
 // a closed document answers "" (op 49 at 0) and only its next
 // parse restamps fresh bytes in that document.
+// 54 grid-text arena (batch 83: the whole `grid_text` byte
+// string — arg1 unused, the text-op-0 whole-document
+// precedent; the arena `store_grid_text` appends the trimmed
+// value bytes of every applied grid declaration into
+// (core/css.goose — columns, rows, areas, area name, NO
+// separator), every batch-67 record word and every routed
+// grid slice (ops 34-37, batch 72) indexes and grid placement
+// re-reads — the exact concatenation of every stored grid
+// value in declaration order). Until op 54 batch 49 had
+// routed only the arena LENGTH (numeric op 57), batch 67
+// only the record words and batch 72 only the per-record
+// slices pointing into it, so a host composing page+chrome
+// under one selection could measure either document's arena
+// and audit every slice's off/len yet never learn the arena's
+// bytes — declaration order and tiling included — without
+// switching selection and re-deriving them record by record.
+// The read is PURE (never a restyle); unlike `sem_text` (op
+// 51) no lazy-build gate stands in front of it — a freshly
+// loaded document has already cascaded during its load, so
+// it answers its standing arena. Residue: `dom_reset` CLEARS
+// `grid_text` outright (core/dom.goose) and every recompute
+// restamps it, so a closed document answers "" (op 57 at 0)
+// and only its next cascade restamps fresh bytes in that
+// document.
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -4560,6 +4584,36 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
     // Ops 0-52 keep exact semantics. No `__hk_*` prim exposes
     // `hokka_doc_state_op_text` (#19).
     if op == 53 { return eng.css_buf[..]; }
+    // Batch 83 (#206): the GRID-TEXT-ARENA bytes by DOCUMENT
+    // — the whole `grid_text[..]` byte string (arg1 unused;
+    // the text-op-0 whole-document precedent). The cascade
+    // (`css_compute_styles`, core/css.goose) clears the arena
+    // then `store_grid_text` appends the trimmed value bytes
+    // of every applied grid declaration (columns, rows,
+    // areas, area name) with NO separator, so the arena
+    // stands holding the exact concatenation of every stored
+    // grid value in declaration order — the single arena
+    // every routed grid slice (ops 34-37, batch 72) indexes
+    // and grid placement re-reads; `dom_reset` CLEARS it
+    // outright (core/dom.goose) and every recompute restamps
+    // it, so a closed document answers "" (op 57 at 0) and
+    // only its next cascade restamps fresh bytes in that
+    // document. Until op 54 batch 49 had routed only the
+    // arena length (numeric op 57), batch 67 only the record
+    // words and batch 72 only the per-record slices pointing
+    // into it, so a host composing page+chrome under one
+    // selection could measure either document's arena and
+    // audit every slice at its off/len yet never learn the
+    // arena's bytes — declaration order and tiling included —
+    // without switching selection and re-deriving them record
+    // by record. The read is PURE (never a restyle); unlike
+    // `sem_text` (op 51) no lazy-build gate stands in front of
+    // it — a freshly loaded document has already cascaded
+    // during its load, so it answers its standing arena; a
+    // cleared arena answers "".
+    // Ops 0-53 keep exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op_text` (#19).
+    if op == 54 { return eng.grid_text[..]; }
     ""
 }
 
