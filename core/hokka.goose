@@ -3815,8 +3815,34 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // value first, then name, so records stand name-after-value
 // contiguous; a record without the slice stamps length 0, so a
 // live record answers "" for that slice; `dom_reset` clears both
-// the pool and `text_buf`, so a closed document answers "" at
-// every index).
+// the pool and `text_buf`, so a closed document answers ""
+// at every index).
+// 40 css-layer name (arg1 = layer record index; batch 74: the
+// `text_buf` slice the batch-58 record words `name_*` point at —
+// `intern_css_layer` stamps it at intern time and matches
+// against it on re-intern), 41 css-var name, 42 css-var value
+// (arg1 = lockstep row index; batch 74: the `text_buf` slices
+// the batch-58 record words `val_*` point at —
+// `collect_node_css_vars` stores BOTH the name (`--x`) and the
+// value in val_* of the parallel `css_var_names` /
+// `css_var_vals` rows, name_off/name_len a 0/0 stamp; batch 60
+// routed the per-node windows, batch 58 the rows by value),
+// 43 atom bytes (arg1 = atom record index; batch 74: the
+// `atom_bytes` slice the batch-58 record words `start`/`len`
+// point at — the exact slice `atom_slice` answers under
+// selection), 44 node text (arg1 = DENSE node index; batch 74:
+// the `text_buf` slice the batch-68 record words
+// `text_off`/`text_len` point at — the slice the style-info
+// body answers for a text node under selection; dense-keyed
+// like batch 60's windows, never handle-keyed — this multiplex
+// does no handle resolution). `dom_reset` clears `css_layers`,
+// the atom table (`atom_spans`/`atom_bytes`), `nodes` and
+// `text_buf` outright, so a closed document answers "" at every
+// layer/atom/node index; the css-var rows are NOT cleared by
+// `dom_reset` (the batch-48 residue idiom — cleared only by the
+// next `css_compute_styles`), but `text_buf` IS cleared, so a
+// closed document answers "" at every var row while numeric ops
+// 54/55 keep reporting the residue counts.
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -4077,6 +4103,82 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
         let attr .= eng.attrs[arg1];
         guard (attr.val_off + attr.val_len) <= eng.text_buf.len else { return ""; }
         return eng.text_buf[(attr.val_off as i64)..((attr.val_off + attr.val_len) as i64)];
+    }
+    // Batch 74 (#206): the remaining slice bytes by DOCUMENT —
+    // css-layer name, css-var name/value, atom bytes, node
+    // text — keyed by the record index in arg1 (the batch-58/60/68
+    // record-keyed precedent: arg1 indexes `css_layers` /
+    // `css_var_names` / `css_var_vals` / `atom_spans` / `nodes`,
+    // never a handle — this multiplex does no handle resolution).
+    // Op 40 answers `text_buf[name_off .. +name_len]` of
+    // `css_layers[arg1]` (the slice `intern_css_layer` stamps at
+    // intern time), op 41 `text_buf[val_off .. +val_len]` of
+    // `css_var_names[arg1]` (the `--x` slice
+    // `collect_node_css_vars` stores in val_* — its name_* stamp
+    // is a declared 0/0), op 42 the same val_* slice of
+    // `css_var_vals[arg1]` (the collected value), op 43
+    // `atom_bytes[start .. +len]` of `atom_spans[arg1]` (the
+    // exact slice `atom_slice` answers under selection), op 44
+    // `text_buf[text_off .. +text_len]` of `nodes[arg1]`
+    // (dense-keyed; the slice the style-info body answers for a
+    // text node). Until op 40 batch 58 had routed only the
+    // layer/var/atom records by value (ops 145-158), batch 60
+    // only the per-node var windows (ops 165-166), batch 64 only
+    // the atom-bucket words (op 174), and batch 68 only the node
+    // records by value (`hokka_node_op`, text_off/text_len
+    // included), so a host composing page+chrome under one
+    // selection could audit every one of those records' ranges
+    // yet never learn the layer name, the custom-property
+    // name/value, the interned atom bytes, or the node text a
+    // record carries — the exact bytes `intern_css_layer` /
+    // `css_var_lookup` / `atom_slice` / the style-info body
+    // re-read from the arenas under their own selection —
+    // without switching selection. All five reads are PURE
+    // (never a re-parse, re-cascade, intern, or restyle);
+    // out-of-range indices answer "" for all five ops. Lifecycle:
+    // `parse_doc_stylesheet` interns layer names over the loaded
+    // stylesheet, `css_compute_styles` re-collects the var rows
+    // per cascade, the tree builder interns atoms and stamps
+    // node text at parse, and `dom_reset` clears `css_layers`,
+    // `atom_spans`/`atom_bytes`, `nodes` and `text_buf`
+    // outright — so a closed document answers "" at every
+    // layer/atom/node index. The var rows survive `dom_reset`
+    // (the batch-48 residue idiom) but their `text_buf` does
+    // not, so a closed document answers "" at every var row
+    // (the arena guard refuses the stale ranges) while numeric
+    // ops 54/55 keep reporting the residue counts; reloads
+    // re-parse and re-cascade fresh bytes in that document
+    // only. Ops 0-39 keep exact semantics. No `__hk_*` prim
+    // exposes `hokka_doc_state_op_text` (#19).
+    if op == 40 {
+        guard arg1 < eng.css_layers.len else { return ""; }
+        let layer .= eng.css_layers[arg1];
+        guard (layer.name_off + layer.name_len) <= eng.text_buf.len else { return ""; }
+        return eng.text_buf[(layer.name_off as i64)..((layer.name_off + layer.name_len) as i64)];
+    }
+    if op == 41 {
+        guard arg1 < eng.css_var_names.len else { return ""; }
+        let row .= eng.css_var_names[arg1];
+        guard (row.val_off + row.val_len) <= eng.text_buf.len else { return ""; }
+        return eng.text_buf[(row.val_off as i64)..((row.val_off + row.val_len) as i64)];
+    }
+    if op == 42 {
+        guard arg1 < eng.css_var_vals.len else { return ""; }
+        let row .= eng.css_var_vals[arg1];
+        guard (row.val_off + row.val_len) <= eng.text_buf.len else { return ""; }
+        return eng.text_buf[(row.val_off as i64)..((row.val_off + row.val_len) as i64)];
+    }
+    if op == 43 {
+        guard arg1 < eng.atom_spans.len else { return ""; }
+        let span .= eng.atom_spans[arg1];
+        guard (span.start + span.len) <= eng.atom_bytes.len else { return ""; }
+        return eng.atom_bytes[(span.start as i64)..((span.start + span.len) as i64)];
+    }
+    if op == 44 {
+        guard arg1 < eng.nodes.len else { return ""; }
+        let node .= eng.nodes[arg1];
+        guard (node.text_off + node.text_len) <= eng.text_buf.len else { return ""; }
+        return eng.text_buf[(node.text_off as i64)..((node.text_off + node.text_len) as i64)];
     }
     ""
 }

@@ -4353,3 +4353,53 @@ raw/judges-batch73-citations.log, raw/judges-batch73-rg-help.log,
 raw/judges-batch73-rg-selftest.log, raw/judges-batch73-wpt.log,
 raw/judges-batch73-wpt.json, raw/judges-batch73-wpt.html,
 raw/judges-batch73-jsprims-grep.log (RED commit).
+
+## Batch 74 — Remaining slices resolve in named document
+
+Five slice families still had no named-document byte read:
+the css-layer NAME (`text_buf` slice of `css_layers[arg1].name_*`,
+stamped by `intern_css_layer`), the css-var NAME and VALUE
+(`text_buf` slices of the lockstep `css_var_names[arg1].val_*` /
+`css_var_vals[arg1].val_*` rows `collect_node_css_vars` stamps —
+name_off is a declared 0/0), the atom BYTES (`atom_bytes` slice
+of `atom_spans[arg1].start/len`, the exact `atom_slice` answer),
+and the node TEXT (`text_buf` slice of `nodes[arg1].text_off/len`,
+dense-keyed). Batch 58 routed the layer/var/atom records by
+value (numeric ops 145-158), batch 60 the per-node var windows
+(ops 165-166), batch 64 the atom-bucket words (op 174), and
+batch 68 the node records by value (`hokka_node_op`), so a host
+composing page+chrome could audit every range yet never learn
+the bytes a record carries without switching selection. New
+text ops 40-44 on `hokka_doc_state_op_text` answer those slices
+keyed by record index (40 layer name, 41 var name, 42 var value,
+43 atom bytes, 44 node text), pure reads. `dom_reset` clears
+`css_layers`, the atom table, `nodes` and `text_buf` outright,
+so a closed document answers "" at every layer/atom/node index;
+the css-var rows survive `dom_reset` (batch-48 residue idiom)
+but their `text_buf` does not, so a closed document answers ""
+at every var row while numeric ops 54/55 keep the residue
+counts. Text ops 0-39, numeric ops 0/48/53-56/63 untouched. No
+`__hk_*` prim (#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 7189930/f6addbd): RED pre-fix RESULT FAIL
+exit 1 (17 legs); remaining_slice_route_doc RESULT PASS;
+multidoc-test PASS (60 RESULT PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10);
+page-click exit 0; form-input ALL PASS; pointer-selection all
+checks passed; citations 1664 PASS; regression_gate --help
+exit 0 + --self-test PASS; WPT url (--hokka-only) 912/915,
+3 failed, 0 crashed/timed_out (JSON identical to batch 73 modulo
+duration keys, verified programmatically). Full regression_gate
+not re-run (pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence: docs/evidence/issue-206/raw/judges-batch74*.log.
+#206 stays OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch74-red.log,
+raw/judges-batch74-remainingslice.log, raw/judges-batch74-multidoc.log,
+raw/judges-batch74-v8.log, raw/judges-batch74-pageclick.log,
+raw/judges-batch74-forminput.log, raw/judges-batch74-pointersel.log,
+raw/judges-batch74-citations.log, raw/judges-batch74-rg-help.log,
+raw/judges-batch74-rg-selftest.log, raw/judges-batch74-wpt.log,
+raw/judges-batch74-wpt.json, raw/judges-batch74-wpt.html,
+raw/judges-batch74-jsprims-grep.log (RED commit).
