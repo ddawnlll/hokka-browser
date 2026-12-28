@@ -1,0 +1,20 @@
+Running as unit: run-p2500210-i119920734.scope; invocation ID: e173e3f929c146828f48ff7640ea9adc
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/form_input_judge.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/form_input_test
+./build/form_input_test
+ok:   scene has a search input box
+ok:   click focuses the search input
+ok:   printable key does not submit
+ok:   printable key does not submit
+ok:   printable key does not submit
+ok:   printable key does not submit
+ok:   typed hoka is stored in value
+ok:   backspace does not submit
+ok:   backspace deletes one char
+ok:   retyped a restores hoka
+ok:   UTF-8 key encodes two bytes
+ok:   backspace deletes a whole UTF-8 char
+ok:   retyped a restores hoka again
+ok:   Space encodes as + in GET query
+ok:   click off input clears focus
+ok:   unfocused value is empty
+ALL PASS
