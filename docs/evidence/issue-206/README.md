@@ -4162,3 +4162,54 @@ raw/judges-batch69-citations.log, raw/judges-batch69-rg-help.log,
 raw/judges-batch69-rg-selftest.log, raw/judges-batch69-wpt.log,
 raw/judges-batch69-wpt.json, raw/judges-batch69-wpt.html,
 raw/judges-batch69-jsprims-grep.log.
+
+## Batch 70 — CSS rule selector/declaration bytes resolve in named document
+
+The CSS rule BYTES (`css_buf` slices, `core/types.goose` `struct
+CssRule`, `core/css.goose` `parse_css_range`) had no named-document
+slice read: batch 56 routed only their RANGE words (numeric ops
+119-122) and batch 48 the arena length (op 49), while the text
+multiplex carried ext-css hrefs, script src/code, font-face
+family/src and image srcs — so a host composing page+chrome could
+read either document's rule ranges yet never learn the selector or
+declarations a record carries (the exact bytes `css_compute_styles`
+re-reads from `css_buf` under its own selection), nor the
+pseudo-stripped selector stamp (`p` for `p::before`, suffix already
+trimmed from `sel_len` at parse). New text ops 26/27 on
+`hokka_doc_state_op_text` answer the named document's slices keyed
+by the rule record index in arg1 (the batch-56 record-keyed
+precedent): op 26 `css_buf[sel_off..sel_off+sel_len]`, op 27
+`css_buf[decl_off..decl_off+decl_len]` (block interior, braces
+excluded). Both reads are pure (never a re-parse); out-of-range
+indices and unknown docs answer "". Lifecycle (probe-verified):
+loads stamp records over the stylesheet; a routed append-css (text
+op 13) re-parses the named document only (appending
+`#late{left:2px}` to a 58-byte page arena mints record 3 at range
+58/5/64/8, css_buf 74, chrome untouched); `dom_reset` clears
+`css_rules` and `css_buf` outright, so a closed document answers
+"" at every index and reloads re-parse fresh bytes in that document
+only. Text ops 0-25 and numeric ops 2/49/119-122 untouched. No
+`__hk_*` prim (#19, grep-verified host/js_prims.c: 0). New judge
+wired into multidoc-test.
+
+Verified (Linux, bases 0ba39f5/68783a4): RED pre-fix RESULT FAIL
+exit 1; `css_rule_text_route_doc` RESULT PASS; make multidoc-test
+PASS (56 RESULT PASS legs, two_docs growth 0 KiB, core_snapshot
+unchanged afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+make v8-judge ALL V0 PASS 10/10; page-click exit 0; form-input ALL
+PASS; pointer-selection all checks passed; citations 1644 PASS;
+regression_gate --help exit 0 + --self-test PASS; WPT url
+(--hokka-only) 912/915, 3 failed, 0 crashed/timed_out (identical
+to batch 69). Full regression_gate not re-run (pre-existing
+m2_net denial failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch70*.log. #206 stays OPEN
+(variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch70-red.log,
+raw/judges-batch70-cssruletext.log, raw/judges-batch70-multidoc.log,
+raw/judges-batch70-v8.log, raw/judges-batch70-pageclick.log,
+raw/judges-batch70-forminput.log, raw/judges-batch70-pointersel.log,
+raw/judges-batch70-citations.log, raw/judges-batch70-rg-help.log,
+raw/judges-batch70-rg-selftest.log, raw/judges-batch70-wpt.log,
+raw/judges-batch70-wpt.json, raw/judges-batch70-wpt.html,
+raw/judges-batch70-jsprims-grep.log.

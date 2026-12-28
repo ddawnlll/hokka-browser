@@ -3787,6 +3787,12 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // op 2, consumed then cleared by its next load, and NOT cleared
 // by `dom_reset`, so a closed document still reports the hint it
 // was armed with; unarmed answers "").
+// 26 rule selector, 27 rule declaration (arg1 = rule record index;
+// batch 70: the `css_buf` slices batch 56's range words ops
+// 119-122 point at — selector with the `::before`/`::after` suffix
+// already stripped from the stamp, declaration-block interior with
+// braces excluded; `dom_reset` clears both records and arena, so a
+// closed document answers "" at every index).
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -3856,6 +3862,44 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
     if op == 23 { return hokka_doc_canonical__doc(eng); }
     if op == 24 { return hokka_doc_robots__doc(eng); }
     if op == 25 { return hokka_doc_charset__doc(eng); }
+    // Batch 70 (#206): the CSS rule SELECTOR and DECLARATION bytes
+    // by DOCUMENT, keyed by the rule record index in arg1 (the
+    // batch-56 record-keyed precedent: arg1 indexes `css_rules`,
+    // never a handle — this multiplex does no handle resolution).
+    // Op 26 answers `css_buf[sel_off .. sel_off+sel_len]` (the
+    // `::before`/`::after` suffix is already stripped from the
+    // stamp by `parse_css_range`, so a pseudo record answers `p`,
+    // never `p::before`), op 27 answers
+    // `css_buf[decl_off .. decl_off+decl_len]` (the raw block
+    // interior; braces excluded). Until op 26 batch 56 had routed
+    // only the range words (ops 119-122) and batch 48 the arena
+    // length (op 49), so a host composing page+chrome under one
+    // selection could read either document's rule ranges yet never
+    // learn the selector or declarations a record carries — the
+    // exact bytes `css_compute_styles` re-reads from `css_buf`
+    // under its own selection — without switching selection. Both
+    // reads are PURE (never a re-parse); out-of-range indices
+    // answer "" for both ops. Lifecycle: `parse_doc_stylesheet`
+    // stamps records over the loaded stylesheet, a routed
+    // append-css (text op 13) re-parses the named document only
+    // (probe-verified: appending `#late{left:2px}` to a 58-byte
+    // page arena mints record 3 at range 58/5/64/8), and
+    // `dom_reset` clears `css_rules` and `css_buf` outright — so a
+    // closed document answers "" at every index. Ops 0-25 keep
+    // exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op_text` (#19).
+    if op == 26 {
+        guard arg1 < eng.css_rules.len else { return ""; }
+        let rule .= eng.css_rules[arg1];
+        guard (rule.sel_off + rule.sel_len) <= eng.css_buf.len else { return ""; }
+        return eng.css_buf[(rule.sel_off as i64)..((rule.sel_off + rule.sel_len) as i64)];
+    }
+    if op == 27 {
+        guard arg1 < eng.css_rules.len else { return ""; }
+        let rule .= eng.css_rules[arg1];
+        guard (rule.decl_off + rule.decl_len) <= eng.css_buf.len else { return ""; }
+        return eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
+    }
     ""
 }
 
