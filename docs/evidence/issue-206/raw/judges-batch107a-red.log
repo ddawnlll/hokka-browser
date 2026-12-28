@@ -1,0 +1,10 @@
+Running as unit: run-p2093832-i119514398.scope; invocation ID: 3c9b1116ae124bb6a713ba8b14a5d46e
+FAIL page idx 1 failed nat5x5 dec3x7 img9: op 229 page 84 (failed-with-img_id both-dims decoded bytes), op 221/227 pinned 84/1
+FAIL page idx 0 restamped failed: op 229 page 160 (idx 0 both-dims dec 5x8, idx 1 at dec_h 0), op 228 pinned 800 (nat/dec twin separation)
+FAIL chrome idx 0 failed nat4x4 dec2x6: op 229 chrome 48, page pinned 160
+FAIL out-of-range failed stamp (idx 99) moves no failed-with-img_id both-dims decoded bytes
+FAIL nonzero op 229 identical from chrome selection (far args ignored)
+FAIL pure reads: op 229/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: op 229 falls to 0 with cleared records, chrome pinned 48
+FAIL page reload restamps its records (ops 211/214/215/216/217/218/219/220/221/222/223/224/225/226/227/228/229 0); chrome pinned 48
+RESULT FAIL

@@ -1,0 +1,2 @@
+Running as unit: run-p2093602-i119514168.scope; invocation ID: f64bcd396a6c4fecb8e240cdeaf482cc
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fnatf_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fnatf_route_doc_test
