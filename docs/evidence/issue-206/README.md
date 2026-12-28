@@ -4981,3 +4981,63 @@ raw/judges-batch85-wpt.json, raw/judges-batch85-wpt.html,
 raw/judges-batch85a-jsprims-grep.log (RED commit),
 raw/probe-batch85.c, raw/judges-batch85-probe.log,
 raw/cmp-batch85.py.
+
+## Batch 86 — raw viewport_w milli-px resolves in named document
+
+The RAW viewport-width stamp (`Engine.viewport_w`, default
+900.0, floored at 900.0 by the legacy load bodies when the
+width is <= 64.0, stamped verbatim by routed layout/recompute)
+had no named-document milli word: batch 29 routed only the
+struct pair `hokka_viewport_op` (width + height through
+`viewport_height_px`, whose 700.0 fallback hides a raw
+non-positive height stamp — the batch-52 lesson), batch 52
+routed the RAW height word (numeric op 92), and the
+selection-bound scene JSON carried only the i32-truncated
+width of the selected document, so a host composing
+page+chrome under one selection could read back the pair it
+stamped yet never learn either document's raw width word
+without switching selection and reading truncated JSON. New
+numeric op 190 on `hokka_doc_state_op` answers
+`(eng.viewport_w * 1000.0) as u64` (arg1/arg2/arg_bytes
+unused — the op-92 precedent), a pure read that never
+relayouts or restamps; a freshly loaded document has already
+stamped its width during its load, so it answers its standing
+word (page 800000 at legacy 800.0, chrome 1024000 at legacy
+1024.0; fractional routed moves 1200250 / 400500, probe-
+verified). `dom_reset` never touches `viewport_w` (host
+contract config outlives documents — the batch-34
+`budget_bytes` idiom; the height twin op 92 behaves
+identically), so a closed document keeps answering its last
+stamp and only an explicit width-carrying route restamps it
+in that document; a sub-64 legacy load stamps the 900.0
+floor (900000) in that document only. Numeric ops 0/27/92 and
+the batch-29 pair untouched. No `__hk_*` prim (#19,
+grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases b926560/58c5ffd): RED pre-fix RESULT
+FAIL exit 1 (22 legs); viewportwidth_route_doc RESULT PASS;
+multidoc-test PASS (72 RESULT PASS legs, core_snapshot
+unchanged afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10);
+page-click exit 0; form-input ALL PASS; pointer-selection
+all checks passed; citations 1724 PASS; regression_gate
+--help exit 0 + --self-test PASS; WPT url (--hokka-only)
+912/915, 3 failed, 0 crashed/timed_out (JSON identical to
+batch 85 modulo duration keys, verified programmatically).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch86*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch86a-red.log,
+raw/judges-batch86-viewportwidth.log,
+raw/judges-batch86-multidoc.log, raw/judges-batch86-v8.log,
+raw/judges-batch86-pageclick.log,
+raw/judges-batch86-forminput.log,
+raw/judges-batch86-pointersel.log,
+raw/judges-batch86-citations.log,
+raw/judges-batch86-rg-help.log,
+raw/judges-batch86-rg-selftest.log, raw/judges-batch86-wpt.log,
+raw/judges-batch86-wpt.json, raw/judges-batch86-wpt.html,
+raw/judges-batch86a-jsprims-grep.log (RED commit),
+raw/judges-batch86-build.log.

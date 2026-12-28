@@ -1,0 +1,708 @@
+core/hokka.goose:436: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+    if op == 2 { return eng.js_enabled as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:437: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+    if op == 3 { return eng.preferred_dark as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:440: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 6 { return eng.limits.max_nodes as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:441: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 7 { return eng.limits.max_attrs as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:442: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 8 { return eng.limits.max_text_bytes as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:443: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 9 { return eng.limits.max_atoms as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:444: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 10 { return eng.limits.max_depth as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:445: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 11 { return eng.limits.max_tokens as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:446: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 12 { return eng.limits.max_css_rules as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:447: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 13 { return eng.limits.max_css_decls as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:448: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 14 { return eng.limits.max_css_bytes as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:449: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 15 { return eng.limits.max_stylesheets as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:450: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 16 { return eng.limits.max_import_depth as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:451: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 17 { return eng.limits.max_display_cmds as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:452: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 18 { return eng.limits.max_display_text_bytes as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:453: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 19 { return eng.limits.max_layout_boxes as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:454: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 20 { return eng.limits.max_layout_lines as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:455: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 21 { return eng.limits.max_layout_runs as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:1572: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            return hokka_input_at__doc(eng_page, (arg1 as f32) / 1000.0, (arg2 as f32) / 1000.0);
+                                                  ^~~~~~~~~~~
+core/hokka.goose:1572: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            return hokka_input_at__doc(eng_page, (arg1 as f32) / 1000.0, (arg2 as f32) / 1000.0);
+                                                                          ^~~~~~~~~~~
+core/hokka.goose:1575: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            return hokka_input_at__doc(eng_chrome, (arg1 as f32) / 1000.0, (arg2 as f32) / 1000.0);
+                                                    ^~~~~~~~~~~
+core/hokka.goose:1575: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            return hokka_input_at__doc(eng_chrome, (arg1 as f32) / 1000.0, (arg2 as f32) / 1000.0);
+                                                                            ^~~~~~~~~~~
+core/hokka.goose:1597: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+        return hokka_input_at__doc(eng, (arg1 as f32) / 1000.0, (arg2 as f32) / 1000.0);
+                                         ^~~~~~~~~~~
+core/hokka.goose:1597: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+        return hokka_input_at__doc(eng, (arg1 as f32) / 1000.0, (arg2 as f32) / 1000.0);
+                                                                 ^~~~~~~~~~~
+core/hokka.goose:1714: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+    if op == 0 { return n.kind as u64; }
+                        ^~~~~~~~~~~~~
+core/hokka.goose:1720: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 6 { return n.attr_count as u64; }
+                        ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2956: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 9 { return tabs_sleep_background(eng, arg1) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2957: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 10 { return tab_register(eng, arg_bytes) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2958: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 11 { return tab_transition(eng, arg1, arg2 as u8) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2959: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+    if op == 12 { return tab_get_state(eng, arg1) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2961: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 14 { return tab_set_reason(eng, arg1, arg2 as u8) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2962: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 15 { return tab_set_gpu_bytes(eng, arg1, arg_bytes) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2969: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_layout__doc(eng, width) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2973: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_append_css__doc(eng, "", width) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2975: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 23 { return hokka_compact__doc(eng) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2984: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 26 { return eng.canvas_bg as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2988: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+        return eng.script_flags[arg1] as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2992: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_recompute_and_layout__doc(eng, width) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2998: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 31 { return hokka_step__doc(eng) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3003: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_layout__doc_h(eng, width, height) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3008: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_recompute_and_layout__doc_h(eng, width, height) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3031: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 38 { return eng.pending_intent as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3032: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 39 { return eng.next_lis_id as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3033: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 40 { return eng.next_frame_id as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3045: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 41 { return eng.orphan_frames as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3046: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 42 { return eng.default_runs as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3142: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 65 { return eng.layout_text_base as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3143: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 66 { return eng.layout_text_end as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3178: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 77 { return eng.tree_depth as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3179: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 78 { return eng.doc_root as u64; }
+                         ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3199: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 79 { return eng.doc_meta.title_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3200: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 80 { return eng.doc_meta.title_len as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3201: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 81 { return eng.doc_meta.lang_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3202: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 82 { return eng.doc_meta.lang_len as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3203: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 83 { return eng.doc_meta.desc_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3204: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 84 { return eng.doc_meta.desc_len as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3205: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 85 { return eng.doc_meta.canonical_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3206: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 86 { return eng.doc_meta.canonical_len as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3207: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 87 { return eng.doc_meta.robots_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3208: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 88 { return eng.doc_meta.robots_len as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3228: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 89 { return eng.hover_dense as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3229: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 90 { return eng.focus_dense as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3230: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 91 { return eng.canvas_bg_node as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3232: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 93 { return eng.doc_tag as u64; }
+                         ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3233: warning: redundant `as u64`: a u16 converts to u64 implicitly here
+    if op == 94 { return eng.doc_id as u64; }
+                         ^~~~~~~~~~~~~~~~~
+core/hokka.goose:3247: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 95 { return rec.id as u64; }
+                             ^~~~~~~~~~~~~
+core/hokka.goose:3248: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 96 { return rec.slot_id as u64; }
+                             ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3249: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 97 { return rec.kind as u64; }
+                             ^~~~~~~~~~~~~~~
+core/hokka.goose:3278: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 101 { return frame.frame_id as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3279: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 102 { return frame.kind as u64; }
+                              ^~~~~~~~~~~~~~~~~
+core/hokka.goose:3280: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 103 { return frame.target as u64; }
+                              ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3281: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 104 { return frame.path_start as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3282: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 105 { return frame.path_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3283: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 106 { return frame.path_idx as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3284: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+        if op == 107 { return frame.phase as u64; }
+                              ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3285: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 108 { return frame.lis_cursor as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3286: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 109 { return frame.lis_limit as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3311: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 112 { return image.img_id as u64; }
+                              ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3312: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 113 { return image.nat_w as u64; }
+                              ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3313: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 114 { return image.nat_h as u64; }
+                              ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3314: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 115 { return image.dec_w as u64; }
+                              ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3315: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 116 { return image.dec_h as u64; }
+                              ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3316: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+        if op == 117 { return image.failed as u64; }
+                              ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3317: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return image.dom_dense as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3334: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 119 { return rule.sel_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3335: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 120 { return rule.sel_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3336: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 121 { return rule.decl_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3337: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 122 { return rule.decl_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3338: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 123 { return rule.spec as u64; }
+                              ^~~~~~~~~~~~~~~~
+core/hokka.goose:3339: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 124 { return rule.order as u64; }
+                              ^~~~~~~~~~~~~~~~~
+core/hokka.goose:3340: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 125 { return rule.layer_order as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3341: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+        return rule.pseudo as u64;
+               ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3357: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 127 { return doctype.name_start as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3358: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 128 { return doctype.name_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3359: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 129 { return doctype.pub_start as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3360: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 130 { return doctype.pub_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3361: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 131 { return doctype.sys_start as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3362: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return doctype.sys_len as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3384: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 133 { return record.name_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3385: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 134 { return record.name_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3386: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 135 { return record.val_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3387: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return record.val_len as u64;
+               ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3392: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 137 { return record.name_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3393: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 138 { return record.name_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3394: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 139 { return record.val_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3395: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return record.val_len as u64;
+               ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3400: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 141 { return record.name_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3401: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 142 { return record.name_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3402: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 143 { return record.val_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3403: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return record.val_len as u64;
+               ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3408: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 145 { return record.name_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3409: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 146 { return record.name_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3410: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 147 { return record.val_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3411: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return record.val_len as u64;
+               ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3416: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 149 { return record.name_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3417: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 150 { return record.name_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3418: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 151 { return record.val_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3419: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return record.val_len as u64;
+               ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3424: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 153 { return record.name_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3425: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 154 { return record.name_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3426: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 155 { return record.val_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3427: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return record.val_len as u64;
+               ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3432: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 157 { return span.start as u64; }
+                              ^~~~~~~~~~~~~~~~~
+core/hokka.goose:3433: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return span.len as u64;
+               ^~~~~~~~~~~~~~~
+core/hokka.goose:3456: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 159 { return record.name_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3457: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 160 { return record.name_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3458: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 161 { return record.val_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3459: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return record.val_len as u64;
+               ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3471: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return eng.attrs[arg1].name_atom as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3494: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return eng.css_var_start[arg1] as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3498: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return eng.css_var_end[arg1] as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3524: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return eng.dispatch_path[arg1] as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3553: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 168 { return slot.gen as u64; }
+                              ^~~~~~~~~~~~~~~
+core/hokka.goose:3554: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 169 { return slot.dense as u64; }
+                              ^~~~~~~~~~~~~~~~~
+core/hokka.goose:3581: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return eng.free_slots[arg1] as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3613: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 172 { return image.src_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3614: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return image.src_len as u64;
+               ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3642: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return eng.atom_buckets[arg1] as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3688: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+        if op == 176 { return node.level as u64; }
+                              ^~~~~~~~~~~~~~~~~
+core/hokka.goose:3689: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+        if op == 177 { return node.flags as u64; }
+                              ^~~~~~~~~~~~~~~~~
+core/hokka.goose:3690: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 178 { return node.parent as u64; }
+                              ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3691: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 179 { return node.dom_slot as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3692: warning: redundant `as u64`: a u16 converts to u64 implicitly here
+        if op == 180 { return node.doc_id as u64; }
+                              ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3693: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 181 { return node.name_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3694: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 182 { return node.name_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3695: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 183 { return node.href_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3696: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return node.href_len as u64;
+               ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3746: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 185 { return record.id as u64; }
+                              ^~~~~~~~~~~~~~~~
+core/hokka.goose:3747: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+        if op == 186 { return record.state as u64; }
+                              ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3748: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+        if op == 187 { return record.reason as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3749: warning: redundant `as u64`: a u16 converts to u64 implicitly here
+        if op == 188 { return record.pad1 as u64; }
+                              ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:4168: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            eng.viewport_h = (arg1 as f32) / 1000.0;
+                              ^~~~~~~~~~~
+core/hokka.goose:4866: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 0 { return hokka_pointer_move__doc(eng, point_x, point_y) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:4868: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 2 { return hokka_pointer_needs_layout__doc(eng) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:4871: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_pointer_select_click__doc(eng, point_x, point_y, click_count) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:4873: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 4 { return hokka_pointer_begin_select__doc(eng, point_x, point_y) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:4874: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 5 { return hokka_pointer_extend_select__doc(eng, point_x, point_y) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:4875: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 6 { return hokka_selection_all__doc(eng) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:4877: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 8 { return hokka_selection_rect_count__doc(eng) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:4891: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 13 { return eng.sel_anchor_item as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:4892: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 14 { return eng.sel_anchor_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:4893: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 15 { return eng.sel_focus_item as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:4894: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 16 { return eng.sel_focus_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:5332: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_load_html__doc(eng, "", width) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:5335: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_parse_html_only__doc(eng, "") as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:5346: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_stress_alloc__doc(eng, arg1) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:5351: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_load_html__doc_h(eng, "", width, height) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/form.goose:43: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard dense != NONE_U32 && (dense as i64) < eng.nodes.len else { return false; }
+                                ^~~~~~~~~~~~
+core/form.goose:62: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard dense != NONE_U32 && (dense as i64) < eng.nodes.len else { return false; }
+                                ^~~~~~~~~~~~
+core/form.goose:89: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 128 {
+                                          ^~~~~~~~~~
+core/form.goose:133: warning: redundant `as u32`: va.val_len is already u32
+    if (va.val_len as u32) >= FORM_MAX_VALUE { return ""; }
+        ^~~~~~~~~~~~~~~~~
+core/form.goose:223: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return; }
+           ^~~~~~~~~~~~
+core/form.goose:268: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 128 {
+                              ^~~~~~~~~~
+core/lifecycle.goose:187: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+            b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+                                       ^~~~~~~~~~~~~~~
+core/semantic.goose:191: warning: redundant `as i64`: (i * 4) is already i64
+        let k = (i * 4) as i64;
+                 ^~~~~~~~~~~~~
+core/layout.goose:515: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_w = im.nat_w as f32;
+                    ^~~~~~~~~~~~~~~
+core/layout.goose:516: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_h = im.nat_h as f32;
+                    ^~~~~~~~~~~~~~~
+core/layout.goose:517: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            dec_w = im.dec_w as f32;
+                    ^~~~~~~~~~~~~~~
+core/layout.goose:518: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            dec_h = im.dec_h as f32;
+                    ^~~~~~~~~~~~~~~
+core/layout.goose:531: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                if eng.text_buf[(im.src_off as i64) + b] != want[b] { eq = false; break; }
+                                 ^~~~~~~~~~~~~~~~~
+core/layout.goose:535: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+                nat_w = im.nat_w as f32;
+                        ^~~~~~~~~~~~~~~
+core/layout.goose:536: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+                nat_h = im.nat_h as f32;
+                        ^~~~~~~~~~~~~~~
+core/layout.goose:537: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+                dec_w = im.dec_w as f32;
+                        ^~~~~~~~~~~~~~~
+core/layout.goose:538: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+                dec_h = im.dec_h as f32;
+                        ^~~~~~~~~~~~~~~
+core/layout.goose:573: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+        first_x = px - ((px / iw) as i64) as f32 * iw;
+                         ^~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:577: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+        first_y = py - ((py / ih) as i64) as f32 * ih;
+                         ^~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:621: warning: redundant `as f32`: a u8 converts to f32 implicitly here
+            v = v * 10.0 + ((c - 48) as f32);
+                             ^~~~~~~~~~~~~~
+core/layout.goose:822: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                if da.val_len > 0 && (da.val_off as i64) < eng.text_buf.len {
+                                      ^~~~~~~~~~~~~~~~~
+core/layout.goose:824: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                    hokka_svg_path(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy, paint.fill, eo);
+                                                                    ^~~~~~~~~~~~~~~~~
+core/layout.goose:827: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                    hokka_svg_stroke(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy,
+                                                                      ^~~~~~~~~~~~~~~~~
+core/layout.goose:913: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_w = eng.images[k].nat_w as f32;
+                    ^~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:914: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_h = eng.images[k].nat_h as f32;
+                    ^~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:974: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+    if (n as f32) < capped { n + 1 } else { n }
+        ^~~~~~~~
+core/layout.goose:1026: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    ((tw as u64) << 32) | (th as u64)
+                           ^~~~~~~~~
+core/layout.goose:1246: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                var cp: u32 = b0 as u32;
+                              ^~~~~~~~~
+core/layout.goose:1248: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                    cp = ((b0 & 0x1F) as u32 << 6) | ((eng.text_buf[wend + 1] & 0x3F) as u32);
+                                                       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1251: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                    cp = ((b0 & 0x0F) as u32 << 12) | ((eng.text_buf[wend + 1] & 0x3F) as u32 << 6) | ((eng.text_buf[wend + 2] & 0x3F) as u32);
+                                                                                                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1254: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                    cp = ((b0 & 0x07) as u32 << 18) | ((eng.text_buf[wend + 1] & 0x3F) as u32 << 12) | ((eng.text_buf[wend + 2] & 0x3F) as u32 << 6) | ((eng.text_buf[wend + 3] & 0x3F) as u32);
+                                                                                                                                                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1738: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    let value = css_trim_ws(eng.text_buf[start..start + (attribute.val_len as i64)]);
+                                                         ^~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1748: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+        span = span * 10 + ((value[index] - '0') as i64);
+                             ^~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1862: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+                let extra = (preferred - width) / (span as f32);
+                                                   ^~~~~~~~~~~
+core/layout.goose:2178: warning: redundant `as i64`: a u16 converts to i64 implicitly here
+            col_cnt = cnt as i64;
+                      ^~~~~~~~~~
+core/layout.goose:2186: warning: redundant `as i64`: a u16 converts to i64 implicitly here
+        if ok && cnt > 0 { explicit_rows = cnt as i64; }
+                                           ^~~~~~~~~~
+core/layout.goose:2366: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+    var used_col_w: f32 = if col_cnt > 1 { st.gap * ((col_cnt - 1) as f32) } else { 0.0 };
+                                                      ^~~~~~~~~~~~~~~~~~~
+core/layout.goose:2877: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+                let each = free_h / (auto_cnt as f32);
+                                     ^~~~~~~~~~~~~~~
+core/css.goose:65: warning: redundant `as f32`: a u8 converts to f32 implicitly here
+        val = val * 10.0 + ((t[i] - 48) as f32);
+                             ^~~~~~~~~~~~~~~~~
+core/css.goose:72: warning: redundant `as f32`: a u8 converts to f32 implicitly here
+            val += ((t[i] - 48) as f32) * frac;
+                     ^~~~~~~~~~~~~~~~~
+core/css.goose:398: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    (1 as u64 << 32) | (argb_val as u64)
+                        ^~~~~~~~~~~~~~~
+core/css.goose:821: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return (1 as u64 << 32) | (c as u64);
+                                   ^~~~~~~~
+core/css.goose:825: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return (1 as u64 << 32) | (c as u64);
+                                   ^~~~~~~~
+core/css.goose:2577: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+        h = (h ^ (c as u32)) * 16777619;
+                  ^~~~~~~~
+core/css.goose:2865: warning: redundant `as i64`: eng.css_layers.len is already i64
+            var rev_l = (eng.css_layers.len as i64) - 1;
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/css.goose:2869: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                    if rule.pseudo != 0 || (rule.layer_order as i64) != rev_l { continue; }
+                                            ^~~~~~~~~~~~~~~~~~~~~~~
+core/css.goose:2900: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+                if (eng.css_rules[matched[m]].pseudo as i64) == pk { has_p = true; break; }
+                    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/css.goose:2924: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+                if (rule.pseudo as i64) != pk { continue; }
+                    ^~~~~~~~~~~~~~~~~~
+core/css.goose:2930: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+                if (rule.pseudo as i64) != pk { continue; }
+                    ^~~~~~~~~~~~~~~~~~
+core/html.goose:266: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            if c >= 48 && c <= 57 { cp = cp * 16 + ((c - 48) as u32); }
+                                                                     ^~~~~~~~~~~~~~
+core/html.goose:267: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            else if c >= 97 && c <= 102 { cp = cp * 16 + ((c - 87) as u32); }
+                                                                           ^~~~~~~~~~~~~~
+core/html.goose:268: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            else if c >= 65 && c <= 70 { cp = cp * 16 + ((c - 55) as u32); }
+                                                                          ^~~~~~~~~~~~~~
+core/html.goose:274: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            if c >= 48 && c <= 57 { cp = cp * 10 + ((c - 48) as u32); }
+                                                                     ^~~~~~~~~~~~~~
+core/dispatch.goose:77: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 4096 {
+                              ^~~~~~~~~~
+core/dom.goose:39: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    ((tagged as u64) << 32) | (slot_id as u64)
+                               ^~~~~~~~~~~~~~
+core/dom.goose:53: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (sid as i64) < eng.slots.len else { return NONE_U32; }
+           ^~~~~~~~~~
+core/dom.goose:57: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if s.dense == NONE_U32 || (s.dense as i64) >= eng.nodes.len { return NONE_U32; }
+                               ^~~~~~~~~~~~~~
+core/dom.goose:64: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return 0; }
+           ^~~~~~~~~~~~
+core/dom.goose:66: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (sid as i64) < eng.slots.len else { return 0; }
+           ^~~~~~~~~~
+core/dom.goose:112: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (parent as i64) < eng.nodes.len && (child as i64) < eng.nodes.len else { return; }
+           ^~~~~~~~~~~~~
+core/dom.goose:112: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (parent as i64) < eng.nodes.len && (child as i64) < eng.nodes.len else { return; }
+                                              ^~~~~~~~~~~~
+core/dom.goose:176: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return false; }
+           ^~~~~~~~~~~~
+core/dom.goose:203: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return false; }
+           ^~~~~~~~~~~~
+core/dom.goose:210: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if (sid as i64) < eng.slots.len {
+        ^~~~~~~~~~
+core/dom.goose:275: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+        if (dst as i64) != i {
+            ^~~~~~~~~~
+core/dom.goose:294: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+        if (sid as i64) < eng.slots.len && eng.slots[sid as i64].alive {
+            ^~~~~~~~~~
+core/dom.goose:298: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if eng.doc_root != NONE_U32 && (eng.doc_root as i64) < remap.len {
+                                    ^~~~~~~~~~~~~~~~~~~
+core/dom.goose:462: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return Attr { .. }; }
+           ^~~~~~~~~~~~
+gcc -O2 -fno-ipa-sra -c build/hokka_core.c -o build/hokka_core.o
+rm -f build/libhokka_core.a
+ar rcs build/libhokka_core.a build/hokka_core.o build/hokka_l10n.o build/shaper.o build/image.o build/encoding_lexbor.o build/lexbor/decode.o build/lexbor/encode.o build/lexbor/encoding.o build/lexbor/multi_res.o build/lexbor/range_res.o build/lexbor/res.o build/lexbor/single_res.o build/lexbor/shs.o build/lexbor/lexbor_str_compat.o

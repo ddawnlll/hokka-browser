@@ -3749,6 +3749,38 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if op == 188 { return record.pad1 as u64; }
         return record.gpu_bytes;
     }
+    // Batch 86 (#206): the RAW viewport-width stamp by DOCUMENT,
+    // keyed by nothing (arg1/arg2/arg_bytes unused — the op-92
+    // precedent). Op 190 answers `(eng.viewport_w * 1000.0) as
+    // u64`: the milli-px word every width-carrying route stamps —
+    // the legacy `hokka_load_html` body floors it at 900.0 when
+    // the width is <= 64.0 (and `hokka_load_html__doc_h` likewise),
+    // while routed layout (op 20) and recompute (op 29) stamp
+    // arg1/1000 verbatim (or their 1024.0/900.0 floors on
+    // arg1 == 0). Until op 190 batch 29 had routed only the
+    // batch-29 struct pair `hokka_viewport_op` (width + height
+    // through `viewport_height_px`, whose 700.0 fallback hides a
+    // raw non-positive height stamp — the batch-52 lesson) and
+    // the selection-bound scene JSON carried only the i32-truncated
+    // width of the selected document, so a host composing
+    // page+chrome under one selection could read back the pair it
+    // stamped yet never learn either document's raw width word —
+    // to drive its own relayout without re-deriving it from the
+    // pair or switching selection and reading truncated JSON.
+    // The op-92 height twin is NOT merged into the pair read:
+    // op 92 answers the RAW `viewport_h` milli word (batch 52),
+    // here op 190 answers the RAW `viewport_w` milli word, and
+    // the pair keeps its fallback semantics (pinned). The read
+    // is PURE (never a relayout, restamp, or dirty stamp);
+    // arg1/arg2/arg_bytes are ignored. Residue: `dom_reset`
+    // never touches `viewport_w` (host contract config outlives
+    // documents — the batch-34 `budget_bytes` idiom; the height
+    // twin op 92 behaves identically), so a closed document
+    // keeps answering its last stamped width and only an
+    // explicit width-carrying route restamps it in that
+    // document. Ops 0-189 keep exact semantics. No `__hk_*`
+    // prim exposes `hokka_doc_state_op` (#19).
+    if op == 190 { return (eng.viewport_w * 1000.0) as u64; }
     0
 }
 
