@@ -7937,3 +7937,67 @@ raw/judges-batch139-wpt.json, raw/judges-batch139-wpt.html,
 raw/cmp-batch139.py, raw/cmp-batch139.log, raw/probe-batch139.c/log,
 raw/run-batch139.py.
 raw/judges-batch139-<family>.log (47 prior-family re-runs).
+
+## Batch 140 — unfailed both-dims natural bytes resolve in named document
+
+New numeric op 262 on `hokka_doc_state_op` sums nat_w*nat_h*4 over the
+records whose host decode stamp did not fail (`failed == 0`) at nonzero
+natural AND decoded dims (`nat_w != 0 && nat_h != 0 && dec_w != 0 &&
+dec_h != 0`) — NO img_id term (the both-dims-natural-bytes twin of
+batch-135 op 257's unfailed natural bytes; the complement twin of
+`failed_nat_dec_natural_image_bytes` op 233). Until op 262 a host
+auditing image adoption could weigh the unfailed records at natural
+dims without decoded terms (op 257 — a record at dec_w 0 still weighs
+there while falling here), count the unfailed records at both dims
+(op 261 — the same stamps count 1 there while weighing 800 here),
+weigh ALL records at both dims at natural dims (op 254 — once any
+record stands failed at both dims, op 254 weighs 900 total while this
+sum stands at 800), weigh the FAILED records at both dims at natural
+dims (op 233 — this sum resolves op 262 + op 233 == op 254 on every
+stamp, pinned 800+100==900, 800+36==836, 800+0==800, 0+800==800,
+0+64==64 in chrome), and weigh the adopted both-dims records at
+natural dims (op 230 — the adopted idx 0 weighs the same 800 here at
+once, pinned overlap) yet never how many NATURAL bytes the records
+stand UNFAILED at both dims weigh under no other term. Pure, keyed by
+nothing.
+
+Probe-verified (derived from probe-batch139 op 254/op 233 pins;
+probe-batch140.c/.log): fresh 0/0 (op 256 at 2/1); idx0 adopted
+not-failed: 800 with op 230 pinned 800, op 233 pinned 0, op 254 pinned
+800 (partition 800+0==800); idx1 failed img9 nat5x5 dec3x7: 800 still
+with op 233 pinned 100, op 254 pinned 900 (partition 800+100==900);
+failed img0 nat9x1 dec2x3: 800 still with op 233 pinned 36; failed
+img4 nat0x5 / nat5x0: 800 still with op 233 pinned 0; failed img4
+dec0x9 / dec3x0: 800 still with op 233 pinned 0; idx0 restamp failed:
+0 with op 233 pinned 800, op 254 pinned 800 (partition 0+800==800);
+chrome failed img11 nat4x4 dec2x6: 0 with op 233 pinned 64, op 254
+pinned 64 (partition 0+64==64); OOR stamps move nothing; dom_reset
+gated 0, reload restores the zero sum with op 256 back to 2.
+Ops 0-261 untouched. No `__hk_*` prim (#19, grep-verified: 0 matches
+for hokka_doc_state_op in host/js_prims.c). Wired into multidoc-test.
+
+Verified (Linux, bases 8824670 RED): RED pre-fix RESULT FAIL exit 1
+(7 legs); unfailedbothnb_route_doc RESULT PASS; multidoc-test PASS
+(126 RESULT PASS legs, core_snapshot included); prior image-family
+judges re-run PASS (47, incl. unfailedbothc); v8-judge ALL V0
+REAL-V8 JUDGES PASSED (own CARGO_TARGET_DIR=build/cargo140);
+page-click exit 0; form-input ALL PASS; pointer-selection RESULT all
+checks passed; citations 2097 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915, 3 failed,
+0 crashed/timed_out (JSON identical to batch 139 modulo
+duration/time keys, verified programmatically). Full
+regression_gate not re-run (pre-existing m2_net denial failure since
+batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch140*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch140a-red.log,
+raw/judges-batch140-unfailedbothnb.log (in multidoc log),
+raw/judges-batch140-multidoc.log, raw/judges-batch140-v8.log,
+raw/judges-batch140-pageclick.log, raw/judges-batch140-forminput.log,
+raw/judges-batch140-pointersel.log, raw/judges-batch140-citations.log,
+raw/judges-batch140-rg-help.log, raw/judges-batch140-rg-selftest.log,
+raw/judges-batch140-wpt.log, raw/judges-batch140-wpt.json,
+raw/judges-batch140-wpt.html, raw/cmp-batch140.py/.log,
+raw/probe-batch140.c/log, raw/run-batch140.py.
+raw/judges-batch140-<family>.log (47 prior-family re-runs).
