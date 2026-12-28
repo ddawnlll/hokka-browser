@@ -4213,3 +4213,46 @@ raw/judges-batch70-citations.log, raw/judges-batch70-rg-help.log,
 raw/judges-batch70-rg-selftest.log, raw/judges-batch70-wpt.log,
 raw/judges-batch70-wpt.json, raw/judges-batch70-wpt.html,
 raw/judges-batch70-jsprims-grep.log.
+
+## Batch 71 — doctype name/public/system bytes resolve in named document
+
+The doctype BYTES (`text_buf` slices, `core/types.goose` `struct
+DoctypeData`, `core/html_dom.goose` `create_doctype`) had no
+named-document slice read: batch 57 routed only their RANGE words
+(numeric ops 127-132) and batch 48 the record count (op 52), so a
+host composing page+chrome could audit doctype ranges yet never
+learn the name, public id, or system id a record carries (the exact
+bytes `create_doctype` stamps into `text_buf` and
+`tb_quirks_for_doctype` matches against the quirks tables to stamp
+`Engine.quirks`). New text ops 28/29/30 on
+`hokka_doc_state_op_text` answer `text_buf` slices keyed by doctype
+record index (name / public id / system id), pure reads. An absent
+id stamps length 0 at parse, so a live record answers "" for that
+slice (op 52 distinguishes it from a closed document);
+`dom_reset` clears records and `text_buf` outright, so a closed
+document answers "" at every index. Text ops 0-27, numeric ops
+0/52/127-132 untouched. No `__hk_*` prim (#19, grep-verified).
+Wired into multidoc-test.
+
+Verified (Linux, bases d55554c/6ce7b16): RED pre-fix RESULT FAIL
+exit 1 (16 legs); doctype_text_route_doc RESULT PASS; multidoc-test
+PASS (57 RESULT PASS legs, two_docs growth 0 KiB, core_snapshot
+unchanged afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 PASS 10/10; page-click exit 0; form-input ALL PASS;
+pointer-selection all checks passed; citations 1649 PASS;
+regression_gate --help exit 0 + --self-test PASS; WPT url
+(--hokka-only) 912/915, 3 failed, 0 crashed/timed_out (identical
+failed vectors and counts to batch 70; sole JSON diff is
+`hokka_duration_ms`). Full regression_gate not re-run (pre-existing
+m2_net denial failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch71*.log. #206 stays OPEN
+(variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch71-red.log,
+raw/judges-batch71-doctypetext.log, raw/judges-batch71-multidoc.log,
+raw/judges-batch71-v8.log, raw/judges-batch71-pageclick.log,
+raw/judges-batch71-forminput.log, raw/judges-batch71-pointersel.log,
+raw/judges-batch71-citations.log, raw/judges-batch71-rg-help.log,
+raw/judges-batch71-rg-selftest.log, raw/judges-batch71-wpt.log,
+raw/judges-batch71-wpt.json, raw/judges-batch71-wpt.html,
+raw/judges-batch71-jsprims-grep.log (RED commit).

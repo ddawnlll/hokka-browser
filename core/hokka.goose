@@ -3793,6 +3793,12 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // already stripped from the stamp, declaration-block interior with
 // braces excluded; `dom_reset` clears both records and arena, so a
 // closed document answers "" at every index).
+// 28 doctype name, 29 doctype public id, 30 doctype system id
+// (arg1 = doctype record index; batch 71: the `text_buf` slices
+// batch 57's range words ops 127-132 point at — an absent id stamps
+// length 0, so a live record answers "" for that slice; `dom_reset`
+// clears both records and `text_buf`, so a closed document answers
+// "" at every index).
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -3899,6 +3905,49 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
         let rule .= eng.css_rules[arg1];
         guard (rule.decl_off + rule.decl_len) <= eng.css_buf.len else { return ""; }
         return eng.css_buf[(rule.decl_off as i64)..((rule.decl_off + rule.decl_len) as i64)];
+    }
+    // Batch 71 (#206): the doctype NAME, PUBLIC-ID and SYSTEM-ID
+    // bytes by DOCUMENT, keyed by the doctype record index in arg1
+    // (the batch-57 record-keyed precedent: arg1 indexes
+    // `doctypes`, never a handle — this multiplex does no handle
+    // resolution). Op 28 answers
+    // `text_buf[name_start .. name_start+name_len]`, op 29
+    // `text_buf[pub_start .. pub_start+pub_len]`, op 30
+    // `text_buf[sys_start .. sys_start+sys_len]`. Until op 28
+    // batch 57 had routed only the range words (ops 127-132) and
+    // batch 48 the record count (op 52), so a host composing
+    // page+chrome under one selection could audit either
+    // document's doctype ranges yet never learn the name, public
+    // id, or system id a record carries — the exact bytes
+    // `create_doctype` stamped into `text_buf` (core/html_dom.goose)
+    // and `tb_quirks_for_doctype` matched against the quirks tables
+    // (core/tree_builder.goose) to stamp `Engine.quirks` — without
+    // switching selection. All three reads are PURE (never a
+    // re-parse); out-of-range indices answer "" for all three ops.
+    // An absent id stamps length 0 at parse, so a LIVE record
+    // answers "" for that slice (op 52 distinguishes it from a
+    // closed document, whose records and `text_buf` `dom_reset`
+    // clears outright — a closed document answers "" at every
+    // index and reloads re-parse fresh bytes in that document
+    // only). Ops 0-27 keep exact semantics. No `__hk_*` prim
+    // exposes `hokka_doc_state_op_text` (#19).
+    if op == 28 {
+        guard arg1 < eng.doctypes.len else { return ""; }
+        let doctype .= eng.doctypes[arg1];
+        guard (doctype.name_start + doctype.name_len) <= eng.text_buf.len else { return ""; }
+        return eng.text_buf[(doctype.name_start as i64)..((doctype.name_start + doctype.name_len) as i64)];
+    }
+    if op == 29 {
+        guard arg1 < eng.doctypes.len else { return ""; }
+        let doctype .= eng.doctypes[arg1];
+        guard (doctype.pub_start + doctype.pub_len) <= eng.text_buf.len else { return ""; }
+        return eng.text_buf[(doctype.pub_start as i64)..((doctype.pub_start + doctype.pub_len) as i64)];
+    }
+    if op == 30 {
+        guard arg1 < eng.doctypes.len else { return ""; }
+        let doctype .= eng.doctypes[arg1];
+        guard (doctype.sys_start + doctype.sys_len) <= eng.text_buf.len else { return ""; }
+        return eng.text_buf[(doctype.sys_start as i64)..((doctype.sys_start + doctype.sys_len) as i64)];
     }
     ""
 }
