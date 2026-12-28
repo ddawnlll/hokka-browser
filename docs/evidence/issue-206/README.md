@@ -5867,3 +5867,93 @@ raw/judges-batch98-wpt.json, raw/judges-batch98-wpt.html,
 raw/judges-batch98a-jsprims-grep.log (RED commit),
 raw/judges-batch98-bothnat-build.log, raw/cmp-batch98.py,
 raw/cmp-batch98.log, raw/probe-batch98.c/log.
+
+## Batch 99 — per-document failed∩adopted decoded-image bytes resolve in named document
+
+The failed∩adopted DECODED-image BYTES had no aggregate read on
+the batch-16 numeric multiplex: batch 87 routed the natural-dims
+adopted bytes (op 194, `nat_w*nat_h*4` under the
+img_id/nat_w/nat_h gate), batch 90 its COUNT (op 209), batch
+91 the failed COUNT (op 211, `failed != 0` under no other
+term), batch 92 the decoded-dims twins for the ADOPTED family
+(ops 212/213), batch 93 the failed-family BYTES (ops 214/215),
+batch 94 the failed family's DECODED count (op 216, failed
+gate PLUS both dec dims nonzero), batch 95 the failed family's
+NATURAL count (op 217, failed gate PLUS both nat dims nonzero,
+NO `img_id` term), batch 96 the failed∩adopted count
+(op 218, failed gate INTERSECTED with the adopted gate — NO dec
+term), batch 97 its DECODED count (op 219, the same
+intersection PLUS both dec dims nonzero), batch 98 its
+NATURAL BYTES (op 220, `nat_w*nat_h*4` over the same
+intersection — NO dec term), but neither document's
+failed∩adopted DECODED BYTES — the `dec_w*dec_h*4` cost of the
+records standing under BOTH gates at once — were answered
+anywhere: a host auditing the batch-96 pinned overlap could
+count its decoded subset (op 219), weigh it at natural dims
+(op 220), weigh the failed family at decoded dims (op 215) and
+the adopted family at decoded dims (op 212) yet never the
+overlap's own decoded-dim cost, because op 215 charges a
+failed record at img_id 0 indistinguishably (no `img_id`
+term) and op 212 charges an adopted not-failed record
+indistinguishably (no `failed` term) — the overlap's decoded
+bytes were invisible to every prior figure (op 220 weighs the
+same records at natural dims, so the twins separate only when
+nat != dec). New numeric op 221 on `hokka_doc_state_op`
+answers the sum of `dec_w*dec_h*4` over records passing the
+exact `failed_image_count` gate (`failed != 0`) INTERSECTED
+with the exact `adopted_image_count` gate (`img_id != 0` AND
+`nat_w != 0` AND `nat_h != 0` — NO separate dec-nonzero gate
+term: a zero decoded dim charges a zero term, exactly as ops
+212/215 charge it). The read is PURE (never a decode, restamp,
+format, or dirty stamp; probe-verified: fresh loads answer 0,
+an adopted not-failed stamp leaves it at 0 while op 212
+answers 160 — the failed-term control, routed image-op-4
+stamps otherwise move it in the stamped document only — page
+failed nat 5x5 dec 3x7 img 9: 84 while op 215 answers 84 and
+op 220 answers 100, the pinned overlap weighed at decoded dims
+for the first time; restamp failed img 0 nat 9x1 dec 2x3: 0
+while op 215 stays pinned 24 and op 216/217 stay pinned 1/1,
+the img_id separation; restamp failed img 4 nat 0x5: 0 while
+op 211 stays 1 and op 215/216 stay 84/1 — nat_w 0 drops the
+record with both parent sums, probe-verified; restamp nat
+5x0: 0 — nat_h 0 likewise; restamp failed img 4 nat 5x5 dec
+0x9: 0 while op 220 stays pinned 100 and op 218 climbs to 1 —
+the byte-twin separation: a zero decoded dim charges a zero
+term here while the natural twin stands; restamp idx 0 to
+failed: 160 while op 220/194/209/212/213 stay pinned
+900/900/2/160/1; chrome failed nat 4x4 dec 2x6: 48 with
+op 220/194/212 at 64/64/48; out-of-range stamps move nothing;
+`dom_reset` clears the records to gated 0). Ops 0-220
+untouched (ops 194/209/211/212/213/214/215/216/218/219/220 keep
+their gates — pinned). No `__hk_*` prim (#19,
+grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 8ee1b5e/c6d0f8e): RED pre-fix RESULT
+FAIL exit 1 (8 legs, all op-221 legs; fresh/selection/
+adopted-control/img0/nat0/legacy pins pass);
+bothdecg_route_doc RESULT PASS; multidoc-test PASS (85
+RESULT PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); prior
+image-family judges re-run PASS (failimg/faildec/failnat/
+decimg/bothimg/bothdec/bothnat); v8-judge ALL V0 REAL-V8
+JUDGES PASSED (10/10); page-click exit 0; form-input ALL PASS;
+pointer-selection all checks passed; citations 1810 PASS;
+regression_gate --help exit 0 + --self-test PASS; WPT url
+(--hokka-only) 912/915, 3 failed, 0 crashed/timed_out (JSON
+identical to batch 98 modulo duration keys, verified
+programmatically). Full regression_gate not re-run
+(pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch99*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch99a-red.log,
+raw/judges-batch99-bothdecg.log, raw/judges-batch99-multidoc.log,
+raw/judges-batch99-v8.log, raw/judges-batch99-pageclick.log,
+raw/judges-batch99-forminput.log, raw/judges-batch99-pointersel.log,
+raw/judges-batch99-citations.log, raw/judges-batch99-rg-help.log,
+raw/judges-batch99-rg-selftest.log, raw/judges-batch99-wpt.log,
+raw/judges-batch99-wpt.json, raw/judges-batch99-wpt.html,
+raw/judges-batch99a-jsprims-grep.log (RED commit),
+raw/judges-batch99-bothdecg-build.log, raw/cmp-batch99.py,
+raw/cmp-batch99.log, raw/probe-batch99.c/log.

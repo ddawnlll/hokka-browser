@@ -4408,6 +4408,69 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // 214/218/219 keep their gates — pinned, with the legacy
     // ledger). No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 220 { return failed_adopted_natural_image_bytes(eng); }
+    // Batch 99 (#206): the per-document FAILED∩ADOPTED DECODED-image
+    // BYTES, keyed by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 221 answers the sum of
+    // `dec_w*dec_h*4` (RGBA8 per decoded pixel) over the records
+    // passing the exact `failed_image_count` gate op 211 counts by
+    // (`failed != 0`) INTERSECTED with the exact
+    // `adopted_image_count` gate op 209 counts by (`img_id != 0`
+    // AND `nat_w != 0` AND `nat_h != 0` — NO separate dec-nonzero
+    // term: a zero decoded dim charges a zero term, exactly as ops
+    // 212/215 charge it) — the decoded-dims byte twin batch 97
+    // (op 219 count) and batch 98 (op 220 natural bytes) left
+    // unanswered for the pinned overlap. Until op 221 a host
+    // auditing the overlap could count its records (op 218),
+    // count its decoded subset (op 219), weigh it at natural dims
+    // (op 220), weigh the failed family at decoded dims (op 215)
+    // and the adopted family at decoded dims (op 212) yet never
+    // how many DECODED bytes stand under BOTH gates at once,
+    // because op 215 charges a failed record at img_id 0
+    // indistinguishably from a failed+adopted one (the failed gate
+    // has no `img_id` term) and op 212 charges an adopted
+    // not-failed record indistinguishably from a failed+adopted
+    // one (the adopted gate has no `failed` term) — the overlap's
+    // decoded bytes are invisible to every prior figure (op 220
+    // weighs the same records at NATURAL dims, so the twins
+    // separate only when nat != dec — every probe stamp keeps
+    // them apart on purpose). The read is PURE (never a decode,
+    // restamp, format, or dirty stamp — op 221 sums the standing
+    // `failed`/`img_id`/`nat_w`/`nat_h`/`dec_w`/`dec_h` words
+    // exactly as ops 117/112/113/114/115/116 report them;
+    // probe-verified): on a live document a failed record stamped
+    // with adopted-looking natural dims charges its decoded bytes
+    // under ops 212/213/215/216/219 AND op 221 (the pinned overlap,
+    // here weighed at decoded dims for the first time — never
+    // repaired), while a failed record at `img_id` 0 charges
+    // op 215 and falls OUT of op 221 with ops 194/209/212/213/
+    // 218/219/220 (the adopted gate's `img_id` term — pinned
+    // separation). Lifecycle (probe-verified): a fresh load
+    // stands at 0 (records unfailed/unadopted); a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 221 in the stamped document only (page adopted not-failed
+    // nat 20x10 dec 5x8: 0 with op 212 pinned 160 — the failed-term
+    // control; failed nat 5x5 dec 3x7 img 9: 84 with op 215 at 84
+    // and op 220 at 100 — the pinned overlap weighed at decoded
+    // dims; restamp failed img 0 nat 9x1 dec 2x3: 0 with op 215
+    // pinned 24, op 216 pinned 1, op 211 pinned 1 and op 212
+    // falling to 160 — the img_id separation; restamp failed
+    // img 4 nat 0x5: 0 with op 211 pinned 1, op 215/216 pinned
+    // 84/1 — nat_w 0 drops the record with both parent sums,
+    // probe-verified; restamp nat 5x0: 0 — nat_h 0 likewise;
+    // restamp failed img 4 nat 5x5 dec 0x9: 0 with op 220 pinned
+    // 100 and op 218 climbed to 1 — the byte-twin separation: a
+    // zero decoded dim charges a zero term here while the natural
+    // twin stands; restamp idx 0 to failed: 160 while op 220/194/
+    // 209/212/213 stay pinned 900/900/2/160/1; chrome failed
+    // nat 4x4 dec 2x6: 48 with op 220/194/212 at 64/64/48;
+    // out-of-range stamps move nothing); `dom_reset` clears
+    // `images` outright, so a closed document answers gated 0 and
+    // only an explicit reload restamps fresh records in that
+    // document. Ops 0-220 keep exact semantics (ops 194/209/211/
+    // 212/213/214/215/216/218/219/220 keep their gates — pinned,
+    // with the legacy ledger). No `__hk_*` prim exposes
+    // `hokka_doc_state_op` (#19).
+    if op == 221 { return failed_adopted_decoded_image_bytes(eng); }
     0
 }
 
