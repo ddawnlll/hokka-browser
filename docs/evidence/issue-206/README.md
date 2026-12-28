@@ -3864,3 +3864,94 @@ raw/judges-batch65-pageclick.log,
 raw/judges-batch65-forminput.log,
 raw/judges-batch65-pointersel.log,
 raw/judges-batch65-citations.log.
+
+## Batch 66 — Semantic IR records resolve in named document
+
+The on-demand Semantic IR records (`semantic`,
+`core/semantic.goose`) had no named-document value read: batch
+16 routed only their length through op 8 (which BUILDS the IR
+as a side effect), batch 49 the `sem_text` name-arena length
+(op 61, pure), batch 8 the `doc_id` stamp per record (op 94),
+and batch 12/13 the epoch-gated focusable ref resolution, so a
+host composing page+chrome under one selection could count
+either document's semantic nodes yet never learn a record's
+RAW fields without switching selection and re-deriving them
+from the selection-bound semantic JSON/table bridges — the
+exact words the accessibility walk adjudicates (role, level,
+focusable flag, semantic parent index, dom_slot join, name
+span, href span, per-record doc_id). New ops 175-184 on
+`hokka_doc_state_op` answer `semantic[arg1]` role (the
+A11yRole declaration-order word 0=Engine..38=Code — the RAW
+word, never the landmark-collapsed JSON vocabulary; Goose
+enums do not cast, so the read maps through
+`semantic_role_word`), level, the RAW flags bit word (bit 1 =
+SEM_FLAG_FOCUSABLE live, never masked), parent (NONE_U32 on
+the record-0 Engine node, whose stamp leaves it at the
+default — the batch-52 raw-residue idiom), dom_slot, doc_id,
+name_off/name_len (record 0: the DocMeta title span in
+`text_buf`; later records: the accessible-name span in
+`sem_text`), href_off/href_len (a link's href val slice in
+`text_buf`, else the default 0/0 stamp), keyed by the record
+index in arg1 (record-keyed like the batch-53..65 families,
+never handle-keyed). All ten reads are PURE (never an
+`ensure_semantic` build — the op-61 precedent: a freshly
+loaded document nobody has built yet answers 0 ten times
+over at every index); out-of-range indices answer 0 for
+every field, op 178 included (a live record-0 parent reads
+NONE_U32; op 8 distinguishes the two by length). Lifecycle
+(probe-verified, core/semantic.goose
+`ensure_semantic`/`project_semantic_element`/
+`build_semantic_walk` + core/dom.goose `dom_reset`): a parse
+builds the IR lazily on the first consumer; a build clears
+`semantic`/`sem_text`, pushes record 0 (Engine, doc_id own,
+dom_slot = the doc_root slot, title span, parent NONE_U32),
+then pushes one record per projected element in preorder
+(generic unfocusable nameless elements contribute none and
+their children re-parent to the nearest projected ancestor);
+`dom_reset` clears `semantic` outright (with `sem_text`) and
+raises `semantic_dirty`/`semantic_epoch`, so a closed
+document answers 0 ten times over and reloads re-project on
+the next consumer build in that document only. Ops 0-174
+keep exact semantics. No `__hk_*` prim exposes it (#19,
+grep-verified host/js_prims.c: 0). New judge
+`judges/multidoc/semantic_record_route_doc_test.c` (RED
+`b41bb61`: 13 FAIL legs, exit 1; GREEN after the fix):
+heading levels 1 (page h1) / 2 (chrome h2), focusable-live
+link/button flags, per-document href spans (25/27), page-only
+button, record-0 Engine pins (parent NONE_U32, title lens
+8/10), preorder-forest census (parents precede children,
+slots in range, name spans inside `sem_text`, doc_id = own),
+fresh-load purity (all-zero reads build nothing, sem_text
+stays 0), selection independence, pure-read control, resets
+clearing the named document only with re-projection on
+reload, unknown doc/op/index answering 0 mutating nothing,
+batch-16/49/52 reads re-pinned. New judge wired into
+multidoc-test.
+
+Verified (Linux, bases 068499d/b41bb61): RED judge pre-fix
+RESULT FAIL exit 1 (13 legs); `semantic_record_route_doc`
+RESULT PASS; make multidoc-test PASS (52 RESULT PASS legs,
+two_docs 200 cycles growth 0 KiB, v8_forged_handle PASS,
+core_snapshot unchanged dom afd8f0618564a522 scene
+4ca1509b333d7406 sem efd68a939062bed7); make v8-judge ALL V0
+PASS (10/10); page-click-test exit 0; form-input-test ALL
+PASS; pointer-selection-test all checks passed; citations
+1620 PASS; regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915 passed, 3 failed, 0 crashed/
+timed_out — identical totals to batch 65. Full
+regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch66*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch66-red.log,
+raw/judges-batch66-semrecord.log,
+raw/judges-batch66-multidoc.log, raw/judges-batch66-v8.log,
+raw/judges-batch66-rg-help.log,
+raw/judges-batch66-rg-selftest.log, raw/judges-batch66-wpt.log,
+raw/judges-batch66-wpt.json, raw/judges-batch66-wpt.html,
+raw/judges-batch66-jsprims-grep.log,
+raw/judges-batch66-pageclick.log,
+raw/judges-batch66-forminput.log,
+raw/judges-batch66-pointersel.log,
+raw/judges-batch66-citations.log.

@@ -2460,6 +2460,50 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
     ledger_doc_bytes(doc_id)
 }
 
+// Returns the A11yRole declaration-order word (core/types.goose:
+// Engine=0 .. Code=38) for a SemanticNode role (batch 66 reads).
+fn semantic_role_word(role: A11yRole) -> u64 {
+    if role == A11yRole.Engine { return 0; }
+    if role == A11yRole.Heading { return 1; }
+    if role == A11yRole.Navigation { return 2; }
+    if role == A11yRole.Main { return 3; }
+    if role == A11yRole.Banner { return 4; }
+    if role == A11yRole.ContentInfo { return 5; }
+    if role == A11yRole.Complementary { return 6; }
+    if role == A11yRole.Region { return 7; }
+    if role == A11yRole.Article { return 8; }
+    if role == A11yRole.Form { return 9; }
+    if role == A11yRole.Link { return 10; }
+    if role == A11yRole.Button { return 11; }
+    if role == A11yRole.Textbox { return 12; }
+    if role == A11yRole.Searchbox { return 13; }
+    if role == A11yRole.Checkbox { return 14; }
+    if role == A11yRole.Radio { return 15; }
+    if role == A11yRole.Combobox { return 16; }
+    if role == A11yRole.Listbox { return 17; }
+    if role == A11yRole.Option { return 18; }
+    if role == A11yRole.MenuItem { return 19; }
+    if role == A11yRole.Tab { return 20; }
+    if role == A11yRole.Switch { return 21; }
+    if role == A11yRole.Slider { return 22; }
+    if role == A11yRole.Spinbutton { return 23; }
+    if role == A11yRole.Summary { return 24; }
+    if role == A11yRole.Img { return 25; }
+    if role == A11yRole.List { return 26; }
+    if role == A11yRole.ListItem { return 27; }
+    if role == A11yRole.Table { return 28; }
+    if role == A11yRole.Row { return 29; }
+    if role == A11yRole.Cell { return 30; }
+    if role == A11yRole.ColumnHeader { return 31; }
+    if role == A11yRole.Paragraph { return 32; }
+    if role == A11yRole.Blockquote { return 33; }
+    if role == A11yRole.Dialog { return 34; }
+    if role == A11yRole.Group { return 35; }
+    if role == A11yRole.Generic { return 36; }
+    if role == A11yRole.Text { return 37; }
+    return 38;
+}
+
 // Multiplexed per-document state query (batch 16, #206). The document-
 // state read family (counts, metadata, ledger totals, tab lifecycle)
 // and the numeric mutation family (layout, append-css, tab transitions)
@@ -3596,6 +3640,60 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     if op == 174 {
         if arg1 >= eng.atom_buckets.len { return 0; }
         return eng.atom_buckets[arg1] as u64;
+    }
+    // Batch 66 (#206): the Semantic IR RECORDS by DOCUMENT, keyed
+    // by the record index in arg1 (the batch-16 op-28 /
+    // batch-53..65 precedent; record-keyed, never handle-keyed —
+    // this multiplex does no handle->dense resolution). Ops
+    // 175-184 answer `semantic[arg1]` role (the A11yRole
+    // declaration-order word, core/types.goose 0=Engine ..
+    // 36=Generic — the RAW word, never the landmark-collapsed
+    // JSON vocabulary), level, the RAW flags bit word (bit 1 =
+    // SEM_FLAG_FOCUSABLE live, never masked to 0/1), the raw
+    // `parent` record index (NONE_U32 on the record-0 Engine
+    // node, whose stamp leaves it at the default — the batch-52
+    // raw-residue idiom), dom_slot, doc_id, name_off/name_len
+    // (record 0: the DocMeta title span in `text_buf`; later
+    // records: the accessible-name span in `sem_text`),
+    // href_off/href_len (a link's href val slice in `text_buf`,
+    // else the default 0/0 stamp). Until op 175 batch 16 had
+    // routed only the record count (op 8, which BUILDS the IR
+    // as a side effect), batch 49 the `sem_text` arena length
+    // (op 61), and batch 52 the `doc_id` stamp (op 94), so a
+    // host composing page+chrome under one selection could
+    // count either document's records yet never learn a
+    // record's raw fields without switching selection and
+    // re-deriving them from the selection-bound semantic
+    // JSON/table bridges. All ten reads are PURE (never an
+    // `ensure_semantic` build — the op-61 precedent: a freshly
+    // loaded document nobody has built yet answers 0 ten times
+    // over at every index, and a read never rebuilds, restamps
+    // or dirties either engine); out-of-range indices answer 0
+    // for every field, op 178 included (a live record-0 parent
+    // reads NONE_U32; op 8 distinguishes the two by length).
+    // Lifecycle: `ensure_semantic` clears `semantic`/`sem_text`,
+    // pushes record 0 (Engine, doc_id own, dom_slot = the
+    // doc_root slot, title span, parent NONE_U32), then
+    // `build_semantic_walk`/`project_semantic_element` push one
+    // record per projected element in preorder (generic
+    // unfocusable nameless elements contribute none and their
+    // children re-parent), and `dom_reset` clears `semantic`
+    // outright (with `sem_text`) — so a closed document answers
+    // 0 ten times over and reloads re-project on the next
+    // consumer build in that document only.
+    if op >= 175 && op <= 184 {
+        if arg1 >= eng.semantic.len { return 0; }
+        let node .= eng.semantic[arg1];
+        if op == 175 { return semantic_role_word(node.role); }
+        if op == 176 { return node.level as u64; }
+        if op == 177 { return node.flags as u64; }
+        if op == 178 { return node.parent as u64; }
+        if op == 179 { return node.dom_slot as u64; }
+        if op == 180 { return node.doc_id as u64; }
+        if op == 181 { return node.name_off as u64; }
+        if op == 182 { return node.name_len as u64; }
+        if op == 183 { return node.href_off as u64; }
+        return node.href_len as u64;
     }
     0
 }

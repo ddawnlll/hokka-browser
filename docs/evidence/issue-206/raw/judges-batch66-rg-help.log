@@ -1,0 +1,1 @@
+regression_gate --help exit 0; --self-test PASS (GATE-SELFTEST)
