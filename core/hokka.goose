@@ -3511,6 +3511,31 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if slot.alive { return 1; }
         return 0;
     }
+    // Batch 63 (#206): the free-slot STACK VALUES by DOCUMENT,
+    // keyed by the stack position in arg1 (the batch-16 op-28 /
+    // batch-53..62 precedent; position-keyed, never handle-keyed
+    // — this multiplex does no handle->dense resolution). Op 171
+    // answers `free_slots[arg1]`: the slot id at that stack
+    // position (position 0 is the stack bottom; the last position
+    // is the head `alloc_node` pops LIFO). Until op 171 batch 48
+    // had routed only the stack length (op 50) and batch 62 the
+    // slot records behind the ids (ops 168-170), so a host
+    // composing page+chrome under one selection could count
+    // either document's free slots yet never learn which slot ids
+    // await reuse, nor in which order mints pop them. The read is
+    // pure (never a pop, push, or mint); out-of-range positions
+    // answer 0. Lifecycle: `destroy_node` pushes the bumped,
+    // dead slot id (retiring rather than freeing a slot whose
+    // generation would wrap), `alloc_node` pops the head, and
+    // `compact_nodes` never touches the stack — while `dom_reset`
+    // (and tab discard) clears it outright, so a closed document
+    // answers 0 at every position (op 50 distinguishes that from
+    // a live stack whose bottom slot id happens to be 0) and
+    // reloads re-parse with an empty stack in that document only.
+    if op == 171 {
+        if arg1 >= eng.free_slots.len { return 0; }
+        return eng.free_slots[arg1] as u64;
+    }
     0
 }
 

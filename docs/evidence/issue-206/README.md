@@ -3676,3 +3676,59 @@ raw/judges-batch62-slotrecord.log,
 raw/judges-batch62-forminput.log,
 raw/judges-batch62-pageclick.log,
 raw/judges-batch62-pointersel.log.
+
+## Batch 63 — free-slot stack values resolve in named document
+
+The generational free-slot stack (`free_slots`, slot ids awaiting
+reuse, popped LIFO by `alloc_node`) had no named-document value
+read: batch 48 routed only the stack length (op 50) and batch 62
+the slot records behind the ids (ops 168-170: gen / dense /
+alive), so a host composing page+chrome could count either
+document's free slots and inspect any slot's record yet never
+learn which slot ids await reuse, nor in which order mints pop
+them. New op 171 on `hokka_doc_state_op` answers the named
+document's `free_slots[arg1]` keyed by the stack position in
+arg1 (position-keyed like the batch-53..62 families, never
+handle-keyed; position 0 is the stack bottom, the last position
+is the head `alloc_node` pops). The read is pure (never a pop,
+push, or mint); out-of-range positions answer 0. Lifecycle
+(probe-verified, core/dom.goose): `destroy_node` pushes the
+bumped, dead slot id (retiring rather than freeing a slot whose
+generation would wrap); `alloc_node` pops the head LIFO at the
+bumped generation; `compact_nodes` never touches the stack (a
+planted dead slot keeps its position through compaction and
+still pops on the next mint); `dom_reset` and tab discard clear
+it outright, so a closed document answers 0 at every position
+(op 50 distinguishes that from a live stack whose bottom slot
+id happens to be 0) and reloads re-parse with an empty stack in
+that document only. Ops 0-170 keep exact semantics. No `__hk_*`
+prim exposes it (#19, grep-verified host/js_prims.c: 0). New
+judge wired into multidoc-test.
+
+Verified (Linux, bases 9ce0762/70d641b): RED judge pre-fix RESULT
+FAIL exit 1 (13 legs); free_slot_value_route_doc RESULT PASS;
+make multidoc-test PASS (49 RESULT PASS legs, two_docs 200
+cycles growth 0 KiB, v8_forged_handle PASS, core_snapshot
+unchanged dom afd8f0618564a522 scene 4ca1509b333d7406 sem
+efd68a939062bed7); make v8-judge ALL V0 PASS (10/10);
+page-click-test exit 0; form-input-test ALL PASS;
+pointer-selection-test all checks passed; citations 1604 PASS;
+regression_gate --help exit 0 + --self-test PASS; WPT url
+(--hokka-only) 912/915 passed, 3 failed, 0 crashed/
+timed_out — identical totals to batch 62. Full regression_gate
+not re-run (pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch63*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch63-red.log,
+raw/judges-batch63-multidoc.log, raw/judges-batch63-v8.log,
+raw/judges-batch63-rg-help.log,
+raw/judges-batch63-rg-selftest.log, raw/judges-batch63-wpt.log,
+raw/judges-batch63-wpt.json, raw/judges-batch63-wpt.html,
+raw/judges-batch63-jsprims-grep.log,
+raw/judges-batch63-freeslot.log,
+raw/judges-batch63-forminput.log,
+raw/judges-batch63-pageclick.log,
+raw/judges-batch63-pointersel.log,
+raw/judges-batch63-citations.log.
