@@ -6552,6 +6552,75 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 251 { return total_decoded_image_count(eng); }
+    // Batch 130 (#206): the per-document TOTAL natural-image
+    // COUNT, keyed by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 252 answers the count of
+    // records at nonzero natural dims (nat_w/nat_h nonzero)
+    // over EVERY record — NO failed term, NO img_id term, NO
+    // dec-nonzero terms: the count twin of op 249's ungated
+    // natural total, exactly as `total_decoded_image_count`
+    // op 251 twins `total_decoded_image_bytes` op 250 on the
+    // count inside the ungated family. Until op 252 a host
+    // auditing image adoption could count the adopted natural
+    // records (op 209 — the img_id term: a failed record at
+    // img_id 0 counting here at 2 falls OUT of op 209 to 1 —
+    // the img_id separation), count the failed natural records
+    // (op 217 — the failed term: an adopted not-failed record
+    // counts here at once at 1 while op 217 stands at 0 — the
+    // failed separation, inverted), weigh ALL records at
+    // natural dims (op 249 — the charge: the idx 0 stamp counts
+    // 1 here while weighing 800 there — the count/charge
+    // separation), and count ALL records at decoded dims
+    // (op 251 — the twin gate: a record at dec_w 0 still counts
+    // here at 2 while falling out of op 251 to 1 — the dec
+    // separation; a record at nat_w 0 falls here to 1 while
+    // op 251 stands at 2 — the twin separation) yet never how
+    // many records stand at natural dims under no gate term,
+    // because op 209 demands an img_id, op 217 demands the
+    // failed term, op 249 charges bytes instead of counting,
+    // and op 251 counts decoded dims instead of natural dims.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 252 counts nat-nonzero records exactly
+    // as ops 113/114 report them; probe-verified,
+    // docs/evidence/issue-206/raw/probe-batch130.c/.log):
+    // on a live document an adopted not-failed record counts
+    // under ops 209/243 AND op 252 (the pinned overlap, here
+    // counted with no gate term for the first time), while a
+    // failed record at `img_id` 0 still counts here (2 total)
+    // while falling out of ops 209/243 (the img_id separation
+    // pinned below), and a record at `dec_w` 0 still counts
+    // here (2) while falling out of op 251 (the dec separation
+    // pinned below). Lifecycle (probe-verified): a fresh load
+    // stands at 0 (records unstamped at zero dims); a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 252 in the stamped document only (page idx 0 adopted
+    // not-failed nat 20x10 dec 5x8 img 7: 1 with ops
+    // 209/243 pinned 1/1 and op 211/217 pinned 0/0 — the failed
+    // separation, inverted — and op 249 pinned 800, the
+    // count/charge separation; idx 1 failed nat 5x5 dec 3x7
+    // img 9: 2 with ops 209/243 pinned 2/2; restamp failed
+    // img 0 nat 9x1 dec 2x3: 2 here with ops 209/243 pinned
+    // 1/1 and op 217 pinned 1 — the img_id separation;
+    // restamp failed img 4 nat 0x5 dec 3x7: 1 here by the nat
+    // terms themselves (idx 1 drops; the adopted idx 0 stands)
+    // with op 209 pinned 1, op 243 pinned 2 and op 251 pinned
+    // 2 — the twin separation, BOTH nat terms pinned by the
+    // nat 5x0 restamp likewise; restamp failed img 4 nat 5x5
+    // dec 0x9: 2 here (idx 1 still counts — NO dec terms) with
+    // ops 209/243 pinned 2/2 and op 251 pinned 1 — the dec
+    // separation, BOTH dec terms pinned by the dec 3x0 restamp
+    // likewise; idx 0 restamp failed: 2 (the failed toggle
+    // moves nothing here; both records stand at nonzero
+    // natural dims — idx 0 nat 20x10, idx 1 nat 5x5 behind
+    // dec_h 0) with op 211 pinned 2 and op 251 pinned 1;
+    // chrome failed nat 4x4 dec 2x6: 1; out-of-range stamps
+    // move nothing); `dom_reset` clears `images` outright, so
+    // a closed document answers gated 0 and only an explicit
+    // reload restamps fresh records in that document. Ops
+    // 0-251 keep exact semantics (ops 209/217/243/249/251 keep
+    // their gates — pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 252 { return total_natural_image_count(eng); }
     0
 }
 
