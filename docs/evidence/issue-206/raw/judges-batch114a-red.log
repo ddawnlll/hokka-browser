@@ -1,0 +1,12 @@
+FAIL page idx 1 failed nat5x5 dec3x7 img9: op 236 page 84 (failed decoded-gated decoded bytes, NO img_id term), op 215/235 pinned 84/100
+FAIL page idx 1 failed img0 nat9x1 dec2x3: op 236 page 24, op 224 falls to 0 (img_id separation - NO img_id term here), op 215 pinned 24
+FAIL page idx 1 failed img4 nat0x5 dec3x7: op 236 page 84 standing in full, op 234 falls to 0 (nat separation, NO nat-nonzero term here), op 216 pinned 1
+FAIL page idx 1 failed nat5x0: op 236 page 84 (nat_h 0 likewise, decoded charge stands), op 216 pinned 1
+FAIL page idx 0 restamped failed: op 236 page 160, op 215 pinned 160 (idx 0 decoded-gated at decoded dims, idx 1 at dec_h 0 falls out - dec separation), op 235 pinned 800
+FAIL chrome idx 0 failed nat4x4 dec2x6: op 236 chrome 48, page pinned 160
+FAIL out-of-range stamp (idx 99) moves no failed decoded-gated decoded bytes
+FAIL nonzero op 236 identical from chrome selection (far args ignored)
+FAIL pure reads: op 236/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: op 236 falls to 0 with cleared records, chrome pinned 48
+FAIL page reload restamps its records (ops 211/214/215/216/217/218/219/220/221/222/223/224/225/226/227/228/229/230/231/232/233/234/235/236 0); chrome pinned 48
+RESULT FAIL
