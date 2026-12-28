@@ -4453,3 +4453,52 @@ raw/judges-batch75-citations.log, raw/judges-batch75-rg-help.log,
 raw/judges-batch75-rg-selftest.log, raw/judges-batch75-wpt.log,
 raw/judges-batch75-wpt.json, raw/judges-batch75-wpt.html,
 raw/judges-batch75-jsprims-grep.log (RED commit).
+
+## Batch 76 — var() substitution scratch bytes resolve in named document
+
+The var() SUBSTITUTION SCRATCH bytes (`var_sub_buf[..]`, the
+residue `substitute_vars` leaves standing — it stages each raw
+declaration value into the scratch while resolving `var()`
+references through it, up to 8 passes, so the buffer holds the
+LAST value staged) had no named-document byte read: batch 50
+routed only the LENGTH (numeric op 72), and batches 70-75 routed
+every record SLICE (rule, doctype, Style, attrs-pool, css-layer,
+css-var, atom, node, semantic name/href), so a host composing
+page+chrome could measure either document's residue yet never
+learn the bytes the cascade staged without switching selection
+and re-deriving them from the substitution results themselves.
+New text op 47 on `hokka_doc_state_op_text` answers the whole
+scratch (arg1 unused — the text-op-0 whole-document precedent),
+a pure read that never re-substitutes; an empty scratch (a
+cascade that never staged a `var()`-bearing declaration)
+answers "". `dom_reset` NEVER clears `var_sub_buf` (the
+batch-48/50 residue idiom — cleared only by the next staging
+pass; a `var()`-free reload stages nothing and leaves the
+previous residue standing), so a closed document keeps
+answering its last residue exactly (op 72 pins the length) and
+reloads restage fresh bytes in that document only. Text ops
+0-46, numeric ops 0/72 untouched. No `__hk_*` prim (#19,
+grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 5c76fba/684da7c): RED pre-fix RESULT FAIL
+exit 1 (18 legs); varsub_route_doc RESULT PASS;
+multidoc-test PASS (62 RESULT PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10);
+page-click exit 0; form-input ALL PASS; pointer-selection all
+checks passed; citations 1674 PASS; regression_gate --help
+exit 0 + --self-test PASS; WPT url (--hokka-only) 912/915,
+3 failed, 0 crashed/timed_out (JSON identical to batch 75 modulo
+duration keys, verified programmatically). Full regression_gate
+not re-run (pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence: docs/evidence/issue-206/raw/judges-batch76*.log.
+#206 stays OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch76a-red.log,
+raw/judges-batch76-varsub.log, raw/judges-batch76-multidoc.log,
+raw/judges-batch76-v8.log, raw/judges-batch76-pageclick.log,
+raw/judges-batch76-forminput.log, raw/judges-batch76-pointersel.log,
+raw/judges-batch76-citations.log, raw/judges-batch76-rg-help.log,
+raw/judges-batch76-rg-selftest.log, raw/judges-batch76-wpt.log,
+raw/judges-batch76-wpt.json, raw/judges-batch76-wpt.html,
+raw/judges-batch76a-jsprims-grep.log (RED commit).

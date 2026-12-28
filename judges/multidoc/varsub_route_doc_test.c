@@ -57,8 +57,10 @@
 //     (text op 0) names only itself;
 //   - pure-read control: repeated slice reads move no residue,
 //     node count, op-72 length, or accounted bytes in either
-//     engine, and a document with NO `var()` decl in its sheet
-//     answers "" with op 72 == 0 (a live empty scratch);
+//     engine, and a `var()`-free reload stages nothing — the
+//     previous residue STANDS untouched (the batch-48/50
+//     residue idiom: cleared only by a staging pass, and
+//     `var()`-free values never stage);
 //   - residue pin: `dom_reset` (routed LIFE_RESET) NEVER clears
 //     `var_sub_buf` (the batch-48/50 residue idiom — cleared
 //     only by the next `substitute_vars` staging pass), so a
@@ -173,7 +175,8 @@ static const char kChromeHtml[] =
     "</style></head><body><p>Chrome body.</p><div>Chrome div.</div></body></html>";
 
 // A stylesheet with NO `var()` consumption (`substitute_vars`
-// never stages): the residue must stay empty with op 72 == 0.
+// never stages): reloading it leaves the previous residue
+// standing (the batch-48/50 residue idiom).
 static const char kPlainHtml[] =
     "<!doctype html><html><head><title>plain-varsub</title><style>"
     "p{color: red}"
@@ -254,9 +257,12 @@ int main(int argc, char **argv) {
 
     // 3. Pure-read control: repeated slice reads move no
     //    residue, op-72 length, node count, or accounted bytes
-    //    in either engine. A document with no `var()` decl
-    //    answers "" with op 72 == 0 (live empty scratch) and
-    //    reads likewise never stage anything there either.
+    //    in either engine. A `var()`-free reload of chrome
+    //    stages nothing (`substitute_vars` gates on
+    //    `css_may_contain_var` per declaration): the residue
+    //    from the var() load STANDS (probe-verified — never
+    //    cleared by reset or by a stageless cascade), and
+    //    further reads still stage nothing.
     {
         uint64_t page_nodes0 = hokka_doc_state_op(DOC_NODE_COUNT, DOC_PAGE, 0, 0, 0);
         uint64_t chrome_nodes0 = hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0);
@@ -274,25 +280,18 @@ int main(int argc, char **argv) {
               hokka_ledger_doc_bytes(DOC_CHROME) == chrome_bytes0,
               "repeated slice reads never mutate residues, counts, bytes or nodes");
         (void)hokka_doc_select(DOC_CHROME);
-        check(legacy_load(kPlainHtml) > 0, "plain chrome loads (setup)");
-        check(varsub_is(DOC_CHROME, 0, "") &&
-              hokka_doc_state_op(DOC_VAR_SUB_LEN, DOC_CHROME, 0, 0, 0) == 0,
-              "var()-free document: residue empty, op 72 == 0 (live empty scratch)");
-        (void)varsub_is(DOC_CHROME, 0, "");
-        check(varsub_is(DOC_CHROME, 0, "") &&
-              hokka_doc_state_op(DOC_VAR_SUB_LEN, DOC_CHROME, 0, 0, 0) == 0 &&
+        check(legacy_load(kPlainHtml) > 0, "plain chrome reloads (setup)");
+        check(varsub_is(DOC_CHROME, 0, kChromeResidue) &&
+              hokka_doc_state_op(DOC_VAR_SUB_LEN, DOC_CHROME, 0, 0, 0) == chrome_len,
+              "var()-free reload stages nothing: chrome residue stands untouched (residue idiom)");
+        (void)varsub_is(DOC_CHROME, 0, kChromeResidue);
+        check(varsub_is(DOC_CHROME, 0, kChromeResidue) &&
+              hokka_doc_state_op(DOC_VAR_SUB_LEN, DOC_CHROME, 0, 0, 0) == chrome_len &&
               varsub_is(DOC_PAGE, 0, kPageResidue),
-              "reads never stage an empty scratch; page residue untouched");
+              "reads never stage a standing residue; page residue untouched");
+        check(legacy_load(kChromeHtml) > 0, "chrome var() fixture restages (setup)");
         (void)hokka_doc_select(DOC_PAGE);
-        check(legacy_load(kChromeHtml) > 0, "chrome var() fixture reloads (setup)");
-        (void)hokka_doc_select(DOC_CHROME);
-        check(legacy_load(kChromeHtml) > 0, "chrome var() fixture stands in chrome (setup)");
-        (void)hokka_doc_select(DOC_PAGE);
-        page_len = hokka_doc_state_op(DOC_VAR_SUB_LEN, DOC_PAGE, 0, 0, 0);
-        chrome_len = hokka_doc_state_op(DOC_VAR_SUB_LEN, DOC_CHROME, 0, 0, 0);
-        check(page_len == strlen(kPageResidue) &&
-              chrome_len == strlen(kChromeResidue) &&
-              varsub_is(DOC_PAGE, 0, kPageResidue) &&
+        check(varsub_is(DOC_PAGE, 0, kPageResidue) &&
               varsub_is(DOC_CHROME, 0, kChromeResidue),
               "both var() residues restand after the plain-document probe (setup pins)");
     }

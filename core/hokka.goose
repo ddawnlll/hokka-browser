@@ -3857,6 +3857,24 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // answers "" at every index; a freshly loaded document nobody
 // has built yet (records empty until the first `ensure_semantic`
 // consumer) likewise answers "" — the reads never build.
+// 47 var() substitution scratch (batch 76: the whole
+// `var_sub_buf` byte string — arg1 unused, the text-op-0
+// whole-document precedent; the residue `substitute_vars`
+// (core/css.goose) leaves standing in the scratch, holding the
+// LAST raw declaration value it staged while resolving `var()`
+// references through it, up to 8 passes). Until op 47 batch 50
+// had routed only the scratch LENGTH (numeric op 72), so a host
+// composing page+chrome under one selection could measure
+// either document's residue yet never learn the bytes the
+// cascade staged without switching selection and re-deriving
+// them from the substitution results themselves. The read is
+// PURE (never a re-substitution); an empty scratch (a cascade
+// that never staged a `var()`-bearing declaration) answers "".
+// Residue: `dom_reset` NEVER clears `var_sub_buf` (the
+// batch-48/50 idiom — cleared only by the next
+// `substitute_vars` staging pass, which also re-stages fresh
+// bytes on the next cascade), so a closed document keeps
+// answering its last residue exactly (op 72 pins the length).
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -4253,6 +4271,23 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
         guard (record.href_off + record.href_len) <= eng.text_buf.len else { return ""; }
         return eng.text_buf[(record.href_off as i64)..((record.href_off + record.href_len) as i64)];
     }
+    // Batch 76 (#206): the var() SUBSTITUTION SCRATCH bytes by
+    // DOCUMENT — the whole `var_sub_buf[..]` byte string (arg1
+    // unused; the text-op-0 whole-document precedent). Each pass
+    // of `substitute_vars` (core/css.goose) stages the raw
+    // declaration into the scratch before tokenizing it for
+    // `var()` references, so the buffer stands holding the LAST
+    // value staged; `dom_reset` never clears it (the batch-48/50
+    // residue idiom — cleared only by the next staging pass), so
+    // a closed document answers its residue exactly. Until op 47
+    // batch 50 had routed only the length (numeric op 72), so a
+    // host composing page+chrome under one selection could
+    // measure either document's residue yet never learn the
+    // staged bytes without switching selection. The read is
+    // PURE (never a re-substitution); an empty scratch answers
+    // "". Ops 0-46 keep exact semantics. No `__hk_*` prim
+    // exposes `hokka_doc_state_op_text` (#19).
+    if op == 47 { return eng.var_sub_buf[..]; }
     ""
 }
 
