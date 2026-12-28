@@ -1215,6 +1215,44 @@ fn id_decoded_natural_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// With-img_id DECODED-gated DECODED image BYTES (RGBA8 per
+// decoded pixel): records carrying a nonzero `img_id` whose
+// decoded dims are BOTH nonzero — NO failed term, NO
+// nat-nonzero terms — each charging dec_w*dec_h*4 — the
+// decoded-bytes twin of `id_decoded_natural_image_bytes`
+// op 247 (batch 126, #206), exactly as
+// `id_decoded_image_bytes` op 245 twins
+// `id_natural_image_bytes` op 244 on the charge inside the
+// img_id-only family. The `img_id` term separates it from
+// op 236 (a failed record at img_id 0 weighs there at 24
+// while falling here — the img_id separation); NO failed
+// term separates it from op 239 (an adopted not-failed
+// record weighs here at once at 160 while op 239 stands at
+// 0 — the failed separation, inverted); the dec terms
+// separate it from op 245 (a record restamped to dec_w 0
+// charges a zero term there while falling here — the
+// dec-gate separation); NO nat-nonzero terms separate it
+// from op 231 (a record restamped to nat_w 0 still weighs
+// its decoded bytes here in full while falling out of
+// op 231 — the nat separation); the decoded charge
+// separates it from op 247's natural charge on the same
+// gate (the same stamps weigh 800 there while weighing 160
+// here — the charge separation). This sum has the exact
+// gate of `id_decoded_image_count` op 246 and of
+// `id_decoded_natural_image_bytes` op 247 — pinned equality
+// of the gate on every stamp — and charges decoded bytes
+// where op 246 counts records and op 247 charges natural
+// bytes.
+fn id_decoded_decoded_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.img_id != 0 && im.dec_w != 0 && im.dec_h != 0 {
+            b += ((im.dec_w as u64) * (im.dec_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {

@@ -1,0 +1,59 @@
+cd host/v8-host && cargo run --release
+ Downloading crates ...
+  Downloaded crc32fast v1.5.6
+  Downloaded fslock v0.2.1
+  Downloaded errno v0.3.15
+  Downloaded link_args v0.6.0
+  Downloaded home v0.5.12
+  Downloaded rustc-hash v2.1.4
+  Downloaded adler v1.0.2
+  Downloaded cfg-if v1.0.5
+  Downloaded clang-sys v1.9.1
+  Downloaded either v1.19.0
+  Downloaded glob v0.3.4
+  Downloaded libloading v0.8.9
+  Downloaded paste v1.0.15
+  Downloaded quote v1.0.47
+  Downloaded shlex v1.3.0
+  Downloaded shlex v2.0.1
+  Downloaded which v6.0.3
+  Downloaded cexpr v0.6.0
+  Downloaded find-msvc-tools v0.1.17
+  Downloaded jobserver v0.1.35
+  Downloaded unicode-ident v1.0.27
+  Downloaded bitflags v2.13.2
+  Downloaded log v0.4.35
+  Downloaded miniz_oxide v0.7.4
+  Downloaded proc-macro2 v1.0.107
+  Downloaded minimal-lexical v0.2.1
+  Downloaded prettyplease v0.2.37
+  Downloaded memchr v2.8.3
+  Downloaded nom v7.1.3
+  Downloaded regex v1.13.2
+  Downloaded cc v1.13.0
+  Downloaded itertools v0.13.0
+  Downloaded aho-corasick v1.1.5
+  Downloaded bindgen v0.71.1
+  Downloaded syn v2.0.119
+  Downloaded ada-url v4.0.0
+  Downloaded regex-syntax v0.8.12
+  Downloaded rustix v0.38.44
+  Downloaded regex-automata v0.4.19
+  Downloaded libc v0.2.191
+  Downloaded linux-raw-sys v0.4.15
+  Downloaded v8 v136.0.0
+  Downloaded gzip-header v1.1.0
+   Compiling hokka-v8-host v0.2.0 (/home/quant/src/hokka-336h/host/v8-host)
+    Finished `release` profile [optimized] target(s) in 16.87s
+     Running `build/cargo110/release/hokka-v8-host`
+[PASS] V0-1: intent-driven step, real V8 eval, and one-way JS->Goose export
+[PASS] V0-2: nested dispatch, live remove/add, real JS throw, capture/target/bubble
+[PASS] V0-3: real TerminateExecution in nested dispatch (66.1 ms, depth=0, isolate recovered)
+[PASS] V0-4: generational handles unlink/destroy + compaction
+[PASS] V0-5: memory reclamation with V8 alive (RSS KiB: start=25488, peak=91752, after_trim=25488)
+[PASS] V0-6: wrapper identity, UTF-8/astral strings, and GC finalization (finalized=51)
+[PASS] V0-7: Promise & microtask checkpoint ordering (sync,p1:1,p2:2)
+[PASS] V0-8: real V8 ES Modules with cyclic dependency (result=42)
+[PASS] V0-9: real V8 WebAssembly sync + async compile smoke (42:42)
+[PASS] V0-10: multi-isolate lifecycle & arbitrary-order disposal (4 isolates, order 2->0->3->1)
+ALL V0 REAL-V8 JUDGES PASSED
