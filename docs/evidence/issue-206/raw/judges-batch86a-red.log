@@ -1,0 +1,23 @@
+FAIL op 190 answers each document's stamped width (page 800000, chrome 1024000)
+FAIL width stamps identical from chrome selection (selection-independent)
+FAIL width stamps identical from page selection (selection-independent)
+FAIL page layout restamps its width word to 1200250 (fractional, milli-exact)
+FAIL page layout leaves chrome width and both height words pinned
+FAIL chrome layout restamps its width word to 400500 (fractional, milli-exact)
+FAIL chrome layout leaves page width and both height words pinned
+FAIL repeated op-190 reads never mutate widths, heights, nodes or bytes
+FAIL page closed: width word KEEPS its last stamp (reset residue, op 190 at 1200250)
+FAIL page reset leaves chrome width word pinned
+FAIL reloaded page width word restamps to 800000 (fresh load)
+FAIL page reload leaves chrome width word pinned
+FAIL chrome closed: width word KEEPS its last stamp (reset residue, op 190 at 400500)
+FAIL chrome reset leaves page width word pinned
+FAIL reloaded chrome width word restamps to 1024000 (fresh load)
+FAIL chrome reload leaves page width word pinned
+FAIL sub-64 legacy width stamps the 900.0 floor (op 190 at 900000)
+FAIL page floor load leaves chrome width word untouched
+FAIL restored page width word back to 800000
+FAIL batch-16 pinned reads stand (counts, width words)
+FAIL arg1/arg2/arg_bytes ignored: far-out-of-range args still answer the standing stamps
+FAIL unknown-doc/op and ignored-arg reads mutate no widths, heights, counts, bytes or nodes
+RESULT FAIL
