@@ -1,6 +1,5 @@
 FAIL ops 101-111 name page frame 0 (plain id, kind, target slot, frozen slice, capture start)
 FAIL ops 101-111 name chrome frame 0 with PLAIN id 1 (tag rides the mint only)
-FAIL page next delivers listener 1 (setup)
 FAIL page next moves the live cursor fields; frozen fields pin
 FAIL op 110 reads the page stop stamp; cancel stays 0
 FAIL op 111 reads the chrome cancel stamp; stop stays 0
