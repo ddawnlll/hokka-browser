@@ -83,7 +83,7 @@ Ops 0-271 untouched. No `__hk_*` prim (#19, grep-verified: 0
 matches for hokka_doc_state_op in host/js_prims.c). Wired into
 multidoc-test.
 
-Verified (Linux, bases SHA-RED RED / SHA-FIX): RED pre-fix
+Verified (Linux, base 77d9aa3 RED): RED pre-fix
 RESULT FAIL exit 1 (7 legs); unfailedidnatdecb RESULT PASS;
 multidoc-test PASS (RESULT PASS legs incl. core_snapshot);
 prior image-family judges re-run PASS (57, incl. unfailediddec);
