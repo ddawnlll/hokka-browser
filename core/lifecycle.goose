@@ -3301,6 +3301,41 @@ fn total_natural_decoded_image_bytes(eng: Engine&) -> u64 {
 fn total_image_count(eng: Engine&) -> u64 {
     eng.images.len as u64
 }
+// With-img_id NATURAL-dims image RECORD count: every record
+// carrying a nonzero `img_id` whose natural dims are BOTH
+// nonzero — NO failed term, NO dec-nonzero terms — the count
+// twin of `id_natural_image_bytes` op 244 (batch 122, #206)
+// on the natural gate, exactly as
+// `failed_id_natural_image_count` op 226 twins
+// `id_image_count` op 243 on the nat terms inside the failed
+// family and this count twins op 226 on the failed word —
+// the ungated twin of `unfailed_id_natural_image_count`
+// op 279 (batch 157, #206). The img_id separation from
+// op 252 (a failed record restamped to img_id 0 still counts
+// there at 2 total while this falls to 1); NO failed term
+// separates it from op 226 (an adopted not-failed record
+// counts here at once at 1 while op 226 stands at 0 — the
+// failed separation, inverted); the nat terms separate it
+// from op 243 (a record restamped to nat_w 0 still counts
+// there at 2 while this holds at 1 — the nat separation);
+// NO dec terms separate it from op 246 (a record behind
+// dec_w 0 still counts here at 2 while op 246 falls to 1 —
+// the dec separation); the count separates it from op 244's
+// byte charge on the img_id gate (the idx 0 stamp counts 1
+// here while weighing 800 there — the count/charge
+// separation). This count and ops 279/226 partition the
+// img_id+natural record total against the parent op 243
+// itself — pinned equality of the partition on every stamp.
+fn id_natural_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.img_id != 0 && im.nat_w != 0 && im.nat_h != 0 {
+            b += 1;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
