@@ -1,0 +1,15 @@
+FAIL page idx 0 adopted not-failed nat20x10 dec5x8 img7: op 247 page 800 at once (NO failed term here; img_id+dec gate charging nat bytes), op 230 pinned 800 (pinned overlap), op 211/238 pinned 0/0 (failed separation, inverted)
+FAIL page idx 1 failed nat5x5 dec3x7 img9: op 247 page 900 (both records weigh natural bytes under the img_id+dec gate: 800+100), op 230 pinned 900, op 238 pinned 100 (failed separation)
+FAIL page idx 1 failed img0 nat9x1 dec2x3: op 247 page 800 (idx 1 falls at img_id 0, adopted idx 0 weighs its natural bytes - the img_id term), op 235 pinned 36, op 238 pinned 0, op 230 pinned 800
+FAIL page idx 1 failed img4 nat0x5 dec3x7: op 247 page 800 (idx 1 charges a zero term here - NO nat-nonzero terms), op 230 pinned 800, op 238 pinned 0, op 246 pinned 2 (nat separation)
+FAIL page idx 1 failed img4 nat5x0 dec3x7: op 247 page 800 (nat_h 0 likewise - idx 1 charges a zero term here), op 230 pinned 800, op 246 pinned 2 (nat separation)
+FAIL page idx 1 failed img4 nat5x5 dec0x9: op 247 page 800 (idx 1 falls at dec_w 0 - the dec terms here; adopted idx 0 stands), op 244 pinned 900, op 238 pinned 0, op 230 pinned 800 (dec separation)
+FAIL page idx 1 failed img4 nat5x5 dec3x0: op 247 page 800 (dec_h 0 likewise - idx 1 falls), op 244 pinned 900, op 213 pinned 1, op 245 pinned 160 (dec separation)
+FAIL page idx 0 restamped failed: op 247 page 800 (failed toggle moves nothing here - NO failed term; idx 0 weighs at nat 20x10, idx 1 falls at dec_h 0), op 211/222 pinned 2/2, op 238 pinned 800, op 213 pinned 1
+FAIL chrome idx 0 failed nat4x4 dec2x6: op 247 chrome 64, page pinned 800
+FAIL out-of-range stamp (idx 99) moves no with-img_id decoded-gated natural bytes
+FAIL nonzero op 247 identical from chrome selection (far args ignored)
+FAIL pure reads: op 247/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: op 247 falls to 0 with cleared records, chrome pinned 64
+FAIL page reload restamps its records (ops 211/214/215/216/217/218/219/220/221/222/223/224/225/226/227/228/229/230/231/232/233/234/235/236/237/238/239/240/241/242/243/244/245/246/247 0); chrome pinned 64
+RESULT FAIL
