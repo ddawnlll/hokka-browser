@@ -1,0 +1,19 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doctype_text_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doctype_text_route_doc_test
+FAIL page slices name name/public/system exactly
+FAIL chrome slices name name/public exactly; absent system answers empty (live record)
+FAIL cross-document absence: no record carries the other document's bytes
+FAIL slices identical from chrome selection (selection-independent)
+FAIL slices identical from page selection (selection-independent)
+FAIL reloaded page record 0: name html, public empty, system pinned
+FAIL page reload leaves chrome slices pinned
+FAIL reloaded chrome record 0: name html, public/system empty (live record)
+FAIL chrome reload leaves page slices pinned
+FAIL repeated slice reads never mutate slices, counts, bytes or nodes
+FAIL page reset leaves chrome slices pinned
+FAIL reloaded page re-parses fresh slices (SYSTEM-only record gone)
+FAIL page reload leaves chrome slices pinned
+FAIL chrome reset leaves page slices pinned
+FAIL reloaded chrome re-parses fresh slices (no-id record gone)
+FAIL unknown-doc/op/index slice reads mutate no slices, counts, bytes or nodes
+RESULT FAIL
+exit=1
