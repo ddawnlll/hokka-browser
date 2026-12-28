@@ -8204,3 +8204,89 @@ raw/judges-batch143-wpt.log, raw/judges-batch143-wpt.json,
 raw/judges-batch143-wpt.html, raw/cmp-batch143.py/.log,
 raw/probe-batch143.c/log, raw/run-batch143.py.
 raw/judges-batch143-<family>.log (50 prior-family re-runs).
+
+
+
+## Batch 144 (#206): op 266 — unfailed natural-gated decoded bytes
+
+Numeric op 266 on `hokka_doc_state_op` sums `dec_w*dec_h*4` over records
+with `failed == 0` AND `nat_w != 0 && nat_h != 0` — NO img_id term, NO
+dec-nonzero terms (the natural-gated-decoded-bytes twin of batch-138 op
+260's unfailed natural count; the complement twin of
+`failed_natural_decoded_image_bytes` op 237). Until op 266 a host
+auditing image adoption could weigh the unfailed records at decoded
+dims without natural terms (op 258 — a record at nat_w 0 falls here
+while weighing a zero term there), count the unfailed records at
+natural dims (op 260 — the same stamps count 1 there while weighing
+160 here), weigh the unfailed records at both dims at decoded dims
+(op 263 — the same stamps weigh 160 there while weighing 160 here,
+pinned overlap; separated structurally by the nat terms here against
+the both-dims gate there), weigh the unfailed records at decoded dims
+at decoded dims (op 265 — the same stamps weigh 160 there while
+weighing 160 here, pinned overlap on every stamp where the unfailed
+record stands at both dims; separated jointly, never by a figure
+alone here, by the nat-gated op 237 twin here against the dec-gated
+op 236 beside it at the nat-zero stamps, where op 265 + op 236 ==
+244 == op 248 still partitions while op 266 + op 237 == 160 against
+op 250 at 244), weigh the FAILED records at natural dims at decoded
+dims (op 237 — this sum resolves op 266 + op 237 against op 250 ONLY
+where every nat-gated record carries decoded dims under the charge,
+pinned 160+84==244, 160+24==184, 160+0==160, 0+160==160, 0+48==48 in
+chrome; at nat_w 0 and nat_h 0 on the failed record the partition is
+DENIED, 160+0==160 against op 250 at 244 — the pinned natural-gate
+denial, the failed record at natural-zero dims falling BOTH sums
+while the dec-gated partition at op 265/op 236 still holds), weigh
+the ungated total decoded bytes (op 250 — the adopted idx 0 weighs
+the same 160 here at once, pinned overlap; the nat-zero failed record
+still weighs there at 244 while falling here), and weigh the
+failed-with-img_id natural-gated records (op 240 — the adopted idx 0
+weighs the same 160 here at once, pinned overlap; the failed img_id-0
+record charges 24 under op 237 while it and op 240 stand at 0 — the
+pinned img_id separation on the failed side) yet never how many
+DECODED bytes the records stand UNFAILED at natural dims weigh under
+no other term. Pure, keyed by nothing.
+
+Probe-verified (probe-batch144.c/.log, op 237/op 240/op 250 pins):
+fresh 0/0 (op 256 at 2/1); idx0 adopted not-failed: 160 with op 250
+pinned 160, op 237/240 pinned 0/0, op 265 pinned 160 (partition
+160+0==160); idx1 failed img9 nat5x5 dec3x7: 160 still with op
+237/240 pinned 84/84, op 250 pinned 244 (partition 160+84==244);
+failed img0 nat9x1 dec2x3: 160 still with op 237 pinned 24, op 240
+pinned 0, op 250 pinned 184 (partition 160+24==184, the pinned
+img_id separation on the failed side); failed img4 nat0x5 / nat5x0:
+160 still each with op 237/240 pinned 0/0, op 250 pinned 244
+(partition DENIED 160+0==160 against 244, while op 265+op236==244==
+op248 partitions at the same stamps); failed img4 dec0x9 / dec3x0:
+160 still each with op 237 pinned 0, op 250 pinned 160 (partition
+160+0==160); idx0 restamp failed: 0 with ops 237/240/250 pinned
+160/160/160 (partition 0+160==160); chrome failed img11 nat4x4
+dec2x6: 0 with ops 237/240/250 pinned 48/48/48 (partition 0+48==48);
+OOR stamps move nothing; dom_reset gated 0, reload restores the zero
+sum with op 256 back to 2.
+Ops 0-265 untouched. No `__hk_*` prim (#19, grep-verified: 0 matches
+for hokka_doc_state_op in host/js_prims.c). Wired into multidoc-test.
+
+Verified (Linux, base e508f28 RED): RED pre-fix RESULT FAIL exit 1
+(7 legs); unfailednatdecb RESULT PASS; multidoc-test PASS (130
+RESULT PASS legs, core_snapshot included); prior image-family
+judges re-run PASS (51, incl. unfaileddecdedb); v8-judge ALL V0
+REAL-V8 JUDGES PASSED (own CARGO_TARGET_DIR=build/cargo144);
+page-click exit 0; form-input ALL PASS; pointer-selection RESULT all
+checks passed; citations 2125 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915, 3 failed,
+0 crashed/timed_out (JSON identical to batch 143 modulo
+duration/time keys). Full regression_gate not re-run (pre-existing
+m2_net denial failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch144*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch144a-red.log,
+raw/judges-batch144-unfailednatdecb.log (in multidoc log),
+raw/judges-batch144-multidoc.log, raw/judges-batch144-v8.log,
+raw/judges-batch144-pageclick.log, raw/judges-batch144-forminput.log,
+raw/judges-batch144-pointersel.log, raw/judges-batch144-citations.log,
+raw/judges-batch144-rg-help.log, raw/judges-batch144-rg-selftest.log,
+raw/judges-batch144-wpt.log, raw/judges-batch144-wpt.json,
+raw/judges-batch144-wpt.html, raw/cmp-batch144.py/.log,
+raw/probe-batch144.c/log, raw/run-batch144.py.
+raw/judges-batch144-<family>.log (51 prior-family re-runs).

@@ -1909,6 +1909,68 @@ fn unfailed_decoded_decoded_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// UNFAILED natural-gated DECODED image BYTES (RGBA8 per decoded
+// pixel): the sum of dec_w*dec_h*4 over every record whose host
+// decode stamp did not fail (`failed == 0`, the word the
+// per-record read reports) AND whose natural dims are BOTH
+// nonzero — NO img_id term, NO dec-nonzero terms — the
+// natural-gated-decoded-bytes twin of
+// `unfailed_natural_image_count` op 260 (batch 144, #206),
+// exactly as `failed_natural_decoded_image_bytes` op 237
+// charges decoded bytes on the failed natural gate and this
+// sum twins op 237 on the failed word — the eleventh complement
+// read in the family, arriving as the natural-gated twin of
+// batch 143's decoded-gated decoded-bytes twin. The complement
+// separation from op 250 (once any record stands failed at
+// natural dims, op 250 still weighs it at 244 total while this
+// sum stands at 160; with the adopted record restamped failed
+// it stands at 160 while this sum stands at 0); the partition
+// separation from op 237 (this sum resolves op 266 + op 237
+// against op 250 ONLY where every nat-gated record carries
+// decoded dims under the charge — pinned 160+84==244 with one
+// record failed at nat 5x5 dec 3x7 img 9, 160+24==184 at
+// img_id 0, 160+0==160 at dec_w 0, 0+160==160 with idx 0
+// restamped failed, and 0+48==48 in chrome — and DENIED at
+// nat_w 0 and nat_h 0 on the failed record, 160+0==160 against
+// op 250 at 244: the pinned natural-gate denial, the failed
+// record at natural-zero dims falling BOTH sums while
+// op 265 + op 236 == 244 == op 248 still partitions at the
+// same stamps); the adopted separation from op 250 (the
+// adopted idx 0 weighs the same 160 here at once — pinned
+// overlap); the img_id separation from op 240 (the adopted
+// idx 0 weighs the same 160 here at once — pinned overlap;
+// the failed img_id-0 record charges 24 under op 237 while
+// it and op 240 stand at 0 — the img_id separation on the
+// failed side); the dims separation from op 258 (this sum
+// additionally demands both natural dims nonzero — a record
+// at nat_w 0 falls here while weighing a zero term there);
+// the both-dims twin overlap with op 263 (identical figures
+// on every stamp where the unfailed record stands at both
+// dims — separated structurally by the nat terms here against
+// the both-dims gate there); the gate twin overlap with
+// op 265 (identical figures on every stamp in this judge
+// where the unfailed record stands at both dims — separated
+// jointly, never by a figure alone here, by the nat-gated
+// op 237 twin here against the dec-gated op 236 beside it at
+// the nat-zero stamps); the count/charge separation from
+// op 260 (the same stamps count 1 there while weighing 160
+// here); the charge separation from op 264's natural twin
+// (the idx 0 stamp weighs 800 there while weighing 160 here).
+// This sum and op 237 partition the natural-gated decoded-
+// byte total against the ungated parent op 250 — pinned
+// equality of the partition wherever every nat-gated record
+// carries decoded dims, with the nat-zero stamps pinned as
+// the denial.
+fn unfailed_natural_decoded_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed == 0 && im.nat_w != 0 && im.nat_h != 0 {
+            b += ((im.dec_w as u64) * (im.dec_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
