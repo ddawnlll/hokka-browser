@@ -3894,6 +3894,22 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // at the next load, which re-decodes fresh bytes or borrows
 // and leaves it empty), so a closed document keeps answering
 // its last copy exactly (op 75 pins the length).
+// 49 stress buffer (batch 78: the whole `stress_buf` byte
+// string — arg1 unused, the text-op-0 whole-document
+// precedent; the judged-memory allocation buffer
+// `hokka_stress_alloc__doc` clears then fills with
+// deterministic bytes (`((i >> 12) & 255)` per index) in the
+// SELECTED document). Until op 49 batch 50 had routed only
+// the allocation LENGTH (numeric op 74), so a host composing
+// page+chrome under one selection could measure either
+// document's allocation yet never learn the bytes it holds
+// without switching selection and re-deriving them. The read
+// is PURE (never a re-allocation); a never-allocated document
+// answers "". Residue: `dom_reset` NEVER clears `stress_buf`
+// (the batch-50 idiom — cleared only by `hokka_stress_alloc`
+// itself, 0 or the clear inside the next allocation), so a
+// closed document keeps answering its last allocation exactly
+// (op 74 pins the length).
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -4328,6 +4344,25 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
     // exact semantics. No `__hk_*` prim exposes
     // `hokka_doc_state_op_text` (#19).
     if op == 48 { return eng.decoded_html[..]; }
+    // Batch 78 (#206): the STRESS-BUFFER bytes by DOCUMENT —
+    // the whole `stress_buf[..]` byte string (arg1 unused; the
+    // text-op-0 whole-document precedent).
+    // `hokka_stress_alloc__doc` clears then pushes `n_bytes`
+    // deterministic bytes (`((i >> 12) & 255)` per index `i`)
+    // into the SELECTED document's buffer, so the buffer stands
+    // holding exactly the judged allocation; `dom_reset` never
+    // clears it (the batch-50 idiom — cleared only by
+    // `hokka_stress_alloc` itself, 0 or the clear inside the
+    // next allocation), so a closed document answers its last
+    // allocation exactly. Until op 49 batch 50 had routed only
+    // the length (numeric op 74), so a host composing
+    // page+chrome under one selection could measure either
+    // document's allocation yet never learn its bytes without
+    // switching selection. The read is PURE (never a
+    // re-allocation); a never-allocated buffer answers "".
+    // Ops 0-48 keep exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op_text` (#19).
+    if op == 49 { return eng.stress_buf[..]; }
     ""
 }
 

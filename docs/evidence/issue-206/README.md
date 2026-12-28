@@ -4551,3 +4551,47 @@ raw/judges-batch77-citations.log, raw/judges-batch77-rg-help.log,
 raw/judges-batch77-rg-selftest.log, raw/judges-batch77-wpt.log,
 raw/judges-batch77-wpt.json, raw/judges-batch77-wpt.html,
 raw/judges-batch77a-jsprims-grep.log (RED commit).
+
+## Batch 78 — stress-buffer bytes resolve in named document
+
+The STRESS-BUFFER bytes (`stress_buf[..]`, the judged-memory
+allocation buffer `hokka_stress_alloc__doc` clears then fills
+with deterministic bytes (`((i >> 12) & 255)` per index) in the
+SELECTED document) had no named-document byte read: batch 50
+routed only the LENGTH (numeric op 74), and batches 76-77
+routed the var() scratch and decoded-html copy bytes, so a
+host composing page+chrome could measure either document's
+allocation yet never learn its bytes without switching
+selection and re-deriving them. New text op 49 on
+`hokka_doc_state_op_text` answers the whole buffer (arg1
+unused — the text-op-0 whole-document precedent), a pure read
+that never re-allocates; a never-allocated document answers
+"". `dom_reset` NEVER clears `stress_buf` (the batch-50 idiom
+— cleared only by `hokka_stress_alloc` itself, 0 or the clear
+inside the next allocation), so a closed document keeps
+answering its last allocation exactly (op 74 pins the length)
+and reloads keep the standing buffer. Text ops 0-48, numeric
+ops 0/74 untouched. No `__hk_*` prim (#19, grep-verified).
+Wired into multidoc-test.
+
+Verified (Linux, bases df34218/f0d8d9f): RED pre-fix RESULT
+FAIL exit 1 (20 legs); stress_route_doc RESULT PASS;
+multidoc-test PASS (64 RESULT PASS legs, core_snapshot
+unchanged); v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10);
+page-click exit 0; form-input ALL PASS; pointer-selection
+all checks passed; citations 1684 PASS; regression_gate
+--help exit 0 + --self-test PASS; WPT url (--hokka-only)
+912/915, 3 failed, 0 crashed/timed_out (JSON identical to
+batch 77 modulo the `hokka_duration_ms` key, verified
+programmatically). Evidence:
+docs/evidence/issue-206/raw/judges-batch78*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch78a-red.log,
+raw/judges-batch78-stress.log, raw/judges-batch78-multidoc.log,
+raw/judges-batch78-v8.log, raw/judges-batch78-pageclick.log,
+raw/judges-batch78-forminput.log, raw/judges-batch78-pointersel.log,
+raw/judges-batch78-citations.log, raw/judges-batch78-rg-help.log,
+raw/judges-batch78-rg-selftest.log, raw/judges-batch78-wpt.log,
+raw/judges-batch78-wpt.json, raw/judges-batch78-wpt.html,
+raw/judges-batch78a-jsprims-grep.log (RED commit).
