@@ -1,0 +1,61 @@
+fix(core,#206): unfailed decoded-gated natural bytes resolve in named document (batch 142)
+
+Op 264 weighs unfailed records at decoded dims charging natural dims,
+op 259 counts them, op 235 weighs the failed twin at decoded dims
+charging natural dims, op 247 weighs the img_id+dec records charging
+natural dims, op 257 weighs unfailed records at natural dims without
+decoded terms, op 262 weighs the unfailed both-dims records at natural
+dims, and op 263 weighs them at decoded dims — so until now a host
+auditing image adoption could count the unfailed decoded records,
+weigh the failed decoded records at natural dims, weigh the
+img_id+dec records at natural dims, weigh the unfailed records at
+natural dims, weigh the unfailed both-dims records at natural dims
+and weigh the unfailed both-dims records at decoded dims yet never how
+many NATURAL bytes stand UNFAILED at decoded dims under no other term:
+an adopted not-failed record weighs here at once at 800 while op 235
+stands at 0, a failed record falls here while op 247 still weighs it
+at 900 total, and with idx 0 restamped failed this sum stands at 0
+while op 247 stands at 800, resolving op264 + op235 == op247 wherever
+every dec-gated record carries an img_id (800+0==800, 800+100==900,
+800+0==800 at nat_w 0, 800+0==800 at dec_w 0, 0+800==800, 0+64==64 in
+chrome), with the img_id-0 stamp pinned as the separation
+(800+36==836 against op247 at 800 — op247 demands img_id, op264 does
+not).
+
+New numeric op 264 on hokka_doc_state_op sums nat_w*nat_h*4 over
+records with failed == 0 AND dec_w != 0 && dec_h != 0 (NO img_id term,
+NO nat-nonzero terms) — the decoded-gated-natural-bytes twin of
+unfailed_decoded_image_count op 259, exactly as
+failed_decoded_natural_image_bytes op 235 charges natural bytes on
+the failed decoded gate; this sum twins op 235 on the failed word —
+the ninth complement read in the family. Pure, keyed by nothing.
+
+Probe-verified (probe-batch142.c/.log op 235/op 247 pins):
+fresh 0/0 (op 256 at 2/1); idx0 adopted not-failed: 800 with op 247
+pinned 800, op 235 pinned 0, op 262 pinned 800; idx1 failed: 800
+still with op 235 pinned 100 and op 247 pinned 900 (partition
+800+100==900); img0 restamp: 800 still with op 235 pinned 36 and
+op 247 pinned 800 (pinned img_id separation); nat0x5/nat5x0 restamps
+on the failed record: 800 still each with op 235 pinned 0; dec0x9/
+dec3x0 restamps: 800 still each with op 235 pinned 0; idx0 restamp
+failed: 0 with op 235 pinned 800, op 247 pinned 800 (partition
+0+800==800); chrome failed: 0 with op 235 pinned 64 (partition
+0+64==64); OOR stamps move nothing; dom_reset gated 0, reload
+restores the zero sum with op 256 back to 2.
+
+Ops 0-263 untouched. No __hk_* prim (#19, grep-verified).
+Wired into multidoc-test.
+
+Verified (Linux, base 5738962): RED pre-fix RESULT FAIL exit 1
+(7 legs); unfaileddecnatb RESULT PASS; multidoc-test PASS (128
+RESULT PASS legs, core_snapshot included); prior image-family
+judges re-run PASS (49, incl. unfailedbothdb); v8-judge ALL V0
+REAL-V8 JUDGES PASSED (own CARGO_TARGET_DIR=build/cargo142);
+page-click exit 0; form-input ALL PASS; pointer-selection RESULT
+all checks passed; citations 2111 PASS; regression_gate --help
+exit 0 + --self-test PASS; WPT url (--hokka-only) 912/915, 3 failed,
+0 crashed/timed_out (JSON identical to batch 141 modulo
+duration/time keys). Full regression_gate not re-run (pre-existing
+m2_net denial failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch142*.log. #206 stays OPEN.
+Not pushed to main.
