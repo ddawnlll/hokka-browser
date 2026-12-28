@@ -4502,3 +4502,52 @@ raw/judges-batch76-citations.log, raw/judges-batch76-rg-help.log,
 raw/judges-batch76-rg-selftest.log, raw/judges-batch76-wpt.log,
 raw/judges-batch76-wpt.json, raw/judges-batch76-wpt.html,
 raw/judges-batch76a-jsprims-grep.log (RED commit).
+
+## Batch 77 — decoded-html copy bytes resolve in named document
+
+The DECODED-HTML COPY bytes (`decoded_html[..]`, the non-UTF-8
+decode buffer `decode_html_to_utf8` fills standing in the
+engine — the exact UTF-8 body `html_parse` /
+`parse_html_into_eng` consumed when the raw transport bytes
+transcoded) had no named-document byte read: batch 50 routed
+only the LENGTH (numeric op 75), and batches 70-76 routed every
+record SLICE plus the var() substitution scratch, so a host
+composing page+chrome could measure either document's copy yet
+never learn its bytes without switching selection and
+re-deriving them from a second decode of the raw transport
+bytes the host may no longer hold. New text op 48 on
+`hokka_doc_state_op_text` answers the whole copy (arg1 unused —
+the text-op-0 whole-document precedent), a pure read that never
+re-decodes; a borrowed valid-UTF-8 buffer leaves the copy EMPTY
+(the decode clears before its validity check), answering "".
+`dom_reset` NEVER clears `decoded_html` (the batch-50 idiom —
+cleared only inside `decode_html_to_utf8` at the next load,
+which re-decodes fresh bytes or borrows and leaves it empty),
+so a closed document keeps answering its last copy exactly
+(op 75 pins the length) and reloads re-decode fresh bytes in
+that document only. Text ops 0-47, numeric ops 0/75 untouched.
+No `__hk_*` prim (#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 6344788/f5787df): RED pre-fix RESULT FAIL
+exit 1 (17 legs); decoded_route_doc RESULT PASS; multidoc-test
+PASS (63 RESULT PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); v8-judge
+ALL V0 REAL-V8 JUDGES PASSED (10/10); page-click exit 0;
+form-input ALL PASS; pointer-selection all checks passed;
+citations 1679 PASS; regression_gate --help exit 0 + --self-test
+PASS; WPT url (--hokka-only) 912/915, 3 failed, 0
+crashed/timed_out (JSON identical to batch 76 modulo the
+`hokka_duration_ms` key, verified programmatically). Full
+regression_gate not re-run (pre-existing m2_net denial failure
+since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch77*.log.
+#206 stays OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch77a-red.log,
+raw/judges-batch77-decoded.log, raw/judges-batch77-multidoc.log,
+raw/judges-batch77-v8.log, raw/judges-batch77-pageclick.log,
+raw/judges-batch77-forminput.log, raw/judges-batch77-pointersel.log,
+raw/judges-batch77-citations.log, raw/judges-batch77-rg-help.log,
+raw/judges-batch77-rg-selftest.log, raw/judges-batch77-wpt.log,
+raw/judges-batch77-wpt.json, raw/judges-batch77-wpt.html,
+raw/judges-batch77a-jsprims-grep.log (RED commit).

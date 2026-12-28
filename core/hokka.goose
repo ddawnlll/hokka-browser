@@ -3875,6 +3875,25 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // `substitute_vars` staging pass, which also re-stages fresh
 // bytes on the next cascade), so a closed document keeps
 // answering its last residue exactly (op 72 pins the length).
+// 48 decoded-html copy (batch 77: the whole `decoded_html`
+// byte string — arg1 unused, the text-op-0 whole-document
+// precedent; the non-UTF-8 decode copy `decode_html_to_utf8`
+// (core/encoding.goose) fills standing in the engine, holding
+// the exact UTF-8 body `html_parse` / `parse_html_into_eng`
+// consumed when the raw transport bytes transcoded). Until
+// op 48 batch 50 had routed only the copy LENGTH (numeric op
+// 75), so a host composing page+chrome under one selection
+// could measure either document's copy yet never learn its
+// bytes without switching selection and re-deriving them from
+// a second decode of the raw transport bytes the host may no
+// longer hold. The read is PURE (never a re-decode); a
+// borrowed valid-UTF-8 buffer leaves the copy EMPTY (the
+// decode clears before its validity check), answering "".
+// Residue: `dom_reset` NEVER clears `decoded_html` (the
+// batch-50 idiom — cleared only inside `decode_html_to_utf8`
+// at the next load, which re-decodes fresh bytes or borrows
+// and leaves it empty), so a closed document keeps answering
+// its last copy exactly (op 75 pins the length).
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -4288,6 +4307,27 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
     // "". Ops 0-46 keep exact semantics. No `__hk_*` prim
     // exposes `hokka_doc_state_op_text` (#19).
     if op == 47 { return eng.var_sub_buf[..]; }
+    // Batch 77 (#206): the DECODED-HTML COPY bytes by DOCUMENT —
+    // the whole `decoded_html[..]` byte string (arg1 unused; the
+    // text-op-0 whole-document precedent). `html_parse`
+    // (core/html.goose) and `parse_html_into_eng` run every load
+    // through `decode_html_to_utf8` (core/encoding.goose), which
+    // BORROWS the caller's buffer for valid UTF-8 and fills this
+    // copy only when the raw bytes transcoded (e.g. an armed
+    // `iso-8859-1` transport charset) — so the buffer stands
+    // holding the exact UTF-8 body the parser consumed;
+    // `dom_reset` never clears it (the batch-50 idiom — cleared
+    // only inside `decode_html_to_utf8` at the next load, which
+    // re-decodes fresh bytes or borrows and leaves it empty), so
+    // a closed document answers its last copy exactly. Until op
+    // 48 batch 50 had routed only the length (numeric op 75), so
+    // a host composing page+chrome under one selection could
+    // measure either document's copy yet never learn its bytes
+    // without switching selection. The read is PURE (never a
+    // re-decode); a borrowed buffer answers "". Ops 0-47 keep
+    // exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op_text` (#19).
+    if op == 48 { return eng.decoded_html[..]; }
     ""
 }
 

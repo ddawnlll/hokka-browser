@@ -1,0 +1,3 @@
+./build/decoded_route_doc_test fixtures/welcome.html
+RESULT PASS
+exit:0
