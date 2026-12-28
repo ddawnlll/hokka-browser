@@ -1,0 +1,21 @@
+cc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/decoded_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype -lpng16 -ljpeg -lm -o build/decoded_route_doc_test
+./build/decoded_route_doc_test fixtures/welcome.html
+FAIL text op 48 answers each document's decoded copy exactly
+FAIL cross-document absence: no copy equals the other document's, nor empty
+FAIL copies identical from chrome selection (selection-independent)
+FAIL copies identical from page selection (selection-independent)
+FAIL repeated slice reads never mutate copies, counts, bytes or nodes
+FAIL reads never decode a standing borrow; page copy untouched
+FAIL both decoded copies restand after the borrow probe (setup pins)
+FAIL page closed: copy STANDS (op 75 unchanged — dom_reset never clears the copy)
+FAIL page reset leaves chrome copy pinned
+FAIL reloaded page re-decodes its copy in that document only
+FAIL page reload leaves chrome copy pinned
+FAIL chrome closed: copy STANDS (op 75 unchanged — dom_reset never clears the copy)
+FAIL chrome reset leaves page copy pinned
+FAIL reloaded chrome re-decodes its copy in that document only
+FAIL chrome reload leaves page copy pinned
+FAIL arg1 ignored: far-out-of-range arg1 still answers the whole copy (never a record)
+FAIL unknown-doc/op and ignored-arg1 slice reads mutate no copies, counts, bytes or nodes
+RESULT FAIL
+exit:1
