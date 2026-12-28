@@ -3843,6 +3843,20 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // next `css_compute_styles`), but `text_buf` IS cleared, so a
 // closed document answers "" at every var row while numeric ops
 // 54/55 keep reporting the residue counts.
+// 45 semantic name, 46 semantic href (arg1 = semantic record
+// index; batch 75: the slices the batch-66 record words
+// `name_off`/`name_len` / `href_off`/`href_len` (numeric ops
+// 181-184) point at — op 45 answers the record's accessible
+// name under the dual-arena rule `semantic_to_json` /
+// `semantic_table` apply under selection (record 0, role
+// Engine: the DocMeta title span in `text_buf`; every later
+// record: the `sem_text` span), op 46 the `text_buf` href span
+// (a link's href val slice; off-links stamp 0/0, so a live
+// non-link record answers ""). `dom_reset` clears `semantic`,
+// `sem_text` and `text_buf` outright, so a closed document
+// answers "" at every index; a freshly loaded document nobody
+// has built yet (records empty until the first `ensure_semantic`
+// consumer) likewise answers "" — the reads never build.
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -4179,6 +4193,65 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
         let node .= eng.nodes[arg1];
         guard (node.text_off + node.text_len) <= eng.text_buf.len else { return ""; }
         return eng.text_buf[(node.text_off as i64)..((node.text_off + node.text_len) as i64)];
+    }
+    // Batch 75 (#206): the Semantic IR NAME and HREF bytes by
+    // DOCUMENT, keyed by the semantic record index in arg1 (the
+    // batch-66 record-keyed precedent: arg1 indexes `semantic`,
+    // never a handle — this multiplex does no handle resolution).
+    // Op 45 answers the record's accessible name under the
+    // dual-arena rule `semantic_to_json` (core/semantic.goose)
+    // applies under selection: the record-0 Engine node (role
+    // word 0) answers `text_buf[name_off .. +name_len]` — its
+    // span is the DocMeta title span, stamped by
+    // `ensure_semantic` at build — while every later record
+    // answers `sem_text[name_off .. +name_len]`, the span
+    // `append_semantic_accessible_name` appended at projection.
+    // The arena selects on the ROLE word, never on arg1 == 0, so
+    // the answer follows the record, not its position (only
+    // record 0 ever carries role Engine — pinned by the batch-66
+    // census). Op 46 answers `text_buf[href_off .. +href_len]`
+    // (a link's href val slice; off-links stamp 0/0, so a live
+    // non-link record answers ""). Until op 45 batch 66 had
+    // routed only the records by value (numeric ops 175-184,
+    // name/href off/len words included) and batch 49 only the
+    // `sem_text` arena length (op 61), so a host composing
+    // page+chrome under one selection could count either
+    // document's records and audit every name/href range yet
+    // never learn the accessible name or link target a record
+    // carries — the exact bytes `semantic_to_json` /
+    // `semantic_table` answer under their own selection —
+    // without switching selection. Both reads are PURE (never
+    // an `ensure_semantic` build — the op-61 precedent: a
+    // freshly loaded document nobody has built yet answers ""
+    // at every index, and a read never rebuilds, restamps or
+    // dirties either engine); out-of-range indices answer ""
+    // for both ops. Lifecycle: `ensure_semantic` clears
+    // `semantic`/`sem_text`, pushes record 0 (Engine, title span
+    // in `text_buf`), then `project_semantic_element` appends
+    // each projected element's accessible name to `sem_text`
+    // (generic unfocusable nameless elements contribute no
+    // record) and stamps a link's href val span, and
+    // `dom_reset` clears `semantic` outright (with `sem_text`
+    // and `text_buf`) — so a closed document answers "" at
+    // every index and reloads re-project on the next consumer
+    // build in that document only. Ops 0-44 keep exact
+    // semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op_text` (#19).
+    if op == 45 {
+        guard arg1 < eng.semantic.len else { return ""; }
+        let record .= eng.semantic[arg1];
+        if record.role == A11yRole.Engine {
+            guard (record.name_off + record.name_len) <= eng.text_buf.len else { return ""; }
+            return eng.text_buf[(record.name_off as i64)..((record.name_off + record.name_len) as i64)];
+        }
+        guard (record.name_off + record.name_len) <= eng.sem_text.len else { return ""; }
+        return eng.sem_text[(record.name_off as i64)..((record.name_off + record.name_len) as i64)];
+    }
+    if op == 46 {
+        guard arg1 < eng.semantic.len else { return ""; }
+        let record .= eng.semantic[arg1];
+        guard (record.href_off + record.href_len) <= eng.text_buf.len else { return ""; }
+        return eng.text_buf[(record.href_off as i64)..((record.href_off + record.href_len) as i64)];
     }
     ""
 }

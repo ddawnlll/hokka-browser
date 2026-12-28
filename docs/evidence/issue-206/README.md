@@ -4403,3 +4403,53 @@ raw/judges-batch74-citations.log, raw/judges-batch74-rg-help.log,
 raw/judges-batch74-rg-selftest.log, raw/judges-batch74-wpt.log,
 raw/judges-batch74-wpt.json, raw/judges-batch74-wpt.html,
 raw/judges-batch74-jsprims-grep.log (RED commit).
+
+## Batch 75 — Semantic IR name/href slices resolve in named document
+
+The SemanticNode accessible NAME bytes (`sem_text` slice of
+`semantic[arg1].name_*` for projected records; `text_buf` slice
+of the record-0 Engine node's DocMeta title span — the
+dual-arena rule `semantic_to_json`/`semantic_table` apply under
+selection) and HREF bytes (`text_buf` slice of
+`semantic[arg1].href_*`, a link's href val slice) had no
+named-document byte read: batch 66 routed only the RECORDS by
+value (numeric ops 175-184, name/href off/len words included)
+and batch 49 only the `sem_text` arena length (op 61), and
+batches 67-74 routed the Style/v7 records and every other
+record slice (rule, doctype, Style, attrs-pool, css-layer,
+css-var, atom, node), so a host composing page+chrome could
+count either document's records and audit every name/href range
+yet never learn the accessible name or link target a record
+carries without switching selection. New text ops 45-46 on
+`hokka_doc_state_op_text` answer those slices keyed by record
+index (45 name — role-word arena select, never `arg1 == 0`;
+46 href), pure reads that never `ensure_semantic`-build (a
+freshly loaded document answers "" at every index). `dom_reset`
+clears `semantic`, `sem_text` and `text_buf` outright, so a
+closed document answers "" at every index and reloads
+re-project on the next consumer build in that document only.
+Text ops 0-44, numeric ops 0/8/61/175-184 untouched. No
+`__hk_*` prim (#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases b881ff7/2c83a2c): RED pre-fix RESULT FAIL
+exit 1 (15 legs); semantic_text_route_doc RESULT PASS;
+multidoc-test PASS (61 RESULT PASS legs, two_docs growth 0 KiB,
+core_snapshot unchanged afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10);
+page-click exit 0; form-input ALL PASS; pointer-selection all
+checks passed; citations 1669 PASS; regression_gate --help
+exit 0 + --self-test PASS; WPT url (--hokka-only) 912/915,
+3 failed, 0 crashed/timed_out (JSON identical to batch 74 modulo
+duration keys, verified programmatically). Full regression_gate
+not re-run (pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence: docs/evidence/issue-206/raw/judges-batch75*.log.
+#206 stays OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch75-red.log,
+raw/judges-batch75-semtext.log, raw/judges-batch75-multidoc.log,
+raw/judges-batch75-v8.log, raw/judges-batch75-pageclick.log,
+raw/judges-batch75-forminput.log, raw/judges-batch75-pointersel.log,
+raw/judges-batch75-citations.log, raw/judges-batch75-rg-help.log,
+raw/judges-batch75-rg-selftest.log, raw/judges-batch75-wpt.log,
+raw/judges-batch75-wpt.json, raw/judges-batch75-wpt.html,
+raw/judges-batch75-jsprims-grep.log (RED commit).
