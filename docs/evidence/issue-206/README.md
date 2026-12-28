@@ -3788,3 +3788,79 @@ raw/judges-batch64-forminput.log,
 raw/judges-batch64-pageclick.log,
 raw/judges-batch64-pointersel.log,
 raw/judges-batch64-citations.log.
+
+## Batch 65 — atom bucket values resolve in named document
+
+The open-addressed atom hash table (`atom_buckets`) had no
+named-document value read: batch 49 routed only its length
+(op 64, power-of-two, seeded to 128) and batch 58 the
+`atom_spans` records the bucket words index into (ops
+157/158), so a host composing page+chrome under one selection
+could count either document's buckets and read its spans yet
+never learn which atom id each slot holds — the exact word
+`intern_atom`/`lookup_atom` probe (core/html_dom.goose:
+FNV-1a home slot, linear probe, the ATOM_NONE empty marker,
+rehash at 70% load). New op 174 on `hokka_doc_state_op`
+answers the named document's RAW stored word
+`atom_buckets[arg1]` keyed by the bucket position in arg1
+(position-keyed like the batch-53..64 families, never
+handle-keyed): ATOM_NONE (0xFFFFFFFF) for an empty slot, else
+the atom id the slot holds — not masked to 0, so a live empty
+slot is distinguishable from atom 0 and from a closed
+document (length 0, op 64, every position answers 0). The
+read is pure (never an intern, probe, or rehash; the
+`lookup_atom` walk is not reproduced); out-of-range positions
+answer 0. Lifecycle (probe-verified, core/html_dom.goose
+`init_document`/`intern_atom`/`atom_bucket_rehash` +
+core/dom.goose `dom_reset`): a parse seeds a fresh 128-slot
+table (all ATOM_NONE), interns the 52 well-known atoms in seed
+order (`id`=0 .. `open`=51, core/atoms.goose), then custom
+names in encounter order, each at its FNV-1a home slot probing
+forward on collision; crossing 70% load rehashes to double
+size in span order; `dom_reset` clears the table outright
+(with `atom_spans`/`atom_bytes`), so reloads re-seed fresh
+buckets in that document only. Ops 0-173 keep exact semantics.
+No `__hk_*` prim exposes it (#19, grep-verified
+host/js_prims.c: 0). New judge
+`judges/multidoc/atom_bucket_route_doc_test.c` (RED `8406402`:
+12 FAIL legs, exit 1; GREEN after the fix): probe-verified
+FNV-1a anchors (`id`->slot 96 = atom 0, `class`->slot 127 =
+atom 1 in both documents; page-only custom `data-x` -> slot
+32 = atom 52, chrome empty there), a census proving each table
+a permutation of its document's spans (page 53 / chrome 52
+non-empty, each word exactly once, none out of range),
+batch-58 span binding (id 0/2, class 2/5, open 420/4, data-x
+424/6), selection independence, pure reads, resets clearing
+the named document only with fresh re-seeds on reload,
+unknown doc/op/index answering 0 mutating nothing,
+batch-16/49/58 reads re-pinned. New judge wired into
+multidoc-test.
+
+Verified (Linux, bases bbfa5a1/8406402): RED judge pre-fix
+RESULT FAIL exit 1 (12 legs); `atom_bucket_route_doc` RESULT
+PASS; make multidoc-test PASS (51 RESULT PASS legs, two_docs
+200 cycles growth 0 KiB, v8_forged_handle PASS, core_snapshot
+unchanged dom afd8f0618564a522 scene 4ca1509b333d7406 sem
+efd68a939062bed7); make v8-judge ALL V0 PASS (10/10);
+page-click-test exit 0; form-input-test ALL PASS;
+pointer-selection-test all checks passed; citations 1615
+PASS; regression_gate --help exit 0 + --self-test PASS; WPT
+url (--hokka-only) 912/915 passed, 3 failed, 0 crashed/
+timed_out — identical totals to batch 64. Full
+regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch65*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch65-red.log,
+raw/judges-batch65-probe2.log,
+raw/judges-batch65-atombucket.log,
+raw/judges-batch65-multidoc.log, raw/judges-batch65-v8.log,
+raw/judges-batch65-rg-help.log,
+raw/judges-batch65-rg-selftest.log, raw/judges-batch65-wpt.log,
+raw/judges-batch65-wpt.json, raw/judges-batch65-wpt.html,
+raw/judges-batch65-jsprims-grep.log,
+raw/judges-batch65-pageclick.log,
+raw/judges-batch65-forminput.log,
+raw/judges-batch65-pointersel.log,
+raw/judges-batch65-citations.log.

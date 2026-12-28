@@ -3569,6 +3569,34 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if op == 172 { return image.src_off as u64; }
         return image.src_len as u64;
     }
+    // The open-addressed atom hash table (`atom_buckets`, core/types.goose,
+    // written by `intern_atom`/`atom_bucket_rehash`, core/html_dom.goose)
+    // had no named-document value read: batch 49 routed only its length
+    // (op 64) and batch 58 the `atom_spans` records the bucket words index
+    // into (ops 157/158), so a host composing page+chrome under one
+    // selection could count either document's buckets and read its spans
+    // yet never learn which atom id each slot holds — the exact word
+    // `intern_atom`/`lookup_atom` probe (FNV-1a home slot, linear probe,
+    // ATOM_NONE empty marker, rehash at 70% load). Op 174 answers the RAW
+    // stored word keyed by the bucket position in arg1 (position-keyed
+    // like the batch-53..64 families, never handle-keyed): ATOM_NONE
+    // (0xFFFFFFFF) for an empty slot, else the atom id the slot holds.
+    // The read is pure (never an intern, probe, or rehash — the
+    // `lookup_atom` walk is not reproduced); out-of-range positions
+    // answer 0, so a closed document (length 0, op 64) answers 0 at
+    // every position while a live empty slot answers ATOM_NONE — op 64
+    // distinguishes the two. Lifecycle: `init_document` seeds a fresh
+    // 128-slot table (all ATOM_NONE), interns the 52 well-known atoms in
+    // seed order, then custom names in encounter order, each at its
+    // FNV-1a home slot probing forward on collision; crossing 70% load
+    // rehashes to double size in span order; `dom_reset` clears the
+    // table outright (with `atom_spans`/`atom_bytes`), so reloads
+    // re-seed fresh buckets in that document only. Ops 0-173 keep exact
+    // semantics.
+    if op == 174 {
+        if arg1 >= eng.atom_buckets.len { return 0; }
+        return eng.atom_buckets[arg1] as u64;
+    }
     0
 }
 

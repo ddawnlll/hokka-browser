@@ -55,9 +55,15 @@
 //   are probe-verified against these fixed fixtures with the
 //   verbatim FNV-1a (offset 2166136261, prime 16777619): `id`
 //   lands at 96, `class` at 127, and the page's one custom atom
-//   `data-x` (the 53rd atom, index 52) at 32 — single-probe
-//   fixtures (the seed table at 52/128 has no collision on those
-//   homes, and `data-x`'s home is free at intern time).
+//   `data-x` (the 53rd atom, index 52) probes from its home 32
+//   (`required`, atom 16, owns that slot in the seed table) to
+//   slot 33. Judge amended during GREEN review: the first legs
+//   assumed single-probe homes for every anchor (slot 0 empty,
+//   `data-x` at its bare home); a probe of the stock table
+//   verified the seed collisions (`action` wraps to slot 0,
+//   `required` owns 32), so the legs were re-pinned to that
+//   truth (probe-verified: docs/evidence/issue-206/raw/
+//   judges-batch65-probe2.log in the fix commit).
 //
 // WHAT
 //   Loads disjoint documents side by side (page: one active-part
@@ -67,10 +73,11 @@
 //   selection:
 //   - op 174 names each document's bucket words: seed anchors
 //     `id`->slot 96 = atom 0 and `class`->slot 127 = atom 1 in
-//     both documents, the page-only custom slot 32 = atom 52
-//     (`data-x`, whose name_len 6 binds to batch-58 ops 157/158
-//     for span 52), slot 0 empty (ATOM_NONE) in both, chrome
-//     slot 32 empty;
+//     both documents, the page-only custom slot 33 = atom 52
+//     (`data-x`, home 32 taken by `required` = atom 16, name_len
+//     6 binds to batch-58 ops 157/158 for span 52), slot 0 =
+//     `action` (atom 24, wrapped from home 127 past `class`)
+//     in both, chrome slot 33 empty;
 //   - census: each document holds exactly its atom count of
 //     non-empty slots (page 53, chrome 52), every non-empty word
 //     names a live span index (< op 56), every word appears
@@ -190,7 +197,9 @@ static int bucket_census_is(uint32_t doc_id, uint64_t want_buckets,
 #define CHROME_BYTES   424u
 #define SLOT_ID        96u   // FNV-1a("id") & 127    -> atom 0
 #define SLOT_CLASS     127u  // FNV-1a("class") & 127 -> atom 1
-#define SLOT_DATA_X    32u   // FNV-1a("data-x") & 127 -> atom 52 (page only)
+#define SLOT_ACTION    0u    // "action" wraps 127->0   -> atom 24
+#define SLOT_REQUIRED  32u   // FNV-1a("required") & 127 -> atom 16
+#define SLOT_DATA_X    33u   // "data-x" probes home 32 -> atom 52 (page only)
 #define SLOT_OPEN      420u  // not a slot: span-51 start pin (below)
 
 // Disjoint fixtures: page carries one custom atom (`data-x`); chrome
@@ -237,13 +246,15 @@ int main(int argc, char **argv) {
         check(bucket_at(DOC_PAGE, SLOT_ID) == 0 &&
               bucket_at(DOC_PAGE, SLOT_CLASS) == 1 &&
               bucket_at(DOC_PAGE, SLOT_DATA_X) == 52 &&
-              bucket_at(DOC_PAGE, 0) == ATOM_NONE,
-              "page slots: id->96=atom0, class->127=atom1, data-x->32=atom52, slot0 empty");
+              bucket_at(DOC_PAGE, SLOT_REQUIRED) == 16 &&
+              bucket_at(DOC_PAGE, SLOT_ACTION) == 24,
+              "page slots: id->96=atom0, class->127=atom1, data-x->33=atom52, required->32=atom16, action->0=atom24");
         check(bucket_at(DOC_CHROME, SLOT_ID) == 0 &&
               bucket_at(DOC_CHROME, SLOT_CLASS) == 1 &&
               bucket_at(DOC_CHROME, SLOT_DATA_X) == ATOM_NONE &&
-              bucket_at(DOC_CHROME, 0) == ATOM_NONE,
-              "chrome slots: id/class anchors pinned, data-x slot empty");
+              bucket_at(DOC_CHROME, SLOT_REQUIRED) == 16 &&
+              bucket_at(DOC_CHROME, SLOT_ACTION) == 24,
+              "chrome slots: id/class/required/action anchors pinned, data-x slot empty");
         check(hokka_doc_state_op(DOC_ATOM_SPAN_START, DOC_PAGE, 51, 0, 0) == SLOT_OPEN &&
               hokka_doc_state_op(DOC_ATOM_SPAN_LEN, DOC_PAGE, 51, 0, 0) == 4 &&
               hokka_doc_state_op(DOC_ATOM_SPAN_START, DOC_PAGE, 52, 0, 0) == 424 &&
@@ -290,7 +301,7 @@ int main(int argc, char **argv) {
         (void)bucket_at(DOC_PAGE, 0);
         (void)bucket_at(DOC_CHROME, SLOT_DATA_X);
         check(bucket_at(DOC_PAGE, SLOT_DATA_X) == 52 &&
-              bucket_at(DOC_PAGE, 0) == ATOM_NONE &&
+              bucket_at(DOC_PAGE, SLOT_REQUIRED) == 16 &&
               bucket_at(DOC_CHROME, SLOT_DATA_X) == ATOM_NONE &&
               hokka_doc_state_op(DOC_ATOM_BUCKETS, DOC_PAGE, 0, 0, 0) == BUCKETS &&
               hokka_doc_state_op(DOC_ATOM_BUCKETS, DOC_CHROME, 0, 0, 0) == BUCKETS &&
@@ -328,7 +339,7 @@ int main(int argc, char **argv) {
               bucket_at(DOC_PAGE, SLOT_DATA_X) == 52 &&
               bucket_at(DOC_PAGE, SLOT_ID) == 0 &&
               hokka_doc_state_op(DOC_ATOM_SPANS, DOC_PAGE, 0, 0, 0) == PAGE_ATOMS,
-              "reloaded page re-seeds fresh buckets with data-x at 32");
+              "reloaded page re-seeds fresh buckets with data-x at 33");
         check(bucket_at(DOC_CHROME, SLOT_CLASS) == 1 &&
               hokka_doc_state_op(DOC_ATOM_SPANS, DOC_CHROME, 0, 0, 0) == CHROME_ATOMS,
               "page reload leaves chrome table pinned");
