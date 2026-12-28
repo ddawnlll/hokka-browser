@@ -9463,3 +9463,129 @@ raw/judges-batch156-wpt.log, raw/judges-batch156-wpt.json,
 raw/judges-batch156-wpt.html, raw/cmp-batch156.py/.log,
 raw/probe-batch156.c/log, raw/run-batch156.py.
 raw/judges-batch156-<family>.log (63 prior-family re-runs).
+
+## Batch 157 (#206): op 279 — unfailed img_id+natural-gated count
+
+Numeric op 279 on `hokka_doc_state_op` counts records with
+`failed == 0` AND `img_id != 0` AND `nat_w != 0` AND
+`nat_h != 0` — NO decoded-dims term (the count twin of
+batch-152 op 274's unfailed img_id+natural natural bytes and
+batch-156 op 278's unfailed img_id+natural decoded bytes on
+the same gate — the gate trio op274/op278/op279 now complete;
+the complement twin of `failed_id_natural_image_count` op
+226 against parent `id_image_count` op 243).
+Until op 279 a host auditing image adoption could weigh the
+unfailed records at natural dims without an identity term
+(op 266 — the same stamps weigh 160 there while counting 1
+here on the adopted record; separated structurally by the
+img_id term here, and pinned apart jointly by the op 226
+twin here at the img_id-0 stamp), count the unfailed records
+at natural dims without an identity term (op 260 — the same
+stamps count 1 there while counting 1 here on the adopted
+record; separated structurally by the img_id term here),
+weigh the unfailed records with an img_id at natural dims at
+natural dims (op 274 — the same stamps weigh 800 there while
+counting 1 here), weigh the unfailed records with an img_id
+at natural dims at decoded dims (op 278 — the same stamps
+weigh 160 there while counting 1 here), count the unfailed
+records with an img_id (op 270 — identical figures here where
+the unfailed record stands at natural dims; separated
+jointly by the op 226 twin here at the nat-zero stamps,
+where op 270 stands at 1 in full while op 243 holds at 2 with
+op 226 at 0), count the unfailed img_id+decoded records (op
+271 — identical figures here where the unfailed record stands
+at natural dims; separated jointly by the op 226 twin here at
+the nat-zero stamps), and count the FAILED records with an
+img_id at natural dims (op 226 — this count resolves op 279 +
+op 226 against op 243 on EVERY stamp EXCEPT the nat-zero
+stamps, pinned 1+0==1 with the adopted record, 1+1==2 with
+one record failed at nat 5x5 dec 3x7 img 9, 1+0==1 at img_id
+0 — the partition HOLDS there, NO denial: the img_id-0 failed
+record carries no img_id, so the parent op 243 counts NOTHING
+for it either (the parent falls to 1 there; its 24 decoded
+bytes weigh under op 236/op 250 while standing 0 in all
+three) — beside op 274 + op 242 == 800 == op 244 and op 278 +
+op 240 == 160 == op 245 partitioning at their parents at the
+same stamps — 1+0 != 2 at nat_w 0 and nat_h 0 (the nat-zero
+charge falls on BOTH twins alike but NOT on the parent: op
+226 falls to 0 while op 243 HOLDS at 2 — the partition
+DENIED at the nat-zero stamps, the denial pinned: the
+nat-zero failed record counts under op 243 alone while
+falling BOTH twins alike (its 84 decoded bytes weigh under
+op 239/op 248, NO nat term there, while standing 0 in both
+twins here) — unlike batch156 op 278, whose parent op 245
+weighs decoded bytes so the img_id-0/denial pattern differs
+by the charge) — 1+1==2 at dec_w 0 and dec_h 0 (NO dec term
+gates this count: the failed record behind dec_w 0 still
+counts in BOTH twins and the parent — beside op 276 + op
+229 == 160 == op 231 at 160, the failed record still
+charging its natural bytes under op 242/op 244 there) —
+0+2==2 with idx 0 restamped failed (idx 0 failed at natural
+dims counts under op 226/op 243, idx 1 behind dec_h 0 still
+counting in all three, beside op 274 + op 242 ==
+0+900==900 == op 244), and 0+1==1 in chrome), and count the
+with-img_id records (op 243 — the adopted idx 0 counts the
+same 1 here at once, pinned overlap; the img_id-0 failed
+record counts under NONE of the three, so the partition
+holds there; the nat-zero failed record counts under op 243
+alone — the partition denied) yet never how many RECORDS
+stand UNFAILED WITH an img_id AT NATURAL DIMS.
+Pure, keyed by nothing.
+
+Probe-verified (probe-batch157.c/.log, op 226/op 243 pins):
+fresh 0/0 (op 256 at 2/1); idx0 adopted not-failed: 1 with
+op 243 pinned 1, op 226 pinned 0, op 260 pinned 1, op 274
+pinned 800 and op 278 pinned 160 (partition 1+0==1);
+idx1 failed img9 nat5x5 dec3x7: 1 still with op 226 pinned
+1, op 243 pinned 2 (partition 1+1==2); failed img0 nat9x1
+dec2x3: 1 still with op 226 pinned 0, op 243 pinned 1,
+op 241 pinned 36, op 250 pinned 184 (partition HOLDS
+1+0==1 at img_id 0 — NO denial, unlike batch155 op 277
+there); failed img4 nat0x5 / nat5x0: 1 still each with op
+226 pinned 0, op 243 pinned 2 (partition DENIED
+1+0 != 2 — the denial pinned here); failed img4 dec0x9 /
+dec3x0: 1 still each with op 226 pinned 1, op 243 pinned 2
+(NO dec term gates this count — the failed record still
+counts in all three, beside op 276 + op 229 == 160 ==
+op 231 at 160 with op 239 at 0, the failed record's natural
+bytes still charging under op 242/op 244 there, op 274 at
+800); idx0 restamp failed: 0 with ops 226/243 pinned 2/2 —
+idx 0 failed at natural dims counts under op 226/op 243,
+idx 1 behind dec_h 0 still counting in all three (partition
+0+2==2 beside op 274 + op 242 == 0+900==900); chrome failed
+img11 nat4x4 dec2x6: 0 with ops 226/243 pinned 1/1
+(partition 0+1==1); OOR stamps move nothing; dom_reset
+gated 0, reload restores the zero count with op 256 back
+to 2. Fresh cores with the unfailedidnatcnt titles: page
+1380 / chrome 1282 (probe-batch157).
+Ops 0-278 untouched. No `__hk_*` prim (#19, grep-verified: 0
+matches for hokka_doc_state_op in host/js_prims.c). Wired into
+multidoc-test.
+
+Verified (Linux, base f28f79f RED): RED pre-fix
+RESULT FAIL exit 1 (7 legs); unfailedidnatcnt RESULT PASS;
+multidoc-test PASS (RESULT PASS legs incl. core_snapshot);
+prior image-family judges re-run PASS (64, incl.
+unfailedidnatdecb);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (deps reused from
+build/cargo156; core changed, V8 deps unchanged); page-click
+exit 0; form-input ALL PASS; pointer-selection RESULT all
+checks passed; citations PASS; regression_gate --help
+exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch156 modulo duration/time).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch157*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch157a-red.log,
+raw/judges-batch157-unfailedidnatcnt.log (in multidoc log),
+raw/judges-batch157-multidoc.log, raw/judges-batch157-v8.log,
+raw/judges-batch157-pageclick.log, raw/judges-batch157-forminput.log,
+raw/judges-batch157-pointersel.log, raw/judges-batch157-citations.log,
+raw/judges-batch157-rg-help.log, raw/judges-batch157-rg-selftest.log,
+raw/judges-batch157-wpt.log, raw/judges-batch157-wpt.json,
+raw/judges-batch157-wpt.html, raw/cmp-batch157.py/.log,
+raw/probe-batch157.c/log, raw/run-batch157.py.
+raw/judges-batch157-<family>.log (64 prior-family re-runs).
