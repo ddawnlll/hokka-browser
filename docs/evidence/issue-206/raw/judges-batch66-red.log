@@ -1,0 +1,15 @@
+FAIL page record 0: Engine node, parent NONE_U32, title span, href 0/0
+FAIL chrome record 0: Engine node, parent NONE_U32, title span, href 0/0
+FAIL heading records: role Heading, levels 1 (page h1) / 2 (chrome h2), no href
+FAIL link records: role Link, focusable live, own href spans (25/27), doc_id own
+FAIL button record: page-only, role Button, focusable live, no href; chrome has none
+FAIL page heading/link/button parent chains reach record 0
+FAIL semantic census: Engine root, preorder parents, slots/spans/doc_id own
+FAIL semantic fields identical from either selection
+FAIL page reset leaves chrome records pinned
+FAIL reloaded page re-projects Engine record on next build
+FAIL page reload leaves chrome records pinned
+FAIL chrome reset leaves page records pinned
+FAIL reloaded chrome re-projects Engine record on next build
+RESULT FAIL
+exit=1
