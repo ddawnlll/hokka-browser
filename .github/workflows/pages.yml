@@ -4,7 +4,7 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'hokka-site/**'
+      - 'website/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy hokka-site
+    name: Deploy website
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -30,11 +30,11 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
-      # hokka-site/ is already the built artifact: static HTML + assets, no build step.
-      - name: Upload hokka-site
+      # website/ is already the built artifact: static HTML + assets, no build step.
+      - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
-          path: hokka-site
+          path: website
 
       - name: Deploy
         id: deployment

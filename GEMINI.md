@@ -11,8 +11,8 @@
 
 ## Current Repo Map
 
-- **Monograph:** `docs/monograph.md` (Hokka 0.5.2; distributed as `hokka-monograph-0.5.2.md` before being placed at the canonical path). Verify `[M:…]` tags against this file before citing them.
-- **V0 smoke harness:** `hokka-v0-smoke/` — Goose core (`smoke.goose`), C trampoline (`host.c`, `smoke_c.h`), and Rust V8 host (`hokka-v0-smoke/v8-host/`, using the `v8` crate).
+- **Monograph:** `docs/monograph.md` (Hokka 0.9.1). Verify `[M:…]` tags against this file before citing them.
+- **Source layout:** `src/` domain modules (`src/app.goose` core root, `src/javascript/v8_host/` Rust V8 crate, `src/operating_systems/{platform_abi.h,posix,linux,cocoa,win32}/`), `tests/{unit,integration,web_platform,judges,fixtures}/`, `dependencies/`, `resources/`, `tools/`, `benchmarks/`, `research/`, `website/`.
 
 ## Modular Rules (`.agents/rules/`)
 

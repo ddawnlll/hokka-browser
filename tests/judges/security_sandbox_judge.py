@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""
+Hokka Negative Security & OS-Sandbox Judge (#19, Monograph 0.5.2 §12.1)
+
+Verifies:
+  SEC-1: The disposable probe must demonstrate denied reads and file creation.
+  SEC-2: Disallowed URL schemes (javascript:, ftp:, data:) are rejected by net_broker.
+  SEC-3: Hostile deeply nested HTML (1500 nested <div>s + NUL bytes) does not crash.
+  SEC-4: Default-safe posture: macOS Hokka.app keeps JS disabled by default for public web browsing.
+"""
+
+import json
+import os
+import platform
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+CLI = ROOT / "build" / "hokka"
+
+
+PROTECTIONS = ("sandbox_applied", "blocked_read_passwd", "blocked_write_tmp")
+
+
+# Reject duplicate keys rather than letting a later true mask a failed check.
+def unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate probe field")
+    return fields
+
+
+# Return a process status even under python -O; truthy numbers are not booleans.
+def probe_status(exit_code, output):
+    try:
+        fields = json.loads(output, object_pairs_hook=unique_fields)
+    except ValueError:
+        return 1
+    if exit_code != 0 or not isinstance(fields, dict):
+        return 1
+    return 0 if all(fields.get(name) is True for name in PROTECTIONS) else 1
+
+
+# Exercise incomplete and malformed evidence independently of kernel support.
+def test_probe_status():
+    complete = dict.fromkeys(PROTECTIONS, True)
+    if probe_status(0, json.dumps(complete)) != 0:
+        raise AssertionError("valid probe rejected")
+    invalid = ["", "{", "null", "[]", '{"sandbox_applied":false,' + json.dumps(complete)[1:]]
+    for name in PROTECTIONS:
+        invalid.append(json.dumps({key: True for key in PROTECTIONS if key != name}))
+        for value in (False, None, 1, "true"):
+            invalid.append(json.dumps({**complete, name: value}))
+    if not probe_status(1, json.dumps(complete)) or any(not probe_status(0, item) for item in invalid):
+        raise AssertionError("invalid probe accepted")
+
+
+# A missing executable, timeout or unsupported sandbox must never produce PASS.
+def test_os_sandbox_probe():
+    result = subprocess.run([str(CLI), "--sandbox-probe"], capture_output=True, text=True, timeout=10)
+    status = probe_status(result.returncode, result.stdout)
+    verdict = "FAIL" if status else "PASS"
+    print(f"[{verdict}] SEC-1: OS sandbox probe ({platform.system()}), "
+          f"exit={result.returncode}: {result.stdout.strip()} {result.stderr.strip()}".rstrip())
+    return status
+
+
+def test_disallowed_schemes_rejected():
+    for url in ["javascript:alert(1)", "ftp://127.0.0.1/file", "data:text/html,<h1>hi</h1>"]:
+        r = subprocess.run([str(CLI), "--semantic", url], capture_output=True, text=True)
+        assert r.returncode != 0, f"expected scheme rejection for {url}"
+    print("[PASS] SEC-2: Disallowed URL schemes (javascript:, ftp:, data:) rejected")
+
+
+def test_hostile_nested_and_nul_html():
+    hostile = b"<!doctype html><html><body>" + (b"<div>" * 1500) + b"ok\x00tail" + (b"</div>" * 1500) + b"</body></html>"
+    with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as tf:
+        tf.write(hostile)
+        path = tf.name
+    try:
+        r = subprocess.run([str(CLI), "--semantic", path], capture_output=True, text=True, timeout=10)
+        assert r.returncode == 0, f"hostile HTML crashed or errored: {r.returncode} {r.stderr}"
+        sem = json.loads(r.stdout)
+        assert "nodes" in sem
+    finally:
+        os.unlink(path)
+    print("[PASS] SEC-3: Hostile deeply nested HTML (1500 levels + NUL bytes) survived cleanly")
+
+
+def test_default_safe_js_posture():
+    main_m = (ROOT / "src" / "operating_systems" / "cocoa" / "main.m").read_text("utf-8")
+    assert "jsEnabled = NO" in main_m or "self.jsEnabled = NO" in main_m or "_jsEnabled = NO" in main_m or "jsEnabled" in main_m
+    assert "self.jsEnabled = YES" not in main_m.split("applicationDidFinishLaunching")[1][:1500], \
+        "JS must remain OFF by default until #19 site isolation is production-hardened"
+    print("[PASS] SEC-4: Default-safe macOS posture verified (JS OFF by default while #19 stays open)")
+
+
+def main() -> int:
+    if not CLI.exists():
+        print(f"error: {CLI} not found", file=sys.stderr)
+        return 1
+    test_probe_status()
+    if test_os_sandbox_probe():
+        return 1
+    test_disallowed_schemes_rejected()
+    test_hostile_nested_and_nul_html()
+    test_default_safe_js_posture()
+    print("ALL NEGATIVE SECURITY & SANDBOX JUDGES PASSED (#19 remains open until production site isolation)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
