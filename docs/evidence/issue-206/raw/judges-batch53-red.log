@@ -1,0 +1,12 @@
+FAIL ops 95-100 name record 0 of each document (plain id, slot, kind, bubble, live)
+FAIL page record 1 is capture+once on #pagebtn; record 0 pinned
+FAIL chrome record 1 is capture+once on #chromemarker with PLAIN id 2; record 0 pinned
+FAIL chrome record 2 lands in chrome only; page keeps two records
+FAIL page record 2 lands in page only; chrome pinned at three
+FAIL remove tombstones chrome record 2 (op 100=1); count stands, re-remove 0
+FAIL chrome remove leaves page record 2 and chrome records 0/1 pinned
+FAIL destroyed target: page record 1 keeps raw slot word and fields
+FAIL destroyed-target record reads identically from chrome selection
+FAIL reloaded page re-mints listener id 1; op 39 + op 95 agree
+FAIL reloaded chrome re-mints plain id 1 (tagged on the way out); op 39 + op 95 agree
+RESULT FAIL
