@@ -1,0 +1,21 @@
+FAIL text op 49 answers each document's stress bytes exactly
+FAIL cross-document absence: no buffer equals the other document's length, nor empty
+FAIL buffers identical from chrome selection (selection-independent)
+FAIL buffers identical from page selection (selection-independent)
+FAIL repeated slice reads never mutate buffers, counts, bytes or nodes
+FAIL chrome re-allocation restamps chrome only; page buffer untouched
+FAIL both stress buffers restand after the re-allocation probe (setup pins)
+FAIL page closed: stress STANDS (op 74 unchanged — dom_reset never clears the buffer)
+FAIL page reset leaves chrome stress pinned
+FAIL reloaded page keeps its stress buffer (dom_reset never clears it)
+FAIL page clear empties page stress only (op 74 0, text op 49 empty)
+FAIL re-allocated page stress stands; chrome pinned
+FAIL chrome closed: stress STANDS (op 74 unchanged — dom_reset never clears the buffer)
+FAIL chrome reset leaves page stress pinned
+FAIL reloaded chrome keeps its stress buffer (dom_reset never clears it)
+FAIL chrome clear empties chrome stress only (op 74 0, text op 49 empty)
+FAIL re-allocated chrome stress stands in that document only
+FAIL chrome re-allocation leaves page stress pinned
+FAIL arg1 ignored: far-out-of-range arg1 still answers the whole buffer (never a record)
+FAIL unknown-doc/op and ignored-arg1 slice reads mutate no buffers, counts, bytes or nodes
+RESULT FAIL
