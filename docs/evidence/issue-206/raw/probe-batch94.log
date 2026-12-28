@@ -1,0 +1,44 @@
+after-loads:
+  page  19=2634 208=1364 194=0 209=0 211=0 212=0 213=0 214=0 215=0 216?=0 imgs(op5)=2 nat0=0/0 dec0=0/0 nat1=0/0 dec1=0/0 f0=0 f1=0 imgid0=0 imgid1=0
+  chrome 19=1270 208=1270 194=0 209=0 211=0 212=0 213=0 214=0 215=0 216?=0 imgs(op5)=1 nat0=0/0 dec0=0/0 f0=0 imgid0=0
+imgop4 doc=0 idx=0 failed=0 img=7 nat=20x10 dec=5x8 ret=0
+after-page-idx0-adopted-nat20x10-dec5x8:
+  page  19=3434 208=2164 194=800 209=1 211=0 212=160 213=1 214=0 215=0 216?=0 imgs(op5)=2 nat0=20/10 dec0=5/8 nat1=0/0 dec1=0/0 f0=0 f1=0 imgid0=7 imgid1=0
+  chrome 19=1270 208=1270 194=0 209=0 211=0 212=0 213=0 214=0 215=0 216?=0 imgs(op5)=1 nat0=0/0 dec0=0/0 f0=0 imgid0=0
+imgop4 doc=0 idx=1 failed=1 img=9 nat=5x5 dec=3x7 ret=0
+after-page-idx1-failed-nat5x5-dec3x7:
+  page  19=3534 208=2264 194=900 209=2 211=1 212=244 213=2 214=100 215=84 216?=0 imgs(op5)=2 nat0=20/10 dec0=5/8 nat1=5/5 dec1=3/7 f0=0 f1=1 imgid0=7 imgid1=9
+  chrome 19=1270 208=1270 194=0 209=0 211=0 212=0 213=0 214=0 215=0 216?=0 imgs(op5)=1 nat0=0/0 dec0=0/0 f0=0 imgid0=0
+imgop4 doc=0 idx=1 failed=1 img=9 nat=5x5 dec=0x9 ret=0
+after-page-idx1-failed-dec0x9:
+  page  19=3534 208=2264 194=900 209=2 211=1 212=160 213=1 214=100 215=0 216?=0 imgs(op5)=2 nat0=20/10 dec0=5/8 nat1=5/5 dec1=0/9 f0=0 f1=1 imgid0=7 imgid1=9
+  chrome 19=1270 208=1270 194=0 209=0 211=0 212=0 213=0 214=0 215=0 216?=0 imgs(op5)=1 nat0=0/0 dec0=0/0 f0=0 imgid0=0
+imgop4 doc=0 idx=1 failed=1 img=9 nat=5x5 dec=4x0 ret=0
+after-page-idx1-failed-dec4x0:
+  page  19=3534 208=2264 194=900 209=2 211=1 212=160 213=1 214=100 215=0 216?=0 imgs(op5)=2 nat0=20/10 dec0=5/8 nat1=5/5 dec1=4/0 f0=0 f1=1 imgid0=7 imgid1=9
+  chrome 19=1270 208=1270 194=0 209=0 211=0 212=0 213=0 214=0 215=0 216?=0 imgs(op5)=1 nat0=0/0 dec0=0/0 f0=0 imgid0=0
+imgop4 doc=0 idx=1 failed=1 img=0 nat=9x1 dec=2x3 ret=0
+after-page-idx1-failed-img0-nat9x1-dec2x3:
+  page  19=3434 208=2164 194=800 209=1 211=1 212=160 213=1 214=36 215=24 216?=0 imgs(op5)=2 nat0=20/10 dec0=5/8 nat1=9/1 dec1=2/3 f0=0 f1=1 imgid0=7 imgid1=0
+  chrome 19=1270 208=1270 194=0 209=0 211=0 212=0 213=0 214=0 215=0 216?=0 imgs(op5)=1 nat0=0/0 dec0=0/0 f0=0 imgid0=0
+imgop4 doc=0 idx=0 failed=1 img=7 nat=20x10 dec=5x8 ret=0
+after-page-idx0-restamp-failed:
+  page  19=3434 208=2164 194=800 209=1 211=2 212=160 213=1 214=836 215=184 216?=0 imgs(op5)=2 nat0=20/10 dec0=5/8 nat1=9/1 dec1=2/3 f0=1 f1=1 imgid0=7 imgid1=0
+  chrome 19=1270 208=1270 194=0 209=0 211=0 212=0 213=0 214=0 215=0 216?=0 imgs(op5)=1 nat0=0/0 dec0=0/0 f0=0 imgid0=0
+imgop4 doc=1 idx=0 failed=1 img=11 nat=4x4 dec=2x6 ret=0
+after-chrome-idx0-failed-nat4x4-dec2x6:
+  page  19=3498 208=2164 194=800 209=1 211=2 212=160 213=1 214=836 215=184 216?=0 imgs(op5)=2 nat0=20/10 dec0=5/8 nat1=9/1 dec1=2/3 f0=1 f1=1 imgid0=7 imgid1=0
+  chrome 19=1334 208=1334 194=64 209=1 211=1 212=48 213=1 214=64 215=48 216?=0 imgs(op5)=1 nat0=4/4 dec0=2/6 f0=1 imgid0=11
+imgop4 doc=0 idx=99 failed=1 img=3 nat=8x8 dec=8x8 ret=0
+after-oor-stamp:
+  page  19=3498 208=2164 194=800 209=1 211=2 212=160 213=1 214=836 215=184 216?=0 imgs(op5)=2 nat0=20/10 dec0=5/8 nat1=9/1 dec1=2/3 f0=1 f1=1 imgid0=7 imgid1=0
+  chrome 19=1334 208=1334 194=64 209=1 211=1 212=48 213=1 214=64 215=48 216?=0 imgs(op5)=1 nat0=4/4 dec0=2/6 f0=1 imgid0=11
+life-reset page=1
+after-page-reset:
+  page  19=1422 208=0 194=0 209=0 211=0 212=0 213=0 214=0 215=0 216?=0 imgs(op5)=0 nat0=0/0 dec0=0/0 nat1=0/0 dec1=0/0 f0=0 f1=0 imgid0=0 imgid1=0
+  chrome 19=1334 208=1334 194=64 209=1 211=1 212=48 213=1 214=64 215=48 216?=0 imgs(op5)=1 nat0=4/4 dec0=2/6 f0=1 imgid0=11
+after-page-reload:
+  page  19=2698 208=1364 194=0 209=0 211=0 212=0 213=0 214=0 215=0 216?=0 imgs(op5)=2 nat0=0/0 dec0=0/0 nat1=0/0 dec1=0/0 f0=0 f1=0 imgid0=0 imgid1=0
+  chrome 19=1334 208=1334 194=64 209=1 211=1 212=48 213=1 214=64 215=48 216?=0 imgs(op5)=1 nat0=4/4 dec0=2/6 f0=1 imgid0=11
+unknown op216=0
+capstone op216 page=0 chrome=0 op214 page=0 chrome=64 op215 page=0 chrome=48
