@@ -1,0 +1,287 @@
+import pathlib
+
+p = pathlib.Path('judges/multidoc/fiddecdec_route_doc_test.c')
+s = p.read_text()
+orig = s
+
+
+def rep(old, new, must=True):
+    global s
+    c = s.count(old)
+    if c == 0 and must:
+        raise SystemExit(f'zero-count rep: {old[:110]!r}')
+    s = s.replace(old, new)
+    print(f'rep x{c}: {old[:70]!r} -> {new[:70]!r}')
+
+
+# ---------- leg 1: fresh loads ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "fresh loads: op 238 answers 0 in both documents (no failed-with-img_id record stands decoded)");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "fresh loads: op 238 answers 0 in both documents (no failed-with-img_id record stands decoded)");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "fresh loads: op 239 answers 0 in both documents (no failed-with-img_id record stands decoded)");''')
+
+# ---------- leg 2: selection independence (two sites) ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "op 238 identical from chrome selection (fresh figures)");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "op 238 identical from chrome selection (fresh figures)");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "op 239 identical from chrome selection (fresh figures)");''')
+
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "op 238 identical from page selection (selection-independent)");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "op 238 identical from page selection (selection-independent)");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "op 239 identical from page selection (selection-independent)");''')
+
+# ---------- leg 3: adopted control ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "page idx 0 adopted not-failed nat20x10 dec5x8 img7: op 238 page 0, op 225 pinned 0 (failed-term control), op 231 pinned 160");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "page idx 0 adopted not-failed nat20x10 dec5x8 img7: op 238 page 0, op 225 pinned 0 (failed-term control), op 231 pinned 160");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "page idx 0 adopted not-failed nat20x10 dec5x8 img7: op 239 page 0, op 224 pinned 0 (failed-term control), op 231 pinned 160");''')
+
+# ---------- leg 4a: overlap ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "page idx 1 failed nat5x5 dec3x7 img9: op 238 page 100 (failed-with-img_id decoded-gated natural bytes), op 225/235 pinned 100/100");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "page idx 1 failed nat5x5 dec3x7 img9: op 238 page 100 (failed-with-img_id decoded-gated natural bytes), op 225/235 pinned 100/100");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 84 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100,
+              "page idx 1 failed nat5x5 dec3x7 img9: op 239 page 84 (failed-with-img_id decoded-gated decoded bytes), op 224 pinned 84, op 238 pinned 100 (natural charge separates the twins)");''')
+
+# ---------- leg 4b: img_id separation ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "page idx 1 failed img0 nat9x1 dec2x3: op 238 page 0 - the img_id term drops it while op 235 charges 36 (img_id separation), op 224 at 0");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "page idx 1 failed img0 nat9x1 dec2x3: op 238 page 0 - the img_id term drops it while op 235 charges 36 (img_id separation), op 224 at 0");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 24,
+              "page idx 1 failed img0 nat9x1 dec2x3: op 239 page 0 - the img_id term drops it while op 236 charges 24 (img_id separation), op 224 at 0");''')
+
+# ---------- leg 4c: nat separation (nat_w 0) ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_BOTH_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0,
+              "page idx 1 failed img4 nat0x5 dec3x7: op 238 page 0 charging a zero term (NO nat-nonzero term here), op 224 pinned 84 (nat separation), op 235 at 0");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_BOTH_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0,
+              "page idx 1 failed img4 nat0x5 dec3x7: op 238 page 0 charging a zero term (NO nat-nonzero term here), op 224 pinned 84 (nat separation), op 235 at 0");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 84 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_BOTH_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0,
+              "page idx 1 failed img4 nat0x5 dec3x7: op 239 page 84 in full (NO nat-nonzero term here), op 238 at 0 (natural zero term there), op 229 falls to 0 (nat separation)");''')
+
+# ---------- leg 4c2: nat separation (nat_h 0) ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 84,
+              "page idx 1 failed nat5x0: op 238 page 0 (nat_h 0 likewise, zero term), op 236 pinned 84 (no nat-nonzero terms separate it there)");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 84,
+              "page idx 1 failed nat5x0: op 238 page 0 (nat_h 0 likewise, zero term), op 236 pinned 84 (no nat-nonzero terms separate it there)");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 84 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0,
+              "page idx 1 failed nat5x0: op 239 page 84 (nat_h 0 likewise, no nat-nonzero term here), op 238 at 0");''')
+
+# ---------- leg 4d1: dec separation (dec_w 0) ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100,
+              "page idx 1 failed img4 nat5x5 dec0x9: op 238 page 0 (dec_w 0 drops the record, dec separation), op 225 pinned 100 (NO dec term there)");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100,
+              "page idx 1 failed img4 nat5x5 dec0x9: op 238 page 0 (dec_w 0 drops the record, dec separation), op 225 pinned 100 (NO dec term there)");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0,
+              "page idx 1 failed img4 nat5x5 dec0x9: op 239 page 0 (dec_w 0 drops the record, dec separation), op 225 pinned 100 (NO dec term there), op 224 at 0 (zero term there)");''')
+
+# ---------- leg 4d2: dec separation (dec_h 0) ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100,
+              "page idx 1 failed img4 nat5x5 dec3x0: op 238 page 0 (dec_h 0 likewise), op 225 pinned 100 (dec separation)");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100,
+              "page idx 1 failed img4 nat5x5 dec3x0: op 238 page 0 (dec_h 0 likewise), op 225 pinned 100 (dec separation)");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100,
+              "page idx 1 failed img4 nat5x5 dec3x0: op 239 page 0 (dec_h 0 likewise), op 225 pinned 100 (dec separation)");''')
+
+# ---------- leg 5: restamp-failed mirror ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "page idx 0 restamped failed: op 238 page 800, op 225 pinned 900 (idx 0 decoded-gated at natural dims, idx 1 at dec_h 0 falls out - dec separation), op 235 pinned 800");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "page idx 0 restamped failed: op 238 page 800, op 225 pinned 900 (idx 0 decoded-gated at natural dims, idx 1 at dec_h 0 falls out - dec separation), op 235 pinned 800");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 160 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800,
+              "page idx 0 restamped failed: op 239 page 160 (idx 0 decoded-gated at decoded dims, idx 1 at dec_h 0 falls out - dec separation), op 238 pinned 800 (natural charge separates the twins)");''')
+
+# ---------- leg 6: chrome mirror ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64,
+              "chrome idx 0 failed nat4x4 dec2x6: op 238 chrome 64, page pinned 800");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64,
+              "chrome idx 0 failed nat4x4 dec2x6: op 238 chrome 64, page pinned 800");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 160 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 48,
+              "chrome idx 0 failed nat4x4 dec2x6: op 239 chrome 48, page pinned 160");''')
+
+# ---------- leg 6: OOR ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64,
+              "out-of-range stamp (idx 99) moves no failed-with-img_id decoded-gated natural bytes");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64,
+              "out-of-range stamp (idx 99) moves no failed-with-img_id decoded-gated natural bytes");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 160 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 48,
+              "out-of-range stamp (idx 99) moves no failed-with-img_id decoded-gated decoded bytes");''')
+
+# ---------- leg 6: cross-selection nonzero ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == 800,
+              "nonzero op 238 identical from chrome selection (far args ignored)");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == 800,
+              "nonzero op 238 identical from chrome selection (far args ignored)");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 160 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 48 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == 160,
+              "nonzero op 239 identical from chrome selection (far args ignored)");''')
+
+# ---------- leg 6: pure reads ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64 &&
+              slice_len(DOC_TEXT_OUT_BUF, DOC_PAGE, 0) == out_len,
+              "pure reads: op 238/counts/bytes/out_buf unmoved (page selection)");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64 &&
+              slice_len(DOC_TEXT_OUT_BUF, DOC_PAGE, 0) == out_len,
+              "pure reads: op 238/counts/bytes/out_buf unmoved (page selection)");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 160 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 48 &&
+              slice_len(DOC_TEXT_OUT_BUF, DOC_PAGE, 0) == out_len,
+              "pure reads: op 239/counts/bytes/out_buf unmoved (page selection)");''')
+
+# ---------- leg 7: reset ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64,
+              "page reset: op 238 falls to 0 with cleared records, chrome pinned 64");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64,
+              "page reset: op 238 falls to 0 with cleared records, chrome pinned 64");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 48,
+              "page reset: op 239 falls to 0 with cleared records, chrome pinned 48");''')
+
+# ---------- leg 7: reload ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64,
+              "page reload restamps its records (ops 211/214/215/216/217/218/219/220/221/222/223/224/225/226/227/228/229/230/231/232/233/234/235/236/237/238 0); chrome pinned 64");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64,
+              "page reload restamps its records (ops 211/214/215/216/217/218/219/220/221/222/223/224/225/226/227/228/229/230/231/232/233/234/235/236/237/238 0); chrome pinned 64");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 48,
+              "page reload restamps its records (ops 211/214/215/216/217/218/219/220/221/222/223/224/225/226/227/228/229/230/231/232/233/234/235/236/237/238/239 0); chrome pinned 48");''')
+
+# ---------- leg 8: unknown doc ----------
+rep(
+    '''                                check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_UNKNOWN, 0, 0, 0) == 0,
+                                      "op 238 with unknown doc_id answers 0");''',
+    '''                                check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_UNKNOWN, 0, 0, 0) == 0,
+                                      "op 238 with unknown doc_id answers 0");
+                                check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_UNKNOWN, 0, 0, 0) == 0,
+                                      "op 239 with unknown doc_id answers 0");''')
+
+# ---------- leg 8: ignored args ----------
+rep(
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == page_failed_id_dec_nat_bytes &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 4242u, 7u, 99ULL) == chrome_failed_id_dec_nat_bytes,
+              "arg1/arg2/arg_bytes ignored for op 238: far-out-of-range args still answer standing figures");''',
+    '''        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == page_failed_id_dec_nat_bytes &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 4242u, 7u, 99ULL) == chrome_failed_id_dec_nat_bytes,
+              "arg1/arg2/arg_bytes ignored for op 238: far-out-of-range args still answer standing figures");
+        check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == page_failed_id_dec_dec_bytes &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 4242u, 7u, 99ULL) == chrome_failed_id_dec_dec_bytes,
+              "arg1/arg2/arg_bytes ignored for op 239: far-out-of-range args still answer standing figures");''')
+
+# ---------- leg 8: snapshot locals ----------
+rep(
+    '''        const uint64_t page_failed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+        const uint64_t chrome_failed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);''',
+    '''        const uint64_t page_failed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+        const uint64_t chrome_failed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+        const uint64_t page_failed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+        const uint64_t chrome_failed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);''')
+
+# ---------- leg 8: final unmutated conjunction ----------
+rep(
+    '''              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == page_failed_id_dec_nat_bytes &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == chrome_failed_id_dec_nat_bytes &&
+              slice_len(999, DOC_PAGE, 0) == 0,''',
+    '''              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == page_failed_id_dec_nat_bytes &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == chrome_failed_id_dec_nat_bytes &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_PAGE, 0, 0, 0) == page_failed_id_dec_dec_bytes &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_DEC_BYTES, DOC_CHROME, 0, 0, 0) == chrome_failed_id_dec_dec_bytes &&
+              slice_len(999, DOC_PAGE, 0) == 0,''')
+
+p.write_text(s)
+print(f'wrote {p} ({len(s.splitlines())} lines, +{len(s.splitlines()) - len(orig.splitlines())} lines)')
