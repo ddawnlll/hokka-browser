@@ -2711,6 +2711,31 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // words and the raw viewport height standing value survive
 // resets (`dom_reset` never touches `doc_tag`/`doc_id`/
 // `viewport_h`). Ops 0-88 keep their exact pinned semantics.
+// Batch 53 fills ops 95-100: the named document's listener
+// RECORDS (`Listener` in eng.listeners, core/types.goose) keyed
+// by the record index in arg1 (the batch-16 op-28 script-flags
+// precedent) — op 95 the plain per-engine `id` (chrome stores
+// plain ids and tags only on the way out, the batch-13 idiom, so
+// op 95 answers the untagged counter and the tagged mint minus
+// DOC_CHROME_TAG), op 96 the raw `slot_id` (the generational slot
+// the listener sits on; a destroyed target's slot word still
+// answers here — the batch-52 raw-residue idiom), op 97 the
+// event-kind word handed to `listener_add`, op 98 `capture`,
+// op 99 `once`, op 100 `removed` (the tombstone `listener_remove`
+// stamps). Until op 95 none of the six fields had ANY read in
+// either document: batch 47 routed only the count (op 43) and
+// batch 45 the next-id counter (op 39), so a host composing
+// page+chrome under one selection could not audit either
+// document's registrations — which node a listener sits on,
+// which kind it waits for, capture/once, or liveness — without
+// switching selection and probing by dispatching, which itself
+// mutates frame state. Out-of-range indices (including the
+// at-length index of a closed document) answer 0 for every
+// field; all six reads are pure; `dom_reset` clears
+// `eng.listeners` (and restamps `next_lis_id` to 1), so a closed
+// document answers 0 six times over and reloads re-mint ids from
+// 1 in that document only. Ops 0-94 keep their exact pinned
+// semantics.
 export fn hokka_doc_state_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
     if doc_id == DOC_PAGE {
         return hokka_doc_state_op__doc(eng_page, op, arg1, arg2, arg_bytes);
@@ -3011,6 +3036,33 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     if op == 92 { return (eng.viewport_h * 1000.0) as u64; }
     if op == 93 { return eng.doc_tag as u64; }
     if op == 94 { return eng.doc_id as u64; }
+    // Batch 53 (#206): the listener RECORDS by DOCUMENT, keyed by
+    // the record index in arg1 (the batch-16 op-28 precedent).
+    // Op 95 answers the plain per-engine `id` (chrome stores
+    // plain ids; the DOC_CHROME_TAG rides only the minted return
+    // of `listener_add`/`dispatch_next`, the batch-13 idiom),
+    // op 96 the raw `slot_id`, op 97 the event-kind word, op 98
+    // `capture`, op 99 `once`, op 100 the `removed` tombstone.
+    // All six reads are pure; out-of-range indices answer 0 for
+    // every field, and `dom_reset` clears `eng.listeners`, so a
+    // closed document answers 0 six times over.
+    if op >= 95 && op <= 100 {
+        if arg1 >= eng.listeners.len { return 0; }
+        let rec .= eng.listeners[arg1];
+        if op == 95 { return rec.id as u64; }
+        if op == 96 { return rec.slot_id as u64; }
+        if op == 97 { return rec.kind as u64; }
+        if op == 98 {
+            if rec.capture { return 1; }
+            return 0;
+        }
+        if op == 99 {
+            if rec.once { return 1; }
+            return 0;
+        }
+        if rec.removed { return 1; }
+        return 0;
+    }
     0
 }
 

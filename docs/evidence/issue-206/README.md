@@ -3125,3 +3125,62 @@ raw/judges-batch52-v8judge.log, raw/judges-batch52-rg.log,
 raw/judges-batch52-rg-help.log, raw/judges-batch52-wpt.log,
 raw/judges-batch52-wpt.json, raw/judges-batch52-wpt.html,
 raw/judges-batch52-jsprims-grep.log.
+
+Batch 53 (this commit, bases `c63250f`/`ce760ff`): ops 95-100 on
+`hokka_doc_state_op` answer the named document's listener
+RECORDS (`Listener` in `eng.listeners`, core/types.goose),
+keyed by the record index in arg1 (the batch-16 op-28
+script-flags precedent) — op 95 the plain per-engine `id`
+(chrome stores plain ids and tags only on the way out, the
+batch-13 idiom), op 96 the raw `slot_id`, op 97 the event-kind
+word handed to `listener_add`, op 98 `capture`, op 99 `once`,
+op 100 the `removed` tombstone. Batch 52 closed the named-
+document reads of the `Engine` scalar fields but the records
+themselves still had NO read in either document (batch 47
+routed only the count, op 43; batch 45 the next-id counter,
+op 39), so a host composing page+chrome under one selection
+could not audit registrations without dispatching. All six
+reads are pure; out-of-range indices (including the at-length
+index of a closed document) answer 0 for every field; ops 0-94
+keep exact semantics. `dom_reset` clears `eng.listeners` (and
+restamps `next_lis_id` to 1), so a closed document answers 0
+six times over and reloads re-mint ids from 1 in that document
+only. No `__hk_*` prim exposes it (#19, grep-verified
+host/js_prims.c: 0). New judge
+`judges/multidoc/listener_record_route_doc_test.c` (RED
+`ce760ff`: 11 FAIL legs, exit 1; GREEN after the fix): record 0
+of each document named (plain id, slot, kind, bubble, live),
+capture+once record 1 with PLAIN chrome id 2, routed adds
+landing per-document from the opposite selection, tombstone
+readable after remove (op 100=1, count stands), destroyed
+target keeping its raw slot word (op 96), resets clearing the
+named document only with ids re-minting from 1, unknown
+doc/op/index answering 0 mutating nothing, batch-16/39/43
+reads re-pinned.
+
+Verified (Linux, bases c63250f/ce760ff): RED pre-fix RESULT
+FAIL exit 1 (11 legs); `listener_record_route_doc` RESULT PASS;
+`make multidoc-test` PASS (39 RESULT PASS legs, two_docs 200
+cycles growth 0 KiB on both documents, v8_forged_handle PASS,
+core_snapshot unchanged dom `afd8f0618564a522` scene
+`4ca1509b333d7406` sem `efd68a939062bed7`); `make v8-judge` ALL
+V0 PASS (10/10); `make page-click-test` exit 0; `make
+form-input-test` exit 0; `make pointer-selection-test` exit 0;
+`make citations` PASS (1549); `regression_gate --help` exit 0 +
+`--self-test` PASS; WPT url (--hokka-only) 912/915 identical to
+batch-52 baseline (suites differ only in `hokka_duration_ms`),
+0 crashed/timed-out. Full `regression_gate` not re-run this
+batch (the pre-existing m2_net denial-case failure documented
+since batch 51 is unrelated; wpt_regression_gate was PASS at
+batch 52).
+Evidence: docs/evidence/issue-206/raw/judges-batch53*.log.
+#206 stays OPEN: the variable-document record stage remains;
+#243 blocked on it. Not pushed to main.
+
+Raw logs: raw/judges-batch53-red.log,
+raw/judges-batch53-multidoc.log,
+raw/judges-batch53-citations.log,
+raw/judges-batch53-v8judge.log, raw/judges-batch53-misc.log,
+raw/judges-batch53-rg-help.log, raw/judges-batch53-rg-selftest.log,
+raw/judges-batch53-wpt.log, raw/judges-batch53-wpt.json,
+raw/judges-batch53-wpt.html, raw/judges-batch53-jsprims-grep.log.
