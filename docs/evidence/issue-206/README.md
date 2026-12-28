@@ -6598,3 +6598,66 @@ raw/judges-batch109a-jsprims-grep.log (RED commit),
 raw/judges-batch109a-build.log, raw/cmp-batch109.py,
 raw/cmp-batch109.log, raw/probe-batch109.c/log.
 raw/judges-batch109-<family>.log (17 prior-family re-runs).
+
+Batch 110 (commits `509a8c4` RED judge, fix commit; base `8bfdc33`):
+failed BOTH-dims image count resolves in the named document.
+New numeric op 232 on `hokka_doc_state_op` counts records with
+`failed != 0 AND nat_w != 0 AND nat_h != 0 AND dec_w != 0 AND
+dec_h != 0` (the both-dims count twin of batch-94 op 216 /
+batch-95 op 217 on the failed gate, exactly as op 227 twins
+op 223/op 226 inside the failed-with-img_id family; NO img_id
+term). Until op 232 a host auditing a failed decode could
+count the failed records (op 211), the failed-decoded records
+(op 216 — NO nat term: a record at nat_w 0 stands there while
+falling here — the nat separation), the failed-natural records
+(op 217 — NO dec term: a record at dec_w 0 stands there while
+falling here — the dec separation) and the failed-with-img_id
+both-dims records (op 227 — the img_id term: a failed record
+at img_id 0 falls out of op 227 while standing here — the
+img_id separation) yet never how many failed records stand at
+BOTH natural and decoded dims. Pure, keyed by nothing.
+Probe-verified: fresh 0; page adopted not-failed: 0 with op
+213 pinned 1 (failed-term control); page failed nat5x5 dec3x7
+img9: 1 with ops 216/217/227 pinned 1; failed img0 nat9x1
+dec2x3: 1 while op 227 falls to 0 (img_id separation); failed
+img4 nat0x5 dec3x7: 0 with op 216 pinned 1 (nat separation);
+nat 5x0: 0; failed img4 nat5x5 dec0x9: 0 with op 217 pinned 1
+(dec separation); dec3x0: 0; idx0 restamp failed: 1 with op
+227 pinned 1; chrome failed nat4x4 dec2x6: 1; OOR stamps move
+nothing; dom_reset gated 0. Ops 0-231 untouched. No `__hk_*`
+prim (#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 8bfdc33/509a8c4): RED pre-fix RESULT
+FAIL exit 1 (9 legs); fbothc_route_doc RESULT PASS;
+multidoc-test PASS (96 RESULT PASS legs, core_snapshot
+included in the run);
+prior image-family judges re-run PASS
+(decimg/failimg/faildec/failnat/bothimg/bothdec/bothnat/
+bothdecg/fimgid/fdecid/fbdec/fnatb/fnatc/fnatd/fnate/fnatf/
+adonatb/adodedb);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10; run with this
+worktree's own CARGO_TARGET_DIR=build/cargo110 — /tmp is a
+full tmpfs on this host, so the per-batch /tmp dirs were
+retired);
+page-click exit 0; form-input ALL PASS; pointer-selection
+exit 0; citations 1887 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915, 3 failed,
+0 crashed/timed_out (JSON identical to batch 109 modulo
+duration keys, verified programmatically).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch110*.log. #206 stays
+OPEN. Not pushed to main.
+
+Raw logs: raw/judges-batch110a-red.log,
+raw/judges-batch110-fbothc.log (in multidoc log),
+raw/judges-batch110-multidoc.log,
+raw/judges-batch110-v8.log, raw/judges-batch110-pageclick.log,
+raw/judges-batch110-forminput.log, raw/judges-batch110-pointersel.log,
+raw/judges-batch110-citations.log, raw/judges-batch110-rg-help.log,
+raw/judges-batch110-rg-selftest.log, raw/judges-batch110-wpt.log,
+raw/judges-batch110-wpt.json, raw/judges-batch110-wpt.html,
+raw/judges-batch110a-jsprims-grep.log (RED commit),
+raw/judges-batch110a-build.log, raw/cmp-batch110.py,
+raw/cmp-batch110.log, raw/probe-batch110.c/log.
+raw/judges-batch110-<family>.log (18 prior-family re-runs).
