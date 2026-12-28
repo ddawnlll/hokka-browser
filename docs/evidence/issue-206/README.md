@@ -4919,3 +4919,65 @@ raw/judges-batch84-rg-selftest.log, raw/judges-batch84-wpt.log,
 raw/judges-batch84-wpt.json, raw/judges-batch84-wpt.html,
 raw/judges-batch84a-jsprims-grep.log (RED commit),
 raw/probe-batch84.c, raw/judges-batch84-probe.log.
+
+## Batch 85 — script_flags bytes resolve in named document
+
+The SCRIPT-FLAGS column (`script_flags[..]`, one `u8` per
+recorded script pushed in lockstep with `scripts` by the
+parser — 1 when the element's `type` compares
+case-insensitively to "module", else 0 — in
+`collect_html_resources` / `parse_html_into_eng`,
+core/html.goose) had no named-document whole-column read:
+batch 16 routed the bits only elementwise (numeric op 28;
+the selection-bound `hokka_script_is_module` beside it) and
+batch 49 only the standing length (numeric op 60), so a host
+composing page+chrome could count either document's flags
+and read each bit one at a time yet never learn the column's
+bytes — which scripts are modules, in order — without
+switching selection and re-deriving them index by index.
+New text op 56 on `hokka_doc_state_op_text` answers the
+whole column (arg1 unused — the text-op-0 whole-document
+precedent), a pure read that never re-parses; a freshly
+loaded document has already recorded its scripts during its
+parse, so it answers its standing column (byte length ==
+op 60, page 4 / chrome 3 pinned here; flags {1,0,1,0} page
+over module/classic/MODULE/src and {0,0,1} chrome over
+classic/typed/src-module, probe-verified).
+`dom_reset` CLEARS `script_flags` outright with `scripts`
+(core/dom.goose), so a closed document answers "" (op 60 at
+0) and only its next parse restamps fresh bytes in that
+document; a routed recompute re-cascades but never
+re-records, so it restands the column exactly; a pinned
+set-code write (text op 12) swaps code bytes only and moves
+no flag byte (probe-verified). Text ops 0-55, numeric ops
+0/3/28/60 untouched. No `__hk_*` prim (#19, grep-verified).
+Wired into multidoc-test.
+
+Verified (Linux, bases d8626c0/94c9cd8): RED pre-fix RESULT
+FAIL exit 1 (16 legs); scriptflags_route_doc RESULT PASS;
+multidoc-test PASS (71 RESULT PASS legs, core_snapshot
+unchanged afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10);
+page-click exit 0; form-input ALL PASS; pointer-selection
+all checks passed; citations 1719 PASS; regression_gate
+--help exit 0 + --self-test PASS; WPT url (--hokka-only)
+912/915, 3 failed, 0 crashed/timed_out (JSON identical to
+batch 84 modulo duration keys, verified programmatically).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch85*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch85a-red.log,
+raw/judges-batch85-scriptflags.log,
+raw/judges-batch85-multidoc.log, raw/judges-batch85-v8.log,
+raw/judges-batch85-pageclick.log,
+raw/judges-batch85-forminput.log,
+raw/judges-batch85-pointersel.log,
+raw/judges-batch85-citations.log,
+raw/judges-batch85-rg-help.log,
+raw/judges-batch85-rg-selftest.log, raw/judges-batch85-wpt.log,
+raw/judges-batch85-wpt.json, raw/judges-batch85-wpt.html,
+raw/judges-batch85a-jsprims-grep.log (RED commit),
+raw/probe-batch85.c, raw/judges-batch85-probe.log,
+raw/cmp-batch85.py.

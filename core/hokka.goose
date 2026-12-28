@@ -4049,6 +4049,31 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // at 0) and only its next parse restamps fresh bytes in that
 // document; a routed recompute re-cascades but never
 // re-interns, so it restands the arena exactly.
+// 56 script-flags column (batch 85: the whole `script_flags`
+// byte string — arg1 unused, the text-op-0 whole-document
+// precedent; the per-script module-bit column the parser
+// pushes in lockstep with `scripts` (`collect_html_resources`
+// / `parse_html_into_eng`, core/html.goose — 1 when the
+// element's `type` attribute compares case-insensitively to
+// "module", else 0, for every script carrying a src or inline
+// code), the batch-16 elementwise read (numeric op 28) and the
+// selection-bound `hokka_script_is_module` re-read). Until
+// op 56 batch 16 had routed the bits only elementwise
+// (numeric op 28) and batch 49 only the standing LENGTH
+// (numeric op 60), so a host composing page+chrome under one
+// selection could count either document's flags and read each
+// bit one at a time yet never learn the column's bytes —
+// which scripts are modules, in order — without switching
+// selection and re-deriving them index by index. The read is
+// PURE (never a re-parse); a freshly loaded document has
+// already recorded its scripts during its parse, so it
+// answers its standing column. Residue: `dom_reset` CLEARS
+// `script_flags` outright with `scripts` (core/dom.goose), so
+// a closed document answers "" (op 60 at 0) and only its next
+// parse restamps fresh bytes in that document; a routed
+// recompute re-cascades but never re-records, so it restands
+// the column exactly; a pinned set-code write swaps code
+// bytes only and moves no flag byte.
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -4676,6 +4701,38 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
     // Ops 0-54 keep exact semantics. No `__hk_*` prim exposes
     // `hokka_doc_state_op_text` (#19).
     if op == 55 { return eng.atom_bytes[..]; }
+    // Batch 85 (#206): the SCRIPT-FLAGS-COLUMN bytes by
+    // DOCUMENT — the whole `script_flags[..]` byte string
+    // (arg1 unused; the text-op-0 whole-document precedent).
+    // The parser (`collect_html_resources` /
+    // `parse_html_into_eng`, core/html.goose) pushes one `u8`
+    // per recorded script in lockstep with `scripts` — 1 when
+    // the element's `type` attribute compares case-
+    // insensitively to "module", else 0 — for every script
+    // carrying a src or inline code, so the column stands
+    // holding the 0x00/0x01 module bits of every recorded
+    // script in document order; `dom_reset` CLEARS it outright
+    // with `scripts` (core/dom.goose), so a closed document
+    // answers "" (op 60 at 0) and only its next parse restamps
+    // fresh bytes in that document. Until op 56 batch 16 had
+    // routed the bits only elementwise (numeric op 28, the
+    // selection-bound `hokka_script_is_module` twin) and batch
+    // 49 only the standing length (numeric op 60), so a host
+    // composing page+chrome under one selection could count
+    // either document's flags and read each bit one at a time
+    // yet never learn the column's bytes — which scripts are
+    // modules, in order — without switching selection and
+    // re-deriving them index by index. The read is PURE
+    // (never a re-parse); a freshly loaded document has
+    // already recorded its scripts during its parse, so it
+    // answers its standing column; a routed recompute re-
+    // cascades but never re-records, so it restands the column
+    // exactly; a pinned set-code write (text op 12) swaps code
+    // bytes only and moves no flag byte; a cleared column
+    // answers "".
+    // Ops 0-55 keep exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op_text` (#19).
+    if op == 56 { return eng.script_flags[..]; }
     ""
 }
 
