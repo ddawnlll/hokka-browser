@@ -4595,3 +4595,52 @@ raw/judges-batch78-citations.log, raw/judges-batch78-rg-help.log,
 raw/judges-batch78-rg-selftest.log, raw/judges-batch78-wpt.log,
 raw/judges-batch78-wpt.json, raw/judges-batch78-wpt.html,
 raw/judges-batch78a-jsprims-grep.log (RED commit).
+
+## Batch 79 — result-buffer bytes resolve in named document
+
+The RESULT-BUFFER bytes (`out_buf[..]`, the shared result
+buffer the selection-bound format exports —
+`hokka_dom_dump__doc` via `dom_to_text`,
+`hokka_html5lib_tree_dump__doc`, the semantic/scene JSON
+bridges, the URL/title/form reads — clear then fill in the
+SELECTED document, left standing holding the LAST formatted
+result) had no named-document byte read: batch 50 routed
+only the standing LENGTH (numeric op 73), and batches 76-78
+routed the var() scratch, decoded-html copy and stress-buffer
+bytes, so a host composing page+chrome could measure either
+document's last result yet never learn its bytes without
+switching selection and re-formatting — which itself restamps
+the buffer. New text op 50 on `hokka_doc_state_op_text`
+answers the whole buffer (arg1 unused — the text-op-0
+whole-document precedent), a pure read that never re-formats;
+a cleared buffer (fresh load, closed document) answers "".
+`dom_reset` CLEARS `out_buf` outright (core/dom.goose — the
+mirror image of the batches 76-78 residue buffers, which it
+never touches), so a closed document answers "" (op 73 at 0)
+and only its next dump restamps fresh bytes in that document.
+Text ops 0-49, numeric ops 0/73 untouched. No `__hk_*` prim
+(#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 08c51e7/a1886fa): RED pre-fix RESULT
+FAIL exit 1 (14 legs); outbuf_route_doc RESULT PASS;
+multidoc-test PASS (65 RESULT PASS legs, core_snapshot
+unchanged); v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10);
+page-click exit 0; form-input ALL PASS; pointer-selection
+all checks passed; citations 1689 PASS; regression_gate
+--help exit 0 + --self-test PASS; WPT url (--hokka-only)
+912/915, 3 failed, 0 crashed/timed_out (JSON identical to
+batch 78 modulo the `hokka_duration_ms` key, verified
+programmatically). Full regression_gate not re-run
+(pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch79*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch79a-red.log,
+raw/judges-batch79-outbuf.log, raw/judges-batch79-multidoc.log,
+raw/judges-batch79-v8.log, raw/judges-batch79-pageclick.log,
+raw/judges-batch79-forminput.log, raw/judges-batch79-pointersel.log,
+raw/judges-batch79-citations.log, raw/judges-batch79-rg-help.log,
+raw/judges-batch79-rg-selftest.log, raw/judges-batch79-wpt.log,
+raw/judges-batch79-wpt.json, raw/judges-batch79-wpt.html,
+raw/judges-batch79a-jsprims-grep.log (RED commit).

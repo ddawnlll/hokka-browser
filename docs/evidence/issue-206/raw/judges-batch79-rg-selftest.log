@@ -1,0 +1,2 @@
+$ python3 judges/regression_gate.py --self-test  (exit 0)
+[PASS] GATE-SELFTEST: injected WPT, denominator, FRT p95, Peak RSS, and SHA regressions all rejected

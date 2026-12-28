@@ -1,0 +1,2 @@
+$ make -s citations  (exit 0)
+citation check passed: 1689 citations verified against docs/monograph.md

@@ -3910,6 +3910,24 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // itself, 0 or the clear inside the next allocation), so a
 // closed document keeps answering its last allocation exactly
 // (op 74 pins the length).
+// 50 result buffer (batch 79: the whole `out_buf` byte
+// string — arg1 unused, the text-op-0 whole-document
+// precedent; the shared result buffer the selection-bound
+// format exports (`hokka_dom_dump__doc` via `dom_to_text`,
+// `hokka_html5lib_tree_dump__doc`, the semantic/scene JSON
+// bridges, the URL/title/form reads) clear then fill in the
+// SELECTED document, left standing holding the LAST formatted
+// result). Until op 50 batch 50 had routed only the standing
+// LENGTH (numeric op 73), so a host composing page+chrome
+// under one selection could measure either document's last
+// result yet never learn its bytes without switching selection
+// and re-formatting — which itself restamps the buffer. The
+// read is PURE (never a re-format); a cleared buffer (fresh
+// load, closed document) answers "". Residue (the mirror
+// image of batches 76-78): `dom_reset` CLEARS `out_buf`
+// outright (core/dom.goose), so a closed document answers ""
+// (op 73 at 0) and only its next dump restamps fresh bytes in
+// that document.
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -4363,6 +4381,28 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
     // Ops 0-48 keep exact semantics. No `__hk_*` prim exposes
     // `hokka_doc_state_op_text` (#19).
     if op == 49 { return eng.stress_buf[..]; }
+    // Batch 79 (#206): the RESULT-BUFFER bytes by DOCUMENT —
+    // the whole `out_buf[..]` byte string (arg1 unused; the
+    // text-op-0 whole-document precedent). The selection-bound
+    // format exports (`hokka_dom_dump__doc` via `dom_to_text`,
+    // `hokka_html5lib_tree_dump__doc`, the semantic/scene JSON
+    // bridges, the URL/title/form reads) clear then fill the
+    // SELECTED document's buffer and return it, so the buffer
+    // stands holding the LAST formatted result; `dom_reset`
+    // CLEARS it outright (core/dom.goose — the mirror image of
+    // the batches 76-78 residue buffers, which it never
+    // touches), so a closed document answers "" (op 73 at 0)
+    // and only its next dump restamps fresh bytes in that
+    // document. Until op 50 batch 50 had routed only the
+    // standing length (numeric op 73), so a host composing
+    // page+chrome under one selection could measure either
+    // document's last result yet never learn its bytes without
+    // switching selection and re-formatting — which itself
+    // restamps the buffer. The read is PURE (never a
+    // re-format); a cleared buffer answers "".
+    // Ops 0-49 keep exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op_text` (#19).
+    if op == 50 { return eng.out_buf[..]; }
     ""
 }
 
