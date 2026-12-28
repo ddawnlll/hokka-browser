@@ -5160,3 +5160,62 @@ raw/judges-batch88-wpt.json, raw/judges-batch88-wpt.html,
 raw/judges-batch88a-jsprims-grep.log (RED commit),
 raw/judges-batch88-build.log, raw/cmp-batch88.py,
 raw/cmp-batch88.log, raw/probe-batch88*.c/log.
+
+## Batch 89 — pure standing semantic count resolves in named document
+
+The STANDING `semantic.len` had no pure named-document read:
+batch 16's numeric op 8 CALLS `ensure_semantic` before
+answering (restyling when `style_dirty`, re-projecting when
+`semantic_dirty`) — the legacy selection-bound
+`hokka_semantic_count` likewise — so a host composing
+page+chrome under one selection could not ask whether the other
+document already holds a built Semantic IR, or how large it
+stands, without BUILDING it (restyling, re-projecting and
+clearing the very state it wanted to audit). Batch 66's record
+fields (ops 175-184), batch 80's name arena (text op 51) and
+batch 87's fused IR component (op 193, charging
+`semantic.len * 32`) all read the standing length but none
+answers it alone. New numeric op 207 on `hokka_doc_state_op`
+answers `eng.semantic.len` keyed by nothing (arg1/arg2/
+arg_bytes unused — the op-92/op-190 precedent), a PURE read
+that never builds, restyles or dirties (the op-61/op-193
+precedent; probe-verified: freshly loaded documents stand at
+0 with `semantic_dirty` set while op 8 builds page 5 / chrome
+3 on the same fixtures; a `set_attr` mutation re-dirties
+style+semantic but leaves the standing records/arena intact,
+so op 207 answers the stale count until a consumer rebuilds).
+`dom_reset` clears `semantic` outright (core/dom.goose), so a
+closed document answers 0 (op 37 distinguishes it from a
+built document; no writer produces a built-empty table —
+`ensure_semantic` always pushes the record-0 Engine node when
+a root stands) and only its next consumer build restamps
+records in that document. Ops 0-206 untouched (op 8 keeps
+BUILDING — pinned, with the legacy count). No `__hk_*` prim
+(#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 10b96a9/92ec603): RED pre-fix RESULT
+FAIL exit 1 (23 legs, all op-207 legs; pinned legs pass);
+semcount_route_doc RESULT PASS; multidoc-test PASS (75 RESULT
+PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); v8-judge
+ALL V0 REAL-V8 JUDGES PASSED (10/10); page-click exit 0;
+form-input ALL PASS; pointer-selection all checks passed;
+citations 1740 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915, 3 failed,
+0 crashed/timed_out (JSON identical to batch 88 modulo
+duration keys, verified programmatically). Full
+regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch89*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch89a-red.log,
+raw/judges-batch89-semcount.log, raw/judges-batch89-multidoc.log,
+raw/judges-batch89-v8.log, raw/judges-batch89-pageclick.log,
+raw/judges-batch89-forminput.log, raw/judges-batch89-pointersel.log,
+raw/judges-batch89-citations.log, raw/judges-batch89-rg-help.log,
+raw/judges-batch89-rg-selftest.log, raw/judges-batch89-wpt.log,
+raw/judges-batch89-wpt.json, raw/judges-batch89-wpt.html,
+raw/judges-batch89a-jsprims-grep.log (RED commit),
+raw/judges-batch89-build.log, raw/cmp-batch89.py,
+raw/cmp-batch89.log, raw/probe-batch89.c/log.

@@ -3915,6 +3915,43 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if op == 205 { return attr_ns_word(record.ns); }
         return record.name_atom as u64;
     }
+    // Batch 89 (#206): the PURE standing Semantic IR count, keyed
+    // by nothing (arg1/arg2/arg_bytes unused — the op-92/op-190
+    // precedent). Op 207 answers `semantic.len` standing, WITHOUT
+    // building. Batch 16's op 8 is the only other count read and
+    // it CALLS `ensure_semantic` first (restyling when
+    // `style_dirty`, re-projecting when `semantic_dirty`), the
+    // legacy selection-bound `hokka_semantic_count` likewise, so
+    // until this op a host composing page+chrome under one
+    // selection could not ask whether the other document already
+    // holds a built Semantic IR, or how large it stands, without
+    // building it — restyling, re-projecting and clearing the very
+    // state it wanted to audit. Batch 66's record fields
+    // (ops 175-184), batch 80's name arena (text op 51) and batch
+    // 87's fused IR component (op 193, charging
+    // `semantic.len * 32`) all read the standing length but none
+    // answers it alone (op 193 fuses it with scene/styles; the
+    // record/arena reads answer 0/"" on a never-built document
+    // exactly like a built-but-empty one). The read is PURE
+    // (never an `ensure_semantic` build, restyle, or dirty stamp —
+    // the op-61/op-193 precedent): a freshly loaded document
+    // nobody has built yet answers 0 with `semantic_dirty` set
+    // (op 37 distinguishes it from a built-empty document, which
+    // no writer produces — `ensure_semantic` always pushes the
+    // record-0 Engine node when a document root stands), a built
+    // document answers exactly the count op 8 built, and a DOM
+    // mutation (`set_attr` and kin) re-dirties
+    // (`semantic_dirty`/`style_dirty`) WITHOUT clearing the
+    // standing records, so between a mutation and the next
+    // consumer build op 207 answers the stale standing count
+    // (probe-verified). Lifecycle: `ensure_semantic` clears and
+    // rebuilds the table on a consumer ask, `dom_reset` clears
+    // `semantic` outright, so a closed document answers 0 and
+    // only its next consumer build restamps records in that
+    // document. Ops 0-206 keep exact semantics (op 8 keeps
+    // BUILDING — pinned). No `__hk_*` prim exposes
+    // `hokka_doc_state_op` (#19).
+    if op == 207 { return eng.semantic.len as u64; }
     0
 }
 
