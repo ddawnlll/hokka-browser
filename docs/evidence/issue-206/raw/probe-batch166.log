@@ -1,0 +1,59 @@
+after-loads:
+  doc0 19=3083 208=1589 5=3 284=3 249=0 243=0 256=3 211=0 288?=0
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=12
+    rec2 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 284=2 249=0 243=0 256=2 211=0 288?=0
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=0 failed=0 img=7 nat=20x10 dec=5x8 ret=0
+after-page-rec0-adopted:
+  doc0 19=3883 208=2389 5=3 284=3 249=800 243=1 256=3 211=0 288?=0
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=12
+    rec2 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 284=2 249=0 243=0 256=2 211=0 288?=0
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=1 failed=1 img=9 nat=5x5 dec=3x7 ret=0
+after-page-rec1-failed:
+  doc0 19=3983 208=2489 5=3 284=3 249=900 243=2 256=2 211=1 288?=0
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 284=2 249=0 243=0 256=2 211=0 288?=0
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=2 failed=1 img=0 nat=9x1 dec=2x3 ret=0
+after-page-rec2-failed-img0:
+  doc0 19=3983 208=2489 5=3 284=3 249=936 243=2 256=1 211=2 288?=0
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 284=2 249=0 243=0 256=2 211=0 288?=0
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=1 idx=0 failed=1 img=11 nat=4x4 dec=2x6 ret=0
+after-chrome-rec0-failed:
+  doc0 19=4047 208=2489 5=3 284=3 249=936 243=2 256=1 211=2 288?=0
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1558 208=1558 5=2 284=2 249=64 243=1 256=1 211=1 288?=0
+    rec0 img=11 nat=4x4 dec=2x6 failed=1 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+life-reset page=1
+after-page-reset:
+  doc0 19=1646 208=0 5=0 284=0 249=0 243=0 256=0 211=0 288?=0
+  doc1 19=1558 208=1558 5=2 284=2 249=64 243=1 256=1 211=1 288?=0
+    rec0 img=11 nat=4x4 dec=2x6 failed=1 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+after-page-reload:
+  doc0 19=3147 208=1589 5=3 284=3 249=0 243=0 256=3 211=0 288?=0
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=12
+    rec2 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+  doc1 19=1558 208=1558 5=2 284=2 249=64 243=1 256=1 211=1 288?=0
+    rec0 img=11 nat=4x4 dec=2x6 failed=1 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+unknown op288=0

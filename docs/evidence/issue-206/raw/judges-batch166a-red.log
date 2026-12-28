@@ -1,0 +1,11 @@
+FAIL fresh loads: op 288 page 1 / chrome 1 (one ownerless record each), partition 1+2==3 / 1+1==2 against op 284/op 5
+FAIL op 288 identical from chrome selection (fresh figures)
+FAIL op 288 identical from page selection (selection-independent)
+FAIL page idx0 owned adopted img7 nat20x10 dec5x8: op 288 page 1 still (owned stamp moves nothing), op 243 pinned 1, op 249 pinned 800, partition 1+2==3
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 288 page 1 still (failed owned record never counts here), op 211 pinned 1, op 256 pinned 2, op 249 pinned 900
+FAIL page idx2 ownerless failed img0 nat9x1 dec2x3: op 288 page 1 (failed background record still counts here), op 211 pinned 2, op 256 pinned 1, op 243 pinned 2, op 249 pinned 936 (800+100+36)
+FAIL page idx0 restamped failed + chrome idx0 failed img11 nat4x4 dec2x6: op 288 1/1 still (failed toggle moves nothing here), op 211 pinned 3/1, op 284 partition holds
+FAIL out-of-range stamp moves nothing; op 288 ignores arg1/arg2/arg_bytes (1/1); unknown doc answers 0
+FAIL page reset: op 288 page 0 (records cleared outright), chrome 1 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 288 page 1 restored (background record re-registered at load), partition 1+2==3
+RESULT FAIL
