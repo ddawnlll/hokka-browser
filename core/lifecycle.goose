@@ -1678,6 +1678,49 @@ fn unfailed_natural_image_count(eng: Engine&) -> u64 {
     }
     b
 }
+// UNFAILED both-dims-image RECORD count: every record whose host
+// decode stamp did not fail (`failed == 0`, the word the
+// per-record read reports) AND whose natural dims are BOTH
+// nonzero AND whose decoded dims are BOTH nonzero — NO img_id
+// term — the both-dims-count twin of `unfailed_image_count`
+// op 256 (batch 139, #206), exactly as
+// `failed_nat_dec_image_count` op 232 gates its failed count
+// on both dims and this count twins op 232 on the failed word
+// — the sixth complement read in the family, arriving as the
+// both-dims-count twin of batch 134's count twin. The
+// complement separation from op 253 (once any record stands
+// failed at both dims, op 253 still counts it at 2 total while
+// this count stands at 1; with the adopted record restamped
+// failed it stands at 1 while this count stands at 0); the
+// partition separation from op 232 (this count resolves
+// op 261 + op 232 == op 253 on every stamp — pinned 1+1==2
+// with one record failed at both dims, 1+0==1 at nat0x5,
+// 1+0==1 at dec0x9, 0+1==1 with idx 0 restamped failed, and
+// 0+1==1 in chrome); the adopted separation from op 209 (the
+// adopted idx 0 counts the same 1 here at once — pinned
+// overlap; a failed record restamped to img_id 0 still counts
+// there under op 232 while falling here); the dims separation
+// from op 256 (a fresh record counts there at once — fresh loads
+// stand at 2/1 — while this count stands at 0/0); the
+// count/charge separation from ops 257/258 (the same stamps
+// weigh 800/160 there while counting 1 here); the single-dims
+// twin overlap with ops 259/260 (identical figures on every
+// stamp where the unfailed record stands at both dims —
+// separated structurally by the other dims' terms here against
+// the single-dims gates there). This count and op 232
+// partition op 253's both-dims record total — pinned equality
+// of the partition on every stamp.
+fn unfailed_both_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed == 0 && im.nat_w != 0 && im.nat_h != 0 &&
+           im.dec_w != 0 && im.dec_h != 0 {
+            b += 1;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {

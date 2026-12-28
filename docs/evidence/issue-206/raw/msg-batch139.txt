@@ -1,0 +1,63 @@
+fix(core,#206): unfailed both-dims count resolve in named document (batch 139)
+
+Op 253 counts ALL records at both dims, op 232 counts the
+FAILED records at both dims, op 256 counts the unfailed
+records without asking for dims, ops 257/258 weigh the
+unfailed bytes instead of counting records, op 259 counts the
+unfailed records at decoded dims only, and op 260 counts the
+unfailed records at natural dims only — so until now a host
+auditing image adoption could count every record at both
+dims, count the failed records at both dims, count the
+unfailed records, weigh the unfailed bytes and count the
+unfailed single-dims records yet never how many records stand
+UNFAILED at both dims under no other term: an adopted
+not-failed record counts here at once at 1 while op 232 stands
+at 0 (the complement separation), a failed record falls here
+while op 253 still counts it at 2 (the complement separation),
+and with idx 0 restamped failed this count stands at 0 while
+op 253 stands at 1, resolving op261 + op232 == op253 on every
+stamp (1+0==1, 1+1==2, 1+0==1 at nat_w 0, 1+0==1 at dec_w 0,
+0+1==1 in chrome). A fresh record counts under op 256 at once
+at 2/1 while this count stands at 0/0 (the dims separation).
+
+New numeric op 261 on hokka_doc_state_op counts records with
+failed == 0 AND nat_w != 0 && nat_h != 0 AND dec_w != 0 &&
+dec_h != 0 (NO img_id term) — the both-dims-count twin of
+unfailed_image_count op 256, exactly as
+failed_nat_dec_image_count op 232 gates its failed count on
+both dims; this count twins op 232 on the failed word — the
+sixth complement read in the family, arriving as the
+both-dims-count twin of batch 134's count twin. Pure, keyed
+by nothing.
+
+Probe-verified: fresh 0/0 (op 256 at 2/1); idx0 adopted
+not-failed: 1 with op 209 pinned 1, op 257 pinned 800; idx1
+failed: 1 still with op 232 pinned 1 and op 253 pinned 2
+(partition 1+1==2); img0 restamp: 1 still with op 232 pinned
+1; nat0x5/nat5x0 restamps on the failed record: 1 still each
+with op 232 pinned 0 (partition 1+0==1); dec0x9/dec3x0
+restamps: 1 still each with op 232 pinned 0 (partition
+1+0==1); idx0 restamp failed: 0 with op 232 pinned 1, op 253
+pinned 1 (partition 0+1==1); chrome failed: 0 with op 232
+pinned 1 (partition 0+1==1); OOR stamps move nothing;
+dom_reset gated 0, reload restores the zero count with op 256
+back to 2.
+
+Ops 0-260 untouched. No __hk_* prim (#19, grep-verified).
+Wired into multidoc-test.
+
+Verified (Linux, bases f67bd55/6f47204): RED pre-fix RESULT
+FAIL exit 1 (7 legs); unfailedbothc_route_doc RESULT PASS;
+multidoc-test PASS (125 RESULT PASS legs, core_snapshot
+included); prior image-family judges re-run PASS (47, incl.
+unfailednatc); v8-judge ALL V0 REAL-V8 JUDGES PASSED (own
+CARGO_TARGET_DIR=build/cargo139); page-click exit 0;
+form-input ALL PASS; pointer-selection RESULT all checks
+passed; citations 2090 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915, 3 failed,
+0 crashed/timed_out (JSON identical to batch 138 modulo
+duration/time keys, verified programmatically). Full
+regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch139*.log. #206
+stays OPEN. Not pushed to main.

@@ -7849,3 +7849,91 @@ raw/judges-batch138-wpt.json, raw/judges-batch138-wpt.html,
 raw/cmp-batch138.py, raw/cmp-batch138.log, raw/probe-batch138.c/log,
 raw/run-batch138.py.
 raw/judges-batch138-<family>.log (46 prior-family re-runs).
+
+## Batch 139 — unfailed both-dims count resolve in named document
+
+New numeric op 261 on `hokka_doc_state_op` counts the records
+whose host decode stamp did not fail (`failed == 0`) at nonzero
+natural AND decoded dims (`nat_w != 0 && nat_h != 0 &&
+dec_w != 0 && dec_h != 0`) — NO img_id term (the both-dims-count
+twin of batch-134 op 256's unfailed count; the complement twin of
+`failed_nat_dec_image_count` op 232). Until op 261 a host
+auditing image adoption could count the unfailed records
+(op 256 — a fresh record counts there at once at 2/1 while this
+count stands at 0/0 — the dims separation), weigh the unfailed
+records at natural dims (op 257 — the byte twin: the same
+stamps weigh 800 there while counting 1 here), weigh the
+unfailed records at decoded dims (op 258 — the same stamps
+weigh 160 there while counting 1 here), count the unfailed
+records at decoded dims (op 259 — the dec twin: the adopted
+idx 0 counts the same 1 here at once — pinned overlap;
+separated structurally by the nat terms here against the
+single-dims gate there), count the unfailed records at natural
+dims (op 260 — the nat twin: the adopted idx 0 counts the same
+1 here at once — pinned overlap; separated structurally by
+the dec terms here against the single-dims gate there), count
+ALL records at both dims (op 253 — the ungated parent: once
+any record stands failed at both dims, op 253 stands at 2
+total while this count stands at 1), count the FAILED records
+at both dims (op 232 — the complement itself: this count
+resolves op 261 + op 232 == op 253 on every stamp, pinned
+1+1==2 with one record failed at both dims, 1+0==1 at nat_w 0,
+1+0==1 at dec_w 0, 0+1==1 with idx 0 restamped failed, and
+0+1==1 in chrome), and count the adopted records (op 213 —
+the adopted idx 0 counts the same 1 here at once, pinned
+overlap; a failed record restamped to img_id 0 still counts
+there under op 232 while falling here) yet never how many
+records stand UNFAILED at both dims under no other term,
+because op 253 counts the failed records too, op 232 counts
+the failed complement, op 209 demands an img_id, op 256 asks
+for no dims, op 259 asks for no natural dims, op 260 asks for
+no decoded dims, and ops 257/258 weigh bytes instead of
+counting records. Pure, keyed by nothing.
+
+Probe-verified: fresh 0/0 (op 256 at 2/1); idx0 adopted
+not-failed: 1 with op 209 pinned 1, op 232 pinned 0, op 253
+pinned 1 (partition 1+0==1), op 257 pinned 800; idx1 failed
+img9 nat5x5 dec3x7: 1 still with op 232 pinned 1, op 253
+pinned 2 (partition 1+1==2); failed img0 nat9x1 dec2x3: 1
+still with op 232 pinned 1; failed img4 nat0x5 / nat5x0: 1
+still with op 232 pinned 0, op 253 pinned 1 (partition
+1+0==1); failed img4 dec0x9 / dec3x0: 1 still with op 232
+pinned 0, op 253 pinned 1 (partition 1+0==1); idx0 restamp
+failed: 0 (no record stands unfailed at both dims) with op
+232 pinned 1, op 253 pinned 1 (partition 0+1==1), op 257
+pinned 0; chrome failed img11 nat4x4 dec2x6: 0 with op 232
+pinned 1, op 253 pinned 1 (partition 0+1==1); OOR stamps move
+nothing; dom_reset gated 0, reload restores the zero count
+with op 256 back to 2.
+Ops 0-260 untouched. No `__hk_*` prim (#19,
+grep-verified: 0 matches for hokka_doc_state_op in
+host/js_prims.c). Wired into multidoc-test.
+
+Verified (Linux, bases f67bd55/6f47204): RED pre-fix
+RESULT FAIL exit 1 (7 legs); unfailedbothc_route_doc
+RESULT PASS; multidoc-test PASS (125 RESULT PASS legs,
+core_snapshot included); prior image-family judges
+re-run PASS (47, incl. unfailednatc); v8-judge ALL V0
+REAL-V8 JUDGES PASSED (own CARGO_TARGET_DIR=build/cargo139);
+page-click exit 0; form-input ALL PASS; pointer-selection
+RESULT all checks passed; citations 2090 PASS;
+regression_gate --help exit 0 + --self-test PASS; WPT
+url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(JSON identical to batch 138 modulo duration/time keys,
+verified programmatically). Full regression_gate not
+re-run (pre-existing m2_net denial failure since batch
+51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch139*.log.
+#206 stays OPEN. Not pushed to main.
+
+Raw logs: raw/judges-batch139a-red.log,
+raw/judges-batch139-unfailedbothc.log (in multidoc log),
+raw/judges-batch139-multidoc.log,
+raw/judges-batch139-v8.log, raw/judges-batch139-pageclick.log,
+raw/judges-batch139-forminput.log, raw/judges-batch139-pointersel.log,
+raw/judges-batch139-citations.log, raw/judges-batch139-rg-help.log,
+raw/judges-batch139-rg-selftest.log, raw/judges-batch139-wpt.log,
+raw/judges-batch139-wpt.json, raw/judges-batch139-wpt.html,
+raw/cmp-batch139.py, raw/cmp-batch139.log, raw/probe-batch139.c/log,
+raw/run-batch139.py.
+raw/judges-batch139-<family>.log (47 prior-family re-runs).
