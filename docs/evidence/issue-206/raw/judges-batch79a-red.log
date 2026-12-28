@@ -1,0 +1,16 @@
+$ ./build/outbuf_route_doc_test fixtures/welcome.html  (exit 1)
+FAIL text op 50 answers each document's result bytes exactly
+FAIL cross-document absence: no buffer equals the other document's result, nor empty
+FAIL buffers identical from chrome selection (selection-independent)
+FAIL buffers identical from page selection (selection-independent)
+FAIL repeated slice reads never mutate buffers, counts, bytes or nodes
+FAIL chrome re-dump restamps chrome only; page buffer untouched
+FAIL both result buffers restand after the re-dump probe (setup pins)
+FAIL page reset leaves chrome result pinned
+FAIL re-dumped page result stands in that document only
+FAIL chrome reset leaves page result pinned
+FAIL re-dumped chrome result stands in that document only
+FAIL chrome re-dump leaves page result pinned
+FAIL arg1 ignored: far-out-of-range arg1 still answers the whole buffer (never a record)
+FAIL unknown-doc/op and ignored-arg1 slice reads mutate no buffers, counts, bytes or nodes
+RESULT FAIL
