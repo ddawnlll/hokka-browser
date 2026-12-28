@@ -1,0 +1,15 @@
+FAIL page idx 0 adopted not-failed nat20x10 dec5x8 img7: op 249 page 800 at once (ungated; every record weighed at natural dims), op 194/244 pinned 800/800 (pinned overlap), op 211/214 pinned 0/0 (failed separation, inverted), op 247 pinned 800
+FAIL page idx 1 failed nat5x5 dec3x7 img9: op 249 page 900 (both records weighed at natural dims: 800+100 - ungated), op 194/244 pinned 900/900, op 247 pinned 900
+FAIL page idx 1 failed img0 nat9x1 dec2x3: op 249 page 836 in full (idx 1 still weighs its 36 natural bytes here - NO img_id term; adopted idx 0 at nat 20x10), op 194/244 pinned 800/800 (img_id separation), op 241 pinned 36, op 247 pinned 800
+FAIL page idx 1 failed img4 nat0x5 dec3x7: op 249 page 800 (idx 1 charges a zero term here - NO nat-nonzero term drops it), op 194/244 pinned 800/800, op 247 pinned 800 (nat separation, product-zero)
+FAIL page idx 1 failed img4 nat5x0 dec3x7: op 249 page 800 (nat_h 0 likewise - zero term here, NO nat-nonzero term), op 194/244 pinned 800/800
+FAIL page idx 1 failed img4 nat5x5 dec0x9: op 249 page 900 in full (idx 1 weighs its natural bytes here - NO dec terms), op 194/244 pinned 900/900, op 247 pinned 800 (dec separation)
+FAIL page idx 1 failed img4 nat5x5 dec3x0: op 249 page 900 in full (dec_h 0 likewise - NO dec terms here), op 194 pinned 900, op 247 pinned 800 (dec separation), op 213 pinned 1
+FAIL page idx 0 restamped failed: op 249 page 900 (failed toggle moves nothing here - NO failed term; both records weigh natural bytes 800+100), op 211 pinned 2, op 214 pinned 900, op 247 pinned 800 (dec separation)
+FAIL chrome idx 0 failed nat4x4 dec2x6: op 249 chrome 64, page pinned 900 (op 247 pinned 800/64 - dec separation)
+FAIL out-of-range stamp (idx 99) moves no total natural bytes
+FAIL nonzero op 249 identical from chrome selection (far args ignored)
+FAIL pure reads: op 249/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: op 249 falls to 0 with cleared records, chrome pinned 64
+FAIL page reload restamps its records (ops 211/214/215/216/217/218/219/220/221/222/223/224/225/226/227/228/229/230/231/232/233/234/235/236/237/238/239/240/241/242/243/244/245/246/247/248/249 0); chrome pinned 64
+RESULT FAIL
