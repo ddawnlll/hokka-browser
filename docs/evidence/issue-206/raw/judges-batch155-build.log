@@ -1,0 +1,43 @@
+judges/multidoc/unfailedidbothcntb_route_doc_test.c: In function ‘main’:
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3824:24: warning: unused variable ‘chrome_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3824 |         const uint64_t chrome_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3823:24: warning: unused variable ‘page_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3823 |         const uint64_t page_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3822:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3822 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3821:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3821 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3820:24: warning: unused variable ‘chrome_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3820 |         const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3819:24: warning: unused variable ‘page_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3819 |         const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3818:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3818 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3817:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3817 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3816:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3816 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3815:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3815 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3814:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3814 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3813:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3813 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3812:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3812 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3811:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3811 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
