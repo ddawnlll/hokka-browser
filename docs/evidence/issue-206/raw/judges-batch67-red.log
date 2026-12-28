@@ -1,0 +1,17 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/style_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/style_record_route_doc_test
+judges/multidoc/style_record_route_doc_test.c: In function ‘style_at’:
+judges/multidoc/style_record_route_doc_test.c:167:12: error: implicit declaration of function ‘hokka_style_op’; did you mean ‘hokka_image_op’? [-Wimplicit-function-declaration]
+  167 |     return hokka_style_op(doc_id, idx);
+      |            ^~~~~~~~~~~~~~
+      |            hokka_image_op
+judges/multidoc/style_record_route_doc_test.c:167:12: error: incompatible types when returning type ‘int’ but ‘Style_g’ was expected
+  167 |     return hokka_style_op(doc_id, idx);
+      |            ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/style_record_route_doc_test.c:168:1: warning: control reaches end of non-void function [-Wreturn-type]
+  168 | }
+      | ^
+make: *** [Makefile:572: build/style_record_route_doc_test] Error 1
+make exit=2
+style_record_route_doc RED (batch 67 pre-fix): hokka_style_op undeclared, build fails
+RESULT FAIL
+exit=1
