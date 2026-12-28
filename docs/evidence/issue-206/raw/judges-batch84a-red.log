@@ -1,0 +1,16 @@
+FAIL text op 55 byte lengths equal numeric op 63 (setup pins)
+FAIL text op 55 answers each document's atom_bytes bytes exactly
+FAIL cross-document absence: no arena equals the other document's arena, nor empty
+FAIL arenas carry own custom names only, seed tail joined (probe-verified substrings)
+FAIL atom slices tile each arena exactly at their record offsets (intern order)
+FAIL arenas open with the shared seed, tails are the custom names (op 67 pinned)
+FAIL page recompute restands its arena exactly (440 bytes)
+FAIL chrome recompute restands its arena exactly (442 bytes)
+FAIL chrome recompute leaves page arena pinned
+FAIL reloaded page arena restands exactly (fresh parse)
+FAIL chrome reset leaves page arena pinned
+FAIL reloaded chrome arena restands exactly (fresh parse)
+FAIL chrome reload leaves page arena pinned
+FAIL arg1 ignored: far-out-of-range arg1 still answers the whole arena (never a span)
+FAIL unknown-doc/op and ignored-arg1 slice reads mutate no arenas, counts, bytes or nodes
+RESULT FAIL
