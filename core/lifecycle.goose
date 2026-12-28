@@ -1445,6 +1445,51 @@ fn total_both_natural_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// TOTAL both-dims DECODED image BYTES (RGBA8 per decoded
+// pixel): every record whose natural AND decoded dims are
+// BOTH nonzero, each charging dec_w*dec_h*4 — NO failed
+// term, NO img_id term — the both-dims decoded-bytes sum
+// of the ungated family, exactly as
+// `total_both_natural_image_bytes` op 254 twins
+// `total_natural_image_bytes` op 249 on the charge inside
+// the ungated family and op 255 twins op 254 on the
+// charge, and as `adopted_nat_dec_decoded_image_bytes`
+// op 231 / `failed_nat_dec_decoded_image_bytes` op 234
+// charge decoded bytes on their both-dims gates. The
+// img_id separation from op 231 (a failed record
+// restamped to img_id 0 still weighs its 24 decoded
+// bytes here at 184 total while op 231 stands at 160)
+// and from op 248 (the same record weighs here at 184
+// while op 248 stands at 160); NO failed term separates
+// it from ops 229/234 (an adopted not-failed record
+// weighs here at once at 160 while ops 229/234 stand at
+// 0 — the failed separation, inverted); the nat terms
+// separate it from op 250 (a record restamped to nat_w
+// 0 drops here to 160 while op 250 stands at 244 — the
+// nat separation); the decoded charge separates it
+// from op 254's natural charge on the same gate (the
+// idx 0 stamp weighs 160 here while weighing 800
+// there — the charge separation); the charge separates
+// it from op 253's record count on the same gate (the
+// idx 0 stamp weighs 160 here while counting 1 there
+// — the count/charge separation). Unlike op 250, a
+// record at dec_w 0 drops here by the dec terms
+// themselves (the dec separation rides the gate, not
+// the product). This sum has the exact gate of
+// `total_both_image_count` op 253 — pinned equality of
+// the gate on every stamp — and charges decoded bytes
+// where op 253 counts records.
+fn total_both_decoded_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.nat_w != 0 && im.nat_h != 0 &&
+           im.dec_w != 0 && im.dec_h != 0 {
+            b += ((im.dec_w as u64) * (im.dec_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
