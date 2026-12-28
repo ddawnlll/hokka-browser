@@ -5041,3 +5041,52 @@ raw/judges-batch86-rg-selftest.log, raw/judges-batch86-wpt.log,
 raw/judges-batch86-wpt.json, raw/judges-batch86-wpt.html,
 raw/judges-batch86a-jsprims-grep.log (RED commit),
 raw/judges-batch86-build.log.
+
+Batch 87 (this commit, bases 7e4ca54/55148ac): the per-document
+ledger components on `hokka_doc_state_op` (ops 191-194, numeric).
+Batch 16 had routed the per-document ledger TOTAL (op 19) and the
+stage-3 `hokka_ledger_doc_bytes` the core total, but the four
+components of `engine_core_bytes` (core/lifecycle.goose:
+dom nodes*56+slots*12+attrs*16, text text_buf+css_buf+grid_text+
+sem_text, ir scene*76+semantic*32+styles*88, image
+`adopted_image_bytes`) were serialised only by the
+selection-bound ledger JSON (`ledger_to_json`, text op 10 —
+restamps the SELECTED document's `out_buf`) or re-derivable from
+routed lengths (ops 0/46/47/48/49/57/61, op 1 — but op 8 BUILDS
+the IR it counts, and the image figure nowhere else at all). Ops
+191-194 answer the four components by DOCUMENT, keyed by nothing
+(arg1/arg2/arg_bytes unused, the op-92/op-190 precedent), pure
+reads (never a format, build, restamp, or dirty stamp; op 193
+counts the STANDING semantic length, never an
+`ensure_semantic` build — the op-8 contrast pinned in the
+judge). Residue: a closed document answers the raw component
+arithmetic (0/0/88/0 for the reset-seeded default style slot)
+while `hokka_ledger_doc_bytes` keeps its stage-3 0 on the closed
+document (pinned, not repaired). Ops 0-190 untouched. No
+`__hk_*` prim (#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 7e4ca54/55148ac): RED pre-fix RESULT FAIL
+exit 1 (12 legs); ledger_docs_route_doc RESULT PASS;
+multidoc-test PASS (73 RESULT PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); v8-judge ALL
+V0 REAL-V8 JUDGES PASSED (10/10); page-click exit 0; form-input
+ALL PASS; pointer-selection all checks passed; citations 1730
+PASS; regression_gate --help exit 0 + --self-test PASS; WPT url
+(--hokka-only) 912/915, 3 failed, 0 crashed/timed_out (JSON
+identical to batch 86 modulo duration keys, verified
+programmatically). Full regression_gate not re-run (pre-existing
+m2_net denial failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch87*.log. #206 stays OPEN
+(variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch87a-red.log,
+raw/judges-batch87-ledger.log, raw/judges-batch87-multidoc.log,
+raw/judges-batch87-v8.log, raw/judges-batch87-pageclick.log,
+raw/judges-batch87-forminput.log,
+raw/judges-batch87-pointersel.log,
+raw/judges-batch87-citations.log,
+raw/judges-batch87-rg-help.log,
+raw/judges-batch87-rg-selftest.log, raw/judges-batch87-wpt.log,
+raw/judges-batch87-wpt.json, raw/judges-batch87-wpt.html,
+raw/judges-batch87a-jsprims-grep.log (RED commit),
+raw/judges-batch87-build.log.

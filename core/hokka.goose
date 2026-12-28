@@ -3781,6 +3781,56 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // document. Ops 0-189 keep exact semantics. No `__hk_*`
     // prim exposes `hokka_doc_state_op` (#19).
     if op == 190 { return (eng.viewport_w * 1000.0) as u64; }
+    // Batch 87 (#206): the per-document LEDGER COMPONENTS, keyed
+    // by nothing (arg1/arg2/arg_bytes unused — the op-92/op-190
+    // precedent). Ops 191-194 answer the four components of
+    // `engine_core_bytes` (core/lifecycle.goose) in the document
+    // `doc_id` names: op 191 dom_bytes (nodes*56 + slots*12 +
+    // attrs*16), op 192 text_css_bytes (text_buf + css_buf +
+    // grid_text + sem_text lengths), op 193 ir_bytes (scene*76 +
+    // semantic*32 + styles*88, the STANDING semantic length —
+    // never an `ensure_semantic` build, the op-61 precedent; the
+    // op-8 read builds, this one does not), and op 194
+    // image_bytes (`adopted_image_bytes`: RGBA8 per adopted pixel,
+    // img_id/nat_w/nat_h nonzero only). Until op 191 batch 16
+    // had routed only the per-document ledger TOTAL (op 19) and
+    // the stage-3 export `hokka_ledger_doc_bytes` the core total
+    // (0 on a closed document), while the four components were
+    // serialised only by the selection-bound ledger JSON
+    // (`ledger_to_json`, text op 10 — which restamps the SELECTED
+    // document's `out_buf`) or re-derivable from the routed
+    // lengths (ops 0/46/47/48/49/57/61, op 1 — but op 8 BUILDS
+    // the IR it counts, and the image figure nowhere else at
+    // all). A host composing page+chrome under one selection
+    // could learn either total yet never learn either document's
+    // breakdown — which component grew across a reset or an
+    // adoption — without switching selection and parsing (and
+    // restamping) the JSON. The four reads are PURE (never a
+    // format, build, restamp, or dirty stamp); their sum is
+    // `engine_core_bytes`. Residue: the reads answer the RAW
+    // component arithmetic of whatever stands, so a closed
+    // document (dom_reset: lengths 0, the default Style[0]
+    // seeded) answers 0/0/88/0 while `hokka_ledger_doc_bytes`
+    // answers its stage-3 0 on the closed document (pinned, not
+    // repaired — the batch-34 closed-document idiom); only an
+    // explicit reload restamps fresh components in that
+    // document. Ops 0-190 keep exact semantics. No `__hk_*`
+    // prim exposes `hokka_doc_state_op` (#19).
+    if op == 191 {
+        return (eng.nodes.len as u64) * 56
+             + (eng.slots.len as u64) * 12
+             + (eng.attrs.len as u64) * 16;
+    }
+    if op == 192 {
+        return (eng.text_buf.len as u64) + (eng.css_buf.len as u64)
+             + (eng.grid_text.len as u64) + (eng.sem_text.len as u64);
+    }
+    if op == 193 {
+        return (eng.scene.len as u64) * 76
+             + (eng.semantic.len as u64) * 32
+             + (eng.styles.len as u64) * 88;
+    }
+    if op == 194 { return adopted_image_bytes(eng); }
     0
 }
 

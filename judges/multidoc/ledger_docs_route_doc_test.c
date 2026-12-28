@@ -189,17 +189,18 @@ static int title_is(uint32_t doc_id, const char *want) {
 }
 
 // Disjoint fixtures (probe-verified): page carries a <style> and
-// an inline script; chrome carries neither. Neither carries an
-// <img> (the image figure is adopted below via the pin write).
+// an inline script; chrome carries neither. Each carries one
+// <img> record (img_id 0 until the adoption write in leg 3, so
+// the image figure stands at 0).
 static const char kPageHtml[] =
     "<!doctype html><html><head><title>page-ledger</title>"
     "<style>p{color:red}</style>"
     "<script>var x=1;</script></head><body>"
-    "<p id=pageone>hi</p>"
+    "<p id=pageone>hi</p><img src=page.png>"
     "</body></html>";
 static const char kChromeHtml[] =
     "<!doctype html><html><head><title>chrome-ledger</title></head><body>"
-    "<p id=chromex>z</p>"
+    "<p id=chromex>z</p><img src=chrome.png>"
     "</body></html>";
 
 static const char kPageTitle[] = "page-ledger";
@@ -218,14 +219,22 @@ static void components(uint32_t doc_id, uint64_t out[4]) {
 // lengths: dom = nodes*56+slots*12+attrs*16 (ops 0/47/46),
 // text = text_buf+css_buf+grid_text+sem_text (ops 48/49/57/61),
 // ir = scene*76+semantic*32+styles*88 (ops 7/8/1). Op 8 BUILDS
-// the semantic IR as a side effect, so this recompute is only
-// called on documents already built (post-load reads in the
-// fixtures — the load itself built both IRs via layout; the
-// standing-count equality is what's pinned, and leg 1 compares
-// op 193 against the pre-build standing length read via op 8's
-// own return first). Image: no routed lengths recompute it (the
+// the semantic IR as a side effect (it returns the count AFTER
+// building), so a pre-build op-193 read counts the standing
+// (empty) semantic length while this recompute counts the built
+// length — the two agree only once the IR stands built, so this
+// recompute is called post-build (leg 2's ledger JSON format
+// builds the selected document's IR; the other document's IR is
+// built by the first op-8 call here, after which the standing
+// count is stable). The pure-read claim for op 193 itself is
+// pinned in leg 4 (read before/after equal, out_buf lengths
+// standing). Image: no routed lengths recompute it (the
 // per-record words ops 112-118 do; leg 3 pins the adopted delta).
 static int arith_matches(uint32_t doc_id) {
+    // Build both IRs first (op 8's side effect): until built, the
+    // standing semantic length op 193 counts is empty while the
+    // post-build count below is the built length.
+    (void)hokka_doc_state_op(8, doc_id, 0, 0, 0);
     uint64_t c[4];
     components(doc_id, c);
     uint64_t dom = hokka_doc_state_op(0, doc_id, 0, 0, 0) * 56ULL
@@ -252,9 +261,10 @@ int main(int argc, char **argv) {
     //    side (legacy loads under each selection — fixture setup).
     //    Ops 191-194 answer each document's four figures; the
     //    four sum to the stage-3 per-document core total; the
-    //    image figure stands at 0 in both (no <img> fixture);
-    //    the arithmetic recomputes from the routed lengths; the
-    //    components differ wherever the fixtures differ.
+    //    image figure stands at 0 in both (records unadopted,
+    //    img_id 0); the arithmetic recomputes from the routed
+    //    lengths; the components differ wherever the fixtures
+    //    differ.
     {
         (void)hokka_doc_select(DOC_PAGE);
         check(legacy_load(kPageHtml, 800.0f) > 0, "page loads (setup)");
@@ -274,9 +284,9 @@ int main(int argc, char **argv) {
               cc[0] + cc[1] + cc[2] + cc[3] == hokka_ledger_doc_bytes(DOC_CHROME),
               "ops 191-194 sum to the stage-3 per-document core total (both documents)");
         check(pc[3] == 0 && cc[3] == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_CHROME, 0, 0, 0) == 0,
-              "image figure stands at 0 in both documents (no adopted image)");
+              hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
+              hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_CHROME, 0, 0, 0) == 1,
+              "image figure stands at 0 in both documents (one unadopted record each)");
         check(arith_matches(DOC_PAGE) && arith_matches(DOC_CHROME),
               "component arithmetic recomputes from routed standing lengths (both documents)");
         check(pc[0] != cc[0] || pc[1] != cc[1] || pc[2] != cc[2],
@@ -334,12 +344,12 @@ int main(int argc, char **argv) {
     }
 
     // 3. Image-adoption legs: the selection-bound
-    //    `hokka_image_set_meta` (idx 0, id 7) restamps record 0's
-    //    natural dims in the SELECTED document only (pinned
-    //    write, fixture setup); op 194 and the stage-3 total move
-    //    by exactly nat_w*nat_h*4 in that document only. Mirror
-    //    image. (The write mints record 0 when the document has
-    //    none — probe-verified in the judge header count leg.)
+    //    `hokka_image_set_meta` (idx 0, nonzero id) restamps
+    //    record 0's natural dims in the SELECTED document only
+    //    (pinned write, fixture setup — the record mints at
+    //    parse with img_id 0, so adopting moves op 194 from 0);
+    //    op 194 and the stage-3 total move by exactly
+    //    nat_w*nat_h*4 in that document only. Mirror image.
     {
         uint64_t p0[4], c0[4];
         components(DOC_PAGE, p0);
