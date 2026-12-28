@@ -1,0 +1,12 @@
+FAIL ext_css record 0: 0/0 name stamp, href length, text slice owns it
+FAIL font_faces record 0: family/url lengths, contiguous stamps, text slices own them
+FAIL scripts records 0/1: src/code lengths, text slices own them, module flags 0/0
+FAIL css_layers record 0: name length, 0/0 value stamp
+FAIL css_var record 0 pairs: 0/0 name stamps, name/value lengths pin both documents
+FAIL custom atom 52: span tail-stamps the fixture name in atom_bytes
+FAIL atom 0 pins the first well-known seed (start 0, len 2)
+FAIL page reset keeps css-var rows and atoms (batch-48/49 residue pins)
+FAIL reloaded page re-parses fresh records with pinned lengths
+FAIL chrome reset keeps css-var rows and atoms (batch-48/49 residue pins)
+FAIL reloaded chrome re-parses fresh records with pinned lengths
+RESULT FAIL
