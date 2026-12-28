@@ -1,138 +1,149 @@
 // ============================================================================
 // judges/multidoc/unfailedidnatdecb_route_doc_test.c — the per-document
-//            UNFAILED image IMG_ID+DECODED-gated NATURAL BYTES resolve in
-//            the named document (batch 150)
+//            UNFAILED image IMG_ID+NATURAL-gated DECODED bytes resolve
+//            in the named document (batch 156)
 // ============================================================================
 //
 // WHY
 //   #206 stage 1: every earlier batch routed a named-document read of
-//   some per-document state, but the UNFAILED image img_id+decoded-gated
-//   natural bytes (the records whose host decode stamp did not fail,
-//   which carry an adopted identity, and which stand at decoded dims,
-//   weighed at natural dims) has no aggregate read on the batch-16
-//   numeric multiplex. Batches 90-149 filled the gated image-ledger
-//   matrix: the adopted gate (img_id+nat, ops 194/209/212/213/230/231),
-//   the failed gate (ops 211/214/215/216/217/232/233/234/235/236/237/241),
-//   the failed-with-img_id family (ops 222-229/238-240/242), the
-//   failed∩adopted intersection (ops 218-221), the with-img_id
-//   family (ops 243-248), the ungated totals (ops 249-255), the
-//   unfailed record COUNT (batch 134, op 256), its natural-bytes
-//   twin (batch 135, op 257), its decoded-bytes twin (batch 136,
-//   op 258), its decoded-count twin (batch 137, op 259), its
-//   natural-count twin (batch 138, op 260), its both-dims-count
-//   twin (batch 139, op 261), its both-dims-natural-bytes twin
-//   (batch 140, op 262), its both-dims-decoded-bytes twin
-//   (batch 141, op 263), its decoded-gated-natural-bytes twin
-//   (batch 142, op 264), its decoded-gated-decoded-bytes twin
-//   (batch 143, op 265), its natural-gated-decoded-bytes twin
-//   (batch 144, op 266), its natural-gated-natural-bytes twin
-//   (batch 145, op 267), its img_id-gated natural-bytes twin
-//   (batch 146, op 268), its img_id-gated decoded-bytes twin
-//   (batch 147, op 269), its img_id-gated count twin
-//   (batch 148, op 270) and its img_id+decoded-gated count twin
-//   (batch 149, op 271) — but a host auditing image adoption can
-//   weigh the unfailed records at natural dims (op 257 — the
-//   ungated twin: the same stamps weigh 800 there while weighing
-//   800 here on the adopted record; separated structurally by the
-//   img_id+dec terms here against the ungated charge there, and
-//   pinned apart on the fresh load: op 257 weighs 0/0 at once
-//   while this sum stands at 0/0 — zero-term load, separated
-//   jointly by the img_id+decoded-gated op 238 twin here against
-//   the ungated charge there at the img_id-0 stamp: op 257 stands
-//   at 800 in full while op 247 holds at 800 beside op 272), weigh
-//   the unfailed records at decoded dims (op 264 — the
-//   decoded-gated natural-bytes twin: identical figures on every
-//   stamp in this judge where the unfailed record carries an
-//   img_id at decoded dims; separated jointly by the
-//   img_id+decoded-gated op 238 twin here against the
-//   decoded-gated charge there at the img_id-0 stamp), weigh the
-//   unfailed records with an img_id at natural dims (op 268 — the
-//   img_id-gated natural-bytes twin: identical figures here where
-//   the unfailed record stands at decoded dims; separated jointly
-//   by the img_id+decoded-gated op 238 twin here against the
-//   img_id-gated charge there at the dec-zero stamps: op 268
-//   stands at 800 in full while op 247 falls to 800 with op 238
-//   at 0), count the unfailed records with an img_id at decoded
-//   dims (op 271 — the count twin: the same stamps count 1 there
-//   while weighing 800 here), weigh the unfailed records with an
-//   img_id at decoded dims (op 269 — the decoded-charge twin: the
-//   same stamps weigh 160 there while weighing 800 here), weigh
-//   the FAILED records with an img_id at decoded dims at natural
-//   dims (op 238 — the complement itself: this sum resolves
-//   op 272 + op 238 against op 247 on EVERY stamp, pinned
-//   800+0==800 with the adopted record, 800+100==900 with one
-//   record failed at nat 5x5 dec 3x7 img 9, 800+0==800 at img_id 0
-//   — the partition HOLDS, NO denial: the img_id-0 failed record
-//   weighing 0 natural bytes under op 247 too falls both sums
-//   alike (its 36 natural bytes weigh under op 241/op 249 while
-//   standing 0 here) — beside op 271 + op 223 == 1 == op 246 and
-//   op 269 + op 224 == 160 == op 245 partitioning at the same
-//   stamps — 800+0==800 at nat_w 0 and nat_h 0 (the failed
-//   record charges a zero natural term under op 238 and falls
-//   op 247 too — NO nat-nonzero term here, idx 0 alone stands) —
-//   800+0==800 at dec_w 0 and dec_h 0 (the dec-zero charge falls
-//   on BOTH sums alike: op 238 falls to 0 and op 247 falls to
-//   800, zero-term stamps, NO denial — unlike op 268 whose parent
-//   op 244 stands full at 900 at the same stamps) — 0+800==800
-//   with idx 0 restamped failed (idx 0 failed at dec 5x8 weighs
-//   under op 238/op 247, idx 1 failed at dec_h 0 falls out of
-//   both, beside op 271 + op 223 == 0+1==1 == op 246 at 1), and
-//   0+64==64 in chrome), and weigh the with-img_id records at
-//   decoded dims at natural dims (op 247 — the parent: the
-//   adopted idx 0 weighs the same 800 here at once — pinned
-//   overlap; the img_id-0 failed record falls out of op 247 too,
-//   so the partition holds) yet never how many NATURAL bytes
-//   stand UNFAILED WITH an img_id AT DECODED DIMS, because op 238
-//   counts the failed complement, op 247 asks for no failed word,
-//   op 257 asks for no identity/decoded terms, op 264 asks for no
-//   identity term, op 268 asks for no decoded-dims term, and
-//   op 271 counts records without weighing them.
+//   some per-document state, but the UNFAILED image
+//   img_id+natural-gated decoded bytes (the records whose host decode
+//   stamp did not fail, which carry an adopted identity, and which
+//   stand at natural dims, weighing their decoded bytes) has no
+//   aggregate read on the batch-16 numeric multiplex. Batches 90-155
+//   filled the gated image-ledger matrix: the adopted gate
+//   (img_id+nat, ops 194/209/212/213/230/231), the failed gate (ops
+//   211/214/215/216/217/232/233/234/235/236/237/241), the
+//   failed-with-img_id family (ops 222-229/238-240/242), the
+//   failed∩adopted intersection (ops 218-221), the with-img_id family
+//   (ops 243-248), the ungated totals (ops 249-255), the unfailed
+//   record COUNT (batch 134, op 256), its natural-bytes twin (batch
+//   135, op 257), its decoded-bytes twin (batch 136, op 258), its
+//   decoded-count twin (batch 137, op 259), its natural-count twin
+//   (batch 138, op 260), its both-dims-count twin (batch 139, op 261),
+//   its both-dims-natural-bytes twin (batch 140, op 262), its
+//   both-dims-decoded-bytes twin (batch 141, op 263), its
+//   decoded-gated-natural-bytes twin (batch 142, op 264), its
+//   decoded-gated-decoded-bytes twin (batch 143, op 265), its
+//   natural-gated-decoded-bytes twin (batch 144, op 266), its
+//   natural-gated-natural-bytes twin (batch 145, op 267), its
+//   img_id-gated natural-bytes twin (batch 146, op 268), its
+//   img_id-gated decoded-bytes twin (batch 147, op 269), its
+//   img_id-gated count twin (batch 148, op 270), its
+//   img_id+decoded-gated count twin (batch 149, op 271), its
+//   img_id+decoded-gated natural-bytes twin (batch 150, op 272), its
+//   img_id+decoded-gated decoded-bytes twin (batch 151, op 273), its
+//   img_id+natural-gated natural-bytes twin (batch 152, op 274), its
+//   img_id+both-dims-gated natural-bytes twin (batch 153, op 275), its
+//   img_id+both-dims-gated decoded-bytes twin (batch 154, op 276) and
+//   its img_id+both-dims-gated count twin (batch 155, op 277)
+//   — but a host auditing image adoption can weigh the unfailed
+//   records at natural dims without an identity term (op 266 — the
+//   ungated twin: the same stamps weigh 160 there while weighing 160
+//   here on the adopted record; separated structurally by the
+//   img_id term here against the ungated charge there, and pinned
+//   apart jointly by the img_id+natural-gated op 240 twin here at
+//   the img_id-0 stamp, where op 266 still weighs the img_id-0
+//   failed record at a zero term while op 237 stands at 24 and both
+//   twins stand at 160/0), weigh the unfailed records with an img_id
+//   at natural dims at natural dims (op 274 — the natural-charge
+//   twin: the same stamps weigh 800 there while weighing 160 here),
+//   weigh the unfailed records with an img_id at natural dims at
+//   decoded dims without a failed term against op 269 (the
+//   img_id-gated decoded twin: identical figures here where the
+//   unfailed record stands at natural dims; separated jointly by
+//   the op 240 twin here at the nat-zero stamps, where op 269 still
+//   weighs the failed record's decoded bytes under op 240/op 245
+//   while op 245 holds at 244), weigh the unfailed
+//   img_id+decoded records at decoded dims (op 273 — the
+//   decoded-gated twin: the same stamps weigh 160 there while
+//   weighing 160 here on the adopted record; separated jointly by
+//   the op 240 twin here at the nat-zero stamps, where op 273 still
+//   weighs the failed record's decoded bytes full while op 245
+//   partitions only at 244 with op 240 at 0), and weigh the FAILED
+//   records with an img_id at natural dims (op 240 — the complement
+//   itself: this sum resolves op 278 + op 240 against op 245 on
+//   EVERY stamp EXCEPT the nat-zero stamps, pinned 160+0==160 with
+//   the adopted record, 160+84==244 with one record failed at nat
+//   5x5 dec 3x7 img 9, 160+0==160 at img_id 0 — the partition HOLDS
+//   there, NO denial: the img_id-0 failed record weighing 0 decoded
+//   bytes under op 245 too falls both sums alike (its 24 decoded
+//   bytes weigh under op 236/op 250 while standing 0 here) — beside
+//   op 274 + op 242 == 800 == op 244 and op 275 + op 228 == 800 ==
+//   op 230 partitioning at their parents at the same stamps —
+//   160+0 != 244 at nat_w 0 and nat_h 0 (the nat-zero charge falls
+//   on BOTH twins alike but NOT on the parent: op 240 falls to 0
+//   while op 245 HOLDS at 244 — the partition DENIED at the
+//   nat-zero stamps, the denial pinned: the nat-zero failed record
+//   weighs its 84 decoded bytes under op 245 alone while falling
+//   BOTH twins alike (its 84 decoded bytes weigh under op 239/op
+//   248, NO nat term there, while standing 0 in both twins here) —
+//   unlike batch154 op 276, where the nat-zero stamps fell both
+//   sums alike and the partition held) — 160+0==160 at dec_w 0 and
+//   dec_h 0 (the dec-zero charge is a zero term on ALL THREE alike,
+//   NO dec-dynamic terms — beside op 276 + op 229 == 160 == op 231
+//   partitioning at 160, the failed record still charging its
+//   natural bytes under op 242/op 244 there) — 0+160==160 with idx 0
+//   restamped failed (idx 0 failed at natural dims weighs under
+//   op 240/op 245, idx 1 behind dec_h 0 charging a zero term in all
+//   three — beside op 274 + op 242 == 0+900==900 == op 244), and
+//   0+48==48 in chrome), and weigh the with-img_id records at
+//   decoded dims (op 245 — the parent: the adopted idx 0 weighs the
+//   same 160 here at once — pinned overlap; the img_id-0 and
+//   dec-zero failed records weigh a zero term under op 245 too, so
+//   the partition holds there; the nat-zero failed record still
+//   weighs its 84 decoded bytes under op 245 alone — the partition
+//   denied) yet never how many DECODED bytes stand UNFAILED WITH an
+//   img_id AT NATURAL DIMS, because op 240 weighs the failed
+//   complement, op 245 asks for no failed word, op 266 asks for no
+//   identity term, op 269 asks for no natural-dims term, op 273
+//   asks for no natural-dims term, and op 274 charges natural dims
+//   instead of decoded dims.
 //   The figure rides the batch-16 numeric document-state multiplex
 //   as one new op (no new export, no widening of any pinned op, no
 //   signature change), keyed by nothing (arg1/arg2/arg_bytes
 //   unused — the op-92/op-190 precedent):
-//       numeric op 272 -> the UNFAILED image IMG_ID+DECODED-gated
-//                         NATURAL BYTES of the document `doc_id`
-//                         names (the sum of nat_w*nat_h*4 over
-//                         records with failed == 0 AND
-//                         img_id != 0 AND dec_w != 0 AND
-//                         dec_h != 0 — NO nat-nonzero terms; the
-//                         natural-bytes twin of batch-149 op 271
-//                         (unfailed img_id+decoded count) on the
-//                         charge, exactly as
-//                         `failed_id_decoded_natural_image_bytes`
-//                         op 238 weighs on the failed
-//                         img_id+decoded gate and this sum twins
-//                         op 238 on the failed word — the
-//                         seventeenth complement read in the
-//                         family, arriving as the natural-bytes
-//                         twin of batch 149's count twin)
-//   Numeric op 272 is the next free slot after numeric op 271
-//   (unfailed img_id+decoded count, batch 149); numeric ops 0-271
-//   keep their exact semantics.
+//       numeric op 278 -> the UNFAILED image IMG_ID+NATURAL-gated
+//                         DECODED bytes of the document `doc_id`
+//                         names (the sum of dec_w*dec_h*4 over
+//                         records with failed == 0 AND img_id != 0
+//                         AND nat_w != 0 AND nat_h != 0 — NO
+//                         decoded-dims term — the decoded-charge
+//                         twin of batch152 op 274 (unfailed
+//                         img_id+natural natural bytes) on the
+//                         same gate, exactly as
+//                         `failed_id_natural_decoded_image_bytes`
+//                         op 240 weighs decoded bytes on the failed
+//                         img_id+natural gate and this sum twins
+//                         op 240 on the failed word — the twenty-third
+//                         complement read in the family, arriving
+//                         as the decoded-charge twin of batch 152's
+//                         natural-gated twin)
+//   Numeric op 278 is the next free slot after numeric op 277
+//   (unfailed img_id+both-dims count, batch 155); numeric
+//   ops 0-277 keep their exact semantics.
 //   The read is PURE (never a decode, restamp, format, or dirty
-//   stamp — op 272 sums unfailed records with an img_id at decoded
-//   dims at natural dims exactly as the failed word op 117, the
+//   stamp — op 278 sums unfailed records with an img_id at natural
+//   dims at decoded dims exactly as the failed word op 117, the
 //   img_id word op 112 and the nat/dec dims words ops 113/114/115/116
-//   report per record; values probe-verified, probe-batch150.c/.log
-//   op 238/op 247 pins): a fresh record at img_id 0 weighs zero here
-//   while op 257 weighs its natural bytes at once (the img_id+dec
-//   separation pinned below), a failed record falls here while
-//   op 247 still weighs it (the complement separation pinned below),
-//   and an adopted not-failed record at decoded dims weighs here at
-//   once (pinned overlap with op 247's first 800).
-//   No natural-nonzero terms here: an unfailed record at nat_w 0
-//   still stands in the gate here (charging a zero term) while
-//   falling out of op 260 (separated from op 260 which demands
-//   natural dims — pinned overlap at nat-nonzero stamps), and at
-//   dec_w 0 falls here while still weighing under op 268 (the dec
-//   separation, pinned below).
-//   Lifecycle (probe-verified, probe-batch150 — same stamps as
-//   probe-batch149, partition op 272 + op 238 vs op 247 with NO
-//   img_id-0/nat-zero/dec-zero denial):
+//   report per record; values probe-verified, probe-batch156.c/.log
+//   op 240/op 245 pins): a fresh record at img_id 0 weighs zero
+//   here while op 266 weighs it at once (the img_id separation
+//   pinned below), a failed record falls here while op 245 still
+//   weighs it (the complement separation pinned below), and an
+//   adopted not-failed record at natural dims weighs here at once
+//   (pinned overlap with op 245's first 160).
+//   Decoded-dims terms here: NO decoded-dims term — an unfailed
+//   record at dec_w 0 charges a zero term here while its natural
+//   bytes still weigh under op 274 (the dec separation, pinned
+//   below), and at nat_w 0 falls here while still weighing under
+//   op 269 (the nat separation, pinned below).
+//   Lifecycle (probe-verified, probe-batch156 — same stamps as
+//   probe-batch155, partition op 278 + op 240 vs op 245 with the
+//   nat-zero DENIAL and img_id-0/dec-zero holding):
 //   `hokka_image_set_meta_decoded` (routed image op 4) stamps
 //   fresh records at load (img_id/nat/dec all 0, failed 0), so
-//   op 272 answers 0 on a fresh load (page 0, chrome 0, while
+//   op 278 answers 0 on a fresh load (page 0, chrome 0, while
 //   op 256 answers the record count 2/1); a stamp/restamp
 //   moves it in the stamped document only; `dom_reset` clears
 //   `images` outright, so a closed document answers gated 0
@@ -142,32 +153,39 @@
 //   Loads disjoint fixtures side by side (page: p + two <img> —
 //   two unadopted records; chrome: p + one <img> — one
 //   unadopted record), then requires, from EITHER selection:
-//   - fresh-load pin: op 272 answers 0/0; op 19 fuses cores as
+//   - fresh-load pin: op 278 answers 0/0; op 19 fuses cores as
 //     pinned (page 1381, chrome 1283, fused 2664/1283) [titles
 //     page-unfailedidnatdecb / chrome-unfailedidnatdecb];
 //   - idx 0 adopted not-failed nat 20x10 dec 5x8 (img 7) ->
-//     op 272 page 800 at once, op 238 pinned 0, op 247
-//     pinned 800 (partition 800+0==800), op 259/260/261/270/271
-//     pinned 1/1/1/1/1 (twin overlap), op 269 pinned 160
-//     (decoded-charge separation);
-//   - idx 1 failed nat 5x5 dec 3x7 (img 9) -> op 272 page 800
-//     still, op 238 pinned 100, op 247 pinned 900
-//     (partition 800+100==900);
-//   - img0 restamp on the failed record: op 272 800 still
-//     (op238 0, op247 800 — the partition HOLDS at img_id 0, NO
-//     denial; op241 36 / op249 836 / op250 184 pinned apart);
-//     nat-zero restamps move op 272 nothing (800 still in full;
-//     op238 charges a zero nat term, partition 800+0==800 against
-//     op247 at 800 — NO nat term); dec-zero restamps on the FAILED
-//     record move op 272 nothing (800 still from idx 0 alone)
-//     while the dec-zero charge falls on BOTH sums (op238 0,
-//     op247 800 — partition 800+0==800 holds beside
-//     op 271 + op 223 == 1);
-//   - idx 0 restamped failed -> op 272 page 0, op 238/247
-//     pinned 800/800 (partition 0+800==800; idx 1 at dec_h 0
-//     falls out of both, beside op 271 + op 223 == 0+1==1);
-//   - chrome failed nat 4x4 dec 2x6 -> op 272 chrome 0,
-//     op 238/247 chrome pinned 64/64;
+//     op 278 page 160 at once, op 240 pinned 0, op 245
+//     pinned 160 (partition 160+0==160), op 259/260/261/270/271
+//     pinned 1/1/1/1/1 (twin overlap), op 266 pinned 160
+//     (natural-gated decoded-charge twin - value-identical here),
+//     op 274 pinned 800 (natural-charge twin), op 275/276
+//     pinned 800/160 (both-dims charge twins), op 277 pinned 1
+//     (both-dims count twin);
+//   - idx 1 failed nat 5x5 dec 3x7 (img 9) -> op 278 page 160
+//     still, op 240 pinned 84, op 245 pinned 244
+//     (partition 160+84==244);
+//   - img0 restamp on the failed record: op 278 160 still
+//     (op240 0, op245 160 — the partition HOLDS at img_id 0:
+//     op241 36 / op249 836 / op250 184 pinned apart);
+//     nat-zero restamps move op 278 nothing (160 still in full —
+//     BUT op 240/op 245 fall to 0/244 behind the nat term: the
+//     partition DENIED at the nat-zero stamps, 160+0 != 244 —
+//     the denial pinned); dec-zero restamps on the FAILED record
+//     move op 278 nothing (160 still from idx 0 alone) while the
+//     failed record charges a zero term in ALL THREE (op240 0,
+//     op245 160 — partition 160+0==160, beside op 276 + op 229 ==
+//     160 == op 231 where the failed record still charges its
+//     natural bytes in full, NO dec term there on the charge —
+//     the dec separation);
+//   - idx 0 restamped failed -> op 278 page 0, op 240/245
+//     pinned 160/160 (partition 0+160==160; idx 1 behind dec_h 0
+//     charges a zero term in all three — beside op 274 + op 242 ==
+//     0+900==900);
+//   - chrome failed nat 4x4 dec 2x6 -> op 278 chrome 0,
+//     op 240/245 chrome pinned 48/48;
 //   - reset/reload, unknown doc, far args, pure-read controls.
 //
 // WHERE
@@ -413,8 +431,39 @@
 #define DOC_IMAGE_UNFAILED_IDDECCNT_COUNT 271u
 
 // Batch-150 unfailed-image img_id+decoded-gated natural bytes (failed == 0
-// with an img_id at decoded dims, charging natural bytes).
+// with an img_id at decoded dims, charging natural bytes) (pinned
+// predecessor in this judge).
 #define DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES 272u
+
+// Batch-151 unfailed-image img_id+decoded-gated decoded bytes (failed == 0
+// with an img_id at decoded dims, charging decoded bytes) (pinned
+// predecessor in this judge).
+#define DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES 273u
+
+// Batch-152 unfailed-image img_id+natural-gated natural bytes (failed == 0
+// with an img_id at natural dims, charging natural bytes) (pinned
+// predecessor in this judge).
+#define DOC_IMAGE_UNFAILED_IDNATNAT_BYTES 274u
+
+// Batch-153 unfailed-image img_id+both-dims-gated natural bytes (failed == 0
+// with an img_id at natural AND decoded dims, charging natural bytes)
+// (pinned predecessor in this judge).
+#define DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES 275u
+
+// Batch-154 unfailed-image img_id+both-dims-gated decoded bytes (failed == 0
+// with an img_id at natural AND decoded dims, charging decoded bytes)
+// (pinned predecessor in this judge).
+#define DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES 276u
+
+// Batch-155 unfailed-image img_id+both-dims-gated count (failed == 0
+// with an img_id at natural AND decoded dims) (pinned predecessor
+// in this judge).
+#define DOC_IMAGE_UNFAILED_IDBOTH_CNT 277u
+
+// Batch-156 unfailed-image img_id+natural-gated decoded bytes
+// (failed == 0 with an img_id at natural dims, charging decoded
+// bytes; NO decoded-dims term).
+#define DOC_IMAGE_UNFAILED_IDNATDEC_BYTES 278u
 
 // Batch-28 routed image stamp used as fixture setup: op 4
 // SET_META_DECODED_FULL_DIMS (arg1 = index bits 0..30 | failed
@@ -470,14 +519,14 @@ static int64_t slice_len(uint32_t op, uint32_t doc_id, uint32_t arg1) {
 // carries two <img> records, chrome one; neither carries a style
 // or script. Every record stands unadopted (img_id/nat/dec 0)
 // and unfailed at load. Titles page-unfailedidnatdecb / chrome-unfailedidnatdecb give
-// fresh cores page 1381 / chrome 1283 (probe-batch150).
+// fresh cores page 1382 / chrome 1284 (probe-batch153).
 static const char kPageHtml[] =
     "<!doctype html><html><head><title>page-unfailedidnatdecb</title></head><body>"
-    "<p id=pageone>hi</p><img src=page272.png><img src=page2-272.png>"
+    "<p id=pageone>hi</p><img src=page278.png><img src=page2-278.png>"
     "</body></html>";
 static const char kChromeHtml[] =
     "<!doctype html><html><head><title>chrome-unfailedidnatdecb</title></head><body>"
-    "<p id=chromex>z</p><img src=chrome272.png>"
+    "<p id=chromex>z</p><img src=chrome278.png>"
     "</body></html>";
 
 static const char kPageTitle[] = "page-unfailedidnatdecb";
@@ -637,9 +686,9 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_CHROME, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
-              "fresh loads: op 248 answers 0 in both documents (no record carries an img_id at decoded dims); op 249 answers 0 (no record stands stamped); op 250 answers 0; op 251 answers 0; op 252 answers 0; op 253 answers 0; op 254 answers 0; op 255 answers 0; op 256 answers 2/1 (every fresh record stands unfailed at zero dims - the dims/adopted separations); op 257 answers 0/0 (fresh records weigh zero natural bytes here too - the charge separation at load); op 258 answers 0/0 (fresh records weigh zero decoded bytes here too - the charge separation at load); op 259 answers 0/0 (fresh records stand at zero decoded dims here - the dims separation at load); op 260 answers 0/0 (fresh records stand at zero natural dims here - the dims separation at load); op 272 answers 0/0 (fresh records stand at img_id 0 here - the img_id+dec separation at load)");
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "fresh loads: op 248 answers 0 in both documents (no record carries an img_id at decoded dims); op 249 answers 0 (no record stands stamped); op 250 answers 0; op 251 answers 0; op 252 answers 0; op 253 answers 0; op 254 answers 0; op 255 answers 0; op 256 answers 2/1 (every fresh record stands unfailed at zero dims - the dims/adopted separations); op 257 answers 0/0 (fresh records weigh zero natural bytes here too - the charge separation at load); op 258 answers 0/0 (fresh records weigh zero decoded bytes here too - the charge separation at load); op 259 answers 0/0 (fresh records stand at zero decoded dims here - the dims separation at load); op 260 answers 0/0 (fresh records stand at zero natural dims here - the dims separation at load); op 277 answers 0/0 (fresh records stand at img_id 0 here - the img_id+both separation at load); op 278 answers 0/0 (fresh records stand at img_id 0 here - the img_id+natural separation at load)");
 
         check(hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_CHROME, 0, 0, 0) == 1 &&
@@ -654,7 +703,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_LEDGER_TOTAL, DOC_PAGE, 0, 0, 0) ==
                   PAGE_CORE_FRESH + CHROME_CORE_FRESH &&
               hokka_doc_state_op(DOC_LEDGER_TOTAL, DOC_CHROME, 0, 0, 0) == CHROME_CORE_FRESH,
-              "fresh loads: op 19 fuses the probe cores exactly (2664/1283)");
+              "fresh loads: op 19 fuses the probe cores exactly (2666/1284)");
     }
 
     // 2. Selection independence: each document's own title names
@@ -777,9 +826,9 @@ int main(int argc, char **argv) {
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_CHROME, 0, 0, 0) == 0,
               "op 260 identical from chrome selection (fresh figures)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
-              "op 272 identical from chrome selection (fresh figures)");
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "op 278 identical from chrome selection (fresh figures)");
 
         (void)hokka_doc_select(DOC_PAGE);
         check(slice_equals_str(DOC_TEXT_TITLE, DOC_PAGE, kPageTitle) &&
@@ -893,9 +942,9 @@ int main(int argc, char **argv) {
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_CHROME, 0, 0, 0) == 0,
               "op 260 identical from page selection (selection-independent)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
-              "op 272 identical from page selection (selection-independent)");
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "op 278 identical from page selection (selection-independent)");
 
     }
 
@@ -1113,8 +1162,8 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1,
               "page idx 0 adopted not-failed nat20x10 dec5x8 img7: op 260 page 1 (unfailed record at natural dims counts here at once - NO img_id term needed beyond the failed word), op 5 pinned 2 (pinned overlap), op 209 pinned 1 (adopted separation narrows here), op 211 pinned 0 (complement twin count), op 253 pinned 1 (dims separation), op 255 pinned 160 (charge separation), op 252 pinned 1 (partition 1+0==1), op 217 pinned 0 (natural-count twin), op 213 pinned 1 (pinned overlap), op 256 pinned 2 (dims separation), op 259 pinned 1 (nat/dec twin overlap)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 160 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_N, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_LEDGER_ADOPTED, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -1124,7 +1173,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 1,
-              "page idx 0 adopted not-failed nat20x10 dec5x8 img7: op 272 page 800 (unfailed record WITH an img_id AT DECODED DIMS weighs its natural bytes here at once - the img_id+dec term admits it), op 5 pinned 2 (pinned overlap), op 209 pinned 1 (adopted separation narrows here), op 211 pinned 0 (complement twin count), op 238 pinned 0 (img_id+decoded-gated natural-bytes twin), op 247 pinned 800 (partition 800+0==800), op 213 pinned 1 (pinned overlap), op 256 pinned 2 (dims separation), op 259/260/261/270/271 pinned 1/1/1/1/1 (decoded-count, natural-count, both-dims, img_id-gated and img_id+decoded count twin overlap), op 269 pinned 160 (decoded-charge separation)");
+              "page idx 0 adopted not-failed nat20x10 dec5x8 img7: op 278 page 160 (unfailed record WITH an img_id AT NATURAL DIMS weighs its decoded bytes here at once - the img_id+nat terms admit it, NO dec term needed), op 5 pinned 2 (pinned overlap), op 209 pinned 1 (adopted separation narrows here), op 211 pinned 0 (complement twin count), op 240 pinned 0 (img_id+natural decoded-bytes twin), op 245 pinned 160 (partition 160+0==160), op 213 pinned 1 (pinned overlap), op 256 pinned 2 (dims separation), op 259/260/261/270/271 pinned 1/1/1/1/1 (decoded-count, natural-count, both-dims, img_id-gated and img_id+decoded count twin overlap), op 266 pinned 160 (natural-gated decoded-charge twin - value-identical here), op 274 pinned 800 (natural-charge twin separation), op 275/276 pinned 800/160 (both-dims charge twins separation), op 277 pinned 1 (both-dims count twin separation)");
 
     }
 
@@ -1361,8 +1410,8 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1,
               "page idx 1 failed nat5x5 dec3x7 img9: op 260 page 1 still (idx 1 drops here by the failed term; idx 0 stands unfailed at natural dims), op 5 pinned 2 (complement separation: op 260 + op 217 == 2 == op 252, the partition), op 211 pinned 1 (complement twin count), op 209 pinned 2 (adopted separation), op 253 pinned 2 (dims separation), op 255 pinned 244 (charge separation), op 217 pinned 1 (natural-count twin), op 213 pinned 2 (adopted separation), op 256 pinned 1 (dims separation), op 259 pinned 1 (nat/dec twin overlap)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 160 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_N, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_LEDGER_ADOPTED, DOC_PAGE, 0, 0, 0) == 2 &&
@@ -1372,7 +1421,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 1,
-              "page idx 1 failed nat5x5 dec3x7 img9: op 272 page 800 still (idx 1 drops here by the failed term; idx 0 stands unfailed WITH an img_id at decoded dims, weighing its natural bytes), op 5 pinned 2 (complement separation: op 272 + op 238 == 900 == op 247, the partition), op 211 pinned 1 (complement twin count), op 209 pinned 2 (adopted separation), op 238 pinned 100 (img_id+decoded-gated natural-bytes twin), op 247 pinned 900 (partition), op 213 pinned 2 (adopted separation), op 256 pinned 1 (dims separation), op 259/260/261/270/271 pinned 1/1/1/1/1 (twin overlap), op 269 pinned 160 (decoded-charge separation)");
+              "page idx 1 failed nat5x5 dec3x7 img9: op 278 page 160 still (idx 1 drops here by the failed term; idx 0 stands unfailed WITH an img_id at natural dims, weighing its decoded bytes), op 5 pinned 2 (complement separation: op 278 + op 240 == 244 == op 245, the partition), op 211 pinned 1 (complement twin count), op 209 pinned 2 (adopted separation), op 240 pinned 84 (img_id+natural decoded-bytes twin), op 245 pinned 244 (partition), op 213 pinned 2 (adopted separation), op 256 pinned 1 (dims separation), op 259/260/261/270/271 pinned 1/1/1/1/1 (twin overlap), op 266 pinned 160 (natural-gated decoded-charge twin), op 274 pinned 800 (natural-charge twin separation), op 275 pinned 800 (both-dims natural-charge twin separation), op 276 pinned 160 (both-dims decoded-charge twin separation), op 277 pinned 1 (both-dims count twin separation)");
         check(hokka_doc_state_op(DOC_IMAGE_ID_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_ID_DEC_COUNT, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_DECODED_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
@@ -1599,8 +1648,8 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1,
               "page idx 1 failed img0 nat9x1 dec2x3: op 260 page 1 still (img_id-0 restamp moves nothing here - NO img_id term; adopted idx 0 stands unfailed at natural dims), op 209 pinned 1 (adopted separation), op 211 pinned 1 (complement twin count, partition 1+1==2 on op 252), op 253 pinned 2 (dims separation), op 255 pinned 184 (charge separation), op 217 pinned 1 (natural-count twin), op 213 pinned 1 (adopted separation), op 256 pinned 1 (dims separation), op 259 pinned 1 (nat/dec twin overlap)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 160 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_N, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_LEDGER_ADOPTED, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -1610,7 +1659,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 1,
-              "page idx 1 failed img0 nat9x1 dec2x3: op 272 page 800 still (img_id-0 restamp on the FAILED record moves nothing here - the failed term already dropped it AND op 247 falls to 800 with it; op 272 + op 238 == 800 == op 247 at 800 - the partition HOLDS at the img_id-0 stamp, NO denial: the img_id-0 failed record weighing 0 natural bytes under op 247 too falls both sums alike, beside op 271 + op 223 == 1 == op 246 partitioning at 1 and op 269 + op 224 == 160 == op 245 partitioning at 160), op 209 pinned 1 (adopted separation), op 211 pinned 1 (complement twin count), op 238 pinned 0 (img_id+decoded-gated natural-bytes twin), op 241 pinned 36 (natural-gated separation), op 242 pinned 0 (img_id-gated twin), op 247 pinned 800 (partition), op 249 pinned 836 (ungated separation), op 250 pinned 184 (ungated decoded separation), op 213 pinned 1 (adopted separation), op 256 pinned 1 (dims separation), op 260/270/271 pinned 1/1/1 (count twins - twin overlap), op 269 pinned 160 (decoded-charge separation)");
+              "page idx 1 failed img0 nat9x1 dec2x3: op 278 page 160 still (img_id-0 restamp on the FAILED record moves nothing here - the failed term already dropped it AND op 245 falls to 160 with it; op 278 + op 240 == 160 == op 245 at 160 - the partition HOLDS at the img_id-0 stamp, NO denial: the img_id-0 failed record weighing 0 decoded bytes under op 245 too falls both sums alike (its 24 decoded bytes weigh under op 236/op 250 while standing 0 here), beside op 275 + op 228 == 800 == op 230 and op 276 + op 229 == 160 == op 231 partitioning at their parents there), op 209 pinned 1 (adopted separation), op 211 pinned 1 (complement twin count), op 240 pinned 0 (img_id+natural decoded-bytes twin), op 241 pinned 36 (natural-gated separation), op 225 pinned 0 (img_id-gated twin), op 245 pinned 160 (partition), op 249 pinned 836 (ungated separation), op 250 pinned 184 (ungated decoded separation), op 213 pinned 1 (adopted separation), op 256 pinned 1 (dims separation), op 260/270/271 pinned 1/1/1 (count twins - twin overlap), op 266 pinned 160 (natural-gated decoded-charge twin), op 274 pinned 800 (natural-charge twin separation), op 277 pinned 1 (both-dims count twin separation)");
         stamp_image(DOC_PAGE, 1, 1, 4, 0, 5, 3, 7);
         check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_ADOPTED_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
@@ -1830,8 +1879,8 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1,
               "page idx 1 failed img4 nat0x5 dec3x7: op 260 page 1 still (nat_w 0 on the FAILED record moves nothing here - the failed term already dropped it; adopted idx 0 stands unfailed at natural dims), op 209 pinned 1 (adopted separation through the nat terms), op 211 pinned 1 (complement twin count), op 253 pinned 1 (dims separation), op 255 pinned 160 (charge separation), op 252 pinned 1 (partition 1+0==1), op 217 pinned 0 (natural-count twin - zero term on the failed record), op 213 pinned 1 (adopted separation), op 256 pinned 1 (dims separation), op 259 pinned 1 (nat/dec twin overlap)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 160 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_N, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_LEDGER_ADOPTED, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -1841,7 +1890,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 1,
-              "page idx 1 failed img4 nat0x5 dec3x7: op 272 page 800 still (nat_w 0 on the FAILED record moves nothing here - the failed term already dropped it; adopted idx 0 stands unfailed WITH an img_id at decoded dims weighing 800; op 272 + op 238 == 800 == op 247 at 800 - the partition HOLDS: the failed record charges a ZERO natural term under op 238 (nat_w 0) and falls op 247 too while op 271 + op 223 == 2 == op 246 partitions at 2 beside it and op 269 + op 224 == 160 == op 245 partitions at 160 - NO nat-nonzero term here, figures coincide, gates differ structurally), op 209 pinned 1 (adopted separation), op 211 pinned 1 (complement twin count), op 232 pinned 0 (both-dims twin), op 253 pinned 1 (partition 1+0==1), op 213 pinned 1 (adopted separation), op 256 pinned 1 (dims separation), op 259/260/270/271 pinned 1/1/1/1 (single-dims and img_id-gated twin overlap), op 238 pinned 0 (img_id+decoded-gated natural-bytes twin - zero nat term on the failed record), op 247 pinned 800, op 241/242 pinned 0/0 (natural-gated twins pinned), op 249 pinned 800, op 269 pinned 160 (decoded-charge twin)");
+              "page idx 1 failed img4 nat0x5 dec3x7: op 278 page 160 still (nat_w 0 on the FAILED record moves nothing here - the failed term already dropped it, BUT op 245 HOLDS at 244; op 278 + op 240 == 160 != 244 == op 245 at 244 - the partition DENIED at the nat_w-0 stamp, the denial pinned: the nat_w-0 failed record weighs its 84 decoded bytes under op 245 alone while falling BOTH twins alike (its 84 decoded bytes weigh under op 239/op 248 while standing 0 here), beside op 274 + op 242 == 800 == op 244 and op 275 + op 228 == 800 == op 230 partitioning at their parents there), op 209 pinned 1 (adopted separation), op 211 pinned 1 (complement twin count), op 232 pinned 0 (failed both-dims twin), op 245 pinned 244 (parent still weighs the nat_w-0 record - the denial), op 213 pinned 1 (adopted separation), op 256 pinned 1 (dims separation), op 259/260/270/271 pinned 1/1/1/1 (single-dims and img_id-gated twin overlap), op 240 pinned 0 (img_id+natural decoded-bytes twin falls with the failed record at nat_w 0), op 269 pinned 160 (img_id-gated decoded-charge twin), op 241 pinned 0 (natural-gated twin pinned), op 225 pinned 0 (img_id-gated twin pinned), op 249 pinned 800, op 274 pinned 800 (natural-charge twin)");
         stamp_image(DOC_PAGE, 1, 1, 4, 5, 0, 3, 7);
         check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_ADOPTED_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
@@ -2040,8 +2089,8 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1,
               "page idx 1 failed img4 nat5x0 dec3x7: op 260 page 1 in full (nat_h 0 likewise - moves nothing here; adopted idx 0 stands unfailed at natural dims), op 209 pinned 1 (adopted separation), op 211 pinned 1 (complement twin count), op 253 pinned 1 (dims separation), op 255 pinned 160 (charge separation), op 252 pinned 1 (partition 1+0==1), op 217 pinned 0 (natural-count twin), op 213 pinned 1 (pinned overlap), op 256 pinned 1 (dims separation), op 259 pinned 1 (nat/dec twin overlap)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 160 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_N, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_LEDGER_ADOPTED, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -2051,7 +2100,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 1,
-              "page idx 1 failed img4 nat5x0 dec3x7: op 272 page 800 in full (nat_h 0 likewise - moves nothing here; adopted idx 0 stands unfailed WITH an img_id at decoded dims weighing 800; op 272 + op 238 == 800 == op 247 at 800, the failed record charging a zero natural term under op 238 beside op 271 + op 223 == 2 == op 246 at 2), op 209 pinned 1 (adopted separation), op 211 pinned 1 (complement twin count), op 232 pinned 0 (both-dims twin), op 253 pinned 1 (partition 1+0==1), op 213 pinned 1 (pinned overlap), op 256 pinned 1 (dims separation), op 259/260/270/271 pinned 1/1/1/1 (single-dims and img_id-gated twin overlap), op 238 pinned 0 (img_id+decoded-gated natural-bytes twin - zero nat term), op 247 pinned 800 (partition 800+0==800), op 241/242 pinned 0/0, op 249 pinned 800, op 269 pinned 160 (decoded-charge twin)");
+              "page idx 1 failed img4 nat5x0 dec3x7: op 278 page 160 in full (nat_h 0 likewise - moves nothing here; adopted idx 0 stands unfailed WITH an img_id at natural dims weighing its decoded bytes here; op 278 + op 240 == 160 != 244 == op 245 at 244, the failed record still weighing its 84 decoded bytes under op 245 alone beside op 274 + op 242 == 800 == op 244 and op 275 + op 228 == 800 == op 230), op 209 pinned 1 (adopted separation), op 211 pinned 1 (complement twin count), op 232 pinned 0 (failed both-dims twin), op 245 pinned 244 (parent still weighs the nat_h-0 record - the denial), op 213 pinned 1 (adopted separation), op 256 pinned 1 (dims separation), op 259/260/270/271 pinned 1/1/1/1 (single-dims and img_id-gated twin overlap), op 240 pinned 0 (img_id+natural decoded-bytes twin falls at nat_h 0), op 269 pinned 160 (img_id-gated decoded-charge twin), op 241 pinned 0, op 225 pinned 0, op 249 pinned 800, op 274 pinned 800 (natural-charge twin)");
         stamp_image(DOC_PAGE, 1, 1, 4, 5, 5, 0, 9);
         check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_ADOPTED_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
@@ -2267,8 +2316,8 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1,
               "page idx 1 failed img4 nat5x5 dec0x9: op 260 page 1 still (dec_w 0 on the FAILED record moves nothing here - NO dec term, the failed term already dropped it; adopted idx 0 stands unfailed at natural dims), op 209 pinned 2 (adopted separation through the dec zero charge), op 211 pinned 1 (complement twin count), op 253 pinned 1 (dims separation), op 255 pinned 160 (pinned overlap), op 252 pinned 2 (partition 1+1==2), op 217 pinned 1 (natural-count twin), op 213 pinned 1 (pinned overlap), op 256 pinned 1 (dims separation), op 259 pinned 1 (nat/dec twin overlap)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 160 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_N, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_LEDGER_ADOPTED, DOC_PAGE, 0, 0, 0) == 2 &&
@@ -2278,7 +2327,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 1,
-              "page idx 1 failed img4 nat5x5 dec0x9: op 272 page 800 still (dec_w 0 on the FAILED record moves nothing here - the failed term already dropped it; adopted idx 0 stands unfailed WITH an img_id at decoded dims weighing 800 in full; the dec-zero charge falls on BOTH sums alike: op 238 falls to 0 and op 247 falls to 800 (zero-term stamps, NO denial: op 272 + op 238 == 800 == op 247 at 800, while op 271 + op 223 == 1 == op 246 stands at 1 beside it and op 269 + op 224 == 160 == op 245 partitions at 160 - the dec separation pinned here), op 209 pinned 2 (adopted separation through the dec zero charge), op 211 pinned 1 (complement twin count), op 232 pinned 0 (both-dims twin), op 253 pinned 1 (partition 1+0==1), op 213 pinned 1 (pinned overlap), op 256 pinned 1 (dims separation), op 259/260/270/271 pinned 1/1/1/1 (single-dims and img_id-gated twin overlap), op 271 pinned 1 (count twin stands in full), op 238 pinned 0 (img_id+decoded-gated natural-bytes twin falls with the failed record), op 247 pinned 800 (partition 800+0==800), op 241/242 pinned 100/100, op 249 pinned 900, op 269 pinned 160 (decoded-charge twin)");
+              "page idx 1 failed img4 nat5x5 dec0x9: op 278 page 160 still (dec_w 0 on the FAILED record moves nothing here - the failed term already dropped it; adopted idx 0 stands unfailed WITH an img_id at natural dims weighing its decoded bytes here in full; NO dec term gates this sum: the failed record behind dec_w 0 charges a zero term in ALL THREE (op 240 falls to 0, op 245 falls to 160; op 278 + op 240 == 160 == op 245 at 160, while op 276 + op 229 == 160 == op 231 stands at 160 beside it and op 275 + op 228 == 800 == op 230 at 800 - the dec separation pinned here; the failed record behind dec_w 0 still charges its natural bytes under op 242/op 244, NO dec term there), op 209 pinned 2 (adopted separation through the dec zero charge), op 211 pinned 1 (complement twin count), op 232 pinned 0 (failed both-dims twin), op 245 pinned 160 (partition 160+0==160), op 213 pinned 1 (adopted separation), op 256 pinned 1 (dims separation), op 259/260/270/271 pinned 1/1/1/1 (single-dims and img_id-gated twin overlap), op 271 pinned 1 (count twin stands in full), op 240 pinned 0 (img_id+natural decoded-bytes twin charges a zero term), op 269 pinned 160 (img_id-gated decoded-charge twin), op 241/242 pinned 100/100 (natural-gated twins stand in full - dec separation), op 244 pinned 900, op 249 pinned 900, op 274 pinned 800 (natural-charge twin stands in full), op 275 pinned 800 (both-dims natural-charge twin stands in full), op 276 pinned 160 (both-dims decoded-charge twin stands in full), op 277 pinned 1 (both-dims count twin)");
         stamp_image(DOC_PAGE, 1, 1, 4, 5, 5, 3, 0);
         check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_ADOPTED_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
@@ -2474,8 +2523,8 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1,
               "page idx 1 failed img4 nat5x5 dec3x0: op 260 page 1 in full (dec_h 0 likewise - moves nothing here; adopted idx 0 stands unfailed at natural dims), op 209 pinned 2 (adopted separation), op 211 pinned 1 (complement twin count), op 253 pinned 1 (dims separation), op 255 pinned 160 (pinned overlap), op 252 pinned 2 (partition 1+1==2), op 217 pinned 1 (natural-count twin), op 213 pinned 1 (pinned overlap), op 256 pinned 1 (dims separation), op 259 pinned 1 (nat/dec twin overlap)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 160 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_N, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_LEDGER_ADOPTED, DOC_PAGE, 0, 0, 0) == 2 &&
@@ -2485,7 +2534,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 1,
-              "page idx 1 failed img4 nat5x5 dec3x0: op 272 page 800 in full (dec_h 0 likewise - moves nothing here; adopted idx 0 stands unfailed WITH an img_id at decoded dims weighing 800; the dec-zero charge falls on BOTH sums alike: op 238 stands at 0 and op 247 at 800, partition 800+0==800 holds beside op 271 + op 223 == 1 == op 246 at 1 and op 270 + op 222 == 2 == op 243 at 2), op 209 pinned 2 (adopted separation), op 211 pinned 1 (complement twin count), op 232 pinned 0 (both-dims twin), op 253 pinned 1 (partition 1+0==1), op 213 pinned 1 (pinned overlap), op 256 pinned 1 (dims separation), op 259/260/270/271 pinned 1/1/1/1 (single-dims and img_id-gated twin overlap), op 271 pinned 1 (count twin stands in full), op 238 pinned 0 (img_id+decoded-gated natural-bytes twin falls with the failed record), op 247 pinned 800 (partition 800+0==800), op 241/242 pinned 100/100, op 249 pinned 900, op 269 pinned 160 (decoded-charge twin)");
+              "page idx 1 failed img4 nat5x5 dec3x0: op 278 page 160 in full (dec_h 0 likewise - moves nothing here; adopted idx 0 stands unfailed WITH an img_id at natural dims weighing its decoded bytes here; NO dec term gates this sum: the failed record behind dec_h 0 charges a zero term in ALL THREE (op 240 stands at 0, op 245 at 160, partition 160+0==160==op 245 holds beside op 276 + op 229 == 160 == op 231 at 160 behind the dec-zero charge (the failed record still charges its natural bytes under op 228/op 230 there, op 275 at 800) and op 275 + op 228 == 800 == op 230 at 800), op 209 pinned 2 (adopted separation), op 211 pinned 1 (complement twin count), op 232 pinned 0 (failed both-dims twin), op 245 pinned 160 (partition 160+0==160), op 213 pinned 1 (adopted separation), op 256 pinned 1 (dims separation), op 259/260/270/271 pinned 1/1/1/1 (single-dims and img_id-gated twin overlap), op 271 pinned 1 (count twin stands in full), op 240 pinned 0 (img_id+natural decoded-bytes twin charges a zero term), op 269 pinned 160 (img_id-gated decoded-charge twin), op 241/242 pinned 100/100, op 244 pinned 900, op 249 pinned 900, op 274 pinned 800 (natural-charge twin stands in full), op 275 pinned 800 (both-dims natural-charge twin stands in full), op 276 pinned 160 (both-dims decoded-charge twin stands in full), op 277 pinned 1 (both-dims count twin)");
     }
 
     // 5. Restamp-failed mirror: page idx 0 restamped to failed
@@ -2721,8 +2770,8 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 0,
               "page idx 0 restamped failed: op 260 page 0 (every record stands failed now - both records drop behind the failed term; the failed toggle moves this count to 0 while op 255 stands pinned at 160), op 211 pinned 2 (complement twin count, partition 0+2==2 on op 252), op 5 pinned 2 (complement separation), op 209 pinned 2 (adopted separation), op 253 pinned 1 (dims separation), op 217 pinned 2 (natural-count twin), op 213 pinned 1 (pinned overlap), op 256 pinned 0 (dims separation), op 259 pinned 0 (dec twin)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_N, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_LEDGER_ADOPTED, DOC_PAGE, 0, 0, 0) == 2 &&
@@ -2732,7 +2781,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 0,
-              "page idx 0 restamped failed: op 272 page 0 (every record stands failed now - both records drop behind the failed term; the failed toggle moves this sum to 0 while op 238/247 pinned 800/800 - idx 0 failed at dec 5x8 weighs under op 238/op 247, idx 1 failed at dec_h 0 falls out of both, partition 0+800==800 beside op 271 + op 223 == 0+1==1 == op 246 at 1 and op 270 + op 222 == 0+2==2 == op 243 at 2), op 211 pinned 2 (complement twin count, partition 0+1==1 on op 253), op 5 pinned 2 (complement separation), op 209 pinned 2 (adopted separation), op 232 pinned 1 (both-dims twin), op 253 pinned 1 (partition), op 213 pinned 1 (pinned overlap), op 256 pinned 0 (dims separation), op 259/260/270/271 pinned 0/0/0/0 (decoded-count, natural-count, img_id-gated and img_id+decoded count twins), op 263/265/268/269 pinned 0/0/0/0 (both-dims, decoded-gated, natural-charge and decoded-charge twins)");
+              "page idx 0 restamped failed: op 278 page 0 (every record stands failed now - both records drop behind the failed term; the failed toggle moves this sum to 0 while op 240/245 pinned 160/160 - idx 0 failed at natural dims nat 20x10 dec 5x8 weighs under op 240/op 245, idx 1 failed nat 5x5 behind dec_h 0 charging a zero term in all three, NO dec term, partition 0+160==160 beside op 274 + op 242 == 0+900==900 == op 244 (idx 1 still weighs there), op 275 + op 228 == 0+800==800 == op 230, op 276 + op 229 == 0+160==160 == op 231 (idx 1 still falls there) and op 270 + op 222 == 0+2==2 == op 243 at 2), op 211 pinned 2 (complement twin count, partition 0+160==160 on op 245), op 5 pinned 2 (complement separation), op 209 pinned 2 (adopted separation), op 232 pinned 1 (failed both-dims twin), op 245 pinned 160 (partition), op 213 pinned 1 (pinned overlap), op 256 pinned 0 (dims separation), op 259/260/270/271 pinned 0/0/0/0 (decoded-count, natural-count, img_id-gated and img_id+decoded count twins), op 263/265/268/269/274/275 pinned 0/0/0/0/0/0 (both-dims decoded-charge, decoded-gated, img_id-gated natural-charge, img_id-gated decoded-charge and natural-charge twins - op 274 falls with both records failed, its pair op 242 standing at 900)");
     }
 
     // 6. Chrome mirror + out-of-range refusal + pure-read
@@ -2987,8 +3036,8 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_CHROME, 0, 0, 0) == 0,
               "chrome idx 0 failed nat4x4 dec2x6: op 260 chrome 0, page pinned 0 (op 5 pinned 2/1 - complement separation; op 211 pinned 2/1 - complement twin count, partitions 0+2==2 / 0+1==1 on both documents for op 252; op 209 pinned 2/1 - adopted separation; op 255 pinned 160/48 - charge overlap; op 217 pinned 2/1 - natural-count twin; op 213 pinned 1/1 - pinned overlap; op 256 pinned 0/0 - dims separation; op 259 pinned 0/0 - dec twin)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_COUNT, DOC_CHROME, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_N, DOC_PAGE, 0, 0, 0) == 2 &&
@@ -3007,7 +3056,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_DEC_COUNT, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_CHROME, 0, 0, 0) == 0,
-              "chrome idx 0 failed nat4x4 dec2x6: op 272 chrome 0, page pinned 0 (op 5 pinned 2/1 - complement separation; op 211 pinned 2/1 - complement twin count, partitions 0+64==64 on op 247 in chrome and 0+800==800 on page beside 0+1==1 on op 246 and 0+2==2 on op 243; op 209 pinned 2/1 - adopted separation; op 232 pinned 1/1 - both-dims twin; op 253 pinned 1/1 - partition; op 213 pinned 1/1 - pinned overlap; op 256 pinned 0/0 - dims separation; op 259/260/270/271 pinned 0/0/0/0 - decoded-count, natural-count, img_id-gated and img_id+decoded count twins; op 238/247 chrome pinned 64/64, op 223/246 chrome pinned 1/1, op 222/243 chrome pinned 1/1, op 242/249 chrome pinned 64/64, op 241 chrome pinned 64, op 265/269/272 chrome pinned 0/0/0, op 258 chrome pinned 0)");
+              "chrome idx 0 failed nat4x4 dec2x6: op 278 chrome 0, page pinned 0 (op 5 pinned 2/1 - complement separation; op 211 pinned 2/1 - complement twin count, partitions 0+48==48 on op 245 in chrome and 0+160==160 on page beside 0+800==800 on op 230, 0+160==160 on op 231 and 0+2==2 on op 243; op 209 pinned 2/1 - adopted separation; op 232 pinned 1/1 - failed both-dims twin; op 253 pinned 1/1 - both-dims twin; op 213 pinned 1/1 - pinned overlap; op 256 pinned 0/0 - dims separation; op 259/260/270/271 pinned 0/0/0/0 - decoded-count, natural-count, both-dims, img_id-gated and img_id+decoded count twins; op 240/245 chrome pinned 48/48, op 239/248 chrome pinned 48/48, op 238/247 chrome pinned 64/64, op 223/246 chrome pinned 1/1, op 222/243 chrome pinned 1/1, op 228/230 chrome pinned 64/64, op 225/249 chrome pinned 64/64, op 241 chrome pinned 64, op 263/265/269/274 chrome pinned 0/0/0/0, op 258 chrome pinned 0)");
         stamp_image(DOC_PAGE, 99, 1, 3, 8, 8, 8, 8);
         check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_ID_COUNT, DOC_CHROME, 0, 0, 0) == 1 &&
@@ -3253,10 +3302,10 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 4242u, 7u, 99ULL) == 0,
               "nonzero op 260 identical from chrome selection (far args ignored)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == 0,
-              "nonzero op 272 identical from chrome selection (far args ignored)");
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == 0,
+              "nonzero op 278 identical from chrome selection (far args ignored)");
         (void)hokka_doc_select(DOC_PAGE);
         const int64_t out_len = slice_len(DOC_TEXT_OUT_BUF, DOC_PAGE, 0);
         check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
@@ -3393,10 +3442,10 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_CHROME, 0, 0, 0) == 0 &&
               slice_len(DOC_TEXT_OUT_BUF, DOC_PAGE, 0) == out_len,
               "pure reads: op 260/counts/bytes/out_buf unmoved (page selection)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
               slice_len(DOC_TEXT_OUT_BUF, DOC_PAGE, 0) == out_len,
-              "pure reads: op 272/counts/bytes/out_buf unmoved (page selection)");
+              "pure reads: op 278/counts/bytes/out_buf unmoved (page selection)");
     }
 
     // 7. Reset pin: the routed lifecycle reset closes the NAMED
@@ -3527,9 +3576,9 @@ int main(int argc, char **argv) {
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_CHROME, 0, 0, 0) == 0,
               "page reset: op 260 falls to 0 with cleared records, chrome pinned 0 (already-failed chrome record counts zero here)");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
-              "page reset: op 272 falls to 0 with cleared records, chrome pinned 0 (already-failed chrome record weighs zero here)");
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "page reset: op 278 falls to 0 with cleared records, chrome pinned 0 (already-failed chrome record weighs zero here)");
         (void)hokka_doc_select(DOC_PAGE);
         (void)legacy_load(kPageHtml, 800.0f);
         (void)hokka_doc_select(DOC_PAGE);
@@ -3644,9 +3693,9 @@ int main(int argc, char **argv) {
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_CHROME, 0, 0, 0) == 0,
               "page reload restamps its records (fresh records stand at zero natural dims: op 260 stays 0 while op 256 returns to 2 - the dims separation); chrome pinned 0");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
-              "page reload restamps its records (fresh records stand at zero dims: op 272 stays 0 while op 256 returns to 2 - the img_id+dec separation); chrome pinned 0");
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              "page reload restamps its records (fresh records stand at zero dims: op 278 stays 0 while op 256 returns to 2 - the img_id+natural separation); chrome pinned 0");
     }
 
     // 8. Legacy pin + refusals: numeric ops 5/19/112/113/114/115/
@@ -3777,6 +3826,18 @@ int main(int argc, char **argv) {
         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+        const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+        const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+        const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+        const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+        const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+        const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+        const uint64_t page_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_PAGE, 0, 0, 0);
+        const uint64_t chrome_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_CHROME, 0, 0, 0);
+        const uint64_t page_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_PAGE, 0, 0, 0);
+        const uint64_t chrome_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_CHROME, 0, 0, 0);
+        const uint64_t page_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0);
+        const uint64_t chrome_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0);
         const uint64_t chrome_failed_id_nat_count = hokka_doc_state_op(DOC_IMAGE_FAILED_ID_NAT_COUNT, DOC_CHROME, 0, 0, 0);
         check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_COUNT, DOC_UNKNOWN, 0, 0, 0) == 0,
               "op 223 with unknown doc_id answers 0");
@@ -3848,8 +3909,8 @@ int main(int argc, char **argv) {
               "op 259 with unknown doc_id answers 0");
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_UNKNOWN, 0, 0, 0) == 0,
               "op 260 with unknown doc_id answers 0");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_UNKNOWN, 0, 0, 0) == 0,
-              "op 272 with unknown doc_id answers 0");
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_UNKNOWN, 0, 0, 0) == 0,
+              "op 278 with unknown doc_id answers 0");
         check(hokka_doc_state_op(999, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(999, DOC_CHROME, 0, 0, 0) == 0,
               "unknown numeric op 999 answers 0 from either document");
@@ -3962,9 +4023,9 @@ int main(int argc, char **argv) {
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 4242u, 7u, 99ULL) == page_unfailed_nat_count &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_CHROME, 4242u, 7u, 99ULL) == chrome_unfailed_nat_count,
               "arg1/arg2/arg_bytes ignored for op 260: far-out-of-range args still answer standing figures");
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == page_unfailed_id_dec_nat_bytes &&
-              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 4242u, 7u, 99ULL) == chrome_unfailed_id_dec_nat_bytes,
-              "arg1/arg2/arg_bytes ignored for op 272: far-out-of-range args still answer standing figures");
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == page_unfailed_id_nat_dec_bytes &&
+              hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 4242u, 7u, 99ULL) == chrome_unfailed_id_nat_dec_bytes,
+              "arg1/arg2/arg_bytes ignored for op 278: far-out-of-range args still answer standing figures");
         check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_COUNT, DOC_PAGE, 0, 0, 0) == page_failed_id_count &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_ID_COUNT, DOC_CHROME, 0, 0, 0) == chrome_failed_id_count &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_ADOPTED_COUNT, DOC_PAGE, 0, 0, 0) == page_failed_adopted_count &&
