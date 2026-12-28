@@ -1,0 +1,69 @@
+fix(core,#206): unfailed natural-gated natural bytes resolve in named document (batch 145)
+
+Op 267 weighs unfailed records at natural dims charging natural dims,
+op 241 weighs the failed twin at natural dims charging natural dims,
+op 249 weighs every record charging natural dims, op 266 weighs the
+unfailed nat-gated records charging decoded dims, op 257 weighs
+unfailed records at natural dims without natural terms, op 262 weighs
+the unfailed both-dims records at natural dims, and op 242 weighs the
+failed-with-img_id nat-gated records charging natural dims — so until
+now a host auditing image adoption could weigh the failed nat-gated
+records at natural dims, weigh every record at natural dims, weigh
+the unfailed nat-gated records at decoded dims, weigh the unfailed
+records at natural dims ungated, weigh the unfailed both-dims records
+at natural dims and weigh the failed-with-img_id nat-gated records
+yet never how many NATURAL bytes stand UNFAILED at natural dims under
+no other term: an adopted not-failed record weighs here at once at
+800 while op 241 stands at 0, a failed record falls here while op 249
+still weighs it at 900 total, and with idx 0 restamped failed this
+sum stands at 0 while op 249 stands at 900, resolving op267 + op241
+== op249 on EVERY stamp (800+100==900, 800+36==836, 800+0==800 at
+nat_w 0 and nat_h 0, 800+100==900 at dec_w 0 and dec_h 0, 0+900==900,
+0+64==64 in chrome) — the partition HOLDS at a zero term with NO
+denial here, unlike op266 + op237 == 160 against op250 at 244 at the
+nat-zero stamps whose failed record loses its 84 decoded bytes under
+BOTH sums, separating op267 from op266 jointly through the
+op241/op237 twins.
+
+New numeric op 267 on hokka_doc_state_op sums nat_w*nat_h*4 over
+records with failed == 0 AND nat_w != 0 && nat_h != 0 (NO img_id term,
+NO dec-nonzero terms) — the natural-gated-natural-bytes twin of
+unfailed_natural_image_count op 260, exactly as
+failed_natural_natural_image_bytes op 241 charges natural bytes on
+the failed natural gate; this sum twins op 241 on the failed word —
+the twelfth complement read in the family. Pure, keyed by nothing.
+
+Probe-verified (probe-batch145.c/.log op 241/op 242/op 249 pins):
+fresh 0/0 (op 256 at 2/1); idx0 adopted not-failed: 800 with op 249
+pinned 800, op 241/242 pinned 0/0, op 262 pinned 800 (partition
+800+0==800); idx1 failed img9 nat5x5 dec3x7: 800 still with op
+241/242 pinned 100/100, op 249 pinned 900 (partition 800+100==900);
+failed img0 nat9x1 dec2x3: 800 still with op 241 pinned 36, op 242
+pinned 0, op 249 pinned 836 (partition 800+36==836, pinned img_id
+separation on the failed side); failed img4 nat0x5/nat5x0: 800 still
+each with op 241/242 pinned 0/0, op 249 pinned 800 (partition holds
+at a zero term — pinned NO-denial, contrast op266/op237); failed
+img4 dec0x9/dec3x0: 800 still each with op 241/242 pinned 100/100,
+op 249 pinned 900 (the dec separation, inverted — NO dec terms here);
+idx0 restamp failed: 0 with ops 241/242/249 pinned 900/900/900
+(partition 0+900==900); chrome failed img11 nat4x4 dec2x6: 0 with
+ops 241/242/249 pinned 64/64/64 (partition 0+64==64); OOR stamps move
+nothing; dom_reset gated 0, reload restores the zero sum with op 256
+back to 2.
+
+Ops 0-266 untouched. No __hk_* prim (#19, grep-verified).
+Wired into multidoc-test.
+
+Verified (Linux, base ee4273c): RED pre-fix RESULT FAIL exit 1
+(7 legs); unfailednatnatb RESULT PASS; multidoc-test PASS (131
+RESULT PASS legs, core_snapshot included); prior image-family
+judges re-run PASS (52, incl. unfailednatdecb); v8-judge ALL V0
+REAL-V8 JUDGES PASSED (own CARGO_TARGET_DIR=build/cargo145);
+page-click exit 0; form-input ALL PASS; pointer-selection RESULT
+all checks passed; citations 2132 PASS; regression_gate --help
+exit 0 + --self-test PASS; WPT url (--hokka-only) 912/915, 3 failed,
+0 crashed/timed_out (JSON identical to batch 144 modulo
+duration/time keys). Full regression_gate not re-run (pre-existing
+m2_net denial failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch145*.log. #206 stays OPEN.
+Not pushed to main.
