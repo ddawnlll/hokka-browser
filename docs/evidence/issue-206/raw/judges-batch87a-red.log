@@ -1,0 +1,13 @@
+FAIL ops 191-193 answer positive standing figures in both documents
+FAIL ops 191-194 sum to the stage-3 per-document core total (both documents)
+FAIL component arithmetic recomputes from routed standing lengths (both documents)
+FAIL components are per-document (fixtures differ, figures differ)
+FAIL selection-bound ledger JSON (text op 10) names the page components exactly (pinned)
+FAIL page adoption moves only its image figure (+1600) and core total
+FAIL chrome adoption moves only its image figure (+100) and core total
+FAIL chrome adoption leaves page components and total pinned
+FAIL page closed: components at raw residue (0/0/88/0), stage-3 total 0
+FAIL reloaded page components restamp fresh and sum to its core total
+FAIL chrome closed: components at raw residue (0/0/88/0), stage-3 total 0
+FAIL reloaded chrome components restamp fresh and sum to its core total
+RESULT FAIL
