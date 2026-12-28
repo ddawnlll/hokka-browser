@@ -5528,6 +5528,83 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 238 { return failed_id_decoded_natural_image_bytes(eng); }
+    // Batch 117 (#206): the per-document FAILED-with-img_id
+    // DECODED-gated DECODED-image BYTES, keyed by nothing
+    // (arg1/arg2/arg_bytes unused — the op-92/op-190
+    // precedent). Op 239 answers the sum of dec_w*dec_h*4 over
+    // records passing the exact `failed_image_count` gate
+    // op 211 counts by (`failed != 0`) carrying a nonzero
+    // `img_id` whose decoded dims are BOTH nonzero — NO
+    // nat-nonzero terms: the decoded-bytes twin of
+    // `failed_id_decoded_natural_image_bytes` op 238 (batch
+    // 116), exactly as `failed_decoded_decoded_image_bytes`
+    // op 236 twins `failed_decoded_natural_image_bytes` op 235
+    // inside the failed family. Until op 239 a host auditing a
+    // failed decode could count the failed-with-img_id decoded
+    // records (op 223), weigh the failed-with-img_id records
+    // at decoded dims (op 224 — NO dec-nonzero terms: a record
+    // at dec_w 0 charges a zero term there while falling
+    // here), weigh the failed-with-img_id records standing
+    // decoded at natural dims (op 238 — the natural charge:
+    // the same records weigh 100 there while weighing 84
+    // here), weigh the failed records standing decoded at
+    // decoded dims (op 236 — NO img_id term: a failed record
+    // at img_id 0 charges its decoded bytes there at 24 while
+    // falling here), weigh the failed-with-img_id both-dims
+    // records at decoded dims (op 229 — both nat-nonzero terms
+    // additionally: a failed record at nat_w 0 still charges
+    // its decoded bytes here in full while falling out of
+    // op 229) and weigh the failed records at decoded dims
+    // (op 215) yet never how many DECODED bytes the
+    // failed-with-img_id records standing decoded weigh under
+    // the failed-with-img_id gate plus the decoded terms
+    // alone, because op 224 demands no dec-nonzero terms,
+    // op 238 charges natural dims instead, op 236 demands no
+    // img_id term, and op 229 additionally demands both
+    // natural dims nonzero. The read is PURE (never a decode,
+    // restamp, format, or dirty stamp — op 239 sums the
+    // standing `failed`/`img_id`/`dec_w`/`dec_h` words exactly
+    // as ops 117/112/115/116 report them; probe-verified,
+    // docs/evidence/issue-206/raw/probe-batch117.c/.log): on a
+    // live document a failed record stamped with an adopted
+    // identity and nonzero decoded dims weighs its decoded
+    // bytes under ops 224/236 AND op 239 (the pinned overlap,
+    // here weighed at failed-with-img_id decoded-gated decoded
+    // dims for the first time), while a failed record at
+    // `img_id` 0 falls OUT of op 239 while op 236 stands in
+    // full (the img_id separation pinned against op 236
+    // below), a failed record at `nat_w` 0 still charges its
+    // decoded bytes here in full while falling out of op 229
+    // (the nat separation pinned below), and a failed record
+    // at `dec_w` 0 falls OUT of op 239 while op 224 stands
+    // (charging a zero term) (the dec separation pinned
+    // below). Lifecycle (probe-verified): a fresh load stands
+    // at 0 (records unfailed); a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 239 in the stamped document only (page idx 0 adopted
+    // not-failed nat 20x10 dec 5x8 img 7: 0 with op 224 pinned
+    // 0 — the failed-term control, op 231 pinned 160 at the
+    // same stamp; idx 1 failed nat 5x5 dec 3x7 img 9: 84 with
+    // ops 224/236 pinned 84/84 and op 238 pinned 100; restamp
+    // failed img 0 nat 9x1 dec 2x3: 0 with op 236 pinned 24 —
+    // the img_id separation, op 224 at 0; restamp failed img 4
+    // nat 0x5 dec 3x7: 84 in full with op 224 pinned 84 while
+    // op 229 falls to 0 and op 238 stands at 0 — the nat
+    // separation, BOTH nat terms pinned by the nat 5x0 restamp
+    // likewise; restamp failed img 4 nat 5x5 dec 0x9: 0 with
+    // op 224 at 0 (zero term there) while op 225 pinned 100 —
+    // the dec separation, BOTH dec terms pinned by the dec 3x0
+    // restamp likewise; idx 0 restamp failed: 160 with ops
+    // 224/236 pinned 160/160 and op 238 pinned 800 (idx 1 at
+    // dec_h 0 falls out); chrome failed nat 4x4 dec 2x6: 48;
+    // out-of-range stamps move nothing); `dom_reset` clears
+    // `images` outright, so a closed document answers gated 0
+    // and only an explicit reload restamps fresh records in
+    // that document. Ops 0-238 keep exact semantics (ops
+    // 223/224/229/236/238 keep their gates — pinned, with the
+    // legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 239 { return failed_id_decoded_decoded_image_bytes(eng); }
     0
 }
 
