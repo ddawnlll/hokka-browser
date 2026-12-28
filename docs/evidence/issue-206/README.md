@@ -6900,3 +6900,71 @@ raw/judges-batch114-rg-selftest.log, raw/judges-batch114-wpt.log,
 raw/judges-batch114-wpt.json, raw/judges-batch114-wpt.html,
 raw/cmp-batch114.py, raw/cmp-batch114.log, raw/probe-batch114.c/log.
 raw/judges-batch114-<family>.log (22 prior-family re-runs).
+
+Batch 115 (commits `198c416` RED judge, fix commit; base `9f746ee`):
+failed NATURAL-gated DECODED-image bytes resolve in named document.
+New numeric op 237 on `hokka_doc_state_op` sums `dec_w*dec_h*4`
+over records with `failed != 0 AND nat_w != 0 AND nat_h != 0` (the
+decoded-charge twin of batch-96 op 217 on the natural gate; NO
+img_id term, NO dec-nonzero terms — the natural-charge twin
+would be value-identical to op 214, so the decoded charge is the
+first real cell). Until op 237 a host auditing a failed decode
+could count the failed natural records (op 217), weigh the
+failed records at decoded dims (op 215 — NO nat-nonzero terms:
+a record at nat_w 0 still charges its decoded bytes there at 84
+while falling here — the nat separation), weigh the failed
+both-dims records at decoded dims (op 234 — both dec-nonzero
+terms: a record at dec_w 0 charges a zero term here while
+falling there — the dec separation), weigh the failed-with-
+img_id decoded records at decoded dims (op 224 — the img_id
+term: a failed record at img_id 0 charges here at 24 while
+falling there — the img_id separation), weigh the failed
+records standing decoded at decoded dims (op 236 — both
+dec-nonzero terms likewise: a record at nat_w 0 stands there
+at 84 while falling here) and weigh the failed records at
+natural dims (op 214) yet never how many DECODED bytes the
+failed records standing natural weigh under the
+failed-plus-natural gate alone. Pure, keyed by nothing.
+Probe-verified: fresh 0; page adopted not-failed: 0 with op 215
+pinned 0 / op 231 pinned 160 (failed-term control); page failed
+nat5x5 dec3x7 img9: 84 with ops 215/236 pinned 84/84; failed
+img0 nat9x1 dec2x3: 24 while op 224 falls to 0 (img_id
+separation); failed img4 nat0x5 dec3x7: 0 with op 216 pinned 1
+/ op 224 pinned 84 while op 236 stands at 84 (nat separation);
+nat 5x0: 0 likewise; failed img4 nat5x5 dec0x9: 0 charging a
+zero term with op 217 pinned 1 / op 214 pinned 100 while op 236
+falls to 0 (dec separation); dec3x0: 0 likewise; idx0 restamp
+failed: 160 with op 215 pinned 160 / op 236 pinned 160 (idx 1
+at dec_h 0 also passes charging a zero term); chrome failed
+nat4x4 dec2x6: 48; OOR stamps move nothing; dom_reset gated 0.
+Ops 0-236 untouched. No `__hk_*` prim (#19, grep-verified). Wired
+into multidoc-test.
+
+Verified (Linux, bases 9f746ee/198c416): RED pre-fix RESULT FAIL
+exit 1 (9 legs); fnatdec_route_doc RESULT PASS; multidoc-test
+PASS (101 RESULT PASS legs, core_snapshot included in the run);
+prior image-family judges re-run PASS
+(decimg/failimg/faildec/failnat/bothimg/bothdec/bothnat/
+bothdecg/fimgid/fdecid/fbdec/fnatb/fnatc/fnatd/fnate/fnatf/
+adonatb/adodedb/fbothc/fbothn/fbothd/fdecnat/fdecdec — 23);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10; run with this
+worktree's own CARGO_TARGET_DIR=build/cargo110); page-click
+exit 0; form-input ALL PASS; pointer-selection exit 0;
+citations 1922 PASS; regression_gate --help exit 0 + --self-test
+PASS; WPT url (--hokka-only) 912/915, 3 failed, 0
+crashed/timed_out (JSON identical to batch 114 modulo duration
+keys, verified programmatically). Full regression_gate not
+re-run (pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence: docs/evidence/issue-206/raw/judges-batch115*.log.
+#206 stays OPEN. Not pushed to main.
+
+Raw logs: raw/judges-batch115a-red.log,
+raw/judges-batch115-fnatdec.log (in multidoc log),
+raw/judges-batch115-multidoc.log,
+raw/judges-batch115-v8.log, raw/judges-batch115-pageclick.log,
+raw/judges-batch115-forminput.log, raw/judges-batch115-pointersel.log,
+raw/judges-batch115-citations.log, raw/judges-batch115-rg-help.log,
+raw/judges-batch115-rg-selftest.log, raw/judges-batch115-wpt.log,
+raw/judges-batch115-wpt.json, raw/judges-batch115-wpt.html,
+raw/cmp-batch115.py, raw/cmp-batch115.log, raw/probe-batch115.c/log.
+raw/judges-batch115-<family>.log (23 prior-family re-runs).
