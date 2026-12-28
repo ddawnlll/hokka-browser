@@ -1,0 +1,10 @@
+$ ./build/textbuf_route_doc_test fixtures/welcome.html  (exit 1)
+FAIL text op 52 byte lengths equal numeric op 48 (setup pins)
+FAIL cross-document absence: no arena equals the other document's arena, nor empty
+FAIL arenas carry own bytes only (no other titles, texts or attrs)
+FAIL title slices stand inside their own arena (slice agreement)
+FAIL a live node-text slice (text op 44) stands inside the page arena
+FAIL reloaded page arena restands exactly in that document only
+FAIL reloaded chrome arena restands exactly in that document only
+RESULT FAIL
+exit=1
