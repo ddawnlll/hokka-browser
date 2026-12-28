@@ -1,0 +1,11 @@
+WPT-JSON-IDENTICAL-MODULO-DURATION: True
+--- batch106 totals ---
+/execution_summary/passed = 912
+/execution_summary/failed = 3
+/execution_summary/crashed = 0
+/execution_summary/timed_out = 0
+/reftest_totals/total = 0
+/reftest_totals/passed = 0
+/crashtest_totals/total = 0
+/crashtest_totals/passed = 0
+/totals/total = 915

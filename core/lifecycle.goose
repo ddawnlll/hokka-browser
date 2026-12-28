@@ -609,6 +609,35 @@ fn failed_id_nat_dec_image_count(eng: Engine&) -> u64 {
     }
     b
 }
+// Failed-with-img_id BOTH-dims NATURAL image BYTES (RGBA8 per
+// natural pixel): records passing the exact
+// `failed_image_count` gate (failed != 0) carrying a nonzero
+// `img_id` whose natural dims are BOTH nonzero AND whose
+// decoded dims are BOTH nonzero, each charging nat_w*nat_h*4
+// — the both-dims natural-bytes twin of
+// `failed_id_nat_dec_image_count` op 227 (batch 106, #206),
+// exactly as `failed_id_natural_image_bytes` op 225 twins
+// `failed_id_natural_image_count` op 226. The dec terms
+// separate it from op 225 (a record restamped to dec_w 0
+// still charges there while this drops it — the dec
+// separation); the nat terms separate it from op 224's
+// decoded charge; the `img_id` term separates it from op 214.
+// This sum has the exact gate of
+// `failed_id_nat_dec_image_count` op 227 — pinned equality
+// of the gate on every stamp — and charges natural bytes
+// where `failed_adopted_decoded_image_bytes` op 221 (same
+// intersection gate) charges decoded bytes.
+fn failed_id_nat_dec_natural_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed != 0 && im.img_id != 0 && im.nat_w != 0 && im.nat_h != 0 &&
+           im.dec_w != 0 && im.dec_h != 0 {
+            b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
