@@ -1,0 +1,144 @@
+// probe-batch142.c -- unfailed-decoded-gated-natural-bytes discriminator (batch 142)
+// (throwaway, preserved as evidence; not a judge).
+// Question: with page+chrome loaded and stamps ONLY via routed hokka_image_op op 4
+// (nat != dec on purpose) -- what do ops 5,19,208,211,213,214,216,217,246,249,251,252,253,256,257,258,259,260 263 264? answer?
+// Predicted op 264 = sum nat_w*nat_h*4 over records with failed == 0 &&
+// dec_w != 0 && dec_h != 0 (NO img_id term, NO nat-nonzero terms --
+// complement twin of failed_decoded_natural_image_bytes op 235;
+// decoded-gated-natural-bytes twin of unfailed_decoded_image_count op 259):
+// fresh (0,0); idx0 adopted img7 nat20x10 dec5x8 (800, op235 0, op247 800);
+// idx1 failed img9 nat5x5 dec3x7 (800 still, op235 100, op247 900);
+// img0 failed nat9x1 dec2x3 (800 still, op235 36, op247 800);
+// nat0x5 failed (800 still, op235 0, op247 800);
+// nat5x0 failed (800 still, op235 0, op247 800);
+// dec0x9 failed (800 still, op235 0, op247 800);
+// dec3x0 failed (800 still, op235 0, op247 800);
+// idx0 restamped failed (0, op235 800, op247 800);
+// chrome failed img11 nat4x4 dec2x6 (0, op235 64, op247 64);
+// OOR no move; after page reset (0,0); after page reload (0,0).
+// Derived from probe-batch141.log op247/op235 structure: op235 printed
+// directly here (235 = failed dec-gated nat bytes); op247 printed directly.
+// Partition sanity: op264 + op235 equals op247 whenever every dec-gated
+// record carries img_id != 0 (all probe stamps except img0 restamp).
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "hokka_core.h"
+#define DOC_PAGE 0u
+#define DOC_CHROME 1u
+static sl_u8 slice_of(const char *t){ sl_u8 s={(uint8_t*)t,(int64_t)strlen(t)}; return s; }
+static const char kPage[]="<!doctype html><html><head><title>page-unfaileddecnatb</title></head><body><p id=pageone>hi</p><img src=page264.png><img src=page2-264.png></body></html>";
+static const char kChrome[]="<!doctype html><html><head><title>chrome-unfaileddecnatb</title></head><body><p id=chromex>z</p><img src=chrome264.png></body></html>";
+static void show(const char *tag){
+  printf("%s\n", tag);
+  printf("  page 19=%llu 208=%llu 5=%llu 211=%llu 213=%llu 214=%llu 216=%llu 217=%llu 246=%llu 249=%llu 251=%llu 252=%llu 253=%llu 256=%llu 257=%llu 258=%llu 259=%llu 260=%llu 261=%llu 262=%llu 263=%llu 255=%llu 234=%llu 235=%llu 247=%llu 264?=%llu\n",
+    (unsigned long long)hokka_doc_state_op(19,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(208,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(5,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(211,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(213,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(214,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(216,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(217,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(246,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(249,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(251,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(252,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(253,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(256,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(257,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(258,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(259,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(260,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(261,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(262,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(263,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(255,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(234,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(235,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(247,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(264,DOC_PAGE,0,0,0));
+  printf("  chrome 19=%llu 208=%llu 5=%llu 211=%llu 213=%llu 214=%llu 216=%llu 217=%llu 246=%llu 249=%llu 251=%llu 252=%llu 253=%llu 256=%llu 257=%llu 258=%llu 259=%llu 260=%llu 261=%llu 262=%llu 263=%llu 255=%llu 234=%llu 235=%llu 247=%llu 264?=%llu\n",
+    (unsigned long long)hokka_doc_state_op(19,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(208,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(5,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(211,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(213,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(214,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(216,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(217,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(246,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(249,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(251,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(252,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(253,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(256,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(257,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(258,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(259,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(260,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(261,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(262,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(263,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(255,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(234,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(235,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(247,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(264,DOC_CHROME,0,0,0));
+}
+static uint32_t dims_arg1(uint32_t idx, uint32_t failed){
+  return (failed ? 0x80000000u : 0u) | (idx & 0x7FFFFFFFu);
+}
+static void stamp(uint32_t doc, uint32_t idx, uint32_t failed, uint32_t img_id,
+                  uint32_t nat_w, uint32_t nat_h, uint32_t dec_w, uint32_t dec_h){
+  uint32_t arg2 = (nat_w << 16) | nat_h;
+  uint64_t arg_bytes = ((uint64_t)img_id << 32) | ((uint64_t)dec_w << 16) | dec_h;
+  printf("imgop4 doc=%u idx=%u failed=%u img=%u nat=%ux%u dec=%ux%u ret=%llu\n",
+    doc, idx, failed, img_id, nat_w, nat_h, dec_w, dec_h,
+    (unsigned long long)hokka_image_op(4,doc,dims_arg1(idx,failed),arg2,arg_bytes));
+}
+int main(int argc,char**argv){
+  goose_init(argc,argv);
+  (void)hokka_doc_select(DOC_PAGE); hokka_doc_reset(); (void)hokka_load_html(slice_of(kPage),800.0f);
+  (void)hokka_doc_select(DOC_CHROME); hokka_doc_reset(); (void)hokka_load_html(slice_of(kChrome),1024.0f);
+  (void)hokka_doc_select(DOC_PAGE);
+  show("after-loads:");
+  stamp(DOC_PAGE,0,0, 7, 20,10, 5,8);
+  show("after-page-idx0-adopted-nat20x10-dec5x8:");
+  stamp(DOC_PAGE,1,1, 9, 5,5, 3,7);
+  show("after-page-idx1-failed-nat5x5-dec3x7:");
+  stamp(DOC_PAGE,1,1, 0, 9,1, 2,3);
+  show("after-page-idx1-failed-img0-nat9x1-dec2x3:");
+  stamp(DOC_PAGE,1,1, 4, 0,5, 3,7);
+  show("after-page-idx1-failed-nat0x5-dec3x7:");
+  stamp(DOC_PAGE,1,1, 4, 5,0, 3,7);
+  show("after-page-idx1-failed-nat5x0-dec3x7:");
+  stamp(DOC_PAGE,1,1, 4, 5,5, 0,9);
+  show("after-page-idx1-failed-nat5x5-dec0x9:");
+  stamp(DOC_PAGE,1,1, 4, 5,5, 3,0);
+  show("after-page-idx1-failed-nat5x5-dec3x0:");
+  stamp(DOC_PAGE,0,1, 7, 20,10, 5,8);
+  show("after-page-idx0-restamp-failed:");
+  stamp(DOC_CHROME,0,1, 11, 4,4, 2,6);
+  show("after-chrome-idx0-failed-nat4x4-dec2x6:");
+  stamp(DOC_PAGE,99,1, 3, 8,8, 8,8);
+  show("after-oor-stamp:");
+  printf("life-reset page=%llu\n",
+    (unsigned long long)hokka_doc_lifecycle_op(0,DOC_PAGE,0,0,0));
+  show("after-page-reset:");
+  (void)hokka_doc_select(DOC_PAGE); hokka_doc_reset(); (void)hokka_load_html(slice_of(kPage),800.0f);
+  show("after-page-reload:");
+  printf("unknown op264=%llu\n",
+    (unsigned long long)hokka_doc_state_op(264,9u,0,0,0));
+  printf("capstone op264 page=%llu chrome=%llu op247 page=%llu chrome=%llu op235 page=%llu chrome=%llu op256 page=%llu chrome=%llu\n",
+    (unsigned long long)hokka_doc_state_op(264,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(264,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(247,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(247,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(235,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(235,DOC_CHROME,0,0,0),
+    (unsigned long long)hokka_doc_state_op(256,DOC_PAGE,0,0,0),
+    (unsigned long long)hokka_doc_state_op(256,DOC_CHROME,0,0,0));
+  return 0;
+}

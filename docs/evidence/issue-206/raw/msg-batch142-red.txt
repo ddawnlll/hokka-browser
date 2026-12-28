@@ -1,0 +1,3 @@
+test(#206): RED judge — unfailed decoded-gated natural bytes resolve in named document (batch 142)
+
+Op 264 (unfailed decoded-gated natural bytes, failed==0 && dec nonzero, complement twin of op 235, partition op264+op235 vs op247 with pinned img_id-0 exception 800+36==836 vs 800) does not exist yet; the new judge fails 7 legs pre-fix (zero-figure legs pass by construction). Probe values verified from probe-batch142.log op235/op247 pins (probe-batch142.c/.log). Judge and implementation change in separate commits [M:I10].
