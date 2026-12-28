@@ -3388,6 +3388,44 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if op == 157 { return span.start as u64; }
         return span.len as u64;
     }
+    // Batch 59 (#206): the plain attrs-pool RECORDS by DOCUMENT,
+    // keyed by the record index in arg1 (the batch-16 op-28 /
+    // batch-53..58 precedent). Ops 159-162 answer
+    // `attrs[arg1]` name_off/name_len/val_off/val_len (the
+    // `text_buf` name/value slices every parsed element
+    // attribute lives in; the handle-keyed enumerations walk a
+    // node's attr_start window over the same records), op 163
+    // the `ns` AttrNamespace word (0=None), and op 164 the raw
+    // `name_atom` (the interned-name index a custom name carries,
+    // NONE_U32 when the name never interned — the batch-52
+    // raw-residue idiom). Until op 159 batch 48 had routed only
+    // the pool length, so a host composing page+chrome under one
+    // selection could read either document's attribute bytes yet
+    // never learn where a pool record stands in that document's
+    // arena. All six reads are pure (never a re-parse);
+    // out-of-range indices answer 0 for every field, op 164
+    // included, and `dom_reset` clears `eng.attrs`, so a closed
+    // document answers 0 six times over rather than NONE_U32.
+    if op >= 159 && op <= 162 {
+        if arg1 >= eng.attrs.len { return 0; }
+        let record .= eng.attrs[arg1];
+        if op == 159 { return record.name_off as u64; }
+        if op == 160 { return record.name_len as u64; }
+        if op == 161 { return record.val_off as u64; }
+        return record.val_len as u64;
+    }
+    if op == 163 {
+        if arg1 >= eng.attrs.len { return 0; }
+        let record .= eng.attrs[arg1];
+        if record.ns == AttrNamespace.None { return 0; }
+        if record.ns == AttrNamespace.XLink { return 1; }
+        if record.ns == AttrNamespace.Xml { return 2; }
+        return 3;
+    }
+    if op == 164 {
+        if arg1 >= eng.attrs.len { return 0; }
+        return eng.attrs[arg1].name_atom as u64;
+    }
     0
 }
 

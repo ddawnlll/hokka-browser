@@ -28,12 +28,20 @@
 //   the record index in arg1 (the batch-16 op-28 / batch-53..58
 //   precedent):
 //       ops 159-162 -> `attrs[arg1]` name_off/name_len/
-//                      val_off/val_len (slices in `text_buf`)
+//                      val_off/val_len (slices in `text_buf`;
+//                      the tree-builder writer stamps the value
+//                      slice first, then the name slice, so
+//                      val_off precedes name_off and records
+//                      stand name-after-value contiguous)
 //       op  163     -> `attrs[arg1].ns` (AttrNamespace word:
 //                      0=None, 1=XLink, 2=Xml, 3=Xmlns)
 //       op  164     -> `attrs[arg1].name_atom` (the interned-name
-//                      index, NONE_U32 = 4294967295 when the name
-//                      never interned)
+//                      index the tree builder stamps on every
+//                      record — the well-known seed index for a
+//                      seeded name, the custom index past the
+//                      seeds; the raw NONE_U32 stamp survives
+//                      only on a `set_attr` record minted
+//                      without one)
 //   Ops 159-164 are the next free slots after op 158 atom_len
 //   (batch 58); ops 0-158 keep their exact semantics (pinned by
 //   the batch-14/16-58 judges and re-pinned here for ops
@@ -57,13 +65,14 @@
 //     arithmetic that lands exactly on the fixture bytes: the
 //     attribute names/values the handle-keyed enumerations see
 //     (`hokka_dom_attr_at`, `hokka_dom_get_attr`) equal, the
-//     records stand contiguously in parse order (each name stamp
-//     immediately follows the previous record's value stamp), the
+//     records stand name-after-value contiguous in parse order
+//     (each value stamp immediately precedes its name stamp, and
+//     the next record's value follows the previous name), the
 //     custom-name record's `name_atom` is the last interned atom
 //     (batch-58 count-1) with start/len matching its name slice,
-//     its `ns` is the AttrNamespace None word (0), and every
-//     well-known-name record's `name_atom` is the raw NONE_U32
-//     stamp (4294967295) the parser leaves behind;
+//     its `ns` is the AttrNamespace None word (0), and the
+//     well-known `id`/`class` records carry their seed atom
+//     indices (0 and 1, core/atoms.goose) with `ns` None;
 //   - selection-independent: the six fields read identically
 //     from the other document's selection;
 //   - `dom_reset` (routed LIFE_RESET) clears the pool in the
@@ -126,8 +135,15 @@
 #define DOC_ATTR_NS       163u
 #define DOC_ATTR_NAME_ATOM 164u
 
-// NONE_U32: the raw name_atom stamp on a never-interned record.
+// NONE_U32: the raw name_atom stamp on a set_attr record minted
+// without one (never on a parsed record — the tree builder
+// interns every name it stamps).
 #define NONE_U32_WORD 4294967295ull
+
+// Well-known seed atom indices (core/atoms.goose): ATTR_ID = 0,
+// ATTR_CLASS = 1.
+#define ATOM_ATTR_ID    0ull
+#define ATOM_ATTR_CLASS 1ull
 
 static int g_fail = 0;
 
@@ -296,20 +312,20 @@ int main(int argc, char **argv) {
         check(page_idx != UINT32_MAX && chrome_idx != UINT32_MAX &&
               page_rec.name_len == strlen(kPageAttrName) &&
               page_rec.val_len == strlen(kPageAttrVal) &&
-              page_rec.val_off == page_rec.name_off + page_rec.name_len &&
+              page_rec.name_off == page_rec.val_off + page_rec.val_len &&
               page_rec.ns == 0 &&
               strcmp(name_buf, kPageAttrName) == 0 &&
               strcmp(val_buf, kPageAttrVal) == 0,
-              "page pool custom record: name/val lengths, contiguous stamps, ns None, enumeration owns them");
+              "page pool custom record: name/val lengths, value-before-name stamps, ns None, enumeration owns them");
         attr_at(0, chrome_span, 1, name_buf, sizeof(name_buf));
         attr_get(chrome_span, kChromeAttrName, val_buf, sizeof(val_buf));
         check(chrome_rec.name_len == strlen(kChromeAttrName) &&
               chrome_rec.val_len == strlen(kChromeAttrVal) &&
-              chrome_rec.val_off == chrome_rec.name_off + chrome_rec.name_len &&
+              chrome_rec.name_off == chrome_rec.val_off + chrome_rec.val_len &&
               chrome_rec.ns == 0 &&
               strcmp(name_buf, kChromeAttrName) == 0 &&
               strcmp(val_buf, kChromeAttrVal) == 0,
-              "chrome pool custom record: name/val lengths, contiguous stamps, ns None, enumeration owns them");
+              "chrome pool custom record: name/val lengths, value-before-name stamps, ns None, enumeration owns them");
         // Atom binding: the custom record's name_atom is the
         // last interned atom (batch-58 count-1), and that atom's
         // start/len match the record's name slice length.
@@ -325,55 +341,77 @@ int main(int argc, char **argv) {
                                  (uint32_t)chrome_rec.name_atom, 0, 0) ==
                   chrome_rec.name_len,
               "custom pool records intern to the last atom (count-1) with matching length");
-        // Contiguity: every well-known record after record 0
-        // starts its name where the previous record's value
-        // ended, in both documents (the append-only arena
-        // stamp discipline the writers keep).
+        // Contiguity: the tree-builder writer stamps each
+        // record's value slice then its name slice, and records
+        // follow in parse order, so every record's name starts
+        // where its own value ended and the next record's value
+        // starts where the previous name ended, in both
+        // documents (the append-only arena stamp discipline).
         int page_contig = 1;
         int chrome_contig = 1;
         uint64_t page_count = hokka_doc_state_op(DOC_STATE_ATTRS, DOC_PAGE, 0, 0, 0);
         uint64_t chrome_count = hokka_doc_state_op(DOC_STATE_ATTRS, DOC_CHROME, 0, 0, 0);
-        for (uint64_t i = 1; i < page_count; ++i) {
-            PoolRecord prev = pool_record(DOC_PAGE, (uint32_t)i - 1);
+        for (uint64_t i = 0; i < page_count; ++i) {
             PoolRecord cur = pool_record(DOC_PAGE, (uint32_t)i);
-            if (cur.name_off != prev.val_off + prev.val_len) {
+            if (cur.name_off != cur.val_off + cur.val_len) {
                 page_contig = 0;
             }
+            if (i + 1 < page_count) {
+                PoolRecord next = pool_record(DOC_PAGE, (uint32_t)i + 1);
+                if (next.val_off != cur.name_off + cur.name_len) {
+                    page_contig = 0;
+                }
+            }
         }
-        for (uint64_t i = 1; i < chrome_count; ++i) {
-            PoolRecord prev = pool_record(DOC_CHROME, (uint32_t)i - 1);
+        for (uint64_t i = 0; i < chrome_count; ++i) {
             PoolRecord cur = pool_record(DOC_CHROME, (uint32_t)i);
-            if (cur.name_off != prev.val_off + prev.val_len) {
+            if (cur.name_off != cur.val_off + cur.val_len) {
                 chrome_contig = 0;
+            }
+            if (i + 1 < chrome_count) {
+                PoolRecord next = pool_record(DOC_CHROME, (uint32_t)i + 1);
+                if (next.val_off != cur.name_off + cur.name_len) {
+                    chrome_contig = 0;
+                }
             }
         }
         check(page_contig && chrome_contig,
-              "pool records stand contiguously in parse order in both documents");
-        // Well-known records never interned: the raw NONE_U32
-        // name_atom stamp stands on every record except the one
-        // custom record, in both documents.
+              "pool records stand value-before-name contiguous in parse order in both documents");
+        // Well-known records carry their seed atom indices:
+        // the tree builder interns every name it stamps, so the
+        // `id` record answers ATTR_ID (0) and the `class` record
+        // ATTR_CLASS (1) with ns None, in both documents; no
+        // parsed record carries the raw NONE_U32 stamp.
+        PoolRecord page_id = pool_record(DOC_PAGE, 0);
+        PoolRecord page_class = pool_record(DOC_PAGE, page_count - 1);
+        PoolRecord chrome_id = pool_record(DOC_CHROME, 0);
+        PoolRecord chrome_class = pool_record(DOC_CHROME, chrome_count - 1);
+        int page_seeds = page_id.name_atom == ATOM_ATTR_ID &&
+                         page_id.ns == 0 &&
+                         page_class.name_atom == ATOM_ATTR_CLASS &&
+                         page_class.ns == 0;
+        int chrome_seeds = chrome_id.name_atom == ATOM_ATTR_ID &&
+                           chrome_id.ns == 0 &&
+                           chrome_class.name_atom == ATOM_ATTR_CLASS &&
+                           chrome_class.ns == 0;
+        check(page_seeds && chrome_seeds,
+              "well-known pool records carry seed name_atom indices (id=0, class=1) and ns None");
+        // No parsed record carries the raw NONE_U32 name_atom:
+        // the tree builder interns every name before stamping.
         int page_raw = 1;
         int chrome_raw = 1;
         for (uint64_t i = 0; i < page_count; ++i) {
-            PoolRecord rec = pool_record(DOC_PAGE, (uint32_t)i);
-            if ((uint32_t)i != page_idx && rec.name_atom != NONE_U32_WORD) {
-                page_raw = 0;
-            }
-            if ((uint32_t)i != page_idx && rec.ns != 0) {
+            if (pool_record(DOC_PAGE, (uint32_t)i).name_atom == NONE_U32_WORD) {
                 page_raw = 0;
             }
         }
         for (uint64_t i = 0; i < chrome_count; ++i) {
-            PoolRecord rec = pool_record(DOC_CHROME, (uint32_t)i);
-            if ((uint32_t)i != chrome_idx && rec.name_atom != NONE_U32_WORD) {
-                chrome_raw = 0;
-            }
-            if ((uint32_t)i != chrome_idx && rec.ns != 0) {
+            if (pool_record(DOC_CHROME, (uint32_t)i).name_atom == NONE_U32_WORD) {
                 chrome_raw = 0;
             }
         }
         check(page_raw && chrome_raw,
-              "well-known pool records carry raw NONE_U32 name_atom and ns None");
+              "no parsed pool record carries the raw NONE_U32 name_atom stamp");
     }
 
     // 2. Selection-independent: the same records read identically

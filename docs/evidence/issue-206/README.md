@@ -3446,3 +3446,55 @@ raw/judges-batch58-rg-selftest.log, raw/judges-batch58-wpt.log,
 raw/judges-batch58-wpt.json, raw/judges-batch58-wpt.html,
 raw/judges-batch58-jsprims-grep.log,
 raw/judges-batch58-attr.log.
+
+## Batch 59 — plain attrs-pool records resolve in named document
+
+The plain `eng.attrs` pool (every parsed element attribute record)
+had no named-document field read: batch 48 routed only the pool
+length (op 46) and batch 58 routed the Attr-FAMILY sibling arrays,
+but the pool records' numeric stamps and the `ns` / `name_atom`
+words had no read at all, so a host composing page+chrome could
+not audit either document's attribute arena without switching
+selection. New ops 159-164 on `hokka_doc_state_op` answer the
+named document's pool records keyed by arg1: four ops for
+name_off/name_len/val_off/val_len (slices in `text_buf`), op 163
+the `ns` AttrNamespace word (0=None), op 164 the raw `name_atom`
+(the tree builder interns every name it stamps, so a parsed
+well-known record carries its seed index — `id`=0, `class`=1 —
+and the custom record the last atom; the NONE_U32 stamp survives
+only on a `set_attr` record minted without one). All reads pure
+(never a re-parse); out-of-range indices answer 0 for every
+field. `dom_reset` clears `eng.attrs`, so a closed document
+answers 0 six times over and reloads re-parse fresh records in
+that document only. Ops 0-158 keep exact semantics. No `__hk_*`
+prim exposes it (#19, grep-verified host/js_prims.c: 0). Judge
+amended during GREEN review: the first legs assumed name-before-
+value stamps and a raw NONE_U32 name_atom on well-known records;
+a probe verified the tree-builder writer stamps value-then-name
+(core/html_dom.goose `tb_set_attr`) and interns every name
+(core/tb_state.goose), and the legs were re-pinned to that truth.
+New judge wired into multidoc-test.
+
+Verified (Linux, bases 9422e8d/78e11f4): RED judge pre-fix RESULT
+FAIL exit 1 (6 legs); attr_pool_record_route_doc RESULT PASS;
+make multidoc-test PASS (45 RESULT PASS legs, two_docs 200 cycles
+growth 0 KiB, v8_forged_handle PASS, core_snapshot unchanged dom
+afd8f0618564a522 scene 4ca1509b333d7406 sem efd68a939062bed7);
+make v8-judge ALL V0 PASS (10/10); page-click-test exit 0;
+form-input-test ALL PASS; pointer-selection-test all checks
+passed; citations 1581 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915 passed, 3 failed,
+0 crashed/timed_out — identical counts to batch 58. Full
+regression_gate not re-run (pre-existing m2_net denial failure
+since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch59*.log.
+#206 stays OPEN (variable-document stage remains). Not pushed to
+main.
+
+Raw logs: raw/judges-batch59-red.log,
+raw/judges-batch59-multidoc.log, raw/judges-batch59-v8.log,
+raw/judges-batch59-misc.log, raw/judges-batch59-citations.log,
+raw/judges-batch59-rg-help.log,
+raw/judges-batch59-rg-selftest.log, raw/judges-batch59-wpt.log,
+raw/judges-batch59-wpt.json, raw/judges-batch59-wpt.html,
+raw/judges-batch59-jsprims-grep.log, raw/judges-batch59-attr.log.
