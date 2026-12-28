@@ -1,0 +1,10 @@
+make build/fnatd_route_doc_test -> build OK (gcc line) + RED run:
+FAIL page idx 1 failed nat5x5 dec3x7 img9: op 227 page 1 (failed-with-img_id both-dims count)
+FAIL page idx 0 restamped failed: op 227 page 1 (idx 0 both-dims, idx 1 at dec_h 0), op 219 pinned 1
+FAIL chrome idx 0 failed nat4x4 dec2x6: op 227 chrome 1, page pinned 1
+FAIL out-of-range failed stamp (idx 99) moves no failed-with-img_id both-dims count
+FAIL nonzero op 227 identical from chrome selection (far args ignored)
+FAIL pure reads: op 227/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: op 227 falls to 0 with cleared records, chrome pinned 1
+FAIL page reload restamps its records (ops 211/214/215/216/217/218/219/220/221/222/223/224/225/226/227 0); chrome pinned 1
+RESULT FAIL
