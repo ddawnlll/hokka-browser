@@ -1,0 +1,18 @@
+RED batch70 pre-fix: css_rule_text_route_doc_test (text ops 26/27 unrouted)
+FAIL page slices name selectors/declarations exactly (record 2 pseudo-stripped)
+FAIL chrome slices name selectors/declarations exactly
+FAIL slices identical from chrome selection (selection-independent)
+FAIL slices identical from page selection (selection-independent)
+FAIL page append mints record 3 (#late/left:2px at 58/5/64/8, css_buf 74)
+FAIL page append leaves page records 0-2 and all chrome slices pinned
+FAIL chrome append mints record 2 (span/top:1px); records 0-1 stand
+FAIL chrome append leaves page slices pinned
+FAIL repeated slice reads never mutate slices, counts, bytes or nodes
+FAIL page reset leaves chrome slices pinned
+FAIL reloaded page re-parses fresh slices (appended record gone)
+FAIL page reload leaves chrome slices pinned
+FAIL chrome reset leaves page slices pinned
+FAIL reloaded chrome re-parses fresh slices (appended record gone)
+FAIL unknown-doc/op/index slice reads mutate no slices, counts, bytes or nodes
+RESULT FAIL
+exit=1
