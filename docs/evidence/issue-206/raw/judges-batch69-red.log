@@ -1,0 +1,16 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/tab_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/tab_record_route_doc_test
+make-exit:0
+FAIL page tab records 0/1 name id/state/reason/pad/gpu exactly
+FAIL chrome tab records 0/1 name id/state/reason/pad/gpu exactly
+FAIL page record 0 KeepAlive: state 1, reason 1, gpu stands
+FAIL page record 1 reason word 3 (Idle), rest pinned
+FAIL page record 1 gpu 16384, reason/state pinned
+FAIL chrome record 1 KeepAlive: state 1, reason 1, gpu stands
+FAIL chrome record 0 reason 5 (OpenedAsleep), gpu 32768
+FAIL page record 1 Frozen: state 2, reason 2, gpu zeroed
+FAIL re-minted page tab continues dense ids (record 2 = id 3 Active/Front/512)
+FAIL re-minted chrome tab continues dense ids; page pinned
+FAIL batch-16 tab id reads, text op 17 and legacy tab reads agree (pinned)
+FAIL legacy chrome tab reads agree under chrome selection (pinned)
+RESULT FAIL
+run-exit:1
