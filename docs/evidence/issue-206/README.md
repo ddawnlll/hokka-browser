@@ -3619,3 +3619,60 @@ raw/judges-batch61-rg-selftest.log, raw/judges-batch61-wpt.log,
 raw/judges-batch61-wpt.json, raw/judges-batch61-wpt.html,
 raw/judges-batch61-jsprims-grep.log,
 raw/judges-batch61-dispatchpath.log.
+
+## Batch 62 — slot records resolve in named document
+
+The generational slot records (`slots`, one `Slot { gen, dense,
+alive }` per mint) had no named-document value read: batch 48
+routed only the pool length (op 47), so a host composing
+page+chrome could count either document's slots yet never learn
+a slot's generation, dense back-pointer, or liveness — the three
+words `resolve_handle`/`destroy_node`/`compact_nodes` adjudicate
+every handle with. New ops 168/169/170 on `hokka_doc_state_op`
+answer the named document's `slots[arg1].gen` (RAW stored
+generation, before doc-tag masking; fresh slots read 1),
+`slots[arg1].dense` (RAW back-pointer, NONE_U32 when dead), and
+`slots[arg1].alive`, keyed by the record index in arg1
+(record-keyed like the batch-53..61 families, never
+handle-keyed). The reads are pure (never a resolve, retire, or
+compact); out-of-range indices answer 0 for every field, op 169
+included (a live dead slot reads NONE_U32; op 47 distinguishes
+the two). Lifecycle (probe-verified, core/dom.goose):
+`alloc_node` pops a free slot (stamping dense + alive, gen
+untouched) or mints gen 1; `destroy_node` sets alive=false,
+dense=NONE_U32, gen+=1 and pushes the slot to `free_slots`
+(op 50 grows by 1); a fresh mint reuses the freed slot LIFO at
+the bumped gen; `compact_nodes` restamps dense on live slots
+only; `dom_reset` clears the pool outright, so a closed document
+answers 0 three times over and reloads re-mint fresh gen-1
+slots in that document only. Ops 0-167 keep exact semantics.
+No `__hk_*` prim exposes it (#19, grep-verified
+host/js_prims.c: 0). New judge wired into multidoc-test.
+
+Verified (Linux, bases 70b80b0/dd65f62): RED judge pre-fix
+RESULT FAIL exit 1 (17 legs); slot_record_route_doc RESULT
+PASS; make multidoc-test PASS (48 RESULT PASS legs, two_docs
+200 cycles growth 0 KiB, v8_forged_handle PASS, core_snapshot
+unchanged dom afd8f0618564a522 scene 4ca1509b333d7406 sem
+efd68a939062bed7); make v8-judge ALL V0 PASS (10/10);
+page-click-test exit 0; form-input-test ALL PASS;
+pointer-selection-test all checks passed; citations 1598
+PASS; regression_gate --help exit 0 + --self-test PASS; WPT
+url (--hokka-only) 912/915 passed, 3 failed, 0 crashed/
+timed_out — identical totals to batch 61. Full
+regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch62*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch62-red.log,
+raw/judges-batch62-multidoc.log, raw/judges-batch62-v8.log,
+raw/judges-batch62-misc.log, raw/judges-batch62-citations.log,
+raw/judges-batch62-rg-help.log,
+raw/judges-batch62-rg-selftest.log, raw/judges-batch62-wpt.log,
+raw/judges-batch62-wpt.json, raw/judges-batch62-wpt.html,
+raw/judges-batch62-jsprims-grep.log,
+raw/judges-batch62-slotrecord.log,
+raw/judges-batch62-forminput.log,
+raw/judges-batch62-pageclick.log,
+raw/judges-batch62-pointersel.log.

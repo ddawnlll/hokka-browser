@@ -1,0 +1,4 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/slot_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype -lpng16 -ljpeg -lm -o build/slot_record_route_doc_test
+./build/slot_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+exit 0

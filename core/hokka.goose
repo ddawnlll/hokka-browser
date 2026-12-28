@@ -3479,6 +3479,38 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if arg1 >= eng.dispatch_path.len { return 0; }
         return eng.dispatch_path[arg1] as u64;
     }
+    // Batch 62 (#206): the generational SLOT RECORDS by DOCUMENT,
+    // keyed by the record index in arg1 (the batch-16 op-28 /
+    // batch-53..61 precedent; record-keyed, never handle-keyed —
+    // this multiplex does no handle->dense resolution). Op 168
+    // answers the RAW stored `gen` (before any doc-tag masking;
+    // a fresh slot reads 1), op 169 the RAW `dense` back-pointer
+    // (NONE_U32 on a dead slot), op 170 `alive`. Until op 168
+    // batch 48 had routed only the slot-pool length (op 47), so
+    // a host composing page+chrome under one selection could
+    // count either document's slots yet never learn a slot's
+    // generation, dense back-pointer, or liveness — the three
+    // words `resolve_handle`/`destroy_node`/`compact_nodes`
+    // adjudicate every handle with. All three reads are pure
+    // (never a resolve, retire, or compact); out-of-range
+    // indices answer 0 for every field, op 169 included (a live
+    // dead slot reads NONE_U32; op 47 distinguishes the two).
+    // Lifecycle: `alloc_node` pops a free slot (stamping dense +
+    // alive, gen untouched) or mints `Slot { gen: 1, .. }`,
+    // `destroy_node` sets alive=false, dense=NONE_U32, gen+=1
+    // and pushes the slot to `free_slots`, `compact_nodes`
+    // restamps dense on live slots only, and `dom_reset` clears
+    // `eng.slots` outright — so a closed document answers 0
+    // three times over and reloads re-mint fresh gen-1 slots in
+    // that document only.
+    if op >= 168 && op <= 170 {
+        if arg1 >= eng.slots.len { return 0; }
+        let slot .= eng.slots[arg1];
+        if op == 168 { return slot.gen as u64; }
+        if op == 169 { return slot.dense as u64; }
+        if slot.alive { return 1; }
+        return 0;
+    }
     0
 }
 
