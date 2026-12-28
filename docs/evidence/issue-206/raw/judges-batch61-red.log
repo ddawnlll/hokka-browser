@@ -1,0 +1,11 @@
+build exit 0
+FAIL op 167 element 0 is each target's slot word
+FAIL frozen words never repeat within a slice
+FAIL page frozen slice equals the node_info parent walk (target..root)
+FAIL chrome frozen slice equals the node_info parent walk (target..root)
+FAIL buried slice pins; nested slice starts at its target slot
+FAIL second-generation slices freeze the same targets (setup pin)
+FAIL reloaded page re-freezes its slice (same shape, fresh words)
+FAIL batch-16/40/45/54 pinned reads stand (counts, next ids, frame 0 ids)
+RESULT FAIL
+run exit 1
