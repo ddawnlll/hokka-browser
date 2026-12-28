@@ -3453,6 +3453,32 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if arg1 >= eng.css_var_end.len { return 0; }
         return eng.css_var_end[arg1] as u64;
     }
+    // Batch 61 (#206): the frozen dispatch-path VALUES by
+    // DOCUMENT, keyed by the absolute arena index in arg1 (the
+    // batch-16 op-28 / batch-53..60 precedent; arena-keyed,
+    // never handle-keyed — this multiplex does no handle
+    // resolution, and a frame's slice is
+    // `[frames[i].path_start, +path_len)`). Op 167 answers
+    // `dispatch_path[arg1]`: the slot ID `freeze_path` stamped
+    // at that arena index (target first, document root last,
+    // one entry per ancestor). Until op 167 batch 48 had routed
+    // only the arena length (op 51) and batch 54 the frame words
+    // indexing into it (ops 104/105), so a host composing
+    // page+chrome under one selection could audit either
+    // document's frames yet never learn the frozen propagation
+    // slice without switching selection and re-walking the live
+    // tree the frozen copy exists to survive. The read is pure
+    // (never an orphan poll); out-of-range indices answer 0.
+    // Lifecycle: `dispatch_begin` appends at `dispatch_path.len`,
+    // `dispatch_end`/`dispatch_abort_to` resize back to the
+    // popped frame's `path_start`, and `dom_reset` clears the
+    // arena outright — so a closed document answers 0 at every
+    // index (op 51 distinguishes that from a live slot word 0),
+    // while a buried frame keeps its slice under a nested begin.
+    if op == 167 {
+        if arg1 >= eng.dispatch_path.len { return 0; }
+        return eng.dispatch_path[arg1] as u64;
+    }
     0
 }
 

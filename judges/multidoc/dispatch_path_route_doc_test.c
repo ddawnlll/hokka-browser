@@ -539,14 +539,16 @@ int main(int argc, char **argv) {
     //    at-length pin uses each arena's own length index plus a
     //    far index — never the live word 0.)
     {
+        // Chrome never reset in leg 5: its second-generation frame
+        // 2 stands (next id 3); page was reset+reloaded (frame 1, next 2).
         check(hokka_doc_state_op(DOC_NODE_COUNT, DOC_PAGE, 0, 0, 0) > 0 &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0) > 0 &&
               hokka_doc_state_op(DOC_STATE_FRAMES, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_STATE_FRAMES, DOC_CHROME, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_STATE_NEXT_FR, DOC_PAGE, 0, 0, 0) == 2 &&
-              hokka_doc_state_op(DOC_STATE_NEXT_FR, DOC_CHROME, 0, 0, 0) == 2 &&
+              hokka_doc_state_op(DOC_STATE_NEXT_FR, DOC_CHROME, 0, 0, 0) == 3 &&
               hokka_doc_state_op(DOC_FR_ID, DOC_PAGE, 0, 0, 0) == 1 &&
-              hokka_doc_state_op(DOC_FR_ID, DOC_CHROME, 0, 0, 0) == 1,
+              hokka_doc_state_op(DOC_FR_ID, DOC_CHROME, 0, 0, 0) == 2,
               "batch-16/40/45/54 pinned reads stand (counts, next ids, frame 0 ids)");
 
         uint32_t p0[MAX_PATH];

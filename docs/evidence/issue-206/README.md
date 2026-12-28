@@ -3561,3 +3561,61 @@ raw/judges-batch60-rg-help.log,
 raw/judges-batch60-rg-selftest.log, raw/judges-batch60-wpt.log,
 raw/judges-batch60-wpt.json, raw/judges-batch60-wpt.html,
 raw/judges-batch60-jsprims-grep.log, raw/judges-batch60-cssvar.log.
+
+## Batch 61 — dispatch-path values resolve in named document
+
+The frozen dispatch-path arena (`dispatch_path`, slot IDs
+stamped target->root by `freeze_path`, core/dispatch.goose) had
+no named-document value read: batch 48 routed only the arena
+length (op 51) and batch 54 the frame words that index into it
+(`path_start`/`path_len`/`target`, ops 104/105/103), but which
+ancestors a live dispatch froze, in which order, was observable
+nowhere, so a host composing page+chrome could not audit either
+document's in-flight propagation slice without switching
+selection and re-walking the live tree the frozen copy exists
+to survive. New op 167 on `hokka_doc_state_op` answers the
+named document's `dispatch_path[arg1]` keyed by the absolute
+arena index in arg1 (arena-keyed like the batch-58 record
+families, never handle-keyed; a frame's slice is
+`[frames[i].path_start, +path_len)`). The read is pure (never an
+orphan poll, never a frame advance); out-of-range indices —
+including the at-length index — answer 0. Lifecycle
+(probe-verified, core/dispatch.goose + core/dom.goose
+`dom_reset`): `dispatch_begin` appends at the arena end,
+`dispatch_end`/`dispatch_abort_to` resize back to the popped
+frame's `path_start` (a buried frame keeps its slice under a
+nested begin), and `dom_reset` clears outright, so a closed
+document answers 0 at every index (op 51 distinguishes that
+from a live slot word 0) and reloads re-freeze in that document
+only. Ops 0-166 keep exact semantics. No `__hk_*` prim exposes
+it (#19, grep-verified host/js_prims.c: 0). Judge amended during
+GREEN review: the legacy pin assumed chrome's next-frame id 2,
+but chrome was never reset in that leg (second-generation
+frame 2 stands, next id 3; page reset+reloaded to frame 1/next
+2) — re-pinned to the probe truth. New judge wired into
+multidoc-test.
+
+Verified (Linux, bases 70cf76c/6c6291d): RED judge pre-fix RESULT
+FAIL exit 1 (8 legs); dispatch_path_route_doc RESULT PASS;
+make multidoc-test PASS (47 RESULT PASS legs, two_docs 200
+cycles growth 0 KiB, v8_forged_handle PASS, core_snapshot
+unchanged dom afd8f0618564a522 scene 4ca1509b333d7406 sem
+efd68a939062bed7); make v8-judge ALL V0 PASS (10/10);
+page-click-test exit 0; form-input-test ALL PASS;
+pointer-selection-test all checks passed; citations 1592 PASS;
+regression_gate --help exit 0 + --self-test PASS; WPT url
+(--hokka-only) 912/915 passed, 3 failed, 0 crashed/timed_out —
+identical totals to batch 60. Full regression_gate not re-run
+(pre-existing m2_net denial failure since batch 51, unrelated).
+Evidence: docs/evidence/issue-206/raw/judges-batch61*.log.
+#206 stays OPEN (variable-document stage remains). Not pushed to
+main.
+
+Raw logs: raw/judges-batch61-red.log,
+raw/judges-batch61-multidoc.log, raw/judges-batch61-v8.log,
+raw/judges-batch61-misc.log, raw/judges-batch61-citations.log,
+raw/judges-batch61-rg-help.log,
+raw/judges-batch61-rg-selftest.log, raw/judges-batch61-wpt.log,
+raw/judges-batch61-wpt.json, raw/judges-batch61-wpt.html,
+raw/judges-batch61-jsprims-grep.log,
+raw/judges-batch61-dispatchpath.log.
