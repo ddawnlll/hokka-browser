@@ -3732,3 +3732,59 @@ raw/judges-batch63-forminput.log,
 raw/judges-batch63-pageclick.log,
 raw/judges-batch63-pointersel.log,
 raw/judges-batch63-citations.log.
+
+## Batch 64 — image src ranges resolve in named document
+
+The image records' src offset/length pair (`images[arg1].src_off` /
+`src_len`, the `text_buf` slice each record's URL lives in) had no
+named-document read: batch 55 routed the other seven `ImageMeta`
+stamp fields (ops 112-118) and text op 6 the src bytes, but the
+live pair — the pair CSS background registration dedupes by
+(`css.goose`) and layout matches a style's `bg_img` slice against
+(`layout.goose`) — was observable nowhere else, so a host composing
+page+chrome could read either document's image URLs yet never
+learn where a record's slice stands in that document's arena
+(op 48 answers only the total length). New ops 172/173 on
+`hokka_doc_state_op` answer the named document's pair keyed by
+the record index in arg1 (record-keyed like the batch-53..63
+families, never handle-keyed). Both reads are pure; out-of-range
+indices answer 0. Lifecycle (probe-verified): parse stamps `<img>`
+records with the src attribute's val_off and a val_len truncated
+at the first space/comma; `css_compute_styles` registers one
+background record per distinct (off, len) pair, so two elements
+whose inline styles name one URL keep two records at distinct
+offsets (page probe: 152/10 and 162/10, both pagebg.png, dom_dense
+NONE_U32); decode stamps never touch the pair; a destroyed owner
+keeps it; `dom_reset` clears `eng.images` and `text_buf`
+outright, so a closed document answers 0 twice over and reloads
+re-stamp fresh ranges in that document only. Ops 0-171 keep exact
+semantics. No `__hk_*` prim exposes it (#19, grep-verified
+host/js_prims.c: 0). New judge wired into multidoc-test.
+
+Verified (Linux, bases f901556/f93e390): RED judge pre-fix RESULT
+FAIL exit 1 (17 legs); image_src_range RESULT PASS;
+make multidoc-test PASS (50 RESULT PASS legs, two_docs 200
+cycles growth 0 KiB, v8_forged_handle PASS, core_snapshot
+unchanged dom afd8f0618564a522 scene 4ca1509b333d7406 sem
+efd68a939062bed7); make v8-judge ALL V0 PASS (10/10);
+page-click-test exit 0; form-input-test ALL PASS;
+pointer-selection-test all checks passed; citations 1610 PASS;
+regression_gate --help exit 0 + --self-test PASS; WPT url
+(--hokka-only) 912/915 passed, 3 failed, 0 crashed/
+timed_out — identical totals to batch 63. Full regression_gate
+not re-run (pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch64*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch64-red.log,
+raw/judges-batch64-multidoc.log, raw/judges-batch64-v8.log,
+raw/judges-batch64-rg-help.log,
+raw/judges-batch64-rg-selftest.log, raw/judges-batch64-wpt.log,
+raw/judges-batch64-wpt.json, raw/judges-batch64-wpt.html,
+raw/judges-batch64-jsprims-grep.log,
+raw/judges-batch64-imgsrc.log,
+raw/judges-batch64-forminput.log,
+raw/judges-batch64-pageclick.log,
+raw/judges-batch64-pointersel.log,
+raw/judges-batch64-citations.log.

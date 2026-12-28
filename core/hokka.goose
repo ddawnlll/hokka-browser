@@ -3536,6 +3536,39 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if arg1 >= eng.free_slots.len { return 0; }
         return eng.free_slots[arg1] as u64;
     }
+    // Batch 64 (#206): the image records' SRC RANGES by DOCUMENT,
+    // keyed by the record index in arg1 (the batch-16 op-28 /
+    // batch-53..63 precedent; record-keyed, never handle-keyed —
+    // this multiplex does no handle->dense resolution). Op 172
+    // answers `images[arg1].src_off` (the `text_buf` offset the
+    // src slice starts at), op 173 `src_len` (for a parse-time
+    // <img> record, the src attribute's val_len truncated at the
+    // first space/comma). Until op 172 batch 55 had routed the
+    // other seven ImageMeta stamp fields (ops 112-118) and text
+    // op 6 the src bytes themselves, but the live off/len pair —
+    // the pair the CSS background registration dedupes by and
+    // layout matches a style's bg_img slice against — was
+    // observable nowhere else: a host composing page+chrome under
+    // one selection could read either document's image URLs yet
+    // never learn where a record's slice stands in that
+    // document's arena (op 48 answers only the arena length).
+    // Both reads are pure (never a re-parse or re-stamp);
+    // out-of-range indices answer 0 for both fields. Lifecycle:
+    // `collect_html_resources` stamps <img> records at parse,
+    // `css_compute_styles` registers background records by the
+    // (src_off, src_len) pair — so two elements naming one URL
+    // from distinct inline styles keep two records at distinct
+    // offsets — decode stamps never touch the pair, a destroyed
+    // owner keeps it, and `dom_reset` clears `eng.images` (and
+    // text_buf) outright, so a closed document answers 0 twice
+    // over and reloads re-stamp fresh ranges in that document
+    // only.
+    if op >= 172 && op <= 173 {
+        if arg1 >= eng.images.len { return 0; }
+        let image .= eng.images[arg1];
+        if op == 172 { return image.src_off as u64; }
+        return image.src_len as u64;
+    }
     0
 }
 
