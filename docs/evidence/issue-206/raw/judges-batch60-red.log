@@ -1,0 +1,7 @@
+build exit 0
+FAIL exactly one non-empty window per document; all windows monotone and in range
+FAIL owner windows span [0, 1) — the single lockstep row in each document
+FAIL reloaded page restamps fresh windows (counts == nodes, one owner [0, 1))
+FAIL reloaded chrome restamps fresh windows (counts == nodes, one owner [0, 1))
+RESULT FAIL
+run exit 1
