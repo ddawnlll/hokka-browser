@@ -1,0 +1,98 @@
+{
+  "wpt_commit": "7901dcf",
+  "environment": "headless-linux",
+  "manifest_path": "judges/wpt_manifest.json",
+  "harness": "upstream /resources/testharness.js (unmodified) + real PPM reftest comparison",
+  "scope_disclaimer": "Selected pinned suites only; not overall web compatibility.",
+  "execution_summary": {
+    "discovered_html": 0,
+    "selected_subtests_and_tests": 915,
+    "executed": 915,
+    "passed": 912,
+    "failed": 3,
+    "crashed": 0,
+    "timed_out": 0,
+    "unsupported": 0,
+    "infra_error": 0,
+    "not_run": 0
+  },
+  "unexpected_404s": [],
+  "suites": [
+    {
+      "suite": "WPT url/urltestdata.json (915 vectors)",
+      "files_count": 1,
+      "total": 915,
+      "hokka": 912,
+      "hokka_statuses": {
+        "PASS": 912,
+        "FAIL": 3
+      },
+      "chrome": null,
+      "chrome_statuses": null,
+      "firefox": null,
+      "firefox_statuses": null,
+      "matched_vs_chrome": null,
+      "matched_vs_firefox": null,
+      "top_missing_apis": [],
+      "failure_samples": [
+        {
+          "file": "url/resources/urltestdata.json",
+          "subtest": "urltestdata[822]: \"http://example.org/test?%GH\" @ null",
+          "status": "FAIL",
+          "message": "URI malformed"
+        },
+        {
+          "file": "url/resources/urltestdata.json",
+          "subtest": "urltestdata[872]: \"foo://host/dir/? !\\\"$%&'()*+,-./:;<=>?@[\\\\]^_`{|}~\" @ null",
+          "status": "FAIL",
+          "message": "URI malformed"
+        },
+        {
+          "file": "url/resources/urltestdata.json",
+          "subtest": "urltestdata[873]: \"wss://host/dir/? !\\\"$%&'()*+,-./:;<=>?@[\\\\]^_`{|}~\" @ null",
+          "status": "FAIL",
+          "message": "URI malformed"
+        }
+      ],
+      "files": [
+        {
+          "file": "url/resources/urltestdata.json",
+          "hokka_harness": "OK",
+          "hokka_message": null,
+          "hokka_duration_ms": 348.9,
+          "hokka_pass": 912,
+          "hokka_total": 915,
+          "chrome_harness": null,
+          "chrome_pass": null,
+          "chrome_total": null,
+          "firefox_harness": null,
+          "firefox_pass": null,
+          "firefox_total": null
+        }
+      ]
+    }
+  ],
+  "reftest_suites": [],
+  "crashtest_suites": [],
+  "reftest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "crashtest_totals": {
+    "total": 0,
+    "passed": 0,
+    "pass_pct": 0.0
+  },
+  "totals": {
+    "total": 915,
+    "hokka": 912,
+    "hokka_pct": 99.7,
+    "chrome": null,
+    "chrome_pct": null,
+    "firefox": null,
+    "firefox_pct": null,
+    "matched_vs_chrome_pct": null,
+    "matched_vs_firefox_pct": null
+  }
+}
