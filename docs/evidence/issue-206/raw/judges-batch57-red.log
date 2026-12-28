@@ -1,0 +1,9 @@
+# RED build+run (pre-fix 948c716)
+build_exit=0
+FAIL page record 0 lengths: name/pub/sys match the fixture doctype
+FAIL chrome record 0 lengths: name/pub match, system id empty
+FAIL each document's dom dump carries only its own doctype name
+FAIL reloaded page re-parses a fresh record with pinned lengths
+FAIL reloaded chrome re-parses a fresh record with pinned lengths
+RESULT FAIL
+run_exit=1
