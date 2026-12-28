@@ -2157,6 +2157,70 @@ fn unfailed_id_decoded_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// UNFAILED img_id-gated image COUNT: the count of every record
+// whose host decode stamp did not fail (`failed == 0`, the word
+// the per-record read reports) AND which carries a nonzero
+// `img_id` (the identity word the per-record read reports
+// op 112) — NO nat-nonzero terms, NO dec-nonzero terms — the
+// img_id-gated-count twin of `id_image_count` op 243 on the
+// failed word (batch 148, #206), exactly as
+// `failed_id_image_count` op 222 counts on the failed img_id
+// gate and this count twins op 222 on the failed word — the
+// fifteenth complement read in the family, arriving as the
+// count twin of batch 147's img_id-gated decoded-bytes twin.
+// The complement separation from op 243 (once any record
+// stands failed with an img_id, op 243 still counts it at 2
+// total while this count stands at 1; with the adopted record
+// restamped failed op 243 stands at 2 while this count stands
+// at 0); the partition separation from op 222 (this count
+// resolves op 270 + op 222 == op 243 on EVERY stamp — pinned
+// 1+1==2 with one record failed at nat 5x5 dec 3x7 img 9,
+// 1+0==1 at img_id 0 — the partition HOLDS at the img_id-0
+// stamp, NO denial: the img_id-0 failed record counting 0
+// under op 243 too falls both counts alike (its 1 failed
+// count weighs under op 211 while standing 0 here), unlike
+// op 269 + op 224 against op 245 at the same stamp whose
+// img_id-0 failed record's 24 decoded bytes weigh under
+// op 236/op 250 while standing 0 under op 224/op 245/op 269 —
+// the pinned img_id separation arriving from the failed side;
+// 1+1==2 at nat_w 0 and nat_h 0 (NO nat terms — the complement
+// stands in full at 1 under op 222/op 243 beside
+// op 269 + op 224 == 160 == op 245 partitioning at 160),
+// 1+1==2 at dec_w 0 and dec_h 0 (NO dec terms here — the
+// dec-zero charge falls on the decoded-charge twins: op 224
+// falls to 0 while this partition stands at 2), 0+2==2 with
+// idx 0 restamped failed, and 0+1==1 in chrome); the adopted
+// separation from op 243 (the adopted idx 0 counts the same
+// 1 here at once — pinned overlap); the img_id separation
+// from op 256 (identical figures on every stamp where the
+// unfailed record carries an img_id — separated structurally
+// by the img_id term here against the ungated count there,
+// and pinned apart on the fresh load: op 256 counts 2/1 at
+// once while this count stands at 0/0); the gate twin overlap
+// with op 259 (identical figures on every stamp in this judge
+// where the unfailed record carries an img_id at decoded
+// dims — separated jointly, never by a figure alone here, by
+// the img_id-gated op 222 twin here against the decoded-gated
+// count op 259 beside it at the dec-zero stamps: op 259
+// falls on the dec-zero restamp of the FAILED record while
+// this count stands at 1 in full); the count/charge
+// separation from op 269 (the same stamps weigh 160 there
+// while counting 1 here); the charge separation from op 268's
+// natural twin (the idx 0 stamp weighs 800 there while
+// counting 1 here).
+// This count and op 222 partition the img_id-gated count
+// total against the with-img_id parent op 243 — pinned
+// equality of the partition on every stamp.
+fn unfailed_id_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed == 0 && im.img_id != 0 {
+            b += 1;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
