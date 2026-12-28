@@ -3799,6 +3799,16 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // length 0, so a live record answers "" for that slice; `dom_reset`
 // clears both records and `text_buf`, so a closed document answers
 // "" at every index).
+// 31 style font-family, 32 style content, 33 style bg-image url
+// (arg1 = style record index; batch 72: the `text_buf` slices the
+// batch-67 record words `font_family_*` / `content_*` /
+// `bg_img_*` point at), 34 style grid columns, 35 style grid rows,
+// 36 style grid areas, 37 style grid-area name (arg1 = style
+// record index; batch 72: the `grid_text` slices the batch-67
+// record words `grid_*_off`/`grid_*_len` point at — a record
+// without the slice stamps length 0, so a live record answers ""
+// for that slice; `dom_reset` clears both records and both
+// arenas, so a closed document answers "" at every index).
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -3948,6 +3958,81 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
         let doctype .= eng.doctypes[arg1];
         guard (doctype.sys_start + doctype.sys_len) <= eng.text_buf.len else { return ""; }
         return eng.text_buf[(doctype.sys_start as i64)..((doctype.sys_start + doctype.sys_len) as i64)];
+    }
+    // Batch 72 (#206): the computed Style SLICE BYTES by DOCUMENT,
+    // keyed by the style record index in arg1 (the batch-67
+    // record-keyed precedent: arg1 indexes `styles`, never a
+    // handle — this multiplex does no handle resolution). Op 31
+    // answers `text_buf[font_family_off .. +font_family_len]`
+    // (the raw family list `set_font_family` appended), op 32
+    // `text_buf[content_off .. +content_len]` (the generated
+    // `::before`/`::after` content `parse_css_content` stamped;
+    // a record without content stamps len 0), op 33
+    // `text_buf[bg_img_off .. +bg_img_len]` (the `url()` slice
+    // `set_bg_image_url` stamped), ops 34/35/36/37 answer the
+    // `grid_text` slices `grid_cols_*` / `grid_rows_*` /
+    // `grid_areas_*` / `grid_name_*` (`store_grid_text` stamps;
+    // op 37 the declared area name only — placement resolves in
+    // layout). Until op 31 batch 67 had routed only the record
+    // by value (words included) and batches 48/49 only the arena
+    // lengths (ops 48/57), so a host composing page+chrome under
+    // one selection could read either document's style records
+    // yet never learn the family list, generated content,
+    // background url, or grid track/area bytes a record carries
+    // — the exact bytes font shaping, pseudo layout and grid
+    // placement re-read from the arenas under their own
+    // selection — without switching selection. All seven reads
+    // are PURE (never a restyle, intern, or re-parse);
+    // out-of-range indices answer "" for all seven ops. A slice
+    // the record never stamped (len 0) answers "" on a LIVE
+    // record (op 1 distinguishes it from a closed document);
+    // `dom_reset` clears `styles` (re-seeding one defaults-only
+    // record, whose slices are all len 0) and both arenas
+    // outright — so a closed document answers "" at every index
+    // and reloads recompute fresh bytes in that document only.
+    // Ops 0-30 keep exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op_text` (#19).
+    if op == 31 {
+        guard arg1 < eng.styles.len else { return ""; }
+        let style .= eng.styles[arg1];
+        guard (style.font_family_off + style.font_family_len) <= eng.text_buf.len else { return ""; }
+        return eng.text_buf[(style.font_family_off as i64)..((style.font_family_off + style.font_family_len) as i64)];
+    }
+    if op == 32 {
+        guard arg1 < eng.styles.len else { return ""; }
+        let style .= eng.styles[arg1];
+        guard (style.content_off + style.content_len) <= eng.text_buf.len else { return ""; }
+        return eng.text_buf[(style.content_off as i64)..((style.content_off + style.content_len) as i64)];
+    }
+    if op == 33 {
+        guard arg1 < eng.styles.len else { return ""; }
+        let style .= eng.styles[arg1];
+        guard (style.bg_img_off + style.bg_img_len) <= eng.text_buf.len else { return ""; }
+        return eng.text_buf[(style.bg_img_off as i64)..((style.bg_img_off + style.bg_img_len) as i64)];
+    }
+    if op == 34 {
+        guard arg1 < eng.styles.len else { return ""; }
+        let style .= eng.styles[arg1];
+        guard (style.grid_cols_off + style.grid_cols_len) <= eng.grid_text.len else { return ""; }
+        return eng.grid_text[(style.grid_cols_off as i64)..((style.grid_cols_off + style.grid_cols_len) as i64)];
+    }
+    if op == 35 {
+        guard arg1 < eng.styles.len else { return ""; }
+        let style .= eng.styles[arg1];
+        guard (style.grid_rows_off + style.grid_rows_len) <= eng.grid_text.len else { return ""; }
+        return eng.grid_text[(style.grid_rows_off as i64)..((style.grid_rows_off + style.grid_rows_len) as i64)];
+    }
+    if op == 36 {
+        guard arg1 < eng.styles.len else { return ""; }
+        let style .= eng.styles[arg1];
+        guard (style.grid_areas_off + style.grid_areas_len) <= eng.grid_text.len else { return ""; }
+        return eng.grid_text[(style.grid_areas_off as i64)..((style.grid_areas_off + style.grid_areas_len) as i64)];
+    }
+    if op == 37 {
+        guard arg1 < eng.styles.len else { return ""; }
+        let style .= eng.styles[arg1];
+        guard (style.grid_name_off + style.grid_name_len) <= eng.grid_text.len else { return ""; }
+        return eng.grid_text[(style.grid_name_off as i64)..((style.grid_name_off + style.grid_name_len) as i64)];
     }
     ""
 }

@@ -4256,3 +4256,56 @@ raw/judges-batch71-citations.log, raw/judges-batch71-rg-help.log,
 raw/judges-batch71-rg-selftest.log, raw/judges-batch71-wpt.log,
 raw/judges-batch71-wpt.json, raw/judges-batch71-wpt.html,
 raw/judges-batch71-jsprims-grep.log (RED commit).
+
+## Batch 72 — Style slice bytes resolve in named document
+
+The computed Style slice BYTES (`text_buf` font-family /
+generated-content / background-image-url slices and `grid_text`
+track-list / area-template / area-name slices, `core/types.goose`
+`struct Style`, `core/css.goose` `set_font_family` /
+`parse_css_content` / `set_bg_image_url` / `store_grid_text`)
+had no named-document slice read: batch 67 routed only the
+RECORD by value (its off/len words included) and batches 48/49
+only the arena lengths (ops 48/57), so a host composing
+page+chrome could read either document's style records yet
+never learn the family list, generated content, background url,
+or grid track/area bytes a record carries (the exact bytes font
+shaping, pseudo layout and grid placement re-read from the
+arenas under their own selection). New text ops 31-37 on
+`hokka_doc_state_op_text` answer those slices keyed by style
+record index (31 font-family, 32 content, 33 bg-image url from
+`text_buf`; 34 grid columns, 35 grid rows, 36 grid areas, 37
+grid-area name from `grid_text`; op 37 the declared name only,
+placement resolving in layout), pure reads. A slice the record
+never stamped (len 0) answers "" on a live record (op 1
+distinguishes it from a closed document); `dom_reset` clears
+`styles` (re-seeding one defaults-only record) and both arenas
+outright, so a closed document answers "" at every index. Text
+ops 0-30, numeric ops 0/1/48/57 untouched. No `__hk_*` prim
+(#19, grep-verified). Wired into multidoc-test. Fixture slices
+probe-verified before the judge was pinned (page recs 3/4/5/6/8
+carry Page Serif, serif / Page Mono / page-before /
+10px 20px+5px+"a b" / page-bg.png; chrome counterparts disjoint).
+
+Verified (Linux, bases 86bf894/90e437a): RED pre-fix RESULT FAIL
+exit 1 (15 legs); style_text_route_doc RESULT PASS; multidoc-test
+PASS (58 RESULT PASS legs, two_docs growth 0 KiB, core_snapshot
+unchanged afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10 [PASS] lines);
+page-click exit 0; form-input ALL PASS; pointer-selection all
+checks passed; citations 1654 PASS; regression_gate --help
+exit 0 + --self-test PASS; WPT url (--hokka-only) 912/915,
+3 failed, 0 crashed/timed_out (JSON identical to batch 71 modulo
+duration keys, verified programmatically). Full regression_gate
+not re-run (pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence: docs/evidence/issue-206/raw/judges-batch72*.log.
+#206 stays OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch72-red.log,
+raw/judges-batch72-styletext.log, raw/judges-batch72-multidoc.log,
+raw/judges-batch72-v8.log, raw/judges-batch72-pageclick.log,
+raw/judges-batch72-forminput.log, raw/judges-batch72-pointersel.log,
+raw/judges-batch72-citations.log, raw/judges-batch72-rg-help.log,
+raw/judges-batch72-rg-selftest.log, raw/judges-batch72-wpt.log,
+raw/judges-batch72-wpt.json, raw/judges-batch72-wpt.html,
+raw/judges-batch72-jsprims-grep.log (RED commit).
