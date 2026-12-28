@@ -28,17 +28,27 @@
 //       hokka_style_op(doc_id, idx) -> `styles[idx]` of the
 //                 named document, by value (the batch-19
 //                 `hokka_scene_item_op` shape: a by-value record
-//                 on its own multiplex, zero item for an unknown
-//                 doc_id or an out-of-range index).
+//                 on its own multiplex, fallback record for an
+//                 unknown doc_id or an out-of-range index).
 //   The legacy selection-bound behaviours keep their exact
 //   semantics: `hokka_style_count` + doc-state op 1 still answer
 //   the count (pinned here), and `hokka_scene_item_op` keeps its
-//   batch-19 pinned semantics (re-pinned here for the zero
-//   idiom). Both documents are read back from either selection;
-//   the reads are PURE (never a `css_compute_styles` restyle — a
-//   document still waiting for its first style pass reads its
-//   `dom_reset` seed record, and a read never restyles, interns
-//   or dirties either engine).
+//   batch-19 pinned semantics. Both documents are read back
+//   from either selection; the reads are PURE (never a
+//   `css_compute_styles` restyle — a document still waiting for
+//   its first style pass reads its `dom_reset` seed record, and
+//   a read never restyles, interns or dirties either engine).
+//
+//   FALLBACK DISCIPLINE (probe-verified): `Style { .. }` stamps
+//   the DECLARED defaults (display block, 16px/400, opaque black,
+//   flex_shrink 1, grid_row_span 1, opacity 1, auto box), NOT C
+//   zeros — unlike SceneItem (whose declared defaults are 0/-1,
+//   so its fallback reads as a zero item). The out-of-range /
+//   unknown-doc fallback is therefore field-identical to the
+//   seed/root record and to a `dom_reset` record 0: the count
+//   (op 1) is the ONLY closed-vs-live distinguisher. The judge
+//   pins the fallback's exact defaulted shape (flex/grid words
+//   included) at every out-of-range index.
 //
 //   Lifecycle discipline (probe-verified, core/css.goose
 //   `css_compute_styles`/`intern_style`/`style_eq` + core/dom.goose
@@ -55,12 +65,13 @@
 //   `Style { .. }` default: block, 16px/400, black). `dom_reset`
 //   clears `styles` and re-seeds that one default record, so a
 //   CLOSED document answers the seed record at index 0 and the
-//   zero item at every later index: index 0 is distinguishable
-//   from closed only by the count (op 1 / `hokka_style_count`),
-//   never by the record alone. The exact records pinned below
-//   are probe-verified against these fixed fixtures (heading
-//   color/size, a flex `#uniq` on page vs a block `#uniq` on
-//   chrome, so display/color/size all differ between documents).
+//   fallback record (field-identical to the seed) at every later
+//   index: closed-vs-live is distinguishable only by the count
+//   (op 1 / `hokka_style_count`), never by the record alone. The
+//   exact records pinned below are probe-verified against these
+//   fixed fixtures (heading color/size, a flex `#uniq` on page
+//   vs a block `#uniq` on chrome, so display/color/size all
+//   differ between documents).
 //
 // WHAT
 //   Loads disjoint documents side by side (page: h1 #112233 20px
@@ -96,14 +107,14 @@
 //   - `dom_reset` (routed LIFE_RESET) restamps `styles` in the
 //     NAMED document only: index 0 reads the default seed record
 //     (block, 16px/400, black, transparent bg), every later index
-//     reads the zero item, the count is 1, while the other
-//     document's records pin exactly; reloads restyle in that
-//     document only (its pinned signatures return, the other
-//     document's table is untouched);
-//   - unknown doc_id / out-of-range index answer the zero item
-//     (every field 0 — record 0's seed differs: font_weight 400,
-//     font_size 16, opacity 1, so zero is distinguishable when
-//     the count is consulted) and mutate nothing;
+//     reads the fallback record (field-identical to the seed),
+//     the count is 1, while the other document's records pin
+//     exactly; reloads restyle in that document only (its pinned
+//     signatures return, the other document's table is untouched);
+//   - unknown doc_id / out-of-range index answer the fallback
+//     record (the declared-defaults `Style { .. }` stamp —
+//     field-identical to the seed, so only the count separates
+//     closed from live) and mutate nothing;
 //   - legacy pin: doc-state op 1 + `hokka_style_count` stand
 //     untouched; no `__hk_*` prim exposes `hokka_style_op`
 //     (#19, grep-verified in host/js_prims.c).
@@ -167,13 +178,21 @@ static Style_g style_at(uint32_t doc_id, uint32_t idx) {
     return hokka_style_op(doc_id, idx);
 }
 
-// True when the record is the zero item (unknown doc / out-of-range):
-// every field 0, so font_weight 0 / font_size 0 / opacity 0.0 — no
-// live seed or interned record reads all-zero.
-static int style_is_zero(Style_g s) {
-    return s.display_g == 0 && s.font_weight_g == 0 && s.font_size_g == 0.0f &&
-           s.color_g == 0 && s.bg_color_g == 0 && s.opacity_g == 0.0f &&
-           s.width_g == 0.0f && s.height_g == 0.0f;
+// True only for the out-of-range / unknown-doc fallback record.
+// `Style { .. }` stamps the DECLARED defaults (block, 16px/400,
+// black, flex_shrink 1, grid span 1 — probe-verified), so the
+// fallback is field-identical to the seed/root record and to a
+// `dom_reset` record 0: the zero idiom never distinguishes
+// closed from live; only the count (op 1) does. Every
+// unknown/out-of-range read must therefore equal the seed shape
+// exactly — including the defaulted flex/grid words no live
+// fixture record carries at once with this color/size.
+static int style_is_fallback(Style_g s) {
+    return s.display_g == DISPLAY_BLOCK && s.font_weight_g == 400 &&
+           s.font_size_g == 16.0f && s.color_g == 0xFF000000u &&
+           s.bg_color_g == 0u && s.width_g == -1.0f && s.height_g == -1.0f &&
+           s.opacity_g == 1.0f && s.flex_shrink_g == 1.0f &&
+           s.grid_row_span_g == 1;
 }
 
 // True when the record is the `dom_reset` seed / record-0 root shape
@@ -369,19 +388,21 @@ int main(int argc, char **argv) {
 
     // 7. `dom_reset` (routed LIFE_RESET) restamps `styles` in the
     //    NAMED document only: index 0 reads the default seed
-    //    record, every later index reads the zero item, the count
-    //    is 1 — while the other document's records pin exactly;
-    //    reloads restyle in that document only.
+    //    record, every later index reads the fallback record
+    //    (field-identical to the seed — `Style { .. }` stamps the
+    //    declared defaults, probe-verified), the count is 1 —
+    //    while the other document's records pin exactly; reloads
+    //    restyle in that document only.
     {
         (void)hokka_doc_select(DOC_PAGE);
         uint64_t w = hokka_doc_lifecycle_op(LIFE_RESET, DOC_PAGE, 0, 0, 0);
         check(w == 1, "routed page RESET return stays 1 (pinned)");
         check(style_is_seed_like(style_at(DOC_PAGE, 0)) &&
-              style_is_zero(style_at(DOC_PAGE, 1)) &&
-              style_is_zero(style_at(DOC_PAGE, 2)) &&
+              style_is_fallback(style_at(DOC_PAGE, 1)) &&
+              style_is_fallback(style_at(DOC_PAGE, 2)) &&
               hokka_doc_state_op(DOC_STYLE_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_style_count() == 1,
-              "page reset: seed record 0 only (count 1, later indices zero item)");
+              "page reset: seed record 0 only (count 1 distinguishes closed; later indices read the fallback record)");
         check(find_color(DOC_CHROME, chrome_count, CHROME_H2_RGB) > 0 &&
               find_color(DOC_CHROME, chrome_count, PAGE_H1_RGB) < 0 &&
               style_is_seed_like(style_at(DOC_CHROME, 0)),
@@ -399,9 +420,9 @@ int main(int argc, char **argv) {
         w = hokka_doc_lifecycle_op(LIFE_RESET, DOC_CHROME, 0, 0, 0);
         check(w == 1, "routed chrome RESET return stays 1 (pinned)");
         check(style_is_seed_like(style_at(DOC_CHROME, 0)) &&
-              style_is_zero(style_at(DOC_CHROME, 1)) &&
+              style_is_fallback(style_at(DOC_CHROME, 1)) &&
               hokka_doc_state_op(DOC_STYLE_COUNT, DOC_CHROME, 0, 0, 0) == 1,
-              "chrome reset: seed record 0 only (count 1, later indices zero item)");
+              "chrome reset: seed record 0 only (count 1 distinguishes closed; later indices read the fallback record)");
         check(find_color(DOC_PAGE, page_count, PAGE_H1_RGB) > 0 &&
               style_is_seed_like(style_at(DOC_PAGE, 0)),
               "chrome reset leaves page records pinned");
@@ -416,8 +437,9 @@ int main(int argc, char **argv) {
     }
 
     // 8. Legacy pin: op 0/1/26 + hokka_style_count stand untouched.
-    //    Unknown doc_id and out-of-range indices answer the zero
-    //    item; none mutates anything.
+    //    Unknown doc_id and out-of-range indices answer the
+    //    fallback record (field-identical to the seed); none
+    //    mutates anything.
     {
         check(hokka_doc_state_op(DOC_NODE_COUNT, DOC_PAGE, 0, 0, 0) > 0 &&
               hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0) > 0 &&
@@ -429,14 +451,14 @@ int main(int argc, char **argv) {
 
         uint64_t page_bytes = hokka_ledger_doc_bytes(DOC_PAGE);
         uint64_t chrome_bytes = hokka_ledger_doc_bytes(DOC_CHROME);
-        check(style_is_zero(style_at(DOC_UNKNOWN, 0)) &&
-              style_is_zero(style_at(DOC_UNKNOWN, 1)),
-              "hokka_style_op with unknown doc_id answers the zero item");
-        check(style_is_zero(style_at(DOC_PAGE, 999)) &&
-              style_is_zero(style_at(DOC_CHROME, 999)) &&
-              style_is_zero(style_at(DOC_PAGE, (uint32_t)page_count)) &&
-              style_is_zero(style_at(DOC_CHROME, (uint32_t)chrome_count)),
-              "out-of-range indices (at-length included) answer the zero item");
+        check(style_is_fallback(style_at(DOC_UNKNOWN, 0)) &&
+              style_is_fallback(style_at(DOC_UNKNOWN, 1)),
+              "hokka_style_op with unknown doc_id answers the fallback record");
+        check(style_is_fallback(style_at(DOC_PAGE, 999)) &&
+              style_is_fallback(style_at(DOC_CHROME, 999)) &&
+              style_is_fallback(style_at(DOC_PAGE, (uint32_t)page_count)) &&
+              style_is_fallback(style_at(DOC_CHROME, (uint32_t)chrome_count)),
+              "out-of-range indices (at-length included) answer the fallback record");
         check(style_is_seed_like(style_at(DOC_PAGE, 0)) &&
               hokka_doc_state_op(DOC_STYLE_COUNT, DOC_PAGE, 0, 0, 0) == page_count &&
               hokka_ledger_doc_bytes(DOC_PAGE) == page_bytes &&

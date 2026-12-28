@@ -3955,3 +3955,84 @@ raw/judges-batch66-pageclick.log,
 raw/judges-batch66-forminput.log,
 raw/judges-batch66-pointersel.log,
 raw/judges-batch66-citations.log.
+
+## Batch 67 — computed Style records resolve in named document
+
+The deduplicated computed Style records (`styles`,
+`core/css.goose`) had no named-document value read: batch 16
+routed only their count (doc-state op 1), so a host composing
+page+chrome under one selection could count either document's
+computed styles yet never learn a record's fields without
+switching selection and re-deriving them from the node-keyed
+computed-style text bridge (five summary fields for one node's
+record, naming neither the record nor its text/font/bg/flex/
+grid slices). New `hokka_style_op(doc_id, idx)` answers the
+named document's `styles[idx]` keyed by the record index in
+idx (record-keyed like the batch-53..66 families, never
+handle-keyed; a by-value struct multiplex after the batch-19
+`hokka_scene_item_op` shape, because a 100+ field float record
+cannot ride the u64 multiplex without loss). The read is PURE
+(never a `css_compute_styles` restyle, intern, or dirty stamp);
+an unknown doc_id or out-of-range index answers the fallback
+record. FALLBACK DISCIPLINE (probe-verified during GREEN):
+`Style { .. }` stamps the DECLARED defaults (block, 16px/400,
+opaque black, flex_shrink 1, grid_row_span 1, opacity 1, auto
+box), NOT C zeros — unlike SceneItem, whose declared defaults
+are 0/-1 — so the fallback is field-identical to the seed/
+root record and to a `dom_reset` record 0; only the count
+(op 1) separates closed from live. Lifecycle (probe-verified,
+core/css.goose `css_compute_styles`/`intern_style` +
+core/dom.goose `dom_reset`): loads run the style pass eagerly
+(record 0 = root record, later records interned on first use
+and shared by equal-styled nodes); `dom_reset` clears `styles`
+and re-seeds exactly one default record, so a closed document
+answers the seed at index 0 and the fallback (identical shape)
+at every later index. Legacy `hokka_style_count` + op 1 keep
+exact semantics. No `__hk_*` prim exposes it (#19,
+grep-verified host/js_prims.c: 0). New judge
+`judges/multidoc/style_record_route_doc_test.c` (RED
+`3876e5d`: `hokka_style_op` undeclared, build fails exit 1;
+GREEN after the fix): signature-unique census (seed root,
+known displays, positive sizes, opaque colors), heading
+signatures (page h1 #112233 20px/700, chrome h2 #AABBCC
+28px), the flex-vs-block `#uniq` split (#445566 page /
+#DDEEFF chrome), the page-only p color, cross-document
+absence everywhere, selection independence, pure-read
+control, resets restamping the named document only with
+restyle on reload, unknown doc/index answering the fallback
+record mutating nothing, batch-16 reads re-pinned. Counts
+probe-pinned (page 6, chrome 5). Judge amended during GREEN:
+first-pass pins assumed a C-zero fallback item; probe2
+verified the declared-defaults fallback (field-identical to
+the seed), legs re-pinned to the defaulted shape (flex/grid
+words included) — no signature legs changed. New judge wired
+into multidoc-test.
+
+Verified (Linux, bases d2716ac/3876e5d): RED judge pre-fix
+build fail exit 1; `style_record_route_doc` RESULT PASS;
+make multidoc-test PASS (53 RESULT PASS legs, two_docs 200
+cycles growth 0 KiB, v8_forged_handle PASS, core_snapshot
+unchanged dom afd8f0618564a522 scene 4ca1509b333d7406 sem
+efd68a939062bed7); make v8-judge ALL V0 PASS (10/10);
+page-click-test exit 0; form-input-test ALL PASS;
+pointer-selection-test all checks passed; citations 1626
+PASS; regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915 passed, 3 failed, 0 crashed/
+timed_out — identical totals to batch 66. Full
+regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch67*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch67-red.log,
+raw/judges-batch67-stylerecord.log,
+raw/judges-batch67-multidoc.log, raw/judges-batch67-v8.log,
+raw/judges-batch67-rg-help.log,
+raw/judges-batch67-rg-selftest.log, raw/judges-batch67-wpt.log,
+raw/judges-batch67-wpt.json, raw/judges-batch67-wpt.html,
+raw/judges-batch67-jsprims-grep.log,
+raw/judges-batch67-pageclick.log,
+raw/judges-batch67-forminput.log,
+raw/judges-batch67-pointersel.log,
+raw/judges-batch67-citations.log,
+raw/probe-batch67.c, raw/probe2-batch67.c.
