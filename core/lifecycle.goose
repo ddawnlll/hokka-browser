@@ -1253,6 +1253,33 @@ fn id_decoded_decoded_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// TOTAL natural-image BYTES (RGBA8 per natural pixel): every
+// record — NO failed term, NO img_id term, NO nat-nonzero
+// terms, NO dec-nonzero terms — each charging nat_w*nat_h*4 —
+// the natural-bytes twin of the ungated record count op 5
+// (`images.len`), exactly as `failed_image_natural_bytes`
+// op 214 twins `adopted_image_bytes` op 194 on the failed
+// term. The img_id separation from op 244 (a failed record
+// restamped to img_id 0 still weighs its 36 natural bytes
+// here at 836 total while op 244 stands at 800); NO failed
+// term separates it from op 214 (an adopted not-failed record
+// weighs here at once at 800 while op 214 stands at 0 — the
+// failed separation, inverted); the dec terms separate it
+// from op 247 (a record restamped to dec_w 0 still weighs
+// its natural bytes here in full at 900 while falling out of
+// op 247 to 800 — the dec separation); the natural charge
+// separates it from op 248's decoded charge on the img_id+dec
+// gate (the idx 0 stamp weighs 800 here while weighing 160
+// there — the charge separation). This sum is the ungated
+// parent of ops 194/214/241/244 and the byte twin of op 5.
+fn total_natural_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
