@@ -1,0 +1,20 @@
+base: 0a232d4
+cmd: cc ... judges/multidoc/image_record_route_doc_test.c build/libhokka_core.a $(pkg-config --libs harfbuzz freetype2 libpng libjpeg) -lm
+FAIL page records fresh: zero stamp, dom_dense = owner slot, src binds index
+FAIL chrome records fresh: zero stamp, dom_dense = owner slot, src binds index
+FAIL page record 0 reads the full-dims stamp losslessly (ops 112-118)
+FAIL page stamp leaves chrome record 0 and page record 1 pinned
+FAIL chrome record 0 reads its stamp from page selection
+FAIL chrome stamp leaves page record 0 and chrome record 1 pinned
+FAIL chrome record 1 reads the failed stamp (op 117 = 1)
+FAIL chrome failed stamp leaves page record 1 pinned
+FAIL page record 1 reads its stamp before the legacy restamp
+FAIL legacy set_meta restamps page record 1 (decoded := natural, failed)
+FAIL legacy restamp leaves both chrome records pinned
+FAIL destroyed owner: page record 0 keeps stamp fields and raw dom_dense
+FAIL destroyed-owner record reads identically from chrome selection
+FAIL reloaded page re-registers fresh zero-stamp records with owner dense
+FAIL reloaded page record 0 accepts a fresh stamp and reads it back
+FAIL reloaded chrome re-registers fresh zero-stamp records with owner dense
+RESULT FAIL
+exit=1
