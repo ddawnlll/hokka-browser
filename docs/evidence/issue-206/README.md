@@ -4103,3 +4103,62 @@ raw/judges-batch68-pageclick.log,
 raw/judges-batch68-forminput.log,
 raw/judges-batch68-pointersel.log,
 raw/judges-batch68-citations.log.
+
+## Batch 69 — TabRecord records resolve in named document
+
+The lifecycle tab records (`tabs`, `core/types.goose` `struct
+TabRecord`, `core/lifecycle.goose` `tab_register`/`tab_transition`)
+had no named-document record read: batch 47 routed only their
+count (doc-state op 44) and batch 16 the id-keyed state/gpu reads
+(ops 12/13, whose past-the-end probe answers the same 4/0
+fallback as an unknown tab) plus the reason TEXT (text op 17), so
+a host composing page+chrome could count tabs and probe them by
+id yet never learn a record's stored id, raw reason code, or pad
+word, nor distinguish record 0 from "no such tab" without
+switching selection. New ops 185-189 on `hokka_doc_state_op`
+answer the named document's `tabs[arg1]` keyed by the record
+index in arg1 (record-keyed like the batch-53 listener family,
+never id-keyed): op 185 the plain per-engine dense `id`, op 186
+the RAW `state` word (0 Active / 1 KeepAlive / 2 Frozen / 3
+OnDisk / 4 Discarded), op 187 the RAW `reason` code word (0
+Front .. 6 SleepAll, never the localized text), op 188 the RAW
+`pad1` word (no writer ever stamps it, so it answers 0 on every
+minted record — pinned, not repaired), op 189 the RAW
+`gpu_bytes` (zeroed by a Frozen/OnDisk/Discarded transition).
+All reads are pure (never a register, transition, or restamp);
+out-of-range indices answer 0 for every field (op 44
+distinguishes an at-length 0 from a live record whose
+state/reason/pad words happen to be 0). Lifecycle
+(probe-verified): mints push dense 1-based records
+(Active/Front, registered gpu bytes); transitions stamp
+state+reason and zero gpu on Frozen/OnDisk/Discarded (Frozen
+also releases that engine's semantic caches); `dom_reset` never
+touches `tabs`, so a closed document answers its records exactly
+and reloads continue dense ids in that document only. Legacy
+ops 12/13, text op 17 and the selection-bound tab reads
+untouched. No `__hk_*` prim (#19, grep-verified host/js_prims.c:
+0). New judge wired into multidoc-test.
+
+Verified (Linux, bases 477e45a/813a848): RED pre-fix RESULT FAIL
+exit 1 (12 legs); `tab_record_route_doc` RESULT PASS; make
+multidoc-test PASS (55 RESULT PASS legs, two_docs growth 0 KiB,
+core_snapshot unchanged afd8f0618564a522/4ca1509b333d7406/
+efd68a939062bed7); make v8-judge ALL V0 PASS 10/10; page-click
+exit 0; form-input ALL PASS; pointer-selection all checks
+passed; citations 1639 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915, 3 failed, 0
+crashed/timed_out (identical to batch 68). Full regression_gate
+not re-run (pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence: docs/evidence/issue-206/raw/judges-
+batch69*.log. #206 stays OPEN (variable-document stage remains).
+Not pushed to main.
+
+Raw logs: raw/judges-batch69-red.log,
+raw/judges-batch69-tabrecord.log, raw/judges-batch69-multidoc.log,
+raw/judges-batch69-v8.log, raw/judges-batch69-pageclick.log,
+raw/judges-batch69-forminput.log,
+raw/judges-batch69-pointersel.log,
+raw/judges-batch69-citations.log, raw/judges-batch69-rg-help.log,
+raw/judges-batch69-rg-selftest.log, raw/judges-batch69-wpt.log,
+raw/judges-batch69-wpt.json, raw/judges-batch69-wpt.html,
+raw/judges-batch69-jsprims-grep.log.

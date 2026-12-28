@@ -3695,6 +3695,60 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if op == 183 { return node.href_off as u64; }
         return node.href_len as u64;
     }
+    // Batch 69 (#206): the lifecycle TAB RECORDS by DOCUMENT,
+    // keyed by the record index in arg1 (the batch-16 op-28 /
+    // batch-53 precedent; record-keyed, never id-keyed — these
+    // ops do no id->record resolution). Ops 185-189 answer
+    // `tabs[arg1]` id (the PLAIN per-engine dense id: tab ids are
+    // 1-based and dense, so id == arg1 + 1 on a live record),
+    // state (the RAW TabRecord state word, core/lifecycle.goose
+    // 0 Active / 1 KeepAlive / 2 Frozen / 3 OnDisk / 4
+    // Discarded — never the localized state name), reason (the
+    // RAW reason code word 0 Front / 1 KeepAlive / 2 Switched /
+    // 3 Idle / 4 OnDisk / 5 OpenedAsleep / 6 SleepAll — never
+    // the localized reason text of text op 17), pad1 (the RAW
+    // padding word; no writer ever stamps it, so it answers 0 on
+    // every minted record — pinned, not repaired) and gpu_bytes
+    // (the RAW accounted GPU surface bytes; a Frozen / OnDisk /
+    // Discarded transition zeroes it). Until op 185 batch 47 had
+    // routed only the tab count (op 44) and batch 16 the id-keyed
+    // state/gpu reads (ops 12/13, whose past-the-end probe
+    // answers the same 4/0 fallback as an unknown tab) and the
+    // reason TEXT (text op 17), so a host composing page+chrome
+    // under one selection could count tabs and probe them by id
+    // yet never learn a record's stored id, raw reason code, or
+    // pad word, nor distinguish record 0 from "no such tab"
+    // without switching selection. All five reads are PURE
+    // (never a register, transition, or restamp — a read never
+    // mints, zeroes gpu bytes, or dirties either engine);
+    // out-of-range indices answer 0 for every field, ops 185-189
+    // included (op 44 distinguishes an at-length 0 from a live
+    // record whose state/reason/pad words happen to be 0).
+    // Lifecycle (probe-verified, core/lifecycle.goose
+    // `tab_register`/`tab_transition` + core/dom.goose
+    // `dom_reset`): `tab_register` pushes one record (dense
+    // 1-based id, Active/Front, the registered gpu_bytes, pad1
+    // at its declared 0); `tab_transition` stamps state + reason
+    // (Active->Front, KeepAlive->KeepAlive, Frozen->Switched,
+    // OnDisk/Discarded->OnDisk) and zeroes gpu_bytes on
+    // Frozen/OnDisk/Discarded (Frozen also releases that
+    // engine's semantic caches; OnDisk/Discarded also clear the
+    // document arenas — their records still stand here);
+    // `dom_reset` never touches `tabs` (host lifecycle state
+    // outlives documents — the batch-47 idiom), so a closed
+    // document answers its tab records exactly and reloads
+    // continue minting dense ids in that document only. Ops
+    // 0-184 keep exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op` (#19).
+    if op >= 185 && op <= 189 {
+        if arg1 >= eng.tabs.len { return 0; }
+        let record .= eng.tabs[arg1];
+        if op == 185 { return record.id as u64; }
+        if op == 186 { return record.state as u64; }
+        if op == 187 { return record.reason as u64; }
+        if op == 188 { return record.pad1 as u64; }
+        return record.gpu_bytes;
+    }
     0
 }
 
