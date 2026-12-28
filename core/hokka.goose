@@ -6056,6 +6056,85 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // keep their gates — pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 245 { return id_decoded_image_bytes(eng); }
+    // Batch 124 (#206): the per-document WITH-img_id
+    // DECODED-image COUNT, keyed by nothing (arg1/arg2/
+    // arg_bytes unused — the op-92/op-190 precedent). Op 246
+    // counts the records carrying a nonzero `img_id` at BOTH
+    // decoded dims — NO failed term, NO nat-nonzero terms:
+    // the decoded-dims count twin of `id_decoded_image_bytes`
+    // op 245 (batch 123 — the img_id-only gate counting the
+    // same stamps at 2 records while op 246 counts 1 at a
+    // dec_w 0 stamp — the dec separation), exactly as
+    // `failed_id_decoded_image_count` op 223 twins
+    // `failed_image_decoded_bytes` op 215 on the failed gate.
+    // Until op 246 a host auditing image adoption could
+    // count the with-img_id records (op 243 — NO decoded-dims
+    // terms: a record at dec_w 0 still counts there while
+    // falling here), count the adopted records at both dims
+    // (op 213 — nat-nonzero terms TOO: a record at nat_w 0
+    // still counts here while falling out of op 213), count
+    // the failed decoded-with-img_id records (op 223 — the
+    // failed term TOO: an adopted not-failed record counts
+    // here at once while op 223 stands at 0 — the failed
+    // separation, inverted), count the failed decoded
+    // records (op 216 — the failed term, NO img_id term: a
+    // failed record at img_id 0 counts there while falling
+    // here) and weigh the with-img_id records at decoded
+    // dims (op 245 — bytes instead of records: the same
+    // stamps weigh 160 there while counting 1 here — the
+    // charge separation) yet never how many records carry a
+    // nonzero `img_id` at both decoded dims under no other
+    // gate term, because op 243 demands no decoded dims,
+    // op 213 additionally demands both natural dims nonzero,
+    // op 223 demands the failed term too, and op 245 weighs
+    // bytes on the img_id-only gate. The read is PURE
+    // (never a decode, restamp, format, or dirty stamp —
+    // op 246 counts dec_w/dec_h over the standing `img_id`
+    // word exactly as op 112 reports it; probe-verified,
+    // docs/evidence/issue-206/raw/probe-batch124.c/.log):
+    // on a live document an adopted not-failed record
+    // carrying an `img_id` at decoded dims counts under
+    // ops 213 AND op 246 (the pinned overlap, here counted
+    // at the img_id+dec gate for the first time), while a
+    // failed record at `img_id` 0 falls OUT of op 246 while
+    // op 216 stands in full (the img_id separation pinned
+    // below), a failed record at `nat_w` 0 still counts
+    // here in full while falling out of op 213 (the nat
+    // separation pinned below), and a record at `dec_w` 0
+    // falls OUT of op 246 while op 243 stands at 2 (the dec
+    // separation pinned below).
+    // Lifecycle (probe-verified): a fresh load stands at 0
+    // (records unadopted); a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4)
+    // moves op 246 in the stamped document only (page
+    // idx 0 adopted not-failed nat 20x10 dec 5x8 img 7:
+    // 1 with op 213 pinned 1 and op 211/223 pinned 0/0 —
+    // the failed separation, inverted; idx 1 failed
+    // nat 5x5 dec 3x7 img 9: 2 with op 213 pinned 2
+    // and op 223 pinned 1; restamp failed img 0 nat 9x1
+    // dec 2x3: 1 (idx 1 falls at img_id 0, the adopted
+    // idx 0 stands at dec 5x8) with op 216 pinned 1 and
+    // op 223 pinned 0 — the img_id separation; restamp
+    // failed img 4 nat 0x5 dec 3x7: 2 in full with
+    // op 213 pinned 1 and op 223 pinned 1 — the nat
+    // separation, BOTH nat terms pinned by the nat 5x0
+    // restamp likewise with op 213 pinned 1; restamp
+    // failed img 4 nat 5x5 dec 0x9: 1 (idx 1 falls at
+    // dec_w 0) with op 223 pinned 0 and op 243 pinned 2 —
+    // the dec separation, BOTH dec terms pinned by
+    // the dec 3x0 restamp likewise with op 216 pinned 0;
+    // idx 0 restamp failed: 1 (the failed toggle moves
+    // nothing here; idx 0 counts at dec 5x8, idx 1 falls at dec_h 0) with op 211
+    // pinned 2 and op 223 pinned 1 and op 213 pinned 1;
+    // chrome failed nat 4x4 dec 2x6: 1; out-of-range
+    // stamps move nothing);
+    // `dom_reset` clears `images` outright, so a closed
+    // document answers gated 0 and only an explicit
+    // reload restamps fresh records in that document. Ops
+    // 0-245 keep exact semantics (ops 213/216/223/243
+    // keep their gates — pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 246 { return id_decoded_image_count(eng); }
     0
 }
 

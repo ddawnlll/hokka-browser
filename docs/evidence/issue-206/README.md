@@ -7551,3 +7551,62 @@ raw/judges-batch123-wpt.json, raw/judges-batch123-wpt.html,
 raw/cmp-batch123.py, raw/cmp-batch123.log, raw/probe-batch123.c/log,
 raw/run-batch123-phase1.py, raw/run-batch123-phase2.py.
 raw/judges-batch123-<family>.log (31 prior-family re-runs).
+
+## Batch 124 — with-img_id decoded count resolves in named document
+
+New numeric op 246 on `hokka_doc_state_op` counts the
+records carrying a nonzero `img_id` at BOTH decoded dims
+(img_id!=0 AND dec_w!=0 AND dec_h!=0) — NO failed term, NO
+nat-nonzero terms (the decoded-dims count twin of batch-123
+op 245's img_id-only gate; exactly as batch-101 op 223
+twins op 216 on the failed gate). Until op 246 a host
+auditing image adoption could count the with-img_id
+records (op 243 — NO dec terms: a record at dec_w 0 still
+counts there while falling here), count the adopted
+records at both dims (op 213 — nat terms TOO: a record at
+nat_w 0 still counts here while falling out of op 213),
+count the failed decoded-with-img_id records (op 223 —
+the failed term TOO: an adopted not-failed record counts
+here at once while op 223 stands at 0), count the failed
+decoded records (op 216 — the failed term, NO img_id term:
+a failed record at img_id 0 counts there while falling
+here) and weigh the with-img_id records at decoded dims
+(op 245 — bytes instead of records: the same stamps weigh
+160 there while counting 1 here) yet never how many
+records carry a nonzero `img_id` at both decoded dims
+under no other gate term. Pure, keyed by nothing.
+Probe-verified: fresh 0; page adopted not-failed img7:
+1 with op 213 pinned 1, op 211/223 pinned 0/0; page idx1
+failed img9: 2 with op 213/223 pinned 2/1; failed img0:
+1 (idx 1 falls at img_id 0, adopted idx 0 stands) with
+op 216 pinned 1 and op 223 pinned 0; failed img4 nat0x5:
+2 in full with op 213 pinned 1 and op 223 pinned 1;
+nat 5x0: 2 likewise with op 213 pinned 1; failed img4
+dec0x9: 1 (idx 1 falls) with op 223 pinned 0 and op 243
+pinned 2; dec3x0: 1 likewise with op 245 pinned 160;
+idx0 restamp failed: 1 (failed toggle moves nothing;
+idx 0 counts at dec 5x8, idx 1 falls at dec_h 0) with
+op 211/222 pinned 2/2 and op 213/223 pinned 1/1;
+chrome failed img11: 1; OOR stamps move nothing;
+dom_reset gated 0. Ops 0-245 untouched. No `__hk_*` prim
+(#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 8f96f71/076076a): RED pre-fix
+RESULT FAIL exit 1 (14 legs, zero-figure legs pass
+pre-fix by construction); iddecc_route_doc RESULT
+PASS; multidoc-test PASS (110 RESULT PASS legs,
+core_snapshot included in the run, fresh-counted);
+prior image-family judges re-run PASS (32, incl.
+iddecb); v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10;
+run with this worktree's own
+CARGO_TARGET_DIR=build/cargo110); page-click exit 0;
+form-input ALL PASS; pointer-selection exit 0;
+citations 1985 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915,
+3 failed, 0 crashed/timed_out (JSON identical to
+batch 123 modulo duration keys, verified
+programmatically). Full regression_gate not re-run
+(pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch124*.log.
+#206 stays OPEN. Not pushed to main.
