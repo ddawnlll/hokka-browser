@@ -3952,6 +3952,60 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // BUILDING — pinned). No `__hk_*` prim exposes
     // `hokka_doc_state_op` (#19).
     if op == 207 { return eng.semantic.len as u64; }
+    // Batch 90 (#206): the per-document ledger CORE TOTAL and
+    // adopted-image COUNT, keyed by nothing (arg1/arg2/arg_bytes
+    // unused — the op-92/op-190 precedent). Op 208 answers the
+    // stage-3-gated core total: `engine_core_bytes(eng)` when a
+    // document root stands (`nodes.len != 0`), else 0 — the exact
+    // gate of `ledger_doc_bytes`/`hokka_ledger_doc_bytes`
+    // (core/lifecycle.goose), the batch-87 closed-document idiom
+    // mirrored, never repaired: a closed document answers 0 here
+    // while ops 191-194 still answer the raw reset residue
+    // (0/0/88/0 for the one seeded default style record) and op 19
+    // still charges that residue (pinned). Batch 87 routed the
+    // four components (ops 191-194) and batch 16 the FUSED total
+    // (op 19: this engine's core + the chrome document's core +
+    // tab GPU bytes — under page selection it fuses both
+    // documents, under chrome selection it answers chrome alone),
+    // so until this op the multiplex had no figure answering "what
+    // does THIS document's core hold, counted exactly as the
+    // stage-3 export counts it, closed gate included" — a host had
+    // to sum four reads and re-derive (and re-guess) the gate, or
+    // leave the multiplex for the legacy export. Op 209 answers
+    // the adopted-image COUNT (`adopted_image_count`: records with
+    // img_id/nat_w/nat_h nonzero — the exact `adopted_image_bytes`
+    // gate op 194 reports bytes by), the count twin batch 87 left
+    // unanswered: op 194's bytes alone cannot distinguish "no
+    // image adopted yet" from "adopted at zero bytes", and the
+    // per-record words (ops 112-118) name records without counting
+    // the adopted ones. Both reads are PURE (never a format, build,
+    // restamp, or dirty stamp — op 208 sums the standing lengths
+    // exactly as ops 191-194 do, op 193 among them charging the
+    // standing `semantic.len`, never an `ensure_semantic` build —
+    // the op-8/op-207 contrast, probe-verified): on a live
+    // document op 208 equals ops 191+192+193+194 and the stage-3
+    // export, and op 19 decomposes as op208(page)+op208(chrome)
+    // under page selection (tab GPU bytes stand at 0 here) and
+    // op208(chrome) alone under chrome selection (pinned).
+    // Lifecycle (probe-verified): a fresh load accounts its parse
+    // standing (page 1576 / chrome 1273 on the batch-90 fixtures);
+    // a consumer build (`ensure_semantic`, op 8) restamps the
+    // standing lengths op 208 sums over (1674/1370); a host decode
+    // stamp (`hokka_image_set_meta`) moves op 209 and op 208 by
+    // exactly the op-194 delta in the stamped document only, an
+    // out-of-range stamp moves nothing, and a zero-dimension
+    // restamp un-adopts (count and bytes both fall, the gate
+    // pinned from the count side); `dom_reset` closes the document
+    // (op 208 answers the gated 0, op 209 answers 0) and only an
+    // explicit reload restamps fresh figures in that document.
+    // Ops 0-207 keep exact semantics (op 19 keeps FUSING — pinned,
+    // with the legacy total export). No `__hk_*` prim exposes
+    // `hokka_doc_state_op` (#19).
+    if op == 208 {
+        if eng.nodes.len == 0 { return 0; }
+        return engine_core_bytes(eng);
+    }
+    if op == 209 { return adopted_image_count(eng); }
     0
 }
 

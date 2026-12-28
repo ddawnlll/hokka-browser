@@ -190,6 +190,20 @@ fn adopted_image_bytes(eng: Engine&) -> u64 {
     b
 }
 
+// Adopted decoded-image RECORD count, under the exact gate
+// `adopted_image_bytes` charges bytes by (img_id/nat_w/nat_h
+// nonzero) — the count twin of that figure (batch 90, #206).
+fn adopted_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.img_id != 0 && im.nat_w != 0 && im.nat_h != 0 {
+            b += 1;
+        }
+    }
+    b
+}
+
 // Core bytes one document engine holds: DOM, text/CSS, Scene/Semantic IR, images.
 fn engine_core_bytes(e: Engine&) -> u64 {
     let dom_b = (e.nodes.len as u64) * 56 + (e.slots.len as u64) * 12 + (e.attrs.len as u64) * 16;

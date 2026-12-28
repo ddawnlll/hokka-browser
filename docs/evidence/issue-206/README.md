@@ -5219,3 +5219,61 @@ raw/judges-batch89-wpt.json, raw/judges-batch89-wpt.html,
 raw/judges-batch89a-jsprims-grep.log (RED commit),
 raw/judges-batch89-build.log, raw/cmp-batch89.py,
 raw/cmp-batch89.log, raw/probe-batch89.c/log.
+
+## Batch 90 — per-document ledger core total + adopted-image count resolve in named document
+
+The ledger's two headline figures had no read on the batch-16
+numeric multiplex: batch 87 routed the four COMPONENTS of
+`engine_core_bytes` (ops 191-194), but the core TOTAL rides only
+fused op 19 (`ledger_total_bytes`: the selected engine's core +
+the chrome document's core + tab GPU bytes — both fused under
+page selection, chrome alone under chrome selection) and the
+pre-multiplex stage-3 export `hokka_ledger_doc_bytes`, which is
+not on the multiplex at all and gates a closed document to 0
+(`nodes.len == 0`) while the raw components answer the reset
+residue (0/0/88/0, batch 87, deliberately not repaired). New
+numeric op 208 on `hokka_doc_state_op` answers that same gated
+total in the named document (keyed by nothing — the op-92/op-190
+precedent), byte-equal to the op191+192+193+194 sum on a live
+document, and op 209 answers the adopted-image COUNT under the
+exact `adopted_image_bytes` gate (img_id/nat_w/nat_h nonzero) —
+the count twin batch 87 left unanswered, since op 194's bytes
+cannot distinguish "none adopted" from "adopted at zero bytes".
+Both reads are PURE (never a format, build, restamp, or dirty
+stamp; probe-verified: fresh loads answer page 1576 / chrome
+1273 with op 193 still charging the unbuilt 516, op-8 builds
+restamp to 1674/1370, `hokka_image_set_meta` adoption moves count
+and total by exactly the op-194 delta (+1600/+100) in the stamped
+document only, out-of-range stamps move nothing, zero-dimension
+restamps un-adopt from the count side, `dom_reset` closes to
+gated 0 while op 19 still charges the 88-byte residue — pinned,
+not repaired). Ops 0-207 untouched (op 19 keeps FUSING — pinned
+per selection, with the legacy total export). No `__hk_*` prim
+(#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases c3606c3/9d71714): RED pre-fix RESULT
+FAIL exit 1 (25 legs, all op-208/209 legs; pinned legs pass);
+ledgercore_route_doc RESULT PASS; multidoc-test PASS (76 RESULT
+PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); v8-judge
+ALL V0 REAL-V8 JUDGES PASSED (10/10); page-click exit 0;
+form-input ALL PASS; pointer-selection all checks passed;
+citations 1746 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915, 3 failed,
+0 crashed/timed_out (JSON identical to batch 89 modulo duration
+keys, verified programmatically). Full regression_gate not
+re-run (pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence: docs/evidence/issue-206/raw/judges-batch90*.log.
+#206 stays OPEN (variable-document stage remains). Not pushed
+to main.
+
+Raw logs: raw/judges-batch90a-red.log,
+raw/judges-batch90-ledgercore.log, raw/judges-batch90-multidoc.log,
+raw/judges-batch90-v8.log, raw/judges-batch90-pageclick.log,
+raw/judges-batch90-forminput.log, raw/judges-batch90-pointersel.log,
+raw/judges-batch90-citations.log, raw/judges-batch90-rg-help.log,
+raw/judges-batch90-rg-selftest.log, raw/judges-batch90-wpt.log,
+raw/judges-batch90-wpt.json, raw/judges-batch90-wpt.html,
+raw/judges-batch90a-jsprims-grep.log (RED commit),
+raw/judges-batch90-build.log, raw/cmp-batch90.py,
+raw/cmp-batch90.log, raw/probe-batch90.c/log.
