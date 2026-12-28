@@ -1,0 +1,15 @@
+FAIL text op 54 byte lengths equal numeric op 57 (setup pins)
+FAIL text op 54 answers each document's grid_text bytes exactly
+FAIL cross-document absence: no arena equals the other document's arena, nor empty
+FAIL arenas carry own track lists only (probe-verified substrings)
+FAIL grid slices tile each arena exactly at their record offsets (declaration order)
+FAIL page recompute restands its arena exactly (17 bytes)
+FAIL chrome recompute restands its arena exactly (13 bytes)
+FAIL chrome recompute leaves page arena pinned
+FAIL reloaded page arena restands exactly (fresh cascade)
+FAIL chrome reset leaves page arena pinned
+FAIL reloaded chrome arena restands exactly (fresh cascade)
+FAIL chrome reload leaves page arena pinned
+FAIL arg1 ignored: far-out-of-range arg1 still answers the whole arena (never a record)
+FAIL unknown-doc/op and ignored-arg1 slice reads mutate no arenas, counts, bytes or nodes
+RESULT FAIL
