@@ -3949,6 +3949,30 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // (core/dom.goose), so a closed document answers "" (op 61
 // at 0) and only its next semantic build restamps fresh
 // bytes in that document.
+// 52 DOM text arena (batch 81: the whole `text_buf` byte
+// string — arg1 unused, the text-op-0 whole-document
+// precedent; the arena the parser (`append_text` /
+// `append_lower` / the entity decoder, core/html.goose), the
+// DOM mutation bodies (`append_text_bytes`, core/dom.goose)
+// and style collection append every tag name, text run,
+// attribute name/value, title/meta span and stylesheet token
+// into — the exact concatenation of every interned byte in
+// append order, the single arena nearly every other routed
+// slice family (ops 0/21-24/26-46) indexes). Until op 52
+// batch 48 had routed only the arena LENGTH (numeric op 48),
+// and batches 70-80 only record slices and scratch/result
+// buffers, so a host composing page+chrome under one
+// selection could measure either document's arena and audit
+// every slice's off/len yet never learn the arena's bytes —
+// offsets, order and gaps included — without switching
+// selection and re-deriving them record by record. The read
+// is PURE (never a re-parse or re-intern); unlike `sem_text`
+// (op 51) no build gate stands in front of it — every parse
+// appends, so a freshly loaded document answers its standing
+// arena. Residue: `dom_reset` CLEARS `text_buf` outright
+// (core/dom.goose), so a closed document answers "" (op 48
+// at 0) and only its next parse restamps fresh bytes in that
+// document.
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -4450,6 +4474,36 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
     // Ops 0-50 keep exact semantics. No `__hk_*` prim exposes
     // `hokka_doc_state_op_text` (#19).
     if op == 51 { return eng.sem_text[..]; }
+    // Batch 81 (#206): the DOM TEXT-ARENA bytes by DOCUMENT —
+    // the whole `text_buf[..]` byte string (arg1 unused; the
+    // text-op-0 whole-document precedent). The parser
+    // (`append_text` / `append_lower` / the entity decoder,
+    // core/html.goose), the DOM mutation bodies
+    // (`append_text_bytes`, core/dom.goose) and style
+    // collection append every tag name, text run, attribute
+    // name/value, title/meta span and stylesheet token into
+    // the SELECTED document's arena, so the arena stands
+    // holding the exact concatenation of every interned byte
+    // in that document, in append order — the single arena
+    // nearly every other routed slice family (ops 0/21-24/
+    // 26-46) indexes; `dom_reset` CLEARS it outright
+    // (core/dom.goose), so a closed document answers "" (op
+    // 48 at 0) and only its next parse restamps fresh bytes
+    // in that document. Until op 52 batch 48 had routed only
+    // the arena length (numeric op 48), and batches 70-80
+    // only record slices and scratch/result buffers, so a
+    // host composing page+chrome under one selection could
+    // measure either document's arena and audit every slice's
+    // off/len yet never learn the arena's bytes — offsets,
+    // order and gaps included — without switching selection
+    // and re-deriving them record by record. The read is
+    // PURE (never a re-parse or re-intern); unlike `sem_text`
+    // (op 51) no build gate stands in front of it — every
+    // parse appends, so a freshly loaded document answers its
+    // standing arena; a cleared arena answers "".
+    // Ops 0-51 keep exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op_text` (#19).
+    if op == 52 { return eng.text_buf[..]; }
     ""
 }
 

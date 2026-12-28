@@ -4698,3 +4698,56 @@ raw/judges-batch80-citations.log, raw/judges-batch80-rg-help.log,
 raw/judges-batch80-rg-selftest.log, raw/judges-batch80-wpt.log,
 raw/judges-batch80-wpt.json, raw/judges-batch80-wpt.html,
 raw/judges-batch80a-jsprims-grep.log (RED commit).
+
+## Batch 81 — text_buf arena bytes resolve in named document
+
+The DOM TEXT-ARENA bytes (`text_buf[..]`, the arena the
+parser, DOM mutation bodies and style collection append
+every tag name, text run, attribute name/value, title/meta
+span, doctype span and stylesheet token into — the exact
+concatenation of every interned byte in append order, the
+single arena nearly every other routed slice family indexes)
+had no named-document byte read: batch 48 routed only the
+standing LENGTH (numeric op 48), batches 70-75 routed only
+the record slices pointing into it and batches 76-80 the
+whole scratch/result buffers, so a host composing
+page+chrome could measure either document's arena and audit
+every slice's off/len yet never learn the arena's bytes —
+offsets, order and gaps included — without switching
+selection and re-deriving them record by record. New text
+op 52 on `hokka_doc_state_op_text` answers the whole arena
+(arg1 unused — the text-op-0 whole-document precedent), a
+pure read that never re-parses or re-interns; unlike
+`sem_text` (op 51) no build gate stands in front of it —
+every parse appends, so a freshly loaded document answers
+its standing arena (byte length == op 48, pinned here).
+`dom_reset` CLEARS `text_buf` outright (core/dom.goose), so
+a closed document answers "" (op 48 at 0) and only its next
+parse restamps fresh bytes in that document. Text ops 0-51,
+numeric ops 0/48 untouched. No `__hk_*` prim (#19,
+grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 6e5ad0b/c0b5ada): RED pre-fix RESULT
+FAIL exit 1 (7 legs); textbuf_route_doc RESULT PASS;
+multidoc-test PASS (67 RESULT PASS legs, core_snapshot
+unchanged afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10);
+page-click exit 0; form-input ALL PASS; pointer-selection
+all checks passed; citations 1699 PASS; regression_gate
+--help exit 0 + --self-test PASS; WPT url (--hokka-only)
+912/915, 3 failed, 0 crashed/timed_out (JSON identical to
+batch 80 modulo the `hokka_duration_ms` key, verified
+programmatically). Full regression_gate not re-run
+(pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch81*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch81a-red.log,
+raw/judges-batch81-textbuf.log, raw/judges-batch81-multidoc.log,
+raw/judges-batch81-v8.log, raw/judges-batch81-pageclick.log,
+raw/judges-batch81-forminput.log, raw/judges-batch81-pointersel.log,
+raw/judges-batch81-citations.log, raw/judges-batch81-rg-help.log,
+raw/judges-batch81-rg-selftest.log, raw/judges-batch81-wpt.log,
+raw/judges-batch81-wpt.json, raw/judges-batch81-wpt.html,
+raw/judges-batch81a-jsprims-grep.log (RED commit).
