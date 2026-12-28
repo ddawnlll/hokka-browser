@@ -1522,6 +1522,45 @@ fn unfailed_image_count(eng: Engine&) -> u64 {
     }
     b
 }
+// UNFAILED image NATURAL BYTES (RGBA8 per natural pixel): the
+// sum of nat_w*nat_h*4 over every record whose host decode
+// stamp did not fail (`failed == 0`, the word the per-record
+// read reports) — NO img_id term, NO nat-nonzero terms, NO
+// dec-nonzero terms — the natural-bytes twin of
+// `unfailed_image_count` op 256 (batch 135, #206), exactly as
+// `failed_image_natural_bytes` op 214 twins
+// `failed_image_count` op 211 on the charge inside the failed
+// family and this sum twins op 214 on the failed word — the
+// second complement read in the family, arriving as the byte
+// twin of batch 134's count twin. The complement separation
+// from op 249 (once any record stands failed at nonzero
+// natural dims, op 249 still weighs it at 900 total while
+// this sum stands at 800; with every record failed, op 249
+// stands at 900 while this sum stands at 0); the partition
+// separation from op 214 (this sum resolves
+// op 257 + op 214 == op 249 on every stamp — pinned
+// 800+100==900 with one record failed at 5x5, 800+36==836 at
+// img_id 0, 0+900==900 with both failed, and 0+64==64 in
+// chrome); the adopted separation from op 194 (the adopted
+// idx 0 weighs the same 800 here at once — pinned overlap;
+// a failed record restamped to img_id 0 still weighs under
+// op 214 while falling here); the count/charge separation
+// from op 256 (a fresh record counts there at once — fresh
+// loads stand at 2/1 — while this sum stands at 0/0); the
+// dims separation from op 254 (this sum never asks for
+// decoded dims). This sum and op 214 partition op 249's
+// natural-byte total — pinned equality of the partition on
+// every stamp.
+fn unfailed_natural_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed == 0 {
+            b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {

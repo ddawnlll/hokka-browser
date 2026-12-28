@@ -1,0 +1,2 @@
+wpt identical modulo duration/time: True
+batch135 summary: {'discovered_html': 0, 'selected_subtests_and_tests': 915, 'executed': 915, 'passed': 912, 'failed': 3, 'crashed': 0, 'timed_out': 0, 'unsupported': 0, 'infra_error': 0, 'not_run': 0}
