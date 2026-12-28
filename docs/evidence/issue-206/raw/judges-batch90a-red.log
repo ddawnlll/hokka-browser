@@ -1,0 +1,26 @@
+FAIL op 208 answers the standing core totals (1576/1273, probe-verified)
+FAIL op 208 equals the component sum and the stage-3 export in both documents
+FAIL pure reads build nothing: both documents stay unbuilt at fresh figures
+FAIL core totals and adopted counts identical from chrome selection
+FAIL core totals identical from page selection (selection-independent)
+FAIL op 8 builds page (3 records): op 208 restamps to 1674, adopted count still 0
+FAIL page build leaves chrome standing unbuilt (1273, ir 516)
+FAIL op 8 builds chrome (3 records): op 208 restamps to 1370
+FAIL chrome build leaves page standing pinned (1674)
+FAIL page adoption: adopted count 1, image bytes +1600, core total follows exactly
+FAIL page adoption leaves chrome pinned (count 0, core 1370)
+FAIL chrome adoption: adopted count 1, core total 1470
+FAIL chrome adoption leaves page pinned (count 1, core 3274)
+FAIL out-of-range adoption stamp (idx 99) moves no count or total in either document
+FAIL zero-dimension restamp un-adopts: count 0, bytes 0, core total drops exactly 1600 (gate pinned)
+FAIL re-adopting restores page count and core total exactly (3274)
+FAIL page reset leaves chrome pinned (core 1470, adopted 1)
+FAIL reloaded page restamps fresh unbuilt figures (1576, ir 516, adopted 0)
+FAIL page reload leaves chrome pinned (1470)
+FAIL chrome reset leaves page pinned (1576)
+FAIL reloaded chrome restamps fresh unbuilt figures (1273, ir 516, adopted 0)
+FAIL chrome reload leaves page pinned (1576)
+FAIL op 19 decomposition pinned on live documents (page fused 2849, chrome alone 1273)
+FAIL arg1/arg2/arg_bytes ignored: far-out-of-range args still answer standing figures
+FAIL unknown-doc/op and ignored-arg reads mutate no figures, bytes or nodes
+RESULT FAIL
