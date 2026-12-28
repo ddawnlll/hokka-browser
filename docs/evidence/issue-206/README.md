@@ -6225,3 +6225,64 @@ raw/judges-batch103-wpt.json, raw/judges-batch103-wpt.html,
 raw/judges-batch103a-jsprims-grep.log (RED commit),
 raw/judges-batch103a-build.log, raw/cmp-batch103.py,
 raw/cmp-batch103.log, raw/probe-batch103.c/log.
+
+### Batch 104 — failed-with-img_id natural-image count resolve in named document (op 226)
+
+New numeric op 226 on `hokka_doc_state_op` counts records with
+failed != 0 AND img_id != 0 AND nat_w != 0 AND nat_h != 0 (NO dec
+term) in the named document — the natural-dims count twin of
+batch-101 op 223 (failed-with-img_id decoded count), exactly as
+op 217 twins op 216 on the failed gate, standing beside op 222
+(parent count), op 225 (byte twin) and op 218 (same gate by
+intersection — pinned equality). Until op 226 a host auditing a
+failed decode could count the failed-with-img_id records
+(op 222), count the failed-with-img_id decoded records (op 223),
+weigh the failed-with-img_id natural records (op 225) and count
+the failed-intersect-adopted records (op 218) yet never how many
+failed-with-img_id records stand at natural dims, because op 222
+keeps a failed-with-img_id record at nat_w 0 standing (NO nat
+term), op 223 additionally demands both decoded dims nonzero (a
+failed-with-img_id record at dec_w 0 falls out of op 223 while
+standing here), and op 218 is the same gate reached by
+intersection. Probe-verified: fresh 0; page adopted not-failed: 0
+with ops 209/212/213/217 pinned 1/160/1/0; page failed nat5x5
+dec3x7 img 9: 1 with ops 222/223/225 at 1/1/100; failed img0
+nat9x1 dec2x3: 0 with op 217 pinned 1 (img_id separation); failed
+img4 nat0x5 dec3x7: 0 with ops 222/223 pinned 1/1, op 218 pinned
+0 (nat separation); nat 5x0: 0; failed img4 nat5x5 dec0x9: 1 with
+ops 223/224 pinned 0/0 (dec separation, NO dec term); dec3x0: 1;
+idx0 restamp failed: 2 with op 223 pinned 1 (idx 1 stands at
+dec_h 0 — falls out of op 223 while standing here); chrome failed
+nat4x4 dec2x6: 1; OOR stamps move nothing; dom_reset gated 0.
+Ops 0-225 untouched (ops 217/218/222/223/225 keep their gates —
+pinned). No `__hk_*` prim (#19, grep-verified). Wired into
+multidoc-test.
+
+Verified (Linux, bases 7cd745b/e586e2f): RED pre-fix RESULT FAIL
+exit 1 (10 legs, all nonzero op-226 legs; fresh/selection/img0/
+nat0/unknown pins pass); fnatc_route_doc RESULT PASS;
+multidoc-test PASS (90 RESULT PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); prior
+image-family judges re-run PASS
+(failimg/faildec/failnat/decimg/bothimg/bothdec/bothnat/
+bothdecg/fimgid/fdecid/fbdec/fnatb); v8-judge ALL V0 REAL-V8
+JUDGES PASSED (10/10); page-click exit 0; form-input ALL PASS;
+pointer-selection all checks passed; citations 1845 PASS;
+regression_gate --help exit 0 + --self-test PASS; WPT url
+(--hokka-only) 912/915, 3 failed, 0 crashed/timed_out (JSON
+identical to batch 103 modulo duration keys, verified
+programmatically). Full regression_gate not re-run (pre-existing
+m2_net denial failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch104*.log. #206 stays OPEN
+(variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch104a-red.log,
+raw/judges-batch104-fnatc.log, raw/judges-batch104-multidoc.log,
+raw/judges-batch104-v8.log, raw/judges-batch104-pageclick.log,
+raw/judges-batch104-forminput.log, raw/judges-batch104-pointersel.log,
+raw/judges-batch104-citations.log, raw/judges-batch104-rg-help.log,
+raw/judges-batch104-rg-selftest.log, raw/judges-batch104-wpt.log,
+raw/judges-batch104-wpt.json, raw/judges-batch104-wpt.html,
+raw/judges-batch104a-jsprims-grep.log (RED commit),
+raw/judges-batch104a-build.log, raw/cmp-batch104.py,
+raw/cmp-batch104.log, raw/probe-batch104.c/log.
