@@ -1,0 +1,16 @@
+FAIL record-0 names are each document's title (text_buf leg); hrefs empty
+FAIL heading/link/button names name each document's fixtures exactly
+FAIL paragraph names name each document's text exactly
+FAIL link hrefs name each document's URL exactly; non-links answer empty
+FAIL selection-bound JSON owns the same bytes the named slices answer
+FAIL slices identical from chrome selection (selection-independent)
+FAIL slices identical from page selection (selection-independent)
+FAIL repeated slice reads never mutate slices, counts, bytes or nodes
+FAIL page reset leaves chrome slices pinned
+FAIL reloaded page re-projects fresh slices in that document only
+FAIL page reload leaves chrome slices pinned
+FAIL chrome reset leaves page slices pinned
+FAIL reloaded chrome re-projects fresh slices in that document only
+FAIL chrome reload leaves page slices pinned
+FAIL unknown-doc/op/index slice reads mutate no slices, counts, bytes or nodes
+RESULT FAIL
