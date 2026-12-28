@@ -1,0 +1,18 @@
+FAIL layer-name and var-name slices name each document's fixtures exactly
+FAIL found var rows carry both name and value slices exactly
+FAIL node-text slices name each document's leaf text exactly
+FAIL atom record 0 is the seeded well-known name in both documents
+FAIL batch-58/68 range words agree with the slices (legacy pin)
+FAIL handle text reads own the same bytes the node-text slice answers
+FAIL atom slices own the same bytes the attrs-pool slices answer
+FAIL slices identical from chrome selection (selection-independent)
+FAIL slices identical from page selection (selection-independent)
+FAIL repeated slice reads never mutate slices, counts, bytes or nodes
+FAIL page reset leaves chrome slices pinned
+FAIL reloaded page re-parses fresh slices in that document only
+FAIL page reload leaves chrome slices pinned
+FAIL chrome reset leaves page slices pinned
+FAIL reloaded chrome re-parses fresh slices in that document only
+FAIL batch-16/48/58 pinned reads stand (counts, arena lengths)
+FAIL unknown-doc/op/index slice reads mutate no slices, counts, bytes or nodes
+RESULT FAIL
