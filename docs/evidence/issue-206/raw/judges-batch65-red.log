@@ -1,0 +1,14 @@
+FAIL page slots: id->96=atom0, class->127=atom1, data-x->32=atom52, slot0 empty
+FAIL chrome slots: id/class anchors pinned, data-x slot empty
+FAIL bucket census: page 53/chrome 52 non-empty, each span word exactly once
+FAIL bucket words identical from either selection
+FAIL repeated bucket reads never mutate words, counts or bytes
+FAIL page reset leaves chrome words pinned
+FAIL reloaded page re-seeds fresh buckets with data-x at 32
+FAIL page reload leaves chrome table pinned
+FAIL chrome reset leaves page words pinned
+FAIL reloaded chrome re-seeds fresh buckets, data-x slot empty
+FAIL chrome reload leaves page words pinned
+FAIL unknown-doc/op/index reads mutate no words, counts or bytes
+RESULT FAIL
+exit=1
