@@ -1,0 +1,13 @@
+after-loads-no-consumer:  page61=0 chrome61=0 page37=1 chrome37=1 page36=0 chrome36=0 page175=0 chrome175=0 page193=920 chrome193=592
+build-page-only via op8 page=5
+after-build-page-only:  page61=28 chrome61=0 page37=0 chrome37=1 page36=0 chrome36=0 page175=0 chrome175=0 page193=1080 chrome193=592
+build-chrome via op8 chrome=3
+after-build-both:  page61=28 chrome61=21 page37=0 chrome37=0 page36=0 chrome36=0 page175=0 chrome175=0 page193=1080 chrome193=688
+h1 handle=4294967303
+set_attr ret=1
+after-page-set_attr:  page61=28 chrome61=21 page37=1 chrome37=0 page36=1 chrome36=0 page175=0 chrome175=0 page193=1080 chrome193=688
+rebuild-page op8=5
+after-rebuild-page:  page61=28 chrome61=21 page37=0 chrome37=0 page36=0 chrome36=0 page175=0 chrome175=0 page193=1080 chrome193=688
+life-reset chrome=1
+after-chrome-reset:  page61=28 chrome61=0 page37=0 chrome37=1 page36=0 chrome36=1 page175=0 chrome175=0 page193=1080 chrome193=88
+page op8 again=5

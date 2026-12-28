@@ -1,0 +1,23 @@
+FAIL op 8 builds page (5): op 207 now equals it exactly, dirty cleared, arena stamped
+FAIL cross-document absence: standing counts differ once page is built
+FAIL op 8 builds chrome (3): op 207 now equals it exactly, dirty cleared, arena stamped
+FAIL chrome build leaves page standing pinned (5, clean)
+FAIL op 207 equals the building op 8 answer in both built documents
+FAIL mutation re-dirties but never clears: standing 5 + arena 28 survive (stale)
+FAIL page mutation leaves chrome standing pinned (3, clean)
+FAIL routed recompute restyles but never rebuilds Semantic IR (standing 5, still dirty)
+FAIL consumer build restamps (dirty cleared, count still 5)
+FAIL page mutation/recompute/rebuild leave chrome standing pinned
+FAIL repeated standing reads never mutate counts, flags, arena, bytes or nodes
+FAIL page reset leaves chrome standing pinned (3, clean)
+FAIL reloaded page builds to 5 under op 8 (pinned)
+FAIL page reload leaves chrome standing pinned
+FAIL chrome reset leaves page standing pinned (5, clean)
+FAIL reloaded chrome builds to 3 under op 8 (pinned)
+FAIL chrome reload leaves page standing pinned
+FAIL dirtied page: op 207 answers standing 5 without building (setup + contrast)
+FAIL legacy hokka_semantic_count still BUILDs (answers 5, dirty cleared — pinned)
+FAIL page legacy build leaves chrome standing pinned (3, clean)
+FAIL arg1/arg2/arg_bytes ignored: far-out-of-range args still answer the standing count
+FAIL unknown-doc/op and ignored-arg standing reads mutate no counts, flags or bytes
+RESULT FAIL
