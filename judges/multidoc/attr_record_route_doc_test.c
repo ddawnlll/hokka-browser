@@ -81,11 +81,14 @@
 //     NAMED document only: ops 3/4/6/53 answer 0 there and every
 //     ext-css/font-face/script/layer field op answers 0, while
 //     the other document's records pin exactly; reloads re-parse
-//     fresh records in that document only. The css-var rows and
-//     the atom table are NOT cleared by `dom_reset` (batch-48/49
-//     pins): a closed document keeps reporting its last cascade
-//     rows and its interned atoms, so those legs pin the residue
-//     exactly instead of 0;
+//     fresh records in that document only. The css-var rows are
+//     NOT cleared by `dom_reset` (batch-48 pin, cleared only
+//     inside the style recompute): a closed document keeps
+//     reporting its last cascade rows exactly (stamps into the
+//     cleared arena). The atom table IS cleared by `dom_reset`
+//     (core/dom.goose: atom_spans/atom_bytes cleared; re-seeded
+//     by the next parse): a closed document answers 0 for every
+//     atom op and op 56 answers 0, until a reload re-seeds.
 //   - pure-read control: repeated reads move no field, collection
 //     count, stylesheet bytes, or accounted bytes in either
 //     engine;
@@ -505,7 +508,7 @@ int main(int argc, char **argv) {
         AttrRecord page_vv0 = attr_record(DOC_PAGE, 0, DOC_VARVAL_NAME_OFF);
         AtomRecord page_atom = atom_record(DOC_PAGE, 52);
         uint64_t page_var_count = hokka_doc_state_op(DOC_STATE_VAR_NAMES, DOC_PAGE, 0, 0, 0);
-        uint64_t page_atom_count = hokka_doc_state_op(DOC_STATE_ATOMS, DOC_PAGE, 0, 0, 0);
+        (void)page_atom;
         uint64_t w = hokka_doc_lifecycle_op(LIFE_RESET, DOC_PAGE, 0, 0, 0);
         check(w == 1, "routed page RESET return stays 1 (pinned)");
         check(hokka_doc_state_op(DOC_STATE_EXT_CSS, DOC_PAGE, 0, 0, 0) == 0 &&
@@ -528,9 +531,9 @@ int main(int argc, char **argv) {
         check(attr_eq(attr_record(DOC_PAGE, 0, DOC_VARNAME_NAME_OFF), page_vn0) &&
               attr_eq(attr_record(DOC_PAGE, 0, DOC_VARVAL_NAME_OFF), page_vv0) &&
               hokka_doc_state_op(DOC_STATE_VAR_NAMES, DOC_PAGE, 0, 0, 0) == page_var_count &&
-              atom_eq(atom_record(DOC_PAGE, 52), page_atom) &&
-              hokka_doc_state_op(DOC_STATE_ATOMS, DOC_PAGE, 0, 0, 0) == page_atom_count,
-              "page reset keeps css-var rows and atoms (batch-48/49 residue pins)");
+              atom_is(DOC_PAGE, 52, 0, 0) && atom_is(DOC_PAGE, 0, 0, 0) &&
+              hokka_doc_state_op(DOC_STATE_ATOMS, DOC_PAGE, 0, 0, 0) == 0,
+              "page reset keeps css-var rows (batch-48 residue) but clears atoms");
         (void)legacy_load(kPageHtml);
         check(attr_record(DOC_PAGE, 0, DOC_EXT_NAME_OFF).val_len == strlen(kPageExt) &&
               attr_record(DOC_PAGE, 0, DOC_FF_NAME_OFF).name_len == strlen(kPageFam) &&
@@ -552,7 +555,7 @@ int main(int argc, char **argv) {
         AttrRecord chrome_vv0 = attr_record(DOC_CHROME, 0, DOC_VARVAL_NAME_OFF);
         AtomRecord chrome_atom = atom_record(DOC_CHROME, 52);
         uint64_t chrome_var_count = hokka_doc_state_op(DOC_STATE_VAR_NAMES, DOC_CHROME, 0, 0, 0);
-        uint64_t chrome_atom_count = hokka_doc_state_op(DOC_STATE_ATOMS, DOC_CHROME, 0, 0, 0);
+        (void)chrome_atom;
         w = hokka_doc_lifecycle_op(LIFE_RESET, DOC_CHROME, 0, 0, 0);
         check(w == 1, "routed chrome RESET return stays 1 (pinned)");
         check(hokka_doc_state_op(DOC_STATE_EXT_CSS, DOC_CHROME, 0, 0, 0) == 0 &&
@@ -574,9 +577,9 @@ int main(int argc, char **argv) {
         check(attr_eq(attr_record(DOC_CHROME, 0, DOC_VARNAME_NAME_OFF), chrome_vn0) &&
               attr_eq(attr_record(DOC_CHROME, 0, DOC_VARVAL_NAME_OFF), chrome_vv0) &&
               hokka_doc_state_op(DOC_STATE_VAR_NAMES, DOC_CHROME, 0, 0, 0) == chrome_var_count &&
-              atom_eq(atom_record(DOC_CHROME, 52), chrome_atom) &&
-              hokka_doc_state_op(DOC_STATE_ATOMS, DOC_CHROME, 0, 0, 0) == chrome_atom_count,
-              "chrome reset keeps css-var rows and atoms (batch-48/49 residue pins)");
+              atom_is(DOC_CHROME, 52, 0, 0) && atom_is(DOC_CHROME, 0, 0, 0) &&
+              hokka_doc_state_op(DOC_STATE_ATOMS, DOC_CHROME, 0, 0, 0) == 0,
+              "chrome reset keeps css-var rows (batch-48 residue) but clears atoms");
         (void)legacy_load(kChromeHtml);
         check(attr_record(DOC_CHROME, 0, DOC_EXT_NAME_OFF).val_len == strlen(kChromeExt) &&
               attr_record(DOC_CHROME, 0, DOC_FF_NAME_OFF).name_len == strlen(kChromeFam) &&

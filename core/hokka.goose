@@ -2816,6 +2816,41 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // `eng.doctypes` (core/dom.goose), so no record stands after a
 // reset and reloads re-parse fresh records in that document
 // only. Ops 0-126 keep their exact pinned semantics.
+// Batch 58 fills ops 133-158: the named document's Attr-family
+// RECORDS (`Attr` in eng.ext_css / eng.font_faces / eng.scripts /
+// eng.css_layers / eng.css_var_names / eng.css_var_vals, plus
+// `StrSpan` in eng.atom_spans — core/types.goose, core/atoms.goose)
+// keyed by the record index in arg1 (the batch-16 op-28 /
+// batch-53..57 precedent) — four ops per Attr family
+// (`name_off`/`name_len`/`val_off`/`val_len`, ops 133-136 ext_css,
+// 137-140 font_faces, 141-144 scripts, 145-148 css_layers,
+// 149-152 css_var_names, 153-156 css_var_vals) and two ops for
+// atoms (157 `start`, 158 `len`, the slice in `atom_bytes`).
+// Until op 133 none of the twenty-six fields had a numeric
+// named-document read: batches 16/47/48 routed only the COUNTS
+// (ops 3/4/6/53/54/55/56) and the batch-16 text multiplex the
+// ext-css href / font-face family+src / script src+code SLICES
+// (text ops 1-5), while the css-layer names, the css-var rows and
+// the atom spans had no read at all — so a host composing
+// page+chrome under one selection could read either document's
+// hrefs and fonts yet never learn where their stamps stand in
+// that document's arenas, nor audit its layers, custom-property
+// rows, or interned atoms, without switching selection. All
+// twenty-six reads are pure (never a re-parse, never a
+// `scene_dirty` stamp); out-of-range indices — including the
+// at-length index of a closed document — answer 0 for every
+// field, so a closed document answers 0 twenty-six times over
+// for the reset-cleared families. `dom_reset` clears
+// `eng.ext_css`/`eng.font_faces`/`eng.scripts`/`eng.css_layers`
+// (core/dom.goose), so those records vanish on close and
+// reloads re-parse fresh ones in that document only; the css-var
+// rows are NOT cleared by `dom_reset` (cleared only inside the
+// style recompute — the batch-48 residue idiom), so a closed
+// document keeps reporting its last cascade rows, while the atom
+// table IS cleared by `dom_reset` (core/dom.goose clears
+// `atom_spans`/`atom_bytes`; re-seeded by the next parse), so a
+// closed document answers 0 for every atom op until a reload.
+// Ops 0-132 keep their exact pinned semantics.
 // Batch 54 fills ops 101-111: the named document's dispatch frame
 // RECORDS (`DispatchFrame` in eng.frames, core/types.goose) keyed
 // by the record index in arg1 (the batch-16 op-28 / batch-53
@@ -3281,6 +3316,77 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if op == 130 { return doctype.pub_len as u64; }
         if op == 131 { return doctype.sys_start as u64; }
         return doctype.sys_len as u64;
+    }
+    // Batch 58 (#206): the Attr-family RECORDS by DOCUMENT, keyed
+    // by the record index in arg1 (the batch-16 op-28 /
+    // batch-53..57 precedent). Ops 133-136 answer
+    // `ext_css[arg1]` name_off/name_len/val_off/val_len (name a
+    // 0/0 stamp; the href slice sits in val_*), ops 137-140 the
+    // same four fields of `font_faces[arg1]` (family name_*, url()
+    // val_*), ops 141-144 `scripts[arg1]` (src URL name_*, inline
+    // code val_*), ops 145-148 `css_layers[arg1]` (interned name
+    // name_*, 0/0 val), ops 149-152 `css_var_names[arg1]` and
+    // ops 153-156 `css_var_vals[arg1]` (the custom-property name
+    // and value slices both sit in val_*, lockstep rows), and
+    // ops 157/158 `atom_spans[arg1]` start/len (the slice in
+    // `atom_bytes`). All twenty-six reads are pure (never a
+    // re-parse); out-of-range indices answer 0 for every field,
+    // and `dom_reset` clears ext_css/font_faces/scripts/css_layers
+    // and the atom table so a closed document answers 0 there —
+    // the css-var rows keep their batch-48 residue.
+    if op >= 133 && op <= 136 {
+        if arg1 >= eng.ext_css.len { return 0; }
+        let record .= eng.ext_css[arg1];
+        if op == 133 { return record.name_off as u64; }
+        if op == 134 { return record.name_len as u64; }
+        if op == 135 { return record.val_off as u64; }
+        return record.val_len as u64;
+    }
+    if op >= 137 && op <= 140 {
+        if arg1 >= eng.font_faces.len { return 0; }
+        let record .= eng.font_faces[arg1];
+        if op == 137 { return record.name_off as u64; }
+        if op == 138 { return record.name_len as u64; }
+        if op == 139 { return record.val_off as u64; }
+        return record.val_len as u64;
+    }
+    if op >= 141 && op <= 144 {
+        if arg1 >= eng.scripts.len { return 0; }
+        let record .= eng.scripts[arg1];
+        if op == 141 { return record.name_off as u64; }
+        if op == 142 { return record.name_len as u64; }
+        if op == 143 { return record.val_off as u64; }
+        return record.val_len as u64;
+    }
+    if op >= 145 && op <= 148 {
+        if arg1 >= eng.css_layers.len { return 0; }
+        let record .= eng.css_layers[arg1];
+        if op == 145 { return record.name_off as u64; }
+        if op == 146 { return record.name_len as u64; }
+        if op == 147 { return record.val_off as u64; }
+        return record.val_len as u64;
+    }
+    if op >= 149 && op <= 152 {
+        if arg1 >= eng.css_var_names.len { return 0; }
+        let record .= eng.css_var_names[arg1];
+        if op == 149 { return record.name_off as u64; }
+        if op == 150 { return record.name_len as u64; }
+        if op == 151 { return record.val_off as u64; }
+        return record.val_len as u64;
+    }
+    if op >= 153 && op <= 156 {
+        if arg1 >= eng.css_var_vals.len { return 0; }
+        let record .= eng.css_var_vals[arg1];
+        if op == 153 { return record.name_off as u64; }
+        if op == 154 { return record.name_len as u64; }
+        if op == 155 { return record.val_off as u64; }
+        return record.val_len as u64;
+    }
+    if op >= 157 && op <= 158 {
+        if arg1 >= eng.atom_spans.len { return 0; }
+        let span .= eng.atom_spans[arg1];
+        if op == 157 { return span.start as u64; }
+        return span.len as u64;
     }
     0
 }

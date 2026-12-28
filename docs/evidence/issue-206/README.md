@@ -3379,3 +3379,70 @@ raw/judges-batch57-rg-selftest.log, raw/judges-batch57-wpt.log,
 raw/judges-batch57-wpt.json, raw/judges-batch57-wpt.html,
 raw/judges-batch57-jsprims-grep.log,
 raw/judges-batch57-doctype.log.
+
+## Batch 58 — Attr-family records resolve in named document
+
+Ops 133-158 on `hokka_doc_state_op`, keyed by the record index in
+`arg1`: four ops per Attr family (`name_off`/`name_len`/
+`val_off`/`val_len`) for `ext_css` (133-136), `font_faces`
+(137-140), `scripts` (141-144), `css_layers` (145-148),
+`css_var_names` (149-152) and `css_var_vals` (153-156), plus two
+ops (157 `start`, 158 `len`) for `atom_spans`. Batches 16/47/48
+routed only the counts (numeric ops 3/4/6/53/54/55/56) and the
+batch-16 text multiplex the ext-css href / font-face / script
+slices (text ops 1-5); the numeric stamps and the css-layer /
+css-var / atom records had no read at all, so a host composing
+page+chrome under one selection could not audit either
+document's stylesheet links, font faces, scripts, layer names,
+custom-property rows, or atom interning without switching
+selection. All twenty-six reads are pure (never a re-parse,
+never a `scene_dirty` stamp); out-of-range indices — including
+the at-length index of a closed document — answer 0 for every
+field; ops 0-132 keep exact semantics. `dom_reset` clears
+`ext_css`/`font_faces`/`scripts`/`css_layers` and the atom table
+(`atom_spans`/`atom_bytes`, re-seeded by the next parse), so
+those records vanish on close and reloads re-parse fresh ones
+in that document only; the css-var rows are NOT cleared by
+`dom_reset` (cleared only inside the style recompute — the
+batch-48 residue idiom), so a closed document keeps reporting
+its last cascade rows. No `__hk_*` prim exposes it (#19,
+grep-verified host/js_prims.c: 0). New judge
+`judges/multidoc/attr_record_route_doc_test.c` (RED `d7cc943`:
+11 FAIL legs, exit 1; judge amended during GREEN review — the
+first reset legs assumed the atom table also keeps batch-48
+residue, but probe-verified `dom_reset` clears it (core/dom.goose)
+while css-var rows stand; legs re-pinned to the probe truth):
+records 0/1 of each document named with lengths, zero stamps,
+font-face contiguity and text-slice (text ops 1-5) binding,
+lockstep css-var pair, custom atom 52 tail-stamping its name in
+`atom_bytes` (op 56 counts 53 per document), selection
+independence, pure reads, resets clearing the named document
+only with fresh records on reload (css-var residue pinned,
+atoms answering 0 until re-seeded), unknown doc/op/index
+answering 0 mutating nothing, batch-16/48 reads re-pinned.
+
+Verified (Linux, bases bf657ab/d7cc943): RED judge pre-fix
+RESULT FAIL exit 1 (11 legs); `attr_record_route_doc` RESULT
+PASS; `make multidoc-test` PASS (44 RESULT PASS legs, two_docs
+200 cycles growth 0 KiB, v8_forged_handle PASS, core_snapshot
+unchanged dom `afd8f0618564a522` scene `4ca1509b333d7406` sem
+`efd68a939062bed7`); `make v8-judge` ALL V0 PASS (10/10);
+`make page-click-test` exit 0; `make form-input-test` ALL PASS;
+`make pointer-selection-test` all checks passed; `make
+citations` PASS (1576); `regression_gate --help` exit 0 +
+`--self-test` PASS; WPT url (--hokka-only) 912/915 identical to
+batch-57 baseline, 0 crashed/timed-out. Full `regression_gate`
+not re-run this batch (the pre-existing m2_net denial-case
+failure documented since batch 51 is unrelated).
+Evidence: docs/evidence/issue-206/raw/judges-batch58*.log.
+#206 stays OPEN: the variable-document record stage remains;
+#243 blocked on it. Not pushed to main.
+
+Raw logs: raw/judges-batch58-red.log,
+raw/judges-batch58-multidoc.log, raw/judges-batch58-v8.log,
+raw/judges-batch58-misc.log, raw/judges-batch58-citations.log,
+raw/judges-batch58-rg-help.log,
+raw/judges-batch58-rg-selftest.log, raw/judges-batch58-wpt.log,
+raw/judges-batch58-wpt.json, raw/judges-batch58-wpt.html,
+raw/judges-batch58-jsprims-grep.log,
+raw/judges-batch58-attr.log.
