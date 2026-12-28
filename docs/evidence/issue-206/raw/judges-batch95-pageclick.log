@@ -1,0 +1,20 @@
+Running as unit: run-p1943697-i119364277.scope; invocation ID: 7bb5d2b9cae8456c99862da83fef9e04
+./build/page_click_test
+scripts rc=0 
+scene[0] kind=1 x=8 y=8 w=222 h=70 slot=5
+scene[1] kind=2 x=19 y=13 w=40 h=19 slot=6
+scene[2] kind=2 x=8 y=94 w=88 h=19 slot=8
+owner handle=4294967301 slot=5
+page rect x=273 y=49 w=751 h=591 doc_cur(before show)=0
+doc_cur(after show)=0
+fired=1
+out text="CLICKED OK" err=0
+demos scripts rc=0 
+demos owner slot=65
+demos fired=1
+flex-output="Bravo now flex-grows 4x: the row reflows live." err=0
+input click fired=1 focused=1
+typed consumed=1 value=Hokka! (len=6)
+ping scripts rc=0 
+ping fired=1 js-output="Ping pong completed 5 hops over MessageChannel." err=0
+clone fired=1 js-output="Cloned: {}; sender buffer detached to 0 bytes." err=0

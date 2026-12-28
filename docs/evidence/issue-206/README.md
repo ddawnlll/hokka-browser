@@ -5546,3 +5546,79 @@ raw/judges-batch94-wpt.json, raw/judges-batch94-wpt.html,
 raw/judges-batch94a-jsprims-grep.log (RED commit),
 raw/judges-batch94-build.log, raw/cmp-batch94.py,
 raw/cmp-batch94.log, raw/probe-batch94.c/log.
+
+## Batch 95 — per-document failed natural-image count resolves in named document
+
+The failed NATURAL-image COUNT had no aggregate read on the
+batch-16 numeric multiplex: batch 87 routed the natural-dims
+adopted bytes (op 194, `nat_w*nat_h*4` under the
+img_id/nat_w/nat_h gate), batch 90 its COUNT (op 209), batch
+91 the failed COUNT (op 211, `failed != 0` under no other
+term), batch 92 the decoded-dims twins for the ADOPTED family
+(ops 212/213), batch 93 the failed-family BYTES (ops 214/215)
+and batch 94 the failed family's DECODED count (op 216,
+failed gate PLUS both dec dims nonzero), but neither
+document's FAILED natural count — the records passing the
+exact failed gate whose natural dims are BOTH nonzero — was
+answered anywhere: a host auditing a failed decode's cost
+could count the failed records (op 211) and sum their natural
+bytes (op 214) yet never distinguish "failed, natural dims
+stamped" from "failed at zero natural bytes", because op
+214's byte sum gives a zero-width failed record a zero term
+indistinguishable from no record, and op 209 counts only
+adopted-gate records (img_id/nat_w/nat_h nonzero — a failed
+record at img_id 0 falls out of op 209 while still standing
+at natural dims). New numeric op 217 on
+`hokka_doc_state_op` answers the count of records passing
+the exact `failed_image_count` gate (NO `img_id` term, NO
+dec term — pinned) whose natural dims are BOTH nonzero —
+the count twin of op 214, exactly as op 216 twins op 215 on
+the decoded dims. The read is PURE (never a decode, restamp,
+format, or dirty stamp; probe-verified: fresh loads answer
+0, an adopted not-failed stamp leaves it at 0 while op 209
+answers 1 — the failed-gate control, routed image-op-4
+stamps otherwise move it in the stamped document only —
+page failed nat 5x5 dec 3x7: 1 while op 211/214/215/216
+answer 1/100/84/1 and op 194/212 answer 900/244, the pinned
+overlap; restamp nat 0x5: 0 while op 211 stays 1, op 214
+falls to 0, op 215 stays 84 and op 216 stays 1 — nat_w 0
+zeroes the count term only, and the record falls out of the
+adopted figures with it (op 194/209/212/213 800/1/160/1,
+probe-verified); restamp nat 5x0: 0 while op 211 stays 1 —
+nat_h 0 likewise; restamp failed img_id 0 nat 9x1 dec 2x3:
+1 while op 194 falls to 800 and op 211 stays 1, the img_id
+separation; restamp idx 0 to failed: 2 while
+op 194/212/213 stay pinned 800/160/1; chrome failed nat 4x4
+dec 2x6: 1 with op 194/212 at 64/48; out-of-range stamps
+move nothing; `dom_reset` clears the records to gated 0).
+Ops 0-216 untouched (ops 209/214/216 keep their gates —
+pinned). No `__hk_*` prim (#19, grep-verified). Wired into
+multidoc-test.
+
+Verified (Linux, bases 3f557b7/0f03c42): RED pre-fix RESULT
+FAIL exit 1 (9 legs, all op-217 legs; fresh/selection/
+adopted-control/nat0x5/nat5x0/legacy pins pass);
+failnat_route_doc RESULT PASS; multidoc-test PASS (81 RESULT
+PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); v8-judge
+ALL V0 REAL-V8 JUDGES PASSED (10/10); page-click exit 0;
+form-input ALL PASS; pointer-selection all checks passed;
+citations 1782 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915, 3 failed,
+0 crashed/timed_out (JSON identical to batch 94 modulo
+duration keys, verified programmatically). Full
+regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch95*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch95a-red.log,
+raw/judges-batch95-failnat.log, raw/judges-batch95-multidoc.log,
+raw/judges-batch95-v8.log, raw/judges-batch95-pageclick.log,
+raw/judges-batch95-forminput.log, raw/judges-batch95-pointersel.log,
+raw/judges-batch95-citations.log, raw/judges-batch95-rg-help.log,
+raw/judges-batch95-rg-selftest.log, raw/judges-batch95-wpt.log,
+raw/judges-batch95-wpt.json, raw/judges-batch95-wpt.html,
+raw/judges-batch95a-jsprims-grep.log (RED commit),
+raw/judges-batch95-build.log, raw/cmp-batch95.py,
+raw/cmp-batch95.log, raw/probe-batch95.c/log.

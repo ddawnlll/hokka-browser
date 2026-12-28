@@ -1,0 +1,2 @@
+Running as unit: run-p1941216-i119361796.scope; invocation ID: 2763292d0af9451da7a3c0dfd79047ba
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/faildec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/faildec_route_doc_test
