@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Batch-122 verification phase 1: family judges + new judge, save evidence logs."""
+import os
+import subprocess
+import sys
+
+RAW = "docs/evidence/issue-206/raw"
+FAMILY = [
+    "adodedb", "adonatb", "bothdec", "bothdecg", "bothimg", "bothnat",
+    "decimg", "faildec", "failimg", "failnat", "fbdec", "fbothc",
+    "fbothd", "fbothn", "fdecdec", "fdecid", "fdecnat", "fiddecdec",
+    "fiddecnat", "fidnatdec", "fidnatnatb", "fimgid", "fnatb", "fnatc",
+    "fnatd", "fnatdec", "fnate", "fnatf", "fnatnatb", "imgidcnt",
+]
+fails = []
+
+
+def run(argv, logname, env_extra=None, timeout=600):
+    env = dict(os.environ)
+    if env_extra:
+        env.update(env_extra)
+    print(f"RUN {logname}: {' '.join(argv[:4])}...", flush=True)
+    try:
+        r = subprocess.run(argv, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, text=True,
+                           timeout=timeout, env=env)
+        out, code = r.stdout, r.returncode
+    except subprocess.TimeoutExpired as e:
+        out, code = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or ""), 124
+        out += "\nTIMEOUT\n"
+    with open(f"{RAW}/{logname}", "w") as f:
+        f.write(out)
+    tail = out.strip().splitlines()[-1] if out.strip() else "(empty)"
+    print(f"  exit={code} tail={tail[:120]}", flush=True)
+    return code, out
+
+
+# 1. Targeted new judge (rebuild after core fix)
+code, _ = run(["make", "build/idnatb_route_doc_test"],
+              "judges-batch122-build-idnatb.log", timeout=900)
+if code != 0:
+    fails.append("build-idnatb")
+code, out = run(["./build/idnatb_route_doc_test", "fixtures/welcome.html"],
+                "judges-batch122-idnatb.log")
+if code != 0 or "RESULT PASS" not in out:
+    fails.append("idnatb")
+
+# 2. Prior image-family judges (30 stems incl. imgidcnt)
+for stem in FAMILY:
+    target = f"build/{stem}_route_doc_test"
+    code, _ = run(["make", target], f"judges-batch122-build-{stem}.log", timeout=900)
+    if code != 0:
+        fails.append(f"build-{stem}")
+        continue
+    code, out = run([f"./{target}", "fixtures/welcome.html"],
+                    f"judges-batch122-{stem}.log")
+    if code != 0 or "RESULT PASS" not in out:
+        fails.append(stem)
+
+print(f"FAMILY done fails={fails}", flush=True)
+
+print(f"PHASE1 done fails={fails}", flush=True)
+with open("/tmp/batch122-phase1.txt", "w") as f:
+    f.write(repr(fails))
+sys.exit(0 if not fails else 1)
