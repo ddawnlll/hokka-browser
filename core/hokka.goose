@@ -4021,6 +4021,34 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // restamps it, so a closed document answers "" (op 57 at 0)
 // and only its next cascade restamps fresh bytes in that
 // document.
+// 55 atom-bytes arena (batch 84: the whole `atom_bytes` byte
+// string — arg1 unused, the text-op-0 whole-document
+// precedent; the arena `intern_atom` appends each newly
+// interned name's bytes into (core/html_dom.goose — the 52
+// well-known `seed_well_known_atoms` first at every parse's
+// `init_document`, then custom names in encounter order, NO
+// separator), every batch-58 span word (ops 157/158), every
+// batch-65 bucket value (op 174) and every routed atom slice
+// (text op 43, batch 74) indexes and `atom_slice` re-reads —
+// the exact concatenation of every interned name in intern
+// order). Until op 55 batch 49 had routed only the arena
+// LENGTH (numeric op 63), batch 58 only the span words,
+// batch 65 only the bucket words and batch 74 only the
+// per-span slices pointing into it, so a host composing
+// page+chrome under one selection could measure either
+// document's arena and audit every span at its start/len yet
+// never learn the arena's bytes — intern order and tiling
+// included — without switching selection and re-deriving
+// them span by span. The read is PURE (never an intern or a
+// probe); unlike `sem_text` (op 51) no lazy-build gate
+// stands in front of it — a freshly loaded document has
+// already seeded and interned during its parse, so it
+// answers its standing arena. Residue: `dom_reset` CLEARS
+// `atom_bytes` outright with `atom_spans`/`atom_buckets`
+// (core/dom.goose), so a closed document answers "" (op 63
+// at 0) and only its next parse restamps fresh bytes in that
+// document; a routed recompute re-cascades but never
+// re-interns, so it restands the arena exactly.
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -4614,6 +4642,40 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
     // Ops 0-53 keep exact semantics. No `__hk_*` prim exposes
     // `hokka_doc_state_op_text` (#19).
     if op == 54 { return eng.grid_text[..]; }
+    // Batch 84 (#206): the ATOM-BYTES-ARENA bytes by
+    // DOCUMENT — the whole `atom_bytes[..]` byte string
+    // (arg1 unused; the text-op-0 whole-document precedent).
+    // `intern_atom` (core/html_dom.goose) appends each newly
+    // interned name's bytes to the arena with NO separator —
+    // the 52 well-known seeds first (`seed_well_known_atoms`
+    // at every parse's `init_document`), then custom names in
+    // encounter order — so the arena stands holding the exact
+    // concatenation of every interned name in intern order:
+    // the single arena every batch-58 span word (ops 157/158),
+    // every batch-65 bucket value (op 174) and every routed
+    // atom slice (text op 43, batch 74) indexes and
+    // `atom_slice` re-reads under selection; `dom_reset`
+    // CLEARS it outright with `atom_spans`/`atom_buckets`
+    // (core/dom.goose), so a closed document answers "" (op
+    // 63 at 0) and only its next parse restamps fresh bytes
+    // in that document. Until op 55 batch 49 had routed only
+    // the arena length (numeric op 63), batch 58 only the
+    // span words, batch 65 only the bucket words and batch
+    // 74 only the per-span slices pointing into it, so a host
+    // composing page+chrome under one selection could measure
+    // either document's arena and audit every span at its
+    // start/len yet never learn the arena's bytes — intern
+    // order and tiling included — without switching selection
+    // and re-deriving them span by span. The read is PURE
+    // (never an intern or a probe); unlike `sem_text` (op 51)
+    // no build gate stands in front of it — a freshly loaded
+    // document has already seeded and interned during its
+    // parse, so it answers its standing arena; a routed
+    // recompute re-cascades but never re-interns, so it
+    // restands the arena exactly; a cleared arena answers "".
+    // Ops 0-54 keep exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op_text` (#19).
+    if op == 55 { return eng.atom_bytes[..]; }
     ""
 }
 

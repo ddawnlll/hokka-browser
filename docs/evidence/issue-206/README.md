@@ -4858,3 +4858,64 @@ raw/judges-batch83-rg-selftest.log, raw/judges-batch83-wpt.log,
 raw/judges-batch83-wpt.json, raw/judges-batch83-wpt.html,
 raw/judges-batch83a-jsprims-grep.log (RED commit),
 raw/probe-batch83.c.
+
+## Batch 84 — atom_bytes arena bytes resolve in named document
+
+The ATOM-BYTES-ARENA bytes (`atom_bytes[..]`, the arena
+`intern_atom` appends each newly interned name's bytes into —
+the 52 well-known seeds first at every parse's
+`init_document`, then custom names in encounter order, with NO
+separator — the single arena every routed atom slice indexes
+and `atom_slice` re-reads) had no named-document byte read:
+batch 49 routed only the standing LENGTH (numeric op 63),
+batch 58 only the span words (ops 157/158), batch 65 only the
+bucket words (op 174) and batch 74 only the per-span slices
+(text op 43) pointing into it, so a host composing page+chrome
+could measure either document's arena and audit every span at
+its start/len yet never learn the arena's bytes — intern
+order and tiling included — without switching selection and
+re-deriving them span by span. New text op 55 on
+`hokka_doc_state_op_text` answers the whole arena (arg1
+unused — the text-op-0 whole-document precedent), a pure
+read that never interns or probes; unlike `sem_text` (op 51)
+no lazy-build gate stands in front of it — a freshly loaded
+document has already seeded and interned during its parse, so
+it answers its standing arena (byte length == op 63, page
+440 / chrome 442 pinned here; seed prefix == op 67 at 424 in
+both; slices tile it at 53 contiguous spans, custom spans at
+424/16 page and 424/18 chrome, probe-verified).
+`dom_reset` CLEARS `atom_bytes` outright with
+`atom_spans`/`atom_buckets` (core/dom.goose), so a closed
+document answers "" (op 63 at 0) and only its next parse
+restamps fresh bytes in that document; a routed recompute
+re-cascades but never re-interns, so it restands the arena
+exactly. Text ops 0-54, numeric ops 0/56/63/67 untouched. No
+`__hk_*` prim (#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 42272d7/cfb7668): RED pre-fix RESULT
+FAIL exit 1 (15 legs); atombuf_route_doc RESULT PASS;
+multidoc-test PASS (70 RESULT PASS legs, core_snapshot
+unchanged afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10);
+page-click exit 0; form-input ALL PASS; pointer-selection
+all checks passed; citations 1714 PASS; regression_gate
+--help exit 0 + --self-test PASS; WPT url (--hokka-only)
+912/915, 3 failed, 0 crashed/timed_out (JSON identical to
+batch 83 modulo duration keys, verified programmatically).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch84*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch84a-red.log,
+raw/judges-batch84-atombuf.log,
+raw/judges-batch84-multidoc.log, raw/judges-batch84-v8.log,
+raw/judges-batch84-pageclick.log,
+raw/judges-batch84-forminput.log,
+raw/judges-batch84-pointersel.log,
+raw/judges-batch84-citations.log,
+raw/judges-batch84-rg-help.log,
+raw/judges-batch84-rg-selftest.log, raw/judges-batch84-wpt.log,
+raw/judges-batch84-wpt.json, raw/judges-batch84-wpt.html,
+raw/judges-batch84a-jsprims-grep.log (RED commit),
+raw/probe-batch84.c, raw/judges-batch84-probe.log.
