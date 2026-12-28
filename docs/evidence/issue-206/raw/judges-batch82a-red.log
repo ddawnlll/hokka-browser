@@ -1,0 +1,17 @@
+$ make -s build/cssbuf_route_doc_test.manual (manual gcc, RED) + run
+FAIL text op 53 byte lengths equal numeric op 49 (setup pins)
+FAIL text op 53 answers each document's css_buf bytes exactly
+FAIL cross-document absence: no arena equals the other document's arena, nor empty
+FAIL arenas carry own bytes only (raw p::before stays in page arena; no @layer there)
+FAIL every rule slice stands at its range offset inside its own arena (ops 26/27 pinned)
+FAIL page append grows arena by exactly the appended stylesheet + newline (58->74)
+FAIL chrome append keeps its prefix and mints record 2 (span/top:1px)
+FAIL chrome append leaves page arena pinned
+FAIL reloaded page arena restands exactly (appended record gone)
+FAIL chrome reset leaves page arena pinned
+FAIL reloaded chrome arena restands exactly (appended record gone)
+FAIL chrome reload leaves page arena pinned
+FAIL arg1 ignored: far-out-of-range arg1 still answers the whole arena (never a record)
+FAIL unknown-doc/op and ignored-arg1 slice reads mutate no arenas, counts, bytes or nodes
+RESULT FAIL
+exit=1

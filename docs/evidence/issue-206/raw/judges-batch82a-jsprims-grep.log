@@ -1,0 +1,2 @@
+$ grep -c hokka_doc_state_op_text host/js_prims.c (exit 0)
+0
