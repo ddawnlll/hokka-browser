@@ -1,0 +1,2 @@
+host/js_prims.c: grep -c hokka_doc_state_op = 0 (no __hk_* prim exposes hokka_doc_state_op, #19)
+host/js_prims.c: grep -c hokka_image_op = 0 (no __hk_* prim exposes hokka_image_op, #19)

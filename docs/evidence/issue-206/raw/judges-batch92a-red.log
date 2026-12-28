@@ -1,0 +1,13 @@
+FAIL page idx 0 adopted nat==dec 10x40: op 212 page 1600, op 213 1, chrome pinned 0
+FAIL page idx 0 restamped nat==dec 20x10: op 212 page 800, op 213 still 1
+FAIL page idx 0 restamped nat 20x10 dec 5x8: op 212 page 160 while op 194 stays 800
+FAIL page idx 1 failed nat5x5 dec3x7: op 212 page 244, op 213 2 (pinned overlap)
+FAIL page idx 1 restamped dec 0x9: op 212 page 160, op 213 1, op 209/194 pinned 2/900
+FAIL chrome idx 0 nat4x4 dec2x6: op 212 chrome 48, op 213 1, page pinned 160/1
+FAIL out-of-range stamp (idx 99) moves no decoded figure in either document
+FAIL nonzero decoded figures identical from chrome selection (far args ignored)
+FAIL pure reads: decoded figures/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: ops 212/213 fall to 0 with cleared records, chrome pinned 48/1
+FAIL page reload restamps its records (ops 212/213/209 0); chrome pinned 48/1
+RESULT FAIL
+exit:1
