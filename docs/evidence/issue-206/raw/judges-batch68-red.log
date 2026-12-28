@@ -1,0 +1,16 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_record_route_doc_test
+judges/multidoc/node_record_route_doc_test.c: In function ‘node_at’:
+judges/multidoc/node_record_route_doc_test.c:237:12: error: implicit declaration of function ‘hokka_node_op’; did you mean ‘hokka_image_op’? [-Wimplicit-function-declaration]
+  237 |     return hokka_node_op(doc_id, idx);
+      |            ^~~~~~~~~~~~~
+      |            hokka_image_op
+judges/multidoc/node_record_route_doc_test.c:237:12: error: incompatible types when returning type ‘int’ but ‘Node_g’ was expected
+  237 |     return hokka_node_op(doc_id, idx);
+      |            ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/node_record_route_doc_test.c:238:1: warning: control reaches end of non-void function [-Wreturn-type]
+  238 | }
+      | ^
+make: *** [Makefile:577: build/node_record_route_doc_test] Error 1
+node_record_route_doc RED (batch 68 pre-fix): hokka_node_op undeclared, build fails
+RESULT FAIL
+exit=1
