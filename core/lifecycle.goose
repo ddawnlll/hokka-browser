@@ -1490,6 +1490,38 @@ fn total_both_decoded_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// UNFAILED image RECORD count: every record whose host decode
+// stamp did not fail (`failed == 0`, the word the per-record
+// read reports) — NO img_id term, NO nat term, NO dec term —
+// the complement twin of `failed_image_count` op 211:
+// exactly as `total_both_decoded_image_bytes` op 255 twins
+// `total_both_natural_image_bytes` op 254 on the charge
+// inside the ungated family, this count twins op 211 on the
+// failed word — the first complement read in the family. The
+// complement separation from op 5 (once any record stands
+// failed, op 5 still counts it at 2 total while this count
+// falls to 1; with every record failed, op 5 stands at 2
+// while this count stands at 0); the partition separation
+// from op 211 (this count resolves op 256 + op 211 == op 5
+// on every stamp — pinned 1+1==2 with one record failed and
+// 0+2==2 with both failed); the adopted separation from
+// op 209 (a fresh unadopted unfailed record at zero dims
+// counts here at once — fresh loads stand at 2/1 — while
+// op 209 stands at 0; a record restamped to img_id 0 or
+// nat_w 0 still counts here while op 209 falls to 1); the
+// dims separation from ops 251/252/253 (a fresh record at
+// zero dims counts here at once while ops 251/252/253 stand
+// at 0). This count and op 211 partition op 5's record total
+// — pinned equality of the partition on every stamp.
+fn unfailed_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        if eng.images[i].failed == 0 {
+            b += 1;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {

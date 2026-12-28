@@ -6891,6 +6891,80 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 255 { return total_both_decoded_image_bytes(eng); }
+    // Batch 134 (#206): the per-document UNFAILED image
+    // RECORD count, keyed by nothing (arg1/arg2/arg_bytes
+    // unused — the op-92/op-190 precedent). Op 256 answers
+    // the count of records with `failed == 0` over EVERY
+    // record — NO img_id term, NO nat term, NO dec term: the
+    // complement twin of `failed_image_count` op 211,
+    // exactly as `total_both_decoded_image_bytes` op 255
+    // twins `total_both_natural_image_bytes` op 254 on the
+    // charge inside the ungated family and this count twins
+    // op 211 on the failed word — the first complement read
+    // in the family. Until op 256 a host auditing image
+    // adoption could count ALL records (op 5 — the failed
+    // records included: once any record stands failed, op 5
+    // stands at 2 total while this count stands at 1 — the
+    // complement separation), count the FAILED records
+    // (op 211 — the complement itself: this count resolves
+    // op 256 + op 211 == op 5 on every stamp, pinned 1+1==2
+    // with one record failed and 0+2==2 with both failed —
+    // the partition separation), count the adopted records
+    // (op 209 — the img_id and nat terms: a fresh unadopted
+    // unfailed record at zero dims counts here at once at
+    // 2/1 while op 209 stands at 0 — the adopted separation;
+    // a record restamped to img_id 0 or nat_w 0 still counts
+    // here while op 209 falls to 1 — the adopted separation
+    // through the img_id/nat terms), count the records at
+    // nonzero decoded dims (op 251 — the dec terms: a fresh
+    // record at dec_w 0 still counts here while op 251
+    // stands at 0 — the dims separation), count the records
+    // at nonzero natural dims (op 252 — the nat terms: a
+    // fresh record at nat_w 0 still counts here while op 252
+    // stands at 0 — the dims separation), and count the
+    // records at both dims (op 253 — all four dims terms:
+    // a fresh record counts here at once while op 253 stands
+    // at 0 — the dims separation) yet never how many records
+    // stand UNFAILED under no other term, because op 5
+    // counts the failed records too, op 211 counts the
+    // failed complement, op 209 demands an img_id and nonzero
+    // natural dims, and ops 251/252/253 demand decoded/natural
+    // dims this count never asks for. The read is PURE (never
+    // a decode, restamp, format, or dirty stamp — op 256
+    // counts unfailed records exactly as the failed word
+    // op 117 reports per record; probe-verified,
+    // docs/evidence/issue-206/raw/probe-batch134.c/.log):
+    // a fresh record at zero dims counts here while ops
+    // 209/251/252/253 stand at 0 (the adopted/dims
+    // separations pinned below), a failed record falls here
+    // dropping the whole record while op 5 still counts it
+    // (the complement separation pinned below), and an
+    // adopted not-failed record counts here at once (pinned
+    // overlap with op 209's first count). Lifecycle
+    // (probe-verified): a fresh load counts every record
+    // (img_id/nat/dec all 0, failed 0 — page 2, chrome 1);
+    // a routed `hokka_image_set_meta_decoded` stamp
+    // (image op 4) moves op 256 in the stamped document
+    // only (page idx 0 adopted not-failed nat 20x10 dec
+    // 5x8 img 7: 2 still with op 209 pinned 1 and op 253
+    // pinned 1 — the adopted/dims separations; idx 1
+    // failed nat 5x5 dec 3x7 img 9: 1 with op 211 pinned
+    // 1 and op 5 pinned 2 — the complement and partition
+    // separations; restamp failed img 0 nat 9x1 dec 2x3:
+    // 1 still with op 209 pinned 1 — the img_id separation;
+    // restamps at nat 0x5 / nat 5x0 / dec 0x9 / dec 3x0:
+    // 1 still each with op 209 pinned 1/2 — the nat/dec-term
+    // separations; idx 0 restamp failed: 0 (every record
+    // stands failed) with ops 211/5 pinned 2/2; chrome
+    // failed nat 4x4 dec 2x6: 0; out-of-range stamps move
+    // nothing); `dom_reset` clears `images` outright, so a
+    // closed document answers gated 0 and only an explicit
+    // reload restamps fresh records in that document (back
+    // to the full record count). Ops 0-255 keep exact
+    // semantics (ops 5/209/211/251/252/253 keep their gates
+    // — pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 256 { return unfailed_image_count(eng); }
     0
 }
 
