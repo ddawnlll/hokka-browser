@@ -80,13 +80,15 @@
 //     var_count == ops 54/55; the owner row's name/value
 //     lengths (ops 149-156) pin the fixture bytes; every other
 //     dense row is empty (start == end); window row counts
-//     (ops 58/59) equal the dense node counts (op 0); windows
-//     are monotone and within the lockstep row count; the
-//     owner is located by the non-empty window itself and
-//     cross-checked against the handle-keyed owner element
+//     (ops 58/59) equal the dense node counts (op 0); every
+//     window is well-formed and within the lockstep row count
+//     (the sequence is NOT monotone — only element nodes get a
+//     real stamp, so empty windows sit at assorted row
+//     positions; see the shape note below); the owner is located
+//     by the UNIQUE non-empty window itself and cross-checked
+//     against the handle-keyed owner element
 //     (`hokka_dom_doc_query` for `html` in page, `#chromebox`
-//     in chrome — the owner window is the UNIQUE non-empty
-//     window, so the handle need only prove the element exists
+//     in chrome — the handle need only prove the element exists
 //     in its own document, never its dense index);
 //   - selection-independent: both window fields read
 //     identically from the other document's selection;
@@ -198,16 +200,26 @@ static int window_is(uint32_t doc_id, uint32_t idx, uint64_t start,
 
 // Snapshot leg: counts every window row of `doc_id` (bounded by the
 // op-58 count, so it never reads out of range) and records the
-// non-empty windows: count of non-empty rows, their total span,
-// whether every empty row has start == end, whether starts/ends
-// are monotone non-decreasing, and whether every window lies
-// within [0, row_count]. The FIRST non-empty row index is
-// returned via `first_owner` (UINT32_MAX when none) — the fixture
-// owner is found by the window itself, never by a guessed dense
-// index.
+// non-empty windows: count of non-empty rows and whether every
+// window is well-formed (start <= end <= lockstep row count).
+// The FIRST non-empty row index is returned via `first_owner`;
+// `last_owner` records the LAST one, so the caller can pin that
+// the fixture owner is unique. The fixture owner is found by the
+// window itself, never by a guessed dense index.
+//
+// Shape note (probe-verified against the writer in
+// `css_compute_styles`, core/css.goose): only ELEMENT nodes get a
+// real `[var_start, names.len)` stamp; non-element nodes keep
+// the freshly pushed 0/0 row, and an element that collected
+// nothing stamps an empty window at the CURRENT collection
+// point — so empty windows sit at assorted row positions and
+// the sequence is NOT monotone (e.g. page rows read
+// 0/0, 0/0, 0/1, 1/1, 1/1, 0/0, 1/1, 0/0, ...). The judge pins
+// well-formedness + uniqueness, never monotonicity.
 typedef struct {
     uint64_t nonempty;
     uint32_t first_owner;
+    uint32_t last_owner;
     int shape_ok;
 } WindowShape;
 
@@ -216,30 +228,22 @@ static WindowShape shape_of(uint32_t doc_id) {
     WindowShape shape;
     shape.nonempty = 0;
     shape.first_owner = UINT32_MAX;
+    shape.last_owner = UINT32_MAX;
     shape.shape_ok = 1;
     uint64_t rows = hokka_doc_state_op(DOC_STATE_WIN_STARTS, doc_id, 0, 0, 0);
     uint64_t ends_rows = hokka_doc_state_op(DOC_STATE_WIN_ENDS, doc_id, 0, 0, 0);
     uint64_t var_count = hokka_doc_state_op(DOC_STATE_VAR_NAMES, doc_id, 0, 0, 0);
     if (rows != ends_rows) { shape.shape_ok = 0; }
-    uint64_t prev_start = 0;
-    uint64_t prev_end = 0;
     for (uint64_t i = 0; i < rows; ++i) {
         CssVarWindow w = window_of(doc_id, (uint32_t)i);
         if (w.start > w.end || w.end > var_count) { shape.shape_ok = 0; }
-        if (i > 0 && (w.start < prev_start || w.end < prev_end)) {
-            shape.shape_ok = 0;
-        }
-        if (w.start == w.end) {
-            // Empty window: start must equal end (already ensured
-            // by start <= end above, so nothing more to pin here).
-        } else {
+        if (w.start != w.end) {
             if (shape.first_owner == UINT32_MAX) {
                 shape.first_owner = (uint32_t)i;
             }
+            shape.last_owner = (uint32_t)i;
             shape.nonempty += 1;
         }
-        prev_start = w.start;
-        prev_end = w.end;
     }
     return shape;
 }
@@ -313,8 +317,10 @@ int main(int argc, char **argv) {
         check(page_shape.shape_ok && chrome_shape.shape_ok &&
               page_shape.nonempty == 1 && chrome_shape.nonempty == 1 &&
               page_shape.first_owner != UINT32_MAX &&
-              chrome_shape.first_owner != UINT32_MAX,
-              "exactly one non-empty window per document; all windows monotone and in range");
+              page_shape.first_owner == page_shape.last_owner &&
+              chrome_shape.first_owner != UINT32_MAX &&
+              chrome_shape.first_owner == chrome_shape.last_owner,
+              "exactly one non-empty window per document; all windows well-formed and in range");
         // Owner windows span the whole lockstep table [0, 1):
         // the fixtures carry exactly one row each, collected by
         // exactly one element.

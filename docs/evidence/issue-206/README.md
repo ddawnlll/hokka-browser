@@ -3498,3 +3498,66 @@ raw/judges-batch59-rg-help.log,
 raw/judges-batch59-rg-selftest.log, raw/judges-batch59-wpt.log,
 raw/judges-batch59-wpt.json, raw/judges-batch59-wpt.html,
 raw/judges-batch59-jsprims-grep.log, raw/judges-batch59-attr.log.
+
+## Batch 60 — css_var windows resolve in named document
+
+The per-node custom-property windows (`css_var_start` /
+`css_var_end`, one row per dense node) had no named-document
+value read: batch 49 routed only the window counts (ops
+58/59) and batch 58 routed the lockstep name/value rows the
+windows index into (ops 149-156), but which dense node owns
+which rows had no read at all, so a host composing
+page+chrome could not audit either document's custom-property
+assignment without switching selection. New ops 165/166 on
+`hokka_doc_state_op` answer the named document's
+`css_var_start[arg1]` / `css_var_end[arg1]` keyed by the
+dense node index in arg1 (dense-keyed like the batch-58
+record families, never handle-keyed; op 165 first row, op
+166 one past the last, equal for a node that collected none).
+Both reads are pure (never a re-cascade); out-of-range
+indices answer 0 for both fields. Residue (probe-verified,
+core/dom.goose `dom_reset` + core/css.goose
+`css_compute_styles`): neither `dom_reset` nor a fresh parse
+touches the windows — only the style recompute clears and
+restamps them, and a load recomputes the loaded document
+only — so a closed document keeps answering its last cascade
+windows exactly (the batch-48/49 residue idiom, ops 58/59
+keep the last counts while op 0 answers 0) and reloads
+restamp that document only. Ops 0-164 keep exact semantics.
+No `__hk_*` prim exposes it (#19, grep-verified
+host/js_prims.c: 0). Judge amended during GREEN review: the
+first legs assumed monotone window sequences; a probe of the
+writer (`css_compute_styles`) verified only element nodes
+receive a real `[var_start, names.len)` stamp while
+non-element nodes keep 0/0 and empty element windows sit at
+the current collection point (page rows read 0/0, 0/0, 0/1,
+1/1, 1/1, 0/0, ...), so the legs were re-pinned to
+well-formedness + a unique non-empty owner window spanning
+[0, 1) with batch-58 row lengths binding it. New judge
+wired into multidoc-test.
+
+Verified (Linux, bases dbeda13/6c8d151): RED judge pre-fix
+RESULT FAIL exit 1 (4 legs); css_var_window_route_doc RESULT
+PASS; make multidoc-test PASS (46 RESULT PASS legs, two_docs
+200 cycles growth 0 KiB, v8_forged_handle PASS, core_snapshot
+unchanged dom afd8f0618564a522 scene 4ca1509b333d7406 sem
+efd68a939062bed7); make v8-judge ALL V0 PASS (10/10);
+page-click-test exit 0; form-input-test ALL PASS;
+pointer-selection-test all checks passed; citations 1586
+PASS; regression_gate --help exit 0 + --self-test PASS +
+wpt_regression_gate PASS (59->60 baseline/candidate; full
+gate overall FAIL only on the pre-existing m2_net denial
+failure since batch 51, unrelated); WPT url (--hokka-only)
+912/915 passed, 3 failed, 0 crashed/timed_out — identical
+counts to batch 59. Evidence:
+docs/evidence/issue-206/raw/judges-batch60*.log.
+#206 stays OPEN (variable-document stage remains). Not pushed to
+main.
+
+Raw logs: raw/judges-batch60-red.log,
+raw/judges-batch60-multidoc.log, raw/judges-batch60-v8.log,
+raw/judges-batch60-misc.log, raw/judges-batch60-citations.log,
+raw/judges-batch60-rg-help.log,
+raw/judges-batch60-rg-selftest.log, raw/judges-batch60-wpt.log,
+raw/judges-batch60-wpt.json, raw/judges-batch60-wpt.html,
+raw/judges-batch60-jsprims-grep.log, raw/judges-batch60-cssvar.log.

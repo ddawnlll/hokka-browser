@@ -3426,6 +3426,33 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if arg1 >= eng.attrs.len { return 0; }
         return eng.attrs[arg1].name_atom as u64;
     }
+    // Batch 60 (#206): the per-node custom-property WINDOWS by
+    // DOCUMENT, keyed by the dense node index in arg1 (the
+    // batch-16 op-28 / batch-53..59 precedent; dense-keyed,
+    // never handle-keyed — this multiplex does no dense
+    // resolution). Op 165 answers `css_var_start[arg1]` (first
+    // lockstep row of dense node arg1's window), op 166
+    // `css_var_end[arg1]` (one past the last row; equals start
+    // for a node that collected none). Until op 165 batch 49
+    // had routed only the window counts (ops 58/59) and
+    // batch 58 the lockstep rows the windows index into, so
+    // a host composing page+chrome under one selection could
+    // read either document's custom-property bytes yet never
+    // learn which node owns which rows. Both reads are pure
+    // (never a re-cascade); out-of-range indices answer 0 for
+    // both fields. Residue: neither `dom_reset` nor a fresh
+    // parse touches the windows — only `css_compute_styles`
+    // clears and restamps them — so a closed document keeps
+    // answering its last cascade windows (the batch-48/49
+    // residue idiom), and reloads restamp that document only.
+    if op == 165 {
+        if arg1 >= eng.css_var_start.len { return 0; }
+        return eng.css_var_start[arg1] as u64;
+    }
+    if op == 166 {
+        if arg1 >= eng.css_var_end.len { return 0; }
+        return eng.css_var_end[arg1] as u64;
+    }
     0
 }
 
