@@ -1307,6 +1307,36 @@ fn total_decoded_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// TOTAL decoded-image RECORD count: every record whose decoded
+// dims are BOTH nonzero — NO failed term, NO img_id term, NO
+// nat-nonzero terms — the count twin of
+// `total_decoded_image_bytes` op 250, exactly as
+// `id_decoded_image_count` op 246 twins `decoded_image_count`
+// op 213 on the img_id term inside the decoded family. The
+// img_id separation from op 246 (a failed record restamped to
+// img_id 0 still counts here at 2 total while op 246 stands at
+// 1); NO failed term separates it from op 216 (an adopted
+// not-failed record counts here at once at 1 while op 216
+// stands at 0 — the failed separation, inverted); the nat
+// terms separate it from op 213 (a record restamped to nat_w 0
+// still counts here at 2 while falling out of op 213 to 1 —
+// the nat separation); the count separates it from op 250's
+// byte charge on the ungated sum (the idx 0 stamp counts 1
+// here while weighing 160 there — the count/charge
+// separation). Unlike op 250, a record at dec_w 0 drops here
+// by the dec terms themselves (the dec separation rides the
+// gate, not the product). This count is the ungated decoded
+// parent of ops 213/216/246 and the decoded twin of op 5.
+fn total_decoded_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.dec_w != 0 && im.dec_h != 0 {
+            b += 1;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
