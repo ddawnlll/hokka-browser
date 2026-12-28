@@ -1,0 +1,19 @@
+FAIL page <img> records carry their src ranges and owner dense
+FAIL page background records: same URL bytes, distinct pairs, NONE dense
+FAIL chrome records carry their src ranges (owners + background)
+FAIL page decode stamp lands (op 112) and leaves src range untouched
+FAIL page stamp leaves chrome record 0 and page record 1 pinned
+FAIL chrome background stamp lands and leaves its src range untouched
+FAIL chrome stamp leaves page ranges pinned
+FAIL destroyed owner: page record 0 keeps stamp, raw dom_dense and src range
+FAIL destroyed-owner range reads identically from chrome selection
+FAIL repeated range reads never mutate ranges, counts or bytes
+FAIL page reset leaves chrome ranges and arena pinned
+FAIL reloaded page re-stamps fresh src ranges with owner dense
+FAIL page reload leaves chrome record 0 range pinned, page stamps fresh
+FAIL chrome reset leaves page ranges and arena pinned
+FAIL reloaded chrome re-stamps fresh src ranges with owner dense
+FAIL chrome reload leaves page ranges pinned
+FAIL unknown-doc/op/index reads mutate no ranges, counts or bytes
+RESULT FAIL
+RED_EXIT:1
