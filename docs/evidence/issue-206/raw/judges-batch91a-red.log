@@ -1,0 +1,19 @@
+FAIL fresh loads: op 19 fuses the batch-90 cores with no tab term (2634/1270)
+FAIL page tab 1 registered (1000): op 210 page 1000, chrome pinned 0
+FAIL page tab 2 registered (2000): op 210 page 3000, records pin both words
+FAIL page tab 1 restamped to 1500: op 210 page 3500, chrome pinned 0
+FAIL chrome tab 1 registered (500): op 210 chrome 500, page pinned 3500
+FAIL page idx 1 failed-zero stamp: op 211 page 1 (byte pinned), chrome pinned 0
+FAIL page idx 0 adopted (10x40): op 211 still 1, op 209 1, op 194 1600
+FAIL page idx 1 failed+adopted-shaped: op 211 still 1 AND op 209 2 (pinned overlap)
+FAIL chrome idx 0 failed-zero stamp: op 211 chrome 1, page pins (1/2)
+FAIL freeze page tab 1: op 210 page 3500 -> 2000, fused total falls exactly 1500
+FAIL out-of-range tab restamp (tab 99) answers 0 and moves no total
+FAIL out-of-range failed stamp (idx 99) moves no count in either document
+FAIL nonzero totals identical from chrome selection (far args ignored)
+FAIL pure reads: totals/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: op 211 falls to 0, op 210 keeps 2000 (tabs outlive), chrome pinned
+FAIL page registration after reset mints dense tab 3: op 210 page 9000, chrome pinned
+FAIL page reload restamps its records (op 211/op 209 0); tabs stand at 9000
+FAIL op 19 decomposition pinned on final figures (page fused, chrome alone)
+RESULT FAIL

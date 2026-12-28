@@ -1,0 +1,38 @@
+after-loads:
+  page  19=2634 tabcount(op44)=0 op13(tab1)=0 op189(rec0)=0 op189(rec1)=0 imgs(op5)=2 op210?=0 op211?=0 op117(f0)=0 op117(f1)=0 op209=0 op194=0 nodes=11
+  chrome 19=1270 tabcount(op44)=0 op13(tab1)=0 op189(rec0)=0 imgs(op5)=1 op210?=0 op211?=0 op117(f0)=0 op209=0 op194=0 nodes=10
+register page tab1=1 tab2=2
+setgpu tab1->1500 ret=1
+after-page-tabs-1500+2000:
+  page  19=6134 tabcount(op44)=2 op13(tab1)=1500 op189(rec0)=1500 op189(rec1)=2000 imgs(op5)=2 op210?=0 op211?=0 op117(f0)=0 op117(f1)=0 op209=0 op194=0 nodes=11
+  chrome 19=1270 tabcount(op44)=0 op13(tab1)=0 op189(rec0)=0 imgs(op5)=1 op210?=0 op211?=0 op117(f0)=0 op209=0 op194=0 nodes=10
+imgop4 page idx1 failed-zero ret=0
+imgop4 page idx0 adopted ret=0
+imgop4 page idx1 failed+adopted-shape ret=0
+after-page-img-stamps:
+  page  19=7834 tabcount(op44)=2 op13(tab1)=1500 op189(rec0)=1500 op189(rec1)=2000 imgs(op5)=2 op210?=0 op211?=0 op117(f0)=0 op117(f1)=1 op209=2 op194=1700 nodes=11
+  chrome 19=1270 tabcount(op44)=0 op13(tab1)=0 op189(rec0)=0 imgs(op5)=1 op210?=0 op211?=0 op117(f0)=0 op209=0 op194=0 nodes=10
+transition page tab1->Frozen ret=1
+after-page-tab1-frozen:
+  page  19=6334 tabcount(op44)=2 op13(tab1)=0 op189(rec0)=0 op189(rec1)=2000 imgs(op5)=2 op210?=0 op211?=0 op117(f0)=0 op117(f1)=1 op209=2 op194=1700 nodes=11
+  chrome 19=1270 tabcount(op44)=0 op13(tab1)=0 op189(rec0)=0 imgs(op5)=1 op210?=0 op211?=0 op117(f0)=0 op209=0 op194=0 nodes=10
+register chrome tab1=1
+imgop4 chrome idx0 failed-zero ret=0
+after-chrome-tab+fail:
+  page  19=6334 tabcount(op44)=2 op13(tab1)=0 op189(rec0)=0 op189(rec1)=2000 imgs(op5)=2 op210?=0 op211?=0 op117(f0)=0 op117(f1)=1 op209=2 op194=1700 nodes=11
+  chrome 19=1770 tabcount(op44)=1 op13(tab1)=500 op189(rec0)=500 imgs(op5)=1 op210?=0 op211?=0 op117(f0)=1 op209=0 op194=0 nodes=10
+setgpu tab99 ret=0
+imgop4 page idx99 failed ret=0
+after-oor-stamps:
+  page  19=6334 tabcount(op44)=2 op13(tab1)=0 op189(rec0)=0 op189(rec1)=2000 imgs(op5)=2 op210?=0 op211?=0 op117(f0)=0 op117(f1)=1 op209=2 op194=1700 nodes=11
+  chrome 19=1770 tabcount(op44)=1 op13(tab1)=500 op189(rec0)=500 imgs(op5)=1 op210?=0 op211?=0 op117(f0)=1 op209=0 op194=0 nodes=10
+life-reset page=1
+after-page-reset:
+  page  19=3358 tabcount(op44)=2 op13(tab1)=0 op189(rec0)=0 op189(rec1)=2000 imgs(op5)=0 op210?=0 op211?=0 op117(f0)=0 op117(f1)=0 op209=0 op194=0 nodes=0
+  chrome 19=1770 tabcount(op44)=1 op13(tab1)=500 op189(rec0)=500 imgs(op5)=1 op210?=0 op211?=0 op117(f0)=1 op209=0 op194=0 nodes=10
+register page tab3 after reset=3
+after-page-reload+tab3:
+  page  19=11634 tabcount(op44)=3 op13(tab1)=0 op189(rec0)=0 op189(rec1)=2000 imgs(op5)=2 op210?=0 op211?=0 op117(f0)=0 op117(f1)=0 op209=0 op194=0 nodes=11
+  chrome 19=1770 tabcount(op44)=1 op13(tab1)=500 op189(rec0)=500 imgs(op5)=1 op210?=0 op211?=0 op117(f0)=1 op209=0 op194=0 nodes=10
+unknown op210=0 op211=0
+capstone op210 page=0 chrome=0 op211 page=0 chrome=0
