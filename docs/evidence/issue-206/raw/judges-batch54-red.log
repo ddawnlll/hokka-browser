@@ -1,0 +1,11 @@
+FAIL ops 101-111 name page frame 0 (plain id, kind, target slot, frozen slice, capture start)
+FAIL ops 101-111 name chrome frame 0 with PLAIN id 1 (tag rides the mint only)
+FAIL page next delivers listener 1 (setup)
+FAIL page next moves the live cursor fields; frozen fields pin
+FAIL op 110 reads the page stop stamp; cancel stays 0
+FAIL op 111 reads the chrome cancel stamp; stop stays 0
+FAIL page record 1 is the nested frame with path_start past record 0's slice
+FAIL second-generation frames carry plain ids 3/2 (counters monotonic across ends)
+FAIL reloaded page re-mints frame id 1; op 40 + op 101 agree
+FAIL reloaded chrome re-mints plain frame id 1 (tagged on the way out); op 40 + op 101 agree
+RESULT FAIL
