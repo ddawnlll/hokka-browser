@@ -1,0 +1,6 @@
+judges/multidoc/bothdec_route_doc_test.c: In function ‘main’:
+judges/multidoc/bothdec_route_doc_test.c:601:15: error: implicit declaration of function ‘hoka_doc_state_op’; did you mean ‘hokka_doc_state_op’? [-Wimplicit-function-declaration]
+  601 |               hoka_doc_state_op(DOC_IMAGE_FAILED_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64 &&
+      |               ^~~~~~~~~~~~~~~~~
+      |               hokka_doc_state_op
+cc exit=1

@@ -1,0 +1,9 @@
+FAIL page idx 1 failed nat5x5 dec3x7 img9: op 219 page 1 (pinned overlap counted)
+FAIL page idx 0 restamped failed: op 219 page 1, op 218 page 2 (overlap)
+FAIL chrome idx 0 failed nat4x4 dec2x6: op 219 chrome 1, page pinned 1/2
+FAIL out-of-range failed stamp (idx 99) moves no failed adopted decoded count
+FAIL nonzero op 219 identical from chrome selection (far args ignored)
+FAIL pure reads: op 219/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: op 219 falls to 0 with cleared records, chrome pinned 1
+FAIL page reload restamps its records (ops 211/214/215/216/217/218/219 0); chrome pinned 1
+RESULT FAIL
